@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-const SKIP = new Set(['node_modules', 'dist', '.git', 'test-results', 'playwright-report', '.idea'])
+const SKIP = new Set(['node_modules', 'dist', '.wrangler', '.git', 'test-results', 'playwright-report', '.idea'])
 const DASHES = /[\u2013\u2014\u2018\u2019\u201c\u201d]/
 const CLAIMS = /\b(scouting tool|proved|was wrong|wasted|landed)\b/i
 
