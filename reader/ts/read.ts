@@ -1,0 +1,207 @@
+// The plain reference reader. The Rust one must agree with it.
+// It says who reaches the spot, when, and how long the spot stays open once the entry comes.
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
+import type { Answer, Draft, Goal, Limits, Point, Reading, Seat } from '@duck/contracts'
+
+const C = constants
+
+export type ReadOptions = { spotLevel?: number }
+export type Usable = 'ok' | 'empty' | 'too-short' | 'scribble' | 'too-far'
+
+const gap = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
+export const pathLength = (path: Point[]) => path.reduce((sum, p, i) => (i ? sum + gap(path[i - 1]!, p) : 0), 0)
+
+function edgeDistance(p: Point, polygon: Point[]): number {
+  let best = Infinity
+  polygon.forEach((a, i) => {
+    const b = polygon[(i + 1) % polygon.length]!
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+    best = Math.min(best, Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy))
+  })
+  return best
+}
+
+/** `grow` widens the spot in metres, or narrows it when negative. A point on the edge is inside. */
+export function inSpot(p: Point, polygon: Point[], grow = 0): boolean {
+  let inside = false
+  polygon.forEach((a, i) => {
+    const b = polygon[(i + 1) % polygon.length]!
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside
+  })
+  const edge = edgeDistance(p, polygon)
+  if (edge < 1e-9) return grow >= 0
+  return inside ? edge >= -grow : edge <= grow
+}
+
+/** The point a share of the way along the path, 0 to 1. */
+export function pointAlong(path: Point[], share: number): Point {
+  let left = Math.max(0, Math.min(1, share)) * pathLength(path)
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]!
+    const b = path[i]!
+    const step = gap(a, b)
+    if (left <= step && step > 0) return { x: a.x + ((b.x - a.x) * left) / step, y: a.y + ((b.y - a.y) * left) / step }
+    left -= step
+  }
+  return path[path.length - 1] ?? { x: 0, y: 0 }
+}
+
+/** Metres walked before first standing in the spot, or null. Steps are small, then the edge is found by halving. */
+function metresToSpot(path: Point[], spot: Point[], grow: number): number | null {
+  if (!path[0]) return null
+  if (inSpot(path[0], spot, grow)) return 0
+  let walked = 0
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]!
+    const b = path[i]!
+    const step = gap(a, b)
+    const at = (t: number): Point => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+    const pieces = Math.max(1, Math.ceil(step / 0.25))
+    for (let k = 1; k <= pieces; k++) {
+      if (!inSpot(at(k / pieces), spot, grow)) continue
+      let low = (k - 1) / pieces
+      let high = k / pieces
+      for (let n = 0; n < 24; n++) {
+        const middle = (low + high) / 2
+        if (inSpot(at(middle), spot, grow)) high = middle
+        else low = middle
+      }
+      return walked + high * step
+    }
+    walked += step
+  }
+  return null
+}
+
+type Arrival = Reading['arrivals'][number]
+
+function arrivalOf(a: Answer, spot: Point[], deadline: number, spotLevel: number, grow = 0): Arrival {
+  const metres = a.endLevel === spotLevel ? metresToSpot(a.path, spot, grow) : null
+  return { seat: a.seat, at: metres === null ? null : a.leaveAt + metres / C.runSpeed, cleared: usedAtSpot(a, spot, spotLevel) <= deadline }
+}
+
+/** The second an ability was used within reach of the spot, or Infinity. */
+function usedAtSpot(a: Answer, spot: Point[], spotLevel: number): number {
+  if (!a.stamp || a.endLevel !== spotLevel || !inSpot(pointAlong(a.path, a.stamp.at), spot, C.abilityReach)) return Infinity
+  return a.leaveAt + (a.stamp.at * pathLength(a.path)) / C.runSpeed
+}
+
+const inTime = (arrivals: Arrival[], deadline: number) => arrivals.filter((a) => a.at !== null && a.at <= deadline + 1e-9)
+const ownerOf = (n: number): Reading['owner'] => (n === 0 ? 'nobody' : n === 1 ? 'one' : 'many')
+
+/** xoshiro128**, seeded by splitmix32. Rust uses the same one, so both shake arrows the same way. */
+export function random(seed: number): () => number {
+  let s = seed | 0
+  const next = () => {
+    s = (s + 0x9e3779b9) | 0
+    let z = s
+    z = Math.imul(z ^ (z >>> 16), 0x21f0aaad)
+    z = Math.imul(z ^ (z >>> 15), 0x735a2d97)
+    return (z ^ (z >>> 15)) >>> 0
+  }
+  let [a, b, c, d] = [next(), next(), next(), next()] as [number, number, number, number]
+  const turn = (x: number, k: number) => (x << k) | (x >>> (32 - k))
+  return () => {
+    const out = Math.imul(turn(Math.imul(b, 5), 7), 9) >>> 0
+    const t = b << 9
+    c ^= a
+    d ^= b
+    b ^= c
+    a ^= d
+    c ^= t
+    d = turn(d, 11)
+    return out / 4294967296
+  }
+}
+
+/** Move the far end by up to half a finger. The start stays on the player's dot. */
+function shaken(a: Answer, next: () => number): Answer {
+  const angle = next() * 2 * Math.PI
+  const far = (Math.sqrt(next()) * C.fingerWidth) / 2
+  const last = Math.max(1, a.path.length - 1)
+  return { ...a, path: a.path.map((p, i) => ({ x: p.x + (Math.cos(angle) * far * i) / last, y: p.y + (Math.sin(angle) * far * i) / last })) }
+}
+
+function isSure(answers: Answer[], spot: Point[], deadline: number, spotLevel: number): boolean {
+  const owner = (list: Answer[], grow = 0) =>
+    ownerOf(inTime(list.map((a) => arrivalOf(a, spot, deadline, spotLevel, grow)), deadline).length)
+  const plain = owner(answers)
+  if (owner(answers, C.spotSlack) !== plain || owner(answers, -C.spotSlack) !== plain) return false
+  const next = random(C.seed)
+  let changed = 0
+  for (let i = 0; i < C.shakes; i++) if (owner(answers.map((a) => shaken(a, next))) !== plain) changed++
+  return changed / C.shakes <= C.unsureAbove
+}
+
+/** Same plan: end in the same place, at about the same time, with the same choice about the ability at the spot. */
+function groupPlans(answers: Answer[], spot: Point[], spotLevel: number): Seat[][] {
+  const plans = answers.map((a) => ({
+    seat: a.seat, level: a.endLevel, end: a.path[a.path.length - 1],
+    done: a.leaveAt + pathLength(a.path) / C.runSpeed, used: usedAtSpot(a, spot, spotLevel) < Infinity,
+  }))
+  const groups: (typeof plans)[] = []
+  for (const p of plans) {
+    const home = groups.find((g) => g.every((o) => o.end && p.end && o.level === p.level && o.used === p.used
+      && gap(o.end, p.end) <= C.samePlan.metres && Math.abs(o.done - p.done) <= C.samePlan.seconds))
+    if (home) home.push(p)
+    else groups.push([p])
+  }
+  return groups.map((g) => g.map((p) => p.seat)).sort((a, b) => b.length - a.length || a[0]! - b[0]!)
+}
+
+export function readArrows(given: Answer[], spot: Point[], goals: Goal[], deadline: number, options: ReadOptions = {}): Reading {
+  const spotLevel = options.spotLevel ?? 0
+  const answers = [...given].sort((a, b) => a.seat - b.seat)
+  const arrivals = answers.map((a) => arrivalOf(a, spot, deadline, spotLevel))
+  const seats = inTime(arrivals, deadline).map((a) => a.seat)
+  const usedAbility = answers.filter((a) => usedAtSpot(a, spot, spotLevel) < Infinity).map((a) => a.seat)
+  const cleared = arrivals.filter((a) => a.cleared).length
+  const walkedIn = arrivals.some((a) => a.at !== null)
+  const moved = answers.some((a) => pathLength(a.path) >= C.minPath)
+
+  // Open time starts when the entry comes and ends when somebody stands there or has already cleared it.
+  const stays = answers.filter((a) => a.path.length > 0 && a.endLevel === spotLevel && inSpot(a.path[a.path.length - 1]!, spot))
+  const stood = arrivals.filter((a) => a.at !== null && stays.some((s) => s.seat === a.seat)).map((a) => a.at!)
+  const passing = arrivals.filter((a) => a.at !== null && a.at > deadline).map((a) => a.at!)
+  const covered = cleared > 0 ? deadline : Math.min(...stood, ...passing, deadline + C.openWindow)
+
+  const met = (g: Goal) => {
+    if (g.how === 'ignore') return moved && usedAbility.length === 0
+    if (g.how === 'go-around') return moved && !walkedIn && usedAbility.length === 0
+    return g.who === 'one' ? cleared === 1 : cleared > 0
+  }
+  return {
+    owner: ownerOf(seats.length), seats, usedAbility, arrivals,
+    groups: groupPlans(answers, spot, spotLevel),
+    uncoveredFor: Math.max(0, covered - deadline),
+    goalsMet: goals.map(met),
+    sure: isSure(answers, spot, deadline, spotLevel),
+  }
+}
+
+function isScribble(path: Point[], length: number): boolean {
+  const xs = path.map((p) => p.x)
+  const ys = path.map((p) => p.y)
+  const size = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
+  let turned = 0
+  for (let i = 2; i < path.length; i++) {
+    const [a, b, c] = [path[i - 2]!, path[i - 1]!, path[i]!]
+    const u = { x: b.x - a.x, y: b.y - a.y }
+    const v = { x: c.x - b.x, y: c.y - b.y }
+    turned += Math.abs(Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y))
+  }
+  return turned > C.scribble.turns * 2 * Math.PI && length > C.scribble.ratio * size
+}
+
+export function isUsable(d: Draft, limits: Limits): Usable {
+  if (d.path.length < 2 || !Number.isFinite(d.leaveAt) || d.path.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return 'empty'
+  const length = pathLength(d.path)
+  if (length < C.minPath) return 'too-short'
+  if (isScribble(d.path, length)) return 'scribble'
+  return length > reachRadius(d.leaveAt, limits) ? 'too-far' : 'ok'
+}
+
+/** How far a player could get if they left at this second. */
+export const reachRadius = (leaveAt: number, limits: Limits) => limits.topSpeed * Math.max(0, limits.roundEndsAt - leaveAt)
