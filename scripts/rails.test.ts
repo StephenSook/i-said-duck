@@ -1,0 +1,87 @@
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { EXPECTED, faultsIn } from './check_jobs.ts'
+import { scanText } from './leak_scan.ts'
+
+// Plants are put together here, so this file never holds one whole.
+const ID = ['27', '000', '01'].join('')
+const TIME = ['2030-01-10', '18:22'].join('T')
+const LIBRARY = String(2 ** 22)
+const FIELD = ['series', 'Id'].join('')
+const node = (script: string, args: string[], env = {}) =>
+  spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', env: { ...process.env, ...env } })
+
+let dir: string
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'duck-')) })
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+describe('leak_scan_catches_plant', () => {
+  const clean = readFileSync('contracts/fixtures/server/view-revealed.json', 'utf8')
+  it('an example file is clean until something is planted in it', () => {
+    expect(scanText('a.json', clean)).toEqual([])
+    for (const [plant, rule] of [
+      [`"match": "${ID}"`, 'seven-digit id'], [`"sealedAt": "${TIME}"`, 'exact time'], [`"${FIELD}": "M1"`, 'raw field name'], ['"madeUp": false', 'answers not marked made up'],
+    ] as const) expect(scanText('a.json', `${clean}\n${plant}`).map((f) => f.rule), plant).toEqual([rule])
+  })
+  it('a built file may hold a library number, but not an id beside it', () => {
+    const allowed = new Set([LIBRARY])
+    expect(scanText('a.js', `e|${LIBRARY}`, [], allowed)).toEqual([])
+    expect(scanText('a.js', `e|${LIBRARY},m="${ID}"`, [], allowed)).toHaveLength(1)
+  })
+  it('the command turns red on a plant, green without it, and never prints the id', () => {
+    mkdirSync(join(dir, 'site'))
+    const file = join(dir, 'site', 'round.json')
+    writeFileSync(file, clean)
+    expect(node('scripts/leak_scan.ts', [join(dir, 'site')]).status).toBe(0)
+    writeFileSync(file, clean.replace('"M1"', `"${ID}"`))
+    const red = node('scripts/leak_scan.ts', [join(dir, 'site')])
+    expect(red.status).toBe(1)
+    expect(red.stdout).toContain('seven-digit id')
+    expect(red.stdout).not.toContain(ID)
+  })
+  it('a name from the private list is caught, and is not printed', () => {
+    writeFileSync(join(dir, 'names.txt'), 'Zork Example\nQuillfeather\n')
+    mkdirSync(join(dir, 'site'))
+    writeFileSync(join(dir, 'site', 'a.md'), 'then QUILLFEATHER went left')
+    const red = node('scripts/leak_scan.ts', [join(dir, 'site'), '--names', join(dir, 'names.txt')])
+    expect(red.status).toBe(1)
+    expect(red.stdout).toContain('a.md:1 real name')
+    expect(red.stdout.toLowerCase()).not.toContain('quillfeather')
+    writeFileSync(join(dir, 'site', 'a.md'), 'then somebody went left')
+    expect(node('scripts/leak_scan.ts', [join(dir, 'site'), '--names', join(dir, 'names.txt')]).status).toBe(0)
+  })
+  it('reading nothing is a failure, not a pass', () => {
+    expect(node('scripts/leak_scan.ts', [dir]).status).toBe(1)
+    expect(node('scripts/leak_scan.ts', [join(dir, 'gone')]).status).toBe(1)
+    expect(node('scripts/leak_scan.ts', [dir, '--names', join(dir, 'gone.txt')]).status).toBe(1)
+  })
+})
+
+describe('the job count', () => {
+  const all = Object.fromEntries(EXPECTED.map((job) => [job, 'success']))
+  it('passes only when every job ran and passed', () => {
+    expect(faultsIn(all)).toEqual([])
+    expect(faultsIn({ ...all, history: 'skipped' })).toEqual(['history ended as skipped'])
+    const { check: _, ...fewer } = all
+    expect(faultsIn(fewer)).toEqual(['check did not run'])
+    expect(faultsIn({})).toHaveLength(EXPECTED.length)
+  })
+  it('ci.yml waits for the same jobs', () => {
+    const yml = readFileSync('.github/workflows/ci.yml', 'utf8')
+    expect(yml).toContain(`needs: [${EXPECTED.join(', ')}]`)
+    for (const job of EXPECTED) expect(yml).toMatch(new RegExp(`^ {2}${job}:$`, 'm'))
+  })
+  it('the command fails on an empty list', () => expect(node('scripts/check_jobs.ts', [], { NEEDS: '' }).status).toBe(1))
+})
+
+it('the word check reads product pages on every computer', () => {
+  mkdirSync(join(dir, 'web', 'src'), { recursive: true })
+  const run = () => spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), join(process.cwd(), 'scripts/check_words.ts')], { encoding: 'utf8', cwd: dir })
+  for (let i = 0; i < 10; i++) writeFileSync(join(dir, 'web', 'src', `${i}.ts`), 'export {}\n')
+  expect(run().status).toBe(0)
+  writeFileSync(join(dir, 'web', 'src', 'plant.ts'), `const a = 'it was ${'was' + 'ted'}'\n`)
+  expect(run().stdout).toContain('web/src/plant.ts:1 claims too much')
+})
