@@ -4,8 +4,13 @@
 loader. `write_season` saves a season with five planted habits under content/made-up/season/.
 """
 
+import json
+import math
+import random
+import sys
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import polars as pl
 
@@ -143,3 +148,135 @@ def always(x: float, y: float, second: float = -5.0) -> Callable[[int], Use]:
 def first(count: int, x: float, y: float, second: float = -5.0) -> Callable[[int], Use]:
     """The device goes to this spot in the first `count` defence rounds of the match."""
     return lambda n: (x, y, second) if n < count else None
+
+
+# The saved season. Six invented teams meet once on each of two invented maps, so every team has five
+# matches on a map: four early ones and one later one, with 12 defence rounds in each. The last of those
+# rounds ends early, at second 48.
+FOLDER = Path(__file__).resolve().parents[1] / "content" / "made-up" / "season"
+TEAMS = ["Teapots", "Lanterns", "Kettles", "Mugs", "Anchors", "Acorns"]
+MAPS = ["courtyard", "rooftops"]
+DEFENCE = 12
+
+# team, map, ability, where, second, hits in each of the five matches, state
+PLANTED = [
+    ("Teapots", "courtyard", "turret", (30, 25), -8, (8, 7, 8, 7, 8), "alive"),
+    ("Lanterns", "courtyard", "trapwire", (88, 30), -12, (7, 8, 7, 7, 0), "dead"),
+    ("Kettles", "rooftops", "alarmbot", (45, 70), -5, (7, 7, 6, 8, 3), "unclear"),
+    ("Mugs", "rooftops", "spycam", (100, 20), 55, (6, 7, 6, 6, 6), "alive"),
+    ("Anchors", "courtyard", "nanoswarm", (62, 66), -3, (6, 6, 7, 7, 1), "dead"),
+]
+# Cases that look like habits and are not. The first team keeps to its spot, but so does everyone else.
+# The second stays under 40%. The third only starts in its last match.
+CROWDED = ("rooftops", "turret", (20, 40))
+TRAPS = [
+    ("Acorns", "rooftops", "turret", (20, 40), -6, (7, 7, 7, 7, 7), "everyone does it"),
+    ("Acorns", "courtyard", "spycam", (105, 75), -6, (4, 5, 4, 5, 4), "too rare"),
+    ("Mugs", "courtyard", "alarmbot", (15, 78), -6, (0, 0, 0, 0, 11), "only in the last match"),
+]
+DEVICES = ("turret", "alarmbot", "nanoswarm", "trapwire", "spycam", "cyber-cage")
+
+
+def _schedule() -> list[tuple[int, str, str]]:
+    """Five days on which each team plays once, so each pair meets once."""
+    ring, out = list(TEAMS), []
+    for day in range(len(TEAMS) - 1):
+        out += [(day, ring[i], ring[-1 - i]) for i in range(len(TEAMS) // 2)]
+        ring = [ring[0], ring[-1], *ring[1:-1]]
+    return out
+
+
+def plan_season(seed: int = 5) -> dict:
+    """Every match with each use as [round, team, ability, x, y, second], in map units."""
+    rng = random.Random(seed)
+    kept = {(p[0], p[1], p[2]): p for p in [*PLANTED, *TRAPS]}
+    busy = {m: [p[3] for p in kept.values() if p[1] == m] for m in MAPS}
+
+    def anywhere(map_name: str) -> tuple[float, float]:
+        while True:
+            x, y = rng.uniform(4, 116), rng.uniform(4, 86)
+            if all(math.dist((x, y), spot) > 8 for spot in busy[map_name]):
+                return x, y
+
+    matches = []
+    for m, map_name in enumerate(MAPS):
+        for i, (day, home, away) in enumerate(_schedule()):
+            uses = []
+            for number in range(1, 2 * DEFENCE + 1):
+                defender, attacker = (home, away) if number <= DEFENCE else (away, home)
+                n = (number - 1) % DEFENCE
+                for ability in DEVICES:
+                    p = kept.get((defender, map_name, ability))
+                    spot, second = None, rng.randint(-20, 30)
+                    if p and n < p[5][day]:
+                        spot, second = p[3], p[4]
+                    elif not p and (map_name, ability) == CROWDED[:2] and rng.random() < 0.5:
+                        spot = CROWDED[2]
+                    elif not p and rng.random() < 0.05:
+                        spot = next((q[3] for q in PLANTED if q[1:3] == (map_name, ability)), None)
+                        second = -4
+                    if spot:
+                        x, y = (c + rng.uniform(-0.5, 0.5) for c in spot)
+                    else:
+                        x, y = anywhere(map_name)
+                    uses.append([number, defender, ability, round(x, 1), round(y, 1), second])
+                    x, y = anywhere(map_name)
+                    uses.append([number, attacker, ability, round(x, 1), round(y, 1), rng.randint(5, 40)])
+            matches.append({"id": f"made-up-{len(matches) + 1:02}", "day": 10 * m + day + i % 3 / 10,
+                            "map": map_name, "home": home, "away": away, "uses": uses})  # fmt: skip
+    return {"madeUp": True, "note": "No real team, player, map or match is in this file.",
+            "size": {"w": 120, "h": 90}, "defenceRounds": DEFENCE, "agents": AGENTS,
+            "useIs": ["round", "team", "ability", "x", "y", "second"],
+            "liveSeconds": {"usual": 90, "lastDefenceRound": 48}, "matches": matches}  # fmt: skip
+
+
+def from_plan(plan: dict) -> Season:
+    s = Season()
+    short = plan["defenceRounds"] - 1
+    long, brief = plan["liveSeconds"]["usual"], plan["liveSeconds"]["lastDefenceRound"]
+    for m in plan["matches"]:
+        s.match(m["home"], m["away"], m["day"], m["map"], defence_rounds=plan["defenceRounds"],
+                live_seconds=lambda n: float(brief if n == short else long), series=m["id"])  # fmt: skip
+        rounds = {r["round_number"]: r for r in s.rows["rounds"][-2 * plan["defenceRounds"] :]}
+        for number, team, ability, x, y, second in m["uses"]:
+            r = rounds[number]
+            side = "defender" if r["defender_id"] == team else "attacker"
+            key = {k: r[k] for k in load.ROUND}
+            s.cast(key, r["live_at"], team, side, ability, plan["agents"], False, x, y, second)
+    return s
+
+
+def read_season(folder: Path = FOLDER) -> Season:
+    return from_plan(json.loads((folder / "season.json").read_text()))
+
+
+def season_files() -> dict[str, str]:
+    plan = plan_season()
+    matches = ",\n".join(json.dumps(m, separators=(",", ":")) for m in plan["matches"])
+    top = json.dumps(plan | {"matches": []}, indent=1)
+    late = 40
+    answers = {"madeUp": True, "note": "What was planted in season.json. Hits, then rounds counted.",
+               "habits": [], "traps": []}  # fmt: skip
+    for team, map_name, ability, spot, second, hits, state in PLANTED:
+        each = DEFENCE - (second > late)  # a late setup does not count the round that ended early
+        answers["habits"].append({
+            "team": team, "map": map_name, "ability": ability, "side": "defence", "spot": list(spot),
+            "early": [sum(hits[:4]), 4 * each], "later": [hits[4], each], "state": state,
+        })  # fmt: skip
+    for team, map_name, ability, *_, why in TRAPS:
+        answers["traps"].append({"team": team, "map": map_name, "ability": ability, "why": why})
+    return {
+        "season.json": top.replace('"matches": []', f'"matches": [\n{matches}\n]') + "\n",
+        "planted.json": json.dumps(answers, indent=1) + "\n",
+    }
+
+
+def write_season(folder: Path = FOLDER) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, text in season_files().items():
+        (folder / name).write_text(text)
+
+
+if __name__ == "__main__":
+    write_season()
+    sys.exit(0)
