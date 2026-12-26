@@ -1,0 +1,26 @@
+{
+  "status": "provisional: speeds are placeholders until data-build/speed.py measures them",
+  "unitsPerMetre": 1,
+  "origin": "top left, y goes down",
+  "runSpeed": 5.4,
+  "topSpeed": 6.75,
+  "fingerWidth": 1.5,
+  "shakes": 1000,
+  "unsureAbove": 0.05,
+  "seed": 20261226,
+  "random": "xoshiro128** seeded by splitmix32",
+  "edgeRule": "a point on the edge is inside",
+  "tolerance": 0.001,
+  "spotSlack": 1,
+  "abilityReach": 3,
+  "openWindow": 10,
+  "samePlan": {
+    "metres": 5,
+    "seconds": 3
+  },
+  "minPath": 1,
+  "scribble": {
+    "turns": 3,
+    "ratio": 4
+  }
+}
