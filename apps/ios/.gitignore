@@ -1,0 +1,6 @@
+*.xcodeproj/
+Generated/
+Local.xcconfig
+.build/
+.swiftpm/
+Package.resolved

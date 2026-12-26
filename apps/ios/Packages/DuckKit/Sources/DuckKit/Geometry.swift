@@ -1,0 +1,50 @@
+import Foundation
+
+func metres(_ a: Point, _ b: Point) -> Double { hypot(b.x - a.x, b.y - a.y) }
+
+extension [Point] {
+    public var metres: Double { zip(self, dropFirst()).reduce(0) { $0 + DuckKit.metres($1.0, $1.1) } }
+
+    /// The part of the path walked so far. `share` is 0 to 1.
+    public func first(share: Double) -> [Point] {
+        guard count > 1, share < 1 else { return self }
+        var left = Swift.max(0, share) * metres
+        var walked = [self[0]]
+        for (a, b) in zip(self, dropFirst()) {
+            let step = DuckKit.metres(a, b)
+            if left <= step, step > 0 {
+                walked.append(Point(x: a.x + (b.x - a.x) * left / step, y: a.y + (b.y - a.y) * left / step))
+                break
+            }
+            walked.append(b)
+            left -= step
+        }
+        return walked
+    }
+
+    public func point(at share: Double) -> Point? { first(share: share).last }
+}
+
+extension World {
+    public func contains(_ p: Point) -> Bool { p.x >= 0 && p.y >= 0 && p.x <= size.w && p.y <= size.h }
+
+    /// True when a straight walk goes into a wall or through one.
+    public func blocks(from a: Point, to b: Point) -> Bool {
+        walls.contains { wall in
+            isInside(b, wall) || zip(wall, wall.dropFirst() + wall.prefix(1)).contains { crosses(a, b, $0, $1) }
+        }
+    }
+}
+
+private func isInside(_ p: Point, _ wall: [Point]) -> Bool {
+    var inside = false
+    for (a, b) in zip(wall, wall.dropFirst() + wall.prefix(1)) where (a.y > p.y) != (b.y > p.y) {
+        if p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { inside.toggle() }
+    }
+    return inside
+}
+
+private func crosses(_ a: Point, _ b: Point, _ c: Point, _ d: Point) -> Bool {
+    func side(_ p: Point, _ q: Point, _ r: Point) -> Double { (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) }
+    return (side(a, b, c) > 0) != (side(a, b, d) > 0) && (side(c, d, a) > 0) != (side(c, d, b) > 0)
+}

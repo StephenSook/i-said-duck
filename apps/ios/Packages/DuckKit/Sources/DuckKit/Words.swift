@@ -1,0 +1,84 @@
+import Foundation
+
+// Every sentence that comes from numbers. A count never goes out without its dates.
+
+/// The website keeps these in web/src/routes/Solo.tsx. A test fails if the two stop matching.
+public enum Sentences {
+    public static let first = "Somebody clear the alarm box before we go in."
+    public static let rewords = [
+        (say: "Say who", text: "Seat 2 clears the alarm box with a drone. Everyone else waits for it."),
+        (say: "Say when", text: "Clear the alarm box in the first five seconds, then we all go in."),
+    ]
+    public static let abilities = ["Drone", "Flash", "Smoke"]
+}
+
+func words(_ sentence: String) -> [String] {
+    sentence.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "'") }.map(String.init)
+}
+
+/// The words in the new sentence that were not in the old one, as she typed them.
+public func newWords(in new: String, since old: String) -> [String] {
+    let had = Set(words(old))
+    return new.split(whereSeparator: \.isWhitespace).filter { word in words(String(word)).contains { !had.contains($0) } }
+        .map { $0.trimmingCharacters(in: .punctuationCharacters) }
+}
+
+/// The Riot notice, read from NOTICE.md so it is always word for word.
+public func riotNotice(in notice: String) -> String? {
+    notice.split(separator: "\n").first { $0.contains("isn't endorsed by Riot Games") }.map { String($0.trimmingPrefix("- ")) }
+}
+
+extension Double {
+    public var whole: String { formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "en_US"))) }
+}
+
+private func seconds(_ n: Double) -> String { n.whole == "1" ? "1 second" : "\(n.whole) seconds" }
+
+private func day(_ iso: String) -> String {
+    let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    let parts = iso.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3, months.indices.contains(parts[1] - 1) else { return iso }
+    return "\(months[parts[1] - 1]) \(parts[2]), \(parts[0])"
+}
+
+extension Count {
+    public var share: String { "\(hits) of \(rounds) \(rounds == 1 ? "round" : "rounds")" }
+    public var dates: String { "\(day(from)) to \(day(to))" }
+}
+
+extension Habit {
+    /// Are the old notes still true? The state comes with the made-up season, not from these arrows.
+    public var stillTrue: String {
+        let thing = ability.lowercased()
+        let count = "\(later.share), \(later.dates)."
+        return switch state {
+        case .alive: "\(team) still set the \(thing) from this spot. \(count)"
+        case .dead: "\(team) mostly stopped setting the \(thing) from this spot. \(count)"
+        case .unclear: "Too few rounds to say if \(team) still do this. \(count)"
+        }
+    }
+}
+
+extension Shown.Arrow {
+    public var spoken: String {
+        let tool = stamp.map { ", with a \($0.ability.lowercased())" } ?? ""
+        return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends near \(endsNear) at \(seconds(thereAt))\(tool)."
+    }
+}
+
+extension Shown {
+    public var missingLine: String? {
+        missing.isEmpty ? nil : "No answer from \(missing.map { "seat \($0.rawValue)" }.joined(separator: ", "))."
+    }
+
+    /// The whole picture as one piece of speech.
+    public var spoken: String {
+        ([arrows.count == 1 ? "1 arrow." : "\(arrows.count) arrows."] + arrows.map(\.spoken) + [missingLine].compactMap(\.self)).joined(separator: " ")
+    }
+}
+
+extension Card {
+    public var shareText: String {
+        "\(line.text) \(habit.team): \(habit.early.share), \(habit.early.dates). Then \(habit.later.share), \(habit.later.dates). This is a practice round. The team and the counts are made up."
+    }
+}
