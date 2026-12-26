@@ -46,6 +46,11 @@ describe('leak_scan_catches_plant', () => {
     expect(red.stdout).toContain('seven-digit id')
     expect(red.stdout).not.toContain(ID)
   })
+  it('a live room round in the built site is caught', () => {
+    mkdirSync(join(dir, 'site'))
+    writeFileSync(join(dir, 'site', 'a.js'), 'const id="pond-room-1"')
+    expect(node('scripts/leak_scan.ts', [join(dir, 'site')]).stdout).toContain('a live room round in a public file')
+  })
   it('a name from the private list is caught, and is not printed', () => {
     writeFileSync(join(dir, 'names.txt'), 'Zork Example\nQuillfeather\n')
     mkdirSync(join(dir, 'site'))
