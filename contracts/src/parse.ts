@@ -1,6 +1,7 @@
 // Turns unknown input into a message, or throws a ParseError that names the field.
 // Unknown fields are refused, so a player can never slip in a seat, a role or anything else.
 // Each table below is typed against types.ts. If the two drift apart, this file stops compiling.
+import constants from '../constants.json' with { type: 'json' }
 import type {
   Answer, Card, Cell, ClientMsg, Count, Draft, Goal, Habit, HabitEarly, Notes, Point, PublicScene, Reading,
   Reason, Role, Round, RoundBox, Seat, ServerMsg, Shown, Stamp, View,
@@ -18,7 +19,9 @@ export class ParseError extends Error {
 }
 
 /** The most a client may send. The room also refuses a message over `bytes` before reading it. */
-export const MAX = { bytes: 65_536, points: 600, metres: 10_000, seconds: 600, wording: 280, short: 140, id: 128, goals: 8 } as const
+export const MAX = {
+  bytes: 65_536, points: constants.maxPoints, metres: constants.maxCoordinate, seconds: 600, wording: 200, short: 140, id: 128, goals: 8,
+} as const
 
 type Check<T> = (raw: unknown, at: string) => T
 type Table<T> = { [K in keyof T]-?: Check<T[K]> }
