@@ -46,7 +46,7 @@ export type RecordedRun = { id: string; sceneId: string; wording: string; kind: 
   madeUp: boolean; sawRoundBefore: boolean; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[] }
 export type SavedSession = { id: string; rounds: Shown[]; card: Card; line: string; savedAt: string }
 export type View =
-  | { phase: 'lobby'; seats: { seat: Seat; joined: boolean; code: string | null }[] }            // only the coach gets the codes
+  | { phase: 'lobby'; seats: { seat: Seat; joined: boolean; code: string | null }[]; habits: HabitEarly[] | null }   // only the coach gets the codes, and the habits she can pick from
   | { phase: 'waiting-for-coach' }
   | { phase: 'writing'; roundId: string; scene: PublicScene; notes: Notes; habit: HabitEarly }   // coach only
   | { phase: 'drawing'; round: Round; mine: Answer | null; myReason: Reason | null }

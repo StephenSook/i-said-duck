@@ -1,6 +1,6 @@
 {
  "madeUp": true,
- "about": "Only the coach gets seat codes.",
+ "about": "Only the coach gets seat codes and the habits to pick from.",
  "msg": {
   "type": "view",
   "view": {
@@ -30,6 +30,116 @@
      "seat": 5,
      "joined": false,
      "code": "made-up-code-5"
+    }
+   ],
+   "habits": [
+    {
+     "id": "made-up-habit-1",
+     "team": "Paper Foxes",
+     "map": "Teapot",
+     "side": "defence",
+     "agent": "Sentinel",
+     "ability": "tripwire",
+     "patch": "0.0",
+     "early": {
+      "hits": 6,
+      "rounds": 10,
+      "series": 2,
+      "from": "2000-01-01",
+      "to": "2000-01-02"
+     },
+     "spot": [
+      {
+       "x": 20,
+       "y": 0
+      },
+      {
+       "x": 26,
+       "y": 0
+      },
+      {
+       "x": 26,
+       "y": 6
+      },
+      {
+       "x": 20,
+       "y": 6
+      }
+     ],
+     "spotLevel": 0,
+     "cells": [
+      {
+       "x": 23,
+       "y": 3,
+       "level": 0,
+       "count": 6
+      }
+     ],
+     "others": {
+      "hits": 2,
+      "rounds": 20,
+      "series": 4,
+      "from": "2000-01-01",
+      "to": "2000-01-03"
+     },
+     "range": [
+      0.35,
+      0.8
+     ],
+     "boxes": [
+      {
+       "hit": true,
+       "part": "early",
+       "match": "M1",
+       "date": null,
+       "roundNumber": 3,
+       "stood": {
+        "x": 24,
+        "y": 9
+       },
+       "event": "Made-up Cup",
+       "patch": "0.0",
+       "opponent": null,
+       "agent": "Sentinel",
+       "weapon": null,
+       "comp": [
+        "Sentinel",
+        "Scout"
+       ],
+       "window": "buy"
+      },
+      {
+       "hit": false,
+       "part": "early",
+       "match": "M1",
+       "date": null,
+       "roundNumber": 4,
+       "stood": null,
+       "event": "Made-up Cup",
+       "patch": "0.0",
+       "opponent": null,
+       "agent": "Sentinel",
+       "weapon": null,
+       "comp": [
+        "Sentinel",
+        "Scout"
+       ],
+       "window": null
+      }
+     ],
+     "timing": {
+      "buy": 5,
+      "s0to20": 1,
+      "s20to40": 0,
+      "after": 0
+     },
+     "thin": false,
+     "quality": "5hz",
+     "roster": "unknown",
+     "byEye": {
+      "confirmed": 0,
+      "watched": 0
+     }
     }
    ]
   }

@@ -183,6 +183,7 @@ type Phase<K extends View['phase']> = Extract<View, { phase: K }>
 const view = tagged<View, 'phase'>('phase', {
   lobby: obj<Phase<'lobby'>>({
     phase: oneOf('lobby'), seats: list(obj<Phase<'lobby'>['seats'][number]>({ seat, joined: flag, code: orNull(any) }), 5, 5),
+    habits: orNull(list(habitEarly)),
   }),
   'waiting-for-coach': obj<Phase<'waiting-for-coach'>>({ phase: oneOf('waiting-for-coach') }),
   writing: obj<Phase<'writing'>>({ phase: oneOf('writing'), roundId: any, scene, notes, habit: habitEarly }),
