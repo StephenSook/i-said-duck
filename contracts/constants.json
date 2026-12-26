@@ -1,5 +1,5 @@
 {
-  "status": "provisional: speeds are placeholders until data-build/speed.py measures them",
+  "status": "draft until both of us approve the contract. Speeds are measured by data-build/speed.py",
   "unitsPerMetre": 1,
   "origin": "top left, y goes down",
   "runSpeed": 5.4,

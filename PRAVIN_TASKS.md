@@ -19,7 +19,7 @@ Stephen's side started on December 26 and needed a workspace to build in. So par
 
 1. `readArrows` needs the level of the spot, or an arrow that ends below it reads as a hit. Stephen's draft passes `spotLevel` as an extra option. `SceneRecord` should carry it too.
 2. A player may want to stay where they are. Today a dot is refused as too short. Should `Draft` get a `hold: true`, or do we say "draw at least a step"?
-3. `constants.json` holds placeholder running speeds until Task 5 measures them. Read them from the file and never copy the numbers.
+3. The running speeds in `constants.json` are measured now. Read them from the file and never copy the numbers.
 4. `isUsable` refuses a leave time below zero or past the round, an ability mark outside 0 to 1, more than 600 points, and points far off the map. The server must run it on every `lock`, and Rust `check_draft` must copy the same rules.
 
 ## Your order

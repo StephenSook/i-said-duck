@@ -1,0 +1,136 @@
+# How we count
+
+This page says how the numbers are made. It holds no real counts, teams or players. Every example below is made up.
+
+## What a habit is
+
+A habit is one device that one team keeps putting in one spot on one map. We count devices that stay where they are put, such as a turret, an alarmbot or a trapwire.
+
+1. Take one team, one map, one side and one device. We always count the whole team, never one player.
+2. Take every round on that side where the team had the agent with that device. A round counts even if the device was never used.
+3. Put the team's matches on that map in order. The newest third, rounded down and at least one, is "later". The rest is "early".
+4. In the early rounds, find the busiest spot. For each use, count the early rounds with a use within 3 metres of it. The highest count wins. A tie goes to the use that came first.
+5. A round is a hit if the team used the device within 3 metres of that spot. Two uses in one round are one hit.
+6. Count the later rounds with the same spot. The spot never moves.
+7. Count the other teams the same way, with the same spot, in matches that began before our later matches.
+
+It is a habit when all of these are true:
+
+- at least 30 early rounds, over at least 2 matches
+- at least 10 later rounds
+- hits in at least 40% of early rounds
+- an early rate at least twice the other teams' rate
+
+A match starts when its series starts. A series can hold more than one map.
+
+**Made-up example.** The Teapots set a turret by the pond in 30 of 60 early rounds. Other teams did it in 20 of 400. That is 50% against 5%, so it is a habit.
+
+## Does it still hold?
+
+- **Alive:** the later rate is at least 40% and still at least twice the others.
+- **Dead:** the later rate is 10% or less.
+- **Unclear:** everything else.
+
+If the Teapots did it in 0 of 20 later rounds, the habit is dead. The page strikes out the old number and shows the new one.
+
+## Setups that come late in a round
+
+Some devices are set after second 40. A round that ended before then never had the chance. If the middle first-hit second of a habit is after 40, we count only rounds that were still being played at that second. This is true for early, later and other teams. Whether there are enough rounds to test is decided before this step. The habit must then pass the limits again.
+
+## What we leave out
+
+The build counts each of these and prints the number. The numbers stay private.
+
+- matches the data marks as not valid
+- rounds where the order of sides is broken
+- uses that happened between rounds
+- uses with no good position close in time
+- events that the feed took back later
+- positions of dead players. The instant of death counts as dead. A revived player comes back.
+
+We keep uses that the feed marks as outside the grid, because they still have a good position.
+
+Teams are joined by their id, never by name.
+
+## How sure we are
+
+- **Range.** Beside each early rate is a 90% range. It leans on what the other teams do at that spot, so a small sample moves towards them. This is simple shrinkage with a beta-binomial. It treats rounds as separate, but rounds in one match are alike. So the true range is likely wider.
+- **Thin.** A habit is thin when it stops being a habit without the match that gave it most hits.
+- **Counted again.** We count each habit again with a spot of 2 and of 4 metres, and with the cut moved one match earlier. If the answer changes, the page must say so.
+- **Luck.** We test many cases, so some look special by luck. We ask how likely each count is if the team were like the others. Then we correct for every case we tested, with the Benjamini-Hochberg method at 5%. We do this three times: by round, by team in each match, and by match. The last two are stricter. Fewer habits pass them, and those are the honest ones to quote.
+- **Same team?** We compare the five players who played most in the early rounds with those in the later rounds. A new name or a changed five is marked.
+- **Two counts.** The same rule is written twice, once in Python and once in SQL, with no shared code. If one case differs, the build stops.
+- **No comparison, no number.** If no other team played that agent on that map before the cut, the build stops.
+
+## What the attackers did
+
+For each habit we look at rounds where any team had the same device in the same spot. An answer is an ability used by an attacker who
+
+- used it after the round went live and before the plant
+- stood within 25 metres and aimed within 30 degrees of the spot, or stood within 6 metres of it
+
+We need 3 rounds in 2 matches. The rounds we divide by are those where the attacking team had that agent.
+
+The data says where a player stood and aimed. It does not say where a throw came down. So the page says "used from here", never "landed here". It says "used by so many teams", never "this wins". Smokes that are placed on the map screen are left out, because the aim says nothing.
+
+## Operator and Odin
+
+We show where the holder stood in the first 40 seconds, in squares of 1 metre. "Kept" means the same player had the weapon last round and lived. Everything else is "bought", even if a teammate handed it over, because the data does not tell these apart. "Moved" means more than 5 metres between second 0 and 20, or between 20 and 40. No player is named.
+
+## Frozen rounds
+
+A round is frozen at second 10. It is refused unless
+
+- both teams had full money
+- nobody had died yet
+- all ten players were seen in the last 2 seconds
+
+Only the five attackers are shown. An enemy is shown only if a person marked that enemy as known in that round. Positions are rounded to 1 metre. The id of a round is scrambled with a private key, so it does not lead back to the match.
+
+A similar round comes from another match. We match the five attackers of one round with the five of the other, and take the average distance. The code only suggests pairs. A person approves each one.
+
+If nobody went to the spot in that round, the entry time is the usual time over all teams, and the suggestion says so.
+
+## Running speed
+
+The feed gives each player's speed about five times a second around each ability use. A running player moves at a few fixed speeds, so the samples pile up in sharp peaks. The lowest peak is the normal speed, with a rifle out. The highest is the top speed, with a knife out. We leave out slower feeds, jumps, falls, stairs, the 5 seconds after a dash or teleport, and the one agent who can sprint.
+
+## Maps
+
+One map unit is 1 metre. The point 0,0 is the top left, and y goes down. Every map uses the same turn, and only its box is different. We worked the turn out from the axes of the game. Nobody has checked it by eye against the game yet.
+
+The floor shows only squares of 1 metre where three or more different players walked. Walls, doors and place names are not in the data. They are drawn by hand.
+
+On maps with floors above each other, the height of an ability use tells the floor. A player has no height in the data. So we take the floor from uses close by, and mark it when we are not sure. Nobody has checked these floors by eye yet.
+
+## What we cannot say
+
+- We see where a device was used, not whether it worked.
+- Some feeds record once a second. The page marks them.
+- For devices that are thrown, the spot is where the player stood. Our example habits use only devices that are put down close to the player.
+- A habit says what a team did. It does not say what the team will do next.
+- We test the words, not the movement.
+
+## Run it
+
+The tests need no match data:
+
+```
+cd data-build
+uv sync --locked
+uv run pytest
+```
+
+`content/made-up/season/season.json` is a made-up season with five planted habits and three traps. `planted.json` beside it says what they are. The tests must find those five and nothing else.
+
+To build from match data you need your own licence for it. Set three variables: `DUCK_RAW` for the match files, `DUCK_DATA` for the tables built from them, and `DUCK_OUT` for a private folder outside this repo. The build refuses to write inside the repo. This repo does not make the tables. `data-build/made_up.py` lists the columns they need. Then run these in order:
+
+```
+uv run python replay.py
+uv run python replay.py alive
+uv run python check_counts.py
+uv run python speed.py
+uv run python floor.py
+uv run python build_all.py
+uv run python scenes.py
+```
