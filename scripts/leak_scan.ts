@@ -4,7 +4,7 @@
 // It prints the place and the rule, never the text it found, so the log cannot leak it either.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
-import { extname, join, relative } from 'node:path'
+import { extname, isAbsolute, join, relative, sep } from 'node:path'
 
 export type Fault = { file: string; line: number; rule: string }
 
@@ -28,10 +28,18 @@ const libraryNumbers = () => new Set(LIBRARIES.map((f) => join('web/node_modules
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+const namePattern = (names: string[], flags = 'iu') => new RegExp(`(?<![\\p{L}\\p{N}])(${names.map(escape).join('|')})(?![\\p{L}\\p{N}])`, flags)
+
+/** A path can hold a name or an id too, so it is scanned as text and printed with those parts hidden. */
+export function hide(file: string, names: string[] = []): string {
+  const plain = file.replaceAll('\\', '/').replace(/\d{7,}/g, '***')
+  return names.length ? plain.replace(namePattern(names, 'giu'), '***') : plain
+}
+
 export function scanText(file: string, text: string, names: string[] = [], allowed = new Set<string>()): Fault[] {
   const faults: Fault[] = []
   const rules = [...RULES]
-  if (names.length) rules.push(['real name', new RegExp(`(?<![\\p{L}\\p{N}])(${names.map(escape).join('|')})(?![\\p{L}\\p{N}])`, 'iu')])
+  if (names.length) rules.push(['real name', namePattern(names)])
   // A test may write "madeUp: false" to check that it is refused. A data file may not.
   const data = extname(file) === '.json'
   text.split('\n').forEach((raw, i) => {
@@ -61,10 +69,11 @@ function main(args: string[]): number {
   if (at >= 0) {
     const [, list] = args.splice(at, 2)
     if (!list || !existsSync(list)) { say('the names file is missing, so this check proves nothing'); return 1 }
-    if (!relative(realpathSync('.'), realpathSync(list)).startsWith('..') && realpathSync(list)[0] === realpathSync('.')[0]) {
+    const from = relative(realpathSync('.'), realpathSync(list))
+    if (from !== '..' && !from.startsWith(`..${sep}`) && !isAbsolute(from)) {
       say('the names file must stay outside this repo'); return 1
     }
-    names = readFileSync(list, 'utf8').split(/\r?\n/).map((s) => s.trim()).filter((s) => s.length > 2)
+    names = readFileSync(list, 'utf8').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
     if (!names.length) { say('the names file is empty, so this check proves nothing'); return 1 }
   }
   if (!args.length) { say('say what to scan: --repo, or a folder'); return 1 }
@@ -75,6 +84,8 @@ function main(args: string[]): number {
     let read = 0
     const allowed = root === '--repo' ? new Set<string>() : libraryNumbers()
     for (const file of root === '--repo' ? repoFiles() : walk(root)) {
+      const inName = root === '--repo' ? file : relative(root, file)
+      faults.push(...scanText(file, inName.replace(/[_/\\]/g, ' '), names).map((f) => ({ ...f, line: 0, rule: `${f.rule} in the file name` })))
       const kind = extname(file).toLowerCase()
       if (PACKED.has(kind)) faults.push({ file, line: 0, rule: 'packed file this scan cannot open' })
       if (PACKED.has(kind) || BINARY.has(kind) || SKIP.has(file)) continue
@@ -84,7 +95,7 @@ function main(args: string[]): number {
     if (!read) { say(`no files read in ${root}, so this check proves nothing`); return 1 }
     say(`${root === '--repo' ? 'repo' : root}: ${read} files read${names.length ? `, ${names.length} names checked` : ''}`)
   }
-  for (const f of faults) say(`${f.file.replaceAll('\\', '/')}:${f.line} ${f.rule}`)
+  for (const f of faults) say(`${hide(f.file, names)}:${f.line} ${f.rule}`)
   say(faults.length ? `leak scan: ${faults.length} found` : 'leak scan ok')
   return faults.length ? 1 : 0
 }
