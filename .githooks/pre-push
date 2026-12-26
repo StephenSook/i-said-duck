@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
-# CI minutes on a private repo are limited, so every push is checked here first.
+# Every push is checked here first, so main stays green.
 # Turn it on once per clone: git config core.hooksPath .githooks
 set -euo pipefail
-pnpm check
+first_commit=1f7782ccecce1e56f7d59cbdfe75e36cf173df8f
+while read -r _ sha _ _; do
+  [[ "$sha" =~ ^0+$ ]] && continue
+  if [ "$(git rev-list --max-parents=0 "$sha")" != "$first_commit" ]; then
+    echo "stopped: this branch was not started from this repo's own history"; exit 1
+  fi
+done
+pnpm check </dev/null &
+check=$!
 ./scripts/check_history.sh
 command -v gitleaks >/dev/null || { echo "install gitleaks first: brew install gitleaks"; exit 1; }
 gitleaks detect --no-banner --redact
+wait "$check"
