@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test -c web/playwright.config.ts",
@@ -20,7 +20,9 @@
     "check:lint": "pnpm lint",
     "check:words": "pnpm words",
     "check:test": "pnpm test",
+    "check:server": "pnpm --filter server test",
     "check:site": "pnpm build && pnpm leaks",
+    "deploy": "node scripts/deploy.ts",
     "leaks": "tsx scripts/leak_scan.ts --repo web/dist",
     "routes": "tsx scripts/routes.ts"
   },
