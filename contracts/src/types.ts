@@ -70,3 +70,10 @@ export type NearbyMsg = { type: 'join'; seatCode: string; phoneKey: string } | {
   | { type: 'open'; roundId: string; seat: Seat; draft: Draft; secret: string }
   | { type: 'reason'; roundId: string; seat: Seat; reason: Reason }
   | { type: 'opened'; roundId: string; answers: Answer[] } | { type: 'coach-open'; roundId: string; goals: Goal[]; salt: string }
+
+// Web replies. Tokens and keys go in headers or bodies, never in a link.
+export type RoomCreated = { roomId: string; coachToken: string; screenCode: string; seatCodes: string[] }   // five codes, seat 1 first
+export type SessionCreated = { id: string; deleteKey: string }                                 // only the coach ever gets the key
+export type SessionClosed = { id: string; round: Round }                                        // before this visitor locks: no arrows, goals, reading or later count
+export type SessionOpened = { visitorToken: string; session: SavedSession; mine: Draft }       // after they lock
+export type Fault = Omit<Extract<ServerMsg, { type: 'refused' }>, 'type'>                       // every web error
