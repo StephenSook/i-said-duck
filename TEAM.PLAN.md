@@ -386,7 +386,7 @@ The repo also holds one made-up sample round and a made-up season with five plan
 - [ ] In each published set, at least one round in three has "go around" or "ignore" as a best answer. Check: a robot that always clears the spot fails, and so does one that does nothing.
 - [ ] Changing only later matches never moves an early count. Late-round habits divide by rounds still being played. Check: both tests exist.
 - [ ] Join teams by id. Use only valid sessions. Honour undo events. Drop uses between rounds and rounds with a broken side order. Keep uses marked out of grid. Check: a made-up row of each.
-- [ ] METHOD.md says how many rows each filter dropped.
+- [ ] METHOD.md names each filter. The build prints how many rows each one dropped, and those numbers stay private.
 - [ ] Rounds need fair money, equal players alive, and all ten seen in the last 2 seconds. Check: a poor-buy round fails.
 - [ ] Rebuild the clean "who is alive" table from the raw files with our own script. Check: same row count, or the difference is explained.
 - [ ] The floor shows only where three or more players walked. Doorways, danger areas and place names are drawn by hand, and the page says so. A player signs off every place name.

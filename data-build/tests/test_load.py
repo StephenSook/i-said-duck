@@ -1,0 +1,93 @@
+"""The filters and the map units. One made-up row for each kind we drop, and one we keep."""
+
+import numpy as np
+import pytest
+
+import load
+from made_up import BOX, Season, always
+
+
+def test_map_units_are_metres_from_the_top_left():
+    x, y = load.to_map(np.array([BOX.max_x, BOX.min_x]), np.array([BOX.min_y, BOX.max_y]), BOX)
+    assert (x[0], y[0]) == (0, 0)
+    assert (x[1], y[1]) == (BOX.width, BOX.height) == (120, 90)
+
+
+def test_map_units_turn_but_never_mirror_or_stretch():
+    # forward (game x) is up, right (game y) is right, and 100 game units are 1 metre
+    x, y = load.to_map(np.array([0.0, 100.0, 0.0]), np.array([0.0, 0.0, 100.0]), BOX)
+    assert (x[1] - x[0], y[1] - y[0]) == pytest.approx((0, -1))
+    assert (x[2] - x[0], y[2] - y[0]) == pytest.approx((1, 0))
+
+
+def test_the_loader_uses_the_same_rule_as_to_map():
+    s = Season()
+    s.match(
+        "Teapots",
+        "Lanterns",
+        0,
+        uses={("Teapots", "turret"): lambda n: (31.0, 42.0, -3.0) if n == 0 else None},
+    )
+    casts, _ = s.loaded()
+    assert casts.select("x", "y").rows() == [pytest.approx((31.0, 42.0))]
+
+
+def test_an_unknown_map_stops_the_build():
+    s = Season()
+    s.match("Teapots", "Lanterns", 0, uses={("Teapots", "turret"): always(30, 40)})
+    t = s.tables()
+    rounds, _ = load.team_rounds(t)
+    with pytest.raises(ValueError, match="No bounds"):
+        load.good_casts(t, rounds, {"other": BOX})
+
+
+def one_match(**more):
+    s = Season()
+    s.match("Teapots", "Lanterns", 0, uses={("Teapots", "turret"): always(30, 40)}, **more)
+    return s
+
+
+def dropped(s):
+    t = s.tables()
+    rounds, a = load.team_rounds(t)
+    casts, b = load.good_casts(t, rounds, {"yard": BOX})
+    return casts, rounds, a + b
+
+
+def test_an_invalid_session_is_dropped():
+    casts, rounds, n = dropped(one_match(valid=False))
+    assert (casts.height, rounds.height) == (0, 0)
+    assert n["rounds in an invalid session"] == 24
+
+
+def test_a_round_with_a_broken_side_order_is_dropped():
+    casts, rounds, n = dropped(one_match(broken=(3,)))
+    assert (casts.height, rounds.height) == (11, 46)
+    assert n["rounds with a broken side order"] == 1
+    assert n["uses in a dropped round"] == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "kind", "left"),
+    [
+        ({"round_number": None}, "uses between rounds", 11),
+        ({"quality": "gap_exceeded"}, "uses without a good position", 11),
+        ({"quality": None}, "uses without a good position", 11),
+        ({"x": None}, "uses with an empty position", 11),
+        ({"in_grid": False}, None, 12),
+    ],
+)
+def test_each_kind_of_use(change, kind, left):
+    s = one_match()
+    s.rows["ability_casts"][0].update(change)
+    casts, _, n = dropped(s)
+    assert casts.height == left
+    assert sum(n.values()) == (1 if kind else 0)
+    if kind:
+        assert n[kind] == 1
+
+
+def test_output_never_goes_inside_the_repo(monkeypatch):
+    monkeypatch.setenv("DUCK_OUT", str(load.REPO / "data-build" / "out"))
+    with pytest.raises(ValueError, match="inside the repo"):
+        load.out_dir()

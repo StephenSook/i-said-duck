@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process'
 
 /** Every job that must run. Add a job here and in ci.yml together. */
-export const EXPECTED = ['check', 'browser', 'history', 'spec']
+export const EXPECTED = ['check', 'browser', 'history', 'python', 'spec']
 
 export function faultsIn(results: Record<string, string>, expected = EXPECTED): string[] {
   const missing = expected.filter((job) => !(job in results)).map((job) => `${job} did not run`)
