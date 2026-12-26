@@ -18,10 +18,10 @@ export function Picture({ world, shown, drawn = 1, settled = true, mine }: { wor
     <MapView world={world} label={`${countPlans(shown.reading)} ${spotLine(shown)}`} showNames={false}>
       <Spot points={shown.notes.spot} word={settled ? spotWord(shown) : 'They set up here'} open={settled && isOpen(shown)} />
       {shown.answers.map((a) => (
-        <Arrow key={a.seat} path={a.path} seat={a.seat} mine={a.seat === mine} drawn={drawn} second={settled ? a.leaveAt + pathLength(a.path) / constants.runSpeed : undefined} />
+        <Arrow key={a.seat} path={a.path} seat={a.seat} mine={a.seat === mine} label={false} drawn={drawn} second={settled ? a.leaveAt + pathLength(a.path) / constants.runSpeed : undefined} />
       ))}
-      {shown.scene.players.filter((p) => p.seat && !shown.answers.some((a) => a.seat === p.seat)).map((p) => (
-        <g key={p.seat} opacity={0.55}><Dot at={p} name={String(p.seat)} /></g>
+      {shown.scene.players.filter((p) => p.seat).map((p) => (
+        <g key={p.seat} opacity={shown.answers.some((a) => a.seat === p.seat) ? 1 : 0.55}><Dot at={p} name={p.seat === mine ? 'You' : String(p.seat)} mine={p.seat === mine} /></g>
       ))}
       {settled && shown.reading.owner === 'nobody' && shown.reading.sure && <EmptyUniform shown={shown} />}
     </MapView>

@@ -41,18 +41,14 @@ export function Solo() {
     page = (
       <Shell tone="sun" title={me ? `Seat ${seat}` : 'Ready'}>
         {me ? (
-          <div className="grid items-start gap-6 lg:grid-cols-12">
-            <div className="card lg:order-2 lg:col-span-8">
-              <DrawPad key={`${roundId}-${seat}`} world={madeUp.world} round={me.round} seat={seat!} places={madeUp.places[me.round.scene.id]!} roundEndsAt={roundEnds(room.now.record)} abilities={ABILITIES} fault={fault}
-                onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })} />
-            </div>
-            <div className="grid gap-4 lg:col-span-4">
-              <h1 className="title title-lg">Seat {seat} of 5</h1>
-              <p className="card m-0 text-2xl font-extrabold">"{me.round.wording}"</p>
-              <p className="m-0">{me.round.notes.text} Where would seat {seat} go?</p>
-              <p className="m-0">Nobody has answered this yet, so you draw all five. <b>All five are you.</b></p>
-              {room.now.answers.length > 0 && <button type="button" className="button quiet justify-self-start text-ink" onClick={() => tell('coach', { type: 'reveal', roundId }, true)}>Show it with {room.now.answers.length} of 5</button>}
-            </div>
+          <div className="card">
+            <DrawPad key={`${roundId}-${seat}`} world={madeUp.world} round={me.round} seat={seat!} places={madeUp.places[me.round.scene.id]!} roundEndsAt={roundEnds(room.now.record)} abilities={ABILITIES} fault={fault}
+              onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
+              <h1 className="title title-md">Seat {seat} of 5</h1>
+              <p className="m-0 text-2xl leading-tight font-black">"{me.round.wording}"</p>
+              <p className="m-0 text-base">{me.round.notes.text} <b>All five are you</b>, because nobody has answered this yet.</p>
+            </DrawPad>
+            {room.now.answers.length > 0 && <button type="button" className="button quiet mt-2" onClick={() => tell('coach', { type: 'reveal', roundId }, true)}>Show it with {room.now.answers.length} of 5</button>}
           </div>
         ) : (
           <div className="grid max-w-[34rem] gap-6 pt-6">
@@ -102,7 +98,7 @@ function Start({ view, onHabit, onGo, fault }: { view: Of<'writing'>; onHabit: (
           <MapView world={madeUp.world} scene={view.scene} label={`${notes.text} ${dates(notes.early)}`} showNames={false}>
             <Spot points={notes.spot} word={share(notes.early)} />
           </MapView>
-          <div className="flex flex-col gap-3">
+          <div className="first-words flex flex-col gap-3">
             <label className="flex flex-wrap items-center gap-2" htmlFor={`${id}-h`}><b>Opponent</b>
               <select id={`${id}-h`} className="pick min-w-0 flex-1" value={habit.id} onChange={(e) => onHabit(e.target.value)}>
                 {ready.map((h) => <option key={h.id} value={h.id}>{h.team}, {h.map}</option>)}
@@ -223,7 +219,7 @@ function Result({ line, card, shown, onAgain }: { line: string; card: Card; show
   const gone = habit.state === 'dead'
   const [copied, setCopied] = useState('')
   const other = madeUp.scenes.find((s) => s.habitId !== habit.id)?.habitId
-  const text = gone ? `We rarely saw it set from this spot: ${share(card.later)}, ${dates(card.later)}. Skip this check unless you see it.` : line
+  const text = card.leftOpen && !gone ? 'Nobody has this job yet.' : gone ? `We rarely saw it set from this spot: ${share(card.later)}, ${dates(card.later)}. Skip this check unless you see it.` : line
   const copy = () => navigator.clipboard.writeText(`${text} (${habit.team}: ${share(card.early)}, then ${share(card.later)})`).then(() => setCopied('Copied'), () => setCopied('Copy did not work. Select the line and copy it by hand.'))
   return (
     <Shell tone="night" title="The answer">

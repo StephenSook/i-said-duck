@@ -41,9 +41,9 @@ export function Habits() {
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-12">
           <div className="card lg:col-span-8">
-            <MapView world={madeUp.world} label={`${habit.team}, ${habit.ability}. ${share(habit.early)}.`}>
+            <MapView world={madeUp.world} clear={habit.spot} label={`${habit.team}, ${habit.ability}. ${share(habit.early)}.`}>
               {habit.cells.map((c, i) => <g key={i}><circle cx={c.x} cy={c.y} r={1.2 + Math.sqrt(c.count) / 2.4} fill="#0067b8" fillOpacity={0.25 + 0.6 * (c.count / habit.early.rounds)} /><text x={c.x} y={c.y + 0.8} textAnchor="middle" fontSize={2.2} fill="#0a1a33" stroke="#fff" strokeWidth={0.5} paintOrder="stroke">{c.count}</text></g>)}
-              <g fillOpacity={0}><Spot points={habit.spot} word={habit.ability} /></g>
+              <Spot points={habit.spot} word={habit.ability} bare />
             </MapView>
             <p className="mt-3 mb-0 text-base">Each number is how often they set it there in the first matches. The mark is where the player stood.</p>
           </div>

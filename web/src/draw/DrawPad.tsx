@@ -1,7 +1,7 @@
 import constants from '@duck/contracts/constants.json'
 import type { Draft, Place, Point, Round, Seat } from '@duck/contracts'
 import { isUsable, pathLength, pointAlong, reachRadius } from '@duck/reader'
-import { useId, useRef, useState, type PointerEvent } from 'react'
+import { useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Arrow, MapView, Spot } from '../map/MapView.tsx'
 import { hitsWall, inWorld, type World } from '../map/route.ts'
 
@@ -13,9 +13,9 @@ const thin = (path: Point[]) => {
   return path.filter((_, i) => i % every === 0 || i === path.length - 1)
 }
 
-export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, onLock, fault, busy = false }: {
+export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, onLock, fault, busy = false, children }: {
   world: World; round: Round; seat: Seat; places: Place[]; roundEndsAt: number; abilities: string[]
-  onLock: (draft: Draft) => void; fault: string | null; busy?: boolean
+  onLock: (draft: Draft) => void; fault: string | null; busy?: boolean; children?: ReactNode
 }) {
   const id = useId()
   const svg = useRef<SVGSVGElement>(null)
@@ -73,9 +73,11 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const seconds = path.length > 1 ? leaveAt + pathLength(path) / constants.runSpeed : null
 
   return (
-    <div className="grid gap-4">
-      <MapView
+    <div className={children ? 'drawpad-wide' : 'grid gap-4'}>
+      {children && <div className="intro grid content-start gap-3">{children}</div>}
+      <div className="pad grid content-start gap-3"><MapView
         world={world} scene={round.scene} me={seat} svgRef={svg} className="drawing"
+        clear={round.notes.spot}
         label={`Map of ${world.name}. You are seat ${seat}. Drag from your dot, or use the list below.`}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
       >
@@ -90,8 +92,10 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
         )}
       </MapView>
       {hint && <p className="fault m-0" role="status">{hint}</p>}
+      </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="controls grid content-start gap-3">
+      <div className={children ? 'grid gap-3' : 'grid gap-4 sm:grid-cols-2'}>
         <label className="grid" htmlFor={`${id}-t`}>
           <span>Leave at <b>{leaveAt.toFixed(0)} s</b>{seconds !== null && <>, there at <b>{seconds.toFixed(0)} s</b></>}</span>
           <input id={`${id}-t`} className="slider" type="range" min={0} max={roundEndsAt} step={1} value={leaveAt} onChange={(e) => setLeaveAt(Number(e.target.value))} />
@@ -104,12 +108,12 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           </select>
         </label>
         {ability && (
-          <label className="grid sm:col-span-2" htmlFor={`${id}-s`}>
+          <label className="grid" htmlFor={`${id}-s`}>
             <span>Where on your path?</span>
             <input id={`${id}-s`} className="slider" type="range" min={0} max={1} step={0.05} value={at} onChange={(e) => setAt(Number(e.target.value))} />
           </label>
         )}
-        <label className="grid gap-1 sm:col-span-2" htmlFor={`${id}-p`}>
+        <label className="grid gap-1" htmlFor={`${id}-p`}>
           <span>No drawing? Choose a place</span>
           <select id={`${id}-p`} className="pick" value="" onChange={(e) => {
             const chosen = places.find((p) => p.name === e.target.value)
@@ -125,6 +129,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       <button type="button" className="button w-full" disabled={path.length < 2 || busy} onClick={() => onLock(strokes.current.length === path.length ? { ...draft, path, strokeMs: strokes.current } : draft)}>
         {ready === 'too-far' ? 'Too far to run in time' : 'Lock my arrow'}
       </button>
+      </div>
     </div>
   )
 }
