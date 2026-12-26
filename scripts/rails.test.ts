@@ -26,6 +26,10 @@ describe('leak_scan_catches_plant', () => {
       [`"match": "${ID}"`, 'seven-digit id'], [`"sealedAt": "${TIME}"`, 'exact time'], [`"${FIELD}": "M1"`, 'raw field name'], ['"madeUp": false', 'answers not marked made up'],
     ] as const) expect(scanText('a.json', `${clean}\n${plant}`).map((f) => f.rule), plant).toEqual([rule])
   })
+  it('punctuation beside an id does not hide it, and a long decimal is not an id', () => {
+    for (const text of [`see ${ID}.`, `m-${ID}`, `(${ID}-2)`]) expect(scanText('a.md', text), text).toHaveLength(1)
+    expect(scanText('a.md', `0.${ID} and ${ID}.5`)).toEqual([])
+  })
   it('a built file may hold a library number, but not an id beside it', () => {
     const allowed = new Set([LIBRARY])
     expect(scanText('a.js', `e|${LIBRARY}`, [], allowed)).toEqual([])

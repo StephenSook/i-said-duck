@@ -9,7 +9,7 @@ import { extname, isAbsolute, join, relative, sep } from 'node:path'
 export type Fault = { file: string; line: number; rule: string }
 
 const RULES: [string, RegExp][] = [
-  ['seven-digit id', /(?<![\w.#-])\d{7}(?![\w.-])/],
+  ['seven-digit id', /(?<![\w#]|\d\.)\d{7}(?!\w|\.\d)/],
   ['exact time', /\d{4}-\d\d-\d\d[T ]\d\d:\d\d|(?<!\d)\d\d:\d\d:\d\d\.\d{3}|(?<![\w.])1[5-9]\d{11}(?![\w.])/],
   ['raw field name', /\b(series_?id|game_?id|player_?id|team_?id|occurred_?at|correlation_?id|sequence_?number|series_?state|game_?state)\b/i],
   ['answers not marked made up', /["']?madeUp["']?\s*:\s*false\b/],
