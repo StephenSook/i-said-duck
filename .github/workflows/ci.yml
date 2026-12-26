@@ -52,3 +52,17 @@ jobs:
       - name: secret scan
         run: |
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2 detect --source /repo --redact --exit-code 1
+  jobs:
+    needs: [check, browser, history]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: every expected job ran and passed
+        run: node scripts/check_jobs.ts
+        env:
+          NEEDS: ${{ toJSON(needs) }}
