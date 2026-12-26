@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/types.ts",
+    "./parse": "./src/parse.ts",
     "./constants.json": "./constants.json"
   }
 }
