@@ -1,0 +1,121 @@
+{
+ "madeUp": true,
+ "note": "What was planted in season.json. Hits, then rounds counted.",
+ "habits": [
+  {
+   "team": "Teapots",
+   "map": "courtyard",
+   "ability": "turret",
+   "side": "defence",
+   "spot": [
+    30,
+    25
+   ],
+   "early": [
+    30,
+    48
+   ],
+   "later": [
+    8,
+    12
+   ],
+   "state": "alive"
+  },
+  {
+   "team": "Lanterns",
+   "map": "courtyard",
+   "ability": "trapwire",
+   "side": "defence",
+   "spot": [
+    88,
+    30
+   ],
+   "early": [
+    29,
+    48
+   ],
+   "later": [
+    0,
+    12
+   ],
+   "state": "dead"
+  },
+  {
+   "team": "Kettles",
+   "map": "rooftops",
+   "ability": "alarmbot",
+   "side": "defence",
+   "spot": [
+    45,
+    70
+   ],
+   "early": [
+    28,
+    48
+   ],
+   "later": [
+    3,
+    12
+   ],
+   "state": "unclear"
+  },
+  {
+   "team": "Mugs",
+   "map": "rooftops",
+   "ability": "spycam",
+   "side": "defence",
+   "spot": [
+    100,
+    20
+   ],
+   "early": [
+    25,
+    44
+   ],
+   "later": [
+    6,
+    11
+   ],
+   "state": "alive"
+  },
+  {
+   "team": "Anchors",
+   "map": "courtyard",
+   "ability": "nanoswarm",
+   "side": "defence",
+   "spot": [
+    62,
+    66
+   ],
+   "early": [
+    26,
+    48
+   ],
+   "later": [
+    1,
+    12
+   ],
+   "state": "dead"
+  }
+ ],
+ "traps": [
+  {
+   "team": "Acorns",
+   "map": "rooftops",
+   "ability": "turret",
+   "why": "everyone does it"
+  },
+  {
+   "team": "Acorns",
+   "map": "courtyard",
+   "ability": "spycam",
+   "why": "too rare"
+  },
+  {
+   "team": "Mugs",
+   "map": "courtyard",
+   "ability": "alarmbot",
+   "why": "only in the last match"
+  }
+ ]
+}

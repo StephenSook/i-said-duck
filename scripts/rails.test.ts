@@ -30,6 +30,11 @@ describe('leak_scan_catches_plant', () => {
     for (const text of [`see ${ID}.`, `m-${ID}`, `(${ID}-2)`]) expect(scanText('a.md', text), text).toHaveLength(1)
     expect(scanText('a.md', `0.${ID} and ${ID}.5`)).toEqual([])
   })
+  it('data code may name a column, but may not hold an id, and a data file may do neither', () => {
+    expect(scanText('data-build/habits.py', `row["${FIELD}"]`)).toEqual([])
+    expect(scanText('data-build/habits.py', `row["${FIELD}"] == ${ID}`).map((f) => f.rule)).toEqual(['seven-digit id'])
+    for (const file of ['data-build/out.json', 'server/src/a.ts', 'content/a.py']) expect(scanText(file, `"${FIELD}"`), file).toHaveLength(1)
+  })
   it('a built file may hold a library number, but not an id beside it', () => {
     const allowed = new Set([LIBRARY])
     expect(scanText('a.js', `e|${LIBRARY}`, [], allowed)).toEqual([])
@@ -99,6 +104,7 @@ describe('the job count', () => {
 
 it('the word check reads product pages on every computer', () => {
   mkdirSync(join(dir, 'web', 'src'), { recursive: true })
+  spawnSync('git', ['init', '-q'], { cwd: dir }) // the check reads git's own list of files
   const run = () => spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), join(process.cwd(), 'scripts/check_words.ts')], { encoding: 'utf8', cwd: dir })
   for (let i = 0; i < 10; i++) writeFileSync(join(dir, 'web', 'src', `${i}.ts`), 'export {}\n')
   expect(run().status).toBe(0)
