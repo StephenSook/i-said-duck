@@ -1,0 +1,81 @@
+"""Build every file the page needs, into the private folder. Prints totals only.
+
+Order: replay.py, replay.py alive, check_counts.py, speed.py, floor.py, build_all.py, scenes.py.
+"""
+
+import json
+import sys
+from collections import Counter
+
+import polars as pl
+
+import answers
+import check_counts
+import habits
+import levels
+import load
+import weapons
+
+
+def checks(casts, rounds, side: str, found: list[dict]) -> list[dict]:
+    """What a person must read before a habit is used: does it hold when we count it another way?"""
+    table = habits.Table(casts, rounds, side)
+    cases = {c.key: c for c in habits.count_cases(casts, rounds, side) if c.is_habit}
+    steady = habits.steadiness(casts, rounds, side)
+    ids = {(h["team"], h["map"], h["ability"]): h["id"] for h in found}
+    out = []
+    for key, case in cases.items():
+        states = {name: line["state"] for name, line in steady[key].items()}
+        out.append({
+            "habitId": ids[case.team, case.map, case.ability], "again": steady[key],
+            "sameAnswerEachWay": len(set(states.values())) == 1, "roster": habits.roster(table, case),
+        })  # fmt: skip
+    return out
+
+
+def main() -> int:
+    casts, rounds, dropped = load.load()
+    out, floors = load.out_dir(), levels.read(load.out_dir())
+    raw = load.tables()
+    totals = {"dropped": dict(dropped)}
+
+    def save(name: str, value) -> None:
+        (out / f"{name}.json").write_text(json.dumps(value))
+
+    for side in ("defence", "attack"):
+        found = habits.find_habits(casts, rounds, side, floors)
+        cases = habits.count_cases(casts, rounds, side)
+        wrong = check_counts.differences(
+            check_counts.python_counts(cases), check_counts.sql_counts(raw, side)
+        )
+        if wrong:
+            raise ValueError(f"{wrong} cases differ between Python and SQL. Nothing was written.")
+        seen = checks(casts, rounds, side, found)
+        save(f"habits-{side}", found)
+        save(f"habits-{side}-early", [habits.early_only(h) for h in found])
+        save(f"checks-{side}", seen)
+        totals[side] = {
+            **check_counts.totals(cases), "thin": sum(h["thin"] for h in found),
+            "sameAnswerEachWay": sum(c["sameAnswerEachWay"] for c in seen),
+            "roster": dict(Counter(h["roster"] for h in found)),
+            "beatLuck": habits.luck_check(habits.luck_units(casts, rounds, side)),
+        }  # fmt: skip
+        if side == "defence":
+            plants = pl.read_parquet(load.data_dir() / "plants.parquet")
+            tried = answers.find_answers(found, casts, rounds, plants, floors)
+            save("answers", tried)
+            totals["answers"] = {"lines": len(tried), "habitsWithOne": len({a["habitId"] for a in tried})}
+
+    main_player: dict = {}
+    ground = levels.Ground(casts, floors)
+    views = weapons.find_views(raw["player_round"], rounds, load.positions().collect(), ground, main_player)
+    save("weapons", views)
+    save("weapons-main-player", main_player)
+    totals["weapons"] = dict(Counter(f"{v['weapon']} on {v['side']}" for v in views))
+    save("totals", totals)
+    print(json.dumps(totals, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
