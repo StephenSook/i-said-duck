@@ -13,4 +13,9 @@ You need Node 22.19 or newer and pnpm 10.
     pnpm install && pnpm check
     pnpm dev
 
+The browser tests run the whole loop at three screen sizes:
+
+    pnpm exec playwright install chromium
+    pnpm build && pnpm e2e
+
 A clean clone runs on a made-up map with made-up rounds, labelled that way on screen.

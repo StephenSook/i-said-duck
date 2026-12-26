@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "e2e": "playwright test",
+    "e2e": "playwright test -c web/playwright.config.ts",
     "words": "tsx scripts/check_words.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm words && pnpm test && pnpm build",
     "routes": "tsx scripts/routes.ts"
