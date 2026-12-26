@@ -100,7 +100,7 @@ def find_views(
     )
     out = []
     by = ["team_id", "map", "side"]
-    played = {k: g for k, g in rounds.group_by(by)}
+    played = dict(rounds.group_by(by))
     for (team_id, map_name, side, weapon), g in sorted(all_.group_by(*by, "weapon"), key=lambda kv: kv[0]):
         base = played[team_id, map_name, side]
         if g.height < MIN_HELD or g.unique(load.MATCH).height < MIN_MATCHES:

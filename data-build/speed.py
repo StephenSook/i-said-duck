@@ -104,8 +104,8 @@ def straight_runs(alive: pl.DataFrame, steps: int) -> np.ndarray:
         took=pl.col("round_seconds") - pl.col("round_seconds_n"),
     )  # fmt: skip
     d = d.filter(
-        (pl.col("second") - pl.col("second_n") == steps) & (pl.col("least") > 3) & (pl.col("took") > 0.8 * steps)
-        & (pl.col("net") > 0.98 * pl.col("path"))
+        (pl.col("second") - pl.col("second_n") == steps) & (pl.col("least") > 3)
+        & (pl.col("took") > 0.8 * steps) & (pl.col("net") > 0.98 * pl.col("path"))
     )  # fmt: skip
     return (d["net"] / d["took"]).to_numpy()
 

@@ -32,7 +32,9 @@ KINDS = {
         "seize", "shock-bolt", "paint-shells", "frag-ment", "special-delivery", "aftershock", "fault-line",
         "undercut", "saturate",
     ),
-    "flash": ("flashpoint", "curveball", "guiding-light", "blindside", "flash-drive", "leer", "dizzy", "paranoia"),
+    "flash": (
+        "flashpoint", "curveball", "guiding-light", "blindside", "flash-drive", "leer", "dizzy", "paranoia",
+    ),
 }  # fmt: skip
 KIND_OF = {ability: kind for kind, abilities in KINDS.items() for ability in abilities}
 
@@ -57,6 +59,11 @@ def _standing_place(x: np.ndarray, y: np.ndarray) -> dict[str, int]:
     near = (x[:, None] - x[None]) ** 2 + (y[:, None] - y[None]) ** 2 <= rule.RADIUS**2
     best = int(near.sum(1).argmax())
     return {"x": round(float(x[best])), "y": round(float(y[best]))}
+
+
+def _order(a: dict) -> tuple:
+    kind = list(KINDS).index(KIND_OF[a["ability"]])
+    return kind, -a["count"]["hits"], a["ability"], a["agent"], a["window"]
 
 
 def find_answers(
@@ -110,8 +117,5 @@ def find_answers(
                 "from": _standing_place(g["x"].to_numpy(), g["y"].to_numpy()), "window": window,
                 "teams": g["team_id"].n_unique(), "count": count,
             })  # fmt: skip
-        order = list(KINDS)
-        mine.sort(key=lambda a: (order.index(KIND_OF[a["ability"]]), -a["count"]["hits"], a["ability"], a["agent"],
-                                 a["window"]))  # fmt: skip
-        out += mine
+        out += sorted(mine, key=_order)
     return out

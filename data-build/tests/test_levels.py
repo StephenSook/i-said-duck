@@ -11,8 +11,10 @@ def test_only_listed_maps_have_floors():
 
 
 def casts(*heights):
-    return pl.DataFrame({"map": ["tower"] * len(heights), "x": [10.0] * len(heights), "y": [10.0] * len(heights),
-                         "z": [float(h) for h in heights]})  # fmt: skip
+    n = len(heights)
+    return pl.DataFrame(
+        {"map": ["tower"] * n, "x": [10.0] * n, "y": [10.0] * n, "z": [float(h) for h in heights]}
+    )
 
 
 def test_the_floor_under_a_player_comes_from_uses_nearby():
