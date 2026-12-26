@@ -22,5 +22,7 @@
   "scribble": {
     "turns": 3,
     "ratio": 4
-  }
+  },
+  "maxPoints": 600,
+  "maxCoordinate": 1000
 }

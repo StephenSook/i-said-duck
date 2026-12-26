@@ -84,8 +84,10 @@ function arrivalOf(a: Answer, spot: Point[], deadline: number, spotLevel: number
 
 /** The second an ability was used within reach of the spot, or Infinity. */
 function usedAtSpot(a: Answer, spot: Point[], spotLevel: number): number {
-  if (!a.stamp || a.endLevel !== spotLevel || !inSpot(pointAlong(a.path, a.stamp.at), spot, C.abilityReach)) return Infinity
-  return a.leaveAt + (a.stamp.at * pathLength(a.path)) / C.runSpeed
+  if (!a.stamp || a.endLevel !== spotLevel) return Infinity
+  const share = Math.max(0, Math.min(1, a.stamp.at))
+  if (!inSpot(pointAlong(a.path, share), spot, C.abilityReach)) return Infinity
+  return a.leaveAt + (share * pathLength(a.path)) / C.runSpeed
 }
 
 const inTime = (arrivals: Arrival[], deadline: number) => arrivals.filter((a) => a.at !== null && a.at <= deadline + 1e-9)
@@ -195,8 +197,13 @@ function isScribble(path: Point[], length: number): boolean {
   return turned > C.scribble.turns * 2 * Math.PI && length > C.scribble.ratio * size
 }
 
+const between = (n: number, low: number, high: number) => Number.isFinite(n) && n >= low && n <= high
+
+/** 'empty' also covers anything that is not a real drawing: bad numbers, impossible times, or a flood of points. */
 export function isUsable(d: Draft, limits: Limits): Usable {
-  if (d.path.length < 2 || !Number.isFinite(d.leaveAt) || d.path.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) return 'empty'
+  if (!between(d.path.length, 2, C.maxPoints) || !between(d.leaveAt, 0, limits.roundEndsAt)) return 'empty'
+  if (d.stamp && !between(d.stamp.at, 0, 1)) return 'empty'
+  if (d.path.some((p) => !between(p.x, -C.maxCoordinate, C.maxCoordinate) || !between(p.y, -C.maxCoordinate, C.maxCoordinate))) return 'empty'
   const length = pathLength(d.path)
   if (length < C.minPath) return 'too-short'
   if (isScribble(d.path, length)) return 'scribble'
@@ -204,4 +211,4 @@ export function isUsable(d: Draft, limits: Limits): Usable {
 }
 
 /** How far a player could get if they left at this second. */
-export const reachRadius = (leaveAt: number, limits: Limits) => limits.topSpeed * Math.max(0, limits.roundEndsAt - leaveAt)
+export const reachRadius = (leaveAt: number, limits: Limits) => limits.topSpeed * Math.max(0, limits.roundEndsAt - Math.max(0, leaveAt))

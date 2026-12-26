@@ -64,6 +64,10 @@ describe('readArrows', () => {
     expect(readArrows([into(1)], spot, [], 10).sure).toBe(true)
     expect(readArrows([arrow(1, [{ x: 2, y: 3 }, { x: 20.1, y: 3 }])], spot, [], 10).sure).toBe(false)
   })
+  it('an ability marked before the path starts is timed from the start of the path', () => {
+    const r = readArrows([into(1, { leaveAt: 12, stamp: { ability: 'drone', at: -9 } })], spot, [clear], 10)
+    expect(r.arrivals[0]!.cleared).toBe(false)
+  })
   it('stroke_never_changes_reading, and the same input gives the same answer', () => {
     const plain = readArrows([into(1), away(2)], spot, [clear], 10)
     expect(readArrows([into(1, { strokeMs: [0, 900] }), away(2)], spot, [clear], 10)).toEqual(plain)
@@ -87,6 +91,22 @@ describe('isUsable', () => {
     expect(isUsable(draft(long, 20), limits)).toBe('too-far')
   })
   it('late but possible is ok', () => expect(isUsable(draft([{ x: 0, y: 0 }, { x: 30, y: 0 }], 12), limits)).toBe('ok'))
+  it('leaving before the freeze, or after the round, is refused', () => {
+    const long = [{ x: 0, y: 0 }, { x: 400, y: 0 }]
+    expect(isUsable(draft(long, -100), limits)).toBe('empty')
+    expect(isUsable(draft([{ x: 0, y: 0 }, { x: 5, y: 0 }], 31), limits)).toBe('empty')
+    expect(reachRadius(-100, limits)).toBeCloseTo(202.5)
+  })
+  it('an ability off the path is refused', () => {
+    for (const at of [-1, 1.5, NaN, Infinity]) {
+      expect(isUsable({ ...draft([{ x: 0, y: 0 }, { x: 5, y: 0 }]), stamp: { ability: 'drone', at } }, limits)).toBe('empty')
+    }
+  })
+  it('a flood of points or a point far off any map is refused', () => {
+    const flood = Array.from({ length: 5000 }, (_, i) => ({ x: i / 100, y: 0 }))
+    expect(isUsable(draft(flood), limits)).toBe('empty')
+    expect(isUsable(draft([{ x: 0, y: 0 }, { x: 1e12, y: 0 }]), limits)).toBe('empty')
+  })
   it('numbers that are not numbers are refused', () => expect(isUsable(draft([{ x: NaN, y: 0 }, { x: 5, y: 0 }]), limits)).toBe('empty'))
 })
 
