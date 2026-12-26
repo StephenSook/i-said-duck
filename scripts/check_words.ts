@@ -9,7 +9,7 @@ const CLAIMS = /\b(scouting tool|proved|was wrong|wasted|landed)\b/i
 function* files(dir: string): Generator<string> {
   for (const name of readdirSync(dir)) {
     if (SKIP.has(name)) continue
-    const path = join(dir, name)
+    const path = join(dir, name).replaceAll('\\', '/') // Windows writes web\\src, and the rules below look for web/src
     if (statSync(path).isDirectory()) yield* files(path)
     else yield path
   }
