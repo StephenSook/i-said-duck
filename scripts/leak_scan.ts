@@ -18,8 +18,10 @@ const RULES: [string, RegExp][] = [
 const MADE_UP_TIME = /2000-01-01T\d\d:\d\d(:\d\d(\.\d+)?)?Z?/g
 const BINARY = new Set(['.png', '.webp', '.jpg', '.ico', '.woff2', '.wasm', '.pdf'])
 const PACKED = new Set(['.apk', '.aab', '.ipa', '.zip', '.gz', '.jar', '.parquet', '.duckdb', '.sqlite'])
-/** Package versions and checksums only. It is written by pnpm and holds no text of ours. */
-const SKIP = new Set(['pnpm-lock.yaml'])
+/** Package versions, checksums and upload times only. They are written by pnpm and uv, and hold no text of ours. */
+const SKIP = new Set(['pnpm-lock.yaml', 'data-build/uv.lock'])
+/** The data build has to name the columns it reads. Its code may do that, and nothing else in the repo may. Ids and times fail there too. */
+const NAMES_COLUMNS = /^data-build\/.*\.(py|sql)$/
 
 /** Libraries bundled into the site carry their own large numbers. Only the exact numbers in these files are allowed, and only in built .js. */
 const LIBRARIES = ['react-dom/cjs/react-dom-client.production.js', 'gsap/gsap-core.js', 'three/build/three.module.min.js', 'three/build/three.core.min.js']
@@ -53,6 +55,7 @@ export function scanText(file: string, text: string, names: string[] = [], allow
     if (allowed.size) line = line.replace(/(?<!\d)\d{7}(?!\d)/g, (n) => (allowed.has(n) ? '' : n))
     for (const [rule, pattern] of rules) {
       if (rule === 'answers not marked made up' && !data) continue
+      if (rule === 'raw field name' && NAMES_COLUMNS.test(file)) continue
       if (pattern.test(line)) faults.push({ file, line: i + 1, rule })
     }
   })

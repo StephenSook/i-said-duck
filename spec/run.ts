@@ -53,7 +53,10 @@ const dir = mkdtempSync(join(tmpdir(), 'duck-spec-'))
 function check(jar: string, j: Job, workers: number): Promise<{ ok: boolean; say: string }> {
   const config = join(dir, `${j.name}.cfg`)
   writeFileSync(config, settings(j))
-  const args = ['-XX:+UseParallelGC', `-Xmx${workers > 1 ? 3 : 1}g`, '-cp', jar, 'tlc2.TLC', '-workers', String(workers), '-metadir', join(dir, j.name), '-config', config, 'MCRoom.tla']
+  // The tool unpacks its library into the temp folder, so runs side by side need one each or they read half-written files.
+  const temp = join(dir, `${j.name}-temp`)
+  mkdirSync(temp)
+  const args = [`-Djava.io.tmpdir=${temp}`, '-XX:+UseParallelGC', `-Xmx${workers > 1 ? 3 : 1}g`, '-cp', jar, 'tlc2.TLC', '-workers', String(workers), '-metadir', join(dir, j.name), '-config', config, 'MCRoom.tla']
   return new Promise((done) => {
     const started = Date.now()
     const java = spawn('java', args, { cwd: 'spec' })

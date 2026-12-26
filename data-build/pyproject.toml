@@ -1,0 +1,36 @@
+[project]
+name = "duck-data-build"
+version = "0.1.0"
+description = "Counts setup habits from match data. Reads and writes only outside this repo."
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb==2.0.1",
+    "numpy==2.5.5",
+    "orjson==3.13.0",
+    "polars==2.2.0",
+    "pyarrow==27.0.0",
+    "scipy==1.18.1",
+    "zstandard==0.26.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+xfail_strict = true
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "C4", "PT"]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+]
