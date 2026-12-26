@@ -1,0 +1,44 @@
+{
+ "madeUp": true,
+ "about": "Written by pnpm spec --save. The shortest way the checker found to break the rule.",
+ "bug": "late-answer",
+ "breaks": "AnswerKeepsItsWording",
+ "steps": [
+  {
+   "step": "Seal",
+   "seat": 0,
+   "try": 0,
+   "drawnFor": 0
+  },
+  {
+   "step": "Wait",
+   "seat": 0,
+   "try": 0,
+   "drawnFor": 0
+  },
+  {
+   "step": "Reveal",
+   "seat": 0,
+   "try": 0,
+   "drawnFor": 0
+  },
+  {
+   "step": "NextRound",
+   "seat": 0,
+   "try": 0,
+   "drawnFor": 0
+  },
+  {
+   "step": "Seal",
+   "seat": 0,
+   "try": 0,
+   "drawnFor": 0
+  },
+  {
+   "step": "Arrive",
+   "seat": 1,
+   "try": 1,
+   "drawnFor": 1
+  }
+ ]
+}
