@@ -4,7 +4,7 @@
 import constants from '../constants.json' with { type: 'json' }
 import type {
   Answer, Card, Cell, ClientMsg, Count, Draft, Goal, Habit, HabitEarly, Notes, Point, PublicScene, Reading,
-  Reason, Role, Round, RoundBox, Seat, ServerMsg, Shown, Stamp, View,
+  Reason, Round, RoundBox, Seat, ServerMsg, Shown, Stamp, View,
 } from './types.ts'
 
 export class ParseError extends Error {
@@ -23,7 +23,8 @@ export const MAX = {
   bytes: 65_536, points: constants.maxPoints, metres: constants.maxCoordinate, seconds: 600, wording: 200, short: 140, id: 128, goals: 8,
 } as const
 
-type Check<T> = (raw: unknown, at: string) => T
+/** `exact` is never set. It makes the types match both ways, so a value the contract allows and a table forgets does not compile. */
+type Check<T> = ((raw: unknown, at: string) => T) & { exact?: (value: T) => void }
 type Table<T> = { [K in keyof T]-?: Check<T[K]> }
 
 const inside = (at: string, key: string | number) => (at ? `${at}.${key}` : String(key))
@@ -187,7 +188,7 @@ const view = tagged<View, 'phase'>('phase', {
 })
 type Reply<K extends ServerMsg['type']> = Extract<ServerMsg, { type: K }>
 const serverMsg = tagged<ServerMsg, 'type'>('type', {
-  welcome: obj<Reply<'welcome'>>({ type: oneOf('welcome'), role: oneOf<Role>('coach', 'screen', 1, 2, 3, 4, 5), token: any }),
+  welcome: obj<Reply<'welcome'>>({ type: oneOf('welcome'), role: oneOf<'coach' | 'screen' | Seat>('coach', 'screen', 1, 2, 3, 4, 5), token: any }),
   view: obj<Reply<'view'>>({ type: oneOf('view'), view }),
   refused: obj<Reply<'refused'>>({ type: oneOf('refused'), field: any, why: any, fix: any }),
 })
