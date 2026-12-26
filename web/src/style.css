@@ -1,1 +1,63 @@
 @import "tailwindcss";
+
+@font-face { font-family: Title; src: url(/fonts/title.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Nunito; src: url(/fonts/nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
+
+@theme {
+  --color-ink: #0a1a33; --color-paper: #f4f1e6; --color-sun: #ffc93c; --color-pale-sun: #fff1bf;
+  --color-sky: #00aeef; --color-deep-sky: #0067b8; --color-pale-sky: #d3f1ff;
+  --color-coral: #ff5a36; --color-deep-coral: #c2321a;
+  --color-night: #2b2a7c; --color-pale-night: #e2e0fa;
+  --color-mint: #2fc48d; --color-pale-mint: #d3f5e6; --color-deep-mint: #0b6b4c;
+  --font-body: Nunito, system-ui, sans-serif; --font-title: Title, Impact, sans-serif;
+  --ease-pop: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  html { font-family: var(--font-body); color: var(--color-ink); font-size: 100%; }
+  body { margin: 0; font-size: 1.0625rem; line-height: 1.5; font-weight: 600; font-variant-numeric: tabular-nums; }
+  @media (min-width: 768px) { body { font-size: 1.125rem; } }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; border-radius: 12px; }
+  .on-night :focus-visible { outline-color: var(--color-sun); }
+  .card :focus-visible { outline-color: var(--color-deep-sky); }
+  button, select, input, textarea { font: inherit; color: inherit; }
+}
+
+@layer components {
+  /* Letters are stretched 1.35 times tall. --lines keeps the space below true. */
+  .title { font-family: var(--font-title); text-transform: uppercase; line-height: 0.8; margin: 0 0 calc(var(--lines, 1) * 0.28em); transform: scaleY(1.35); transform-origin: left top; }
+  .title-xl { font-size: clamp(3rem, 1.6rem + 5.4vw, 5.6rem); }
+  .title-lg { font-size: clamp(2.5rem, 1.9rem + 2.4vw, 4rem); }
+  .title-md { font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem); }
+
+  .card { background: #fff; color: var(--color-ink); border-radius: 24px; padding: 16px; }
+  @media (min-width: 768px) { .card { padding: 24px; } }
+
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--color-ink); color: #fff; font-weight: 900; cursor: pointer; text-decoration: none; transition: scale 120ms var(--ease-pop), background-color 120ms; }
+  .button:active { scale: 0.97; }
+  .button:disabled { background: #cfd3dc; color: #46506a; cursor: not-allowed; }
+  .button.quiet { background: transparent; color: var(--color-deep-sky); padding: 0 12px; text-decoration: underline; text-underline-offset: 4px; }
+  .on-night .button.light { background: var(--color-sun); color: var(--color-ink); }
+  @media (hover: hover) and (pointer: fine) { .button:not(:disabled):hover { scale: 1.04; } .button.quiet:hover { scale: 1; } }
+
+  .pick { min-height: 48px; border: 2px solid var(--color-ink); border-radius: 12px; background: #fff; padding: 0 12px; font-weight: 800; max-width: 100%; }
+  .choice { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 16px; border-radius: 12px; background: var(--color-paper); cursor: pointer; font-weight: 700; }
+  .choice:has(:checked) { background: var(--color-pale-sun); box-shadow: inset 0 0 0 3px var(--color-ink); }
+  .choice input { width: 20px; height: 20px; accent-color: var(--color-ink); flex: none; }
+  .tag { display: inline-block; border-radius: 999px; padding: 4px 12px; font-size: 0.875rem; font-weight: 900; background: var(--color-pale-sun); }
+  .word { min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--color-paper); font-weight: 800; cursor: pointer; }
+  .word[aria-pressed="true"] { background: var(--color-ink); color: #fff; }
+  .fault { border-radius: 12px; padding: 12px 16px; background: #fbe3dd; font-weight: 800; }
+  .field { width: 100%; border: 2px solid var(--color-ink); border-radius: 12px; padding: 12px 16px; background: #fff; }
+  .slider { width: 100%; height: 48px; accent-color: var(--color-ink); }
+}
+
+.map { display: block; width: 100%; height: auto; border-radius: 12px; background: var(--color-paper); user-select: none; -webkit-user-select: none; }
+.map text { font-family: var(--font-body); font-weight: 900; }
+.map.drawing { touch-action: none; cursor: crosshair; }
+
+@media print {
+  body * { visibility: hidden; }
+  .print, .print * { visibility: visible; }
+  .print { position: absolute; inset: 0 auto auto 0; width: 100%; }
+}
