@@ -45,6 +45,8 @@ public struct Room: Sendable {
 
     public var roundID: String { "round-\(shown.count + (isRevealed ? 0 : 1))" }
     public var scene: PublicScene { record.scene }
+    /// Nobody can leave later than this.
+    public var endsAt: Double { record.entryAt + content.constants.openWindow }
 
     public var view: View {
         switch phase {
@@ -77,7 +79,7 @@ public struct Room: Sendable {
         guard case .drawing = phase else { throw Refusal(why: "There is nothing to show yet.", fix: "Send the words first.") }
         guard !answers.isEmpty else { throw Refusal(why: "Nobody has drawn yet.", fix: "Lock one arrow first.") }
         let kind: Shown.Kind = shown.first.map { words($0.round.wording) == words(wording) ? .sameWords : .newWords } ?? .first
-        shown.append(Shown(round: round, kind: kind, answers: answers, places: content.world.places, runSpeed: content.constants.runSpeed))
+        shown.append(Shown(round: round, kind: kind, answers: answers, world: content.world, runSpeed: content.constants.runSpeed))
         phase = .revealed
     }
 
@@ -157,7 +159,7 @@ public struct Shown: Sendable, Identifiable {
     public var id: String { round.id }
     public var missing: [Seat] { Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } } }
 
-    init(round: Round, kind: Kind, answers: [Answer], places: [World.Name], runSpeed: Double) {
+    init(round: Round, kind: Kind, answers: [Answer], world: World, runSpeed: Double) {
         self.round = round
         self.kind = kind
         self.answers = answers
@@ -166,8 +168,8 @@ public struct Shown: Sendable, Identifiable {
             let end = draft.path[draft.path.count - 1]
             return Arrow(
                 seat: answer.seat, path: draft.path, stamp: draft.stamp, leavesAt: draft.leaveAt,
-                thereAt: draft.leaveAt + draft.path.metres / runSpeed,
-                endsNear: places.min { metres($0.at, end) < metres($1.at, end) }?.name ?? ""
+                thereAt: draft.thereAt(running: runSpeed),
+                endsNear: world.nearestPlace(to: end)
             )
         }
     }

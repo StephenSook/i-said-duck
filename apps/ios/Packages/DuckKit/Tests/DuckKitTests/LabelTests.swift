@@ -16,6 +16,12 @@ import DuckKit
         }
     }
 
+    @Test func aLabelMovesOffALineWhenThereIsRoom() {
+        let line = stride(from: 20.0, through: 180, by: 5).map { CGPoint(x: $0, y: 120) }
+        let spot = placeLabels(at: [CGPoint(x: 180, y: 120)], size: size, in: map, avoiding: [], trails: line)[0]
+        #expect(!line.contains(where: spot.contains))
+    }
+
     @Test func aLabelNearTheEdgeStaysOnTheMap() {
         let corners = [CGPoint(x: 1, y: 1), CGPoint(x: 359, y: 1), CGPoint(x: 1, y: 245), CGPoint(x: 359, y: 245)]
         for spot in placeLabels(at: corners, size: size, in: map, avoiding: []) { #expect(map.contains(spot)) }

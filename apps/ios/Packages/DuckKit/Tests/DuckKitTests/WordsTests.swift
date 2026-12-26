@@ -34,9 +34,9 @@ import DuckKit
 
     @Test func theOldNoteLineFollowsTheState() throws {
         let habits = try madeUp().habits
-        #expect(habits[0].stillTrue == "The Geese still set the alarm box from this spot. 12 of 20 rounds, May 10, 2030 to Jun 10, 2030.")
-        #expect(habits[1].stillTrue.hasPrefix("The Swans mostly stopped setting the alarm box from this spot. 1 of 20 rounds"))
-        #expect(habits[2].stillTrue.hasPrefix("Too few rounds to say if The Geese still do this. 2 of 6 rounds"))
+        #expect(habits[0].stillTrue == "The Geese still set the alarm box from this spot.")
+        #expect(habits[1].stillTrue == "The Swans mostly stopped setting the alarm box from this spot.")
+        #expect(habits[2].stillTrue == "Too few rounds to say if The Geese still do this.")
     }
 
     @Test func theRiotNoticeComesFromTheNoticeFile() throws {

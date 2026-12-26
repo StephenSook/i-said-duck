@@ -48,13 +48,12 @@ extension Count {
 
 extension Habit {
     /// Are the old notes still true? The state comes with the made-up season, not from these arrows.
+    /// Show it beside the later count and its dates.
     public var stillTrue: String {
-        let thing = ability.lowercased()
-        let count = "\(later.share), \(later.dates)."
-        return switch state {
-        case .alive: "\(team) still set the \(thing) from this spot. \(count)"
-        case .dead: "\(team) mostly stopped setting the \(thing) from this spot. \(count)"
-        case .unclear: "Too few rounds to say if \(team) still do this. \(count)"
+        switch state {
+        case .alive: "\(team) still set the \(ability.lowercased()) from this spot."
+        case .dead: "\(team) mostly stopped setting the \(ability.lowercased()) from this spot."
+        case .unclear: "Too few rounds to say if \(team) still do this."
         }
     }
 }

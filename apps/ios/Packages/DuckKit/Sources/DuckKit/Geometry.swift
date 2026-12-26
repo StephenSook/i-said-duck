@@ -25,8 +25,16 @@ extension [Point] {
     public func point(at share: Double) -> Point? { first(share: share).last }
 }
 
+extension Draft {
+    /// The second this run ends, from its length and a real running speed. Finger speed never counts.
+    public func thereAt(running speed: Double) -> Double { leaveAt + path.metres / speed }
+}
+
 extension World {
     public func contains(_ p: Point) -> Bool { p.x >= 0 && p.y >= 0 && p.x <= size.w && p.y <= size.h }
+
+    /// The named place closest to a point, for people who cannot see the map.
+    public func nearestPlace(to p: Point) -> String { places.min { metres($0.at, p) < metres($1.at, p) }?.name ?? "" }
 
     /// True when a straight walk goes into a wall or through one.
     public func blocks(from a: Point, to b: Point) -> Bool {

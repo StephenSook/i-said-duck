@@ -2,7 +2,8 @@ import CoreGraphics
 
 /// Finds a free place for one label beside each arrow end, so five arrows to one spot stay readable.
 /// Every label stays on the map, and no label covers another one or an area in `avoiding` unless there is no room left.
-public func placeLabels(at ends: [CGPoint], size: CGSize, in map: CGRect, avoiding: [CGRect]) -> [CGRect] {
+/// `trails` are points along the lines. A label moves off a line when it can.
+public func placeLabels(at ends: [CGPoint], size: CGSize, in map: CGRect, avoiding: [CGRect], trails: [CGPoint] = []) -> [CGRect] {
     var placed: [CGRect] = []
     for end in ends {
         var best = CGRect.zero
@@ -18,7 +19,7 @@ public func placeLabels(at ends: [CGPoint], size: CGSize, in map: CGRect, avoidi
                 )
                 let near = box.insetBy(dx: -2, dy: -2)
                 let cost = placed.reduce(0) { $0 + area(near, $1) * 100 } + avoiding.reduce(0) { $0 + area(near, $1) * 10 }
-                    + ends.reduce(0) { $0 + (near.contains($1) ? 400 : 0) } + hypot(box.midX - end.x, box.midY - end.y)
+                    + ends.reduce(0) { $0 + (near.contains($1) ? 400 : 0) } + trails.reduce(0) { $0 + (near.contains($1) ? 12 : 0) } + hypot(box.midX - end.x, box.midY - end.y)
                 if cost < bestCost { (best, bestCost) = (box, cost) }
             }
         }
