@@ -27,5 +27,5 @@ it('every seat has a stored walk to every place in both rounds, and none goes th
       walked++
     }
   }
-  expect(walked).toBe(100)
+  expect(walked).toBe(200)
 })

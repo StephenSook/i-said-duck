@@ -282,5 +282,289 @@
   "approvedBy": "us",
   "approvedAt": "2026-12-26",
   "use": "solo"
+ },
+ {
+  "schema": 1,
+  "scene": {
+   "schema": 1,
+   "madeUp": true,
+   "map": "Pondside",
+   "side": "attack",
+   "freezeSecond": 10,
+   "quality": "5hz",
+   "floor": "hand",
+   "id": "pond-3",
+   "players": [
+    {
+     "seat": 1,
+     "agent": "Scout",
+     "ours": true,
+     "x": 38,
+     "y": 6,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 2,
+     "agent": "Opener",
+     "ours": true,
+     "x": 35,
+     "y": 18,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 3,
+     "agent": "Helper",
+     "ours": true,
+     "x": 45,
+     "y": 20,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 4,
+     "agent": "Watcher",
+     "ours": true,
+     "x": 51,
+     "y": 31,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 5,
+     "agent": "Smoker",
+     "ours": true,
+     "x": 43,
+     "y": 12,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": null,
+     "agent": "Fixer",
+     "ours": false,
+     "x": 69,
+     "y": 20,
+     "level": 0,
+     "ageSeconds": 1
+    }
+   ]
+  },
+  "habitId": "swans-pondside-alarm",
+  "spot": [
+   {
+    "x": 73.5,
+    "y": 6.3
+   },
+   {
+    "x": 73.22,
+    "y": 7.72
+   },
+   {
+    "x": 72.42,
+    "y": 8.92
+   },
+   {
+    "x": 71.22,
+    "y": 9.72
+   },
+   {
+    "x": 69.8,
+    "y": 10.0
+   },
+   {
+    "x": 68.38,
+    "y": 9.72
+   },
+   {
+    "x": 67.18,
+    "y": 8.92
+   },
+   {
+    "x": 66.38,
+    "y": 7.72
+   },
+   {
+    "x": 66.1,
+    "y": 6.3
+   },
+   {
+    "x": 66.38,
+    "y": 4.88
+   },
+   {
+    "x": 67.18,
+    "y": 3.68
+   },
+   {
+    "x": 68.38,
+    "y": 2.88
+   },
+   {
+    "x": 69.8,
+    "y": 2.6
+   },
+   {
+    "x": 71.22,
+    "y": 2.88
+   },
+   {
+    "x": 72.42,
+    "y": 3.68
+   },
+   {
+    "x": 73.22,
+    "y": 4.88
+   }
+  ],
+  "similarId": "pond-4",
+  "entryAt": 8,
+  "pickedBecause": "Drawn by hand so the loop can run with no match data.",
+  "approvedBy": "us",
+  "approvedAt": "2026-12-26",
+  "use": "solo"
+ },
+ {
+  "schema": 1,
+  "scene": {
+   "schema": 1,
+   "madeUp": true,
+   "map": "Pondside",
+   "side": "attack",
+   "freezeSecond": 10,
+   "quality": "5hz",
+   "floor": "hand",
+   "id": "pond-4",
+   "players": [
+    {
+     "seat": 1,
+     "agent": "Scout",
+     "ours": true,
+     "x": 36,
+     "y": 9,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 2,
+     "agent": "Opener",
+     "ours": true,
+     "x": 41,
+     "y": 4,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 3,
+     "agent": "Helper",
+     "ours": true,
+     "x": 48,
+     "y": 18,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 4,
+     "agent": "Watcher",
+     "ours": true,
+     "x": 36,
+     "y": 20,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 5,
+     "agent": "Smoker",
+     "ours": true,
+     "x": 52,
+     "y": 35,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": null,
+     "agent": "Fixer",
+     "ours": false,
+     "x": 67,
+     "y": 21,
+     "level": 0,
+     "ageSeconds": 1
+    }
+   ]
+  },
+  "habitId": "swans-pondside-alarm",
+  "spot": [
+   {
+    "x": 73.5,
+    "y": 6.3
+   },
+   {
+    "x": 73.22,
+    "y": 7.72
+   },
+   {
+    "x": 72.42,
+    "y": 8.92
+   },
+   {
+    "x": 71.22,
+    "y": 9.72
+   },
+   {
+    "x": 69.8,
+    "y": 10.0
+   },
+   {
+    "x": 68.38,
+    "y": 9.72
+   },
+   {
+    "x": 67.18,
+    "y": 8.92
+   },
+   {
+    "x": 66.38,
+    "y": 7.72
+   },
+   {
+    "x": 66.1,
+    "y": 6.3
+   },
+   {
+    "x": 66.38,
+    "y": 4.88
+   },
+   {
+    "x": 67.18,
+    "y": 3.68
+   },
+   {
+    "x": 68.38,
+    "y": 2.88
+   },
+   {
+    "x": 69.8,
+    "y": 2.6
+   },
+   {
+    "x": 71.22,
+    "y": 2.88
+   },
+   {
+    "x": 72.42,
+    "y": 3.68
+   },
+   {
+    "x": 73.22,
+    "y": 4.88
+   }
+  ],
+  "similarId": "pond-3",
+  "entryAt": 8,
+  "pickedBecause": "Drawn by hand so the loop can run with no match data.",
+  "approvedBy": "us",
+  "approvedAt": "2026-12-26",
+  "use": "solo"
  }
 ]
