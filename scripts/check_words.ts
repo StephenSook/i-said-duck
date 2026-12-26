@@ -1,23 +1,17 @@
 // Fails when product text uses a dash or curly quote we banned, or a word that claims too much.
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 
-const SKIP = new Set(['node_modules', 'dist', '.git', 'test-results', 'playwright-report', '.idea'])
 const DASHES = /[\u2013\u2014\u2018\u2019\u201c\u201d]/
 const CLAIMS = /\b(scouting tool|proved|was wrong|wasted|landed)\b/i
 
-function* files(dir: string): Generator<string> {
-  for (const name of readdirSync(dir)) {
-    if (SKIP.has(name)) continue
-    const path = join(dir, name).replaceAll('\\', '/') // Windows writes web\\src, and the rules below look for web/src
-    if (statSync(path).isDirectory()) yield* files(path)
-    else yield path
-  }
-}
+// Only files that belong to the repo, new ones included. Installed packages are not ours to check.
+const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8' })
+  .split('\0').filter((path) => path && existsSync(path))
 
 const faults: string[] = []
 let read = 0
-for (const path of files('.')) {
+for (const path of files) {
   if (!/\.(md|tsx?|json|html|css|svg)$/.test(path) || path.includes('pnpm-lock') || path.includes('check_words')) continue
   read++
   const product = /^(web\/src|content)\//.test(path) && !/\.test\./.test(path)
