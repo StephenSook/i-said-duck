@@ -7,7 +7,7 @@ export type Role = 'coach' | 'screen' | Seat
 export type Point = { x: number; y: number }                          // map units, 1 m
 export type Cell = { x: number; y: number; level: number; count: number }   // rounded to 1 m, counts only
 export type Stamp = { ability: string; at: number } | null            // at = 0..1 along the path
-export type Draft = { path: Point[]; leaveAt: number; stamp: Stamp; endLevel: number; strokeMs?: number[] }  // leaveAt = seconds after the freeze. strokeMs is for playback only
+export type Draft = { path: Point[]; leaveAt: number; stamp: Stamp; endLevel: number; strokeMs?: number[]; hold?: true }  // leaveAt = seconds after the freeze. strokeMs is for playback only. hold = stays on their dot: one point, leaveAt 0
 export type Answer = Draft & { seat: Seat; roundId: string }          // seat and roundId added by the server
 export type Reason = { word: string; basis: 'took-it-this-way' | 'chose-it' }
 export type Count = { hits: number; rounds: number; series: number; from: string; to: string }

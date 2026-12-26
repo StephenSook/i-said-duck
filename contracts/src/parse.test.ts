@@ -70,7 +70,7 @@ describe('rejects_unknown_fields', () => {
   })
   it.each(cases)('$name refuses a missing field at every depth', ({ msg, parse }) => {
     for (const { at, keys } of objects(msg)) for (const key of keys) {
-      if (key === 'strokeMs') continue // the only optional field
+      if (key === 'strokeMs' || key === 'hold') continue // the only optional fields
       refusal(() => parse(changed(msg, at, (o) => { delete o[key] })))
     }
   })
@@ -93,6 +93,14 @@ describe('refuses input that is not a message', () => {
     ['draft.stamp.at', (d: Record<string, unknown>) => { d.stamp = { ability: 'drone', at: 2 } }],
   ])('a bad number or size in %s', (field, change) => {
     expect(refusal(() => parseClientMsg(changed(lock, 'draft', change))).field).toBe(field)
+  })
+  it('a hold that also moves, waits, or says false', () => {
+    const hold = client.find((e) => e.name === 'lock-hold.json')!.msg
+    const field = (change: (d: Record<string, unknown>) => void) => refusal(() => parseClientMsg(changed(hold, 'draft', change))).field
+    expect(field((d) => { d.path = [{ x: 0, y: 0 }, { x: 5, y: 0 }] })).toBe('draft.path')
+    expect(field((d) => { d.path = [] })).toBe('draft.path')
+    expect(field((d) => { d.leaveAt = 3 })).toBe('draft.leaveAt')
+    expect(field((d) => { d.hold = false })).toBe('draft.hold')
   })
   it('a seal with no words or no good answers', () => {
     const seal = client.find((e) => e.name === 'seal.json')!.msg

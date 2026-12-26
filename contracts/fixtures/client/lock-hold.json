@@ -1,0 +1,20 @@
+{
+ "madeUp": true,
+ "about": "A player stays where they are, and says so. This is an answer, not an empty seat.",
+ "msg": {
+  "type": "lock",
+  "roundId": "made-up-round-1",
+  "draft": {
+   "path": [
+    {
+     "x": 2,
+     "y": 6
+    }
+   ],
+   "leaveAt": 0,
+   "stamp": null,
+   "endLevel": 0,
+   "hold": true
+  }
+ }
+}
