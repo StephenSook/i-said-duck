@@ -199,7 +199,9 @@ def good_casts(
     dropped["uses in a dropped round"] = step.height - out.height
     out = with_map_units(out, bounds).select(
         *ROUND, "event_id", "occurred_at", "round_seconds", "team_id", "player_id", "agent", "ability",
-        "side", "map", "match_start", "x", "y", "z", "aim_x", "aim_y", "in_grid", "low_rate",
+        "side", "map", "match_start", "x", "y", "z", "in_grid", "low_rate",
+        # The aim turns with the map: right on the map is game y, down is minus game x.
+        aim_x=pl.col("aim_y"), aim_y=-pl.col("aim_x"),
     )  # fmt: skip
     return out.sort("occurred_at", "event_id", "player_id", "x", "y"), dropped
 
@@ -210,3 +212,14 @@ def load() -> tuple[pl.DataFrame, pl.DataFrame, Counter]:
     rounds, a = team_rounds(t)
     casts, b = good_casts(t, rounds, read_bounds())
     return casts, rounds, a + b
+
+
+def positions() -> pl.LazyFrame:
+    """Where living players stood, once a second, in map units. Cached in the private folder."""
+    path = out_dir() / "positions_map.parquet"
+    if not path.exists():
+        maps = pl.read_parquet(data_dir() / "maps.parquet").select(*GAME, "map")
+        alive = pl.read_parquet(out_dir() / "alive.parquet")
+        moved = with_map_units(alive.join(maps, on=GAME, how="inner"), read_bounds())
+        moved.select(*ROUND, "player_id", "map", "second", "round_seconds", "x", "y").write_parquet(path)
+    return pl.scan_parquet(path)

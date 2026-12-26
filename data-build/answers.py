@@ -1,0 +1,117 @@
+"""What attacking teams did about each setup: which ability, from where, and when.
+
+We look at every round where any team had the same device set in the same spot. In those rounds an
+answer is an attacker's ability used after the round goes live and before the plant, by a player within
+25 metres who aims at the spot, or by a player already standing within 6 metres of it.
+
+The data says where a player stood and aimed. It never says where a throw came down, so the page says
+"used from here". Smokes and strikes placed on the map screen have no useful aim, so they are left out.
+An answer says how many teams used it, never whether it worked.
+"""
+
+import numpy as np
+import polars as pl
+
+import habits as rule
+import levels
+import load
+
+REACH, CLOSE, AIM_DEGREES = 25.0, 6.0, 30.0
+MIN_ROUNDS, MIN_MATCHES = 3, 2
+
+# The order they are shown in.
+KINDS = {
+    "device": tuple(load.AGENT_OF),
+    "recon": (
+        "recon-bolt", "owl-drone", "haunt", "prowler", "trailblazer", "seekers", "stealth-drone", "boom-bot",
+        "wingman", "thrash", "zero-point",
+    ),
+    "smoke": ("poison-cloud", "toxic-screen", "cloudburst", "cove", "cascade", "high-tide"),
+    "stall": (
+        "slow-orb", "barrier-orb", "incendiary", "snake-bite", "hot-hands", "blaze", "mosh-pit", "gravnet",
+        "seize", "shock-bolt", "paint-shells", "frag-ment", "special-delivery", "aftershock", "fault-line",
+        "undercut", "saturate",
+    ),
+    "flash": ("flashpoint", "curveball", "guiding-light", "blindside", "flash-drive", "leer", "dizzy", "paranoia"),
+}  # fmt: skip
+KIND_OF = {ability: kind for kind, abilities in KINDS.items() for ability in abilities}
+
+
+def aimed_at(x, y, aim_x, aim_y, spot: tuple[float, float]) -> np.ndarray:
+    """Within reach and pointing at the spot, or standing right by it."""
+    dx, dy = spot[0] - x, spot[1] - y
+    far = np.hypot(dx, dy)
+    flat = np.hypot(aim_x, aim_y)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        cosine = (dx * aim_x + dy * aim_y) / (far * flat)
+    turned = np.nan_to_num(cosine, nan=-1.0) >= np.cos(np.radians(AIM_DEGREES))
+    return (far <= CLOSE) | ((far <= REACH) & turned)
+
+
+def _middle(habit: dict) -> tuple[float, float]:
+    """The same middle the page draws, so the spot you see is the spot we look at."""
+    return float(np.mean([p["x"] for p in habit["spot"]])), float(np.mean([p["y"] for p in habit["spot"]]))
+
+
+def _standing_place(x: np.ndarray, y: np.ndarray) -> dict[str, int]:
+    near = (x[:, None] - x[None]) ** 2 + (y[:, None] - y[None]) ** 2 <= rule.RADIUS**2
+    best = int(near.sum(1).argmax())
+    return {"x": round(float(x[best])), "y": round(float(y[best]))}
+
+
+def find_answers(
+    found: list[dict], casts: pl.DataFrame, rounds: pl.DataFrame, plants: pl.DataFrame,
+    floors: levels.Floors | None = None,
+) -> list[dict]:  # fmt: skip
+    """Every answer, in the shape of `HabitAnswer`. Needs 3 rounds in 2 matches."""
+    floors = floors or levels.Floors({})
+    planted = plants.group_by(load.ROUND).agg(pl.col("round_seconds").min().alias("planted_at"))
+    tried = (
+        casts.filter((pl.col("side") == "attack") & pl.col("ability").is_in(list(KIND_OF)))
+        .filter(pl.col("round_seconds") >= 0)
+        .join(planted, on=load.ROUND, how="left")
+        .filter((pl.col("round_seconds") < pl.col("planted_at")).fill_null(True))
+    )
+    attack = rounds.filter(pl.col("side") == "attack").select(
+        *load.ROUND, "team_id", "agents", pl.col("match_start").dt.date().alias("day")
+    )
+    out = []
+    for habit in found:
+        if habit["side"] != "defence":
+            continue
+        x, y = _middle(habit)
+        device = casts.filter(
+            (pl.col("map") == habit["map"]) & (pl.col("side") == "defence")
+            & (pl.col("ability") == habit["ability"])
+            & ((pl.col("x") - x) ** 2 + (pl.col("y") - y) ** 2 <= rule.RADIUS**2)
+        )  # fmt: skip
+        level = [floors.level(habit["map"], z) == habit["spotLevel"] for z in device["z"]]
+        held = attack.join(device.filter(pl.Series(level, dtype=pl.Boolean)), on=load.ROUND, how="semi")
+        near = tried.filter(pl.col("map") == habit["map"]).join(
+            held.select(*load.ROUND, "team_id", "day"), on=[*load.ROUND, "team_id"], how="inner"
+        )
+        near = near.filter(aimed_at(*(near[c].to_numpy() for c in ("x", "y", "aim_x", "aim_y")), (x, y)))
+        near = near.with_columns(
+            window=pl.col("round_seconds").map_elements(rule.window, return_dtype=pl.String)
+        )
+        mine = []
+        for (ability, agent, window), g in near.group_by("ability", "agent", "window"):
+            hit = g.unique(load.ROUND)
+            if hit.height < MIN_ROUNDS or hit.unique(load.MATCH).height < MIN_MATCHES:
+                continue
+            base = held.filter(pl.col("agents").list.contains(agent))
+            count = {
+                "hits": hit.height, "rounds": base.height, "series": base.unique(load.MATCH).height,
+                "from": str(base["day"].min()), "to": str(base["day"].max()),
+            }  # fmt: skip
+            g = g.sort("occurred_at", "event_id")
+            mine.append({
+                "habitId": habit["id"], "ability": ability, "agent": agent,
+                "from": _standing_place(g["x"].to_numpy(), g["y"].to_numpy()), "window": window,
+                "teams": g["team_id"].n_unique(), "count": count,
+            })  # fmt: skip
+        order = list(KINDS)
+        mine.sort(key=lambda a: (order.index(KIND_OF[a["ability"]]), -a["count"]["hits"], a["ability"], a["agent"],
+                                 a["window"]))  # fmt: skip
+        out += mine
+    return out
