@@ -1,0 +1,137 @@
+"""Where a team holds the Operator or the Odin. No names: "their main Operator player" is only a count.
+
+`held`     rounds the team started with the weapon, out of all rounds played on that side.
+`kept`     the same player had it last round and lived. Everything else is `bought`, and that includes a
+           weapon handed over or picked up, because the data does not tell those apart.
+`early`    rounds where the holder went more than 5 metres between second 0 and 20. `late` is 20 to 40.
+`forward`  the holder moved, and ended at least 3 metres nearer to where the enemy started. `back` is the
+           same the other way. A sideways move is neither.
+"""
+
+from collections import Counter
+
+import polars as pl
+
+import levels
+import load
+
+WEAPONS = {"operator": "Operator", "odin": "Odin"}
+MOVED, NEARER = 5.0, 3.0
+MIN_HELD, MIN_MATCHES, MIN_CELL = 5, 2, 2
+LAST_SECOND = 40
+
+
+def main_player(holders: list[str]) -> dict[str, int]:
+    most = Counter(holders).most_common(1)[0][1]
+    return {"mainPlayerRounds": most, "someoneElseRounds": len(holders) - most}
+
+
+def _holders(player_round: pl.DataFrame, rounds: pl.DataFrame) -> pl.DataFrame:
+    """One holder for each round with the weapon: the one who has it most often for that team and map."""
+    # Nothing carries over the side swap, and every extra round starts afresh.
+    number = pl.col("round_number")
+    half = pl.when(number > 24).then(number).otherwise(number > 12)
+    p = player_round.with_columns(half=half.cast(pl.Int32)).sort(*load.ROUND)
+    last = p.select(
+        *load.GAME, "player_id", "half", had="weapon", lived="alive",
+        round_number=(number + 1).cast(pl.Int32),
+    )  # fmt: skip
+    keys = rounds.select(*load.ROUND, "team_id", "team", "opponent_id", "map", "side", "match_start")
+    held = (
+        p.filter(pl.col("weapon").is_in(list(WEAPONS)))
+        .drop("side")
+        .join(last, on=[*load.ROUND, "player_id", "half"], how="left")
+        .with_columns(kept=((pl.col("had") == pl.col("weapon")) & pl.col("lived")).fill_null(False))
+        .join(keys, on=[*load.ROUND, "team_id"], how="inner")
+    )
+    often = pl.len().over("team_id", "map", "side", "weapon", "player_id").alias("often")
+    return (
+        held.with_columns(often)
+        .sort("often", "player_id", descending=[True, False])
+        .unique([*load.ROUND, "team_id", "weapon"], keep="first", maintain_order=True)
+    )
+
+
+def _walks(held: pl.DataFrame, positions: pl.DataFrame) -> pl.DataFrame:
+    """For each holder and round: where they were at 0, 20 and 40, and how that sits to the enemy start."""
+    who = [*load.ROUND, "player_id"]
+    seen = positions.filter(pl.col("second") <= LAST_SECOND).sort("second")
+    mine = seen.join(held.select(*who, "weapon", "opponent_id"), on=who, how="inner", maintain_order="left")
+    spots = mine.group_by(*who, "weapon").agg(
+        *(pl.col(c).filter(pl.col("second") <= 2).first().alias(f"{c}0") for c in "xy"),
+        *(pl.col(c).filter(pl.col("second") <= 20).last().alias(f"{c}20") for c in "xy"),
+        *(pl.col(c).filter(pl.col("second") > 20).last().alias(f"{c}40") for c in "xy"),
+        *(pl.col(c).last().alias(f"{c}_last") for c in "xy"),
+    )
+    return spots
+
+
+def _far(a: str, b: str) -> pl.Expr:
+    return ((pl.col(f"x{a}") - pl.col(f"x{b}")) ** 2 + (pl.col(f"y{a}") - pl.col(f"y{b}")) ** 2).sqrt()
+
+
+def find_views(
+    player_round: pl.DataFrame, rounds: pl.DataFrame, positions: pl.DataFrame,
+    ground: levels.Ground | None = None, extras: dict | None = None,
+) -> list[dict]:  # fmt: skip
+    """Every view, in the shape of `WeaponView`. `extras` collects the main-player counts by key."""
+    held = _holders(player_round, rounds)
+    who = [*load.ROUND, "player_id"]
+    starts = (
+        positions.filter(pl.col("second") <= 2)
+        .join(player_round.select(*who, pl.col("team_id").alias("opponent_id")), on=who, how="inner")
+        .group_by(*load.ROUND, "opponent_id")
+        .agg(pl.col("x").mean().alias("x_enemy"), pl.col("y").mean().alias("y_enemy"))
+    )
+    walks = _walks(held, positions)
+    all_ = held.join(walks, on=[*who, "weapon"], how="left").join(
+        starts, on=[*load.ROUND, "opponent_id"], how="left"
+    )
+    nearer = _far("0", "_enemy") - _far("_last", "_enemy")
+    all_ = all_.with_columns(
+        early=(_far("0", "20") > MOVED).fill_null(False), late=(_far("20", "40") > MOVED).fill_null(False)
+    ).with_columns(moved=pl.col("early") | pl.col("late"))
+    all_ = all_.with_columns(
+        forward=(pl.col("moved") & (nearer >= NEARER)).fill_null(False),
+        back=(pl.col("moved") & (nearer <= -NEARER)).fill_null(False),
+    )
+    stood = positions.filter(pl.col("second") <= LAST_SECOND).join(
+        held.select(*who, "weapon", "team_id", "side"), on=who, how="inner"
+    )
+    out = []
+    by = ["team_id", "map", "side"]
+    played = {k: g for k, g in rounds.group_by(by)}
+    for (team_id, map_name, side, weapon), g in sorted(all_.group_by(*by, "weapon"), key=lambda kv: kv[0]):
+        base = played[team_id, map_name, side]
+        if g.height < MIN_HELD or g.unique(load.MATCH).height < MIN_MATCHES:
+            continue
+        here = stood.filter(
+            (pl.col("team_id") == team_id) & (pl.col("map") == map_name) & (pl.col("side") == side)
+            & (pl.col("weapon") == weapon)
+        )  # fmt: skip
+        cells = (
+            here.select(*load.ROUND, pl.col("x").round().cast(pl.Int32), pl.col("y").round().cast(pl.Int32))
+            .unique()
+            .group_by("x", "y")
+            .agg(pl.len().alias("count"))
+            .filter(pl.col("count") >= MIN_CELL)
+            .sort("x", "y")
+        )
+        days = base["match_start"].dt.date()
+        agents = g.group_by("agent").len().sort(["len", "agent"], descending=[True, False])
+        total = {c: int(g[c].sum()) for c in ("kept", "moved", "forward", "back", "early", "late")}
+        out.append({
+            "team": base.sort("match_start")["team"][-1], "map": map_name, "side": side,
+            "weapon": WEAPONS[weapon],
+            "held": {"hits": g.height, "rounds": base.height, "series": base.unique(load.MATCH).height,
+                     "from": str(days.min()), "to": str(days.max())},
+            "bought": g.height - total["kept"], **total,
+            "agents": [{"agent": a, "rounds": n} for a, n in agents.rows()],
+            "cells": [{"x": x, "y": y, "level": ground.at(map_name, x, y)[0] if ground else 0, "count": n}
+                      for x, y, n in cells.rows()],
+        })  # fmt: skip
+        if extras is not None:
+            extras["/".join((out[-1]["team"], map_name, side, weapon))] = main_player(
+                g["player_id"].to_list()
+            )
+    return out
