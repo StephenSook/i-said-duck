@@ -53,6 +53,22 @@ describe('leak_scan_catches_plant', () => {
     writeFileSync(join(dir, 'site', 'a.md'), 'then somebody went left')
     expect(node('scripts/leak_scan.ts', [join(dir, 'site'), '--names', join(dir, 'names.txt')]).status).toBe(0)
   })
+  it('a two-letter name is checked, and a name or id in a file name is caught but not printed', () => {
+    writeFileSync(join(dir, 'names.txt'), 'Bo\nQuillfeather\n')
+    mkdirSync(join(dir, 'site'))
+    writeFileSync(join(dir, 'site', 'a.md'), 'then Bo went left')
+    writeFileSync(join(dir, 'site', `quillfeather_${ID}.md`), 'nothing here')
+    const red = node('scripts/leak_scan.ts', [join(dir, 'site'), '--names', join(dir, 'names.txt')])
+    expect(red.stdout).toContain('a.md:1 real name')
+    expect(red.stdout).toContain('real name in the file name')
+    expect(red.stdout).toContain('seven-digit id in the file name')
+    expect(red.stdout.toLowerCase()).not.toMatch(new RegExp(`quillfeather|${ID}`))
+  })
+  it('a names file inside the repo is refused, whatever it is called', () => {
+    const inside = '..names.test.tmp'
+    writeFileSync(inside, 'Quillfeather\n')
+    try { expect(node('scripts/leak_scan.ts', ['contracts', '--names', inside]).stdout).toContain('must stay outside') } finally { rmSync(inside) }
+  })
   it('reading nothing is a failure, not a pass', () => {
     expect(node('scripts/leak_scan.ts', [dir]).status).toBe(1)
     expect(node('scripts/leak_scan.ts', [join(dir, 'gone')]).status).toBe(1)
