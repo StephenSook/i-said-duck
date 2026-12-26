@@ -6,3 +6,4 @@ One line per code task: which tool, which agent, what we asked, what a person ch
 |---|---|---|---|---|---|
 | 2026-12-26 | Repo base and reader | Outside Air | Claude Code | The workspace had to exist before an IDE could open it. Tests written first | first commits |
 | 2026-12-26 | First web screens and browser tests | Outside Air | Claude Code | Built before the first Air session. Browser pictures showed the coach's words below the lock button on a phone, fixed the same day | see git log |
+| 2026-12-26 | Task 5, match-data build | Outside Air | Claude Code | Match rows may be opened only by Claude Code on Stephen's Mac, so this one cannot go through Air. A second run of every check found our word check reading installed packages, fixed | see git log |
