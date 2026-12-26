@@ -8,6 +8,12 @@ importers:
 
   .:
     devDependencies:
+      '@duck/contracts':
+        specifier: workspace:*
+        version: link:contracts
+      '@duck/reader':
+        specifier: workspace:*
+        version: link:reader
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0))

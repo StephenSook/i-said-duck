@@ -15,9 +15,12 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "words": "tsx scripts/check_words.ts",
-    "check": "pnpm typecheck && pnpm lint && pnpm words && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm lint && pnpm words && pnpm test && pnpm build",
+    "routes": "tsx scripts/routes.ts"
   },
   "devDependencies": {
+    "@duck/contracts": "workspace:*",
+    "@duck/reader": "workspace:*",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
