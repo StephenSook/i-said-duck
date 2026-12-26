@@ -1,5 +1,7 @@
 // Merged is not live. This opens the served site and looks for the new build.
 //   node scripts/check_live.ts <address> [--build <id>] [--text "words that must be on the page"]
+export {} // makes this file a module
+
 const args = process.argv.slice(2)
 const option = (name: string) => { const at = args.indexOf(name); return at >= 0 ? args.splice(at, 2)[1] : undefined }
 const build = option('--build')
