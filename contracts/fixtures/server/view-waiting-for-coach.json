@@ -1,0 +1,10 @@
+{
+ "madeUp": true,
+ "about": "Players and the screen, before the seal.",
+ "msg": {
+  "type": "view",
+  "view": {
+   "phase": "waiting-for-coach"
+  }
+ }
+}

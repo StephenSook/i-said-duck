@@ -1,0 +1,8 @@
+{
+ "madeUp": true,
+ "about": "A phone joins with the one-use code it scanned.",
+ "msg": {
+  "type": "hello",
+  "seatCode": "made-up-code-3"
+ }
+}

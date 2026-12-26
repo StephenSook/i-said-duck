@@ -1,0 +1,30 @@
+{
+ "madeUp": true,
+ "about": "A player locks an arrow.",
+ "msg": {
+  "type": "lock",
+  "roundId": "made-up-round-1",
+  "draft": {
+   "path": [
+    {
+     "x": 2,
+     "y": 6
+    },
+    {
+     "x": 23,
+     "y": 3
+    }
+   ],
+   "leaveAt": 1.5,
+   "stamp": {
+    "ability": "drone",
+    "at": 0.9
+   },
+   "endLevel": 0,
+   "strokeMs": [
+    0,
+    640
+   ]
+  }
+ }
+}

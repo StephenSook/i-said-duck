@@ -1,0 +1,8 @@
+{
+ "madeUp": true,
+ "about": "The coach shows all five.",
+ "msg": {
+  "type": "reveal",
+  "roundId": "made-up-round-1"
+ }
+}

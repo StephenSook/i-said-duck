@@ -1,0 +1,8 @@
+{
+ "madeUp": true,
+ "about": "The coach picks a habit.",
+ "msg": {
+  "type": "pick",
+  "habitId": "made-up-habit-1"
+ }
+}
