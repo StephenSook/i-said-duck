@@ -13,11 +13,13 @@ import { viewFor } from './view.ts'
 /** `proven` means the phone has used its private key, so its one-use code is spent for good. */
 type Keys = { coach: string; screen: string; screenCode: string; seats: Record<Seat, { token: string | null; proven: boolean }> }
 type Saved = { state: RoomState; keys: Keys; expires: number }
-type Badge = { role: Role | null }
+type Badge = { role: Role | null; since: number }
 
 const secret = () => randomBytes(16).toString('base64url')
 export const LIFE = 24 * 60 * 60 * 1000
-const MAX_SOCKETS = 24
+/** Room for a few people to be saying hello at once, and for one key to be open on a few pages. The oldest gives way, never the newest. */
+const MAX_STRANGERS = 8
+const MAX_PER_ROLE = 3
 /** A phone may send 30 messages at once, then 5 a second. Past that it is told to slow down, then cut off. */
 const BURST = 30
 const PER_SECOND = 5
@@ -42,7 +44,7 @@ export class Room extends DurableObject<Env> {
     this.saved = next
     const { state } = next
     const waiting = state.phase === 'drawing' && state.now.revealFrom > Date.now()
-    void this.ctx.storage.setAlarm(waiting ? state.now.revealFrom : next.expires)
+    void this.ctx.storage.setAlarm(waiting ? Math.min(state.now.revealFrom, next.expires) : next.expires)
   }
 
   create(id: string): RoomCreated {
@@ -68,10 +70,10 @@ export class Room extends DurableObject<Env> {
 
   override async fetch(): Promise<Response> {
     if (!this.saved) return Response.json({ field: 'room', why: 'This room does not exist.', fix: 'Scan the code again.' }, { status: 404 })
-    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return Response.json({ field: 'room', why: 'This room is full.', fix: 'Close a spare page and try again.' }, { status: 429 })
+    this.makeWay(null, MAX_STRANGERS)
     const { 0: client, 1: server } = new WebSocketPair()
     this.ctx.acceptWebSocket(server)
-    server.serializeAttachment({ role: null } satisfies Badge)
+    server.serializeAttachment({ role: null, since: Date.now() } satisfies Badge)
     return new Response(null, { status: 101, webSocket: client })
   }
 
@@ -118,7 +120,8 @@ export class Room extends DurableObject<Env> {
   private hello(ws: WebSocket, msg: Extract<ClientMsg, { type: 'hello' }>) {
     const { state, keys } = this.saved!
     const enter = (role: Role, token: string) => {
-      ws.serializeAttachment({ role } satisfies Badge)
+      this.makeWay(role, MAX_PER_ROLE)
+      ws.serializeAttachment({ role, since: Date.now() } satisfies Badge)
       this.send(ws, { type: 'welcome', role, token })
     }
     if ('token' in msg) {
@@ -169,6 +172,12 @@ export class Room extends DurableObject<Env> {
     return p.over === 1 ? 'warn' : p.over > CUT_OFF ? 'cut' : 'drop'
   }
 
+  /** Closes the oldest connections of this kind until there is a place for one more. */
+  private makeWay(role: Role | null, most: number) {
+    const badge = (ws: WebSocket) => ws.deserializeAttachment() as Badge
+    const same = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN && badge(ws).role === role).sort((a, b) => badge(a).since - badge(b).since)
+    for (const ws of same.slice(0, Math.max(0, same.length - most + 1))) ws.close(4009, 'Another page took this place.')
+  }
   private sockets(roles: Role[]) {
     return this.ctx.getWebSockets().filter((ws) => { const { role } = ws.deserializeAttachment() as Badge; return role !== null && roles.includes(role) })
   }

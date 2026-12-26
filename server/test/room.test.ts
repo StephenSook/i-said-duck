@@ -126,6 +126,13 @@ describe('late messages', () => {
     expect(await t.players[1]!.sync()).toEqual([])
     expect(t.players[1]!.heard.length).toBe(heard + 1) // only the marker itself
   })
+  it('sealing in the last seconds of a room does not keep it alive longer', async () => {
+    const t = await sitDown()
+    const expires = Date.now() + 5000
+    await inside(t, (room) => { room.saved = { ...room.saved, expires } })
+    await startRound(t)
+    expect(await inside(t, (_, ctx) => ctx.storage.getAlarm())).toBe(expires)
+  })
   it('a day later the room and its answers are gone', async () => {
     const t = await sitDown()
     await startRound(t)
@@ -210,6 +217,16 @@ describe('doors', () => {
     expect(stranger.heard.every((h) => JSON.parse(h).type === 'refused')).toBe(true)
     expect((await web(`/api/rooms/${room.roomId}/socket`, { headers: { upgrade: 'websocket', origin: 'https://other.test' } })).status).toBe(403)
     expect((await web(`/api/rooms/${'x'.repeat(22)}/socket`, { headers: { upgrade: 'websocket' } })).status).toBe(404)
+  })
+  it('strangers who say nothing cannot keep players out, and one key cannot fill the room', async () => {
+    const t = await sitDown()
+    for (let i = 0; i < 40; i++) await Phone.open(t.room.roomId)
+    const back = await Phone.join(t.room.roomId, { token: t.players[0]!.token })
+    expect(back.role).toBe(1)
+    for (let i = 0; i < 12; i++) await Phone.join(t.room.roomId, { token: t.players[1]!.token })
+    expect((await Phone.join(t.room.roomId, { token: t.room.coachToken })).role).toBe('coach')
+    expect(await inside(t, (_, ctx) => ctx.getWebSockets().filter((ws) => ws.readyState === 1).length)).toBeLessThan(30)
+    expect((await t.coach.now()).phase).toBe('lobby') // the first coach page is still connected
   })
   it('one phone sends 200 messages and the others still finish', async () => {
     const t = await sitDown()
