@@ -1,0 +1,19 @@
+import type { Count, Goal, Habit } from '@duck/contracts'
+
+export const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+export const dates = (c: Count) => `${day(c.from)} to ${day(c.to)}`
+export const share = (c: Count) => `${c.hits} of ${c.rounds} rounds`
+
+/** Are the notes still true? Always with the count and the dates. */
+export function habitLine(h: Pick<Habit, 'team' | 'ability' | 'state' | 'later'>): string {
+  const thing = h.ability.toLowerCase()
+  if (h.state === 'alive') return `${h.team} still set the ${thing} from this spot. ${share(h.later)}, ${dates(h.later)}.`
+  if (h.state === 'dead') return `${h.team} mostly stopped setting the ${thing} from this spot. ${share(h.later)}, ${dates(h.later)}.`
+  return `Too few rounds to say if ${h.team} still do this. ${share(h.later)}, ${dates(h.later)}.`
+}
+
+export const GOALS: { goal: Goal; say: string }[] = [
+  { goal: { who: 'one', how: 'clear-with-ability', grade: 'best' }, say: 'One person clears it with an ability' },
+  { goal: { who: 'any', how: 'go-around', grade: 'best' }, say: 'Everyone goes around it' },
+  { goal: { who: 'any', how: 'ignore', grade: 'best' }, say: 'Nobody spends anything on it' },
+]

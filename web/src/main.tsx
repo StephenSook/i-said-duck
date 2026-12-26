@@ -1,12 +1,26 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { Solo } from './routes/Solo.tsx'
 import './style.css'
+
+const Habits = lazy(() => import('./routes/Habits.tsx').then((m) => ({ default: m.Habits })))
+const Together = lazy(() => import('./routes/Together.tsx').then((m) => ({ default: m.Together })))
+const How = lazy(() => import('./routes/More.tsx').then((m) => ({ default: m.How })))
+const NotFound = lazy(() => import('./routes/More.tsx').then((m) => ({ default: m.NotFound })))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <main>
-      <h1>I Said Duck</h1>
-      <p>A coach finds out what her players would really do with her words.</p>
-    </main>
+    <BrowserRouter>
+      <Suspense fallback={<div className="min-h-screen bg-pale-sky" />}>
+        <Routes>
+          <Route path="/" element={<Solo />} />
+          <Route path="/habits" element={<Habits />} />
+          <Route path="/together" element={<Together />} />
+          <Route path="/how" element={<How />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
   </StrictMode>,
 )
