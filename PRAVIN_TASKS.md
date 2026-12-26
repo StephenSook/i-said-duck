@@ -42,7 +42,7 @@ Stephen's side started on December 26 and needed a workspace to build in. So par
 **Task 3. Repo and rails (P, S reviews).** Started December 26.
 - [ ] Pravin pushes the empty workspace before Task 4 writes any code. Repo `i-said-duck`, worker `i-said-duck`. The deploy key in the repo secrets can only deploy.
 - [ ] On Stephen's Mac: newer Node first on the path, `~/.cargo/bin` ahead of Homebrew. Check: one Rust build passes for iPhone, Android and the web.
-- [ ] MIT for our code and drawings, once Stephen says yes. `NOTICE.md` says match data is not in the repo and not covered. Fonts and the animation library keep their own terms.
+- [x] MIT for our code and drawings. `NOTICE.md` says match data is not in the repo and not covered. Fonts and the animation library keep their own terms.
 - [ ] First commit: licence file, `.gitignore`, secret scan, README, `.idea`, `.run`, `AGENTS.md`, TEAM.PLAN.md.
 - [ ] CI runs types, lint, tests, the secret scan, an AI-trailer check and the leak scan. It fails if fewer jobs ran than expected.
 - [ ] `contracts/` holds section 9, `parseClientMsg(raw: unknown): ClientMsg`, and one example file per message.

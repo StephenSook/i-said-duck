@@ -19,3 +19,7 @@ The browser tests run the whole loop at three screen sizes:
     pnpm build && pnpm e2e
 
 A clean clone runs on a made-up map with made-up rounds, labelled that way on screen.
+
+## Licence
+
+[MIT](LICENSE) for our code and drawings. [NOTICE.md](NOTICE.md) lists what it does not cover: match data, the two fonts and Riot Games property.

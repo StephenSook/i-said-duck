@@ -1,5 +1,7 @@
 # Notice
 
+Our code and drawings are under the MIT licence in [LICENSE](LICENSE). The things below are not ours to license, or have their own terms.
+
 - Match data is not in this repo and is not covered by its licence. It comes from the official hackathon starter kit under that kit's own terms.
 - Everything in `content/made-up/` is invented. It shows no real team, player, map or match.
 - Google Sans Flex and Nunito are used under the SIL Open Font License. Their licences sit beside the font files.
