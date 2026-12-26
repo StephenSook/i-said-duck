@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/types.ts",
     "./parse": "./src/parse.ts",
+    "./seal": "./src/seal.ts",
     "./constants.json": "./constants.json"
   }
 }
