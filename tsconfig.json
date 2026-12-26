@@ -26,6 +26,7 @@
     "contracts",
     "reader",
     "scripts",
+    "spec",
     "e2e",
     "*.ts"
   ],

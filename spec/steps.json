@@ -1,0 +1,9 @@
+{
+  "about": "Each step of Room.tla and the one real message it stands for. A step with no message says what does it.",
+  "Seal": { "message": "seal", "from": "coach" },
+  "Reveal": { "message": "reveal", "from": "coach" },
+  "NextRound": { "message": "next", "from": "coach" },
+  "Finish": { "message": "finish", "from": "coach" },
+  "Arrive": { "message": "lock", "from": "seat" },
+  "Wait": { "message": null, "by": "the clock, 30 seconds after the seal" }
+}
