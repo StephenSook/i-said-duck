@@ -31,7 +31,7 @@ export type Notes = { habitId: string; text: string; early: Count; spot: Point[]
 export type PublicScene = { schema: 1; madeUp: boolean; id: string; map: string; side: 'attack' | 'defence'; freezeSecond: number
   quality: '5hz' | '1hz'; floor: 'footsteps' | 'hand'
   players: { seat: Seat | null; agent: string; ours: boolean; x: number; y: number; level: number; ageSeconds: number }[] }  // seat is null for enemies. Only enemies marked as known
-export type SceneRecord = { schema: 1; scene: PublicScene; habitId: string; spot: Point[]; similarId: string; entryAt: number   // Task 5 writes it, Task 7 reads it
+export type SceneRecord = { schema: 1; scene: PublicScene; habitId: string; spot: Point[]; spotLevel: number; similarId: string; entryAt: number   // Task 5 writes it, Task 7 reads it
   pickedBecause: string; approvedBy: 'coach' | 'us'; approvedAt: string; use: 'solo' | 'room' }
 export type Goal = { who: 'one' | 'any'; how: 'clear-with-ability' | 'go-around' | 'ignore'; grade: 'best' | 'fine' }
 export type Reading = { owner: 'nobody' | 'one' | 'many'; seats: Seat[]; usedAbility: Seat[]
