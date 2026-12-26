@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# CI minutes on a private repo are limited, so every push is checked here first.
+# Turn it on once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+pnpm check
+./scripts/check_history.sh
+command -v gitleaks >/dev/null || { echo "install gitleaks first: brew install gitleaks"; exit 1; }
+gitleaks detect --no-banner --redact
