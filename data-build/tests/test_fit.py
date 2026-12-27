@@ -1,0 +1,189 @@
+"""The habit model and how it is scored. Every row here is made up."""
+
+import copy
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+from scipy import stats
+
+import fit
+import habits
+from made_up import Season, first
+
+T, L = "Teapots", "Lanterns"
+
+
+def season(later=9):
+    s = Season()
+    for n in range(9):
+        s.match(
+            T,
+            L,
+            n,
+            uses={(T, "turret"): first(9 if n < 6 else later, 30, 40), (L, "turret"): first(2, 30, 40)},
+        )
+    return s
+
+
+def test_the_model_sees_early_matches_only():
+    a, b = (fit.gather(*season(later).loaded()) for later in (9, 0))
+    assert a.stan() == b.stan()  # only later rounds differ between the two seasons
+    assert [c.later_hits for c in a.cases] != [c.later_hits for c in b.cases]
+
+
+def test_each_case_is_split_by_match():
+    d = fit.gather(*season().loaded())
+    cases = habits.count_cases(*season().loaded())
+    assert len(d.cases) == len(cases) > 0
+    for c, case in zip(d.cases, cases, strict=True):
+        assert (sum(c.early_hits), sum(c.early_rounds)) == (case.early.hits, case.early.rounds)
+        assert (c.later_hits, sum(c.later_rounds)) == (case.later.hits, case.later.rounds)
+        assert (len(c.early_rounds), len(c.later_rounds)) == (case.early.series, case.later.series) == (6, 3)
+    given = d.stan()
+    assert given["M"] == len(given["which"]) == sum(len(c.early_rounds) for c in d.cases)
+    assert abs(np.mean(given["x"])) < 1e-9
+
+
+def by_hand(mu, phi, sizes):
+    """The same chances by adding up every way to split the hits over two matches."""
+    a, b = (stats.betabinom(n, mu * phi, (1 - mu) * phi) for n in sizes)
+    return [sum(a.pmf(i) * b.pmf(k - i) for i in range(k + 1)) for k in range(sum(sizes) + 1)]
+
+
+def test_the_chance_of_a_later_total_is_exact():
+    got = fit.later_chances(np.array([0.3]), np.array([5.0]), [4, 7])
+    assert got == pytest.approx(by_hand(0.3, 5.0, [4, 7]))
+    mixed = fit.later_chances(np.array([0.3, 0.8]), np.array([5.0, 50.0]), [4, 7])
+    assert mixed == pytest.approx(np.mean([by_hand(0.3, 5.0, [4, 7]), by_hand(0.8, 50.0, [4, 7])], axis=0))
+    assert mixed.sum() == pytest.approx(1)
+
+
+CASE = {
+    "key": ("t", "yard", "defence", "turret"), "team": "t", "ability": "turret", "habit": True,
+    "early_hits": [3, 4], "early_rounds": [10, 10], "later_hits": 2, "later_rounds": [6, 6],
+    "other_hits": [1, 3], "other_rounds": [40, 30],
+}  # fmt: skip
+
+
+def case(**more):
+    return fit.Rows(**CASE | more)
+
+
+def test_the_raw_and_the_simple_method():
+    raw = fit.raw_chances(case())
+    assert raw == pytest.approx(stats.binom(12, 7.5 / 21).pmf(range(13)))
+    simple = fit.simple_chances(case())
+    a, b = fit.fit_prior([1, 3], [40, 30])
+    assert simple == pytest.approx(stats.betabinom(12, a + 7, b + 13).pmf(range(13)))
+
+
+def test_the_prediction_range_holds_nine_in_ten():
+    chances = stats.binom(20, 0.5).pmf(range(21))
+    low, high = fit.middle(chances)
+    assert (low, high) == (6, 14)
+    assert chances[low : high + 1].sum() >= 0.9
+
+
+def test_whole_teams_are_drawn_again():
+    teams = np.array(["a"] * 50 + ["b"])
+    gap = np.array([1.0] * 50 + [-1.0])
+    low, high = fit.interval(gap, teams)
+    assert (low, high) == (-1.0, 1.0)  # two teams, so it can happen that only one of them is drawn
+    assert fit.interval(np.full(51, 0.5), teams) == (0.5, 0.5)
+
+
+GOOD = {
+    "health": {"passed": True},
+    "all": {"simple": {"gap": 0.2, "interval": [0.1, 0.3]}, "raw": {"gap": 0.4, "interval": [0.2, 0.6]}},
+    "habits": {"simple": {"gap": 0.1, "interval": [-0.1, 0.3]}, "raw": {"gap": 0.1, "interval": [-0.1, 0.3]}},
+}
+
+
+def test_it_ships_only_when_every_part_of_the_rule_holds():
+    assert fit.ships(GOOD)
+    for path, bad in (
+        (("health", "passed"), False), (("all", "simple", "interval"), [-0.01, 0.3]),
+        (("all", "raw", "interval"), [0.0, 0.3]), (("habits", "simple", "gap"), 0.0),
+        (("habits", "raw", "gap"), -0.1), (("all", "raw", "gap"), -0.1),
+    ):  # fmt: skip
+        other = copy.deepcopy(GOOD)
+        spot = other
+        for step in path[:-1]:
+            spot = spot[step]
+        spot[path[-1]] = bad
+        assert not fit.ships(other), path
+
+
+# From here on the tests need the Stan toolchain. See docs/METHOD.md for how to install it.
+def has_stan():
+    import cmdstanpy
+
+    try:
+        return Path(cmdstanpy.cmdstan_path()).exists()
+    except ValueError:
+        return False
+
+
+stan = pytest.mark.skipif(
+    not has_stan() and not os.environ.get("NEED_STAN"), reason="CmdStan is not installed"
+)
+
+TRUTH = {"alpha": -0.8, "beta": 0.7, "s_ability": 0.5, "s_team": 0.4, "s_case": 0.6, "phi": 8.0}
+
+
+def made_up_cases(seed=5, cases=240, teams=24, abilities=8, matches=6):
+    """Rows drawn from the model itself, so we know the right answer."""
+    rng, v = np.random.default_rng(seed), TRUTH
+    by_ability, by_team = rng.normal(0, v["s_ability"], abilities), rng.normal(0, v["s_team"], teams)
+    team, ability = np.arange(cases) % teams, rng.integers(0, abilities, cases)
+    x = rng.normal(0, 1, cases)
+    x = (x - x.mean()) / x.std()
+    where = (
+        v["alpha"] + v["beta"] * x + by_ability[ability] + by_team[team] + rng.normal(0, v["s_case"], cases)
+    )
+    mu = 1 / (1 + np.exp(-where))
+    which = np.repeat(np.arange(cases), matches)
+    rounds = rng.integers(9, 14, len(which))
+    hits = rng.binomial(rounds, rng.beta(mu[which] * v["phi"], (1 - mu[which]) * v["phi"]))
+    given = {"C": cases, "M": len(which), "A": abilities, "T": teams, "which": (which + 1).tolist(),
+             "hits": hits.tolist(), "rounds": rounds.tolist(), "ability": (ability + 1).tolist(),
+             "team": (team + 1).tolist(), "x": x.tolist()}  # fmt: skip
+    return given, mu
+
+
+@pytest.fixture(scope="module")
+def fitted(tmp_path_factory):
+    given, mu = made_up_cases()
+    return fit.sample(given, tmp_path_factory.mktemp("model")), given, mu
+
+
+@stan
+def test_the_model_finds_the_values_the_rows_were_made_with(fitted):
+    draws, _, mu = fitted
+    for name, value in TRUTH.items():
+        low, high = np.quantile(draws.stan_variable(name), [0.005, 0.995])
+        assert low < value < high, name
+        assert high - low < 4 * abs(value), name  # and it is not just saying "anything"
+    low, high = np.quantile(draws.stan_variable("mu"), [0.05, 0.95], axis=0)
+    inside = np.mean((low < mu) & (mu < high))
+    # Over 12 other made-up sets this was 0.895 on average, with a spread of 0.0225. One set may sit
+    # four spreads away before we call the ranges wrong.
+    assert 0.81 <= inside <= 0.99
+
+
+@stan
+def test_the_health_checks_pass_on_rows_from_the_model(fitted):
+    draws, given, _ = fitted
+    health = fit.health(draws, given)
+    assert health["passed"], health
+
+
+@stan
+def test_the_health_checks_notice_rows_that_do_not_fit(fitted):
+    draws, given, _ = fitted
+    odd = given | {"hits": [n if i % 2 else 0 for i, n in enumerate(given["rounds"])]}  # all or nothing
+    health = fit.health(draws, odd)
+    assert not health["passed"]
+    assert health["sampler"]["passed"]

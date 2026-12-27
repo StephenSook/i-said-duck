@@ -15,6 +15,7 @@ dependencies = [
 
 [tool.uv]
 package = false
+default-groups = ["dev", "model"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -34,4 +35,7 @@ dev = [
     "mini-racer==0.14.1",
     "pytest==9.2.0",
     "ruff==0.17.8",
+]
+model = [
+    "cmdstanpy==2.0.0",
 ]
