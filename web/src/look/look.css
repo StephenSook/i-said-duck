@@ -1,0 +1,389 @@
+.look {
+  background: #ffc93c;
+  min-height: 100svh;
+  padding: 20px 48px 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+}
+.look.night {
+  background: #2b2a7c;
+  color: white;
+}
+.look header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  position: relative;
+  z-index: 3;
+}
+.look header > a {
+  margin-right: auto;
+  font-size: 24px;
+  letter-spacing: -1px;
+  font-weight: 1000;
+}
+.look header button,
+.look nav a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 99px;
+  background: white;
+  color: #0a1a33;
+  height: 48px;
+  min-width: 48px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.look header button:last-of-type {
+  padding: 0 20px;
+}
+.look nav {
+  position: absolute;
+  right: 0;
+  top: 56px;
+  background: white;
+  padding: 16px;
+  border-radius: 24px;
+  transform: rotate(3deg);
+  transform-origin: top right;
+}
+.look nav[inert] {
+  visibility: hidden;
+  transform: rotate(-12deg) scale(0.85);
+  opacity: 0;
+}
+.look nav a {
+  justify-content: start;
+  padding: 0 16px;
+}
+.look nav a:hover {
+  background: #fff1bf;
+}
+.look main {
+  outline: none;
+  position: relative;
+  flex: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px 0 48px;
+  gap: 32px;
+}
+.look h1 {
+  font:
+    88px/1.1 Title,
+    Impact,
+    sans-serif;
+}
+.look h1 span {
+  display: inline-block;
+  transform: scaleY(1.35);
+  transform-origin: left center;
+}
+.look h1 span:last-child {
+  display: block;
+}
+.look .opening {
+  display: grid;
+  width: calc(66.667% - 8px);
+  grid-template-columns: 42% 1fr;
+  gap: 16px 24px;
+  padding: 32px 96px 32px 32px;
+  align-items: center;
+}
+.look .opening .map {
+  grid-column: 2;
+  grid-row: 1/3;
+}
+.look .opening .copy {
+  align-self: end;
+}
+.look .opening button {
+  align-self: start;
+  padding: 0 12px;
+}
+.look blockquote {
+  font-size: clamp(24px, 2.35vw, 40px);
+  font-weight: 950;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.look small {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+.look .coach {
+  position: absolute;
+  bottom: 0;
+  left: calc(66.667% - 80px);
+  height: min(100%, 50vw);
+  width: calc(33.333% + 128px);
+  pointer-events: none;
+}
+.look .coach svg {
+  width: 100%;
+  height: 100%;
+}
+.look .map:not(.drawing) {
+  background: #d3f1ff;
+}
+.look .map:not(.drawing) > path {
+  fill: #85c7eb;
+}
+.look .practice {
+  overflow-wrap: anywhere;
+}
+.look .practice h1,
+.sheet h1 {
+  font-size: 48px;
+}
+.look .practice > p {
+  margin-bottom: 16px;
+}
+.look .answer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 48px;
+  padding: 32px;
+  min-height: 400px;
+}
+.look .reading h1 {
+  font: 1000 min(5.28vw, 72px) / 1 Nunito;
+  letter-spacing: -0.065em;
+}
+.look .reading p {
+  font-size: 24px;
+  margin-top: 8px;
+}
+.look table {
+  width: 100%;
+  margin: 20px 0;
+  text-align: left;
+}
+.look tr {
+  border-bottom: 4px solid #e2e0fa;
+}
+.look td,
+.look th {
+  padding: 8px 0;
+}
+.look td {
+  text-align: right;
+}
+.look .team {
+  display: flex;
+  justify-content: center;
+  align-items: start;
+  height: clamp(160px, 25vh, 360px);
+  overflow: hidden;
+}
+.look .team svg {
+  width: 22%;
+  flex: none;
+  margin-left: -2%;
+}
+.look .team svg:nth-child(even) {
+  margin-top: 24px;
+}
+.look.night main {
+  padding-bottom: 0;
+  justify-content: space-between;
+}
+.look .sheet section {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: white;
+  margin-top: 16px;
+  border-radius: 24px;
+  padding: 16px 16px 0;
+}
+.look h2 {
+  grid-column: 1/-1;
+  font-weight: 900;
+}
+.look .sheet svg {
+  overflow: visible;
+}
+@media (max-width: 1150px) {
+  .look .opening {
+    grid-template-columns: 1fr 1fr;
+    padding: 24px 64px 24px 24px;
+    gap: 12px;
+  }
+  .look h1 {
+    font-size: 7vw;
+  }
+  .look .answer {
+    gap: 24px;
+  }
+}
+@media (max-width: 950px) {
+  .look {
+    padding: 16px 16px 0;
+  }
+  .look main {
+    justify-content: start;
+    gap: 24px;
+    padding: 32px 0;
+  }
+  .look h1 {
+    font-size: min(9.8vw, 64px);
+  }
+  .look .coach {
+    height: 96px;
+    width: min(32vw, 135px);
+    left: auto;
+    right: 0;
+    bottom: auto;
+    top: calc(32px + min(21.56vw, 140.8px) + 24px - 96px);
+    overflow: hidden;
+  }
+  .look .coach svg {
+    height: auto;
+    position: absolute;
+    top: 0;
+  }
+  .look .opening,
+  .look .answer {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 20px;
+    gap: 16px;
+  }
+  .look .opening .copy,
+  .look .opening button {
+    align-self: stretch;
+  }
+  .look .opening .map,
+  .look .answer .map {
+    max-width: 460px;
+    margin: auto;
+  }
+  .look .reading h1 {
+    font-size: min(10vw, 48px);
+  }
+  .look .reading p {
+    font-size: 20px;
+  }
+  .look .team {
+    height: 17vw;
+  }
+  .look .team svg:nth-child(even) {
+    margin-top: 8px;
+  }
+  .look table {
+    margin: 12px 0;
+  }
+  .look .answer button {
+    width: 100%;
+  }
+}
+@media (max-width: 540px) {
+  .look h1 {
+    font-size: clamp(36px, 12.3vw, 48px);
+  }
+  .look h1 span {
+    display: block;
+  }
+  .look .coach {
+    top: calc(32px + clamp(118.8px, 40.59vw, 158.4px) + 24px - 96px);
+  }
+  .look .opening,
+  .look .answer {
+    padding: 16px;
+  }
+  .look small {
+    margin-bottom: 8px;
+  }
+  .look header > a {
+    font-size: 20px;
+  }
+  .look .reading h1 {
+    font-size: 12.3vw;
+    transform: scaleX(0.85);
+    transform-origin: left;
+    width: 117%;
+  }
+}
+@media (max-height: 700px) and (max-width: 540px) {
+  .look main {
+    padding-top: 16px;
+    gap: 16px;
+  }
+  .look .coach {
+    top: calc(clamp(118.8px, 40.59vw, 158.4px) - 64px);
+  }
+  .look .opening {
+    gap: 12px;
+  }
+  .look blockquote {
+    font-size: 21px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .look nav {
+    transition:
+      transform 0.5s,
+      opacity 0.5s;
+  }
+  .look nav[inert] {
+    transition:
+      transform 0.2s,
+      opacity 0.2s,
+      visibility 0.2s;
+  }
+  .look:has(:focus-visible) * {
+    animation-play-state: paused !important;
+    transition: none !important;
+  }
+  .look button {
+    transition: scale 0.4s;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .look .button:hover {
+      scale: 1.06;
+    }
+  }
+  .look button:active {
+    scale: 0.97;
+    transition-duration: 0.12s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .look button {
+    transition: none;
+    scale: 1 !important;
+  }
+}
+.look .sheet .person {
+  width: 90%;
+  margin: auto;
+}
+.look .team svg:nth-child(2) {
+  transform: scaleX(-1);
+}
+.look .team svg:nth-child(4) {
+  transform: scaleX(-1);
+}
+.look .opening textarea {
+  min-height: 128px;
+}
+@media (max-width: 360px) {
+  .look .coach {
+    width: 29vw;
+  }
+}
+@media (min-width: 951px) and (max-width: 1150px) {
+  .look .opening button {
+    font-size: 16px;
+  }
+}
