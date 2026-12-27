@@ -1,0 +1,75 @@
+{
+ "madeUp": true,
+ "about": "Written by pnpm spec --save. The shortest way the checker found to break the rule.",
+ "bug": "none",
+ "breaks": "SameListEvenAfterTaps",
+ "steps": [
+  {
+   "step": "Wait",
+   "seat": 0,
+   "list": 0,
+   "full": false,
+   "right": []
+  },
+  {
+   "step": "Lock",
+   "seat": 1,
+   "list": 0,
+   "full": false,
+   "right": []
+  },
+  {
+   "step": "MakeList",
+   "seat": 0,
+   "list": 1,
+   "full": false,
+   "right": [
+    1
+   ]
+  },
+  {
+   "step": "Sign",
+   "seat": 1,
+   "list": 1,
+   "full": false,
+   "right": []
+  },
+  {
+   "step": "Lock",
+   "seat": 2,
+   "list": 0,
+   "full": false,
+   "right": []
+  },
+  {
+   "step": "MakeList",
+   "seat": 0,
+   "list": 2,
+   "full": false,
+   "right": [
+    2
+   ]
+  },
+  {
+   "step": "Sign",
+   "seat": 2,
+   "list": 2,
+   "full": false,
+   "right": []
+  },
+  {
+   "step": "Tap",
+   "seat": 1,
+   "list": 1,
+   "full": false,
+   "right": []
+  },
+  {
+   "step": "Tap",
+   "seat": 2,
+   "list": 2,
+   "full": false,
+   "right": []
+  }
+ ]
+}

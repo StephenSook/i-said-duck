@@ -1,0 +1,9 @@
+{
+ "madeUp": true,
+ "about": "A phone joins. Its key is not shown yet, only a fingerprint of it.",
+ "msg": {
+  "type": "join",
+  "seatCode": "made-up-code-1",
+  "keyHash": "0101010101010101010101010101010101010101010101010101010101010101"
+ }
+}

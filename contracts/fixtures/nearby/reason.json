@@ -1,0 +1,13 @@
+{
+ "madeUp": true,
+ "about": "A player's reason, sent together with the arrow.",
+ "msg": {
+  "type": "reason",
+  "roundId": "made-up-round-1",
+  "seat": 1,
+  "reason": {
+   "word": "Someone",
+   "basis": "took-it-this-way"
+  }
+ }
+}

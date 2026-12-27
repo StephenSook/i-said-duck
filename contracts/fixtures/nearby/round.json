@@ -1,0 +1,110 @@
+{
+ "madeUp": true,
+ "about": "The round every phone draws on.",
+ "msg": {
+  "type": "round",
+  "round": {
+   "id": "made-up-round-1",
+   "scene": {
+    "schema": 1,
+    "madeUp": true,
+    "id": "made-up-scene-1",
+    "map": "Teapot",
+    "side": "attack",
+    "freezeSecond": 10,
+    "quality": "5hz",
+    "floor": "hand",
+    "players": [
+     {
+      "seat": 1,
+      "agent": "Scout",
+      "ours": true,
+      "x": 2,
+      "y": 2,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 2,
+      "agent": "Scout",
+      "ours": true,
+      "x": 2,
+      "y": 4,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 3,
+      "agent": "Scout",
+      "ours": true,
+      "x": 2,
+      "y": 6,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 4,
+      "agent": "Scout",
+      "ours": true,
+      "x": 2,
+      "y": 8,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 5,
+      "agent": "Scout",
+      "ours": true,
+      "x": 2,
+      "y": 10,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": null,
+      "agent": "Sentinel",
+      "ours": false,
+      "x": 30,
+      "y": 3,
+      "level": 0,
+      "ageSeconds": 1
+     }
+    ]
+   },
+   "roundEndsAt": 19,
+   "notes": {
+    "habitId": "made-up-habit-1",
+    "text": "They often set a tripwire by the kettle.",
+    "early": {
+     "hits": 6,
+     "rounds": 10,
+     "series": 2,
+     "from": "2000-01-01",
+     "to": "2000-01-02"
+    },
+    "spot": [
+     {
+      "x": 20,
+      "y": 0
+     },
+     {
+      "x": 26,
+      "y": 0
+     },
+     {
+      "x": 26,
+      "y": 6
+     },
+     {
+      "x": 20,
+      "y": 6
+     }
+    ],
+    "spotLevel": 0
+   },
+   "wording": "Someone clear the kettle first.",
+   "sealHash": "0000000000000000000000000000000000000000000000000000000000000000",
+   "sealedAt": "2000-01-01T10:00:00.000Z"
+  }
+ }
+}

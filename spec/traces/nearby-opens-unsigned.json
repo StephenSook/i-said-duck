@@ -1,0 +1,31 @@
+{
+ "madeUp": true,
+ "about": "Written by pnpm spec --save. The shortest way the checker found to break the rule.",
+ "bug": "opens-unsigned",
+ "breaks": "NoOpenBeforeSignedList",
+ "steps": [
+  {
+   "step": "Lock",
+   "seat": 1,
+   "list": 0,
+   "full": false,
+   "right": []
+  },
+  {
+   "step": "MakeList",
+   "seat": 0,
+   "list": 1,
+   "full": false,
+   "right": [
+    1
+   ]
+  },
+  {
+   "step": "Open",
+   "seat": 1,
+   "list": 1,
+   "full": false,
+   "right": []
+  }
+ ]
+}
