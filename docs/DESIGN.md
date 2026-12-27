@@ -118,6 +118,7 @@ She stands beside the card on a wide screen and looks over its top edge on a nar
 - The joke: one of the five always has the duck. It never sits beside a number, and never marks a player as wrong.
 - One wire leaves the coach and splits into five.
 - Every drawing is an SVG in this repo, on named layers, with a note on how it was made.
+- Skin, hair and cloth tones only drawings may use: #d08a55 #ab6638 #e0663f #7d4630 #5b2e1f #a8432c #f6c7a0 #dd9a70 #f28a66 #a8683f #844a2a #c9502f #e8ae72 #c78547 #ee7d50 #c98f5e #a56d42 #d9683f #d9dce3 #4a2a20 #4a1220 #1f9f71 #167a56. A page never uses them.
 - The people come from one kit in `tools/art`. Change a drawing there and run `pnpm art`. A check fails when a printed file does not match.
 
 ## Words
@@ -134,10 +135,12 @@ Loading keeps its final size. Empty shows the button that fills it. An error say
 
 | Check | Limit |
 |---|---|
-| Sent before the first button works | 150 KB |
+| Sent before the first button works: page, styles and scripts | 150 KB |
+| Fonts, counted on their own | 80 KB |
 | All scripts on first load | 250 KB |
-| Fonts | 80 KB |
 | Everything on first load | 900 KB |
 | First button, slow phone | 2.5 s |
 | First button, laptop | 1.0 s |
 | Tracking and cookie boxes | None |
+
+Sizes are compressed. Fonts have their own row because the button does not wait for them: the words show in a font of the device until ours arrive. A test holds the fonts back and presses the button.
