@@ -154,7 +154,7 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
-      - run: ./gradlew :room:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+      - run: ./gradlew :room:test :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease
   ios:
     # The compiler in Xcode 26.6 crashes on this app. This is the Xcode we build with.
     runs-on: xcode-27

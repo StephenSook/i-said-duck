@@ -37,6 +37,11 @@ import kotlin.math.round
 @Composable
 internal fun TableScreen(content: Content, shown: Shown, close: () -> Unit) {
     val table = remember(shown) { Table(content, shown) }
+    TableScreen(table, solo = true, close = close)
+}
+
+@Composable
+internal fun TableScreen(table: Table, solo: Boolean, close: () -> Unit) {
     var angle by rememberSaveable { mutableDoubleStateOf(-0.55) }
     var second by rememberSaveable { mutableDoubleStateOf((table.start + table.covered) / 2) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -63,7 +68,8 @@ internal fun TableScreen(content: Content, shown: Shown, close: () -> Unit) {
         footer = { MainButton("Back to arrows", onClick = close) }) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Title(TableWords.TITLE)
-            Text(if (table.ribbons.size == 5) TableWords.ALL else "You drew every answer.", style = Type.strong)
+            if (solo) Text(if (table.ribbons.size == 5) TableWords.ALL else "You drew every answer.", style = Type.strong)
+            else if (table.ribbons.isEmpty()) Text("Nobody answered", style = Type.strong)
             Text(TableWords.GUIDE)
         }
         Column {
@@ -92,7 +98,7 @@ internal fun TableScreen(content: Content, shown: Shown, close: () -> Unit) {
             Text("Stripes mean open. Solid means covered. The check ends at ${seconds(table.limit)}.", style = Type.small)
         }
         Card {
-            Text("Tap a path or a seat to follow it.", style = Type.strong)
+            if (table.ribbons.isNotEmpty()) Text("Tap a path or a seat to follow it.", style = Type.strong)
             for (seat in Seat.all) {
                 val ribbon = table.ribbons.find { it.arrow.seat == seat }
                 if (ribbon == null) Text("Seat ${seat.number}. ${TableWords.MISSING}")

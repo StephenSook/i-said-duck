@@ -95,7 +95,8 @@ class Game private constructor(val content: Content, private var pending: String
     private fun accept(step: Step): Boolean = when (step) {
         is Step.Done -> {
             room = step.room
-            show(emptyList(), Desk())
+            val before = (coach as? View.Writing)?.before
+            show(emptyList(), if (before == null) Desk() else Desk(goals = before.goals))
             true
         }
         is Step.Refused -> {

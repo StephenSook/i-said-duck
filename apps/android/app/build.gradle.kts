@@ -1,6 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -35,6 +36,8 @@ abstract class CopyShared : DefaultTask() {
     }
 }
 
+val roomSite = providers.gradleProperty("roomSite").getOrElse("").trim().trimEnd('/')
+
 android {
     namespace = "com.stephensookra.isaidduck"
     compileSdk = 37
@@ -46,8 +49,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
-        val site = providers.gradleProperty("roomSite").getOrElse("")
-        buildConfigField("String", "ROOM_SITE", JsonOutput.toJson(site))
+        buildConfigField("String", "ROOM_SITE", JsonOutput.toJson(roomSite))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -79,6 +81,7 @@ android {
 
     // The same tests of the whole loop run on this computer and on a real phone.
     sourceSets {
+        if (roomSite.isEmpty()) named("release") { manifest.srcFile("src/solo/AndroidManifest.xml") }
         named("test") { kotlin.directories += "src/sharedTest/kotlin" }
         named("test") { resources.directories += rootDir.resolve("../../reader/cases/shared").path }
         named("test") { resources.directories += rootDir.resolve("../../contracts/fixtures").path }
@@ -103,26 +106,47 @@ kotlin {
 val repo = rootDir.resolve("../..").canonicalFile
 
 androidComponents.onVariants { variant ->
-    if (variant.buildType == "release") {
-        val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
-        val verify = tasks.register("checkReleaseRoomNetwork") {
-            inputs.file(manifest)
-            doLast {
-                val xml = inputs.files.singleFile.readText()
-                check("""android:usesCleartextTraffic="false"""" in xml) { "Release must block plain HTTP" }
-                check("android:networkSecurityConfig" !in xml && "android.permission.ACCESS_LOCAL_NETWORK" !in xml) {
-                    "The local room settings must stay in debug"
-                }
-            }
-        }
-        tasks.named("check") { dependsOn(verify) }
-    }
     val copy = tasks.register<CopyShared>("copyShared${variant.name.replaceFirstChar(Char::uppercase)}") {
         texts.from(listOf("world", "habits", "scenes", "places").map { repo.resolve("content/made-up/$it.json") })
         texts.from(repo.resolve("contracts/constants.json"), repo.resolve("NOTICE.md"))
         texts.from(repo.resolve("web/public/fonts/OFL-GoogleSansFlex.txt"), repo.resolve("web/public/fonts/OFL-Nunito.txt"))
     }
     variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyShared::assets)
+    if (variant.buildType == "release") {
+        val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+        val live = roomSite.isNotEmpty()
+        val verify = tasks.register("checkReleaseRoomNetwork") {
+            inputs.file(manifest)
+            doLast {
+                val xml = inputs.files.singleFile.readText()
+                check(("android.permission.INTERNET" in xml) == live) { "Only a live release needs internet access" }
+                check("""android:usesCleartextTraffic="false"""" in xml) { "Release must block plain HTTP" }
+                check("android:networkSecurityConfig" !in xml && "android.permission.ACCESS_LOCAL_NETWORK" !in xml) {
+                    "The local room settings must stay in debug"
+                }
+            }
+        }
+        val apks = variant.artifacts.get(SingleArtifact.APK)
+        val assets = copy.flatMap { it.assets }
+        val bundle = tasks.register("checkReleaseAssets") {
+            inputs.dir(apks)
+            inputs.dir(assets)
+            doLast {
+                val apk = apks.get().asFile.listFiles().orEmpty().single { it.extension == "apk" }
+                ZipFile(apk).use { zip ->
+                    val files = assets.get().asFile.listFiles().orEmpty()
+                    check(files.isNotEmpty())
+                    for (file in files) {
+                        val entry = checkNotNull(zip.getEntry("assets/${file.name}")) { "Missing ${file.name} in release" }
+                        val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                        check(bytes.isNotEmpty() && bytes.contentEquals(file.readBytes())) { "Changed ${file.name} in release" }
+                    }
+                }
+            }
+        }
+        tasks.matching { it.name == "testReleaseUnitTest" }.configureEach { dependsOn(verify, bundle) }
+        tasks.named("check") { dependsOn(verify) }
+    }
 }
 
 dependencies {

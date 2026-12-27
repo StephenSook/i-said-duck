@@ -165,7 +165,9 @@ class LiveSeat(
                 is ServerMsg.Refused -> {
                     answered()
                     if (!welcomed) return end(Status.Failed, msg)
-                    state = state.copy(fault = msg, pending = null)
+                    state = if (msg.field == "scene.madeUp") {
+                        state.copy(view = null, pending = null, guess = null, fault = msg)
+                    } else state.copy(fault = msg, pending = null)
                 }
                 is ServerMsg.Page -> {
                     val page = msg.view
