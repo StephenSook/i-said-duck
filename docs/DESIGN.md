@@ -118,6 +118,7 @@ She stands beside the card on a wide screen and looks over its top edge on a nar
 - The joke: one of the five always has the duck. It never sits beside a number, and never marks a player as wrong.
 - One wire leaves the coach and splits into five.
 - Every drawing is an SVG in this repo, on named layers, with a note on how it was made.
+- The people come from one kit in `tools/art`. Change a drawing there and run `pnpm art`. A check fails when a printed file does not match.
 
 ## Words
 
