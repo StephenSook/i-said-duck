@@ -1,0 +1,140 @@
+// The room's rules, with no network and no clock of its own. spec/Room.tla models the same steps.
+// Nothing here changes the state it is given. It returns a new one, so the room can save first and show after.
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
+import type { Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, Reason, Role, Round, SceneRecord, Seat, Shown } from '@duck/contracts'
+import { isUsable, readArrows, type Usable } from '@duck/reader'
+import type { Rounds } from './rounds.ts'
+
+export const SEATS: Seat[] = [1, 2, 3, 4, 5]
+export const REVEAL_AFTER = 30_000
+export const MAX_ROUNDS = 6
+
+export type Live = {
+  id: string; record: SceneRecord | null; kind: Shown['kind']; wording: string; goals: Goal[]; salt: string; sealHash: string
+  sealedAt: number; revealFrom: number; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[]
+}
+/** `habit` and `now.record` are copies, kept from the moment they are picked. A deploy in the middle of a room changes neither. */
+export type RoomState = {
+  id: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'; habit: Habit | null
+  seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null
+}
+/** What the room lends the rules: the time, a fresh salt, a hash and the rounds. */
+export type Tools = { now: number; salt: () => string; seal: (room: string, round: string, wording: string, goals: Goal[], salt: string) => string; rounds: Rounds }
+export type Step = { state: RoomState } | { refused: Fault }
+
+const fresh = (n: number, record: SceneRecord | null): Live =>
+  ({ id: `round-${n}`, record, kind: 'first', wording: '', goals: [], salt: '', sealHash: '', sealedAt: 0, revealFrom: 0, answers: [], reasons: [] })
+export const newRoom = (id: string, codes: string[]): RoomState =>
+  ({ id, phase: 'lobby', habit: null, seats: SEATS.map((seat, i) => ({ seat, joined: false, code: codes[i]! })), now: fresh(1, null), shown: [], card: null })
+
+/** The latest round that brought words of its own. A repeat is compared with it, never with round 1. */
+export const lastNew = (shown: Shown[]) => shown.findLast((s) => s.kind !== 'same-words') ?? null
+export const sameWords = (a: string, b: string) => words(a).join(' ') === words(b).join(' ')
+const words = (sentence: string) => sentence.toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, ' ').split(/\s+/).filter(Boolean)
+const refuse = (field: string, why: string, fix: string): Step => ({ refused: { field, why, fix } })
+
+const DRAWING_FAULTS: Record<Exclude<Usable, 'ok'>, [string, string]> = {
+  empty: ['There is no path yet.', 'Drag from your dot to where you would go.'],
+  'too-short': ['That path is too short to read.', 'Drag a little further.'],
+  scribble: ['That path loops too much to read.', 'Draw one line to where you would go.'],
+  'too-far': ['Nobody runs that far in this time.', 'Leave earlier or go somewhere closer.'],
+}
+/** Holding is a real answer. Its shape is checked by the parser, so the reader's path checks do not apply. Waits on contract question 2. */
+const usable = (d: Draft, record: SceneRecord): Usable =>
+  d.hold ? 'ok' : isUsable(d, { topSpeed: constants.topSpeed, roundEndsAt: record.entryAt + constants.openWindow })
+
+const COACH_ONLY = new Set<ClientMsg['type']>(['pick', 'seal', 'reveal', 'next', 'finish'])
+const PLAYER_ONLY = new Set<ClientMsg['type']>(['lock', 'reason', 'guess', 'skip-guess'])
+
+export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools): Step {
+  const { now, phase } = state
+  if (COACH_ONLY.has(msg.type) && role !== 'coach') return refuse('role', 'Only the coach can do that.', 'Wait for the coach.')
+  if (PLAYER_ONLY.has(msg.type) && typeof role !== 'number') return refuse('role', 'Only a player can do that.', 'Join with a seat code.')
+  if ('roundId' in msg && msg.roundId !== now.id) return refuse('roundId', 'The words changed while you were drawing.', 'Look at the new sentence and draw again.')
+  const update = (change: Partial<Live>, more: Partial<RoomState> = {}): Step => ({ state: { ...state, ...more, now: { ...now, ...change } } })
+
+  switch (msg.type) {
+    case 'pick': {
+      if (state.shown.length || (phase !== 'lobby' && phase !== 'writing')) return refuse('phase', 'This round has already started.', 'Open a new room to pick another habit.')
+      const record = tools.rounds.scenes.find((s) => s.habitId === msg.habitId)
+      const habit = tools.rounds.habits.find((h) => h.id === msg.habitId)
+      if (!record || !habit) return refuse('habitId', 'No round is ready for that habit.', 'Pick another one.')
+      return { state: { ...state, phase: 'writing', habit, now: fresh(1, record) } }
+    }
+    case 'seal': {
+      if (phase !== 'writing') return refuse('phase', phase === 'lobby' ? 'Pick a habit first.' : 'The words are already locked.', phase === 'lobby' ? 'Then write your sentence.' : 'Reveal this round first.')
+      const wording = msg.wording.trim()
+      if (!words(wording).length) return refuse('wording', 'Write one sentence first.', 'Say who, when, and what to do if it changes.')
+      const before = lastNew(state.shown)
+      const kind = !before ? 'first' : sameWords(before.wording, wording) ? 'same-words' : 'new-words'
+      const salt = tools.salt()
+      return update({
+        wording, goals: msg.goals, kind, salt, sealHash: tools.seal(state.id, now.id, wording, msg.goals, salt),
+        sealedAt: tools.now, revealFrom: tools.now + REVEAL_AFTER,
+      }, { phase: 'drawing' })
+    }
+    case 'lock': {
+      const seat = role as Seat
+      if (now.answers.some((a) => a.seat === seat)) return { state } // a repeated lock gets the first answer back
+      if (phase === 'revealed' || phase === 'finished') return refuse('phase', 'The arrows are already showing, so this one was not counted.', 'Lock before the reveal next time.')
+      if (phase !== 'drawing') return refuse('phase', 'The coach has not sent the words yet.', 'Wait for the sentence.')
+      const record = now.record!
+      const me = record.scene.players.find((p) => p.seat === seat)!
+      const start = msg.draft.path[0]
+      const fault = usable(msg.draft, record)
+      if (fault !== 'ok') return refuse('path', ...DRAWING_FAULTS[fault])
+      if (!start || Math.hypot(start.x - me.x, start.y - me.y) > constants.tolerance) return refuse('path', 'The path must start at your dot.', 'Drag from your dot.')
+      if (msg.draft.hold && msg.draft.endLevel !== me.level) return refuse('endLevel', 'Staying put means staying on your level.', 'Draw a path to change level.')
+      return update({ answers: [...now.answers, { ...msg.draft, seat, roundId: now.id }].sort((a, b) => a.seat - b.seat) })
+    }
+    case 'reason': {
+      const seat = role as Seat
+      if (phase !== 'drawing') return refuse('phase', 'The arrows are already showing.', 'Tap your word before the reveal next time.')
+      if (!now.answers.some((a) => a.seat === seat)) return refuse('role', 'Lock your arrow first.', 'Then tap a word.')
+      if (!words(now.wording).includes(msg.reason.word.toLowerCase())) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
+      return update({ reasons: [...now.reasons.filter((r) => r.seat !== seat), { seat, reason: msg.reason }].sort((a, b) => a.seat - b.seat) })
+    }
+    case 'reveal':
+      if (phase !== 'drawing') return refuse('phase', 'There is nothing to reveal yet.', 'Send the words first.')
+      if (now.answers.length < SEATS.length && tools.now < now.revealFrom) return refuse('time', 'Some players are still drawing.', 'Wait for all five, or 30 seconds.')
+      return { state: { ...state, phase: 'revealed', shown: [...state.shown, show(state)] } }
+
+    case 'next': {
+      if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then change the words.')
+      if (state.shown.length >= MAX_ROUNDS) return refuse('phase', 'This room has used all its rounds.', 'Write the last line, or open a new room.')
+      const similar = tools.rounds.scenes.find((s) => s.scene.id === now.record!.similarId)
+      if (!similar) return refuse('phase', 'There is no similar round to try.', 'Write the last line, or open a new room.')
+      return { state: { ...state, phase: 'writing', now: fresh(state.shown.length + 1, similar) } }
+    }
+    case 'finish': {
+      if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then write the last line.')
+      const last = state.shown.at(-1)!
+      if (!msg.leftOpen && !last.reading.goalsMet.some(Boolean)) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      if (!msg.leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
+      const { early, later, others } = last.habit
+      const { who, withWhat, when, skipIf, leftOpen } = msg
+      return { state: { ...state, phase: 'finished', card: { who, withWhat, when, skipIf, leftOpen, early, later, others } } }
+    }
+    case 'hello': return refuse('type', 'You are already in this room.', 'Carry on.')
+    case 'guess': case 'skip-guess': return refuse('type', 'Guessing is not open yet.', 'Wait for the reveal.')
+  }
+}
+
+export function roundOf({ now, habit }: RoomState): Round {
+  const { id: habitId, team, ability, early } = habit!
+  const { scene, spot } = now.record!
+  const text = `${team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds, ${early.from} to ${early.to}.`
+  return { id: now.id, scene, notes: { habitId, text, early, spot }, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
+}
+
+/** Reads the arrows once. The result is saved with the reveal and never worked out again. */
+function show(state: RoomState): Shown {
+  const { now } = state
+  const record = now.record!
+  return {
+    ...roundOf(state), kind: now.kind, answers: now.answers, goals: now.goals, salt: now.salt, entryAt: record.entryAt,
+    habit: state.habit!, reasons: now.reasons,
+    seats: SEATS.map((seat) => ({ seat, state: now.answers.some((a) => a.seat === seat) ? 'answered' : 'no-answer' })),
+    reading: readArrows(now.answers, record.spot, now.goals, record.entryAt, { spotLevel: record.spotLevel }),
+  }
+}

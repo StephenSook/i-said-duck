@@ -7,7 +7,7 @@ export type Role = 'coach' | 'screen' | Seat
 export type Point = { x: number; y: number }                          // map units, 1 m
 export type Cell = { x: number; y: number; level: number; count: number }   // rounded to 1 m, counts only
 export type Stamp = { ability: string; at: number } | null            // at = 0..1 along the path
-export type Draft = { path: Point[]; leaveAt: number; stamp: Stamp; endLevel: number; strokeMs?: number[] }  // leaveAt = seconds after the freeze. strokeMs is for playback only
+export type Draft = { path: Point[]; leaveAt: number; stamp: Stamp; endLevel: number; strokeMs?: number[]; hold?: true }  // leaveAt = seconds after the freeze. strokeMs is for playback only. hold = stays on their dot: one point, leaveAt 0
 export type Answer = Draft & { seat: Seat; roundId: string }          // seat and roundId added by the server
 export type Reason = { word: string; basis: 'took-it-this-way' | 'chose-it' }
 export type Count = { hits: number; rounds: number; series: number; from: string; to: string }
@@ -31,7 +31,7 @@ export type Notes = { habitId: string; text: string; early: Count; spot: Point[]
 export type PublicScene = { schema: 1; madeUp: boolean; id: string; map: string; side: 'attack' | 'defence'; freezeSecond: number
   quality: '5hz' | '1hz'; floor: 'footsteps' | 'hand'
   players: { seat: Seat | null; agent: string; ours: boolean; x: number; y: number; level: number; ageSeconds: number }[] }  // seat is null for enemies. Only enemies marked as known
-export type SceneRecord = { schema: 1; scene: PublicScene; habitId: string; spot: Point[]; similarId: string; entryAt: number   // Task 5 writes it, Task 7 reads it
+export type SceneRecord = { schema: 1; scene: PublicScene; habitId: string; spot: Point[]; spotLevel: number; similarId: string; entryAt: number   // Task 5 writes it, Task 7 reads it
   pickedBecause: string; approvedBy: 'coach' | 'us'; approvedAt: string; use: 'solo' | 'room' }
 export type Goal = { who: 'one' | 'any'; how: 'clear-with-ability' | 'go-around' | 'ignore'; grade: 'best' | 'fine' }
 export type Reading = { owner: 'nobody' | 'one' | 'many'; seats: Seat[]; usedAbility: Seat[]
@@ -46,7 +46,7 @@ export type RecordedRun = { id: string; sceneId: string; wording: string; kind: 
   madeUp: boolean; sawRoundBefore: boolean; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[] }
 export type SavedSession = { id: string; rounds: Shown[]; card: Card; line: string; savedAt: string }
 export type View =
-  | { phase: 'lobby'; seats: { seat: Seat; joined: boolean; code: string | null }[] }            // only the coach gets the codes
+  | { phase: 'lobby'; seats: { seat: Seat; joined: boolean; code: string | null }[]; habits: HabitEarly[] | null }   // only the coach gets the codes, and the habits she can pick from
   | { phase: 'waiting-for-coach' }
   | { phase: 'writing'; roundId: string; scene: PublicScene; notes: Notes; habit: HabitEarly }   // coach only
   | { phase: 'drawing'; round: Round; mine: Answer | null; myReason: Reason | null }
@@ -70,3 +70,10 @@ export type NearbyMsg = { type: 'join'; seatCode: string; phoneKey: string } | {
   | { type: 'open'; roundId: string; seat: Seat; draft: Draft; secret: string }
   | { type: 'reason'; roundId: string; seat: Seat; reason: Reason }
   | { type: 'opened'; roundId: string; answers: Answer[] } | { type: 'coach-open'; roundId: string; goals: Goal[]; salt: string }
+
+// Web replies. Tokens and keys go in headers or bodies, never in a link.
+export type RoomCreated = { roomId: string; coachToken: string; screenCode: string; seatCodes: string[] }   // five codes, seat 1 first
+export type SessionCreated = { id: string; deleteKey: string }                                 // only the coach ever gets the key
+export type SessionClosed = { id: string; round: Round }                                        // before this visitor locks: no arrows, goals, reading or later count
+export type SessionOpened = { visitorToken: string; session: SavedSession; mine: Draft }       // after they lock
+export type Fault = Omit<Extract<ServerMsg, { type: 'refused' }>, 'type'>                       // every web error

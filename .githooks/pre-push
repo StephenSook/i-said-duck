@@ -9,6 +9,8 @@ while read -r _ sha _ _; do
     echo "stopped: this branch was not started from this repo's own history"; exit 1
   fi
 done
+# git tells a hook which repo it is in. A test that makes a repo of its own must not see that.
+unset $(git rev-parse --local-env-vars)
 pnpm check </dev/null &
 check=$!
 ./scripts/check_history.sh

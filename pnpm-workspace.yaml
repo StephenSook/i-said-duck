@@ -5,3 +5,5 @@ packages:
   - server
 onlyBuiltDependencies:
   - esbuild
+ignoredBuiltDependencies:
+  - workerd

@@ -1,0 +1,20 @@
+{
+ "madeUp": true,
+ "about": "Written by pnpm spec --save. The shortest way the checker found to break the rule.",
+ "bug": "no-timeout",
+ "breaks": "NeverStuck",
+ "steps": [
+  {
+   "step": "Seal",
+   "seat": 0,
+   "try": 0,
+   "drawnFor": 0
+  },
+  {
+   "step": "Wait",
+   "seat": 0,
+   "try": 0,
+   "drawnFor": 0
+  }
+ ]
+}

@@ -1,0 +1,1459 @@
+{
+ "madeUp": true,
+ "habits": [
+  {
+   "id": "herons-pondside-alarm",
+   "team": "The Herons",
+   "map": "Pondside",
+   "side": "defence",
+   "agent": "Fixer",
+   "ability": "Alarm box",
+   "patch": "0.1",
+   "early": {
+    "hits": 26,
+    "rounds": 48,
+    "series": 4,
+    "from": "2030-01-10",
+    "to": "2030-04-10"
+   },
+   "later": {
+    "hits": 2,
+    "rounds": 21,
+    "series": 2,
+    "from": "2030-05-10",
+    "to": "2030-06-10"
+   },
+   "spot": [
+    {
+     "x": 47.7,
+     "y": 36
+    },
+    {
+     "x": 47.42,
+     "y": 37.42
+    },
+    {
+     "x": 46.62,
+     "y": 38.62
+    },
+    {
+     "x": 45.42,
+     "y": 39.42
+    },
+    {
+     "x": 44,
+     "y": 39.7
+    },
+    {
+     "x": 42.58,
+     "y": 39.42
+    },
+    {
+     "x": 41.38,
+     "y": 38.62
+    },
+    {
+     "x": 40.58,
+     "y": 37.42
+    },
+    {
+     "x": 40.3,
+     "y": 36
+    },
+    {
+     "x": 40.58,
+     "y": 34.58
+    },
+    {
+     "x": 41.38,
+     "y": 33.38
+    },
+    {
+     "x": 42.58,
+     "y": 32.58
+    },
+    {
+     "x": 44,
+     "y": 32.3
+    },
+    {
+     "x": 45.42,
+     "y": 32.58
+    },
+    {
+     "x": 46.62,
+     "y": 33.38
+    },
+    {
+     "x": 47.42,
+     "y": 34.58
+    }
+   ],
+   "spotLevel": 0,
+   "cells": [
+    {
+     "x": 44,
+     "y": 36,
+     "level": 0,
+     "count": 17
+    },
+    {
+     "x": 45,
+     "y": 35,
+     "level": 0,
+     "count": 9
+    }
+   ],
+   "others": {
+    "hits": 19,
+    "rounds": 380,
+    "series": 38,
+    "from": "2030-01-10",
+    "to": "2030-06-10"
+   },
+   "range": [
+    0.42,
+    0.66
+   ],
+   "boxes": [
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 1,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 2,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 3,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 4,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 5,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 6,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 7,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 8,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 9,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 10,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 11,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M1",
+     "date": "2030-01-10",
+     "roundNumber": 12,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 1,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 2,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 3,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 4,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 5,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 6,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 7,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 8,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 9,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 10,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 11,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M2",
+     "date": "2030-02-10",
+     "roundNumber": 12,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 1,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 2,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 3,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 4,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 5,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 6,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 7,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 8,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 9,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 10,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 11,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M3",
+     "date": "2030-03-10",
+     "roundNumber": 12,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 3",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 1,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 2,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 3,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 4,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 5,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 6,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 7,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 8,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 9,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 10,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 11,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "early",
+     "match": "M4",
+     "date": "2030-04-10",
+     "roundNumber": 12,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 4",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": true,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 1,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": true,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 2,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": "buy"
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 3,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 4,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 5,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 6,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 7,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 8,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 9,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 10,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 11,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M5",
+     "date": "2030-05-10",
+     "roundNumber": 12,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 1",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M6",
+     "date": "2030-06-10",
+     "roundNumber": 1,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M6",
+     "date": "2030-06-10",
+     "roundNumber": 2,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M6",
+     "date": "2030-06-10",
+     "roundNumber": 3,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M6",
+     "date": "2030-06-10",
+     "roundNumber": 4,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M6",
+     "date": "2030-06-10",
+     "roundNumber": 5,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M6",
+     "date": "2030-06-10",
+     "roundNumber": 6,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M6",
+     "date": "2030-06-10",
+     "roundNumber": 7,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M6",
+     "date": "2030-06-10",
+     "roundNumber": 8,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    },
+    {
+     "hit": false,
+     "part": "later",
+     "match": "M6",
+     "date": "2030-06-10",
+     "roundNumber": 9,
+     "stood": null,
+     "event": "Made-up Cup",
+     "patch": "0.1",
+     "opponent": "Team 2",
+     "agent": "Fixer",
+     "weapon": null,
+     "comp": [],
+     "window": null
+    }
+   ],
+   "timing": {
+    "buy": 26,
+    "s0to20": 0,
+    "s20to40": 0,
+    "after": 0
+   },
+   "state": "dead",
+   "thin": false,
+   "quality": "5hz",
+   "roster": "unknown",
+   "byEye": {
+    "confirmed": 0,
+    "watched": 0
+   }
+  }
+ ],
+ "scenes": [
+  {
+   "schema": 1,
+   "scene": {
+    "schema": 1,
+    "madeUp": true,
+    "map": "Pondside",
+    "side": "attack",
+    "freezeSecond": 10,
+    "quality": "5hz",
+    "floor": "hand",
+    "id": "pond-room-1",
+    "players": [
+     {
+      "seat": 1,
+      "agent": "Scout",
+      "ours": true,
+      "x": 20,
+      "y": 48,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 2,
+      "agent": "Opener",
+      "ours": true,
+      "x": 28,
+      "y": 47,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 3,
+      "agent": "Helper",
+      "ours": true,
+      "x": 36,
+      "y": 48,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 4,
+      "agent": "Watcher",
+      "ours": true,
+      "x": 50,
+      "y": 20,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 5,
+      "agent": "Smoker",
+      "ours": true,
+      "x": 51,
+      "y": 12,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": null,
+      "agent": "Fixer",
+      "ours": false,
+      "x": 61,
+      "y": 33,
+      "level": 0,
+      "ageSeconds": 1
+     }
+    ]
+   },
+   "habitId": "herons-pondside-alarm",
+   "spot": [
+    {
+     "x": 47.7,
+     "y": 36
+    },
+    {
+     "x": 47.42,
+     "y": 37.42
+    },
+    {
+     "x": 46.62,
+     "y": 38.62
+    },
+    {
+     "x": 45.42,
+     "y": 39.42
+    },
+    {
+     "x": 44,
+     "y": 39.7
+    },
+    {
+     "x": 42.58,
+     "y": 39.42
+    },
+    {
+     "x": 41.38,
+     "y": 38.62
+    },
+    {
+     "x": 40.58,
+     "y": 37.42
+    },
+    {
+     "x": 40.3,
+     "y": 36
+    },
+    {
+     "x": 40.58,
+     "y": 34.58
+    },
+    {
+     "x": 41.38,
+     "y": 33.38
+    },
+    {
+     "x": 42.58,
+     "y": 32.58
+    },
+    {
+     "x": 44,
+     "y": 32.3
+    },
+    {
+     "x": 45.42,
+     "y": 32.58
+    },
+    {
+     "x": 46.62,
+     "y": 33.38
+    },
+    {
+     "x": 47.42,
+     "y": 34.58
+    }
+   ],
+   "spotLevel": 0,
+   "similarId": "pond-room-2",
+   "entryAt": 8,
+   "pickedBecause": "Drawn by hand so a live room can run with no match data.",
+   "approvedBy": "us",
+   "approvedAt": "2026-12-26",
+   "use": "room"
+  },
+  {
+   "schema": 1,
+   "scene": {
+    "schema": 1,
+    "madeUp": true,
+    "map": "Pondside",
+    "side": "attack",
+    "freezeSecond": 10,
+    "quality": "5hz",
+    "floor": "hand",
+    "id": "pond-room-2",
+    "players": [
+     {
+      "seat": 1,
+      "agent": "Scout",
+      "ours": true,
+      "x": 18,
+      "y": 47,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 2,
+      "agent": "Opener",
+      "ours": true,
+      "x": 25,
+      "y": 49,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 3,
+      "agent": "Helper",
+      "ours": true,
+      "x": 35,
+      "y": 45,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 4,
+      "agent": "Watcher",
+      "ours": true,
+      "x": 53,
+      "y": 19,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": 5,
+      "agent": "Smoker",
+      "ours": true,
+      "x": 49,
+      "y": 10,
+      "level": 0,
+      "ageSeconds": 0
+     },
+     {
+      "seat": null,
+      "agent": "Fixer",
+      "ours": false,
+      "x": 60,
+      "y": 31,
+      "level": 0,
+      "ageSeconds": 1
+     }
+    ]
+   },
+   "habitId": "herons-pondside-alarm",
+   "spot": [
+    {
+     "x": 47.7,
+     "y": 36
+    },
+    {
+     "x": 47.42,
+     "y": 37.42
+    },
+    {
+     "x": 46.62,
+     "y": 38.62
+    },
+    {
+     "x": 45.42,
+     "y": 39.42
+    },
+    {
+     "x": 44,
+     "y": 39.7
+    },
+    {
+     "x": 42.58,
+     "y": 39.42
+    },
+    {
+     "x": 41.38,
+     "y": 38.62
+    },
+    {
+     "x": 40.58,
+     "y": 37.42
+    },
+    {
+     "x": 40.3,
+     "y": 36
+    },
+    {
+     "x": 40.58,
+     "y": 34.58
+    },
+    {
+     "x": 41.38,
+     "y": 33.38
+    },
+    {
+     "x": 42.58,
+     "y": 32.58
+    },
+    {
+     "x": 44,
+     "y": 32.3
+    },
+    {
+     "x": 45.42,
+     "y": 32.58
+    },
+    {
+     "x": 46.62,
+     "y": 33.38
+    },
+    {
+     "x": 47.42,
+     "y": 34.58
+    }
+   ],
+   "spotLevel": 0,
+   "similarId": "pond-room-1",
+   "entryAt": 8,
+   "pickedBecause": "Drawn by hand so a live room can run with no match data.",
+   "approvedBy": "us",
+   "approvedAt": "2026-12-26",
+   "use": "room"
+  }
+ ]
+}

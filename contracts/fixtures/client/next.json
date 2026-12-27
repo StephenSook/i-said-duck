@@ -1,0 +1,8 @@
+{
+ "madeUp": true,
+ "about": "The coach asks for a similar round.",
+ "msg": {
+  "type": "next",
+  "roundId": "made-up-round-1"
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "madeUp": true,
+ "about": "The room tells a phone its seat and its private key.",
+ "msg": {
+  "type": "welcome",
+  "role": 3,
+  "token": "made-up-token-3"
+ }
+}

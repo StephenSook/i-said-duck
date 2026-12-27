@@ -1,0 +1,10 @@
+{
+ "madeUp": true,
+ "about": "The room says no, why, and what to do.",
+ "msg": {
+  "type": "refused",
+  "field": "roundId",
+  "why": "The words changed after you drew this.",
+  "fix": "Read the new words and draw again."
+ }
+}

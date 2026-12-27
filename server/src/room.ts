@@ -1,0 +1,194 @@
+// One room, one Durable Object. It takes one message at a time, saves, and only then shows anybody anything.
+// It may be put to sleep between any two messages, so nothing that matters lives only in memory.
+import { DurableObject } from 'cloudflare:workers'
+import { createHash, randomBytes } from 'node:crypto'
+import type { ClientMsg, Fault, Role, RoomCreated, Seat, ServerMsg } from '@duck/contracts'
+import { MAX, ParseError, parseClientMsg } from '@duck/contracts/parse'
+import { sealBytes } from '@duck/contracts/seal'
+import type { Env } from './index.ts'
+import { MADE_UP, type Rounds } from './rounds.ts'
+import { SEATS, apply, newRoom, type RoomState, type Tools } from './rules.ts'
+import { viewFor } from './view.ts'
+
+/** `proven` means the phone has used its private key, so its one-use code is spent for good. */
+type Keys = { coach: string; screen: string; screenCode: string; seats: Record<Seat, { token: string | null; proven: boolean }> }
+type Saved = { state: RoomState; keys: Keys; expires: number }
+type Badge = { role: Role | null; since: number }
+
+const secret = () => randomBytes(16).toString('base64url')
+export const LIFE = 24 * 60 * 60 * 1000
+/** Room for a few people to be saying hello at once, and for one key to be open on a few pages. The oldest gives way, never the newest. */
+const MAX_STRANGERS = 8
+const MAX_PER_ROLE = 3
+/** A phone may send 30 messages at once, then 5 a second. Past that it is told to slow down, then cut off. */
+const BURST = 30
+const PER_SECOND = 5
+const CUT_OFF = 150
+
+export class Room extends DurableObject<Env> {
+  private saved: Saved | null
+  private readonly rounds: Rounds = MADE_UP
+  private readonly pace = new Map<WebSocket, { left: number; at: number; over: number }>()
+  /** Tests plant a leak here to prove they would catch one. */
+  view = viewFor
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env)
+    this.saved = ctx.storage.kv.get<Saved>('room') ?? null
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
+  }
+
+  /** Everything that must agree is one value, so it is saved in one step or not at all. */
+  private save(next: Saved) {
+    this.ctx.storage.kv.put('room', next)
+    this.saved = next
+    const { state } = next
+    const waiting = state.phase === 'drawing' && state.now.revealFrom > Date.now()
+    void this.ctx.storage.setAlarm(waiting ? Math.min(state.now.revealFrom, next.expires) : next.expires)
+  }
+
+  create(id: string): RoomCreated {
+    if (this.saved) throw new Error('this room exists')
+    const codes = SEATS.map(secret)
+    const keys: Keys = { coach: secret(), screen: secret(), screenCode: secret(), seats: Object.fromEntries(SEATS.map((s) => [s, { token: null, proven: false }])) as Keys['seats'] }
+    this.save({ state: newRoom(id, codes), keys, expires: Date.now() + LIFE })
+    return { roomId: id, coachToken: keys.coach, screenCode: keys.screenCode, seatCodes: codes }
+  }
+
+  /** Runs when the 30 seconds are up, and when the room is a day old. Running it twice changes nothing. */
+  override async alarm() {
+    if (!this.saved) return
+    if (Date.now() >= this.saved.expires) {
+      for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'This room has closed.')
+      this.saved = null
+      await this.ctx.storage.deleteAll()
+      return
+    }
+    this.show(['coach'])
+    this.save(this.saved)
+  }
+
+  override async fetch(): Promise<Response> {
+    if (!this.saved) return Response.json({ field: 'room', why: 'This room does not exist.', fix: 'Scan the code again.' }, { status: 404 })
+    this.makeWay(null, MAX_STRANGERS)
+    const { 0: client, 1: server } = new WebSocketPair()
+    this.ctx.acceptWebSocket(server)
+    server.serializeAttachment({ role: null, since: Date.now() } satisfies Badge)
+    return new Response(null, { status: 101, webSocket: client })
+  }
+
+  override webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    if (!this.saved) return ws.close(4004, 'This room has closed.')
+    const { role } = ws.deserializeAttachment() as Badge
+    const speed = this.tooFast(ws)
+    if (speed === 'cut') return ws.close(4008, 'Too many messages.')
+    if (speed === 'drop') return
+    if (speed === 'warn') return this.refuse(ws, { field: 'message', why: 'Too many messages at once.', fix: 'Wait a few seconds.' })
+    if (typeof raw !== 'string' || raw.length > MAX.bytes) return ws.close(1009, 'That message is too big.')
+    let msg: ClientMsg
+    try {
+      msg = parseClientMsg(JSON.parse(raw))
+    } catch (e) {
+      const fault = e instanceof ParseError ? { field: e.field, why: `This field ${e.why}.` } : { field: 'message', why: 'This is not a message we can read.' }
+      return this.refuse(ws, { ...fault, fix: 'Reload the page and try again.' })
+    }
+    if (msg.type === 'hello' && role === null) return this.hello(ws, msg)
+    if (role === null) return this.refuse(ws, { field: 'type', why: 'Say hello first.', fix: 'Scan the code again.' })
+    if (typeof role === 'number') this.prove(role)
+
+    const step = apply(this.saved.state, role, msg, this.tools())
+    if ('refused' in step) {
+      this.refuse(ws, step.refused)
+      return this.show([role], ws)
+    }
+    if (step.state !== this.saved.state) this.save({ ...this.saved, state: step.state })
+    // Other players learn nothing when somebody locks, not even that it happened.
+    if (msg.type === 'lock' || msg.type === 'reason') this.show([role, 'coach'])
+    else this.show(['coach', 'screen', ...SEATS])
+  }
+
+  override webSocketClose(ws: WebSocket) { this.pace.delete(ws) }
+  override webSocketError(ws: WebSocket) { this.pace.delete(ws) }
+
+  private tools(): Tools {
+    return {
+      now: Date.now(), salt: secret, rounds: this.rounds,
+      seal: (...parts) => createHash('sha256').update(sealBytes(...parts)).digest('hex'),
+    }
+  }
+
+  private hello(ws: WebSocket, msg: Extract<ClientMsg, { type: 'hello' }>) {
+    const { state, keys } = this.saved!
+    const enter = (role: Role, token: string) => {
+      this.makeWay(role, MAX_PER_ROLE)
+      ws.serializeAttachment({ role, since: Date.now() } satisfies Badge)
+      this.send(ws, { type: 'welcome', role, token })
+    }
+    if ('token' in msg) {
+      if (msg.token === keys.coach) enter('coach', keys.coach)
+      else if (msg.token === keys.screen) enter('screen', keys.screen)
+      else {
+        const seat = SEATS.find((s) => keys.seats[s].token === msg.token)
+        if (!seat) return this.refuse(ws, { field: 'token', why: 'This key does not open this room.', fix: 'Scan the code again.' })
+        this.prove(seat)
+        enter(seat, msg.token)
+      }
+      return this.show([(ws.deserializeAttachment() as Badge).role!], ws)
+    }
+    if (msg.seatCode === keys.screenCode) {
+      enter('screen', keys.screen)
+      return this.show(['screen'], ws)
+    }
+    const place = state.seats.find((s) => s.code === msg.seatCode)
+    if (!place) return this.refuse(ws, { field: 'seatCode', why: 'This code does not open this room.', fix: 'Scan the code again.' })
+    const { seat } = place
+    // If the connection dropped before the phone got its key, the same code works again. After that it never does.
+    if (keys.seats[seat].token && (keys.seats[seat].proven || this.sockets([seat]).length)) {
+      return this.refuse(ws, { field: 'seatCode', why: 'This seat is taken.', fix: 'Ask the coach for another code.' })
+    }
+    const token = secret()
+    this.save({
+      ...this.saved!, keys: { ...keys, seats: { ...keys.seats, [seat]: { token, proven: false } } },
+      state: { ...state, seats: state.seats.map((s) => (s.seat === seat ? { ...s, joined: true } : s)) },
+    })
+    enter(seat, token)
+    if (state.phase === 'lobby') this.show(['coach', 'screen', ...SEATS])
+    else this.show([seat], ws)
+  }
+
+  private prove(seat: Seat) {
+    const { keys } = this.saved!
+    if (!keys.seats[seat].proven) this.save({ ...this.saved!, keys: { ...keys, seats: { ...keys.seats, [seat]: { ...keys.seats[seat], proven: true } } } })
+  }
+
+  private tooFast(ws: WebSocket): 'ok' | 'warn' | 'drop' | 'cut' {
+    const now = Date.now()
+    const p = this.pace.get(ws) ?? { left: BURST, at: now, over: 0 }
+    p.left = Math.min(BURST, p.left + ((now - p.at) / 1000) * PER_SECOND)
+    p.at = now
+    this.pace.set(ws, p)
+    if (p.left >= 1) { p.left--; p.over = 0; return 'ok' }
+    p.over++
+    return p.over === 1 ? 'warn' : p.over > CUT_OFF ? 'cut' : 'drop'
+  }
+
+  /** Closes the oldest connections of this kind until there is a place for one more. */
+  private makeWay(role: Role | null, most: number) {
+    const badge = (ws: WebSocket) => ws.deserializeAttachment() as Badge
+    const same = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN && badge(ws).role === role).sort((a, b) => badge(a).since - badge(b).since)
+    for (const ws of same.slice(0, Math.max(0, same.length - most + 1))) ws.close(4009, 'Another page took this place.')
+  }
+  private sockets(roles: Role[]) {
+    return this.ctx.getWebSockets().filter((ws) => { const { role } = ws.deserializeAttachment() as Badge; return role !== null && roles.includes(role) })
+  }
+  private show(roles: Role[], only?: WebSocket) {
+    for (const ws of only ? [only] : this.sockets(roles)) {
+      const { role } = ws.deserializeAttachment() as Badge
+      this.send(ws, { type: 'view', view: this.view(role!, this.saved!.state, this.rounds) })
+    }
+  }
+  private refuse(ws: WebSocket, fault: Fault) { this.send(ws, { type: 'refused', ...fault }) }
+  private send(ws: WebSocket, msg: ServerMsg) {
+    try { ws.send(JSON.stringify(msg)) } catch { /* the phone has gone. It gets the view again when it comes back */ }
+  }
+}

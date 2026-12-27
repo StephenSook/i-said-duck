@@ -1,0 +1,24 @@
+{
+ "madeUp": true,
+ "about": "A player guesses a teammate. Never scored.",
+ "msg": {
+  "type": "guess",
+  "roundId": "made-up-round-1",
+  "aboutSeat": 2,
+  "draft": {
+   "path": [
+    {
+     "x": 2,
+     "y": 4
+    },
+    {
+     "x": 2,
+     "y": 30
+    }
+   ],
+   "leaveAt": 0,
+   "stamp": null,
+   "endLevel": 0
+  }
+ }
+}

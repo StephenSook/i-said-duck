@@ -11,6 +11,7 @@ import polars as pl
 
 import answers
 import check_counts
+import fit
 import habits
 import levels
 import load
@@ -50,12 +51,15 @@ def main() -> int:
         )
         if wrong:
             raise ValueError(f"{wrong} cases differ between Python and SQL. Nothing was written.")
+        method = "simple"
+        if side == "defence":  # the model was fitted and scored on defence only
+            found, method = fit.with_model_ranges(found, casts, rounds, out)
         seen = checks(casts, rounds, side, found)
         save(f"habits-{side}", found)
         save(f"habits-{side}-early", [habits.early_only(h) for h in found])
         save(f"checks-{side}", seen)
         totals[side] = {
-            **check_counts.totals(cases), "thin": sum(h["thin"] for h in found),
+            **check_counts.totals(cases), "rangeFrom": method, "thin": sum(h["thin"] for h in found),
             "sameAnswerEachWay": sum(c["sameAnswerEachWay"] for c in seen),
             "roster": dict(Counter(h["roster"] for h in found)),
             "beatLuck": habits.luck_check(habits.luck_units(casts, rounds, side)),
@@ -66,7 +70,7 @@ def main() -> int:
             save("answers", tried)
             totals["answers"] = {"lines": len(tried), "habitsWithOne": len({a["habitId"] for a in tried})}
 
-    main_player: dict = {}
+    main_player: list = []
     ground = levels.Ground(casts, floors)
     views = weapons.find_views(raw["player_round"], rounds, load.positions().collect(), ground, main_player)
     save("weapons", views)

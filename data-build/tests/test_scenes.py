@@ -1,14 +1,18 @@
 """Frozen rounds. Every player, place and round is made up."""
 
+import copy
+import dataclasses
 import json
 
 import polars as pl
 import pytest
+from py_mini_racer import mini_racer
 
 import habits
 import mark_known
+import review
 import scenes
-from made_up import Season, first
+from made_up import BOX, Season, first
 
 T, L = "Teapots", "Lanterns"
 SPOT = (60.0, 40.0)
@@ -249,10 +253,398 @@ def test_a_flip_pair_has_the_device_in_one_round_only():
 
 
 def test_marks_are_kept_in_the_private_folder(tmp_path):
-    ten = [{"player_id": f"p{i}", "agent": "sova", "ours": i < 5, "x": i, "y": i} for i in range(10)]
-    mark_known.save(tmp_path, "round-abc", ten, [2, 5])
+    enemies = ["p5", "p6", "p7", "p8", "p9"]
+    mark_known.save(tmp_path, "round-abc", enemies, [2, 5])
     assert mark_known.read(tmp_path) == {"round-abc": ["p6", "p9"]}
-    mark_known.save(tmp_path, "round-abc", ten, [])
+    mark_known.save(tmp_path, "round-abc", enemies, [])
     assert mark_known.read(tmp_path) == {"round-abc": []}
     with pytest.raises(ValueError, match="1 to 5"):
-        mark_known.save(tmp_path, "round-abc", ten, [6])
+        mark_known.save(tmp_path, "round-abc", enemies, [6])
+
+
+def one_pair(folder, known=None, flip=False):
+    s = season()
+    casts, rounds = s.loaded()
+    habit = habits.find_habits(casts, rounds)[0]
+    pair = make(s, known=known).candidates(habit, flip)[0]
+    (folder / "candidates").mkdir(exist_ok=True)
+    (folder / "candidates" / "example-1.json").write_text(json.dumps([pair]))
+    return pair, habit
+
+
+def test_only_a_person_can_approve_and_only_after_marking(tmp_path, monkeypatch):
+    monkeypatch.setenv("DUCK_OUT", str(tmp_path))
+    pair, habit = one_pair(tmp_path)
+    a, b = (r["record"]["scene"]["id"] for r in pair["rounds"])
+    name = habit["id"]
+    seen = mark_known.seen_print(pair)
+    use = ["use", name, a, b, seen]
+    assert mark_known.main([a, "2"]) == 0
+    with pytest.raises(ValueError, match="both rounds"):
+        mark_known.main(use)
+    assert mark_known.main([b]) == 0
+    with pytest.raises(ValueError, match="built before the marks"):
+        mark_known.main(use)
+
+    again, _ = one_pair(tmp_path, known=mark_known.read(tmp_path))
+    assert mark_known.seen_print(again) == seen  # marks do not change what the page showed
+    for wrong in (["use", name, b, a, seen], ["use", "other", a, b, seen], use[:4], ["round-none"]):
+        assert mark_known.main(wrong) == 1
+    with pytest.raises(ValueError, match="changed after you looked"):
+        mark_known.main([*use[:4], "0" * 16])
+    with pytest.raises(ValueError, match="by us or by coach"):
+        mark_known.main([*use, "robot"])
+    assert mark_known.read(tmp_path, mark_known.APPROVED) == {}
+    assert mark_known.main(use) == 0
+    done = mark_known.with_approvals([again], tmp_path)[0]
+    assert done["status"] == "APPROVED BY A PERSON"
+    assert [r["record"]["approvedBy"] for r in done["rounds"]] == ["us", "us"]
+    enemies = [[p for p in r["record"]["scene"]["players"] if not p["ours"]] for r in done["rounds"]]
+    assert [len(e) for e in enemies] == [1, 0]
+
+
+def approved_pair(folder):
+    pair, habit = one_pair(folder)
+    ids = [r["record"]["scene"]["id"] for r in pair["rounds"]]
+    assert [mark_known.main([ids[0], "3"]), mark_known.main([ids[1]])] == [0, 0]
+    pair, _ = one_pair(folder, known=mark_known.read(folder))
+    assert mark_known.main(["use", habit["id"], *ids, mark_known.seen_print(pair)]) == 0
+    return pair
+
+
+def status(pair, folder):
+    return mark_known.with_approvals([copy.deepcopy(pair)], folder)[0]["status"]
+
+
+def leaves(value, path=()):
+    """Every single value in a record, with the way to reach it."""
+    if isinstance(value, dict | list) and value:
+        for k, v in value.items() if isinstance(value, dict) else enumerate(value):
+            yield from leaves(v, (*path, k))
+    else:
+        yield path
+
+
+def test_changing_any_published_field_ends_the_approval(tmp_path, monkeypatch):
+    monkeypatch.setenv("DUCK_OUT", str(tmp_path))
+    pair = approved_pair(tmp_path)
+    assert status(pair, tmp_path) == "APPROVED BY A PERSON"
+    tried = set()
+    for n, r in enumerate(pair["rounds"]):
+        for path in leaves(r["record"]):
+            other = copy.deepcopy(pair)
+            spot = other["rounds"][n]["record"]
+            for step in path[:-1]:
+                spot = spot[step]
+            spot[path[-1]] = "something else"
+            free = path[0] in ("approvedBy", "approvedAt")
+            assert status(other, tmp_path) == ("APPROVED BY A PERSON" if free else "NOT APPROVED"), path
+            tried |= {path[0]} | ({"known enemy"} if path[:3] == ("scene", "players", 5) else set())
+    assert tried >= {"scene", "spot", "entryAt", "similarId", "habitId", "approvedBy", "known enemy"}
+
+
+def test_changing_a_mark_ends_the_approval(tmp_path, monkeypatch):
+    monkeypatch.setenv("DUCK_OUT", str(tmp_path))
+    pair = approved_pair(tmp_path)
+    mark_known.main([pair["rounds"][1]["record"]["scene"]["id"], "4"])
+    assert status(pair, tmp_path) == "NOT APPROVED"  # the old list, the new marks
+    pair, _ = one_pair(tmp_path, known=mark_known.read(tmp_path))
+    assert status(pair, tmp_path) == "NOT APPROVED"
+
+
+def test_the_review_page_is_offline_and_names_no_player(tmp_path):
+    floors = tmp_path / "floors"
+    floors.mkdir()
+    (floors / "yard.svg").write_text('<svg viewBox="0 0 9 9"><path fill="x" d="M0 0L9 0L9 9Z"/></svg>')
+    known = {}
+    pair, habit = one_pair(tmp_path, flip=True)
+    known[pair["rounds"][0]["record"]["scene"]["id"]] = [f"{T} 3"]
+    pair, habit = one_pair(tmp_path, known, flip=True)
+    mark_known.with_approvals([pair], tmp_path)
+    habit["team"] = "</script><b>Teapots"
+    text = review.page([{"title": "Main example 1", "steady": True, "habit": habit, "pairs": [pair]}], floors)
+    assert "http://www.w3.org/2000/svg" in text
+    assert text.count("http") == 1 + text.count("http-equiv")
+    assert "default-src 'none'" in text
+    assert text.count("</script>") == 2  # the rules and the page, so the planted one was made harmless
+    for player in [f"{who} {n}" for who in (T, L) for n in range(1, 6)]:
+        assert player not in text
+    got = review.data([{"title": "x", "steady": True, "habit": habit, "pairs": [pair]}], floors)
+    first, second = got["groups"][0]["pairs"][0]["rounds"]
+    assert got["floors"] == {"yard": "M0 0L9 0L9 9Z"}
+    assert (len(first["enemies"]), len(first["attackers"])) == (5, 5)
+    assert (first["marked"], second["marked"]) == ([5], None)  # player 3 has sova, the last by agent name
+    assert (first["deviceSet"], second["deviceSet"]) == (True, False)
+    assert first["enemies"][0]["nearest"] == 40
+
+
+SETUP = ["cd here"]
+
+
+def rules(call, *args):
+    """Runs the real rules from the page in a small JavaScript engine."""
+    html = review.TEMPLATE.read_text()
+    script = html[html.index('<script id="rules">') + 19 : html.index("</script>")]
+    with mini_racer() as js:
+        js.eval(script.replace("const RULES", "var RULES"))
+        return json.loads(js.eval(f"JSON.stringify(RULES.{call}(...{json.dumps(args)}))"))
+
+
+def shown(marked=(None, None), prints=("aa", "bb"), pair_print="cc", state="NOT APPROVED"):
+    rounds = [{"id": f"round-{i}", "print": p, "marked": m, "enemies": [{}] * 5}
+              for i, p, m in zip("12", prints, marked, strict=True)]  # fmt: skip
+    return [{"habitId": "teapots", "print": pair_print, "status": state, "rounds": rounds}]
+
+
+def test_ticks_come_back_and_become_commands():
+    state = {"marks": {"round-1": [2, 5], "round-2": []}, "choice": {"teapots round-1 round-2": "use"}}
+    saved = rules("write", state, shown())
+    assert rules("read", saved, shown()) == state
+    got = rules("commands", state, shown(), SETUP)
+    assert got["text"] == (
+        "cd here &&\n"
+        "uv run python mark_known.py round-1 2 5 &&\n"
+        "uv run python mark_known.py round-2 &&\n"
+        "uv run python scenes.py &&\n"
+        "uv run python mark_known.py use teapots round-1 round-2 cc &&\n"
+        "uv run python scenes.py\n"
+    )
+
+
+BAD = "; echo x"
+
+
+@pytest.mark.parametrize("bad", [BAD, "2", 0, 6, 1.5, -1, None, True, [2], {"a": 2}])
+def test_a_planted_mark_never_reaches_a_command(bad):
+    name = "teapots round-1 round-2"
+    line = lambda what: {"print": "aa", "file": None, "list": what}  # noqa: E731
+    saved = {
+        "marks": {"round-1": line([2, bad]), "round-2": line([bad]) | {"print": "bb"}, BAD: line([1])},
+        "choice": {name: {"print": "cc", "what": "use"}, BAD: {"print": "cc", "what": "use"}},
+    }
+    # The good mark stays. A list with nothing good in it is no answer, so the pair is not printed.
+    state = rules("read", saved, shown())
+    assert state == {"marks": {"round-1": [2]}, "choice": {name: "use"}}
+    assert rules("commands", state, shown(), SETUP) == {"n": 0, "text": ""}
+    # The same again when the state itself is bad at the moment of printing.
+    state = {"marks": {"round-1": [2, bad], "round-2": [], BAD: [1]}, "choice": {name: "use", BAD: "use"}}
+    got = rules("commands", state, shown(), SETUP)
+    assert (got["n"], "echo" in got["text"]) == (1, False)
+    assert "mark_known.py round-1 2 &&" in got["text"]
+
+
+@pytest.mark.parametrize("what", [BAD, "USE", 1, None, ["use"], {"use": 1}])
+def test_only_use_and_skip_are_choices(what):
+    name = "teapots round-1 round-2"
+    saved = {"choice": {name: {"print": "cc", "what": what}}}
+    assert rules("read", saved, shown())["choice"] == {}
+    state = {"marks": {"round-1": [], "round-2": []}, "choice": {name: what}}
+    assert rules("commands", state, shown(), SETUP)["n"] == 0
+
+
+@pytest.mark.parametrize(
+    "saved", [None, 3, "x", [], {"marks": 1, "choice": "use"}, {"marks": {"round-1": 7}}]
+)
+def test_a_broken_save_is_an_empty_start(saved):
+    assert rules("read", saved, shown()) == {"marks": {}, "choice": {}}
+
+
+def test_saved_ticks_go_when_the_data_changed():
+    state = {"marks": {"round-1": [2], "round-2": [3]}, "choice": {"teapots round-1 round-2": "use"}}
+    saved = rules("write", state, shown())
+    assert rules("read", saved, shown(prints=("new", "bb"))) == {
+        "marks": {"round-2": [3]}, "choice": state["choice"]}  # fmt: skip
+    assert rules("read", saved, shown(pair_print="new")) == {"marks": state["marks"], "choice": {}}
+
+
+def test_the_marks_file_wins_when_it_changed():
+    state = {"marks": {"round-1": [2], "round-2": []}, "choice": {"teapots round-1 round-2": "use"}}
+    saved = rules("write", state, shown())
+    # The commands were run, so the file now says the same. Nothing is lost.
+    assert rules("read", saved, shown(marked=([2], []))) == state
+    # Somebody marked round 1 another way. The file wins, and the old yes was about other marks.
+    got = rules("read", saved, shown(marked=([4], [])))
+    assert got == {"marks": {"round-1": [4], "round-2": []}, "choice": {}}
+    # New ticks on top of an unchanged file are kept.
+    later = rules("write", {"marks": {"round-1": [1], "round-2": []}, "choice": {}}, shown(marked=([4], [])))
+    assert rules("read", later, shown(marked=([4], [])))["marks"] == {"round-1": [1], "round-2": []}
+
+
+def test_the_page_carries_a_print_that_follows_the_data(tmp_path):
+    pair, habit = one_pair(tmp_path)
+    group = [{"title": "x", "steady": True, "habit": habit, "pairs": [pair]}]
+    pair["print"] = mark_known.seen_print(pair)
+    first = review.data(group, tmp_path)["groups"][0]["pairs"][0]
+    pair["rounds"][0]["private"]["enemies"][0]["x"] += 1
+    pair["print"] = mark_known.seen_print(pair)
+    second = review.data(group, tmp_path)["groups"][0]["pairs"][0]
+    assert first["print"] != second["print"]
+    assert [a["print"] == b["print"] for a, b in zip(first["rounds"], second["rounds"], strict=True)] == [
+        False, True]  # fmt: skip
+
+
+def test_rounds_are_found_by_team_id_even_after_a_new_name():
+    s = season()
+    for m in s.rows["maps"][-2:]:
+        m["team1_name"] = "New Teapots"
+    s.match("Impostors", L, 3.5, names={"Impostors": T})  # another team with the same name
+    casts, rounds = s.loaded()
+    habit = next(h for h in habits.find_habits(casts, rounds) if h["ability"] == "turret")
+    assert make(s).funnel(habit, 10)["rounds"] == habit["early"]["rounds"] + habit["later"]["rounds"] == 96
+
+
+def test_the_whole_run_from_tables_to_the_page(tmp_path, monkeypatch, capsys):
+    data, out = tmp_path / "data", tmp_path / "out"
+    (out / "candidates").mkdir(parents=True)
+    data.mkdir()
+    s = season()
+    for name, frame in s.tables().items():
+        frame.write_parquet(data / f"{name}.parquet")
+    kills().write_parquet(data / "kills.parquet")
+    walk(s.loaded()[1]).write_parquet(out / "positions_map.parquet")
+    (out / "bounds.json").write_text(json.dumps({"yard": dataclasses.asdict(BOX)}))
+    monkeypatch.setenv("DUCK_DATA", str(data))
+    monkeypatch.setenv("DUCK_OUT", str(out))
+    scenes.everything.cache_clear()
+    assert scenes.main() == 1  # no examples yet
+
+    habit = "teapots-yard-defence-turret"
+    (out / "examples.json").write_text(json.dumps([{"id": habit, "flip": True}]))
+    (out / "candidates" / "spare-9.json").write_text("[]")
+    assert scenes.main() == 0
+    folder = out / "candidates"
+    assert sorted(f.name for f in folder.iterdir()) == ["example-1.json", "review.html", "why.json"]
+    pairs = json.loads((folder / "example-1.json").read_text())
+    assert [p["kind"] for p in pairs] == ["similar"] * 6 + ["flip"] * 6
+    why = json.loads((folder / "why.json").read_text())[habit]
+    assert set(why["funnel"]) == {"8", "10", "12"}
+    assert {line["way"] for line in why["similar"]} >= {"best partner by place", "same agent in each seat"}
+    assert "Start here. Example 1" in (folder / "review.html").read_text()
+
+    ids = [r["record"]["scene"]["id"] for r in pairs[0]["rounds"]]
+    assert [mark_known.main([i]) for i in ids] == [0, 0]
+    use = ["use", habit, *ids, pairs[0]["print"]]
+    with pytest.raises(ValueError, match="built before the marks"):
+        mark_known.main(use)
+    scenes.everything.cache_clear()
+    assert scenes.main() == 0  # the same steps, in the same order, as the page prints
+    assert mark_known.main(use) == 0
+    scenes.everything.cache_clear()
+    capsys.readouterr()
+    assert scenes.main() == 0
+    assert "1 approved by a person" in capsys.readouterr().out
+    scenes.everything.cache_clear()
+
+
+def spare(name, state, low, ability="turret", map_name="yard"):
+    return {"id": f"{name}-{map_name}-{ability}", "team": name, "map": map_name, "ability": ability,
+            "state": state, "range": [low, 1.0]}  # fmt: skip
+
+
+def test_spares_are_the_same_team_with_a_close_device_strongest_first():
+    found = [
+        spare("Mugs", "alive", 0.3), spare("Kettles", "alive", 0.6), spare("Acorns", "unclear", 0.9),
+        spare("Anchors", "alive", 0.8, "spycam"), spare("Lanterns", "alive", 0.7),
+        spare("Mugs", "dead", 0.5, "trapwire"), spare("Kettles", "dead", 0.9, "alarmbot", "roof"),
+    ]  # fmt: skip
+    checks = [{"habitId": h["id"], "roster": {"oneTeam": h["team"] != "Lanterns"}} for h in found]
+    alive, dead = scenes.spares(found, checks)
+    assert [h["id"] for h in alive] == ["Kettles-yard-turret"]
+    # Mugs have one of each on the same map, so both come first.
+    assert [h["id"] for h in dead] == ["Mugs-yard-turret", "Mugs-yard-trapwire", "Kettles-roof-alarmbot"]
+
+
+def person(x, y, agent):
+    return {"x": x, "y": y, "agent": agent}
+
+
+def test_partners_by_place_by_role_and_by_agent():
+    a = [person(0, 0, "jett"), person(10, 0, "omen"), person(20, 0, "sova")]
+    b = [person(20, 1, "omen"), person(0, 1, "raze"), person(10, 1, "sova")]
+    assert scenes.partners(a, b) == [1, 2, 0]
+    assert scenes.partners(a, b, "role") == [1, 0, 2]  # jett and raze share a role
+    assert scenes.partners(a, b, "agent") is None  # nobody plays jett in the other round
+    assert scenes.partners(a, a[::-1], "agent") == [2, 1, 0]
+
+
+def test_an_agent_we_do_not_know_only_matches_itself():
+    a, b = [person(0, 0, "someone-new")], [person(0, 0, "someone-newer")]
+    assert scenes.partners(a, b, "role") is None
+    assert scenes.partners(a, a, "role") == [0]
+
+
+def upside_down(rounds):
+    """In the later matches the attackers stand in the opposite order."""
+    p, order = walk(rounds), rounds.select(KEYS).unique(maintain_order=True)["series_id"].unique().sort()
+    late = p["series_id"].is_in(order[4:].to_list()) & (p["x"] < 65)
+    return p.with_columns(y=pl.when(late).then(88 - pl.col("y")).otherwise(pl.col("y")))
+
+
+def test_a_seat_stands_in_the_same_place_in_both_rounds():
+    s = season()
+    sc = make(s, positions=upside_down)
+    a, b = key_of(sc), late_key(s)
+    c = sc.compare(a, b, 10)
+    assert (c["metresApart"], c["worstSeat"], c["order"]) == (0, 0, [4, 3, 2, 1, 0])
+    assert c["bySeatNumber"] == pytest.approx((8 + 4 + 0 + 4 + 8) / 5)
+    assert (c["sameAgent"], c["sameRole"]) == (1, 1)
+    first, second = sc.build(a, 10)["players"], sc.build(b, 10, c["order"])["players"]
+    assert [p["seat"] for p in second] == [1, 2, 3, 4, 5]
+    assert [(p["x"], p["y"]) for p in first] == [(p["x"], p["y"]) for p in second]
+    assert [p["agent"] for p in first] == [p["agent"] for p in second][::-1]
+
+
+def test_candidates_seat_the_second_round_like_the_first():
+    s = season()
+    casts, rounds = s.loaded()
+    habit = habits.find_habits(casts, rounds)[0]
+    pairs = make(s, positions=upside_down).candidates(habit, flip=False)
+    assert pairs
+    for p in pairs:
+        a, b = ([(q["x"], q["y"]) for q in r["record"]["scene"]["players"]] for r in p["rounds"])
+        assert a == b
+
+
+def late_key(s):
+    rounds = s.loaded()[1]
+    last = rounds.filter((pl.col("round_number") == 1) & (pl.col("side") == "attack")).sort("match_start")
+    return last.select(KEYS).row(-1)
+
+
+def test_only_the_seconds_fixed_in_advance_are_tried():
+    assert scenes.FREEZES == (8, 10, 12)
+    sc = make()
+    with pytest.raises(ValueError, match="fixed"):
+        sc.ten(key_of(sc), 11)
+
+
+@pytest.mark.parametrize(("second", "usable"), [(7.9, ()), (8.1, (8,)), (10.5, (8, 10)), (12.5, (8, 10, 12))])
+def test_a_death_refuses_every_later_freeze(second, usable):
+    key = key_of(make())
+    sc = make(deaths=kills((*key, second)))
+    assert tuple(f for f in scenes.FREEZES if key in sc.usable([key], f)) == usable
+
+
+def test_the_same_round_at_another_second_is_another_scene():
+    sc = make()
+    key = key_of(sc)
+    ids = {sc.build(key, f)["id"] for f in scenes.FREEZES}
+    assert len(ids) == 3
+    assert [sc.build(key, f)["players"][0]["x"] for f in scenes.FREEZES] == [28, 30, 32]
+
+
+def test_the_funnel_says_which_filter_costs_what():
+    s = season()
+    s.rows["rounds"][0]["attacker_loadout"] = 9000
+    s.rows["rounds"][1]["defender_loadout"] = 9000
+    plain = make(s)
+    third = key_of(plain, 3)
+    casts, rounds = s.loaded()
+    habit = habits.find_habits(casts, rounds)[0]
+    f = make(s, deaths=kills((*third, 5.0), (*key_of(plain, 1), 5.0))).funnel(habit, 10)
+    assert f["rounds"] == 8 * 12
+    assert (f["one team had little money"], f["someone died before the freeze"]) == (2, 1)
+    assert f["usable"] == 8 * 12 - 3
+    assert f["usable with the device set"] == 8 * 9 - 3
+    # Alone, the money rule refuses 2 and the death rule 2, because one round fails both.
+    assert (f["alone"]["one team had little money"], f["alone"]["someone died before the freeze"]) == (2, 2)

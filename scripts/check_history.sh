@@ -7,3 +7,14 @@ if git log --format='%H %B' | grep -niE 'co-authored-by:.*(claude|codex|junie|co
   echo "an AI trailer is in the history"; exit 1
 fi
 echo "history ok, $count commits read"
+
+# Each record in docs/agent-tasks names its commits, and each must be in this branch's history.
+named=0
+for record in docs/agent-tasks/*.md; do
+  commits=$(grep '^Commits:' "$record" | grep -oE '\b[0-9a-f]{7,40}\b') || { echo "$record names no commit"; exit 1; }
+  for commit in $commits; do
+    git merge-base --is-ancestor "$commit" HEAD 2>/dev/null || { echo "$record names a missing commit: $commit"; exit 1; }
+    named=$((named + 1))
+  done
+done
+echo "agent records ok, $named commits found"

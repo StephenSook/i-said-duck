@@ -1,0 +1,117 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import type { ClientMsg, ServerMsg, View } from './types.ts'
+import { MAX, ParseError, parseClientMsg, parseServerMsg } from './parse.ts'
+
+type Example = { name: string; msg: Record<string, unknown> }
+const load = (who: 'client' | 'server'): Example[] => {
+  const dir = new URL(`../fixtures/${who}/`, import.meta.url)
+  return readdirSync(dir).map((name) => {
+    const file = JSON.parse(readFileSync(new URL(name, dir), 'utf8')) as { madeUp: boolean; msg: Record<string, unknown> }
+    expect(file.madeUp, `${name} must say it is made up`).toBe(true)
+    return { name, msg: file.msg }
+  })
+}
+const client = load('client')
+const server = load('server')
+const lock = client.find((e) => e.name === 'lock.json')!.msg
+
+/** Every object inside a message, with the path to it. */
+function* objects(value: unknown, at = ''): Generator<{ at: string; keys: string[] }> {
+  if (typeof value !== 'object' || value === null) return
+  if (!Array.isArray(value)) yield { at, keys: Object.keys(value) }
+  for (const [key, inner] of Object.entries(value)) yield* objects(inner, at ? `${at}.${key}` : key)
+}
+function changed(msg: unknown, at: string, change: (target: Record<string, unknown>) => void): unknown {
+  const copy = structuredClone(msg)
+  const target = at === '' ? copy : at.split('.').reduce((o, key) => (o as Record<string, unknown>)[key], copy)
+  change(target as Record<string, unknown>)
+  return copy
+}
+const refusal = (run: () => unknown): ParseError => {
+  try { run() } catch (e) { if (e instanceof ParseError) return e; throw e }
+  throw new Error('nothing was refused')
+}
+
+describe('one example file per message', () => {
+  // These lists fail to compile when a message is added to the contract and not here.
+  const clientTypes: Record<ClientMsg['type'], true> = {
+    hello: true, pick: true, lock: true, seal: true, reveal: true, reason: true, next: true, guess: true, 'skip-guess': true, finish: true,
+  }
+  const serverTypes: Record<ServerMsg['type'], true> = { welcome: true, view: true, refused: true }
+  const phases: Record<View['phase'], true> = {
+    lobby: true, 'waiting-for-coach': true, writing: true, drawing: true, 'coach-waiting': true, revealed: true, guessing: true, finished: true,
+  }
+  it('covers every message and every view', () => {
+    expect(new Set(client.map((e) => e.msg.type))).toEqual(new Set(Object.keys(clientTypes)))
+    expect(new Set(server.map((e) => e.msg.type))).toEqual(new Set(Object.keys(serverTypes)))
+    expect(new Set(server.flatMap((e) => (e.msg.view ? [(e.msg.view as View).phase] : [])))).toEqual(new Set(Object.keys(phases)))
+  })
+  it.each(client)('client $name reads back the same', ({ msg }) => expect(parseClientMsg(msg)).toEqual(msg))
+  it.each(server)('server $name reads back the same', ({ msg }) => expect(parseServerMsg(msg)).toEqual(msg))
+})
+
+describe('rejects_unknown_fields', () => {
+  it('an answer carrying isCoach is refused, and the error names the field', () => {
+    const e = refusal(() => parseClientMsg({ ...lock, isCoach: true }))
+    expect(e.field).toBe('isCoach')
+    expect(e.message).toContain('isCoach')
+  })
+  it('a client can never name its own seat', () => {
+    expect(refusal(() => parseClientMsg({ ...lock, seat: 1 })).field).toBe('seat')
+    expect(refusal(() => parseClientMsg(changed(lock, 'draft', (d) => { d.seat = 1 }))).field).toBe('draft.seat')
+  })
+  const cases = [...client.map((e) => ({ ...e, parse: parseClientMsg })), ...server.map((e) => ({ ...e, parse: parseServerMsg }))]
+  it.each(cases)('$name refuses an extra field at every depth', ({ msg, parse }) => {
+    for (const { at } of objects(msg)) {
+      const e = refusal(() => parse(changed(msg, at, (o) => { o.isCoach = true })))
+      expect(e.field).toBe(at ? `${at}.isCoach` : 'isCoach')
+    }
+  })
+  it.each(cases)('$name refuses a missing field at every depth', ({ msg, parse }) => {
+    for (const { at, keys } of objects(msg)) for (const key of keys) {
+      if (key === 'strokeMs' || key === 'hold') continue // the only optional fields
+      refusal(() => parse(changed(msg, at, (o) => { delete o[key] })))
+    }
+  })
+  it('names that every object already has are unknown too', () => {
+    expect(refusal(() => parseClientMsg(JSON.parse('{"type":"pick","habitId":"h","__proto__":{}}'))).field).toBe('__proto__')
+    expect(refusal(() => parseClientMsg({ type: 'constructor' })).field).toBe('type')
+  })
+})
+
+describe('refuses input that is not a message', () => {
+  it.each([undefined, null, 7, 'pick', [], {}, { type: 'nope' }])('%j', (raw) => { refusal(() => parseClientMsg(raw)) })
+  it('a hello with both a code and a token', () => {
+    expect(refusal(() => parseClientMsg({ type: 'hello', seatCode: 'a', token: 'b' })).field).toBe('seatCode')
+  })
+  it.each([
+    ['draft.leaveAt', (d: Record<string, unknown>) => { d.leaveAt = -1 }],
+    ['draft.leaveAt', (d: Record<string, unknown>) => { d.leaveAt = Infinity }],
+    ['draft.path.0.x', (d: Record<string, unknown>) => { d.path = [{ x: NaN, y: 0 }] }],
+    ['draft.path', (d: Record<string, unknown>) => { d.path = Array(MAX.points + 1).fill({ x: 0, y: 0 }) }],
+    ['draft.stamp.at', (d: Record<string, unknown>) => { d.stamp = { ability: 'drone', at: 2 } }],
+  ])('a bad number or size in %s', (field, change) => {
+    expect(refusal(() => parseClientMsg(changed(lock, 'draft', change))).field).toBe(field)
+  })
+  it('a hold that also moves, waits, or says false', () => {
+    const hold = client.find((e) => e.name === 'lock-hold.json')!.msg
+    const field = (change: (d: Record<string, unknown>) => void) => refusal(() => parseClientMsg(changed(hold, 'draft', change))).field
+    expect(field((d) => { d.path = [{ x: 0, y: 0 }, { x: 5, y: 0 }] })).toBe('draft.path')
+    expect(field((d) => { d.path = [] })).toBe('draft.path')
+    expect(field((d) => { d.leaveAt = 3 })).toBe('draft.leaveAt')
+    expect(field((d) => { d.hold = false })).toBe('draft.hold')
+  })
+  it('a seal with no words or no good answers', () => {
+    const seal = client.find((e) => e.name === 'seal.json')!.msg
+    expect(refusal(() => parseClientMsg({ ...seal, wording: '  ' })).field).toBe('wording')
+    expect(refusal(() => parseClientMsg({ ...seal, goals: [] })).field).toBe('goals')
+    expect(refusal(() => parseClientMsg({ ...seal, wording: 'a'.repeat(MAX.wording + 1) })).field).toBe('wording')
+  })
+})
+
+it('a later count or a later box is refused in the coach view before the reveal', () => {
+  const writing = server.find((e) => e.name === 'view-writing.json')!.msg
+  expect(refusal(() => parseServerMsg(changed(writing, 'view.habit', (h) => { h.later = {} }))).field).toBe('view.habit.later')
+  expect(refusal(() => parseServerMsg(changed(writing, 'view.habit.boxes.0', (b) => { b.part = 'later' }))).field).toBe('view.habit.boxes.0.part')
+})

@@ -24,6 +24,10 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -34,16 +38,32 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
-      - run: pnpm e2e
+      - run: pnpm e2e --shard=${{ matrix.part }}/4
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-traces
+          name: browser-traces-${{ matrix.part }}
           path: web/test-results
           retention-days: 7
+  robot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # The whole journey at three sizes and 300 random presses. It takes about 4 minutes on a laptop.
+      - run: pnpm robot
+      - name: the page where a person marks the 40 test cases
+        run: pnpm exec playwright test -c tools/marks/playwright.config.ts
   python:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: data-build
@@ -53,8 +73,18 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - name: a second program, written apart from the first, must count the same
+        run: uv run python -m second.compare 20
+      # The model tests need Stan. It takes minutes to build, so it is kept between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cmdstan
+          key: cmdstan-2.40.0-ubuntu-24.04
+      - run: test -x ~/.cmdstan/cmdstan-2.40.0/bin/stanc || uv run install_cmdstan --version 2.40.0 --cores 4
       # Made-up rows only. No match data is here, and no test asks for any.
       - run: uv run pytest
+        env:
+          NEED_STAN: 1
   history:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -66,3 +96,33 @@ jobs:
       - name: secret scan
         run: |
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2 detect --source /repo --redact --exit-code 1
+  spec:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm spec
+  jobs:
+    needs: [check, browser, robot, history, python, spec]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: every expected job ran and passed
+        run: node scripts/check_jobs.ts
+        env:
+          NEEDS: ${{ toJSON(needs) }}
