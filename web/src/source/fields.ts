@@ -1,6 +1,6 @@
 // Validate JSON before it reaches a component. Exact keys also keep private fields out.
-import type { Count, Habit, HabitAnswer, Place, SceneRecord, WeaponView } from '@duck/contracts'
-import type { AbilityInfo, MainPlayer, OldNote, Tried } from '../habits/join.ts'
+import type { Count, Habit, HabitAnswer, Place, Point, SceneRecord, WeaponView } from '@duck/contracts'
+import type { AbilityInfo, Files, MainPlayer, OldNote, Tried } from '../habits/join.ts'
 import type { World } from '../map/route.ts'
 
 export function requireValid(ok: unknown): asserts ok {
@@ -19,7 +19,10 @@ const dictionary = (item: Check): Check => v => object(v) && Object.entries(v).e
 const one = (...choices: unknown[]): Check => v => choices.includes(v)
 const nullable = (check: Check): Check => v => v === null || check(v)
 const number = (min: number, max: number): Check => v => typeof v === 'number' && v >= min && v <= max
-const integer = (min = 0, max = 10_000_000): Check => v => Number.isInteger(v) && number(min, max)(v)
+const integer = (min = 0, max = 10_000_000): Check => {
+  const inRange = number(min, max)
+  return v => Number.isInteger(v) && inRange(v)
+}
 const n = integer()
 const flag = one(true, false)
 const text: Check = v => typeof v === 'string' && v.length <= 256 && !!v.trim() && v === v.trim()
@@ -46,7 +49,7 @@ const world = {
   madeUp: flag, name: text, size: fields({ w: integer(1, 1000), h: integer(1, 1000) }),
   walls: list(polygon, 0, 256), places: list(fields(place), 1, 256),
 }
-type Floor = World & { starts?: { attack: World['places'][number]['at']; defence: World['places'][number]['at'] } }
+type Floor = World & { starts?: { attack: Point; defence: Point } }
 const floor = fields({ ...world, starts: fields({ attack: point, defence: point }) })
 const plain = fields<World>(world)
 const map: Check = v => plain(v) || floor(v)
@@ -84,19 +87,15 @@ const note = fields<OldNote>({ keptBy: text, habitId: id })
 const main = fields<MainPlayer>({ mainPlayerRounds: n, someoneElseRounds: n })
 const maps = { madeUp: flag, maps: list(map) }
 
-export type Documents = {
+export type Documents = Omit<Files, 'pond' | 'maps'> & {
   world: Floor
-  places: Record<string, Place[]>
+  places: { madeUp: boolean; places: Record<string, Place[]> }
   scenes: SceneRecord[]
-  habits: { madeUp: boolean; habits: Habit[] }
-  season: { madeUp: boolean; habits: Habit[] }
-  answers: { madeUp: boolean; answers: HabitAnswer[] }
-  weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }
-  tried: { madeUp: boolean; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[] }
+  habits: Files['season']
   maps: { madeUp: boolean; maps: Floor[]; note?: string }
 }
 const documents = fields<Documents>({
-  world: map, places: dictionary(list(walks, 1, 256)), scenes: list(scene, 2, 512),
+  world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 2, 512),
   habits: fields({ madeUp: flag, habits: list(habit, 1) }), season: fields({ madeUp: flag, habits: list(habit) }),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),

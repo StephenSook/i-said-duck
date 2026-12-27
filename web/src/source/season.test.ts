@@ -5,7 +5,7 @@ import { seasonOf } from './season.ts'
 
 function sample() {
   const { pond, ...rest } = files()
-  return structuredClone({ ...rest, world: pond.world, places: madeUp.places, scenes: madeUp.scenes, habits: { madeUp: true, habits: pond.habits } })
+  return structuredClone({ ...rest, world: pond.world, places: { madeUp: true, places: madeUp.places }, scenes: madeUp.scenes, habits: { madeUp: true, habits: pond.habits } })
 }
 
 test('the shipped documents pass every check together', () => {
@@ -14,6 +14,7 @@ test('the shipped documents pass every check together', () => {
 
 test('bad fields anywhere in a set refuse the whole season', () => {
   const changes: ((d: ReturnType<typeof sample>) => void)[] = [
+    d => { d.places.madeUp = false },
     d => { d.maps.maps[0]!.madeUp = false },
     d => { d.scenes[0]!.scene.madeUp = false },
     d => { d.habits.madeUp = false },

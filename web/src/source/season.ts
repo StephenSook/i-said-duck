@@ -10,7 +10,7 @@ export type Season = { content: Content; data: HabitData }
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const distinct = (keys: string[]) => new Set(keys).size === keys.length
 
-function checkRounds({ scenes, world, places, habits }: Documents) {
+function checkRounds({ scenes, world, places: { places }, habits }: Documents) {
   const records = new Map(scenes.map(r => [r.scene.id, r]))
   check(records.size === scenes.length && Object.keys(places).length === records.size)
   for (const { scene, similarId, habitId, entryAt, roundEndsAt, spot, spotLevel } of scenes) {
@@ -51,9 +51,12 @@ function checkHabits(data: HabitData) {
   for (const h of habits) {
     const world = worlds[h.map]
     check(world && uses.has(JSON.stringify([h.team, h.map, h.side, h.agent, h.ability])))
+    check(h.early.rounds > 0 && h.later.rounds > 0)
     check(h.range[0] <= h.range[1] && h.early.to <= h.later.from)
     check(h.byEye.confirmed <= h.byEye.watched && h.byEye.watched <= h.boxes.length)
     check(h.spot.every(p => inWorld(p, world)) && h.cells.every(c => inWorld(c, world) && c.count <= h.early.rounds))
+    const numbered = h.boxes.filter(b => b.roundNumber !== null)
+    check(distinct(numbered.map(b => b.match + '/' + b.roundNumber)))
     check(h.boxes.every(b => b.agent === h.agent && (!b.stood || inWorld(b.stood, world))))
     for (const key of WINDOWS) check(h.timing[key] === h.boxes.filter(b => b.hit && b.part === 'early' && b.window === key).length)
   }
@@ -84,8 +87,8 @@ export function seasonOf(input: unknown): Season {
     check(w.walls.every(wall => wall.every(inside)) && w.places.every(p => inside(p.at)) && distinct(w.places.map(p => p.name)))
     if (w.starts) check(inside(w.starts.attack) && inside(w.starts.defence))
   }
-  check(habits.madeUp === world.madeUp && scenes.every(s => s.scene.madeUp === world.madeUp))
-  const content: Content = { world, habits: habits.habits, scenes, places, recorded: [] }
+  check(places.madeUp === world.madeUp && habits.madeUp === world.madeUp && scenes.every(s => s.scene.madeUp === world.madeUp))
+  const content: Content = { world, habits: habits.habits, scenes, places: places.places, recorded: [] }
   const data = join({ ...input, pond: content })
   checkHabits(data)
   checkRounds(input)
