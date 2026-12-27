@@ -327,6 +327,11 @@ $('save').addEventListener('click', () => {
   a.click()
   URL.revokeObjectURL(a.href)
 })
-show()
+if (pairs.length) show()
+else {
+  $('title').textContent = 'No pairs to look at'
+  $('facts').textContent = 'No two rounds were alike enough. Nothing is wrong with this page.'
+  for (const id of ['use', 'skip', 'next', 'show']) $(id).disabled = true
+}
 </script>
 </html>
