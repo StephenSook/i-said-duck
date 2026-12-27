@@ -1,20 +1,7 @@
 {
   "source": [
     { "issue": "web/src/ui/frame.css spacing 100vw, use a spacing step", "reason": "Centre the page above its maximum width. The minimum gutter stays at 48px." },
-    { "issue": "web/src/habits/habits.css spacing 2.5vw, use a spacing step", "reason": "Fit both view switches on one row while keeping the 48px targets. The padding ranges from 8px to 16px." },
-    { "issue": "web/src/story/story.css spacing 51vw, use a spacing step", "reason": "Place the text beside the opening picture at its right edge." },
-    { "issue": "web/src/story/story.css spacing 46vw, use a spacing step", "reason": "Follow the right edge of the resized opening picture." },
-    { "issue": "web/src/story/story.css spacing 1.5vw, use a spacing step", "reason": "Space the five swinging letters across their wire as the title scales." },
-    { "issue": "web/src/story/story.css spacing 11vw, use a spacing step", "reason": "Match the visible wire length to the hanging letter on narrow screens." },
-    { "issue": "web/src/story/story.css spacing 13svh, use a spacing step", "reason": "Limit the same wire length to fit a short screen." },
-    { "issue": "web/src/story/story.css spacing 20vmax, use a spacing step", "times": 2, "reason": "Half the diameter on each axis centres the sun on the wire." },
     { "issue": "web/src/story/story.css spacing 35svh, use a spacing step", "reason": "Keep the skip target in view below the sticky heading on short screens." },
-    { "issue": "web/src/motion/motion.css spacing 5%, use a spacing step", "reason": "Inset the picture within the rotating half circle." },
-    { "issue": "web/src/motion/motion.css spacing 20%, use a spacing step", "reason": "Position the second painted line relative to the turning disc." },
-    { "issue": "web/src/motion/motion.css spacing 12vw, use a spacing step", "reason": "Leave travel above the moving title in proportion to its width." },
-    { "issue": "web/src/motion/motion.css spacing 40vw, use a spacing step", "reason": "Allow the split letters to fall below their baseline." },
-    { "issue": "web/src/motion/motion.css spacing 4vw, use a spacing step", "reason": "Scale the bottom of the mask with the letters that cover the figures." },
-    { "issue": "web/src/motion/motion.css spacing 0.56px, use 0px", "reason": "The split title uses .035em for letter spacing between moving glyphs." },
     {
       "issue": "web/src/style.css colour #cfd3dc, use #d3f5e6",
       "reason": "A control that is switched off has to look off. The book has no grey, and every colour in it means something else"

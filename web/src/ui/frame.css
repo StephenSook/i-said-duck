@@ -29,12 +29,28 @@
 .foot p + p { margin-top: 8px; }
 
 /* The bar */
-.bar { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 4px var(--side); }
+.bar { position: sticky; top: 0; z-index: 5; pointer-events: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 4px var(--side); }
 /* Only on the narrowest glass, or while the title font is on its way the menu would jump down and up again. */
 @media (max-width: 339px) { .bar { flex-wrap: wrap; } }
 @media (min-width: 1024px) { .bar { min-height: 72px; padding-block: 12px; } }
 .logo { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: inherit; font-size: 1.25rem; font-weight: 900; text-decoration: none; white-space: nowrap; }
-.logo svg { width: 40px; height: 40px; overflow: visible; }
+.logo, .bar-end > * { pointer-events: auto; }
+.logo svg { width: 40px; height: 40px; overflow: visible; flex: none; border-radius: 999px; }
+.logo span { transform-origin: left; }
+/* Clip the invisible part of the link too, so words under it can still be pressed. */
+.logo[data-small] { clip-path: inset(0 calc(100% - 48px) 0 0 round 999px); }
+.logo[data-small] span { opacity: 0; scale: 0.5; }
+.logo[data-small] svg { scale: 0.8; translate: calc(24px - 50% - var(--inset, 0px)) 0; outline: 3px solid #fff; }
+.logo[data-small]:focus-visible svg { outline: 5px solid var(--color-deep-sky); }
+.on-night .logo[data-small]:focus-visible svg { outline-color: var(--color-sun); }
+.on-night .logo[data-small] circle:first-child { fill: #fff; }
+.on-night .logo[data-small] path:first-of-type { fill: var(--color-ink); }
+.on-night .logo[data-small] circle:last-child { fill: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-keyboard]) .logo :is(svg, span) { transition: scale var(--sheet-out), translate var(--sheet-out), opacity var(--sheet-out); }
+}
+html:has(.bar) { scroll-padding-top: 64px; }
+@media (min-width: 1024px) { html:has(.bar) { scroll-padding-top: 96px; } }
 .bar-end { display: flex; align-items: center; gap: 8px; }
 .pill { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 800; }
 .pill a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; color: inherit; font-size: 1rem; text-decoration: none; text-underline-offset: 4px; text-decoration-thickness: 3px; }
@@ -45,6 +61,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .pill-wide { display: none; }
 @media (min-width: 768px) { .pill-wide { display: inline-flex; } .pill-narrow { display: none; } }
 @media (hover: hover) and (pointer: fine) { .pill a:hover { text-decoration-line: underline; } }
+@media (max-width: 379px) { button.pill-narrow { padding-inline: 12px; } }
 @media (max-width: 359px) { .logo { gap: 4px; font-size: 1rem; } .logo svg { width: 32px; height: 32px; } }
 @media (min-width: 1800px) { .pill a { font-size: 1.125rem; } .logo { font-size: 1.5rem; } }
 
@@ -251,7 +268,6 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .plans tbody th { font-weight: 900; }
 .plans tbody tr { border-top: 3px solid var(--color-paper); }
 .plans :last-child { padding-right: 0; }
-.plans .num { text-align: right; }
 .reveal .big-title { --cap: 48px; }
 .reveal-said .big-title { margin-bottom: 4px; }
 @media (max-width: 359px) { .reveal .big-title { --cap: 40px; } }
@@ -283,18 +299,20 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
   .opens [data-part="strand"] { animation: fall-open var(--open) var(--ease-open) both; animation-delay: 100ms; }
 
   /* Loops run only on a page that also shows the pause button, and never on a page where somebody draws. */
-  [data-loops] [data-part="strand"] > .sway { animation: sway 5.2s ease-in-out infinite; }
+  [data-loops] :where(svg[data-live]) [data-part="strand"] > .sway { animation: sway 5.2s ease-in-out infinite var(--idle-state, running); }
   [data-loops] g:nth-of-type(2) > [data-part="strand"] > .sway { animation-duration: 6s; animation-direction: reverse; }
   [data-loops] g:nth-of-type(3) > [data-part="strand"] > .sway { animation-duration: 6.7s; }
   [data-loops] g:nth-of-type(4) > [data-part="strand"] > .sway { animation-duration: 7.4s; animation-direction: reverse; }
   [data-loops] g:nth-of-type(5) > [data-part="strand"] > .sway { animation-duration: 6.3s; }
   [data-part="eye"] { transform-box: fill-box; transform-origin: 50% 60%; }
-  [data-loops] [data-part="eye"] { animation: blink 6.1s linear 2.4s infinite; }
-  [data-loops] :is(.leaning, .five > *):nth-child(2) [data-part="eye"] { animation-duration: 5.3s; animation-delay: 5.1s; }
-  [data-loops] :is(.leaning, .five > *):nth-child(3) [data-part="eye"] { animation-duration: 7.4s; animation-delay: 3.7s; }
-  [data-loops] :is(.leaning, .five > *):nth-child(4) [data-part="eye"] { animation-duration: 6.7s; animation-delay: 6.2s; }
-  [data-loops] :is(.leaning, .five > *):nth-child(5) [data-part="eye"] { animation-duration: 5.8s; animation-delay: 4.4s; }
-  [data-paused] :is([data-part="eye"], .sway) { animation-play-state: paused !important; }
+  [data-loops] svg[data-live] [data-part="eye"] { animation: blink 6.1s linear infinite var(--idle-state, running); }
+  [data-loops] svg[data-live] [data-part="head"] { animation: nod 6.4s ease-in-out infinite var(--idle-state, running); }
+  [data-loops] :is(.leaning, .five > *):nth-child(2) :is([data-part="eye"], [data-part="head"]) { animation-duration: 5.3s; animation-delay: -5.1s; }
+  [data-loops] :is(.leaning, .five > *):nth-child(3) :is([data-part="eye"], [data-part="head"]) { animation-duration: 7.4s; animation-delay: -3.7s; }
+  [data-loops] :is(.leaning, .five > *):nth-child(4) :is([data-part="eye"], [data-part="head"]) { animation-duration: 6.7s; animation-delay: -6.2s; }
+  [data-loops] :is(.leaning, .five > *):nth-child(5) :is([data-part="eye"], [data-part="head"]) { animation-duration: 5.8s; animation-delay: -4.4s; }
+  [data-paused] { --idle-state: paused; }
+  :is(.page:has(.pad-box), [data-here="false"], [data-up="false"], [inert], [data-busy]) [data-live] * { animation: none !important; }
 
   /* The heads come up from behind the card, the middle one first. */
   .crowd [data-part="rise"] { transform: translateY(440px); }
@@ -306,6 +324,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 @keyframes open-in { from { transform: rotate(-30deg); } }
 @keyframes fall-open { from { transform: rotate(var(--shut, 0deg)); } }
 @keyframes sway { 0%, 100% { transform: none; } 50% { transform: rotate(3deg); } }
+@keyframes nod { 0%, 65%, 100% { rotate: none; } 76%, 85% { rotate: -1deg; } }
 @keyframes blink { 0%, 95% { transform: none; } 96.5% { transform: scaleY(0.08); } 99%, 100% { transform: none; } }
 @keyframes rise { from { transform: translateY(440px); } }
 @media (prefers-reduced-motion: reduce) { button.pill { transition: none; } button.pill:active { scale: none; } }

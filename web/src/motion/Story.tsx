@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { useMotion, watch } from './Motion.tsx'
+import { watchVisible } from '../ui/loops.ts'
 import { useMedia } from '../story/wide.ts'
 import { BounceButton } from './Controls.tsx'
 
@@ -187,7 +188,7 @@ export function PeekFooter({ figures, children }: { figures: ReactNode; children
     const node = row.current!
     const loop = gsap.to(node.children, { yPercent: 26, duration: 2, stagger: .3, repeat: -1, yoyo: true, paused: true, ease: 'sine.inOut' })
     director.loops.add(loop)
-    const disconnect = watch(node, visible => {
+    const disconnect = watchVisible(node, visible => {
       if (visible) loop.timeScale(director.slow ? .25 : 1).play()
       else loop.pause()
     })

@@ -25,7 +25,7 @@
   .card :focus-visible { outline-color: var(--color-deep-sky); }
   fieldset { min-width: 0; }
   button, select, input, textarea { font: inherit; color: inherit; }
-  button { min-width: 48px; min-height: 48px; }
+  button { text-align: left; min-width: 48px; min-height: 48px; }
 }
 
 @layer components {
@@ -60,7 +60,7 @@
   .slider { width: 100%; height: 48px; accent-color: var(--color-ink); }
 
   /* The second kind of button: a paper pill with an ink edge. Pressed in is ink. */
-  .toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border: 2px solid var(--color-ink); border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 900; text-align: center; text-decoration: none; cursor: pointer; transition: scale var(--press) var(--ease-pop); }
+  .toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border: 2px solid var(--color-ink); border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 900; text-decoration: none; cursor: pointer; transition: scale var(--press) var(--ease-pop); }
   .toggle:active { scale: 0.97; }
   .toggle[aria-pressed="true"] { background: var(--color-ink); color: #fff; }
   .toggle:disabled { border-color: #46506a; color: #46506a; cursor: not-allowed; }
@@ -90,7 +90,7 @@
   .strip-tick[data-there="true"] { background: var(--color-deep-sky); color: #fff; }
   .strip-entry { display: block; }
   .strip-entry::before { content: ''; position: absolute; left: var(--entry); top: 0; bottom: 0; border-left: 3px solid var(--color-deep-coral); }
-  .strip-entry b { display: block; position: relative; left: var(--entry); translate: calc(-1 * var(--entry)) 0; width: max-content; max-width: 100%; text-align: center; padding: 0 8px; border-radius: 0 999px 999px 0; background: var(--color-deep-coral); color: #fff; font-size: 0.875rem; line-height: 24px; }
+  .strip-entry b { display: block; position: relative; left: var(--entry); translate: calc(-1 * var(--entry)) 0; width: max-content; max-width: 100%; padding: 0 8px; border-radius: 0 999px 999px 0; background: var(--color-deep-coral); color: #fff; font-size: 0.875rem; line-height: 24px; }
   .strip-now { position: absolute; top: 0; bottom: 0; border-left: 3px dotted var(--color-ink); }
 
   /* Everything keeps its place from the first frame. It only fades in. */
