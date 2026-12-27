@@ -1,0 +1,55 @@
+import { spawnSync } from 'node:child_process'
+import { expect, it } from 'vitest'
+import { address, removeSaved, runParts } from './walk_live.ts'
+
+it('takes one HTTPS origin or the exact local test address', () => {
+  expect(address(['https://duck.example/'])).toBe('https://duck.example')
+  expect(address(['http://127.0.0.1:4391'])).toBe('http://127.0.0.1:4391')
+  for (const args of [[], ['https://duck.example', 'extra'], ...[
+    'http://duck.example', 'http://localhost:4391', 'http://127.1:4391', 'http://127.0.0.1',
+    'http://127.0.0.1:0', 'http://127.0.0.1:4391@duck.example', 'https://user@duck.example',
+    'file:///tmp', 'https://duck.example/saved#secret', 'https://duck.example/?room=secret',
+  ].map(url => [url])]) expect(address(args)).toBeNull()
+})
+
+it('stops with one on an empty walk and reports every failed part without the browser error', async () => {
+  const lines: string[] = []
+  const print = (line: string) => lines.push(line)
+  expect(await runParts([], print)).toBe(1)
+  expect(lines).toEqual(['live walk failed: no parts'])
+  lines.length = 0
+  const plant = { madeUp: true, error: '/play?room=ROOM#SEAT coachKey=COACH /saved#SESSION trace-ROOM.zip SEAT.png' }
+  const broken = async () => { throw Error(plant.error) }
+  expect(await runParts([['room', broken], ['pages', async () => {}], ['session', broken]], print)).toBe(1)
+  expect(lines).toEqual([
+    expect.stringMatching(/^room failed \d+\.\d+s$/),
+    expect.stringMatching(/^pages ok \d+\.\d+s$/),
+    expect.stringMatching(/^session failed \d+\.\d+s$/),
+    'live walk failed: room, session',
+  ])
+  lines.length = 0
+  expect(await runParts([['pages', async () => {}]], print)).toBe(0)
+  expect(lines.at(-1)).toBe('live walk ok')
+})
+
+it('the command refuses private links without echoing them on either stream', () => {
+  const run = spawnSync(process.execPath, ['scripts/walk_live.ts', 'https://duck.example/saved#PRIVATE'], { encoding: 'utf8' })
+  expect(run.status).toBe(1)
+  expect(run.stdout + run.stderr).toBe('live walk failed: address\n')
+})
+
+it('checks the backup delete response and never follows a redirect with the key', async () => {
+  const saved = { madeUp: true, id: 'a'.repeat(22), deleteKey: 'b'.repeat(22) }
+  const site = 'https://duck.example'
+  const calls: Request[] = []
+  const response = (status: number) => async (url: string, options: RequestInit) => {
+    calls.push(new Request(url, options))
+    return new Response(null, { status })
+  }
+  expect(await removeSaved(site, saved, response(204))).toBe(true)
+  expect(calls[0]?.method).toBe('DELETE')
+  expect(calls[0]?.url).toBe(site + '/api/sessions/' + saved.id)
+  expect(calls[0]?.redirect).toBe('error')
+  expect(calls[0]?.headers.get('Authorization')).toBe('Bearer ' + saved.deleteKey)
+  expect(await removeSaved(site, saved, response(503))).toBe(false)
+})

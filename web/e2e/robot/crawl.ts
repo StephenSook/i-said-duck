@@ -1,16 +1,11 @@
 import { expect, type Page } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { audit, monitor, twice, routes, floor } from './audit.ts'
+import { audit, monitor, open, twice, routes, floor } from './audit.ts'
 import { names, counts } from './site.ts'
 
 export type Report = (key: string) => void
 export const start = 'Draw what you would do'
-export async function open(page: Page, path: string) {
-  await page.goto(path)
-  await page.locator('main').waitFor()
-  // The habit page asks for its counts after it opens.
-  await page.waitForLoadState('networkidle')
-}
+export { open }
 
 export async function crawl(page: Page, report: Report, short: boolean) {
   const errors = monitor(page)
