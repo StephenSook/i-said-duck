@@ -8,7 +8,9 @@ She writes one sentence. Five players each draw where they would go. All five ar
 
 The team, the map and the rounds in the picture are made up. So is everything else in a clean copy of this repo.
 
-**[For the judges](JUDGES.md)** says what works, what does not, and how to check it. **[How we built it with AI agents](AI_SHOWCASE.md)** says who did what, and what broke.
+Our entry for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1, VALORANT.
+
+**[For the judges](JUDGES.md)** says what works, what does not, and how to check it. **[How we built it with AI agents](AI_SHOWCASE.md)** says who did what, and what broke. **[The JetBrains log](docs/JETBRAINS-LOG.md)** lists every code task, in JetBrains Air or outside it.
 
 ## Run it
 
