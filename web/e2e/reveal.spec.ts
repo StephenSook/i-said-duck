@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fits, lock, pick, press } from './help.ts'
+import { answerAllFive, finish, fits, lock, pick, press } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -126,4 +126,58 @@ test('a retired habit starts fresh once and explains why', async ({ page }) => {
   await expect(page.locator('main')).not.toContainText('started a new practice')
   await press(page, 'Draw what you would do')
   await expect(lock(page)).toBeVisible()
+})
+
+test('three answers stay one person on the reveal and card', async ({ page }) => {
+  await begin(page)
+  for (let i = 0; i < 3; i++) {
+    await press(page, 'Stay here')
+    await lock(page).click()
+  }
+  await press(page, 'Show it with 3 of 5')
+  const line = '1 person alone. 3 seats answered. 1 round. Your first look in this session.'
+  await expect(page.locator('.reveal')).toContainText(line)
+  await expect(page.locator('[data-empty-uniform]')).toHaveCount(1)
+  await expect(page.locator('.reveal')).toContainText('Seats 4 and 5: no answer.')
+  await expect(page.locator('.reveal [data-said]')).toHaveCount(0)
+  await press(page, 'Finish with these words')
+  await finish(page)
+  await expect(page.locator('.print')).toContainText(line)
+})
+
+test('five plans keep every destination with large text and a keyboard', async ({ page }) => {
+  await begin(page)
+  await answerAllFive(page, ['Back yard', 'Far shed', 'Home wall', 'stay', 'Middle gap'])
+  await press(page, 'Show all five')
+  await expect(page.locator('.plans tbody tr')).toHaveCount(3)
+  const more = page.getByText('2 more plans')
+  await more.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.reveal-said details[open] p')).toHaveCount(2)
+  await expect(page.locator('.reveal-said')).toContainText('Middle gap')
+  await expect(page.locator('.reveal-said')).toContainText('Stays put')
+  await expect(page.locator('.reveal')).toContainText('1 person alone. All five are you.')
+  await expect(page.locator('.reveal .button:not(.quiet)')).toHaveCount(1)
+  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  const check = async (selector: string) => {
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 800 })
+      await fits(page)
+      const outside = await page.locator(selector).evaluateAll(nodes => nodes.filter(el => {
+        const box = el.getBoundingClientRect()
+        return box.width && (box.left < -1 || box.right > innerWidth + 1)
+      }).map(el => el.className))
+      expect(outside, String(width)).toEqual([])
+    }
+  }
+  await check('.reveal :is(table, th, td, button, summary, p, .strip-entry b)')
+  await press(page, 'Change the words')
+  await page.getByLabel('New sentence').fill('Wait.')
+  await press(page, 'Try it on a similar round')
+  await reveal(page)
+  await press(page, 'Put both side by side')
+  await check('main section, main button, main p')
+  await press(page, 'Write the last line')
+  await finish(page)
+  await check('.print :is(li, span, button, p)')
 })

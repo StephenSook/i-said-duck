@@ -8,7 +8,8 @@ import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
 import { Picture } from './Picture.tsx'
-import { KIND, openLine, summary, worstFirst } from './say.ts'
+import { seenEarlier } from './history.ts'
+import { KIND, groupLine, openLine, summary, worstFirst } from './say.ts'
 
 /** Old words struck out, new words marked. Never by colour alone. */
 export function Reworded({ pieces }: { pieces: Piece[] }) {
@@ -37,7 +38,6 @@ export function Compare({ world, now, before, control, alone, children }: {
     : now.scene.id === control?.scene.id
       ? 'The last two maps show the same round again.'
       : 'Two similar rounds, not the same one.'
-  const who = alone && list.every(s => s.answers.length === 5) ? 'All five are you. This shows how the test works. ' : ''
   return (
     <>
       <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
@@ -54,16 +54,18 @@ export function Compare({ world, now, before, control, alone, children }: {
             <div className="grid gap-1">
               {s.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
               <p className="m-0 text-xl leading-snug font-extrabold">{summary(s)}</p>
+              <p className="m-0 text-base">{groupLine(s, alone, seenEarlier(s, list))}</p>
             </div>
           </section>
         ))}
       </div>
       <div className="card mt-4 grid gap-3 lg:mt-6 lg:flex lg:items-center lg:justify-between lg:gap-6">
         <p className="m-0 max-w-[65ch]">
-          {same ? 'The words did not change.' : changeLine(pieces)} {rounds} {who}
-          {!same && 'It does not show that new words help.'}
+          {same ? 'The words did not change.' : changeLine(pieces)} {rounds}{' '}
+          {alone && 'This shows how the test works. '}
+          {!same && 'You can see if the plans changed. We cannot tell if the new words helped.'}
         </p>
-        {children && <div className="flex shrink-0 flex-wrap gap-2">{children}</div>}
+        {children && <div className="result-options flex min-w-0 flex-wrap gap-2">{children}</div>}
       </div>
     </>
   )
