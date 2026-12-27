@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, lazy, type ComponentType } from 'react'
+import { StrictMode, Suspense, lazy, useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router'
 import { Broken } from './ui/Broken.tsx'
@@ -10,9 +10,13 @@ function page(load: () => Promise<ComponentType>) {
   let ready: ComponentType | null = null
   const first = () => load().then((C) => { ready = C; return { default: C } })
   const Later = lazy(first)
-  return { first, Page: () => (ready ? <ReadyPage of={ready} /> : <Later />) }
+  // Chosen once, when the page opens. Changing it later would start the page again and lose what is on it.
+  function Page() {
+    const [Now] = useState<ComponentType>(() => ready ?? Later)
+    return <Now />
+  }
+  return { first, Page }
 }
-const ReadyPage = ({ of: C }: { of: ComponentType }) => <C />
 
 const PAGES = {
   '/': page(() => import('./routes/Solo.tsx').then((m) => m.Solo)),
