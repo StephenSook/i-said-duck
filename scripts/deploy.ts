@@ -17,6 +17,8 @@ const build = git('rev-parse', '--short=12', 'HEAD')
 process.env.BUILD_ID = build
 run('pnpm check')
 copyFileSync('server/_headers', 'web/dist/_headers')
+// The database gets its tables before the code that needs them.
+if (!dry) run('pnpm --filter server exec wrangler d1 migrations apply i-said-duck --remote')
 const said = run(`pnpm --filter server exec wrangler deploy --var BUILD_ID:${build}${dry ? ' --dry-run' : ''}`)
 if (!dry) {
   const site = said.match(/https:\/\/[\w.-]+\.workers\.dev/)?.[0]
