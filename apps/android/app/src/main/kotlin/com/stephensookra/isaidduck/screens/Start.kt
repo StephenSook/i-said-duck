@@ -1,0 +1,116 @@
+package com.stephensookra.isaidduck.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.stephensookra.isaidduck.Card
+import com.stephensookra.isaidduck.Extra
+import com.stephensookra.isaidduck.Fault
+import com.stephensookra.isaidduck.Game
+import com.stephensookra.isaidduck.MainButton
+import com.stephensookra.isaidduck.MapPicture
+import com.stephensookra.isaidduck.Page
+import com.stephensookra.isaidduck.Paint
+import com.stephensookra.isaidduck.QuietButton
+import com.stephensookra.isaidduck.SentenceField
+import com.stephensookra.isaidduck.Title
+import com.stephensookra.isaidduck.Type
+import com.stephensookra.isaidduck.fieldShape
+import com.stephensookra.isaidduck.mapIn
+import com.stephensookra.isaidduck.room.ClientMsg
+import com.stephensookra.isaidduck.room.Goal
+import com.stephensookra.isaidduck.room.Role.Coach
+import com.stephensookra.isaidduck.room.Sentences
+import com.stephensookra.isaidduck.room.View
+import com.stephensookra.isaidduck.room.middle
+import com.stephensookra.isaidduck.room.nearestPlace
+import com.stephensookra.isaidduck.twoColumns
+
+/** A map is one picture to the screen reader. The words say everything the picture shows. */
+fun Modifier.picture(words: String) = clearAndSetSemantics {
+    contentDescription = words
+    role = Role.Image
+}
+
+@Composable
+fun Start(game: Game, writing: View.Writing) {
+    val world = game.content.world
+    val notes = writing.notes
+    val desk = game.desk
+    val wording = desk.sentence ?: Sentences.FIRST
+    val wide = twoColumns()
+    val map: @Composable ColumnScope.() -> Unit = {
+        MapPicture(
+            world, writing.scene, notes.spot, notes.early,
+            Modifier.mapIn(this, wide).picture("Map of ${world.name}. They set up at ${world.nearestPlace(notes.spot.middle)}."),
+        )
+    }
+    Page(
+        "I Said Duck", Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
+        footer = { MainButton("Draw what you would do") { game.send(Coach) { ClientMsg.Seal(it, wording, desk.goals) } } },
+    ) {
+        Title("Same words. Five ways.", 48.sp)
+        Card {
+            if (!wide) map()
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Text(notes.text)
+                Text(notes.dates, style = Type.small)
+            }
+            if (desk.sentence == null) {
+                Text("The coach says: \"$wording\"", style = Type.quote)
+                QuietButton("Use my words") { game.desk = desk.copy(sentence = wording) }
+            } else {
+                SentenceField("Your sentence", wording) { game.desk = desk.copy(sentence = it) }
+                Goals(desk.goals) { game.desk = desk.copy(goals = it) }
+            }
+            Fault(game.refusal)
+        }
+    }
+}
+
+/** What the coach marks before anyone draws. No player sees it before the reveal. */
+@Composable
+private fun Goals(picked: List<Goal>, onChange: (List<Goal>) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Answers you would be happy with", style = Type.strong)
+        for (goal in Goal.entries) {
+            val on = goal in picked
+            ChoiceRow(on, Modifier.toggleable(on, role = Role.Checkbox) { onChange(Goal.entries.filter { g -> if (g == goal) it else g in picked }) }) {
+                Checkbox(on, null, colors = CheckboxDefaults.colors(checkedColor = Paint.ink, uncheckedColor = Paint.ink))
+                Text(goal.say)
+            }
+        }
+    }
+}
+
+/** A row that is easy to hit. The picked one is yellow with a thick line, so colour is never the only sign. */
+@Composable
+fun ChoiceRow(picked: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val line = if (picked) Modifier.border(BorderStroke(3.dp, Paint.ink), fieldShape) else Modifier
+    Row(
+        Modifier.fillMaxWidth().clip(fieldShape).background(if (picked) Paint.paleSun else Paint.paper).then(line).then(modifier).heightIn(min = 48.dp).padding(12.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) { content() }
+}

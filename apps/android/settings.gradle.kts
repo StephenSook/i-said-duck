@@ -20,4 +20,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "i-said-duck"
-include(":room")
+include(":room", ":app")

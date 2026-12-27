@@ -1,0 +1,232 @@
+package com.stephensookra.isaidduck.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.stephensookra.isaidduck.Extra
+import com.stephensookra.isaidduck.Fault
+import com.stephensookra.isaidduck.Game
+import com.stephensookra.isaidduck.MainButton
+import com.stephensookra.isaidduck.MapArrow
+import com.stephensookra.isaidduck.MapPicture
+import com.stephensookra.isaidduck.Page
+import com.stephensookra.isaidduck.Paint
+import com.stephensookra.isaidduck.QuietButton
+import com.stephensookra.isaidduck.R
+import com.stephensookra.isaidduck.Title
+import com.stephensookra.isaidduck.Type
+import com.stephensookra.isaidduck.bigText
+import com.stephensookra.isaidduck.fieldShape
+import com.stephensookra.isaidduck.mapIn
+import com.stephensookra.isaidduck.room.ClientMsg
+import com.stephensookra.isaidduck.room.Point
+import com.stephensookra.isaidduck.room.Role.Coach
+import com.stephensookra.isaidduck.room.Role.Player
+import com.stephensookra.isaidduck.room.Round
+import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.Sentences
+import com.stephensookra.isaidduck.room.Stroke
+import com.stephensookra.isaidduck.room.View
+import com.stephensookra.isaidduck.room.World
+import com.stephensookra.isaidduck.room.middle
+import com.stephensookra.isaidduck.room.nearestPlace
+import com.stephensookra.isaidduck.room.thereAt
+import com.stephensookra.isaidduck.room.whole
+import com.stephensookra.isaidduck.twoColumns
+
+private val times = (0..60).map { if (it == 0) "Right away" else if (it == 1) "After 1 second" else "After $it seconds" }
+private val uses = listOf("At the start" to 0.0, "Halfway" to 0.5, "Near the end" to 0.8, "At the end" to 1.0)
+
+/** One seat draws one arrow. The lists do the whole job without drawing. */
+@Composable
+fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int) {
+    val haptics = LocalHapticFeedback.current
+    val round = page.round
+    val sketch = game.desk.sketch
+    val dot = round.scene.dot(seat)
+
+    val wide = twoColumns()
+    val picture: @Composable ColumnScope.() -> Unit = {
+        DrawMap(game, round, seat, dot, Modifier.mapIn(this, wide))
+        Status(game, dot)
+    }
+    Page(
+        "Seat ${seat.number} of 5", Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) picture else null,
+        footer = {
+            MainButton("Lock my arrow") {
+                val taken = game.send(Player(seat)) { ClientMsg.Lock(it, sketch.draft()) }
+                haptics.performHapticFeedback(if (taken) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+            }
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SeatTitle(seat, locked) { game.send(Coach) { ClientMsg.Reveal(it) } }
+            Text("\"${round.wording}\"", style = Type.quote)
+            Text("All five are you. Nobody else has answered.")
+            if (!wide) picture()
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val places = game.content.places.getValue(round.scene.id)
+            Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }) { i ->
+                game.sketch { copy(stroke = Stroke(places[i].routeFrom.getValue(seat)), place = places[i].name) }
+            }
+            Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt() + 1)) { game.sketch { copy(leaveAt = it) } }
+            Pick("Ability", sketch.ability ?: "None", listOf("None") + Sentences.abilities) { game.sketch { copy(ability = Sentences.abilities.getOrNull(it - 1)) } }
+            if (sketch.ability != null) Pick("Use it", uses.first { it.second == sketch.useAt }.first, uses.map { it.first }) { game.sketch { copy(useAt = uses[it].second) } }
+        }
+        // With very large text the map is far above the button, so the reason is said beside the button.
+        if (bigText()) Fault(game.refusal)
+    }
+}
+
+/** After the first lock she may stop early. The empty seats then say that nobody answered. */
+@Composable
+private fun SeatTitle(seat: Seat, locked: Int, onShow: () -> Unit) {
+    val title = @Composable { Title("Seat ${seat.number} of 5", 40.sp) }
+    val stop = @Composable { if (locked > 0) QuietButton("Show it now", colour = Paint.ink, spoken = "Show it now, with $locked of 5", onClick = onShow) }
+    if (bigText()) Column { title(); stop() } else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { title(); stop() }
+}
+
+@Composable
+private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, modifier: Modifier) {
+    val world = game.content.world
+    val sketch = game.desk.sketch
+    val enemy = round.scene.players.first { it.seat == null }.at
+    // A finger can move many times before the next picture, so this always reads the newest line.
+    fun line() = game.desk.sketch.stroke ?: Stroke(listOf(dot))
+    val reach = with(LocalDensity.current) { 56.dp.toPx() }
+    fun put(line: Stroke) = game.sketch { copy(stroke = line, place = null) }
+
+    MapPicture(
+        world, round.scene, round.notes.spot, "They set up here",
+        modifier.testTag("map").picture(
+            "Map of ${world.name}. You are seat ${seat.number}, near ${world.nearestPlace(dot)}. You know about one opponent, near ${world.nearestPlace(enemy)}. " +
+                "They set up at ${world.nearestPlace(round.notes.spot.middle)}. Use the lists below to choose a place and a time.",
+        ).systemGestureExclusion { map ->
+            // The dot can be close to the edge, where a swipe would mean back.
+            Rect(dot.on(map.size, world), reach)
+        }.pointerInput(world, dot, reach) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val near = (down.position - dot.on(size, world)).getDistance() <= reach
+                if (!near) {
+                    // Away from the dot a drag scrolls the page, and a tap walks straight there.
+                    waitForUpOrCancellation()?.let { put(line().begin(it.position.onMap(size, world), world)) }
+                    return@awaitEachGesture
+                }
+                down.consume()
+                put(line().begin(down.position.onMap(size, world), world))
+                while (true) {
+                    val touch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    val steps = touch.historical.map { it.position } + touch.position
+                    val longer = steps.fold(line()) { line, at -> line.move(at.onMap(size, world), world) }
+                    if (longer !== line()) put(longer)
+                    val up = touch.changedToUp()
+                    touch.consume()
+                    if (up) break
+                }
+            }
+        },
+        me = seat, arrows = listOf(MapArrow(seat, line().path, sketch.draft().stamp)), names = true,
+    )
+}
+
+private fun Point.on(size: IntSize, world: World) = Offset((x / world.size.w * size.width).toFloat(), (y / world.size.h * size.height).toFloat())
+private fun Offset.onMap(size: IntSize, world: World) = Point(x / size.width * world.size.w, y / size.height * world.size.h)
+
+/** One line that always says where things stand. It has room for two lines from the start, so nothing jumps while someone draws. */
+@Composable
+private fun Status(game: Game, dot: Point) {
+    val sketch = game.desk.sketch
+    val refusal = game.refusal.takeIf { !bigText() }
+    val there = sketch.draft().thereAt(game.content.constants.runSpeed)
+    val room = with(LocalDensity.current) { (Type.strong.fontSize * 2.8f).toDp() } + 24.dp
+    Box(Modifier.fillMaxWidth().heightIn(min = room).semantics { liveRegion = LiveRegionMode.Polite }, Alignment.CenterStart) {
+        when {
+            refusal != null -> Fault(refusal)
+            sketch.stroke?.touchedWall == true -> Fault("A wall is in the way.", "Drag from your dot and go around it.")
+            (sketch.stroke?.path ?: listOf(dot)).size > 1 -> Text("You leave at ${sketch.leaveAt} s and get there at ${there.whole} s.", style = Type.strong)
+            else -> Text("Drag from your dot, or choose a place.", style = Type.strong)
+        }
+    }
+}
+
+/** A name and a list that opens from the whole field. */
+@Composable
+private fun Pick(name: String, value: String, options: List<String>, onPick: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val label = @Composable { Text(name, Modifier.widthIn(min = 64.dp).clearAndSetSemantics {}, style = Type.strong) }
+    val field = @Composable { modifier: Modifier ->
+        Box(modifier) {
+            Row(
+                Modifier.fillMaxWidth().clip(fieldShape).background(Color.White).border(2.dp, Paint.ink, fieldShape)
+                    .clickable(role = Role.DropdownList) { open = true }.semantics { contentDescription = "$name, $value" }
+                    .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+            ) {
+                Text(value, Modifier.weight(1f).clearAndSetSemantics {}, style = Type.strong)
+                Image(painterResource(R.drawable.down), contentDescription = null)
+            }
+            DropdownMenu(
+                open, { open = false }, Modifier.heightIn(max = 420.dp), shape = fieldShape, containerColor = Color.White,
+                tonalElevation = 0.dp, shadowElevation = 0.dp, border = BorderStroke(2.dp, Paint.ink),
+            ) {
+                options.forEachIndexed { i, option ->
+                    val on = option == value
+                    DropdownMenuItem(
+                        { Text(option, style = Type.strong) }, { open = false; onPick(i) },
+                        Modifier.background(if (on) Paint.paleSun else Color.White).semantics { selected = on },
+                    )
+                }
+            }
+        }
+    }
+    if (bigText()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { label(); field(Modifier.fillMaxWidth()) }
+    else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { label(); field(Modifier.weight(1f)) }
+}
