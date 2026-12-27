@@ -198,23 +198,36 @@ Stephen's side started on December 26 and needed a workspace to build in. So par
 
 ## 20. How nobody can peek with no server
 
-1. The coach's code carries the room, her device's key and a one-use seat code, so a fake coach nearby cannot copy it.
-2. All six screens show the same six digits. Someone reads them aloud. If they match, nobody is sitting in the middle, short of a one in a million guess.
+> Steps 1, 2, 4 and 5 and the list below changed on December 27, after three ways to cheat were found in the first version. Pravin approved the change. **Stephen has not yet, so it is not agreed.**
+
+1. The coach's code carries the room, her device's key, the seat and a one-use seat code. Every message is signed with its sender's key, so a fake coach nearby cannot copy her.
+2. Each phone makes a new key for each room. First it sends only a fingerprint of the room, its seat and that key. The coach closes joining, and her device sends one list of the five seats: a fingerprint, or "empty". Only then does each phone show its key, and every phone checks each key against that list. Two seats with the same key are refused. A phone that drops keeps its key for that room. Nobody can join after this. For one more player, start a new room, with new keys and new digits.
+   Then all six screens show the same six digits, made from the coach's key and all five places, the empty ones too. Someone reads them aloud, and each player says they match before their phone will lock an answer. The screen says how many phones are in, so people can count them. If the digits match, nobody is sitting in the middle, short of a one in a million guess.
 3. When you lock, your phone sends only a sealed fingerprint of your answer. The arrow stays on your phone.
-4. When all five have locked, or the coach closes the round after 30 seconds, her device sends one list with five places: a fingerprint, or "no answer". Every phone still connected signs that same list. A phone that drops before signing is marked and does not block the rest. This stops a coach device from telling two phones two different things.
-5. Only after every connected phone has signed do the phones send arrows. Each one is checked against its fingerprint. A changed arrow shows "answer did not match".
+4. When everyone has locked, or the coach closes the round after 30 seconds, her device sends one list with five places: a fingerprint, or "no answer". What gets signed also covers the round, the words, the coach's seal and the five keys.
+   - A phone signs one list per round, and no other one after it. It takes no second set of words under the same round name.
+   - A phone refuses a list that leaves out or changes its own fingerprint.
+   - A phone waits out the 30 seconds on its own clock before it signs a list where a player in the room has no answer.
+   - A phone that drops before signing is marked and does not block the rest.
+5. A phone sends its arrow by itself only when at least 3 of the 5 seats, its own included, signed the same list. With fewer, it names who is missing, and the player must tap to open. Each arrow goes out with its secret, and every phone checks all five against the signed list, late ones too. A changed arrow shows "answer did not match".
 
 **What happens when it goes wrong**
 - Phone drops before locking: the drawing is still there when it comes back.
 - Phone drops after locking: the seat says "locked, not opened yet". It can open late, and it says "opened late".
 - Phone never comes back: "locked, never opened". We never guess an arrow.
 - Someone sees the others and then refuses to open: we cannot stop that. Everyone sees it, and they cannot change their answer.
+- The coach's device works together with a player: that phone can sign two lists, so two groups of players can each see 3 signatures. We cannot stop that.
+- The coach's device fills an empty seat with a fake phone: it signs both lists the same way. We cannot stop that. The screen says how many phones are in, so count them.
+- Fewer than 3 signed and the player taps to open: the coach's device may have made up the dropouts. Look around the room before you tap.
+- The coach's device hides an arrow and says it was never opened, or spoils it on the way: we cannot stop that. The owner's phone shows it.
+- The coach's device never opens the good answers she marked: we cannot stop that. Every phone says they were not opened. She cannot change them.
+- A player changes the reason they gave, or the coach's device does: the fingerprint covers the arrow, not the reason.
 
 **We say, with no server:** "Your arrow stays on your phone until the round is closed." **In a server room:** "Our server holds your arrow and shows it to nobody until the reveal." **We never say:** "impossible to cheat".
 
 ## 21. How it is built
 
-**Exact recipe, so three builders match.** Fingerprints are SHA-256. Signatures are ECDSA P-256, sent as 64 raw bytes in base64url, because each system packs them differently. Each phone checks every signature in `all-signed` against its own copy of the list before it opens. The six digits come from one Rust function, `room_code(roomKey, phoneKeys)`. The coach's seal comes from `seal_bytes(room, round, wording, goals, salt)`, with a length in front of each part. Rust owns bytes and states. Swift and Kotlin own sending and receiving, behind one `Transport` interface.
+**Exact recipe, so three builders match.** Fingerprints are SHA-256. Signatures are ECDSA P-256, sent as 64 raw bytes in base64url, because each system packs them differently. Each phone checks every signature in `all-signed` against its own copy of the list before it opens. The six digits come from one Rust function, `room_code(roomKey, phoneKeys)`. A phone's key is sent as its 65 raw bytes in base64url. An empty seat is an empty part. The coach's seal comes from `seal_bytes(room, round, wording, goals, salt)`, with a length in front of each part. Rust owns bytes and states. Swift and Kotlin own sending and receiving, behind one `Transport` interface.
 
 - **iPhone and iPad:** Swift and SwiftUI. RealityKit and ARKit for the table view. Metal draws the soft band that shows how unsure the reader is.
 - **Android:** Kotlin and Jetpack Compose, built in IntelliJ IDEA. SceneView and ARCore for the table view. AGSL draws the same band on Android 13 and up, plain drawing below that.
