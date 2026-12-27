@@ -20,8 +20,8 @@
 .logo { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: inherit; font-size: 1.25rem; font-weight: 900; text-decoration: none; white-space: nowrap; }
 .logo svg { width: 40px; height: 40px; overflow: visible; }
 .bar-end { display: flex; align-items: center; gap: 8px; }
-.pill { display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; border: 0; border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 800; }
-.pill a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px; color: inherit; font-size: 1rem; text-decoration: none; text-underline-offset: 4px; text-decoration-thickness: 3px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 800; }
+.pill a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; color: inherit; font-size: 1rem; text-decoration: none; text-underline-offset: 4px; text-decoration-thickness: 3px; }
 button.pill { padding: 0 20px; cursor: pointer; transition: scale 120ms var(--ease-pop); }
 button.pill:active { scale: 0.97; }
 button.pill-round { justify-content: center; width: 48px; padding: 0; }
@@ -48,7 +48,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .big-title[data-stack="true"] .line { flex-basis: 100%; }
 .big-title[data-stack="narrow"] .line:first-child { flex-basis: 100%; }
 /* A face looks over the card at the right, so the words keep to the left. */
-@media (max-width: 1023px) { .big-title[data-stack="narrow"] .line, .poster > .big-title .line { flex-basis: 100%; } .page:not(.tile) .poster[data-plain]:has(.look-over) { padding-top: 88px; } }
+@media (max-width: 1023px) { .big-title[data-stack="narrow"] .line, .poster > .big-title .line { flex-basis: 100%; } .page:not(.tile) .poster[data-plain]:has(.look-over) { padding-top: 96px; } }
 .big-title-md { --cap: 32px; }
 .big-title-xl { --cap: 48px; }
 @media (max-width: 389px) { .big-title-lg { --cap: 34px; } }
@@ -118,7 +118,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .how section { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: start; }
 .how-art { overflow: hidden; border-radius: 24px; aspect-ratio: 3 / 4; }
 .how-art svg { display: block; width: 100%; height: 100%; }
-@media (min-width: 1024px) { .how { grid-template-columns: 1fr 1fr; gap: 40px 48px; } .how section { grid-template-columns: 180px minmax(0, 1fr); gap: 24px; } }
+@media (min-width: 1024px) { .how { grid-template-columns: 1fr 1fr; gap: 48px; } .how section { grid-template-columns: 180px minmax(0, 1fr); gap: 24px; } }
 
 .lost { display: grid; flex: 1; gap: 24px; align-content: space-between; padding-top: 16px; }
 /* A drawing of a quiet state stands on the bottom of its place. */
@@ -138,10 +138,11 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .sentence small { display: block; margin-bottom: 8px; font-size: 1.0625rem; font-weight: 700; }
 .note { margin: 0; font-size: 1rem; line-height: 1.4; }
 .main-button { width: 100%; white-space: nowrap; }
-.start-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.start-picks label { display: flex; flex: 1 1 min(18rem, 100%); align-items: center; gap: 8px; min-width: 0; }
+/* The field goes under its name when the longest team and map would not fit beside it. */
+.start-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 1rem; }
+.start-picks label { display: flex; flex: 1 1 min(18rem, 100%); flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .start [data-opening] { width: 100%; }
-.start-picks select { flex: 1; min-width: 0; }
+.start-picks select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 /* Phone order: sentence, map, team, count, button. A short phone gets the button before the map. */
 @media (max-width: 1023px) {
   .start-in[data-edit="false"] :is(.start-say, .start-side) { display: contents; }
@@ -152,7 +153,8 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
   .start-in[data-edit="false"] .fault { order: 5; }
   .start-in[data-edit="false"] .main-button { order: 6; }
 }
-@media (max-width: 1023px) and (max-height: 780px) { .start-in[data-edit="false"] .main-button { order: 1; } }
+/* The wider the screen, the higher the map, so the more height the first order needs. */
+@media (max-width: 1023px) and (max-height: 839px), (max-width: 389px) and (max-height: 899px), (min-width: 480px) and (max-width: 1023px) and (max-height: 969px), (min-width: 780px) and (max-width: 1023px) and (max-height: 1139px) { .start-in[data-edit="false"] .main-button { order: 1; } }
 @media (min-width: 1024px) {
   .start-in { grid-template-columns: minmax(232px, 11fr) minmax(0, 19fr); gap: 24px; }
   .start-say { justify-content: space-between; }
@@ -202,7 +204,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .reveal-more { display: grid; gap: 16px; margin-top: 16px; align-items: start; }
 .big-line { margin: 0; font-size: 1.375rem; line-height: 1.2; font-weight: 900; }
 .plans { width: 100%; border-collapse: collapse; text-align: left; }
-.plans th, .plans td { padding: 7px 12px 7px 0; line-height: 1.2; }
+.plans th, .plans td { padding: 8px 12px 8px 0; line-height: 1.2; }
 .plans thead th { padding-block: 0 4px; font-size: 0.875rem; font-weight: 700; }
 .plans tbody th { font-weight: 900; }
 .plans tbody tr { border-top: 3px solid var(--color-paper); }
@@ -230,7 +232,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 /* Everything below moves. A device that asks for less motion gets the finished picture. */
 @media (prefers-reduced-motion: no-preference) {
   /* The one big moment, once in a visit: the words swing in and the wire that starts as one line falls open into five. */
-  .opens .poster > .big-title .big-word { animation: swing-in 0.9s var(--ease-open) both; animation-delay: calc(var(--n, 0) * 60ms); }
+  .opens .poster > .big-title .big-word { animation: open-in 0.9s var(--ease-open) both; animation-delay: calc(var(--n, 0) * 60ms); }
   .opens .poster > .big-title .line:nth-child(1) span:nth-child(2) > .big-word { --n: 1; }
   .opens .poster > .big-title .line:nth-child(2) .big-word { --n: 2; }
   .opens .poster > .big-title .line:nth-child(3) .big-word { --n: 3; }
@@ -257,7 +259,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
   .crowd[data-up="true"] :is(.leaning:nth-child(1), .leaning:nth-child(5)) [data-part="rise"] { animation-delay: 120ms; }
   .crowd[data-up="still"] [data-part="rise"] { transform: none; }
 }
-@keyframes swing-in { from { transform: rotate(-30deg); } }
+@keyframes open-in { from { transform: rotate(-30deg); } }
 @keyframes fall-open { from { transform: rotate(var(--shut, 0deg)); } }
 @keyframes sway { 0%, 100% { transform: none; } 50% { transform: rotate(3deg); } }
 @keyframes blink { 0%, 95% { transform: none; } 96.5% { transform: scaleY(0.08); } 99%, 100% { transform: none; } }

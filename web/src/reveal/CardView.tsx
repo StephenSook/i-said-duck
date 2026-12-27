@@ -42,7 +42,8 @@ export function CardView({ world, roomId, line, card, shown, children }: { world
       </section>
       <p className="m-0 text-base">
         For the day before. Players may not bring it into an official match.
-        {holds && ` The good answers were locked at ${clock(shown.sealedAt)}, before anyone drew.`}
+        {/* The seal takes a moment to check. Its line keeps its place until then, so no button moves. */}
+        {holds !== false && <span className={holds ? undefined : 'invisible'}>{` The good answers were locked at ${clock(shown.sealedAt)}, before anyone drew.`}</span>}
         {holds === false && ' The seal on the good answers does not match, so do not trust this card.'}
         {shown.scene.madeUp && ' Made-up teams on a made-up map.'}
       </p>
