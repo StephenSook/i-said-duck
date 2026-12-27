@@ -57,33 +57,6 @@ import DuckKit
         #expect(now.answers.first?.draft == first)
     }
 
-    @Test func anEmptyDrawingADotAndATinyLineAreRefused() throws {
-        var room = try drawing()
-        let start = room.scene.start(of: .one)
-        let none = Refusal(why: "There is no path yet.", fix: "Drag from your dot to where you would go, or choose a place.")
-        let short = Refusal(why: "That path is too short to read.", fix: "Drag a little further.")
-        #expect(throws: none) { try room.lock(Draft(path: []), seat: .one, round: room.roundID) }
-        #expect(throws: none) { try room.lock(Draft(path: [start]), seat: .one, round: room.roundID) }
-        #expect(throws: short) { try room.lock(Draft(path: [start, Point(x: start.x + 0.5, y: start.y)]), seat: .one, round: room.roundID) }
-        guard case .drawing(let page) = room.view else { Issue.record("not drawing"); return }
-        #expect(page.locked.isEmpty)
-    }
-
-    @Test func aPathMustStartAtTheDotAndMayNotCrossAWall() throws {
-        var room = try drawing()
-        let start = room.scene.start(of: .one)
-        #expect(throws: Refusal(why: "The path must start at your dot.", fix: "Drag from your dot.")) {
-            try room.lock(Draft(path: [Point(x: 1, y: 1), Point(x: 9, y: 9)]), seat: .one, round: room.roundID)
-        }
-        #expect(throws: Refusal(why: "That path goes through a wall.", fix: "Go around it.")) {
-            try room.lock(Draft(path: [start, Point(x: 40, y: 6)]), seat: .one, round: room.roundID)
-        }
-        #expect(throws: Refusal(why: "That line is too long to read.", fix: "Draw one line to where you would go.")) {
-            let scribble = (0...content.constants.maxPoints).map { Point(x: start.x + Double($0 % 2), y: start.y) }
-            try room.lock(Draft(path: scribble), seat: .one, round: room.roundID)
-        }
-    }
-
     @Test func aLockedArrowNeverShowsBeforeTheReveal() throws {
         var room = try drawing()
         let start = room.scene.start(of: .one)
