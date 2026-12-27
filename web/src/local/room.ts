@@ -32,7 +32,7 @@ const fresh = (n: number, sceneId: string): Live => ({
 
 /** With codes the room opens in its lobby. Without them it opens on the coach's page, for one person alone. */
 export function newRoom(content: Content, options: { id?: string; habitId?: string; sceneId?: string; codes?: string[]; revealAfter?: number } = {}): Room {
-  const { id = 'practice', habitId, sceneId, codes, revealAfter = REVEAL_AFTER } = options
+  const { id = crypto.randomUUID(), habitId, sceneId, codes, revealAfter = REVEAL_AFTER } = options
   const record = content.scenes.find((s) => (sceneId ? s.scene.id === sceneId : s.habitId === habitId)) ?? content.scenes[0]!
   return {
     id, content, habitId: record.habitId, phase: codes ? 'lobby' : 'writing', now: fresh(1, record.scene.id), shown: [], card: null, revealAfter,

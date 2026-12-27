@@ -13,7 +13,7 @@ const Steps = later(() => import('./Steps.tsx').then((m) => m.Steps))
 
 /** A habit with no round, or one we do not know, opens the first round as usual. */
 const start = (link: StepLink | null, habitId?: string | null) => newRoom(madeUp, {
-  id: crypto.randomUUID(), revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && madeUp.scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
+  revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && madeUp.scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
 })
 
 /** Which step of the browser's history we are on. */
