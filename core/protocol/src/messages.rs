@@ -72,6 +72,12 @@ fn one<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
     let n = u8::deserialize(d)?;
     if n == 1 { Ok(n) } else { Err(D::Error::custom("must be 1")) }
 }
+/// 1 to 140 letters, counted and trimmed the way JavaScript does it.
+fn label<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    let text = String::deserialize(d)?;
+    let blank = text.chars().all(|c| c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}'));
+    if !blank && text.encode_utf16().count() <= 140 { Ok(text) } else { Err(D::Error::custom("must be 1 to 140 letters")) }
+}
 fn yes<'de, D: Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
     if bool::deserialize(d)? { Ok(true) } else { Err(D::Error::custom("must be true, or left out")) }
 }
@@ -168,8 +174,8 @@ pub enum Role {
 shapes! {
     Point { #[serde(deserialize_with = "metres")] x: f64, #[serde(deserialize_with = "metres")] y: f64 }
     Cell { x: f64, y: f64, #[serde(deserialize_with = "level")] level: i8, count: u64 }
-    Stamp { ability: String, #[serde(deserialize_with = "share")] at: f64 }
-    Reason { word: String, basis: Basis }
+    Stamp { #[serde(deserialize_with = "label")] ability: String, #[serde(deserialize_with = "share")] at: f64 }
+    Reason { #[serde(deserialize_with = "label")] word: String, basis: Basis }
     Goal { who: Who, how: How, grade: Grade }
     Count { hits: u64, rounds: u64, series: u64, from: String, to: String }
     RoundBox {
