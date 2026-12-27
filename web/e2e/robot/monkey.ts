@@ -13,7 +13,7 @@ export async function drawing(page: Page) {
   }
   const map = page.locator('.drawing')
   await map.scrollIntoViewIfNeeded()
-  const dot = (await map.locator('text', { hasText: /^You$/ }).first().boundingBox())!
+  const dot = (await map.locator('[data-dot="You"] > :is(rect, circle)').first().boundingBox())!
   return { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
 }
 
@@ -44,8 +44,9 @@ async function act(page: Page, { action, pick }: Step) {
   switch (action) {
     case 'click':
     case 'tap': {
-      // Only what a person can see.
-      const items = page.locator('button:enabled,a,input[type=radio],summary').filter({ visible: true })
+      // Only what a person can see and reach. While a sheet is open, the page behind it is locked.
+      const sheet = page.locator('dialog:modal')
+      const items = ((await sheet.count()) ? sheet.last() : page).locator('button:enabled,a,input[type=radio],summary').filter({ visible: true })
       const item = items.nth(pick % (await items.count()))
       if (action === 'tap') await item.tap()
       else await item.click()

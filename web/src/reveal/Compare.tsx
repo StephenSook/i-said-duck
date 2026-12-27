@@ -1,6 +1,8 @@
 import type { Shown } from '@duck/contracts'
 import { Fragment, type ReactNode } from 'react'
 import type { World } from '../map/route.ts'
+import { Peek } from '../ui/Poster.tsx'
+import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
 import { Picture } from './Picture.tsx'
 import { KIND, countPlans, spotLine, worstFirst } from './say.ts'
@@ -30,10 +32,12 @@ export function Compare({ world, now, before, control, alone, children }: {
   const who = alone ? 'Every arrow was you, so this shows how the test works. ' : ''
   return (
     <>
-      <h1 className="title title-lg">{same ? 'Same words again' : 'Side by side'}</h1>
+      <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
       <div className={`grid gap-4 lg:gap-6 ${control ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
-        {list.map((s) => (
-          <section key={s.id} className="card grid content-start gap-3">
+        {list.map((s, i) => (
+          <section key={s.id} className="card relative grid content-start gap-3">
+            {i === 0 && <Peek stay="narrow" />}
+            {i === list.length - 1 && <Peek stay="wide" />}
             <h2 className="m-0 text-2xl font-black">{s === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[s.kind]}</h2>
             <p className="compare-words m-0">"{s === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
             <Picture world={world} shown={s} />

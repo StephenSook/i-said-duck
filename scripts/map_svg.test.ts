@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import type { Place } from '@duck/contracts'
 import { describe, expect, it } from 'vitest'
-import { MapView } from '../web/src/map/MapView.tsx'
+import { MapView, WALL } from '../web/src/map/MapView.tsx'
 import type { World } from '../web/src/map/route.ts'
 import { mapSvg } from './map_svg.ts'
 
@@ -15,7 +15,8 @@ const inWeb = createRequire(new URL('../web/package.json', import.meta.url))
 const { createElement } = inWeb('react') as { createElement: (part: unknown, props: object) => unknown }
 const { renderToStaticMarkup } = inWeb('react-dom/server') as { renderToStaticMarkup: (e: unknown) => string }
 
-const walls = (svg: string) => [...svg.matchAll(/<path d="([^"]+)" fill="#d9d3bd"/g)].map((m) => m[1])
+// The website paints its walls a little darker than the printed card. The shapes must be the very same.
+const walls = (svg: string, colour = '#d9d3bd') => [...svg.matchAll(new RegExp(`<path d="([^"]+)" fill="${colour}"`, 'g'))].map((m) => m[1])
 const names = (svg: string) => [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]+)<\/text>/g)].map((m) => [m[3], Number(m[1]).toFixed(2), Number(m[2]).toFixed(2)])
 
 describe('map.svg', () => {
@@ -30,8 +31,8 @@ describe('map.svg', () => {
 
   it('draws the same walls and names as the web map', () => {
     const web = renderToStaticMarkup(createElement(MapView, { world, label: 'test' }))
-    expect(walls(web)).toHaveLength(world.walls.length)
-    expect(walls(saved)).toEqual(walls(web))
+    expect(walls(web, WALL)).toHaveLength(world.walls.length)
+    expect(walls(saved)).toEqual(walls(web, WALL))
     expect(names(web)).toHaveLength(world.places.length)
     expect(names(saved)).toEqual(names(web))
   })

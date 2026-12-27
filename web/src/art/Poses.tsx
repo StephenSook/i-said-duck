@@ -2,7 +2,7 @@ import { C, sleeve } from './kit.ts'
 import { Duck } from './Duck.tsx'
 import type { Arm, Pose, Who } from './Players.tsx'
 
-// Three poses for each player. Only the contact sheet uses them, so they load with it and never with the first screen.
+// Three poses for each player: holding a loose end while they wait, drawing, and seeing the answer.
 const LooseEnd = () => (
   <g data-part="wire" transform="translate(-8 -110)">
     <path d="M0 -20C4 -80 -60 -110 -40 -180C-20 -240 -90 -290 -80 -460" fill="none" stroke={C.ink} strokeWidth="12" strokeLinecap="round" />

@@ -1,11 +1,13 @@
 // Draws the last line as a picture, in the browser, with nothing but a canvas.
 import type { Card, Shown } from '@duck/contracts'
+import { WALL } from '../map/MapView.tsx'
+import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { dates, share } from '../ui/words.ts'
 
 const WIDE = 1200
 const EDGE = 72
-const [INK, PAPER, TEAM, WALL] = ['#0a1a33', '#f4f1e6', '#0067b8', '#d9d3bd']
+const [INK, PAPER, TEAM] = ['#0a1a33', '#f4f1e6', '#0067b8']
 
 export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown): Promise<HTMLCanvasElement> {
   await document.fonts.ready
@@ -56,7 +58,8 @@ export async function drawCard(world: World, title: string, line: string, card: 
   trace(shown.notes.spot); g.closePath(); g.stroke()
   g.strokeStyle = TEAM
   g.lineWidth = 0.9
-  for (const a of shown.answers) if (!a.hold) { trace(a.path); g.stroke() }
+  g.lineCap = 'butt' // a round end would reach past the point where the player stops
+  for (const a of shown.answers) if (!a.hold) { trace(curveOf(a.path, world, shown.notes.spot).points); g.stroke() }
   g.textAlign = 'center'
   g.font = '900 2.2px Nunito, system-ui, sans-serif'
   for (const p of shown.scene.players) if (p.seat) {

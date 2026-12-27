@@ -2,7 +2,7 @@ import Foundation
 
 // Every sentence that comes from numbers. A count never goes out without its dates.
 
-/// The website keeps the sentences in web/src/ui/CoachForms.tsx and the abilities in web/src/ground.ts. The words for staying are in web/src/draw and web/src/table. A test fails if they stop matching.
+/// The website keeps the sentences in web/src/ui/Sentence.tsx and CoachForms.tsx, and the abilities in web/src/ground.ts. The words for staying are in web/src/draw and web/src/table. A test fails if they stop matching.
 public enum Sentences {
     public static let first = "Somebody clear the alarm box before we go in."
     public static let rewords = [

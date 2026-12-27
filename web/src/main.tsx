@@ -1,22 +1,10 @@
-import { StrictMode, Suspense, lazy, useState, type ComponentType } from 'react'
+import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router'
 import { Broken } from './ui/Broken.tsx'
+import { later as page } from './ui/later.tsx'
 import { pressOnce } from './ui/once.ts'
 import './style.css'
-
-/** A page in its own file. The page you open first is loaded before the first paint, so nothing waits behind an empty screen. */
-function page(load: () => Promise<ComponentType>) {
-  let ready: ComponentType | null = null
-  const first = () => load().then((C) => { ready = C; return { default: C } })
-  const Later = lazy(first)
-  // Chosen once, when the page opens. Changing it later would start the page again and lose what is on it.
-  function Page() {
-    const [Now] = useState<ComponentType>(() => ready ?? Later)
-    return <Now />
-  }
-  return { first, Page }
-}
 
 const PAGES = {
   '/': page(() => import('./routes/Solo.tsx').then((m) => m.Solo)),
@@ -26,11 +14,11 @@ const PAGES = {
   '/habits': page(() => import('./routes/Habits.tsx').then((m) => m.Habits)),
   '/table': page(() => import('./table/Practice.tsx').then((m) => m.default)),
   '/look/kit': page(() => import('./motion/Kit.tsx').then((m) => m.default)),
-  '/look/b': page(() => import('./look-b/LookB.tsx').then((m) => m.LookB)),
   '/together': page(() => import('./routes/Together.tsx').then((m) => m.Together)),
   '/how': page(() => import('./routes/More.tsx').then((m) => m.How)),
   '*': page(() => import('./routes/More.tsx').then((m) => m.NotFound)),
 }
+// The page you open first is loaded before the first paint, so nothing waits behind an empty screen.
 const TONE: Record<string, string> = { '/': 'bg-sun', '/play': 'bg-sun', '/how': 'bg-paper' }
 const blank = (path: string) => `min-h-screen ${TONE[path] ?? 'bg-pale-sky'}`
 

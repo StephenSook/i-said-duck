@@ -88,7 +88,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       {children && <div className="intro grid content-start gap-3">{children}</div>}
       <div className="pad grid content-start gap-2">
         <MapView
-          world={world} scene={round.scene} {...(guess ? {} : { me: seat })} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
+          world={world} scene={round.scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
           label={`Map of ${world.name}. ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below.`}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         >

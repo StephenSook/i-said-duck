@@ -6,7 +6,7 @@ import { dates, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
 
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
-const and = (list: (string | number)[]) => (list.length < 2 ? String(list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`)
+export const and = (list: (string | number)[]) => (list.length < 2 ? String(list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`)
 export const seatsSay = (seats: Seat[]) => `${seats.length === 1 ? 'Seat' : 'Seats'} ${and(seats)}`
 
 export const countPlans = (r: Reading) => {
@@ -15,10 +15,6 @@ export const countPlans = (r: Reading) => {
 }
 /** The same count for a screen reader. One person may have drawn every arrow, so it counts arrows. */
 export const inArrows = (text: string) => text.replace(/\b(\d+) (?:people|person)\b/g, (_, n: string) => `${n} ${n === '1' ? 'arrow' : 'arrows'}`)
-export function whoIsTogether(r: Reading): string {
-  const shared = r.groups.filter((g) => g.length > 1)
-  return shared.length ? `Same plan: ${shared.map(seatsSay).join('. ')}.` : 'No two people made the same plan.'
-}
 /** Somebody goes to the right place, but only after the entry is there. */
 export const isLate = ({ reading: r, entryAt }: Pick<Shown, 'reading' | 'entryAt'>) => r.sure && r.owner === 'nobody' && r.arrivals.some((a) => a.at !== null && a.at > entryAt)
 

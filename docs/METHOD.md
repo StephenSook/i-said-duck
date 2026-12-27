@@ -156,7 +156,7 @@ On maps with floors above each other, the height of an ability use tells the flo
 
 ## Does the reader agree with somebody who only sees the picture
 
-**24 agree out of 30. We wanted 26, so the reader missed its bar.**
+**24 agree out of 30. We wanted 26, so the reader missed its bar.** Drawn, marked and scored on Dec 26, 2026.
 
 An AI agent did the drawing and the marking, not a person. It drew 40 made-up situations in our marking page and marked each one from the picture. It had not seen how the reader decides. Each mark says who gets there in time, who uses an ability there, how many different plans there are, and whether the marker is sure. The reader agrees only if all of those parts are the same.
 

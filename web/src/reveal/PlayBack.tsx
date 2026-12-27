@@ -1,7 +1,7 @@
 import type { Shown } from '@duck/contracts'
-import { pointAlong } from '@duck/reader'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Arrow, Dot, MapView, Spot } from '../map/MapView.tsx'
+import { curveOf, pointOn } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { clockEnd, shareAt } from './replay.ts'
 import { softNote, wakeSound } from './sound.ts'
@@ -41,17 +41,18 @@ export function PlayBack({ world, shown, still }: { world: World; shown: Shown; 
     return () => cancelAnimationFrame(frame)
   }, [playing, end, sound, shown])
 
+  const lines = useMemo(() => new Map(shown.answers.map((a) => [a.seat, curveOf(a.path, world, shown.notes.spot)])), [shown, world])
   const second = Math.floor(at + 1e-6)
   const open = at >= shown.entryAt && at < shown.entryAt + shown.reading.uncoveredFor
   // The dots move, so the word keeps clear of every place they pass.
-  const ways = useMemo(() => shown.answers.flatMap((a) => (a.hold ? [a.path[0]!] : Array.from({ length: STEPS + 1 }, (_, i) => pointAlong(a.path, i / STEPS)))), [shown])
+  const ways = useMemo(() => shown.answers.flatMap((a) => (a.hold ? [a.path[0]!] : Array.from({ length: STEPS + 1 }, (_, i) => pointOn(lines.get(a.seat)!, i / STEPS)))), [shown, lines])
   return (
     <div className="grid gap-3">
       <MapView world={world} showNames={false} label={`${second} seconds after the freeze`}>
         <Spot part="ring" points={shown.notes.spot} word="" open={open} />
-        {shown.answers.map((a) => <Arrow key={a.seat} path={a.path} hold={a.hold} seat={a.seat} label={false} drawn={a.hold ? 1 : Math.max(0.001, shareAt(a, reached(a.seat), at))} />)}
+        {shown.answers.map((a) => <Arrow key={a.seat} path={a.path} curve={lines.get(a.seat)!} hold={a.hold} seat={a.seat} label={false} drawn={a.hold ? 1 : Math.max(0.001, shareAt(a, reached(a.seat), at))} />)}
         <Spot part="word" points={shown.notes.spot} word={open ? 'Open' : at >= shown.entryAt ? 'Covered' : NOT_YET} room={NOT_YET} open={open} avoid={ways} />
-        {shown.answers.map((a) => <Dot key={a.seat} at={a.hold ? a.path[0]! : pointAlong(a.path, shareAt(a, reached(a.seat), at))} name={String(a.seat)} />)}
+        {shown.answers.map((a) => <Dot key={a.seat} at={a.hold ? a.path[0]! : pointOn(lines.get(a.seat)!, shareAt(a, reached(a.seat), at))} name={String(a.seat)} />)}
       </MapView>
       <TimeStrip shown={shown} at={at} />
       <label className="grid" htmlFor={id}>

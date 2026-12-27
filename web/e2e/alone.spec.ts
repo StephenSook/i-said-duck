@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { inSpot } from '@duck/reader'
 import { madeUp } from '../src/content.ts'
 import { answerAllFive, draw, finish, fits, lock, pick, press, watch } from './help.ts'
@@ -250,6 +250,161 @@ test('the whole loop works with no connection', async ({ page, context }) => {
   await expect(page.getByText(/offline|No connection/i)).toHaveCount(0)
 })
 
+// The next step comes down in its own file, right after the first page. When it cannot, nobody may end on an empty page.
+const steps = '**/assets/Steps-*.js'
+/** The browser itself writes down the file we held back. Everything else still counts as a fault. */
+const heldBack = () => { const known = /^Failed to load resource: net::ERR_FAILED/; expect(faults.some((f) => known.test(f))).toBe(true); faults = faults.filter((f) => !known.test(f)) }
+test('with the next step not here yet, the first page stays and says so, and the button works once it can load', async ({ page }) => {
+  await page.route(steps, (r) => r.abort())
+  await page.goto('/')
+  await press(page, 'Use my words')
+  await page.getByLabel('Your sentence').fill('Two of us take the pond.')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('alert')).toContainText('The next page did not load.')
+  await expect(page.getByLabel('Your sentence')).toHaveValue('Two of us take the pond.')
+  await page.unroute(steps)
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  await expect(page.getByText('Two of us take the pond.')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  heldBack()
+})
+test('while the next step is still on its way, the first page waits for it, and one press is enough', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>((done) => { send = done })
+  await page.route(steps, async (r) => { await held; await r.continue() })
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
+  send()
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+})
+test('a link that opens on a step says so too when the step cannot load, and tries again in place', async ({ page }) => {
+  await page.route(steps, (r) => r.abort())
+  await page.goto('/#round=pond-1&step=draw&words=Two+of+us+take+the+pond.')
+  await expect(page.getByRole('alert')).toContainText('Check your connection.')
+  await page.unroute(steps)
+  await press(page, 'Try again')
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  await expect(page.getByText('Two of us take the pond.')).toBeVisible()
+  heldBack()
+})
+
+test('while the first page waits it is locked, so what it shows is what is sealed', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>((done) => { send = done })
+  await page.route(steps, async (r) => { await held; await r.continue() })
+  await page.goto('/')
+  await press(page, 'Use my words')
+  const [words, team] = [page.getByLabel('Your sentence'), page.getByLabel('Opponent')]
+  await words.fill('Two of us take the pond.')
+  const first = await team.inputValue()
+  const other = (await team.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value))).find((v) => v !== first)!
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
+  // Whatever still can be changed now, is changed.
+  if (await words.isEditable()) await words.fill('Nobody goes near the pond.')
+  if (await team.isEnabled()) await team.selectOption(other)
+  for (const box of await page.getByRole('checkbox').all()) await expect(box).toBeDisabled()
+  const [said, against] = [await words.inputValue(), await team.inputValue()]
+  send()
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  await expect(page.getByText(said)).toBeVisible()
+  const round = new URLSearchParams(new URL(page.url()).hash.slice(1)).get('round')
+  expect(madeUp.scenes.find((s) => s.scene.id === round)!.habitId).toBe(against)
+})
+test('somebody who left the first page while it waited is not pulled back', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>((done) => { send = done })
+  await page.route(steps, async (r) => { await held; await r.continue() })
+  await page.goto('/how')
+  await page.evaluate(() => { history.pushState(null, '', '/'); dispatchEvent(new PopStateEvent('popstate')) })
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/how$/)
+  const came = page.waitForResponse(steps)
+  send()
+  await came
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/\/how$/)
+})
+
+test('a page that is still loading is not lost when the next step arrives first', async ({ page }) => {
+  let [send, open] = [() => {}, () => {}]
+  const [held, shut] = [new Promise<void>((done) => { send = done }), new Promise<void>((done) => { open = done })]
+  await page.route(steps, async (r) => { await held; await r.continue() })
+  await page.route(/assets\/More-/, async (r) => { await shut; await r.continue() })
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
+  const menu = page.getByRole('button', { name: 'Menu' })
+  if (await menu.isVisible()) await menu.click()
+  await page.getByRole('link', { name: 'How it works' }).first().click()
+  await expect(page).toHaveURL(/\/how$/)
+  const came = page.waitForResponse(steps)
+  send()
+  await came
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/\/how$/)
+  open()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page).toHaveURL(/\/how$/)
+})
+
+/** Drags on the pad between two places on the map. */
+const drag = async (page: Page, from: number[], to: number[]) => {
+  const map = page.locator('svg.map.drawing')
+  await map.scrollIntoViewIfNeeded()
+  const box = (await map.boundingBox())!
+  const at = ([x, y]: number[]) => [box.x + (x! * box.width) / 76, box.y + (y! * box.width) / 76] as const
+  await page.mouse.move(...at(from))
+  await page.mouse.down()
+  await page.mouse.move(...at(to))
+  await page.mouse.up()
+}
+for (const wide of [0, 256, 326]) test(`short moves can be read and nothing moves, ${wide ? `map ${wide} px wide` : 'map as it is'}`, async ({ page }) => {
+  await begin(page)
+  if (wide) await page.addStyleTag({ content: `svg.map { width: ${wide}px !important; height: auto !important; }` })
+  const moves = [[6, 6, 8.5, 6], [7, 21, 6, 20.5], [5, 29, 7.5, 29], [15, 25, 16, 25.5], [19, 34, 19, 31.5]]
+  for (const [i, [x, y, tx, ty]] of moves.entries()) {
+    await expect(page.getByRole('heading', { name: `Seat ${i + 1} of 5` })).toBeVisible()
+    // Twice, because the second press starts on whatever the first drag left there.
+    for (let n = 0; n < 2; n++) {
+      if (n) {
+        const mark = (await page.locator('[data-dot="You"] text').boundingBox())!
+        const map = (await page.locator('svg.map.drawing').boundingBox())!
+        const one = map.width / 76
+        await drag(page, [(mark.x + mark.width / 2 - map.x) / one, (mark.y + mark.height / 2 - map.y) / one], [tx!, ty!])
+      } else await drag(page, [x!, y!], [tx!, ty!])
+      const line = await page.locator('svg.map [data-arrow]').evaluate((g) => ({ head: g.querySelector('[data-head]')!.getAttribute('transform')!, long: [...g.querySelectorAll('path')][0]!.getTotalLength() }))
+      const [hx, hy] = line.head.match(/[-\d.]+/g)!.map(Number)
+      expect(Math.hypot(hx! - tx!, hy! - ty!), 'the tip is where the finger stopped').toBeLessThan(0.7)
+      expect(line.long, 'no detour').toBeLessThan(3)
+    }
+    await page.waitForTimeout(600) // two quick presses on one place count as one
+    await lock(page).click()
+  }
+  await press(page, 'Show all five')
+  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await expect(page.locator('svg.map').first().locator('[data-over]')).toHaveCount(5)
+  const marks = await page.locator('svg.map').first().evaluate((svg) => {
+    const s = svg as unknown as SVGSVGElement
+    const map = s.getBoundingClientRect()
+    return [...s.querySelectorAll('[data-dot] text')].map((t) => {
+      const b = t.getBoundingClientRect()
+      const c = t.parentElement!.querySelector('circle')!
+      return { x: c.cx.baseVal.value, y: c.cy.baseVal.value, inside: b.left >= map.left && b.right <= map.right && b.top >= map.top && b.bottom <= map.bottom, px: parseFloat(getComputedStyle(t).fontSize) * (map.width / 76) }
+    })
+  })
+  expect(marks).toHaveLength(5)
+  for (const [i, m] of marks.entries()) {
+    expect(m.inside).toBe(true)
+    expect(m.px).toBeGreaterThan(13.9)
+    expect(Math.hypot(m.x - moves[i]![0]!, m.y - moves[i]![1]!), 'the dot is on the start').toBeLessThan(0.01)
+  }
+})
+
 test('the replay runs on one clock, stops on a key press, and makes no sound until asked', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { notes: number }
@@ -326,6 +481,9 @@ test('the card prints on one page, copies as text and saves as a picture', async
   const bytes = await (await file.createReadStream()).toArray().then((parts) => Buffer.concat(parts as Buffer[]))
   expect(bytes.subarray(1, 4).toString()).toBe('PNG')
   expect(bytes.length).toBeGreaterThan(20_000)
+  // Without the coach there is no room kept for the coach.
+  await page.emulateMedia({ media: 'print' })
+  expect(await page.locator('.poster').first().evaluate((e) => getComputedStyle(e).paddingTop)).toBe('0px')
   if (info.project.name !== 'laptop') return
   for (const format of ['A4', 'Letter'] as const) {
     const pdf = (await page.pdf({ format, printBackground: false })).toString('latin1')
@@ -371,10 +529,22 @@ for (const width of [320, 360, 380]) test(`the menu fits a screen of ${width} px
     await page.goto(path)
     await expect(page.locator('h1').first()).toBeVisible()
     // Every word of the menu is on the screen, not only inside a page that grew.
-    for (const link of await page.locator('nav a').all()) {
-      const box = (await link.boundingBox())!
-      expect(box.x + box.width, `${path} ${await link.innerText()}`).toBeLessThanOrEqual(width)
+    const inside = async (links: Locator) => {
+      for (const link of await links.all()) {
+        const box = (await link.boundingBox())!
+        expect(box.x, path).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, `${path} ${await link.innerText()}`).toBeLessThanOrEqual(width)
+        expect(box.height, `${path} ${await link.innerText()}`).toBeGreaterThanOrEqual(47.5)
+      }
     }
+    await inside(page.getByRole('banner').locator('a, button').filter({ visible: true }))
+    await press(page, 'Menu')
+    const links = page.getByRole('dialog', { name: 'Menu' }).getByRole('link')
+    await expect(links).toHaveCount(3)
+    // The sheet swings in, so wait until it hangs still.
+    await expect.poll(() => page.locator('dialog.menu').evaluate((e) => e.getAnimations().length)).toBe(0)
+    await inside(links)
+    await page.keyboard.press('Escape')
     await fits(page)
   }
 })

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { C, sleeve, turnOf, type P } from './kit.ts'
 import { Face, type FaceProps } from './Face.tsx'
 import { Grip, Open, Pinch } from './Hands.tsx'
@@ -22,14 +23,14 @@ export function CoachHead({ tilt = -4, ...face }: { tilt?: number } & Partial<Fa
   )
 }
 
-/** One cable, a splitter, five loose plugs. Every strand leaves the splitter the same way and then goes its own way. */
+/** One cable, a splitter, five loose plugs. `shut` is the turn that folds a strand back into one line, for the opening. Every strand leaves the splitter the same way and then goes its own way. */
 export const NODE: P = [-34, 152]
 const STRANDS = [
-  { d: 'M0 0C-46 -38 -30 -92 22 -84C52 -79 62 -104 62 -124', end: [62, -124], turn: -88 },
-  { d: 'M0 0C-40 -30 -64 -60 -52 -118', end: [-52, -118], turn: -76 },
-  { d: 'M0 0C-50 -34 -84 -72 -134 -70', end: [-134, -70], turn: 176 },
-  { d: 'M0 0C-56 -34 -98 20 -152 3', end: [-152, 3], turn: 196 },
-  { d: 'M0 0C-40 -22 -86 -6 -78 32', end: [-78, 32], turn: 92 },
+  { d: 'M0 0C-46 -38 -30 -92 22 -84C52 -79 62 -104 62 -124', end: [62, -124], turn: -88, shut: -62 },
+  { d: 'M0 0C-40 -30 -64 -60 -52 -118', end: [-52, -118], turn: -76, shut: -22 },
+  { d: 'M0 0C-50 -34 -84 -72 -134 -70', end: [-134, -70], turn: 176, shut: 24 },
+  { d: 'M0 0C-56 -34 -98 20 -152 3', end: [-152, 3], turn: 196, shut: 48 },
+  { d: 'M0 0C-40 -22 -86 -6 -78 32', end: [-78, 32], turn: 92, shut: 92 },
 ] as const
 export function Wire({ from }: { from: P }) {
   return (
@@ -37,13 +38,13 @@ export function Wire({ from }: { from: P }) {
       <path data-part="trunk" d={`M${from[0] + 30} ${from[1] + 58}L${from[0]} ${from[1]}C${from[0] - 22} ${from[1] - 32} 0 178 ${NODE[0] + 14} ${NODE[1] + 12}`} />
       {STRANDS.map((s) => (
         <g key={s.d} transform={`translate(${NODE[0]} ${NODE[1]})`}>
-          <g data-part="strand" data-sway="">
+          <g data-part="strand" style={{ '--shut': `${s.shut}deg` } as CSSProperties}><g className="sway">
             <path d={s.d} />
             <g transform={`translate(${s.end[0]} ${s.end[1]}) rotate(${s.turn})`} stroke="none">
               <path d="M18 -4.500H52C58 -4.500 60 -2 60 0C60 2 58 4.500 52 4.500H18Z" fill={C.ink} />
               <rect x="-8" y="-11" width="34" height="22" rx="8" fill={C.coral} /><rect x="38" y="-5" width="4" height="10" fill={C.white} />
             </g>
-          </g>
+          </g></g>
         </g>
       ))}
       <path d={sleeve([NODE[0] + 16, NODE[1] + 14], 10, [NODE[0] - 12, NODE[1] - 10], 15)} fill={C.coral} stroke="none" />
@@ -151,11 +152,11 @@ export const Coach = ({ pose }: { pose?: CoachPose }) => <svg viewBox="0 0 620 1
 export function CoachPeek({ wire = true }: { wire?: boolean }) {
   return (
     <>
-      <svg className="peek-body" viewBox="-130 -36 650 250" aria-hidden="true">
+      <svg className="edge-body" viewBox="-130 -36 650 250" aria-hidden="true">
         <CoachHead tilt={-2} look={[-6, 5]} lid={0.18} />
         {wire && <g transform="translate(84 12) scale(0.58)"><Wire from={[36, 206]} /><path d={sleeve([88, 306], 34, [110, 420], 38)} fill={C.night} /><g data-part="hand" transform="translate(88 306) rotate(-27) translate(0 -14)"><Pinch skin={skin} /></g><Cuff from={[130, 506]} to={[88, 306]} /></g>}
       </svg>
-      <svg className="peek-hands" viewBox="-130 -36 650 250" aria-hidden="true"><g transform="translate(452 214) rotate(-90)"><Grip skin={skin} /></g></svg>
+      <svg className="edge-hands" viewBox="-130 -36 650 250" aria-hidden="true"><g transform="translate(452 214) rotate(-90)"><Grip skin={skin} /></g></svg>
     </>
   )
 }

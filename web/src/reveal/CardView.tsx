@@ -1,8 +1,11 @@
 import type { Card, Shown } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
+import { Standing } from '../art/Figures.tsx'
 import { finalLine, playerLine } from '../local/lines.ts'
 import { sealHolds } from '../local/seal.ts'
 import type { World } from '../map/route.ts'
+import { Poster } from '../ui/Poster.tsx'
+import { Title } from '../ui/Title.tsx'
 import { clock, dates, share } from '../ui/words.ts'
 import { cardText } from './say.ts'
 import { savePicture } from './save.ts'
@@ -13,15 +16,18 @@ const SEATS = [1, 2, 3, 4, 5] as const
 export function CardView({ world, roomId, line, card, shown, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; children?: ReactNode }) {
   const { habit } = shown
   const gone = habit.state === 'dead'
-  const title = gone ? 'These notes are old' : card.leftOpen ? 'Still open' : 'One job. One person.'
+  const words = gone ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : ['One job.', 'One person.']
+  const title = words.join(' ')
+  // The player with the job stands beside it. When no seat has it, or it is still open, the coach does.
+  const seat = gone || card.leftOpen ? undefined : SEATS.find((s) => card.who.trim().toLowerCase() === `seat ${s}`)
   const [told, setTold] = useState('')
   const [holds, setHolds] = useState<boolean | null>(null)
   useEffect(() => { let on = true; void sealHolds(roomId, shown).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, shown])
   const copy = () => navigator.clipboard.writeText(cardText(line, card, shown)).then(() => setTold('Copied.'), () => setTold('Copy did not work. Select the line and copy it by hand.'))
   const save = () => savePicture(world, title, line, card, shown).then((ok) => setTold(ok ? 'Saved as last-line.png.' : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
   return (
-    <div className="card print mx-auto grid max-w-[60rem] gap-5 md:p-10">
-      <h1 className="title title-xl [--lines:2] md:[--lines:1]">{title}</h1>
+    <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })}><div className="print grid gap-5 md:p-4">
+      <Title lines={words} size="xl" />
       <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
       {gone && !card.leftOpen && <p className="typed m-0">The plan was: {finalLine(card)}</p>}
       <ul className="counts">
@@ -47,6 +53,6 @@ export function CardView({ world, roomId, line, card, shown, children }: { world
         <button type="button" className="toggle" onClick={save}>Save as picture</button>
         <span role="status">{told}</span>
       </div>
-    </div>
+    </div></Poster>
   )
 }
