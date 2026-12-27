@@ -57,8 +57,9 @@ test.each([
     const [first, ...rest] = data.habits as { early: { rounds: number; hits: number } }[]
     return { ...data, habits: [{ ...first, early: { ...first!.early, hits: first!.early.rounds + 1 } }, ...rest] }
   })],
+  ['wrong shape', 'places.json', () => change('places.json', data => data.places)],
   ['wrong version', 'world.json', () => { to = join(root, 'bad version') }],
-  ['unknown ownTeam', 'season/habits.json', () => change('season/habits.json', data => ({ ...data, ownTeam: 'Made-up missing team' }))],
+  ['unknown ownTeam', 'do not agree with each other', () => change('season/habits.json', data => ({ ...data, ownTeam: 'Made-up missing team' }))],
   ['inside repo', 'world.json', () => {
     // Use an internally consistent set of fictional values with its flags switched for this test.
     for (const name of names) change(name, data => JSON.parse(JSON.stringify(data).replaceAll('"madeUp":true', '"madeUp":false')))

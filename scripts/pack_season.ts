@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { readSeason } from '../web/src/source/read.ts'
+import { brokenFiles } from '../web/src/source/fields.ts'
+import { names, readSeason } from '../web/src/source/read.ts'
 
 class Refusal extends Error {}
 
@@ -14,6 +15,21 @@ function insideRepo(folder: string) {
     if (parent === folder) return false
     folder = parent
   }
+}
+
+/** The reader only says no. This finds the file to look at. */
+function why(files: Map<string, Uint8Array>) {
+  const input: Record<string, unknown> = {}
+  for (const [key, name] of Object.entries(names)) {
+    const bytes = files.get(name + '.json')
+    if (!bytes) return 'Cannot read ' + name + '.json.'
+    try { input[key] = JSON.parse(new TextDecoder().decode(bytes)) } catch { return name + '.json is not JSON.' }
+  }
+  const broken = brokenFiles(input).map(key => names[key] + '.json')
+  if (broken.length) return 'Wrong shape: ' + broken.join(', ') + '. See docs/DATA-SOURCE.md.'
+  const flag = (key: string) => (input[key] as { madeUp?: boolean }).madeUp
+  const mixed = Object.entries(names).filter(([key]) => key !== 'scenes' && flag(key) !== flag('world')).map(([, name]) => name + '.json')
+  return mixed.length ? 'madeUp is not the same as in world.json: ' + mixed.join(', ') + '.' : 'Each file has the right shape, but they do not agree with each other.'
 }
 
 async function pack() {
@@ -49,7 +65,7 @@ async function pack() {
   } catch (error) {
     if (error instanceof Refusal) throw error
     if (!files.size) throw new Refusal('Use a valid version folder for world.json.')
-    throw new Refusal('The site reader refused ' + [...files.keys()].sort().join(', ') + '.')
+    throw new Refusal(why(files))
   } finally {
     globalThis.fetch = originalFetch
     if (originDescriptor) Object.defineProperty(globalThis, 'location', originDescriptor)
