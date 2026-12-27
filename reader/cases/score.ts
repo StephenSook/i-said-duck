@@ -4,6 +4,9 @@ import { readArrows } from '@duck/reader'
 import { digest, directory, files, tuning } from '../../scripts/seal_marks.ts'
 import { owner, prompts, record, validateRow, type Row } from './format.ts'
 
+/** The marking file keeps "Stay here" as the start point alone. The reader groups people who stay on purpose, so say it again. */
+export const asDrawn = (answers: Row['answers']) => answers.map((a) => (a.path.length === 1 ? { ...a, hold: true as const } : a))
+
 export function compareMarks(raw: string, small: boolean, before: Record<string, Partial<Row['mark']>> = {}) {
   const group = JSON.parse(raw)
   const ids = prompts.map((_, i) => i).filter((i) => tuning.has(i) === small)
@@ -14,7 +17,7 @@ export function compareMarks(raw: string, small: boolean, before: Record<string,
     const row: Row = group.rows[i]
     validateRow(row, id, true)
     const { spot, entryAt } = record(id)
-    const result = readArrows(row.answers, spot, [], entryAt)
+    const result = readArrows(asDrawn(row.answers), spot, [], entryAt)
     const m = { ...row.mark, ...before[id] }
     return (
       result.owner === owner(m.seats!) &&
