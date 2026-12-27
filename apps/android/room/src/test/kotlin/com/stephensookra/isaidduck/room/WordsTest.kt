@@ -52,10 +52,10 @@ class WordsTest {
 
     /** These sentences live in the website's code, not in a shared file. This catches a drift. */
     @Test fun `our sentences match the website`() {
-        val page = repo.resolve("web/src/routes/Solo.tsx").readText()
+        val page = repo.resolve("web/src/ui/CoachForms.tsx").readText()
         assertContains(page, "'${Sentences.FIRST}'")
         for ((say, text) in Sentences.rewords) assertContains(page, "say: '$say', text: '$text'")
-        assertContains(page, "ABILITIES = [${Sentences.abilities.joinToString { "'$it'" }}]")
+        assertContains(repo.resolve("web/src/ground.ts").readText(), "ABILITIES = [${Sentences.abilities.joinToString { "'$it'" }}]")
         val words = repo.resolve("web/src/ui/words.ts").readText()
         for (goal in Goal.entries) assertContains(words, "say: '${goal.say}'")
     }
