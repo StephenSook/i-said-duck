@@ -25,6 +25,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,7 @@ import com.stephensookra.isaidduck.Game
 import com.stephensookra.isaidduck.MainButton
 import com.stephensookra.isaidduck.MapArrow
 import com.stephensookra.isaidduck.MapPicture
+import com.stephensookra.isaidduck.DrawingPad
 import com.stephensookra.isaidduck.Page
 import com.stephensookra.isaidduck.Head
 import com.stephensookra.isaidduck.Paint
@@ -100,7 +102,6 @@ fun Draw(
 ) {
     val haptics = LocalHapticFeedback.current
     val round = page.round
-    val sketch = game.desk.sketch
     val dot = round.scene.dot(seat)
     val guessing = skipGuess != null
     val title = if (guessing) "Where will seat ${seat.number} go? Only you see this guess." else "Seat ${seat.number} of 5"
@@ -114,7 +115,7 @@ fun Draw(
         title, Paint.sun, onAbout = if (liveLock == null) ({ game.open(Extra.About) }) else null, beside = if (wide) picture else null,
         footer = {
             MainButton(if (guessing) "Keep my guess" else "Lock my arrow") {
-                val draft = sketch.draft(dot)
+                val draft = game.desk.sketch.draft(dot)
                 if (liveLock != null) {
                     game.refusal = game.content.drawingFault(draft, dot, round.endsAt)
                     if (game.refusal == null) liveLock(draft)
@@ -135,6 +136,7 @@ fun Draw(
             if (!wide) picture()
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val sketch by remember(game) { derivedStateOf { game.desk.sketch.copy(stroke = null) } }
             if (places.isNotEmpty()) Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }) { i ->
                 val place = places[i]
                 game.sketch { walk(Stroke(place.routeFrom.getValue(seat)), place.name) }
@@ -169,7 +171,6 @@ private fun SeatTitle(seat: Seat, locked: Int, onShow: () -> Unit) {
 @Composable
 private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: Boolean, modifier: Modifier) {
     val world = game.content.world
-    val sketch = game.desk.sketch
     val enemy = round.scene.players.firstOrNull { it.seat == null }?.let {
         "You know about one opponent, near ${world.nearestPlace(it.at)}. "
     }.orEmpty()
@@ -216,8 +217,11 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
                 }
             }
         },
-        me = seat.takeUnless { guessing }, names = true,
-        arrows = sketch.draft(dot).let { listOf(MapArrow(seat, line().path, it.stamp, hold = it.hold, guess = guessing)) },
+        me = seat.takeUnless { guessing },
+        pad = DrawingPad(seat) {
+            val sketch = game.desk.sketch
+            MapArrow(seat, sketch.stroke?.path ?: listOf(dot), sketch.draft(dot).stamp, hold = sketch.hold, guess = guessing)
+        },
     )
 }
 
@@ -227,21 +231,30 @@ private fun Offset.onMap(size: IntSize, world: World) = Point(x / size.width * w
 /** One line that always says where things stand. It has room for two lines from the start, so nothing jumps while someone draws. */
 @Composable
 private fun Status(game: Game, dot: Point, guessing: Boolean) {
-    val sketch = game.desk.sketch
     val refusal = game.refusal.takeIf { !bigText() }
-    val there = sketch.draft(dot).thereAt(game.content.constants.runSpeed)
+    val message = remember(game, dot, guessing) {
+        derivedStateOf {
+            val sketch = game.desk.sketch
+            val stroke = sketch.stroke
+            when {
+                stroke?.touchedWall == true -> null
+                stroke?.path?.size == game.content.constants.maxPoints -> "Point limit reached. Start a shorter line."
+                sketch.hold -> if (guessing) "They stay on their dot." else Sentences.STAYING
+                stroke != null && stroke.path.size > 1 -> {
+                    val who = if (guessing) "They" else "You"
+                    val there = sketch.draft(dot).thereAt(game.content.constants.runSpeed)
+                    "$who leave at ${sketch.leaveAt} s and get there at ${there.whole} s."
+                }
+                else -> if (guessing) "Drag from their dot, or choose a place." else "Drag from your dot, or choose a place."
+            }
+        }
+    }.value
     val room = with(LocalDensity.current) { (Type.strong.fontSize * 2.8f).toDp() } + 24.dp
     Box(Modifier.fillMaxWidth().heightIn(min = room).semantics { liveRegion = LiveRegionMode.Polite }, Alignment.CenterStart) {
         when {
             refusal != null -> Fault(refusal)
-            sketch.stroke?.touchedWall == true -> Sentences.behindAWall.let { (why, fix) -> Fault(why, fix) }
-            sketch.stroke?.path?.size == game.content.constants.maxPoints -> Text("Point limit reached. Start a shorter line.", style = Type.strong)
-            sketch.hold -> Text(if (guessing) "They stay on their dot." else Sentences.STAYING, style = Type.strong)
-            (sketch.stroke?.path ?: listOf(dot)).size > 1 -> {
-                val who = if (guessing) "They" else "You"
-                Text("$who leave at ${sketch.leaveAt} s and get there at ${there.whole} s.", style = Type.strong)
-            }
-            else -> Text(if (guessing) "Drag from their dot, or choose a place." else "Drag from your dot, or choose a place.", style = Type.strong)
+            message == null -> Sentences.behindAWall.let { (why, fix) -> Fault(why, fix) }
+            else -> Text(message, style = Type.strong)
         }
     }
 }

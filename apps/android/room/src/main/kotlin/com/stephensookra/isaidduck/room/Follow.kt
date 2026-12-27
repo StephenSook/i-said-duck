@@ -14,12 +14,12 @@ class Follow(private val world: World) {
     }
 
     fun move(line: Stroke, finger: Point, metresPerPixel: Double, ms: Long): Stroke {
+        val direct = line.move(finger, world, ms)
+        if (direct === line || !direct.touchedWall) return direct
         val from = line.path.last()
         // A player can stand right on a wall's face. Start just clear of it, or every way out would count as blocked.
         val here = if (world.touchesWall(from, from)) beside(from, 0.5).firstOrNull() ?: from else from
-        val direct = line.move(finger, world, ms)
-        if (direct === line || (!direct.touchedWall && here == from)) return direct
-        if (!world.touchesWall(here, finger)) return line.leave(here, listOf(finger), ms)
+        if (here != from && !world.touchesWall(here, finger)) return line.leave(here, listOf(finger), ms)
         val radius = minOf(5.0, 14 * metresPerPixel)
         val onWall = world.touchesWall(finger, finger)
         val options = if (onWall) beside(finger, radius) else listOf(finger)

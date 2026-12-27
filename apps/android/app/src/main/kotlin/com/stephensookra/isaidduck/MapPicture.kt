@@ -5,7 +5,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.DrawResult
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -20,6 +23,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -48,6 +52,17 @@ import com.stephensookra.isaidduck.room.whole
 import kotlin.math.max
 import kotlin.math.min
 
+internal class MapWork {
+    var boards = 0
+    var measures = 0
+    var layers = 0
+    var frames = 0
+}
+
+internal val LocalMapWork = staticCompositionLocalOf<MapWork?> { null }
+
+class DrawingPad(val seat: Seat, val arrow: () -> MapArrow)
+
 /** One arrow on the map. `second` is shown beside the arrowhead after the reveal. Somebody who stays (`hold`) gets a ring, not an arrow. */
 data class MapArrow(
     val seat: Seat, val path: List<Point>, val stamp: Stamp?, val second: Double? = null,
@@ -61,17 +76,20 @@ data class MapArrow(
 @Composable
 fun MapPicture(
     world: World, scene: PublicScene, spot: List<Point>, spotWord: String, modifier: Modifier = Modifier,
-    me: Seat? = null, arrows: List<MapArrow> = emptyList(), missing: Set<Seat> = emptySet(), names: Boolean = false,
+    me: Seat? = null, arrows: List<MapArrow> = emptyList(), missing: Set<Seat> = emptySet(), pad: DrawingPad? = null,
     progress: ((Seat) -> Double)? = null, drawn: () -> Float = { 1f },
 ) {
     val measurer = rememberTextMeasurer(32)
+    val work = LocalMapWork.current
     Spacer(
         modifier.aspectRatio((world.size.w / world.size.h).toFloat()).clip(RoundedCornerShape(12.dp)).background(Paint.paper).drawWithCache {
-            // The pad is the map with the names. There the word stays where it is under a moving finger. Anywhere else it makes room for the arrows.
-            val board = Board(this, measurer, size, world, scene, spot, spotWord, me, missing, if (names) emptyList() else arrows)
-            val labels = board.secondLabels(arrows)
-            val placeNames = if (names) board.placeNames() else emptyList()
-            onDrawBehind { with(board) { draw(arrows, placeNames, labels, drawn(), progress) } }
+            val board = Board(this, measurer, size, world, scene, spot, spotWord, me, missing, arrows, work)
+            with(board) {
+                if (pad != null) drawPad(pad) else {
+                    val labels = secondLabels(arrows)
+                    onDrawBehind { draw(arrows, labels, drawn(), progress) }
+                }
+            }
         },
     )
 }
@@ -86,7 +104,9 @@ private class SecondLabel(val box: Rect, val seat: TextLayoutResult, val second:
 private class Board(
     density: Density, private val measurer: TextMeasurer, private val size: Size, private val world: World,
     private val scene: PublicScene, spot: List<Point>, private val spotWord: String, private val me: Seat?, private val missing: Set<Seat>, inTheWay: List<MapArrow>,
+    private val work: MapWork?,
 ) {
+    init { work?.let { it.boards++ } }
     private val dp = density.density
     private val flat = Density(dp, 1f)
     private val unit = (size.width / world.size.w).toFloat()
@@ -94,13 +114,16 @@ private class Board(
     private val frame = Rect(Offset.Zero, size)
 
     private fun Point.px() = Offset((x * unit).toFloat(), (y * unit).toFloat())
-    private fun measure(words: String, colour: Color, weight: Int = 900) =
-        measurer.measure(words, TextStyle(colour, text.sp, FontWeight(weight), fontFamily = Nunito), softWrap = false, maxLines = 1, density = flat)
+    private fun measure(words: String, colour: Color, weight: Int = 900): TextLayoutResult {
+        work?.let { it.measures++ }
+        return measurer.measure(words, TextStyle(colour, text.sp, FontWeight(weight), fontFamily = Nunito), softWrap = false, maxLines = 1, density = flat)
+    }
     private fun white(words: String) = measure(words, Color.White)
 
     private val walls = world.walls.map { it.shape() }
     private val ring = spot.shape()
     private val starts = scene.players.map(::dot)
+    private val myNumber = me?.let { white(it.number.toString()) }
     private val moved = seatLabels(scene.players.mapIndexedNotNull { i, player ->
         player.seat?.let { it to starts[i].box.flat() }
     }.toMap(), text.toDouble(), frame.flat().grow(-2.0))
@@ -153,7 +176,7 @@ private class Board(
     }
 
     /** A name that would sit under something else is left out. The list always has all of them. */
-    fun placeNames(): List<Label> {
+    private fun placeNames(): List<Label> {
         val taken = (dots.map { it.box } + ring.getBounds() + word.box).toMutableList()
         return world.places.mapNotNull { place ->
             val words = measure(place.name, Paint.quietText, 800)
@@ -191,9 +214,7 @@ private class Board(
     private fun Point.whole() = Point(x * unit, y * unit)
     private fun Point.offset() = Offset(x.toFloat(), y.toFloat())
 
-    fun DrawScope.draw(arrows: List<MapArrow>, names: List<Label>, labels: List<SecondLabel>, drawn: Float, progress: ((Seat) -> Double)?) {
-        fun share(arrow: MapArrow) = if (arrow.guess) 1.0 else progress?.invoke(arrow.seat) ?: drawn.toDouble()
-        val short = arrows.mapNotNull { arrow -> shortOf(arrow)?.let { arrow to it } }
+    private fun DrawScope.floor(names: List<Label>) {
         walls.forEach { drawPath(it, Paint.wall) }
         names.forEach { drawText(it.words, topLeft = it.box.topLeft) }
         drawLine(Paint.ink, spotAt, word.box.center, max(2 * dp, unit * 0.5f))
@@ -208,28 +229,78 @@ private class Board(
             }
         }
         drawPath(ring, Paint.ink, style = Stroke(max(2 * dp, unit * 0.5f), join = StrokeJoin.Round))
+    }
+
+    // Keep the original paint order even when two dots overlap the start of a short arrow.
+    fun CacheDrawScope.drawPad(pad: DrawingPad): DrawResult {
+        val index = scene.players.indexOfFirst { it.seat == pad.seat }
+        val names = placeNames()
+        fun layer(paint: DrawScope.() -> Unit) = obtainGraphicsLayer().apply {
+            work?.let { it.layers++ }
+            record { paint() }
+        }
+        val map = layer {
+            floor(names)
+            if (me != null) pill(word, Paint.ink)
+        }
+        val guessLabel = if (me == null) layer { pill(word, Paint.ink) } else null
+        val before = layer {
+            leaders()
+            for (i in 0 until index) person(scene.players[i], dots[i])
+        }
+        val after = layer {
+            for (i in index + 1 until scene.players.size) person(scene.players[i], dots[i])
+        }
+        return onDrawBehind {
+            work?.let { it.frames++ }
+            val arrow = pad.arrow()
+            val short = shortOf(arrow)
+            drawLayer(map)
+            if (!arrow.hold && arrow.path.size > 1) {
+                val hasLine = line(arrow, arrow.path)
+                arrow.stamp?.let { bolt(usedAt(arrow, it)) }
+                if (short == null) head(arrow, arrow.path, hasLine)
+            }
+            guessLabel?.let { drawLayer(it) }
+            if (arrow.hold) stay(arrow, 1f)
+            drawLayer(before)
+            val player = scene.players[index]
+            if (short == null) person(player, dots[index]) else shortStart(player, arrow, short, true)
+            drawLayer(after)
+            if (arrow.hold) arrow.stamp?.let { bolt(usedAt(arrow, it)) }
+        }
+    }
+
+    fun DrawScope.draw(arrows: List<MapArrow>, labels: List<SecondLabel>, drawn: Float, progress: ((Seat) -> Double)?) {
+        fun share(arrow: MapArrow) = if (arrow.guess) 1.0 else progress?.invoke(arrow.seat) ?: drawn.toDouble()
+        val short = arrows.mapNotNull { arrow -> shortOf(arrow)?.let { arrow to it } }
+        floor(emptyList())
         val drawing = arrows.any { it.second == null && !it.guess }
         if (drawing) pill(word, Paint.ink)
         // Heads go on last, so nothing hides where an arrow ends.
         val (staying, walking) = arrows.partition { it.hold }
         val walked = walking.filter { it.path.size > 1 && share(it) > 0 }.map { it to it.path.upTo(share(it)) }
-        walked.forEach { (arrow, path) -> line(arrow, path) }
+        val lines = walked.map { (arrow, path) -> line(arrow, path) }
         walked.forEach { (arrow) -> arrow.stamp?.let { if (share(arrow) >= it.at) bolt(arrow.path.at(it.at).px()) } }
-        walked.forEach { (arrow, path) -> if (short.none { it.first == arrow }) head(arrow, path) }
+        walked.forEachIndexed { i, (arrow, path) -> if (short.none { it.first == arrow }) head(arrow, path, lines[i]) }
         if (!drawing) pill(word, Paint.ink)
         staying.forEach { stay(it, share(it).toFloat()) }
-        for ((seat, label) in moved) {
-            val at = scene.dot(seat).px()
-            val alpha = if (seat in missing) 0.4f else 1f
-            drawLine(Paint.deepSky, at, label.px().center, 2 * dp, alpha = alpha)
-            drawCircle(Paint.deepSky, 3 * dp, at, alpha = alpha)
-        }
+        leaders()
         scene.players.forEachIndexed { i, player ->
             val move = short.firstOrNull { it.first.seat == player.seat }
             if (move == null) person(player, dots[i]) else shortStart(player, move.first, move.second, share(move.first) >= 1)
         }
         staying.forEach { arrow -> if (share(arrow) > 0) arrow.stamp?.let { bolt(usedAt(arrow, it)) } }
         if (drawn >= 1) labels.forEach { second(it) }
+    }
+
+    private fun DrawScope.leaders() {
+        for ((seat, label) in moved) {
+            val at = scene.dot(seat).px()
+            val alpha = if (seat in missing) 0.4f else 1f
+            drawLine(Paint.deepSky, at, label.px().center, 2 * dp, alpha = alpha)
+            drawCircle(Paint.deepSky, 3 * dp, at, alpha = alpha)
+        }
     }
 
     private fun DrawScope.write(words: TextLayoutResult, middle: Offset, alpha: Float = 1f) =
@@ -256,7 +327,8 @@ private class Board(
         val round = text * dp * 0.875f
         drawCircle(colour(arrow), round, player.at.px())
         drawCircle(Color.White, round, player.at.px(), style = Stroke(2 * dp))
-        write(white("${arrow.seat.number}"), move.number.offset())
+        val number = if (arrow.seat == me) checkNotNull(myNumber) else starts[scene.players.indexOf(player)].words
+        write(number, move.number.offset())
         if (!there) return
         val mark = move.mark.map { it.offset() }.closed()
         drawPath(mark, if (move.tick) colour(arrow) else Paint.paper, style = Stroke(if (move.tick) text * dp * 0.12f else 3 * dp, join = StrokeJoin.Round))
@@ -283,23 +355,28 @@ private class Board(
     }
 
     /** A paper gap keeps each arrow readable where lines cross. */
-    private fun DrawScope.line(arrow: MapArrow, walked: List<Point>) {
+    private fun DrawScope.line(arrow: MapArrow, walked: List<Point>): Boolean {
+        val points = walked.shortBy(long(arrow))
         val trail = Path().apply {
-            walked.shortBy(long(arrow)).map { it.px() }.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+            points.forEachIndexed { i, point ->
+                val p = point.px()
+                if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
+            }
         }
         val effect = dash(arrow)
         fun line(width: Float) = Stroke(width, cap = if (arrow.guess) StrokeCap.Butt else StrokeCap.Round, join = StrokeJoin.Round, pathEffect = effect)
         drawPath(trail, Paint.paper, style = line(wide(arrow) + 4 * dp))
         drawPath(trail, colour(arrow), style = line(wide(arrow)))
+        return points.size > 1
     }
 
-    private fun DrawScope.head(arrow: MapArrow, walked: List<Point>) {
+    private fun DrawScope.head(arrow: MapArrow, walked: List<Point>, hasLine: Boolean) {
         val corners = walked.arrowhead(long(arrow)).map { it.px() }
         val head = corners.closed()
         drawPath(head, Paint.paper, style = Stroke(3 * dp, join = StrokeJoin.Round))
         // The paper edge cuts the line off from its head. This joins them again.
         val neck = (corners[1] + corners[2]) / 2f
-        if (walked.shortBy(long(arrow)).size > 1) drawLine(colour(arrow), neck + (neck - corners[0]) * 0.15f, neck, wide(arrow))
+        if (hasLine) drawLine(colour(arrow), neck + (neck - corners[0]) * 0.15f, neck, wide(arrow))
         drawPath(head, colour(arrow))
     }
 

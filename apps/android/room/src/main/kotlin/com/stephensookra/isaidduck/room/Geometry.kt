@@ -6,7 +6,12 @@ import kotlin.math.min
 
 fun metres(a: Point, b: Point) = hypot(b.x - a.x, b.y - a.y)
 
-val List<Point>.metres: Double get() = zipWithNext(::metres).sum()
+val List<Point>.metres: Double get() {
+    drawnLength?.let { return it }
+    var length = 0.0
+    for (i in 1..lastIndex) length += metres(this[i - 1], this[i])
+    return length
+}
 
 val List<Point>.middle: Point get() = Point(sumOf { it.x } / size, sumOf { it.y } / size)
 
@@ -16,7 +21,8 @@ fun List<Point>.upTo(share: Double): List<Point> {
     var left = share.coerceAtLeast(0.0) * metres
     val walked = mutableListOf(first())
     for (i in 1..lastIndex) {
-        val (a, b) = this[i - 1] to this[i]
+        val a = this[i - 1]
+        val b = this[i]
         val step = metres(a, b)
         if (left <= step && step > 0) {
             walked += Point(a.x + (b.x - a.x) * left / step, a.y + (b.y - a.y) * left / step)

@@ -48,8 +48,10 @@ internal fun LivePages(content: Content, back: () -> Unit) {
     }
     val state = session.state
     val drawing = state.view as? View.Drawing
-    val sketch = session.pad.desk.sketch
-    val unfinished = drawing != null && drawing.mine == null && state.pending == null && (sketch.stroke != null || sketch.hold)
+    val started by remember(session) {
+        derivedStateOf { session.pad.desk.sketch.let { it.stroke != null || it.hold } }
+    }
+    val unfinished = drawing != null && drawing.mine == null && state.pending == null && started
     var asking by rememberSaveable(drawing?.round?.id, unfinished) { mutableStateOf(false) }
     fun requestBack() {
         if (unfinished) asking = true else leave()
