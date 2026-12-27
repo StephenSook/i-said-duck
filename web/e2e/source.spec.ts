@@ -127,6 +127,10 @@ const invalid: Record<string, (set: Documents) => void> = {
   scenes: d => { d.scenes[0]!.similarId = 'absent' },
   habits: d => { d.habits.habits[0]!.range = [1, 0] },
   season: d => { d.season.habits[0]!.early.hits++ },
+  pairing: d => { d.answers.answers[0]!.agent = 'Fixer' },
+  composition: d => { d.habits.habits[0]!.boxes[0]!.comp = ['Scout'] },
+  keeper: d => { d.tried.oldNotes[0]!.keptBy = 'Absent' },
+  catalogue: d => { d.tried.abilities.push({ ...d.tried.abilities[0]!, agent: 'Scout' }) },
   answers: d => { d.answers.answers[0]!.habitId = 'absent' },
   maps: d => { d.maps.maps[0]!.size.h = 0 },
   weapons: d => { d.weapons.weapons[0]!.kept++ },
@@ -177,4 +181,44 @@ test('retry reads a fresh complete set at the same address', async ({ page }) =>
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(page.locator('.note')).toContainText('Team Test C')
   await expect(page.locator('footer')).toContainText(credit)
+})
+
+test('a different season stops a seat and big screen before either joins', async ({ page, context }) => {
+  const host = await serve(page)
+  await page.goto('/coach')
+  const mismatch = 'This room uses a different season.'
+  for (const role of ['play', 'screen']) {
+    const tab = await context.newPage()
+    const source = await serve(tab)
+    source.address = '/solo/v2/'
+    const href = await page.locator('a[href*="/' + role + '#"]').first().getAttribute('href')
+    await tab.goto(href!)
+    await expect(tab.getByText(mismatch)).toBeVisible()
+    await expect(page.locator('.door-taken')).toHaveCount(role === 'play' ? 0 : 1)
+    await tab.getByRole('button', { name: 'Use the room season' }).click()
+    await expect(tab).toHaveURL(/\?room=/)
+    await expect(page.locator('.door-taken')).toHaveCount(1)
+    expect(source.requests).toContain('/solo/v1/world.json')
+  }
+  host.address = '/solo/v2/'
+  await page.reload()
+  await expect(page.getByText(mismatch)).toBeVisible()
+  await page.getByRole('button', { name: 'Use the room season' }).click()
+  await expect(page.locator('.door-taken')).toHaveCount(1)
+})
+
+test('words written without storage reach the round', async ({ page }) => {
+  const source = await serve(page)
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('off') } })
+  })
+  let resume!: () => void
+  source.wait = new Promise(resolve => { resume = resolve })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Use my words' }).click()
+  await page.getByLabel('Your sentence').fill('Watch the gate.')
+  resume()
+  await page.getByRole('button', { name: 'See the round' }).click()
+  await expect(page.locator('.note')).toBeVisible()
+  await expect(page.getByLabel('Your sentence')).toHaveValue('Watch the gate.')
 })
