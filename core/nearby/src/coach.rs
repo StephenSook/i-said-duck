@@ -26,6 +26,8 @@ pub enum To {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CoachState {
     pub phones_in: usize,
+    /// Before joining is closed: who joined and left. After it: whose key has not come, so there are no digits yet.
+    pub missing: Vec<Seat>,
     pub digits: Option<String>,
     pub locked_count: usize,
     /// Nothing until the arrows are shown.
@@ -98,6 +100,10 @@ impl<T: Tools> Coach<T> {
                 }
             }
             CoachEvent::CloseJoining => {
+                if !self.closed {
+                    // Someone who left would never show a key, and then nobody gets the digits.
+                    self.players.iter_mut().for_each(|place| *place = place.take().filter(|p| p.here));
+                }
                 if self.players.iter().all(Option::is_none) {
                     return Err("Nobody has joined yet.");
                 }
@@ -113,6 +119,9 @@ impl<T: Tools> Coach<T> {
                     return Err("Give everyone 30 seconds first.");
                 }
                 self.make_list();
+            }
+            CoachEvent::GoOn if self.closed && self.keys.is_none() => {
+                return Err("Some phones have not shown their key. Wait for them to come back, or start a new room.");
             }
             CoachEvent::GoOn => self.go_on(true),
         }
@@ -224,7 +233,11 @@ impl<T: Tools> Coach<T> {
         match place {
             Some(player) if player.key_hash == key_hash => player.here = true,
             Some(_) => return Err("That seat code was used already."),
-            None if self.closed => return Err("Joining is closed. For one more player, start a new room."),
+            None if self.closed => {
+                // Its own screen then says that it is not in this room.
+                self.say(To::One(seat), &NearbyMsg::Joined { key_hashes: self.key_hashes() });
+                return Err("Joining is closed. For one more player, start a new room.");
+            }
             None => *place = Some(Player { key_hash, key: None, here: true }),
         }
         if self.closed {
@@ -314,7 +327,8 @@ impl<T: Tools> Coach<T> {
 
     fn state(&mut self) -> CoachState {
         let mut state = CoachState {
-            phones_in: self.players.iter().flatten().count(),
+            phones_in: self.players.iter().flatten().filter(|p| self.closed || p.here).count(),
+            missing: seats().filter(|&s| self.players[index(s)].as_ref().is_some_and(|p| if self.closed { p.key.is_none() } else { !p.here })).collect(),
             digits: self.keys.as_ref().map(|keys| room_code(&self.room_key, keys, |b| self.tools.sha256(b))),
             fault: self.fault.clone(),
             send: std::mem::take(&mut self.send),

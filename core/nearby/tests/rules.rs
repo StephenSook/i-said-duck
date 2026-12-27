@@ -524,6 +524,39 @@ fn a_phone_that_has_not_signed_yet_blames_nobody() {
     assert!(l.at[4].warnings.is_empty());
 }
 
+#[test]
+fn a_player_who_left_before_joining_closed_does_not_block_the_digits() {
+    let mut t = T::joining(5);
+    t.drop(4);
+    assert_eq!((t.coach_at.phones_in, t.coach_at.missing.clone()), (4, vec![seat(4)]), "the coach sees who left");
+    t.coach(CoachEvent::CloseJoining);
+    assert!(t.coach_at.digits.is_some() && t.coach_at.phones_in == 4 && t.coach_at.missing.is_empty());
+    for n in [0, 1, 2, 4] {
+        assert_eq!((&t.at[n].digits, t.at[n].phones_in), (&t.coach_at.digits, Some(4)));
+    }
+    // It comes back too late. Its own screen says so, and the room goes on.
+    t.back(4);
+    assert!(warned(&t.at[3], "left this phone out") && t.coach_at.fault.is_some() && t.at[3].digits.is_none());
+    // One that left and came back in time is in.
+    let mut t = T::joining(5);
+    t.drop(4);
+    t.back(4);
+    assert_eq!((t.coach_at.phones_in, t.coach_at.missing.len()), (5, 0));
+    t.coach(CoachEvent::CloseJoining);
+    assert!(t.at.iter().all(|p| p.digits.is_some()));
+}
+#[test]
+fn the_coach_sees_who_has_not_shown_a_key() {
+    let mut t = T::joining(5);
+    t.up[3] = false; // it is gone, and the coach's device does not know
+    t.coach(CoachEvent::CloseJoining);
+    assert_eq!((t.coach_at.digits.clone(), t.coach_at.missing.clone()), (None, vec![seat(4)]));
+    t.coach(CoachEvent::GoOn);
+    assert!(t.coach_at.fault.as_ref().is_some_and(|f| f.contains("new room")) && t.coach_at.missing == [seat(4)]);
+    t.back(4);
+    assert!(t.coach_at.missing.is_empty() && t.at.iter().all(|p| p.digits.is_some() && p.digits == t.coach_at.digits));
+}
+
 // Pieces the tests above share.
 fn keys(count: u8) -> Places {
     std::array::from_fn(|i| (i < count.into()).then(|| Device::new(i as u64 + 1).key()))
