@@ -171,14 +171,19 @@ pub struct Liar<C = Real> {
 impl<C: Checks> Liar<C> {
     /// Five honest phones with the right keys, on the same round.
     pub fn new() -> Self {
+        Self::shown(|_| round("round-1"))
+    }
+    /// The same, but the coach's device shows each phone the round it likes. `round` is what phone 1 sees.
+    pub fn shown(rounds: impl Fn(u8) -> Round) -> Self {
         let mut all = Self::hidden();
+        all.round = rounds(1);
         let keys: Places = std::array::from_fn(|i| Some(Device::new(i as u64 + 1).key()));
         let key_hashes: Places = std::array::from_fn(|i| Some(key_hash(i as u8 + 1, keys[i].as_ref().unwrap())));
         for n in 1..=5 {
             all.tell(n, NearbyMsg::Joined { key_hashes: key_hashes.clone() });
             all.tell(n, NearbyMsg::Keys { phone_keys: keys.clone() });
             all.act(n, PhoneEvent::SameDigits);
-            all.tell(n, NearbyMsg::Round { round: all.round.clone() });
+            all.tell(n, NearbyMsg::Round { round: rounds(n) });
         }
         all.keys = keys;
         all

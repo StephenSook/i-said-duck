@@ -2,7 +2,7 @@
 //! Each of the three must work on the old steps and fail on the new ones. The old steps are the real phone with one check taken out.
 mod common;
 use common::*;
-use nearby::{Checks, Own, PhoneEvent, Real, room_code};
+use nearby::{Checks, Own, PhoneEvent, Real, Tools, room_code};
 use p256::elliptic_curve::sec1::ToEncodedPoint;
 use p256::{ProjectivePoint, Scalar};
 use protocol::{Answer, Five, NearbyMsg, OpenedArrow, Places, SeatState};
@@ -178,4 +178,75 @@ fn a_hidden_arrow_shows_on_its_owners_phone() {
     let l = passed_on::<Real>(|arrows| drop(arrows.remove(1)));
     assert!(l.at.iter().all(|p| p.seats.unwrap()[1] == SeatState::LockedNotOpened));
     assert_eq!((l.at[1].own, l.at[0].own), (Own::NotPassedOn, Own::Fine));
+}
+
+/// Phones 1 to 3 lock at 5 seconds, and get a list where `rest` stands for seats 4 and 5. Gives back whose arrows came out.
+fn five_seconds_in(l: &mut Liar<Real>, rest: [Option<String>; 2]) -> Vec<u8> {
+    l.now = 5_000;
+    (1..=3).for_each(|n| l.lock(n));
+    let mut hashes = only(&l.hashes, &[1, 2, 3]);
+    let [four, five] = rest;
+    (hashes[3], hashes[4]) = (four, five);
+    let signatures: Places = std::array::from_fn(|i| if i < 3 { l.list(i as u8 + 1, &hashes) } else { None });
+    (1..=3).filter(|&n| l.signatures(n, &signatures)).collect()
+}
+/// Found by Stephen on December 27. NOT FIXED YET: this is what today's phone does.
+#[test]
+fn cheat_4_works_today_a_made_up_lock_for_someone_still_drawing() {
+    let mut l = Liar::<Real>::new();
+    let made_up = || Some("a".repeat(64));
+    assert_eq!(five_seconds_in(&mut l, [made_up(), made_up()]), [1, 2, 3], "the list looks full, so nobody waits");
+    assert_eq!(l.at[0].seats.unwrap()[3], SeatState::LockedNotOpened, "phone 1 says seat 4 locked, and it did not");
+    l.lock(4);
+    assert!(l.at[3].locked, "seat 4 was still drawing");
+}
+/// A cousin of cheat 4, NOT FIXED YET. Nothing is made up: seats 4 and 5 really locked, but on other words under the same round name.
+/// So a list that only carries the signed `commit` messages does not stop it. The signature has to cover the whole round.
+#[test]
+fn cheat_4_cousin_works_today_a_real_lock_on_other_words() {
+    let mut l = Liar::<Real>::shown(|n| {
+        let mut r = round("round-1");
+        if n > 3 {
+            r.wording = "Other words.".into();
+        }
+        r
+    });
+    let real = [4, 5].map(|n| {
+        l.lock(n);
+        let line: serde_json::Value = serde_json::from_str(&l.at[usize::from(n) - 1].send[0]).unwrap();
+        let signature = nearby::from_base64url(line["signature"].as_str().unwrap()).unwrap().try_into().unwrap();
+        let bytes = protocol::message_bytes(ROOM, &n.to_string(), line["msg"].as_str().unwrap());
+        assert!(Device::new(100).verify(&Device::new(n.into()).raw(), &bytes, &signature), "the lock is truly signed by its seat");
+        l.hashes[usize::from(n) - 1].clone()
+    });
+    assert_eq!(five_seconds_in(&mut l, real), [1, 2, 3]);
+    // Now seat 4 gets the words the others answered, and has not answered them yet.
+    let mut next = round("round-2");
+    next.wording = l.round.wording.clone();
+    l.tell(4, NearbyMsg::Round { round: next });
+    l.act(4, PhoneEvent::Lock { draft: draft(4), secret: secret(4) });
+    assert!(l.at[3].locked);
+}
+
+/// We cannot stop this one. After 30 seconds the round closes, and only the coach's device can tell seat 4 so.
+#[test]
+fn an_answer_after_a_hidden_close_counts_for_nobody() {
+    let mut l = Liar::<Real>::new();
+    l.now = nearby::WAIT_MS;
+    (1..=3).for_each(|n| l.lock(n));
+    let closed = l.hashes.clone();
+    let signatures: Places = std::array::from_fn(|i| if i < 3 { l.list(i as u8 + 1, &closed) } else { None });
+    assert!((1..=3).all(|n| l.signatures(n, &signatures)));
+    l.lock(4);
+    let with_four = l.hashes.clone();
+    assert!((1..=3).all(|n| l.list(n, &with_four).is_none()), "the others signed already");
+    assert_eq!(l.at[0].seats.unwrap()[3], SeatState::NoAnswer);
+    let alone: Places = [None, None, None, l.list(4, &with_four), None];
+    assert!(!l.signatures(4, &alone) && l.at[3].missing.as_ref().is_some_and(|m| m.len() == 4), "seat 4 is told who is missing");
+}
+/// We cannot stop this one either. Nothing signed says when an arrow came.
+#[test]
+fn the_coachs_device_can_call_an_arrow_late() {
+    let l = passed_on::<Real>(|arrows| arrows[1].late = true);
+    assert_eq!(l.at[0].seats.unwrap()[1], SeatState::OpenedLate);
 }

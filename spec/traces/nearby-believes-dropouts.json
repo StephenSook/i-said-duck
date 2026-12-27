@@ -5,15 +5,24 @@
  "breaks": "NoOpenBeforeSignedList",
  "steps": [
   {
+   "step": "Wait",
+   "seat": 0,
+   "list": 0,
+   "full": false,
+   "right": []
+  },
+  {
    "step": "Lock",
    "seat": 1,
    "list": 0,
+   "full": false,
    "right": []
   },
   {
    "step": "MakeList",
    "seat": 0,
    "list": 1,
+   "full": false,
    "right": [
     1
    ]
@@ -22,12 +31,14 @@
    "step": "Sign",
    "seat": 1,
    "list": 1,
+   "full": false,
    "right": []
   },
   {
    "step": "Open",
    "seat": 1,
    "list": 1,
+   "full": false,
    "right": []
   }
  ]

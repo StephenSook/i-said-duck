@@ -37,6 +37,7 @@ fn play<C: Checks>(name: &str, fake: Option<u8>) -> Vec<&'static str> {
     let mut l = Liar::<C>::new();
     let mut lists: Vec<Places> = vec![];
     let mut signed: Vec<Places> = vec![];
+    let mut still_drawing = false;
     let mut opened: Vec<(u8, usize, bool)> = vec![]; // seat, list, tapped
     for s in steps {
         let (n, list) = (number(s, "seat"), usize::from(number(s, "list")).wrapping_sub(1));
@@ -46,7 +47,9 @@ fn play<C: Checks>(name: &str, fake: Option<u8>) -> Vec<&'static str> {
                 let right: Vec<u8> = s["right"].as_array().unwrap().iter().map(|n| n.as_u64().unwrap() as u8).collect();
                 let mut hashes = only(&l.hashes, &right);
                 // A place that is not right is empty or made up. One made-up place, at a seat that never signs this list, tells the two lists apart.
-                if list == 1 {
+                if s["full"] == true {
+                    hashes.iter_mut().for_each(|h| _ = h.get_or_insert(if list == 0 { "e" } else { "f" }.repeat(64)));
+                } else if list == 1 {
                     let at = (1..=5).find(|n| !right.contains(n) && !signs(2).contains(n)).unwrap();
                     hashes[usize::from(at) - 1] = Some("f".repeat(64));
                 }
@@ -54,8 +57,8 @@ fn play<C: Checks>(name: &str, fake: Option<u8>) -> Vec<&'static str> {
                 lists.push(hashes);
                 signed.push(Default::default());
             }
+            "Wait" => l.now = WAIT_MS,
             "Sign" => {
-                l.now = WAIT_MS;
                 let hashes = lists[list].clone();
                 let signature = if fake == Some(n) { Some(sign_list(&Device::new(n.into()), &l.key, &l.keys, &l.round, &hashes)) } else { l.list(n, &hashes) };
                 signed[list][usize::from(n) - 1] = signature;
@@ -72,6 +75,7 @@ fn play<C: Checks>(name: &str, fake: Option<u8>) -> Vec<&'static str> {
                     out = has_arrow(&l.act(n, PhoneEvent::OpenAnyway).send);
                 }
                 if out {
+                    still_drawing |= l.now < WAIT_MS && (1..=5).any(|n| fake != Some(n) && !l.at[usize::from(n) - 1].locked);
                     opened.push((n, list, step == "Tap"));
                 }
             }
@@ -96,6 +100,9 @@ fn play<C: Checks>(name: &str, fake: Option<u8>) -> Vec<&'static str> {
     if lists_of(true) > 1 && lists_of(false) <= 1 {
         broken.push("SameListEvenAfterTaps");
     }
+    if still_drawing {
+        broken.push("NobodyStillDrawing");
+    }
     if !opened.is_empty() && broken.is_empty() {
         assert!(opened.len() < steps.iter().filter(|s| s["step"] == "Open").count(), "every arrow came out, and no rule broke");
     }
@@ -105,7 +112,8 @@ fn play<C: Checks>(name: &str, fake: Option<u8>) -> Vec<&'static str> {
 
 #[test]
 fn an_arrow_before_the_signed_list() {
-    assert_eq!(play::<OpensUnsigned>("nearby-opens-unsigned", None), ["NoOpenBeforeSignedList"]);
+    // The checker stops at the first rule. This one breaks the third too, because the others are still drawing.
+    assert_eq!(play::<OpensUnsigned>("nearby-opens-unsigned", None), ["NoOpenBeforeSignedList", "NobodyStillDrawing"]);
     assert_eq!(play::<Real>("nearby-opens-unsigned", None), [""; 0]);
 }
 #[test]
@@ -117,6 +125,11 @@ fn a_phone_that_signs_two_lists() {
 fn a_phone_that_believes_the_coach_about_dropouts() {
     assert_eq!(play::<BelievesDropouts>("nearby-believes-dropouts", None), ["NoOpenBeforeSignedList"]);
     assert_eq!(play::<Real>("nearby-believes-dropouts", None), [""; 0]);
+}
+/// NOT FIXED YET: the real phone still has this fault.
+#[test]
+fn a_made_up_lock_works_on_todays_phone() {
+    assert_eq!(play::<Real>("nearby-made-up-locks", None), ["NobodyStillDrawing"]);
 }
 #[test]
 fn the_cheats_we_cannot_stop_still_work() {

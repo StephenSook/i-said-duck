@@ -12,7 +12,7 @@ const TOOL = {
   sha256: '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88',
 }
 const SAFE = ['NoEarlyLeak', 'AnswerKeepsItsWording', 'OneAnswerPerSeat', 'NeverStuck']
-const SAFE_NEARBY = ['NoOpenBeforeSignedList', 'OneListForEveryone']
+const SAFE_NEARBY = ['NoOpenBeforeSignedList', 'OneListForEveryone', 'NobodyStillDrawing']
 /** `nearby` is set for Nearby.tla: which seats are fake, and the rules to check. */
 type Job = { name: string; bug: string; seats: 'Five' | 'Three'; live: boolean; finds: string | null; save?: boolean; nearby?: { fakes: 'Nobody' | 'One'; rules: string[] } }
 const JOBS: Job[] = [
@@ -28,6 +28,8 @@ const JOBS: Job[] = [
   nearby('nearby-signs-two', 'signs-two', 'OneListForEveryone'),
   // The first version of the plan: a phone opened when the coach's device said the others had dropped.
   nearby('nearby-believes-dropouts', 'believes-dropouts', 'NoOpenBeforeSignedList'),
+  // What the phone does today. Stephen found it on December 27, and the fix is not agreed yet.
+  nearby('nearby-made-up-locks', 'made-up-locks', 'NobodyStillDrawing'),
   // Not faults. These are the cheats the plan says we cannot stop, and the checker must find them too.
   nearby('nearby-cannot-stop-fake-phone', 'none', 'OneListForEveryone', 'One'),
   nearby('nearby-cannot-stop-taps', 'none', 'SameListEvenAfterTaps', 'Nobody', ['SameListEvenAfterTaps']),
@@ -60,7 +62,7 @@ function events(log: string, nearby: boolean) {
   return [...log.matchAll(/\/\\ last = \[([^\]]*)\]/g)].map((m) => {
     const field = (name: string) => m[1]!.match(new RegExp(`${name} \\|-> "?(\\w+)"?`))?.[1] ?? ''
     const seat = Number(field('seat').replace('s', ''))
-    if (nearby) return { step: field('step'), seat, list: Number(field('list')), right: [...(m[1]!.match(/right \|-> \{([^}]*)\}/)?.[1] ?? '').matchAll(/\d/g)].map(Number) }
+    if (nearby) return { step: field('step'), seat, list: Number(field('list')), full: field('full') === 'TRUE', right: [...(m[1]!.match(/right \|-> \{([^}]*)\}/)?.[1] ?? '').matchAll(/\d/g)].map(Number) }
     return { step: field('step'), seat, try: Number(field('try')), drawnFor: Number(field('drawnFor')) }
   }).filter((e) => e.step !== 'Start')
 }
