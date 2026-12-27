@@ -153,7 +153,6 @@
 }
 .hb-column { display: none; }
 @container (width < 60rem) {
-  .hb-table:not(.hb-two) thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .hb-table:not(.hb-two) tr { display: block; padding-block: 8px; }
   .hb-table:not(.hb-two) td { display: grid; grid-template-columns: minmax(5rem, 36%) 1fr; gap: 8px; padding-block: 4px; }
   .hb-column { display: block; font-weight: 900; }

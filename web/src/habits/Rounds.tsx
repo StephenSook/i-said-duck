@@ -71,7 +71,7 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
     <div className="hb-table" role="region" aria-label="Every round as a table" tabIndex={0}>
       <table>
         <caption><span>One row for each round. {(['early', 'later'] as Part[]).filter((p) => boxes.some((b) => b.part === p)).map((p) => `${p === 'early' ? 'First' : 'Later'} matches: ${count(boxes.filter((b) => b.part === p))}.`).join(' ')}</span></caption>
-        <thead><tr>{columns.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <thead className="sr-only @min-[60rem]:not-sr-only"><tr>{columns.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {boxes.map((b, i) => (
             <tr key={i} data-part={b.part}>
