@@ -56,11 +56,12 @@ struct Start: View {
         VStack(alignment: .leading, spacing: 12) {
             if editing {
                 SentenceField(name: "Your sentence", text: $sentence)
+                GoalChoices(goals: $goals, sentence: sentence)
             } else {
                 Text("The coach says: \"\(sentence)\"").font(.quote)
                 Button("Use my words") { editing = true }.buttonStyle(.quiet).foregroundStyle(Look.deepSky)
+                if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
             }
-            GoalChoices(goals: $goals, sentence: sentence)
         }
     }
 }

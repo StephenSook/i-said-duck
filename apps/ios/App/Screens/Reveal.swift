@@ -22,6 +22,7 @@ struct Reveal: View {
             } right: {
                 VStack(alignment: .leading, spacing: 8) {
                     if now.missing.isEmpty { Tag(TableWords.all) }
+                    if now.result == .uncertain { Text(TableWords.unsure).font(.strong) }
                     Text(now.goalLine).font(.quote)
                     ArrowTable(shown: now)
                 }

@@ -29,7 +29,7 @@ public enum TableWords {
         let said = table.covered > table.start
             ? "The spot stays open for \(seconds(table.covered - table.start)) after entry at \(start)."
             : "The spot is covered at entry (\(start))."
-        return table.sure ? said : "\(unsure) \(said)"
+        return table.result != .uncertain ? said : "\(unsure) \(said)"
     }
 
     /// What the ring looks like, in words.

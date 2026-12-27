@@ -203,7 +203,7 @@ struct Draw: View {
 }
 
 /// A name and a list that opens from the whole field.
-private struct Choice<List: View>: View {
+struct Choice<List: View>: View {
     let name: String
     let value: String
     @ViewBuilder let list: List

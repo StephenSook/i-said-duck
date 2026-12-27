@@ -30,7 +30,7 @@ public struct Room: Sendable {
         public let next: Seat?
     }
 
-    private enum Phase { case writing, drawing, revealed, finished(LastLine) }
+    private enum Phase { case writing, drawing, revealed, finished(Card) }
 
     private let content: Content
     private var phase = Phase.writing
@@ -66,7 +66,7 @@ public struct Room: Sendable {
         case .writing: .writing(Writing(scene: record.scene, notes: round.notes, goals: goals, before: baseline))
         case .drawing: .drawing(Drawing(round: round, locked: answers.map(\.seat), next: Seat.allCases.first { seat in !answers.contains { $0.seat == seat } }))
         case .revealed: .revealed(now: shown[shown.count - 1], before: shown.dropLast().last { $0.kind != .sameWords })
-        case .finished(let line): .finished(Card(line: line, habit: habit))
+        case .finished(let card): .finished(card)
         }
     }
 
@@ -122,14 +122,15 @@ public struct Room: Sendable {
             throw Refusal(field: "phase", why: "Reveal this round first.", fix: "Then write the last line.")
         }
         var line = line
-        if last.met {
-            line.leftOpen = false
-        } else if !line.leftOpen {
-            let fix = canChangeWords ? #"Change the words, or tick "leave this open on purpose"."# : Sentences.leaveOpen
-            throw Refusal(field: "leftOpen", why: "This plan does not match an answer you marked.", fix: fix)
+        if last.result == .met { line.leftOpen = false }
+        if !line.leftOpen && last.result == .missed {
+            throw Refusal(field: "leftOpen", why: "This plan does not match an answer you marked.", fix: #"Change the words, or tick "leave this open on purpose"."#)
+        }
+        if !line.leftOpen && line.assignedSeat == nil {
+            throw Refusal(field: "who", why: "One person needs the job.", fix: "Choose one seat.")
         }
         guard line.isComplete else { throw Refusal(field: "who", why: "The line needs who, with what, when, and when to skip it.", fix: "Fill in all four.") }
-        phase = .finished(line)
+        phase = .finished(Card(line: line, habit: habit, result: last.result))
     }
 
     private var isRevealed: Bool {
@@ -169,6 +170,8 @@ public struct Round: Hashable, Sendable {
     public let wording: String
 }
 
+public enum GoalResult: Sendable { case uncertain, met, missed }
+
 /// A round after the reveal.
 public struct Shown: Sendable, Identifiable {
     public enum Kind: String, Sendable { case first = "First words", newWords = "New words", sameWords = "Same words again" }
@@ -189,7 +192,8 @@ public struct Shown: Sendable, Identifiable {
     public let answers: [Answer]
     public let goals: [Goal]
     let reading: SpotReading
-    public var met: Bool { reading.goalsMet.contains(true) }
+    public let result: GoalResult
+    public let suggestedLine: LastLine
     public let arrows: [Arrow]
     public var id: String { round.id }
     public var missing: [Seat] { Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } } }
@@ -199,7 +203,13 @@ public struct Shown: Sendable, Identifiable {
         self.kind = kind
         self.answers = answers
         self.goals = goals
-        reading = SpotReading(record: content.record(round.scene.id), constants: content.constants, answers: answers, goals: goals)
+        let record = content.record(round.scene.id)
+        let reading = SpotReading(record: record, constants: content.constants, answers: answers, goals: goals)
+        self.reading = reading
+        result = reading.result(record: record, constants: content.constants, answers: answers, goals: goals)
+        let owners = reading.owners
+        let who = result == .uncertain ? "" : "Seat \(owners.count == 1 ? owners[0].rawValue : 2)"
+        suggestedLine = LastLine(who: who, withWhat: "a drone", when: "before anyone goes in", skipIf: "you see it is not there")
         arrows = answers.map { answer in
             let draft = answer.draft
             let end = draft.path[draft.path.count - 1]
@@ -224,7 +234,12 @@ public struct LastLine: Hashable, Sendable {
         self.who = who; self.withWhat = withWhat; self.when = when; self.skipIf = skipIf; self.leftOpen = leftOpen
     }
 
-    var isComplete: Bool { leftOpen || ![who, withWhat, when, skipIf].contains { words($0).isEmpty } }
+    public var assignedSeat: Seat? {
+        let label = who.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return leftOpen ? nil : Seat.allCases.first { label == "seat \($0.rawValue)" }
+    }
+
+    var isComplete: Bool { leftOpen || ![withWhat, when, skipIf].contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
 
     public var text: String {
         leftOpen ? "Still open: nobody has this job." : "\(who) checks it with \(withWhat), \(when). Skip it if \(skipIf)."
@@ -234,4 +249,5 @@ public struct LastLine: Hashable, Sendable {
 public struct Card: Sendable {
     public let line: LastLine
     public let habit: Habit
+    public let result: GoalResult
 }

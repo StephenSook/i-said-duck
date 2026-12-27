@@ -116,7 +116,7 @@ private func point(_ xy: [Double]) -> Point { Point(x: xy[0], y: xy[1]) }
         let table = TableModel(content: content, shown: now)
         #expect(table.ribbon(of: a.seat)?.clears == a.cleared)
         #expect(now.reading.goalsMet == a.goalsMet)
-        #expect(now.met == a.goalsMet.contains(true))
+        #expect(now.result == (a.goalsMet.contains(true) ? .met : .missed))
         #expect(table.covered == record.entryAt)
     }
 
@@ -217,7 +217,7 @@ private func point(_ xy: [Double]) -> Point { Point(x: xy[0], y: xy[1]) }
             guard case .revealed(let now, _) = room.view else { Issue.record("Lost the reveal"); continue }
             #expect(now.id == last)
             do { try room.finish(LastLine()); Issue.record("Expected the open choice") }
-            catch { #expect(error.fix == Sentences.leaveOpen) }
+            catch { try checkWords(error) }
             try room.finish(LastLine(leftOpen: cases.finish.allowOpen))
         }
     }
@@ -235,8 +235,8 @@ private func point(_ xy: [Double]) -> Point { Point(x: xy[0], y: xy[1]) }
             try room.send(Sentences.first, goals: goals)
             let now = try reveal(&room, .staying(at: page.scene.start(of: seat)), seat)
             #expect(now.goals == goals)
-            #expect(now.met == (goals != [.oneClears]))
-            #expect(now.goalLine == (now.met ? Sentences.matches : Sentences.leftOpen))
+            #expect(now.result == (goals == [.oneClears] ? .missed : .met))
+            #expect(now.goalLine.hasSuffix(now.result == .met ? Sentences.matches : Sentences.leftOpen))
             try room.next()
             last = goals
         }

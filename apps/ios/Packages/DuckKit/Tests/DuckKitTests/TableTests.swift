@@ -93,7 +93,7 @@ import Testing
         for (i, record) in content.scenes.enumerated() {
             let table = try practice(record)
             #expect(abs(table.covered - table.start - open[i]) < 1e-9)
-            #expect(table.sure == sure[i], "\(record.scene.id)")
+            #expect((table.result != .uncertain) == sure[i], "\(record.scene.id)")
             #expect(table.status(at: 0) == .before)
             #expect(table.status(at: table.start) == .open)
             #expect(table.status(at: table.covered) == (open[i] == 10 ? .after : .covered))

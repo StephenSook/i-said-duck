@@ -69,8 +69,7 @@ public struct TableModel: Sendable {
     public let limit: Double
     /// The top of the table.
     public let end: Double
-    /// False when it is too close to call.
-    public let sure: Bool
+    public let result: GoalResult
     public let ribbons: [Ribbon]
 
     public init(content: Content, shown: Shown) {
@@ -82,7 +81,7 @@ public struct TableModel: Sendable {
         let end = shown.arrows.reduce(limit) { max($0, $1.thereAt) }
         self.end = end
         covered = shown.reading.covered
-        sure = shown.reading.isSure(record: record, constants: content.constants, answers: shown.answers, goals: shown.goals)
+        result = shown.result
         ribbons = zip(shown.arrows, shown.reading.visits).map {
             Ribbon($0, visit: $1, speed: content.constants.runSpeed, tableEnd: end)
         }

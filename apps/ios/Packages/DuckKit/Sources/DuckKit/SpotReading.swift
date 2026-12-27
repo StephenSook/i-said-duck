@@ -21,12 +21,16 @@ struct SpotReading: Sendable {
     }
 
     let visits: [Visit]
+    let owners: [Seat]
     let covered: Double
     let goalsMet: [Bool]
 
     init(record: SceneRecord, constants: Constants, answers: [Answer], goals: [Goal], grow: Double = 0) {
         let visits = answers.map { Visit($0.draft, record: record, constants: constants, grow: grow) }
         self.visits = visits
+        owners = zip(answers, visits).compactMap { answer, visit in
+            (visit.arrival ?? .infinity) <= record.entryAt + 1e-9 ? answer.seat : nil
+        }
         let clears = visits.count(where: \.clears)
         let answered = answers.contains { $0.draft.hold || $0.draft.path.metres >= constants.minimumWalk }
         let unspent = answered && !visits.contains(where: \.reaches)
@@ -48,15 +52,12 @@ struct SpotReading: Sendable {
         covered = cover
     }
 
-    func isSure(record: SceneRecord, constants: Constants, answers: [Answer], goals: [Goal]) -> Bool {
+    func result(record: SceneRecord, constants: Constants, answers: [Answer], goals: [Goal]) -> GoalResult {
         let deadline = record.entryAt + 1e-9
-        func owners(_ reading: SpotReading) -> Int {
-            min(2, reading.visits.count { ($0.arrival ?? .infinity) <= deadline })
-        }
-        let plain = owners(self)
+        let plain = min(2, owners.count)
         for grow in [constants.spotSlack, -constants.spotSlack] {
             let other = SpotReading(record: record, constants: constants, answers: answers, goals: goals, grow: grow)
-            if owners(other) != plain || other.goalsMet != goalsMet { return false }
+            if min(2, other.owners.count) != plain || other.goalsMet != goalsMet { return .uncertain }
         }
         var random = Shake(seed: constants.seed)
         let changed = (0..<constants.shakes).count { _ in
@@ -66,7 +67,8 @@ struct SpotReading: Sendable {
             }
             return min(2, count) != plain
         }
-        return Double(changed) / Double(constants.shakes) <= constants.unsureAbove
+        if Double(changed) / Double(constants.shakes) > constants.unsureAbove { return .uncertain }
+        return goalsMet.contains(true) ? .met : .missed
     }
 }
 
