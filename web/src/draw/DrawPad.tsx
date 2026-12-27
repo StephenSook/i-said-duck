@@ -14,6 +14,9 @@ import { ghostEnd } from './ghost.ts'
 import { useHints } from './hints.ts'
 
 const MIN_STEP = 0.6
+/** How close to the dot a finger must start to draw, in screen pixels. Both phone apps use the same. */
+const REACH = 56
+const BEHIND = 'That is behind a wall. Drag from your dot and go around it.'
 const MOST_POINTS = constants.maxPoints
 
 /** What is on the pad. Kept in this tab as it changes, so a locked phone or a reload loses nothing. */
@@ -66,18 +69,38 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     const box = svg.current!.getBoundingClientRect()
     return { x: ((e.clientX - box.left) / box.width) * world.size.w, y: ((e.clientY - box.top) / box.height) * world.size.h }
   }
+  const near = (x: number, y: number) => {
+    const box = svg.current!.getBoundingClientRect()
+    return Math.hypot(x - box.left - (start.x / world.size.w) * box.width, y - box.top - (start.y / world.size.h) * box.height) <= REACH
+  }
+  // A finger draws only when it starts near the dot. Anywhere else it scrolls the page, so a swipe never changes an arrow. A tap still walks there.
+  const tap = useRef<{ id: number; x: number; y: number } | null>(null)
+  const isNear = useRef(near)
+  isNear.current = near
+  useEffect(() => {
+    const map = svg.current!
+    const hold = (e: TouchEvent) => { const t = e.touches[0]!; if (e.touches.length === 1 && isNear.current(t.clientX, t.clientY)) e.preventDefault() }
+    map.addEventListener('touchstart', hold, { passive: false })
+    return () => map.removeEventListener('touchstart', hold)
+  }, [])
   const down = (e: PointerEvent<SVGSVGElement>) => {
     if (drawing.current !== null || !e.isPrimary || busy) return
+    if (e.pointerType === 'touch' && !near(e.clientX, e.clientY)) {
+      tap.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
+      return
+    }
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
     drawing.current = e.pointerId
     began.current = e.timeStamp
-    // A tap away from the dot draws a straight walk there, so tapping works as well as dragging.
-    const p = place(e)
+    begin(place(e))
+  }
+  /** A tap away from the dot draws a straight walk there, so tapping works as well as dragging. */
+  const begin = (p: Point) => {
     const straight = Math.hypot(p.x - start.x, p.y - start.y) > 4
     const wall = straight && hitsWall(start, p, world.walls)
     change({ hold: false, place: '', strokes: straight && !wall ? [0, 0] : [0], path: straight && !wall ? [start, p] : [start], level: me.level })
-    if (wall) setHint('That is behind a wall. Drag from your dot and go around it.')
+    if (wall) setHint(BEHIND)
   }
   const move = (e: PointerEvent<SVGSVGElement>) => {
     if (drawing.current !== e.pointerId) return
@@ -90,6 +113,16 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     })
   }
   const up = (e: PointerEvent) => {
+    const from = tap.current
+    if (from?.id === e.pointerId) {
+      tap.current = null
+      if (busy || e.type !== 'pointerup' || Math.hypot(e.clientX - from.x, e.clientY - from.y) >= 10) return
+      const p = place(e)
+      if (hitsWall(start, p, world.walls)) return setHint(BEHIND) // an arrow that is already there stays
+      begin(p)
+      did('drag')
+      return
+    }
     if (drawing.current !== e.pointerId) return
     drawing.current = null
     if (path.length > 1) did('drag')
@@ -102,7 +135,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const ready = hold || path.length > 1
   const ghost = step === 'drag' && !ready ? ghostEnd(start, round.notes.spot, world, round.scene.players) : null
   const levels = [...new Set(world.places.map((p) => p.level))].sort((a, b) => a - b)
-  const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || (step === 'drag' && !ready ? 'Drag where you go.' : step === 'when' && !hold ? 'Set when you leave.' : '')
+  const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || (step === 'drag' && !ready ? 'Drag from your dot.' : step === 'when' && !hold ? 'Set when you leave.' : '')
 
   return (
     <div className="pad-box"><div className={children ? 'drawpad-wide' : 'grid gap-4'}>

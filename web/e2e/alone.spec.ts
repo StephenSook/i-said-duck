@@ -218,7 +218,7 @@ test('double presses all the way through never do a step twice', async ({ page }
 
 test('the first visit shows each hint until it is done, once, and keeps nothing else', async ({ page }) => {
   await begin(page)
-  await expect(page.getByText('Drag where you go.')).toBeVisible()
+  await expect(page.getByText('Drag from your dot.')).toBeVisible()
   await expect(page.locator('.ghost')).toHaveCount(1)
   await draw(page, 5, 2)
   await expect(page.locator('.ghost')).toHaveCount(0)
