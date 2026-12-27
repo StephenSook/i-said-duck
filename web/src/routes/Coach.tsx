@@ -52,7 +52,7 @@ export function Coach() {
           <p className="m-0">{lost ? 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
         </div>
-      ) : view && ticket ? <CoachScreen view={view} send={link.send} fault={link.fault} busy={link.waiting} slot={ticket.roomId} ticket={ticket} onNew={fresh} />
+      ) : view && ticket ? <CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting} slot={ticket.roomId} ticket={ticket} onNew={fresh} />
         : <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>}
     </Shell>
   )

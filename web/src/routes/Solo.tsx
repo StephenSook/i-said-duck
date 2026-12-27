@@ -75,7 +75,7 @@ export function Solo() {
         {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. If this page closes, your arrows are gone.</p>}
         {me ? (
           <div className="card">
-            <DrawPad key={`${roundId}-${seat}`} slot={`duck-draft-alone-${roundId}-${seat}`} world={madeUp.world} round={me.round} seat={seat!} places={madeUp.places[me.round.scene.id]!.toSorted((a, b) => a.name.localeCompare(b.name))}
+            <DrawPad key={`${roundId}-${seat}`} slot={`duck-draft-alone-${me.round.sealHash}-${seat}`} world={madeUp.world} round={me.round} seat={seat!} places={madeUp.places[me.round.scene.id]!.toSorted((a, b) => a.name.localeCompare(b.name))}
               roundEndsAt={roundEnd(me.round.scene)} abilities={ABILITIES} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
               <h1 className="title title-md">Seat {seat} of 5</h1>
               <Seats locked={room.now.answers.map((a) => a.seat)} you={seat} />

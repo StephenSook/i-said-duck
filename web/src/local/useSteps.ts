@@ -10,7 +10,7 @@ import type { Room } from './room.ts'
 export type Side = '' | 'compare' | 'last'
 export type Step = { room: Room; side: Side }
 export type StepLink = { round: string; words: string; step: string }
-const MOST = 12
+const MOST = 30
 const slot = (id: string) => `duck-step-${id}`
 
 export function stepName({ room, side }: Step): string {
@@ -53,13 +53,16 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
   const go = useCallback((next: Step, how: 'push' | 'replace' = 'push') => {
     const name = crypto.randomUUID()
     steps.current.set(name, next)
-    const list = [...(kept<string[]>('duck-steps') ?? []), name]
+    // The step this one replaces has left the history, so it must not push out one that Back can still reach.
+    const gone = how === 'replace' ? id : undefined
+    if (gone) keep(slot(gone), null)
+    const list = [...(kept<string[]>('duck-steps') ?? []).filter((s) => s !== gone), name]
     for (const old of list.slice(0, -MOST)) keep(slot(old), null)
     keep('duck-steps', list.slice(-MOST))
     const saved = keep(slot(name), { room: packRoom(next.room), side: next.side })
     void navigate({ pathname: '/', hash: linkOf(next) }, { state: { step: name }, replace: how === 'replace' })
     return saved
-  }, [navigate])
+  }, [navigate, id])
   // Once its round is open the habit leaves the address, so Back comes to this same page and not to a fresh one.
   useEffect(() => { if (habitId !== null && !link) go(step, 'replace') }, [habitId, link, go, step])
   return { step, link, go }
