@@ -2,7 +2,7 @@
 import entryUrl from '../source/season-start.tsx?worker&url'
 import { world } from '../ground.ts'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { useLocation, useNavigationType } from 'react-router'
+import { Link, useLocation, useNavigationType } from 'react-router'
 import { introduce } from './focus.ts'
 import { Bar } from './Bar.tsx'
 import { usePaused } from './loops.ts'
@@ -37,6 +37,7 @@ export function Shell({ context, tone, title, bare = false, loops = false, class
       </div>
       <footer className="foot" data-source-entry={entryUrl}>
         {above}
+        <Link className="inline-flex min-h-12 items-center underline print:hidden" to="/privacy">Privacy</Link>
         <p>{world.madeUp ? 'This copy runs on a made-up map with made-up teams. No real match is shown.' : 'Match data: GRID'}</p>
         <p>I Said Duck isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
       </footer>

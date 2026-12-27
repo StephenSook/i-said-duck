@@ -56,6 +56,7 @@ export function How() {
             <>This page was built from <a className="underline" href={`https://github.com/StephenSook/i-said-duck/commit/${__BUILD_ID__}`}>{__BUILD_ID__}</a></>
           )}
         </p>
+        <Link className="inline-flex min-h-12 items-center underline" to="/privacy">Privacy</Link>
       </div>
     </Shell>
   )

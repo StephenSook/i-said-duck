@@ -29,6 +29,7 @@
     "words": "tsx scripts/check_words.ts",
     "check": "pnpm run --aggregate-output \"/^check:(?!test$)/\" && pnpm check:test",
     "art": "python3 -B tools/art/print.py && tsx scripts/scenes.ts",
+    "share:picture": "node --experimental-strip-types scripts/share_picture.ts",
     "check:art": "python3 -B tools/art/print.py --check",
     "check:types": "pnpm typecheck",
     "check:lint": "pnpm lint",
