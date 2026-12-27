@@ -17,3 +17,5 @@ Not tested: a real phone, a screen reader, and any browser other than Chromium.
 A person changed or refused: nothing yet. The task said the drawing style was approved before it started. No person has reviewed these pages.
 
 Commits: 1d5c3cf, 2f98e17, 09915ca, 1068cfe
+
+After the first push the robot failed on GitHub. It pressed a link in the phone menu while the menu was still swinging shut. The same three presses failed 8 of 8 times here, and 8 of 8 on main too, so the drawings did not cause it. The robot now waits until nothing moves. The same three presses then passed 8 of 8 times.
