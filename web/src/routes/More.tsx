@@ -14,26 +14,38 @@ const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: str
   { seat: 4, doing: 'waits', ground: 'bg-sun', ask: 'What we do not claim', say: 'Arrows show what a player would do, not what a player understood. We test the words, not the movement. Nobody has answered these rounds yet except you.' },
 ]
 
+declare const __MARKED_READER_RESULT__: string
+declare const __PEEK_SCREEN_RESULT__: string
+
+const RESULTS: Partial<Record<Seat, { text: string; command: string }>> = {
+  1: { text: __MARKED_READER_RESULT__, command: 'pnpm -s reader:count' },
+  5: { text: __PEEK_SCREEN_RESULT__, command: 'pnpm -s peek:count' },
+  3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm habits:count' },
+}
+
 export function How() {
   return (
     <Shell tone="paper" title="How it works" loops>
       <Title lines={['How it works']} size="xl" />
       <div className="how">
-        {ANSWERS.map(({ seat, doing, ground, ask, say }) => (
-          <section key={ask}>
-            <div className={`how-art ${ground}`} aria-hidden="true"><Standing seat={seat} doing={doing} /></div>
-            <div>
-              <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{ask}</h2>
-              <p className="m-0">{say}</p>
-              {seat === 3 && (
-                <div className="mt-2">
-                  <p className="m-0 font-bold">{__MADE_UP_HABIT_RESULT__}</p>
-                  <p className="note"><code>pnpm habits:count</code></p>
-                </div>
-              )}
-            </div>
-          </section>
-        ))}
+        {ANSWERS.map(({ seat, doing, ground, ask, say }) => {
+          const result = RESULTS[seat]
+          return (
+            <section key={ask}>
+              <div className={`how-art ${ground}`} aria-hidden="true"><Standing seat={seat} doing={doing} /></div>
+              <div>
+                <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{ask}</h2>
+                <p className="m-0">{say}</p>
+                {result && (
+                  <div className="mt-2">
+                    <p className="m-0 font-bold">{result.text}</p>
+                    <p className="note"><code>{result.command}</code></p>
+                  </div>
+                )}
+              </div>
+            </section>
+          )
+        })}
       </div>
     </Shell>
   )

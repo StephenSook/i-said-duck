@@ -3,6 +3,7 @@
 import type { Answer, Seat } from '@duck/contracts'
 import { expect, test, type Page } from '@playwright/test'
 import { draw, lock, openTabs, press, sayIt, sayWhy, type Tabs } from './help.ts'
+import { peekScreens } from './peek-screens.ts'
 import { leaks } from './peek.ts'
 
 type Heard = { messages: string[]; pages: string[] }
@@ -70,13 +71,13 @@ test('before the reveal no other tab ever holds an arrow, the goals, a later cou
   }
 
   const first = await drawRound()
-  for (const [i, page] of players.entries()) {
-    const seat = (i + 1) as Seat
-    expect(await peek(seat, page, first), `seat ${seat}`).toEqual([])
+  for (const seat of peekScreens) {
+    const page = seat === 'screen' ? big : players[seat - 1]!
+    expect(await peek(seat, page, first), `screen ${seat}`).toEqual([])
+    if (seat === 'screen') continue
     // The search does work: each player's own arrow is there to be found.
     expect(await peek('screen', page, first.filter((a) => a.seat === seat)), `seat ${seat}, own arrow`).toEqual([`the arrow of seat ${seat}`])
   }
-  expect(await peek('screen', big, first), 'big screen').toEqual([])
 
   await press(coach, 'Show all five')
   await expect(big.locator('[data-arrow]')).toHaveCount(5)
