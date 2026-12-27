@@ -12,7 +12,7 @@ import Testing
     let empty = Refusal(why: "There is no path yet.", fix: "Drag from your dot to where you would go.")
     let short = Refusal(why: "That path is too short to read.", fix: "Drag a little further.")
     let loops = Refusal(why: "That path loops too much to read.", fix: "Draw one line to where you would go.")
-    let tooFar = Refusal(why: "Nobody runs that far in this time.", fix: "Leave earlier or go somewhere closer.")
+    let tooFar = Refusal(why: "No recorded player got here this fast.", fix: "Leave earlier or go somewhere closer.")
     let dot = Refusal(why: "The path must start at your dot.", fix: "Drag from your dot.")
     let wall = Refusal(why: "That is behind a wall.", fix: "Drag from your dot and go around it.")
 
@@ -83,7 +83,7 @@ import Testing
 
     @Test func noPathAndATinyPathAreRefused() throws {
         #expect(try told(Draft(path: [])) == empty)
-        #expect(try told(Draft(path: [start])) == empty)
+        #expect(try told(Draft(path: [start])) == short)
         #expect(try told(down(0.9)) == short)
         #expect(try told(down(1)) == nil)
     }
@@ -117,10 +117,10 @@ import Testing
 
     /// The words live in the website's code, not in a shared file. This catches a drift.
     @Test func theWordsAreTheWebsites() throws {
-        let room = try String(contentsOf: repo.appending(path: "web/src/local/room.ts"), encoding: .utf8)
-        for refusal in [empty, short, loops, tooFar, dot] { #expect(room.contains("'\(refusal.why)', '\(refusal.fix)'"), "\(refusal.why)") }
-        let pad = try String(contentsOf: repo.appending(path: "web/src/draw/DrawPad.tsx"), encoding: .utf8)
-        #expect(pad.contains("'\(wall.why) \(wall.fix)'"))
-        #expect(pad.contains("'\(Sentences.tooFar)'"))
+        func page(_ path: String) throws -> String { try String(contentsOf: repo.appending(path: "web/src").appending(path: path), encoding: .utf8) }
+        let faults = try page("draw/faults.ts")
+        for refusal in [empty, short, loops, tooFar] { #expect(faults.contains("['\(refusal.why)', '\(refusal.fix)']"), "\(refusal.why)") }
+        #expect(try page("local/room.ts").contains("'\(dot.why)', '\(dot.fix)'"))
+        #expect(try page("draw/DrawPad.tsx").contains("'\(wall.why) \(wall.fix)'"))
     }
 }

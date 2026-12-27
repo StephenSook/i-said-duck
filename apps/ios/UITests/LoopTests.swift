@@ -77,24 +77,22 @@ import XCTest
 
     private func chooseATimeThatIsTooLate(named name: String) {
         prefix = name
-        let why = app.staticTexts["Nobody runs that far in this time. Leave earlier or go somewhere closer."].firstMatch
+        let why = app.staticTexts["No recorded player got here this fast. Leave earlier or go somewhere closer."].firstMatch
         app.launch()
         app.buttons["Draw what you would do"].tap()
         wait()
         choose("Leave", "After 18 seconds", keep: "the list")
         XCTAssert(why.exists)
-        XCTAssert(app.buttons["Too far to run in time"].exists)
         shoot("no path yet")
 
         choose("Go to", "Long gate")
-        app.buttons["Too far to run in time"].tap()
-        wait()
+        lock()
         shoot("refused")
         XCTAssert(why.exists)
         XCTAssert(app.staticTexts["Seat 1 of 5"].exists)
 
         choose("Leave", "After 15 seconds", keep: "the list with a path")
-        XCTAssert(app.buttons["Too far to run in time"].exists)
+        XCTAssert(why.exists)
         choose("Leave", "After 14 seconds")
         XCTAssertFalse(why.exists)
         lock()
@@ -294,14 +292,10 @@ import XCTest
     private func tap(at p: (Double, Double)) { on(p).tap() }
     private func on(_ p: (Double, Double)) -> XCUICoordinate { map.coordinate(withNormalizedOffset: CGVector(dx: p.0 / 76, dy: p.1 / 52)) }
 
-    private var mainButton: XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label IN %@", ["Lock my arrow", "Too far to run in time"])).firstMatch
-    }
-
     private func choose(_ list: String, _ item: String, keep picture: String? = nil) {
         let button = app.buttons[list].firstMatch
         // The main button stays at the bottom, so a list may be under it.
-        for _ in 0..<8 where button.frame.maxY > min(mainButton.frame.minY, app.frame.height * 0.9) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<8 where button.frame.maxY > min(app.buttons["Lock my arrow"].frame.minY, app.frame.height * 0.9) { app.swipeUp(velocity: .slow) }
         button.tap()
         let row = app.buttons[item].firstMatch
         // With very large text only the rows on the screen exist, so a far one is scrolled to first.
@@ -313,7 +307,7 @@ import XCTest
         XCTAssert(row.exists, "\(item) is not in \(list)")
         if let picture {
             shoot(picture)
-            XCTAssert(app.staticTexts["Too far to run in time"].exists, app.debugDescription)
+            XCTAssert(app.staticTexts["No recorded player got here this fast."].exists, app.debugDescription)
         }
         row.tap()
         wait()

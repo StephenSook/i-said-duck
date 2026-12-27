@@ -20,7 +20,7 @@ struct Draw: View {
     private var path: [Point] { stroke?.path ?? [scene.start(of: seat)] }
     private var opponent: Point { scene.players.first { $0.seat == nil }?.at ?? drawing.round.notes.spot.middle }
     private var tooFar: Bool { game.room.isTooFar(path, leavingAt: Double(leaveAt)) }
-    private var draft: Draft { Draft(path: path, leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) }) }
+    private var draft: Draft { Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) }) }
 
     var body: some View {
         Page(tone: Look.sun) {
@@ -39,7 +39,7 @@ struct Draw: View {
             // With very large text the map is far above the button, so the reason is said beside the button.
             if textSize.isAccessibilitySize, let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
         } footer: {
-            Button(tooFar ? Sentences.tooFar : "Lock my arrow") {
+            Button("Lock my arrow") {
                 game.act { room throws(Refusal) in try room.lock(draft, seat: seat, round: drawing.round.id) }
             }
             .buttonStyle(.main)
@@ -140,7 +140,7 @@ struct Draw: View {
                 let seconds = Array(0...Int(game.room.endsAt))
                 let late = seconds.filter { game.room.isTooFar(path, leavingAt: Double($0)) }
                 ForEach(seconds.dropLast(late.count), id: \.self, content: leaveRow)
-                if !late.isEmpty { Section(Sentences.tooFar) { ForEach(late, id: \.self, content: leaveRow) } }
+                if !late.isEmpty { Section(Refusal.tooFar.why) { ForEach(late, id: \.self, content: leaveRow) } }
             }
             Choice(name: "Ability", value: ability ?? "None") {
                 Picker("Ability", selection: $ability) {

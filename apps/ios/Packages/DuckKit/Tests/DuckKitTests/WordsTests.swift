@@ -65,12 +65,13 @@ import DuckKit
 
     /// The first sentences and the ability names still live in the website's code, not in a shared file. This catches a drift.
     @Test func ourSentencesMatchTheWebsite() throws {
-        let page = try String(contentsOf: repo.appending(path: "web/src/routes/Solo.tsx"), encoding: .utf8)
+        let page = try String(contentsOf: repo.appending(path: "web/src/ui/CoachForms.tsx"), encoding: .utf8)
+        let ground = try String(contentsOf: repo.appending(path: "web/src/ground.ts"), encoding: .utf8)
         #expect(page.contains("'\(Sentences.first)'"))
         for reword in Sentences.rewords {
             #expect(page.contains("say: '\(reword.say)', text: '\(reword.text)'"))
         }
-        #expect(page.contains("ABILITIES = [\(Sentences.abilities.map { "'\($0)'" }.joined(separator: ", "))]"))
+        #expect(ground.contains("ABILITIES = [\(Sentences.abilities.map { "'\($0)'" }.joined(separator: ", "))]"))
     }
 
     /// The repo's own word check does not read Swift, so this one does.
