@@ -148,7 +148,8 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
   .start-in[data-edit="false"] .fault { order: 5; }
   .start-in[data-edit="false"] .main-button { order: 6; }
 }
-@media (max-width: 1023px) and (max-height: 780px) { .start-in[data-edit="false"] .main-button { order: 1; } }
+/* The wider the screen, the higher the map, so the more height the first order needs. */
+@media (max-width: 1023px) and (max-height: 839px), (max-width: 389px) and (max-height: 899px), (min-width: 480px) and (max-width: 1023px) and (max-height: 969px), (min-width: 780px) and (max-width: 1023px) and (max-height: 1139px) { .start-in[data-edit="false"] .main-button { order: 1; } }
 @media (min-width: 1024px) {
   .start-in { grid-template-columns: minmax(232px, 11fr) minmax(0, 19fr); gap: 24px; }
   .start-say { justify-content: space-between; }

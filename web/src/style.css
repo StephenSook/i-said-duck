@@ -3,6 +3,8 @@
 
 @font-face { font-family: Title; src: url(/fonts/title.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Nunito; src: url(/fonts/nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
+/* Shown until Nunito is here. It is as wide as Nunito, so no line breaks elsewhere and the first button stays on the screen. */
+@font-face { font-family: "Near Nunito"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold"), local("Roboto Bold"), local("Roboto-Bold"), local("Roboto"); font-weight: 200 1000; font-display: swap; size-adjust: 90%; }
 
 @theme {
   --color-ink: #0a1a33; --color-paper: #f4f1e6; --color-sun: #ffc93c; --color-pale-sun: #fff1bf;
@@ -10,7 +12,7 @@
   --color-coral: #ff5a36; --color-deep-coral: #c2321a;
   --color-night: #2b2a7c; --color-pale-night: #e2e0fa;
   --color-mint: #2fc48d; --color-pale-mint: #d3f5e6; --color-deep-mint: #0b6b4c;
-  --font-body: Nunito, system-ui, sans-serif; --font-title: Title, Impact, sans-serif;
+  --font-body: Nunito, "Near Nunito", system-ui, sans-serif; --font-title: Title, Impact, sans-serif;
   --ease-pop: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
