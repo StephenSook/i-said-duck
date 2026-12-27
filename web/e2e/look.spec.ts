@@ -318,12 +318,14 @@ test('no drawing covers a word or a control, in a room and on the other pages', 
 
 test('a picture that does not come leaves no hole behind', async ({ page }) => {
   await page.route('**/*unplugged*.svg', (r) => r.abort())
+  const stopped = page.waitForEvent('requestfailed', (r) => r.url().includes('unplugged'))
   await page.goto('/play?room=missing')
+  await stopped
   await expect(page.getByRole('link', { name: 'Open a room' })).toBeVisible()
   await expect(page.locator('.quiet-art')).toBeHidden()
   await expect(page.locator('.player')).toBeHidden()
-  // The picture was stopped on purpose, so that one message is right. Any other still fails the test.
-  expect(faults.splice(0)).toEqual(['Failed to load resource: net::ERR_FAILED'])
+  // The picture was stopped on purpose, and each browser says that in its own words or not at all. Any other message still fails the test.
+  expect(faults.splice(0).filter((f) => !/unplugged|^Failed to load resource: net::ERR_FAILED$/.test(f))).toEqual([])
 })
 
 test('text is large and strong enough, and buttons are easy to hit', async ({ page }) => {
