@@ -12,7 +12,7 @@ class Content private constructor(
 
     internal fun record(id: String) = scenes.first { it.scene.id == id }
     internal fun habit(id: String) = habits.first { it.id == id }
-    internal fun limits(record: SceneRecord) = Limits(constants, record.entryAt + constants.openWindow)
+    internal fun limits(record: SceneRecord) = Limits(constants, record.roundEndsAt)
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }

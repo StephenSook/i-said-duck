@@ -8,7 +8,7 @@ export const places = madeUp.places[record.scene.id]!
 
 // This local exercise accepts only explicit choices. No stored or simulated replies.
 export function practice(data: FormData): Shown {
-  const { scene, spot, entryAt, habitId } = record
+  const { scene, spot, spotLevel, entryAt, roundEndsAt, habitId } = record
   const habit = madeUp.habits.find(h => h.id === habitId)!
   const answers: Answer[] = SEATS.map(seat => {
     const choice = data.get('place' + seat)
@@ -23,8 +23,8 @@ export function practice(data: FormData): Shown {
     }
   })
   return {
-    id: scene.id, scene, habit, answers, entryAt, kind: 'first',
-    notes: { habitId, text: '', early: habit.early, spot },
+    id: scene.id, scene, roundEndsAt, habit, answers, entryAt, kind: 'first',
+    notes: { habitId, text: '', early: habit.early, spot, spotLevel },
     wording: 'Cover the corner before we go in.',
     sealHash: '', sealedAt: new Date().toISOString(), salt: '', goals: [], reasons: [],
     seats: SEATS.map(seat => ({ seat, state: 'answered' })),
