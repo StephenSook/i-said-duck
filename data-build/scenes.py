@@ -126,6 +126,15 @@ class Scenes:
         text = json.dumps([*key, freeze]).encode()
         return "round-" + blake2b(text, key=self.salt, digest_size=5).hexdigest()
 
+    def round_end(self, key: Key, freeze: int, entry: int) -> int:
+        """When the drawing stops: 9 to 12 seconds after the entry.
+
+        A phone gets the end of the round before the reveal, and never the entry. So the gap differs from
+        round to round, and only the private salt can tell it.
+        """
+        text = json.dumps(["round end", *key, freeze]).encode()
+        return entry + 9 + blake2b(text, key=self.salt, digest_size=8).digest()[0] % 4
+
     def _seen(self, key: Key, second: float) -> dict[str, tuple[float, float, float]]:
         """Where each player was last seen by this second."""
         at, who, x, y = (c[self.paths.get(key, slice(0))] for c in self.track)
@@ -366,7 +375,9 @@ class Scenes:
             entry, how = p["entries"][i]
             record = {
                 "schema": 1, "scene": self.build(key, freeze, order), "habitId": habit["id"],
-                "spot": habit["spot"], "similarId": self.scene_id(twin, freeze), "entryAt": entry,
+                "spot": habit["spot"], "spotLevel": habit["spotLevel"],
+                "similarId": self.scene_id(twin, freeze), "entryAt": entry,
+                "roundEndsAt": self.round_end(key, freeze, entry),
                 "pickedBecause": shown, "approvedBy": None, "approvedAt": None, "use": "room",
             }  # fmt: skip
             private = {"round": list(key), "entry": how, "deviceSet": not (flip and i),

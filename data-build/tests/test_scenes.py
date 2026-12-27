@@ -123,6 +123,23 @@ def test_the_id_needs_the_private_salt():
     assert a.build(key)["id"] == a.build(key)["id"] != b.build(key)["id"]
 
 
+def test_nobody_can_work_out_the_entry_from_the_end_of_the_round():
+    a, b = make(), make()
+    b.salt = b"another"
+    keys = [("made-up", 1, 1, n) for n in range(1, 60)]
+    gaps = [a.round_end(k, 10, 17) - 17 for k in keys]
+    assert set(gaps) == {9, 10, 11, 12}
+    assert gaps == [a.round_end(k, 10, 17) - 17 for k in keys] != [b.round_end(k, 10, 17) - 17 for k in keys]
+
+
+def test_a_round_carries_its_end_and_the_floor_of_the_spot(tmp_path):
+    pair, habit = one_pair(tmp_path)
+    for r in pair["rounds"]:
+        record = r["record"]
+        assert record["spotLevel"] == habit["spotLevel"]
+        assert 9 <= record["roundEndsAt"] - record["entryAt"] <= 12
+
+
 def poor(side):
     def change(s):
         s.rows["rounds"][0][f"{side}_loadout"] = 9000

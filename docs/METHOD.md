@@ -140,7 +140,7 @@ The private list keeps who looked: a person, a coach or an AI agent. The first p
 - the habit is steady, and does not rest on one strong match
 - no enemy stands within 20 metres of an attacker in either round, so nobody is likely to have been seen
 
-If nobody went to the spot in that round, the entry time is the usual time over all teams, and the suggestion says so.
+If nobody went to the spot in that round, the entry time is the usual time over all teams, and the suggestion says so. The drawing stops 9 to 12 seconds after the entry. A private key picks the exact number for each round, so nobody can work the entry time out from it before the reveal.
 
 ## Running speed
 
