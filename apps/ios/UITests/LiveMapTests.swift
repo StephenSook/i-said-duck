@@ -134,6 +134,23 @@ import XCTest
         XCTAssertTrue(app.staticTexts["No answer from seat 2, seat 3, seat 4, seat 5."].exists)
     }
 
+    func testALookAtTheTableKeepsTheReplayPlace() {
+        reveal(reduced: false)
+        let slider = app.sliders["Replay time"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        slider.adjust(toNormalizedSliderPosition: 0.3)
+        let place = slider.value as? String
+        let table = app.buttons["Open table"]
+        if !table.isHittable { app.swipeUp() }
+        table.tap()
+        let back = app.buttons["Back to the arrows"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        back.tap()
+        XCTAssertTrue(slider.waitForExistence(timeout: 5))
+        XCTAssertNotNil(place)
+        XCTAssertEqual(slider.value as? String, place)
+    }
+
     func testReducedMotionOpensStill() {
         reveal(reduced: true)
         let slider = app.sliders["Replay time"]

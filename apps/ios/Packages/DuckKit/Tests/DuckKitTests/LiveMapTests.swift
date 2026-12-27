@@ -73,5 +73,15 @@ import Testing
         #expect(table.playback(at: 3).status == .covered)
         #expect(table.playback(at: 3).shares[.one] == content.constants.runSpeed * 2 / 24)
         #expect(table.playback(at: table.end).shares[.one] == 1)
+
+        // A close call stays a close call at every second of the replay.
+        let close = try JSONDecoder().decode(LiveShown.self, from: Data(json.replacingOccurrences(of: "\"sure\":true", with: "\"sure\":false").utf8))
+        let unsure = TableModel(content: content, live: close)
+        for second in [0, 2, 3, unsure.end] {
+            let frame = unsure.playback(at: second)
+            #expect(frame.status.rawValue == TableWords.unsure)
+            #expect(!frame.tick(playing: true, reducedMotion: false))
+            #expect(TableWords.spoken(unsure, at: second, following: nil, status: frame.status).contains(TableWords.unsure))
+        }
     }
 }

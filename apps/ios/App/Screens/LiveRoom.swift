@@ -123,6 +123,7 @@ private struct LiveReveal: View {
     let seat: Seat
     @Environment(Game.self) private var game
     @State private var table = false
+    @State private var position: Double?
 
     var body: some View {
         let clock = TableModel(content: game.content, live: now)
@@ -130,8 +131,9 @@ private struct LiveReveal: View {
             TableScreen(table: clock, solo: false) { table = false }
         } else {
             Page(tone: Look.paleSky) {
-                RevealBoard(now: now.reveal(in: game.content), me: seat, reasons: now.reasons, clock: clock) {
-                    Button(TableWords.open) { table = true }.buttonStyle(.quiet)
+                RevealBoard(now: now.reveal(in: game.content), me: seat, reasons: now.reasons, clock: clock, position: $position) {
+                    // The arrows are drawn by now, so they do not draw themselves again on the way back.
+                    Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
                 }
             } footer: { EmptyView() }
         }

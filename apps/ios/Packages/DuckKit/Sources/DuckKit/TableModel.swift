@@ -104,11 +104,14 @@ public struct TableModel: Sendable {
         }
     }
 
-    public enum Status: String, Sendable { case before = "Before they go in", open = "Open", covered = "Covered", after = "After the check" }
+    public enum Status: String, Sendable { case before = "Before they go in", open = "Open", covered = "Covered", after = "After the check", unsure = "Too close to call." }
 
     public func status(at second: Double) -> Status {
         second < start ? .before : second >= limit ? .after : second < covered ? .open : .covered
     }
+
+    /// The replay stands on the map, where a close call is never called open or covered.
+    public func replayStatus(at second: Double) -> Status { result == .uncertain ? .unsure : status(at: second) }
 
     public func ribbon(of seat: Seat?) -> Ribbon? { ribbons.first { $0.id == seat } }
 }
@@ -128,6 +131,6 @@ extension TableModel {
         for ribbon in ribbons {
             shares[ribbon.id] = ribbon.share(at: second)
         }
-        return Playback(shares: shares, status: status(at: second))
+        return Playback(shares: shares, status: replayStatus(at: second))
     }
 }

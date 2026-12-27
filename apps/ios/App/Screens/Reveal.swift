@@ -47,6 +47,7 @@ struct RevealBoard<Actions: View>: View {
     var me: Seat?
     var reasons: [LiveShown.Why] = []
     var clock: TableModel?
+    var position: Binding<Double?> = .constant(nil)
     @ViewBuilder let actions: Actions
 
     var body: some View {
@@ -54,7 +55,7 @@ struct RevealBoard<Actions: View>: View {
         SideBySide(share: 0.62) {
             VStack(alignment: .leading, spacing: 12) {
                 if let clock, !now.arrows.isEmpty {
-                    Replay(shown: now, me: me, clock: clock)
+                    Replay(shown: now, me: me, clock: clock, position: position)
                 } else {
                     ShownMap(shown: now, me: me, drawn: drawn)
                 }
@@ -132,10 +133,11 @@ private struct Replay: View {
     let shown: RevealFacts
     let me: Seat?
     let clock: TableModel
+    /// Kept by the page around it, so a look at the table does not lose the place.
+    @Binding var position: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @State private var drawn = 0.0
-    @State private var position: Double?
     @State private var playing = false
     @State private var pulse = 0
 
@@ -162,7 +164,7 @@ private struct Replay: View {
         Slider(value: Binding(get: { second }, set: seek), in: 0...clock.end)
             .frame(minHeight: 48)
             .accessibilityLabel("Replay time")
-            .accessibilityValue(TableWords.spoken(clock, at: second, following: nil))
+            .accessibilityValue(TableWords.spoken(clock, at: second, following: nil, status: frame.status))
             .accessibilityAdjustableAction { seek(second + ($0 == .increment ? 1 : -1)) }
             .onChange(of: phase) { if phase != .active { playing = false } }
             .onChange(of: reduceMotion) { if reduceMotion { playing = false } }
