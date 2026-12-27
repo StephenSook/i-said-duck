@@ -42,3 +42,6 @@ Not done: it has not run on a real iPhone or iPad. The tests read what the scree
 
 A person changed or refused: nothing yet. No person has reviewed it.
 
+Later, on the code joined with main: the small iPhone's failure was the check, not the page. The bottom of the screen cut a line of the legal text in half, and the check measured the missing half. The first look now leaves a cut line out, and a second look at the end of the page checks the same text whole. On the small iPhone the whole loop and two of the four table tests passed again after that. The full set was not run again on the other two.
+
+Commits: 0839d37, 3db1902, 55bcbe3, ae51c38, 8c84e4c
