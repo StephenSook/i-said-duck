@@ -7,6 +7,7 @@ import { ABILITIES } from '../ground.ts'
 import { MAX_ROUNDS, SEATS, viewFor, type apply, type Room } from '../local/room.ts'
 import { countLine, recordingFor, runLabel } from '../local/recorded.ts'
 import { RecordedResult } from '../local/RecordedResult.tsx'
+import { Sentences } from '../local/Sentences.tsx'
 import type { Side } from '../local/useSteps.ts'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
@@ -97,6 +98,7 @@ export function Steps({ room, mine = null, waiting, side, seat, coach, fault, sa
       {before && <p className="m-0">You marked these answers. {now.goals.map(g => GOALS.find(x => x.goal.who === g.who && x.goal.how === g.how)?.say ?? g.how).join('. ')}.</p>}
       <p className="m-0">{habitLine(context ? { ...now.habit, team: 'We' } : now.habit)}</p>
       <button type="button" className="toggle justify-self-start" onClick={() => show('last')}>Finish with these words</button>
+      <Sentences />
     </>
     return (
       <Shell context={context} tone="night" title="The arrows" loops>

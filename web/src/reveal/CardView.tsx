@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
 import { assignedSeat, finalLine, playerLine } from '../local/lines.ts'
 import { sealHolds } from '../local/seal.ts'
+import { Sentences } from '../local/Sentences.tsx'
 import type { World } from '../map/route.ts'
 import { Poster } from '../ui/Poster.tsx'
 import { answerSource } from '../ui/source.ts'
@@ -24,7 +25,8 @@ export function CardView({ world, roomId, line, card, shown, alone = false, reco
   const answered = answerSource(alone, shown.answers.length)
   const { madeUp } = shown.scene
   const us = habit.id === ourTurret
-  const words = us ? ['Our change', 'on defence'] : gone ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : ['One job.', 'One person.']
+  const words = us ? ['Our change', 'on defence'] : gone && !(recording && card.leftOpen)
+    ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : ['One job.', 'One person.']
   const title = words.join(' ')
   // The player with the job stands beside it. When no seat has it, or it is still open, the coach does.
   const seat = gone || card.leftOpen ? undefined : assignedSeat(card.who)
@@ -77,6 +79,6 @@ export function CardView({ world, roomId, line, card, shown, alone = false, reco
         <button type="button" className="toggle" onClick={save}>Save as picture</button>
         <span role="status">{told}</span>
       </div>
-    </div></Poster>
+    </div><Sentences /></Poster>
   )
 }

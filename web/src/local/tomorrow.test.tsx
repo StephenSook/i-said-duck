@@ -1,0 +1,200 @@
+import type { ClientMsg, Habit, SceneRecord, SessionOpened, Shown } from '@duck/contracts'
+import { readFileSync } from 'node:fs'
+import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- Render without a browser
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, it, vi } from 'vitest'
+import { madeUp } from '../content.ts'
+import { Results } from '../routes/Saved.tsx'
+import { GOALS } from '../ui/words.ts'
+import { apply, newRoom, viewFor, type Room } from './room.ts'
+import { connect, type Heard } from './link.ts'
+import { remove, save } from './session.ts'
+import { forgetSentence, rememberSentence, sentences } from './library.ts'
+import { retryRoom, unusedRound } from './retry.ts'
+import { placesFor } from '../ground.ts'
+
+const roomId = 'a'.repeat(22)
+const sessionId = 'b'.repeat(22)
+const key = 'c'.repeat(22)
+const finish = {
+  type: 'finish', roundId: 'round-1', who: 'Seat 1', withWhat: 'a drone',
+  when: 'before we go in', skipIf: 'their alarm box is gone', leftOpen: false,
+} as const
+const step = (room: Room, msg: ClientMsg) => {
+  const result = apply(room, msg.type === 'lock' ? 1 : 'coach', msg, { now: 1, hash: 'sample' })
+  if ('refused' in result) throw Error(result.refused.why)
+  return result.room
+}
+function played() {
+  const room = newRoom(madeUp, { id: roomId, revealAfter: 0 })
+  const roundId = room.now.id
+  const sealed = step(room, { type: 'seal', roundId, wording: 'Check the corner.', goals: [GOALS[0]!.goal] })
+  const path = madeUp.places[room.now.sceneId]!.find(p => p.name === 'The corner')!.routeFrom[1]
+  const locked = step(sealed, { type: 'lock', roundId, draft: { path, leaveAt: 0, stamp: { ability: 'Drone', at: 1 }, endLevel: 0 } })
+  return step(locked, { type: 'reveal', roundId })
+}
+
+function savedExample(): SessionOpened {
+  const room = step(played(), finish)
+  const shown = room.shown[0]!
+  const { path, stamp, leaveAt, endLevel } = shown.answers[0]!
+  const view = viewFor('coach', room)
+  if (view.phase !== 'finished') throw Error('Missing card')
+  return { visitorToken: key, mine: { path, stamp, leaveAt, endLevel },
+    session: { id: sessionId, rounds: [shown], line: view.line, card: view.card, savedAt: shown.sealedAt } }
+}
+
+it('offers a retry only with an unused round of this habit', () => {
+  const reply = savedExample()
+  const page = () => render(<MemoryRouter><Results reply={reply} fault={null} /></MemoryRouter>)
+  expect(page()).toContain('Try a similar round')
+  const first = reply.session.rounds[0]!
+  const second = madeUp.scenes.find(r => r.scene.id !== first.scene.id && r.habitId === first.habit.id)!
+  reply.session.rounds.push({ ...first, id: 'round-2', scene: second.scene })
+  expect(page()).toContain('No other round for this habit.')
+  expect(page()).not.toContain('Try a similar round')
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('has a separate made-up practice for the bundled room after it opens', () => {
+  const example: { scenes: SceneRecord[]; habits: Habit[] } = JSON.parse(readFileSync(
+    new URL('../../../server/rounds/made-up.json', import.meta.url), 'utf8'))
+  const reply = savedExample()
+  const old = reply.session.rounds[0]!
+  const habit = example.habits[0]!
+  reply.session.rounds = example.scenes.map(({ scene, habitId, spot }, i) => ({
+    ...old, id: 'round-' + (i + 1), habit, scene, notes: { ...old.notes, habitId, spot },
+    answers: [], seats: old.seats.map(s => ({ ...s, state: 'no-answer' })),
+  }))
+  expect(reply.session.rounds.length).toBeGreaterThan(0)
+  const html = render(<MemoryRouter><Results reply={reply} fault={null} /></MemoryRouter>)
+  expect(html.includes('Try a similar round')).toBe(true)
+  const practice = unusedRound(reply.session.rounds)!
+  const last = reply.session.rounds.at(-1)!
+  expect(practice.habitId).toBe(last.habit.id)
+  expect(practice.scene.madeUp).toBe(true)
+  expect(unusedRound([...reply.session.rounds, { ...last, scene: practice.scene }])).toBeUndefined()
+  const room = retryRoom(last, practice)
+  const roundId = room.now.id
+  const sealed = step(room, { type: 'seal', roundId, wording: last.wording, goals: last.goals })
+  expect(sealed.now.answers).toHaveLength(0)
+  const path = placesFor(practice.scene)!.find(p => p.name === 'Low road')!.routeFrom[1]
+  const locked = step(sealed, { type: 'lock', roundId, draft: { path, stamp: null, leaveAt: 0, endLevel: 0 } })
+  const next = step(locked, { type: 'reveal', roundId }).shown[0]!
+  expect(next.answers).toHaveLength(1)
+  expect(next.seats.filter(s => s.state === 'no-answer')).toHaveLength(4)
+  expect(next.notes.spot).toEqual(last.notes.spot)
+})
+
+function coachShows(shown: Shown, role: 'coach' | 'screen' | 1) {
+  let wire!: Heard
+  const send = vi.fn()
+  const link = connect({ roomId, token: key, remember: false, dial: (_, events) => {
+    wire = events
+    return { close() {}, send }
+  } })
+  wire.open()
+  wire.message({ type: 'welcome', role, token: key })
+  wire.message({ type: 'view', view: { phase: 'revealed', now: shown, before: null, control: null } })
+  return { link, send }
+}
+
+function storage() {
+  const store: Record<string, string> = {}
+  vi.stubGlobal('localStorage', {
+    getItem: (name: string) => store[name] ?? null,
+    setItem: (name: string, value: string) => { store[name] = value },
+    removeItem: (name: string) => { delete store[name] },
+  })
+  return () => JSON.stringify(store)
+}
+
+it('keeps only coach sentences and results, once per reveal, until the link is deleted', async () => {
+  const text = storage()
+  const shown = played().shown[0]!
+  coachShows(shown, 1)
+  coachShows(shown, 'screen')
+  expect(text()).not.toContain(shown.wording)
+  coachShows(shown, 'coach')
+  coachShows(shown, 'coach')
+  expect(text().split(shown.wording)).toHaveLength(2)
+  expect(text()).toContain(shown.habit.ability)
+  expect(text()).toContain('1 plan')
+  expect(text()).not.toMatch(/path|stamp|answers|salt|token|deleteKey/)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ id: sessionId, deleteKey: key }))
+    .mockResolvedValueOnce(Response.json({}, { status: 403 })).mockResolvedValueOnce(new Response(null, { status: 204 })))
+  await save(roomId, key)
+  rememberSentence('another', { ...shown, wording: 'Wait.', sealHash: 'other' })
+  rememberSentence(sessionId, { ...shown, wording: 'Again.', sealHash: 'retry' })
+  await expect(remove(sessionId, key)).rejects.toThrow()
+  expect(text()).toContain(shown.wording)
+  await remove(sessionId, key)
+  expect(text()).not.toContain(shown.wording)
+  expect(text()).not.toContain('Again.')
+  expect(text()).toContain('Wait.')
+})
+
+it('lists each attempt newest first and erases one or all', () => {
+  const text = storage()
+  const shown = played().shown[0]!
+  rememberSentence('test', { ...shown, sealedAt: '2030-02-02', sealHash: 'later' })
+  rememberSentence('test', { ...shown, sealedAt: '2030-02-01', sealHash: 'earlier' })
+  expect(sentences()?.map(s => s.id)).toEqual(['later', 'earlier'])
+  expect(forgetSentence('later')).toBe(true)
+  expect(sentences()?.map(s => s.id)).toEqual(['earlier'])
+  expect(forgetSentence()).toBe(true)
+  expect(text()).toBe('{}')
+})
+
+it('treats an already missing link as deleted and leaves other practice alone', async () => {
+  storage()
+  const shown = played().shown[0]!
+  rememberSentence(sessionId, shown)
+  rememberSentence('practice', { ...shown, sealHash: 'keep' })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 404 })))
+  await expect(remove(sessionId, key)).rejects.toMatchObject({ kind: 'missing' })
+  expect(sentences()?.map(s => s.id)).toEqual(['keep'])
+})
+
+it('requires a marked goal for a job and exactly one seat on the coach link', () => {
+  const shown = played().shown[0]!
+  const { link, send } = coachShows(shown, 'coach')
+  const unclear = { ...finish, who: 'Seat 1 or 2' }
+  link.send(unclear)
+  expect(send).not.toHaveBeenCalledWith(unclear)
+  shown.reading = { ...shown.reading, goalsMet: [false], sure: false }
+  link.send(finish)
+  expect(send).not.toHaveBeenCalledWith(finish)
+  const open = { ...finish, leftOpen: true }
+  link.send(open)
+  expect(send).toHaveBeenCalledWith(open)
+})
+
+it('keeps an empty, copied, own-side or double cue off the card and off the wire', () => {
+  const room = played()
+  const shown = room.shown[0]!
+  expect(shown.reading.goalsMet).toContain(true)
+  const { link, send } = coachShows(shown, 'coach')
+  for (const skipIf of [' ', 'CHECK the corner!', finish.when, 'Seat 1 checks it with a drone', 'we go in early', 'their box is gone or they move', 'they hope to win', 'their box is gone. They move.']) {
+    const msg = { ...finish, skipIf }
+    expect(apply(room, 'coach', msg, { now: 2 })).toMatchObject({ refused: { field: 'skipIf' } })
+    link.send(msg)
+    expect(send).not.toHaveBeenCalledWith(msg)
+    expect(link.get().fault).toContain('Skip it if')
+  }
+  link.send(finish)
+  expect(send).toHaveBeenCalledWith(finish)
+  expect(step(room, finish).card).toMatchObject({ skipIf: finish.skipIf, others: shown.habit.others })
+})
+
+it('a recorded miss stays open even when the old habit has gone', () => {
+  const room = played()
+  const shown = room.shown[0]!
+  room.recordings = { [shown.id]: { people: 1, recordedOn: '2030-01-01', sawRoundBefore: false } }
+  shown.habit = { ...shown.habit, state: 'dead' }
+  shown.reading = { ...shown.reading, goalsMet: [false] }
+  expect(apply(room, 'coach', finish, { now: 2 })).toMatchObject({ refused: { field: 'leftOpen' } })
+  const open = step(room, { ...finish, leftOpen: true, skipIf: '' })
+  expect(viewFor('coach', open)).toMatchObject({ line: 'Still open: nobody has this job.' })
+})

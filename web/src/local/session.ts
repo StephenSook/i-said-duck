@@ -1,5 +1,6 @@
 import type { Draft, SessionClosed, SessionCreated, SessionOpened, Shown, View } from '@duck/contracts'
 import { parseDraft, parseServerMsg } from '@duck/contracts/parse'
+import { forgetSession, savedSentences } from './library.ts'
 
 export const sessionId = (value: unknown): value is string => typeof value === 'string' && value.length === 22 && /^[\w-]{22}$/.test(value)
 export const savedLink = (id: string) => new URL('/saved#' + id, location.origin).href
@@ -81,6 +82,7 @@ async function request<T>(path: string, method: string, key: string | undefined,
 export const save = (roomId: string, key: string) => request<SessionCreated>('', 'POST', key, { roomId }, data => {
   const { id, deleteKey } = object(data, 'id', 'deleteKey')
   if (!sessionId(id) || !sessionId(deleteKey)) throw new SessionError('reply')
+  savedSentences(roomId, id)
   return { id, deleteKey }
 })
 
@@ -96,7 +98,14 @@ export async function lock(id: string, draft: Draft): Promise<SessionOpened> {
   return request(at(id) + '/lock', 'POST', undefined, { draft }, data => opened(data, id))
 }
 export async function remove(id: string, key: string): Promise<void> {
-  return request(at(id), 'DELETE', key, undefined, data => {
-    if (data !== null) throw new SessionError('reply')
-  })
+  try {
+    await request(at(id), 'DELETE', key, undefined, data => {
+      if (data !== null) throw new SessionError('reply')
+    })
+  } catch (error) {
+    if (!(error instanceof SessionError && error.kind === 'missing')) throw error
+    forgetSession(id)
+    throw error
+  }
+  forgetSession(id)
 }
