@@ -29,7 +29,7 @@ export function Compare({ world, now, before, control, alone, children }: {
   const same = now.kind === 'same-words'
   const pieces = diffWords(before.wording, now.wording)
   const list = control ? [before, control, now] : [before, now]
-  const who = alone ? 'Every arrow was you, so this shows how the test works. ' : ''
+  const who = alone ? 'All five are you. This shows how the test works. ' : ''
   return (
     <>
       <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
