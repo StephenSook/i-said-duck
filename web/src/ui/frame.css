@@ -133,11 +133,11 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .sentence small { display: block; margin-bottom: 8px; font-size: 1.0625rem; font-weight: 700; }
 .note { margin: 0; font-size: 1rem; line-height: 1.4; }
 .main-button { width: 100%; white-space: nowrap; }
-/* At 1rem the longest team and map still fit the field at 1366 and at 360 px. */
+/* The field goes under its name when the longest team and map would not fit beside it. */
 .start-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 1rem; }
-.start-picks label { display: flex; flex: 1 1 min(18rem, 100%); align-items: center; gap: 8px; min-width: 0; }
+.start-picks label { display: flex; flex: 1 1 min(18rem, 100%); flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .start [data-opening] { width: 100%; }
-.start-picks select { flex: 1; min-width: 0; }
+.start-picks select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 /* Phone order: sentence, map, team, count, button. A short phone gets the button before the map. */
 @media (max-width: 1023px) {
   .start-in[data-edit="false"] :is(.start-say, .start-side) { display: contents; }
