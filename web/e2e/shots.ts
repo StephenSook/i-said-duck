@@ -14,10 +14,13 @@ export const SIZE = { width: 448, height: 464 }
 const EDGE = 12
 const PLACES = ['Back yard', 'Far shed', 'Low road', 'Garden', 'Middle gap']
 
-/** What a screen says and draws, without its pixels. Letters look a little different on each kind of computer. This does not. */
+/**
+ * What a screen says and draws, without its pixels. Letters look a little different on each kind of computer. This does not.
+ * The last digit of a long number can differ too, so numbers count to a thousandth of a metre.
+ */
 export async function print(part: Locator) {
   const seen = await part.evaluate((el) => {
-    const drawn = [...el.querySelectorAll('svg.map *')].map((e) => [e.localName, ...['class', 'd', 'x', 'y', 'cx', 'cy', 'r', 'width', 'height', 'transform', 'points', 'fill', 'stroke'].map((a) => e.getAttribute(a))])
+    const drawn = [...el.querySelectorAll('svg.map *')].map((e) => [e.localName, ...['class', 'd', 'x', 'y', 'cx', 'cy', 'r', 'width', 'height', 'transform', 'points', 'fill', 'stroke'].map((a) => e.getAttribute(a)?.replace(/-?\d+\.\d+/g, (n) => String(+(+n).toFixed(3))) ?? null)])
     return JSON.stringify([(el as HTMLElement).innerText.replace(/\s+/g, ' ').trim(), getComputedStyle(el).backgroundColor, drawn])
   })
   if (!seen.includes('"path"')) throw new Error('No map in this picture, so it proves nothing')
