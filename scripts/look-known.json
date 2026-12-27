@@ -163,6 +163,21 @@
         "small-phone / rest / more filters",
         "small-phone / rest / later matches"
       ]
+    },
+    {
+      "issue": "zoom title covered",
+      "reason": "The box of the word Duck! is 20 px taller than its letters. The sentence under it starts in that empty part and covers no letter. Looked at in a picture at 683 by 384",
+      "where": [
+        "laptop / rest / /story",
+        "laptop / rest / story, part 1",
+        "laptop / rest / story, part 2",
+        "laptop / rest / story, part 3",
+        "laptop / rest / story, part 4",
+        "laptop / rest / story, part 5",
+        "laptop / rest / story, part 6",
+        "laptop / rest / story, part 7",
+        "laptop / rest / story, part 8"
+      ]
     }
   ]
 }

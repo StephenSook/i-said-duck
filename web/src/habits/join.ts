@@ -13,12 +13,13 @@ export type OldNote = { keptBy: string; habitId: string }
 
 export type HabitData = {
   madeUp: boolean; habits: Habit[]; answers: HabitAnswer[]; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer>
+  habitMadeUp: Record<string, boolean>; weaponsMadeUp: boolean; triedMadeUp: boolean   // what each file says about itself, for the source tags
   worlds: Record<string, World>; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[]
   ready: string[]   // ids of habits that have a round to practise
 }
 
 export type Files = {
-  pond: { habits: Habit[]; world: World; scenes: Pick<SceneRecord, 'habitId'>[] }
+  pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: Pick<SceneRecord, 'habitId'>[] }
   season: { madeUp: boolean; habits: Habit[] }
   answers: { madeUp: boolean; answers: HabitAnswer[] }
   weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }
@@ -43,6 +44,8 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files): Ha
   return {
     madeUp,
     habits, answers: answers.answers, weapons: weapons.weapons, mainPlayer: weapons.mainPlayer,
+    habitMadeUp: Object.fromEntries([pond, season].flatMap((f) => f.habits.map((h) => [h.id, f.madeUp]))),
+    weaponsMadeUp: weapons.madeUp, triedMadeUp: tried.madeUp,
     worlds: Object.fromEntries([pond.world, ...maps.maps].map((w) => [w.name, w])),
     abilities: tried.abilities, tried: tried.tried, oldNotes: tried.oldNotes,
     ready: [...new Set(pond.scenes.map((s) => s.habitId))],

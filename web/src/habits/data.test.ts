@@ -38,3 +38,11 @@ test('a single counted file in the made-up set stops the whole season', () => {
   raw.season.madeUp = false
   expect(() => join(raw)).toThrow(/do not match/)
 })
+
+test('each habit keeps what its own file says about being made up', () => {
+  const raw = files()
+  raw.season.madeUp = false
+  const { habitMadeUp } = join(raw)
+  for (const h of raw.season.habits) expect(habitMadeUp[h.id], h.id).toBe(false)
+  for (const h of raw.pond.habits) expect(habitMadeUp[h.id], h.id).toBe(true)
+})

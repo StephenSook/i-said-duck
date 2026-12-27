@@ -94,7 +94,7 @@ export function seasonOf(input: unknown): Season {
     if (w.starts) check(inside(w.starts.attack) && inside(w.starts.defence))
   }
   check(places.madeUp === world.madeUp && habits.madeUp === world.madeUp && scenes.every(s => s.scene.madeUp === world.madeUp))
-  const content: Content = { world, habits: habits.habits, scenes, places: places.places, recorded: [] }
+  const content: Content = { madeUp: world.madeUp, world, habits: habits.habits, scenes, places: places.places, recorded: [] }
   const data = join({ ...input, pond: content })
   checkHabits(data)
   checkRounds(input)

@@ -1,11 +1,12 @@
 import type { Shown } from '@duck/contracts'
+import { SourceTag } from '../ui/SourceTag.tsx'
 import { clockEnd } from './replay.ts'
 import { firstLine, ticks, whenLine } from './say.ts'
 
 const LEAST_GAP = 9 // percent of the strip, so two ticks never sit on each other even on a small phone
 
 /** One clock for all five: when each one reaches the spot, or stops somewhere else, and when the entry comes. */
-export function TimeStrip({ shown, at }: { shown: Shown; at?: number }) {
+export function TimeStrip({ shown, at, alone = false }: { shown: Shown; at?: number; alone?: boolean }) {
   const all = ticks(shown)
   const end = clockEnd(shown) + 0.5
   const left = (second: number) => (Math.min(second, end) / end) * 90 + 5
@@ -25,7 +26,9 @@ export function TimeStrip({ shown, at }: { shown: Shown; at?: number }) {
         {placed.map((t) => <span key={t.seat} className="strip-tick" data-there={t.there} style={{ left: `${t.x}%`, '--row': t.row } as React.CSSProperties}>{t.seat}</span>)}
       </div>
       <figcaption className="grid gap-1 text-base">
+        {shown.answers.length > 0 && <SourceTag from="answered" by={alone ? 'you' : 'team'} />}
         <span><b>{firstLine(shown)}</b>{all.some((t) => !t.there) && ' Hollow numbers stop somewhere else.'}</span>
+        <SourceTag from="counted" madeUp={shown.scene.madeUp} />
         <span>{whenLine(shown.habit)}</span>
       </figcaption>
     </figure>

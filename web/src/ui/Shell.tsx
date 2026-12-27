@@ -16,17 +16,18 @@ function Offline() {
   return useOnline() ? null : <p className="fault mt-0 mb-3" role="status">You are offline. This page keeps working, and what you drew is still here.</p>
 }
 
-/** The loud frame round every page: the ground, the bar on top and the small print below. The first screen is always one full screen. */
-export function Shell({ tone, title, bare = false, loops = false, children }: { tone: Tone; title: string; bare?: boolean; loops?: boolean; children: ReactNode }) {
+/** The loud frame round every page: the ground, the bar on top and the small print below. The first screen is always one full screen. `above` stands over the small print. */
+export function Shell({ tone, title, bare = false, loops = false, className = '', above, children }: { tone: Tone; title: string; bare?: boolean; loops?: boolean; className?: string; above?: ReactNode; children: ReactNode }) {
   const paused = usePaused()
   useEffect(() => { document.title = title === 'I Said Duck' ? title : `${title} | I Said Duck` }, [title])
   return (
-    <div className={`page ${TONES[tone]}`} data-loops={loops || undefined} data-paused={paused || undefined}>
+    <div className={`page ${TONES[tone]} ${className}`} data-loops={loops || undefined} data-paused={paused || undefined}>
       <div className="page-first">
         <Bar bare={bare} loops={loops} />
         <main><Offline />{children}</main>
       </div>
       <footer className="foot" data-source-entry={entryUrl}>
+        {above}
         <p>{world.madeUp ? 'This copy runs on a made-up map with made-up teams. No real match is shown.' : 'Match data: GRID'}</p>
         <p>I Said Duck isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
       </footer>

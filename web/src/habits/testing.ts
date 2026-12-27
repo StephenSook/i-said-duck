@@ -6,7 +6,7 @@ export { box, habit } from './fake.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../../../content/made-up/${name}.json`, import.meta.url), 'utf8'))
 export const files = (): Files => ({
-  pond: { habits: read('habits').habits, world: read('world'), scenes: read('scenes') },
+  pond: { madeUp: read('habits').madeUp, habits: read('habits').habits, world: read('world'), scenes: read('scenes') },
   season: read('season/habits'), answers: read('answers'), weapons: read('weapons'), tried: read('tried'), maps: read('maps'),
 })
 export const shipped = () => join(files())

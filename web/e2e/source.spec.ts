@@ -87,14 +87,23 @@ test('the files decide the label even with a configured address', async ({ page 
 test('counted pages agree on names, visible labels, accessible labels and a single credit', async ({ page }) => {
   await serve(page)
   test.setTimeout(90_000)
-  for (const path of ['/', '/habits', '/how', '/table', '/coach', '/together', '/play', '/screen', '/absent']) {
+  for (const path of ['/', '/habits', '/habits?view=us', '/how', '/table', '/coach', '/together', '/play', '/screen', '/absent']) {
     await page.goto(path)
     await expect(page.getByText(credit, { exact: true })).toHaveCount(1)
     await expect(page.locator('footer')).toContainText(credit)
-    if (path === '/habits') await expect(page.locator('[data-seen]')).toBeVisible()
+    if (path === '/habits') {
+      await expect(page.locator('[data-seen]')).toBeVisible()
+      for (const place of ['.hb-words', '.hb-facts']) await expect(page.locator(`${place} .source-tag`)).toHaveText('Counted in matches')
+    }
     if (path === '/' || path === '/habits') await expect(page.locator('main')).toContainText('Team Test A')
+    if (path === '/habits?view=us') await expect(page.getByRole('status')).toContainText('These counts do not say which team is ours.')
     if (path === '/table') await expect(page.locator('main')).toContainText('All five are you')
-    await expect(page.locator('body')).not.toContainText(/made[- ]up|The Geese/i)
+    if (path === '/how') {
+      // Our own reader test ran on made-up drawings, whatever season is loaded. That line stays, and it is the only one.
+      await expect(page.getByText(/made[- ]up/i)).toHaveCount(1)
+      await expect(page.getByText(/made[- ]up/i)).toContainText(/agreed with \d+ out of \d+ made-up drawings/)
+    } else await expect(page.locator('body')).not.toContainText(/made[- ]up/i)
+    await expect(page.locator('body')).not.toContainText('The Geese')
     await expect(page.locator('[aria-label*="made-up" i]')).toHaveCount(0)
   }
 })
