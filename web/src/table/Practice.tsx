@@ -38,8 +38,8 @@ export default function Practice() {
           <MapView world={madeUp.world} scene={record.scene} label="Made-up map with five starts and the corner" clear={record.spot}>
             <Spot points={record.spot} word="The corner" />
           </MapView>
-          <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
-            <b>Seat</b><b>Destination</b><b>Leave at</b>
+          <div className="destinations grid grid-cols-[auto_1fr_auto] items-center gap-2">
+            <b>Seat</b><div className="destination-labels"><b>Destination</b><b>Leave at</b></div>
             {SEATS.map(n => <div className="contents" key={n}>
               <b>{n}</b>
               <select className="pick min-w-0" name={'place' + n} aria-label={'Seat ' + n + ' destination'} required defaultValue=""

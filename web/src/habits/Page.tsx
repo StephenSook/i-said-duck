@@ -48,7 +48,12 @@ export function Page({ data }: { data: HabitData }) {
       <div className="hb-below">
         <div className="grid content-start gap-12">
           {seen.kind !== 'empty' && (
-            <section aria-labelledby="hb-rounds" className="grid gap-4">
+            <section aria-labelledby="hb-rounds" className="grid gap-4" onKeyDown={e => {
+              if (look.table && e.key === 'Escape') {
+                e.currentTarget.querySelector('button')?.focus()
+                go({ ...look, table: false })
+              }
+            }}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 id="hb-rounds" className="hb-title">{seen.kind === 'habit' ? 'Every round' : 'The counts'}</h2>
                 {seen.kind === 'habit' && <button type="button" className="button hb-soft" aria-pressed={look.table} onClick={() => go({ ...look, table: !look.table })}>{look.table ? 'Show as boxes' : 'Show as a table'}</button>}

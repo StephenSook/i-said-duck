@@ -154,3 +154,49 @@
   .print { max-width: none; padding: 0; gap: 10pt; break-inside: avoid; }
   .print .big-title { --cap: 32pt; }
 }
+
+/* Space for a keyboard ring even on a very short screen. */
+:focus-visible { scroll-margin-block: 10px; }
+html[data-keyboard] .drawpad-wide .lock-bar[data-follow] { position: static; }
+.menu { max-height: 100dvh; overflow: auto; }
+.bar, .seats { flex-wrap: wrap; }
+.page { overflow-wrap: anywhere; }
+.page :is(button, .field, .pick, fieldset, .grid, .pad, .intro, .controls) { min-width: 0; }
+.page :is(.main-button, .plans .num) { white-space: normal; }
+.page :is(.toggle, .button) { max-width: 100%; }
+.destination-labels { display: contents; }
+.big-title .line { display: flex; align-items: center; height: auto; min-height: calc(var(--cap) * 1.1); max-width: 100%; }
+.big-title .tall { transform-origin: left center; white-space: normal; }
+.big-title .big-word { max-width: 100%; }
+.seats [data-seat="locked"] { border: 3px solid var(--color-ink); }
+button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underline-offset: 3px; }
+.strip-tick[data-there="true"] { border-radius: 4px; }
+@media (max-width: 480px) {
+  .start-picks label { flex-wrap: wrap; }
+  .start-picks select { flex-basis: 10rem; }
+  .practice .destinations { grid-template-columns: auto minmax(0, 1fr); }
+  .practice .destination-labels { display: flex; gap: 8px; flex-wrap: wrap; }
+  .practice .destination-labels b + b::before { content: "/ "; }
+  .practice form .grid > .contents { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .practice .contents > :last-child { grid-column: 2; }
+  .practice .contents > b { grid-row: span 2; }
+  .practice label { flex-wrap: wrap; }
+  .practice table { table-layout: fixed; }
+  .practice th button { min-width: 0; }
+}
+@media (max-width: 370px) {
+  .controls .grid-cols-2 { grid-template-columns: 1fr; }
+  .seat-head .head { width: 48px; height: 48px; }
+  .page .big-title { --cap: 32px; }
+  .page .button { padding-inline: 12px; }
+  .page .how section { grid-template-columns: 1fr; }
+  .how-art { max-width: 96px; }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid Highlight !important; }
+  .page :is(button, .button, .toggle, .pick, .field, .hb-pick select) { border: 3px solid ButtonText; }
+  .page select { appearance: auto; background-image: none; }
+  .map, .qr, .strip, .practice canvas, .practice canvas + svg { forced-color-adjust: none; }
+  .strip { color: var(--color-ink); background: white; }
+  .page button:disabled { border-color: GrayText; }
+}

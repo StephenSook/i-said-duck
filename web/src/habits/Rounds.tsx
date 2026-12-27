@@ -62,18 +62,24 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
   )
 }
 
+const columns = ['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Patch', 'Weapon', 'Line-up']
+
 export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
   return (
     <div className="hb-table" role="region" aria-label="Every round as a table" tabIndex={0}>
       <table>
         <caption><span>One row for each round. {(['early', 'later'] as Part[]).filter((p) => boxes.some((b) => b.part === p)).map((p) => `${p === 'early' ? 'First' : 'Later'} matches: ${count(boxes.filter((b) => b.part === p))}.`).join(' ')}</span></caption>
-        <thead><tr>{['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Patch', 'Weapon', 'Line-up'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <thead><tr>{columns.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {boxes.map((b, i) => (
             <tr key={i} data-part={b.part}>
-              <td>{b.date && when({ hits: 0, rounds: 0, series: 1, from: b.date, to: b.date }).replace(', 1 match', '')}</td><td>{b.roundNumber}</td><td><b>{b.hit ? 'Yes' : 'No'}</b></td>
-              <td>{b.opponent}</td><td>{b.stood ? near(b.stood, map, data) : 'Not used'}</td><td>{b.window && nice(WINDOW[b.window]).replace(/^\w/, (c) => c.toUpperCase())}</td>
-              <td>{b.patch}</td><td>{b.weapon && nice(b.weapon)}</td><td>{b.comp.map(nice).join(', ')}</td>
+              {[
+                b.date && when({ hits: 0, rounds: 0, series: 1, from: b.date, to: b.date }).replace(', 1 match', ''),
+                b.roundNumber, <b key="hit">{b.hit ? 'Yes' : 'No'}</b>, b.opponent,
+                b.stood ? near(b.stood, map, data) : 'Not used',
+                b.window && nice(WINDOW[b.window]).replace(/^\w/, (c) => c.toUpperCase()),
+                b.patch, b.weapon && nice(b.weapon), b.comp.map(nice).join(', '),
+              ].map((value, j) => <td key={columns[j]}><span className="hb-column" aria-hidden="true">{columns[j]}</span>{value}</td>)}
             </tr>
           ))}
         </tbody>

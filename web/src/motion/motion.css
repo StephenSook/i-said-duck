@@ -73,3 +73,9 @@
 .split-word .glyph { transform-origin:center; margin-inline:.035em }
 .kit header .bounce[aria-pressed] { min-width:10em }
 @media(max-width:800px) { .kit header .bounce[aria-pressed] { min-width:8.4em } }
+@media (max-height: 480px), (max-width: 480px) {
+  .kit header { position: static; }
+  .kit .tilt-sheet { rotate: none; clip-path: none; padding: 16px; }
+  .kit .opening, .kit .split-word h2, .kit .peek strong { font-size: min(12cqw, 48px); transform: none; }
+  .kit .stage { grid-template-columns: minmax(0, 1fr); }
+}
