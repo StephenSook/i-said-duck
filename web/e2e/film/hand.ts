@@ -50,7 +50,7 @@ export async function hand(page: Page) {
       const x = marker?.cx.baseVal.value ?? label.x.baseVal.getItem(0).value
       const y = marker?.cy.baseVal.value ?? label.y.baseVal.getItem(0).value - parseFloat(getComputedStyle(label).fontSize) * 0.36
       const m = label.getScreenCTM()!
-      const p = m.transformPoint({ x, y })
+      const p = new DOMPoint(x, y).matrixTransform(m)
       return { x: p.x, y: p.y, scale: m.a }
     })
     const path = stroke(start, seat, again)
