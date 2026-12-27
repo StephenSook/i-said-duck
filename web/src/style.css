@@ -169,7 +169,7 @@ button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underlin
   .practice .destinations { grid-template-columns: auto minmax(0, 1fr); }
   .practice .destination-labels { display: flex; gap: 8px; flex-wrap: wrap; }
   .practice .destination-labels b + b::before { content: "/ "; }
-  .practice form .grid > .contents { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+  .practice form .grid > .contents { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: 8px; }
   .practice .contents > :last-child { grid-column: 2; }
   .practice .contents > b { grid-row: span 2; }
   .practice label { flex-wrap: wrap; }

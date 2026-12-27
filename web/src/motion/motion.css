@@ -76,6 +76,6 @@
 @media (max-height: 480px), (max-width: 480px) {
   .kit header { position: static; }
   .kit .tilt-sheet { rotate: none; clip-path: none; padding: 16px; }
-  .kit .opening, .kit .split-word h2, .kit .peek strong { font-size: min(12cqw, 48px); transform: none; }
+  .kit .opening, .kit .split-word h2 { font-size: min(12cqw, 48px); transform: none; }
   .kit .stage { grid-template-columns: minmax(0, 1fr); }
 }
