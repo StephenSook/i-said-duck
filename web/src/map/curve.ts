@@ -1,6 +1,6 @@
 // The line on the screen is a drawing of the path somebody drew. The path itself is what gets read, and it never changes.
 // A curve is kept only when it is honest: same start, same end, never through a wall, never more than a finger's width away,
-// and in the spot at the same moments as the path. If no curve can do that, the path is drawn as it is.
+// and in the spot at exactly the same moments as the path. If no curve can do that, the path is drawn as it is.
 import constants from '@duck/contracts/constants.json'
 import type { Point } from '@duck/contracts'
 import { inSpot, pathLength } from '@duck/reader'
@@ -12,8 +12,10 @@ export type Drawn = { points: Point[]; shares: number[] }
 const STEPS = 96
 /** Half the width of an arrow on the map. A curve keeps this far from walls and from a spot that the path does not enter. */
 const LINE = 0.5
-/** The share of the path by which a curve may come into the spot, or leave it, before or after the path does. */
+/** The share of the path by which a bend may cross the edge of the spot at another moment than the path. `inStep` then takes even that away. */
 const SLACK = 0.02
+/** Two shares this close are the same moment. */
+const SAME = 1e-7
 
 const between = (a: Point, b: Point, t: number): Point => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -110,11 +112,29 @@ function gates({ points, shares }: Drawn, spot: Point[]): number[] {
       if (!flat) return
       const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / flat
       const u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / flat
-      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.push(shares[i - 1]! + (shares[i]! - shares[i - 1]!) * t)
+      if (t >= -1e-9 && t <= 1 + 1e-9 && u >= -1e-9 && u <= 1 + 1e-9) out.push(shares[i - 1]! + (shares[i]! - shares[i - 1]!) * Math.max(0, Math.min(1, t)))
     })
   }
   // A line through a corner of the spot meets two edges at once.
-  return out.sort((x, y) => x - y).filter((s, i, all) => i === 0 || s - all[i - 1]! > 1e-9)
+  return out.sort((x, y) => x - y).filter((s, i, all) => i === 0 || s - all[i - 1]! > SAME)
+}
+
+/**
+ * The same bend, with its moments moved a little, so it crosses the edge of the spot at the very moments the path does.
+ * Null when it crosses more often, less often or far from where the path does: then no small move can put it right.
+ */
+function inStep(curve: Drawn, spot: Point[], theirs: number[]): Drawn | null {
+  const mine = gates(curve, spot)
+  if (mine.length !== theirs.length || mine.some((s, i) => Math.abs(s - theirs[i]!) > SLACK)) return null
+  const [from, to] = [[0, ...mine, 1], [0, ...theirs, 1]]
+  const all = [...curve.shares.map((s, i) => ({ s, p: curve.points[i]! })), ...mine.map((s) => ({ s, p: pointOn(curve, s) }))].sort((a, b) => a.s - b.s)
+  let k = 0
+  const shares = all.map(({ s }) => {
+    while (k < from.length - 2 && s > from[k + 1]!) k++
+    const run = from[k + 1]! - from[k]!
+    return run > 0 ? to[k]! + ((s - from[k]!) / run) * (to[k + 1]! - to[k]!) : to[k]!
+  })
+  return { points: all.map(({ p }) => p), shares }
 }
 
 /** Everything a curve must keep. Used on the page and in the tests, so both ask the same questions. */
@@ -124,7 +144,10 @@ export function honest(curve: Drawn, raw: Drawn, world: World, spot: Point[]): b
   if (curve.points.some((p, i) => i > 0 && hitsWall(curve.points[i - 1]!, p, world.walls))) return false
   if (world.walls.some((wall) => nearest(curve.points, wall) < Math.min(LINE, nearest(dense, wall)) - 1e-6)) return false
   const [mine, theirs] = [gates(curve, spot), gates(raw, spot)]
-  if (mine.length !== theirs.length || mine.some((s, i) => Math.abs(s - theirs[i]!) > SLACK)) return false
+  if (mine.length !== theirs.length || mine.some((s, i) => Math.abs(s - theirs[i]!) > SAME)) return false
+  // Between two crossings nothing changes, so one look at the middle of each part covers every moment.
+  const parts = [0, ...theirs, 1]
+  if (parts.some((s, i) => i > 0 && s - parts[i - 1]! > SAME && inSpot(pointOn(curve, (s + parts[i - 1]!) / 2), spot) !== inSpot(pointOn(raw, (s + parts[i - 1]!) / 2), spot))) return false
   return theirs.length > 0 || inSpot(raw.points[0]!, spot) || nearest(curve.points, spot) >= Math.min(LINE * 2, nearest(dense, spot)) - 1e-6
 }
 
@@ -134,6 +157,7 @@ function smooth(path: Point[], world: World, spot: Point[]): Drawn {
   if (path.length < 3 || !all) return raw
   const key = corners(path, 0.7).map((i) => raw.shares[i]!)
   if (key.length < 3) return raw
+  const theirs = gates(raw, spot)
   // Widest bend first. Extra places beside each corner keep the long parts straight when a wide bend would hit something.
   for (const beside of [Infinity, 9, 6, 4, 2.5, 1.5]) for (const out of [0, 0.6, 1.1]) for (const pull of [1, 0.75, 0.5]) {
     const at = [...key]
@@ -143,8 +167,8 @@ function smooth(path: Point[], world: World, spot: Point[]): Drawn {
     } })
     at.sort((a, b) => a - b)
     const places = at.filter((s, i) => i === 0 || s - at[i - 1]! > 1e-6)
-    const curve = bend(raw, places, pull, out)
-    if (honest(curve, raw, world, spot)) return curve
+    const curve = inStep(bend(raw, places, pull, out), spot, theirs)
+    if (curve && honest(curve, raw, world, spot)) return curve
   }
   return raw
 }

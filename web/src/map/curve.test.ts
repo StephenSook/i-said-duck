@@ -23,9 +23,8 @@ function promises(path: Point[], spot: Point[]): string[] {
   if (curve.some((p, i) => Math.hypot(p.x - raw[i]!.x, p.y - raw[i]!.y) > constants.fingerWidth + 0.05)) bad.push('is more than a finger away')
   const into = (line: Point[]) => line.some((p) => inSpot(p, spot))
   if (into(curve) !== into(raw)) bad.push(into(raw) ? 'misses the spot' : 'enters the spot')
-  // The dot of the replay is in the spot at the same time, give or take a fortieth of the way.
-  const off = curve.filter((p, i) => inSpot(p, spot) !== inSpot(raw[i]!, spot)).length
-  if (off / FINE > 0.1) bad.push('is in the spot at other times')
+  // The dot of the replay is in the spot at the same moments. inside.test.ts asks this again on the clock, with pauses.
+  if (curve.some((p, i) => inSpot(p, spot) !== inSpot(raw[i]!, spot) && [-1e-6, 1e-6].every((d) => inSpot(raw[i]!, spot, d) === inSpot(raw[i]!, spot)))) bad.push('is in the spot at other times')
   return bad
 }
 
