@@ -28,6 +28,9 @@ export const newRoom = (id: string, codes: string[]): RoomState =>
 
 export const sceneOf = (state: RoomState, rounds: Rounds): SceneRecord => rounds.scenes.find((s) => s.scene.id === state.now.sceneId)!
 export const habitOf = (state: RoomState, rounds: Rounds): Habit => rounds.habits.find((h) => h.id === state.habitId)!
+/** The latest round that brought words of its own. A repeat is compared with it, never with round 1. */
+export const lastNew = (shown: Shown[]) => shown.findLast((s) => s.kind !== 'same-words') ?? null
+export const sameWords = (a: string, b: string) => words(a).join(' ') === words(b).join(' ')
 const words = (sentence: string) => sentence.toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, ' ').split(/\s+/).filter(Boolean)
 const refuse = (field: string, why: string, fix: string): Step => ({ refused: { field, why, fix } })
 
@@ -62,8 +65,8 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       if (phase !== 'writing') return refuse('phase', phase === 'lobby' ? 'Pick a habit first.' : 'The words are already locked.', phase === 'lobby' ? 'Then write your sentence.' : 'Reveal this round first.')
       const wording = msg.wording.trim()
       if (!words(wording).length) return refuse('wording', 'Write one sentence first.', 'Say who, when, and what to do if it changes.')
-      const first = state.shown[0]
-      const kind = !first ? 'first' : words(first.wording).join(' ') === words(wording).join(' ') ? 'same-words' : 'new-words'
+      const before = lastNew(state.shown)
+      const kind = !before ? 'first' : sameWords(before.wording, wording) ? 'same-words' : 'new-words'
       const salt = tools.salt()
       return update({
         wording, goals: msg.goals, kind, salt, sealHash: tools.seal(state.id, now.id, wording, msg.goals, salt),

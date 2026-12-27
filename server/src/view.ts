@@ -1,6 +1,6 @@
 import type { Card, HabitEarly, Role, View } from '@duck/contracts'
 import type { Rounds } from './rounds.ts'
-import { habitOf, roundOf, sceneOf, type RoomState } from './rules.ts'
+import { habitOf, lastNew, roundOf, sameWords, sceneOf, type RoomState } from './rules.ts'
 
 function earlyOnly(habit: Rounds['habits'][number]): HabitEarly {
   const { later: _later, state: _state, boxes, ...rest } = habit
@@ -23,10 +23,10 @@ export function viewFor(role: Role, state: RoomState, rounds: Rounds): View {
   if (phase === 'revealed') {
     const shown = state.shown.at(-1)!
     const older = state.shown.slice(0, -1)
-    return {
-      phase, now: shown, before: older.findLast((s) => s.kind !== 'same-words') ?? null,
-      control: shown.kind === 'new-words' ? (older.findLast((s) => s.kind === 'same-words') ?? null) : null,
-    }
+    const before = lastNew(older)
+    // Only this room's own repeat of the words in `before`. Anything else would compare two different sentences.
+    const control = before && shown.kind === 'new-words' ? older.findLast((s) => s.kind === 'same-words' && sameWords(s.wording, before.wording)) : null
+    return { phase, now: shown, before, control: control ?? null }
   }
   if (phase === 'writing') {
     if (!coach) return { phase: 'waiting-for-coach' }

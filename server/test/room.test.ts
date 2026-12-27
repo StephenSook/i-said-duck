@@ -1,8 +1,9 @@
 import { evictDurableObject, runDurableObjectAlarm } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
-import type { ClientMsg } from '@duck/contracts'
+import type { ClientMsg, View } from '@duck/contracts'
 import { sealBytes } from '@duck/contracts/seal'
 import { describe, expect, it } from 'vitest'
+import { MADE_UP } from '../src/rounds.ts'
 import { GOALS, Phone, SEATS, WORDS, arrow, inside, lock, makeRoom, mark, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
 
 const reveal = { type: 'reveal', roundId: 'round-1' } as const
@@ -32,6 +33,36 @@ it('six screens finish the whole loop', async () => {
   expect((await t.coach.ask({ type: 'finish', roundId: 'round-2', ...card, leftOpen: false })).refused).toBe('leftOpen')
   expect((await t.coach.ask({ type: 'finish', roundId: 'round-2', ...card, leftOpen: true })).view).toMatchObject({ phase: 'finished', line: 'Still open: nobody has this job.' })
   expect((await t.screen.now()).phase).toBe('finished')
+})
+
+/** Plays one round for each sentence, with no arrows, and gives back what the coach saw at each reveal. */
+async function sayInTurn(wordings: string[]) {
+  const t = await sitDown()
+  await t.coach.ask({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+  const seen: Extract<View, { phase: 'revealed' }>[] = []
+  for (const [i, wording] of wordings.entries()) {
+    const roundId = `round-${i + 1}`
+    const coach = await Phone.join(t.room.roomId, { token: t.coach.token }) // a fresh page, so the speed limit is not what stops it
+    await coach.ask({ type: 'seal', roundId, wording, goals: GOALS })
+    await waitThirtySeconds(t)
+    const { view } = await coach.ask({ type: 'reveal', roundId })
+    if (view.phase !== 'revealed') throw new Error(view.phase)
+    seen.push(view)
+    await coach.ask({ type: 'next', roundId })
+  }
+  return seen
+}
+describe('comparing rounds', () => {
+  it('a repeat is compared with the latest new words, not with round 1', async () => {
+    const seen = await sayInTurn(['Go left.', 'go left', 'Go right.', 'Go right.'])
+    expect(seen.map((v) => v.now.kind)).toEqual(['first', 'same-words', 'new-words', 'same-words'])
+    expect(seen.map((v) => v.before?.id ?? null)).toEqual([null, 'round-1', 'round-1', 'round-3'])
+    expect(seen.map((v) => v.control?.id ?? null)).toEqual([null, null, 'round-2', null])
+  })
+  it('the control has the same words as before, or there is none', async () => {
+    const seen = await sayInTurn(['Go left.', 'Go left.', 'Go right.', 'Go back.'])
+    expect(seen[3]).toMatchObject({ before: { id: 'round-3' }, control: null })
+  })
 })
 
 describe('an answer is kept', () => {
