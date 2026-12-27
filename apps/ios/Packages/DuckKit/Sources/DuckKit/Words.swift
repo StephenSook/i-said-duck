@@ -4,6 +4,8 @@ import Foundation
 
 /// The website keeps these in web/src/routes/Solo.tsx. A test fails if the two stop matching.
 public enum Sentences {
+    /// What the lock button says when nobody could run the path in time. From web/src/draw/DrawPad.tsx.
+    public static let tooFar = "Too far to run in time"
     public static let first = "Somebody clear the alarm box before we go in."
     public static let rewords = [
         (say: "Say who", text: "Seat 2 clears the alarm box with a drone. Everyone else waits for it."),

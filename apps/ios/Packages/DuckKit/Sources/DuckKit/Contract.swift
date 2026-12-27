@@ -105,9 +105,16 @@ public struct World: Codable, Hashable, Sendable {
 }
 
 public struct Constants: Codable, Hashable, Sendable {
+    public struct Scribble: Codable, Hashable, Sendable {
+        public let turns: Double
+        public let ratio: Double
+    }
     public let runSpeed: Double
+    public let topSpeed: Double
     public let tolerance: Double
     public let openWindow: Double
     public let minPath: Double
+    public let scribble: Scribble
     public let maxPoints: Int
+    public let maxCoordinate: Double
 }
