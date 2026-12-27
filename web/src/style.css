@@ -97,7 +97,8 @@
 
   /* Narrow: map, sentence, clock, what to do next. Wide: map and clock left, sentence and buttons right. */
   .reveal-side { display: contents; }
-  @container (min-width: 56rem) { .reveal-side { display: grid; gap: 16px; } }
+  /* The headline beside the map takes two lines, never three, so its size follows the width of its box. */
+  @container (min-width: 56rem) { .reveal-side { display: grid; gap: 16px; } .reveal-side .title-xl { font-size: min(5.6rem, 6.2cqw); } }
 
   /* A form with its picture. The picture leaves on a narrow page, where the form needs the room. */
   .beside { display: grid; gap: 24px; align-items: start; }

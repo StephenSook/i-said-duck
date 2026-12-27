@@ -41,6 +41,8 @@ test('a coach, five players and the big screen finish two rounds, each in its ow
     await press(coach, 'Show all five')
     await expect(big.locator('[data-arrow]')).toHaveCount(5)
     await expect(big.getByRole('heading', { name: /^5 people, \d plans?\.$/ })).toBeVisible()
+    // The headline takes two lines at most, so it never runs into the sentence under it.
+    expect(await big.locator('h1').evaluate((e) => Math.round((e as HTMLElement).offsetHeight / parseFloat(getComputedStyle(e).lineHeight)))).toBeLessThanOrEqual(2)
     await expect(big.getByText('Players said:')).toBeVisible()
     await expect(players[0]!.getByRole('heading', { name: 'Look up' })).toBeVisible()
     await press(players[0]!, 'Show it on this phone')
