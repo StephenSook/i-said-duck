@@ -10,7 +10,7 @@ export const FIRST_WORDS = 'Somebody clear the alarm box before we go in.'
 export function firstLook(): { scene: PublicScene; notes: Notes } {
   const { scene, spot, habitId } = madeUp.scenes[0]!
   const habit = madeUp.habits.find((h) => h.id === habitId)!
-  return { scene, notes: { habitId, text: `${habit.team} set the ${habit.ability.toLowerCase()} here in ${share(habit.early)}.`, early: habit.early, spot } }
+  return { scene, notes: { habitId, text: `${habit.team} set the ${habit.ability.toLowerCase()} here in ${share(habit.early)}.`, early: habit.early, spot, spotLevel: habit.spotLevel } }
 }
 
 const at = (x: number, y: number): Point => ({ x, y })

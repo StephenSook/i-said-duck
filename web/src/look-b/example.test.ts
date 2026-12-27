@@ -1,4 +1,5 @@
 // The arrows here are for this test only. A page only ever shows arrows that somebody drew.
+import constants from '@duck/contracts/constants.json'
 import type { Answer, Point, Seat, Shown } from '@duck/contracts'
 import { readArrows } from '@duck/reader'
 import { describe, expect, it } from 'vitest'
@@ -38,8 +39,8 @@ function madeUpReveal(): Shown {
   const goals: Shown['goals'] = [{ who: 'one', how: 'clear-with-ability', grade: 'best' }]
   const habit = madeUp.habits.find((h) => h.id === record.habitId)!
   return {
-    id: roundId, kind: 'first', scene, wording: FIRST_WORDS, sealHash: '', sealedAt: '', salt: '', goals, entryAt, answers, habit, reasons: [],
-    notes: { habitId: habit.id, text: `${habit.team} set the ${habit.ability.toLowerCase()} here in ${share(habit.early)}.`, early: habit.early, spot },
+    id: roundId, kind: 'first', scene, wording: FIRST_WORDS, sealHash: '', sealedAt: '', salt: '', goals, entryAt, roundEndsAt: entryAt + constants.openWindow, answers, habit, reasons: [],
+    notes: { habitId: habit.id, text: `${habit.team} set the ${habit.ability.toLowerCase()} here in ${share(habit.early)}.`, early: habit.early, spot, spotLevel: habit.spotLevel },
     seats: answers.map(({ seat }) => ({ seat, state: 'answered' })),
     reading: readArrows(answers, spot, goals, entryAt, { spotLevel }),
   }

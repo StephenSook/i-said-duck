@@ -1,3 +1,4 @@
+import constants from '@duck/contracts/constants.json'
 import type { Answer, Shown } from '@duck/contracts'
 import { readArrows } from '@duck/reader'
 import { madeUp } from '../content.ts'
@@ -23,8 +24,8 @@ export function practice(data: FormData): Shown {
     }
   })
   return {
-    id: scene.id, scene, habit, answers, entryAt, kind: 'first',
-    notes: { habitId, text: '', early: habit.early, spot },
+    id: scene.id, scene, habit, answers, entryAt, roundEndsAt: entryAt + constants.openWindow, kind: 'first',
+    notes: { habitId, text: '', early: habit.early, spot, spotLevel: habit.spotLevel },
     wording: 'Cover the corner before we go in.',
     sealHash: '', sealedAt: new Date().toISOString(), salt: '', goals: [], reasons: [],
     seats: SEATS.map(seat => ({ seat, state: 'answered' })),
