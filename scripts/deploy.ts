@@ -6,8 +6,11 @@ import { commandOutput, joinHeaders, release } from './release.ts'
 
 const dry = process.argv.includes('--dry-run')
 
+let sent = false
+
 process.exitCode = await release({
   run(args, build) {
+    if (!dry && args.includes('deploy')) sent = true
     const result = spawnSync(args[0]!, args.slice(1), {
       encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
       env: {
@@ -27,3 +30,9 @@ process.exitCode = await release({
   check: (site, build) => checkLive(site, build, undefined, 60_000),
   say: console.log,
 }, dry, process.env.LIVE_URL)
+
+// Also after a failed check, because then the old build is live again.
+if (sent) {
+  const robot = spawnSync('gh', ['workflow', 'run', 'live-robot.yml', '--ref', 'main'], { stdio: 'ignore' })
+  console.log(robot.status === 0 ? 'The live robot started.' : 'The live robot did not start. Run gh workflow run live-robot.yml --ref main')
+}

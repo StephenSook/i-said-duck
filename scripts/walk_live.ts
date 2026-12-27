@@ -1,4 +1,8 @@
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test'
+import { healthBuild } from './check_live.ts'
 
 export function address(args: string[]) {
   const [site] = args
@@ -36,8 +40,45 @@ export async function removeSaved(site: string, saved: { id: string, deleteKey: 
   return reply.status === 204 || reply.status === 404
 }
 
-async function walk(browser: Browser, site: string) {
-  const { solo, liveRound, savedSession } = await import('../web/e2e/walk.ts')
+type Walk = typeof import('../web/e2e/walk.ts')
+
+/**
+ * Main is often ahead of the live site. The walk must match the pages that are live, or every new page is a false alarm.
+ * So the hourly robot takes the walk from the commit that /api/health names. It needs the full history.
+ */
+async function liveWalk(build: string): Promise<{ solo: Walk['solo'], remove: () => void }> {
+  const git = (...args: string[]) => execFileSync('git', args, { stdio: ['ignore', 'pipe', 'ignore'] })
+  const dir = join(import.meta.dirname, '../web/.live-build')
+  const remove = () => { try { git('worktree', 'remove', '--force', dir) } catch { /* It was never made. */ } }
+  try {
+    git('cat-file', '-e', build + ':web/e2e/walk.ts')
+  } catch {
+    // Builds from before this walk have one more button after the fifth lock.
+    const { solo } = await import('../web/e2e/walk.ts')
+    const { answerAllFive } = await import('../web/e2e/help.ts')
+    return {
+      remove, solo: (page, activate) => solo(page, activate, async () => {
+        await answerAllFive(page, Array(5).fill('stay'), activate)
+        const show = page.getByRole('button', { name: 'Show all five' })
+        await show.or(page.getByRole('heading', { name: /5 arrows, \d plans?\./ })).first().waitFor()
+        if (await show.isVisible()) await activate(show)
+      }),
+    }
+  }
+  remove()
+  git('worktree', 'add', '--detach', dir, build)
+  try {
+    const { solo } = await import(pathToFileURL(join(dir, 'web/e2e/walk.ts')).href) as Walk
+    return { solo, remove }
+  } catch (error) {
+    remove()
+    throw error
+  }
+}
+
+async function walk(browser: Browser, site: string, soloOnly: boolean) {
+  const { solo: ownSolo, liveRound, savedSession } = await import('../web/e2e/walk.ts')
+  let solo = ownSolo
   const { tab } = await import('../web/e2e/help.ts')
   const { floor, monitor, open, routes } = await import('../web/e2e/robot/audit.ts')
   const laptop = { width: 1366, height: 768 }
@@ -150,6 +191,17 @@ async function walk(browser: Browser, site: string) {
       await visitor.close()
     }
   }
+  let build = ''
+  if (soloOnly) return runParts([
+    ['health', async () => { build = await healthBuild(site) }],
+    ['solo touch', async () => {
+      if (!build) throw Error()
+      const live = await liveWalk(build)
+      solo = live.solo
+      try { await alone(true) } finally { live.remove() }
+    }],
+    ['requests', async () => { if (unexpected || rooms || sessions) throw Error() }],
+  ])
   return runParts([
     ['solo touch', () => alone(true)],
     ['solo keyboard', () => alone(false)],
@@ -164,7 +216,10 @@ async function walk(browser: Browser, site: string) {
 }
 
 if (import.meta.main) {
-  const site = address(process.argv.slice(2))
+  // --solo makes no room and saves no session, so the hourly robot leaves nothing behind.
+  const args = process.argv.slice(2)
+  const soloOnly = args[0] === '--solo'
+  const site = address(soloOnly ? args.slice(1) : args)
   if (!site) {
     console.log('live walk failed: address')
     process.exit(1)
@@ -190,7 +245,7 @@ if (import.meta.main) {
     // Allow time for the independent delete even if a browser action hangs.
     const deadline = setTimeout(() => { void browser.close().catch(() => {}) }, 74_000 - performance.now())
     try {
-      process.exitCode = await walk(browser, site)
+      process.exitCode = await walk(browser, site, soloOnly)
     } finally {
       clearTimeout(deadline)
       await browser.close()

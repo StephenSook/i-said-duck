@@ -38,6 +38,13 @@ it('the command refuses private links without echoing them on either stream', ()
   expect(run.stdout + run.stderr).toBe('live walk failed: address\n')
 })
 
+it('the hourly robot refuses a private link and a missing address too, without echoing them', () => {
+  for (const args of [['https://duck.example/saved#PRIVATE'], [''], []]) {
+    const run = spawnSync(process.execPath, ['scripts/walk_live.ts', '--solo', ...args], { encoding: 'utf8' })
+    expect([args, run.status, run.stdout + run.stderr]).toEqual([args, 1, 'live walk failed: address\n'])
+  }
+})
+
 it('checks the backup delete response and never follows a redirect with the key', async () => {
   const saved = { madeUp: true, id: 'a'.repeat(22), deleteKey: 'b'.repeat(22) }
   const site = 'https://duck.example'
