@@ -36,7 +36,7 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
       {dots.map((p) => {
         const seat = p.seat!
         const answered = answers.some((a) => a.seat === seat)
-        return <g key={seat} opacity={seen * (answered ? 1 : 0.55)}><Dot at={p} name={seat === mine ? 'You' : String(seat)} mine={seat === mine} seat={seat} goes={drawn >= 1 ? answers.find((a) => a.seat === seat && !a.hold)?.path : undefined} lit={settled && reading.sure && reading.seats.includes(seat)} /></g>
+        return <g key={seat} opacity={seen * (answered ? 1 : 0.9)}><Dot at={p} name={seat === mine ? 'You' : String(seat)} mine={seat === mine} seat={seat} goes={drawn >= 1 ? answers.find((a) => a.seat === seat && !a.hold)?.path : undefined} lit={settled && reading.sure && reading.seats.includes(seat)} /></g>
       })}
       {stood && <Stood cells={stood} />}
     </MapView>
