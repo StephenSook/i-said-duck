@@ -67,9 +67,12 @@ import DuckKit
     @Test func ourSentencesMatchTheWebsite() throws {
         let page = try String(contentsOf: repo.appending(path: "web/src/ui/CoachForms.tsx"), encoding: .utf8)
         let ground = try String(contentsOf: repo.appending(path: "web/src/ground.ts"), encoding: .utf8)
-        #expect(try String(contentsOf: repo.appending(path: "web/src/ui/Sentence.tsx"), encoding: .utf8).contains("'\(Sentences.first)'"))
+        // The website fills in the ability. Every round in the app is about the alarm box.
+        let first = Sentences.first.replacing("alarm box", with: "${ability.toLowerCase()}")
+        #expect(first != Sentences.first)
+        #expect(try String(contentsOf: repo.appending(path: "web/src/ui/Sentence.tsx"), encoding: .utf8).contains("`\(first)`"))
         for reword in Sentences.rewords {
-            #expect(page.contains("say: '\(reword.say)', text: '\(reword.text)'"))
+            #expect(page.contains("say: '\(reword.say)', text: `\(reword.text.replacing("alarm box", with: "${thing}"))`"))
         }
         #expect(ground.contains("ABILITIES = [\(Sentences.abilities.map { "'\($0)'" }.joined(separator: ", "))]"))
     }
