@@ -1,4 +1,4 @@
-import { OUR_TEAM, ourHabits, ourLine, smallSample } from './own.ts'
+import { OUR_TEAM, ourHabits, ourLine, ourNow, smallSample } from './own.ts'
 import type { Count, Habit, WeaponView } from '@duck/contracts'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -310,6 +310,7 @@ export function OwnPage({ data }: { data: HabitData }) {
         <h2 className="hb-who" aria-live="polite" aria-atomic="true">
           {few ? 'Too few rounds to say.' : ourLine(h, data, h === list[0])}
         </h2>
+        {!few && <p className="m-0 text-xl font-bold">{ourNow(h)}</p>}
         {few && <p className="m-0">{sentence(h, data)} First: {rate(h.early)}, {when(h.early)}. Later: {rate(h.later)}, {when(h.later)}.</p>}
       </div>
       {seen.kind === 'habit' && <>

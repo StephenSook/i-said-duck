@@ -17,8 +17,12 @@ export function ourHabits(data: HabitData) {
   return strongest(enough.length ? enough : ours).slice(0, 4)
 }
 
+/** The answer first, in one short sentence. The dates stand in the line under it. */
 export function ourLine(h: Habit, data: HabitData, first: boolean) {
-  const now = { alive: 'we still do', dead: 'we rarely do now', unclear: 'it is unclear if we still do' }[h.state]
-  const lead = first ? 'We were easiest to read when we' : 'We'
-  return `${lead} ${action(h, data)} in ${rate(h.early)} (${span(h.early)}) and ${now} (${rate(h.later)}, ${span(h.later)}).`
+  return `${first ? 'Easiest to read: we' : 'We'} ${action(h, data)} in ${rate(h.early)}.`
+}
+
+export function ourNow(h: Habit) {
+  const now = { alive: 'We still do', dead: 'We rarely do now', unclear: 'It is unclear if we still do' }[h.state]
+  return `${now}: ${rate(h.later)}, ${span(h.later)}.`
 }
