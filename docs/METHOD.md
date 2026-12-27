@@ -158,6 +158,10 @@ On maps with floors above each other, the height of an ability use tells the flo
 
 **24 agree out of 30. We wanted 26, so the reader missed its bar.** Drawn, marked and scored on Dec 26, 2026.
 
+Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
+
+Both guesses use only the ten tuning marks to pick an answer. The most common mark appeared three times, with no tie. If marks tie, we report the lower score on the sealed drawings. For the random guess, we compared each of the ten marks with all 30 sealed marks. We counted 21 matching pairs and divided by ten. Run `pnpm reader:count` to repeat the count.
+
 An AI agent did the drawing and the marking, not a person. It drew 40 made-up situations in our marking page and marked each one from the picture. It had not seen how the reader decides. Each mark says who gets there in time, who uses an ability there, how many different plans there are, and whether the marker is sure. The reader agrees only if all of those parts are the same.
 
 Ten cases were for tuning, and 8 of them agree. The other thirty were sealed before we compared them. We sort the SHA-256 hash of `duck-marks-v1:` plus the number of each case, and the lowest ten are for tuning. A dated fingerprint shows if a mark changed later. We did not change the reader between the drawing and the score.

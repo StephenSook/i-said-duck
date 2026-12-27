@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 
 for (const { heading, text, command } of [
   {
@@ -27,6 +28,21 @@ for (const { heading, text, command } of [
     expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 }
+
+test('the reader score and both guesses match the command at every width', async ({ page }) => {
+  const output = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/count_reader.ts'], { encoding: 'utf8' })
+  const lines = output.trim().split('\n')
+  expect(lines).toHaveLength(2)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/how')
+  const block = page.getByText('pnpm -s reader:count', { exact: true }).locator('xpath=../..')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await block.scrollIntoViewIfNeeded()
+    for (const line of lines) await expect(block.getByText(line, { exact: true })).toBeInViewport({ ratio: 1 })
+    expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
+})
 
 test('the build line fits and any commit link works by keyboard', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
