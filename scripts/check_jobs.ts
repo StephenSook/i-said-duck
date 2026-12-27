@@ -8,7 +8,9 @@ export const EXPECTED = ['check', 'browser', 'look', 'robot', 'history', 'python
 
 export function faultsIn(results: Record<string, string>, expected = EXPECTED): string[] {
   const missing = expected.filter((job) => !(job in results)).map((job) => `${job} did not run`)
-  const bad = Object.entries(results).filter(([, result]) => result !== 'success').map(([job, result]) => `${job} ended as ${result || 'still running'}`)
+  const bad = Object.entries(results)
+    .filter(([, result]) => result !== 'success')
+    .map(([job, result]) => result === 'missing' ? `${job} did not run` : `${job} ended as ${result || 'still running'}`)
   return [...missing, ...bad]
 }
 
@@ -24,6 +26,13 @@ function fromGitHub(commit: string): Record<string, string> {
 /** GitHub names the parts of a split job "browser (1)", "browser (2)". The job passed only when every part did. */
 export function joinParts(jobs: [string, string][]): Record<string, string> {
   const out: Record<string, string> = {}
+  const names = new Set(jobs.map(([name]) => name))
+  for (const [job, parts] of Object.entries({ browser: [1, 2, 3, 4], look: ['laptop', 'phone', 'small-phone'] })) {
+    for (const part of parts) {
+      const name = job + ' (' + part + ')'
+      if (!names.has(name)) out[name] = 'missing'
+    }
+  }
   for (const [name, result] of jobs) {
     const job = name.replace(/ \(.*\)$/, '')
     if (out[job] === undefined || out[job] === 'success') out[job] = result

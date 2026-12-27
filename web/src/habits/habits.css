@@ -42,6 +42,7 @@
 .hb-gone::after { content: ""; position: absolute; left: -2%; right: -2%; top: 50%; height: 0.11em; border-radius: 999px; background: var(--color-deep-coral); transform-origin: left; animation: hb-strike 400ms var(--ease-pop) 200ms backwards; }
 @keyframes hb-strike { from { transform: scaleX(0); } }
 .hb-state p { margin: 0; line-height: 1.35; }
+.hb-state p + p { margin-top: 8px; font-weight: 800; text-wrap: pretty; }
 .hb-state b { font-size: 1.25rem; font-weight: 900; }
 .hb-facts { display: grid; align-content: start; gap: 8px; font-size: 1rem; line-height: 1.4; }
 .hb-facts p { margin: 0; text-wrap: pretty; }

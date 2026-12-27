@@ -62,8 +62,8 @@ export function find(look: Look, data: HabitData): Seen {
     const narrowed = EXTRAS.some((k) => look[k])
     const boxes = slice(habit, look)
     const [early, later] = [countOf(boxes, 'early'), countOf(boxes, 'later')]
-    if (!early.rounds) return { kind: 'empty', why: 'none', count: null, habit }
-    if (!early.hits) return { kind: 'empty', why: early.rounds >= EARLY_ROUNDS ? 'never' : 'few', count: early, habit }
+    if (!early.rounds && !later.rounds) return { kind: 'empty', why: 'none', count: null, habit }
+    if (!early.hits && (!later.rounds || (!look.later && early.rounds))) return { kind: 'empty', why: early.rounds >= EARLY_ROUNDS ? 'never' : 'few', count: early, habit }
     return { kind: 'habit', habit, boxes, early, later, narrowed }
   }
   const row = here.find((t) => t.ability === look.ability)

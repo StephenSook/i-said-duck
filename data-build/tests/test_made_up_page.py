@@ -101,3 +101,18 @@ def test_nobody_stands_in_a_wall(page, every_habit, walls):
 def test_every_team_and_map_has_a_floor(page, every_habit, walls):
     assert {h["map"] for h in every_habit} | {v["map"] for v in page["weapons"]["weapons"]} <= set(walls)
     assert {t["map"] for t in page["tried"]["tried"]} == set(walls)
+
+
+def test_recount_labels(page):
+    import build_all
+
+    found = page["season/habits"]["habits"]
+    rows = build_all.checks(*made_up.read_season().loaded(), "defence", found)
+    earlier = {r["habitId"]: r["again"]["cut one match earlier"]["state"] for r in rows}
+    assert {h["team"]: earlier[h["id"]] for h in found if h["state"] != earlier[h["id"]]} == {
+        "Lanterns": "unclear",
+        "Anchors": "unclear",
+        "Kettles": "alive",
+    }
+    assert made_up_page.RECOUNTS.read_text() == made_up_page.recounts()
+    assert json.loads(made_up_page.RECOUNTS.read_text()) == {"madeUp": True, "earlier": earlier}

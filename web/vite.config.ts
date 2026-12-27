@@ -13,5 +13,12 @@ export default defineConfig({
     __MARKED_READER_RESULT__: JSON.stringify(markedReaderResult()),
     __PEEK_SCREEN_RESULT__: JSON.stringify(peekScreenResult()),
   },
-  build: { target: 'es2023' },
+  build: {
+    target: 'es2023',
+    rolldownOptions: {
+      output: {
+        codeSplitting: { groups: [{ name: 'Solo', test: /\/routes\/Solo\.tsx$/ }] },
+      },
+    },
+  },
 })

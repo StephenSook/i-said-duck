@@ -103,3 +103,32 @@ test('fake drag keeps its shape and timing after reopening', async ({ page }) =>
   expect(answer.path.length).toBeGreaterThan(3)
   expect(answer.strokeMs).toHaveLength(answer.path.length)
 })
+
+for (const action of ['Stay here', 'Stay put']) {
+  test(`${action} survives reload and transfer`, async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: action }).click()
+    if (action === 'Stay here') {
+      await page.reload()
+      await page.getByText('Lock my arrow').click()
+    }
+    const stayed = page.getByText(/Stayed put/)
+    await expect(stayed).toBeVisible()
+    await page.reload()
+    await expect(stayed).toBeVisible()
+    const saving = page.waitForEvent('download')
+    await page.getByText('Export', { exact: true }).click()
+    const path = await (await saving).path()
+    const saved = JSON.parse(readFileSync(path, 'utf8'))
+    const answer = saved.rows[0].answers[0]
+    expect(answer.path).toHaveLength(1)
+    expect(answer.hold).toBeUndefined()
+    await page.evaluate(() => localStorage.clear())
+    await page.reload()
+    page.on('dialog', (d) => d.accept())
+    await page.locator('[type=file]').setInputFiles(path)
+    await expect(stayed).toBeVisible()
+    answer.hold = true
+    expect(parse(JSON.stringify(saved)).rows[0]!.answers[0]).not.toHaveProperty('hold')
+  })
+}
