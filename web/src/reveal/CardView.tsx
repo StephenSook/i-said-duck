@@ -16,7 +16,7 @@ import { pictureName, savePicture } from './save.ts'
 const SEATS = [1, 2, 3, 4, 5] as const
 
 /** The one card. It prints on one page, with each player's own line under it. */
-export function CardView({ world, roomId, line, card, shown, alone = false, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; children?: ReactNode }) {
+export function CardView({ world, roomId, line, card, shown, alone = false, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; below?: ReactNode; children?: ReactNode }) {
   const { habit } = shown
   const gone = habit.state === 'dead'
   const answered = answerSource(alone, shown.answers.length)
@@ -39,7 +39,7 @@ export function CardView({ world, roomId, line, card, shown, alone = false, chil
   }
   const save = () => savePicture(world, title, line, card, shown, alone).then((ok) => setTold(ok ? `Saved as ${pictureName(world, habit.team)}.` : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
   return (
-    <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })}><div className="print grid gap-4 md:p-4">
+    <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })} below={below}><div className="print grid gap-4 md:p-4">
       <Title lines={words} size="xl" />
       {us && <p className="m-0 font-bold">{perspective(alone, shown.answers.length)} Courtyard, near Bakery door.</p>}
       <div className="grid gap-1">
