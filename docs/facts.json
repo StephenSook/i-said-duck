@@ -98,6 +98,7 @@
     {"id": "jetbrains-row", "kind": "number", "say": "which shows 3 such tasks", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-(?!.*\\| Outside Air \\|)", "is": 3}]},
     {"id": "jetbrains-ai", "kind": "number", "say": "3 tasks in JetBrains tools, all from Dec 27, 2026", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| 2026-12-27(?!.*\\| Outside Air \\|)", "is": 3}, {"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-27 |"}]},
     {"id": "air-twice", "kind": "number", "say": "ran Codex for 2 of them", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| .*\\| Air, from the command line \\| Codex \\|", "is": 2}]},
+    { "id": "air-tests", "kind": "number", "say": "2 of the 8 browser tests failed", "proof": [{ "file": "docs/JETBRAINS-LOG.md", "find": "Claude Code ran them after: 2 of 8 failed" }] },
     {"id": "air-sandbox", "kind": "promise", "say": "Air's sandbox stops local servers", "proof": [{"file": "docs/agent-tasks/2026-12-27-how-number.md", "find": "the agent's sandbox blocked local servers"}]},
     {"id": "air-unaware", "kind": "promise", "say": "An agent does not know that Air started it", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "the agent did not know Air had started it"}]},
     {"id": "junie-honest", "kind": "promise", "say": "It reported its own failed tests and unsaved edits", "proof": [{"file": "docs/agent-tasks/2026-12-27-fact-tags.md", "find": "Failed on the way, all told by Junie itself: two edits had not been saved"}]}

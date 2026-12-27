@@ -46,7 +46,7 @@ She writes one sentence. Five players each draw where they would go. All five ar
 - No em dashes, en dashes or curly quotes in anything a person reads.
 - No AI co-author lines and no "Generated with" lines. Junie's is turned off before its first commit. Its proof is the log and the diff.
 - **We build through JetBrains Air as much as we can.** Every code task that does not open match rows starts from Air inside WebStorm, PyCharm, IntelliJ IDEA or RustRover. Work outside Air gets a one-line reason in the log. Match rows are opened only by Claude Code on Stephen's Mac and the sealed local Codex.
-- **Real counts stay out of this repo.** `docs/facts.json` here holds made-up counts. The real one stays on Stephen's Mac.
+- **Real counts stay out of this repo.** `docs/facts.json` here lists what our public pages say, each with its proof. Real counts stay on Stephen's Mac.
 - One logical change per commit. Push after each. Merge commits only. Never rewrite public history.
 - A task is done when someone else can run its check. Merged is not live: search the served page for the new text.
 - $0 to run. Anything that bills needs Stephen's yes.
