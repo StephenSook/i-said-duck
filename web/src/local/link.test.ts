@@ -67,7 +67,7 @@ it.each(['a'.repeat(139) + '-b', '...', '\u0301'])('keeps a sentence with no but
   link.send(seal)
   expect(sent).toEqual([])
   expect(link.get().fault).toBeTruthy()
-  const fixed = { ...seal, wording: wording + ' Go!' }
+  const fixed = { ...seal, wording: 'Go!' }
   link.send(fixed)
   expect(sent).toEqual([fixed])
 })

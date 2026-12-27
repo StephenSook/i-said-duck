@@ -48,13 +48,14 @@ export const recordOf = (room: Room): SceneRecord => room.content.scenes.find((s
 const habitOf = (room: Room): Habit => room.content.habits.find((h) => h.id === room.habitId)!
 const refuse = (field: string, why: string, fix: string) => ({ refused: { field, why, fix } })
 
+/** The live room refuses the same sentences (seal in server/src/rules.ts). */
 export function checkWording(text: string) {
   const parts = split(text)
   if (text.length > MAX.wording || !parts.some(p => p.key)) {
     return refuse('wording', 'Write one sentence first.', 'Say who, when, and what to do if it changes.')
   }
-  if (parts.some(p => p.key && p.key.length <= MAX.short)) return null
-  return refuse('wording', 'One word is longer than 140 characters.', 'Shorten it or split it into smaller words.')
+  if (parts.some(p => p.key.length > MAX.short)) return refuse('wording', 'One word is longer than 140 characters.', 'Shorten it or split it into smaller words.')
+  return null
 }
 
 // Which round is this one compared with? Always the latest round that brought its own words.

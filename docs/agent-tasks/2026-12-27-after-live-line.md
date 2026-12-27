@@ -30,7 +30,9 @@ I used Codex outside Air because the task came through this workspace. The share
 
 ## After the agent
 
-Claude Code committed the Codex version unchanged, joined it with the live rooms on both phones, and ran what the sandbox could not. The server tests, the live room tests, the browser tests at three sizes, the look checks, DuckKit and the full Gradle check passed.
+Pravin's change got one more commit while this was built. With it, the room refuses any word over 140 characters, even beside a short one. This version let such a sentence through, so the live test failed. The page now follows the room.
+
+Claude Code committed the Codex version, joined it with the live rooms on both phones, and ran what the sandbox could not. The server tests, the live room tests, the browser tests at three sizes, the look checks, DuckKit and the full Gradle check passed.
 
 Not checked: a real phone with these words, or a line that drops at the moment of a lock outside a test. No person has reviewed the agent's code.
 

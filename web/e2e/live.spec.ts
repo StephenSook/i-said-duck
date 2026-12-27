@@ -122,7 +122,10 @@ test('a live room takes every word that the phone offers', async ({ browser }, t
     const linked = 'a'.repeat(139) + '-b'
     await sayIt(coach, linked)
     await expect(coach.getByRole('alert')).toContainText('140')
-    await coach.getByLabel('One sentence for tomorrow').fill(linked + ' Go-around, GO-AROUND! ここで待つ!')
+    await coach.getByLabel('One sentence for tomorrow').fill(linked + ' Go!')
+    await press(coach, /Lock the words/)
+    await expect(coach.getByRole('alert')).toContainText('140')
+    await coach.getByLabel('One sentence for tomorrow').fill('Go-around, GO-AROUND! ここで待つ!')
     await press(coach, /Lock the words/)
     await press(player, 'Stay here')
     await lock(player).click()
