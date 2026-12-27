@@ -110,7 +110,7 @@ describe('the job count', () => {
     expect(faultsIn({})).toHaveLength(EXPECTED.length)
   })
   const parts = ['browser (1)', 'browser (2)', 'browser (3)', 'browser (4)', 'look (laptop)', 'look (phone)', 'look (small-phone)']
-  const names = ['check', 'browsers', 'robot', 'history', 'python', 'spec', 'android', 'ios', ...parts]
+  const names = ['check', 'browsers', 'robot', 'history', 'python', 'spec', 'android', 'ios', 'rust', ...parts]
   const jobs = (omit: string[] = [], failed = '', result = 'failure') =>
     joinParts(names.filter(n => !omit.includes(n)).map(n => [n, n === failed ? result : 'success']))
 

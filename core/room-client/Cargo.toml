@@ -1,0 +1,10 @@
+[package]
+name = "room-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+protocol = { path = "../protocol" }
+serde_json.workspace = true

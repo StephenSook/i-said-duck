@@ -1,0 +1,14 @@
+[workspace]
+members = ["protocol", "room-client"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+# float_roundtrip: without it a number can change in its last digit when read, and a fingerprint would not match.
+serde_json = { version = "1", features = ["float_roundtrip"] }

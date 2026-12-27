@@ -1,0 +1,50 @@
+{
+ "madeUp": true,
+ "about": "The coach's seal before SHA-256. Rust seal_bytes and TypeScript sealBytes must both give these bytes.",
+ "cases": [
+  {
+   "about": "One goal.",
+   "room": "room-1",
+   "round": "round-1",
+   "wording": "Somebody clear the kettle first.",
+   "goals": [
+    {
+     "who": "one",
+     "how": "clear-with-ability",
+     "grade": "best"
+    }
+   ],
+   "salt": "salt-1",
+   "hex": "00000006726f6f6d2d3100000007726f756e642d3100000020536f6d65626f647920636c65617220746865206b6574746c652066697273742e0000001b6f6e657c636c6561722d776974682d6162696c6974797c626573740000000673616c742d31"
+  },
+  {
+   "about": "Two goals in her order, and letters longer than one byte.",
+   "room": "room-1",
+   "round": "round-1",
+   "wording": "Clear the café 🦆 first.",
+   "goals": [
+    {
+     "who": "any",
+     "how": "go-around",
+     "grade": "fine"
+    },
+    {
+     "who": "one",
+     "how": "ignore",
+     "grade": "best"
+    }
+   ],
+   "salt": "salt-2",
+   "hex": "00000006726f6f6d2d3100000007726f756e642d310000001b436c6561722074686520636166c3a920f09fa6862066697273742e00000022616e797c676f2d61726f756e647c66696e652c6f6e657c69676e6f72657c626573740000000673616c742d32"
+  },
+  {
+   "about": "Every part empty.",
+   "room": "",
+   "round": "",
+   "wording": "",
+   "goals": [],
+   "salt": "",
+   "hex": "0000000000000000000000000000000000000000"
+  }
+ ]
+}
