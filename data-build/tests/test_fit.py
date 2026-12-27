@@ -63,7 +63,7 @@ def test_the_chance_of_a_later_total_is_exact():
 
 
 CASE = {
-    "key": ("t", "yard", "defence", "turret"), "team": "t", "ability": "turret", "habit": True,
+    "habit_id": "t-yard-defence-turret", "team": "t", "ability": "turret", "habit": True,
     "early_hits": [3, 4], "early_rounds": [10, 10], "later_hits": 2, "later_rounds": [6, 6],
     "other_hits": [1, 3], "other_rounds": [40, 30],
 }  # fmt: skip
@@ -124,7 +124,7 @@ def drawn(rng, cases=300, matches=6, phi=4.0):
     for i, m in enumerate(mu):
         n = [12] * (matches + 3)
         hits = rng.binomial(n, rng.beta(m * phi, (1 - m) * phi, matches + 3)).tolist()
-        out.append(case(key=(i,), team=f"team {i % 30}", habit=i % 3 == 0, early_hits=hits[:matches],
+        out.append(case(habit_id=str(i), team=f"team {i % 30}", habit=i % 3 == 0, early_hits=hits[:matches],
                         early_rounds=n[:matches], later_hits=sum(hits[matches:]), later_rounds=n[matches:],
                         other_hits=[20, 60, 100, 5], other_rounds=[150] * 4))  # fmt: skip
     return fit.Data(out), mu
@@ -169,9 +169,9 @@ def test_the_plan_is_checked_and_the_score_happens_once(tmp_path, monkeypatch):
     folder = tmp_path / "model"
     folder.mkdir()
     np.savez(folder / "draws.npz", mu=np.tile(mu, (50, 1)), phi=np.full(50, 4.0))
-    early = {"model": "another model", "health": {"passed": True}}
+    early = {"model": "another model", "data": fit._data_print(d.stan()), "health": {"passed": True}}
     (folder / "early.json").write_text(json.dumps(early))
-    with pytest.raises(ValueError, match="model changed"):
+    with pytest.raises(ValueError, match="model or the counts changed"):
         fit.main(["score"])
     early["model"] = sha256(fit.MODEL.read_bytes()).hexdigest()
     (folder / "early.json").write_text(json.dumps(early))
@@ -180,6 +180,36 @@ def test_the_plan_is_checked_and_the_score_happens_once(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="scored already"):
         fit.main(["score"])
     assert fit.main([]) == 1
+
+
+def test_the_model_range_is_used_only_after_a_win_on_the_same_counts(tmp_path):
+    casts, rounds = season().loaded()
+    found, d = habits.find_habits(casts, rounds), fit.gather(casts, rounds)
+    assert len(found) == 1
+    use = lambda: fit.with_model_ranges(found, casts, rounds, tmp_path)  # noqa: E731
+    assert use() == (found, "simple")
+    folder = tmp_path / "model"
+    folder.mkdir()
+    write = lambda name, value: (folder / f"{name}.json").write_text(json.dumps(value))  # noqa: E731
+    same = {"model": "m", "settings": {}, "data": fit._data_print(d.stan())}
+    mu = np.stack([np.linspace(i / 10, i / 10 + 0.2, 101) for i in range(len(d.cases))], axis=1)
+    np.savez(folder / "draws.npz", mu=mu, phi=np.ones(101))
+    write("early", same)
+    write("score", same | {"ships": False})
+    assert use() == (found, "simple")
+    write("score", same | {"ships": True})
+    i = [c.habit for c in d.cases].index(True)
+    got, how = use()
+    assert (how, got[0]["range"]) == ("model", pytest.approx([i / 10 + 0.01, i / 10 + 0.19]))
+    assert {k: v for k, v in got[0].items() if k != "range"} == {
+        k: v for k, v in found[0].items() if k != "range"
+    }
+    write("score", same | {"ships": True, "model": "another"})
+    with pytest.raises(ValueError, match="not the one that was scored"):
+        use()
+    write("early", same | {"data": "old"})
+    with pytest.raises(ValueError, match="other counts"):
+        use()
 
 
 # From here on the tests need the Stan toolchain. See docs/METHOD.md for how to install it.

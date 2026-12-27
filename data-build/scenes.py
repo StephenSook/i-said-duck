@@ -24,6 +24,7 @@ import polars as pl
 from scipy.optimize import linear_sum_assignment
 
 import build_all
+import fit
 import habits
 import levels
 import load
@@ -506,6 +507,7 @@ def main() -> int:
         return 1
     sc, floors = everything()
     found = habits.find_habits(sc.casts, sc.rounds, floors=floors)
+    found, _ = fit.with_model_ranges(found, sc.casts, sc.rounds, out)
     checks = build_all.checks(sc.casts, sc.rounds, "defence", found)
     by_id = {h["id"]: h for h in found}
     folder = out / "candidates"

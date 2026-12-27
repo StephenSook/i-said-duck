@@ -6,6 +6,8 @@ fitted model, its draws and every score stay in the private folder.
 
     uv run python fit.py early     fit on early rounds and run the health checks. No later match is scored.
     uv run python fit.py score     score all three methods on the later matches, once.
+
+If it won, `with_model_ranges` puts its ranges in the habits. If not, the simple ranges stay.
 """
 
 import json
@@ -34,7 +36,7 @@ TOP_RHAT, LEAST_DRAWS, LEAST_EBFMI, TAIL = 1.01, 400, 0.3, 0.05
 class Rows:
     """One tested case. Early rounds are split by match. Of the later rounds the model never sees the hits."""
 
-    key: tuple
+    habit_id: str
     team: str
     ability: str
     habit: bool
@@ -83,7 +85,9 @@ def gather(casts, rounds, side: str = "defence") -> Data:
         early, later, others = (
             split(c, *w) for w in (("early", t.match), ("later", t.match), ("others", t.team))
         )
-        out.append(Rows(c.key, c.team_id, c.ability, c.is_habit, *early, sum(later[0]), later[1], *others))
+        out.append(
+            Rows(c.habit_id, c.team_id, c.ability, c.is_habit, *early, sum(later[0]), later[1], *others)
+        )
     return Data(out)
 
 
@@ -234,6 +238,33 @@ def left_out(d: Data) -> dict:
     return {"habits": sum(c.habit for c in d.cases), "range sits below": below, "range sits above": above}
 
 
+def _data_print(given: dict) -> str:
+    return sha256(json.dumps(given).encode()).hexdigest()
+
+
+def with_model_ranges(found: list[dict], casts, rounds, out: Path) -> tuple[list[dict], str]:
+    """The same defence habits with the model's range, and which method gave it.
+
+    The range is the middle 90% of where the team's early rate sits. Without a model that won its test the
+    simple range stays. A model fitted on other counts than today's stops the build.
+    """
+    folder = out / "model"
+    if not (folder / "score.json").exists():
+        return found, "simple"
+    scored, early = (json.loads((folder / f"{n}.json").read_text()) for n in ("score", "early"))
+    if not scored["ships"]:
+        return found, "simple"
+    d = gather(casts, rounds)
+    if early["data"] != _data_print(d.stan()):
+        raise ValueError("The model was fitted on other counts. Fit it again, or take the model folder away.")
+    if any(early[k] != scored[k] for k in ("model", "settings")):
+        raise ValueError("The fitted model is not the one that was scored.")
+    low, high = np.quantile(np.load(folder / "draws.npz")["mu"], [(1 - RANGE) / 2, (1 + RANGE) / 2], axis=0)
+    ranges = {c.habit_id: [round(float(a), 3), round(float(b), 3)]
+              for c, a, b in zip(d.cases, low, high, strict=True) if c.habit}  # fmt: skip
+    return [h | {"range": ranges[h["id"]]} for h in found], "model"
+
+
 def main(words: list[str]) -> int:
     if words not in (["early"], ["score"]):
         print(__doc__)
@@ -249,6 +280,7 @@ def main(words: list[str]) -> int:
     d = gather(casts, rounds)
     given = d.stan()
     stamp = {"plan": promised, "model": sha256(MODEL.read_bytes()).hexdigest(), "settings": SETTINGS,
+             "data": _data_print(given),
              "at": datetime.now().astimezone().isoformat(timespec="seconds")}  # fmt: skip
 
     if words == ["early"]:
@@ -263,8 +295,8 @@ def main(words: list[str]) -> int:
         return 0
 
     early, scored = json.loads((folder / "early.json").read_text()), folder / "score.json"
-    if early["model"] != stamp["model"]:
-        raise ValueError("The model changed after the last fit. Run `fit.py early` first.")
+    if any(early[k] != stamp[k] for k in ("model", "data")):
+        raise ValueError("The model or the counts changed after the last fit. Run `fit.py early` first.")
     if scored.exists():
         raise ValueError("The later matches were scored already. The plan allows one score.")
     kept = np.load(folder / "draws.npz")
