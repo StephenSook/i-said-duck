@@ -3,7 +3,7 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { useMore } from './useMore.ts'
 import type { Box, Part } from './count.ts'
 import type { HabitData } from './join.ts'
-import { WINDOW, boxLine, many, near, nice, rate, when } from './say.ts'
+import { WINDOW, boxLine, exampleLine, many, near, nice, rate, roundExamples, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
 
@@ -13,6 +13,32 @@ function group(boxes: Box[]) {
   return [...out]
 }
 const count = (list: Box[]) => `${list.filter((b) => b.hit).length} of ${many(list.length, 'round')}`
+
+function RoundDetails({ line }: { line: ReturnType<typeof boxLine> | null }) {
+  return <div aria-live="polite">{line && <div className="hb-open"><b>{line.title}</b>{line.more.map((m) => <span key={m}>{m}</span>)}</div>}</div>
+}
+
+export function RoundExamples({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+  const [open, setOpen] = useState<number | null>(null)
+  const examples = roundExamples(boxes)
+  if (!examples.length) return null
+
+  return (
+    <section aria-labelledby="hb-examples" className="grid gap-3">
+      <h2 id="hb-examples" className="hb-title">See it yourself</h2>
+      {examples.map((box, i) => (
+        <div key={`${box.part} ${box.match} ${box.roundNumber}`} className="min-w-0">
+          <button type="button" className="button hb-soft max-w-full wrap-anywhere text-left" aria-expanded={open === i}
+            onClick={() => setOpen(open === i ? null : i)}
+            onKeyDown={(e) => { if (e.key === 'Escape' && open === i) setOpen(null) }}>
+            {exampleLine(box, map)}
+          </button>
+          <RoundDetails line={open === i ? boxLine(box, map, data) : null} />
+        </div>
+      ))}
+    </section>
+  )
+}
 
 /** One box for each round. Press one to see which round it was. */
 export function Boxes({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
@@ -59,7 +85,7 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
             onClick={() => { setStop(i); onOpen(picked === i ? '' : `${name} ${i}`) }}><span>{b.roundNumber}</span></button>
         ))}
       </div>
-      <div aria-live="polite">{line && <div className="hb-open"><b>{line.title}</b>{line.more.map((m) => <span key={m}>{m}</span>)}</div>}</div>
+      <RoundDetails line={line} />
     </div>
   )
 }

@@ -12,7 +12,7 @@ import { useMore } from './useMore.ts'
 import { Filters } from './Filters.tsx'
 import { HabitMap, type Mark } from './HabitMap.tsx'
 import { OldNote } from './OldNote.tsx'
-import { Boxes, RoundTable, WeaponTable, partName } from './Rounds.tsx'
+import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
 import { WINDOW, answerLine, empty, held, holds, kept, moves, nice, oldNotes, patches, plain, rate, sentence, sure, when } from './say.ts'
 
@@ -52,6 +52,9 @@ export function Page({ data }: { data: HabitData }) {
 
       <div className="hb-below">
         <div className="grid content-start gap-12">
+          {seen.kind === 'habit' && (
+            <RoundExamples key={String(query)} boxes={seen.boxes.filter((box) => look.later || box.part === 'early')} map={seen.habit.map} data={data} />
+          )}
           {seen.kind !== 'empty' && (
             <section aria-labelledby="hb-rounds" className="grid gap-4" onKeyDown={e => {
               if (look.table && e.key === 'Escape') {
