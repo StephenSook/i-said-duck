@@ -80,7 +80,7 @@
 .tale .turn { --disc: clamp(720px, 96vw, 1800px); --figure: clamp(340px, min(44vw, 62svh), 860px); --sunk: clamp(24px, 3vw, 64px); --shown: calc(clamp(208px, 14vw, 280px) + 6vw); padding-bottom: 0; background: var(--color-paper); }
 .turn .big-title { justify-content: center; }
 .tale .wheel { position: relative; justify-self: stretch; width: auto; max-width: none; margin: 24px calc(-1 * var(--side)) 0; }
-.tale .port { position: relative; aspect-ratio: auto; height: calc(var(--figure) * 0.8 - var(--sunk) + var(--shown)); overflow: clip; touch-action: pan-y; }
+.tale .port { position: relative; aspect-ratio: auto; height: calc(var(--figure) * 0.8 - var(--sunk) + var(--shown)); overflow: clip; touch-action: pan-y pinch-zoom; }
 .tale .disc { position: absolute; top: calc(var(--figure) * 0.8 - var(--sunk)); left: 50%; width: var(--disc); height: var(--disc); margin-left: calc(var(--disc) / -2); overflow: visible; aspect-ratio: auto; border-radius: 0; background: none; }
 .tale .scene { position: absolute; inset: auto; top: calc(var(--sunk) - var(--figure) * 0.8); left: 50%; display: block; width: var(--figure); margin-left: calc(var(--figure) / -2); padding: 0; transform-origin: 50% calc(var(--figure) * 0.8 - var(--sunk) + var(--disc) / 2); }
 .tale .scene::before, .tale .scene::after { content: none; }

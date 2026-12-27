@@ -47,7 +47,7 @@ export function SceneWheel({ scenes, face, label = 'Scenes' }: { scenes: [Scene,
     e.preventDefault()
     turn(e.key === 'ArrowRight' ? 1 : -1)
   }}>
-    <div className="port" onPointerDown={e => { from.current = e.clientX }} onPointerUp={e => {
+    <div className="port" onPointerDown={e => { from.current = e.isPrimary ? e.clientX : null }} onPointerUp={e => {
       const way = e.clientX - (from.current ?? e.clientX)
       from.current = null
       if (Math.abs(way) > 48) turn(way < 0 ? 1 : -1)
