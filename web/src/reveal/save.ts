@@ -1,6 +1,6 @@
 // Draws the last line as a picture, in the browser, with nothing but a canvas.
 import type { Card, Shown } from '@duck/contracts'
-import { arrowShape, WALL } from '../map/MapView.tsx'
+import { arrowShape, isShort, shortShape, WALL } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { sourceWords, type Source } from '../ui/source.ts'
@@ -9,6 +9,7 @@ import { dates, share } from '../ui/words.ts'
 const WIDE = 1200
 const EDGE = 72
 const [INK, PAPER, TEAM, SKY] = ['#0a1a33', '#f4f1e6', '#0067b8', '#00aeef']
+const LETTER = 2.2 // the seat number, in map units
 const TAG = 52 // the height a source tag takes, with the room under it
 
 export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown, alone = false): Promise<HTMLCanvasElement> {
@@ -70,34 +71,34 @@ export async function drawCard(world: World, title: string, line: string, card: 
   g.strokeStyle = TEAM
   g.lineWidth = 0.9
   g.lineCap = 'butt' // a round end would reach past the point where the player stops
-  const arrows = shown.answers.filter((a) => !a.hold && a.path.length > 1).map((a) => arrowShape(a.path, curveOf(a.path, world, shown.notes.spot)))
+  const arrows = shown.answers.filter((a) => !a.hold && a.path.length > 1).map((a) => ({ ...arrowShape(a.path, curveOf(a.path, world, shown.notes.spot)), short: isShort(a.path, String(a.seat), false, LETTER) ? shortShape(a.path[0]!, a.path, LETTER) : null, seat: a.seat }))
   for (const a of arrows) { trace(a.under); g.stroke() }
   // Somebody who stays put gets a ring, as on the page.
   for (const a of shown.answers) if (a.hold && a.path[0]) { g.beginPath(); g.arc(a.path[0].x, a.path[0].y, 3, 0, Math.PI * 2); g.stroke() }
   g.textAlign = 'center'
-  g.font = '900 2.2px Nunito, system-ui, sans-serif'
+  g.font = `900 ${LETTER}px Nunito, system-ui, sans-serif`
   for (const p of shown.scene.players) if (p.seat) {
     g.fillStyle = TEAM
     g.beginPath(); g.arc(p.x, p.y, 1.9, 0, Math.PI * 2); g.fill()
     g.fillStyle = '#fff'
-    g.fillText(String(p.seat), p.x, p.y + 0.8)
+    const { x, y } = arrows.find((a) => a.seat === p.seat)?.short?.number ?? { x: p.x, y: p.y + 0.8 }
+    g.fillText(String(p.seat), x, y)
   }
-  // Heads go on last. A head never covers the number its arrow starts from.
-  arrows.forEach(({ tip, turn, long, half, under }) => {
-    const room = Math.hypot(tip.x - under[0]!.x, tip.y - under[0]!.y) - 1.9
-    const size = Math.max(0.45, Math.min(1, room / long))
+  // Heads go on last. A stop inside the dot is a white tick, and the number has moved aside for it, as on the page.
+  for (const { tip, turn, short, ...whole } of arrows) {
+    const { long, half } = short ?? whole
     g.save()
     g.translate(tip.x, tip.y)
     g.rotate(turn)
-    trace([{ x: -long * size, y: -half * size }, { x: 0, y: 0 }, { x: -long * size, y: half * size }])
+    trace(short?.inside ? short.tick : [{ x: -long, y: -half }, { x: 0, y: 0 }, { x: -long, y: half }])
     g.closePath()
-    g.strokeStyle = PAPER
-    g.lineWidth = 0.7
+    g.strokeStyle = short?.inside ? TEAM : PAPER
+    g.lineWidth = short?.inside ? LETTER * 0.12 : 0.7
     g.stroke()
-    g.fillStyle = TEAM
+    g.fillStyle = short?.inside ? '#fff' : TEAM
     g.fill()
     g.restore()
-  })
+  }
   g.restore()
 
   tag(counted, mapTop + mapTall + 16)
