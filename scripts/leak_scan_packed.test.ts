@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32, deflateRawSync, gzipSync } from 'node:zlib'
@@ -176,15 +176,14 @@ describe('the leak scan opens packed files', () => {
     expect(found([{ name: 'assets/a.json', data: `{"n": ${known}}` }])).toEqual(['app.apk!assets/a.json:1 seven-digit id'])
   })
 
-  it('a font may hold any number, but no name', () => {
-    expect(found([{ name: 'res/a.ttf', data: dex(Buffer.from(String(3_266_766))) }])).toEqual([])
-    expect(found([{ name: 'res/a.ttf', data: dex(Buffer.from('by Quillfeather')) }])).toEqual(['app.apk!res/a.ttf:0 real name'])
+  it('a font of this repo passes, and the same font with one more byte is read like any file', () => {
+    const font = readFileSync('apps/android/app/src/main/res/font/nunito.ttf')
+    expect(found([{ name: 'res/a.ttf', data: font }])).toEqual([])
+    expect(found([{ name: 'res/a.ttf', data: Buffer.concat([font, Buffer.from('\0by Quillfeather')]) }])).toContain('app.apk!res/a.ttf:0 real name')
   })
 
-  it('a .gz member is opened and read, and a broken one fails', () => {
-    expect(found([{ name: 'list.gz', data: gzipSync('words') }])).toEqual([])
-    expect(found([{ name: 'list.gz', data: gzipSync('words\nby Quillfeather') }])).toEqual(['app.apk!list.gz:2 real name'])
-    expect(found([{ name: 'list.gz', data: 'words' }, { name: 'b.txt', data: 'words' }])).toEqual(['app.apk!list.gz:0 packed file that cannot be read'])
+  it('no other .gz passes', () => {
+    expect(found([{ name: 'list.gz', data: gzipSync('words') }, { name: 'b.txt', data: 'words' }])).toEqual(['app.apk!list.gz:0 packed file this scan cannot open'])
   })
 
   it('an empty zip, or one with folders only, has zero members read', () => {

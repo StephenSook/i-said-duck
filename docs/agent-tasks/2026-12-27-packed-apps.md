@@ -34,10 +34,9 @@ Tool: Junie.
 I ran the scan on a real release build of the Android app. It read 117 members and gave eight alarms. All eight were false: a thread limit, two compiler build numbers in four library files, two fonts, and one zipped list it could not open.
 
 - Three exact numbers now pass, and only inside `.dex` and `.so` files.
-- Fonts and pictures may hold any seven digits. A name or a key there still fails.
-- `.gz` members are opened and read.
+- The list and the fonts pass only while they are byte for byte the files I read. My first version let any font hold any number and opened any `.gz`. A review showed ways around that.
 
-The same build now passes with 118 members read. With the private list of names it still flags two library files. I looked: ordinary words and place names, none of ours. That run stays a check by hand.
+The same build now passes with 118 members read. With the private list of names it still flags one library file, for an ordinary word. That run stays a check by hand.
 
 Not checked: an `.ipa` and an `.aab`.
 
