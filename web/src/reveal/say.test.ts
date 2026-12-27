@@ -27,8 +27,11 @@ it('never blames a player', () => {
 })
 
 const shown = (list: Answer[], entryAt = 10) => ({ ...read(list, entryAt), answers: list })
-const habit = madeUp.habits.find((h) => h.state === 'alive')!
-const gone = madeUp.habits.find((h) => h.state === 'dead')!
+// Counts of our own, so the made-up content can change without touching these sentences.
+const count = (hits: number, rounds: number, from: string, to: string) => ({ hits, rounds, series: 5, from, to })
+const counts = { early: count(30, 50, '2030-01-10', '2030-04-10'), later: count(1, 20, '2030-05-10', '2030-06-10'), others: count(20, 400, '2030-01-10', '2030-06-10') }
+const habit = { ...madeUp.habits.find((h) => h.state === 'alive')!, ...counts, timing: { buy: 30, s0to20: 0, s20to40: 0, after: 0 } }
+const gone = { ...madeUp.habits.find((h) => h.state === 'dead')!, ...counts }
 
 it('three marked cases of arriving late give the exact words', () => {
   // Marked by hand: 18 m at 5.4 m a second is 3.3 s of running. The entry comes at second 10.
@@ -75,7 +78,7 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
     'The Swans on Pondside, defence. For the day before, not for the match.',
     'We rarely saw it set from this spot: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.',
     'Our plan was: Seat 2 checks it with a drone, first. Skip it if you see it is gone.',
-    'Before: 24 of 50 rounds, Jan 10, 2030 to Apr 10, 2030', 'After: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030',
+    'Before: 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030', 'After: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030',
     'Other teams: 20 of 400 rounds, Jan 10, 2030 to Jun 10, 2030', 'Made-up teams on a made-up map.',
   ])
 })
