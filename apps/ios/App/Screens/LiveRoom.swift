@@ -3,27 +3,15 @@ import SwiftUI
 
 struct LiveRoom: View {
     let line: RoomLine
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.scenePhase) private var phase
     @Environment(Game.self) private var game
     private var player: LiveSeat { line.player }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Live room").font(.strong)
-                    Text(status).font(.small)
-                }
-                Spacer()
-                Button("Leave room") { dismiss() }.buttonStyle(.quiet)
-            }
-            // This bar stays while the page scrolls. Without a limit it covers 40% of a small phone at the largest text size.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .frame(maxWidth: pageWidth).padding(.horizontal, 16)
-            if let notice = line.keyNotice { Text(notice).font(.small) }
-            if let fault = player.fault, player.status != .stopped {
-                Fault(why: readable(fault.why), fix: readable(fault.fix))
+            if !textSize.isAccessibilitySize {
+                LiveBar(line: line).frame(maxWidth: pageWidth).padding(.horizontal, 16)
             }
             if player.status == .stopped {
                 Page(tone: Look.sun) {
@@ -33,29 +21,18 @@ struct LiveRoom: View {
             } else if let seat = player.seat, let view = player.view {
                 screen(view, seat: seat)
             } else {
-                Spacer()
-                ProgressView()
-                Spacer()
+                Page(tone: Look.sun) {
+                    ProgressView().frame(maxWidth: .infinity)
+                } footer: { EmptyView() }
             }
         }
+        .environment(line)
         .background(Look.sun.ignoresSafeArea())
         .onChange(of: phase, initial: true) { _, next in
             if next == .background { line.handle(.pause) }
             if next == .active { line.handle(.start) }
         }
         .onDisappear { line.handle(.pause) }
-    }
-
-    private var status: String {
-        if player.held { return "Reconnecting. Will send when back." }
-        if player.waiting { return "Sending" }
-        switch player.status {
-        case .online: return "Connected"
-        case .joining: return player.seat == nil ? "Joining" : "Reconnecting"
-        case .retrying, .paused: return "Reconnecting"
-        case .stopped: return "Disconnected"
-        case .finished: return "Finished"
-        }
     }
 
     // Keep the drawing's identity until the round changes or the server confirms the lock.
@@ -85,10 +62,7 @@ struct LiveRoom: View {
                     .id(current.round.id)
             }
         case .revealed(let now, _, _):
-            Page(tone: Look.paleSky) {
-                RevealBoard(now: now.reveal(in: game.content), me: seat, reasons: now.reasons) { EmptyView() }
-            } footer: { EmptyView() }
-            .id(now.round.id)
+            LiveReveal(now: now, seat: seat).id(now.round.id)
         case .finished(let all, _, let mine):
             Page(tone: Look.night, maxWidth: 760) {
                 VStack(alignment: .leading, spacing: 12) {
@@ -113,6 +87,53 @@ struct LiveRoom: View {
             }
             Text(readable(round.wording))
         } footer: { EmptyView() }
+    }
+}
+
+struct LiveBar: View {
+    let line: RoomLine
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let large = textSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+        VStack(alignment: .leading, spacing: 4) {
+            layout {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Live room").font(.strong)
+                    Text(line.player.statusText).font(.small)
+                }
+                if !large { Spacer() }
+                Button("Leave room") {
+                    line.leave()
+                    dismiss()
+                }.buttonStyle(.quiet)
+            }
+            if let notice = line.keyNotice { Text(notice).font(.small) }
+            if let fault = line.player.fault, line.player.status != .stopped {
+                Fault(why: readable(fault.why), fix: readable(fault.fix))
+            }
+        }
+    }
+}
+
+private struct LiveReveal: View {
+    let now: LiveShown
+    let seat: Seat
+    @Environment(Game.self) private var game
+    @State private var table = false
+
+    var body: some View {
+        if table {
+            TableScreen(table: TableModel(content: game.content, live: now), solo: false) { table = false }
+        } else {
+            Page(tone: Look.paleSky) {
+                RevealBoard(now: now.reveal(in: game.content), me: seat, reasons: now.reasons) {
+                    Button(TableWords.open) { table = true }.buttonStyle(.quiet)
+                }
+            } footer: { EmptyView() }
+        }
     }
 }
 

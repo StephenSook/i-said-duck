@@ -10,6 +10,7 @@ import XCTest
 
     override func setUp() async throws {
         continueAfterFailure = false
+        app.launchEnvironment["DUCK_FRESH"] = "1"
         // A test that stopped early can leave the device on its side for the next one.
         XCUIDevice.shared.orientation = .portrait
     }

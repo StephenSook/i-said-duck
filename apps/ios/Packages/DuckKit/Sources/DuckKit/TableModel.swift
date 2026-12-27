@@ -57,7 +57,6 @@ public struct Ribbon: Identifiable, Sendable {
 }
 
 /// The finished round with the map lying flat and time going up. The same numbers as web/src/table/model.ts.
-/// It is made from a round that was shown, and only `Room.reveal` makes one of those.
 public struct TableModel: Sendable {
     public let world: World
     public let spot: [Point]
@@ -73,16 +72,31 @@ public struct TableModel: Sendable {
     public let ribbons: [Ribbon]
 
     public init(content: Content, shown: Shown) {
+        self.init(content: content, reveal: shown.reveal, entry: content.record(shown.round.scene.id).entryAt,
+                  covered: shown.reading.covered, visits: shown.reading.visits)
+    }
+
+    public init(content: Content, live: LiveShown) {
+        // Live scene IDs need not exist in the solo files. Use the room's reading, matched by seat.
+        let visits = live.answers.sorted { $0.seat < $1.seat }.map { answer in
+            let arrival = live.reading.arrivals.first { $0.seat == answer.seat }?.at
+            return SpotReading.Visit(answer.draft, arrival: arrival, spot: live.round.notes.spot,
+                                     level: live.spotLevel, entry: live.entryAt, constants: content.constants)
+        }
+        self.init(content: content, reveal: live.reveal(in: content), entry: live.entryAt,
+                  covered: live.entryAt + live.reading.uncoveredFor, visits: visits)
+    }
+
+    private init(content: Content, reveal: RevealFacts, entry: Double, covered: Double, visits: [SpotReading.Visit]) {
         world = content.world
-        spot = shown.round.notes.spot
-        let record = content.record(shown.round.scene.id)
-        start = record.entryAt
+        spot = reveal.round.notes.spot
+        start = entry
         limit = start + content.constants.openWindow
-        let end = shown.arrows.reduce(limit) { max($0, $1.thereAt) }
+        let end = reveal.arrows.reduce(limit) { max($0, $1.thereAt) }
         self.end = end
-        covered = shown.reading.covered
-        result = shown.result
-        ribbons = zip(shown.arrows, shown.reading.visits).map {
+        self.covered = covered
+        result = reveal.result
+        ribbons = zip(reveal.arrows, visits).map {
             Ribbon($0, visit: $1, speed: content.constants.runSpeed, tableEnd: end)
         }
     }
