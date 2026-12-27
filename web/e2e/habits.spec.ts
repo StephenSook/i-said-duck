@@ -152,6 +152,20 @@ test('filters go into the link, and the link opens the same view', async ({ page
   expect(await other.locator('.hb-words').innerText()).toBe(await page.locator('.hb-words').innerText())
 })
 
+test('two picks before the page can draw again are both kept', async ({ page }) => {
+  await open(page, '?team=Teapots&map=courtyard&side=defence&ability=turret')
+  await page.getByRole('button', { name: 'More filters' }).click()
+  await page.getByRole('form', { name: 'Filters' }).evaluate((form) => {
+    for (const [name, value] of [['Patch', '0.2'], ['Round time', 'buy']]) {
+      const label = [...form.querySelectorAll('label')].find((l) => l.textContent === name)!
+      const select = document.getElementById(label.htmlFor) as HTMLSelectElement
+      select.value = value!
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+  })
+  await expect(page).toHaveURL(/patch=0\.2.*when=buy/)
+})
+
 test('the later matches stay shut until a press, then the old number is struck out', async ({ page }, info) => {
   await open(page, DEAD)
   await expect(page.locator('[data-later], [data-match^="later"], [data-state]')).toHaveCount(0)
