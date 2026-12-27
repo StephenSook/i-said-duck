@@ -25,16 +25,16 @@ it('each planted bug has a saved failure', () => {
 
 describe('Nearby.tla, the room with no server', () => {
   const nearby = readFileSync('spec/Nearby.tla', 'utf8')
-  const message: Record<string, NearbyMsg['type']> = { Lock: 'commit', MakeList: 'list', Sign: 'list-signed', Open: 'open', Tap: 'open' }
-  it('every step of the model is tied to one real message', () => {
-    expect(new Set([...nearby.matchAll(/last' = Step\("(\w+)"/g)].map((m) => m[1]))).toEqual(new Set(Object.keys(message)))
+  const message: Record<string, NearbyMsg['type'] | null> = { Wait: null, Lock: 'commit', MakeList: 'list', Sign: 'list-signed', Open: 'open', Tap: 'open' }
+  it('every step of the model is tied to one real message, and only the phone\'s own clock has none', () => {
+    expect(new Set([...nearby.matchAll(/last' = \[?Step\("(\w+)"/g)].map((m) => m[1]))).toEqual(new Set(Object.keys(message)))
   })
-  it('both rules are in the model', () => {
-    for (const rule of ['NoOpenBeforeSignedList', 'OneListForEveryone']) expect(nearby).toMatch(new RegExp(`^${rule} ==`, 'm'))
+  it('all three rules are in the model', () => {
+    for (const rule of ['NoOpenBeforeSignedList', 'OneListForEveryone', 'NobodyStillDrawing']) expect(nearby).toMatch(new RegExp(`^${rule} ==`, 'm'))
   })
   it('each planted bug, and each cheat we cannot stop, has a saved failure', () => {
     for (const [name, rule] of [
-      ['opens-unsigned', 'NoOpenBeforeSignedList'], ['signs-two', 'OneListForEveryone'], ['believes-dropouts', 'NoOpenBeforeSignedList'],
+      ['opens-unsigned', 'NoOpenBeforeSignedList'], ['signs-two', 'OneListForEveryone'], ['believes-dropouts', 'NoOpenBeforeSignedList'], ['made-up-locks', 'NobodyStillDrawing'],
       ['cannot-stop-fake-phone', 'OneListForEveryone'], ['cannot-stop-taps', 'SameListEvenAfterTaps'],
     ]) expect(JSON.parse(readFileSync(`spec/traces/nearby-${name}.json`, 'utf8')).breaks, name).toBe(rule)
   })
