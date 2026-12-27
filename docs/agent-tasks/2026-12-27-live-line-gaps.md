@@ -14,8 +14,10 @@ Checked: each new test for the line and the socket failed first. Three faults pl
 
 Failed on the way: two of the new tests were wrong at first. One opened a line that was already closed, and one hit the room's own speed limit.
 
+Found in review: Greptile saw that a long chain of joined words made a button the room would refuse. The coach is now told before the words go out, as in a practice room.
+
 Not done: a lock that was sent, but whose line died before the room saved it, is still lost. The change belongs in `web/src/local/link.ts`, which is Stephen's. It was tried in a copy and worked. Not tried on the live link or on a real phone.
 
 A person changed or refused: nothing yet. No person has reviewed it.
 
-Commits: 55a0cc0, ee96f7c, f157874, de42c84, c85b8ff
+Commits: 55a0cc0, ee96f7c, f157874, de42c84, c85b8ff, 20bffd9
