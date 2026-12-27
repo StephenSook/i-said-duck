@@ -6,7 +6,7 @@ import { keep, kept } from '../local/keep.ts'
 import { connect, useLink } from '../local/link.ts'
 import { openRoom, type OpenRoom } from '../local/tabs.ts'
 import { openTicket } from '../local/ticket.ts'
-import { oldRound, sawBefore, useSeen } from '../local/useSeen.ts'
+import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
@@ -52,7 +52,7 @@ export function Coach() {
           <p className="m-0">{lost ? 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
         </div>
-      ) : view && ticket ? <CoachScreen view={view} send={link.send} fault={link.fault} busy={link.waiting} slot={ticket.roomId} ticket={ticket} onNew={fresh} />
+      ) : view && ticket ? <CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting} slot={ticket.roomId} ticket={ticket} onNew={fresh} />
         : <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>}
     </Shell>
   )
@@ -80,7 +80,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
       </div>
     )
     case 'writing': {
-      const old = oldRound(view, seen)
+      const old = view.before
       if (old) return <NewWords world={madeUp.world} key={view.roundId} slot={`duck-words-${slot}-${view.roundId}`} old={old} rounds={seen} fault={fault} busy={busy} onGo={(wording) => send({ type: 'seal', roundId: view.roundId, wording, goals: old.goals })} />
       return (
         <div className={`grid items-start gap-4 ${wide}`}>

@@ -13,7 +13,4 @@ export function useSeen(view: View | null, slot: string): Shown[] {
   return seen
 }
 
-/** The round with the old words. The contract will carry it in `writing` as `before`. Until then the page's own memory has it. */
-export const oldRound = (view: Extract<View, { phase: 'writing' }> & { before?: Shown | null }, seen: Shown[]): Shown | null =>
-  view.before ?? seen.findLast((s) => s.kind !== 'same-words') ?? null
 export const sawBefore = (now: Shown, seen: Shown[]) => seen.some((s) => s.id !== now.id && s.scene.id === now.scene.id && seen.indexOf(s) < seen.findIndex((x) => x.id === now.id))

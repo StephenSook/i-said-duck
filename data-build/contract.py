@@ -265,7 +265,7 @@ def folder_faults(folder: Path) -> tuple[dict[str, int], Counter]:
         faults["weapons-main-player: not one line for each view"] += 1
     records = [r["record"] for f in sorted((folder / "candidates").glob("*-*.json"))
                for pair in json.loads(f.read_text()) for r in pair["rounds"]]  # fmt: skip
-    # Until a person approves a pair, these two are empty on purpose, and the page must not take them.
+    # Until a pair is approved, these two are empty on purpose, and the page must not take them.
     waiting = [
         {**r, "approvedBy": r["approvedBy"] or "us", "approvedAt": r["approvedAt"] or ""} for r in records
     ]

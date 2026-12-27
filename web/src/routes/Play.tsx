@@ -2,7 +2,7 @@ import type { Draft, Seat, View } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { Why } from '../draw/Why.tsx'
-import { ABILITIES, placesFor, roundEnd, world } from '../ground.ts'
+import { ABILITIES, placesFor, world } from '../ground.ts'
 import { keep } from '../local/keep.ts'
 import type { Send } from '../local/link.ts'
 import { useSeat } from '../local/useSeat.ts'
@@ -42,7 +42,7 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false 
       const { round } = view
       if (view.phase === 'drawing' && !view.mine) return (
         <Pad small={small}>
-          <DrawPad key={round.id} slot={pad!} world={world} round={round} seat={seat} places={placesFor(round.scene) ?? []} roundEndsAt={roundEnd(round.scene)} abilities={ABILITIES}
+          <DrawPad key={round.id} slot={pad!} world={world} round={round} seat={seat} places={placesFor(round.scene) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
             fault={fault} busy={busy} onLock={(draft) => send({ type: 'lock', roundId: round.id, draft })}>
             <Words seat={seat} wording={round.wording} notes={round.notes.text} />
           </DrawPad>
@@ -53,7 +53,7 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false 
       )
       if (view.phase === 'guessing' && !view.myGuess) return (
         <Pad small={small}>
-          <DrawPad key={`${round.id}-guess`} guess world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene) ?? []} roundEndsAt={roundEnd(round.scene)} abilities={ABILITIES}
+          <DrawPad key={`${round.id}-guess`} guess world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
             fault={fault} busy={busy} button="Keep my guess" onLock={(draft) => send({ type: 'guess', roundId: round.id, aboutSeat: view.aboutSeat, draft })}>
             <h1 className="m-0 text-2xl font-black">Where will seat {view.aboutSeat} go?</h1>
             <p className="m-0">A guess for fun. It is never scored or saved, and only you see it.</p>

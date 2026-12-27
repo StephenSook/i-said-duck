@@ -139,7 +139,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         page.onNode(hasText("Say when", substring = true) and hasClickAction()).performScrollTo().performClick()
         checkButtons()
         press("Try it on a similar round")
-        sees("Clear the alarm box in the first five seconds, then we all go in.")
+        sees("Somebody clear the alarm box in the first five seconds.")
         drawFive()
 
         press("Show all five")

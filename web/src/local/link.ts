@@ -27,9 +27,12 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
   roomId: string; seatCode?: string | undefined; token?: string | undefined; dial: Dial; remember?: boolean
 }): RoomLink {
   const slot = `duck-key-${roomId}`
+  const codeSlot = `duck-code-${roomId}`
   const listeners = new Set<() => void>()
   let state = JOINING
-  let key = token ?? (remember ? kept<string>(slot) : null) ?? undefined
+  // The kept key is for one seat. A code for another seat asks for that seat, so it wins over the key.
+  const mine = !seatCode || kept(codeSlot) === seatCode
+  let key = token ?? (remember && mine ? kept<string>(slot) : null) ?? undefined
   let outbox: ClientMsg[] = []
   let welcomed = false      // the next view is the greeting, not an answer
   let justRefused = false   // the view after a refusal must not wipe the reason
@@ -45,6 +48,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
       if (msg.type === 'welcome') {
         key = msg.token
         welcomed = true
+        if (remember && seatCode) keep(codeSlot, seatCode)
         set({ at: 'open', role: msg.role, saved: !remember || keep(slot, msg.token) })
       } else if (msg.type === 'refused') {
         justRefused = true
@@ -82,12 +86,14 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
 
 /** Joins when `make` changes, and leaves when the page goes. Pass null to stay out. */
 export function useLink(make: (() => RoomLink) | null): LinkState & { send: Send } {
-  const [link, setLink] = useState<RoomLink | null>(null)
+  const [held, setHeld] = useState<{ make: () => RoomLink; link: RoomLink } | null>(null)
+  // While the page moves to another room, the old room's view must not show under the new name.
+  const link = held && held.make === make ? held.link : null
   useEffect(() => {
     if (!make) return
     const mine = make()
-    setLink(mine)
-    return () => { mine.close(); setLink(null) }
+    setHeld({ make, link: mine })
+    return () => { mine.close(); setHeld(null) }
   }, [make])
   const state = useSyncExternalStore(
     useCallback((tell: () => void) => link?.subscribe(tell) ?? (() => {}), [link]),

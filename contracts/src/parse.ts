@@ -159,8 +159,8 @@ const scene = obj<PublicScene>({
     seat: orNull(seat), agent: any, ours: flag, x: num(), y: num(), level: whole(-9, 9), ageSeconds: num(0),
   })),
 })
-const notes = obj<Notes>({ habitId: any, text: any, early: count, spot: list(point) })
-const roundTable: Table<Round> = { id: any, scene, notes, wording: any, sealHash: any, sealedAt: any }
+const notes = obj<Notes>({ habitId: any, text: any, early: count, spot: list(point), spotLevel: whole(-9, 9) })
+const roundTable: Table<Round> = { id: any, scene, roundEndsAt: num(0), notes, wording: any, sealHash: any, sealedAt: any }
 const round = obj<Round>(roundTable)
 const plainAnswer = obj<Answer>({ ...draftTable, seat, roundId: any })
 const answer: Check<Answer> = (raw, at) => holds(plainAnswer(raw, at), at)
@@ -186,7 +186,7 @@ const view = tagged<View, 'phase'>('phase', {
     habits: orNull(list(habitEarly)),
   }),
   'waiting-for-coach': obj<Phase<'waiting-for-coach'>>({ phase: oneOf('waiting-for-coach') }),
-  writing: obj<Phase<'writing'>>({ phase: oneOf('writing'), roundId: any, scene, notes, habit: habitEarly }),
+  writing: obj<Phase<'writing'>>({ phase: oneOf('writing'), roundId: any, scene, notes, habit: habitEarly, before: orNull(shown) }),
   drawing: obj<Phase<'drawing'>>({ phase: oneOf('drawing'), round, mine: orNull(answer), myReason: orNull(reason) }),
   'coach-waiting': obj<Phase<'coach-waiting'>>({
     phase: oneOf('coach-waiting'), round, lockedCount: whole(0, 5), reasonCount: whole(0, 5), revealFrom: any, goals: list(goal), habit: habitEarly,

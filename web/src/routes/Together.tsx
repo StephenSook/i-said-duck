@@ -26,25 +26,25 @@ export function Together() {
   const again = () => { setSeat(1); setTicket(openTicket()) }
   return (
     <Shell tone="sky" title="Together">
-      <h1 className="title title-lg">Try it together</h1>
-      <p className="mt-0 mb-4 max-w-[65ch]">Coach, phones and big screen on one page. Pass the laptop round, or fill every seat yourself. <Link className="font-black text-deep-sky" to="/coach">Open them in their own tabs</Link></p>
+      <h1 className="title title-lg print:hidden">Try it together</h1>
+      <p className="mt-0 mb-4 max-w-[65ch] print:hidden">Coach, phones and big screen on one page. Pass the laptop round, or fill every seat yourself. <Link className="font-black text-deep-sky" to="/coach">Open them in their own tabs</Link></p>
       {room && (
-        <div key={slot} className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6">
-          <section className="card grid gap-4" aria-label="Coach screen"><h2 className="m-0 text-2xl font-black">Coach</h2>
+        <div key={slot} className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6 print:block">
+          <section className="card grid gap-4" aria-label="Coach screen"><h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
             <On room={room} roomId={slot} token={ticket.coachToken}>{(link) => <CoachScreen {...link} slot={slot} ticket={null} small onNew={again} />}</On>
           </section>
-          <section className="card grid gap-4" aria-label={`Phone, seat ${seat}`}>
+          <section className="card grid gap-4 print:hidden" aria-label={`Phone, seat ${seat}`}>
             <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 mr-2 text-2xl font-black max-sm:w-full">Phone</h2>
               {SEATS.map((s) => <button key={s} type="button" className="word min-w-12" aria-pressed={s === seat} aria-label={`Seat ${s}`} onClick={() => setSeat(s)}>{s}</button>)}
             </div>
             {SEATS.map((s) => <On key={s} room={room} roomId={slot} seatCode={ticket.seatCodes[s - 1]!} show={s === seat}>{(link) => <PlayScreen {...link} slot={slot} seat={s} small />}</On>)}
           </section>
-          <section className="card grid gap-4 lg:col-span-2" aria-label="Big screen"><h2 className="m-0 text-2xl font-black">Big screen</h2>
+          <section className="card grid gap-4 lg:col-span-2 print:hidden" aria-label="Big screen"><h2 className="m-0 text-2xl font-black">Big screen</h2>
             <On room={room} roomId={slot} seatCode={ticket.screenCode}>{(link) => <BigScreen view={link.view} slot={slot} />}</On>
           </section>
         </div>
       )}
-      <button type="button" className="toggle mt-4" onClick={again}>Start over</button>
+      <button type="button" className="toggle mt-4 print:hidden" onClick={again}>Start over</button>
     </Shell>
   )
 }

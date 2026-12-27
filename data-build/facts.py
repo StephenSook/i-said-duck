@@ -98,7 +98,7 @@ def model_facts(out: Path, found: list[dict]) -> dict:
 
 
 def scene_facts(out: Path) -> dict:
-    """How close the pairs are, and how many a person approved. Not one round is shown here."""
+    """How close the pairs are, and how many are approved. Not one round is shown here."""
     lists = {}
     for file in sorted((out / "candidates").glob("*-*.json")):
         pairs = json.loads(file.read_text())
@@ -197,7 +197,7 @@ def main() -> int:
     (out / "facts.real.json").write_text(json.dumps(facts, indent=1))
     print(", ".join(f"{len(facts[k])} {k}" for k in ("habits", "shown", "weapons", "pairs")))
     approved = sum(p["approved"] for p in facts["pairs"].values())
-    print(f"ranges from the {facts['range']['method']} method, {approved} pairs approved by a person")
+    print(f"ranges from the {facts['range']['method']} method, {approved} pairs approved")
     return 0
 
 

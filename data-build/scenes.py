@@ -1,8 +1,8 @@
 """Real rounds, frozen at a fixed second, and pairs of rounds that look alike.
 
 A round is refused unless both teams have full money, nobody has died yet, and all ten players were seen
-in the last 2 seconds. Only our five attackers leave. An enemy leaves only if a person marked them as
-known in mark_known.py. No code here can approve a pair: a person does that.
+in the last 2 seconds. Only our five attackers leave. An enemy leaves only if somebody marked them as
+known in mark_known.py. The build never approves a pair by itself.
 
 The freeze is at second 8, 10 or 12, the same in both rounds of a pair. Those three were fixed before any
 pair was looked at. Players' answers never pick a round.
@@ -125,6 +125,15 @@ class Scenes:
         """The same every time on this Mac, and no use to anyone without the private salt."""
         text = json.dumps([*key, freeze]).encode()
         return "round-" + blake2b(text, key=self.salt, digest_size=5).hexdigest()
+
+    def round_end(self, key: Key, freeze: int, entry: int) -> int:
+        """When the drawing stops: 9 to 12 seconds after the entry.
+
+        A phone gets the end of the round before the reveal, and never the entry. So the gap differs from
+        round to round, and only the private salt can tell it.
+        """
+        text = json.dumps(["round end", *key, freeze]).encode()
+        return entry + 9 + blake2b(text, key=self.salt, digest_size=8).digest()[0] % 4
 
     def _seen(self, key: Key, second: float) -> dict[str, tuple[float, float, float]]:
         """Where each player was last seen by this second."""
@@ -366,7 +375,9 @@ class Scenes:
             entry, how = p["entries"][i]
             record = {
                 "schema": 1, "scene": self.build(key, freeze, order), "habitId": habit["id"],
-                "spot": habit["spot"], "similarId": self.scene_id(twin, freeze), "entryAt": entry,
+                "spot": habit["spot"], "spotLevel": habit["spotLevel"],
+                "similarId": self.scene_id(twin, freeze), "entryAt": entry,
+                "roundEndsAt": self.round_end(key, freeze, entry),
                 "pickedBecause": shown, "approvedBy": None, "approvedAt": None, "use": "room",
             }  # fmt: skip
             private = {"round": list(key), "entry": how, "deviceSet": not (flip and i),
@@ -549,8 +560,9 @@ def main() -> int:
     groups.sort(key=_first_look)
     (folder / "why.json").write_text(json.dumps(why, indent=1))
     (folder / "review.html").write_text(review.page(groups, out / "floors"))
-    yes = sum(p["status"] != "NOT APPROVED" for g in groups for p in g["pairs"])
-    print(f"{sum(len(g['pairs']) for g in groups)} pairs in review.html, {yes} approved by a person")
+    status = [p["status"] for g in groups for p in g["pairs"]]
+    person, agent = (status.count(mark_known.WHO[by]) for by in ("us", "agent"))
+    print(f"{len(status)} pairs in review.html, {person} approved by a person, {agent} by an AI agent")
     return 0
 
 
