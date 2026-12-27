@@ -16,9 +16,15 @@ public struct Stroke: Sendable {
 
     /// A touch near the dot starts a drag. A touch further away walks straight there, so tapping works as well as dragging.
     public mutating func begin(at p: Point) {
+        let previous = path
         path = [path[0]]
         touchedWall = false
         if metres(path[0], p) > 4 { move(to: p) }
+        if touchedWall { path = previous }
+    }
+
+    public mutating func clearWall() {
+        touchedWall = false
     }
 
     public mutating func move(to p: Point) {

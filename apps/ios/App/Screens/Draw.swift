@@ -51,6 +51,8 @@ struct Draw: View {
             .buttonStyle(.main)
         }
         .onChange(of: draft) { game.forgetRefusal() }
+        .onChange(of: ability) { stroke?.clearWall() }
+        .onChange(of: useAt) { stroke?.clearWall() }
         .onChange(of: stroke?.atLimit) { _, full in
             if full == true { AccessibilityNotification.Announcement(Sentences.pointLimit).post() }
         }
@@ -85,7 +87,7 @@ struct Draw: View {
                 let dot = CGPoint(x: path[0].x / world.size.w * box.size.width, y: path[0].y / world.size.h * box.size.height)
                 let near = Path(ellipseIn: CGRect(x: dot.x - 56, y: dot.y - 56, width: 112, height: 112)).intersection(Path(CGRect(origin: .zero, size: box.size)))
                 Color.clear.contentShape(.rect)
-                    .gesture(SpatialTapGesture().onEnded { tap in begin(at: point(tap.location, on: box.size)) })
+                    .gesture(SpatialTapGesture().onEnded { tap in begin(at: point(tap.location, on: box.size), tap: true) })
                 Color.clear.contentShape(near).gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { touch in
@@ -112,18 +114,21 @@ struct Draw: View {
 
     private var newLine: Stroke { Stroke(start: scene.start(of: seat), world: world, most: game.content.constants.maxPoints) }
 
-    /// A new line forgets the old one, and a stored walk from the list.
-    private func begin(at point: Point) {
-        var line = newLine
+    private func begin(at point: Point, tap: Bool = false) {
+        var line = tap ? stroke ?? newLine : newLine
         line.begin(at: point)
         stroke = line
+        if tap && line.touchedWall {
+            game.forgetRefusal()
+            return
+        }
         place = nil
         hold = false
     }
 
     /// One line that always says where things stand, so nothing jumps.
     @ViewBuilder private var status: some View {
-        if stroke?.atLimit == true {
+        if stroke?.atLimit == true && stroke?.touchedWall != true {
             Text(Sentences.pointLimit).font(.strong)
         } else if let fault {
             Fault(why: fault.why, fix: fault.fix)
@@ -177,14 +182,17 @@ struct Draw: View {
     }
 
     private func leaveRow(_ second: Int) -> some View {
-        Toggle(Self.when(second), isOn: Binding(get: { leaveAt == second }, set: { _ in leaveAt = second }))
+        Toggle(Self.when(second), isOn: Binding(get: { leaveAt == second }, set: { _ in
+            stroke?.clearWall()
+            leaveAt = second
+        }))
     }
 
     /// Staying forgets the walk and its time.
     private func stay(_ on: Bool) {
         hold = on
-        guard on else { return }
         stroke = nil
+        guard on else { return }
         place = nil
         leaveAt = 0
     }

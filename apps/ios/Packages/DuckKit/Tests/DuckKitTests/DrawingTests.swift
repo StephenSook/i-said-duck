@@ -29,11 +29,32 @@ import Testing
 
     @Test func aTapWalksStraightThereUnlessAWallIsInTheWay() {
         var stroke = Stroke(start: Point(x: 2, y: 10), world: room, most: 600)
-        stroke.begin(at: Point(x: 3, y: 18))
-        #expect(stroke.path == [Point(x: 2, y: 10), Point(x: 3, y: 18)])
         stroke.begin(at: Point(x: 18, y: 10))
         #expect(stroke.path == [Point(x: 2, y: 10)])
         #expect(stroke.touchedWall)
+        stroke.begin(at: Point(x: 3, y: 18))
+        #expect(stroke.path == [Point(x: 2, y: 10), Point(x: 3, y: 18)])
+    }
+
+    @Test func aBlockedTapKeepsTheArrowUntilTheNextTapOrDrag() throws {
+        let dot = Point(x: 2, y: 10)
+        let walk = [dot, Point(x: 3, y: 18), Point(x: 7, y: 18)]
+        var stroke = Stroke(start: dot, world: room, most: 600)
+        stroke.take(walk)
+        stroke.begin(at: Point(x: 18, y: 10))
+        #expect(stroke.touchedWall)
+        #expect(stroke.path == walk)
+        let content = try madeUp()
+        #expect(content.constants.fault(in: Draft(path: stroke.path), roundEndsAt: 18) == nil)
+
+        var drag = stroke
+        stroke.begin(at: Point(x: 3, y: 2))
+        #expect(stroke.path == [dot, Point(x: 3, y: 2)])
+        #expect(!stroke.touchedWall)
+        drag.begin(at: dot)
+        drag.move(to: Point(x: 5, y: 10))
+        #expect(drag.path == [dot, Point(x: 5, y: 10)])
+        #expect(!drag.touchedWall)
     }
 
     @Test func aNewDragStartsAgainFromTheDot() {

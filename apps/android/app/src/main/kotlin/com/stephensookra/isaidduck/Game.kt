@@ -32,6 +32,7 @@ data class Sketch(val stroke: Stroke? = null, val place: String? = null, val lea
     /** Staying and walking are two answers, so one takes the place of the other. The ability is kept. */
     fun stay(on: Boolean) = Sketch(ability = ability, useAt = useAt, hold = on)
     fun walk(line: Stroke, to: String? = null) = copy(stroke = line, place = to, hold = false)
+    fun tap(line: Stroke) = if (line.touchedWall) copy(stroke = line) else walk(line)
 }
 
 /** Everything a person has started on this page. It is thrown away when the page is done. */
@@ -108,7 +109,9 @@ class Game private constructor(val content: Content, private var pending: String
     fun backToArrows() = show(emptyList())
 
     fun sketch(change: Sketch.() -> Sketch) {
-        desk = desk.copy(sketch = desk.sketch.change())
+        val old = desk.sketch
+        val ready = if (old.stroke?.touchedWall == true) old.copy(stroke = old.stroke.copy(touchedWall = false)) else old
+        desk = desk.copy(sketch = ready.change())
         refusal = null
     }
 
