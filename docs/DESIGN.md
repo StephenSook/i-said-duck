@@ -1,0 +1,127 @@
+# How it looks, moves and sounds
+
+**Loud frame, quiet centre.** The page is a bright cut-out world. The one thing you came for sits in the middle of it, calm, and can be read in two seconds.
+
+The sentence, the map, every count and the result card never bounce, tilt or fade slowly. Everything around them may.
+
+## Colour
+
+Colour says where you are.
+
+| Page | Colour | Means |
+|---|---|---|
+| Sun | `#ffc93c` | You are a player |
+| Pale sky | `#d3f1ff` | You are the coach |
+| Night, with a white card | `#2b2a7c` | This is the answer |
+| Paper | `#f4f1e6` | This is the proof |
+| Pale mint | `#d3f5e6` | You are lost (404) |
+
+| Name | Hex | Used for |
+|---|---|---|
+| Ink | `#0a1a33` | All text, your own arrow, main buttons |
+| White | `#ffffff` | Cards |
+| Pale sun | `#fff1bf` | A chosen answer, small tags |
+| Sky | `#00aeef` | Shapes and drawings. Never under white text |
+| Deep sky | `#0067b8` | Team arrows, links |
+| Coral | `#ff5a36` | Big shapes and drawings. Never small text |
+| Deep coral | `#c2321a` | The uncovered spot, enemies, big warnings |
+| Pale night | `#e2e0fa` | Pairs with night |
+| Mint | `#2fc48d` | Shapes and drawings |
+| Deep mint | `#0b6b4c` | Titles on pale mint |
+
+- One pair of colours per area. One loud thing per screen.
+- Small text has a contrast of at least 4.5. Large text and shapes that carry meaning have at least 3.
+- Nothing is told by colour alone. A word, a number or a shape says it too.
+- No green for right. No red for wrong. No five colours for five players.
+- Heat on the map goes light to dark in one hue: `#6fb2de`, `#3a8fce`, `#0067b8`, `#003f78`, with the number printed on it.
+
+## The map
+
+- Team arrows are deep sky, numbered 1 to 5 at the start dot. The arrowhead shows its second.
+- Your arrow is ink, twice as thick, tagged "You", with a paper gap around it.
+- The spot is an ink ring with a word. It fills with deep coral stripes, and the word "Open", only while nobody covers it.
+- Enemies are deep coral diamonds marked E.
+
+## Letters
+
+- Big titles: Google Sans Flex, narrow, heavy and round, in capitals, stretched 1.35 times tall. Everything else: Nunito.
+- Both are self-hosted, with their licences beside them.
+- A normal heading always holds the words. Titles sit left. Capitals are for giant titles only.
+- A title is rejected if a letter closes up, if it is cut off, or if it breaks at 200% zoom or on a 360 px phone.
+
+| Text | Laptop | Phone |
+|---|---|---|
+| First title | 88 px, 2 lines | 48 px, 3 lines |
+| Title on a working screen | up to 64 px | 40 px |
+| The answer | 72 px | 48 px |
+| Body | 18 px | 17 px |
+| Smallest | 14 px | 14 px |
+
+## Space and shape
+
+- 12 columns on a laptop, gap 24, side margin 48. 4 columns on a phone, gap 16, margin 16.
+- Spacing is one of 4, 8, 12, 16, 20, 24, 32, 48, 64, 96 or 128.
+- Buttons are 48 px high, 8 px apart.
+- Corners mean something. A full pill can be pressed. 24 px is a card. 12 px is a part inside a card. 0 is a block of colour.
+- No soft shadows, no gradients, no thin outlines. Depth comes from overlap, tilt and colour.
+
+## First screen
+
+Sun, edge to edge. The title sits in columns 1 to 7. A white card holds the sentence, the map and one button in columns 1 to 8. The coach stands in columns 8 to 12 on the bottom edge, as tall as the title and card together. One arm or prop crosses the card's edge. It never covers words or a control. On a phone the figure peeks over the top of the card, 96 px at most.
+
+The button shows without scrolling at 1366 x 768 and 390 x 844. If things do not fit, the drawing shrinks first, then the map, never the button.
+
+## Motion
+
+| Move | Time | Used for |
+|---|---|---|
+| `open` | 0.9 s | The first title, once per visit |
+| `sheet` | 0.4 s in, 0.2 s out | Detail sheet |
+| `pop` | 0.8 s, 0.06 s apart | Titles and drawings arriving, once per visit |
+| `press` | 0.12 s, to 0.97 | Every button |
+| `hover` | 0.4 s, to 1.06 | Big buttons, mouse only |
+| `swing` | 0.5 s in, 0.2 s out | Menu |
+| `turn` | 1 s | Scene wheel |
+| `throw` | 1 s, tied to scroll | Card stack on the story page |
+| `frame` | 0.8 s | Double picture frame |
+| `sweep` | 0.7 s | Paint curtain between pages |
+| `draw` | 0.6 s, no bounce | All five arrows, together |
+| `idle` | 4 to 8 s loops | Blinks and small moves, only on screen |
+
+1. The page works before anything moves. The first click does what you asked and ends the opening.
+2. Every move can be interrupted. Things leave faster than they arrive.
+3. Only position, turn, size and see-through change.
+4. Pages start still. Motion turns on only if the device allows it. With reduced motion you get the finished picture at once.
+5. Anything started from the keyboard changes at once.
+6. One button pauses all loops. Nothing moves while somebody draws.
+7. The reveal: dots at 0.30 s, all arrows from 0.45 to 1.05 s, still until 1.65 s, then the spot, the sentence at 2.10 s and the button at 2.40 s. Any click jumps to the end.
+
+## Drawings
+
+- Flat shapes in our colours. No outlines around figures. One corner radius, one face style, one head-to-body ratio.
+- Six adults doing a real job: one coach and five players who differ by hair, shape and clothes. Calm faces. Nobody looks like a game character or a real person.
+- The joke: one of the five always has the duck. It never sits beside a number, and never marks a player as wrong.
+- One wire leaves the coach and splits into five.
+- Every drawing is an SVG in this repo, on named layers, with a note on how it was made.
+
+## Words
+
+- Say what happens: "Show all five", never "Submit". The same thing keeps the same name.
+- One line of guidance on a screen, at most.
+- "The words left this open." Never "Player 3 was wrong."
+
+## States
+
+Loading keeps its final size. Empty shows the button that fills it. An error says what failed and what to do, and keeps your sentence and your arrow. Offline and slow both say so.
+
+## Limits
+
+| Check | Limit |
+|---|---|
+| Sent before the first button works | 150 KB |
+| All scripts on first load | 250 KB |
+| Fonts | 80 KB |
+| Everything on first load | 900 KB |
+| First button, slow phone | 2.5 s |
+| First button, laptop | 1.0 s |
+| Tracking and cookie boxes | None |
