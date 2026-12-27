@@ -27,7 +27,7 @@ struct Compare: View {
     private func round(_ shown: Shown) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(Text(shown.kind.rawValue).font(.button)). \"\(shown.round.wording)\"").accessibilityAddTraits(.isHeader)
-            ShownMap(shown: shown)
+            ShownMap(shown: shown.reveal)
             Text(shown.goalLine).font(.strong)
             if let missing = shown.missingLine { Text(missing) }
         }

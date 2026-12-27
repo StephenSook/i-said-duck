@@ -1,0 +1,158 @@
+/// The caller supplies monotonic seconds, runs effects in order and calls tick at wakeAt.
+/// A new line must get both a welcome and a view before a waiting action can leave.
+public struct LiveSeat: Sendable {
+    public enum Status: Sendable { case paused, joining, retrying, online, stopped, finished }
+    public enum Event: Sendable {
+        case start, opened, tick, pong, pause
+        case lost(Int), message(ServerMsg), submit(ClientMsg)
+    }
+    public enum Effect: Equatable, Sendable {
+        case connect, disconnect, ping, save(String), forget, send(ClientMsg)
+    }
+
+    public private(set) var status = Status.paused
+    public private(set) var seat: Seat?
+    public private(set) var view: ServerMsg.View?
+    public private(set) var fault: Refusal?
+    public var waiting: Bool { pending != nil && status == .online }
+    public var held: Bool { pending != nil && status != .online }
+    public var wakeAt: Double? { [deadline, pingAt, retryAt].compactMap { $0 }.min() }
+
+    private let code: String
+    private var token: String?
+    private var welcomed = false
+    private var tries = 0
+    private var deadline: Double?
+    private var pingAt: Double?
+    private var retryAt: Double?
+    // A player can do only one thing at a time. The next step needs the room's reply.
+    private var pending: ClientMsg?
+
+    public init(code: String, token: String? = nil) {
+        self.code = code
+        self.token = token
+    }
+
+    public mutating func step(_ event: Event, at now: Double) -> [Effect] {
+        guard status != .stopped && status != .finished else { return [] }
+        switch event {
+        case .start:
+            guard status == .paused else { return [] }
+            return connect(now)
+        case .pause:
+            clearLine()
+            status = .paused
+            return [.disconnect]
+        case .tick:
+            if let retryAt, now >= retryAt { return connect(now) }
+            if let deadline, now >= deadline { return lost(0, now) }
+            if let pingAt, now >= pingAt {
+                self.pingAt = now + 15
+                if deadline == nil { deadline = now + 5 }
+                return [.ping]
+            }
+        case .opened:
+            guard status == .joining, !welcomed else { return [] }
+            return [.send(token.map(ClientMsg.key) ?? .seat(code))]
+        case .pong:
+            if status == .online && !waiting { deadline = nil }
+        case .lost(let code):
+            guard status == .joining || status == .online else { return [] }
+            return lost(code, now)
+        case .submit(let action):
+            guard pending == nil, seat != nil else { return [] }
+            fault = nil
+            pending = action
+            if status != .online { return [] }
+            if deadline == nil { deadline = now + 5 }
+            return [.send(action)]
+        case .message(let message):
+            guard status == .joining || status == .online else { return [] }
+            switch message {
+            case .otherRole:
+                return stop(Refusal(field: "seatCode", why: "That code is not for a player.", fix: "Ask for a player link."))
+            case .welcome(let role, let key):
+                guard !welcomed, seat == nil || seat == role, !key.isEmpty else { return [] }
+                seat = role
+                token = key
+                welcomed = true
+                tries = 0
+                deadline = now + 5
+                pingAt = now + 15
+                // This hello is a receipt. The room sends its first view, then no separate reply.
+                return [.save(key), .send(.key(key))]
+            case .refused(let refusal):
+                if !welcomed { return stop(refusal, forget: refusal.field == "token") }
+                fault = refusal
+                pending = nil
+                deadline = nil
+            case .view(let next):
+                guard welcomed else { return [] }
+                if case .drawing(let round, let mine?, _) = next,
+                   mine.seat != seat || mine.roundId != round.round.id { return [] }
+                let greeting = status == .joining
+                if greeting { fault = nil }
+                status = .online
+                view = next
+                deadline = nil
+                let action = pending
+                pending = nil
+                if case .finished = next {
+                    clearLine()
+                    status = .finished
+                    token = nil
+                    return [.forget, .disconnect]
+                }
+                if greeting, let action {
+                    // A drop can hide the reply to a successful lock or reason.
+                    if case .drawing(let current, let mine, let reason) = next {
+                        if case .lock(let id, _) = action, id == current.round.id, mine != nil { return [] }
+                        if case .reason(let id, _) = action, id == current.round.id, reason != nil { return [] }
+                    }
+                    return step(.submit(action), at: now)
+                }
+            }
+        }
+        return []
+    }
+
+    private mutating func connect(_ now: Double) -> [Effect] {
+        retryAt = nil
+        deadline = now + 5
+        status = .joining
+        return [.connect]
+    }
+
+    private mutating func clearLine() {
+        deadline = nil
+        pingAt = nil
+        retryAt = nil
+        welcomed = false
+    }
+
+    private mutating func lost(_ code: Int, _ now: Double) -> [Effect] {
+        if code == 4004 {
+            return stop(Refusal(field: "room", why: "This room has closed.", fix: "Ask for a new link."), forget: true)
+        }
+        if code == 4009 && welcomed {
+            return stop(Refusal(field: "room", why: "This seat is open on another device.", fix: "Play there."))
+        }
+        clearLine()
+        tries += 1
+        if seat == nil && tries >= 6 {
+            return stop(Refusal(field: "room", why: "The room did not answer.", fix: "Check your connection and try again."))
+        }
+        status = .retrying
+        retryAt = now + [1.0, 2, 4, 8, 10][min(tries - 1, 4)]
+        return [.disconnect]
+    }
+
+    private mutating func stop(_ reason: Refusal, forget: Bool = false) -> [Effect] {
+        clearLine()
+        status = .stopped
+        pending = nil
+        fault = reason
+        if forget { token = nil }
+        return forget ? [.forget, .disconnect] : [.disconnect]
+    }
+}

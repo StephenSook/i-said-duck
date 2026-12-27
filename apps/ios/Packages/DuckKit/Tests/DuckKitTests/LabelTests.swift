@@ -47,4 +47,21 @@ import DuckKit
         let corners = [CGPoint(x: 1, y: 1), CGPoint(x: 359, y: 1), CGPoint(x: 1, y: 245), CGPoint(x: 359, y: 245)]
         for spot in placeLabels(at: corners, size: size, in: map, avoiding: []) { #expect(map.contains(spot)) }
     }
+
+    /// Seen on a real iPhone: the word under the ring hid the end of an arrow that stopped there.
+    @Test func theWordUnderTheRingMovesWhenAnArrowEndsThere() {
+        let ring = CGRect(x: 166, y: 136, width: 36, height: 36), word = CGSize(width: 134, height: 20)
+        let middle = CGPoint(x: ring.midX, y: ring.midY)
+        func place(_ taken: [CGRect], _ line: [CGPoint]) -> CGRect {
+            placeLabels(at: [middle], size: word, in: map.insetBy(dx: 4, dy: 4), avoiding: taken + [ring], trails: line, gap: ring.height / 2 + 4)[0]
+        }
+        let free = place([], [])
+        #expect(abs(free.midX - ring.midX) < 1 && free.minY > ring.maxY && free.minY - ring.maxY < 6)
+        let head = CGRect(x: 200, y: 180, width: 18, height: 18)
+        let line = (0...40).map { CGPoint(x: 95 + 2.9 * Double($0), y: 227 - 0.95 * Double($0)) }
+        let moved = place([head], line)
+        #expect(!moved.intersects(head) && !moved.intersects(ring))
+        #expect(!line.contains(where: moved.contains))
+        #expect(map.contains(moved))
+    }
 }

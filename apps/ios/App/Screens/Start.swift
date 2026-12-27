@@ -6,6 +6,11 @@ struct Start: View {
     @Environment(Game.self) private var game
     @State private var sentence = Sentences.first
     @State private var editing = false
+    #if DEBUG
+    @State private var joining = JoinRoom.testLink != nil
+    #else
+    @State private var joining = false
+    #endif
     @State private var goals: [Goal]
     @Environment(\.horizontalSizeClass) private var width
 
@@ -34,8 +39,12 @@ struct Start: View {
                 }
             }
         } footer: {
-            Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence, goals: goals) } }.buttonStyle(.main)
+            VStack(spacing: 0) {
+                if !editing { Button("Join a room") { joining = true }.buttonStyle(.quiet) }
+                Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence, goals: goals) } }.buttonStyle(.main)
+            }
         }
+        .fullScreenCover(isPresented: $joining) { JoinRoom().font(.body17).foregroundStyle(Look.ink).tint(Look.ink) }
     }
 
     private var habit: some View {
@@ -48,7 +57,8 @@ struct Start: View {
                 Text(writing.notes.text)
                 Text(writing.notes.early.dates).font(.small)
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement()
+            .accessibilityLabel("\(writing.notes.text) \(writing.notes.early.dates)")
         }
     }
 
