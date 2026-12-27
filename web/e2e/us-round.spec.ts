@@ -86,3 +86,11 @@ test('five players pass one device without seeing the previous answer', async ({
   await expect(page.locator('[data-arrow]')).toHaveCount(0)
   await expect(page.getByText(/Show it with/)).toHaveCount(0)
 })
+
+test('the ordinary opening does not load our practice data or list us', async ({ page }) => {
+  const bundle = page.waitForResponse('**/assets/Solo-*.js')
+  await page.goto('/')
+  await expect(page.getByLabel('Opponent')).toBeVisible()
+  await expect(page.getByRole('option', { name: /Teapots/ })).toHaveCount(0)
+  expect((await (await bundle).text()).includes('Approved by an AI agent, no human review.')).toBe(false)
+})

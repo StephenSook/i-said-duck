@@ -17,7 +17,10 @@ export default defineConfig({
     target: 'es2023',
     rolldownOptions: {
       output: {
-        codeSplitting: { groups: [{ name: 'Solo', test: /\/routes\/Solo\.tsx$/ }] },
+        codeSplitting: { groups: [
+          { name: 'Solo', test: /\/routes\/Solo\.tsx$/, priority: 2 },
+          { name: 'Steps', test: /\/routes\/Steps\.tsx$/, priority: 1 },
+        ] },
       },
     },
   },
