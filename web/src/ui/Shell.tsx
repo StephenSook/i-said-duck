@@ -19,7 +19,7 @@ function Offline() {
 export function Shell({ tone, title, bare = false, loops = false, children }: { tone: Tone; title: string; bare?: boolean; loops?: boolean; children: ReactNode }) {
   const initial = useRef(useLocation().key !== 'default')
   useEffect(() => {
-    if (initial.current) {
+    if (initial.current && document.activeElement === document.body) {
       window.scrollTo(0, 0)
       introduce(document.querySelector('main')!)
     }
