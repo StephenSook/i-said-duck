@@ -46,7 +46,7 @@ public struct Room: Sendable {
     public var roundID: String { "round-\(shown.count + (isRevealed ? 0 : 1))" }
     public var scene: PublicScene { record.scene }
     /// Nobody can leave later than this.
-    public var endsAt: Double { record.entryAt + content.constants.openWindow }
+    public var endsAt: Double { record.roundEndsAt }
     /// True when nobody could run this path before the round ends. With no path yet, it is true when there is no time for any path.
     public func isTooFar(_ path: [Point], leavingAt second: Double) -> Bool {
         content.constants.isTooFar(path, leavingAt: second, roundEndsAt: endsAt)

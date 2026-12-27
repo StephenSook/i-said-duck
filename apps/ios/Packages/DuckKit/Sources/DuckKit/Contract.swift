@@ -81,7 +81,8 @@ public struct SceneRecord: Codable, Hashable, Sendable {
     public let habitId: String
     public let spot: [Point]
     public let similarId: String
-    public let entryAt: Double
+    /// Seconds after the freeze. Every round has its own.
+    public let roundEndsAt: Double
 }
 
 public struct World: Codable, Hashable, Sendable {
@@ -112,7 +113,6 @@ public struct Constants: Codable, Hashable, Sendable {
     public let runSpeed: Double
     public let topSpeed: Double
     public let tolerance: Double
-    public let openWindow: Double
     public let minPath: Double
     public let scribble: Scribble
     public let maxPoints: Int

@@ -81,7 +81,7 @@ import XCTest
         app.launch()
         app.buttons["Draw what you would do"].tap()
         wait()
-        choose("Leave", "After 18 seconds", keep: "the list")
+        choose("Leave", "After 19 seconds", keep: "the list")
         XCTAssert(why.exists)
         shoot("no path yet")
 
@@ -91,9 +91,9 @@ import XCTest
         XCTAssert(why.exists)
         XCTAssert(app.staticTexts["Seat 1 of 5"].exists)
 
-        choose("Leave", "After 15 seconds", keep: "the list with a path")
+        choose("Leave", "After 16 seconds", keep: "the list with a path")
         XCTAssert(why.exists)
-        choose("Leave", "After 14 seconds")
+        choose("Leave", "After 15 seconds")
         XCTAssertFalse(why.exists)
         lock()
         XCTAssert(app.staticTexts["Seat 2 of 5"].waitForExistence(timeout: 3))

@@ -3,7 +3,7 @@ import Testing
 @testable import DuckKit
 
 /// The phone must refuse what the website refuses, in the same words. The rule is isUsable in reader/ts/read.ts.
-/// Seat 1 stands at 6, 6 in the first round, which ends at second 18.
+/// Seat 1 stands at 6, 6 in the first round, which ends at second 19.
 @Suite("Can this drawing be read") struct UsableTests {
     let content: Content
     let start = Point(x: 6, y: 6)
@@ -21,7 +21,7 @@ import Testing
         var room = Room(content: content)
         try room.send("Clear the box.")
         #expect(room.scene.start(of: .one) == start)
-        #expect(room.endsAt == 18)
+        #expect(room.endsAt == 19)
         var refusal: Refusal?
         do { try room.lock(draft, seat: .one, round: room.roundID) } catch { refusal = error }
         guard case .drawing(let page) = room.view else { Issue.record("not drawing"); return refusal }
@@ -39,46 +39,59 @@ import Testing
     }
 
     @Test func aWalkNobodyCouldFinishInTimeIsRefused() throws {
-        var walk = try content.walk(.one, to: "Long gate", in: "pond-1", leaveAt: 18)
+        var walk = try content.walk(.one, to: "Long gate", in: "pond-1", leaveAt: 19)
         #expect(abs(walk.path.metres - 26.68) < 0.01)
         #expect(try told(walk) == tooFar)
         // 4 seconds at top speed is 27 metres. 3 seconds is 20.25.
-        walk.leaveAt = 14
-        #expect(try told(walk) == nil)
         walk.leaveAt = 15
+        #expect(try told(walk) == nil)
+        walk.leaveAt = 16
         #expect(try told(walk) == tooFar)
     }
 
     @Test func theLimitIsTheTimeLeftTimesTheTopSpeed() throws {
-        for (second, metres) in [(12.0, 40.5), (13, 33.75), (15, 20.25)] {
+        for (second, metres) in [(13.0, 40.5), (14, 33.75), (16, 20.25)] {
             #expect(try told(thereAndBack(metres, leaveAt: second)) == nil)
             #expect(try told(thereAndBack(metres + 0.01, leaveAt: second)) == tooFar)
         }
-        #expect(try told(down(1, leaveAt: 18)) == tooFar)
+        #expect(try told(down(1, leaveAt: 19)) == tooFar)
     }
 
     /// The Leave list says which seconds are too late. This is where it gets that from.
     @Test func theLeaveListKnowsWhichSecondsAreTooLate() throws {
         let room = Room(content: content)
-        func late(_ path: [Point]) -> [Int] { (0...18).filter { room.isTooFar(path, leavingAt: Double($0)) } }
+        func late(_ path: [Point]) -> [Int] { (0...19).filter { room.isTooFar(path, leavingAt: Double($0)) } }
         // Before anything is drawn, only the last second leaves no time for any path.
-        #expect(late([start]) == [18])
-        #expect(late(try content.walk(.one, to: "Long gate", in: "pond-1").path) == [15, 16, 17, 18])
-        #expect(late(try content.walk(.one, to: "Garden", in: "pond-1").path) == Array(8...18))
+        #expect(late([start]) == [19])
+        #expect(late(try content.walk(.one, to: "Long gate", in: "pond-1").path) == [16, 17, 18, 19])
+        #expect(late(try content.walk(.one, to: "Garden", in: "pond-1").path) == Array(9...19))
         // It never says a second is fine and then refuses it, for any place, seat or round.
         for record in content.scenes {
             for (place, seat) in content.places[record.scene.id]!.flatMap({ place in Seat.allCases.map { (place, $0) } }) {
                 let path = place.routeFrom[seat]!
-                for second in 0...18 {
-                    let fault = content.constants.fault(in: Draft(path: path, leaveAt: Double(second)), roundEndsAt: 18)
-                    #expect(room.isTooFar(path, leavingAt: Double(second)) == (fault == tooFar), "\(place.name) \(seat) \(second)")
+                for second in 0...Int(record.roundEndsAt) {
+                    let fault = content.constants.fault(in: Draft(path: path, leaveAt: Double(second)), roundEndsAt: record.roundEndsAt)
+                    let late = content.constants.isTooFar(path, leavingAt: Double(second), roundEndsAt: record.roundEndsAt)
+                    #expect(late == (fault == tooFar), "\(place.name) \(seat) \(second)")
                 }
             }
         }
     }
 
+    /// Every round has its own end. It is read from the record, never worked out from the entry.
+    @Test func everyRoundEndsWhenItsRecordSays() throws {
+        #expect(content.scenes.map(\.roundEndsAt) == [19, 17, 18, 20])
+        var room = Room(content: content)
+        try room.send("Clear the box.")
+        try room.lock(down(5), seat: .one, round: room.roundID)
+        try room.reveal()
+        try room.next()
+        #expect(room.scene.id == "pond-2")
+        #expect(room.endsAt == 17)
+    }
+
     @Test func leavingBeforeTheFreezeOrAfterTheRoundIsRefused() throws {
-        for second in [-1, 18.5, 100, .nan, .infinity] { #expect(try told(down(5, leaveAt: second)) == empty, "\(second)") }
+        for second in [-1, 19.5, 100, .nan, .infinity] { #expect(try told(down(5, leaveAt: second)) == empty, "\(second)") }
     }
 
     @Test func noPathAndATinyPathAreRefused() throws {

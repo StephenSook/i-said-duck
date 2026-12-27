@@ -58,7 +58,7 @@ import Testing
         stroke.begin(at: Point(x: 2, y: 10))
         for step in 1...2000 { stroke.move(to: Point(x: 4 + 2 * cos(Double(step) / 3), y: 10 + 2 * sin(Double(step) / 3))) }
         #expect(stroke.path.count == 600)
-        #expect(content.constants.fault(in: Draft(path: stroke.path), roundEndsAt: 18) == .loops)
+        #expect(content.constants.fault(in: Draft(path: stroke.path), roundEndsAt: 19) == .loops)
     }
 
     @Test func lengthAndPointsAlongAPath() {
