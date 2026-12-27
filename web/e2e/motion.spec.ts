@@ -198,9 +198,13 @@ test('ten seeded interruptions per move', async ({ page }, info) => {
     await page.locator('footer').scrollIntoViewIfNeeded()
     await page.waitForTimeout(Math.floor(random() * 2000))
     await click('Pause loops')
+    await expect(button(page, 'Resume loops')).toHaveAttribute('aria-pressed', 'true')
     const frozen = await pose(page, '.peek svg')
     await page.waitForTimeout(80)
     expect(await pose(page, '.peek svg')).toEqual(frozen)
+    // The next visit in this tab remembers the switch.
+    await click('Resume loops')
+    await expect(button(page, 'Pause loops')).toHaveAttribute('aria-pressed', 'false')
     await page.evaluate(() => scrollTo(0, 0))
   }
 })

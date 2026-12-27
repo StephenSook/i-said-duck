@@ -61,6 +61,20 @@ it('keeps a home link with a separate wordmark and a scroll state', () => {
   expect(bar).toContain('data-small')
 })
 
+it('the home link scrolls with the page and its whole hit area stays usable', () => {
+  const css = files.find(file => file.path === 'ui/frame.css')!.code
+  expect.soft(css).toMatch(/\.bar\s*\{[^}]*position:\s*relative/)
+  expect.soft(css).toMatch(/\.logo\[data-small\]\s*\{[^}]*width:\s*48px/)
+  expect(css).not.toMatch(/\.logo\[data-small\]\s*\{[^}]*clip-path/)
+})
+
+it('the top of the viewport includes the story navigation', () => {
+  const story = files.find(file => file.path === 'story/story.css')!.code
+  expect(story).toMatch(/\.tale \.bar-end\s*\{[^}]*position:\s*sticky/)
+  expect(files.filter(({ path, code }) => path.endsWith('.css') && /html[^{}]*\{[^}]*scroll-padding-top:/.test(code))
+    .map(file => file.path)).toEqual([])
+})
+
 it('a hidden tab cannot start or restart a drawing, even when visibility events arrive out of order', () => {
   const tab = Object.assign(new EventTarget(), { hidden: true })
   let show: (ratio: number) => void

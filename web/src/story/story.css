@@ -1,7 +1,18 @@
 /* The story page. Everything hangs under .tale, so nothing here reaches another page. */
 .tale main { display: block; padding: 0; }
 .tale .page-first { overflow: visible; }
-.tale .bar { z-index: 20; }
+/* Only the navigation and pause button follow the story. The duck scrolls away. */
+@media (min-height: 320px) {
+  .tale .page-first { --edge: 4px; flex-flow: row wrap; align-items: flex-start; column-gap: 8px; }
+  .tale .bar { display: contents; }
+  .tale .logo { margin: var(--edge) 0 var(--edge) var(--side); }
+  .tale .bar-end { position: sticky; top: var(--edge); z-index: 20; margin: var(--edge) var(--side) var(--edge) auto; }
+  .tale main { flex: none; }
+  /* Leave room for the pills when tabbing through the story, without moving the page for a pill. */
+  :where(.tale) main :focus-visible { scroll-margin-top: calc(48px + 2 * var(--edge) + 8px); }
+  .tale .bar-end > button:focus-visible, .tale .pill-wide a:focus-visible { scroll-margin-top: 0; }
+}
+@media (min-width: 1024px) { .tale .page-first { --edge: 12px; } }
 .tale .logo { --inset: 8px; padding: 0 20px 0 var(--inset); border-radius: 999px; background: #ffffff; }
 .tale .logo svg { width: 36px; height: 36px; }
 @media (max-width: 359px) { .tale .logo { --inset: 4px; padding-right: 12px; } }
@@ -176,7 +187,6 @@
 
 /* A pinned picture needs room for both its words and its people. */
 @media (max-height: 319px) {
-  .tale .bar { position: relative; }
   .tale .plain-list li { min-height: 0; gap: 12px; padding: 16px; font-size: 2rem; }
   .tale .throw b { font-size: 1.25rem; }
   .tale .throw li svg { width: 64px; right: 12px; bottom: 8px; }

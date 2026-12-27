@@ -13,7 +13,7 @@ for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1366, 768]]
       await expect(home).toHaveAttribute('href', '/')
       await page.evaluate(() => document.fonts.ready)
       const layout = () => home.evaluate(link => [
-        link.clientWidth, link.clientHeight, document.querySelector('main')!.getBoundingClientRect().top + scrollY,
+        link.getBoundingClientRect().left, link.clientHeight, document.querySelector('main')!.getBoundingClientRect().top + scrollY,
         document.documentElement.scrollWidth,
       ])
       const before = await layout()
@@ -21,12 +21,19 @@ for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1366, 768]]
       const mark = home.locator('svg')
       const size = () => mark.evaluate(svg => svg.getBoundingClientRect().width)
       const full = await size()
-      await page.evaluate(() => scrollTo(0, 120))
+      await page.evaluate(() => scrollTo(0, 4))
       await expect(home.locator('span')).toHaveCSS('opacity', '0')
-      await expect(home).toBeInViewport()
+      await expect(home).toBeInViewport({ ratio: 1 })
+      expect(await home.evaluate(link => {
+        const { x, y, width, height } = link.getBoundingClientRect()
+        return [width, height, link.contains(document.elementFromPoint(x + width / 2, y + height / 2))]
+      })).toEqual([48, 48, true])
       expect(await layout()).toEqual(before)
       expect(await size()).toBeLessThan(full)
       expect(await home.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0)
+      await page.evaluate(() => scrollTo(0, 120))
+      await expect(home).not.toBeInViewport()
+      expect(await layout()).toEqual(before)
       await page.keyboard.press('Home')
       await expect(home.locator('span')).toHaveCSS('opacity', '1')
       expect(await size()).toBe(full)
