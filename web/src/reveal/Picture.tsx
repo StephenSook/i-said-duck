@@ -1,7 +1,7 @@
 import type { Cell, Draft, Seat, Shown } from '@duck/contracts'
 import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
-import { countPlans, headAt, isLate, spotLine } from './say.ts'
+import { countPlans, headAt, inArrows, isLate, spotLine } from './say.ts'
 
 export const isOpen = (s: Shown) => s.reading.sure && s.reading.uncoveredFor > 0
 const nobody = (s: Shown) => s.reading.sure && s.reading.owner === 'nobody' && !isLate(s)
@@ -19,7 +19,7 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
   const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: headAt(shown, a) }))
   const dots = shown.scene.players.filter((p) => p.seat)
   return (
-    <MapView world={world} label={settled ? `${countPlans(reading)} ${spotLine(shown)}` : 'Five arrows are coming in.'} showNames={false}>
+    <MapView world={world} label={settled ? inArrows(`${countPlans(reading)} ${spotLine(shown)}`) : 'Five arrows are coming in.'} showNames={false}>
       <Spot part="ring" points={spot} word={word} open={settled && isOpen(shown)} />
       {settled && nobody(shown) && <EmptyUniform shown={shown} />}
       {guess && <Arrow path={guess.draft.path} seat={guess.seat} label={false} guess />}

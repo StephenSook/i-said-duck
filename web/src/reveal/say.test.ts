@@ -3,7 +3,7 @@ import { readArrows } from '@duck/reader'
 import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { lastLine } from '../local/lines.ts'
-import { cardText, countPlans, firstLine, goalLine, groupLine, headAt, isLate, openLine, spentLine, spotLine, ticks, whenLine, whoIsTogether, worstFirst } from './say.ts'
+import { cardText, countPlans, firstLine, goalLine, groupLine, headAt, inArrows, isLate, openLine, spentLine, spotLine, ticks, whenLine, whoIsTogether, worstFirst } from './say.ts'
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
 const go = (seat: Seat, x: number, y: number, leaveAt = 0): Answer => ({ seat, roundId: 'r', path: [{ x: 2, y: 3 }, { x, y }], leaveAt, stamp: null, endLevel: 0 })
@@ -83,6 +83,12 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
   ])
 })
 
+it('a screen reader hears arrows, because one person may have drawn them all', () => {
+  const r = read([go(1, 23, 3), go(2, 23, 3), go(3, 2, 40)], 10)
+  expect(inArrows(`${countPlans(r.reading)} ${spotLine(r)}`)).toBe('3 arrows, 2 plans. 2 arrows go to the same spot.')
+  const one = read([go(1, 2, 40)], 10)
+  expect(inArrows(`${countPlans(one.reading)} ${spotLine(one)}`)).toBe('1 arrow, 1 plan. Nobody goes to that spot.')
+})
 it('names the seats with the same plan, and says so when no two are alike', () => {
   const twins = read([go(1, 23, 3), { ...go(3, 23, 3) }, go(2, 2, 40), go(4, 40, 40)], 10)
   expect(whoIsTogether(twins.reading)).toBe('Same plan: Seats 1 and 3.')

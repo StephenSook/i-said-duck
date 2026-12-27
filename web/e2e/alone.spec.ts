@@ -34,6 +34,20 @@ test('the opening is short, made up in words, and the first press works while it
   await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
 })
 
+test('no arrow covers the word at the spot, and a screen reader hears arrows, not people', async ({ page }) => {
+  await reveal(page, ['The corner', 'The corner', 'The corner', 'The corner', 'The corner'])
+  await expect(page.getByRole('heading', { name: '5 people, 1 plan.' })).toBeVisible()
+  const map = page.locator('svg.map').first()
+  await expect(map).toHaveAttribute('aria-label', /^5 arrows, 1 plan\./)
+  const top = await map.locator('[data-spot] text').evaluate((word) => {
+    const box = word.getBoundingClientRect()
+    const over = [...word.closest('svg')!.querySelectorAll('[data-arrow] path')]
+    return { after: over.every((arrow) => arrow.compareDocumentPosition(word) & Node.DOCUMENT_POSITION_FOLLOWING), arrows: over.length, hit: document.elementsFromPoint(box.x + box.width / 2, box.y + box.height / 2)[0] === word }
+  })
+  expect(top).toEqual({ after: true, arrows: expect.any(Number), hit: true })
+  expect(top.arrows).toBeGreaterThanOrEqual(5)
+})
+
 test('any press during the reveal shows the finished picture', async ({ page }) => {
   await reveal(page)
   const next = page.getByRole('button', { name: 'Change the words' })

@@ -6,7 +6,7 @@ import { dates, share } from '../ui/words.ts'
 import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
-import { countPlans, goalLine, groupLine, openLine, seatsSay, spentLine, spotLine, whoIsTogether } from './say.ts'
+import { countPlans, goalLine, groupLine, inArrows, openLine, seatsSay, spentLine, spotLine, whoIsTogether } from './say.ts'
 
 export { Picture } from './Picture.tsx'
 
@@ -59,7 +59,7 @@ export function Reveal({ world, shown, children, mine, guess, alone = false, big
         </div>
       </div>
       <div className="reveal-side @4xl:col-span-4">
-        <p className="sr-only" role="status">{said ? `${countPlans(shown.reading)} ${spotLine(shown)}` : ''}</p>
+        <p className="sr-only" role="status">{said ? inArrows(`${countPlans(shown.reading)} ${spotLine(shown)}`) : ''}</p>
         <div className="card order-2">
           <div {...after(said)}>
             <h1 className={`title ${big ? 'title-xl' : 'title-lg'}`} style={{ '--lines': 2 } as CSSProperties}>{countPlans(shown.reading)}</h1>

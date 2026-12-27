@@ -13,6 +13,8 @@ export const countPlans = (r: Reading) => {
   const n = r.groups.reduce((s, g) => s + g.length, 0)
   return n ? `${people(n)}, ${r.groups.length === 1 ? '1 plan' : `${r.groups.length} plans`}.` : 'Nobody answered.'
 }
+/** The same count for a screen reader. One person may have drawn every arrow, so it counts arrows. */
+export const inArrows = (text: string) => text.replace(/\b(\d+) (?:people|person)\b/g, (_, n: string) => `${n} ${n === '1' ? 'arrow' : 'arrows'}`)
 export function whoIsTogether(r: Reading): string {
   const shared = r.groups.filter((g) => g.length > 1)
   return shared.length ? `Same plan: ${shared.map(seatsSay).join('. ')}.` : 'No two people made the same plan.'
