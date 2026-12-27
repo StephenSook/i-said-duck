@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { Solo } from './routes/Solo.tsx'
 import './style.css'
 
+const Table = lazy(() => import('./table/Practice.tsx'))
 const Habits = lazy(() => import('./routes/Habits.tsx').then((m) => ({ default: m.Habits })))
 const Together = lazy(() => import('./routes/Together.tsx').then((m) => ({ default: m.Together })))
 const How = lazy(() => import('./routes/More.tsx').then((m) => ({ default: m.How })))
@@ -15,6 +16,7 @@ createRoot(document.getElementById('root')!).render(
       <Suspense fallback={<div className="min-h-screen bg-pale-sky" />}>
         <Routes>
           <Route path="/" element={<Solo />} />
+          <Route path="/table" element={<Table />} />
           <Route path="/habits" element={<Habits />} />
           <Route path="/together" element={<Together />} />
           <Route path="/how" element={<How />} />
