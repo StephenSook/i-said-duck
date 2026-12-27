@@ -12,6 +12,7 @@ Failed on the way:
 - It took a walk that nobody could finish before the round ends. Two outside reviews found it, not our tests. It now uses the website's rule. 40,000 made-up drawings, some of them staying, got the same answer from both.
 - The first test for text fields that stayed too tall passed with the fault still there. It was written again.
 - It worked out the end of the round from the entry. It now reads the end from the record.
+- The point of each arrow was drawn past the end of its path, so somebody who stopped just outside the ring looked inside it. The same fault was found on the website first. Fixed in 6201b1b3bf27.
 
 Known fault: when an iPhone was let turn sideways in a test build, the main button stayed behind the keyboard at the largest text size. We did not find the cause. The app keeps an iPhone upright, so nobody meets it today.
 
@@ -19,4 +20,4 @@ Not done: it ran on simulators only. It has not run on a real iPhone or iPad yet
 
 A person changed or refused: nothing yet. No person has reviewed it.
 
-Commits: 35da4c4af6, ff851a0293, 019972034c, d741388683, 3a48bb6d9e, 88cb7f1b9d, 1d470afa76, 2e64021e87, 9d133d3dea, b62a7addae, 690b37c787, 05c010a8f2, 73b4fa0974, b4b88cbf8e, 9ac46e57da, 1bf6db01d9, 69fd117a8b, b78c45a72a, a77850fc31, d7f202b11c, 7936561813c7e2, 2966ed78cb
+Commits: 35da4c4af6, ff851a0293, 019972034c, d741388683, 3a48bb6d9e, 88cb7f1b9d, 1d470afa76, 2e64021e87, 9d133d3dea, b62a7addae, 690b37c787, 05c010a8f2, 73b4fa0974, b4b88cbf8e, 9ac46e57da, 1bf6db01d9, 69fd117a8b, b78c45a72a, a77850fc31, d7f202b11c, 7936561813c7e2, 2966ed78cb, 986d3323817c, 6201b1b3bf27
