@@ -80,6 +80,36 @@ test('handoff hides marks and completed arrows', async ({ page }) => {
   await expect(page.getByLabel('Your own arrow')).toHaveCount(0)
 })
 
+test('the laptop is not passed on before the player gave a reason', async ({ page }) => {
+  await page.goto('/together')
+  await page.getByLabel('One sentence for tomorrow').fill('Re-check now')
+  await press(page, /Lock the words/)
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await expect(page.getByText('Which word did you act on?')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Seat 2' })).toBeDisabled()
+  await expect(page.getByText('Pass to the next seat')).toHaveCount(0)
+  await press(page, 'Re-check')
+  await press(page, 'I chose this')
+  await expect(page.getByRole('button', { name: 'Seat 2' })).toBeEnabled()
+  await expect(page.getByText('Pass to the next seat')).toBeVisible()
+})
+
+test('another opponent keeps the typed words and the marks', async ({ page }) => {
+  await write(page, 'My own words')
+  await page.getByLabel('Everyone goes').check()
+  const pick = page.getByLabel('Opponent')
+  const other = await pick.locator('option:not(:checked)').first().getAttribute('value')
+  await pick.focus()
+  await pick.selectOption(other)
+  await expect(pick).toHaveValue(other!)
+  await expect(page.getByLabel('Your sentence')).toHaveValue('My own words')
+  await expect(page.getByLabel('Everyone goes')).toBeChecked()
+  await expect(pick).toBeFocused()
+  await page.reload()
+  await expect(page.getByLabel('Your sentence')).toHaveValue('My own words')
+})
+
 test('the selected hyphenated word is underlined', async ({ page }) => {
   await reason(page)
   await press(page, 'Show it with 1')

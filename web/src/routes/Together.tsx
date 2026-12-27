@@ -72,7 +72,7 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
           <CoachScreen {...coach} slot={slot} ticket={null} small onNew={again} />
         </section>}
         {SEATS.map(s => <On key={s} room={room} roomId={slot} seatCode={ticket.seatCodes[s - 1]!} show={(demo || passing) && seat === s}>{link => {
-          const locked = link.view.phase === 'guessing' || (link.view.phase === 'drawing' && !!link.view.mine)
+          const locked = link.view.phase === 'guessing' || (link.view.phase === 'drawing' && !!link.view.mine && !!link.view.myReason)
           const instruction = done.length === 4 ? 'Pass back to the coach' : 'Pass to the next seat'
           const pass = (next: Seat) => {
             if (next === seat) return
