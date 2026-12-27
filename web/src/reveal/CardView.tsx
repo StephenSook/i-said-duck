@@ -10,14 +10,16 @@ import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { clock, dates, share } from '../ui/words.ts'
-import { cardText, lineSource } from './say.ts'
+import { seenEarlier } from './history.ts'
+import { cardCaption, cardText, lineSource, type CardRecording } from './say.ts'
 import { pictureName, savePicture } from './save.ts'
 
 const SEATS = [1, 2, 3, 4, 5] as const
 
 /** The one card. It prints on one page, with each player's own line under it. */
-export function CardView({ world, roomId, line, card, shown, alone = false, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; below?: ReactNode; children?: ReactNode }) {
+export function CardView({ world, roomId, line, card, shown, alone = false, recording, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; recording?: CardRecording; below?: ReactNode; children?: ReactNode }) {
   const { habit } = shown
+  const repeat = seenEarlier(shown, [], roomId)
   const gone = habit.state === 'dead'
   const answered = answerSource(alone, shown.answers.length)
   const { madeUp } = shown.scene
@@ -31,20 +33,21 @@ export function CardView({ world, roomId, line, card, shown, alone = false, belo
   useEffect(() => { let on = true; void sealHolds(roomId, shown).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, shown])
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(cardText(line, card, shown, alone))
+      await navigator.clipboard.writeText(cardText(line, card, shown, alone, repeat, recording))
       setTold('Copied.')
     } catch {
       setTold('Copy did not work. Select the line and copy it by hand.')
     }
   }
-  const save = () => savePicture(world, title, line, card, shown, alone).then((ok) => setTold(ok ? `Saved as ${pictureName(world, habit.team)}.` : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
+  const save = () => savePicture(world, title, line, card, shown, alone, repeat, recording).then((ok) => setTold(ok ? `Saved as ${pictureName(world, habit.team)}.` : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
   return (
-    <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })} below={below}><div className="print grid gap-4 md:p-4">
+    <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })} below={below}><div className="print result-card grid gap-4 md:p-4">
       <Title lines={words} size="xl" />
       {us && <p className="m-0 font-bold">{perspective(alone, shown.answers.length)} Courtyard, near Bakery door.</p>}
       <div className="grid gap-1">
         <SourceTag {...lineSource(shown, alone)} />
         <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
+        <p className="typed m-0 text-base whitespace-pre-line">{cardCaption(shown, alone, repeat, recording)}</p>
       </div>
       {gone && !card.leftOpen && <div className="grid gap-1"><SourceTag {...answered} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
       <div className="grid gap-1">
@@ -63,11 +66,11 @@ export function CardView({ world, roomId, line, card, shown, alone = false, belo
       <p className="m-0 text-base">
         For the day before. Players may not bring it into an official match.
         {/* The seal takes a moment to check. Its line keeps its place until then, so no button moves. */}
-        {holds !== false && <span className={holds ? undefined : 'invisible'}>{` The good answers were locked at ${clock(shown.sealedAt)}, before anyone drew.`}</span>}
+        {holds !== false && <span className={holds ? undefined : 'invisible'}>{recording ? ` You locked your choices at ${clock(shown.sealedAt)}.` : ` The good answers were locked at ${clock(shown.sealedAt)}, before anyone drew.`}</span>}
         {holds === false && ' The seal on the good answers does not match, so do not trust this card.'}
         {shown.scene.madeUp && ' Made-up teams on a made-up map.'}
       </p>
-      <div className="flex flex-wrap items-center gap-2 print:hidden">
+      <div className="result-options flex flex-wrap items-center gap-2 print:hidden">
         {children}
         <button type="button" className="toggle" onClick={() => print()}>Print it</button>
         <button type="button" className="toggle" onClick={copy}>Copy for team chat</button>

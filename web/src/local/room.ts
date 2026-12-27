@@ -8,7 +8,7 @@ import { reasonParts as split } from '@duck/contracts/words'
 import type {
   Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, HabitEarly, Notes, Reason, Role, Round, SceneRecord, Seat, Shown, View,
 } from '@duck/contracts'
-import type { Content } from '../content.ts'
+import type { Content, Recording } from '../content.ts'
 import { hitsWall } from '../map/route.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
 import { assignedSeat, goalResult, lastLine, playerLine } from './lines.ts'
@@ -24,6 +24,7 @@ type Live = {
   guesses: { seat: Seat; draft: Draft | null }[]      // null = this player skipped. Kept here only until the reveal
 }
 export type Room = {
+  recordings?: Record<string, Pick<Recording, 'people' | 'recordedOn' | 'sawRoundBefore'>>
   passing?: boolean; id: string; content: Content; habitId: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'
   seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null; revealAfter: number
 }

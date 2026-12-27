@@ -4,6 +4,7 @@ The rule is frozen in TEAM.PLAN.md, Task 5, and explained in docs/METHOD.md. If 
 is recounted before any number is shown.
 """
 
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 
@@ -259,7 +260,7 @@ def roster(t: Table, case: Case) -> dict:
     """Is this still the same team? Counts only, no names."""
     early, later = (case.rows["base"][k] for k in ("early", "later"))
     a, b = _main_five(t, early), _main_five(t, later)
-    renamed = len({t.rounds["team"][i] for i in np.concatenate([early, later]).tolist()}) > 1
+    renamed = len({t.rounds["team_then"][i] for i in np.concatenate([early, later]).tolist()}) > 1
     kept = len(a & b)
     known = len(a) == len(b) == 5
     word = "unknown" if not known else "same-five" if kept == 5 and not renamed else "changed"
@@ -276,8 +277,10 @@ def _patches(values) -> str:
 
 
 def _slug(*words: str) -> str:
-    text = " ".join(words).lower()
-    return "-".join("".join(c if c.isalnum() else " " for c in text).split())
+    """Plain letters only. An id goes in links, and the site takes no accents there."""
+    text = unicodedata.normalize("NFKD", " ".join(words)).lower()
+    kept = (c if c.isascii() and c.isalnum() else "" if unicodedata.combining(c) else " " for c in text)
+    return "-".join("".join(kept).split())
 
 
 def _boxes(t: Table, case: Case, near: np.ndarray) -> list[dict]:

@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import { check, menu, type Look, type Note } from './count.ts'
 import type { HabitData } from './join.ts'
 import { AbilityOptions, Choose } from './Filters.tsx'
-import { near, nice, plain, rate, when } from './say.ts'
+import { near, nice, period, plain, rate } from './say.ts'
 import { middle } from './cluster.ts'
 
 const WORD = { true: 'Still true.', unclear: 'Not clear.', gone: 'Mostly gone.', 'no-count': 'No count.' } as const
@@ -38,7 +38,7 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
             <b className="text-xl">{WORD[word]}</b>
             {word === 'no-count'
               ? <span>{elsewhere ? `We count their ${plain(note.ability)} near ${near(middle(habit!.spot), note.map, data)}, not near ${note.place}.` : `We have no habit for the ${nice(note.ability)} of ${note.team} here, so we cannot say.`}</span>
-              : <><span>Later matches: {rate(habit!.later)}, {when(habit!.later)}.</span><span>Before: {rate(habit!.early)}, {when(habit!.early)}.</span></>}
+              : <><span>Later matches: {rate(habit!.later)}, {period(habit!, 'later')}.</span><span>Before: {rate(habit!.early)}, {period(habit!, 'early')}.</span></>}
             {habit && <button type="button" className="button quiet justify-self-start" onClick={() => onShow(note)}>Show it on the map</button>}
           </div>
         )}

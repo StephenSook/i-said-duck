@@ -11,9 +11,15 @@ export function pressOnce(root: Document = document) {
   // Headings that a new step focuses have their own rule, and a hand needs none: a page that moves under a finger loses the press.
   root.addEventListener('focusin', e => {
     const on = e.target as HTMLElement
-    if (on.tabIndex >= 0 && 'keyboard' in root.documentElement.dataset) on.scrollIntoView({ block: 'nearest' })
+    if (on.tabIndex >= 0 && !down && 'keyboard' in root.documentElement.dataset) on.scrollIntoView({ block: 'nearest' })
   })
-  root.addEventListener('pointerdown', () => { delete root.documentElement.dataset.keyboard }, true)
+  let down = false
+  root.addEventListener('pointerdown', () => { down = true }, true)
+  for (const end of ['pointerup', 'pointercancel']) root.addEventListener(end, () => { down = false }, true)
+  // At the end of a press, not at its start: the page may move here, and a press that starts on a button must end on it.
+  const byHand = () => { delete root.documentElement.dataset.keyboard }
+  root.addEventListener('click', (e) => { if (e.detail) byHand() }, true)
+  root.addEventListener('pointercancel', byHand, true)
   let last: { button: Element | null; x: number; y: number; at: number } = { button: null, x: 0, y: 0, at: -Infinity }
   const button = (e: Event) => (e.target as Element | null)?.closest?.('button, a, [type=submit]') ?? null
   root.addEventListener('click', (e) => {

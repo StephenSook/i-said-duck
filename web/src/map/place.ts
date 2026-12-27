@@ -36,3 +36,35 @@ export function gather<T extends { x: number; y: number; count: number }>(cells:
     out.splice(near.j, 1)
   }
 }
+
+type Marker = { x: number; y: number; seat: number | null }
+
+/** Only the labels move. Try the shortest visible leader first, facing away from the nearest seat. */
+export function seatLabels(players: Marker[], size: number, world: { w: number; h: number }, me?: number) {
+  const labels = new Map<number, Box>()
+  const seats = players.filter(p => p.seat).map(p => ({
+    seat: p.seat!, x: p.x, y: p.y, w: (p.seat === me ? 2.7 : 1.7) * size, h: 1.7 * size,
+  }))
+  // A pill is a circle extended horizontally. Leave at least two thirds of its height clear.
+  const gap = (a: Box, b: Box) => Math.hypot(Math.max(0, Math.abs(a.x - b.x) - (a.w + b.w - a.h - b.h) / 2), a.y - b.y)
+  const close = (a: Box, b: Box) => gap(a, b) < a.h * 0.68
+  const crowded = seats.filter(a => seats.some(b => a !== b && close(a, b)))
+  const placed: Box[] = seats.filter(a => !crowded.includes(a))
+  for (const a of crowded) {
+    const other = seats.filter(b => b !== a).sort((b, c) => gap(a, b) - gap(a, c))[0]!
+    const away = Math.atan2(a.y - other.y, a.x - other.x)
+    let label = inside(a, world)
+    search: for (let r = 1.15; r <= 6; r += 0.25) for (let k = 0; k < 16; k++) {
+      const turn = away + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * Math.PI / 8
+      const q = inside({ ...a, x: a.x + Math.cos(turn) * r * size, y: a.y + Math.sin(turn) * r * size }, world)
+      if (seats.some(p => gap(q, { ...p, w: p.h }) < size * 1.08)) continue
+      if (placed.every(b => !close(q, b))) {
+        label = q
+        break search
+      }
+    }
+    placed.push(label)
+    labels.set(a.seat, label)
+  }
+  return labels
+}

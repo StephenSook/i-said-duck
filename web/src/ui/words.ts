@@ -1,5 +1,8 @@
 import type { Count, Goal, Habit } from '@duck/contracts'
 
+/** "recon-bolt" becomes "Recon bolt". Names people gave stay as they are. */
+export const nice = (name: string) => (name && name === name.toLowerCase() ? name[0]!.toUpperCase() + name.slice(1).replaceAll('-', ' ') : name)
+
 const calendar = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 export const day = (iso: string) => calendar.format(new Date(`${iso}T12:00:00Z`))
 export const dates = (c: Count) => (c.from === c.to ? day(c.from) : `${day(c.from)} to ${day(c.to)}`)

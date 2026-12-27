@@ -74,7 +74,7 @@ test('flat playback survives missing WebGL', async ({ page }) => {
   })
   await choose(page)
   await expect(page.getByText(/3D is unavailable/)).toBeVisible()
-  await expect(page.getByText(/spot stays open for 0.59 s/)).toBeVisible()
+  await expect(page.getByText(/spot stays open for 0.59 s after the first attacker goes in at 8 s/)).toBeVisible()
   await expect(page.locator('section [data-spot]')).toHaveAttribute('data-spot', 'open')
   await page.getByRole('slider').fill('15')
   await expect(page.locator('section [data-spot]')).toHaveAttribute('data-spot', 'shut')

@@ -19,7 +19,7 @@ function windowFor(shown: Shown) {
 
 export function coverageAt(shown: Shown, at: number) {
   const { start, covered, limit } = windowFor(shown)
-  if (at < start) return 'Before entry'
+  if (at < start) return 'Before they go in'
   if (at >= limit) return 'After the check'
   return at < covered ? 'Open' : 'Covered'
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { tab, TAB } from './help.ts'
+import { pick, tab, TAB } from './help.ts'
 import { files, habit } from '../src/habits/testing.ts'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -91,8 +91,7 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
       if (n === 2) await shot(p, 'seat')
       await press(p, 'Lock my arrow')
     }
-    await story(p, 'ready ' + round)
-    await press(p, 'Show all five')
+    await expect(p.locator('.reveal')).toBeVisible()
     await heading(p)
     const result = await story(p, 'answer ' + round)
     expect.soft(result).toContain('Goes to')
@@ -644,4 +643,19 @@ test('shorter phone layouts put the draw button before the opponent', async ({ p
     const tree = await story(p, 'order at ' + width)
     expect.soft(tree.indexOf('Draw what you would do')).toBeLessThan(tree.indexOf('Opponent'))
   }
+})
+
+test('a tap right after a key press is not lost when the lock bar moves', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await button(page, 'Draw what you would do').click()
+  await pick(page, { index: 1 })
+  await page.getByLabel(/Leave at/).press('Home')
+  const stay = button(page, 'Stay here')
+  const box = (await stay.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  expect((await stay.boundingBox())!.y, 'the page moved under the finger').toBeCloseTo(box.y, 0)
+  await page.mouse.up()
+  await expect(stay).toHaveAttribute('aria-pressed', 'true')
 })

@@ -27,8 +27,8 @@ public enum TableWords {
     public static func window(_ table: TableModel) -> String {
         let start = seconds(table.start)
         let said = table.covered > table.start
-            ? "The spot stays open for \(seconds(table.covered - table.start)) after entry at \(start)."
-            : "The spot is covered at entry (\(start))."
+            ? "The spot stays open for \(seconds(table.covered - table.start)) after the first attacker goes in at \(start)."
+            : "The spot is covered when the first attacker goes in at \(start)."
         return table.result != .uncertain ? said : "\(unsure) \(said)"
     }
 
@@ -53,7 +53,7 @@ public enum TableWords {
     /// What their ability does, or nil. Without it, nobody could see why the spot is covered at the entry.
     public static func ability(of ribbon: Ribbon) -> String? {
         guard let stamp = ribbon.arrow.stamp, let used = ribbon.used else { return nil }
-        return "Uses \(stamp.ability.lowercased()) at \(seconds(used))." + (ribbon.clears ? " That covers the spot at entry." : "")
+        return "Uses \(stamp.ability.lowercased()) at \(seconds(used))." + (ribbon.clears ? " That covers the spot when the first attacker goes in." : "")
     }
 
     /// The whole moment as one piece of speech: the second, the spot, and where each seat is.

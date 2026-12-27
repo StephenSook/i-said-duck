@@ -5,7 +5,6 @@ export async function solo(page: Page, activate: (control: Locator) => Promise<v
   const choose = (name: string) => activate(page.getByRole('button', { name, exact: true }))
   const round = playRound ?? (async () => {
     await answerAllFive(page, Array(5).fill('stay'), activate)
-    await choose('Show all five')
   })
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeInViewport()

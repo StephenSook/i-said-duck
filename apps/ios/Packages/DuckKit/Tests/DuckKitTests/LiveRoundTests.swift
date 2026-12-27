@@ -86,30 +86,51 @@ import Testing
         }
         func live(_ answers: [[String: Any]], sure: Bool = true) throws -> RevealFacts {
             let arrivals = zip(solo.answers, solo.reading.visits).map { answer, visit in
-                ["seat": answer.seat.rawValue, "at": visit.arrival as Any] as [String: Any]
+                ["seat": answer.seat.rawValue, "at": visit.arrival as Any, "cleared": visit.clears] as [String: Any]
             }
-            let reading: [String: Any] = ["seats": solo.reading.owners.map(\.rawValue), "goalsMet": solo.reading.goalsMet,
+            let used = zip(solo.answers, solo.reading.visits).compactMap { $1.reaches ? $0.seat.rawValue : nil }
+            let reading: [String: Any] = ["usedAbility": used, "seats": solo.reading.owners.map(\.rawValue), "goalsMet": solo.reading.goalsMet,
                                           "sure": sure, "groups": [], "uncoveredFor": content.constants.openWindow,
                                           "arrivals": answers.isEmpty ? [] : arrivals]
-            let json: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt,
+            let json: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt, "entryAt": 7,
                                        "notes": ["early": early, "text": notes.text, "spot": spot],
                                        "wording": solo.round.wording, "answers": answers, "reading": reading, "reasons": [],
                                        "goals": [["who": "one", "how": "clear-with-ability", "grade": "best"]]]
             let data = try JSONSerialization.data(withJSONObject: json)
-            return try JSONDecoder().decode(LiveShown.self, from: data).reveal(in: content)
+            let shown = try JSONDecoder().decode(LiveShown.self, from: data)
+            let table = TableModel(content: content, live: shown)
+            #expect(table.start == 7 && table.covered == table.limit)
+            #expect(table.result == shown.reveal(in: content).result)
+            #expect(table.ribbons.map(\.id) == shown.answers.map(\.seat).sorted())
+            for second in stride(from: 0, through: table.end, by: 0.25) {
+                for seat in shown.missing {
+                    #expect(table.ribbon(of: seat) == nil)
+                    #expect(!TableWords.spoken(table, at: second, following: nil).contains("Seat \(seat.rawValue)."))
+                }
+            }
+            return shown.reveal(in: content)
         }
         let shown = try live(answers)
         #expect(shown == solo.reveal)
         #expect(shown.hopedLine == "The coach hoped for: one person clears it with an ability.")
-        #expect(shown.spotWord == (leave == nil ? "Nobody took this job." : leave == 0 ? "Seat 2" : "Entry comes first"))
+        #expect(shown.spotWord == (leave == nil ? "Nobody took this job." : leave == 0 ? "Seat 2" : "Attackers go in first"))
         #expect(shown.spoken.contains(shown.spotWord))
-        #expect(shown.spotLine == (leave == nil ? "Nobody goes to that spot." : leave == 0 ? "Only seat 2 gets there in time." : "Right place, but the entry gets there first."))
+        #expect(shown.spotLine == (leave == nil ? "Nobody goes to that spot." : leave == 0 ? "Only seat 2 gets there in time." : "Seat 2 reaches the spot after the first attacker goes in."))
         #expect(try live(answers, sure: false).spotWord == TableWords.unsure)
         #expect(try live(answers, sure: false).spotLine == TableWords.unsure)
         // The website says the same words for the same answers.
         let website = try String(contentsOf: repo.appending(path: "web/src/reveal/say.ts"), encoding: .utf8)
-        for words in ["Nobody goes to that spot.", "gets there in time.", "Right place, but the entry gets there first.", "go to the same spot."] { #expect(website.contains(words)) }
+        for words in ["Nobody goes to that spot.", "gets there in time.", "Attackers go in first", "the spot after the first attacker goes in.", "reach the spot in time.", "Nobody took this job."] { #expect(website.contains(words)) }
         if leave != nil {
+            func result(owners: [Seat] = [], arrivals: [Seat] = [], clears: [Seat] = [], used: [Seat] = []) -> RevealFacts {
+                RevealFacts(round: shown.round, arrows: shown.arrows, missing: [], result: .met, goals: shown.goals,
+                            owners: owners, arrivals: arrivals, clears: clears, used: used)
+            }
+            #expect(result(owners: [.one, .three]).spotLine == "Seats 1 and 3 reach the spot in time.")
+            #expect(result(arrivals: [.one, .three]).spotLine == "Seats 1 and 3 reach the spot after the first attacker goes in.")
+            #expect(result(clears: [.two], used: [.two]).spotLine == "Seat 2 covers the spot with an ability.")
+            #expect(result(owners: [.one], clears: [.two]).spotLine == "Seats 1 and 2 cover the spot by moving there or using an ability.")
+            #expect(result(used: [.two]).spotLine == "Seat 2 uses an ability after the first attacker goes in.")
             #expect(shown.title == "All five arrows")
             #expect(shown.missingLine == nil)
             return
@@ -119,5 +140,8 @@ import Testing
         #expect(empty.spotWord == empty.title)
         #expect(empty.missing == Seat.allCases)
         #expect(empty.arrows.isEmpty)
+        #expect(empty.spotLine.isEmpty)
+        #expect(shown.groupLine(alone: false) == "1 seat answered. 1 live round. We do not know how many people played or who saw it before.")
+        #expect(shown.groupLine(alone: true) == "1 person alone. 1 seat answered. 1 round.")
     }
 }

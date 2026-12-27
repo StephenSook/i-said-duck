@@ -17,8 +17,8 @@ object TableWords {
     fun window(table: Table): String {
         val start = seconds(table.start)
         val open = seconds(table.covered - table.start)
-        val said = if (table.covered > table.start) "The spot stays open for $open after entry at $start."
-        else "The spot is covered at entry ($start)."
+        val said = if (table.covered > table.start) "The spot stays open for $open after the first attacker goes in at $start."
+        else "The spot is covered when the first attacker goes in at $start."
         return if (table.result == GoalResult.Uncertain) "$UNSURE $said" else said
     }
 
@@ -27,7 +27,7 @@ object TableWords {
         val stamp = ribbon.arrow.draft.stamp ?: return null
         val at = ribbon.usedAt ?: return null
         val used = "Uses ${stamp.ability.lowercase()} at ${seconds(at)}."
-        return if (ribbon.clears) "$used That covers the spot at entry." else used
+        return if (ribbon.clears) "$used That covers the spot when the first attacker goes in." else used
     }
 
     fun position(world: World, ribbon: Ribbon, second: Double): String {

@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { keep, kept } from '../local/keep.ts'
 import { GOALS } from './words.ts'
 
-export const FIRST_WORDS = 'Somebody clear the alarm box before we go in.'
+export const firstWords = ({ ability }: { ability: string }) => `Somebody clear the ${ability.toLowerCase()} before we go in.`
+export const FIRST_WORDS = firstWords({ ability: 'Alarm box' })
 
 /** A text that survives a reload of this tab. */
 export function useKept(slot: string, first: string) {
@@ -15,7 +16,7 @@ export function useKept(slot: string, first: string) {
   return [text, (next: string) => { setText(next); setSaved(keep(slot, next)) }, saved] as const
 }
 
-type Sentence = { text: string; picked: number[] }
+type Sentence = { text?: string; picked: number[] }
 
 export function useSentence(slot: string, first: string) {
   const [draft, setDraft] = useState<Sentence>(() => {
@@ -23,13 +24,13 @@ export function useSentence(slot: string, first: string) {
     const text = typeof old === 'string' ? old : old?.text
     const picked = typeof old === 'object' ? old?.picked : null
     return {
-      text: typeof text === 'string' && text.length <= 200 ? text : first,
+      ...(typeof text === 'string' && text.length <= 200 ? { text } : {}),
       picked: Array.isArray(picked) && picked.every(i => Number.isInteger(i) && GOALS[i]) ? [...new Set(picked)] : [0],
     }
   })
   const [saved, setSaved] = useState(true)
   const change = (next: Sentence) => { setDraft(next); setSaved(keep(slot, next)) }
-  return { ...draft, saved, setText: (text: string) => change({ ...draft, text }), setPicked: (picked: number[]) => change({ ...draft, picked }) }
+  return { ...draft, typed: draft.text !== undefined, text: draft.text ?? first, saved, setText: (text: string) => change({ ...draft, text }), setPicked: (picked: number[]) => change({ ...draft, picked }) }
 }
 
 export function PickGoals({ picked, onChange, disabled }: { picked: number[]; disabled?: boolean; onChange: (picked: number[]) => void }) {

@@ -233,7 +233,9 @@ private fun LiveReveal(content: Content, now: LiveShown, seat: Seat?, guess: Cli
         ShownMap(content.world, now.scene, now.notes.spot, details, me = seat, guess = dashed)
         if (dashed != null) Text("The dashed line is your guess for seat ${dashed.seat.number}. It is never scored or saved.", style = Type.small)
         QuietButton(TableWords.OPEN, onClick = openTable)
+        Text(details.groupLine(alone = false), style = Type.small)
         Results(details)
+        if (now.reasons.isNotEmpty()) Text(Sentences.PLAYERS_SAID, style = Type.strong)
         for ((who, why) in now.reasons) {
             val basis = if (why.basis == "chose-it") "I chose this" else "I took it this way"
             Text("Seat ${who.number}: \"${readable(why.word)}\". $basis.", style = Type.small)

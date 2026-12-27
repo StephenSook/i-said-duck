@@ -67,9 +67,12 @@ import DuckKit
     @Test func ourSentencesMatchTheWebsite() throws {
         let page = try String(contentsOf: repo.appending(path: "web/src/ui/CoachForms.tsx"), encoding: .utf8)
         let ground = try String(contentsOf: repo.appending(path: "web/src/ground.ts"), encoding: .utf8)
-        #expect(try String(contentsOf: repo.appending(path: "web/src/ui/Sentence.tsx"), encoding: .utf8).contains("'\(Sentences.first)'"))
+        // The website fills in the ability. Every round in the app is about the alarm box.
+        let first = Sentences.first.replacing("alarm box", with: "${ability.toLowerCase()}")
+        #expect(first != Sentences.first)
+        #expect(try String(contentsOf: repo.appending(path: "web/src/ui/Sentence.tsx"), encoding: .utf8).contains("`\(first)`"))
         for reword in Sentences.rewords {
-            #expect(page.contains("say: '\(reword.say)', text: '\(reword.text)'"))
+            #expect(page.contains("say: '\(reword.say)', text: `\(reword.text.replacing("alarm box", with: "${thing}"))`"))
         }
         #expect(ground.contains("ABILITIES = [\(Sentences.abilities.map { "'\($0)'" }.joined(separator: ", "))]"))
     }
@@ -88,8 +91,10 @@ import DuckKit
         for text in [Sentences.leaveOpen, Sentences.cardGuide, Sentences.newSentence] { #expect(form.contains(text)) }
         let steps = try page("routes/Steps.tsx")
         for text in [Sentences.again, Sentences.lastLine, Sentences.lastRound] { #expect(steps.contains(">\(text)<")) }
+        #expect(try page("reveal/Reveal.tsx").contains(Sentences.playersSaid))
+        #expect(Sentences.noClaim == "You can see if the plans changed. We cannot tell if the new words helped.")
         let compare = try page("reveal/Compare.tsx")
-        for text in [Sentences.sameMap, Sentences.similarMaps, Sentences.practice, Sentences.noClaim] { #expect(compare.contains(text)) }
+        for text in [Sentences.sameMap, Sentences.similarMaps, Sentences.practice, Sentences.unchanged, Sentences.noClaim] { #expect(compare.contains(text)) }
     }
 
     /// The repo's own word check does not read Swift, so this one does.

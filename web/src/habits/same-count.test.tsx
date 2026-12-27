@@ -8,10 +8,50 @@ import { boxLine } from './say.ts'
 import { shipped } from './testing.ts'
 
 const data = shipped()
-const render = (query: string) => renderToStaticMarkup(
-  <MemoryRouter initialEntries={['/habits?' + query]}><Page data={data} /></MemoryRouter>,
+const render = (query: string, source = data) => renderToStaticMarkup(
+  <MemoryRouter initialEntries={['/habits?' + query]}><Page data={source} /></MemoryRouter>,
 )
 const geese = 'habit=geese-pondside-alarm'
+
+test('filters explain game terms and a zero count still names the rounds', () => {
+  const page = render(geese + '&patch=0.1&when=after')
+  expect(page).toContain('Before the start')
+  expect(page).toContain('Patch (game version)')
+  expect(page).toContain('Agent (character)')
+  expect(page).toMatch(/class="hb-words".*Jan 10 to Feb 10, 2030, 2 matches\. Made-up Cup\. Patch 0\.1/)
+})
+
+test('each count names the events and distinct patches of its own rounds, including misses', () => {
+  const sample = shipped()
+  expect(sample.madeUp).toBe(true)
+  const h = sample.habits.find(h => h.id === 'geese-pondside-alarm')!
+  for (const b of h.boxes) {
+    if (b.part === 'early') b.event = b.patch === '0.1' ? 'Winter Cup' : 'Spring Cup'
+    else {
+      b.event = b.hit ? 'Summer Cup' : 'Finals'
+      b.patch = b.hit ? '0.9' : '0.10'
+    }
+  }
+  h.boxes.reverse()
+  const counts = (query: string) => render(geese + query, sample).split('class="hb-counts"')[1]!.split('class="hb-state"')[0]!
+  expect(counts('')).not.toMatch(/Summer Cup|Finals|0\.10/)
+  const [early, later] = counts('&later=1').split('data-later')
+  expect(early).toMatch(/Jan 10 to Apr 10, 2030.*Winter Cup, Spring Cup.*2 patches, 0\.1 to 0\.2/)
+  expect(early).not.toContain('Summer Cup')
+  expect(later).toMatch(/May 10 to Jun 10, 2030.*Summer Cup.*2 patches, 0\.9 to 0\.10/)
+  expect(later).toContain('Finals')
+  const check = render(geese + '&later=1', sample).split('watched by eye.')[1]!.split('</li>')[0]
+  expect(check).toMatch(/Jan 10 to Jun 10, 2030, 6 matches.*4 patches, 0\.1 to 0\.10/)
+  const caption = render(geese + '&later=1&table=1', sample).split('<caption>')[1]!.split('</caption>')[0]
+  expect(caption).toContain('Jan 10 to Apr 10, 2030, 4 matches. Winter Cup, Spring Cup. 2 patches, 0.1 to 0.2.')
+  expect(caption).toContain('May 10 to Jun 10, 2030, 2 matches.')
+  expect(caption).toContain('Finals')
+  const filtered = counts('&later=1&on=later&patch=0.1')
+  expect(filtered).toMatch(/14 of 25.*Jan 10 to Feb 10, 2030.*Winter Cup.*Patch 0\.1/)
+  expect(filtered).toContain('No later rounds fit these filters.')
+  expect(filtered).not.toMatch(/Spring Cup|Summer Cup|Finals|patches|May 10/)
+  expect(render(geese + '&later=1&on=later&patch=0.1', sample)).toContain('data-ring="14"')
+})
 
 test('the two maps explain their different counts after a patch filter', () => {
   const page = render(geese + '&patch=0.1')

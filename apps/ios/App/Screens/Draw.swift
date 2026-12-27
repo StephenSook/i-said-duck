@@ -25,17 +25,23 @@ struct Draw: View {
     @State private var leaveAt = 0
     @State private var ability: String?
     @State private var useAt = Stamp.destination
+    @State private var endLevel = 0
 
     private var world: World { game.content.world }
     private var scene: PublicScene { round.scene }
     private var path: [Point] { stroke?.path ?? [scene.start(of: seat)] }
-    private var opponent: Point { scene.players.first { $0.seat == nil }?.at ?? round.notes.spot.middle }
+
+    private var drawingID: DrawingID {
+        DrawingID(round: round.id, seat: live?.player.seat ?? seat, invite: live?.invite, guessingAbout: guessing ? seat : nil)
+    }
     private func tooFar(_ second: Int) -> Bool {
         game.content.constants.isTooFar(path, leavingAt: Double(second), roundEndsAt: endsAt)
     }
     private var draft: Draft {
-        if hold { return .staying(at: scene.start(of: seat), using: ability) }
-        return Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
+        var draft = hold ? Draft.staying(at: scene.start(of: seat), using: ability)
+            : Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
+        draft.endLevel = endLevel
+        return draft
     }
 
     var body: some View {
@@ -59,6 +65,7 @@ struct Draw: View {
                 When(twoColumns: true) { status }
                 choices
             }
+            .disabled(busy)
             // With very large text the map is far above the button, so the reason is said beside the button.
             if textSize.isAccessibilitySize, let refusal { Fault(why: refusal.why, fix: refusal.fix) }
         } footer: {
@@ -74,19 +81,44 @@ struct Draw: View {
                 }
             }
             .buttonStyle(.main)
+            .disabled(busy)
         }
-        .disabled(busy)
+        .onAppear(perform: restore)
         .task(id: scene) {
             guard let live, game.content.places[scene.id] == nil else { return }
             roomPlaces = nil
             let places = await live.walks.places(in: scene, world: world)
-            if !Task.isCancelled { roomPlaces = places }
+            if !Task.isCancelled {
+                roomPlaces = places
+                if let stroke { place = places.first { $0.routeFrom[seat] == stroke.path }?.name }
+            }
         }
-        .onChange(of: draft) { clearFault() }
+        .onChange(of: draft) { _, next in
+            clearFault()
+            guard drawingID == (live == nil ? game.room.drawingID : live?.drawingID) else { return }
+            var drawing = next
+            if drawing.path.isEmpty { drawing.path = [scene.start(of: seat)] }
+            game.saved.save(drawing, for: drawingID)
+        }
         .onChange(of: ability) { stroke?.clearWall() }
         .onChange(of: useAt) { stroke?.clearWall() }
         .onChange(of: stroke?.atLimit) { _, full in
             if full == true { AccessibilityNotification.Announcement(Sentences.pointLimit).post() }
+        }
+    }
+
+    private func restore() {
+        guard let drawing = game.saved.drawing(drawingID, scene: scene, endsAt: endsAt, content: game.content) else { return }
+        hold = drawing.hold
+        leaveAt = Int(drawing.leaveAt)
+        ability = drawing.stamp?.ability
+        useAt = drawing.stamp?.at ?? Stamp.destination
+        endLevel = drawing.endLevel
+        if !hold && drawing.path.count > 1 {
+            var line = newLine
+            line.take(drawing.path)
+            stroke = line
+            place = places?.first { $0.routeFrom[seat] == drawing.path }?.name
         }
     }
 
@@ -132,10 +164,7 @@ struct Draw: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(
-            "Map of \(world.name). You are seat \(seat.rawValue), near \(world.nearestPlace(to: scene.start(of: seat))). "
-                + "You know about one opponent, near \(world.nearestPlace(to: opponent)). They set up at \(world.nearestPlace(to: round.notes.spot.middle)). Use the lists below to choose a place and a time."
-        )
+        .accessibilityLabel(round.mapLabel(world: world, seat: seat))
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("map")
     }
@@ -214,7 +243,7 @@ struct Draw: View {
                 }
             }
             if ability != nil, !hold {
-                Choice(name: "Use it", value: Self.uses.first { $0.at == useAt }!.say) {
+                Choice(name: "Use it", value: Self.uses.first { $0.at == useAt }?.say ?? "At the end") {
                     Picker("Use it", selection: $useAt) { ForEach(Self.uses, id: \.at) { Text($0.say).tag($0.at) } }
                 }
             }

@@ -4,7 +4,7 @@
 import constants from '@duck/contracts/constants.json'
 import type { Point } from '@duck/contracts'
 import { inSpot, pathLength } from '@duck/reader'
-import { hitsWall, inWorld, type World } from './route.ts'
+import { touchesWall, inWorld, type World } from './route.ts'
 
 /** Points, and how far along the path each one is, 0 to 1. A dot on the curve is always as far along as a dot on the path. */
 export type Drawn = { points: Point[]; shares: number[] }
@@ -165,7 +165,7 @@ function inStep(curve: Drawn, spot: Point[], theirs: number[]): Drawn | null {
 export function honest(curve: Drawn, raw: Drawn, world: World, spot: Point[]): boolean {
   const dense = curve.shares.map((s) => pointOn(raw, s))
   if (curve.points.some((p, i) => far(p, dense[i]!) > constants.fingerWidth || !inWorld(p, world))) return false
-  if (curve.points.some((p, i) => i > 0 && hitsWall(curve.points[i - 1]!, p, world.walls))) return false
+  if (curve.points.some((p, i) => i > 0 && touchesWall(curve.points[i - 1]!, p, world.walls))) return false
   if (world.walls.some((wall) => nearest(curve.points, wall) < Math.min(LINE, nearest(dense, wall)) - 1e-6)) return false
   const [mine, theirs] = [gates(curve, spot), gates(raw, spot)]
   if (mine.length !== theirs.length || mine.some((s, i) => Math.abs(s - theirs[i]!) > SAME)) return false

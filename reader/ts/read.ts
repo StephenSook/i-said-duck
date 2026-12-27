@@ -329,6 +329,9 @@ function groupPlans(answers: Answer[], spot: Point[], spotLevel: number): Seat[]
   return groups.map((g) => g.map((p) => p.seat)).sort((a, b) => b.length - a.length || a[0]! - b[0]!)
 }
 
+/** True when one more answer would join this whole group. The group itself never changes. */
+export const joinsPlan = (one: Answer, group: Answer[], spot: Point[], spotLevel = 0) => groupPlans([...group, one], spot, spotLevel).length === 1
+
 /** Timing alone, without the thousand confidence trials. */
 export function timing(answers: Answer[], spot: Point[], deadline: number, spotLevel = 0) {
   const arrivals = answers.map((a) => arrivalOf(a, spot, deadline, spotLevel))

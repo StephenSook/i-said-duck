@@ -1,4 +1,4 @@
-import type { RoomCreated, Seat } from '@duck/contracts'
+import type { RoomCreated, Seat, Shown } from '@duck/contracts'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigationType } from 'react-router'
 import { madeUp } from '../content.ts'
@@ -6,7 +6,10 @@ import { connect, useLink, type LinkState, type Send } from '../local/link.ts'
 import { SEATS, type Room } from '../local/room.ts'
 import { openRoom, type OpenRoom } from '../local/tabs.ts'
 import { openTicket } from '../local/ticket.ts'
-import { firstTurn, prepareTogether, readTogether, saveTogether, type Turn } from '../local/together.ts'
+import { demoReveal, firstTurn, prepareTogether, readTogether, saveTogether, type Turn } from '../local/together.ts'
+import { curveOf } from '../map/curve.ts'
+import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
+import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { CoachScreen } from './Coach.tsx'
@@ -46,7 +49,8 @@ function Table({ start, again }: { start: ReturnType<typeof readTogether>; again
     const save = (next: Room) => {
       if (!on) return
       const changed = next.phase !== latest.current.room.phase
-      move(changed ? { ...firstTurn, demo: latest.current.turn.demo } : {}, next)
+      const { demo, seat } = latest.current.turn
+      move(changed ? { ...firstTurn, demo, seat: demo ? seat : firstTurn.seat } : {}, next)
     }
     void openRoom({ ticket, content: madeUp, tabs: false, local: { room: start.room, save } }).then((r) => {
       if (on) { open = r; setRoom(r) } else r?.close()
@@ -90,13 +94,33 @@ function On({ room, roomId, token, seatCode, show = true, children }: { room: Op
   return show && view ? children({ view, send, fault, busy: waiting }) : null
 }
 
+function DemoAnswer({ shown, seat }: { shown: Shown; seat: Seat }) {
+  useRoomFocus(shown.id, 'phone')
+  const mine = shown.answers.find(a => a.seat === seat)
+  if (!mine) return <p className="m-0">Seat {seat}. No answer.</p>
+  return <>
+    <p className="m-0 font-bold">Seat {seat}. {mine.hold ? 'You stayed here.' : `You left at ${mine.leaveAt} s.`}</p>
+    <MapView world={madeUp.world} label="Your own arrow" showNames={false}>
+      <Spot points={shown.notes.spot} word={SET_UP} />
+      <Arrow path={mine.path} curve={curveOf(mine.path, madeUp.world, shown.notes.spot)} hold={mine.hold} seat={seat} mine />
+    </MapView>
+  </>
+}
+
 function Screens({ coach, room, ticket, again, turn, move, done }: {
   coach: Ready; room: OpenRoom; ticket: RoomCreated; again: () => void
   turn: Turn; move: (change: Partial<Turn>) => void; done: Seat[]
 }) {
   const { seat, demo, withCoach } = turn
   const slot = ticket.roomId
-  const { view } = coach
+  const { view, send } = coach
+  const reveal = demoReveal(demo, view)
+  const sent = useRef('')
+  useEffect(() => {
+    if (!reveal || sent.current === reveal) return
+    sent.current = reveal
+    send({ type: 'reveal', roundId: reveal })
+  }, [reveal, send])
   // On reload the phone can join after the coach. Focus it only when its section is ready.
   const focus = useRef(view.phase === 'coach-waiting' ? withCoach ? 'coach' : 'phone' : '')
   const arrived = useCallback((node: HTMLElement | null) => {
@@ -122,9 +146,11 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
       {choosing && <div className="my-4 flex flex-wrap items-center gap-2 print:hidden">
         <button className="word" aria-pressed={!demo} disabled={coach.busy} onClick={() => move({ demo: false })}>Pass the laptop</button>
         <button className="word" aria-pressed={demo} disabled={coach.busy} onClick={() => move({ demo: true })}>Show all screens side by side</button>
-        <Link className="toggle" to="/coach">Open them in their own tabs</Link>
+        <Link className="toggle" to="/coach">Open separate tabs</Link>
       </div>}
-      {demo && <p className="print:hidden">Try all five seats. This demonstration shows the coach's answers and each phone.</p>}
+      {demo && <p className="print:hidden">{view.phase === 'revealed' || view.phase === 'finished'
+        ? 'Demonstration. Empty seats have no answer.'
+        : 'Demonstration. Lock one arrow to show it on all screens.'}</p>}
       <div className={`grid items-start gap-4 print:block ${layout}`} onFocus={e => {
         e.currentTarget.querySelector('[data-active]')?.removeAttribute('data-active')
         e.target.closest('[data-viewer]')?.setAttribute('data-active', '')
@@ -147,7 +173,9 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
               {SEATS.map(n => <button key={n} className="word min-w-12 disabled:cursor-default data-[done=true]:line-through" aria-label={`Seat ${n}`} aria-pressed={n === seat} data-done={done.includes(n)}
                 disabled={!demo && n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
             </div>
-            <PlayScreen {...link} slot={slot} seat={s} small handoff={!demo} />
+            {demo && link.view.phase === 'revealed' ? <DemoAnswer shown={link.view.now} seat={s} />
+              : demo && link.view.phase === 'drawing' && link.view.mine ? <p role="status">Showing your arrow.</p>
+              : <PlayScreen {...link} slot={slot} seat={s} small handoff={!demo} />}
             {passing && done.length > 0 && view.lockedCount === done.length && <button type="button" className="toggle justify-self-start" onClick={() => give(true)}>Give it to the coach</button>}
           </section>
         }}</On>)}

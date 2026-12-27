@@ -12,7 +12,6 @@ test('the sixth comparison lets the coach finish', async ({ page }) => {
   await press(page, 'Draw what you would do')
   for (let n = 1; n <= cases.rounds.max; n++) {
     await answerAllFive(page, Array(5).fill('stay'))
-    await press(page, 'Show all five')
     if (n > 1) await press(page, 'Put both side by side')
     if (n === cases.rounds.max) break
     await press(page, n === 1 ? 'Change the words' : 'Change the words again')

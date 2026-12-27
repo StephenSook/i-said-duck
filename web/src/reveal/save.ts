@@ -2,11 +2,12 @@
 import { ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { arrowShape, isShort, shortShape, WALL } from '../map/MapView.tsx'
+import { seatLabels } from '../map/place.ts'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
-import { lineSource } from './say.ts'
+import { cardCaption, lineSource, type CardRecording } from './say.ts'
 
 const WIDE = 1200
 const EDGE = 72
@@ -14,7 +15,7 @@ const [INK, PAPER, TEAM, SKY] = ['#0a1a33', '#f4f1e6', '#0067b8', '#00aeef']
 const LETTER = 2.2 // the seat number, in map units
 const TAG = 52 // the height a source tag takes, with the room under it
 
-export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown, alone = false): Promise<HTMLCanvasElement> {
+export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown, alone = false, sawBefore?: boolean, recording?: CardRecording): Promise<HTMLCanvasElement> {
   await document.fonts.ready
   const canvas = document.createElement('canvas')
   const g = canvas.getContext('2d')!
@@ -44,9 +45,11 @@ export async function drawCard(world: World, title: string, line: string, card: 
   const width = WIDE - EDGE * 2
   const said = wrap(line, width)
   if (shown.habit.id === ourTurret) said.push(...wrap(perspective(alone, shown.answers.length) + ' Courtyard, near Bakery door.', width))
+  font(26, 700)
+  const group = cardCaption(shown, alone, sawBefore, recording).split('\n').flatMap(row => wrap(row, width))
   const scale = (WIDE - EDGE * 2) / world.size.w
   const gone = shown.habit.state === 'dead'
-  const mapTop = 190 + said.length * 56 + TAG + (gone ? TAG : 0)
+  const mapTop = 190 + said.length * 56 + group.length * 36 + TAG + (gone ? TAG : 0)
   const mapTall = world.size.h * scale
   canvas.width = WIDE
   canvas.height = Math.round(mapTop + mapTall + 260 + TAG)
@@ -61,6 +64,8 @@ export async function drawCard(world: World, title: string, line: string, card: 
   font(44, 900)
   said.forEach((row, i) => g.fillText(row, EDGE, 196 + TAG + i * 56))
 
+  font(26, 700)
+  group.forEach((row, i) => g.fillText(row, EDGE, 180 + TAG + said.length * 56 + i * 36))
   if (gone) tag(answerSource(alone, shown.answers.length), mapTop - TAG)
 
   g.save()
@@ -78,17 +83,36 @@ export async function drawCard(world: World, title: string, line: string, card: 
   g.strokeStyle = TEAM
   g.lineWidth = 0.9
   g.lineCap = 'butt' // a round end would reach past the point where the player stops
-  const arrows = shown.answers.filter((a) => !a.hold && a.path.length > 1).map((a) => ({ ...arrowShape(a.path, curveOf(a.path, world, shown.notes.spot)), short: isShort(a.path, String(a.seat), false, LETTER) ? shortShape(a.path[0]!, a.path, LETTER) : null, seat: a.seat }))
+  const labels = seatLabels(shown.scene.players, LETTER, world.size)
+  const arrows = shown.answers.filter((a) => !a.hold && a.path.length > 1).map((a) => ({ ...arrowShape(a.path, curveOf(a.path, world, shown.notes.spot), 1, undefined, world.walls), short: !labels.has(a.seat) && isShort(a.path, String(a.seat), false, LETTER) ? shortShape(a.path[0]!, a.path, LETTER) : null, seat: a.seat }))
   for (const a of arrows) { trace(a.under); g.stroke() }
   // Somebody who stays put gets a ring, as on the page.
   for (const a of shown.answers) if (a.hold && a.path[0]) { g.beginPath(); g.arc(a.path[0].x, a.path[0].y, 3, 0, Math.PI * 2); g.stroke() }
+  g.lineWidth = 0.25
+  for (const start of shown.scene.players) {
+    const label = start.seat && labels.get(start.seat)
+    if (label) {
+      trace([start, label]); g.stroke()
+      g.fillStyle = TEAM
+      g.beginPath(); g.arc(start.x, start.y, 0.35, 0, Math.PI * 2); g.fill()
+    }
+  }
   g.textAlign = 'center'
   g.font = `900 ${LETTER}px Nunito, system-ui, sans-serif`
   for (const p of shown.scene.players) if (p.seat) {
-    g.fillStyle = TEAM
-    g.beginPath(); g.arc(p.x, p.y, 1.9, 0, Math.PI * 2); g.fill()
-    g.fillStyle = '#fff'
-    const { x, y } = arrows.find((a) => a.seat === p.seat)?.short?.number ?? { x: p.x, y: p.y + 0.8 }
+    const answered = shown.answers.some(a => a.seat === p.seat)
+    g.fillStyle = answered ? TEAM : '#fff'
+    const at = labels.get(p.seat) ?? p
+    g.beginPath(); g.arc(at.x, at.y, 1.9, 0, Math.PI * 2); g.fill()
+    if (!answered) {
+      g.save()
+      g.setLineDash([1.1, 0.8])
+      g.lineWidth = 0.5
+      g.stroke()
+      g.restore()
+    }
+    g.fillStyle = answered ? '#fff' : TEAM
+    const { x, y } = arrows.find((a) => a.seat === p.seat)?.short?.number ?? { x: at.x, y: at.y + 0.8 }
     g.fillText(String(p.seat), x, y)
   }
   // Heads go on last. A stop inside the dot is a white tick, and the number has moved aside for it, as on the page.

@@ -3,13 +3,15 @@
 import { ourTurret } from '../us.ts'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import type { Draft } from '@duck/contracts'
+import { parseDraft } from '@duck/contracts/parse'
 import type { Content } from '../content.ts'
 import { keep, kept } from './keep.ts'
 import { packRoom, unpackRoom, type PackedRoom } from './pack.ts'
 import type { Room } from './room.ts'
 
 export type Side = '' | 'compare' | 'last'
-export type Step = { room: Room; side: Side; restarted?: boolean }
+export type Step = { room: Room; side: Side; mine?: Draft | null; restarted?: boolean }
 export type StepLink = { round: string; words: string; step: string }
 const MOST = 30
 const slot = (id: string) => `duck-step-${id}`
@@ -37,7 +39,7 @@ export function readLink(hash: string): StepLink | null {
 }
 
 declare global {
-  interface Window { duckDraft?: { id: string; text: string; picked: number[] } }
+  interface Window { duckDraft?: { id: string; text?: string; picked: number[] } }
 }
 
 // The loader and the app have separate module memory even in the same document.
@@ -73,9 +75,14 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
     if (id) {
       const live = steps.current.get(id)
       if (live) return live
-      const old = kept<{ room: PackedRoom; side: Side }>(slot(id))
+      const old = kept<{ room: PackedRoom; side: Side; mine?: Draft | null }>(slot(id))
       if (old?.room?.id && old.room.id !== 'practice') {
-        try { return { room: unpackRoom(old.room, content(old.room.habitId)), side: old.side } }
+        try {
+          const room = unpackRoom(old.room, content(old.room.habitId))
+          const mine = old.mine && parseDraft(old.mine, 'mine')
+          if (mine && !mine.path.length) throw Error('Missing path')
+          return { room, side: old.side, mine }
+        }
         catch { /* Fall through to a fresh practice, just as for an expired entry. */ }
       }
     }
@@ -98,7 +105,7 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
     const list = [...savedSteps().filter(s => s !== gone), name]
     for (const old of list.slice(0, -MOST)) keep(slot(old), null)
     keep('duck-steps', list.slice(-MOST))
-    const saved = keep(slot(name), { room: packRoom(next.room), side: next.side })
+    const saved = keep(slot(name), { room: packRoom(next.room), side: next.side, mine: next.mine })
     if (how === 'push') left.current = { saved }
     const search = next.room.habitId === ourTurret ? '?habit=' + ourTurret : ''
     // Keep the existing router key and scroll position. Going to the same address

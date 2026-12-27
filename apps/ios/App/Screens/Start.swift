@@ -40,7 +40,7 @@ struct Start: View {
             }
         } footer: {
             VStack(spacing: 0) {
-                if !editing { Button("Join a room") { joining = true }.buttonStyle(.quiet) }
+                if !editing && game.site.canJoin { Button("Join a room") { joining = true }.buttonStyle(.quiet) }
                 Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence, goals: goals) } }.buttonStyle(.main)
             }
         }
@@ -51,7 +51,7 @@ struct Start: View {
         VStack(alignment: .leading, spacing: 12) {
             MapPicture(world: game.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: writing.notes.early.share)
                 .accessibilityElement()
-                .accessibilityLabel("Map of \(game.content.world.name). They set up at \(game.content.world.nearestPlace(to: writing.notes.spot.middle)).")
+                .accessibilityLabel("Map of \(game.content.world.name). They set up at \(game.content.world.nearestPlace(to: writing.notes.middle)).")
                 .accessibilityAddTraits(.isImage)
             VStack(alignment: .leading, spacing: 0) {
                 Text(writing.notes.text)
@@ -154,8 +154,4 @@ struct SentenceField: View {
                 }
         }
     }
-}
-
-extension [Point] {
-    var middle: Point { Point(x: map(\.x).reduce(0, +) / Double(count), y: map(\.y).reduce(0, +) / Double(count)) }
 }

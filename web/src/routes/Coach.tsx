@@ -22,18 +22,19 @@ import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
-import { countPlans, goalLine, spotLine } from '../reveal/say.ts'
-import { FirstWords, LastLine, NewWords } from '../ui/CoachForms.tsx'
+import { goalLine, groupLine, summary } from '../reveal/say.ts'
+import { FirstWords, LastLine } from '../ui/CoachForms.tsx'
+import { Reword } from '../local/Reword.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { SaveSession } from '../ui/SaveSession.tsx'
 import { SeatCodes } from '../ui/SeatCodes.tsx'
-import { FIRST_WORDS } from '../ui/Sentence.tsx'
+import { firstWords } from '../ui/Sentence.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
-import { GOALS, clock, dates, habitLine, readable, share } from '../ui/words.ts'
+import { GOALS, clock, dates, habitLine, nice, readable, share } from '../ui/words.ts'
 import type { ScreenProps } from './Play.tsx'
 
 /** Opens a live room if a server answers. A practice room lives in this tab. */
@@ -144,7 +145,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
     )
     case 'writing': {
       const old = view.before
-      if (old) return <NewWords world={madeUp.world} key={view.roundId} slot={`duck-words-${slot}-${view.roundId}`} old={old} rounds={seen} fault={fault} busy={busy} onGo={(wording) => send({ type: 'seal', roundId: view.roundId, wording, goals: old.goals })} />
+      if (old) return <Reword world={madeUp.world} key={view.roundId} slot={`duck-words-${slot}-${view.roundId}`} old={old} rounds={seen} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
       return (
         <Poster form coach="rewrites" title={!small && <Title lines={['Say it in', 'one sentence']} />} below={!small && codes}><div className={`grid items-start gap-4 ${wide}`}>
           <div className="grid gap-3">
@@ -152,7 +153,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
             <p className="m-0">{readable(view.notes.text)}</p>
           </div>
           <div className="grid gap-4">
-            <FirstWords key={view.roundId} first={small ? FIRST_WORDS : ''} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
+            <FirstWords key={view.roundId} example={firstWords(view.habit)} filled={small} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
           </div>
         </div></Poster>
       )
@@ -175,8 +176,16 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
       const change = !full && <button type="button" className={before ? 'toggle' : 'button main-button'} disabled={busy} onClick={next}>{before ? 'Change the words again' : 'Change the words'}</button>
       const main = <>{why}{before ? <button type="button" className="button main-button" onClick={() => open('compare')}>Put both side by side</button> : change}</>
       const more = <><p className="m-0">{habitLine(now.habit)}</p><div className="flex flex-wrap gap-2">{before && change}<button type="button" className="toggle" onClick={() => open('last')}>Write the last line</button></div></>
-      if (small) return <div className="grid gap-3"><div className="grid gap-1">{now.answers.length > 0 && <SourceTag {...answerSource()} />}<p className="m-0 text-xl font-extrabold">{countPlans(now.reading)} {spotLine(now)}</p></div><p className="m-0">{goalLine(now)}</p>{main}{more}</div>
-      return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={sawBefore(now, seen)} action={main}>{more}</Reveal>
+      const repeat = sawBefore(now, seen)
+      if (small) return <div className="grid gap-3">
+        <div className="grid gap-1">
+          {now.answers.length > 0 && <SourceTag {...answerSource()} />}
+          <p className="m-0 text-xl font-extrabold">{summary(now)}</p>
+          <p className="m-0 text-base">{groupLine(now, false, repeat)}</p>
+        </div>
+        <p className="m-0">{goalLine(now)}</p>{main}{more}
+      </div>
+      return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={repeat} action={main}>{more}</Reveal>
     }
     case 'finished': return seen.length
       ? <CardView world={madeUp.world} roomId={slot} line={view.line} card={view.card} shown={seen.at(-1)!} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ticket.coachToken} />}><button type="button" className="button" onClick={onNew}>Open a new room</button></CardView>
@@ -196,7 +205,7 @@ function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; b
       <fieldset className="m-0 space-y-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
         {habits.map((h) => (
           <label key={h.id} className="choice"><input type="radio" name={name} checked={h.id === id} onChange={() => setId(h.id)} />
-            <span><b>{h.team}</b>, {h.map}, {h.side}, {h.ability.toLowerCase()}<span className="block text-base">{share(h.early)}, {dates(h.early)}</span></span></label>
+            <span><b>{h.team}</b>, {nice(h.map)}, {h.side}, {h.ability.toLowerCase()}<span className="block text-base">{share(h.early)}, {dates(h.early)}</span></span></label>
         ))}
         {!habits.length && <p className="m-0">No habit has a round ready yet.</p>}
       </fieldset>

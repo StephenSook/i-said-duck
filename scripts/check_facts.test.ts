@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { check, here, numbers, type Facts, type Repo } from './check_facts.ts'
-import { guessLine } from './count_reader.ts'
+import { check, here, numbers, readerFaults, type Facts, type Repo } from './check_facts.ts'
+import { guessLine, readerReport } from './count_reader.ts'
 
 const long = 'Plain words that say nothing we would have to back up. '.repeat(5)
 const files = (): Record<string, string> => ({
@@ -32,7 +32,7 @@ const run = (change: (f: Record<string, string>, l: Facts) => void = () => {}, f
 }
 
 describe('the list of facts', () => {
-  it('matches both guesses in the reader count, facts and all three papers', () => {
+  it('matches both guesses in the reader count, facts and all four papers', () => {
     const output = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/count_reader.ts'], { encoding: 'utf8' })
     const [score, guesses] = output.trim().split('\n')
     expect(score).toContain('24 out of 30')
@@ -41,8 +41,25 @@ describe('the list of facts', () => {
     const fact = facts.find((entry) => entry.id === 'reader-guesses')
     expect(fact?.say).toBe(guesses)
     expect(fact?.proof).toContainEqual(expect.objectContaining({ command: 'pnpm reader:count' }))
-    for (const paper of ['docs/METHOD.md', 'AI_SHOWCASE.md', 'JUDGES.md']) {
+    for (const paper of ['docs/METHOD.md', 'AI_SHOWCASE.md', 'JUDGES.md', 'README.md']) {
       expect(here.read(paper), paper).toContain(guesses)
+    }
+  })
+
+  it('rejects each changed score, target, date and guess even where another copy still agrees', () => {
+    const report = readerReport()
+    expect(readerFaults(here.read, report)).toEqual([])
+    for (const file of ['README.md', 'JUDGES.md', 'AI_SHOWCASE.md', 'docs/METHOD.md', 'docs/facts.json']) {
+      const source = here.read(file)!
+      for (const [from, to] of [
+        [/24 (?:agree out )?of 30/, '25 of 30'], [/\b26(?=, so|\.)/, '23'],
+        [/scored on Dec 26, 2026/, 'scored on Dec 25, 2026'], [/6 of 30/, '7 of 30'], [/2\.1 of 30/, '3.1 of 30'],
+      ] as const) {
+        const changed = source.replace(from, to)
+        expect(changed !== source, file + ' ' + from).toBe(true)
+        const read = (path: string) => path === file ? changed : here.read(path)
+        expect(readerFaults(read, report).join(' '), file + ' ' + from).toContain(file)
+      }
     }
   })
 

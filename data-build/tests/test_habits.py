@@ -336,3 +336,7 @@ def test_a_use_exactly_on_the_edge_counts():
             "y": np.array([round(y + 2.4, 1)] * 2),
         }
         assert habits._near(other, x, y, habits.RADIUS).tolist() == [True, False]
+
+
+def test_an_id_has_plain_letters_only():
+    assert habits._slug("Équipe Ñandú", "yard", "Kay/O box") == "equipe-nandu-yard-kay-o-box"

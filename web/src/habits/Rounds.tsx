@@ -1,9 +1,9 @@
 import type { Count, WeaponView } from '@duck/contracts'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useMore } from './useMore.ts'
-import type { Box, Part } from './count.ts'
+import { countOf, type Box, type Part } from './count.ts'
 import type { HabitData } from './join.ts'
-import { WINDOW, boxLine, exampleLine, many, near, nice, rate, roundExamples, when } from './say.ts'
+import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, many, near, nice, rate, roundExamples, span, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
 
@@ -12,7 +12,6 @@ function group(boxes: Box[]) {
   for (const b of boxes) out.set(`${b.part} ${b.match}`, [...(out.get(`${b.part} ${b.match}`) ?? []), b])
   return [...out]
 }
-const count = (list: Box[]) => `${list.filter((b) => b.hit).length} of ${many(list.length, 'round')}`
 
 function RoundDetails({ line }: { line: ReturnType<typeof boxLine> | null }) {
   return <div aria-live="polite">{line && <div className="hb-open"><b>{line.title}</b>{line.more.map((m) => <span key={m}>{m}</span>)}</div>}</div>
@@ -60,7 +59,8 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
   const first = list[0]!
   const picked = list.findIndex((_, i) => open === `${name} ${i}`)
   const line = picked >= 0 ? boxLine(list[picked]!, map, data) : null
-  const title = [first.opponent && `Against ${first.opponent}`, first.date && when({ hits: 0, rounds: 0, series: 1, from: first.date, to: first.date }).replace(', 1 match', '')].filter(Boolean).join(', ')
+  const count = countOf(list, first.part)
+  const title = [first.opponent && `Against ${first.opponent}`, span(count), eventsAndPatches(list)].filter(Boolean).join(', ')
   // One tab stop for each match. The arrow keys walk along its boxes.
   const walk = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && open) {
@@ -77,7 +77,7 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
   }
   return (
     <div data-match={name}>
-      <p className="m-0 mb-1"><b>{title || nice(map)}</b> <span className="whitespace-nowrap">{count(list)}</span></p>
+      <p className="m-0 mb-1"><b>{title || nice(map)}</b> <span className="whitespace-nowrap">{rate(count)}</span></p>
       <div ref={row} role="group" aria-label={`${title || nice(map)}, one button for each round`} className="hb-boxes" onKeyDown={walk}>
         {list.map((b, i) => (
           <button key={i} type="button" className="hb-box" data-hit={b.hit} tabIndex={i === stop ? 0 : -1} aria-expanded={picked === i}
@@ -90,23 +90,28 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
   )
 }
 
-const columns = ['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Patch', 'Weapon', 'Line-up']
+const columns = ['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Event', 'Patch', 'Weapon', 'Line-up']
 
 export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+  const summary = (['early', 'later'] as const).flatMap(part => {
+    const count = countOf(boxes, part)
+    if (!count.rounds) return []
+    return [`${part === 'early' ? 'First' : 'Later'} matches: ${rate(count)}`, when(count), eventsAndPatches(boxes, part)]
+  }).filter(Boolean).join('. ')
   return (
     <div className="hb-table" role="region" aria-label="Every round as a table" tabIndex={0}>
       <table>
-        <caption><span>One row for each round. {(['early', 'later'] as Part[]).filter((p) => boxes.some((b) => b.part === p)).map((p) => `${p === 'early' ? 'First' : 'Later'} matches: ${count(boxes.filter((b) => b.part === p))}.`).join(' ')}</span></caption>
+        <caption><span>One row for each round. {summary && summary + '.'}</span></caption>
         <thead className="sr-only @min-[60rem]:not-sr-only"><tr>{columns.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {boxes.map((b, i) => (
             <tr key={i} data-part={b.part}>
               {[
-                b.date && when({ hits: 0, rounds: 0, series: 1, from: b.date, to: b.date }).replace(', 1 match', ''),
+                b.date && day(b.date),
                 b.roundNumber, <b key="hit">{b.hit ? 'Yes' : 'No'}</b>, b.opponent,
                 b.stood ? near(b.stood, map, data) : 'Not used',
                 b.window && nice(WINDOW[b.window]).replace(/^\w/, (c) => c.toUpperCase()),
-                b.patch, b.weapon && nice(b.weapon), b.comp.map(nice).join(', '),
+                b.event, b.patch, b.weapon && nice(b.weapon), b.comp.map(nice).join(', '),
               ].map((value, j) => <td key={columns[j]}><span className="hb-column" aria-hidden="true">{columns[j]}</span>{value}</td>)}
             </tr>
           ))}

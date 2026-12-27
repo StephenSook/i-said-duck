@@ -1,0 +1,194 @@
+import type { Answer, Seat, Shown } from '@duck/contracts'
+import { readArrows } from '@duck/reader'
+import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React's HTML writer
+import { MemoryRouter } from 'react-router'
+import { expect, it, vi } from 'vitest'
+import { madeUp } from '../content.ts'
+import { keep } from '../local/keep.ts'
+import { SEATS } from '../local/room.ts'
+import { CoachScreen } from '../routes/Coach.tsx'
+import { Results } from '../routes/Saved.tsx'
+import { CardView } from './CardView.tsx'
+import { Compare } from './Compare.tsx'
+import { Paths } from './Paths.tsx'
+import { Picture, PlayersSaid, Reveal } from './Reveal.tsx'
+import { TimeStrip } from './TimeStrip.tsx'
+import { goalLine, summary } from './say.ts'
+
+vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
+
+const { world } = madeUp
+const { scene, habitId, roundEndsAt } = madeUp.scenes[0]!
+const habit = madeUp.habits.find(h => h.id === habitId)!
+const spot = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
+const go = (seat: Seat, x: number, leaveAt = 0): Answer => ({
+  seat, roundId: 'round-1', path: [{ x: 2, y: 3 }, { x, y: 3 }], leaveAt, stamp: null, endLevel: 0,
+})
+function show(...answers: Answer[]): Shown {
+  const goals: Shown['goals'] = [{ who: 'one', how: 'clear-with-ability', grade: 'best' }]
+  return {
+    id: 'round-1', kind: 'first', scene, habit, roundEndsAt, entryAt: 10, wording: 'Go-around, then GO-AROUND!', goals,
+    notes: { habitId, early: habit.early, text: '', spot, spotLevel: 0 }, sealHash: '', sealedAt: '', salt: '',
+    answers, reasons: [], seats: SEATS.map(seat => ({ seat, state: answers.some(a => a.seat === seat) ? 'answered' : 'no-answer' })),
+    reading: readArrows(answers, spot, goals, 10),
+  }
+}
+const picture = (shown: Shown) => render(<Picture shown={shown} world={world} />)
+const lit = (html: string) => [...html.matchAll(/data-dot="(\d)"[^>]*><(?:rect|circle)[^>]*fill="#ffc93c"/g)].map(m => m[1])
+
+it('an empty round has no outline, open spot, score or arrival claim', () => {
+  const shown = show()
+  expect(shown.scene.madeUp).toBe(true)
+  expect(summary(shown)).toBe('Nobody answered.')
+  expect(picture(shown)).toContain('>Nobody answered.<')
+  expect(picture(shown)).not.toMatch(/data-empty-uniform|data-arrow|data-spot="open"/)
+  expect(goalLine(shown)).not.toMatch(/match|left this open/)
+  expect(render(<TimeStrip shown={shown} />)).not.toContain('Nobody reaches')
+})
+
+it('only an unanswered job gets an outline, never a late or uncertain arrival', () => {
+  const miss = show(go(1, 12))
+  expect(picture(miss)).toContain('data-empty-uniform')
+  expect(picture(miss)).toContain('>Nobody took this job.<')
+  expect(render(<TimeStrip shown={miss} />)).toContain('A white circle shows when a path stops outside the spot.')
+  for (const shown of [show(go(1, 23, 9)), show(go(1, 20.1))]) {
+    expect(picture(shown)).not.toContain('data-empty-uniform')
+    expect(lit(picture(shown))).toEqual([])
+  }
+  expect(picture(show(go(1, 20.1)))).toContain('Too close to call')
+})
+
+it('a drone can cover the spot even if the arrow stops short', () => {
+  const shown = show({ ...go(2, 18), stamp: { ability: 'Drone', at: 1 } })
+  expect(shown.reading).toMatchObject({ sure: true, owner: 'nobody', uncoveredFor: 0, goalsMet: [true] })
+  expect(picture(shown)).not.toContain('data-empty-uniform')
+  expect(summary(shown)).toContain('Seat 2 covers the spot with an ability.')
+  expect(lit(picture(shown))).toEqual(['2'])
+})
+
+it('lights every seat there in time, leaving the late and missing seats alone', () => {
+  const shown = show(go(1, 23), go(3, 23), go(5, 23, 9))
+  expect(lit(picture(shown))).toEqual(['1', '3'])
+  expect(summary(shown)).toContain('Seats 1 and 3 reach the spot in time.')
+  expect(picture(shown)).not.toContain('data-empty-uniform')
+})
+
+it('keeps the sentence plain until a word is tapped, then marks each copy', () => {
+  const shown = show(go(1, 12))
+  expect(render(<PlayersSaid shown={shown} />)).not.toMatch(/Players said|unsaid|<u /)
+  shown.reasons = [{ seat: 1, reason: { word: 'go-around', basis: 'chose-it' } }]
+  const html = render(<PlayersSaid shown={shown} />)
+  expect(html).toContain('Players said')
+  expect(html.match(/<u /g)).toHaveLength(2)
+  expect(html).toContain('class="unsaid">then')
+})
+
+it('labels the saved group separately from the visitor', () => {
+  const shown = show(go(1, 12), go(3, 12), go(5, 12))
+  expect(render(<Paths shown={shown} world={world} />)).not.toContain('recorded round')
+  const group = savedResults([shown]).split('aria-label="First group"')
+  expect(group[0]).not.toContain('recorded round')
+  expect(group[1]).toContain('3 seats answered. 1 recorded round.')
+})
+
+it('counts each attempt and calls out a repeated round without claiming a cause', () => {
+  const before = show(go(1, 12))
+  const now: Shown = { ...show(go(2, 12), go(3, 12), go(4, 12)), kind: 'new-words', id: 'round-3', wording: 'Wait' }
+  const html = render(<MemoryRouter><Compare world={world} before={before} now={now} control={null} alone /></MemoryRouter>)
+  expect(html).toContain('1 person alone. 1 seat answered. 1 round.')
+  expect(html).toContain('1 person alone. 3 seats answered. 1 round. You saw this round before.')
+  expect(html).toContain('You can see if the plans changed. We cannot tell if the new words helped.')
+})
+
+it('names who drew each side when a recording stands beside a round drawn here', () => {
+  const before = show(go(1, 12), go(2, 12), go(3, 12), go(4, 12), go(5, 12))
+  const now: Shown = { ...show(go(2, 12)), kind: 'new-words', id: 'round-2', wording: 'Wait' }
+  const recordings = { [before.id]: { people: 5, recordedOn: '2030-01-02', sawRoundBefore: false } }
+  const html = render(<MemoryRouter><Compare world={world} before={before} now={now} control={null} alone recordings={recordings} /></MemoryRouter>)
+  const [, first, second] = html.split('<section')
+  expect(first).toContain('Recorded run, 5 people, Jan 2, 2030.')
+  expect(first).not.toMatch(/person alone|live round/)
+  expect(second).toContain('1 person alone.')
+  expect(second).not.toContain('Recorded run')
+})
+
+it('keeps all five plans and only three table rows, with one next step', () => {
+  const shown = show(...SEATS.map((seat, i) => go(seat, 10 + i * 12)))
+  expect(shown.reading.groups).toHaveLength(5)
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  const html = render(<MemoryRouter><Reveal shown={shown} world={world} alone action={<button className="button">Next</button>} /></MemoryRouter>)
+  vi.unstubAllGlobals()
+  expect(html.match(/scope="row"/g)).toHaveLength(3)
+  expect(html).toContain('2 more plans')
+  expect(html.match(/class="button"/g)).toHaveLength(1)
+  expect(html).toContain('1 person alone. All five are you.')
+})
+
+it('does not draw the five faces for three answers or give the shared screen two main actions', () => {
+  const shown = show(go(1, 12), go(2, 12), go(5, 12))
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  const html = render(<MemoryRouter><Reveal shown={shown} world={world} big /></MemoryRouter>)
+  vi.unstubAllGlobals()
+  expect(html).not.toContain('class="crowd"')
+  expect(html).toContain('3 seats answered. 1 live round.')
+  expect(html.match(/class="button"/g)).toHaveLength(1)
+  expect(html).not.toContain('coach marked')
+})
+
+it('uses the current practice on the card and ignores another room with the same round number', () => {
+  const before = show(go(1, 12))
+  const now: Shown = { ...before, id: 'round-3', sealHash: 'third', kind: 'new-words' }
+  const card = { ...habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  const page = (roomId: string) => render(<CardView world={world} roomId={roomId} shown={now} line="Still open." card={card} alone />)
+  vi.stubGlobal('history', { state: { usr: { step: 'example' } } })
+  try {
+    keep('duck-step-example', { room: { id: 'ours', shown: [before, now] } })
+    expect(page('ours')).toContain('You saw this round before.')
+    expect(page('another')).toContain('We do not know if you saw it before.')
+  } finally {
+    keep('duck-step-example', null)
+    vi.unstubAllGlobals()
+  }
+})
+
+it('keeps a late ability separate from a job nobody attempted', () => {
+  const shown = show({ ...go(2, 18, 9), stamp: { ability: 'Drone', at: 1 } })
+  expect(shown.reading).toMatchObject({ sure: true, owner: 'nobody', usedAbility: [2], arrivals: [{ cleared: false }] })
+  expect(picture(shown)).not.toContain('data-empty-uniform')
+  expect(summary(shown)).toContain('Seat 2 uses an ability after the first attacker goes in.')
+  expect(lit(picture(shown))).toEqual([])
+})
+
+function savedResults(rounds: Shown[]) {
+  const mine = { ...go(2, 12), path: [scene.players.find(p => p.seat === 2)!, { x: 12, y: 3 }] }
+  const card = { ...habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  const session = { id: 'example', rounds, line: 'Still open.', savedAt: '', card }
+  return render(<MemoryRouter initialEntries={['/saved']}><Results reply={{ session, mine, visitorToken: '' }} fault={null} /></MemoryRouter>)
+}
+
+it('keeps the visitor out of the three saved seats, including on earlier rounds', () => {
+  const shown = show(go(1, 12), go(3, 12), go(5, 12))
+  const html = savedResults([show(), { ...shown, id: 'round-2' }])
+  expect(html).toContain('The first group')
+  expect(html).not.toMatch(/first five/i)
+  expect(html.match(/3 seats answered. 1 recorded round\./g)).toHaveLength(1)
+  expect(html).toContain('Nobody answered. 1 recorded round.')
+  expect(html).toContain('Their seat 2 did not answer.')
+  expect(html.match(/data-arrow=/g)).toHaveLength(4)
+})
+
+it.each([true, false])('shows one live caption on the coach screen, small = %s', small => {
+  const now = show(go(1, 12), go(3, 12), go(5, 12))
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  try {
+    const html = render(<MemoryRouter><CoachScreen small={small} slot="sample" busy={false} ticket={null} fault={null}
+      send={vi.fn()} onNew={vi.fn()} view={{ phase: 'revealed', now, before: null, control: null }} /></MemoryRouter>)
+    expect(html.match(/3 seats answered. 1 live round\./g)).toHaveLength(1)
+  } finally { vi.unstubAllGlobals() }
+})
+
+it('names the first attacker on both the clock and the late answer', () => {
+  const shown = show(go(3, 23, 9))
+  expect(summary(shown)).toContain('Seat 3 reaches the spot after the first attacker goes in.')
+  expect(render(<TimeStrip shown={shown} />)).toContain('First attacker 10 s')
+})

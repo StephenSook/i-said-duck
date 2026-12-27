@@ -148,16 +148,19 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [shown, flat])
+  const dots = flat ? shown.answers.map(a => ({ ...position(a, at), seat: a.seat })) : []
   const status = coverageAt(shown, at)
   return <section className="grid gap-4">
     {flat ? <>
       <p>3D is unavailable. Follow the dots on the flat map.</p>
       <div aria-hidden="true">
-        <MapView world={world} label="" showNames={false}>
+        <MapView world={world} markers={dots} me={mine} label="" showNames={false}>
           <Spot points={shown.notes.spot} word={status} open={status === 'Open'} />
           {shown.answers.map(a => <g key={a.seat} opacity={seat && seat !== a.seat ? 0.25 : 1} onClick={() => follow(a.seat)}>
             <Arrow path={a.path} seat={a.seat} mine={a.seat === mine} label={false} />
-            <Dot at={position(a, at)} name={mine === a.seat ? 'You' : String(a.seat)} mine={mine === a.seat} />
+          </g>)}
+          {dots.map(p => <g key={p.seat} opacity={seat && seat !== p.seat ? 0.25 : 1} onClick={() => follow(p.seat)}>
+            <Dot at={p} seat={p.seat} name={mine === p.seat ? 'You' : String(p.seat)} mine={mine === p.seat} />
           </g>)}
         </MapView>
       </div>
@@ -189,8 +192,8 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
       <span role="status" className="sr-only">{seat ? `Following seat ${seat}.` : 'Showing all paths.'}</span>
     </div>
     <p className="text-xl font-extrabold">{!shown.reading.sure && 'Too close to call. '}{open > 0
-      ? `The spot stays open for ${seconds(open)} after entry at ${seconds(start)}.`
-      : `The spot is covered at entry (${seconds(start)}).`}</p>
+      ? `The spot stays open for ${seconds(open)} after the first attacker goes in at ${seconds(start)}.`
+      : `The spot is covered when the first attacker goes in at ${seconds(start)}.`}</p>
     <Paths shown={shown} world={world} />
     <table className="w-full text-left text-base [&_td]:px-1 [&_th]:px-1 [&_tbody_th]:py-1">
       <caption className="pb-2 text-left">Tap a path or press 1 to 5 to follow a seat.</caption>
@@ -206,7 +209,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
           </> : <td colSpan={3}>No answer</td>}
         </tr>
       })}</tbody>
-      <tfoot><tr><th colSpan={3}>Time open after entry</th><td>{seconds(open)}</td></tr></tfoot>
+      <tfoot><tr><th colSpan={3}>Time open after the first attacker goes in</th><td>{seconds(open)}</td></tr></tfoot>
     </table>
   </section>
 }
