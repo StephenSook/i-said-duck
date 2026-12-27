@@ -10,4 +10,4 @@ Failed on the way: the app froze on an iPad held sideways. A simulator test foun
 
 A person changed or refused: nothing yet. No person has reviewed it.
 
-Commits: 35da4c4, ff851a0, 0199720, d741388, 3a48bb6, 88cb7f1, 1d470af, 2e64021, 9d133d3, b62a7ad, 690b37c, 05c010a, 73b4fa0
+Commits: 35da4c4, ff851a0, 019972034c, d741388, 3a48bb6, 88cb7f1, 1d470af, 2e64021, 9d133d3, b62a7ad, 690b37c, 05c010a, 73b4fa0
