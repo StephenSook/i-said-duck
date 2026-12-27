@@ -47,12 +47,13 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await visit(path)
     // A seat link opens in its own tab, so this walk leaves it alone.
     const shown = page.locator('a:not([target=_blank])').filter({ visible: true })
-    const read = (nodes: Element[]) =>
-      nodes.map((a) => [(a as HTMLAnchorElement).innerText, (a as HTMLAnchorElement).pathname] as const)
+    const read = (nodes: HTMLAnchorElement[]) =>
+      nodes.map(link => [link.innerText, link.origin === location.origin ? link.pathname : null] as const)
     const targets = await shown.evaluateAll(read)
     // A link in a closed menu cannot be clicked, but it must still go to a page this list visits.
-    for (const [, target] of await page.locator('a').evaluateAll(read)) if (!routes.includes(target)) report('unknown link ' + target)
+    for (const [, target] of await page.locator('a').evaluateAll(read)) if (target && !routes.includes(target)) report('unknown link ' + target)
     for (const [i, [name, target]] of targets.entries()) {
+      if (!target) continue
       const key = name + target
       if (links.has(key)) continue
       links.add(key)

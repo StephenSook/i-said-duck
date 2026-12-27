@@ -168,7 +168,7 @@ test('the loop works by keyboard alone', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Seat 2 of 5' })).toBeVisible()
 })
 
-for (const path of ['/how', '/nowhere']) test(`${path} opens`, async ({ page }) => {
+for (const path of ['/how', '/privacy', '/nowhere']) test(`${path} opens`, async ({ page }) => {
   await page.goto(path)
   await expect(page.locator('h1')).toBeVisible()
 })

@@ -626,7 +626,7 @@ test('a link to a habit nobody knows opens the first page as usual', async ({ pa
 
 for (const width of [320, 360, 380]) test(`the menu fits a screen of ${width} px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 640 })
-  for (const path of ['/', '/together', '/how', '/coach', '/nowhere']) {
+  for (const path of ['/', '/together', '/how', '/privacy', '/coach', '/nowhere']) {
     await page.goto(path)
     await expect(page.locator('h1').first()).toBeVisible()
     // Every word of the menu is on the screen, not only inside a page that grew.

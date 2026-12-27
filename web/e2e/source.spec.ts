@@ -147,10 +147,11 @@ test('without a team neither a habit nor an opponent chooses for us', async ({ p
 test('counted pages agree on names, visible labels, accessible labels and a single credit', async ({ page }) => {
   await serve(page)
   test.setTimeout(90_000)
-  for (const path of ['/', '/habits', '/habits?view=us', '/how', '/table', '/coach', '/together', '/play', '/screen', '/saved', '/absent']) {
+  for (const path of ['/', '/habits', '/habits?view=us', '/how', '/privacy', '/table', '/coach', '/together', '/play', '/screen', '/saved', '/absent']) {
     await page.goto(path)
     await expect(page.getByText(credit, { exact: true })).toHaveCount(1)
     await expect(page.locator('footer')).toContainText(credit)
+    await expect(page.locator('.foot a[href="/privacy"]')).toBeVisible()
     if (path === '/habits') {
       await expect(page.locator('[data-seen]')).toBeVisible()
       for (const place of ['.hb-words', '.hb-facts']) await expect(page.locator(`${place} .source-tag`)).toHaveText('Counted in matches')

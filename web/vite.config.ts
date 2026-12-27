@@ -8,6 +8,7 @@ import { defineConfig, type Plugin } from 'vite'
 
 import { readerReport } from '../scripts/count_reader.ts'
 import { buildId } from './build-id.ts'
+import { siteTags } from './site.ts'
 import { peekScreenResult } from './e2e/peek-screens.ts'
 import { madeUpHabitResult } from './src/habits/held.ts'
 
@@ -36,7 +37,10 @@ export default defineConfig(({ command, isPreview }) => {
   }
 
   return {
-    plugins: [react(), tailwind(), noLiveRooms, checkReader],
+    plugins: [react(), tailwind(), noLiveRooms, checkReader, {
+      name: 'share-page',
+      transformIndexHtml: () => siteTags(readFileSync(new URL('./site.json', import.meta.url), 'utf8')),
+    }],
     define: {
       __BUILD_ID__: JSON.stringify(id),
       __MADE_UP_HABIT_RESULT__: JSON.stringify(madeUpHabitResult()),
