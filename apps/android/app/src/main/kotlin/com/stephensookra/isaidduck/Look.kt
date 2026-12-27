@@ -192,7 +192,7 @@ fun Page(
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
                         Header(dark, onAbout)
                         content()
-                        if (bigText()) footer()
+                        if (!sticky) footer()
                     }
                     if (sticky) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) { footer() }
                 }

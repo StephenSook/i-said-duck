@@ -23,6 +23,16 @@ fun newWords(new: String, since: String): List<String> {
     return new.split(Regex("\\s+")).filter { word -> words(word).any { it !in had } }.map { word -> word.trim { !it.isLetterOrDigit() } }
 }
 
+/** Taking words out or moving them is a change too, so only an equal sentence is called the same. */
+fun whatChanged(new: String, since: String): String {
+    val added = newWords(new, since)
+    return when {
+        added.isNotEmpty() -> "New words: ${added.joinToString(" ")}"
+        words(new) == words(since) -> "No new words. This is the same sentence."
+        else -> "No new words, but the sentence is different."
+    }
+}
+
 /** The Riot notice, read from NOTICE.md so it is always word for word. */
 fun riotNotice(notice: String) = notice.lines().firstOrNull { "isn't endorsed by Riot Games" in it }?.removePrefix("- ")
 

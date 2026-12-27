@@ -58,7 +58,7 @@ import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Shown
-import com.stephensookra.isaidduck.room.newWords
+import com.stephensookra.isaidduck.room.whatChanged
 import com.stephensookra.isaidduck.room.spoken
 import com.stephensookra.isaidduck.room.missingLine
 import com.stephensookra.isaidduck.room.whole
@@ -175,9 +175,8 @@ fun ChangeWords(game: Game, before: Shown) {
                 }
             }
             SentenceField("Or write your own", sentence, ::put)
-            val added = newWords(sentence, before.wording).joinToString(" ")
             Column {
-                Text(if (added.isEmpty()) "No new words. This is the same sentence." else "New words: $added", style = Type.small)
+                Text(whatChanged(sentence, before.wording), style = Type.small)
                 Text("Say who. Say when. Say what to do if it changes.", style = Type.small)
             }
             Fault(game.refusal)

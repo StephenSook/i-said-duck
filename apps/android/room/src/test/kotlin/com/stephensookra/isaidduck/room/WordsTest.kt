@@ -73,4 +73,13 @@ class WordsTest {
             assertFalse(claims.containsMatchIn(line) && "Regex(" !in line, "${file.name}:${i + 1} claims too much: $line")
         }
     }
+
+    @Test
+    fun `a sentence with words taken out or moved is not called the same`() {
+        val first = "Somebody clear the box."
+        assertEquals("No new words. This is the same sentence.", whatChanged("somebody clear the box", first))
+        assertEquals("No new words, but the sentence is different.", whatChanged("Clear the box.", first))
+        assertEquals("No new words, but the sentence is different.", whatChanged("Clear the box somebody.", first))
+        assertEquals("New words: One", whatChanged("One clear the box.", first))
+    }
 }
