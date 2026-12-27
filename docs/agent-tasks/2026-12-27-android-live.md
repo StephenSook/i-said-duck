@@ -45,3 +45,9 @@ cd apps/android
 The new Robolectric classes are `AndroidMapTest` and `AndroidLiveScreenTest`. Both app suites must run them on API 26 and 36. The app tasks also check the merged manifests. No Android compilation, lint, APK, Robolectric, browser or device run succeeded here. No commit.
 
 On a signed build with the real site and its assetlinks.json, check verified routing cold and warm. Check Recents, Back, rotation and an actual process kill. The tests simulate process loss by clearing the view models before recreation. Check the slider by keyboard, motion off and touch feedback off. Check the map at 320, 390, 768 and 1366 dp. No emulator, browser or server was started.
+
+## After the agent
+
+A line may now start right at the face of a wall, as on the website. What two real phones did with it is in `2026-12-27-android-live-room.md`.
+
+Commits: 73a372641ac3
