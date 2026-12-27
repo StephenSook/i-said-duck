@@ -63,7 +63,7 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
       <div ref={box} className={`start ${opens ? 'opens' : ''}`}>
         <Poster title={<Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow" />} coach={edit ? 'rewrites' : 'says'}>
           <form className="start-in" onKeyDown={e => {
-            if (e.key === 'Escape' && edit && !waiting) {
+            if (e.key === 'Escape' && edit && !us && !waiting) {
               turn(false)
             }
           }} data-edit={edit} onSubmit={(e) => { e.preventDefault(); if (!waiting) onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>

@@ -12,6 +12,9 @@ test('play both sides of the wording change and take one change home', async ({ 
   await play.click()
   await expect(page.getByLabel('Opponent', { exact: true })).toHaveCount(0)
   await page.getByRole('textbox').fill('Look for the turret.')
+  // This form has no closed look to go back to, so Escape must not take it away.
+  await page.getByRole('textbox').press('Escape')
+  await expect(page.getByRole('textbox')).toHaveValue('Look for the turret.')
   await page.reload()
   await expect(page.getByRole('textbox')).toHaveValue('Look for the turret.')
   const check = async () => {
