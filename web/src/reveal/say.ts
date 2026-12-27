@@ -1,7 +1,7 @@
 // Every sentence the reveal can say. Each one comes from the reading, never from a guess.
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, Count, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
-import { finalLine } from '../local/lines.ts'
+import { finalLine, goalResult } from '../local/lines.ts'
 import { sourceWords } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
@@ -27,8 +27,9 @@ export function spotLine({ reading: r, entryAt }: Pick<Shown, 'reading' | 'entry
 }
 
 export function goalLine({ reading: r, goals }: Pick<Shown, 'reading' | 'goals'>): string {
-  if (!r.sure) return 'A small wobble in one arrow would change this, so we do not score it.'
-  return r.goalsMet.some(Boolean) ? 'This matches an answer the coach marked.' : `This does not match ${goals.length === 1 ? 'the answer' : 'any answer'} the coach marked. The words left this open.`
+  const result = goalResult(r)
+  if (result === 'uncertain') return 'A small wobble in one arrow would change this, so we do not score it.'
+  return result === 'met' ? 'This matches an answer the coach marked.' : `This does not match ${goals.length === 1 ? 'the answer' : 'any answer'} the coach marked. The words left this open.`
 }
 
 export const openLine = (r: Reading) => (r.uncoveredFor > 0 ? `The spot stays open for ${r.uncoveredFor.toFixed(0)} s after the entry comes.` : 'The spot is covered when the entry comes.')

@@ -10,7 +10,7 @@ const [scene] = madeUp.scenes
 const alive = madeUp.habits.find((h) => h.state === 'alive')!
 const dead = madeUp.habits.find((h) => h.state === 'dead')!
 const shown = {
-  notes: { spot: scene!.spot }, habit: alive,
+  reading: { sure: true, goalsMet: [true] }, notes: { spot: scene!.spot }, habit: alive,
   answers: [
     { seat: 1, path: [{ x: 6, y: 6 }, { x: 41, y: 7 }] }, { seat: 2, path: [{ x: 7, y: 21 }, { x: 39, y: 19 }] }, { seat: 3, path: [{ x: 5, y: 29 }], hold: true },
   ],
@@ -27,18 +27,18 @@ it('each player gets their own line, with a place in it', () => {
   expect(line(3)).toBe('No change for you. Stay where you start, as you chose. Seat 2 checks the corner.')
   expect(line(4)).toBe('No change for you. You did not draw this one. Seat 2 checks the corner.')
 })
-it('two names give two jobs, and a name with no seat asks each player if it is them', () => {
-  expect(line(1, { who: 'Seat 1 and seat 2' })).toMatch(/^This is your job\./)
-  expect(line(1, { who: 'Our opener' })).toMatch(/^If you are "Our opener", this is your job\./)
-  expect(line(1, { who: 'Seat 12' })).toMatch(/^If you are/)
+it('never assigns a job from prose or isolated digits', () => {
+  for (const who of ['Seat 1 after seat 2 calls', 'Our opener', 'Seat 12', 'after 3 seconds', '2']) {
+    for (const seat of [1, 2, 3, 4, 5] as const) expect(line(seat, { who })).not.toMatch(/this is your job/i)
+  }
 })
 it('a plan left open says so, and a habit that has gone prints its own line with the count and dates', () => {
   expect(finalLine({ ...card, leftOpen: true })).toBe('Still open: nobody has this job.')
   expect(line(1, { leftOpen: true })).toBe('Nobody has the job at the corner yet. Go to Back yard, as you drew it.')
-  expect(lastLine(card, { ...dead, later: count })).toBe('We rarely saw it set from this spot: 2 of 22 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.')
-  expect(lastLine({ ...card, leftOpen: true }, dead)).toContain('We rarely saw it')
+  expect(lastLine(card, { ...dead, later: count }, shown.reading)).toBe('We rarely saw it set from this spot: 2 of 22 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.')
+  expect(lastLine({ ...card, leftOpen: true }, dead, shown.reading)).toContain('We rarely saw it')
   expect(line(1, {}, dead)).toBe('Skip the check at the corner unless you see it. Go to Back yard, as you drew it.')
-  expect(lastLine(card, alive)).toBe('Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is gone.')
+  expect(lastLine(card, alive, shown.reading)).toBe('Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is gone.')
 })
 
 it('never sends a player to the job somebody else has, and never to a check the notes say to skip', () => {

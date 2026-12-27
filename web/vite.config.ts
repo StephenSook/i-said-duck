@@ -15,10 +15,10 @@ export default defineConfig({
   },
   build: {
     target: 'es2023',
-    rolldownOptions: {
-      output: {
-        codeSplitting: { groups: [{ name: 'Solo', test: /\/routes\/Solo\.tsx$/ }] },
-      },
-    },
+    // Keep the first page together so a slow phone does not queue its imports in batches.
+    rolldownOptions: { output: { codeSplitting: { groups: [
+      { name: 'Solo', test: /\/routes\/Solo\.tsx$/, priority: 2 },
+      { name: 'Steps', test: /\/routes\/Steps\.tsx$/, priority: 1 },
+    ] } } },
   },
 })

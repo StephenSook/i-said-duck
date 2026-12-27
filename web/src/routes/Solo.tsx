@@ -9,8 +9,10 @@ import { GOALS } from '../ui/words.ts'
 import { introduce } from '../ui/focus.ts'
 import { Start } from './Start.tsx'
 
-// The first page needs none of this. It comes down right after, long before anybody has drawn, so the page still works offline.
+// Fetch the next step as soon as the first page has loaded, while the browser draws it.
 const Steps = later(() => import('./Steps.tsx').then((m) => m.Steps))
+const prefetch = () => Steps.first().catch(() => { /* the step asks again when it opens */ })
+if (location.pathname === '/') void prefetch()
 
 /** A habit with no round, or one we do not know, opens the first round as usual. */
 const start = (link: StepLink | null, habitId?: string | null) => newRoom(madeUp, {
@@ -83,12 +85,12 @@ export function Solo() {
     void tell('coach', { type: 'seal', roundId, wording: link.words, goals: [GOALS[0]!.goal] })
   }, [link, tell, roundId])
 
-  useEffect(() => { Steps.first().catch(() => { /* the step asks again when it opens */ }) }, [])
+  useEffect(() => { if (!Steps.here()) void prefetch() }, [])
   const restart = (habitId?: string | null) => go({ room: start(null, habitId), side: '' })
   return (
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={drawing ? `Seat ${seat} of 5` : undefined}>
       {coach.phase === 'writing' && !room.shown.length
-        ? <Start key={room.id} slot={`duck-words-${room.id}-start`} view={coach} fault={fault} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
+        ? <Start key={room.id} slot={`duck-words-${room.id}-start`} view={coach} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
         : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
     </div>
   )

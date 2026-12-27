@@ -8,7 +8,7 @@ import { packRoom, unpackRoom, type PackedRoom } from './pack.ts'
 import type { Room } from './room.ts'
 
 export type Side = '' | 'compare' | 'last'
-export type Step = { room: Room; side: Side }
+export type Step = { room: Room; side: Side; restarted?: boolean }
 export type StepLink = { round: string; words: string; step: string }
 const MOST = 30
 const slot = (id: string) => `duck-step-${id}`
@@ -64,12 +64,12 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
       const old = kept<{ room: PackedRoom; side: Side }>(slot(id))
       if (old?.room?.id && old.room.id !== 'practice') {
         try { return { room: unpackRoom(old.room, content), side: old.side } }
-        catch { /* A broken history entry starts fresh. */ }
+        catch { /* Fall through to a fresh practice, just as for an expired entry. */ }
       }
     }
     const room = first(link, habitId)
     if (writing) room.id = opening.id
-    return { room, side: '' }
+    return { room, side: '', restarted: !!id }
     // A new entry in the browser's history is a new step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
@@ -93,6 +93,11 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
     return saved
   }, [navigate, id])
   // Give the initial form a history entry too, so Back and reload retain its draft.
-  useEffect(() => { if (!id && !link) { delete window.duckDraft; go(step, 'replace') } }, [id, link, go, step])
+  // Replace an expired entry once. Only the in-memory step carries the notice.
+  useEffect(() => {
+    const expired = id && step.restarted && !steps.current.has(id)
+    if (!id && !link) delete window.duckDraft
+    if ((!id && !link) || expired) go(step, 'replace')
+  }, [id, link, go, step])
   return { step, link, go }
 }

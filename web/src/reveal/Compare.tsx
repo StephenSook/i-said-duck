@@ -24,13 +24,18 @@ export function Reworded({ pieces }: { pieces: Piece[] }) {
   )
 }
 
-/** Old and new side by side, never as one map, because the rounds are different ones. A same-words round sits beside them at the same size. */
+/** Show each attempt on its own map. A same-words round sits beside them at the same size. */
 export function Compare({ world, now, before, control, alone, children }: {
   world: World; now: Shown; before: Shown; control: Shown | null; alone: boolean; children?: ReactNode
 }) {
   const same = now.kind === 'same-words'
   const pieces = diffWords(before.wording, now.wording)
   const list = control ? [before, control, now] : [before, now]
+  const rounds = now.scene.id === before.scene.id
+    ? 'The first and last maps show the same round again.'
+    : now.scene.id === control?.scene.id
+      ? 'The last two maps show the same round again.'
+      : 'Two similar rounds, not the same one.'
   const who = alone ? 'All five are you. This shows how the test works. ' : ''
   return (
     <>
@@ -54,7 +59,8 @@ export function Compare({ world, now, before, control, alone, children }: {
       </div>
       <div className="card mt-4 grid gap-3 lg:mt-6 lg:flex lg:items-center lg:justify-between lg:gap-6">
         <p className="m-0 max-w-[65ch]">
-          {same ? `The words did not change, so any change here is only the round and the day. ${who}` : `${changeLine(pieces)} Two similar rounds, not the same one. ${who}It does not show that new words help.`}
+          {same ? 'The words did not change.' : changeLine(pieces)} {rounds} {who}
+          {!same && 'It does not show that new words help.'}
         </p>
         {children && <div className="flex shrink-0 flex-wrap gap-2">{children}</div>}
       </div>
