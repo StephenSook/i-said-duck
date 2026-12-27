@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers'
 import type { ClientMsg, View } from '@duck/contracts'
 import { sealBytes } from '@duck/contracts/seal'
 import { describe, expect, it } from 'vitest'
-import { MADE_UP } from '../src/rounds.ts'
+import { MADE_UP, type Rounds } from '../src/rounds.ts'
 import { GOALS, Phone, SEATS, WORDS, arrow, inside, lock, makeRoom, mark, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
 
 const reveal = { type: 'reveal', roundId: 'round-1' } as const
@@ -52,6 +52,31 @@ async function sayInTurn(wordings: string[]) {
   }
   return seen
 }
+it('new scenes that go live while a room is open change nothing in it', async () => {
+  const read = async (deploy: boolean) => {
+    const t = await sitDown()
+    await startRound(t)
+    const swap = () => inside(t, (room) => {
+      const { scenes, habits } = room.rounds as Rounds
+      room.rounds = {
+        scenes: scenes.map((s) => ({ ...s, entryAt: 2, spotLevel: 1, spot: s.spot.map((p) => ({ x: p.x + 20, y: p.y })) })),
+        habits: habits.map((h) => ({ ...h, team: 'Somebody else' })),
+      }
+    })
+    if (deploy) await swap()
+    const me = MADE_UP.scenes[0]!.scene.players[0]!
+    expect((await lock(t, 1, { path: [{ x: me.x, y: me.y }, { x: 44, y: 36 }], leaveAt: 0 })).refused).toBeNull()
+    await waitThirtySeconds(t)
+    const { view } = await t.coach.ask(reveal)
+    if (view.phase !== 'revealed') throw new Error(view.phase)
+    const { sealHash: _h, salt: _s, sealedAt: _t, ...same } = view.now
+    return same
+  }
+  const [open, usual] = await Promise.all([read(true), read(false)])
+  expect(usual.reading).toMatchObject({ owner: 'one', seats: [1] })
+  expect(open).toEqual(usual)
+})
+
 describe('comparing rounds', () => {
   it('a repeat is compared with the latest new words, not with round 1', async () => {
     const seen = await sayInTurn(['Go left.', 'go left', 'Go right.', 'Go right.'])

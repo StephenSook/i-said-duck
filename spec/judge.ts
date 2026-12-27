@@ -1,7 +1,7 @@
 // Plays the steps of Room.tla on the real rules and view, and says which of the four rules broke.
 import type { ClientMsg, Role, Seat } from '@duck/contracts'
 import { MADE_UP } from '../server/src/rounds.ts'
-import { SEATS, apply, newRoom, sceneOf, type RoomState, type Tools } from '../server/src/rules.ts'
+import { SEATS, apply, newRoom, type RoomState, type Tools } from '../server/src/rules.ts'
 import { viewFor } from '../server/src/view.ts'
 
 export type Event = { step: string; seat: number; try: number; drawnFor: number }
@@ -45,7 +45,7 @@ export function play(events: Event[], kit: Kit = REAL): { broken: Set<Rule>; sta
   const look = () => {
     if (state === looked) return // a view depends only on the state, so nothing new can be seen
     looked = state
-    const scene = sceneOf(state, MADE_UP).scene
+    const scene = state.now.record!.scene
     const startOf = (seat: Seat) => scene.players.find((p) => p.seat === seat)!.x
     for (const a of state.now.answers) if (drew(a.path[1]!.x, startOf(a.seat)).drawnFor !== numberOf(state.now.id)) broken.add('AnswerKeepsItsWording')
     if (state.phase !== 'drawing') return
@@ -64,7 +64,7 @@ export function play(events: Event[], kit: Kit = REAL): { broken: Set<Rule>; sta
     if (e.step === 'Wait') clock += 30_000
     if (e.step === 'Arrive') {
       // The phone starts from its dot in the round on screen now, so only the round's name can give a late arrow away.
-      const me = sceneOf(state, MADE_UP).scene.players.find((p) => p.seat === e.seat)!
+      const me = state.now.record!.scene.players.find((p) => p.seat === e.seat)!
       const x = +(me.x + 2 + tag(e.seat, e.drawnFor, e.try) / 10_000).toFixed(4)
       send(e.seat as Seat, { type: 'lock', roundId: `round-${e.drawnFor}`, draft: { path: [{ x: me.x, y: me.y }, { x, y: me.y }], leaveAt: 0, stamp: null, endLevel: me.level } })
     }

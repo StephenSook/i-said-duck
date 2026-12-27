@@ -11,6 +11,7 @@ function leaks(role: Role | null, text: string): string[] {
   if (role !== 'coach' && /clear-with-ability|"goals"|"salt"/.test(text)) found.push('goals')
   if (role !== 'coach' && /lockedCount|reasonCount/.test(text)) found.push('how many are locked')
   if (/"later"|"state":"(alive|unclear|dead)"/.test(text)) found.push('later count')
+  if (/"(entryAt|similarId|pickedBecause|approvedBy)"/.test(text)) found.push('the saved scene')
   if (role !== 'coach' && /took-it-this-way/.test(text) && role !== 1) found.push('a reason')
   return found
 }
@@ -46,6 +47,16 @@ describe('no_early_answers', () => {
       return view.phase === 'drawing' && role === 'screen' ? { ...view, mine: state.now.answers[0] ?? null } : view
     })
     expect(await attack(t)).toContain('screen got arrow of seat 1')
+  })
+  it('catches the saved scene if a view forgets to trim it', async () => {
+    const t = await sitDown()
+    await plant(t, (real) => (role, state, rounds) => {
+      const view = real(role, state, rounds)
+      return view.phase === 'writing' ? { ...view, scene: state.now.record as never } : view
+    })
+    // The phone in help.ts reads strictly too, so this only counts what was sent.
+    await t.coach.ask({ type: 'pick', habitId: MADE_UP.habits[0]!.id }).catch(() => {})
+    expect(leaks('coach', t.coach.heard.join())).toEqual(['the saved scene'])
   })
   it('finds nothing in the real room', async () => expect(await attack(await sitDown())).toEqual([]))
 })
