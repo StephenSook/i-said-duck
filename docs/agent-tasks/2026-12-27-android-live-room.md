@@ -84,4 +84,6 @@ Claude Code wrote `LiveRoomTest.playsARoundThroughALostLine` and ran it on a Pix
 - The phone joined, drew, lost its page and got the drawing back, lost the line, locked while offline, sent the arrow when the line came back, gave a word, saw all five arrows, opened the table and got the last line. It passed at normal text size and again at double size.
 - The other phone tests passed on the same phone: 15 in that run, where the two room tests skip without a link.
 - The first pictures showed the "They set up here" label under the player's own arrow after the lock. Now the label makes room there. On the drawing pad it still stays put, so it never moves under a finger.
-- Not checked: Wi-Fi or mobile data, a second Android phone, and a person playing by hand.
+- A Samsung Galaxy A16 with Android 16 passed the same round. Then both phones played seats 1 and 2 of one room, first by cable and then over home Wi-Fi. Each lost its line and came back on its own.
+- Drawing speed, release build, four drags of 1.5 seconds each. The Pixel took 11 ms for a middle frame and missed none. The A16 took 22 ms and missed its 90 Hz deadline on all 92 frames. That is not smooth yet.
+- Not checked: mobile data, and a person playing by hand.
