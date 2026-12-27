@@ -1,0 +1,37 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+// The rules of a round. Plain Kotlin, so its tests need no phone and no Android.
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+        allWarningsAsErrors = true
+    }
+}
+
+dependencies {
+    implementation(libs.serialization.json)
+    testImplementation(kotlin("test"))
+}
+
+// The tests read the website's own files, so nothing here can drift from it.
+val repo = rootDir.resolve("../..").canonicalFile
+
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("repo", repo.path)
+    for (shared in listOf("content/made-up", "contracts/constants.json", "NOTICE.md", "web/src")) {
+        inputs.files(repo.resolve(shared)).withPathSensitivity(PathSensitivity.RELATIVE)
+    }
+    inputs.files(fileTree(rootDir) { include("**/*.kt", "**/*.kts", "**/*.xml", "**/*.toml", "**/*.py"); exclude("**/build/**") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

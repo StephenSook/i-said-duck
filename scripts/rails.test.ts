@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EXPECTED, faultsIn, joinParts } from './check_jobs.ts'
-import { scanText } from './leak_scan.ts'
+import { GRADLE, isGradle, scanText } from './leak_scan.ts'
 
 // Plants are put together here, so this file never holds one whole.
 const ID = ['27', '000', '01'].join('')
@@ -50,6 +50,16 @@ describe('leak_scan_catches_plant', () => {
     expect(red.status).toBe(1)
     expect(red.stdout).toContain('seven-digit id')
     expect(red.stdout).not.toContain(ID)
+  })
+  it('one packed file is allowed: the exact starter that Gradle publishes, in its own place', () => {
+    const jar = readFileSync(GRADLE.file)
+    expect(isGradle(GRADLE.file, jar)).toBe(true)
+    expect(isGradle(GRADLE.file, Buffer.concat([jar, Buffer.from('x')]))).toBe(false)
+    expect(isGradle('apps/android/other.jar', jar)).toBe(false)
+    mkdirSync(join(dir, 'site'))
+    writeFileSync(join(dir, 'site', 'a.txt'), 'words')
+    writeFileSync(join(dir, 'site', 'gradle-wrapper.jar'), jar)
+    expect(node('scripts/leak_scan.ts', [join(dir, 'site')]).stdout).toContain('packed file this scan cannot open')
   })
   it('a live room round in the built site is caught', () => {
     mkdirSync(join(dir, 'site'))
