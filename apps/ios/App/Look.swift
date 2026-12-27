@@ -35,10 +35,12 @@ extension Font {
 struct Title: View {
     let text: String
     var size: CGFloat = 40
+    /// The same text, cut into lines.
+    var shown: String?
     @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
-        Text(text.uppercased())
+        Text((shown ?? text).uppercased())
             .font(.title(width == .regular ? size * 1.5 : size))
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(text)
@@ -53,6 +55,8 @@ let pageWidth: CGFloat = 1180
 struct Page<Main: View, Footer: View>: View {
     let tone: Color
     var maxWidth = pageWidth
+    /// Everybody stands behind the button, when that leaves enough room for the words.
+    var five = false
     @ViewBuilder let main: Main
     @ViewBuilder let footer: Footer
     @State private var about = false
@@ -60,6 +64,10 @@ struct Page<Main: View, Footer: View>: View {
     @State private var place = ScrollPosition()
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.windowWidth) private var window
+    @Environment(\.windowHeight) private var windowHeight
+    @Environment(\.windowBottom) private var windowBottom
+    @ScaledMetric(relativeTo: .body) private var words: CGFloat = 275
 
     var body: some View {
         ScrollView {
@@ -88,8 +96,16 @@ struct Page<Main: View, Footer: View>: View {
             if !textSize.isAccessibilitySize {
                 bottom
                     .frame(maxWidth: maxWidth, alignment: .leading)
-                    .padding(.horizontal, 16)
                     .padding(.vertical, 8)
+                    .frame(height: rowOfFive?.tall, alignment: .bottom)
+                    .background(alignment: .topLeading) {
+                        // The frame is 1540 wide. A phone shows the middle 1316 of it, and a larger screen the outer arms too.
+                        if let width = rowOfFive?.width {
+                            Drawn("five").frame(width: width * 1540 / 1316, height: width * 1080 / 1316)
+                                .offset(x: -width * 112 / 1316 - (width == window ? 16 : 0))
+                        }
+                    }
+                    .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity)
                     .background(tone)
             }
@@ -102,6 +118,13 @@ struct Page<Main: View, Footer: View>: View {
         .sheet(isPresented: $about) { About().presentationSizing(.page) }
     }
 
+    /// The row ends at the end of the screen, not above the system's own bar. With less room it stands lower, down to the shoulders.
+    private var rowOfFive: (width: CGFloat, tall: CGFloat)? {
+        let width = min(window, 520), height = width * 1080 / 1316
+        let tall = min(height - windowBottom, windowHeight - words)
+        return five && tall + windowBottom >= height * 0.7 ? (width, tall) : nil
+    }
+
     /// The next page has its button in the same place. Waiting a moment stops a double tap from pressing both.
     private var bottom: some View { footer.allowsHitTesting(awake) }
 
@@ -109,7 +132,7 @@ struct Page<Main: View, Footer: View>: View {
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
         return layout {
             if !textSize.isAccessibilitySize {
-                Image("Duck").resizable().scaledToFit().frame(width: 40, height: 40).accessibilityHidden(true)
+                Drawn("duck").frame(width: 40, height: 40)
             }
             Tag("Made-up round")
             if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
@@ -182,6 +205,8 @@ extension EnvironmentValues {
     /// The width of the window. It is read once at the top, so what is on a page can never change it.
     @Entry var windowWidth: CGFloat = 0
     @Entry var windowHeight: CGFloat = 0
+    /// How far the system's own bar reaches up at the bottom.
+    @Entry var windowBottom: CGFloat = 0
     /// Inside `SideBySide`: whether there are two columns.
     @Entry var twoColumns = false
 }

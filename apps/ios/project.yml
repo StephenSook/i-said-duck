@@ -12,7 +12,6 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
-  preGenCommand: cp ../../web/public/duck.svg App/Assets.xcassets/Duck.imageset/duck.svg
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
@@ -44,8 +43,6 @@ targets:
       - path: ../../contracts/constants.json
         buildPhase: resources
       - path: ../../NOTICE.md
-        buildPhase: resources
-      - path: ../../web/public/coach-and-five.webp
         buildPhase: resources
     dependencies:
       - package: DuckKit

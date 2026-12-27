@@ -117,7 +117,9 @@ She stands beside the card on a wide screen and looks over its top edge on a nar
 - Six adults doing a real job: one coach and five players who differ by hair, shape and clothes. Calm faces. Nobody looks like a game character or a real person.
 - The joke: one of the five always has the duck. It never sits beside a number, and never marks a player as wrong.
 - One wire leaves the coach and splits into five.
+- In the phone apps the people stand where the phone website has them. With very large text, or on a phone that lies down, they leave first. A screen reader never hears about them.
 - Every drawing is an SVG in this repo, on named layers, with a note on how it was made.
+- The people come from one kit in `tools/art`. Change a drawing there and run `pnpm art`. It prints the files for the website, the Android app and the iPhone app. A check fails when a printed file does not match.
 
 ## Words
 
