@@ -351,16 +351,22 @@ import XCTest
         for _ in 0..<8 where button.frame.maxY > min(app.buttons["Lock my arrow"].frame.minY, app.frame.height * 0.9) { app.swipeUp(velocity: .slow) }
         button.tap()
         let row = app.buttons[item].firstMatch
+        // On an iPad the open list is small, and a swipe beside it would close it.
+        let open = app.collectionViews.firstMatch
         // With very large text only the rows on the screen exist, so a far one is scrolled to first.
-        if !row.waitForExistence(timeout: 1) || !row.isHittable {
-            // On an iPad the open list is small, and a swipe beside it would close it.
-            let open = app.collectionViews.firstMatch
+        func scrollToTheRow() {
+            guard !row.waitForExistence(timeout: 1) || !row.isHittable else { return }
             for _ in 0..<20 where !row.exists || !row.isHittable { (open.exists ? open : app).swipeUp(velocity: .slow) }
         }
+        scrollToTheRow()
         XCTAssert(row.exists, "\(item) is not in \(list)")
         if let picture {
+            // The heading is above the late rows, so a swipe can go past it.
+            let heading = app.staticTexts["No recorded player got here this fast."]
+            for _ in 0..<4 where !heading.exists { (open.exists ? open : app).swipeDown(velocity: .slow) }
             shoot(picture)
-            XCTAssert(app.staticTexts["No recorded player got here this fast."].exists, app.debugDescription)
+            XCTAssert(heading.exists, app.debugDescription)
+            scrollToTheRow()
         }
         row.tap()
         wait()
