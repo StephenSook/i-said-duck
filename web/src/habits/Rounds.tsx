@@ -1,0 +1,106 @@
+import type { Count, WeaponView } from '@duck/contracts'
+import { useRef, useState, type KeyboardEvent } from 'react'
+import type { Box, Part } from './count.ts'
+import type { HabitData } from './join.ts'
+import { WINDOW, boxLine, many, near, nice, rate, when } from './say.ts'
+
+const SHOWN = 6   // matches before "Show all"
+
+function group(boxes: Box[]) {
+  const out = new Map<string, Box[]>()
+  for (const b of boxes) out.set(`${b.part} ${b.match}`, [...(out.get(`${b.part} ${b.match}`) ?? []), b])
+  return [...out]
+}
+const count = (list: Box[]) => `${list.filter((b) => b.hit).length} of ${many(list.length, 'round')}`
+
+/** One box for each round. Press one to see which round it was. */
+export function Boxes({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+  const [open, setOpen] = useState('')
+  const [all, setAll] = useState(false)
+  const groups = group(boxes)
+  const shown = all ? groups : groups.slice(0, SHOWN)
+  return (
+    <div className="grid gap-6">
+      {shown.map(([key, list]) => <Match key={key} name={key} list={list} map={map} data={data} open={open} onOpen={setOpen} />)}
+      {groups.length > SHOWN && !all && <button type="button" className="button justify-self-start" onClick={() => setAll(true)}>Show all {many(groups.length, 'match', 'matches')}</button>}
+    </div>
+  )
+}
+
+function Match({ name, list, map, data, open, onOpen }: { name: string; list: Box[]; map: string; data: HabitData; open: string; onOpen: (key: string) => void }) {
+  const row = useRef<HTMLDivElement>(null)
+  const [stop, setStop] = useState(0)
+  const first = list[0]!
+  const picked = list.findIndex((_, i) => open === `${name} ${i}`)
+  const line = picked >= 0 ? boxLine(list[picked]!, map, data) : null
+  const title = [first.opponent && `Against ${first.opponent}`, first.date && when({ hits: 0, rounds: 0, series: 1, from: first.date, to: first.date }).replace(', 1 match', '')].filter(Boolean).join(', ')
+  // One tab stop for each match. The arrow keys walk along its boxes.
+  const walk = (e: KeyboardEvent) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: -list.length, End: list.length }[e.key]
+    if (!step) return
+    e.preventDefault()
+    const to = Math.min(list.length - 1, Math.max(0, stop + step))
+    setStop(to)
+    row.current?.querySelectorAll('button')[to]?.focus()
+  }
+  return (
+    <div data-match={name}>
+      <p className="m-0 mb-1"><b>{title || nice(map)}</b> <span className="whitespace-nowrap">{count(list)}</span></p>
+      <div ref={row} role="group" aria-label={`${title || nice(map)}, one button for each round`} className="hb-boxes" onKeyDown={walk}>
+        {list.map((b, i) => (
+          <button key={i} type="button" className="hb-box" data-hit={b.hit} tabIndex={i === stop ? 0 : -1} aria-expanded={picked === i}
+            aria-label={`${b.roundNumber === null ? 'Round' : `Round ${b.roundNumber}`}, ${b.hit ? 'yes' : 'no'}`}
+            onClick={() => { setStop(i); onOpen(picked === i ? '' : `${name} ${i}`) }}><span>{b.roundNumber}</span></button>
+        ))}
+      </div>
+      <div aria-live="polite">{line && <div className="hb-open"><b>{line.title}</b>{line.more.map((m) => <span key={m}>{m}</span>)}</div>}</div>
+    </div>
+  )
+}
+
+export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+  return (
+    <div className="hb-table" role="region" aria-label="Every round as a table" tabIndex={0}>
+      <table>
+        <caption>One row for each round. {(['early', 'later'] as Part[]).filter((p) => boxes.some((b) => b.part === p)).map((p) => `${p === 'early' ? 'First' : 'Later'} matches: ${count(boxes.filter((b) => b.part === p))}.`).join(' ')}</caption>
+        <thead><tr>{['Date', 'Against', 'Round', 'Here', 'Used near', 'When', 'Patch', 'Weapon', 'Line-up'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <tbody>
+          {boxes.map((b, i) => (
+            <tr key={i} data-part={b.part}>
+              <td>{b.date && when({ hits: 0, rounds: 0, series: 1, from: b.date, to: b.date }).replace(', 1 match', '')}</td><td>{b.opponent}</td><td>{b.roundNumber}</td>
+              <td><b>{b.hit ? 'Yes' : 'No'}</b></td><td>{b.stood ? near(b.stood, map, data) : 'Not used'}</td><td>{b.window && nice(WINDOW[b.window]).replace(/^\w/, (c) => c.toUpperCase())}</td>
+              <td>{b.patch}</td><td>{b.weapon && nice(b.weapon)}</td><td>{b.comp.map(nice).join(', ')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData }) {
+  const rows: [string, string][] = [
+    ['Held', `${rate(view.held)}, ${when(view.held)}`], ['Kept from the round before', many(view.kept, 'round')], ['Bought or handed over', many(view.bought, 'round')],
+    ...view.agents.map((a): [string, string] => [`Held by ${nice(a.agent)}`, many(a.rounds, 'round')]),
+    ['Moved more than 5 metres', many(view.moved, 'round')], ['Went forward', many(view.forward, 'round')], ['Went back', many(view.back, 'round')],
+    ['Moved in seconds 0 to 20', many(view.early, 'round')], ['Moved in seconds 20 to 40', many(view.late, 'round')],
+  ]
+  const places = new Map<string, number>()
+  for (const c of view.cells) { const n = near(c, view.map, data); places.set(n, Math.max(places.get(n) ?? 0, c.count)) }
+  return (
+    <div className="hb-table" role="region" aria-label="The same as a table" tabIndex={0}>
+      <table>
+        <caption>{view.team}, {view.weapon}, {nice(view.map)}, {view.side}.</caption>
+        <thead><tr><th scope="col">What</th><th scope="col">How often</th></tr></thead>
+        <tbody>
+          {rows.map(([a, b]) => <tr key={a}><td>{a}</td><td>{b}</td></tr>)}
+          {[...places].sort((a, b) => b[1] - a[1]).map(([name, n]) => <tr key={name}><td>Stood near {name}</td><td>At least {many(n, 'round')}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+export function partName(c: Count, part: Part): string {
+  const word = part === 'early' ? 'First' : 'Later'
+  return c.series === 1 ? `${word} match` : c.series ? `${word} ${many(c.series, 'match', 'matches')}` : `${word} matches`
+}
