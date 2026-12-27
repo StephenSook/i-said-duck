@@ -462,3 +462,14 @@ test('empty filters keep old notes closed until later matches open', async ({ pa
     }
   }
 })
+
+test('only changed labels explain the recount', async ({ page }) => {
+  for (const h of data.habits) {
+    await open(page, '?habit=' + h.id + '&later=1')
+    const label = page.locator('[data-state]')
+    await expect(label).toBeVisible()
+    const line = 'The answer changes if we start the later matches one match earlier.'
+    if (['Lanterns', 'Anchors', 'Kettles'].includes(h.team)) await expect(page.locator('[data-state] + p')).toHaveText(line)
+    else await expect(card(page)).not.toContainText(line)
+  }
+})

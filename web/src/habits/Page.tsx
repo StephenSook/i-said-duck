@@ -1,3 +1,4 @@
+import recounts from './recounts.json' with { type: 'json' }
 import { OUR_TEAM, ourHabits, ourLine, ourNow, smallSample } from './own.ts'
 import type { Count, Habit, WeaponView } from '@duck/contracts'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
@@ -150,6 +151,8 @@ function useOpen<T extends HTMLElement>(look: Look, go: (next: Look, step?: bool
 function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; data: HabitData; go: (next: Look, step?: boolean) => void }) {
   const { habit, early, later, narrowed } = seen
   const state = holds(habit)
+  const earlier: Record<string, string> = recounts.earlier
+  const changed = data.madeUp && earlier[habit.id] && earlier[habit.id] !== habit.state
   const [after, open] = useOpen<HTMLDivElement>(look, go)
   const ready = data.ready.includes(habit.id)
   return (
@@ -171,7 +174,10 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
       <div aria-live="polite" className="hb-state">
         {look.later && later.rounds > 0 && (narrowed
           ? <p>Clear the extra filters to see if it still holds.</p>
-          : <p data-state={habit.state}><b>{state.word}</b> {state.more}</p>)}
+          : <>
+              <p data-state={habit.state}><b>{state.word}</b> {state.more}</p>
+              {changed && <p>The answer changes if we start the later matches one match earlier.</p>}
+            </>)}
       </div>
       {ready && <Link className="button hb-go" to={`/?habit=${habit.id}`}>Practise this</Link>}
     </>
