@@ -18,7 +18,8 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: { groups: [
-          { name: 'Solo', test: /\/routes\/Solo\.tsx$/, priority: 2 },
+          { name: 'Solo', test: /\/routes\/Solo\.tsx$/, priority: 3 },
+          { name: 'Figures', test: /\/art\/Figures\.tsx$/, priority: 2 },
           { name: 'Steps', test: /\/routes\/Steps\.tsx$/, priority: 1 },
         ] },
       },
