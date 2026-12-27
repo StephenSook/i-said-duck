@@ -304,6 +304,19 @@ describe('doors', () => {
     await age(60_000)
     await expect(Phone.join(t.room.roomId, code)).rejects.toThrow('taken')
   })
+  it('a_copied_code_cannot_take_a_seat: not from a player who is in, however long they are quiet', async () => {
+    const t = await sitDown()
+    const player = t.players[0]!
+    player.send({ type: 'hello', token: player.token }) // what our page does the moment it is let in
+    await player.sync()
+    await inside(t, (_room, ctx) => {
+      for (const ws of ctx.getWebSockets()) if ((ws.deserializeAttachment() as { role: unknown }).role === 1) ws.serializeAttachment({ role: 1, since: Date.now() - 60 * 60_000 })
+    })
+    await expect(Phone.join(t.room.roomId, { seatCode: t.room.seatCodes[0]! })).rejects.toThrow('taken')
+    expect(player.closed).toBeNull()
+    await startRound(t)
+    expect((await lock(t, 1)).view).toMatchObject({ mine: { seat: 1 } })
+  })
   it('a stranger, another site and junk get nothing', async () => {
     const room = await makeRoom()
     const stranger = await Phone.open(room.roomId)
