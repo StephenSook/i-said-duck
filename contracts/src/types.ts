@@ -62,13 +62,14 @@ export type ClientMsg = { type: 'hello'; seatCode: string } | { type: 'hello'; t
   | { type: 'finish'; roundId: string; who: string; withWhat: string; when: string; skipIf: string; leftOpen: boolean }
 export type ServerMsg = { type: 'welcome'; role: Role; token: string } | { type: 'view'; view: View }
   | { type: 'refused'; field: string; why: string; fix: string }
-// A room with no server. Changed on December 27 to close three ways to cheat. Pravin approved the change, Stephen has not yet.
+// A room with no server. Changed on December 27 to close four ways to cheat. Pravin approved all of it.
+// Stephen approved the change for the first three. The two `signature` fields for the fourth, in commit and list, wait for his yes.
 export type NearbyMsg = { type: 'join'; seatCode: string; keyHash: string }                    // keyHash covers the room, the seat and the key, and comes before any key is shown
   | { type: 'joined'; keyHashes: (string | null)[] }                                           // five places, null = an empty seat. Joining is closed for good
   | { type: 'key'; seat: Seat; phoneKey: string } | { type: 'keys'; phoneKeys: (string | null)[] }   // five places
   | { type: 'round'; round: Round }
-  | { type: 'commit'; roundId: string; seat: Seat; hash: string }
-  | { type: 'list'; roundId: string; hashes: (string | null)[] }                                 // five places, null = no answer
+  | { type: 'commit'; roundId: string; seat: Seat; hash: string; signature: string }   // signature covers the room, the five keys, the whole round, the seat and the hash
+  | { type: 'list'; roundId: string; hashes: (string | null)[]; signatures: (string | null)[] }   // five places each, null = no answer. The signature from each lock. A place has both or neither
   | { type: 'list-signed'; roundId: string; seat: Seat; signature: string }
   | { type: 'all-signed'; roundId: string; signatures: (string | null)[] }
   | { type: 'open'; roundId: string; seat: Seat; draft: Draft; secret: string }

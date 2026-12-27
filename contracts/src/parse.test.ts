@@ -71,7 +71,7 @@ describe('rejects_unknown_fields', () => {
     expect(refusal(() => parseClientMsg({ ...lock, seat: 1 })).field).toBe('seat')
     expect(refusal(() => parseClientMsg(changed(lock, 'draft', (d) => { d.seat = 1 }))).field).toBe('draft.seat')
   })
-  const cases = [...client.map((e) => ({ ...e, parse: parseClientMsg })), ...server.map((e) => ({ ...e, parse: parseServerMsg }))]
+  const cases = [...client.map((e) => ({ ...e, parse: parseClientMsg })), ...server.map((e) => ({ ...e, parse: parseServerMsg })), ...nearby.map((e) => ({ ...e, parse: parseNearbyMsg }))]
   it.each(cases)('$name refuses an extra field at every depth', ({ msg, parse }) => {
     for (const { at } of objects(msg)) {
       const e = refusal(() => parse(changed(msg, at, (o) => { o.isCoach = true })))
