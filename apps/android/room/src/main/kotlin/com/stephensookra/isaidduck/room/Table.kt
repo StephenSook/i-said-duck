@@ -9,6 +9,10 @@ class Ribbon internal constructor(val arrow: Shown.Arrow, speed: Double, end: Do
     private val draft = arrow.draft
     private val path = draft.path
     val arrival = path.distanceToRing(spot)?.let { draft.leaveAt + it / speed }
+
+    /** When the ability is used, and whether it reaches the spot from there. */
+    val usedAt = draft.stamp?.let { draft.leaveAt + it.at * path.metres / speed }
+    val reaches = draft.stamp?.let { path.at(it.at).insideRing(spot, abilityReach) } ?: false
     val vertices = buildList {
         add(Moment(path.first(), 0.0))
         if (path.metres == 0.0) {
@@ -37,9 +41,7 @@ class Ribbon internal constructor(val arrow: Shown.Arrow, speed: Double, end: Do
 
     // Only the time window in reader/ts/read.ts. A pass before entry does not close it.
     internal fun cover(start: Double, speed: Double, spot: List<Point>): Double? {
-        draft.stamp?.let {
-            if (draft.leaveAt + it.at * path.metres / speed <= start && path.at(it.at).insideRing(spot, abilityReach)) return start
-        }
+        if (usedAt != null && usedAt <= start && reaches) return start
         return arrival?.takeIf { it > start || path.last().insideRing(spot) }?.coerceAtLeast(start)
     }
 }

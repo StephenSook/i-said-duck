@@ -36,6 +36,27 @@ class TableTest {
         }
     }
 
+    @Test fun anAbilityThatCoversTheSpotIsSaidInWords() {
+        val record = madeUp.scenes.first()
+        val near = record.spot.first()
+        fun said(draft: Draft) = table(record, listOf(draft)).let { it to TableWords.ability(it, it.ribbons.single()) }
+
+        val (covered, words) = said(stayOn(near, "Drone"))
+        assertEquals(covered.start, covered.covered)
+        assertEquals("Uses drone at 0 s. That covers the spot at entry.", words)
+
+        val late = Draft(listOf(near), leaveAt = covered.start + 1, stamp = Stamp("Drone", 0.0))
+        assertEquals("Uses drone at ${TableWords.seconds(covered.start + 1)}.", said(late).second)
+
+        val corner = listOf(Point(0.0, 0.0), Point(madeUp.world.size.w, 0.0), Point(0.0, madeUp.world.size.h), Point(madeUp.world.size.w, madeUp.world.size.h))
+            .maxBy { p -> record.spot.minOf { metres(it, p) } }
+        assertTrue(record.spot.minOf { metres(it, corner) } > abilityReach)
+        val (open, far) = said(stayOn(corner, "Drone"))
+        assertTrue(open.covered > open.start)
+        assertEquals("Uses drone at 0 s.", far)
+        assertEquals(null, said(stayOn(near)).second)
+    }
+
     @Test fun webPracticeChoicesGiveTheSameWindowAndPost() {
         // web/e2e/table.spec.ts choices, evaluated with reader/ts/read.ts on each scene.
         val open = listOf(3.4030630065334115, 3.7682900555374914, 10.0, 10.0)

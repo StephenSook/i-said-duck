@@ -10,6 +10,8 @@ Failed on the way: a web test failed once while two builds ran at the same time,
 
 Checked again by another agent (Claude Code) on Stephen's computer: all 80 Android tests, and the saved pictures of a phone, a small phone, a tablet, a phone on its side and the largest text. The agent also doubled the speed of the paths on purpose, and the timing test caught it.
 
+Found in review: the rows could say a spot was covered at entry and that nobody reached it, without saying an ability covered it. Claude Code added that line and a test with four cases.
+
 Weak: on a phone the table could fill more of the screen.
 
 Not done: nobody has seen it on a real Android phone. Nobody has listened to it with TalkBack.

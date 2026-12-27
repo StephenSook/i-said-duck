@@ -111,6 +111,7 @@ internal fun TableScreen(content: Content, shown: Shown, close: () -> Unit) {
                     ) {
                         Text("Seat ${seat.number}. $position", color = Paint.deepSky, style = Type.strong)
                         Text(timing + arrival, style = Type.small)
+                        TableWords.ability(table, ribbon)?.let { Text(it, style = Type.small) }
                     }
                 }
             }

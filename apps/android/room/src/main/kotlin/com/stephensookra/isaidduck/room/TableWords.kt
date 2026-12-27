@@ -20,6 +20,14 @@ object TableWords {
         else "The spot is covered at entry ($start)."
     }
 
+    /** The ability can cover the spot when the player never gets there, so the words must say so. */
+    fun ability(table: Table, ribbon: Ribbon): String? {
+        val stamp = ribbon.arrow.draft.stamp ?: return null
+        val at = ribbon.usedAt ?: return null
+        val used = "Uses ${stamp.ability.lowercase()} at ${seconds(at)}."
+        return if (ribbon.reaches && at <= table.start) "$used That covers the spot at entry." else used
+    }
+
     fun position(world: World, ribbon: Ribbon, second: Double): String {
         val draft = ribbon.arrow.draft
         val place = world.nearestPlace(ribbon.at(second).point)
