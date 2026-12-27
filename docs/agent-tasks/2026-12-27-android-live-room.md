@@ -76,3 +76,12 @@ The guess step has never run in a live room, because the room server still refus
 Not checked: a real Android phone in a live room, a live round at the largest text size, a person playing, TalkBack, or a server that is online. No person has reviewed the agent's code.
 
 Commits: fd21280cfc0b, f60d5f2c310c, 391e2c9b4781, 680cbe8e4759
+
+## On a real phone
+
+Claude Code wrote `LiveRoomTest.playsARoundThroughALostLine` and ran it on a Pixel 10 with Android 17, by cable, against the room server on the same computer. A script played the coach and the other four seats. No person played.
+
+- The phone joined, drew, lost its page and got the drawing back, lost the line, locked while offline, sent the arrow when the line came back, gave a word, saw all five arrows, opened the table and got the last line. It passed at normal text size and again at double size.
+- The other phone tests passed on the same phone: 15 in that run, where the two room tests skip without a link.
+- The first pictures showed the "They set up here" label under the player's own arrow after the lock. Now the label makes room there. On the drawing pad it still stays put, so it never moves under a finger.
+- Not checked: Wi-Fi or mobile data, a second Android phone, and a person playing by hand.
