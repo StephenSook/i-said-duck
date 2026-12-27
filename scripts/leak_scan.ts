@@ -16,7 +16,7 @@ const RULES: [string, RegExp][] = [
 ]
 /** Made-up examples need times too. They all use this one invented day. */
 const MADE_UP_TIME = /2000-01-01T\d\d:\d\d(:\d\d(\.\d+)?)?Z?/g
-const BINARY = new Set(['.png', '.webp', '.jpg', '.ico', '.woff2', '.wasm', '.pdf'])
+const BINARY = new Set(['.png', '.webp', '.jpg', '.ico', '.woff2', '.ttf', '.wasm', '.pdf'])
 const PACKED = new Set(['.apk', '.aab', '.ipa', '.zip', '.gz', '.jar', '.parquet', '.duckdb', '.sqlite'])
 /** Package versions, checksums and upload times only. They are written by pnpm and uv, and hold no text of ours. */
 const SKIP = new Set(['pnpm-lock.yaml', 'data-build/uv.lock'])
