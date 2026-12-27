@@ -133,6 +133,12 @@ def _words(node) -> list:
     return [w for part in node[1] for w in _words(part)] if node[0] == "any" else [node[1]]
 
 
+def _has(node, wanted) -> bool:
+    """True when an object type has every field of `wanted`, each with the same type."""
+    fields = _open(node)[1]
+    return all(k in fields and _open(fields[k][0]) == _open(t) for k, (t, _) in _open(wanted)[1].items())
+
+
 def _open(node):
     """Follow names until something solid is left."""
     if node[0] == "name":
@@ -142,6 +148,11 @@ def _open(node):
             for gone in _words(given[1]):
                 del fields[gone]  # a name that is not there is a fault in the contract
             return "object", fields
+        if name == "Extract":
+            kept = [part for part in _open(given[0])[1] if _has(part, given[1])]
+            if not kept:
+                raise ValueError("Extract keeps nothing, so the contract is wrong")
+            return _open(kept[0]) if len(kept) == 1 else ("any", kept)
         if name == "Record":
             return "object", {str(w): (given[1], False) for w in _words(given[0])}
         return _open(types()[name])

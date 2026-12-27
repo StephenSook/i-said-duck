@@ -82,6 +82,14 @@ def test_a_contract_it_cannot_read_stops_it():
     assert set(got) == {"A"}
 
 
+def test_extract_keeps_only_the_message_it_names():
+    assert contract.check({"field": "x", "why": "y", "fix": "z"}, "Fault") == []
+    assert contract.check({"field": "x", "why": "y"}, "Fault") == ["Fault.fix is missing"]
+    assert contract.check({"type": "refused", "field": "x", "why": "y", "fix": "z"}, "Fault") == [
+        "Fault.type is not in the contract"
+    ]
+
+
 def test_a_folder(tmp_path, monkeypatch, capsys, built):
     write = lambda name, value: (tmp_path / f"{name}.json").write_text(json.dumps(value))  # noqa: E731
     for side in ("defence", "attack"):

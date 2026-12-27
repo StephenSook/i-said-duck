@@ -171,8 +171,15 @@ def page_files() -> dict[str, str]:
     found = habits.find_habits(casts, rounds)
     keys = {k: made_up.SCHEMA["rounds"][k] for k in load.ROUND}
     no_plants = pl.DataFrame(schema={**keys, "round_seconds": pl.Float64})
-    main_player: dict = {}
-    views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, main_player)
+    counted: list[dict] = []
+    views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, counted)
+    main_player = {
+        "/".join((c["team"], c["map"], c["side"], c["weapon"].lower())):
+            {k: c[k] for k in ("mainPlayerRounds", "someoneElseRounds")}
+        for c in counted
+    }  # fmt: skip
+    # The page looks these up by name. Two made-up teams never share one.
+    assert len(main_player) == len(counted) == len(views)
     looked, abilities = tried.look(casts, rounds)
     tries = answers.find_answers(found, casts, rounds, no_plants)
     return {
