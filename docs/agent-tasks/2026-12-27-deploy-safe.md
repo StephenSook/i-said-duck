@@ -58,4 +58,6 @@ The dry run had stopped packing the server. It packs it again and still sends no
 
 Not checked: a real deploy, a real step back. Nothing is online. No person has reviewed it.
 
+An automatic review of the pull request found one more hole. A deploy can land although its reply is lost, and then the script stopped without a check. Now it asks the host which version is live, and checks it or puts the old one back. Tests first.
+
 Commits: 4db8f4e97950

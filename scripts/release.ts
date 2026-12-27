@@ -90,8 +90,15 @@ export async function release(commands: Commands, dry: boolean, address?: string
     run([...wrangler, 'd1', 'migrations', 'apply', 'i-said-duck', '--remote'])
     say('Database update passed.')
     problem = 'Deploy failed. Live build unconfirmed. Check Worker deployments and /api/health.'
-    const output = run([...wrangler, 'deploy', '--var', 'BUILD_ID:' + build], build)
-    const reported = output.match(worker)?.[0]
+    let reported: string | undefined
+    try {
+      reported = run([...wrangler, 'deploy', '--var', 'BUILD_ID:' + build], build).match(worker)?.[0]
+    } catch {
+      // The build can be live although its reply was lost. The host's own list decides.
+      if (liveVersion(run(list)) === version) return stop('Deploy failed. ' + (version ? 'Build ' + old + ' is still live.' : 'Nothing is live.'))
+      say('The deploy command failed, but a new version is live. Checking it.')
+      reported = site
+    }
     if (!version) site = reported ?? ''
 
     let step = 'Address check'

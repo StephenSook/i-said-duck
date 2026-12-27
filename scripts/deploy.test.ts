@@ -5,6 +5,7 @@ import { buildPage } from '../web/build-id.ts'
 const next = 'abcdef012345'
 const old = 'feedabcdefff'
 const version = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+const landed = 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee'
 const site = 'https://duck.example.workers.dev'
 const privateParts = ['fake-token-value', 'ab'.repeat(16), ['test', 'example.invalid'].join('@')]
 const noise = privateParts.join(' ')
@@ -15,7 +16,7 @@ const history = JSON.stringify([
 
 async function fake(options: {
   fail?: string, first?: boolean, dirty?: boolean, changed?: boolean, sql?: string, walk?: boolean,
-  dry?: boolean, bad?: string[], list?: string, address?: boolean, missingSite?: boolean
+  dry?: boolean, bad?: string[], list?: string, address?: boolean, missingSite?: boolean, landed?: boolean
 } = {}) {
   const calls: string[] = []
   const log: string[] = []
@@ -30,7 +31,10 @@ async function fake(options: {
       if (cmd.startsWith('git diff')) return options.changed ? 'server/migrations/old.sql' : ''
       if (cmd.startsWith('git ls-files')) return 'server/migrations/new.sql\0'
       if (cmd === 'pnpm check' && build !== next) throw Error('Missing build')
-      if (cmd === 'deployments list --json') return options.list ?? (options.first ? '[]' : history)
+      if (cmd === 'deployments list --json') {
+        if (options.landed && calls.some(c => c.startsWith('deploy '))) return history.replace(version, landed)
+        return options.list ?? (options.first ? '[]' : history)
+      }
       if (cmd.startsWith('deploy ')) return options.address === false ? noise : noise + '\n' + site
       return noise
     },
@@ -121,10 +125,22 @@ it('never deploys after a failed migration', async () => {
   expect(code).toBe(1)
   expect(calls.at(-1)).toBe('d1 migrations apply i-said-duck --remote')
 })
-it('stops on a failed deploy command without claiming success', async () => {
-  const { code, log } = await fake({ fail: 'deploy ' })
+it.each([{ first: true }, {}])('stops on a failed deploy that changed nothing %o', async options => {
+  const { code, log, calls } = await fake({ ...options, fail: 'deploy ' })
   expect(code).toBe(1)
-  expect(log).toContain('unconfirmed')
+  expect(log).toContain(options.first ? 'Nothing is live.' : 'Build ' + old + ' is still live.')
+  expect(calls.at(-1)).toBe('deployments list --json')
+})
+it('checks a deploy that landed although its reply was lost', async () => {
+  const good = await fake({ fail: 'deploy ', landed: true })
+  expect(good.code).toBe(0)
+  expect(good.calls.at(-1)).toBe('check ' + next + ' ' + site)
+  const bad = await fake({ fail: 'deploy ', landed: true, bad: [next] })
+  expect(bad.code).toBe(1)
+  expect(bad.calls).toContainEqual(expect.stringContaining('rollback ' + version))
+  const first = await fake({ fail: 'deploy ', landed: true, first: true })
+  expect(first.code).toBe(1)
+  expect(first.log).toContain('To take the site down')
 })
 it.each([
   { dirty: true }, { changed: true }, { sql: 'DrOp /* x */ TABLE IF EXISTS a' },
