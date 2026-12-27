@@ -503,13 +503,14 @@ Four things a web page cannot do:
 
 ## 20. How nobody can peek with no server
 
-> Steps 1, 2, 4 and 5 and the list below changed on December 27, after three ways to cheat were found in the first version. Pravin approved the change. Stephen said yes on December 27, if four fixes come before the merge. Three are in. **The first one, a made-up lock, is not fixed yet.**
+> Steps 1 to 5 and the list below changed on December 27, after four ways to cheat were found. Pravin approved all of it. Stephen approved the change for the first three. **The signature on each lock, in steps 3 and 4, waits for his yes.**
 
 1. The coach's code carries the room, her device's key, the seat and a one-use seat code. Every message is signed with its sender's key, so a fake coach nearby cannot copy her.
 2. Each phone makes a new key for each room. First it sends only a fingerprint of the room, its seat and that key. The coach closes joining, and her device sends one list of the five seats: a fingerprint, or "empty". Only then does each phone show its key, and every phone checks each key against that list. Two seats with the same key are refused. A phone that drops keeps its key for that room. Nobody can join after this. For one more player, start a new room, with new keys and new digits.
    Then all six screens show the same six digits, made from the coach's key and all five places, the empty ones too. Someone reads them aloud, and each player says they match before their phone will lock an answer. The screen says how many phones are in, so people can count them. If the digits match, nobody is sitting in the middle, short of a one in a million guess.
-3. When you lock, your phone sends only a sealed fingerprint of your answer. The arrow stays on your phone.
+3. When you lock, your phone sends only a sealed fingerprint of your answer. The arrow stays on your phone. With it goes a signature that covers the whole round, your seat and the fingerprint. A phone signs one lock per round. After a drop it sends the same one again.
 4. When everyone has locked, or the coach closes the round after 30 seconds, her device sends one list with five places: a fingerprint, or "no answer". What gets signed also covers the round, the words, the coach's seal and the five keys.
+   - The list carries the signature of each lock. A phone refuses a list where one is missing or does not fit, so nobody can make up a lock or use one made for other words. A place has both a fingerprint and a signature, or neither.
    - A phone signs one list per round, and no other one after it. It takes no second set of words under the same round name.
    - A phone refuses a list that leaves out or changes its own fingerprint.
    - A phone waits out the 30 seconds on its own clock before it signs a list where a player in the room has no answer.
@@ -524,7 +525,7 @@ Four things a web page cannot do:
 - A locked answer is not on the list, because it came too late or the coach's device left it out: that phone says so until the room ends. So does a warning that someone may be in the middle.
 - Phone never comes back: "locked, never opened". We never guess an arrow.
 - Someone sees the others and then refuses to open: we cannot stop that. Everyone sees it, and they cannot change their answer.
-- **Not fixed yet:** the coach's device makes up a lock for someone who is still drawing. The list looks full, so the phones that signed do not wait the 30 seconds, and they say that player locked. It also works with a real lock on other words under the same round name.
+- The coach's device makes up a lock for someone who is still drawing, or shows one from other words or an earlier round: every phone refuses that list and says so until the room ends. No arrow leaves.
 - The coach's device closes the round after 30 seconds and does not tell a player: we cannot stop that. They can still lock, but their answer is on nobody else's list, and their phone names who is missing.
 - The coach's device calls an arrow late that came on time: we cannot stop that. Nothing signed says when it came.
 - The coach's device works together with a player: that phone can sign two lists, so two groups of players can each see 3 signatures. We cannot stop that.
@@ -538,7 +539,7 @@ Four things a web page cannot do:
 
 ## 21. How it is built
 
-**Exact recipe, so three builders match.** Fingerprints are SHA-256. Signatures are ECDSA P-256, sent as 64 raw bytes in base64url, because each system packs them differently. Each phone checks every signature in `all-signed` against its own copy of the list before it opens. The six digits come from one Rust function, `room_code(roomKey, phoneKeys)`. A phone's key is sent as its 65 raw bytes in base64url. An empty seat is an empty part. The coach's seal comes from `seal_bytes(room, round, wording, goals, salt)`, with a length in front of each part. Rust owns bytes and states. Swift and Kotlin own sending and receiving, behind one `Transport` interface.
+**Exact recipe, so three builders match.** Fingerprints are SHA-256. Signatures are ECDSA P-256, sent as 64 raw bytes in base64url, because each system packs them differently. Each phone checks every signature in `all-signed` against its own copy of the list before it opens. The six digits come from one Rust function, `room_code(roomKey, phoneKeys)`. A phone's key is sent as its 65 raw bytes in base64url. An empty seat is an empty part. What a phone signs when it locks comes from `lock_bytes(room, roomKey, phoneKeys, round, seat, hash)` and starts with `duck-lock-1`, so it never passes as another signature. The coach's seal comes from `seal_bytes(room, round, wording, goals, salt)`, with a length in front of each part. Rust owns bytes and states. Swift and Kotlin own sending and receiving, behind one `Transport` interface.
 
 - **iPhone and iPad:** Swift and SwiftUI. RealityKit and ARKit for the table view. Metal draws the soft band that shows how unsure the reader is.
 - **Android:** Kotlin and Jetpack Compose, built in IntelliJ IDEA. SceneView and ARCore for the table view. AGSL draws the same band on Android 13 and up, plain drawing below that.
