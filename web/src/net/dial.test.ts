@@ -140,6 +140,22 @@ it('a lock sent while the line is closing goes out exactly once, on the next lin
   expect(link.get().held).toBe(false)
 })
 
+it('a welcome with no view after it is not an answer, even while pings are answered', () => {
+  join()
+  // Every line lets the phone in, answers each ping, and never shows it anything.
+  for (let ms = 0; ms < 60_000; ms += 100) {
+    const line = last()
+    if (line.readyState === 0) { line.open(); line.hear({ type: 'welcome', role: 1, token: 'key-1' }) }
+    if (line.said.at(-1) === 'ping') { line.said.push('answered'); line.hear('pong') }
+    vi.advanceTimersByTime(100)
+    if (ms === ANSWER_MS) expect([Line.all[0]!.readyState, link.get().at]).toEqual([3, 'left'])
+  }
+  expect(Line.all.length).toBe(6) // 5 seconds each, with 1, 2, 4, 8, then 10 seconds between
+  vi.advanceTimersByTime(ANSWER_MS)
+  last().letIn()
+  expect(link.get().at).toBe('open')
+})
+
 it.each([['drops', () => last().drop()], ['goes silent', () => { vi.advanceTimersByTime(PING_MS + ANSWER_MS) }], ['never opens', () => { vi.advanceTimersByTime(ANSWER_MS) }]])(
   'a page that closes the moment its line %s gets no new tries', (how, end) => {
     const wire = dialRoom('room', { mismatch() {}, open: () => { wire.send(LOCK) }, message() {}, lost: () => wire.close() })
