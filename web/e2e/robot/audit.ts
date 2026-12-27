@@ -1,0 +1,95 @@
+import type { Page } from '@playwright/test'
+import assert from 'node:assert/strict'
+
+export const routes = ['/', '/habits', '/together', '/how', '/missing']
+export function floor(seen: Set<string>) {
+  const missing = routes.filter(route => !seen.has(route))
+  return missing.length ? ['missing routes ' + missing.join(', ')] : []
+}
+
+export function monitor(page: Page) {
+  const errors: string[] = []
+  page.on('console', m => { if (m.type() === 'error') errors.push('console ' + m.text()) })
+  page.on('pageerror', e => errors.push('exception ' + e.message))
+  page.on('requestfailed', r => errors.push('request ' + r.url() + ' ' + r.failure()?.errorText))
+  page.on('response', r => { if (r.status() >= 400) errors.push('HTTP ' + r.status() + ' ' + r.url()) })
+  return errors
+}
+
+export async function audit(page: Page, errors: string[], needsMap = false) {
+  const list = await page.evaluate(async required => {
+    const faults: string[] = []
+    const visible = [document.body.innerText, ...Array.from(document.querySelectorAll('input,textarea,select'),
+      el => (el as HTMLInputElement).value)].join(' ')
+    for (const token of ['NaN','undefined','null','[object','Infinity']) {
+      if (visible.includes(token)) faults.push(token)
+    }
+    if (document.documentElement.scrollWidth > innerWidth) faults.push('overflow')
+    const maps = document.querySelectorAll<SVGSVGElement>('svg.map')
+    if (required && !maps.length) faults.push('missing map')
+    for (const map of maps) {
+      if (!map.checkVisibility({opacityProperty:true,visibilityProperty:true}) ||
+          !map.clientWidth || !map.clientHeight ||
+          !Array.from(map.querySelectorAll<SVGPathElement>(':scope > path')).some(p =>
+            p.getTotalLength() > 0 && p.checkVisibility({opacityProperty:true,visibilityProperty:true}))) faults.push('empty map')
+    }
+    for (const img of document.images) {
+      try { await img.decode() } catch { faults.push('picture ' + img.src) }
+    }
+    return faults
+  }, needsMap)
+  return [...list,...errors.splice(0)]
+}
+
+// Preserve the original target. A second click must not operate a replacement
+// button in the next screen. Count nonvisual effects as well as UI changes.
+export async function twice(page: Page, name: string) {
+  const button = page.getByRole('button',{name,exact:true})
+  await button.waitFor()
+  return button.evaluate(async el => {
+    if ((el as HTMLButtonElement).disabled) throw Error('Disabled ' + el.textContent)
+    const state = () => JSON.stringify([document.body.innerText, location.href,
+      Array.from(document.querySelectorAll('[aria-pressed]'), n => n.getAttribute('aria-pressed')),
+      document.querySelectorAll('[data-arrow]').length, document.body.dataset.effects])
+    const click = async () => {
+      el.click()
+      await new Promise(resolve => setTimeout(resolve, 8))
+      return state()
+    }
+    const once = await click()
+    if (el.isConnected && once !== await click()) return 'duplicate'
+    return ''
+  })
+}
+
+export async function prove(page: Page) {
+  const errors = monitor(page)
+  await page.route('**/missing.png', route => route.abort())
+  await page.route('**/bad', route => route.fulfill({status:503}))
+  const plants: Record<string,string> = {
+    console: '<script>console.error("broken")</script>',
+    exception: '<script>throw Error("broken")</script>',
+    request: '<img src="http://localhost/missing.png">',
+    HTTP: '<img src="http://localhost/bad">',
+    picture: '<img src="data:image/png,invalid">',
+    overflow: '<div style="width:200vw">wide</div>',
+    'empty map': '<svg class="map"><defs></defs></svg>',
+    'missing map': '<main>Draw here</main>',
+    duplicate: '<button onclick="this.innerText=Number(this.innerText)+1">0</button>',
+    ...Object.fromEntries(['NaN','undefined','null','[object','Infinity'].map(t => [t,'<p>'+t+'</p>']))
+  }
+  const missed: string[] = []
+  for (const [key, html] of Object.entries(plants)) {
+    errors.length = 0
+    await page.setContent('<!doctype html>Made up for testing' + html)
+    const faults = await audit(page,errors,key === 'missing map')
+    if (key === 'duplicate') faults.push(await twice(page,'0'))
+    if (!faults.some(f => f.startsWith(key))) missed.push(key)
+  }
+  if (!floor(new Set()).length) missed.push('zero visits')
+  if (!floor(new Set(routes.slice(1))).length) missed.push('below floor')
+  const count = Object.keys(plants).length + 2
+  console.log(count,'planted,',count-missed.length,'caught')
+  assert.deepEqual(missed,[])
+  await page.close()
+}
