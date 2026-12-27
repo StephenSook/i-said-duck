@@ -18,7 +18,8 @@ import { GOALS, habitLine, readable } from '../ui/words.ts'
 
 const lines = (n: number) => ({ '--lines': n }) as CSSProperties
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
-const start = (link: StepLink | null, habitId?: string) => newRoom(madeUp, {
+/** A habit with no round, or one we do not know, opens the first round as usual. */
+const start = (link: StepLink | null, habitId?: string | null) => newRoom(madeUp, {
   revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && madeUp.scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
 })
 
@@ -78,7 +79,7 @@ export function Solo() {
               roundEndsAt={roundEnd(me.round.scene)} abilities={ABILITIES} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
               <h1 className="title title-md">Seat {seat} of 5</h1>
               <Seats locked={room.now.answers.map((a) => a.seat)} you={seat} />
-              <p className="m-0 text-2xl leading-tight font-black">"{me.round.wording}"</p>
+              <p className="typed m-0 text-2xl leading-tight font-black">"{me.round.wording}"</p>
               <p className="m-0 text-base">{readable(me.round.notes.text)} <b>All five are you</b>, because nobody has answered this yet.</p>
             </DrawPad>
             {room.now.answers.length > 0 && <button type="button" className="toggle mt-3" onClick={() => tell('coach', { type: 'reveal', roundId })}>Show it with {room.now.answers.length} of 5</button>}
@@ -159,11 +160,11 @@ function Start({ view, onHabit, onGo, fault }: { view: Of<'writing'>; onHabit: (
                   <textarea id={`${id}-w`} className="field" rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
                 </label>
                 {near && near.wording !== text
-                  ? <p className="m-0" role="status">Is this what you mean? "{near.wording}" <button type="button" className="toggle" onClick={() => setText(near.wording)}>Yes, use it</button></p>
+                  ? <p className="typed m-0" role="status">Is this what you mean? "{near.wording}" <button type="button" className="toggle" onClick={() => setText(near.wording)}>Yes, use it</button></p>
                   : <p className="m-0 text-base" role="status">Nobody has answered this yet, so you draw all five.</p>}
                 <PickGoals picked={picked} onChange={setPicked} />
               </>
-            ) : <p className="m-0 text-2xl leading-tight font-black">The coach says: "{text}"</p>}
+            ) : <p className="typed m-0 text-2xl leading-tight font-black">The coach says: "{text}"</p>}
             {fault && <p className="fault m-0" role="alert">{fault}</p>}
             {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
             <div className="mt-auto flex flex-wrap gap-2">

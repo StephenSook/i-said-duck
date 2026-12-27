@@ -65,7 +65,7 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false 
       return (
         <Waiting title="Locked in" line={guess?.round === round.id ? 'Your guess is kept on this page. Waiting for the others.' : 'Waiting for the others.'}>
           {mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} hold={mine.hold} seat={seat} mine /></MapView>}
-          <p className="m-0">"{round.wording}"</p>
+          <p className="typed m-0">"{round.wording}"</p>
         </Waiting>
       )
     }
@@ -73,8 +73,8 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false 
     case 'finished': return (
       <div className="card grid max-w-[44rem] gap-4">
         <p className="m-0 font-black">Seat {seat}, your line</p>
-        <h1 className="m-0 text-3xl leading-tight font-black">{view.mine ?? view.line}</h1>
-        {view.mine && <p className="m-0"><b>For everyone: </b>{view.line}</p>}
+        <h1 className="typed m-0 text-3xl leading-tight font-black">{view.mine ?? view.line}</h1>
+        {view.mine && <p className="typed m-0"><b>For everyone: </b>{view.line}</p>}
         <p className="m-0 text-base">For the day before. Players may not bring it into an official match.</p>
       </div>
     )
@@ -88,7 +88,7 @@ export function Words({ seat, wording, notes, children }: { seat: Seat; wording:
   return (
     <>
       <h1 className="m-0 text-base font-black">Seat {seat}</h1>
-      <p className="m-0 text-2xl leading-tight font-black">"{wording}"</p>
+      <p className="typed m-0 text-2xl leading-tight font-black">"{wording}"</p>
       <p className="m-0 text-base">{readable(notes)} {children}</p>
     </>
   )

@@ -122,7 +122,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
     }
     case 'finished': return seen.length
       ? <CardView world={madeUp.world} roomId={slot} line={view.line} card={view.card} shown={seen.at(-1)!}><button type="button" className="button" onClick={onNew}>Open a new room</button></CardView>
-      : <p className="card m-0 text-2xl font-black">{view.line}</p>
+      : <p className="card typed m-0 text-2xl font-black">{view.line}</p>
     default: return null
   }
 }
@@ -165,7 +165,7 @@ function CoachWaiting({ view, busy, small, onShow, children }: { view: Extract<V
     <div className="grid max-w-[52rem] gap-4">
       <div className={small ? 'grid gap-4' : 'card grid gap-4'}>
         <h1 className="title title-lg" role="status">{locked} of 5 locked</h1>
-        <p className="m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
+        <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
         <p className="m-0">{locked > 0 && `${said} of ${locked} said why. `}{!all && left > 0 && 'You can show it when all five lock, or after 30 seconds.'}</p>
         <div className="sealed"><Lock /><p className="m-0">Locked at {clock(round.sealedAt)}, before anyone drew: {goals.map((g) => GOALS.find((x) => x.goal.how === g.how && x.goal.who === g.who)?.say ?? g.how).join('. ')}.</p></div>
         {children}

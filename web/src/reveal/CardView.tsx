@@ -22,8 +22,8 @@ export function CardView({ world, roomId, line, card, shown, children }: { world
   return (
     <div className="card print mx-auto grid max-w-[60rem] gap-5 md:p-10">
       <h1 className="title title-xl [--lines:2] md:[--lines:1]">{title}</h1>
-      <p className="m-0 text-2xl leading-snug font-extrabold">{line}</p>
-      {gone && !card.leftOpen && <p className="m-0">The plan was: {finalLine(card)}</p>}
+      <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
+      {gone && !card.leftOpen && <p className="typed m-0">The plan was: {finalLine(card)}</p>}
       <ul className="counts">
         {([['Before', card.early], ['After', card.later], ['Other teams', card.others]] as const).map(([name, c]) => (
           <li key={name}><b>{name}</b><span>{gone && name === 'Before' ? <s>{share(c)}</s> : share(c)}</span><span>{dates(c)}</span></li>
@@ -32,7 +32,7 @@ export function CardView({ world, roomId, line, card, shown, children }: { world
       {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
       <section className="grid gap-1">
         <h2 className="m-0 text-xl font-black">What each player takes away</h2>
-        <ul className="m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
+        <ul className="typed m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
       </section>
       <p className="m-0 text-base">
         For the day before. Players may not bring it into an official match.

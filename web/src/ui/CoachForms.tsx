@@ -51,7 +51,7 @@ export function FirstWords({ slot, first, fault, busy, onGo }: { slot: string; f
 /** The round you are writing about, next to what you write. */
 const Last = ({ world, shown }: { world: World; shown: Shown }) => (
   <>
-    <p className="m-0 text-xl font-extrabold">"{shown.wording}"</p>
+    <p className="typed m-0 text-xl font-extrabold">"{shown.wording}"</p>
     <Picture world={world} shown={shown} />
     <p className="m-0"><b>{countPlans(shown.reading)}</b> {spotLine(shown)}</p>
   </>
@@ -84,7 +84,7 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
           <textarea id={`${id}-w`} className="field" rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <div className="grid gap-1" role="status">
-          {changes(pieces) > 0 && <p className="m-0"><Reworded pieces={pieces} /></p>}
+          {changes(pieces) > 0 && <p className="typed m-0"><Reworded pieces={pieces} /></p>}
           <p className="m-0"><b>{changeLine(pieces)}</b></p>
         </div>
         {children}

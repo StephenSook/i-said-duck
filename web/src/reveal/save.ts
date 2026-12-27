@@ -12,9 +12,17 @@ export async function drawCard(world: World, title: string, line: string, card: 
   const canvas = document.createElement('canvas')
   const g = canvas.getContext('2d')!
   const font = (px: number, weight = 800) => { g.font = `${weight} ${px}px Nunito, system-ui, sans-serif` }
-  const wrap = (text: string, room: number) => text.split(' ').reduce<string[]>((rows, word) => {
+  const wide = (text: string) => g.measureText(text).width
+  /** One word longer than a line is cut into pieces that fit. */
+  const cut = (word: string, room: number): string[] => {
+    if (wide(word) <= room) return [word]
+    let n = word.length - 1
+    while (n > 1 && wide(word.slice(0, n)) > room) n--
+    return [word.slice(0, n), ...cut(word.slice(n), room)]
+  }
+  const wrap = (text: string, room: number) => text.split(' ').flatMap((word) => cut(word, room)).reduce<string[]>((rows, word) => {
     const last = rows.at(-1)!
-    if (last && g.measureText(`${last} ${word}`).width > room) rows.push(word)
+    if (last && wide(`${last} ${word}`) > room) rows.push(word)
     else rows[rows.length - 1] = last ? `${last} ${word}` : word
     return rows
   }, [''])

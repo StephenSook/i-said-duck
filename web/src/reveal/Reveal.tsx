@@ -84,10 +84,10 @@ export function Reveal({ world, shown, children, mine, guess, alone = false, big
 
 /** The words players tapped stay dark and underlined. The rest goes grey. Without any taps, the plain sentence. */
 export function PlayersSaid({ shown }: { shown: Shown }) {
-  if (!shown.reasons.length) return <p className="m-0">"{shown.wording}"</p>
+  if (!shown.reasons.length) return <p className="typed m-0">"{shown.wording}"</p>
   const said = new Set(shown.reasons.map((r) => r.reason.word.toLowerCase()))
   return (
-    <p className="m-0" data-said=""><b>Players said: </b>
+    <p className="typed m-0" data-said=""><b>Players said: </b>
       {shown.wording.split(/(\s+)/).map((w, i) => {
         const hit = said.has(w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, ''))
         return hit ? <u key={i} className="font-black decoration-4 underline-offset-4">{w}</u> : <span key={i} className="unsaid">{w}</span>
