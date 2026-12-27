@@ -1,9 +1,9 @@
+import type { D1Migration } from 'cloudflare:test'
 import type { Env as WorkerEnv } from '../src/index.ts'
 
 declare global {
   namespace Cloudflare {
-    // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- this is how Cloudflare's test types learn our bindings
-    interface Env extends WorkerEnv {}
+    interface Env extends WorkerEnv { TABLES: D1Migration[] }
     interface GlobalProps { mainModule: typeof import('../src/index.ts') }
   }
 }

@@ -40,8 +40,17 @@ const DRAWING_FAULTS: Record<Exclude<Usable, 'ok'>, [string, string]> = {
   'too-far': ['Nobody runs that far in this time.', 'Leave earlier or go somewhere closer.'],
 }
 /** Holding is a real answer. Its shape is checked by the parser, so the reader's path checks do not apply. Waits on contract question 2. */
-const usable = (d: Draft, record: SceneRecord): Usable =>
-  d.hold ? 'ok' : isUsable(d, { topSpeed: constants.topSpeed, roundEndsAt: record.roundEndsAt })
+const usable = (d: Draft, roundEndsAt: number): Usable => (d.hold ? 'ok' : isUsable(d, { topSpeed: constants.topSpeed, roundEndsAt }))
+/** What is wrong with a drawing, or null. `dots` are the places it may start from: one in a room, any of ours in a saved session. */
+export function drawingFault(draft: Draft, { roundEndsAt }: Pick<Round, 'roundEndsAt'>, dots: { x: number; y: number; level: number }[]): Fault | null {
+  const fault = usable(draft, roundEndsAt)
+  if (fault !== 'ok') { const [why, fix] = DRAWING_FAULTS[fault]; return { field: 'path', why, fix } }
+  const start = draft.path[0]
+  const from = dots.filter((p) => start && Math.hypot(start.x - p.x, start.y - p.y) <= constants.tolerance)
+  if (!from.length) return { field: 'path', why: 'The path must start at your dot.', fix: 'Drag from your dot.' }
+  if (draft.hold && !from.some((p) => p.level === draft.endLevel)) return { field: 'endLevel', why: 'Staying put means staying on your level.', fix: 'Draw a path to change level.' }
+  return null
+}
 
 const COACH_ONLY = new Set<ClientMsg['type']>(['pick', 'seal', 'reveal', 'next', 'finish'])
 const PLAYER_ONLY = new Set<ClientMsg['type']>(['lock', 'reason', 'guess', 'skip-guess'])
@@ -80,11 +89,8 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       if (phase !== 'drawing') return refuse('phase', 'The coach has not sent the words yet.', 'Wait for the sentence.')
       const record = now.record!
       const me = record.scene.players.find((p) => p.seat === seat)!
-      const start = msg.draft.path[0]
-      const fault = usable(msg.draft, record)
-      if (fault !== 'ok') return refuse('path', ...DRAWING_FAULTS[fault])
-      if (!start || Math.hypot(start.x - me.x, start.y - me.y) > constants.tolerance) return refuse('path', 'The path must start at your dot.', 'Drag from your dot.')
-      if (msg.draft.hold && msg.draft.endLevel !== me.level) return refuse('endLevel', 'Staying put means staying on your level.', 'Draw a path to change level.')
+      const fault = drawingFault(msg.draft, record, [me])
+      if (fault) return { refused: fault }
       return update({ answers: [...now.answers, { ...msg.draft, seat, roundId: now.id }].sort((a, b) => a.seat - b.seat) })
     }
     case 'reason': {
