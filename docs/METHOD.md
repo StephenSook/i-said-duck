@@ -66,7 +66,7 @@ A spot is flat, as seen from above. On a map with floors above each other, one s
 
 ## Two ways to make the range
 
-**The simple way.** We lean on what the other teams do at that spot, so a small sample moves towards them. This is shrinkage with a beta-binomial. It treats rounds as separate, but rounds in one match are alike. So this range is often too narrow, and it can even leave out the team's own early rate.
+**The simple way.** We lean on what the other teams do at that spot, so a small sample moves towards them. This is shrinkage with a beta-binomial. It treats rounds as separate, but rounds in one match are alike.
 
 **The model.** `data-build/model.stan` groups rounds by match. It learns how alike the matches of one team are. It also learns from the other teams, the device and the team's other setups.
 
@@ -80,7 +80,11 @@ A model is easy to fool yourself with, so it had to earn its place:
 
 If it does not win, the simple range stays and this page says so. The scores of all three appear here when the entry opens. The model was made for defence. Attack habits always use the simple range.
 
-**Made-up example.** The Teapots did it in 30 of 60 early rounds. In one match they did it 12 times out of 12, and in another 0 out of 12. The simple way sees 60 separate rounds. The model sees matches that differ a lot, so it is less sure and gives a wider range.
+**Made-up example.** The Teapots did it in 30 of 60 early rounds. In one match they did it 12 times out of 12, and in another 0 out of 12. The simple way sees 60 separate rounds. The model sees that whole matches differ, so it trusts those 60 rounds less.
+
+**A range can sit below the team's own early rate.** Both ways do this. We pick the spots that look busiest, so part of a high early rate is luck, and the range leans back towards what is normal. The page must say this in words when it shows such a range beside the count.
+
+**What the model does not know.** It does not know that a team can drop a habit on purpose. That is why we count the later matches and show them.
 
 The fitted model never leaves the Mac it was made on.
 
