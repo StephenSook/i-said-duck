@@ -1,0 +1,15 @@
+{
+ "madeUp": true,
+ "about": "The signatures the coach's device has. Seat 4 dropped before signing.",
+ "msg": {
+  "type": "all-signed",
+  "roundId": "made-up-round-1",
+  "signatures": [
+   "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ",
+   "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg",
+   "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAw",
+   null,
+   null
+  ]
+ }
+}

@@ -20,14 +20,31 @@ pub fn parse_server_msg(json: &str) -> Result<ServerMsg, String> {
     }
 }
 
+/// Reads a message between devices in a room with no server.
+pub fn parse_nearby_msg(json: &str) -> Result<NearbyMsg, String> {
+    let msg: NearbyMsg = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let whole = match &msg {
+        NearbyMsg::Open { draft, .. } => hold_is_whole(draft.hold, &draft.path, draft.leave_at),
+        NearbyMsg::Opened { arrows, .. } => arrows.0.iter().all(|a| hold_is_whole(a.answer.hold, &a.answer.path, a.answer.leave_at)),
+        _ => true,
+    };
+    if whole { Ok(msg) } else { Err("a player who holds sends only the starting dot, and leaves at 0".into()) }
+}
+pub fn encode_nearby_msg(msg: &NearbyMsg) -> String {
+    serde_json::to_string(msg).expect("a message is always JSON")
+}
+
 /// Writes a message for the room. The room checks every limit itself.
 pub fn encode_client_msg(msg: &ClientMsg) -> String {
     serde_json::to_string(msg).expect("a message is always JSON")
 }
 
 /// The one rule that needs more than one field: holding means one point and no leave time.
+fn hold_is_whole(hold: bool, path: &[Point], leave_at: f64) -> bool {
+    !hold || (path.len() == 1 && leave_at == 0.0)
+}
 fn holds_are_whole(view: &View) -> bool {
-    let whole = |hold: bool, path: &[Point], leave_at: f64| !hold || (path.len() == 1 && leave_at == 0.0);
+    let whole = hold_is_whole;
     let answer = |a: &Answer| whole(a.hold, &a.path, a.leave_at);
     let shown = |s: &Shown| s.answers.0.iter().all(answer);
     match view {
@@ -329,4 +346,31 @@ pub enum ClientMsg {
     Guess { round_id: String, about_seat: Seat, draft: Draft },
     SkipGuess { round_id: String },
     Finish { round_id: String, who: String, with_what: String, when: String, skip_if: String, left_open: bool },
+}
+
+shapes! {
+    // `late` means the others had been shown before this one came.
+    OpenedArrow { answer: Answer, secret: String, late: bool }
+}
+/// One place for each seat, seat 1 first. Nothing means an empty seat, no answer or no signature.
+pub type Places = [Option<String>; 5];
+
+/// Between the coach's device and the phones, in a room with no server.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "kebab-case", rename_all_fields = "camelCase", deny_unknown_fields)]
+pub enum NearbyMsg {
+    Join { seat_code: String, key_hash: String },
+    Joined { key_hashes: Places },
+    Key { seat: Seat, phone_key: String },
+    Keys { phone_keys: Places },
+    Round { round: Round },
+    Commit { round_id: String, seat: Seat, hash: String, signature: String },
+    List { round_id: String, hashes: Places, signatures: Places },
+    ListSigned { round_id: String, seat: Seat, signature: String },
+    AllSigned { round_id: String, signatures: Places },
+    Open { round_id: String, seat: Seat, draft: Draft, secret: String },
+    Reason { round_id: String, seat: Seat, reason: Reason },
+    Opened { round_id: String, arrows: Five<OpenedArrow> },
+    CoachOpen { round_id: String, goals: Vec<Goal>, salt: String },
 }

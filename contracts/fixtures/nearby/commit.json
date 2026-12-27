@@ -1,0 +1,11 @@
+{
+ "madeUp": true,
+ "about": "A player locked. Only the fingerprint leaves the phone, with a signature that ties it to this round.",
+ "msg": {
+  "type": "commit",
+  "roundId": "made-up-round-1",
+  "seat": 1,
+  "hash": "1111111111111111111111111111111111111111111111111111111111111111",
+  "signature": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ"
+ }
+}

@@ -1,5 +1,7 @@
 //! The same files contracts/src/parse.test.ts reads.
-use protocol::{ClientMsg, Draft, Goal, Seat, commit_bytes, encode_client_msg, parse_server_msg, seal_bytes};
+use protocol::{
+    ClientMsg, Draft, Goal, NearbyMsg, Places, Round, Seat, commit_bytes, encode_client_msg, encode_nearby_msg, lock_bytes, parse_nearby_msg, parse_server_msg, seal_bytes,
+};
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 
@@ -43,6 +45,9 @@ fn client(msg: &Value) -> Result<Value, String> {
     let read: ClientMsg = serde_json::from_value(msg.clone()).map_err(|e| e.to_string())?;
     Ok(serde_json::from_str(&encode_client_msg(&read)).unwrap())
 }
+fn nearby(msg: &Value) -> Result<Value, String> {
+    parse_nearby_msg(&msg.to_string()).map(|m| serde_json::from_str(&encode_nearby_msg(&m)).unwrap())
+}
 fn changed(msg: &Value, at: &str, change: impl Fn(&mut serde_json::Map<String, Value>)) -> Value {
     let mut copy = msg.clone();
     change(copy.pointer_mut(at).unwrap().as_object_mut().unwrap());
@@ -52,7 +57,7 @@ fn changed(msg: &Value, at: &str, change: impl Fn(&mut serde_json::Map<String, V
 #[test]
 fn every_example_reads_back_the_same_and_an_extra_or_missing_field_is_refused() {
     type Read = fn(&Value) -> Result<Value, String>;
-    for (who, read) in [("client", client as Read), ("server", server as Read)] {
+    for (who, read) in [("client", client as Read), ("server", server as Read), ("nearby", nearby as Read)] {
         for (name, msg) in all(who) {
             assert_eq!(same(&read(&msg).unwrap_or_else(|e| panic!("{name}: {e}"))), same(&msg), "{name}");
             let mut places = vec![];
@@ -169,6 +174,38 @@ fn every_part_changes_the_commit() {
     ] {
         let bytes = commit(&changed(first, at, |o| drop(o.insert(key.into(), other.clone()))));
         assert!(!seen.contains(&bytes), "{at}/{key} = {other} did not change the bytes");
+        seen.push(bytes);
+    }
+}
+
+#[test]
+fn every_part_changes_the_lock_and_its_label_comes_first() {
+    let NearbyMsg::Round { round } = parse_nearby_msg(&read("nearby/round.json")["msg"].to_string()).unwrap() else { panic!() };
+    let seat = |n: u8| Seat::try_from(n).unwrap();
+    let keys: Places = std::array::from_fn(|i| Some(format!("key-{i}")));
+    let lock = |room: &str, coach: &str, keys: &Places, round: &Round, n: u8, hash: &str| lock_bytes(room, coach, keys, round, seat(n), hash);
+    let first = lock("room", "coach", &keys, &round, 1, "hash");
+    assert!(first.starts_with(b"\0\0\0\x0bduck-lock-1"));
+    let mut seen = vec![first];
+    let with = |change: &dyn Fn(&mut Round)| {
+        let mut other = round.clone();
+        change(&mut other);
+        lock("room", "coach", &keys, &other, 1, "hash")
+    };
+    let mut moved = keys.clone();
+    moved[4] = None;
+    for bytes in [
+        lock("room-", "coach", &keys, &round, 1, "hash"),
+        lock("room", "coach-", &keys, &round, 1, "hash"),
+        lock("room", "coach", &moved, &round, 1, "hash"),
+        lock("room", "coach", &keys, &round, 2, "hash"),
+        lock("room", "coach", &keys, &round, 1, "hash-"),
+        with(&|r| r.id += "-"),
+        with(&|r| r.wording += "-"),
+        with(&|r| r.seal_hash += "-"),
+        with(&|r| r.scene.players[0].x += 1.0),
+    ] {
+        assert!(!seen.contains(&bytes));
         seen.push(bytes);
     }
 }

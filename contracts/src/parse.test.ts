@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { ClientMsg, ServerMsg, View } from './types.ts'
-import { MAX, ParseError, parseClientMsg, parseServerMsg } from './parse.ts'
+import type { ClientMsg, NearbyMsg, ServerMsg, View } from './types.ts'
+import { MAX, ParseError, parseClientMsg, parseNearbyMsg, parseServerMsg } from './parse.ts'
 
 type Example = { name: string; msg: Record<string, unknown> }
-const load = (who: 'client' | 'server'): Example[] => {
+const load = (who: 'client' | 'server' | 'nearby'): Example[] => {
   const dir = new URL(`../fixtures/${who}/`, import.meta.url)
   return readdirSync(dir).map((name) => {
     const file = JSON.parse(readFileSync(new URL(name, dir), 'utf8')) as { madeUp: boolean; msg: Record<string, unknown> }
@@ -14,6 +14,7 @@ const load = (who: 'client' | 'server'): Example[] => {
 }
 const client = load('client')
 const server = load('server')
+const nearby = load('nearby')
 const lock = client.find((e) => e.name === 'lock.json')!.msg
 
 /** Every object inside a message, with the path to it. */
@@ -39,16 +40,25 @@ describe('one example file per message', () => {
     hello: true, pick: true, lock: true, seal: true, reveal: true, reason: true, next: true, guess: true, 'skip-guess': true, finish: true,
   }
   const serverTypes: Record<ServerMsg['type'], true> = { welcome: true, view: true, refused: true }
+  const nearbyTypes: Record<NearbyMsg['type'], true> = {
+    join: true, joined: true, key: true, keys: true, round: true, commit: true, list: true, 'list-signed': true, 'all-signed': true,
+    open: true, reason: true, opened: true, 'coach-open': true,
+  }
   const phases: Record<View['phase'], true> = {
     lobby: true, 'waiting-for-coach': true, writing: true, drawing: true, 'coach-waiting': true, revealed: true, guessing: true, finished: true,
   }
   it('covers every message and every view', () => {
     expect(new Set(client.map((e) => e.msg.type))).toEqual(new Set(Object.keys(clientTypes)))
     expect(new Set(server.map((e) => e.msg.type))).toEqual(new Set(Object.keys(serverTypes)))
+    expect(new Set(nearby.map((e) => e.msg.type))).toEqual(new Set(Object.keys(nearbyTypes)))
     expect(new Set(server.flatMap((e) => (e.msg.view ? [(e.msg.view as View).phase] : [])))).toEqual(new Set(Object.keys(phases)))
   })
   it.each(client)('client $name reads back the same', ({ msg }) => expect(parseClientMsg(msg)).toEqual(msg))
   it.each(server)('server $name reads back the same', ({ msg }) => expect(parseServerMsg(msg)).toEqual(msg))
+  it.each(nearby)('nearby $name reads back the same, and an extra field is refused', ({ msg }) => {
+    expect(parseNearbyMsg(msg)).toEqual(msg)
+    for (const { at } of objects(msg)) expect(refusal(() => parseNearbyMsg(changed(msg, at, (o) => { o.isCoach = true }))).field).toContain('isCoach')
+  })
 })
 
 describe('rejects_unknown_fields', () => {
@@ -61,7 +71,7 @@ describe('rejects_unknown_fields', () => {
     expect(refusal(() => parseClientMsg({ ...lock, seat: 1 })).field).toBe('seat')
     expect(refusal(() => parseClientMsg(changed(lock, 'draft', (d) => { d.seat = 1 }))).field).toBe('draft.seat')
   })
-  const cases = [...client.map((e) => ({ ...e, parse: parseClientMsg })), ...server.map((e) => ({ ...e, parse: parseServerMsg }))]
+  const cases = [...client.map((e) => ({ ...e, parse: parseClientMsg })), ...server.map((e) => ({ ...e, parse: parseServerMsg })), ...nearby.map((e) => ({ ...e, parse: parseNearbyMsg }))]
   it.each(cases)('$name refuses an extra field at every depth', ({ msg, parse }) => {
     for (const { at } of objects(msg)) {
       const e = refusal(() => parse(changed(msg, at, (o) => { o.isCoach = true })))

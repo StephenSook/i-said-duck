@@ -1,0 +1,9 @@
+{
+ "madeUp": true,
+ "about": "Now the phone shows its key. This one is not a real key.",
+ "msg": {
+  "type": "key",
+  "seat": 1,
+  "phoneKey": "BAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+ }
+}
