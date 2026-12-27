@@ -66,7 +66,7 @@ def main() -> int:
             save("answers", tried)
             totals["answers"] = {"lines": len(tried), "habitsWithOne": len({a["habitId"] for a in tried})}
 
-    main_player: dict = {}
+    main_player: list = []
     ground = levels.Ground(casts, floors)
     views = weapons.find_views(raw["player_round"], rounds, load.positions().collect(), ground, main_player)
     save("weapons", views)
