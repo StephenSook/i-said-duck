@@ -5,6 +5,7 @@ import { Solo } from './routes/Solo.tsx'
 import './style.css'
 
 const Table = lazy(() => import('./table/Practice.tsx'))
+const Kit = lazy(() => import('./motion/Kit.tsx'))
 const Habits = lazy(() => import('./routes/Habits.tsx').then((m) => ({ default: m.Habits })))
 const Together = lazy(() => import('./routes/Together.tsx').then((m) => ({ default: m.Together })))
 const How = lazy(() => import('./routes/More.tsx').then((m) => ({ default: m.How })))
@@ -15,6 +16,7 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <Suspense fallback={<div className="min-h-screen bg-pale-sky" />}>
         <Routes>
+          <Route path="/look/kit" element={<Kit />} />
           <Route path="/" element={<Solo />} />
           <Route path="/table" element={<Table />} />
           <Route path="/habits" element={<Habits />} />
