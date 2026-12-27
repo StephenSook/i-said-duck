@@ -8,6 +8,7 @@
     ".": "./src/types.ts",
     "./parse": "./src/parse.ts",
     "./seal": "./src/seal.ts",
+    "./words": "./src/words.ts",
     "./constants.json": "./constants.json"
   }
 }

@@ -94,9 +94,14 @@ export class Room extends DurableObject<Env> {
   }
 
   override async fetch(): Promise<Response> {
-    if (!this.saved) return Response.json({ field: 'room', why: 'This room does not exist.', fix: 'Scan the code again.' }, { status: 404 })
-    this.makeWay(null, MAX_STRANGERS)
     const { 0: client, 1: server } = new WebSocketPair()
+    if (!this.saved) {
+      // A browser cannot read a 404 here, so a phone would try for ever. It can read why an open line was closed.
+      server.accept()
+      server.close(4004, 'This room has closed.')
+      return new Response(null, { status: 101, webSocket: client })
+    }
+    this.makeWay(null, MAX_STRANGERS)
     this.ctx.acceptWebSocket(server)
     server.serializeAttachment({ role: null, since: Date.now() } satisfies Badge)
     return new Response(null, { status: 101, webSocket: client })

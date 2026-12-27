@@ -1,6 +1,7 @@
 import type { Card, HabitEarly, Role, View } from '@duck/contracts'
+import { sameWords } from '@duck/contracts/words'
 import type { Rounds } from './rounds.ts'
-import { lastNew, roundOf, sameWords, type RoomState } from './rules.ts'
+import { lastNew, roundOf, type RoomState } from './rules.ts'
 
 function earlyOnly(habit: Rounds['habits'][number]): HabitEarly {
   const { later: _later, state: _state, boxes, ...rest } = habit

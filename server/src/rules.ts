@@ -2,6 +2,8 @@
 // Nothing here changes the state it is given. It returns a new one, so the room can save first and show after.
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, Reason, Role, Round, SceneRecord, Seat, Shown } from '@duck/contracts'
+import { MAX } from '@duck/contracts/parse'
+import { offers, reasonParts, sameWords, words } from '@duck/contracts/words'
 import { isUsable, readArrows, type Usable } from '@duck/reader'
 import type { Rounds } from './rounds.ts'
 
@@ -29,8 +31,6 @@ export const newRoom = (id: string, codes: string[]): RoomState =>
 
 /** The latest round that brought words of its own. A repeat is compared with it, never with round 1. */
 export const lastNew = (shown: Shown[]) => shown.findLast((s) => s.kind !== 'same-words') ?? null
-export const sameWords = (a: string, b: string) => words(a).join(' ') === words(b).join(' ')
-const words = (sentence: string) => sentence.toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, ' ').split(/\s+/).filter(Boolean)
 const refuse = (field: string, why: string, fix: string): Step => ({ refused: { field, why, fix } })
 
 const DRAWING_FAULTS: Record<Exclude<Usable, 'ok'>, [string, string]> = {
@@ -74,6 +74,7 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       if (phase !== 'writing') return refuse('phase', phase === 'lobby' ? 'Pick a habit first.' : 'The words are already locked.', phase === 'lobby' ? 'Then write your sentence.' : 'Reveal this round first.')
       const wording = msg.wording.trim()
       if (!words(wording).length) return refuse('wording', 'Write one sentence first.', 'Say who, when, and what to do if it changes.')
+      if (reasonParts(wording).some((part) => part.key.length > MAX.short)) return refuse('wording', 'One word is longer than 140 characters.', 'Shorten it or split it into smaller words.')
       const before = lastNew(state.shown)
       const kind = !before ? 'first' : sameWords(before.wording, wording) ? 'same-words' : 'new-words'
       const salt = tools.salt()
@@ -97,7 +98,7 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       const seat = role as Seat
       if (phase !== 'drawing') return refuse('phase', 'The arrows are already showing.', 'Tap your word before the reveal next time.')
       if (!now.answers.some((a) => a.seat === seat)) return refuse('role', 'Lock your arrow first.', 'Then tap a word.')
-      if (!words(now.wording).includes(msg.reason.word.toLowerCase())) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
+      if (!offers(now.wording, msg.reason.word)) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
       return update({ reasons: [...now.reasons.filter((r) => r.seat !== seat), { seat, reason: msg.reason }].sort((a, b) => a.seat - b.seat) })
     }
     case 'reveal':
