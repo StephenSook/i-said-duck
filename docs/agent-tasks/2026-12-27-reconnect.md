@@ -10,8 +10,10 @@ Raw result: `web/src/net/dial.ts` is the socket. The page now uses its key once,
 
 Checked: five planted faults were caught, then removed. They were a silence nobody notices, a wait that does not grow, an old line that still counts, a silent seat that stays taken and a spent code that still opens. Then a script played one round with five players and the coach on a local copy of the room, through a line that swallowed everything. The silent join came back with the same code, everyone came back after a drop, and a second lock did not count.
 
+Failed on the way: the first try may have reached an older local server that was already running on the same port, so it was done again on its own port, with a build name that showed which code answered. Cleaning up after the first try also broke that older server by mistake.
+
 Not done: no screen uses this yet, and it was not tried on the live link or on a real phone.
 
 A person changed or refused: nothing yet. No person has reviewed it.
 
-Commits: 4ef57a7, 64ebb1d
+Commits: df17dc4, f90a0c5, 41a40a9
