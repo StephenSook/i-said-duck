@@ -1,0 +1,168 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync, readdirSync } from 'node:fs'
+import type { Documents } from '../src/source/fields.ts'
+
+test.use({ trace: 'off' })
+
+const entry = readdirSync(new URL('../dist/assets/', import.meta.url)).find(name => /^season-start-.*\.js$/.test(name))
+const paths = ['world', 'places', 'scenes', 'habits', 'season/habits', 'maps', 'answers', 'weapons', 'tried']
+const credit = 'Match data: GRID'
+const draw = 'Draw what you would do'
+const sample = 'Use the made-up season'
+
+function documents(madeUp = false, team = 'Team Test A'): Documents {
+  const files = paths.map(path => {
+    const bytes = readFileSync(new URL('../../content/made-up/' + path + '.json', import.meta.url), 'utf8')
+    const body = madeUp ? bytes : bytes.replaceAll('The Geese', team).replaceAll('The Swans', 'Team Test B')
+      .replaceAll('Made-up Cup', 'Test Cup').replace(/"madeUp":\s*true/g, '"madeUp":false')
+    if (path === 'places') return [path, { madeUp, places: JSON.parse(body) }]
+    return [path === 'season/habits' ? 'season' : path, JSON.parse(body)]
+  })
+  return Object.fromEntries(files)
+}
+
+async function serve(page: Page) {
+  const state = {
+    address: '/solo/v1/' as string | null, files: documents(), requests: [] as string[],
+    fault: '', wait: Promise.resolve(),
+  }
+  expect(entry).toBeTruthy()
+  await page.route(url => !url.pathname.startsWith('/assets/') && !url.pathname.startsWith('/fonts/'), async route => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.resourceType() === 'document' && state.address !== null) {
+      const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')
+      const body = html.replace('crossorigin src=', 'src="/assets/' + entry + '" data-source="' + state.address + '" data-app=')
+      return route.fulfill({ contentType: 'text/html', body })
+    }
+    if (!path.startsWith('/solo/')) return route.continue()
+    state.requests.push(path)
+    expect(request.method()).toBe('GET')
+    expect(request.headers().accept).toBe('application/json')
+    expect(request.headers().cookie).toBeUndefined()
+    expect(request.headers().referer).toBeUndefined()
+    const [, , version, ...parts] = path.split('/')
+    const name = parts.join('/').replace('.json', '').replace('season/habits', 'season') as keyof Documents
+    const { files, fault } = state
+    await state.wait
+    const broken = name === 'answers' ? fault : ''
+    if (broken === 'network') return route.abort()
+    const body = JSON.stringify(files[name])
+    return route.fulfill({
+      contentType: broken === 'type' ? 'text/html' : 'application/json; charset=utf-8',
+      headers: { 'X-Season-Version': broken === 'version' ? 'old' : version!, 'Cache-Control': 'no-store' },
+      status: broken === 'missing' ? 404 : 200,
+      body: broken === 'json' ? '{' : broken === 'large' ? body + ' '.repeat(2 ** 21) : body,
+    })
+  })
+  return state
+}
+
+test('default and empty settings do not request a season', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', r => { if (r.resourceType() === 'fetch' || r.url().includes('season-start')) requests.push(r.url()) })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: draw })).toBeInViewport()
+  await expect(page.locator('footer')).toContainText('made-up')
+  expect(requests).toEqual([])
+  const source = await serve(page)
+  source.address = '  '
+  await page.reload()
+  await expect(page.locator('.note')).toContainText('The Geese')
+  expect(source.requests).toEqual([])
+  await expect(page.locator('footer')).not.toContainText(credit)
+})
+
+test('the files decide the label even with a configured address', async ({ page }) => {
+  const source = await serve(page)
+  source.files = documents(true)
+  await page.goto('/habits')
+  await expect(page.locator('[data-seen]')).toBeVisible()
+  await expect(page.locator('main')).toContainText('Made-up season')
+  await expect(page.locator('footer')).not.toContainText(credit)
+  expect(source.requests.sort()).toEqual(paths.map(p => '/solo/v1/' + p + '.json').sort())
+})
+
+test('counted pages agree on names, visible labels, accessible labels and a single credit', async ({ page }) => {
+  await serve(page)
+  test.setTimeout(90_000)
+  for (const path of ['/', '/habits', '/how', '/table', '/coach', '/together', '/play', '/screen', '/absent']) {
+    await page.goto(path)
+    await expect(page.getByText(credit, { exact: true })).toHaveCount(1)
+    await expect(page.locator('footer')).toContainText(credit)
+    if (path === '/habits') await expect(page.locator('[data-seen]')).toBeVisible()
+    if (path === '/' || path === '/habits') await expect(page.locator('main')).toContainText('Team Test A')
+    if (path === '/table') await expect(page.locator('main')).toContainText('All five are you')
+    await expect(page.locator('body')).not.toContainText(/made[- ]up|The Geese/i)
+    await expect(page.locator('[aria-label*="made-up" i]')).toHaveCount(0)
+  }
+})
+
+test('one tab switches both ways and forgets saved steps when the version changes', async ({ page }) => {
+  const source = await serve(page)
+  source.address = null
+  await page.goto('/')
+  await expect(page.locator('.note')).toContainText('The Geese')
+  await page.getByRole('button', { name: draw }).click()
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  source.address = '/solo/v1/'
+  await page.reload()
+  await expect(page.locator('.note')).toContainText('Team Test A')
+  await page.getByRole('button', { name: draw }).click()
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  source.address = '/solo/v2/'
+  source.files = documents(false, 'Team Test C')
+  await page.reload()
+  await expect(page.locator('.note')).toContainText('Team Test C')
+  source.address = null
+  await page.reload()
+  await expect(page.locator('.note')).toContainText('The Geese')
+  await expect(page.locator('footer')).not.toContainText(credit)
+  expect(source.requests).toHaveLength(18)
+})
+
+const invalid: Record<string, (set: Documents) => void> = {
+  world: d => { d.world.places[0]!.at.x = d.world.size.w + 1 },
+  places: d => { d.places.places['pond-1']![0]!.routeFrom[3][0]!.x++ },
+  scenes: d => { d.scenes[0]!.similarId = 'absent' },
+  habits: d => { d.habits.habits[0]!.range = [1, 0] },
+  season: d => { d.season.habits[0]!.early.hits++ },
+  answers: d => { d.answers.answers[0]!.habitId = 'absent' },
+  maps: d => { d.maps.maps[0]!.size.h = 0 },
+  weapons: d => { d.weapons.weapons[0]!.kept++ },
+  tried: d => { d.tried.tried[0]!.used.hits = d.tried.tried[0]!.used.rounds + 1 },
+  mixed: d => { d.answers = documents(true).answers },
+  date: d => { d.answers.answers[0]!.count.from = '2031-04-31' },
+  field: d => { Object.assign(d.scenes[0]!.scene.players[0]!, { ours: 'yes' }) },
+}
+for (const mistake of [...Object.keys(invalid), 'network', 'type', 'missing', 'json', 'version', 'large', 'address']) {
+  test('reject the complete season for ' + mistake, async ({ page }) => {
+    const source = await serve(page)
+    source.fault = mistake
+    invalid[mistake]?.(source.files)
+    if (mistake === 'address') source.address = '/not-a-season/'
+    await page.goto('/habits')
+    await expect(page.getByRole('alert')).toContainText('could not load the match files')
+    await expect(page.locator('body')).not.toContainText(/The Geese|Team Test A|Match data: GRID/)
+    await expect(page.getByRole('button', { name: sample })).toBeVisible()
+    if (mistake !== 'mixed') return
+    await page.getByRole('button', { name: sample }).click()
+    await expect(page.locator('[data-seen]')).toBeVisible()
+    await expect(page.locator('main')).toContainText('Made-up season')
+    await expect(page.locator('body')).not.toContainText(/Team Test A|Match data: GRID/)
+  })
+}
+
+test('a slow address lets the coach write immediately and choose after the deadline', async ({ page }) => {
+  const source = await serve(page)
+  let resume!: () => void
+  source.wait = new Promise(resolve => { resume = resolve })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Use my words' }).click()
+  await page.getByLabel('Your sentence').fill('Wait at the gate.')
+  await expect(page.getByRole('alert')).toContainText('took too long', { timeout: 11_000 })
+  await page.getByRole('button', { name: sample }).click()
+  resume()
+  await expect(page.getByLabel('Your sentence')).toHaveValue('Wait at the gate.')
+  await expect(page.locator('footer')).toContainText('made-up')
+})
