@@ -400,7 +400,8 @@ import XCTest
         app.swipeUp(velocity: .fast)
         app.swipeUp(velocity: .fast)
         XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH \"I Said Duck isn't endorsed by Riot Games\"")).exists)
-        try look("about, the end", false)
+        // Text the first look saw only half of is whole now.
+        try look("about, the end", audit)
         app.buttons["Close"].tap()
         wait()
 
@@ -524,10 +525,12 @@ import XCTest
             let frame = issue.element?.frame ?? .zero
             // The names inside the map picture are read out by the map's own label and by the list under it.
             // Behind the About sheet the page and its map are dimmed on an iPad, and not for reading.
-            if name.contains("draw") || name == "similar round" || name == "about", issue.element == nil, issue.auditType == .elementDetection { return true }
+            if name.contains("draw") || name == "similar round" || name.hasPrefix("about"), issue.element == nil, issue.auditType == .elementDetection { return true }
             // Text that is half under the bottom button is measured against the button. It scrolls clear of it.
             let bottom = self.app.buttons.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height >= 52 }?.frame.minY ?? .infinity
             if issue.auditType == .contrast, frame.maxY > bottom - 8 { return true }
+            // Text that the bottom of the screen cuts through is measured against what is not there. The next look has it whole.
+            if issue.auditType == .contrast, frame.maxY > self.app.frame.maxY { return true }
             // Text that is scrolled away under the clock and the battery is not on the page. On a real phone it is measured against the battery.
             if issue.auditType == .contrast, frame.minY < self.app.statusStrip { return true }
             self.faults.append("\(name): \(issue.compactDescription) \(issue.element?.label ?? "no element") \(frame)")
