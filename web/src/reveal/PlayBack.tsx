@@ -42,7 +42,10 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
   }, [playing, end, sound, shown])
 
   const lines = useMemo(() => new Map(shown.answers.map((a) => [a.seat, curveOf(a.path, world, shown.notes.spot)])), [shown, world])
-  const dots = shown.answers.map(a => ({ seat: a.seat, ...(a.hold ? a.path[0]! : pointOn(lines.get(a.seat)!, shareAt(a, reached(a.seat), at))) }))
+  const dots = shown.answers.map(a => {
+    const share = a.hold ? 1 : shareAt(a, reached(a.seat), at)
+    return { seat: a.seat, share, ...(a.hold ? a.path[0]! : pointOn(lines.get(a.seat)!, share)) }
+  })
   const second = Math.floor(at + 1e-6)
   const status = !shown.answers.length ? 'Nobody answered.' : !shown.reading.sure ? 'Too close to call' : coverageAt(shown, at)
   const open = status === 'Open'
@@ -52,20 +55,21 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
     <div className="grid gap-3">
       <MapView world={world} markers={dots} showNames={false} label={`${second} seconds after the freeze`}>
         <Spot part="ring" points={shown.notes.spot} word="" open={open} />
-        {shown.answers.map((a) => <Arrow key={a.seat} path={a.path} curve={lines.get(a.seat)!} hold={a.hold} seat={a.seat} label={false} drawn={a.hold ? 1 : Math.max(0.001, shareAt(a, reached(a.seat), at))} />)}
+        {shown.answers.map((a, i) => <Arrow key={a.seat} path={a.path} curve={lines.get(a.seat)!} hold={a.hold} seat={a.seat} label={false} drawn={Math.max(0.001, dots[i]!.share)} />)}
         <Spot part="word" points={shown.notes.spot} word={status} room="After the check" open={open} avoid={ways} />
         {dots.map(p => <Dot key={p.seat} at={p} seat={p.seat} name={String(p.seat)} />)}
       </MapView>
       <TimeStrip shown={shown} at={at} alone={alone} />
       <label className="grid" htmlFor={id}>
         <span>Second <b>{second}</b>. The first attacker goes in at second <b>{shown.entryAt}</b>.</span>
-        <input id={id} className="slider" type="range" min={0} max={end} step={0.1} value={at} aria-valuetext={`Second ${+at.toFixed(1)}. ${status}.`}
+        <input id={id} className="slider touch-none" type="range" min={0} max={end} step={0.1} value={at} aria-valuetext={`Second ${+at.toFixed(1)}. ${status}.`}
+          onPointerDown={() => setPlaying(false)}
           onChange={(e) => { setPlaying(false); go(Number(e.target.value)) }}
           onKeyDown={(e) => { const by = KEYS[e.key]; if (by) { e.preventDefault(); setPlaying(false); go(now.current + by) } }} />
       </label>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="toggle" onClick={() => { if (at >= end) go(0); setPlaying(at >= end || !playing) }}>{at >= end ? 'Play again' : playing ? 'Pause' : 'Play'}</button>
-        <button type="button" className="toggle" aria-pressed={sound} onClick={() => { wakeSound(); setSound(!sound) }}>Sound</button>
+        <button type="button" className="toggle" aria-label="Sound" aria-pressed={sound} onClick={() => { wakeSound(); setSound(!sound) }}>{sound ? 'Sound on' : 'Sound off'}</button>
       </div>
     </div>
   )

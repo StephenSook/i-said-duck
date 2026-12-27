@@ -1,9 +1,25 @@
 import type { Page } from '@playwright/test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import ts from 'typescript'
 
-export const routes = ['/', '/story', '/habits', '/together', '/coach', '/play', '/screen', '/how', '/privacy', '/table', '/look/kit', '/saved', '/missing']
-export function floor(seen: Set<string>) {
-  const missing = routes.filter((route) => !seen.has(route))
+// Read the keys without mounting the app or running the route loaders.
+export function destinations(source: string) {
+  const file = ts.createSourceFile('main.tsx', source, ts.ScriptTarget.Latest)
+  const pages = file.statements.filter(ts.isVariableStatement)
+    .flatMap(s => [...s.declarationList.declarations])
+    .find(d => ts.isIdentifier(d.name) && d.name.text === 'PAGES')?.initializer
+  assert(pages && ts.isObjectLiteralExpression(pages), 'Cannot read the router')
+  const paths = pages.properties.map(p => {
+    assert(ts.isPropertyAssignment(p) && ts.isStringLiteral(p.name), 'Expected a literal route')
+    return p.name.text === '*' ? '/missing' : p.name.text
+  })
+  assert(paths.includes('/') && new Set(paths).size === paths.length, 'Empty or duplicate routes')
+  return paths
+}
+export const routes = destinations(readFileSync(new URL('../../src/main.tsx', import.meta.url), 'utf8'))
+export function floor(seen: Set<string>, expected = routes) {
+  const missing = expected.filter((route) => !seen.has(route))
   return missing.length ? ['missing routes ' + missing.join(', ')] : []
 }
 
@@ -48,7 +64,8 @@ export async function audit(page: Page, errors: string[], needsMap = false) {
       if (main && main.scrollWidth > innerWidth) faults.push('overflow content')
       if (!faults.some((f) => f.startsWith('overflow'))) faults.push('overflow')
     }
-    const maps = document.querySelectorAll<SVGSVGElement>('svg.map')
+    // The table keeps the previous form mounted so Change paths can restore it.
+    const maps = document.querySelectorAll<SVGSVGElement>('svg.map:not(.practice form.hidden svg)')
     if (required && !maps.length) faults.push('missing map')
     for (const map of maps) {
       if (
