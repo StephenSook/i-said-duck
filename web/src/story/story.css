@@ -63,6 +63,8 @@
 :is(.knot-stage, .both) .big-title { --cap: clamp(40px, 13vw, 84px); }
 .knot-art { position: relative; display: grid; align-self: end; justify-self: center; width: min(100vw, (100svh - 96px - 48px - 32px - clamp(40px, 13vw, 84px) * 2.2) * 0.8); }
 .knot-art > * { grid-area: 1 / 1; }
+.knot-art > [data-scene^="straight"] { visibility: hidden; }
+.knot-art :is([visibility="hidden"], [data-scene^="straight"]) [data-part] { animation: none; }
 .tale .both { display: grid; padding: 0; background: var(--color-paper); }
 .both > div { display: grid; gap: 24px; align-content: space-between; padding: 64px var(--side) 0; }
 .both > div + div { background: var(--color-sun); }

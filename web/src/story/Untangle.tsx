@@ -61,9 +61,9 @@ function Moving({ wide }: { wide: boolean }) {
     const free = () => { art.removeAttribute('data-busy') }
     const settle = () => { if (enter.progress() < 1) enter.totalProgress(1); free() }
 
-    // Measuring the wires takes a moment, so it is done while nothing else goes on. A fast reader makes it happen at once.
-    const ready = () => set.current ??= knot(art, straight.current!)
-    const idle = 'requestIdleCallback' in window ? requestIdleCallback(ready) : 0
+    // Keep the moved groups across development effect replays.
+    const pose = set.current ??= knot(art, straight.current!, wide)
+    pose(0)
     let last = -1
     const update = () => {
       const { top, height } = box.getBoundingClientRect()
@@ -71,7 +71,7 @@ function Moving({ wide }: { wide: boolean }) {
       if (t === last) return
       last = t
       if (t > 0) settle()
-      if (t > 0 || set.current) ready()(t)
+      pose(t)
       gsap.set(node, { scale: t * 6 })
       setBetter(t >= 0.5)
     }
@@ -87,7 +87,7 @@ function Moving({ wide }: { wide: boolean }) {
       director.play(enter, free)
     })
     addEventListener('resize', update)
-    return () => { if (idle) cancelIdleCallback(idle); stop(); removeEventListener('scroll', update); removeEventListener('resize', update) }
+    return () => { stop(); removeEventListener('scroll', update); removeEventListener('resize', update) }
   }, { scope: track })
 
   const go = () => {

@@ -1,9 +1,9 @@
 // The tangle and the straight wires are two drawings of the same five people. This moves one into the other, by any amount and in both directions.
 // It finds the parts by name. The wires are redrawn from points along both paths. A person changes pose in one squash, when the wire that ends there is half straight.
-type Point = readonly [x: number, y: number]
+import wires from './wires.json' with { type: 'json' }
 type Place = { x: number; y: number; turn: number; size: number }
 
-const POINTS = 90
+const POINTS = wires.wide[0]![0]!.length - 1
 const PEOPLE = [1, 2, 3, 4, 5]
 /** How far behind the last wire is, so they come straight one after another. */
 const LAG = 0.55
@@ -21,20 +21,17 @@ export function place(transform: string): Place {
 const between = (a: Place, b: Place, k: number): Place => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), turn: mix(a.turn, b.turn, k), size: mix(a.size, b.size, k) })
 const write = ({ x, y, turn, size }: Place) => `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${turn.toFixed(1)}) scale(${size.toFixed(3)})`
 
-function points(path: SVGPathElement): Point[] {
-  const long = path.getTotalLength()
-  return Array.from({ length: POINTS + 1 }, (_, i) => { const { x, y } = path.getPointAtLength((long * i) / POINTS); return [x, y] })
-}
 /** How far along wire `n` is when the whole is at `t`. The coach's end is 0, the five follow. */
 export const share = (t: number, n: number) => smooth(clamp(t * (1 + LAG) - (LAG * n) / 5))
 const show = (node: Element, on: boolean) => node.setAttribute('visibility', on ? 'visible' : 'hidden')
 
 /** `tangle` keeps the wires all the way. From `straight` only the people and the duck are used, and they move in beside the ones they replace, so who stands in front stays the same. Call it once for each pair. */
-export function knot(tangle: Element, straight: HTMLElement) {
+export function knot(tangle: Element, straight: HTMLElement, wide: boolean) {
+  const [start, end] = wide ? wires.wide : wires.tall
   const lines = ['trunk', ...PEOPLE.map((n) => `wire-${n}`)].map((name, n) => {
     const line = part(tangle, name).querySelector('path')!
     const goal = part(straight, name).querySelector('path')!
-    return { line, n, first: line.getAttribute('d')!, last: goal.getAttribute('d')!, a: points(line), b: points(goal) }
+    return { line, n, first: line.getAttribute('d')!, last: goal.getAttribute('d')!, a: start![n]!, b: end![n]! }
   })
   /** Its place is on the group around it, so the small moves on the part itself go on. */
   const seat = (root: Element, name: string) => { const inner = part(root, name); const outer = inner.parentElement!; return { inner, outer, at: place(outer.getAttribute('transform')!) } }
@@ -47,7 +44,7 @@ export function knot(tangle: Element, straight: HTMLElement) {
   const over = part(tangle, 'wires-over')
   for (const { a, b } of people) a.outer.after(b.outer)
   if (!holder) duck.a.outer.after(duck.b.outer)
-  straight.style.visibility = 'hidden'
+
 
   return (t: number) => {
     const root = share(t, 0)
@@ -58,7 +55,7 @@ export function knot(tangle: Element, straight: HTMLElement) {
       for (let i = 0; i <= POINTS; i++) {
         // The near end moves with the splitter and the far end with the player, so a wire never comes loose.
         const own = mix(root, k, smooth(clamp((i / POINTS) * 4)))
-        d += `${i ? 'L' : ''}${mix(a[i]![0], b[i]![0], own).toFixed(1)} ${mix(a[i]![1], b[i]![1], own).toFixed(1)}`
+        d += `${i ? 'L' : ''}${mix(a[i]![0]!, b[i]![0]!, own).toFixed(1)} ${mix(a[i]![1]!, b[i]![1]!, own).toFixed(1)}`
       }
       line.setAttribute('d', d)
     }

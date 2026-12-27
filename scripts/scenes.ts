@@ -36,6 +36,58 @@ export function ready(svg: string): string {
     .replace(/\sclass="[^"]*"/g, '') + '\n'
 }
 
+// The wire printer uses one absolute start followed by relative lines and Beziers.
+// Flatten each curve, then walk the cumulative lengths at equal intervals.
+function samples(d: string) {
+  const tokens = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)/g) ?? []
+  const number = () => Number(tokens.shift())
+  if (tokens.shift() !== 'M') throw new Error('Missing wire start')
+  const path = [{ x: number(), y: number(), distance: 0 }]
+  function add(x: number, y: number) {
+    const last = path.at(-1)!
+    const length = Math.hypot(x - last.x, y - last.y)
+    if (!Number.isFinite(length)) throw new Error('Invalid wire')
+    if (length) path.push({ x, y, distance: last.distance + length })
+  }
+  let command = ''
+  while (tokens.length) {
+    if (/^[a-zA-Z]$/.test(tokens[0]!)) command = tokens.shift()!
+    const { x, y } = path.at(-1)!
+    if (command === 'l') add(x + number(), y + number())
+    else if (command === 'h') add(x + number(), y)
+    else if (command === 'v') add(x, y + number())
+    else if (command === 'q' || command === 'c') {
+      const ax = number(), ay = number(), bx = number(), by = number()
+      const cubic = command === 'c'
+      const cx = cubic ? number() : 0, cy = cubic ? number() : 0
+      for (let i = 1; i <= 64; i++) {
+        const t = i / 64, u = 1 - t
+        const curve = (a: number, b: number, c: number) => cubic
+          ? 3 * u * u * t * a + 3 * u * t * t * b + t * t * t * c
+          : 2 * u * t * a + t * t * b
+        add(x + curve(ax, bx, cx), y + curve(ay, by, cy))
+      }
+    } else throw new Error('Unknown wire command ' + command)
+  }
+  let j = 1
+  return Array.from({ length: 91 }, (_, i) => {
+    const distance = path.at(-1)!.distance * (i / 90)
+    while (path[j]!.distance < distance) j++
+    const a = path[j - 1]!, b = path[j]!
+    const t = (distance - a.distance) / (b.distance - a.distance)
+    return [a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)].map(v => Number(v.toFixed(1)))
+  })
+}
+
+function wires(name: string) {
+  const svg = readFileSync(join(to, name + '.svg'), 'utf8')
+  return ['trunk', 'wire-1', 'wire-2', 'wire-3', 'wire-4', 'wire-5'].map(part => {
+    const path = svg.split('data-part="' + part + '"')[1]?.match(/<path\b[^>]*\sd="([^"]+)"/)?.[1]
+    if (!path) throw new Error(name + ' missing ' + part)
+    return samples(path)
+  })
+}
+
 const to = 'web/src/art/scenes'
 /** These three go into the site as tools/art prints them. Everything else in the folder is a big scene. */
 export const SMALL = ['empty-chairs', 'loose-plug', 'unplugged']
@@ -52,6 +104,13 @@ if (process.argv[1]?.endsWith('scenes.ts')) {
     if (!check) writeFileSync(file, svg)
     return true
   })
+  const file = join(to, '../..', 'story/wires.json')
+  const data = JSON.stringify({
+    wide: [wires('joke-wide'), wires('straight-wires')],
+    tall: [wires('joke-tall'), wires('straight-wires-tall')],
+  }) + '\n'
+  if (!check) writeFileSync(file, data)
+  else if (readFileSync(file, 'utf8') !== data) old.push('wires.json')
   if (check && old.length) throw new Error('Not what tools/art prints: ' + old.join(', ') + '. Run pnpm art.')
   console.log(check ? `${names.length} scenes match their sources` : `${old.length} of ${names.length} scenes written`)
 }
