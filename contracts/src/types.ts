@@ -38,7 +38,7 @@ export type Reading = { owner: 'nobody' | 'one' | 'many'; seats: Seat[]; usedAbi
   arrivals: { seat: Seat; at: number | null; cleared: boolean }[]; groups: Seat[][]
   uncoveredFor: number; goalsMet: boolean[]; sure: boolean }
 export type Round = { id: string; scene: PublicScene; roundEndsAt: number; notes: Notes; wording: string; sealHash: string; sealedAt: string }
-export type SeatState = 'answered' | 'no-answer' | 'locked-not-opened' | 'opened-late' | 'did-not-match'   // the last three only in a nearby room
+export type SeatState = 'answered' | 'no-answer' | 'locked-not-opened' | 'opened-late' | 'did-not-match' | 'refused'   // the last four only in a nearby room. refused = it matched, but nobody could run it, on time or late
 export type Card = { who: string; withWhat: string; when: string; skipIf: string; leftOpen: boolean; early: Count; later: Count; others: Count }
 export type Shown = Round & { kind: 'first' | 'new-words' | 'same-words'; answers: Answer[]; seats: { seat: Seat; state: SeatState }[]
   goals: Goal[]; salt: string; entryAt: number; reading: Reading; habit: Habit; reasons: { seat: Seat; reason: Reason }[] }
