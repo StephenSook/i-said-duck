@@ -205,6 +205,7 @@ shapes! {
     SeatReason { seat: Seat, reason: Reason }
     LobbySeat { seat: Seat, joined: bool, #[serde(deserialize_with = "or_null")] code: Option<String> }
 }
+impl Copy for Point {}
 fn arrival<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
     match Option::<f64>::deserialize(d)? {
         Some(at) if at < 0.0 => Err(D::Error::custom("must be 0 or more")),

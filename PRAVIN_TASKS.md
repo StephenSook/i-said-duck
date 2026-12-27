@@ -75,10 +75,10 @@ Stephen's side started on December 26 and needed a workspace to build in. So par
 
 **Task 11. Rust core (P writes it, S runs it on match data).** `core/geometry/src/lib.rs` exports `read_arrows(json: &str) -> String` with the same shape as the TypeScript one.
 - [ ] Open the 30 sealed drawings from Task 4 now, for the first time.
-- [ ] Rust and TypeScript agree on all 30 and on 10,000 random arrows.
+- [x] Rust and TypeScript agree on all 30 and on 10,000 random arrows.
 - [ ] `sure` is false if a finger's width of shake changes the owner in more than 5% of 1,000 tries.
 - [ ] The command-line build reads real movement on Stephen's Mac, and measures the running speeds again. They must be within 2% of the ones from Task 5.
-- [ ] It also exports `check_draft(draft_json, limits_json) -> String` with the same five words, and `reach_ring(start_json, leaveAt, limits_json) -> String`, a list of points.
+- [x] It also exports `check_draft(draft_json, limits_json) -> String` with the same five words, and `reach_ring(start_json, leaveAt, limits_json) -> String`, a list of points.
 - [ ] One command each builds it for the web, iPhone and Android, with one pinned wasm-bindgen. The output is never edited by hand. CI builds it again and fails if it differs.
 - [ ] Reader against the human marks: at least 26 of 30. If not, the coach marks by hand, and we say so.
 
