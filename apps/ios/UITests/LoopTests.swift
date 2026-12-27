@@ -656,7 +656,8 @@ import XCTest
             // Text that is scrolled away under the clock and the battery is not on the page. On a real phone it is measured against the battery.
             if issue.auditType == .contrast, frame.minY < self.app.statusStrip { return true }
             // The audit is sometimes wrong about ink on a plain page, and wrong again on a second try. So its word is measured.
-            if issue.auditType == .contrast, let seen = issue.element?.screenshot().image, contrast(in: seen) >= 4.5 { return true }
+            // Only plain text, because the dark border of a button would hide a faint label.
+            if issue.auditType == .contrast, let text = issue.element, text.elementType == .staticText, contrast(in: text.screenshot().image) >= 4.5 { return true }
             self.faults.append("\(name): \(issue.compactDescription) \(issue.element?.label ?? "no element") \(frame)")
             return true
         }
