@@ -13,11 +13,15 @@ import { CoachScreen } from './Coach.tsx'
 import { PlayScreen } from './Play.tsx'
 import { BigScreen } from './Screen.tsx'
 
+let openedBefore = false // on this document, so Back inside the site is not taken for a typed address
+const typed = () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate'
+
 /** The coach, the phones and the big screen on one page, for somebody with one laptop. Each still gets only its own view, over the same kind of line. */
 export function Together() {
   const action = useNavigationType()
-  // A reload and the back button open the round this tab already has. A link to this page starts a new one.
-  const [start, setStart] = useState(() => readTogether(action === 'POP'))
+  // A reload and the back button open the round this tab already has. A link or a typed address starts a new one.
+  const [start, setStart] = useState(() => readTogether(action === 'POP' && (openedBefore || !typed())))
+  useEffect(() => { openedBefore = true }, [])
   return <Table key={start.room.id} start={start} again={() => setStart(readTogether(false))} />
 }
 
@@ -72,7 +76,7 @@ function Table({ start, again }: { start: ReturnType<typeof readTogether>; again
         {(coach) => <Screens coach={coach} room={room} ticket={ticket} again={again} turn={turn} move={move}
           done={demo ? [] : answered.filter(n => n !== seat)} />}
       </On>}
-      <button type="button" className="toggle mt-4 self-start print:hidden" onClick={again}>Start again</button>
+      <button type="button" className="toggle mt-4 self-start print:hidden" onClick={again}>Start over</button>
     </Shell>
   )
 }
