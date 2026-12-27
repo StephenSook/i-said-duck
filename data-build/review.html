@@ -163,6 +163,7 @@ const draw = (tag, attrs, parent, text) => {
 }
 const cap = (s) => s[0].toUpperCase() + s.slice(1).replace(/-/g, ' ')
 const rate = (c) => `${c.hits} of ${c.rounds}`
+const dated = (c) => `${rate(c)} rounds (${c.from === c.to ? c.from : `${c.from} to ${c.to}`})`
 
 // Players can stand on top of each other. Push the numbers apart and tie each one to the real place.
 function spread(players, gap) {
@@ -264,7 +265,7 @@ function menu() {
   DATA.groups.forEach((g, i) => {
     const h = g.habit
     box.append(el('h2', { textContent: `${g.title}: ${h.team}` }),
-      el('p', { textContent: `${cap(h.map)}, ${h.ability}. ${rate(h.early)} rounds, then ${rate(h.later)}.` }))
+      el('p', { textContent: `${cap(h.map)}, ${h.ability}. ${dated(h.early)}, then ${dated(h.later)}.` }))
     pairs.forEach((p, j) => {
       if (p.group !== i) return
       const word = done(p) ? (state.choice[nameOf(p)] === 'use' ? 'use' : 'skip') : ''
@@ -327,6 +328,11 @@ $('save').addEventListener('click', () => {
   a.click()
   URL.revokeObjectURL(a.href)
 })
-show()
+if (pairs.length) show()
+else {
+  $('title').textContent = 'No pairs to look at'
+  $('facts').textContent = 'No two rounds were alike enough. Nothing is wrong with this page.'
+  for (const id of ['use', 'skip', 'next', 'show']) $(id).disabled = true
+}
 </script>
 </html>

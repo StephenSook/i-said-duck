@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { change, extras, menu, type Extra, type Look, type Pick4 } from './count.ts'
+import { change, extras, menu, read, type Extra, type Look, type Pick4 } from './count.ts'
 import type { HabitData } from './join.ts'
 import { KIND, WINDOW_PICK, nice } from './say.ts'
 
@@ -26,7 +26,9 @@ const Lost = ({ value, list }: { value: string; list: readonly string[] }) => (v
 
 export function Filters({ look, data, open, onOpen, go }: { look: Look; data: HabitData; open: boolean; onOpen: () => void; go: (next: Look) => void }) {
   const id = useId()
-  const set = (key: Pick4 | Extra | 'agent') => (value: string) => go(change(look, key, value, data))
+  const set = (key: Pick4 | Extra | 'agent') => (value: string) =>
+    // The link is up to date before the page is drawn again, so a second quick pick builds on the first one.
+    go(change(read(new URLSearchParams(location.search), data), key, value, data))
   const list = menu(look, data)
   const more = extras(look, data)
   const on = (['agent', 'patch', 'when', 'weapon', 'comp'] as const).filter((k) => look[k]).length

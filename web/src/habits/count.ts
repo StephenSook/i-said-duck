@@ -12,7 +12,7 @@ export type Look = Record<Exclude<Pick4, 'side'> | Extra | 'agent', string> & {
 }
 /** `there` = they set it in the spot. `hit` = and it also fits the round time that was picked. */
 export type Box = RoundBox & { there: boolean }
-export type Why = 'never' | 'few' | 'none' | 'unrecorded' | 'spread'
+export type Why = 'never' | 'few' | 'none' | 'unrecorded' | 'unsearched' | 'spread'
 export type Seen =
   | { kind: 'habit'; habit: Habit; boxes: Box[]; early: Count; later: Count; narrowed: boolean }
   | { kind: 'weapon'; view: WeaponView }
@@ -66,10 +66,15 @@ export function find(look: Look, data: HabitData): Seen {
     if (!early.hits) return { kind: 'empty', why: early.rounds >= EARLY_ROUNDS ? 'never' : 'few', count: early, habit }
     return { kind: 'habit', habit, boxes, early, later, narrowed }
   }
-  const used = here.find((t) => t.ability === look.ability)?.used
+  const row = here.find((t) => t.ability === look.ability)
+  const used = row?.used
   if (!used?.rounds) return { kind: 'empty', why: 'none', count: null }
   if (used.rounds < ENOUGH) return { kind: 'empty', why: 'few', count: used }
-  return { kind: 'empty', why: used.hits ? 'spread' : 'never', count: used }
+  if (!used.hits) return { kind: 'empty', why: 'never', count: used }
+  if (row!.tested) return { kind: 'empty', why: 'spread', count: used }
+  // Nobody looked for one spot here, so we may not say that there is none. Only devices are searched for a spot.
+  const device = data.abilities.find((a) => a.ability === look.ability)?.kind === 'device'
+  return { kind: 'empty', why: device ? 'few' : 'unsearched', count: used }
 }
 
 export type Group = { kind: Kind | 'weapon'; list: Pick<AbilityInfo, 'ability' | 'agent'>[] }

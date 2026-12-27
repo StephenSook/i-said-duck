@@ -1,0 +1,24 @@
+// What the coach's page gets when it opens a room: the same shape the live room hands out.
+import type { RoomCreated } from '@duck/contracts'
+import { secret } from './seal.ts'
+
+/** No 0, 1, i, l or o, so a code can be read out loud across a table. */
+export const LETTERS = '23456789abcdefghjkmnpqrstuvwxyz'
+const code = (length: number) => Array.from(crypto.getRandomValues(new Uint8Array(length)), (b) => LETTERS[b % LETTERS.length]).join('')
+
+export function openTicket(): RoomCreated {
+  const codes = new Set<string>()
+  while (codes.size < 6) codes.add(code(4))
+  const [screenCode, ...seatCodes] = [...codes] as [string, ...string[]]
+  return { roomId: code(5), coachToken: secret(), screenCode, seatCodes }
+}
+
+/** The code sits after the #, which a browser never sends to any server. It works once, and the page takes it out of the link after joining. */
+export const inviteLink = (page: 'play' | 'screen', roomId: string, seatCode: string, origin = location.origin) => `${origin}/${page}#${roomId}.${seatCode}`
+
+/** Reads a code from a link, or from what somebody typed: "ab2cd x7qk" and "AB2CD-X7QK" both work. */
+export function readInvite(text: string): { roomId: string; seatCode: string } | null {
+  const end = text.slice(text.indexOf('#') + 1).trim()
+  const [, roomId, seatCode] = /^([\w-]+)\.([\w-]+)$/.exec(end) ?? /^(\w+)[-\s]+(\w+)$/.exec(end.toLowerCase()) ?? []
+  return roomId && seatCode ? { roomId, seatCode } : null
+}

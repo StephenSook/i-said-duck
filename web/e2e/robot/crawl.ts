@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { audit, monitor, twice, routes, floor } from './audit.ts'
 import { names, counts } from './site.ts'
@@ -8,6 +8,8 @@ export const start = 'Draw what you would do'
 export async function open(page: Page, path: string) {
   await page.goto(path)
   await page.locator('main').waitFor()
+  // The habit page asks for its counts after it opens.
+  await page.waitForLoadState('networkidle')
 }
 
 export async function crawl(page: Page, report: Report, short: boolean) {
@@ -43,16 +45,18 @@ export async function crawl(page: Page, report: Report, short: boolean) {
   }
   for (const path of routes) {
     await visit(path)
-    const targets = await page
-      .locator('a')
-      .evaluateAll((nodes) =>
-        nodes.map((a) => [(a as HTMLAnchorElement).innerText, (a as HTMLAnchorElement).pathname] as const),
-      )
+    // A seat link opens in its own tab, so this walk leaves it alone.
+    const shown = page.locator('a:not([target=_blank])').filter({ visible: true })
+    const read = (nodes: Element[]) =>
+      nodes.map((a) => [(a as HTMLAnchorElement).innerText, (a as HTMLAnchorElement).pathname] as const)
+    const targets = await shown.evaluateAll(read)
+    // A link in a closed menu cannot be clicked, but it must still go to a page this list visits.
+    for (const [, target] of await page.locator('a').evaluateAll(read)) if (!routes.includes(target)) report('unknown link ' + target)
     for (const [i, [name, target]] of targets.entries()) {
       const key = name + target
       if (links.has(key)) continue
       links.add(key)
-      await page.locator('a').nth(i).click()
+      await shown.nth(i).click()
       await page.waitForURL((url) => url.pathname === target)
       await page.locator('main').waitFor()
       await check('link ' + target)
@@ -92,7 +96,9 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     }
   }
   async function picks() {
+    // One pick can switch another menu off, so look at each menu when its turn comes.
     for (const select of await page.locator('select').all()) {
+      if (!(await select.isVisible()) || (await select.isDisabled())) continue
       const values = await select
         .locator('option:enabled')
         .evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value))
@@ -102,9 +108,8 @@ export async function crawl(page: Page, report: Report, short: boolean) {
           ;(node as HTMLSelectElement).value = value
           node.dispatchEvent(new Event('change', { bubbles: true }))
         }, v)
-        if (stage === '/habits') {
-          await page.waitForURL((url) => (v ? [...url.searchParams.values()].includes(v) : !url.search))
-        }
+        // The menu must keep what was picked, also when other menus change with it.
+        if (stage === '/habits') await expect(select).toHaveValue(v)
         await check('pick ' + v, true)
         if (v === 'Drone') await sweep()
       }
@@ -113,12 +118,19 @@ export async function crawl(page: Page, report: Report, short: boolean) {
   if (!short) {
     await visit('/habits')
     await picks()
-    await choices('input[type=radio]')
-    await choices('summary')
+    await visit('/habits')
+    await page.getByRole('button', { name: 'More filters' }).click()
+    await check('more filters', true)
+    await picks()
+    await visit('/habits')
+    for (const name of [/^Open the later match/, 'Show as a table', 'Show as boxes']) {
+      await page.getByRole('button', { name }).first().click()
+      await check('press ' + name, true)
+    }
     await visit('/habits?team=Nobody')
-    await press('Clear the filters')
-    await page.waitForURL((url) => !url.search)
-    await check('cleared', true)
+    await page.getByRole('button', { name: 'Show the strongest habit' }).click()
+    await page.waitForURL((url) => url.searchParams.get('team') !== 'Nobody')
+    await check('way out', true)
   }
   await visit('/')
   await picks()
@@ -188,7 +200,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await press(n === 5 ? 'Change the words' : 'Start over')
       if (n === 5) {
         await page.locator('textarea').fill('Wait here')
-        await press('Lock the words and send them')
+        await press('Try it on a similar round')
         await picks()
         await press('Lock my arrow')
         await press('Show it with 1 of 5')
@@ -203,7 +215,8 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     symbol: 'Wait \u{1f986}',
   })) {
     await visit('/')
-    await press('Use my words')
+    // The page keeps what you typed, so the field may already be open.
+    if (!(await page.locator('textarea').count())) await press('Use my words')
     await page.locator('textarea').fill(value)
     await page.getByRole('button', { name: start }).click()
     await page.locator('.drawing').waitFor()

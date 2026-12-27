@@ -1,9 +1,14 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 const query = '(prefers-reduced-motion: reduce)'
 export const useStill = () => useSyncExternalStore(
   (tell) => { const m = matchMedia(query); m.addEventListener('change', tell); return () => m.removeEventListener('change', tell) },
   () => matchMedia(query).matches,
+)
+
+export const useOnline = () => useSyncExternalStore(
+  (tell) => { addEventListener('online', tell); addEventListener('offline', tell); return () => { removeEventListener('online', tell); removeEventListener('offline', tell) } },
+  () => navigator.onLine,
 )
 
 /** Seconds since `on` became true, up to `end`. Starts still at the end when motion is off. */
@@ -22,6 +27,6 @@ export function useClock(on: boolean, end: number, still: boolean) {
     frame.current = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame.current)
   }, [on, end, still])
-  const finish = () => { cancelAnimationFrame(frame.current); setT(end) }
+  const finish = useCallback(() => { cancelAnimationFrame(frame.current); setT(end) }, [end])
   return [still ? end : t, finish] as const
 }

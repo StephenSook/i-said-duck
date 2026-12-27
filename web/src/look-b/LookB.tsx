@@ -3,15 +3,15 @@ import { lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
-import { SEATS, roundEnds } from '../local/room.ts'
+import { ABILITIES, roundEnd } from '../ground.ts'
+import { SEATS } from '../local/room.ts'
 import { useRoom } from '../local/useRoom.ts'
-import { ABILITIES } from '../routes/Solo.tsx'
 import { GOALS } from '../ui/words.ts'
 import { Bar } from './Bar.tsx'
 import { Foot } from './Foot.tsx'
 import { Title } from './Title.tsx'
 import { Words } from './Words.tsx'
-import { FIRST_WORDS, madeUpReveal } from './example.ts'
+import { FIRST_WORDS, firstLook } from './example.ts'
 import './look-b.css'
 
 // The reveal comes down as soon as the first screen is up, so it is ready long before anybody has drawn.
@@ -31,7 +31,7 @@ export function LookB() {
   const { room, view, send, restart } = useRoom(madeUp)
   const [text, setText] = useState(FIRST_WORDS)
   const [fault, setFault] = useState<string | null>(null)
-  const example = useMemo(madeUpReveal, [])
+  const example = useMemo(firstLook, [])
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => { getAnswer().catch(() => { /* the reveal asks again when it opens */ }) }, [])
 
@@ -49,7 +49,7 @@ export function LookB() {
   const tell = async (...args: Parameters<typeof send>) => { const why = await send(...args); setFault(why); return !why }
   const seal = async () => { if (await tell('coach', { type: 'seal', roundId, wording: text, goals: [GOALS[0]!.goal] })) go('draw') }
   const lock = async (from: Seat, draft: Parameters<Parameters<typeof DrawPad>[0]['onLock']>[0]) => {
-    if (await tell(from, { type: 'lock', roundId, draft }) && from === SEATS[SEATS.length - 1] && await tell('coach', { type: 'reveal', roundId }, true)) go('reveal')
+    if (await tell(from, { type: 'lock', roundId, draft }) && from === SEATS[SEATS.length - 1] && await tell('coach', { type: 'reveal', roundId })) go('reveal')
   }
   const change = async () => { if (!own || await tell('coach', { type: 'next', roundId })) go('words') }
 
@@ -69,13 +69,13 @@ export function LookB() {
 
   let page
   if (step === 'people') page = <People />
-  else if (step === 'reveal') page = <Answer key={own?.id ?? 'example'} shown={own ?? example} own={own !== null} onNext={change} fault={fault} />
+  else if (step === 'reveal' && own) page = <Answer key={own.id} shown={own} onNext={change} fault={fault} />
   else if (step === 'draw' && round) page = (
     <div className="lb lb-sun">
       <Bar loops={false} />
       <main className="lb-draw">
         <div className="card">
-          <DrawPad key={`${roundId}-${seat}`} world={madeUp.world} round={round} seat={seat!} places={madeUp.places[round.scene.id]!} roundEndsAt={roundEnds(room.now.record)} abilities={ABILITIES} fault={fault} onLock={(draft) => lock(seat!, draft)}>
+          <DrawPad key={`${roundId}-${seat}`} world={madeUp.world} round={round} seat={seat!} places={madeUp.places[round.scene.id]!} roundEndsAt={roundEnd(round.scene)} abilities={ABILITIES} fault={fault} onLock={(draft) => lock(seat!, draft)}>
             <Title cap="40px" lines={[`Seat ${seat} of 5`]} />
             <p className="lb-sentence">"{round.wording}"</p>
             <p className="lb-note">{round.notes.text} <b>All five are you.</b></p>
@@ -86,6 +86,8 @@ export function LookB() {
     </div>
   )
   else if (step === 'words' && writing) page = <Words key="words" tone="sky" title={['Change', 'the', 'words.']} pose="rewrites" scene={scene} notes={notes} text={text} onText={setText} action="Draw it again" onGo={seal} fault={fault} />
+  // A link to the reveal, or a reload of it, finds no answers. Then the page says so and offers the first step.
+  else if (step === 'reveal') page = <Words key="nobody" tone="sky" title={['Nobody has', 'answered', 'yet.']} pose="says" scene={scene} notes={notes} text={round?.wording ?? FIRST_WORDS} action="Draw what you would do" fault={fault} onGo={() => (round ? go('draw') : void seal())} />
   else page = <Words key="first" tone="sun" opens title={['Same words.', 'Five', 'ways.']} pose="says" scene={scene} notes={notes} text={FIRST_WORDS} action="Draw what you would do" fault={fault}
     onGo={seal} />
 

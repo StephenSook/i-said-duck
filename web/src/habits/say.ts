@@ -3,6 +3,7 @@ import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/cont
 import { distance, middle } from './cluster.ts'
 import { WINDOWS, type Box, type Look, type Why } from './count.ts'
 import type { HabitData, Kind } from './join.ts'
+import { EARLY_ROUNDS, ENOUGH, LATER_ROUNDS } from './rule.ts'
 
 export const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`
 /** "recon-bolt" becomes "Recon bolt". Names people gave stay as they are. */
@@ -54,13 +55,19 @@ export function empty(seen: { why: Why; count: Count | null; habit?: Habit }, lo
   const here = habit && `${look.team}, ${thing}${place(near(middle(habit.spot), habit.map, data), '')}, with these filters`
   const agent = data.abilities.find((a) => a.ability === look.ability)?.agent
   if (why === 'never') return { say: `They never did this in ${many(count?.rounds ?? 0, 'round')}.`, more: here ? `${here}. ${dated}` : `${look.team} on ${where}, ${thing}. ${dated}` }
+  const used = count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}` : ''
+  if (why === 'unsearched') return { say: 'We do not look for one spot for this ability.', more: `${used}. We only look for the spots of devices that a player sets down. ${dated}` }
+  if (why === 'few' && count && !here && count.rounds >= ENOUGH) return {
+    say: 'Not enough to find one spot.',
+    more: `${used}. We need at least ${EARLY_ROUNDS} rounds in the first matches, with some uses, and ${LATER_ROUNDS} in the later ones. ${dated}`,
+  }
   if (why === 'few') return {
     say: 'Too few rounds to say.',
-    more: count && here ? `${here}: ${rate(count)}. ${dated}` : count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}. ${dated}` : `${look.team} on ${where} hardly ever had the ${look.ability}.`,
+    more: count && here ? `${here}: ${rate(count)}. ${dated}` : count ? `${used}. ${dated}` : `${look.team} on ${where} hardly ever had the ${look.ability}.`,
   }
   if (why === 'none') return { say: 'No matches in the data.', more: `We have no rounds of ${look.team}${!habit && agent ? ` with ${nice(agent)}` : ''} on ${where}${habit ? ' that fit these filters' : ''}.` }
   if (why === 'unrecorded') return { say: 'The match data does not record this ability.', more: `That does not mean ${look.team} never use it. We cannot see it.` }
-  return { say: 'No one spot stands out.', more: count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}, but not often enough from one place. ${dated}` : '' }
+  return { say: 'No one spot stands out.', more: count ? `${used}, but not often enough from one place. ${dated}` : '' }
 }
 
 /** A box opens to this. What the data does not say is not mentioned. */

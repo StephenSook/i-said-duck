@@ -37,6 +37,10 @@ If the Teapots did it in 0 of 20 later rounds, the habit is dead. The page strik
 
 Some devices are set after second 40. A round that ended before then never had the chance. If the middle first-hit second of a habit is after 40, we count only rounds that were still being played at that second. This is true for early, later and other teams. Whether there are enough rounds to test is decided before this step. The habit must then pass the limits again.
 
+## Counted twice
+
+A second program counts everything again. Another model wrote it from this page, before it saw our code. A check compares the two on 200 made-up seasons, and they must agree on every case. The first time, they did not: we had left out some uses that were exactly 3 metres away. That is fixed. Both hand checks are in `data-build/second/FINDINGS.md`.
+
 ## What we leave out
 
 The build counts the rows each filter drops, also when a filter drops nothing. The numbers stay private for now. They appear here when the entry opens.
@@ -97,7 +101,18 @@ For each habit we look at rounds where any team had the same device in the same 
 
 We need 3 rounds in 2 matches. The rounds we divide by are those where the attacking team had that agent.
 
-The data says where a player stood and aimed. It does not say where a throw came down. So the page says "used from here", never "landed here". It says "used by so many teams", never "this wins". Smokes that are placed on the map screen are left out, because the aim says nothing.
+The data says where a player stood and aimed. It does not say where a throw came down. So the page says "used from here", never "landed here". It says "used by so many teams", never "this wins".
+
+We count an ability only when a player sends it out or places it where they look. We leave out:
+
+- anything placed on the map screen, such as Sky Smoke and Guided Salvo
+- moves of the player's own, such as Tailwind and Gatecrash
+- heals, revives, boosts and weapons
+- areas around the player, such as Lockdown and NULL/cmd
+- Seekers, because they chase the closest enemies by themselves
+- M-pulse, because the data does not say if it was the healing or the stunning kind
+
+Some Blast Packs are thrown only to jump. The data does not tell those apart, so they are counted.
 
 ## Operator and Odin
 

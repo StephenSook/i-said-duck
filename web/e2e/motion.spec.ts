@@ -77,6 +77,8 @@ test('drawing, pause and visibility stop the footer loop', async ({ page }) => {
   await page.locator('footer').scrollIntoViewIfNeeded()
   const first = await pose(page, figures)
   await expect.poll(() => pose(page, figures)).not.toEqual(first)
+  // The opening title moves for 0.9 s of its own. Let it end, so only the loop is under test.
+  await page.waitForTimeout(1000)
   await button(page, 'Pause loops').click()
   const still = async () => {
     await page.waitForTimeout(200)

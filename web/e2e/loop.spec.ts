@@ -1,30 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
+import { draw, finish, fits, lock, watch } from './help.ts'
 
 let faults: string[]
-test.beforeEach(({ page }) => {
-  faults = []
-  page.on('console', (m) => { if (m.type() === 'error') faults.push(m.text()) })
-  page.on('pageerror', (e) => faults.push(e.message))
-})
+test.beforeEach(({ page }) => { faults = watch(page) })
 test.afterEach(async ({ page }) => {
   expect(faults).toEqual([])
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'page is too wide').toBeLessThanOrEqual(0)
-  await expect(page.locator('body')).not.toContainText(/NaN|undefined|\[object/)
+  await fits(page)
 })
-
-/** Drag from the player's own dot by a few metres on the 76 by 52 map. */
-async function draw(page: Page, dx: number, dy: number) {
-  const map = page.locator('svg.map.drawing')
-  await map.scrollIntoViewIfNeeded()
-  const box = (await map.boundingBox())!
-  const dot = (await map.locator('text', { hasText: /^You$/ }).boundingBox())!
-  const [x, y] = [dot.x + dot.width / 2, dot.y + dot.height / 2]
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x + (dx * box.width) / 76, y + (dy * box.width) / 76, { steps: 10 })
-  await page.mouse.up()
-}
-const lock = (page: Page) => page.getByRole('button', { name: 'Lock my arrow' })
 
 async function answerAllFive(page: Page, place: string) {
   for (let seat = 1; seat <= 5; seat++) {
@@ -50,15 +32,15 @@ test('one person can finish the whole loop alone', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'First words' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'New words' })).toBeVisible()
   await page.getByRole('button', { name: 'Write the last line' }).click()
-  const open = page.getByLabel(/Leave this open/)
-  if (await open.count()) await open.check()
-  await page.getByRole('button', { name: 'Make the card' }).click()
-  await expect(page.getByRole('row', { name: /After \d+ of \d+ rounds/ })).toBeVisible()
+  await finish(page)
+  await expect(page.getByRole('listitem').filter({ hasText: /^After\d+ of \d+ rounds/ })).toBeVisible()
 })
 
 test('the words come before the map, and the map before the lock button', async ({ page }, info) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Draw what you would do' }).click()
+  // The first page has the same sentence on it, so wait until the seat page has taken its place.
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
   const top = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!.y
   const words = await top(page.getByText('"Somebody clear the alarm box before we go in."'))
   if (info.project.name === 'laptop') await expect(lock(page)).toBeInViewport({ ratio: 1 })

@@ -90,6 +90,14 @@ test('each empty view knows its own reason', () => {
   expect(seen('team=Nobody')).toMatchObject({ kind: 'empty', why: 'none' })
 })
 
+test('one spot is called missing only where somebody looked for one', () => {
+  const open = data.tried.filter((t) => t.used.rounds >= 40 && t.used.hits > 0 && !t.tested)
+  expect(open.length).toBeGreaterThan(0)
+  for (const t of open) expect(seen(`team=${t.team}&map=${t.map}&side=${t.side}&ability=${t.ability}`)).toMatchObject({ kind: 'empty', why: 'unsearched' })
+  const late = { ...data, habits: [], tried: data.tried.map((t) => ({ ...t, tested: false })) }
+  expect(find(at(`team=Teapots&map=courtyard&side=defence&ability=trapwire`), late)).toMatchObject({ kind: 'empty', why: 'few', count: { rounds: 60 } })
+})
+
 test('an ability the feed does not record is never called unused', () => {
   const missing = data.abilities.filter((a) => !a.recorded)
   expect(missing.length).toBeGreaterThan(0)

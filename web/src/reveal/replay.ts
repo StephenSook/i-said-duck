@@ -1,0 +1,44 @@
+// Where each player is at any second of the replay.
+import constants from '@duck/contracts/constants.json'
+import type { Answer } from '@duck/contracts'
+import { pathLength } from '@duck/reader'
+
+export const runTime = (a: Pick<Answer, 'path'>) => pathLength(a.path) / constants.runSpeed
+export const stopsAt = (a: Pick<Answer, 'path' | 'leaveAt'>) => a.leaveAt + runTime(a)
+
+/** How far along the path the finger was at each point, 0 to 1. */
+function shares(a: Answer): number[] {
+  const all = pathLength(a.path)
+  let gone = 0
+  return a.path.map((p, i) => {
+    const last = a.path[i - 1]
+    if (last) gone += Math.hypot(p.x - last.x, p.y - last.y)
+    return all ? gone / all : 0
+  })
+}
+/** Reads the line through (xs, ys) at x. Both lists only go up. */
+function lookUp(xs: number[], ys: number[], x: number): number {
+  const i = xs.findIndex((v) => v >= x)
+  if (i <= 0) return ys[i === 0 ? 0 : ys.length - 1]!
+  const [a, b] = [xs[i - 1]!, xs[i]!]
+  return ys[i - 1]! + (ys[i]! - ys[i - 1]!) * (b > a ? (x - a) / (b - a) : 1)
+}
+
+/**
+ * The share of the path this player has walked at second `t`.
+ * The pauses of the finger show, but leaving, reaching the spot and stopping always happen at the seconds the reading gives.
+ */
+export function shareAt(a: Answer, reached: number | null, t: number): number {
+  const time = runTime(a)
+  const u = time > 0 ? (t - a.leaveAt) / time : 0
+  if (u <= 0) return 0
+  if (u >= 1) return 1
+  if (a.strokeMs?.length !== a.path.length) return u
+  const at = shares(a)
+  const spot = reached === null ? 1 : Math.max(0, Math.min(1, (reached - a.leaveAt) / time))
+  const [from, to] = u < spot ? [0, spot] : [spot, 1]
+  const [start, end] = [lookUp(at, a.strokeMs, from), lookUp(at, a.strokeMs, to)]
+  if (end <= start) return u // a tap has no time in it
+  const share = lookUp(a.strokeMs, at, start + ((u - from) / (to - from)) * (end - start))
+  return Math.max(from, Math.min(to, share))
+}

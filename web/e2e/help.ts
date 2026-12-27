@@ -1,0 +1,104 @@
+// Shared by the browser tests: what every screen must pass, and how a room of seven tabs is opened.
+import { expect, type BrowserContext, type Page } from '@playwright/test'
+
+/** Everything a page complained about. Look at it at the end. */
+export function watch(page: Page, faults: string[] = []) {
+  page.on('console', (m) => { if (m.type() === 'error') faults.push(m.text()) })
+  page.on('pageerror', (e) => faults.push(e.message))
+  return faults
+}
+
+/** No page wider than the screen, and no broken words. */
+export async function whole(page: Page) {
+  // A phone browser grows innerWidth with a page that is too wide, so compare with the screen we asked for.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), 'page is too wide').toBeLessThanOrEqual(page.viewportSize()!.width)
+  await expect(page.locator('body')).not.toContainText(/NaN|undefined|\[object/)
+}
+
+/** The same, and nothing too small to press or to read. */
+export async function fits(page: Page) {
+  await whole(page)
+  const low = await page.locator('main').locator('button, select, summary, textarea, a.button, a.toggle').evaluateAll((all) =>
+    all.map((e) => ({ name: `${e.tagName} ${e.textContent!.slice(0, 24)}`, tall: e.getBoundingClientRect().height })).filter((b) => b.tall > 0 && b.tall < 47.5))
+  expect(low, 'too small to press').toEqual([])
+  const tiny = await page.locator('main *').evaluateAll((all) => all
+    .filter((e) => e.getBoundingClientRect().width > 0 && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+    .map((e) => {
+      const map = e.closest('svg.map') as SVGSVGElement | null
+      const scale = map ? map.getBoundingClientRect().width / map.viewBox.baseVal.width : 1
+      return { text: e.textContent!.slice(0, 24), px: parseFloat(getComputedStyle(e).fontSize) * scale }
+    }).filter((t) => t.px < 13.9))
+  expect(tiny, 'too small to read').toEqual([])
+}
+
+export const lock = (page: Page) => page.getByRole('button', { name: 'Lock my arrow' })
+export const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).click()
+export const pick = (page: Page, place: string | { index: number }) => page.getByLabel(/No drawing/).selectOption(place)
+
+/** Drag from the player's own dot by a few metres on the map. */
+export async function draw(page: Page, dx: number, dy: number) {
+  const map = page.locator('svg.map.drawing')
+  await map.scrollIntoViewIfNeeded()
+  const box = (await map.boundingBox())!
+  const wide = await map.evaluate((e) => (e as unknown as SVGSVGElement).viewBox.baseVal.width)
+  const dot = (await map.locator('text', { hasText: /^You$/ }).boundingBox())!
+  const [x, y] = [dot.x + dot.width / 2, dot.y + dot.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + (dx * box.width) / wide, y + (dy * box.width) / wide, { steps: 10 })
+  await page.mouse.up()
+}
+
+/** One person, seat after seat, up to the button that shows them all. */
+export async function answerAllFive(page: Page, places: string[]) {
+  for (const [i, place] of places.entries()) {
+    await expect(page.getByRole('heading', { name: `Seat ${i + 1} of 5` })).toBeVisible()
+    if (place === 'stay') await press(page, 'Stay here')
+    else await pick(page, place)
+    await lock(page).click()
+  }
+}
+
+/** Writes the last line. Leaves the job open when nobody covered it. */
+export async function finish(page: Page) {
+  await expect(page.getByRole('heading', { name: 'The last line' })).toBeVisible()
+  const open = page.getByLabel(/Leave this open/)
+  if (await open.count()) await open.check()
+  await press(page, 'Make the card')
+}
+
+export type Tabs = { coach: Page; players: Page[]; big: Page; faults: string[]; all: Page[] }
+
+/** The coach, five players and the big screen, each in its own tab of one browser. */
+export async function openTabs(context: BrowserContext, { seats = 5, big = true } = {}): Promise<Omit<Tabs, 'big'> & { big: Page | null }> {
+  const faults: string[] = []
+  const open = async (url: string) => { const page = await context.newPage(); watch(page, faults); await page.goto(url); return page }
+  const coach = await open('/coach')
+  const doors = coach.locator('.doors a')
+  await expect(doors).toHaveCount(6)
+  const links = await doors.evaluateAll((all) => all.map((a) => (a as HTMLAnchorElement).href))
+  const players: Page[] = []
+  for (let i = 0; i < seats; i++) {
+    const page = await open(links[i]!)
+    await expect(page.getByRole('heading', { name: `You are seat ${i + 1}` })).toBeVisible()
+    players.push(page)
+  }
+  const screen = big ? await open(links[5]!) : null
+  if (screen) await expect(screen.getByText(`${seats} of 5 are here.`)).toBeVisible()
+  return { coach, players, big: screen, faults, all: [coach, ...players, ...(screen ? [screen] : [])] }
+}
+
+/** The coach picks the first habit and seals a sentence. Every player is on the drawing page after this. */
+export async function sayIt(coach: Page, sentence: string) {
+  await press(coach, 'Write the sentence')
+  await coach.getByLabel('One sentence for tomorrow').fill(sentence)
+  await press(coach, /Lock the words/)
+}
+
+/** Say why, then skip the guess. */
+export async function sayWhy(page: Page, word: string) {
+  await page.getByRole('button', { name: word, exact: true }).click()
+  await press(page, 'I took it this way')
+  await press(page, 'Skip')
+  await expect(page.getByRole('heading', { name: 'Locked in' })).toBeVisible()
+}

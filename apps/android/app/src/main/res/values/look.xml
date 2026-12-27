@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sun">#FFC93C</color>
+    <color name="pale_sky">#D3F1FF</color>
+    <color name="ink">#0A1A33</color>
+    <color name="coral">#FF5A36</color>
+
+    <style name="Duck" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sun</item>
+        <item name="android:colorAccent">@color/ink</item>
+    </style>
+</resources>

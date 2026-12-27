@@ -259,6 +259,8 @@ def with_model_ranges(found: list[dict], casts, rounds, out: Path) -> tuple[list
         raise ValueError("The model was fitted on other counts. Fit it again, or take the model folder away.")
     if any(early[k] != scored[k] for k in ("model", "settings")):
         raise ValueError("The fitted model is not the one that was scored.")
+    if datetime.fromisoformat(early["at"]) > datetime.fromisoformat(scored["at"]):
+        raise ValueError("The model was fitted again after it was scored, so the score is for an older fit.")
     low, high = np.quantile(np.load(folder / "draws.npz")["mu"], [(1 - RANGE) / 2, (1 + RANGE) / 2], axis=0)
     ranges = {c.habit_id: [round(float(a), 3), round(float(b), 3)]
               for c, a, b in zip(d.cases, low, high, strict=True) if c.habit}  # fmt: skip

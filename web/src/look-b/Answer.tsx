@@ -15,7 +15,7 @@ import { MOVES, gsap, useGSAP, useIdle, usePaused } from './motion.ts'
 const AT = { arrows: 0.45, drawn: 1.05, spot: 1.65, words: 2.1, next: 2.4 }
 const names = (seats: readonly number[]) => seats.length < 2 ? String(seats[0]) : `${seats.slice(0, -1).join(', ')} and ${seats[seats.length - 1]}`
 
-export function Answer({ shown, own, onNext, fault }: { shown: Shown; own: boolean; onNext: () => void; fault: string | null }) {
+export function Answer({ shown, onNext, fault }: { shown: Shown; onNext: () => void; fault: string | null }) {
   const page = useRef<HTMLDivElement>(null)
   const still = useStill()
   const [t, finish] = useClock(true, AT.next, still)
@@ -42,7 +42,7 @@ export function Answer({ shown, own, onNext, fault }: { shown: Shown; own: boole
 
   const drawn = 1 - (1 - Math.max(0, Math.min(1, (t - AT.arrows) / (AT.drawn - AT.arrows)))) ** 3
   // One person filled every seat, so the page counts arrows and never claims five people.
-  const say = (words: string) => own ? words.replace(/people|person/, (w) => w === 'people' ? 'arrows' : 'arrow') : words
+  const say = (words: string) => words.replace(/people|person/, (w) => w === 'people' ? 'arrows' : 'arrow')
   const [people, plans] = say(countPlans(shown.reading)).split(', ') as [string, string]
   return (
     <div ref={page} className="lb lb-night on-night">
@@ -52,7 +52,7 @@ export function Answer({ shown, own, onNext, fault }: { shown: Shown; own: boole
         <div className="lb-card card lb-result">
           <div className="lb-mapbox"><Picture world={madeUp.world} shown={shown} drawn={drawn} settled={t >= AT.spot} /></div>
           <div className="lb-facts" aria-live="polite">
-            <p className="lb-tag">{own ? 'All five are you' : 'Made-up example, not real people'}</p>
+            <p className="lb-tag">All five are you</p>
             <div className="lb-later" data-on={t >= AT.words}><Title lines={[`${people},`, plans]} /></div>
             <p className="lb-plain lb-later" data-on={t >= AT.words}>{say(spotLine(shown))}</p>
             <table className="lb-table lb-later" data-on={t >= AT.words}>
