@@ -7,29 +7,15 @@ import { Picture } from '../reveal/Picture.tsx'
 import { Reworded, RoundsSoFar } from '../reveal/Compare.tsx'
 import { changeLine, changes, diffWords } from '../reveal/diff.ts'
 import { countPlans, spotLine } from '../reveal/say.ts'
+import { Poster } from './Poster.tsx'
+import { FIRST_WORDS, PickGoals, useKept } from './Sentence.tsx'
+import { Title } from './Title.tsx'
 import { GOALS } from './words.ts'
 
 export const HINT = 'Say who. Say when. Say what to do if it changes.'
-export const FIRST_WORDS = 'Somebody clear the alarm box before we go in.'
 const Fault = ({ why }: { why: string | null }) => why && <p className="fault m-0" role="alert">{why}</p>
 
-/** A text that survives a reload of this tab. */
-export function useKept(slot: string, first: string) {
-  const [text, setText] = useState(() => kept<string>(slot) ?? first)
-  const [saved, setSaved] = useState(true)
-  return [text, (next: string) => { setText(next); setSaved(keep(slot, next)) }, saved] as const
-}
 const NotSaved = ({ saved }: { saved: boolean }) => !saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your sentence is gone.</p>
-
-export function PickGoals({ picked, onChange }: { picked: number[]; onChange: (picked: number[]) => void }) {
-  return (
-    <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">Answers you would be happy with</legend>
-      {GOALS.map((g, i) => (
-        <label key={g.say} className="choice"><input type="checkbox" checked={picked.includes(i)} onChange={() => onChange(picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i].sort((a, b) => a - b))} />{g.say}</label>
-      ))}
-    </fieldset>
-  )
-}
 
 export function FirstWords({ slot, first, fault, busy, onGo }: { slot: string; first: string; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
   const id = useId()
@@ -54,13 +40,13 @@ function Beside({ last, children }: { last: ReactNode; children: ReactNode }) {
   const [wide, setWide] = useState(false)
   useLayoutEffect(() => {
     const el = box.current!
-    const measure = () => setWide(el.clientWidth >= 56 * parseFloat(getComputedStyle(document.documentElement).fontSize))
+    const measure = () => setWide(el.clientWidth >= 44 * parseFloat(getComputedStyle(document.documentElement).fontSize))
     measure()
     const watch = new ResizeObserver(measure)
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
-  return <div ref={box} className="beside" data-wide={wide}><div className="card grid gap-4">{children}</div>{wide && <div className="card grid gap-3">{last}</div>}</div>
+  return <div ref={box} className="beside" data-wide={wide}><div className="grid gap-3">{children}</div>{wide && <div className="grid gap-3">{last}</div>}</div>
 }
 /** The round you are writing about, next to what you write. */
 const Last = ({ world, shown }: { world: World; shown: Shown }) => (
@@ -85,10 +71,9 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
   const pieces = diffWords(old.wording, text)
   const submit = (e: FormEvent) => { e.preventDefault(); onGo(text) }
   return (
-    <form className="@container" onSubmit={submit}>
-      <h1 className="title title-lg">Change the words</h1>
+    <form className="contents" onSubmit={submit}><Poster form coach="rewrites" title={<Title lines={['Change', 'the words']} />} below={rounds.length > 1 && <RoundsSoFar rounds={rounds} />}>
       <Beside last={<Last world={world} shown={old} />}>
-        <p className="m-0 @4xl:hidden"><b>{countPlans(old.reading)}</b> {spotLine(old)}</p>
+        <p className="only-narrow m-0"><b>{countPlans(old.reading)}</b> {spotLine(old)}</p>
         <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">{ready.length ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
           {[...ready, { say: 'Same words again', text: old.wording }].map((r) => (
             <label key={r.say} className="choice"><input type="radio" name={id} checked={text === r.text} onChange={() => setText(r.text)} /><span><b>{r.say}.</b> "{r.text}"</span></label>
@@ -98,16 +83,14 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
           <textarea id={`${id}-w`} className="field" rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <div className="grid gap-1" role="status">
-          {changes(pieces) > 0 && <p className="typed m-0"><Reworded pieces={pieces} /></p>}
-          <p className="m-0"><b>{changeLine(pieces)}</b></p>
+          <p className="typed m-0">{changes(pieces) > 0 && <><Reworded pieces={pieces} />{' '}</>}<b>{changeLine(pieces)}</b></p>
         </div>
         {children}
         <p className="m-0">{HINT}</p>
         <Fault why={fault} /><NotSaved saved={saved} />
         <button className="button justify-self-start" disabled={busy}>Try it on a similar round</button>
       </Beside>
-      {rounds.length > 1 && <div className="card mt-4 lg:mt-6"><RoundsSoFar rounds={rounds} /></div>}
-    </form>
+    </Poster></form>
   )
 }
 
@@ -122,8 +105,7 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
   const met = shown.reading.goalsMet.some(Boolean)
   const fields = [['who', 'Who checks it?'], ['withWhat', 'With what?'], ['when', 'When?'], ['skipIf', 'Skip it if']] as const
   return (
-    <form className="@container" onSubmit={(e) => { e.preventDefault(); onGo(line) }}>
-      <h1 className="title title-lg">The last line</h1>
+    <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last line']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
         <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -137,6 +119,6 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
         <Fault why={fault} />
         <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
       </Beside>
-    </form>
+    </Poster></form>
   )
 }

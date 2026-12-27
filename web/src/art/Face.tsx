@@ -34,7 +34,7 @@ function Eye({ x, y, w, look, lid, lash, skin }: { x: number; y: number; w: numb
   const id = useId()
   const shape = `M${-w} 1C${-w * 0.5} -13 ${w * 0.5} -14 ${w} -1C${w * 0.5} 11 ${-w * 0.5} 12 ${-w} 1Z`
   return (
-    <g data-part="eye" transform={`translate(${x} ${y})`}>
+    <g transform={`translate(${x} ${y})`}><g data-part="eye">
       <clipPath id={id}><path d={shape} /></clipPath>
       <path d={shape} fill={C.white} />
       <g clipPath={`url(#${id})`}>
@@ -42,7 +42,7 @@ function Eye({ x, y, w, look, lid, lash, skin }: { x: number; y: number; w: numb
         <rect x={-w - 2} y="-16" width={w * 2 + 4} height={6 + lid * 18} fill={skin} />
       </g>
       <path d={`M${-w - 1} 2C${-w * 0.5} -14 ${w * 0.5} -15 ${w + (lash ? 6 : 2)} ${lash ? -6 : -1}`} transform={`translate(0 ${lid * 10})`} fill="none" stroke={C.ink} strokeWidth={lash ? 6.5 : 5.5} strokeLinecap="round" />
-    </g>
+    </g></g>
   )
 }
 
