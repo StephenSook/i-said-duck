@@ -1,0 +1,133 @@
+import groovy.json.JsonSlurper
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+/** Copies the website's own files into the app. The build stops if a round in them does not say it is made up. */
+@CacheableTask
+abstract class CopyShared : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val texts: ConfigurableFileCollection
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val picture: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val res: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        fun json(name: String) = JsonSlurper().parse(texts.files.single { it.name == name })
+        fun check(name: String, thing: Any?) {
+            if ((thing as Map<*, *>)["madeUp"] != true) throw GradleException("$name does not say \"madeUp\": true, so it may not go into the app")
+        }
+        check("world.json", json("world.json"))
+        check("habits.json", json("habits.json"))
+        val rounds = json("scenes.json") as List<*>
+        if (rounds.isEmpty()) throw GradleException("scenes.json has no round, so this check read nothing")
+        rounds.map { (it as Map<*, *>)["scene"] }.forEach { check("scenes.json, round ${(it as Map<*, *>)["id"]}", it) }
+
+        texts.forEach { it.copyTo(assets.file(it.name).get().asFile, overwrite = true) }
+        picture.get().asFile.copyTo(res.file("drawable-nodpi/coach_and_five.webp").get().asFile, overwrite = true)
+    }
+}
+
+android {
+    namespace = "com.stephensookra.isaidduck"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "com.stephensookra.isaidduck"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // The upload key stays outside this repo. Set these in ~/.gradle/gradle.properties, or in the environment
+    // as ORG_GRADLE_PROJECT_duckKeystore and so on. Without them the release build is made, but not signed.
+    val keystore = providers.gradleProperty("duckKeystore").orNull
+    if (keystore != null) {
+        signingConfigs.create("upload") {
+            storeFile = file(keystore)
+            storePassword = providers.gradleProperty("duckKeystorePassword").get()
+            keyAlias = providers.gradleProperty("duckKeyAlias").getOrElse("upload")
+            keyPassword = storePassword
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("upload")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // The same tests of the whole loop run on this computer and on a real phone.
+    sourceSets {
+        named("test") { kotlin.directories += "src/sharedTest/kotlin" }
+        named("androidTest") { kotlin.directories += "src/sharedTest/kotlin" }
+    }
+    testOptions.unitTests.isIncludeAndroidResources = true
+
+    lint {
+        warningsAsErrors = true
+        // The versions are pinned on purpose.
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+        allWarningsAsErrors = true
+    }
+}
+
+val repo = rootDir.resolve("../..").canonicalFile
+
+androidComponents.onVariants { variant ->
+    val copy = tasks.register<CopyShared>("copyShared${variant.name.replaceFirstChar(Char::uppercase)}") {
+        texts.from(listOf("world", "habits", "scenes", "places").map { repo.resolve("content/made-up/$it.json") })
+        texts.from(repo.resolve("contracts/constants.json"), repo.resolve("NOTICE.md"))
+        texts.from(repo.resolve("web/public/fonts/OFL-GoogleSansFlex.txt"), repo.resolve("web/public/fonts/OFL-Nunito.txt"))
+        picture = repo.resolve("web/public/coach-and-five.webp")
+    }
+    variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyShared::assets)
+    variant.sources.res?.addGeneratedSourceDirectory(copy, CopyShared::res)
+}
+
+dependencies {
+    implementation(project(":room"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.material3)
+    implementation(libs.activity.compose)
+    implementation(libs.serialization.json)
+
+    debugImplementation(libs.compose.ui.test.manifest)
+    for (kind in listOf("testImplementation", "androidTestImplementation")) {
+        kind(platform(libs.compose.bom))
+        kind(libs.compose.ui.test)
+    }
+    testImplementation(libs.robolectric)
+    androidTestImplementation(libs.test.runner)
+    // Compose asks for an older one, which cannot touch the screen on Android 17.
+    androidTestImplementation(libs.test.espresso)
+}

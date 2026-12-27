@@ -1,0 +1,65 @@
+package com.stephensookra.isaidduck.room
+
+import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.hypot
+
+private const val MIN_STEP = 0.6
+private const val NEAR_THE_DOT = 4.0
+
+/** One finger line. It always starts at the player's dot, stops at walls and stays on the map. */
+@Serializable
+data class Stroke(val path: List<Point>, /** True while the finger is behind a wall, so the screen can say why the line stopped. */ val touchedWall: Boolean = false) {
+
+    /** A touch near the dot starts a drag. A touch further away walks straight there, so tapping works as well as dragging. */
+    fun begin(at: Point, world: World): Stroke {
+        val dot = Stroke(path.take(1))
+        return if (metres(path[0], at) > NEAR_THE_DOT) dot.move(at, world) else dot
+    }
+
+    fun move(to: Point, world: World): Stroke = when {
+        to !in world || metres(path.last(), to) < MIN_STEP -> this
+        world.blocks(path.last(), to) -> copy(touchedWall = true)
+        else -> Stroke(path + to)
+    }
+}
+
+data class Limits(val constants: Constants, val roundEndsAt: Double)
+
+enum class DrawingFault(internal val why: String, internal val fix: String) {
+    Empty("There is no path yet.", "Drag from your dot to where you would go, or choose a place."),
+    TooShort("That path is too short to read.", "Drag a little further."),
+    Scribble("That path loops too much to read.", "Draw one line to where you would go."),
+    TooFar("Nobody runs that far in this time.", "Leave earlier or go somewhere closer."),
+}
+
+/**
+ * Can this drawing be read at all? The same checks as `isUsable` in reader/ts/read.ts. It never says if the answer is a good one.
+ * Empty also covers anything that is not a real drawing: bad numbers, impossible times, or a flood of points.
+ */
+fun faultIn(draft: Draft, limits: Limits): DrawingFault? {
+    val c = limits.constants
+    val path = draft.path
+    val real = path.size in 2..c.maxPoints && draft.leaveAt in 0.0..limits.roundEndsAt && (draft.stamp?.at ?: 0.0) in 0.0..1.0 &&
+        path.all { abs(it.x) <= c.maxCoordinate && abs(it.y) <= c.maxCoordinate }
+    val length = path.metres
+    return when {
+        !real -> DrawingFault.Empty
+        length < c.minPath -> DrawingFault.TooShort
+        isScribble(path, length, c.scribble) -> DrawingFault.Scribble
+        length > c.topSpeed * (limits.roundEndsAt - draft.leaveAt) -> DrawingFault.TooFar
+        else -> null
+    }
+}
+
+private fun isScribble(path: List<Point>, length: Double, limit: Constants.Scribble): Boolean {
+    val size = hypot(path.maxOf { it.x } - path.minOf { it.x }, path.maxOf { it.y } - path.minOf { it.y })
+    val turned = path.windowed(3) { (a, b, c) ->
+        val u = Point(b.x - a.x, b.y - a.y)
+        val v = Point(c.x - b.x, c.y - b.y)
+        abs(atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y))
+    }.sum()
+    return turned > limit.turns * 2 * PI && length > limit.ratio * size
+}
