@@ -154,13 +154,23 @@ The floor shows only squares of 1 metre where three or more different players wa
 
 On maps with floors above each other, the height of an ability use tells the floor. We look for squares where uses come from two separate heights, and take the height that parts most of them. A player has no height in the data. So we take the floor from uses close by, and mark it when we are not sure. `levels.py` lists ten uses for a person to look up in match video. Nobody has checked these floors by eye yet.
 
-## Does the reader agree with a person
+## Does the reader agree with somebody who only sees the picture
 
-A person draws 40 made-up situations and marks them before seeing what the reader says. Each mark says who gets there in time, who has the ability, how many different plans there are, and whether the person is sure.
+**24 agree out of 30. We wanted 26, so the reader missed its bar.**
 
-Ten cases are for tuning. The other thirty are sealed. We sort the SHA-256 hash of `duck-marks-v1:` plus the number of each case, and the lowest ten are for tuning. A dated fingerprint shows if a mark changed later.
+An AI agent did the drawing and the marking, not a person. It drew 40 made-up situations in our marking page and marked each one from the picture. It had not seen how the reader decides. Each mark says who gets there in time, who uses an ability there, how many different plans there are, and whether the marker is sure. The reader agrees only if all of those parts are the same.
 
-The reader agrees only if all of those parts are the same. We say how many agree out of how many we checked. Nobody has marked the cases yet, so there is no number.
+Ten cases were for tuning, and 8 of them agree. The other thirty were sealed before we compared them. We sort the SHA-256 hash of `duck-marks-v1:` plus the number of each case, and the lowest ten are for tuning. A dated fingerprint shows if a mark changed later. We did not change the reader between the drawing and the score.
+
+What went wrong with this test:
+
+- Two questions were asked a second time. Our first instructions added words that the page does not have. We saw this in the ten tuning cases, before we compared the thirty. Four answers changed. With the first answers, 25 of the 30 agree, and 6 of the 10. `reader/cases/first-answers.json` keeps them.
+- The marker's first report named its unsure cases and some of its answers. So the thirty were not fully sealed from us.
+- The same agent drew the paths and marked them, so it knew what each drawing was meant to show.
+
+What we saw afterwards, so it is a lead and not a result: in 33 of the 40 cases the reader was sure. In all 33 it named the same players as the marker. It named different players in three cases. In all three the path ended at the edge of the ring, and both had said they were not sure. The arrowhead was drawn past the end of the path, which made a runner outside the ring look inside. That is a fault in the drawing, not in the reader.
+
+These thirty are now used up. The next check needs new drawings, made and marked by people.
 
 ## What we cannot say
 

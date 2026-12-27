@@ -28,11 +28,12 @@ data class Stroke(val path: List<Point>, /** True while the finger is behind a w
 
 data class Limits(val constants: Constants, val roundEndsAt: Double)
 
+/** The website keeps these in web/src/draw/faults.ts. A test fails if the two stop matching. */
 enum class DrawingFault(internal val why: String, internal val fix: String) {
-    Empty("There is no path yet.", "Drag from your dot to where you would go, or choose a place."),
+    Empty("There is no path yet.", "Drag from your dot to where you would go."),
     TooShort("That path is too short to read.", "Drag a little further."),
     Scribble("That path loops too much to read.", "Draw one line to where you would go."),
-    TooFar("Nobody runs that far in this time.", "Leave earlier or go somewhere closer."),
+    TooFar("No recorded player got here this fast.", "Leave earlier or go somewhere closer."),
 }
 
 /**
@@ -42,11 +43,12 @@ enum class DrawingFault(internal val why: String, internal val fix: String) {
 fun faultIn(draft: Draft, limits: Limits): DrawingFault? {
     val c = limits.constants
     val path = draft.path
-    val real = path.size in 2..c.maxPoints && draft.leaveAt in 0.0..limits.roundEndsAt && (draft.stamp?.at ?: 0.0) in 0.0..1.0 &&
+    val real = path.size in 1..c.maxPoints && draft.leaveAt in 0.0..limits.roundEndsAt && (draft.stamp?.at ?: 0.0) in 0.0..1.0 &&
         path.all { abs(it.x) <= c.maxCoordinate && abs(it.y) <= c.maxCoordinate }
     val length = path.metres
     return when {
         !real -> DrawingFault.Empty
+        draft.hold -> if (path.size == 1 && draft.leaveAt == 0.0) null else DrawingFault.Empty
         length < c.minPath -> DrawingFault.TooShort
         isScribble(path, length, c.scribble) -> DrawingFault.Scribble
         length > c.topSpeed * (limits.roundEndsAt - draft.leaveAt) -> DrawingFault.TooFar

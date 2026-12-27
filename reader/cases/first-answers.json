@@ -1,0 +1,17 @@
+{
+ "note": "What the marker answered the first time, by zero-based prompt id. Two questions were asked a second time, because the first instructions added words that the page does not have.",
+ "first": {
+  "12": {
+   "plans": 1
+  },
+  "23": {
+   "plans": 1
+  },
+  "25": {
+   "usedAbility": []
+  },
+  "26": {
+   "plans": 2
+  }
+ }
+}
