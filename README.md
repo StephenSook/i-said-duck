@@ -42,7 +42,7 @@ The browser tests run the whole loop at three screen sizes:
 | `contracts` | What the parts send each other |
 | `data-build` | Counts habits. [How we count](docs/METHOD.md) |
 | `spec` | The rules of the room in TLA+ |
-| `apps` | An Android app and an iPhone and iPad app. Each plays a round alone |
+| `apps` | An Android app and an iPhone and iPad app. Each plays a round alone, or takes a seat in a live room on a local server |
 
 This is work in progress. The plan is in [TEAM.PLAN.md](TEAM.PLAN.md).
 
