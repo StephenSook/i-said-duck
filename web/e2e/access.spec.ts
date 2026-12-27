@@ -615,3 +615,17 @@ test('contrast borders leave room around the counting help', async ({ page: p })
     })).toBeGreaterThanOrEqual(10)
   }
 })
+
+test('shorter phone layouts put the draw button before the opponent', async ({ page: p }) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.goto('/')
+  const draw = button(p, 'Draw what you would do')
+  const opponent = p.getByLabel('Opponent')
+  for (const [width, height] of [[360, 844], [390, 820], [540, 900], [800, 1024]] as const) {
+    await p.setViewportSize({ width, height })
+    await expect(draw).toBeVisible()
+    expect((await draw.boundingBox())!.y).toBeLessThan((await opponent.boundingBox())!.y)
+    const tree = await story(p, 'order at ' + width)
+    expect.soft(tree.indexOf('Draw what you would do')).toBeLessThan(tree.indexOf('Opponent'))
+  }
+})

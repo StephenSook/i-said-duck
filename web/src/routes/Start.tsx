@@ -12,7 +12,12 @@ import { firstTime } from '../ui/loops.ts'
 import { GOALS, readable } from '../ui/words.ts'
 
 // Match the displayed order when the phone puts the main action below the map.
-const tall = () => matchMedia('(max-width: 1023px) and (min-height: 781px)')
+const tall = () => matchMedia([
+  '(width < 390px) and (height >= 900px)',
+  '(390px <= width < 480px) and (height >= 840px)',
+  '(480px <= width < 780px) and (height >= 970px)',
+  '(780px <= width < 1024px) and (height >= 1140px)',
+].join(', '))
 function watchSize(tell: () => void) {
   const size = tall()
   size.addEventListener('change', tell)
