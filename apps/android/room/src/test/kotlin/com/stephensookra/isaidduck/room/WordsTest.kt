@@ -28,6 +28,15 @@ class WordsTest {
         assertTrue(now.spoken.endsWith("No answer from seat 3, seat 4, seat 5."))
     }
 
+    @Test fun `somebody who stays is not said to leave`() {
+        val room = Room(madeUp).sealed()
+        val dot = room.drawing.scene.dot(seat(1))
+        fun said(ability: String?) = room.after(Role.Player(seat(1)), ClientMsg.Lock(room.roundId, stayOn(dot, ability))).shown().revealed.now.arrows.single().spoken
+        val near = madeUp.world.nearestPlace(dot)
+        assertEquals("Seat 1 stays put near $near.", said(null))
+        assertEquals("Seat 1 stays put near $near, with a smoke.", said("Smoke"))
+    }
+
     @Test fun `new words are the ones that were not there`() {
         assertEquals(listOf("Seat", "2", "clears"), newWords("Seat 2 clears the box.", since = "Somebody clear the box."))
         assertEquals(emptyList(), newWords("somebody CLEAR the box", since = "Somebody clear the box."))
@@ -56,7 +65,9 @@ class WordsTest {
         assertContains(page, "'${Sentences.FIRST}'")
         for ((say, text) in Sentences.rewords) assertContains(page, "say: '$say', text: '$text'")
         assertContains(repo.resolve("web/src/ground.ts").readText(), "ABILITIES = [${Sentences.abilities.joinToString { "'$it'" }}]")
-        assertContains(repo.resolve("web/src/draw/DrawPad.tsx").readText(), "'${Sentences.behindAWall.toList().joinToString(" ")}'")
+        val pad = repo.resolve("web/src/draw/DrawPad.tsx").readText()
+        for (said in listOf(Sentences.behindAWall.toList().joinToString(" "), Sentences.STAY, Sentences.STAYING)) assertContains(pad, "'$said'")
+        assertContains(repo.resolve("web/src/table/TableView.tsx").readText(), ">${Sentences.STAYS}<")
         val words = repo.resolve("web/src/ui/words.ts").readText()
         for (goal in Goal.entries) assertContains(words, "say: '${goal.say}'")
     }

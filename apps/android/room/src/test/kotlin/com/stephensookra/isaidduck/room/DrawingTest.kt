@@ -70,4 +70,17 @@ class DrawingTest {
         assertEquals(DrawingFault.Scribble, check(*circle.toTypedArray()))
         assertEquals(null, check(*circle.take(20).toTypedArray()))
     }
+
+    /** The hold cases of reader/ts/read.test.ts. */
+    @Test fun `staying is always allowed, and it is one dot at second 0`() {
+        val stay = stayOn(dot, "Smoke")
+        assertEquals(Draft(listOf(dot), leaveAt = 0.0, stamp = Stamp("Smoke", 0.0), hold = true), stay)
+        assertEquals(null, stayOn(dot).stamp)
+        assertEquals(null, faultIn(stay, limits))
+        assertEquals(null, faultIn(stay, limits.copy(roundEndsAt = 0.0)))
+        assertEquals(DrawingFault.Empty, faultIn(stay.copy(leaveAt = 1.0), limits))
+        assertEquals(DrawingFault.Empty, faultIn(stay.copy(path = listOf(dot, Point(5.0, 10.0))), limits))
+        assertEquals(DrawingFault.Empty, faultIn(stay.copy(path = emptyList()), limits))
+        assertEquals(DrawingFault.TooShort, faultIn(stay.copy(hold = false), limits))
+    }
 }

@@ -8,6 +8,9 @@ import kotlin.math.roundToInt
 object Sentences {
     const val FIRST = "Somebody clear the alarm box before we go in."
     val behindAWall = "That is behind a wall." to "Drag from your dot and go around it."
+    const val STAY = "Stay here"
+    const val STAYING = "You stay on your dot."
+    const val STAYS = "Stays put"
     val rewords = listOf(
         "Say who" to "Seat 2, clear the alarm box before we go in.",
         "Say when" to "Somebody clear the alarm box in the first five seconds.",
@@ -60,6 +63,7 @@ val Habit.stillTrue get() = when (state) {
 
 val Shown.Arrow.spoken: String get() {
     val tool = draft.stamp?.let { ", with a ${it.ability.lowercase()}" }.orEmpty()
+    if (draft.hold) return "Seat ${seat.number} ${Sentences.STAYS.lowercase()} near $endsNear$tool."
     return "Seat ${seat.number} leaves at ${seconds(draft.leaveAt)} and ends near $endsNear at ${seconds(thereAt)}$tool."
 }
 

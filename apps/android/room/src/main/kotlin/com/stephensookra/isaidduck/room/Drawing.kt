@@ -48,6 +48,7 @@ fun faultIn(draft: Draft, limits: Limits): DrawingFault? {
     val length = path.metres
     return when {
         !real -> DrawingFault.Empty
+        draft.hold -> if (path.size == 1 && draft.leaveAt == 0.0) null else DrawingFault.Empty
         length < c.minPath -> DrawingFault.TooShort
         isScribble(path, length, c.scribble) -> DrawingFault.Scribble
         length > c.topSpeed * (limits.roundEndsAt - draft.leaveAt) -> DrawingFault.TooFar

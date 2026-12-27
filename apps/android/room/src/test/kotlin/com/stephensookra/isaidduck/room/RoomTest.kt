@@ -124,6 +124,20 @@ class RoomTest {
         assertEquals(0, assertIs<View.CoachWaiting>(room.viewFor(coach)).lockedCount)
     }
 
+    @Test fun `a player who stays is taken, and stands on their dot after the reveal`() {
+        val room = Room(madeUp).sealed()
+        for (seat in Seat.all) {
+            val dot = room.drawing.scene.dot(seat)
+            val shown = room.after(Role.Player(seat), ClientMsg.Lock(room.roundId, stayOn(dot, "Drone"))).shown()
+            val arrow = Room.open(madeUp, shown.save()).revealed.now.arrows.single()
+            assertEquals(stayOn(dot, "Drone"), arrow.draft)
+            assertEquals(0.0, arrow.thereAt)
+            assertEquals(dot, arrow.draft.path.at(arrow.draft.stamp!!.at))
+        }
+        val elsewhere = room.refusal(players[0], ClientMsg.Lock(room.roundId, stayOn(room.drawing.scene.dot(seat(2)))))
+        assertEquals("The path must start at your dot.", elsewhere.why)
+    }
+
     @Test fun `an empty or very long sentence is refused, and so is one with no goal`() {
         val room = Room(madeUp)
         for (wording in listOf("", "  \n ", "?!.", "a".repeat(201))) {
