@@ -28,8 +28,6 @@ From apps/android, give ROOM_INVITE a fresh full player link from a local room r
   "-Pandroid.testInstrumentationRunnerArguments.roomInvite=$ROOM_INVITE"
 ```
 
-Left uncommitted for review.
-
 ## Part 2. Local rooms, walks, dates and the reveal
 
 Asked to fix the debug lint failure, check the merged release manifest, offer walks around walls and match solo dates and reveals. This follow-up came through the same separate Android working copy outside Air.
@@ -48,8 +46,6 @@ Asked to fix the debug lint failure, check the merged release manifest, offer wa
 - The sandbox blocked Gradle's cache lock and a temporary cache still needed a socket. It blocked the tsx pipe in `pnpm check` and the preview server on port 4391. Requests to run outside the sandbox were rejected. No full Gradle check, merged release manifest run, Robolectric, browser or phone run. Screen widths 320, 390, 768 and 1366, keyboard, reduced motion and a real Android round remain unchecked.
 - Art, type, ESLint, wording, design, scene and web build checks passed. Vitest reported 696 passes and one skip. The separate facts check still found four count mismatches between docs/facts.json and docs/JETBRAINS-LOG.md. Both files remain unchanged.
 
-Part 2 is uncommitted.
-
 ## Part 3. Guess a teammate's move
 
 Asked to add the website's private guess and keep the room bar short at double text size. Codex worked outside Air in the separate Android copy requested for this task.
@@ -67,4 +63,16 @@ Asked to add the website's private guess and keep the room bar short at double t
 - The sandbox blocked the Gradle cache lock, the `pnpm check` pipe, server test workers and the browser preview on port 4391. Automatic approval rejected the requests to run outside it. Art, types, ESLint, wording, design, scenes, web build, leak and size checks passed. Vitest reported 696 passes and one skip. The four facts and JetBrains log mismatches from part 2 remain.
 - No live round. This copy's `server/src/rules.ts` refuses both guess actions. The server is outside this task.
 
-Part 3 is uncommitted.
+## After the agent
+
+Claude Code committed each Codex version before changing it, then ran what the sandbox could not.
+
+- First version: the build stopped on a lint rule about plain HTTP in the debug app, and "Go to" had one place. Part 2 fixed both.
+- Second version: the full Gradle check passed. On an Android emulator the app took a seat in a room on a local server, with four website players, the coach page and the big screen. It played the round to the reveal. The result now also says who gets there, and what the coach hoped for.
+- Third version: the full Gradle check passed with 135 tests, none skipped.
+
+The guess step has never run in a live room, because the room server still refuses guesses.
+
+Not checked: a real Android phone in a live room, a live round at the largest text size, a person playing, TalkBack, or a server that is online. No person has reviewed the agent's code.
+
+Commits: fd21280cfc0b, f60d5f2c310c, 391e2c9b4781, 680cbe8e4759
