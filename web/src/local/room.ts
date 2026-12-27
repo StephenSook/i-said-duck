@@ -1,5 +1,6 @@
 // A practice room that lives in one browser. It follows the same contract and the same rules as the live room,
 // so the screens cannot tell them apart. Nothing here changes the room it is given. It returns a new one.
+import { ourTurret } from '../us.ts'
 import { isUsable, readArrows } from '@duck/reader'
 import constants from '@duck/contracts/constants.json'
 import type {
@@ -20,7 +21,7 @@ type Live = {
   guesses: { seat: Seat; draft: Draft | null }[]      // null = this player skipped. Kept here only until the reveal
 }
 export type Room = {
-  id: string; content: Content; habitId: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'
+  passing?: boolean; id: string; content: Content; habitId: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'
   seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null; revealAfter: number
 }
 export type Tools = { now: number; salt?: string; hash?: string }
@@ -139,6 +140,13 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
     case 'finish': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then write the last line.')
       const last = room.shown.at(-1)!
+      // An adjustment to our defence is independent of the attacking coach's goals.
+      if (room.habitId === ourTurret) {
+        const change = msg.withWhat.trim()
+        if (!change || change.length > 120) return refuse('withWhat', 'Write one change for our defence.', 'Use up to 120 characters.')
+        const { early, later, others } = last.habit
+        return { room: { ...room, phase: 'finished', card: { who: '', withWhat: change, when: '', skipIf: '', leftOpen: false, early, later, others } } }
+      }
       const met = last.reading.goalsMet.some(Boolean)
       const leftOpen = !met && msg.leftOpen
       if (!leftOpen && !met) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
@@ -161,7 +169,7 @@ function roundOf(room: Room): Round {
   const { now } = room
   const { team, ability, early } = habitOf(room)
   const { scene, spot, spotLevel, roundEndsAt } = recordOf(room)
-  const text = `${team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds, ${early.from} to ${early.to}.`
+  const text = `${room.habitId === ourTurret ? 'We' : team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds, ${early.from} to ${early.to}.`
   const notes: Notes = { habitId: room.habitId, text, early, spot, spotLevel }
   return { id: now.id, scene, roundEndsAt, notes, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
 }
@@ -190,6 +198,10 @@ export function viewFor(role: Role, room: Room): View {
   }
   if (phase === 'finished') {
     const shown = room.shown.at(-1)!
+    if (room.habitId === ourTurret) {
+      const line = room.card!.withWhat
+      return { phase, line, card: room.card!, mine: typeof role === 'number' ? line : null }
+    }
     const mine = typeof role === 'number' ? playerLine(role, room.card!, shown, room.content.world.places) : null
     return { phase, line: lastLine(room.card!, shown.habit), card: room.card!, mine }
   }

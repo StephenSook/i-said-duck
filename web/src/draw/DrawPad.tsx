@@ -1,3 +1,4 @@
+import { ourTurret } from '../us.ts'
 import constants from '@duck/contracts/constants.json'
 import type { Draft, Place, Point, Round, Seat } from '@duck/contracts'
 import { isUsable, pathLength, pointAlong, reachRadius } from '@duck/reader'
@@ -96,14 +97,14 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       <div className="pad grid content-start gap-2">
         <MapView
           world={world} scene={round.scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
-          label={`Map of ${world.name}. ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below.`}
+          label={`Map of ${world.name}. ${round.notes.habitId === ourTurret ? 'Attack our turret near Bakery door. ' : ''} ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below.`}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
         >
           {/* Normal running reaches the inner edge. Nobody in the data got past the outer one. */}
           {!hold && [0, 0.25, 0.5, 0.75, 1].map((share) => (
             <circle key={share} cx={start.x} cy={start.y} r={usual + (reach - usual) * share} fill="none" stroke="#0a1a33" strokeOpacity={0.34 * (1 - share) + 0.06} strokeWidth={0.5} />
           ))}
-          <Spot points={round.notes.spot} word={SET_UP} />
+          <Spot points={round.notes.spot} word={round.notes.habitId === ourTurret ? 'Our turret' : SET_UP} />
           <Arrow path={hold ? [start] : path} hold={hold} seat={seat} mine label={false} guess={guess} />
           {ghost && (
             <g className="ghost" style={{ '--gx': `${ghost.x - start.x}px`, '--gy': `${ghost.y - start.y}px` } as React.CSSProperties} aria-hidden="true">

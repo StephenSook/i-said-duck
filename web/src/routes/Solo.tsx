@@ -1,6 +1,6 @@
 import type { Goal } from '@duck/contracts'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { madeUp } from '../content.ts'
+import { practice } from '../local/courtyard.ts'
 import { SEATS, apply, newRoom, viewFor } from '../local/room.ts'
 import { sealHash, secret } from '../local/seal.ts'
 import { useSteps, type Side, type StepLink } from '../local/useSteps.ts'
@@ -12,8 +12,8 @@ import { Start } from './Start.tsx'
 const Steps = later(() => import('./Steps.tsx').then((m) => m.Steps))
 
 /** A habit with no round, or one we do not know, opens the first round as usual. */
-const start = (link: StepLink | null, habitId?: string | null) => newRoom(madeUp, {
-  revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && madeUp.scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
+const start = (link: StepLink | null, habitId?: string | null) => newRoom(practice(habitId, link?.round), {
+  revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link ? { sceneId: link.round } : {}),
 })
 
 /** Which step of the browser's history we are on. */
@@ -21,7 +21,7 @@ const entry = () => `${location.href} ${(history.state as { key?: string } | nul
 
 /** One person plays the coach and all five seats. Everything stays in this tab. */
 export function Solo() {
-  const { step, link, go } = useSteps(madeUp, start)
+  const { step, link, go } = useSteps(practice, start)
   const { room, side } = step
   const [fault, setFault] = useState<string | null>(null)
   const [saved, setSaved] = useState(true)
@@ -77,7 +77,7 @@ export function Solo() {
   return (
     <div ref={top} tabIndex={-1} className="outline-none">
       {coach.phase === 'writing' && !room.shown.length
-        ? <Start key={room.id} slot={`duck-words-${room.id}-start`} view={coach} fault={fault} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
+        ? <Start key={room.id} world={room.content.world} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} fault={fault} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
         : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
     </div>
   )

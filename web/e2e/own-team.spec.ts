@@ -14,7 +14,7 @@ test('keyboard, shared links and Back keep the team and the match in sync', asyn
   const first = 'Our team, first matches: 30 of 48 rounds, Mar 1 to Mar 4, 2031, 4 matches.'
   await expect(own).toContainText(first)
   await expect(own).toContainText('Other teams: 11 of 240 rounds')
-  await expect(own).toContainText('No practice round shows this spot from the other side.')
+  await expect(own.getByRole('link', { name: 'Play as the attackers' })).toHaveCount(1)
   await expect(page.getByText('Practise this')).toHaveCount(0)
   await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '30')
   await own.getByRole('button', { name: 'Later match' }).press('Enter')
@@ -63,6 +63,7 @@ test('only our four surest habits are reachable, each in one press', async ({ pa
   const other = page.getByRole('navigation', { name: 'More of our habits' }).getByRole('button')
   await expect(other).toHaveText(['Turret, Courtyard, defence', 'Spycam, Rooftops, defence', 'Alarmbot, Rooftops, defence'])
   await other.last().press('Enter')
+  await expect(page.locator('.hb-own')).toContainText('No practice round shows this spot from the other side.')
   await expect(page.locator('.hb-own')).toContainText('It is unclear if we still do:')
   await page.goBack()
   await expect(page.locator('.hb-own')).toContainText('We rarely do now:')

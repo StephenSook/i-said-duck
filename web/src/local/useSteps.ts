@@ -1,5 +1,6 @@
 // Back, Forward and reload bring back each step of a practice alone.
 // The link names the round, the words and the step. It never holds an arrow, a key or a guess.
+import { ourTurret } from '../us.ts'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Content } from '../content.ts'
@@ -37,7 +38,7 @@ const navigation = performance.getEntriesByType('navigation')[0] as PerformanceN
 const copiedStep = navigation?.type === 'navigate' && location.pathname === '/' && !location.hash
   ? (history.state as { usr?: { step?: string } } | null)?.usr?.step : undefined
 
-export function useSteps(content: Content, first: (link: StepLink | null, habitId: string | null) => Room) {
+export function useSteps(content: (habit: string) => Content, first: (link: StepLink | null, habitId: string | null) => Room) {
   const location = useLocation()
   const navigate = useNavigate()
   const entry = (location.state as { step?: string } | null)?.step
@@ -51,7 +52,7 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
       const live = steps.current.get(id)
       if (live) return live
       const old = kept<{ room: PackedRoom; side: Side }>(slot(id))
-      if (old?.room?.id && old.room.id !== 'practice' && Array.isArray(old.room.shown) && old.room.now) return { room: unpackRoom(old.room, content), side: old.side }
+      if (old?.room?.id && old.room.id !== 'practice' && Array.isArray(old.room.shown) && old.room.now) return { room: unpackRoom(old.room, content(old.room.habitId)), side: old.side }
     }
     return { room: first(link, habitId), side: '' }
     // A new entry in the browser's history is a new step.
@@ -68,7 +69,7 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
     for (const old of list.slice(0, -MOST)) keep(slot(old), null)
     keep('duck-steps', list.slice(-MOST))
     const saved = keep(slot(name), { room: packRoom(next.room), side: next.side })
-    void navigate({ pathname: '/', hash: linkOf(next) }, { state: { step: name }, replace: how === 'replace' })
+    void navigate({ pathname: '/', search: next.room.habitId === ourTurret ? '?habit=' + ourTurret : '', hash: linkOf(next) }, { state: { step: name }, replace: how === 'replace' })
     return saved
   }, [navigate, id])
   // Give the initial form a history entry too, so Back and reload retain its draft.
