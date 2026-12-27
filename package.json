@@ -41,6 +41,7 @@
     "check:server": "pnpm --filter server test",
     "check:site": "pnpm build && pnpm leaks && pnpm size",
     "deploy": "node scripts/deploy.ts",
+    "backup:build": "node scripts/backup.ts",
     "leaks": "tsx scripts/leak_scan.ts --repo web/dist",
     "spec": "tsx spec/run.ts",
     "doorways": "tsx scripts/doorways.ts",
