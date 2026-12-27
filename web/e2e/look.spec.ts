@@ -41,6 +41,16 @@ test('the first button is in view, and one press starts the round', async ({ pag
   await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
 })
 
+test('the sentence, the map, the button and one coach share the first screen', async ({ page }, info) => {
+  test.skip(info.project.name === 'small-phone')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  for (const part of [page.locator('.sentence'), page.locator('svg.map'), button(page, START)]) await expect(part).toBeInViewport({ ratio: 1 })
+  await expect(page.locator(':is(.coach, .look-over)').filter({ visible: true })).toHaveCount(1)
+  // Five strands of wire, once.
+  await expect(page.locator('[data-part="strand"]').filter({ visible: true })).toHaveCount(5)
+})
+
 test('a press during the opening ends it at once, and it plays once in a visit', async ({ page }) => {
   await openHeldAt(page, 60)
   expect((await turns(page)).some((b) => Math.abs(b) > 0.1), 'the title should still be swinging').toBe(true)
@@ -234,10 +244,13 @@ async function clear(page: Page, where: string, sizes: readonly (readonly [numbe
       const art = boxed(':is(.coach, .look-over, .lean, .lean-hands, .player, .five, .lost, .how) :is(path, rect, circle)')
       const over = words.flatMap((w) => art.filter((a) => covers(a.e, a.r, w.r)).map((a) => `${named(a.e)} is over ${named(w.e)}`))
       const off = words.filter((w) => w.r.left < -1 || w.r.right > innerWidth + 1).map((w) => `${named(w.e)} runs off the side`)
-      return { words: words.length, art: art.length, over, off }
+      // The coach is one person: her big picture or her face over the edge, never both.
+      const coaches = [...document.querySelectorAll('.page:not(.tile) :is(.coach, .look-over)')].filter((e) => e.getClientRects().length).length
+      return { words: words.length, art: art.length, coaches, over, off }
     })
     expect(wrong.words, `the check must find words: ${where}`).toBeGreaterThan(words)
     expect(wrong.art, `the check must find drawings: ${where}`).toBeGreaterThan(art)
+    expect(wrong.coaches, `${where} at ${width} by ${height}: one coach at most`).toBeLessThanOrEqual(1)
     expect([...new Set([...wrong.over, ...wrong.off])], `${where} at ${width} by ${height}`).toEqual([])
   }
 }
@@ -283,7 +296,7 @@ test('no drawing covers a word or a control, in a room and on the other pages', 
   await clear(coach, 'coach writes', sizes); await clear(big!, 'screen waits', sizes, { words: 3 })
   await press(coach, 'Use an example'); await press(coach, /Lock the words/)
   await expect(coach.getByRole('heading', { name: /^0 of \d locked/ })).toBeVisible()
-  await clear(coach, 'coach waits', sizes); await clear(big!, 'screen while they draw', sizes)
+  await clear(coach, 'coach waits', sizes); await clear(big!, 'screen while they draw', sizes, { words: 4 })
   await pick(seat, 'Back yard'); await press(seat, 'Lock my arrow')
   await expect(seat.getByRole('heading', { name: /Which word/ })).toBeVisible()
   await clear(seat, 'why', sizes)

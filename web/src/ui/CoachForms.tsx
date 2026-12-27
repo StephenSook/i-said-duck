@@ -105,7 +105,7 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
   const met = shown.reading.goalsMet.some(Boolean)
   const fields = [['who', 'Who checks it?'], ['withWhat', 'With what?'], ['when', 'When?'], ['skipIf', 'Skip it if']] as const
   return (
-    <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last line']} />}>
+    <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
         <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>
         <div className="grid gap-4 sm:grid-cols-2">

@@ -42,10 +42,10 @@ describe('a curved arrow says the same as the path', () => {
     expect(bent.length).toBeGreaterThan(20)
     expect(curved / bent.length).toBeGreaterThan(0.8)
   })
-  it('for paths drawn by a shaky hand anywhere on the map', () => {
+  it('for paths drawn by a shaky hand anywhere on the map', async () => {
     const { spot } = madeUp.scenes[0]!
     const step = fc.record({ turn: fc.double({ min: -1, max: 1, noNaN: true }), long: fc.double({ min: 0.6, max: 3, noNaN: true }) })
-    fc.assert(fc.property(fc.integer({ min: 2, max: 74 }), fc.integer({ min: 2, max: 50 }), fc.double({ min: 0, max: 6.28, noNaN: true }), fc.constantFrom(0.25, 0.9), fc.array(step, { minLength: 5, maxLength: 60 }), (x, y, first, wild, steps) => {
+    await fc.assert(fc.property(fc.integer({ min: 2, max: 74 }), fc.integer({ min: 2, max: 50 }), fc.double({ min: 0, max: 6.28, noNaN: true }), fc.constantFrom(0.25, 0.9), fc.array(step, { minLength: 5, maxLength: 60 }), (x, y, first, wild, steps) => {
       const path: Point[] = [{ x, y }]
       if (hitsWall({ x, y }, { x, y }, world.walls)) return
       let way = first

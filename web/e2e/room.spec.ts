@@ -3,7 +3,7 @@ import { madeUp } from '../src/content.ts'
 import { draw, fits, lock, openTabs, pick, press, sayIt, sayWhy, type Tabs } from './help.ts'
 
 const SENTENCE = 'Somebody clear the alarm box before we go in.'
-const lockedCount = (coach: Page, n: number) => expect(coach.getByRole('status').filter({ hasText: 'of 5 locked' })).toHaveText(`${n} of 5 locked`)
+const lockedCount = (coach: Page, n: number) => expect(coach.getByRole('heading', { name: 'of 5 locked' }).and(coach.locator('[aria-live="polite"]'))).toHaveText(`${n} of 5 locked`)
 /** Move the clock of the coach's tab only. The 30 seconds are counted there. */
 const later = (coach: Page, seconds: number) => coach.clock.fastForward(seconds * 1000)
 
