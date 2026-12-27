@@ -24,9 +24,10 @@ export const KIND: Record<Kind | 'weapon', string> = {
   device: 'Devices', recon: 'Recon', smoke: 'Smokes', stall: 'Stall', flash: 'Flashes', weapon: 'Big weapons',
 }
 
+/** The nearest named place, as it reads inside a sentence: "near the corner". */
 export function near(at: { x: number; y: number }, map: string, data: HabitData): string {
   const places = data.worlds[map]?.places ?? []
-  return places.length ? places.reduce((a, b) => (distance(b.at, at) < distance(a.at, at) ? b : a)).name : ''
+  return places.length ? places.reduce((a, b) => (distance(b.at, at) < distance(a.at, at) ? b : a)).name.replace(/^The /, 'the ') : ''
 }
 const place = (name: string, word: string) => (name ? ` ${word}near ${name}` : '')
 const floor = (level: number) => (level ? `, floor ${level + 1}` : '')
