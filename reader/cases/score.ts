@@ -36,5 +36,5 @@ export function markedReaderResult() {
   if (digest(raw) !== stamp.sha256) throw new Error('Marked drawings do not match their seal')
   const { agreed, total } = compareMarks(raw.toString('utf8'), false)
   const outcome = agreed < target ? 'missed it' : 'met it'
-  return `The reader agreed with ${agreed} out of ${total} made-up drawings marked by an AI agent. We aimed for ${target} and ${outcome}.`
+  return `The reader agreed with ${agreed} out of ${total} made-up drawings marked by an AI agent on Dec 26, 2026. We aimed for ${target} and ${outcome}.`
 }

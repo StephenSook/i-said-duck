@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 for (const { heading, text, command } of [
   {
     heading: 'Who reaches the spot?',
-    text: 'The reader agreed with 24 out of 30 made-up drawings marked by an AI agent. We aimed for 26 and missed it.',
+    text: 'The reader agreed with 24 out of 30 made-up drawings marked by an AI agent on Dec 26, 2026. We aimed for 26 and missed it.',
     command: 'pnpm -s reader:count',
   },
   {

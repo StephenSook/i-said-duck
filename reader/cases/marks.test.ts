@@ -60,5 +60,5 @@ function tally(small: boolean) {
 }
 
 it('reports the sealed score, who marked the drawings, and the missed aim', () => {
-  expect(markedReaderResult()).toBe('The reader agreed with 24 out of 30 made-up drawings marked by an AI agent. We aimed for 26 and missed it.')
+  expect(markedReaderResult()).toBe('The reader agreed with 24 out of 30 made-up drawings marked by an AI agent on Dec 26, 2026. We aimed for 26 and missed it.')
 })
