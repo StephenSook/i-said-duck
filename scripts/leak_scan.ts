@@ -2,14 +2,20 @@
 //   tsx scripts/leak_scan.ts --repo web/dist          the patterns, run by CI
 //   tsx scripts/leak_scan.ts --repo --names <file>    also every real name, run on Stephen's Mac before each push
 // It prints the place and the rule, never the text it found, so the log cannot leak it either.
+// .apk, .aab, .ipa and .zip files are opened in memory, and every member is scanned.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { extname, isAbsolute, join, relative, sep } from 'node:path'
+import { crc32, inflateRawSync } from 'node:zlib'
 
 export type Fault = { file: string; line: number; rule: string }
 
+/** Private key blocks, and keys with a fixed start: AWS, Google, GitHub and the "sk-" kind. */
+const SECRET_KEY = /-----BEGIN [A-Z ]*PRIVATE KEY-----|(?<![A-Za-z0-9])(AKIA[0-9A-Z]{16}|AIza[\w-]{35}|gh[pousr]_[A-Za-z0-9]{36}|sk-(proj-|ant-)?[\w-]{32,})(?![A-Za-z0-9])/
+
 const RULES: [string, RegExp][] = [
+  ['secret key', SECRET_KEY],
   ['seven-digit id', /(?<![\w#]|\d\.)\d{7}(?!\w|\.\d)/],
   ['exact time', /\d{4}-\d\d-\d\d[T ]\d\d:\d\d|(?<!\d)\d\d:\d\d:\d\d\.\d{3}|(?<![\w.])1[5-9]\d{11}(?![\w.])/],
   ['raw field name', /\b(series_?id|game_?id|player_?id|team_?id|occurred_?at|correlation_?id|sequence_?number|series_?state|game_?state)\b/i],
@@ -19,6 +25,9 @@ const RULES: [string, RegExp][] = [
 const MADE_UP_TIME = /2000-01-01T\d\d:\d\d(:\d\d(\.\d+)?)?Z?/g
 const BINARY = new Set(['.png', '.webp', '.jpg', '.ico', '.woff2', '.ttf', '.wasm', '.pdf'])
 const PACKED = new Set(['.apk', '.aab', '.ipa', '.zip', '.gz', '.jar', '.parquet', '.duckdb', '.sqlite'])
+/** The packed kinds that are zip files. These are opened. */
+const ZIPS = new Set(['.apk', '.aab', '.ipa', '.zip'])
+const MEMBER_LIMIT = 200 * 1024 * 1024
 /** The starter that Gradle publishes, allowed only while it is byte for byte the file on services.gradle.org (9.9.1). */
 export const GRADLE = { file: 'apps/android/gradle/wrapper/gradle-wrapper.jar', sha256: '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8' }
 export const isGradle = (file: string, bytes: Buffer) => file === GRADLE.file && createHash('sha256').update(bytes).digest('hex') === GRADLE.sha256
@@ -44,8 +53,12 @@ const namePattern = (names: string[], flags = 'iu') => new RegExp(`(?<![\\p{L}\\
 
 /** A path can hold a name or an id too, so it is scanned as text and printed with those parts hidden. */
 export function hide(file: string, names: string[] = []): string {
-  const plain = file.replaceAll('\\', '/').replace(/\d{7,}/g, '***')
-  return names.length ? plain.replace(namePattern(names, 'giu'), '***') : plain
+  let plain = file.replaceAll('\\', '/').replace(/\d{7,}/g, '***').replace(new RegExp(SECRET_KEY, 'g'), '***')
+  if (!names.length) return plain
+  // A name is also found with _ or / in place of its space, so it is hidden that way too.
+  for (const found of [...plain.replace(/[_/]/g, ' ').matchAll(namePattern(names, 'giu'))].reverse())
+    plain = `${plain.slice(0, found.index)}***${plain.slice(found.index + found[0].length)}`
+  return plain.replace(namePattern(names, 'giu'), '***')
 }
 
 export function scanText(file: string, text: string, names: string[] = [], allowed = new Set<string>()): Fault[] {
@@ -64,6 +77,160 @@ export function scanText(file: string, text: string, names: string[] = [], allow
     }
   })
   return faults
+}
+
+type Member = { name: string; rawName: Buffer; flags: number; method: number; crc: number; packed: number; size: number; at: number }
+
+/** The members the central directory of a zip lists. It throws when the directory and the file do not agree. */
+function membersOf(bytes: Buffer): Member[] {
+  let end = bytes.length - 22
+  while (end >= 0 && !(bytes.readUInt32LE(end) === 0x06054b50 && end + 22 + bytes.readUInt16LE(end + 20) === bytes.length)) end--
+  if (end < 0) throw new Error('no end of the zip')
+  const count = bytes.readUInt16LE(end + 10)
+  let at = bytes.readUInt32LE(end + 16)
+  // This also refuses zip64, and bytes put in front of the zip or between the directory and its end.
+  if (at + bytes.readUInt32LE(end + 12) !== end) throw new Error('the directory is not where it says')
+  const members: Member[] = []
+  for (let i = 0; i < count; i++) {
+    if (bytes.readUInt32LE(at) !== 0x02014b50) throw new Error('broken directory')
+    const rawName = bytes.subarray(at + 46, at + 46 + bytes.readUInt16LE(at + 28))
+    members.push({
+      name: rawName.toString('utf8'), rawName, flags: bytes.readUInt16LE(at + 8), method: bytes.readUInt16LE(at + 10),
+      crc: bytes.readUInt32LE(at + 16), packed: bytes.readUInt32LE(at + 20), size: bytes.readUInt32LE(at + 24), at: bytes.readUInt32LE(at + 42),
+    })
+    at += 46 + rawName.length + bytes.readUInt16LE(at + 30) + bytes.readUInt16LE(at + 32)
+  }
+  if (at !== end) throw new Error('the directory holds more than it counts')
+  return members
+}
+
+/** A member's bytes, or the rule it breaks. */
+function unpack(bytes: Buffer, { rawName, flags, method, crc, packed, size, at }: Member): Buffer | string {
+  const unreadable = 'member that cannot be read'
+  const mismatch = 'size that does not match'
+  try {
+    if (bytes.readUInt32LE(at) !== 0x04034b50) return unreadable
+    if ((flags | bytes.readUInt16LE(at + 6)) & 0x41 || method === 99) return 'encrypted member'
+    if (size > MEMBER_LIMIT) return 'member over 200 MB'
+    const nameEnd = at + 30 + bytes.readUInt16LE(at + 26)
+    if (!bytes.subarray(at + 30, nameEnd).equals(rawName) || (method !== 0 && method !== 8)) return unreadable
+    const start = nameEnd + bytes.readUInt16LE(at + 28)
+    if (start + packed > bytes.length) return mismatch
+    const data = bytes.subarray(start, start + packed)
+    const out = method === 8 ? inflateRawSync(data, { maxOutputLength: size + 1 }) : data
+    if (out.length !== size) return mismatch
+    return crc32(out) === crc ? out : unreadable
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE' ? mismatch : unreadable
+  }
+}
+
+/** A compiled plist puts no gap between its strings, so they are read from its table. Some are UTF-16BE. */
+function plistStrings(bytes: Buffer): string[] {
+  if (bytes.toString('latin1', 0, 8) !== 'bplist00') return []
+  const number = (at: number, size: number) => {
+    let n = 0
+    for (let i = 0; i < size; i++) n = n * 256 + bytes.readUInt8(at + i)
+    return n
+  }
+  const end = bytes.length - 32
+  const width = bytes.readUInt8(end + 6)
+  const count = number(end + 8, 8)
+  const table = number(end + 24, 8)
+  if (!width || table + count * width > end) throw new Error('broken plist')
+  const strings: string[] = []
+  for (let i = 0; i < count; i++) {
+    let at = number(table + i * width, width)
+    const marker = bytes.readUInt8(at++)
+    const kind = marker >> 4
+    if (kind !== 5 && kind !== 6) continue
+    let length = marker & 15
+    if (length === 15) {
+      const size = 1 << (bytes.readUInt8(at++) & 15)
+      length = number(at, size)
+      at += size
+    }
+    if (kind === 6) length *= 2
+    if (at + length > end) throw new Error('broken plist')
+    const raw = bytes.subarray(at, at + length)
+    strings.push(kind === 6 ? Buffer.from(raw).swap16().toString('utf16le') : raw.toString('latin1'))
+  }
+  return strings
+}
+
+/** Stretches of 6 printable characters or more. Found by their gaps, because one pattern for a long stretch runs out of stack. */
+function* runsIn(text: string) {
+  const gap = /[\p{C}\uFFFD]/gu
+  let from = 0
+  for (let found = gap.exec(text); found; found = gap.exec(text)) {
+    if (found.index - from >= 6) yield text.slice(from, found.index)
+    from = gap.lastIndex
+  }
+  if (text.length - from >= 6) yield text.slice(from)
+}
+
+/** The printable UTF-8 and UTF-16LE strings of 6 characters or more in a binary member, one block for each way of reading. */
+function stringsIn(bytes: Buffer): string[] {
+  const readings = [bytes.toString('utf8'), bytes.toString('utf16le'), bytes.subarray(1).toString('utf16le')]
+  const blocks = readings.map((reading) => {
+    const found: string[] = []
+    for (const run of runsIn(reading.replaceAll('\t', ' '))) {
+      found.push(run)
+      // .dex and resources.arsc put the length before a string. It can look like a letter and hide a name, so read without it too.
+      if (run.charCodeAt(0) === run.length - 1) found.push(run.slice(1))
+      const rest = run.slice(2)
+      if (run.charCodeAt(0) === rest.length && run.charCodeAt(1) === Buffer.byteLength(rest)) found.push(rest)
+    }
+    return found.join('\n')
+  })
+  return [...blocks, plistStrings(bytes).join('\n')]
+}
+
+const isZip = (bytes: Buffer) => bytes.length >= 4 && [0x04034b50, 0x06054b50].includes(bytes.readUInt32LE(0))
+
+/** Scans a zip in memory: the name and content of every member, and of every zip inside it. `read` counts the members scanned. */
+export function scanPacked(file: string, bytes: Buffer, names: string[] = [], rounds: string[] = [], allowed = new Set<string>(), depth = 0): { faults: Fault[]; read: number } {
+  const faults: Fault[] = []
+  let read = 0
+  const fault = (place: string, rule: string, line = 0) => faults.push({ file: place, line, rule })
+  const room = 'a live room round in a public file'
+  let members: Member[]
+  try { members = membersOf(bytes) } catch { fault(file, 'packed file that cannot be read'); return { faults, read } }
+  for (const member of members) {
+    const place = `${file}!${member.name}`
+    // The rules see the member under "packed/", so a zip in data-build does not get the leave that only its code has.
+    const as = `packed/${member.name}`
+    const inName = [member.name, member.name.replace(/[_/\\]/g, ' ')].flatMap((name) => scanText(as, name, names))
+    for (const rule of new Set(inName.map((f) => f.rule))) fault(place, `${rule} in the member name`)
+    if (rounds.some((id) => member.name.includes(id))) fault(place, `${room} in the member name`)
+
+    const content = unpack(bytes, member)
+    if (typeof content === 'string') { fault(place, content); continue }
+    if (member.name.endsWith('/') && !content.length) continue
+    const kind = extname(member.name).toLowerCase()
+    if (ZIPS.has(kind) || isZip(content)) {
+      if (depth === 2) { fault(place, 'zip inside a zip more than two deep'); continue }
+      const inner = scanPacked(place, content, names, rounds, allowed, depth + 1)
+      faults.push(...inner.faults)
+      read += inner.read
+      continue
+    }
+    if (PACKED.has(kind)) { fault(place, 'packed file this scan cannot open'); continue }
+    try {
+      const binary = content.includes(0)
+      const blocks = binary ? stringsIn(content) : [content.toString('utf8')]
+      const hits = blocks.flatMap((text) => scanText(as, text, names, kind === '.js' ? allowed : undefined))
+      // A line number means nothing in a binary member, so each rule is said once.
+      if (binary) for (const rule of new Set(hits.map((f) => f.rule))) fault(place, rule)
+      else for (const hit of hits) fault(place, hit.rule, hit.line)
+      if (rounds.some((id) => blocks.some((text) => text.includes(id)))) fault(place, room)
+      read++
+    } catch {
+      fault(place, 'member that cannot be read')
+    }
+  }
+  if (!read) fault(file, 'packed file with zero members read')
+  return { faults, read }
 }
 
 function* walk(dir: string): Generator<string> {
@@ -95,12 +262,20 @@ function main(args: string[]): number {
   for (const root of args) {
     if (root !== '--repo' && !existsSync(root)) { say(`${root} does not exist, so this check proves nothing`); return 1 }
     let read = 0
+    let unpacked = 0
     const secret = root === '--repo' ? [] : roomRounds()
     const allowed = root === '--repo' ? new Set<string>() : libraryNumbers()
     for (const file of root === '--repo' ? repoFiles() : walk(root)) {
       const inName = root === '--repo' ? file : relative(root, file)
       faults.push(...scanText(file, inName.replace(/[_/\\]/g, ' '), names).map((f) => ({ ...f, line: 0, rule: `${f.rule} in the file name` })))
       const kind = extname(file).toLowerCase()
+      if (ZIPS.has(kind)) {
+        const inside = scanPacked(file, readFileSync(file), names, secret, allowed)
+        faults.push(...inside.faults)
+        unpacked += inside.read
+        read++
+        continue
+      }
       if (PACKED.has(kind) && !isGradle(file, readFileSync(file))) faults.push({ file, line: 0, rule: 'packed file this scan cannot open' })
       if (PACKED.has(kind) || BINARY.has(kind) || SKIP.has(file)) continue
       read++
@@ -109,7 +284,7 @@ function main(args: string[]): number {
       if (secret.some((id) => text.includes(id))) faults.push({ file, line: 0, rule: 'a live room round in a public file' })
     }
     if (!read) { say(`no files read in ${root}, so this check proves nothing`); return 1 }
-    say(`${root === '--repo' ? 'repo' : root}: ${read} files read${names.length ? `, ${names.length} names checked` : ''}`)
+    say(`${root === '--repo' ? 'repo' : root}: ${read} files read${unpacked ? `, ${unpacked} members of packed files read` : ''}${names.length ? `, ${names.length} names checked` : ''}`)
   }
   for (const f of faults) say(`${hide(f.file, names)}:${f.line} ${f.rule}`)
   say(faults.length ? `leak scan: ${faults.length} found` : 'leak scan ok')
