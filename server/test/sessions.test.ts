@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import worker from '../src/index.ts'
 import { MADE_UP } from '../src/rounds.ts'
 import { MAX_VISITORS } from '../src/sessions.ts'
-import { SEATS, WORDS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, web } from './help.ts'
+import { SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, web } from './help.ts'
 
 const CARD = { who: 'Seat 1', withWhat: 'a drone', when: 'before we go', skipIf: 'you see it is gone' }
 const LINE = 'Still open: nobody has this job.'
@@ -260,7 +260,8 @@ describe('a delete that breaks half way', () => {
 it('a 503 logs the step and the kind of error, and never a key, a sentence or a drawing', async () => {
   const { t, made } = await savedOne()
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-  const says = `D1_ERROR: near "${WORDS}" ${JSON.stringify(mine)} ${made.deleteKey} ${t.room.coachToken}: SQLITE_ERROR`
+  const wording = (await (await web(at(made.id))).json() as SessionClosed).round.wording
+  const says = `D1_ERROR: near "${wording}" ${JSON.stringify(mine)} ${made.deleteKey} ${t.room.coachToken}: SQLITE_ERROR`
   const asked: [string, RegExp, string, string, string?, unknown?][] = [
     ['read, find the round', /^SELECT round/, 'GET', at(made.id)],
     ['read, find the visitor', /^SELECT draft/, 'GET', at(made.id), 'a'.repeat(22)],
