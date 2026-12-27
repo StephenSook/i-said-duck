@@ -111,6 +111,8 @@ struct Open {
     opened: Option<Places>,
     came: [Option<Came>; 5],
     shown: bool,
+    /// The arrows came before this phone opened, so it has to ask for them again.
+    too_soon: bool,
     goals: Goals,
     two_lists: bool,
 }
@@ -328,6 +330,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
             opened: None,
             came: Default::default(),
             shown: false,
+            too_soon: false,
             goals: Goals::NotOpened,
             two_lists: false,
         });
@@ -434,7 +437,12 @@ impl<T: Tools, C: Checks> Phone<T, C> {
     fn open_for(&mut self, hashes: Places) {
         if let Some(open) = &mut self.now {
             open.opened = Some(hashes);
+            // With no arrow to send, nothing else tells the coach's device that this phone can see the others now.
+            let ask_again = open.too_soon && open.mine.is_none();
             self.send_arrow();
+            if ask_again {
+                self.join();
+            }
         }
     }
 
@@ -452,6 +460,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
     fn arrows(&mut self, round_id: &str, arrows: Vec<OpenedArrow>) -> Result<(), Refused> {
         self.round(round_id)?;
         let (Some(open), Some(keys)) = (&mut self.now, &self.keys) else { return Ok(()) };
+        open.too_soon |= open.opened.is_none();
         let hashes = open.opened.as_ref().ok_or("The arrows came before this phone opened, so it does not show them.")?;
         for OpenedArrow { answer, secret, late } in arrows {
             let place = &mut open.came[index(answer.seat)];
@@ -474,6 +483,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
     fn key_hash(&self, seat: Seat, key: &str) -> String {
         hex(&self.tools.sha256(&key_bytes(&self.invite.room, seat, key)))
     }
+    /// Also asks for everything this phone may have missed.
     fn join(&mut self) {
         let key_hash = self.key_hash(self.invite.seat, &self.key);
         self.say(&NearbyMsg::Join { seat_code: self.invite.seat_code.clone(), key_hash });

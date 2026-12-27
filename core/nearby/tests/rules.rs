@@ -440,6 +440,37 @@ fn base64url_has_one_spelling() {
     }
 }
 
+#[test]
+fn a_player_with_no_answer_who_taps_late_sees_the_result() {
+    let mut t = T::drawing(2);
+    t.lock(1);
+    t.now = WAIT_MS;
+    t.coach(CoachEvent::CloseRound);
+    t.phone(1, PhoneEvent::OpenAnyway);
+    assert_eq!((t.at[1].seats, t.at[1].answers.len()), (None, 0), "nothing shows before this player taps");
+    t.phone(2, PhoneEvent::OpenAnyway);
+    for p in &t.at {
+        assert_eq!((p.seats, p.answers.len(), &p.goals), (Some([Answered, NoAnswer, NoAnswer, NoAnswer, NoAnswer]), 1, &Goals::Opened(goals("ignore"))));
+    }
+}
+#[test]
+fn a_phone_with_no_answer_that_signs_after_the_reveal_sees_it_too() {
+    let mut t = T::drawing(5);
+    (1..=4).for_each(|n| t.lock(n));
+    t.up[4] = false; // it misses the list, and the coach's device does not know
+    t.now = WAIT_MS;
+    t.coach(CoachEvent::CloseRound);
+    t.coach(CoachEvent::GoOn);
+    assert!(t.at[0].seats.is_some());
+    // Its clock runs behind, so it signs only after everything was shown.
+    t.now = WAIT_MS - 1;
+    t.back(5);
+    assert_eq!(t.at[4].seats, None);
+    t.now = WAIT_MS;
+    t.phone(5, PhoneEvent::Clock);
+    assert_eq!((t.at[4].seats, t.at[4].answers.len()), (Some([Answered, Answered, Answered, Answered, NoAnswer]), 4));
+}
+
 fn warned(p: &nearby::PhoneState, part: &str) -> bool {
     p.warnings.iter().any(|w| w.text.contains(part))
 }
