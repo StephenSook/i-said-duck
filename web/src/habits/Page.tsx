@@ -345,7 +345,7 @@ export function OwnPage({ data }: { data: HabitData }) {
       {seen.kind === 'habit' && <HabitFloor look={look} seen={seen} data={data} go={next => setQuery({ view: 'us', habit: h.id, on: next.on })} />}
       <div className="hb-comparison">
         <p className="m-0"><b>Our team, first matches:</b> {rate(h.early)}, {when(h.early)}.</p>
-        {seen.kind === 'habit' ? <Facts look={look} seen={seen} /> : <p className="m-0"><b>Other teams:</b> {rate(h.others)}, {when(h.others)}.</p>}
+        {seen.kind === 'habit' ? <Facts look={look} seen={seen} data={data} /> : <p className="m-0"><b>Other teams:</b> {rate(h.others)}, {when(h.others)}.</p>}
         <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>
       </div>
       {list.length > 1 && <nav aria-label="More of our habits" className="flex flex-wrap gap-2">
