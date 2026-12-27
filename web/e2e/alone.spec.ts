@@ -290,24 +290,57 @@ test('a link that opens on a step says so too when the step cannot load, and tri
   heldBack()
 })
 
-test('a very short move still shows its arrowhead', async ({ page }) => {
-  await begin(page)
-  const map = (await page.locator('svg.map').boundingBox())!
-  const one = map.width / 76
-  const [x, y] = [map.x + 6 * one, map.y + 6 * one]
-  await page.mouse.move(x, y)
+/** Drags on the pad between two places on the map. */
+const drag = async (page: Page, from: number[], to: number[]) => {
+  const map = page.locator('svg.map.drawing')
+  await map.scrollIntoViewIfNeeded()
+  const box = (await map.boundingBox())!
+  const at = ([x, y]: number[]) => [box.x + (x! * box.width) / 76, box.y + (y! * box.width) / 76] as const
+  await page.mouse.move(...at(from))
   await page.mouse.down()
-  await page.mouse.move(x + 1.2 * one, y)
-  await page.mouse.move(x + 2.5 * one, y)
+  await page.mouse.move(...at(to))
   await page.mouse.up()
-  const head = page.locator('svg.map [data-head]')
-  await expect(head).toHaveCount(1)
-  const covered = await head.evaluate((el) => {
-    const [h, d] = [el.getBoundingClientRect(), document.querySelector('[data-dot="You"] rect')!.getBoundingClientRect()]
-    return Math.max(0, Math.min(h.right, d.right) - Math.max(h.left, d.left)) * Math.max(0, Math.min(h.bottom, d.bottom) - Math.max(h.top, d.top)) / (h.width * h.height)
+}
+for (const wide of [0, 256, 326]) test(`short moves can be read and nothing moves, ${wide ? `map ${wide} px wide` : 'map as it is'}`, async ({ page }) => {
+  await begin(page)
+  if (wide) await page.addStyleTag({ content: `svg.map { width: ${wide}px !important; height: auto !important; }` })
+  const moves = [[6, 6, 8.5, 6], [7, 21, 6, 20.5], [5, 29, 7.5, 29], [15, 25, 16, 25.5], [19, 34, 19, 31.5]]
+  for (const [i, [x, y, tx, ty]] of moves.entries()) {
+    await expect(page.getByRole('heading', { name: `Seat ${i + 1} of 5` })).toBeVisible()
+    // Twice, because the second press starts on whatever the first drag left there.
+    for (let n = 0; n < 2; n++) {
+      if (n) {
+        const mark = (await page.locator('[data-dot="You"] text').boundingBox())!
+        const map = (await page.locator('svg.map.drawing').boundingBox())!
+        const one = map.width / 76
+        await drag(page, [(mark.x + mark.width / 2 - map.x) / one, (mark.y + mark.height / 2 - map.y) / one], [tx!, ty!])
+      } else await drag(page, [x!, y!], [tx!, ty!])
+      const line = await page.locator('svg.map [data-arrow]').evaluate((g) => ({ head: g.querySelector('[data-head]')!.getAttribute('transform')!, long: [...g.querySelectorAll('path')][0]!.getTotalLength() }))
+      const [hx, hy] = line.head.match(/[-\d.]+/g)!.map(Number)
+      expect(Math.hypot(hx! - tx!, hy! - ty!), 'the tip is where the finger stopped').toBeLessThan(0.7)
+      expect(line.long, 'no detour').toBeLessThan(3)
+    }
+    await page.waitForTimeout(600) // two quick presses on one place count as one
+    await lock(page).click()
+  }
+  await press(page, 'Show all five')
+  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  const marks = await page.locator('svg.map').first().evaluate((svg) => {
+    const s = svg as unknown as SVGSVGElement
+    const map = s.getBoundingClientRect()
+    return [...s.querySelectorAll('[data-dot] text')].map((t) => {
+      const b = t.getBoundingClientRect()
+      const c = t.parentElement!.querySelector('circle')!
+      return { x: c.cx.baseVal.value, y: c.cy.baseVal.value, inside: b.left >= map.left && b.right <= map.right && b.top >= map.top && b.bottom <= map.bottom, px: parseFloat(getComputedStyle(t).fontSize) * (map.width / 76) }
+    })
   })
-  expect(covered).toBeLessThan(0.15)
-  await expect(lock(page)).toBeEnabled()
+  expect(marks).toHaveLength(5)
+  for (const [i, m] of marks.entries()) {
+    expect(m.inside).toBe(true)
+    expect(m.px).toBeGreaterThan(13.9)
+    expect(Math.hypot(m.x - moves[i]![0]!, m.y - moves[i]![1]!), 'the dot is on the start').toBeLessThan(0.01)
+  }
+  await expect(page.locator('svg.map').first().locator('[data-over]')).toHaveCount(5)
 })
 
 test('the replay runs on one clock, stops on a key press, and makes no sound until asked', async ({ page }) => {

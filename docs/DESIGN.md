@@ -41,7 +41,8 @@ Colour says where you are.
 - Your arrow is ink, twice as thick, tagged "You", with a paper gap around it.
 - An arrow is a smooth drawing of the path somebody drew. It starts and ends at the same points, stays within a finger's width of the path, goes through no wall, and is in the spot at exactly the same moments as the path, also in the replay. If no curve can do that, the page draws the raw path. The answer always comes from the raw path.
 - The tip of an arrowhead is exactly where the player stops. A slip of less than a finger's width at the very end does not turn the head round or leave a line past it.
-- When a move is so short that the name on the dot would hide the head, the name steps aside. The arrow never shifts.
+- When a move is so short that the name on the dot would hide the head, the dot shows only the seat number, with the head on top. An end that lies on the dot itself is a white tick. The dot and the end never shift.
+- A slip is decided on the path somebody drew, never on the curve, so the pad and the reveal always point the same way.
 - A group gets the exact name of a place only when each of them stops there.
 - A label covers no player and no arrowhead, and as little of any line as it can.
 - The spot is an ink ring with a word. It fills with deep coral stripes, and the word "Open", only while nobody covers it.
