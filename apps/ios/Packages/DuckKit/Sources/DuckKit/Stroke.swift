@@ -4,10 +4,13 @@ public struct Stroke: Sendable {
     /// True while the finger is behind a wall, so the screen can say why the line stopped.
     public private(set) var touchedWall = false
     private let world: World
+    private let most: Int
 
-    public init(start: Point, world: World) {
+    /// `most` is how many points the contract allows. The line stops growing there.
+    public init(start: Point, world: World, most: Int) {
         path = [start]
         self.world = world
+        self.most = most
     }
 
     /// A touch near the dot starts a drag. A touch further away walks straight there, so tapping works as well as dragging.
@@ -19,7 +22,7 @@ public struct Stroke: Sendable {
 
     public mutating func move(to p: Point) {
         let last = path[path.count - 1]
-        guard world.contains(p), metres(last, p) >= 0.6 else { return }
+        guard world.contains(p), metres(last, p) >= 0.6, path.count < most else { return }
         touchedWall = world.blocks(from: last, to: p)
         if !touchedWall { path.append(p) }
     }

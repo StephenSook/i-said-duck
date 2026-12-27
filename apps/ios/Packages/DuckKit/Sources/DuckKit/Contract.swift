@@ -20,13 +20,22 @@ public struct Stamp: Codable, Hashable, Sendable {
     public init(ability: String, at: Double) { self.ability = ability; self.at = at }
 }
 
-public struct Draft: Codable, Hashable, Sendable {
+public struct Draft: Hashable, Sendable {
     public var path: [Point]
     /// Seconds after the freeze.
     public var leaveAt: Double
     public var stamp: Stamp?
     public var endLevel = 0
+    /// They chose to stay on their dot. The path is then only the dot.
+    public var hold = false
     public init(path: [Point], leaveAt: Double = 0, stamp: Stamp? = nil) { self.path = path; self.leaveAt = leaveAt; self.stamp = stamp }
+
+    /// The answer "Stay here". Any ability is used at once, from the dot.
+    public static func staying(at dot: Point, using ability: String? = nil) -> Draft {
+        var draft = Draft(path: [dot], stamp: ability.map { Stamp(ability: $0, at: 0) })
+        draft.hold = true
+        return draft
+    }
 }
 
 public struct Answer: Hashable, Sendable {
@@ -81,7 +90,8 @@ public struct SceneRecord: Codable, Hashable, Sendable {
     public let habitId: String
     public let spot: [Point]
     public let similarId: String
-    public let entryAt: Double
+    /// Seconds after the freeze. Every round has its own.
+    public let roundEndsAt: Double
 }
 
 public struct World: Codable, Hashable, Sendable {
@@ -105,9 +115,15 @@ public struct World: Codable, Hashable, Sendable {
 }
 
 public struct Constants: Codable, Hashable, Sendable {
+    public struct Scribble: Codable, Hashable, Sendable {
+        public let turns: Double
+        public let ratio: Double
+    }
     public let runSpeed: Double
+    public let topSpeed: Double
     public let tolerance: Double
-    public let openWindow: Double
     public let minPath: Double
+    public let scribble: Scribble
     public let maxPoints: Int
+    public let maxCoordinate: Double
 }

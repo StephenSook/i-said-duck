@@ -46,7 +46,11 @@ public struct Room: Sendable {
     public var roundID: String { "round-\(shown.count + (isRevealed ? 0 : 1))" }
     public var scene: PublicScene { record.scene }
     /// Nobody can leave later than this.
-    public var endsAt: Double { record.entryAt + content.constants.openWindow }
+    public var endsAt: Double { record.roundEndsAt }
+    /// True when nobody could run this path before the round ends. With no path yet, it is true when there is no time for any path.
+    public func isTooFar(_ path: [Point], leavingAt second: Double) -> Bool {
+        content.constants.isTooFar(path, leavingAt: second, roundEndsAt: endsAt)
+    }
 
     public var view: View {
         switch phase {
@@ -106,16 +110,11 @@ public struct Room: Sendable {
     private var habit: Habit { content.habit(record.habitId) }
     private var round: Round { Round(id: roundID, scene: record.scene, notes: Notes(habit: habit, spot: record.spot), wording: wording) }
 
-    /// Can this drawing be read at all? It never says if the answer is a good one.
     private func check(_ draft: Draft, start: Point) throws(Refusal) {
+        if let fault = content.constants.fault(in: draft, roundEndsAt: endsAt) { throw fault }
         let path = draft.path
-        guard path.count > 1 else { throw Refusal(why: "There is no path yet.", fix: "Drag from your dot to where you would go, or choose a place.") }
-        guard path.count <= content.constants.maxPoints else { throw Refusal(why: "That line is too long to read.", fix: "Draw one line to where you would go.") }
-        guard metres(path[0], start) <= content.constants.tolerance else { throw Refusal(why: "The path must start at your dot.", fix: "Drag from your dot.") }
-        guard path.metres >= content.constants.minPath else { throw Refusal(why: "That path is too short to read.", fix: "Drag a little further.") }
-        guard !zip(path, path.dropFirst()).contains(where: { content.world.blocks(from: $0, to: $1) }) else {
-            throw Refusal(why: "That path goes through a wall.", fix: "Go around it.")
-        }
+        guard metres(path[0], start) <= content.constants.tolerance else { throw .notAtTheDot }
+        guard !zip(path, path.dropFirst()).contains(where: { content.world.blocks(from: $0, to: $1) }) else { throw .wall }
     }
 }
 
@@ -150,6 +149,8 @@ public struct Shown: Sendable, Identifiable {
         /// The second the run ends. It says nothing about who covers the spot.
         public let thereAt: Double
         public let endsNear: String
+        /// They stayed on their dot, so there is a ring and no arrow.
+        public let hold: Bool
         public var id: Seat { seat }
     }
     public let round: Round
@@ -169,7 +170,7 @@ public struct Shown: Sendable, Identifiable {
             return Arrow(
                 seat: answer.seat, path: draft.path, stamp: draft.stamp, leavesAt: draft.leaveAt,
                 thereAt: draft.thereAt(running: runSpeed),
-                endsNear: world.nearestPlace(to: end)
+                endsNear: world.nearestPlace(to: end), hold: draft.hold
             )
         }
     }

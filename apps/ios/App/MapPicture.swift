@@ -9,6 +9,8 @@ struct MapArrow {
     /// Shown beside the arrowhead after the reveal.
     var second: Double?
     var mine = false
+    /// Somebody who stays on their dot gets a ring, not an arrow.
+    var hold = false
 }
 
 /// The made-up map, drawn from the shared file. `drawn` runs every arrow from 0 to 1 at the same time.
@@ -70,15 +72,19 @@ struct MapPicture: View, Animatable {
         ring.closeSubpath()
         let word = pillFrame(context.resolve(label(map.spotWord, .white)).measure(in: frame.size), under: ring.boundingRect)
         let dots = map.scene.players.map { dot(for: $0) }
-        if map.names { drawNames(in: context, avoiding: dots + [ring.boundingRect, word]) }
+        let rings = map.arrows.filter(\.hold).compactMap { arrow in
+            zip(map.scene.players, dots).first { $0.0.seat == arrow.seat }.map { (arrow, $0.1.insetBy(dx: -ringGap, dy: -ringGap)) }
+        }
+        if map.names { drawNames(in: context, avoiding: dots + rings.map(\.1) + [ring.boundingRect, word]) }
 
         context.fill(ring, with: .color(.white.opacity(0.7)))
         context.stroke(ring, with: .color(Look.ink), style: StrokeStyle(lineWidth: max(2, unit * 0.5), lineJoin: .round))
-        for arrow in map.arrows { draw(arrow, in: context) }
+        for arrow in map.arrows where !arrow.hold { draw(arrow, in: context) }
         context.fill(Path(roundedRect: word, cornerRadius: word.height / 2), with: .color(Look.ink))
         context.draw(label(map.spotWord, .white), at: CGPoint(x: word.midX, y: word.midY))
         for (player, box) in zip(map.scene.players, dots) { draw(player, box, in: context) }
-        if map.drawn >= 1 { drawSeconds(in: context, avoiding: dots + [word, ring.boundingRect]) }
+        for (arrow, box) in rings { stay(arrow, box, in: context) }
+        if map.drawn >= 1 { drawSeconds(in: context, avoiding: dots + rings.map(\.1) + [word, ring.boundingRect]) }
     }
 
     private func label(_ words: String, _ colour: Color) -> Text {
@@ -133,38 +139,53 @@ struct MapPicture: View, Animatable {
         context.draw(label(seat == map.me ? "You" : "\(seat.rawValue)", .white), at: middle)
     }
 
+    /// How far the ring of somebody who stays is from their dot.
+    private var ringGap: CGFloat { text * 0.45 }
+
+    private func stay(_ arrow: MapArrow, _ box: CGRect, in context: GraphicsContext) {
+        var context = context
+        context.opacity = map.drawn
+        let wide = max(arrow.mine ? 4 : 3, unit * (arrow.mine ? 0.7 : 0.5))
+        let ring = Path(roundedRect: box, cornerRadius: box.height / 2)
+        context.stroke(ring, with: .color(Look.paper), lineWidth: wide + 4)
+        context.stroke(ring, with: .color(arrow.mine ? Look.ink : Look.deepSky), lineWidth: wide)
+        // On the corner of the ring, so the tile does not cover the number.
+        if arrow.stamp != nil { bolt(at: CGPoint(x: box.maxX, y: box.minY), in: context) }
+    }
+
     // MARK: arrows
 
     private func draw(_ arrow: MapArrow, in context: GraphicsContext) {
         let walked = arrow.path.first(share: map.drawn)
-        guard walked.count > 1, map.drawn > 0, let end = walked.last else { return }
+        guard walked.count > 1, map.drawn > 0 else { return }
         let wide = max(arrow.mine ? 5 : 3.5, unit * (arrow.mine ? 0.9 : 0.6))
         let colour = arrow.mine ? Look.ink : Look.deepSky
-        let trail = line(walked)
+        let arrowShape = ArrowShape(along: walked.map(at), wide: wide, straight: unit * 2)
+        let trail = Path { $0.addLines(arrowShape.line) }
         context.stroke(trail, with: .color(Look.paper), style: StrokeStyle(lineWidth: wide + 4, lineCap: .round, lineJoin: .round))
         context.stroke(trail, with: .color(colour), style: StrokeStyle(lineWidth: wide, lineCap: .round, lineJoin: .round))
 
-        // The head points along the last stretch, not along the last tiny step of a finger.
-        let back = walked.last { hypot($0.x - end.x, $0.y - end.y) > 2 } ?? walked[0]
-        let turn = atan2(end.y - back.y, end.x - back.x)
-        let long = wide * 2.2
-        let tip = at(end)
-        let head = shape([CGPoint(x: long, y: 0), CGPoint(x: -long * 0.8, y: long), CGPoint(x: -long * 0.8, y: -long)].map {
-            CGPoint(x: tip.x + $0.x * cos(turn) - $0.y * sin(turn), y: tip.y + $0.x * sin(turn) + $0.y * cos(turn))
-        })
+        let head = shape(arrowShape.head)
         context.stroke(head, with: .color(Look.paper), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
         context.fill(head, with: .color(colour))
 
         if let stamp = arrow.stamp, map.drawn >= stamp.at, let used = arrow.path.point(at: stamp.at) {
-            let side = text * 1.5
-            let box = CGRect(x: at(used).x - side / 2, y: at(used).y - side / 2, width: side, height: side)
-            let tile = Path(roundedRect: box, cornerRadius: 5)
-            context.fill(tile, with: .color(Look.sun))
-            context.stroke(tile, with: .color(Look.ink), lineWidth: 2)
-            var bolt = context.resolve(Image(systemName: "bolt.fill"))
-            bolt.shading = .color(Look.ink)
-            context.draw(bolt, in: box.insetBy(dx: side * 0.26, dy: side * 0.16))
+            bolt(at: at(used), in: context)
         }
+    }
+
+    /// Where an ability is used. The tile stays whole near an edge.
+    private func bolt(at middle: CGPoint, in context: GraphicsContext) {
+        let side = text * 1.5
+        let room = frame.insetBy(dx: side / 2 + 2, dy: side / 2 + 2)
+        let middle = CGPoint(x: min(max(middle.x, room.minX), room.maxX), y: min(max(middle.y, room.minY), room.maxY))
+        let box = CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side)
+        let tile = Path(roundedRect: box, cornerRadius: 5)
+        context.fill(tile, with: .color(Look.sun))
+        context.stroke(tile, with: .color(Look.ink), lineWidth: 2)
+        var bolt = context.resolve(Image(systemName: "bolt.fill"))
+        bolt.shading = .color(Look.ink)
+        context.draw(bolt, in: box.insetBy(dx: side * 0.26, dy: side * 0.16))
     }
 
     /// Each label holds the seat and its second, so five arrows to one place can still be told apart.

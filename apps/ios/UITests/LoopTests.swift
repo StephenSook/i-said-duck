@@ -34,9 +34,9 @@ import XCTest
         app.buttons["Draw what you would do"].tap()
         wait()
         app.buttons["Lock my arrow"].tap()
-        XCTAssert(app.staticTexts["There is no path yet. Drag from your dot to where you would go, or choose a place."].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["There is no path yet. Drag from your dot to where you would go."].waitForExistence(timeout: 3))
         drag(from: (6, 6), to: (40, 6))
-        XCTAssert(app.staticTexts["A wall is in the way. Drag from your dot and go around it."].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["That is behind a wall. Drag from your dot and go around it."].waitForExistence(timeout: 3))
         shoot("refused")
         tap(at: (6, 30))
         XCTAssert(app.staticTexts["You leave at 0 s and get there at 4 s."].waitForExistence(timeout: 3))
@@ -60,11 +60,156 @@ import XCTest
         app.buttons["Draw what you would do"].tap()
         wait()
         app.buttons["Lock my arrow"].tap()
-        let why = app.staticTexts["There is no path yet. Drag from your dot to where you would go, or choose a place."]
+        let why = app.staticTexts["There is no path yet. Drag from your dot to where you would go."]
         XCTAssert(why.waitForExistence(timeout: 3))
         wait()
         shoot("refused, very large text")
         XCTAssert(app.frame.contains(why.frame), "\(why.frame)")
+    }
+
+    /// Nobody can run anywhere in the last second, and Long gate is 26.68 metres from seat 1.
+    func testATimeThatIsTooLateSaysSo() { chooseATimeThatIsTooLate(named: "too late") }
+
+    func testATimeThatIsTooLateSaysSoWithVeryLargeText() {
+        app.launchArguments = Self.veryLargeText
+        chooseATimeThatIsTooLate(named: "too late, very large text")
+    }
+
+    private func chooseATimeThatIsTooLate(named name: String) {
+        prefix = name
+        let why = app.staticTexts["No recorded player got here this fast. Leave earlier or go somewhere closer."].firstMatch
+        app.launch()
+        app.buttons["Draw what you would do"].tap()
+        wait()
+        choose("Leave", "After 19 seconds", keep: "the list")
+        XCTAssert(why.exists)
+        shoot("no path yet")
+
+        choose("Go to", "Long gate")
+        lock()
+        shoot("refused")
+        XCTAssert(why.exists)
+        XCTAssert(app.staticTexts["Seat 1 of 5"].exists)
+
+        choose("Leave", "After 16 seconds", keep: "the list with a path")
+        XCTAssert(why.exists)
+        choose("Leave", "After 15 seconds")
+        XCTAssertFalse(why.exists)
+        lock()
+        XCTAssert(app.staticTexts["Seat 2 of 5"].waitForExistence(timeout: 3))
+    }
+
+    func testStayingOnTheDotIsAnAnswer() { stay(named: "stay here") }
+
+    func testStayingOnTheDotIsAnAnswerWithVeryLargeText() {
+        app.launchArguments = Self.veryLargeText
+        stay(named: "stay here, very large text")
+    }
+
+    /// Everything here is found by what the screen reader is told.
+    private func stay(named name: String) {
+        prefix = name
+        let button = app.switches["Stay here"].firstMatch
+        let status = app.staticTexts["You stay on your dot."].firstMatch
+        app.launch()
+        app.buttons["Draw what you would do"].tap()
+        wait()
+        XCTAssertEqual(button.value as? String, "0")
+        // Staying forgets the walk, and a new walk forgets staying.
+        choose("Go to", "Garden")
+        choose("Ability", "Drone")
+        XCTAssert(app.buttons["Use it"].exists)
+        press(button)
+        XCTAssert(status.exists)
+        XCTAssertEqual(button.value as? String, "1")
+        XCTAssertEqual(app.buttons["Go to"].value as? String, "Choose a place")
+        XCTAssertFalse(app.buttons["Leave"].exists)
+        XCTAssertFalse(app.buttons["Use it"].exists)
+        shoot("on")
+        choose("Go to", "Garden")
+        XCTAssertFalse(status.exists)
+        XCTAssertEqual(button.value as? String, "0")
+        XCTAssert(app.buttons["Leave"].exists)
+        press(button)
+        lock()
+        XCTAssert(app.staticTexts["Seat 2 of 5"].waitForExistence(timeout: 3))
+        XCTAssertEqual(button.value as? String, "0")
+        choose("Go to", "Garden")
+        lock()
+        reach(app.buttons["Show it now, with 2 of 5"], up: false).tap()
+        wait()
+        shoot("the arrows")
+        let map = app.images.element(matching: NSPredicate(format: "label BEGINSWITH '2 arrows. Seat 1 stays put near Long gate, with a drone. Seat 2 leaves at 0 seconds'"))
+        XCTAssert(map.exists, app.debugDescription)
+        let row = app.descendants(matching: .any)["Seat 1 stays put near Long gate, with a drone."].firstMatch
+        reach(row)
+        XCTAssert(row.exists)
+        shoot("the list")
+    }
+
+    private func press(_ button: XCUIElement) {
+        reach(button).tap()
+        wait()
+    }
+
+    func testTheMainButtonStaysWithTheKeyboardOpen() { typeOnEveryPage(named: "typing") }
+
+    func testTheMainButtonStaysWithTheKeyboardOpenAndVeryLargeText() {
+        app.launchArguments = Self.veryLargeText
+        typeOnEveryPage(named: "typing, very large text")
+    }
+
+    /// Held on its side, an iPad turns the page and an iPhone does not. The button must be in reach either way.
+    private func typeOnEveryPage(named name: String) {
+        prefix = name
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        wait()
+        XCTAssertEqual(app.frame.width > app.frame.height, UIDevice.current.userInterfaceIdiom == .pad, "\(app.frame)")
+        reach(app.buttons["Use my words"]).tap()
+        type(in: "Your sentence", main: "Draw what you would do")
+        XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
+        wait()
+        choose("Go to", "Garden")
+        lock()
+        reach(app.buttons["Show it now, with 1 of 5"], up: false).tap()
+        wait()
+        reach(app.buttons["Finish with these words"]).tap()
+        wait()
+        type(in: "Skip it if", main: nil)
+        reach(app.buttons["Back to the arrows"]).tap()
+        wait()
+        reach(app.buttons["Change the words"]).tap()
+        wait()
+        type(in: "Or write your own", main: "Try it on a similar round")
+        XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
+    }
+
+    /// Opens the keyboard, then finds the main button above it. `main` is pressed while the keyboard is open.
+    private func type(in field: String, main: String?) {
+        reach(app.textFields[field]).tap()
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5), "no keyboard")
+        wait()
+        app.typeText(" now")
+        let button = app.buttons[main ?? "Make the card"]
+        shoot("\(field), keyboard open")
+        if !app.launchArguments.isEmpty { reach(button) }
+        shoot("\(field), the button")
+        XCTAssert(app.keyboards.firstMatch.exists)
+        XCTAssert(button.isHittable, "\(button.frame)")
+        XCTAssertLessThanOrEqual(button.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        if main != nil { button.tap() } else { app.typeText("\n"); wait() }
+    }
+
+    /// Scrolls until this can be pressed.
+    @discardableResult private func reach(_ element: XCUIElement, up: Bool = true) -> XCUIElement {
+        let keyboard = app.keyboards.firstMatch
+        for _ in 0..<12 where !element.isHittable || (keyboard.exists && element.frame.maxY > keyboard.frame.minY) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: up ? 0.4 : 0.2))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: up ? 0.2 : 0.4)), withVelocity: .slow, thenHoldForDuration: 0.05)
+        }
+        return element
     }
 
     func testADoubleTapDoesNotSkipThePicture() {
@@ -200,14 +345,29 @@ import XCTest
     private func tap(at p: (Double, Double)) { on(p).tap() }
     private func on(_ p: (Double, Double)) -> XCUICoordinate { map.coordinate(withNormalizedOffset: CGVector(dx: p.0 / 76, dy: p.1 / 52)) }
 
-    private func choose(_ list: String, _ item: String) {
+    private func choose(_ list: String, _ item: String, keep picture: String? = nil) {
         let button = app.buttons[list].firstMatch
         // The main button stays at the bottom, so a list may be under it.
         for _ in 0..<8 where button.frame.maxY > min(app.buttons["Lock my arrow"].frame.minY, app.frame.height * 0.9) { app.swipeUp(velocity: .slow) }
         button.tap()
         let row = app.buttons[item].firstMatch
-        XCTAssert(row.waitForExistence(timeout: 3), "\(item) is not in \(list)")
-        for _ in 0..<8 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        // On an iPad the open list is small, and a swipe beside it would close it.
+        let open = app.collectionViews.firstMatch
+        // With very large text only the rows on the screen exist, so a far one is scrolled to first.
+        func scrollToTheRow() {
+            guard !row.waitForExistence(timeout: 1) || !row.isHittable else { return }
+            for _ in 0..<20 where !row.exists || !row.isHittable { (open.exists ? open : app).swipeUp(velocity: .slow) }
+        }
+        scrollToTheRow()
+        XCTAssert(row.exists, "\(item) is not in \(list)")
+        if let picture {
+            // The heading is above the late rows, so a swipe can go past it.
+            let heading = app.staticTexts["No recorded player got here this fast."]
+            for _ in 0..<4 where !heading.exists { (open.exists ? open : app).swipeDown(velocity: .slow) }
+            shoot(picture)
+            XCTAssert(heading.exists, app.debugDescription)
+            scrollToTheRow()
+        }
         row.tap()
         wait()
     }
@@ -225,6 +385,8 @@ import XCTest
             // Text that is half under the bottom button is measured against the button. It scrolls clear of it.
             let bottom = self.app.buttons.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height >= 52 }?.frame.minY ?? .infinity
             if issue.auditType == .contrast, frame.maxY > bottom - 8 { return true }
+            // Text that is scrolled away under the clock and the battery is not on the page. On a real phone it is measured against the battery.
+            if issue.auditType == .contrast, frame.minY < self.app.statusStrip { return true }
             self.faults.append("\(name): \(issue.compactDescription) \(issue.element?.label ?? "no element") \(frame)")
             return true
         }
@@ -250,4 +412,9 @@ import XCTest
         picture.lifetime = .keepAlways
         add(picture)
     }
+}
+
+private extension XCUIApplication {
+    /// Where a page starts at rest is always lower than this, on an iPhone with a camera cut-out and on an iPad.
+    var statusStrip: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 20 : 50 }
 }

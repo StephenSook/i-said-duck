@@ -2,14 +2,17 @@ import Foundation
 
 // Every sentence that comes from numbers. A count never goes out without its dates.
 
-/// The website keeps these in web/src/routes/Solo.tsx. A test fails if the two stop matching.
+/// The website keeps the sentences in web/src/ui/CoachForms.tsx and the abilities in web/src/ground.ts. The words for staying are in web/src/draw and web/src/table. A test fails if they stop matching.
 public enum Sentences {
     public static let first = "Somebody clear the alarm box before we go in."
     public static let rewords = [
-        (say: "Say who", text: "Seat 2 clears the alarm box with a drone. Everyone else waits for it."),
-        (say: "Say when", text: "Clear the alarm box in the first five seconds, then we all go in."),
+        (say: "Say who", text: "Seat 2, clear the alarm box before we go in."),
+        (say: "Say when", text: "Somebody clear the alarm box in the first five seconds."),
     ]
     public static let abilities = ["Drone", "Flash", "Smoke"]
+    public static let stay = "Stay here"
+    public static let staying = "You stay on your dot."
+    public static let stays = "Stays put"
 }
 
 func words(_ sentence: String) -> [String] {
@@ -21,6 +24,13 @@ public func newWords(in new: String, since old: String) -> [String] {
     let had = Set(words(old))
     return new.split(whereSeparator: \.isWhitespace).filter { word in words(String(word)).contains { !had.contains($0) } }
         .map { $0.trimmingCharacters(in: .punctuationCharacters) }
+}
+
+/// What she changed since the last sentence. Capital letters, commas and full stops do not count as a change.
+public func whatChanged(in new: String, since old: String) -> String {
+    let added = newWords(in: new, since: old)
+    if !added.isEmpty { return "New words: \(added.joined(separator: " "))" }
+    return words(new) == words(old) ? "No new words. This is the same sentence." : "No new words, but the sentence is different."
 }
 
 /// The Riot notice, read from NOTICE.md so it is always word for word.
@@ -61,6 +71,7 @@ extension Habit {
 extension Shown.Arrow {
     public var spoken: String {
         let tool = stamp.map { ", with a \($0.ability.lowercased())" } ?? ""
+        if hold { return "Seat \(seat.rawValue) \(Sentences.stays.lowercased()) near \(endsNear)\(tool)." }
         return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends near \(endsNear) at \(seconds(thereAt))\(tool)."
     }
 }

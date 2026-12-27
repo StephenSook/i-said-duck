@@ -51,7 +51,7 @@ struct ShownMap: View {
     var body: some View {
         MapPicture(
             world: game.content.world, scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: "They set up here",
-            arrows: shown.arrows.map { MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.thereAt) }, missing: shown.missing, drawn: drawn
+            arrows: shown.arrows.map { MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.hold ? nil : $0.thereAt, hold: $0.hold) }, missing: shown.missing, drawn: drawn
         )
         .accessibilityElement()
         .accessibilityLabel(shown.spoken)
@@ -72,7 +72,7 @@ private struct ArrowTable: View {
                     Text("Seat \(arrow.seat.rawValue)").font(.strong)
                     Text("near \(arrow.endsNear)\(arrow.stamp.map { ", \($0.ability.lowercased())" } ?? "")")
                     if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
-                    Text("at \(arrow.thereAt.whole) s").font(.strong).monospacedDigit()
+                    Text(arrow.hold ? Sentences.stays : "at \(arrow.thereAt.whole) s").font(.strong).monospacedDigit()
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(arrow.spoken)

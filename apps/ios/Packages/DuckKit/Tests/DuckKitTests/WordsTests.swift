@@ -32,6 +32,21 @@ import DuckKit
         #expect(newWords(in: "somebody CLEAR the box", since: "Somebody clear the box.").isEmpty)
     }
 
+    @Test func aSentenceIsOnlyCalledTheSameWhenItsWordsAre() {
+        let old = "Somebody clear the alarm box before we go in."
+        func now(_ new: String) -> String { whatChanged(in: new, since: old) }
+        #expect(now("Seat 2, clear the alarm box before we go in.") == "New words: Seat 2")
+
+        let same = "No new words. This is the same sentence."
+        for sentence in [old, "  somebody CLEAR the alarm box, before we go in!", "\"Somebody\" clear the alarm box... before we go in"] { #expect(now(sentence) == same, "\(sentence)") }
+
+        let different = "No new words, but the sentence is different."
+        #expect(now("Clear the alarm box before we go in.") == different)          // a word taken out
+        #expect(now("Before we go in, somebody clear the alarm box.") == different) // words moved
+        #expect(now("Somebody clear the alarm box before we go in in.") == different) // a word said twice
+        #expect(now("") == different)
+    }
+
     @Test func theOldNoteLineFollowsTheState() throws {
         let habits = try madeUp().habits
         #expect(habits[0].stillTrue == "The Geese still set the alarm box from this spot.")
@@ -50,12 +65,13 @@ import DuckKit
 
     /// The first sentences and the ability names still live in the website's code, not in a shared file. This catches a drift.
     @Test func ourSentencesMatchTheWebsite() throws {
-        let page = try String(contentsOf: repo.appending(path: "web/src/routes/Solo.tsx"), encoding: .utf8)
+        let page = try String(contentsOf: repo.appending(path: "web/src/ui/CoachForms.tsx"), encoding: .utf8)
+        let ground = try String(contentsOf: repo.appending(path: "web/src/ground.ts"), encoding: .utf8)
         #expect(page.contains("'\(Sentences.first)'"))
         for reword in Sentences.rewords {
             #expect(page.contains("say: '\(reword.say)', text: '\(reword.text)'"))
         }
-        #expect(page.contains("ABILITIES = [\(Sentences.abilities.map { "'\($0)'" }.joined(separator: ", "))]"))
+        #expect(ground.contains("ABILITIES = [\(Sentences.abilities.map { "'\($0)'" }.joined(separator: ", "))]"))
     }
 
     /// The repo's own word check does not read Swift, so this one does.

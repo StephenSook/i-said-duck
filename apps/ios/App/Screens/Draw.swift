@@ -11,6 +11,7 @@ struct Draw: View {
     /// Where the finger came down. The system can end a drag without saying so, so the next one is told apart by this.
     @State private var cameDown: CGPoint?
     @State private var place: String?
+    @State private var hold = false
     @State private var leaveAt = 0
     @State private var ability: String?
     @State private var useAt = 0.8
@@ -19,7 +20,11 @@ struct Draw: View {
     private var scene: PublicScene { drawing.round.scene }
     private var path: [Point] { stroke?.path ?? [scene.start(of: seat)] }
     private var opponent: Point { scene.players.first { $0.seat == nil }?.at ?? drawing.round.notes.spot.middle }
-    private var draft: Draft { Draft(path: path, leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) }) }
+    private var tooFar: Bool { game.room.isTooFar(path, leavingAt: Double(leaveAt)) }
+    private var draft: Draft {
+        if hold { return .staying(at: scene.start(of: seat), using: ability) }
+        return Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
+    }
 
     var body: some View {
         Page(tone: Look.sun) {
@@ -64,7 +69,7 @@ struct Draw: View {
     private var map: some View {
         MapPicture(
             world: world, scene: scene, spot: drawing.round.notes.spot, spotWord: "They set up here", me: seat,
-            arrows: [MapArrow(seat: seat, path: path, stamp: draft.stamp, mine: true)], names: true
+            arrows: [MapArrow(seat: seat, path: path, stamp: draft.stamp, mine: true, hold: hold)], names: true
         )
         .overlay {
             // A drag draws only when it starts near the dot. Anywhere else it scrolls the page, and a tap walks straight there.
@@ -97,25 +102,35 @@ struct Draw: View {
         Point(x: spot.x / size.width * world.size.w, y: spot.y / size.height * world.size.h)
     }
 
+    private var newLine: Stroke { Stroke(start: scene.start(of: seat), world: world, most: game.content.constants.maxPoints) }
+
     /// A new line forgets the old one, and a stored walk from the list.
     private func begin(at point: Point) {
-        var line = Stroke(start: scene.start(of: seat), world: world)
+        var line = newLine
         line.begin(at: point)
         stroke = line
         place = nil
+        hold = false
     }
 
     /// One line that always says where things stand, so nothing jumps.
     @ViewBuilder private var status: some View {
-        if !textSize.isAccessibilitySize, let refusal = game.refusal {
-            Fault(why: refusal.why, fix: refusal.fix)
-        } else if stroke?.touchedWall == true {
-            Fault(why: "A wall is in the way.", fix: "Drag from your dot and go around it.")
+        if let fault {
+            Fault(why: fault.why, fix: fault.fix)
+        } else if hold {
+            Text(Sentences.staying).font(.strong)
         } else if path.count > 1 {
             Text("You leave at \(leaveAt) s and get there at \(draft.thereAt(running: game.content.constants.runSpeed).whole) s.").font(.strong).monospacedDigit()
         } else {
             Text("Drag from your dot, or choose a place.").font(.strong)
         }
+    }
+
+    /// What is wrong now. A wall or a late second is said before anyone tries to lock.
+    private var fault: Refusal? {
+        if !textSize.isAccessibilitySize, let refusal = game.refusal { return refusal }
+        if stroke?.touchedWall == true { return .wall }
+        return tooFar ? .tooFar : nil
     }
 
     // MARK: the lists
@@ -127,9 +142,14 @@ struct Draw: View {
                     ForEach(game.content.places[scene.id] ?? [], id: \.name) { Text($0.name).tag(Optional($0.name)) }
                 }
             }
-            Choice(name: "Leave", value: Self.when(leaveAt)) {
-                Picker("Leave", selection: $leaveAt) {
-                    ForEach(0...Int(game.room.endsAt), id: \.self) { Text(Self.when($0)).tag($0) }
+            Toggle(Sentences.stay, isOn: Binding(get: { hold }, set: stay)).toggleStyle(StayStyle())
+            if !hold {
+                Choice(name: "Leave", value: Self.when(leaveAt)) {
+                    // Rows and not a Picker, because a Picker in a menu does not show the heading.
+                    let seconds = Array(0...Int(game.room.endsAt))
+                    let late = seconds.filter { game.room.isTooFar(path, leavingAt: Double($0)) }
+                    ForEach(seconds.dropLast(late.count), id: \.self, content: leaveRow)
+                    if !late.isEmpty { Section(Refusal.tooFar.why) { ForEach(late, id: \.self, content: leaveRow) } }
                 }
             }
             Choice(name: "Ability", value: ability ?? "None") {
@@ -138,7 +158,7 @@ struct Draw: View {
                     ForEach(Sentences.abilities, id: \.self) { Text($0).tag(Optional($0)) }
                 }
             }
-            if ability != nil {
+            if ability != nil, !hold {
                 Choice(name: "Use it", value: Self.uses.first { $0.at == useAt }!.say) {
                     Picker("Use it", selection: $useAt) { ForEach(Self.uses, id: \.at) { Text($0.say).tag($0.at) } }
                 }
@@ -146,16 +166,52 @@ struct Draw: View {
         }
     }
 
+    private func leaveRow(_ second: Int) -> some View {
+        Toggle(Self.when(second), isOn: Binding(get: { leaveAt == second }, set: { _ in leaveAt = second }))
+    }
+
+    /// Staying forgets the walk and its time.
+    private func stay(_ on: Bool) {
+        hold = on
+        guard on else { return }
+        stroke = nil
+        place = nil
+        leaveAt = 0
+    }
+
     private func choose(_ name: String?) {
         guard let name, let walk = game.content.places[scene.id]?.first(where: { $0.name == name })?.routeFrom[seat] else { return }
-        var line = Stroke(start: scene.start(of: seat), world: world)
+        var line = newLine
         line.take(walk)
         stroke = line
         place = name
+        hold = false
     }
 
     private static func when(_ second: Int) -> String { second == 0 ? "Right away" : second == 1 ? "After 1 second" : "After \(second) seconds" }
     private static let uses = [(say: "At the start", at: 0.0), (say: "Halfway", at: 0.5), (say: "Near the end", at: 0.8), (say: "At the end", at: 1.0)]
+}
+
+/// The same field as the lists, filled when it is on.
+private struct StayStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
+                configuration.label
+                Spacer(minLength: 0)
+            }
+            .font(.strong)
+            .foregroundStyle(configuration.isOn ? .white : Look.ink)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .frame(minHeight: 48)
+            .background(configuration.isOn ? Look.ink : .white, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Look.ink, lineWidth: 2))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isToggle)
+    }
 }
 
 /// A name and a list that opens from the whole field.

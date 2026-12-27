@@ -110,6 +110,22 @@ jobs:
           java-version: 21
           cache: gradle
       - run: ./gradlew :room:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+  ios:
+    # The compiler in Xcode 26.6 crashes on this app. This is the Xcode we build with.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path Packages/DuckKit
+      - run: command -v xcodegen || brew install xcodegen
+      - run: xcodegen
+      # The app and its screen tests must compile. The screen tests themselves run on our own Mac.
+      - run: xcodebuild build-for-testing -quiet -project ISaidDuck.xcodeproj -scheme ISaidDuck -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
   spec:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -127,7 +143,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm spec
   jobs:
-    needs: [check, browser, robot, history, python, spec, android]
+    needs: [check, browser, robot, history, python, spec, android, ios]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3
