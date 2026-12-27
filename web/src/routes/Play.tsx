@@ -8,6 +8,7 @@ import { Head, Standing, type Doing } from '../art/Figures.tsx'
 import { ABILITIES, placesFor, world } from '../ground.ts'
 import { keep } from '../local/keep.ts'
 import type { Send } from '../local/link.ts'
+import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { curveOf } from '../map/curve.ts'
@@ -29,7 +30,7 @@ export function Play() {
   return (
     <Shell loops={!drawing} tone={view?.phase === 'finished' || (view?.phase === 'revealed' && open) ? 'night' : 'sun'} title={typeof role === 'number' ? `Seat ${role}` : 'Take your seat'} bare>
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && typeof role === 'number'
-        ? <><LineNote link={link} live={live} /><PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={`${roomId}`} onOpen={setOpen} /></>
+        ? <InLiveRoom value={live}><LineNote link={link} live={live} /><PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={`${roomId}`} onOpen={setOpen} /></InLiveRoom>
         : <Outside live={live} at={link.at} fault={role === 'screen' || role === 'coach' ? 'That code is not for a player.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )

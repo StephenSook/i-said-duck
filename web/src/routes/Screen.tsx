@@ -4,6 +4,7 @@ import type { View } from '@duck/contracts'
 import { Crowd, Five } from '../art/Figures.tsx'
 import { Quiet } from '../art/Quiet.tsx'
 import { world } from '../ground.ts'
+import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
@@ -23,7 +24,7 @@ export function Screen() {
   return (
     <Shell tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && role === 'screen'
-        ? <><LineNote link={link} live={live} /><BigScreen view={view} slot={`${roomId}`} /></>
+        ? <InLiveRoom value={live}><LineNote link={link} live={live} /><BigScreen view={view} slot={`${roomId}`} /></InLiveRoom>
         : <Outside live={live} at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'That code is for a player, not for the big screen.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )

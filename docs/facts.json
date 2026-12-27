@@ -2,7 +2,7 @@
   "about": "Every number, tool, quote and promise in README.md, JUDGES.md and AI_SHOWCASE.md, each with its proof. scripts/check_facts.ts reads it. No match counts live here.",
   "facts": [
     {"id": "class-name", "kind": "number", "say": "A class name was used twice", "proof": [{"file": "docs/agent-tasks/2026-12-26-look-b.md", "find": "a class name used twice drew the coach a second time inside the card, and a rename of it silently did nothing at first"}]},
-    {"id": "rooms-used", "kind": "promise", "say": "The pages join the room server", "proof": [{"file": "web/src/local/useSeat.ts", "find": "dialRoom"}, {"file": ".github/workflows/ci.yml", "find": "run: pnpm e2e:live"}]},
+    {"id": "rooms-used", "kind": "promise", "say": "The pages join the room server", "proof": [{"file": "web/src/local/useSeat.ts", "find": "dialLive"}, {"file": "web/src/local/liveRoom.ts", "find": "return dialRoom(roomId, heard)"}, {"file": ".github/workflows/ci.yml", "find": "run: pnpm e2e:live"}]},
     {"id": "answers-heading", "kind": "quote", "say": "What attackers did about it", "proof": [{"file": "web/src/habits/HowCounted.tsx", "find": "What attackers did about it"}]},
     {"id": "five-players", "kind": "number", "say": "Five players", "proof": [{"file": "contracts/src/types.ts", "find": "export type Seat = 1 | 2 | 3 | 4 | 5"}]},
     {"id": "five-arrows", "kind": "number", "say": "All five arrows", "proof": [{"file": "contracts/src/types.ts", "find": "export type Seat = 1 | 2 | 3 | 4 | 5"}]},

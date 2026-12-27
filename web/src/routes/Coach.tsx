@@ -12,7 +12,8 @@ import { connect, useLink } from '../local/link.ts'
 import { openRoom, type OpenRoom } from '../local/tabs.ts'
 import { requestLiveTicket } from '../local/liveTicket.ts'
 import { roomKind } from '../local/roomKind.ts'
-import { dialRoom } from '../net/dial.ts'
+import { InLiveRoom } from '../local/inLiveRoom.ts'
+import { dialLive, liveSeason } from '../local/liveRoom.ts'
 import { LineNote } from '../ui/Join.tsx'
 import { openTicket } from '../local/ticket.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
@@ -51,7 +52,7 @@ export function Coach() {
     const cancel = new AbortController()
     attempt.current = cancel
     setOpening(true)
-    void requestLiveTicket(cancel.signal).then((reply) => {
+    void (liveSeason ? requestLiveTicket(cancel.signal) : Promise.resolve(null)).then((reply) => {
       if (cancel.signal.aborted) return
       const made = reply ?? openTicket()
       setSaved(keep(`duck-coach-${made.roomId}`, { ...made, season: seasonId }))
@@ -76,7 +77,7 @@ export function Coach() {
     void openRoom({ ticket, content: madeUp, tabs: true, onSave: setSaved }).then((r) => { if (on) { open = r; setRoom(r ?? 'elsewhere') } else r?.close() }).catch(() => { if (on) setRoom('broken') })
     return () => { on = false; open?.close(); setRoom(null) }
   }, [ticket, live])
-  const dial = live ? dialRoom : room && room !== 'elsewhere' && room !== 'broken' ? room.dial : null
+  const dial = live ? dialLive : room && room !== 'elsewhere' && room !== 'broken' ? room.dial : null
   const make = useCallback(() => connect({ roomId: ticket!.roomId, token: ticket!.coachToken, dial: dial!, remember: false }), [ticket, dial])
   const link = useLink(ticket && dial ? make : null)
   const lost = room === 'broken' || roomId !== null && !ticket
@@ -96,7 +97,7 @@ export function Coach() {
           <p className="m-0">{room === 'broken' ? 'The saved room could not be read. Open a new room to start again.' : lost ? live ? 'Open the room in the browser that made it.' : 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
         </div></Poster>
-      ) : view && ticket ? <CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} />
+      ) : view && ticket ? <InLiveRoom value={live}><CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} /></InLiveRoom>
         : (link.at === 'joining' || !live) && <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>}
     </Shell>
   )

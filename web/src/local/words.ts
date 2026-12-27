@@ -22,3 +22,7 @@ export function reasonParts(text: string) {
     return pieces.map(label => ({ label, key: label.toLowerCase().replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}\p{M}']+$/gu, '') }))
   })
 }
+
+/** The live room splits a sentence only this way (words in server/src/rules.ts), so a live page offers no other word. */
+export const liveParts = (text: string) => (text.match(/[\p{L}\p{N}']+|\s+|[^\p{L}\p{N}'\s]+/gu) ?? [])
+  .map(label => ({ label, key: /[\p{L}\p{N}']/u.test(label) ? label.toLowerCase() : '' }))

@@ -1,4 +1,4 @@
-import { expect, test, type WebSocketRoute } from '@playwright/test'
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
 import { lock, press, sayIt, whole } from './help.ts'
 
 const liveURL = process.env.LIVE_URL
@@ -108,5 +108,27 @@ test('seven devices play one live round and keep their own seats through a drop 
     }
   } finally {
     await Promise.all(contexts.map(context => context.close()))
+  }
+})
+
+test('a live room takes every word that the phone offers', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'laptop', 'One size is enough for the words.')
+  const contexts = await Promise.all([1, 2].map(() => browser.newContext({ reducedMotion: 'reduce' })))
+  try {
+    const [coach, player] = await Promise.all(contexts.map(c => c.newPage())) as [Page, Page]
+    await coach.goto(new URL('/coach', liveURL).href)
+    await player.goto((await coach.locator('.doors a').first().getAttribute('href'))!)
+    await expect(player.getByRole('heading', { name: 'You are seat 1' })).toBeVisible()
+    await sayIt(coach, 'Go-around, ここで待つ!')
+    await press(player, 'Stay here')
+    await lock(player).click()
+    await expect(player.getByRole('heading', { name: /Which word/ })).toBeVisible()
+    await expect(player.locator('button.word')).toHaveText(['Go', 'around', 'ここで待つ'])
+    await player.getByRole('button', { name: 'around', exact: true }).click()
+    await press(player, 'I took it this way')
+    await expect(player.getByRole('heading', { name: 'Locked in', exact: true })).toBeVisible()
+    await expect(player.getByRole('alert')).toHaveCount(0)
+  } finally {
+    await Promise.all(contexts.map(c => c.close()))
   }
 })

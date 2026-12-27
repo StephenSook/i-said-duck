@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { keep } from './keep.ts'
 import { connect, useLink } from './link.ts'
 import { inviteLink, readInvite } from './ticket.ts'
-import { dialRoom } from '../net/dial.ts'
+import { dialLive } from './liveRoom.ts'
 import { roomKind } from './roomKind.ts'
 import { dialTab } from './wire.ts'
 
@@ -26,7 +26,7 @@ export function useSeat(page: 'play' | 'screen') {
     const next = readInvite(location.hash)
     if (next) setSeat(next)
   }
-  const make = useCallback(() => connect({ ...seat!, dial: roomKind(seat!.roomId) === 'live' ? dialRoom : dialTab }), [seat])
+  const make = useCallback(() => connect({ ...seat!, dial: roomKind(seat!.roomId) === 'live' ? dialLive : dialTab }), [seat])
   const link = useLink(seat ? make : null)
   const joined = link.role === null ? null : seat!.roomId
   // Once the page has its own key the code leaves the link, so nobody can copy it from there.
