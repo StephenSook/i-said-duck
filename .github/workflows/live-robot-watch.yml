@@ -28,6 +28,6 @@ jobs:
           node-version-file: .node-version
       - run: node scripts/live_alarm.ts robot
         env:
-          ROBOT: live-robot.yml
+          ROBOT: live-robot.yml.gone
           BRANCH: ${{ github.head_ref || 'main' }}
           GH_TOKEN: ${{ github.token }}
