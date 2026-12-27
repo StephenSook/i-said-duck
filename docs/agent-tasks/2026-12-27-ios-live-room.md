@@ -48,3 +48,15 @@ Outside Air because this follow-up came directly to Codex in the repo copy.
 ### Not checked in part 2
 
 CoreSimulator was unavailable and requests for access failed. No full app build, simulator, hardware, live server replay or browser run. The four screen widths, largest text, keyboard, VoiceOver and reduced motion still need an on-screen check.
+
+## After the agent
+
+Claude Code committed each Codex version before changing it, then ran what the sandbox could not.
+
+- First run: the app took a seat in a room on a local server, with four website players, the coach page and the big screen. It played the round. The pictures showed that "Go to" had one place, and that dates were not in words. Part 2 fixed both.
+- Second run: a large iPhone and a small one at the largest text size, both simulators. Both played the round. The bar above the page covered 40% of the small phone, so its text now stops growing at the first accessibility size. The result said "does not match" beside a map that showed seat 1 at the spot. The page now also says who gets there, and what the coach hoped for.
+- Third run: the same two rounds passed, and so did the whole solo loop on two iPhones and an iPad. All were simulators. DuckKit passed 104 tests.
+
+Not checked: a real iPhone in a live room, a person playing, VoiceOver, or a server that is online. No person has reviewed the agent's code.
+
+Commits: 96aead7fdff1, e021899ddbe5, 9b2c5c7d7a3f
