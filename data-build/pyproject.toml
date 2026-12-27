@@ -15,10 +15,11 @@ dependencies = [
 
 [tool.uv]
 package = false
+default-groups = ["dev", "model"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["tests"]
+testpaths = ["tests", "second"]
 addopts = "-q --strict-markers"
 xfail_strict = true
 
@@ -31,6 +32,10 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "C4", "PT"]
 
 [dependency-groups]
 dev = [
+    "mini-racer==0.14.1",
     "pytest==9.2.0",
     "ruff==0.17.8",
+]
+model = [
+    "cmdstanpy==2.0.0",
 ]

@@ -1,0 +1,4 @@
+// Signing stays out of this public repo. To run on a real phone, make Config/Local.xcconfig with one line:
+// DEVELOPMENT_TEAM = your team id
+// Git ignores that file.
+#include? "Local.xcconfig"

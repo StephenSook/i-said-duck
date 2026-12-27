@@ -1,6 +1,10 @@
 """Undo events, and who is alive. Every row is made up."""
 
+import json
+from collections import Counter
+
 import polars as pl
+import zstandard
 
 import replay
 
@@ -58,3 +62,49 @@ def test_a_revived_player_comes_back():
 def test_a_death_in_an_earlier_round_does_not_count():
     kept = replay.only_alive(positions(1, 6), life(("g1", "p6", -3.0, False)), ROUND, KEYS)
     assert kept.height == 2
+
+
+def write_feed(folder, *lines):
+    """A made-up match file in the shape of the feed: one line for each moment, each with its events."""
+    out = []
+    for second, *events in lines:
+        out.append({"occurredAt": f"2000-01-01T00:00:{second:02}Z", "events": events})
+    text = "\n".join(json.dumps(line) for line in out)
+    (folder / "match.jsonl.zst").write_bytes(zstandard.compress(text.encode()))
+    return ("s1", "match.jsonl.zst")
+
+
+def did(kind, actor="p1", target="p6", **more):
+    return {"type": kind, "actor": {"id": actor}, "target": {"id": target}, **more}
+
+
+def test_a_whole_match_file_with_events_taken_back(tmp_path, monkeypatch):
+    monkeypatch.setenv("DUCK_RAW", str(tmp_path))
+    box = {"min": {"x": 0, "y": 1}, "max": {"x": 2, "y": 3}}
+    state = {"games": [{"map": {"name": "yard", "bounds": box}}, {"map": None}]}
+    job = write_feed(
+        tmp_path,
+        (0, did("grid-started-feed")),
+        (1, did("series-started-game", target="g1", seriesState=state)),
+        (2, did("player-used-ability", target="turret"), did("player-used-ability", target="turret")),
+        (3, did("player-!used-ability", target="turret")),
+        (4, did("player-killed-player")),
+        (5, did("player-killed-player", target="p7")),
+        (6, did("player-!killed-player", target="p7")),
+        (7, did("player-revived-player", actor="p8")),
+        (8, did("player-moved")),
+        (9, did("series-!started-game", target="g1")),
+        # The feed starts again. This is a new session, and nothing from the old one is taken back.
+        (10, did("grid-started-feed")),
+        (11, did("series-started-game", target="g2")),
+        (12, did("player-!killed-player")),
+        (13, did("player-selfkilled-player", actor="p6")),
+    )
+    rows, boxes, seen = replay.scan(job)
+    assert [(r[1], r[2], r[3], r[4].second, r[5]) for r in rows] == [
+        (1, "g1", "p6", 4, False),
+        (1, "g1", "p6", 7, True),
+        (2, "g2", "p6", 13, False),
+    ]
+    assert boxes == {"yard": {(0, 1, 2, 3)}}
+    assert seen == Counter({("uses", "s1", 1, "g1"): 1, "undone": 3})
