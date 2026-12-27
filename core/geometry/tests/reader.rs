@@ -2,6 +2,14 @@
 use geometry::{check_draft, reach_ring, read_arrows};
 use serde_json::{Value, json};
 
+fn number(name: &str) -> f64 {
+    serde_json::from_str::<Value>(include_str!("../../../contracts/constants.json")).unwrap()[name].as_f64().unwrap()
+}
+/// A round of 30 seconds.
+fn limits() -> String {
+    json!({ "topSpeed": number("topSpeed"), "roundEndsAt": 30 }).to_string()
+}
+
 fn read(answers: Value, deadline: f64) -> Value {
     let spot = json!([{ "x": 20, "y": 0 }, { "x": 26, "y": 0 }, { "x": 26, "y": 6 }, { "x": 20, "y": 6 }]);
     let goals = json!([{ "who": "one", "how": "clear-with-ability", "grade": "best" }]);
@@ -16,9 +24,9 @@ fn one_two_or_nobody_and_when() {
     let (first, second) = (arrow(1, [23.0, 3.0], Value::Null), arrow(2, [23.0, 3.0], Value::Null));
     let one = read(json!([first]), 10.0);
     assert_eq!((&one["owner"], &one["sure"], &one["groups"]), (&json!("one"), &json!(true), &json!([[1]])));
-    assert!((one["arrivals"][0]["at"].as_f64().unwrap() - 18.0 / 5.4).abs() < 1e-9);
+    assert!((one["arrivals"][0]["at"].as_f64().unwrap() - 18.0 / number("runSpeed")).abs() < 1e-9);
     assert_eq!(read(json!([second, first]), 10.0)["seats"], json!([1, 2]));
-    let late = read(json!([first]), 18.0 / 5.4 - 1.0);
+    let late = read(json!([first]), 18.0 / number("runSpeed") - 1.0);
     assert_eq!(late["owner"], "nobody");
     assert!((late["uncoveredFor"].as_f64().unwrap() - 1.0).abs() < 1e-9);
 }
@@ -37,8 +45,7 @@ fn an_ability_used_exactly_at_the_edge_of_its_reach_counts() {
 
 #[test]
 fn a_drawing_gets_one_of_five_words() {
-    let word =
-        |path: Value, leave_at: f64| check_draft(&json!({ "path": path, "leaveAt": leave_at, "stamp": null, "endLevel": 0 }).to_string(), r#"{"topSpeed":6.75,"roundEndsAt":30}"#);
+    let word = |path: Value, leave_at: f64| check_draft(&json!({ "path": path, "leaveAt": leave_at, "stamp": null, "endLevel": 0 }).to_string(), &limits());
     let line = json!([{ "x": 0, "y": 0 }, { "x": 100, "y": 0 }]);
     let loops: Vec<Value> = (0..120).map(|i| f64::from(i) / 3.0).map(|a| json!({ "x": a.cos(), "y": a.sin() })).collect();
     assert_eq!(word(line.clone(), 0.0), "ok");
@@ -51,8 +58,8 @@ fn a_drawing_gets_one_of_five_words() {
 
 #[test]
 fn the_ring_shrinks_to_the_dot_and_bad_input_is_named() {
-    let ring = |leave_at| serde_json::from_str::<Vec<Value>>(&reach_ring(r#"{"x":3,"y":4}"#, leave_at, r#"{"topSpeed":6.75,"roundEndsAt":30}"#)).unwrap();
-    assert_eq!(ring(0.0)[0], json!({ "x": 205.5, "y": 4.0 }));
+    let ring = |leave_at| serde_json::from_str::<Vec<Value>>(&reach_ring(r#"{"x":3,"y":4}"#, leave_at, &limits())).unwrap();
+    assert_eq!(ring(0.0)[0], json!({ "x": 3.0 + 30.0 * number("topSpeed"), "y": 4.0 }));
     assert!(ring(30.0).iter().all(|p| *p == json!({ "x": 3.0, "y": 4.0 })));
     assert!(reach_ring("{}", 0.0, "{}").contains("fault"));
     assert!(read_arrows("{}").contains("fault"));
