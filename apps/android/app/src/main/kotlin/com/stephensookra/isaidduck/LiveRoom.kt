@@ -1,0 +1,117 @@
+package com.stephensookra.isaidduck
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.edit
+import androidx.lifecycle.ViewModel
+import com.stephensookra.isaidduck.room.Content
+import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.Step
+import com.stephensookra.isaidduck.room.live.*
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.*
+
+private val main by lazy { Handler(Looper.getMainLooper()) }
+private val client by lazy {
+    OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
+}
+
+private fun after(ms: Long, action: () -> Unit): Cancel {
+    val task = Runnable(action)
+    main.postDelayed(task, ms)
+    return { main.removeCallbacks(task) }
+}
+
+internal fun roomRequest(invite: Invite) = Request.Builder().url(invite.socket).build()
+
+private class Socket(invite: Invite, events: Events) : Line {
+    private val socket = client.newWebSocket(roomRequest(invite), object : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            main.post { events.open() }
+        }
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            main.post { events.message(text) }
+        }
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            main.post { events.lost(code) }
+        }
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            main.post { events.lost(if (response?.code == 404) 4004 else 0) }
+        }
+    })
+
+    override fun send(text: String) = socket.send(text)
+    override fun close() = socket.cancel()
+}
+
+@Serializable
+internal class SavedSeat(
+    val link: String, val token: String, val seat: Seat, val pending: ClientMsg?,
+    val drawing: View.Drawing?, val sketch: Sketch,
+)
+
+internal class SeatStore(context: Context) {
+    private val prefs = context.getSharedPreferences("live-seat", Context.MODE_PRIVATE)
+    fun read() = runCatching { prefs.getString("seat", null)?.let { Json.decodeFromString<SavedSeat>(it) } }.getOrNull()
+
+    fun save(value: SavedSeat?, immediate: Boolean) {
+        prefs.edit(commit = immediate) { putString("seat", value?.let { Json.encodeToString(it) }) }
+    }
+}
+
+/** Kept on rotation. Only the private save crosses a process restart. */
+internal class LiveRoom : ViewModel() {
+    var session by mutableStateOf<Session?>(null)
+    var link by mutableStateOf("")
+
+    fun leave() {
+        session?.player?.close()
+        session = null
+        link = ""
+    }
+
+    override fun onCleared() = leave()
+}
+
+internal class Session(
+    content: Content, private val store: SeatStore, private val link: String, invite: Invite,
+    dial: (Events) -> Line = { Socket(invite, it) },
+) {
+    val pad = Game(content)
+    var state by mutableStateOf(SeatState())
+        private set
+    val player: LiveSeat
+
+    init {
+        store.read()?.takeIf { it.link == link }?.let { saved ->
+            state = SeatState(seat = saved.seat, token = saved.token, view = saved.drawing, pending = saved.pending)
+            pad.desk = Desk(sketch = saved.sketch)
+        }
+        pad.onSketch = { keep(false) }
+        player = LiveSeat(invite.code, ::after, dial, state, ::update)
+        player.start()
+    }
+
+    private fun update(next: SeatState) {
+        val previous = state
+        val oldRound = (previous.view as? View.Drawing)?.round?.id
+        val drawing = next.view as? View.Drawing
+        if (oldRound != drawing?.round?.id || drawing?.mine != null) pad.desk = Desk()
+        pad.refusal = next.fault?.let { Step.Refused(it.field, it.why, it.fix) }
+        state = next
+        // Save the key before acknowledging it. A bad new invite must not erase a different seat.
+        if (next.token != null) keep(next.token != previous.token || next.pending != previous.pending)
+        else if (previous.token != null) store.save(null, true)
+    }
+
+    private fun keep(immediate: Boolean) {
+        val drawing = (state.view as? View.Drawing)?.takeIf { it.mine == null }
+        val save = SavedSeat(link, state.token ?: return, state.seat ?: return, state.pending, drawing, pad.desk.sketch)
+        store.save(save, immediate)
+    }
+}

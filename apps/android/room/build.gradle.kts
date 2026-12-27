@@ -29,7 +29,7 @@ val repo = rootDir.resolve("../..").canonicalFile
 tasks.test {
     useJUnitPlatform()
     systemProperty("repo", repo.path)
-    for (shared in listOf("reader/cases/shared", "content/made-up", "contracts/constants.json", "NOTICE.md", "web/src")) {
+    for (shared in listOf("reader/cases/shared", "content/made-up", "contracts/constants.json", "contracts/fixtures", "NOTICE.md", "web/src")) {
         inputs.files(repo.resolve(shared)).withPathSensitivity(PathSensitivity.RELATIVE)
     }
     inputs.files(fileTree(rootDir) { include("**/*.kt", "**/*.kts", "**/*.xml", "**/*.toml", "**/*.py"); exclude("**/build/**") })

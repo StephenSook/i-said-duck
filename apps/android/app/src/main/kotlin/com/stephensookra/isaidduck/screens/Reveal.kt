@@ -113,7 +113,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
             Tag(if (count == 1) "This one was you" else if (count == 5) "All five are you" else "All $count were you")
             if (now.result == GoalResult.Uncertain) Text(TableWords.UNSURE, style = Type.strong)
             Text(now.goalLine)
-            ArrowTable(now)
+            ArrowTable(now.arrows, now.missingLine)
             Text("The coach hoped for: ${now.goals.joinToString(", or ") { it.say.replaceFirstChar(Char::lowercase) }}.", style = Type.small)
         }
         if (first) QuietButton("Finish with these words") { game.open(Extra.LastLine) }
@@ -128,17 +128,17 @@ private fun ShownMap(game: Game, shown: Shown, modifier: Modifier = Modifier, dr
 
 /** The same facts as the picture, for large text and for the screen reader. */
 @Composable
-private fun ArrowTable(shown: Shown) {
+internal fun ArrowTable(arrows: List<Shown.Arrow>, missingLine: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(if (bigText()) 12.dp else 4.dp)) {
         if (bigText()) {
-            for (arrow in shown.arrows) Text(arrow.spoken)
+            for (arrow in arrows) Text(arrow.spoken)
         } else {
             Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.spacedBy(8.dp)) {
                 Text("Ends near", Modifier.weight(1f), style = Type.small)
                 Text("Leaves", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.End, style = Type.small)
                 Text("There", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.End, style = Type.small)
             }
-            for (arrow in shown.arrows) Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = arrow.spoken }, Arrangement.spacedBy(8.dp)) {
+            for (arrow in arrows) Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = arrow.spoken }, Arrangement.spacedBy(8.dp)) {
                 val tool = arrow.draft.stamp?.let { ", ${it.ability.lowercase()}" }.orEmpty()
                 Text(
                     buildAnnotatedString {
@@ -155,7 +155,7 @@ private fun ArrowTable(shown: Shown) {
                 }
             }
         }
-        shown.missingLine?.let { Text(it) }
+        missingLine?.let { Text(it) }
     }
 }
 

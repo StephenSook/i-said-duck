@@ -70,6 +70,7 @@ import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
+import com.stephensookra.isaidduck.room.Draft
 import com.stephensookra.isaidduck.room.Point
 import com.stephensookra.isaidduck.room.Role.Player
 import com.stephensookra.isaidduck.room.Round
@@ -78,6 +79,7 @@ import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Stroke
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.World
+import com.stephensookra.isaidduck.room.blocks
 import com.stephensookra.isaidduck.room.middle
 import com.stephensookra.isaidduck.room.nearestPlace
 import com.stephensookra.isaidduck.room.thereAt
@@ -90,7 +92,7 @@ private val uses = listOf("At the start" to 0.0, "Halfway" to 0.5, "Near the end
 
 /** One seat draws one arrow. The lists do the whole job without drawing. */
 @Composable
-fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int) {
+fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int, liveLock: ((Draft) -> Unit)? = null) {
     val haptics = LocalHapticFeedback.current
     val round = page.round
     val sketch = game.desk.sketch
@@ -102,10 +104,12 @@ fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int) {
         Status(game, dot)
     }
     Page(
-        "Seat ${seat.number} of 5", Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) picture else null,
+        "Seat ${seat.number} of 5", Paint.sun, onAbout = if (liveLock == null) ({ game.open(Extra.About) }) else null, beside = if (wide) picture else null,
         footer = {
             MainButton("Lock my arrow") {
-                val taken = game.send(Player(seat)) { ClientMsg.Lock(it, sketch.draft(dot)) }
+                val draft = sketch.draft(dot)
+                if (liveLock != null) return@MainButton liveLock(draft)
+                val taken = game.send(Player(seat)) { ClientMsg.Lock(it, draft) }
                 haptics.performHapticFeedback(if (taken) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
             }
         },
@@ -113,13 +117,18 @@ fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SeatTitle(seat, locked, game::reveal)
             Text("\"${round.wording}\"", style = Type.quote)
-            Text("All five are you. Nobody else has answered.")
+            Text(if (liveLock == null) "All five are you. Nobody else has answered." else round.notes.text)
             if (!wide) picture()
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val places = game.content.places.getValue(round.scene.id)
-            Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }) { i ->
-                game.sketch { walk(Stroke(places[i].routeFrom.getValue(seat)), places[i].name) }
+            val places = remember(round.scene, seat) {
+                val world = game.content.world
+                game.content.places[round.scene.id]?.filter { it.routeFrom[seat]?.firstOrNull() == dot }
+                    ?: world.places.filterNot { world.blocks(dot, it.at) }
+            }
+            if (places.isNotEmpty()) Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }) { i ->
+                val place = places[i]
+                game.sketch { walk(Stroke(place.routeFrom[seat] ?: listOf(dot, place.at)), place.name) }
             }
             Toggle(Sentences.STAY, sketch.hold) { game.sketch { stay(it) } }
             if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt() + 1)) { game.sketch { copy(leaveAt = it) } }
@@ -152,7 +161,9 @@ private fun SeatTitle(seat: Seat, locked: Int, onShow: () -> Unit) {
 private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, modifier: Modifier) {
     val world = game.content.world
     val sketch = game.desk.sketch
-    val enemy = round.scene.players.first { it.seat == null }.at
+    val enemy = round.scene.players.firstOrNull { it.seat == null }?.let {
+        "You know about one opponent, near ${world.nearestPlace(it.at)}. "
+    }.orEmpty()
     // A finger can move many times before the next picture, so this always reads the newest line.
     fun line() = game.desk.sketch.stroke ?: Stroke(listOf(dot))
     val reach = with(LocalDensity.current) { 56.dp.toPx() }
@@ -161,7 +172,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, modifier: 
     MapPicture(
         world, round.scene, round.notes.spot, "They set up here",
         modifier.testTag("map").picture(
-            "Map of ${world.name}. You are seat ${seat.number}, near ${world.nearestPlace(dot)}. You know about one opponent, near ${world.nearestPlace(enemy)}. " +
+            "Map of ${world.name}. You are seat ${seat.number}, near ${world.nearestPlace(dot)}. $enemy" +
                 "They set up at ${world.nearestPlace(round.notes.spot.middle)}. Use the lists below to choose a place and a time.",
         ).systemGestureExclusion { map ->
             // The dot can be close to the edge, where a swipe would mean back.

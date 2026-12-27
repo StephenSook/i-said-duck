@@ -1,3 +1,4 @@
+import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -36,6 +37,7 @@ abstract class CopyShared : DefaultTask() {
 android {
     namespace = "com.stephensookra.isaidduck"
     compileSdk = 37
+    buildFeatures { buildConfig = true }
 
     defaultConfig {
         applicationId = "com.stephensookra.isaidduck"
@@ -43,6 +45,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        val site = providers.gradleProperty("roomSite").getOrElse("")
+        buildConfigField("String", "ROOM_SITE", JsonOutput.toJson(site))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -76,6 +80,7 @@ android {
     sourceSets {
         named("test") { kotlin.directories += "src/sharedTest/kotlin" }
         named("test") { resources.directories += rootDir.resolve("../../reader/cases/shared").path }
+        named("test") { resources.directories += rootDir.resolve("../../contracts/fixtures").path }
         named("androidTest") { kotlin.directories += "src/sharedTest/kotlin" }
     }
     testOptions.unitTests.isIncludeAndroidResources = true
@@ -111,6 +116,7 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
     implementation(libs.serialization.json)
+    implementation(libs.okhttp)
 
     debugImplementation(libs.compose.ui.test.manifest)
     for (kind in listOf("testImplementation", "androidTestImplementation")) {
