@@ -165,12 +165,16 @@ function isSure(answers: Answer[], spot: Point[], goals: Goal[], deadline: numbe
   return changed / C.shakes <= C.unsureAbove
 }
 
-/** Where this path is a few metres before its end. The way in matters: the same place from the other side is another plan. */
+/**
+ * Where this path is ten metres before its end. The way in matters: the same place from the other side is another plan.
+ * A walk shorter than that has no way in, because its side is only where the player stood.
+ */
 const WAY_IN = 10
-const wayIn = (path: Point[]) => {
+const wayIn = (path: Point[]): Point | null => {
   const length = pathLength(path)
-  return pointAlong(path, length > WAY_IN ? (length - WAY_IN) / length : 0)
+  return length > WAY_IN ? pointAlong(path, (length - WAY_IN) / length) : null
 }
+const sameWayIn = (a: Point | null, b: Point | null) => !a || !b || gap(a, b) <= C.samePlan.metres * 2
 
 /** Same plan: the same way in to the same place, at about the same time, with the same choice about the ability at the spot. */
 function groupPlans(answers: Answer[], spot: Point[], spotLevel: number): Seat[][] {
@@ -182,7 +186,7 @@ function groupPlans(answers: Answer[], spot: Point[], spotLevel: number): Seat[]
   for (const p of plans) {
     const home = groups.find((g) => g.every((o) => o.hold === p.hold && o.used === p.used && (p.hold || (
       o.end && p.end && o.level === p.level && gap(o.end, p.end) <= C.samePlan.metres
-      && gap(o.from, p.from) <= C.samePlan.metres * 2 && Math.abs(o.done - p.done) <= C.samePlan.seconds))))
+      && sameWayIn(o.from, p.from) && Math.abs(o.done - p.done) <= C.samePlan.seconds))))
     if (home) home.push(p)
     else groups.push([p])
   }

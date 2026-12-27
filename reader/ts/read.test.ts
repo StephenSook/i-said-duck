@@ -159,6 +159,10 @@ describe('plans', () => {
   it('the same place from the other side is another plan', () => {
     expect(readArrows([to(1, [[3, 3], [23, 3]]), to(2, [[43, 3], [23, 3]])], spot, [], 10).groups).toEqual([[1], [2]])
   })
+  it('a few steps to the same place are one plan, from whichever side they are taken', () => {
+    expect(readArrows([to(1, [[5, 29], [12, 33]]), to(2, [[15, 25], [12, 33]])], spot, [], 10).groups).toEqual([[1, 2]])
+    expect(readArrows([to(1, [[4, 29], [12, 33]]), to(2, [[30, 33], [12, 33]])], spot, [], 10).groups).toEqual([[1, 2]])
+  })
   it('the same place much later is another plan', () => {
     expect(readArrows([to(1, [[3, 3], [23, 3]]), to(2, [[3, 5], [23, 4]], { leaveAt: 5 })], spot, [], 10).groups).toEqual([[1], [2]])
   })
