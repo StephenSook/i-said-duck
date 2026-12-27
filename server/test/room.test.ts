@@ -54,6 +54,23 @@ async function sayInTurn(wordings: string[]) {
   }
   return seen
 }
+it('the words decide which rounds are repeats, and only the words', async () => {
+  const kinds = async (wordings: string[]) => (await sayInTurn(wordings)).map((v) => v.now.kind)
+  expect(await kinds(['Go-around, now!', 'go around now', 'Go-around later.'])).toEqual(['first', 'same-words', 'new-words'])
+  expect(await kinds(['ここで待つ!', 'ここで待つ', 'ここで待て'])).toEqual(['first', 'same-words', 'new-words'])
+})
+it('a player can tap any word the page offers, however their browser splits it', async () => {
+  const t = await sitDown()
+  await startRound(t, 'Go-around, now! ドローンで確認して')
+  await lock(t, 1)
+  const say = async (word: string) => {
+    const phone = await Phone.join(t.room.roomId, { token: t.players[0]!.token }) // a fresh page, so the speed limit is not what stops it
+    return (await phone.ask({ type: 'reason', roundId: 'round-1', reason: { word, basis: 'chose-it' } })).refused
+  }
+  // Firefox offers the whole of the third word. Chrome, Safari and the server cut it after the first letter.
+  for (const word of ['go-around', 'now', 'ドローン', 'ローン', '確認']) expect([word, await say(word)]).toEqual([word, null])
+  for (const word of ['go', 'go-around,', 'go-around now', 'later', 'ドロンー', '!', '待つ']) expect([word, await say(word)]).toEqual([word, 'word'])
+})
 it('new scenes that go live while a room is open change nothing in it', async () => {
   const read = async (deploy: boolean) => {
     const t = await sitDown()
