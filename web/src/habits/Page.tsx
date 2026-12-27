@@ -326,7 +326,7 @@ export function OwnPage({ data }: { data: HabitData }) {
   const list = ourHabits(data)
   const h = list.find(item => item.id === query.get('habit')) ?? list[0]
   const top = useRef<HTMLElement>(null)
-  if (!h) return <p className="card" role="status">No habits for our team in the made-up season.</p>
+  if (!h) return <p className="card" role="status">{data.madeUp ? 'No habits for our team in the made-up season.' : 'These counts do not say which team is ours.'}</p>
 
   const params = new URLSearchParams({ habit: h.id, later: '1', on: query.get('on') ?? '' })
   const look = read(params, data)

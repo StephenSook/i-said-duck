@@ -1,3 +1,4 @@
+import { world } from '../ground.ts'
 import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
 import { Standing, type Doing } from '../art/Figures.tsx'
@@ -10,7 +11,7 @@ declare const __MADE_UP_HABIT_RESULT__: string
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
   { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'Each arrow has a path and a leave time. We turn the path into seconds at a normal running speed, then check who stands in the spot before the entry comes. We shake every arrow by a finger\'s width 1,000 times. If that changes the answer, we say "Too close to call".' },
   { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'In this browser, one function decides what each screen may see. Tests read every screen before the reveal and look for another player\'s arrow, the coach\'s good answers and the later count.' },
-  { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count one team, on one map, on one side, in every round where they could have done it. Then we count again in later matches. This copy uses made-up counts to show how that works.' },
+  { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count one team, on one map, on one side, in every round where they could have done it. Then we count again in later matches.' + (world.madeUp ? ' This copy uses made-up counts to show how that works.' : '') },
   { seat: 4, doing: 'waits', ground: 'bg-sun', ask: 'What we do not claim', say: 'Arrows show what a player would do, not what a player understood. We test the words, not the movement. Nobody has answered these rounds yet except you.' },
 ]
 
@@ -20,7 +21,8 @@ declare const __PEEK_SCREEN_RESULT__: string
 const RESULTS: Partial<Record<Seat, { text: string; command: string }>> = {
   1: { text: __MARKED_READER_RESULT__, command: 'pnpm -s reader:count' },
   5: { text: __PEEK_SCREEN_RESULT__, command: 'pnpm -s peek:count' },
-  3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm habits:count' },
+  // This counts the made-up habits, so it only stands beside them.
+  ...(world.madeUp && { 3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm habits:count' } }),
 }
 
 export function How() {

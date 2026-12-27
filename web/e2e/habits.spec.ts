@@ -409,16 +409,15 @@ for (const [name, early, later, says] of [
   })
 }
 
-test('the habit card says its counts are counted and its map is drawn, and believes the file about made up', async ({ page }) => {
+test('the habit card says its counts are counted and its map is drawn, and never mixes made-up files with others', async ({ page }) => {
   await open(page, FAKE)
   await expect(page.locator('.hb-words .source-tag')).toHaveText('Counted in made-up rounds')
   await expect(page.locator('.hb-facts .source-tag')).toHaveText('Counted in made-up rounds')
   await expect(page.locator('.hb-side .source-tag')).toHaveText('Drawn by us')
   await season(page, (s) => ({ ...s, madeUp: false }))
   await page.reload()
-  await expect(card(page)).toBeVisible()
-  await expect(page.locator('.hb-words .source-tag')).toHaveText('Counted in matches')
-  await expect(page.locator('.hb-facts .source-tag')).toHaveText('Counted in matches')
+  await expect(page.getByRole('alert')).toContainText('The season files do not match.')
+  await expect(page.locator('main')).not.toContainText(/\d+ of \d+/)
 })
 
 test('many habits come in one list, the surest first', async ({ page }) => {
