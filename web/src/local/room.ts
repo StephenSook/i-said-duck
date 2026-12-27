@@ -119,8 +119,8 @@ function earlyOnly(room: Room): HabitEarly {
 function roundOf(room: Room): Round {
   const { now } = room
   const { team, ability, early } = habitOf(room)
-  const notes: Notes = { habitId: room.habitId, text: `${team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds.`, early, spot: now.record.spot }
-  return { id: now.id, scene: now.record.scene, notes, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt ?? 0).toISOString() }
+  const notes: Notes = { habitId: room.habitId, text: `${team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds.`, early, spot: now.record.spot, spotLevel: habitOf(room).spotLevel }
+  return { id: now.id, scene: now.record.scene, roundEndsAt: roundEnds(now.record), notes, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt ?? 0).toISOString() }
 }
 
 function show(room: Room): Shown {
@@ -147,7 +147,7 @@ export function viewFor(role: Role, room: Room): View {
   }
   if (room.phase === 'writing') {
     if (role !== 'coach') return { phase: 'waiting-for-coach' }
-    return { phase: 'writing', roundId: now.id, scene: now.record.scene, notes: roundOf(room).notes, habit: earlyOnly(room) }
+    return { phase: 'writing', roundId: now.id, scene: now.record.scene, notes: roundOf(room).notes, habit: earlyOnly(room), before: room.shown.findLast((s) => s.kind !== 'same-words') ?? null }
   }
   const round = roundOf(room)
   if (role === 'coach') {
