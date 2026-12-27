@@ -57,12 +57,17 @@ export const headAt = (s: Pick<Shown, 'reading' | 'notes'>, a: Answer) =>
 const sec = (n: number) => `${Math.round(n)} s`
 /** Who reaches the spot first, and the gap to the next one or to the entry. */
 export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'>): string {
-  const [first, next] = ticks(s).filter((t) => t.there)
+  const arrivals = ticks(s).filter((t) => t.there)
+  const first = arrivals[0]
   if (!first) return 'Nobody reaches the spot.'
-  const lead = Math.round(s.entryAt) - Math.round(first.at)
-  const entry = lead > 0 ? `${lead} s before the entry` : lead < 0 ? `${-lead} s after the entry` : 'together with the entry'
-  const gap = next ? ` Seat ${next.seat} comes ${Math.round(next.at) === Math.round(first.at) ? 'at the same time' : `${Math.round(next.at) - Math.round(first.at)} s later`}.` : ''
-  return `Seat ${first.seat} is there first, at ${sec(first.at)}, ${entry}.${gap}`
+  const tied = arrivals.filter((t) => t.at - first.at < 0.05)
+  const next = arrivals[tied.length]
+  const lead = s.entryAt - first.at
+  const gapWords = (seconds: number) => seconds < 1 ? 'less than 1 s' : sec(seconds)
+  const entry = lead === 0 ? 'together with the entry' : `${gapWords(Math.abs(lead))} ${lead > 0 ? 'before' : 'after'} the entry`
+  const gap = next ? ` Seat ${next.seat} comes ${gapWords(next.at - first.at)} later.` : ''
+  const who = tied.length === 1 ? `Seat ${first.seat} is there first` : `${seatsSay(tied.map(t => t.seat))} reach the spot together`
+  return `${who}, at ${sec(first.at)}, ${entry}.${gap}`
 }
 
 const WHEN = { buy: 'before the round started', s0to20: 'in the first 20 seconds', s20to40: 'between second 20 and second 40', after: 'after second 40' } as const
