@@ -13,7 +13,7 @@ export async function drawing(page: Page) {
   }
   const map = page.locator('.drawing')
   await map.scrollIntoViewIfNeeded()
-  const dot = (await map.locator('text', { hasText: /^You$/ }).first().boundingBox())!
+  const dot = (await map.locator('[data-dot="You"] > :is(rect, circle)').first().boundingBox())!
   return { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
 }
 

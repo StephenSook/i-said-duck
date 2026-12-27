@@ -365,6 +365,7 @@ for (const wide of [0, 256, 326]) test(`short moves can be read and nothing move
   }
   await press(page, 'Show all five')
   await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await expect(page.locator('svg.map').first().locator('[data-over]')).toHaveCount(5)
   const marks = await page.locator('svg.map').first().evaluate((svg) => {
     const s = svg as unknown as SVGSVGElement
     const map = s.getBoundingClientRect()
@@ -380,7 +381,6 @@ for (const wide of [0, 256, 326]) test(`short moves can be read and nothing move
     expect(m.px).toBeGreaterThan(13.9)
     expect(Math.hypot(m.x - moves[i]![0]!, m.y - moves[i]![1]!), 'the dot is on the start').toBeLessThan(0.01)
   }
-  await expect(page.locator('svg.map').first().locator('[data-over]')).toHaveCount(5)
 })
 
 test('the replay runs on one clock, stops on a key press, and makes no sound until asked', async ({ page }) => {
