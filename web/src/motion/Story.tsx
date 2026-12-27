@@ -14,10 +14,29 @@ function letters(text: string) {
 export function OpenTitle({ children, className = '' }: { children: string; className?: string }) {
   const title = useRef<HTMLHeadingElement>(null)
   const { director, still } = useMotion()
-  useGSAP(() => {
-    if (!still) director.play(gsap.from(title.current!.querySelectorAll('.glyph'), {
-      rotation: -62, yPercent: -55, opacity: 0, duration: .55, stagger: { amount: .35 }, ease: 'back.out(1.6)',
-    }))
+  useGSAP((_, safe) => {
+    const node = title.current!
+    if (still || className !== 'shout') {
+      if (!still) enter()
+      return
+    }
+    function enter() {
+      director.play(gsap.from(node.querySelectorAll('.glyph'), {
+        rotation: -62, yPercent: -55, opacity: 0, duration: .55, stagger: { amount: .35 }, ease: 'back.out(1.6)',
+      }))
+    }
+    // Reserve the heading while the letters get their final metrics. A failed font still gets an entrance.
+    gsap.set(node, { opacity: 0 })
+    let pending = true
+    const start = safe!(() => {
+      if (!pending) return
+      pending = false
+      gsap.set(node, { opacity: 1 })
+      enter()
+    })
+    const timer = window.setTimeout(start, 1200)
+    void document.fonts.load('1em Title').then(start, start)
+    return () => { pending = false; clearTimeout(timer) }
   }, { scope: title })
   return <h1 className={`opening ${className}`} ref={title} aria-label={children}>{letters(children)}</h1>
 }

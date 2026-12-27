@@ -25,9 +25,9 @@
 
 /* 1. The shout. She stands left and points at the word that comes out of her. */
 .tale .open { display: grid; padding: 16px var(--side) 0; }
-.open-say { display: grid; gap: 24px; justify-items: start; align-content: start; }
+.open-say { min-width: 0; display: grid; gap: 24px; justify-items: start; align-content: start; }
 /* The word is 2.64 times as wide as its capitals are tall. */
-.tale .shout { --cap: calc((100vw - 2 * var(--side)) / 2.7); display: block; height: var(--cap); max-width: none; margin: 0; font: 400 calc(var(--cap) / 0.972) / 0.72 var(--font-title); text-transform: uppercase; white-space: nowrap; transform: scaleY(1.35); transform-origin: left top; }
+.tale .shout { --cap: calc((100vw - 2 * var(--side)) / 2.7); min-width: 0; display: block; height: var(--cap); max-width: none; margin: 0; font: 400 calc(var(--cap) / 0.972) / 0.72 var(--font-title); text-transform: uppercase; white-space: nowrap; transform: scaleY(1.35); transform-origin: left top; }
 .tale .shout .glyph { transform-origin: 0 100%; }
 .shouter { justify-self: center; align-self: end; width: 100%; max-width: 640px; margin-top: 24px; }
 @media (max-width: 1023px) { .open-say { order: -1; } }
