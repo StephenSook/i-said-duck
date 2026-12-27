@@ -1,10 +1,9 @@
-import constants from '@duck/contracts/constants.json'
 import type { Shown } from '@duck/contracts'
 import { pointAlong } from '@duck/reader'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Arrow, Dot, MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
-import { shareAt } from './replay.ts'
+import { clockEnd, shareAt } from './replay.ts'
 import { softNote, wakeSound } from './sound.ts'
 import { TimeStrip } from './TimeStrip.tsx'
 
@@ -16,7 +15,7 @@ const KEYS: Record<string, number> = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft:
 /** All five on one clock. The spot shows stripes and the word Open while nobody covers it. */
 export function PlayBack({ world, shown, still }: { world: World; shown: Shown; still: boolean }) {
   const id = useId()
-  const end = shown.entryAt + constants.openWindow
+  const end = clockEnd(shown)
   const [playing, setPlaying] = useState(!still)
   const [at, setAt] = useState(0)
   const [sound, setSound] = useState(false)
