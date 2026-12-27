@@ -4,7 +4,7 @@
 .bounce { cursor:pointer; background:var(--color-ink); color:white; padding:0 20px; min-height:48px; border-radius:999px; font-weight:900 }
 .milk, .bounce[aria-checked=true], .bounce[aria-pressed=true] { background:white; color:var(--color-ink) }
 .milk { margin-right:auto }
-.milk:before { content:'='; margin-right:8px }
+@media(min-width:380px) { .milk:before { content:"="; margin-right:8px } }
 .bounce[role=switch]:before { content:''; display:inline-block; width:12px; height:12px; border-radius:50%; background:white; margin-right:8px }
 .bounce[aria-checked=true]:before { background:var(--color-deep-sky); transform:scale(1.4) }
 .tilt-sheet { margin:auto; padding:64px 32px; width:min(600px,96vw); max-height:94dvh; color:inherit; background:white; clip-path:polygon(0 6%,100% 0,100% 94%,0 100%) }
