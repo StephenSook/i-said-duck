@@ -29,7 +29,7 @@ import DuckKit
     @Test func anEmptyOrVeryLongSentenceIsRefused() {
         for words in ["", "  \n ", "?!.", String(repeating: "a", count: 201)] {
             var room = Room(content: content)
-            #expect(throws: Refusal(why: "Write one sentence first.", fix: "Keep it under 200 letters.")) { try room.send(words) }
+            #expect(throws: Refusal(field: "wording", why: "Write one sentence first.", fix: "Say who, when, and what to do if it changes.")) { try room.send(words) }
         }
     }
 
@@ -73,7 +73,7 @@ import DuckKit
 
     @Test func revealNeedsOneArrowAndNeverMakesUpTheRest() throws {
         var room = try drawing()
-        #expect(throws: Refusal(why: "Nobody has drawn yet.", fix: "Lock one arrow first.")) { try room.reveal() }
+        #expect(throws: Refusal(field: "time", why: "Nobody has drawn yet.", fix: "Lock one arrow first.")) { try room.reveal() }
         try room.lock(content.walk(.one, to: "Long gate", in: room.scene.id), seat: .one, round: room.roundID)
         try room.reveal()
         guard case .revealed(let now, let before) = room.view else { Issue.record("not revealed"); return }
@@ -100,7 +100,7 @@ import DuckKit
         #expect(page.next == .one)
 
         // An arrow for the old words never counts for the new ones.
-        #expect(throws: Refusal(why: "The words changed while you were drawing.", fix: "Look at the new sentence and draw again.")) {
+        #expect(throws: Refusal(field: "roundId", why: "The words changed while you were drawing.", fix: "Look at the new sentence and draw again.")) {
             try room.lock(content.walk(.one, to: "Long gate", in: first.id), seat: .one, round: firstRound)
         }
         try lockAll(&room, to: "Garden")
@@ -134,13 +134,14 @@ import DuckKit
     }
 
     @Test func theCardIsTheCoachsOwnLine() throws {
-        var room = try drawing()
+        var room = Room(content: content)
+        try room.send(Sentences.first, goals: [.oneClears, .ignore])
         try lockAll(&room)
         try room.reveal()
-        #expect(throws: Refusal(why: "The line needs who, with what, when, and when to skip it.", fix: "Fill in all four.")) {
+        #expect(throws: Refusal(field: "who", why: "The line needs who, with what, when, and when to skip it.", fix: "Fill in all four.")) {
             try room.finish(LastLine(who: "Seat 2", withWhat: "", when: "first", skipIf: "it is gone"))
         }
-        try room.finish(LastLine(who: "Seat 2", withWhat: "a drone", when: "before anyone goes in", skipIf: "you see it is not there"))
+        try room.finish(LastLine(who: "Seat 2", withWhat: "a drone", when: "before anyone goes in", skipIf: "you see it is not there", leftOpen: true))
         guard case .finished(let card) = room.view else { Issue.record("not finished"); return }
         #expect(card.line.text == "Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is not there.")
         #expect(card.habit.later.share == "12 of 20 rounds")

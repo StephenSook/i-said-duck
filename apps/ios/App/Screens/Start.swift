@@ -6,7 +6,13 @@ struct Start: View {
     @Environment(Game.self) private var game
     @State private var sentence = Sentences.first
     @State private var editing = false
+    @State private var goals: [Goal]
     @Environment(\.horizontalSizeClass) private var width
+
+    init(writing: Room.Writing) {
+        self.writing = writing
+        _goals = State(initialValue: writing.goals)
+    }
 
     var body: some View {
         Page(tone: Look.sun) {
@@ -28,7 +34,7 @@ struct Start: View {
                 }
             }
         } footer: {
-            Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence) } }.buttonStyle(.main)
+            Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence, goals: goals) } }.buttonStyle(.main)
         }
     }
 
@@ -50,16 +56,66 @@ struct Start: View {
         VStack(alignment: .leading, spacing: 12) {
             if editing {
                 SentenceField(name: "Your sentence", text: $sentence)
+                GoalChoices(goals: $goals, sentence: sentence)
             } else {
                 Text("The coach says: \"\(sentence)\"").font(.quote)
                 Button("Use my words") { editing = true }.buttonStyle(.quiet).foregroundStyle(Look.deepSky)
+                if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
             }
-            if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
         }
     }
 }
 
-/// One sentence, up to 200 letters. Return closes the keyboard.
+struct GoalChoices: View {
+    @Binding var goals: [Goal]
+    let sentence: String
+    @Environment(Game.self) private var game
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Sentences.goals).font(.strong).accessibilityAddTraits(.isHeader)
+            ForEach(Goal.allCases, id: \.self) { goal in
+                Toggle(goal.rawValue, isOn: Binding(
+                    get: { goals.contains(goal) },
+                    set: { on in
+                        goals = Goal.allCases.filter { $0 == goal ? on : goals.contains($0) }
+                    }
+                ))
+                .toggleStyle(CheckStyle())
+            }
+            if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
+        }
+        .onChange(of: goals) { game.forgetRefusal() }
+        .onChange(of: sentence) { game.forgetRefusal() }
+    }
+}
+
+/// The same field as the lists, filled when it is on.
+struct CheckStyle: ToggleStyle {
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 8))
+            layout {
+                Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
+                configuration.label.fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+            }
+            .font(.strong)
+            .foregroundStyle(configuration.isOn ? .white : Look.ink)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .background(configuration.isOn ? Look.ink : .white, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Look.ink, lineWidth: 2))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isToggle)
+    }
+}
+
+/// Return closes the keyboard.
 struct SentenceField: View {
     let name: String
     @Binding var text: String

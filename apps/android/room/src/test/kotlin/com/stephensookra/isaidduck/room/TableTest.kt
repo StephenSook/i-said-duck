@@ -10,7 +10,7 @@ class TableTest {
             Shown.Arrow(seat(i + 1), draft, draft.thereAt(madeUp.constants.runSpeed), madeUp.world.nearestPlace(draft.path.last()))
         }
         val notes = Notes("", "", "", record.spot)
-        return Table(madeUp, Shown("test", Kind.First, record.scene, notes, "", goals, arrows))
+        return Table(madeUp, Shown("test", Kind.First, record.scene, notes, "", goals, arrows, readSpot(record, madeUp.constants, arrows, goals)))
     }
 
     @Test fun fiveSecondsOnEveryRouteAgreeWithTheFlatMap() {
@@ -39,7 +39,7 @@ class TableTest {
     @Test fun anAbilityThatCoversTheSpotIsSaidInWords() {
         val record = madeUp.scenes.first()
         val near = record.spot.first()
-        fun said(draft: Draft) = table(record, listOf(draft)).let { it to TableWords.ability(it, it.ribbons.single()) }
+        fun said(draft: Draft) = table(record, listOf(draft)).let { it to TableWords.ability(it.ribbons.single()) }
 
         val (covered, words) = said(stayOn(near, "Drone"))
         assertEquals(covered.start, covered.covered)
@@ -50,7 +50,7 @@ class TableTest {
 
         val corner = listOf(Point(0.0, 0.0), Point(madeUp.world.size.w, 0.0), Point(0.0, madeUp.world.size.h), Point(madeUp.world.size.w, madeUp.world.size.h))
             .maxBy { p -> record.spot.minOf { metres(it, p) } }
-        assertTrue(record.spot.minOf { metres(it, corner) } > abilityReach)
+        assertTrue(record.spot.minOf { metres(it, corner) } > madeUp.constants.abilityReach)
         val (open, far) = said(stayOn(corner, "Drone"))
         assertTrue(open.covered > open.start)
         assertEquals("Uses drone at 0 s.", far)
@@ -66,6 +66,7 @@ class TableTest {
                 walk(scene, seat(1), "Back yard"), walk(scene, seat(2), "The corner", 6.0),
                 walk(scene, seat(3), "Low road", 2.0), walk(scene, seat(4), "Middle gap", 4.0), stayOn(scene.dot(seat(5))),
             ))
+            assertEquals(i == 1, table.result == GoalResult.Uncertain)
             assertEquals(open[i], table.covered - table.start, 1e-8)
             val view = TableProjection(table, 328.0, 264.0, -0.55, (table.start + table.covered) / 2)
             for (dot in view.dots) {
@@ -98,6 +99,5 @@ class TableTest {
         val pass = Draft(listOf(p, q))
         assertEquals(late.limit, table(record, listOf(pass)).covered)
         assertEquals(late.start, table(record, listOf(pass.copy(stamp = Stamp("Drone", 0.0)))).covered)
-        assertTrue(shared("constants.json").contains("\"abilityReach\": ${abilityReach.toInt()},"))
     }
 }

@@ -1,7 +1,6 @@
 import DuckKit
 import SwiftUI
 
-/// All arrows at the same moment, with the second each one arrives. No verdict: that needs the shared reader.
 struct Reveal: View {
     let now: Shown
     let before: Shown?
@@ -22,20 +21,29 @@ struct Reveal: View {
                 .lookedOverByAll()
             } right: {
                 VStack(alignment: .leading, spacing: 8) {
-                    Tag(now.arrows.count == 1 ? "This one was you" : "All \(now.arrows.count == 5 ? "five" : "\(now.arrows.count)") were you")
-                    Text("This version does not say who owns the spot. It only shows the arrows.")
+                    if now.missing.isEmpty { Tag(TableWords.all) }
+                    if now.result == .uncertain { Text(TableWords.unsure).font(.strong) }
+                    Text(now.goalLine).font(.quote)
                     ArrowTable(shown: now)
                 }
                 .card()
                 let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 24))
                 side {
                     Button(TableWords.open) { game.open(.table) }
-                    if before == nil { Button("Finish with these words") { game.open(.lastLine) } }
+                    if before == nil {
+                        Button("Finish with these words") { game.open(.lastLine) }
+                    } else if game.room.canChangeWords {
+                        Button(Sentences.again) { game.act { room throws(Refusal) in try room.next() } }
+                    } else {
+                        Button("Put both side by side") { game.open(.compare) }
+                    }
                 }
                 .buttonStyle(.quiet)
             }
         } footer: {
-            if before == nil {
+            if !game.room.canChangeWords {
+                Button(Sentences.lastLine) { game.open(.lastLine) }.buttonStyle(.main)
+            } else if before == nil {
                 Button("Change the words") { game.act { room throws(Refusal) in try room.next() } }.buttonStyle(.main)
             } else {
                 Button("Put both side by side") { game.open(.compare) }.buttonStyle(.main)

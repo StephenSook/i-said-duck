@@ -19,6 +19,8 @@ import com.stephensookra.isaidduck.room.Stroke
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.stayOn
 import com.stephensookra.isaidduck.room.contains
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -38,7 +40,7 @@ data class Desk(
     val sentence: String? = null,
     val goals: List<Goal> = listOf(Goal.OneClears),
     val sketch: Sketch = Sketch(),
-    val line: LastLine = LastLine("Seat 2", "a drone", "before anyone goes in", "you see it is not there"),
+    val line: LastLine? = null,
     /** The arrows have run once, so coming back to them shows them still. */
     val seen: Boolean = false,
 )
@@ -48,13 +50,15 @@ data class Desk(
 enum class Extra { Compare, LastLine, About }
 
 /** One practice round on this phone. A live room can take its place later, because the screens only send messages and read views. */
-class Game private constructor(val content: Content, private val saved: Saved) {
+class Game private constructor(val content: Content, private var pending: String?) {
     @Serializable
-    private data class Saved(val room: String, val desk: Desk = Desk(), val open: List<Extra> = emptyList())
+    private data class Saved(val room: String, val desk: Desk = Desk(), val open: List<Extra> = emptyList(), val revealing: Boolean = false)
 
-    constructor(content: Content) : this(content, Saved(Room(content).save()))
+    constructor(content: Content) : this(content, null)
 
-    private var room by mutableStateOf(Room.open(content, saved.room))
+    var busy by mutableStateOf(pending != null)
+        private set
+    private var room by mutableStateOf(Room(content))
     val coach get() = room.viewFor(Role.Coach)
 
     /** The next player to draw, and what that player may see. Null when all five have locked. */
@@ -62,13 +66,32 @@ class Game private constructor(val content: Content, private val saved: Saved) {
         (room.viewFor(Role.Player(seat)) as? View.Drawing)?.takeIf { it.mine == null }?.let { seat to it }
     }
 
-    var desk by mutableStateOf(saved.desk)
-    var open by mutableStateOf(saved.open)
+    var desk by mutableStateOf(Desk())
+    var open by mutableStateOf(emptyList<Extra>())
         private set
     var refusal by mutableStateOf<Step.Refused?>(null)
 
-    /** Every button goes through here. A refused message leaves the room as it was and says why. True when it was taken. */
-    fun send(role: Role, message: (roundId: String) -> ClientMsg): Boolean = when (val step = room.apply(role, message(room.roundId))) {
+    fun reveal() { busy = true }
+
+    /** Only the locked snapshot goes to a worker. Publish the completed step back on the UI thread. */
+    suspend fun readPending() {
+        if (!busy) return
+        val saved = pending
+        val revealRequested = saved == null || restoreAndCheckForReveal(saved)
+        if (revealRequested) {
+            val snapshot = room
+            accept(withContext(Dispatchers.Default) {
+                snapshot.apply(Role.Coach, ClientMsg.Reveal(snapshot.roundId))
+            })
+        }
+        pending = null
+        busy = false
+    }
+
+    fun send(role: Role, message: (roundId: String) -> ClientMsg): Boolean =
+        !busy && accept(room.apply(role, message(room.roundId)))
+
+    private fun accept(step: Step): Boolean = when (step) {
         is Step.Done -> {
             room = step.room
             show(emptyList(), Desk())
@@ -100,28 +123,40 @@ class Game private constructor(val content: Content, private val saved: Saved) {
         refusal = null
     }
 
+    /** Replay saved answers off the UI thread too. A second rotation keeps the original save until replay finishes. */
+    private suspend fun restoreAndCheckForReveal(text: String): Boolean {
+        val (saved, restored) = withContext(Dispatchers.Default) {
+            runCatching {
+                val saved = Json.decodeFromString<Saved>(text)
+                saved to Room.open(content, saved.room)
+            }.getOrNull()
+        } ?: return false
+        room = restored
+        val sketch = saved.desk.sketch
+        val valid = runCatching {
+            require(sketch.useAt in listOf(0.0, 0.5, 0.8, 1.0) && sketch.leaveAt in 0..60)
+            sketch.stroke?.path?.let { path ->
+                require(path.size in 1..content.constants.maxPoints && path.all { it in content.world })
+                require(player?.let { (seat, page) -> page.round.scene.dot(seat) } == path.first())
+            }
+            for (page in saved.open) when (page) {
+                Extra.Compare -> require((coach as? View.Revealed)?.before != null)
+                Extra.LastLine -> require(coach is View.Revealed)
+                Extra.About -> Unit
+            }
+        }.isSuccess
+        if (!valid) {
+            startAgain()
+            return false
+        }
+        show(saved.open, saved.desk)
+        return saved.revealing && coach is View.CoachWaiting
+    }
+
     companion object {
-        /** Keeps the round and the half-drawn arrow when the phone turns, or when Android closes the app behind another one. */
         fun saver(content: Content) = Saver<Game, String>(
-            save = { Json.encodeToString(Saved(it.room.save(), it.desk, it.open)) },
-            restore = { text ->
-                runCatching {
-                    val saved = Json.decodeFromString<Saved>(text)
-                    val game = Game(content, saved)
-                    val sketch = saved.desk.sketch
-                    require(sketch.useAt in listOf(0.0, 0.5, 0.8, 1.0) && sketch.leaveAt in 0..60)
-                    sketch.stroke?.path?.let { path ->
-                        require(path.size in 1..content.constants.maxPoints && path.all { it in content.world })
-                        require(game.player?.let { (seat, page) -> page.round.scene.dot(seat) } == path.first())
-                    }
-                    for (page in saved.open) when (page) {
-                        Extra.Compare -> require((game.coach as? View.Revealed)?.before != null)
-                        Extra.LastLine -> require(game.coach is View.Revealed)
-                        Extra.About -> Unit
-                    }
-                    game
-                }.getOrElse { Game(content) }
-            },
+            save = { it.pending ?: Json.encodeToString(Saved(it.room.save(), it.desk, it.open, it.busy)) },
+            restore = { Game(content, it) },
         )
     }
 }

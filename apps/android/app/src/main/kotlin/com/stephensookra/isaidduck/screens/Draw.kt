@@ -71,7 +71,6 @@ import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Point
-import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Role.Player
 import com.stephensookra.isaidduck.room.Round
 import com.stephensookra.isaidduck.room.Seat
@@ -112,7 +111,7 @@ fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int) {
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SeatTitle(seat, locked) { game.send(Coach) { ClientMsg.Reveal(it) } }
+            SeatTitle(seat, locked, game::reveal)
             Text("\"${round.wording}\"", style = Type.quote)
             Text("All five are you. Nobody else has answered.")
             if (!wide) picture()
@@ -217,7 +216,7 @@ private fun Status(game: Game, dot: Point) {
 
 /** A name and a list that opens from the whole field. */
 @Composable
-private fun Pick(name: String, value: String, options: List<String>, onPick: (Int) -> Unit) {
+internal fun Pick(name: String, value: String, options: List<String>, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val label = @Composable { Text(name, Modifier.widthIn(min = 64.dp).clearAndSetSemantics {}, style = Type.strong) }
     val field = @Composable { modifier: Modifier ->
