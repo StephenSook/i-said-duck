@@ -122,6 +122,7 @@ She stands beside the card on a wide screen and looks over its top edge on a nar
 - Every drawing is an SVG in this repo, on named layers, with a note on how it was made.
 - The big scenes are files in `web/src/art/scenes`. To change one, put the new file in a folder and run `pnpm scenes <folder>`. No code changes. The tests say what a file must be.
 - The three screens on the story page are pictures of the running site. When a test says they are old, run `pnpm build && pnpm shots`.
+- The people come from one kit in `tools/art`. Change a drawing there and run `pnpm art`. A check fails when a printed file does not match.
 
 ## Words
 

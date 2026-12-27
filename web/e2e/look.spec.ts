@@ -234,6 +234,8 @@ async function clear(page: Page, where: string, sizes: readonly (readonly [numbe
       const named = (e: Element) => `${e.closest('[data-part]')?.getAttribute('data-part') ?? e.tagName} "${e.textContent?.trim().slice(0, 20)}"`
       // A turned shape is smaller than the box round it, so ask the shape itself about points inside the word.
       const covers = (e: Element, r: DOMRect, w: DOMRect) => {
+        // A picture in its own file cannot be asked, so its whole box must keep off the word.
+        if (e instanceof HTMLImageElement) return Math.min(r.right, w.right) - Math.max(r.left, w.left) > 1 && Math.min(r.bottom, w.bottom) - Math.max(r.top, w.top) > 1
         const shape = e as SVGGeometryElement
         const back = shape.getScreenCTM()!.inverse()
         const edge = e.closest('.edge-body, .lean')?.getBoundingClientRect().bottom ?? Infinity
@@ -245,7 +247,7 @@ async function clear(page: Page, where: string, sizes: readonly (readonly [numbe
         return false
       }
       const words = boxed('.big-word, .bar a, .bar button, svg.map, .strip, main :is(p, h1:not(.big-title), h2, legend, label, button, a, select, input, textarea, summary, th, td, li)')
-      const art = boxed(':is(.coach, .look-over, .lean, .lean-hands, .player, .five, .lost, .how) :is(path, rect, circle)')
+      const art = boxed(':is(.coach, .look-over, .lean, .lean-hands, .player, .five, .lost, .how, .ready) :is(path, rect, circle, ellipse, img)')
       const over = words.flatMap((w) => art.filter((a) => covers(a.e, a.r, w.r)).map((a) => `${named(a.e)} is over ${named(w.e)}`))
       const off = words.filter((w) => w.r.left < -1 || w.r.right > innerWidth + 1).map((w) => `${named(w.e)} runs off the side`)
       // The coach is one person: her big picture or her face over the edge, never both.
@@ -292,7 +294,12 @@ test('no drawing covers a word or a control, in a room and on the other pages', 
   test.slow()
   const sizes = sizesOf(info.project.name)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const path of ['/how', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await clear(page, path, sizes, { art: 2, words: 4 }) }
+  for (const path of ['/how', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await clear(page, path, sizes, { art: path === '/nowhere' ? 0 : 2, words: 4 }) } // one file there, not many shapes
+  await page.goto('/nowhere'); await expect(page.locator('.quiet-art')).toBeInViewport({ ratio: 0.9 })
+  const empty = await openTabs(context, { seats: 0 })
+  await expect(empty.big!.locator('.quiet-art')).toBeInViewport({ ratio: 0.9 })
+  await clear(empty.big!, 'nobody is here yet', sizes, { art: 0, words: 1 })
+  await empty.coach.close(); await empty.big!.close()
   const { coach, players, big } = await openTabs(context, { seats: 1 })
   const seat = players[0]!
   for (const p of [coach, seat, big!]) await p.emulateMedia({ reducedMotion: 'reduce' })
