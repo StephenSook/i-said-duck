@@ -272,3 +272,45 @@ test('a retired version never retries with a different map', async ({ page, cont
   await tab.getByRole('button', { name: 'Try again' }).click()
   await expect(tab).toHaveURL(/\?room=/)
 })
+
+test('the same address with a different sample flag cannot open the room', async ({ page, context }) => {
+  await serve(page)
+  await page.goto('/coach')
+  const href = await page.locator('a[href*="/play#"]').first().getAttribute('href')
+  const tab = await context.newPage()
+  const source = await serve(tab)
+  source.files = documents(true)
+  await tab.goto(href!)
+  await tab.getByRole('button', { name: 'Use the room season' }).click()
+  await expect(tab.getByRole('alert')).toContainText("could not load this room's season")
+  await expect(page.locator('.door-taken')).toHaveCount(0)
+  source.address = null
+  source.requests = []
+  await tab.reload()
+  await expect(tab.getByRole('alert')).toContainText('no longer available')
+  await tab.getByRole('link', { name: 'Open a new room' }).click()
+  await expect(tab.locator('.door-code')).toHaveCount(6)
+  expect(source.requests).toEqual([])
+})
+
+test('retry and the sample choice keep an unsaved draft together', async ({ page }) => {
+  const source = await serve(page)
+  source.fault = 'missing'
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('off') } })
+  })
+  let resume!: () => void
+  source.wait = new Promise(resolve => { resume = resolve })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Use my words' }).click()
+  await page.getByLabel('Your sentence').fill('Take the long way.')
+  await page.getByRole('checkbox').first().uncheck()
+  await page.getByRole('checkbox').nth(1).check()
+  resume()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.getByRole('button', { name: sample }).click()
+  await expect(page.locator('footer')).toContainText('made-up')
+  await expect(page.getByLabel('Your sentence')).toHaveValue('Take the long way.')
+  await expect(page.getByRole('checkbox').first()).not.toBeChecked()
+  await expect(page.getByRole('checkbox').nth(1)).toBeChecked()
+})
