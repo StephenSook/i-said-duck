@@ -299,7 +299,8 @@ import XCTest
     /// Scrolls until this can be pressed.
     @discardableResult private func reach(_ element: XCUIElement, up: Bool = true, along x: Double = 0.03) -> XCUIElement {
         let keyboard = app.keyboards.firstMatch
-        for _ in 0..<12 where !element.isHittable || underTheMainButton(element) || (keyboard.exists && element.frame.maxY > keyboard.frame.minY) {
+        // The first page with its choices open is more than 12 of these small drags at the largest text size.
+        for _ in 0..<30 where !element.isHittable || underTheMainButton(element) || (keyboard.exists && element.frame.maxY > keyboard.frame.minY) {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.4 : 0.2))
             from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.2 : 0.4)), withVelocity: .slow, thenHoldForDuration: 0.05)
         }
