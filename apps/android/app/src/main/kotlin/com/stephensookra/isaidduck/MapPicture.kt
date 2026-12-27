@@ -124,7 +124,8 @@ private class Board(
         val high = text * dp * 1.75f
         val words = white(if (seat == null) "E" else if (seat == me) "You" else "${seat.number}")
         val wide = if (seat != null && seat == me) max(high, words.size.width + text * dp) else high
-        return Label(words, Rect(player.at.px() - Offset(wide / 2, high / 2), Size(wide, high)))
+        val corner = player.at.px() - Offset(wide / 2, high / 2)
+        return Label(words, Rect(Offset(corner.x.coerceIn(2 * dp, size.width - wide - 2 * dp), corner.y), Size(wide, high)))
     }
 
     /** A name that would sit under something else is left out. The list always has all of them. */

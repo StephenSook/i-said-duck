@@ -128,4 +128,6 @@ dependencies {
     }
     testImplementation(libs.robolectric)
     androidTestImplementation(libs.test.runner)
+    // Compose asks for an older one, which cannot touch the screen on Android 17.
+    androidTestImplementation(libs.test.espresso)
 }

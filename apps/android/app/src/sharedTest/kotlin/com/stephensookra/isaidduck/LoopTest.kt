@@ -71,6 +71,16 @@ abstract class Hands<A : ComponentActivity>(kind: Class<A>) {
 
     protected fun sees(words: String) = assertTrue("\"$words\" is not on this page:\n$everythingSaid", words in everythingSaid)
     protected fun doesNotSee(words: String) = assertTrue("\"$words\" may not be on this page yet", words !in everythingSaid)
+
+    /** Seat 1 starts at 6, 6 on a map of 76 by 52. The line goes around the wall next to it. */
+    protected fun drag() = page.onNodeWithTag("map").performScrollTo().performTouchInput {
+        fun at(x: Float, y: Float) = Offset(x / 76 * width, y / 52 * height)
+        down(at(6f, 6f))
+        listOf(at(7f, 9f), at(7.5f, 13f), at(8f, 17f), at(14f, 18f), at(23f, 19f)).forEach { moveTo(it) }
+        up()
+    }
+
+    protected val drawnLine get() = Regex("You leave at 3 s and get there at \\d+ s\\.").find(everythingSaid)?.value
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -194,19 +204,9 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 }
 
-/** The app's own activity, closed and opened again by Android: this is what turning the phone does. */
+/** The app's own activity, closed and opened again by Android. */
 @RunWith(AndroidJUnit4::class)
 class KeepTest : Hands<MainActivity>(MainActivity::class.java) {
-    private fun drag() = page.onNodeWithTag("map").performScrollTo().performTouchInput {
-        // Seat 1 starts at 6, 6 on a map of 76 by 52.
-        fun at(x: Float, y: Float) = Offset(x / 76 * width, y / 52 * height)
-        down(at(6f, 6f))
-        listOf(at(7f, 9f), at(7.5f, 13f), at(8f, 17f), at(14f, 18f), at(23f, 19f)).forEach { moveTo(it) }
-        up()
-    }
-
-    private val drawnLine get() = Regex("You leave at 3 s and get there at \\d+ s\\.").find(everythingSaid)?.value
-
     @Test
     fun aHalfDrawnArrowIsKept() {
         press("Draw what you would do")
