@@ -61,6 +61,7 @@ import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Shown
+import com.stephensookra.isaidduck.room.Table
 import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.whatChanged
 import com.stephensookra.isaidduck.room.spoken
@@ -81,7 +82,7 @@ fun AllLocked(game: Game) = Page(
     )
 }
 
-/** All arrows at the same moment, with the second each one arrives. No verdict: that needs the shared reader. */
+/** All arrows at the same moment, with the second each one arrives. The marked goals are checked only after reveal. */
 @Composable
 fun Reveal(game: Game, now: Shown, first: Boolean) {
     val table = rememberSaveable(now.id) { mutableStateOf(false) }
@@ -115,7 +116,8 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         if (!wide) Card { map() }
         Card {
             Tag(if (count == 1) "This one was you" else if (count == 5) "All five are you" else "All $count were you")
-            Text("This version does not say who owns the spot. It only shows the arrows.")
+            val met = remember(now) { Table(game.content, now).met }
+            Text(if (met) "This plan matches an answer you marked." else "The words left this open.")
             ArrowTable(now)
             Text("The coach hoped for: ${now.goals.joinToString(", or ") { it.say.replaceFirstChar(Char::lowercase) }}.", style = Type.small)
         }

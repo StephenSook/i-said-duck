@@ -135,7 +135,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         press("Show all five")
         sees("All five arrows")
         sees("All five are you")
-        sees("This version does not say who owns the spot. It only shows the arrows.")
+        sees("The words left this open.")
         sees("Seat 2 leaves at 2 seconds and ends near Long gate")
         sees("The coach hoped for: one person clears it with an ability.")
         checkButtons()
