@@ -1,0 +1,84 @@
+{
+ "madeUp": true,
+ "about": "Written by pnpm spec --save. The shortest way the checker found to break the rule.",
+ "bug": "none",
+ "breaks": "OneListForEveryone",
+ "steps": [
+  {
+   "step": "Lock",
+   "seat": 1,
+   "list": 0,
+   "right": []
+  },
+  {
+   "step": "MakeList",
+   "seat": 0,
+   "list": 1,
+   "right": [
+    1
+   ]
+  },
+  {
+   "step": "Sign",
+   "seat": 1,
+   "list": 1,
+   "right": []
+  },
+  {
+   "step": "Sign",
+   "seat": 2,
+   "list": 1,
+   "right": []
+  },
+  {
+   "step": "Sign",
+   "seat": 5,
+   "list": 1,
+   "right": []
+  },
+  {
+   "step": "Lock",
+   "seat": 3,
+   "list": 0,
+   "right": []
+  },
+  {
+   "step": "MakeList",
+   "seat": 0,
+   "list": 2,
+   "right": [
+    3
+   ]
+  },
+  {
+   "step": "Sign",
+   "seat": 3,
+   "list": 2,
+   "right": []
+  },
+  {
+   "step": "Sign",
+   "seat": 4,
+   "list": 2,
+   "right": []
+  },
+  {
+   "step": "Sign",
+   "seat": 5,
+   "list": 2,
+   "right": []
+  },
+  {
+   "step": "Open",
+   "seat": 1,
+   "list": 1,
+   "right": []
+  },
+  {
+   "step": "Open",
+   "seat": 3,
+   "list": 2,
+   "right": []
+  }
+ ]
+}
