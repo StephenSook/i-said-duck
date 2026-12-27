@@ -276,6 +276,27 @@ test('the replay runs on one clock, stops on a key press, and makes no sound unt
   await expect.poll(() => page.evaluate(() => (window as unknown as { notes: number }).notes), { timeout: 15_000 }).toBeGreaterThan(0)
 })
 
+test('in the replay no player runs over the word at the spot', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await reveal(page)
+  await press(page, 'Play it back')
+  const slider = page.getByLabel(/^Second/)
+  const end = Number(await slider.getAttribute('max'))
+  const hit: number[] = []
+  for (let at = 0; at <= end; at += 0.5) {
+    await slider.fill(String(at))
+    const over = await page.locator('svg.map').first().evaluate((map) => {
+      const word = map.querySelector('[data-spot] rect')!.getBoundingClientRect()
+      return [...map.querySelectorAll('[data-dot]')].some((d) => { const r = d.getBoundingClientRect(); return r.left + r.width / 2 > word.left && r.left + r.width / 2 < word.right && r.top + r.height / 2 > word.top && r.top + r.height / 2 < word.bottom })
+    })
+    if (over) hit.push(at)
+  }
+  expect(hit).toEqual([])
+  // The clock never says the entry's second before the entry is there.
+  await slider.fill('7.8')
+  await expect(page.getByText(/^Second 7\. The entry comes at second 8\.$/)).toBeVisible()
+})
+
 test('where the player stood is a button, with the count and the dates', async ({ page }) => {
   await reveal(page)
   await expect(page.locator('[data-stood]')).toHaveCount(0)

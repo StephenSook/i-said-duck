@@ -41,7 +41,8 @@ function wordBox(points: Point[], word: string, avoid: Point[], { size, w, h, wi
   const at = (bx: number, by: number) => ({ x: bx, y: by, ...box })
   return bestPlace([
     at(x, under), at(x, over), at(x + aside, under), at(x - aside, under), at(x + aside, over), at(x - aside, over),
-    at(right + 1 + box.w / 2, y), at(left - 1 - box.w / 2, y), at(x, under + box.h), at(x, over - box.h),
+    at(right + 1 + box.w / 2, y), at(left - 1 - box.w / 2, y),
+    ...[1, 2].flatMap((row) => [0, aside, -aside].flatMap((dx) => [at(x + dx, under + box.h * row), at(x + dx, over - box.h * row)])),
   ], [{ x, y, w: right - left, h: low - top }, ...avoid.map((p) => dotBox(p, size))], { w, h })
 }
 
@@ -118,7 +119,7 @@ export function Dot({ at, name, mine = false, lit = false }: { at: Point; name: 
   const wide = name.length > 1 ? size * 0.6 * name.length + size * 0.9 : tall
   const box = (more: number) => ({ x: at.x - wide / 2 - more, y: at.y - tall / 2 - more, width: wide + more * 2, height: tall + more * 2, rx: tall / 2 + more })
   return (
-    <g>
+    <g data-dot={name}>
       {lit && <rect {...box(0.9)} fill={SUN} stroke={INK} strokeWidth={0.4} />}
       <rect {...box(0)} fill={mine ? INK : TEAM} stroke="#fff" strokeWidth={0.4} />
       <text x={at.x} y={at.y + size * 0.36} textAnchor="middle" fontSize={size} fill="#fff">{name}</text>
