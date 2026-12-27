@@ -25,6 +25,13 @@ public func newWords(in new: String, since old: String) -> [String] {
         .map { $0.trimmingCharacters(in: .punctuationCharacters) }
 }
 
+/// What she changed since the last sentence. Capital letters, commas and full stops do not count as a change.
+public func whatChanged(in new: String, since old: String) -> String {
+    let added = newWords(in: new, since: old)
+    if !added.isEmpty { return "New words: \(added.joined(separator: " "))" }
+    return words(new) == words(old) ? "No new words. This is the same sentence." : "No new words, but the sentence is different."
+}
+
 /// The Riot notice, read from NOTICE.md so it is always word for word.
 public func riotNotice(in notice: String) -> String? {
     notice.split(separator: "\n").first { $0.contains("isn't endorsed by Riot Games") }.map { String($0.trimmingPrefix("- ")) }

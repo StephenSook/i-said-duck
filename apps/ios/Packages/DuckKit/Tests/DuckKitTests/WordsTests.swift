@@ -32,6 +32,21 @@ import DuckKit
         #expect(newWords(in: "somebody CLEAR the box", since: "Somebody clear the box.").isEmpty)
     }
 
+    @Test func aSentenceIsOnlyCalledTheSameWhenItsWordsAre() {
+        let old = "Somebody clear the alarm box before we go in."
+        func now(_ new: String) -> String { whatChanged(in: new, since: old) }
+        #expect(now("Seat 2, clear the alarm box before we go in.") == "New words: Seat 2")
+
+        let same = "No new words. This is the same sentence."
+        for sentence in [old, "  somebody CLEAR the alarm box, before we go in!", "\"Somebody\" clear the alarm box... before we go in"] { #expect(now(sentence) == same, "\(sentence)") }
+
+        let different = "No new words, but the sentence is different."
+        #expect(now("Clear the alarm box before we go in.") == different)          // a word taken out
+        #expect(now("Before we go in, somebody clear the alarm box.") == different) // words moved
+        #expect(now("Somebody clear the alarm box before we go in in.") == different) // a word said twice
+        #expect(now("") == different)
+    }
+
     @Test func theOldNoteLineFollowsTheState() throws {
         let habits = try madeUp().habits
         #expect(habits[0].stillTrue == "The Geese still set the alarm box from this spot.")

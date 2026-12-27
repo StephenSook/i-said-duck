@@ -7,8 +7,6 @@ struct ChangeWords: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var sentence = Sentences.rewords[0].text
 
-    private var added: String { newWords(in: sentence, since: before.round.wording).joined(separator: " ") }
-
     var body: some View {
         Page(tone: Look.paleSky, maxWidth: 760) {
             Title(text: "Change the words")
@@ -18,7 +16,7 @@ struct ChangeWords: View {
                     choice(option.say, option.text)
                 }
                 SentenceField(name: "Or write your own", text: $sentence)
-                Text(added.isEmpty ? "No new words. This is the same sentence." : "New words: \(added)").font(.small)
+                Text(whatChanged(in: sentence, since: before.round.wording)).font(.small)
                 Text("Say who. Say when. Say what to do if it changes.").font(.small)
                 if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
             }
