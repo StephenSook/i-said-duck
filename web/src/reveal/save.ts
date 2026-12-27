@@ -1,4 +1,5 @@
 // Draws the last line as a picture, in the browser, with nothing but a canvas.
+import { ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { WALL } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
@@ -38,7 +39,9 @@ export async function drawCard(world: World, title: string, line: string, card: 
     g.fillText(sourceWords(source), EDGE + 28, top + 29)
   }
   font(44, 900)
-  const said = wrap(line, WIDE - EDGE * 2)
+  const width = WIDE - EDGE * 2
+  const said = wrap(line, width)
+  if (shown.habit.id === ourTurret) said.push(...wrap(perspective(alone) + ' Courtyard, near Bakery door.', width))
   const scale = (WIDE - EDGE * 2) / world.size.w
   const mapTop = 190 + said.length * 56 + TAG
   const mapTall = world.size.h * scale

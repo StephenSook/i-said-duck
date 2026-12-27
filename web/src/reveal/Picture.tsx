@@ -1,3 +1,4 @@
+import { ourTurret } from '../us.ts'
 import { useMemo } from 'react'
 import type { Cell, Draft, Seat, Shown } from '@duck/contracts'
 import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } from '../map/MapView.tsx'
@@ -16,7 +17,9 @@ export type Extra = { mine?: Seat | undefined; stood?: Cell[] | undefined; guess
 export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, mine, stood, guess }: { world: World; shown: Shown; seen?: number; drawn?: number; settled?: boolean } & Extra) {
   const { answers, reading } = shown
   const spot = shown.notes.spot
-  const word = spotWord(shown)
+  const us = shown.habit.id === ourTurret
+  const setup = us ? 'Our turret' : SET_UP
+  const word = us ? (nobody(shown) ? 'No seat here' : inArrows(spotWord(shown))) : spotWord(shown)
   const room = word.length > SET_UP.length ? word : SET_UP
   const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: headAt(shown, a) }))
   // Worked out once for these answers, not again for every frame of the reveal.
@@ -24,7 +27,7 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
   const lines = useMemo(() => answers.filter((a) => !a.hold).flatMap((a) => stepsOf(curves.get(a.seat)!.points)), [answers, curves])
   const dots = shown.scene.players.filter((p) => p.seat)
   return (
-    <MapView world={world} label={settled ? inArrows(`${countPlans(reading)} ${spotLine(shown)}`) : 'Five arrows are coming in.'} showNames={false}>
+    <MapView world={world} label={(us ? 'Attackers against our turret. ' : '') + (settled ? inArrows(`${countPlans(reading)} ${spotLine(shown)}`) : 'Five arrows are coming in.')} showNames={false}>
       <Spot part="ring" points={spot} word={word} open={settled && isOpen(shown)} />
       {settled && nobody(shown) && <EmptyUniform shown={shown} />}
       {guess && <Arrow path={guess.draft.path} curve={curveOf(guess.draft.path, world, spot)} seat={guess.seat} label={false} guess />}
@@ -32,7 +35,7 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
         <Arrow key={a.seat} path={a.path} curve={curves.get(a.seat)!} hold={a.hold} seat={a.seat} mine={a.seat === mine} label={false} drawn={drawn} />
       ))}
       {settled && !stood && <Seconds ends={ends} spot={spot} word={room} dots={dots} lines={lines} />}
-      <Spot part="word" points={spot} word={settled ? word : SET_UP} room={room} open={settled && isOpen(shown)} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} lines={lines} />
+      <Spot part="word" points={spot} word={settled ? word : setup} room={room} open={settled && isOpen(shown)} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} lines={lines} />
       {dots.map((p) => {
         const seat = p.seat!
         const answered = answers.some((a) => a.seat === seat)

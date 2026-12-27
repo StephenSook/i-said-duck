@@ -1,3 +1,4 @@
+import { ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
@@ -19,7 +20,8 @@ export function CardView({ world, roomId, line, card, shown, alone = false, chil
   const gone = habit.state === 'dead'
   const by = alone ? 'you' : 'team'
   const { madeUp } = shown.scene
-  const words = gone ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : ['One job.', 'One person.']
+  const us = habit.id === ourTurret
+  const words = us ? ['Our change', 'on defence'] : gone ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : ['One job.', 'One person.']
   const title = words.join(' ')
   // The player with the job stands beside it. When no seat has it, or it is still open, the coach does.
   const seat = gone || card.leftOpen ? undefined : SEATS.find((s) => card.who.trim().toLowerCase() === `seat ${s}`)
@@ -31,6 +33,7 @@ export function CardView({ world, roomId, line, card, shown, alone = false, chil
   return (
     <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })}><div className="print grid gap-4 md:p-4">
       <Title lines={words} size="xl" />
+      {us && <p className="m-0 font-bold">{perspective(alone)} Courtyard, near Bakery door.</p>}
       <div className="grid gap-1">
         {/* When the habit has gone, the line is made from the later count, not from what the coach wrote. */}
         <SourceTag {...(gone ? { from: 'counted', madeUp } : { from: 'answered', by })} />
@@ -46,10 +49,10 @@ export function CardView({ world, roomId, line, card, shown, alone = false, chil
         </ul>
       </div>
       {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
-      <section className="grid gap-1">
+      {!us && <section className="grid gap-1">
         <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">What each player takes away</h2><SourceTag from="answered" by={by} /></div>
         <ul className="typed m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
-      </section>
+      </section>}
       <p className="m-0 text-base">
         For the day before. Players may not bring it into an official match.
         {/* The seal takes a moment to check. Its line keeps its place until then, so no button moves. */}

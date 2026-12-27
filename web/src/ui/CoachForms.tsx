@@ -1,4 +1,5 @@
 // The coach writes here: the first sentence, the new sentence, and the last line. The same forms serve one person alone and a full room.
+import { ourTurret } from '../us.ts'
 import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { keep, kept } from '../local/keep.ts'
@@ -6,7 +7,7 @@ import type { World } from '../map/route.ts'
 import { Picture } from '../reveal/Picture.tsx'
 import { Reworded, RoundsSoFar } from '../reveal/Compare.tsx'
 import { changeLine, changes, diffWords } from '../reveal/diff.ts'
-import { countPlans, spotLine } from '../reveal/say.ts'
+import { summary } from '../reveal/say.ts'
 import { Poster } from './Poster.tsx'
 import { FIRST_WORDS, PickGoals, useKept, useSentence } from './Sentence.tsx'
 import { Title } from './Title.tsx'
@@ -52,7 +53,7 @@ const Last = ({ world, shown }: { world: World; shown: Shown }) => (
   <>
     <p className="typed m-0 text-xl font-extrabold">"{shown.wording}"</p>
     <Picture world={world} shown={shown} />
-    <p className="m-0"><b>{countPlans(shown.reading)}</b> {spotLine(shown)}</p>
+    <p className="m-0">{summary(shown)}</p>
   </>
 )
 
@@ -65,14 +66,14 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
   world: World; slot: string; old: Shown; rounds: Shown[]; fault: string | null; busy: boolean; onGo: (wording: string) => void; children?: ReactNode
 }) {
   const id = useId()
-  const ready = old.wording === FIRST_WORDS ? REWORDS : []
+  const ready = old.habit.id !== ourTurret && old.wording === FIRST_WORDS ? REWORDS : []
   const [text, setText, saved] = useKept(slot, ready[0]?.text ?? old.wording)
   const pieces = diffWords(old.wording, text)
   const submit = (e: FormEvent) => { e.preventDefault(); onGo(text) }
   return (
     <form className="contents" onSubmit={submit}><Poster form coach="rewrites" title={<Title lines={['Change', 'the words']} />} below={rounds.length > 1 && <RoundsSoFar rounds={rounds} />}>
       <Beside last={<Last world={world} shown={old} />}>
-        <p className="only-narrow m-0"><b>{countPlans(old.reading)}</b> {spotLine(old)}</p>
+        <p className="only-narrow m-0">{summary(old)}</p>
         <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">{ready.length ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
           {[...ready, { say: 'Same words again', text: old.wording }].map((r) => (
             <label key={r.say} className="choice"><input type="radio" name={id} checked={text === r.text} onChange={() => setText(r.text)} /><span><b>{r.say}.</b> "{r.text}"</span></label>
@@ -100,6 +101,9 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
   const met = shown.reading.goalsMet.some(Boolean)
   const [line, setLine] = useState<Line>(() => {
     const old = kept<Line>(slot)
+    if (shown.habit.id === ourTurret) return {
+      who: '', withWhat: typeof old?.withWhat === 'string' ? old.withWhat.slice(0, 120) : '', when: '', skipIf: '', leftOpen: false,
+    }
     if (old && [old.who, old.withWhat, old.when, old.skipIf].every(s => typeof s === 'string' && s.length <= 60)) {
       return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: !met && old.leftOpen === true }
     }
@@ -108,6 +112,20 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
     }
   })
   const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(slot, next) }
+  if (shown.habit.id === ourTurret) return (
+    <form className="contents" onSubmit={e => { e.preventDefault(); onGo(line) }}>
+      <Poster form coach="listens" title={<Title lines={['Back on', 'defence']} />}>
+        <Beside last={<Last world={world} shown={shown} />}>
+          <label className="grid gap-2"><b>What will we change on defence?</b>
+            <textarea className="field" rows={3} required maxLength={120} value={line.withWhat}
+              placeholder="Try a different spot or time for our turret." onChange={e => change({ withWhat: e.target.value })} />
+          </label>
+          <Fault why={fault} />
+          <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
+        </Beside>
+      </Poster>
+    </form>
+  )
   const fields = [['who', 'Who checks it?'], ['withWhat', 'With what?'], ['when', 'When?'], ['skipIf', 'Skip it if']] as const
   return (
     <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>

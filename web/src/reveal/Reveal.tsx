@@ -1,3 +1,5 @@
+import { ourTurret, attack } from '../us.ts'
+import { TableView } from '../table/TableView.tsx'
 import type { Shown } from '@duck/contracts'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Crowd } from '../art/Figures.tsx'
@@ -38,6 +40,9 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
     addEventListener('pointerdown', skip)
     return () => { removeEventListener('keydown', skip); removeEventListener('pointerdown', skip) }
   })
+  const us = shown.habit.id === ourTurret
+  const [table, showTable] = useState(false)
+  const [at, setAt] = useState(shown.entryAt)
   const [side, setSide] = useState<'' | 'replay' | 'stood'>('')
   const map = useRef<HTMLDivElement>(null)
   // The buttons sit below the map, so bring the map back into view.
@@ -56,7 +61,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
         <div className="reveal-map">
           {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} />
             : <Picture world={world} shown={shown} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} />}
-          {side === 'stood' && <p className="m-0" role="status">The player stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
+          {side === 'stood' && <p className="m-0" role="status">{us ? 'Our defender' : 'The player'} stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
         </div>
         <div className="reveal-facts">
           <p className="sr-only" role="status">{said ? inArrows(`${countPlans(shown.reading)} ${spotLine(shown)}`) : ''}</p>
@@ -64,12 +69,12 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
             <div className="reveal-said">
               <div className="grid gap-1">
                 <div className="flex flex-wrap gap-1">
-                  {alone && <p className="tag m-0 justify-self-start">All five are you</p>}
+                  {alone && !us && <p className="tag m-0 justify-self-start">All five are you</p>}
                   {shown.answers.length > 0 && <SourceTag from="answered" by={alone ? 'you' : 'team'} />}
                 </div>
-                <Title lines={countPlans(shown.reading).split(/(?<=,) /)} stack />
+                <Title lines={(us ? inArrows(countPlans(shown.reading)) : countPlans(shown.reading)).split(/(?<=,) /)} stack />
               </div>
-              <p className="big-line">{spotLine(shown)}</p>
+              <p className="big-line">{us ? inArrows(spotLine(shown)) : spotLine(shown)}</p>
               {plans.length > 0 && (
                 <table className="plans">
                   <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There by</th></tr></thead>
@@ -85,10 +90,14 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
       <div className="reveal-more">
         <div className="card">
           <div {...after(said)}>
+            {us && <>
+              <button type="button" className="toggle mb-3" aria-expanded={table} onClick={() => showTable(!table)}>Table view</button>
+              {table && <><p className="font-bold">{attack} near Bakery door</p><TableView world={world} shown={shown} at={at} onAt={setAt} still={still} /></>}
+            </>}
             {side !== 'replay' && <TimeStrip shown={shown} alone={alone} />}
             <div className={`flex flex-wrap gap-2 ${side === 'replay' ? '' : 'mt-3'}`} inert={moving}>
               <button type="button" className="toggle" aria-pressed={side === 'replay'} onClick={() => look(side === 'replay' ? '' : 'replay')}>{side === 'replay' ? 'Show all arrows' : 'Play it back'}</button>
-              <button type="button" className="toggle" aria-pressed={side === 'stood'} onClick={() => look(side === 'stood' ? '' : 'stood')}>Where the player stood</button>
+              <button type="button" className="toggle" aria-pressed={side === 'stood'} onClick={() => look(side === 'stood' ? '' : 'stood')}>{us ? 'Where our defender stood' : 'Where the player stood'}</button>
             </div>
           </div>
         </div>
