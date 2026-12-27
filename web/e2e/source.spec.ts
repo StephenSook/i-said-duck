@@ -166,3 +166,15 @@ test('a slow address lets the coach write immediately and choose after the deadl
   await expect(page.getByLabel('Your sentence')).toHaveValue('Wait at the gate.')
   await expect(page.locator('footer')).toContainText('made-up')
 })
+
+test('retry reads a fresh complete set at the same address', async ({ page }) => {
+  const source = await serve(page)
+  source.fault = 'missing'
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toBeVisible()
+  source.fault = ''
+  source.files = documents(false, 'Team Test C')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.locator('.note')).toContainText('Team Test C')
+  await expect(page.locator('footer')).toContainText(credit)
+})
