@@ -28,6 +28,22 @@ fun List<Point>.upTo(share: Double): List<Point> {
 
 fun List<Point>.at(share: Double): Point = upTo(share).last()
 
+/**
+ * The three corners of an arrowhead. The tip is the end of the path itself, so a run that stops short of the ring looks short of it.
+ * It points along the last stretch, not along the last tiny step of a finger.
+ */
+fun List<Point>.arrowhead(long: Double): List<Point> {
+    val tip = last()
+    val back = last { metres(it, tip) > 2 || it == this[0] }
+    val away = metres(back, tip).takeIf { it > 0 } ?: return listOf(tip, tip, tip)
+    val (x, y) = Point((tip.x - back.x) / away, (tip.y - back.y) / away)
+    fun corner(side: Double) = Point(tip.x - long * 1.8 * x - side * y, tip.y - long * 1.8 * y + side * x)
+    return listOf(tip, corner(long), corner(-long))
+}
+
+/** The path without its last `cut` metres, so the line ends under the arrowhead. */
+fun List<Point>.shortBy(cut: Double): List<Point> = if (metres <= cut) take(1) else upTo(1 - cut / metres)
+
 /** The second this run ends, from its length and a real running speed. Finger speed never counts. */
 fun Draft.thereAt(runSpeed: Double) = leaveAt + path.metres / runSpeed
 
