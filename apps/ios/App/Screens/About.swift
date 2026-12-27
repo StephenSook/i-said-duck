@@ -1,0 +1,55 @@
+import DuckKit
+import SwiftUI
+
+struct About: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Title(text: "I Said Duck")
+                Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
+                section("Everything here is made up", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
+                section("Alone, in this version", "You draw for all five seats. Nobody else has answered, and the app never makes up another person's arrow.")
+                section("Nothing leaves this device", "The app makes no network calls, has no accounts and collects nothing. It forgets the round when you close it.")
+                section("Notice", Self.text("NOTICE", "md").flatMap(riotNotice) ?? "")
+                Licence(font: "Google Sans Flex", file: "OFL-GoogleSansFlex")
+                Licence(font: "Nunito", file: "OFL-Nunito")
+            }
+            .frame(maxWidth: 640, alignment: .leading)
+            .padding(16)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Button("Close") { dismiss() }.buttonStyle(.quiet).foregroundStyle(Look.deepSky)
+                .frame(maxWidth: 640, alignment: .trailing).padding(.horizontal, 16).padding(.top, 8).frame(maxWidth: .infinity)
+                .background(Look.paper)
+        }
+        .background(Look.paper.ignoresSafeArea())
+        .font(.body17)
+        .foregroundStyle(Look.ink)
+        .tint(Look.deepSky)
+    }
+
+    private func section(_ name: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.quote).accessibilityAddTraits(.isHeader)
+            Text(text)
+        }
+    }
+
+    static func text(_ name: String, _ kind: String) -> String? {
+        Bundle.main.url(forResource: name, withExtension: kind).flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }
+}
+
+private struct Licence: View {
+    let font: String
+    let file: String
+    @State private var open = false
+
+    var body: some View {
+        Button("Licence for \(font)") { open.toggle() }.buttonStyle(.quiet).foregroundStyle(Look.deepSky).accessibilityValue(open ? "Open" : "Closed")
+        if open { Text(About.text(file, "txt") ?? "").font(.small) }
+    }
+}
