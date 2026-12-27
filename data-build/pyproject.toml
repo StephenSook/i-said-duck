@@ -19,7 +19,7 @@ default-groups = ["dev", "model"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["tests"]
+testpaths = ["tests", "second"]
 addopts = "-q --strict-markers"
 xfail_strict = true
 

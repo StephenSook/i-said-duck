@@ -13,7 +13,6 @@ test.afterEach(async ({ page }) => {
 })
 
 const START = 'Draw what you would do'
-const REVEAL = '/look/b?step=reveal'
 const button = (page: Page, name: string) => page.getByRole('button', { name })
 
 /** Hold the page clock, so a test can look at one exact moment of a movement. */
@@ -32,13 +31,28 @@ const turns = (page: Page, css: string) => page.locator(css).evaluateAll((all) =
   return Math.round((m?.b ?? 0) * 1000) / 1000 + 0
 }))
 
-async function answerAllFive(page: Page, places: readonly string[]) {
+async function answerSeats(page: Page, places: readonly string[], from = 1) {
   for (const [i, place] of places.entries()) {
-    await expect(page.getByRole('heading', { name: `Seat ${i + 1} of 5` })).toBeVisible()
+    await expect(page.getByRole('heading', { name: `Seat ${i + from} of 5` })).toBeVisible()
     await page.getByLabel(/No drawing/).selectOption(place)
     await button(page, 'Lock my arrow').click()
   }
 }
+
+const FIVE = ['Back yard', 'Back yard', 'Home wall', 'Home wall', 'Long gate']
+/** Draw all five, because the reveal only ever shows arrows that somebody drew. Held: the clock stops before the last one. */
+async function toReveal(page: Page, held = false) {
+  if (held) await page.clock.install({ time: 0 })
+  await page.goto('/look/b')
+  await button(page, START).click()
+  await answerSeats(page, FIVE.slice(0, 4))
+  if (held) await page.clock.pauseAt(100_000)
+  await answerSeats(page, FIVE.slice(4), 5)
+  if (held) await expect(async () => { await page.clock.runFor(5); expect(await page.locator('.lb-answer').count()).toBe(1) }).toPass({ intervals: [10], timeout: 15_000 })
+}
+
+const DRAWN = 'the reveal of a round somebody drew'
+const open = (page: Page, path: string) => path === DRAWN ? toReveal(page) : page.goto(path)
 
 test('the first button is in view, and one press starts the round', async ({ page }) => {
   await page.goto('/look/b')
@@ -66,10 +80,18 @@ test('the first press on the button counts even while the title swings', async (
   await expect(page).toHaveURL(/step=draw/)
 })
 
-test('the made-up reveal says it is made up and shows five arrows and the open spot', async ({ page }) => {
-  await page.goto(REVEAL)
-  await expect(page.getByText('Made-up example, not real people')).toBeVisible()
-  await expect(page.getByRole('heading', { name: /5 people,\s+3 plans\./ })).toBeVisible()
+test('a link to the reveal shows no arrows before anybody has drawn, and starts a round', async ({ page }) => {
+  await page.goto('/look/b?step=reveal')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Nobody has\s+answered\s+yet\./)
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  await button(page, START).click()
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+})
+
+test('the reveal shows the five arrows you drew and the open spot', async ({ page }) => {
+  await toReveal(page)
+  await expect(page.getByText('All five are you')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /5 arrows,\s+3 plans\./ })).toBeVisible()
   await expect(page.locator('[data-arrow]')).toHaveCount(5)
   await expect(page.locator('[data-spot="open"]')).toContainText('Nobody')
   await expect(page.getByText('Nobody goes to that spot.')).toBeVisible()
@@ -80,7 +102,7 @@ test('the made-up reveal says it is made up and shows five arrows and the open s
 })
 
 test('the reveal gives eyes time: arrows first, the answer later, and a key skips to the end', async ({ page }) => {
-  await openHeld(page, REVEAL)
+  await toReveal(page, true)
   await page.clock.runFor(1300)
   await expect(page.locator('[data-arrow]')).toHaveCount(5)
   await expect(page.locator('[data-spot]')).toHaveAttribute('data-spot', 'shut')
@@ -95,16 +117,15 @@ test('the reveal gives eyes time: arrows first, the answer later, and a key skip
 test('one person can play, change the words and play again', async ({ page }) => {
   await page.goto('/look/b')
   await button(page, START).click()
-  await answerAllFive(page, ['Back yard', 'Back yard', 'Home wall', 'The corner', 'Middle gap'])
+  await answerSeats(page, ['Back yard', 'Back yard', 'Home wall', 'The corner', 'Middle gap'])
   await expect(page.getByText('All five are you')).toBeVisible()
-  await expect(page.getByText('Made-up example, not real people')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: /5 arrows,\s+\d plans?\./ })).toBeVisible()
   await button(page, 'Change the words').click()
   const words = 'Seat 4 clears the corner. Everyone else waits.'
   await page.getByLabel('Your sentence').fill(words)
   await button(page, 'Draw it again').click()
   await expect(page.getByText(words)).toBeVisible()
-  await answerAllFive(page, ['Home wall', 'Home wall', 'Home wall', 'The corner', 'Home wall'])
+  await answerSeats(page, ['Home wall', 'Home wall', 'Home wall', 'The corner', 'Home wall'])
   await expect(page.getByRole('heading', { name: /5 arrows,\s+\d plans?\./ })).toBeVisible()
   // Back at the start, the first press still works.
   await page.getByRole('link', { name: 'I Said Duck, first page' }).click()
@@ -160,8 +181,9 @@ test.describe('with less motion', () => {
     await openHeld(page, '/look/b')
     expect(await turns(page, '.lb-stage .lb-word')).toEqual([0, 0, 0, 0])
     await expect(button(page, 'Pause the small moves')).toHaveCount(0)
-    await page.goto(REVEAL, { waitUntil: 'commit' })
-    await expect(async () => { await page.clock.runFor(5); expect(await page.locator('.lb').count()).toBe(1) }).toPass({ intervals: [10] })
+  })
+  test('the reveal opens finished', async ({ page }) => {
+    await toReveal(page)
     await expect(page.locator('[data-spot="open"]')).toHaveCount(1)
     await expect(button(page, 'Change the words')).toBeVisible()
   })
@@ -195,10 +217,10 @@ test('the links sit in the bar on a laptop, and in a menu that gives focus back 
 test('no drawing covers a word or a control, and nothing runs off the side', async ({ page }, info) => {
   const sizes = info.project.name === 'laptop' ? [[1024, 768], [1280, 720], [1366, 768], [1440, 900], [1600, 900], [1920, 1080], [2560, 1440]] : [[320, 640], [360, 640], [390, 844], [430, 932], [768, 1024]]
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const [width, height] of sizes as [number, number][]) {
-    await page.setViewportSize({ width, height })
-    for (const path of ['/look/b', REVEAL, '/look/b?step=people']) {
-      await page.goto(path)
+  for (const path of ['/look/b', DRAWN, '/look/b?step=people']) {
+    await open(page, path)
+    for (const [width, height] of sizes as [number, number][]) {
+      await page.setViewportSize({ width, height })
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
       const wrong = await page.evaluate(() => {
@@ -231,8 +253,8 @@ test('no drawing covers a word or a control, and nothing runs off the side', asy
 
 test('text is large and strong enough, and buttons are easy to hit', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const path of ['/look/b', REVEAL, '/look/b?step=people']) {
-    await page.goto(path)
+  for (const path of ['/look/b', DRAWN, '/look/b?step=people']) {
+    await open(page, path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     const read = await page.evaluate(() => {
       const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!

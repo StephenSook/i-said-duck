@@ -56,7 +56,7 @@ def _middle(habit: dict) -> tuple[float, float]:
 
 
 def _standing_place(x: np.ndarray, y: np.ndarray) -> dict[str, int]:
-    near = (x[:, None] - x[None]) ** 2 + (y[:, None] - y[None]) ** 2 <= rule.RADIUS**2
+    near = (x[:, None] - x[None]) ** 2 + (y[:, None] - y[None]) ** 2 <= rule.RADIUS**2 + rule.EDGE
     best = int(near.sum(1).argmax())
     return {"x": round(float(x[best])), "y": round(float(y[best]))}
 
@@ -90,7 +90,7 @@ def find_answers(
         device = casts.filter(
             (pl.col("map") == habit["map"]) & (pl.col("side") == "defence")
             & (pl.col("ability") == habit["ability"])
-            & ((pl.col("x") - x) ** 2 + (pl.col("y") - y) ** 2 <= rule.RADIUS**2)
+            & ((pl.col("x") - x) ** 2 + (pl.col("y") - y) ** 2 <= rule.RADIUS**2 + rule.EDGE)
         )  # fmt: skip
         level = [floors.level(habit["map"], z) == habit["spotLevel"] for z in device["z"]]
         held = attack.join(device.filter(pl.Series(level, dtype=pl.Boolean)), on=load.ROUND, how="semi")

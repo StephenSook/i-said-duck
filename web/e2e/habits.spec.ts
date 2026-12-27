@@ -46,7 +46,7 @@ const season = (page: Page, make: (s: Files['season']) => Files['season']) =>
 
 test('there are views to open, and every kind of answer is among them', () => {
   expect(views.length).toBeGreaterThan(2000)
-  expect(new Set(views.map((v) => kind(seen(v))))).toEqual(new Set(['habit', 'weapon', 'never', 'few', 'none', 'unrecorded', 'spread']))
+  expect(new Set(views.map((v) => kind(seen(v))))).toEqual(new Set(['habit', 'weapon', 'never', 'few', 'none', 'unrecorded', 'unsearched', 'spread']))
 })
 
 for (const team of new Set(views.map((v) => look(v).team))) {
@@ -230,6 +230,7 @@ test('a round leaves out what the data does not have', async ({ page }) => {
 for (const [why, say] of [
   ['never', /^They never did this in \d+ rounds\.$/], ['few', /^Too few rounds to say\.$/], ['none', /^No matches in the data\.$/],
   ['unrecorded', /^The match data does not record this ability\.$/], ['spread', /^No one spot stands out\.$/],
+  ['unsearched', /^We do not look for one spot for this ability\.$/],
 ] as const) {
   test(`nothing to show (${why}) has its own sentence and a way out`, async ({ page }) => {
     await open(page, `?${first(why)}`)

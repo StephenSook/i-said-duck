@@ -64,7 +64,7 @@ function Demo() {
 }
 
 export default function Kit() {
-  const [slow, speed] = useState(() => sessionStorage.getItem('kit-slow') === 'true')
+  const [slow, speed] = useState(() => { try { return sessionStorage.getItem('kit-slow') === 'true' } catch { return false } })
   const [paused, pause] = useState(false)
   const [drawing, draw] = useState(false)
   return <MotionProvider slow={slow} paused={paused} drawing={drawing}>
@@ -80,7 +80,7 @@ export default function Kit() {
           <BounceButton aria-pressed={drawing} onClick={() => draw(!drawing)}>{drawing ? 'Stop drawing' : 'Start drawing'}</BounceButton>
         </MenuSheet>
         <BounceButton role="switch" aria-checked={slow} onClick={() => {
-          sessionStorage.setItem('kit-slow', String(!slow))
+          try { sessionStorage.setItem('kit-slow', String(!slow)) } catch { /* no storage: it still works until the page closes */ }
           speed(!slow)
         }}>Slow motion</BounceButton>
         <BounceButton aria-pressed={paused} onClick={() => pause(!paused)}>{paused ? 'Resume loops' : 'Pause loops'}</BounceButton>

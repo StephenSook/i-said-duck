@@ -49,7 +49,7 @@ SELECT u.* FROM used u JOIN part p USING (team_id, map, ability, series_id, sess
 CREATE OR REPLACE TEMP TABLE spot AS
 SELECT team_id, map, ability, a.x AS cx, a.y AS cy
 FROM early_use a JOIN early_use b USING (team_id, map, ability)
-WHERE (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= getvariable('radius') ** 2
+WHERE (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= getvariable('radius') ** 2 + 0.01
 GROUP BY team_id, map, ability, a.event_id, a.occurred_at, a.x, a.y
 QUALIFY row_number() OVER (
     PARTITION BY team_id, map, ability
@@ -68,7 +68,7 @@ WITH counted AS (
 )
 SELECT k.case_team, k.map, k.ability, k.part, k.team_id, k.series_id, k.session, k.live_us,
        min(u.round_seconds) FILTER (
-           (u.x - s.cx) ** 2 + (u.y - s.cy) ** 2 <= getvariable('radius') ** 2
+           (u.x - s.cx) ** 2 + (u.y - s.cy) ** 2 <= getvariable('radius') ** 2 + 0.01
        ) AS hit_second
 FROM counted k
 JOIN spot s ON s.team_id = k.case_team AND s.map = k.map AND s.ability = k.ability

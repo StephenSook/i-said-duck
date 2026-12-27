@@ -11,7 +11,7 @@ import { Bar } from './Bar.tsx'
 import { Foot } from './Foot.tsx'
 import { Title } from './Title.tsx'
 import { Words } from './Words.tsx'
-import { FIRST_WORDS, madeUpReveal } from './example.ts'
+import { FIRST_WORDS, firstLook } from './example.ts'
 import './look-b.css'
 
 // The reveal comes down as soon as the first screen is up, so it is ready long before anybody has drawn.
@@ -31,7 +31,7 @@ export function LookB() {
   const { room, view, send, restart } = useRoom(madeUp)
   const [text, setText] = useState(FIRST_WORDS)
   const [fault, setFault] = useState<string | null>(null)
-  const example = useMemo(madeUpReveal, [])
+  const example = useMemo(firstLook, [])
   const top = useRef<HTMLDivElement>(null)
   useEffect(() => { getAnswer().catch(() => { /* the reveal asks again when it opens */ }) }, [])
 
@@ -69,7 +69,7 @@ export function LookB() {
 
   let page
   if (step === 'people') page = <People />
-  else if (step === 'reveal') page = <Answer key={own?.id ?? 'example'} shown={own ?? example} own={own !== null} onNext={change} fault={fault} />
+  else if (step === 'reveal' && own) page = <Answer key={own.id} shown={own} onNext={change} fault={fault} />
   else if (step === 'draw' && round) page = (
     <div className="lb lb-sun">
       <Bar loops={false} />
@@ -86,6 +86,8 @@ export function LookB() {
     </div>
   )
   else if (step === 'words' && writing) page = <Words key="words" tone="sky" title={['Change', 'the', 'words.']} pose="rewrites" scene={scene} notes={notes} text={text} onText={setText} action="Draw it again" onGo={seal} fault={fault} />
+  // A link to the reveal, or a reload of it, finds no answers. Then the page says so and offers the first step.
+  else if (step === 'reveal') page = <Words key="nobody" tone="sky" title={['Nobody has', 'answered', 'yet.']} pose="says" scene={scene} notes={notes} text={round?.wording ?? FIRST_WORDS} action="Draw what you would do" fault={fault} onGo={() => (round ? go('draw') : void seal())} />
   else page = <Words key="first" tone="sun" opens title={['Same words.', 'Five', 'ways.']} pose="says" scene={scene} notes={notes} text={FIRST_WORDS} action="Draw what you would do" fault={fault}
     onGo={seal} />
 
