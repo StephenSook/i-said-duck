@@ -4,9 +4,10 @@ import { readArrows } from '@duck/reader'
 import { describe, expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { hitsWall } from '../map/route.ts'
-import { countPlans, spotLine } from '../reveal/say.ts'
+import { newRoom, viewFor } from '../local/room.ts'
 import { share } from '../ui/words.ts'
-import { FIRST_WORDS, firstLook, plansOf } from './example.ts'
+import { plansOf } from './plans.ts'
+import { countPlans, spotLine } from './say.ts'
 
 const record = madeUp.scenes[0]!
 const at = (x: number, y: number): Point => ({ x, y })
@@ -38,7 +39,7 @@ function madeUpReveal(): Shown {
   const goals: Shown['goals'] = [{ who: 'one', how: 'clear-with-ability', grade: 'best' }]
   const habit = madeUp.habits.find((h) => h.id === record.habitId)!
   return {
-    id: roundId, kind: 'first', scene, roundEndsAt, wording: FIRST_WORDS, sealHash: '', sealedAt: '', salt: '', goals, entryAt, answers, habit, reasons: [],
+    id: roundId, kind: 'first', scene, roundEndsAt, wording: 'Somebody clear the alarm box before we go in.', sealHash: '', sealedAt: '', salt: '', goals, entryAt, answers, habit, reasons: [],
     notes: { habitId: habit.id, text: `${habit.team} set the ${habit.ability.toLowerCase()} here in ${share(habit.early)}.`, early: habit.early, spot, spotLevel },
     seats: answers.map(({ seat }) => ({ seat, state: 'answered' })),
     reading: readArrows(answers, spot, goals, entryAt, { spotLevel }),
@@ -49,8 +50,11 @@ const shown = madeUpReveal()
 
 describe('the reveal of a made-up test round', () => {
   it('has a first look with a made-up scene and no arrows', () => {
-    expect(firstLook().scene.madeUp).toBe(true)
-    expect(Object.keys(firstLook())).toEqual(['scene', 'notes'])
+    const first = viewFor('coach', newRoom(madeUp, { revealAfter: 0 }))
+    if (first.phase !== 'writing') throw new Error(first.phase)
+    expect(first.scene.madeUp).toBe(true)
+    expect(Object.keys(first).filter((k) => /answer|reading|arrow|path/i.test(k))).toEqual([])
+    expect(JSON.stringify(first)).not.toMatch(/"path"|"answers"|"leaveAt"/)
   })
   it('reads as five people, three plans and nobody at the spot', () => {
     expect(countPlans(shown.reading)).toBe('5 people, 3 plans.')
@@ -65,9 +69,17 @@ describe('the reveal of a made-up test round', () => {
     }
   })
   it('gives one row per plan, and every seat is in exactly one row', () => {
-    const rows = plansOf(shown)
+    const rows = plansOf(shown, madeUp.world)
     expect(rows).toHaveLength(3)
     expect(rows.flatMap((r) => r.seats).sort()).toEqual([1, 2, 3, 4, 5])
     expect(new Set(rows.map((r) => r.place)).size).toBe(3)
+  })
+  it('says near when a plan stops short of a place, and open ground when nothing is close', () => {
+    const place = madeUp.world.places.find((p) => p.name === 'Garden')!
+    const one = (x: number, y: number, hold?: true) => plansOf({ ...shown, answers: [{ ...shown.answers[0]!, path: [at(6, 6), at(x, y)], ...(hold ? { hold } : {}) }], reading: { ...shown.reading, groups: [[1]] } }, { ...madeUp.world, places: [place] })[0]!
+    expect(one(place.at.x, place.at.y).place).toBe('Garden')
+    expect(one(place.at.x - 6, place.at.y).place).toBe('Near Garden')
+    expect(one(place.at.x - 20, place.at.y).place).toBe('Open ground')
+    expect(one(6, 6, true)).toMatchObject({ place: 'Stays put', second: 0 })
   })
 })

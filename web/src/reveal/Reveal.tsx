@@ -1,12 +1,15 @@
 import type { Shown } from '@duck/contracts'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Crowd } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
+import { Title } from '../ui/Title.tsx'
 import { useClock, useStill } from '../ui/motion.ts'
 import { dates, share } from '../ui/words.ts'
 import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
-import { countPlans, goalLine, groupLine, inArrows, openLine, seatsSay, spentLine, spotLine, whoIsTogether } from './say.ts'
+import { plansOf } from './plans.ts'
+import { and, countPlans, goalLine, groupLine, inArrows, openLine, seatsSay, spentLine, spotLine } from './say.ts'
 
 export { Picture } from './Picture.tsx'
 
@@ -15,40 +18,65 @@ export const AT = { dots: 0.3, arrows: 0.45, drawn: 1.05, spot: 1.65, words: 2.1
 const between = (t: number, from: number, to: number) => Math.max(0, Math.min(1, (t - from) / (to - from)))
 
 /**
+ * `action` is the one next step, beside the map. `children` is what can wait, below it.
  * `alone` means one person drew for all five. `big` is the screen everybody looks at: it never shows the good answers.
  * Everything keeps its place from the first frame, so nothing jumps when the words come in.
  */
-export function Reveal({ world, shown, children, mine, guess, alone = false, big = false, sawBefore = false }: {
-  world: World; shown: Shown; children?: ReactNode; alone?: boolean; big?: boolean; sawBefore?: boolean
+export function Reveal({ world, shown, action, children, mine, guess, alone = false, big = false, sawBefore = false }: {
+  world: World; shown: Shown; action?: ReactNode; children?: ReactNode; alone?: boolean; big?: boolean; sawBefore?: boolean
 } & Omit<Extra, 'stood'>) {
   const still = useStill()
   const [t, finish] = useClock(true, AT.next, still)
+  const [skipped, setSkipped] = useState(false)
   const moving = t < AT.next
   useEffect(() => {
     if (!moving) return
-    addEventListener('keydown', finish)
-    addEventListener('pointerdown', finish)
-    return () => { removeEventListener('keydown', finish); removeEventListener('pointerdown', finish) }
+    const skip = () => { setSkipped(true); finish() }
+    addEventListener('keydown', skip)
+    addEventListener('pointerdown', skip)
+    return () => { removeEventListener('keydown', skip); removeEventListener('pointerdown', skip) }
   })
   const [side, setSide] = useState<'' | 'replay' | 'stood'>('')
   const map = useRef<HTMLDivElement>(null)
-  // The buttons can sit below the map on a phone, so bring the map back into view.
+  // The buttons sit below the map, so bring the map back into view.
   const look = (to: typeof side) => { setSide(to); map.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }) }
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
   const missing = shown.seats.filter((s) => s.state !== 'answered').map((s) => s.seat)
   const spent = spentLine(shown)
   const said = t >= AT.words
+  const plans = plansOf(shown, world)
   const after = (on: boolean) => ({ className: 'reveal-part', 'data-on': on, inert: !on })
 
   return (
-    <div className="@container"><div className="grid items-start gap-4 @4xl:grid-cols-12 @4xl:gap-6">
-      <div className="reveal-side @4xl:col-span-8">
-        <div className="card order-1 grid scroll-mt-2 gap-3" ref={map}>
-        {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} />
-          : <Picture world={world} shown={shown} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} />}
-        {side === 'stood' && <p className="m-0" role="status">The player stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
+    <div className="reveal" data-side={side || 'arrows'} style={{ '--rows': Math.max(1, plans.length) } as CSSProperties}>
+      <Crowd up={skipped ? 'still' : t >= AT.spot} />
+      <div className="card reveal-card" ref={map}>
+        <div className="reveal-map">
+          {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} />
+            : <Picture world={world} shown={shown} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} />}
+          {side === 'stood' && <p className="m-0" role="status">The player stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
         </div>
-        <div className="card order-3">
+        <div className="reveal-facts">
+          <p className="sr-only" role="status">{said ? inArrows(`${countPlans(shown.reading)} ${spotLine(shown)}`) : ''}</p>
+          <div {...after(said)}>
+            <div className="reveal-said">
+              {alone && <p className="tag m-0 justify-self-start">All five are you</p>}
+              <Title lines={countPlans(shown.reading).split(/(?<=,) /)} stack />
+              <p className="big-line">{spotLine(shown)}</p>
+              {plans.length > 0 && (
+                <table className="plans">
+                  <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There by</th></tr></thead>
+                  <tbody>{plans.map((p) => <tr key={p.seats.join()}><th scope="row">{and(p.seats)}</th><td>{p.place}</td><td className="num">{Math.round(p.second)} s</td></tr>)}</tbody>
+                </table>
+              )}
+              {missing.length > 0 && <p className="m-0"><b>{seatsSay(missing)}:</b> no answer.</p>}
+            </div>
+          </div>
+          {action && <div {...after(!moving)}><div className="grid gap-3">{action}</div></div>}
+        </div>
+      </div>
+      <div className="reveal-more">
+        <div className="card">
           <div {...after(said)}>
             {side !== 'replay' && <TimeStrip shown={shown} />}
             <div className={`flex flex-wrap gap-2 ${side === 'replay' ? '' : 'mt-3'}`} inert={moving}>
@@ -57,28 +85,21 @@ export function Reveal({ world, shown, children, mine, guess, alone = false, big
             </div>
           </div>
         </div>
-      </div>
-      <div className="reveal-side @4xl:col-span-4">
-        <p className="sr-only" role="status">{said ? inArrows(`${countPlans(shown.reading)} ${spotLine(shown)}`) : ''}</p>
-        <div className="card order-2">
+        <div className="card">
           <div {...after(said)}>
-            <h1 className={`title ${big ? 'title-xl' : 'title-lg'}`} style={{ '--lines': 2 } as CSSProperties}>{countPlans(shown.reading)}</h1>
             <div className="grid gap-3">
-              <p className={`m-0 leading-snug font-extrabold ${big ? 'text-3xl' : 'text-xl'}`}>{spotLine(shown)}</p>
               {!big && <p className="m-0">{goalLine(shown)}</p>}
               {shown.reading.sure && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
               {spent && !big && <p className="m-0">{spent}</p>}
-              {missing.length > 0 && <p className="m-0"><b>{seatsSay(missing)}:</b> no answer.</p>}
-              {shown.answers.length > 1 && <p className="m-0 text-base">{whoIsTogether(shown.reading)}</p>}
               <PlayersSaid shown={shown} />
               {guess && <p className="m-0 text-base">The dashed line is your guess for seat {guess.seat}. It is never scored or saved.</p>}
               <p className="m-0 text-base">{groupLine(shown, alone, sawBefore)}</p>
             </div>
           </div>
+          {children && <div {...after(!moving)}><div className="mt-3 grid gap-3">{children}</div></div>}
         </div>
-        {children && <div className="order-4"><div {...after(!moving)}>{children}</div></div>}
       </div>
-    </div></div>
+    </div>
   )
 }
 
