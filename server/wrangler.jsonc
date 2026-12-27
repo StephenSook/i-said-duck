@@ -15,7 +15,7 @@
   },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   // Saved sessions. This id is not a key: it opens nothing without our Cloudflare sign-in.
-  "d1_databases": [{ "binding": "DB", "database_name": "i-said-duck", "database_id": "6ea5c0cc-41d8-4525-972f-ef7bf6c1dd6b", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "i-said-duck", "database_id": "5f9110a1-3469-4f5c-9fc2-d1594e2bbf44", "migrations_dir": "migrations" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // The deploy script sets the real id.
   "vars": { "BUILD_ID": "local" }

@@ -44,3 +44,5 @@ docs/facts.real.json
 CLAUDE.local.md
 .claude/settings.local.json
 spec/.tools/
+web/backup/
+.vercel/

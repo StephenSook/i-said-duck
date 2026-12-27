@@ -1,16 +1,11 @@
 import { expect, type Page } from '@playwright/test'
 import assert from 'node:assert/strict'
-import { audit, monitor, twice, routes, floor } from './audit.ts'
+import { audit, monitor, open, twice, routes, floor } from './audit.ts'
 import { names, counts } from './site.ts'
 
 export type Report = (key: string) => void
 export const start = 'Draw what you would do'
-export async function open(page: Page, path: string) {
-  await page.goto(path)
-  await page.locator('main').waitFor()
-  // The habit page asks for its counts after it opens.
-  await page.waitForLoadState('networkidle')
-}
+export { open }
 
 export async function crawl(page: Page, report: Report, short: boolean) {
   const errors = monitor(page)
@@ -47,12 +42,13 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await visit(path)
     // A seat link opens in its own tab, so this walk leaves it alone.
     const shown = page.locator('a:not([target=_blank])').filter({ visible: true })
-    const read = (nodes: Element[]) =>
-      nodes.map((a) => [(a as HTMLAnchorElement).innerText, (a as HTMLAnchorElement).pathname] as const)
+    const read = (nodes: HTMLAnchorElement[]) =>
+      nodes.map(link => [link.innerText, link.origin === location.origin ? link.pathname : null] as const)
     const targets = await shown.evaluateAll(read)
     // A link in a closed menu cannot be clicked, but it must still go to a page this list visits.
-    for (const [, target] of await page.locator('a').evaluateAll(read)) if (!routes.includes(target)) report('unknown link ' + target)
+    for (const [, target] of await page.locator('a').evaluateAll(read)) if (target && !routes.includes(target)) report('unknown link ' + target)
     for (const [i, [name, target]] of targets.entries()) {
+      if (!target) continue
       const key = name + target
       if (links.has(key)) continue
       links.add(key)

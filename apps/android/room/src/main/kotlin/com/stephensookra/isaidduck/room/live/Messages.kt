@@ -87,11 +87,12 @@ sealed interface View {
 }
 
 @Serializable
-data class LiveNotes(val text: String, val early: Count, val spot: List<Point>) {
+data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0) {
     init { require(spot.size >= 3) }
 }
 
 private fun PublicScene.checkSeats() {
+    require(madeUp)
     require(players.mapNotNull { it.seat }.sortedBy { it.number } == Seat.all)
 }
 
@@ -175,6 +176,16 @@ private val wire = Json { ignoreUnknownKeys = true }
 
 fun serverMsg(text: String): ServerMsg? = runCatching {
     val raw = Json.parseToJsonElement(text).jsonObject
+    if (raw["type"] == JsonPrimitive("view")) {
+        val view = raw.getValue("view").jsonObject
+        for (field in listOf("round", "now", "before", "control")) {
+            val record = view[field] as? JsonObject ?: continue
+            val scene = record["scene"] as? JsonObject ?: continue
+            if (scene["madeUp"] != JsonPrimitive(true)) {
+                return ServerMsg.Refused("scene.madeUp", "This round is not marked as made up.", "Ask the coach for another round.")
+            }
+        }
+    }
     val msg = wire.decodeFromJsonElement<ServerMsg>(raw)
     if (msg is ServerMsg.Page) {
         val fields = when (msg.view) {

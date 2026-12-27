@@ -192,7 +192,7 @@ fun ChangeWords(game: Game, before: Shown) {
     }
     Page(
         "Change the words", Paint.paleSky, onAbout = { game.open(Extra.About) },
-        footer = { MainButton("Try it on a similar round") { game.send(Coach) { ClientMsg.Seal(it, sentence, before.goals) } } },
+        footer = { MainButton("Try it on a similar round") { game.send(Coach) { ClientMsg.Seal(it, sentence, game.desk.goals) } } },
     ) {
         CoachCard(listOf("Change", "the words")) {
             Text("You said: \"${before.wording}\"")
@@ -213,6 +213,7 @@ fun ChangeWords(game: Game, before: Shown) {
                 Text(whatChanged(sentence, before.wording), style = Type.small)
                 Text("Say who. Say when. Say what to do if it changes.", style = Type.small)
             }
+            Goals(game)
             Fault(game.refusal)
         }
     }

@@ -1,37 +1,130 @@
-// Merged is not live. This opens the served site and looks for the new build.
-//   node scripts/check_live.ts <address> [--build <id>] [--text "words that must be in the served page or its files"]
-export {} // makes this file a module
+// node scripts/check_live.ts <address> --build <id> [--text "words to find"]
+import { routes } from '../web/e2e/robot/audit.ts'
 
-const args = process.argv.slice(2)
-const option = (name: string) => { const at = args.indexOf(name); return at >= 0 ? args.splice(at, 2)[1] : undefined }
-const build = option('--build')
-const text = option('--text')
-const site = args[0]
-if (!site) { console.log('say which address to open'); process.exit(1) }
+class Fault extends Error {}
+class Late extends Fault {}
 
-const get = async (path: string) => {
-  const reply = await fetch(new URL(path, site), { signal: AbortSignal.timeout(15_000), headers: { 'cache-control': 'no-cache' } })
-  return { status: reply.status, robots: reply.headers.get('x-robots-tag') ?? '', body: await reply.text() }
+async function get(site: string, path: string, until: number, expected = 200) {
+  const url = new URL(path, site)
+  if (url.origin !== new URL(site).origin) throw new Fault('A file points outside the site.')
+  const remaining = Math.ceil(until - performance.now())
+  if (remaining <= 0) throw new Late('The site took too long.')
+  let reply: Response, body: string
+  try {
+    reply = await fetch(url, {
+      signal: AbortSignal.timeout(Math.min(15_000, remaining)), redirect: 'manual',
+      headers: { 'cache-control': 'no-cache' },
+    })
+    body = await reply.text()
+  } catch {
+    throw new Late('Could not read the site.')
+  }
+  const status = reply.status
+  if (status !== expected) {
+    if ([404, 408, 429].includes(status) || status >= 500) throw new Late('Waiting for a file or page.')
+    throw new Fault('Unexpected HTTP status ' + status + '.')
+  }
+  const type = reply.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
+  return { body, type, robots: reply.headers.get('x-robots-tag') ?? '' }
 }
-const faults: string[] = []
-const need = (ok: boolean, fault: string) => { if (!ok) faults.push(fault) }
-try {
-  const page = await get('/')
-  need(page.status === 200 && page.body.includes('<title>I Said Duck</title>'), `the page answered ${page.status} without our title`)
-  need(page.robots.includes('noindex'), 'the page does not tell search engines to stay away')
-  const files = [...page.body.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]!)
-  need(files.length > 0, 'the page links no scripts')
-  const parts = await Promise.all(files.map(get))
-  parts.forEach((part, i) => need(part.status === 200 && !part.body.startsWith('<!doctype'), `${files[i]} is missing`))
-  if (text) need([page, ...parts].some((part) => part.body.includes(text)), `"${text}" is not in the served page or its files`)
-  const health = await get('/api/health')
-  need(health.status === 200, `health answered ${health.status}`)
-  const live = (JSON.parse(health.body) as { build?: string }).build
-  need(!!live, 'health gives no build id')
-  if (build) need(live === build, `the live build is ${live}, not ${build}`)
-  if (!faults.length) console.log(`live ok: build ${live}, ${files.length} files opened`)
-} catch (e) {
-  faults.push(`could not open the site: ${e instanceof Error ? e.message : String(e)}`)
+
+async function json(site: string, path: string, until: number, status: number) {
+  const { type, body } = await get(site, path, until, status)
+  if (type !== 'application/json') throw new Fault(path + ' needs a JSON reply.')
+  try { return JSON.parse(body) } catch { throw new Fault(path + ' gave broken JSON.') }
 }
-if (faults.length) console.log(faults.join('\n'))
-process.exitCode = faults.length ? 1 : 0
+
+export async function healthBuild(site: string, until = performance.now() + 15_000): Promise<string> {
+  const id = (await json(site, '/api/health', until, 200))?.build
+  if (typeof id !== 'string' || !/^[a-f0-9]{12}$/.test(id)) throw new Fault('Health gave no valid build ID.')
+  return id
+}
+
+const attr = (tag: string, key: string) => tag.match(new RegExp('\\s' + key + '\\s*=\\s*["\']([^"\']*)["\']', 'i'))?.[1]
+
+async function inspect(site: string, build: string, until: number, text?: string) {
+  const assets = new Map<string, string>()
+  const parts: string[] = []
+  const pages = routes.map(async path => {
+    const { type, body: html, robots } = await get(site, path, until)
+    const body = html.replace(/<!--[\s\S]*?-->/g, '')
+    if (type !== 'text/html' || !body.includes('<title>I Said Duck</title>')) throw new Fault(path + ' needs our page title.')
+    if (path === '/' && !robots.includes('noindex')) throw new Fault('The home page needs noindex.')
+    const meta = body.match(/<meta\b[^>]*>/gi) ?? []
+    const tags = meta.filter(tag => attr(tag, 'name') === 'build')
+    if (tags.length !== 1 || !attr(tags[0]!, 'content')) throw new Fault(path + ' needs one build ID.')
+    if (attr(tags[0]!, 'content') !== build) throw new Late(path + ' has a different build.')
+    parts.push(body)
+    for (const tag of meta) {
+      if (attr(tag, 'name') !== 'build-files') continue
+      for (const file of attr(tag, 'content')?.split(' ') ?? []) {
+        assets.set(file, file.endsWith('.css') ? 'style' : 'script')
+      }
+    }
+    let script = false
+    for (const [tag, kind] of body.matchAll(/<(script|link)\b[^>]*>/gi)) {
+      const src = kind!.toLowerCase() === 'script' ? attr(tag, 'src') : undefined
+      if (src) { script = true; assets.set(src, 'script') }
+      const href = attr(tag, 'href')
+      if (href && (attr(tag, 'rel') === 'stylesheet' || /\.css(?:[?#]|$)/i.test(href))) assets.set(href, 'style')
+      if (href && (attr(tag, 'rel') === 'modulepreload' || /\.m?js(?:[?#]|$)/i.test(href))) assets.set(href, 'script')
+    }
+    if (!script) throw new Fault(path + ' links no scripts.')
+  })
+  const api = healthBuild(site, until).then(id => {
+    if (id !== build) throw new Late('Health has a different build.')
+  })
+  const icon = get(site, '/duck.svg', until).then(({ type, body }) => {
+    if (type !== 'image/svg+xml' || !/^\s*<svg\b/i.test(body)) throw new Fault('The duck icon is missing.')
+  })
+  await together([...pages, api, icon, json(site, '/api/no-such-route', until, 404)])
+  await together([...assets].map(async ([path, kind]) => {
+    const { type, body } = await get(site, path, until)
+    const correct = kind === 'style' ? type === 'text/css' : type === 'text/javascript' || type === 'application/javascript'
+    if (!correct || !body.trim() || body.trimStart().startsWith('<')) throw new Fault('A ' + kind + ' file is empty, HTML or the wrong type.')
+    parts.push(body)
+  }))
+  if (text && !parts.some(body => body.includes(text))) throw new Fault('The requested words are missing.')
+}
+
+// One late file must not hide a permanent fault in another reply.
+async function together(tasks: Promise<unknown>[]) {
+  const errors = (await Promise.allSettled(tasks)).filter(r => r.status === 'rejected')
+  if (errors.length) throw (errors.find(r => !(r.reason instanceof Late)) ?? errors[0]!).reason
+}
+
+export async function checkLive(site: string, build: string, text?: string, waitMs = 0) {
+  const until = performance.now() + (waitMs || 60_000)
+  for (;;) {
+    try { return await inspect(site, build, until, text) } catch (error) {
+      const left = until - performance.now()
+      if (!(error instanceof Late) || !waitMs || left <= 0) throw error
+      await new Promise(resolve => setTimeout(resolve, Math.min(3000, Math.ceil(left))))
+      if (performance.now() >= until) throw error
+    }
+  }
+}
+
+export async function main(args: string[], say: (line: string) => void) {
+  const option = (name: string) => {
+    const at = args.indexOf(name)
+    return at >= 0 ? args.splice(at, 2)[1] : undefined
+  }
+  const build = option('--build')
+  const text = option('--text')
+  const site = args[0]
+  if (!site || !build || !/^[a-f0-9]{12}$/.test(build) || args.length !== 1) {
+    say('Give the site address and --build with its 12 digit Git ID.')
+    return 1
+  }
+  try {
+    await checkLive(site, build, text)
+    say('Live build ' + build + ' passed.')
+    return 0
+  } catch (error) {
+    say(error instanceof Fault ? error.message : 'Could not check the site.')
+    return 1
+  }
+}
+
+if (import.meta.main) process.exitCode = await main(process.argv.slice(2), console.log)

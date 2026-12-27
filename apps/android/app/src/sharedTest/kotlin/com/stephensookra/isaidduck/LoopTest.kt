@@ -267,6 +267,36 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     @Test
+    fun secondRoundStartsWithMyChoicesAndSealsTheNewOnes() {
+        start()
+        press("Use my words")
+        val first = "One person clears it with an ability"
+        val second = "Everyone goes around it"
+        press(second)
+        press(first)
+        press("Draw what you would do")
+        fun revealOne() {
+            press("Stay here")
+            press("Lock my arrow")
+            press("Show it now, with 1 of 5")
+        }
+        revealOne()
+        sees("The coach hoped for: everyone goes around it.")
+        press("Change the words")
+        page.onNode(hasText(second) and hasClickAction()).assert(isOn())
+        page.onNode(hasText(first) and hasClickAction()).assert(isOff())
+        press(second)
+        press("Try it on a similar round")
+        sees("Mark at least one answer")
+        press(first)
+        press("Try it on a similar round")
+        doesNotSee("The coach hoped for")
+        revealOne()
+        sees("The coach hoped for: one person clears it with an ability.")
+        doesNotSee("The coach hoped for: everyone goes around it.")
+    }
+
+    @Test
     fun backClosesThePageOnTop() {
         start()
         press("About")

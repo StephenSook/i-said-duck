@@ -6,6 +6,7 @@ Order: replay.py, replay.py alive, check_counts.py, speed.py, floor.py, build_al
 import json
 import sys
 from collections import Counter
+from hashlib import sha256
 
 import polars as pl
 
@@ -15,7 +16,28 @@ import fit
 import habits
 import levels
 import load
+import made_up
+import tried as search
 import weapons
+
+PAGE_FILES = (
+    "bounds",
+    "habits-defence",
+    "habits-attack",
+    "answers",
+    "weapons",
+    "weapons-main-player",
+    "tried",
+)
+
+
+def is_sample(raw) -> bool:
+    """Only an exact copy of the generator's tables qualifies for the test switch."""
+    ids = raw["series"]["series_id"]
+    if ids.dtype != pl.String or not ids.str.starts_with("made-up-").all():
+        return False
+    expected = made_up.from_plan(made_up.plan_season()).tables()
+    return all(raw[k].equals(v) for k, v in expected.items())
 
 
 def checks(casts, rounds, side: str, found: list[dict]) -> list[dict]:
@@ -66,7 +88,11 @@ def main() -> int:
         }  # fmt: skip
         if side == "defence":
             plants = pl.read_parquet(load.data_dir() / "plants.parquet")
-            tried = answers.find_answers(found, casts, rounds, plants, floors)
+            responders = {}
+            tried = answers.find_answers(found, casts, rounds, plants, floors, responders=responders)
+            answered = [
+                c.habit_id for c in cases if c.is_habit and responders.get(c.habit_id, set()) - {c.team_id}
+            ]
             save("answers", tried)
             totals["answers"] = {"lines": len(tried), "habitsWithOne": len({a["habitId"] for a in tried})}
 
@@ -75,6 +101,20 @@ def main() -> int:
     views = weapons.find_views(raw["player_round"], rounds, load.positions().collect(), ground, main_player)
     save("weapons", views)
     save("weapons-main-player", main_player)
+    short = Counter()
+    looked, abilities = search.look(casts, rounds, short=short)
+    save("tried", {"tried": looked, "abilities": abilities, "answeredByOthers": answered, "short": short})
+    # Bind the sample flag to this exact set of counts, including rows later hidden by settings.
+    sample = is_sample(raw)
+    save(
+        "page-inputs",
+        {
+            "madeUp": sample,
+            "files": {
+                k: sha256(bytes([sample]) + (out / f"{k}.json").read_bytes()).hexdigest() for k in PAGE_FILES
+            },
+        },
+    )
     totals["weapons"] = dict(Counter(f"{v['weapon']} on {v['side']}" for v in views))
     save("totals", totals)
     print(json.dumps(totals, indent=1))
