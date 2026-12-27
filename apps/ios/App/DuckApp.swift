@@ -17,7 +17,7 @@ import SwiftUI
 extension Content {
     /// The made-up files from the website, copied in when the app is built.
     static func bundled() throws -> Content {
-        guard let folder = Bundle.main.url(forResource: "made-up", withExtension: nil),
+        guard let folder = Bundle.main.resourceURL,
               let constants = Bundle.main.url(forResource: "constants", withExtension: "json")
         else { throw ContentFault.notComplete("app files") }
         return try Content(folder: folder, constants: constants)
