@@ -29,8 +29,9 @@ fn word(choice: &impl serde::Serialize) -> String {
 /// A player's fingerprint, before SHA-256. contracts/fixtures/commit.json holds worked examples.
 /// The website, iPhone and Android all depend on this, so these rules never change:
 ///
-/// - Thirteen parts, always all of them, in this order: room, round, wording, seat, key, path, leaveAt, ability,
+/// - Fourteen parts, always all of them, in this order: the fixed text `duck-commit-1`, room, round, wording, seat, key, path, leaveAt, ability,
 ///   ability time, endLevel, strokeMs, hold, secret.
+/// - The fixed text says what these bytes are and which version of the rules made them. New rules need a new number.
 /// - Each part has its length in front: how many bytes, as a four-byte whole number, biggest byte first.
 /// - Text is UTF-8, exactly as it was sent. `key` and `secret` are the text on the line, not decoded.
 /// - Every number, also seat and endLevel, is a 64-bit float (IEEE 754), eight bytes, biggest byte first.
@@ -51,6 +52,7 @@ pub fn commit_bytes(room: &str, round: &str, wording: &str, seat: Seat, key: &st
         None => vec![],
     };
     join_parts(&[
+        b"duck-commit-1",
         room.as_bytes(),
         round.as_bytes(),
         wording.as_bytes(),
