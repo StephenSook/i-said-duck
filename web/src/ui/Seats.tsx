@@ -5,7 +5,10 @@ export function Seats({ locked, you }: { locked: Seat[]; you: Seat | null }) {
   return (
     <ol className="seats" aria-label={`${locked.length} of 5 seats answered`}>
       {([1, 2, 3, 4, 5] as Seat[]).map((seat) => (
-        <li key={seat} data-seat={seat === you ? 'you' : locked.includes(seat) ? 'locked' : 'empty'}>{seat === you ? 'You' : seat}</li>
+        <li key={seat} data-seat={seat === you ? 'you' : locked.includes(seat) ? 'locked' : 'empty'}>
+          <span aria-hidden="true">{seat === you ? 'You' : seat}</span>
+          <span className="sr-only">Seat {seat} {seat === you ? 'is you' : locked.includes(seat) ? 'locked' : 'waiting'}</span>
+        </li>
       ))}
     </ol>
   )

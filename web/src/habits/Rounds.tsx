@@ -1,5 +1,6 @@
 import type { Count, WeaponView } from '@duck/contracts'
 import { useRef, useState, type KeyboardEvent } from 'react'
+import { useMore } from './useMore.ts'
 import type { Box, Part } from './count.ts'
 import type { HabitData } from './join.ts'
 import { WINDOW, boxLine, many, near, nice, rate, when } from './say.ts'
@@ -16,13 +17,13 @@ const count = (list: Box[]) => `${list.filter((b) => b.hit).length} of ${many(li
 /** One box for each round. Press one to see which round it was. */
 export function Boxes({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
   const [open, setOpen] = useState('')
-  const [all, setAll] = useState(false)
+  const { all, expand, close, list: root } = useMore(`[data-match]:nth-child(${SHOWN + 1}) button`)
   const groups = group(boxes)
   const shown = all ? groups : groups.slice(0, SHOWN)
   return (
-    <div className="grid gap-6">
+    <div ref={root} onKeyDown={close} className="grid gap-6">
       {shown.map(([key, list]) => <Match key={key} name={key} list={list} map={map} data={data} open={open} onOpen={setOpen} />)}
-      {groups.length > SHOWN && !all && <button type="button" className="button justify-self-start" onClick={() => setAll(true)}>Show all {many(groups.length, 'match', 'matches')}</button>}
+      {groups.length > SHOWN && !all && <button type="button" className="button justify-self-start" data-more="" onClick={expand}>Show all {many(groups.length, 'match', 'matches')}</button>}
     </div>
   )
 }
@@ -36,7 +37,8 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
   const title = [first.opponent && `Against ${first.opponent}`, first.date && when({ hits: 0, rounds: 0, series: 1, from: first.date, to: first.date }).replace(', 1 match', '')].filter(Boolean).join(', ')
   // One tab stop for each match. The arrow keys walk along its boxes.
   const walk = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && open) {
+      e.preventDefault()
       onOpen('')
       return
     }

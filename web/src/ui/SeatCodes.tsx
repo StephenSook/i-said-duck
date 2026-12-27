@@ -38,7 +38,7 @@ export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Sea
                 <>
                   <Qr text={link} label={`Code for ${name}`} />
                   <span className="door-code">{ticket.roomId}-{code}</span>
-                  <a onFocus={() => { active.current = name }} className="toggle w-full"  href={link} target="_blank" rel="noopener" aria-label={`Open ${name.toLowerCase()} in a new tab`}>Open</a>
+                  <a onFocus={() => { active.current = name }} className="toggle w-full" href={link} target="_blank" rel="noopener" aria-label={`Open ${name.toLowerCase()} in a new tab`}>Open</a>
                 </>
               )}
             </li>

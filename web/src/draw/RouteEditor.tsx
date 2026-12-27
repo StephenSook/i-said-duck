@@ -30,6 +30,8 @@ export function RouteEditor({ world, start, path, limit, spot, onChange, warn }:
       <p>The list uses a stored route. Add or undo points for other turns. A drag also records pauses for replay.</p>
       <p>Metres from the top left. The map is {world.size.w} across and {world.size.h} down.</p>
       <p>The spot runs through {spot.map(coordinates).join('. ')}.</p>
+      <p className="sr-only">Walls. {world.walls.map((wall, i) => `Wall ${i + 1}. ${wall.map(coordinates).join('. ')}.`).join(' ')}</p>
+      <p className="sr-only">Current points. {(path.length ? path : [start]).map(coordinates).join('. ')}.</p>
       <div key={coordinates(end)} className="grid grid-cols-2 gap-2">
         <label>Across<input ref={x} className="field" type="number" min={0} max={world.size.w} defaultValue={end.x} /></label>
         <label>Down<input ref={y} className="field" type="number" min={0} max={world.size.h} defaultValue={end.y} /></label>

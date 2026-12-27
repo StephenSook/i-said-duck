@@ -91,7 +91,8 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       <div className="pad grid content-start gap-2">
         <MapView
           world={world} scene={round.scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
-          label={`Map of ${world.name}. ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below. Start near ${landmark(start, world.places)}, ${coordinates(start)}. The spot is near ${spotName(round.notes.spot, world.places)}.`}
+          label={`Map of ${world.name}. ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below. Start near ${landmark(start, world.places)}, ${coordinates(start)}. The spot is near ${spotName(round.notes.spot, world.places)}. ${round.scene.players.map(p =>
+            `${p.ours ? 'Seat ' + p.seat + ' starts' : 'Enemy'} near ${landmark(p, world.places)}.`).join(' ')}`}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
         >
           {/* Normal running reaches the inner edge. Nobody in the data got past the outer one. */}

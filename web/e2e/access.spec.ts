@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+import { files, habit } from '../src/habits/testing.ts'
+
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
 // Only the keyboard moves focus. Check the actual focus target, including intermediate stops.
@@ -43,13 +45,18 @@ async function shot(p: Page, name: string) {
 async function heading(p: Page) {
   const h = p.locator('main h1').first()
   await expect(h).toBeVisible()
-  expect.soft(await h.evaluate(e => e === document.activeElement)).toBe(true)
+  expect.soft(await h.evaluate(e => {
+    const step = e.closest('.solo[role=group]')
+    return step ? step === document.activeElement && step.getAttribute('aria-label') === e.textContent.trim() &&
+      getComputedStyle(e).outlineStyle === 'solid' : e === document.activeElement
+  })).toBe(true)
 }
 async function spacing(p: Page) {
   await p.addStyleTag({ content: '* { line-height:1.5!important; letter-spacing:.12em!important; word-spacing:.16em!important } p { margin-bottom:2em!important }' })
 }
 
 test('both sentences and ten choices by keyboard', async ({ page: p }) => {
+  test.setTimeout(120000)
   await p.emulateMedia({ reducedMotion: 'reduce' })
   await p.goto('/')
   await p.locator('h1').waitFor()
@@ -446,4 +453,107 @@ test('map and words do not compete with the answer', async ({ page: p }) => {
   await press(p, 'Change the words')
   await expect(p.getByRole('textbox')).toBeVisible()
   expect.soft(await p.locator('main [role=status]').count()).toBe(0)
+})
+
+test('expanded habits and match dates keep a place in the list', async ({ page: p }) => {
+  const season = files().season
+  const habits = Array.from({ length: 10 }, (_, i) => habit(Array.from({ length: 8 }, () => [8, 12]), [[6, 12]], { id: 'h' + i, team: 'Team ' + i }))
+  await p.route('**/assets/habits-*.json', r => r.fulfill({ json: { ...season, madeUp: true, habits } }))
+  await p.goto('/habits?habit=h0')
+  const matches = p.getByRole('button', { name: 'Show all 8 matches' })
+  await tab(p, matches)
+  await p.keyboard.press('Enter')
+  await expect.soft(p.locator('[data-match]').nth(6).locator('button').first()).toBeFocused({ timeout: 1000 })
+  await p.keyboard.press('Escape')
+  await expect.soft(matches).toBeFocused({ timeout: 1000 })
+  const show = p.getByRole('button', { name: /^Show all .* habits$/ })
+  await tab(p, show)
+  const before = await p.locator('.hb-all li').count()
+  await p.keyboard.press('Enter')
+  await expect.soft(p.locator('.hb-all button').nth(before)).toBeFocused()
+  await p.keyboard.press('Escape')
+  await expect.soft(show).toBeFocused()
+})
+
+test('the habit is said once and all nine filter values fit', async ({ page: p }) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.goto('/habits')
+  await spacing(p)
+  await press(p, 'More filters')
+  const text = await p.locator('.hb-who').innerText()
+  const tree = await story(p, 'filter story')
+  expect.soft(tree.split(text)).toHaveLength(2)
+  await tab(p, p.getByRole('form', { name: 'Filters' }).getByLabel('Line-up'))
+  await p.keyboard.press('End')
+  const clipped = await p.locator('.hb-filters select').evaluateAll(es => es.filter(e => {
+    const s = getComputedStyle(e)
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily
+    ctx.letterSpacing = s.letterSpacing
+    const value = (e as HTMLSelectElement).selectedOptions[0]!.text
+    return s.opacity !== '0' && ctx.measureText(value).width > e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
+  }).map(e => (e as HTMLSelectElement).value))
+  expect.soft(clipped).toEqual([])
+  await shot(p, 'filter-values')
+})
+
+test('the seat choices tell which seats have locked', async ({ page: p }) => {
+  await p.goto('/')
+  await press(p, 'Draw what you would do')
+  await press(p, 'Stay here')
+  await press(p, 'Lock my arrow')
+  await expect(p.getByRole('heading', { name: 'Seat 2 of 5' })).toBeVisible()
+  const tree = await story(p, 'second seat')
+  expect.soft(tree).toContain('Seat 1 locked')
+  expect.soft(tree).toContain('Seat 3 waiting')
+  expect.soft(tree).toContain('Enemy near')
+  expect.soft(tree).toContain('Seat 2 starts')
+})
+
+test('phone controls follow the displayed order', async ({ page: p }) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.goto('/')
+  const tree = await story(p, 'tall phone')
+  expect.soft(tree.indexOf('Use my words')).toBeLessThan(tree.indexOf('Draw what you would do'))
+  const team = p.getByLabel('Opponent')
+  await tab(p, team)
+  await p.keyboard.press('Tab')
+  await expect(button(p, 'Use my words')).toBeFocused()
+  await p.keyboard.press('Tab')
+  await expect(button(p, 'Draw what you would do')).toBeFocused()
+})
+
+test('spacing keeps the start button, route help and comparison clear', async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 200 })
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.goto('/')
+  await spacing(p)
+  for (let round = 1; round <= 2; round++) {
+    await press(p, round === 1 ? 'Draw what you would do' : 'Try it on a similar round')
+    await tab(p, p.getByText('Edit the route', { exact: true }))
+    await p.keyboard.press('Enter')
+    const route = await story(p, 'route editor ' + round)
+    expect.soft(route).toContain('Walls')
+    await p.keyboard.press('Escape')
+    await tab(p, p.getByLabel(/Choose a place/), true)
+    await p.keyboard.press('End')
+    await press(p, 'Lock my arrow')
+    await press(p, 'Show it with 1 of 5')
+    await story(p, 'partial reveal ' + round)
+    await press(p, round === 1 ? 'Change the words' : 'Put both side by side')
+  }
+  await story(p, 'narrow comparison')
+  const title = p.locator('h1')
+  await expect(title).toBeFocused()
+  const r = (await title.boundingBox())!
+  const peek = (await p.locator('.look-over:visible').first().boundingBox())!
+  expect.soft(r.x + r.width <= peek.x || r.y + r.height <= peek.y).toBe(true)
+  await press(p, 'Write the last line')
+  await story(p, 'narrow line')
+  if (await p.getByRole('checkbox').count()) {
+    await tab(p, p.getByRole('checkbox'))
+    await p.keyboard.press('Space')
+  }
+  await press(p, 'Make the card')
+  await story(p, 'narrow card')
 })

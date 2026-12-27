@@ -8,7 +8,11 @@ export function Choose({ name, value, onPick, children, off = false }: { name: s
   return (
     <div className="hb-pick">
       <label htmlFor={id}>{name}</label>
-      <select id={id} value={value} disabled={off} onChange={(e) => onPick(e.target.value)}>{children}</select>
+      <span className="hb-value" aria-hidden="true" />
+      <select ref={node => {
+        // A native select cannot wrap its value. Keep the native control above a wrapping copy.
+        if (node) node.previousElementSibling!.textContent = node.selectedOptions[0]?.text ?? ''
+      }} id={id} value={value} disabled={off} onChange={(e) => onPick(e.target.value)}>{children}</select>
     </div>
   )
 }

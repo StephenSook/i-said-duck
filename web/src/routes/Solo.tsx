@@ -33,15 +33,17 @@ export function Solo() {
   const seat = SEATS.find((s) => !room.now.answers.some((a) => a.seat === s)) ?? null
   const roundId = room.now.id
   const where = `${coach.phase}-${seat}-${room.shown.length}-${side}`
+  const drawing = coach.phase === 'coach-waiting' && seat !== null
   const previous = useRef(where)
   useEffect(() => {
     if (top.current && previous.current !== where) {
       window.scrollTo(0, 0)
-      introduce(top.current)
+      if (drawing) top.current.focus({ preventScroll: true })
+      else introduce(top.current)
     }
     previous.current = where
     setFault(null)
-  }, [where])
+  }, [where, drawing])
 
   const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
     if (busy.current) return
@@ -84,7 +86,7 @@ export function Solo() {
   useEffect(() => { Steps.first().catch(() => { /* the step asks again when it opens */ }) }, [])
   const restart = (habitId?: string | null) => go({ room: start(null, habitId), side: '' })
   return (
-    <div ref={top}>
+    <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={drawing ? `Seat ${seat} of 5` : undefined}>
       {coach.phase === 'writing' && !room.shown.length
         ? <Start view={coach} fault={fault} onHabit={(id) => go({ room: start(null, id), side: '' }, 'replace')} onGo={begin} waiting={waiting} />
         : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page room={room} side={side} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
