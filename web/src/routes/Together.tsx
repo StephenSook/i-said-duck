@@ -54,6 +54,10 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
   const passing = !demo && view.phase === 'coach-waiting'
   useEffect(() => { if (!demo) scrollTo({ top: 0 }) }, [demo, view.phase, seat])
   const choosing = view.phase === 'writing' && !view.before
+  const layout = demo ? 'lg:grid-cols-2 lg:gap-6'
+    : choosing ? 'handoff-form'
+    : passing ? 'mx-auto mt-4 w-full max-w-6xl'
+    : 'mx-auto mt-4 w-full max-w-3xl'
   return (
     <>
       {choosing && <div className="my-4 flex flex-wrap items-center gap-2 print:hidden">
@@ -61,8 +65,8 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
         <button className="word" aria-pressed={demo} disabled={coach.busy} onClick={() => setDemo(true)}>Show all screens side by side</button>
         <Link className="toggle" to="/coach">Open them in their own tabs</Link>
       </div>}
-      {demo && <p>All five are you. This demonstration shows the coach's answers and each phone.</p>}
-      <div className={`grid items-start gap-4 print:block ${demo ? 'lg:grid-cols-2 lg:gap-6' : choosing ? 'handoff-form' : passing ? 'mt-4' : 'mx-auto mt-4 w-full max-w-3xl'}`}>
+      {demo && <p className="print:hidden">All five are you. This demonstration shows the coach's answers and each phone.</p>}
+      <div className={`grid items-start gap-4 print:block ${layout}`}>
         {!passing && <section className="card tile grid gap-4" aria-label="Coach screen">
           <h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
           <CoachScreen {...coach} slot={slot} ticket={null} small onNew={again} />
@@ -76,7 +80,7 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
           }
           return <section className="card tile grid gap-4 print:hidden" aria-label={`Phone, seat ${seat}`}>
             <div className="flex flex-wrap items-center gap-2">
-              <b className="w-full">{demo ? 'Phone' : locked ? instruction : 'Pass the laptop'}</b>
+              <b className="w-full sm:w-auto">{demo ? 'Phone' : locked ? instruction : 'Pass the laptop'}</b>
               {SEATS.map(n => <button key={n} className="word min-w-12 disabled:cursor-default data-[done=true]:line-through" aria-label={`Seat ${n}`} aria-pressed={n === seat} data-done={done.includes(n)}
                 disabled={!demo && n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
             </div>
