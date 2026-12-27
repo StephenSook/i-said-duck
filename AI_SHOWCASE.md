@@ -74,7 +74,7 @@ The part that reads the arrows says who gets to the spot in time, and how many p
 
 **It agreed in 24 of 30. Our bar was 26, so it missed.** The cases were drawn, marked and scored on Dec 26, 2026.
 
-Repeat the most common tuning answer: 6 of 30. Pick a tuning answer at random: 2.1 of 30 on average.
+Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 
 The marker was an AI agent, not a person. That makes the test weaker, because the same agent drew the cases and marked them. No person has checked the marks. We did not change the reader between the drawing and the score. [All of it is written down](docs/METHOD.md), with the first answers too.
 

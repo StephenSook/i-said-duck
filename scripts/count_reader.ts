@@ -23,7 +23,7 @@ export function guessLine(tuning: Mark[], sealed: Mark[]) {
   let pairs = 0
   for (const [answer, count] of shares) pairs += count * matches(answer)
   const tie = common.length > 1 ? ' There was a tie, so we used the lower score.' : ''
-  return `Repeat the most common tuning answer: ${same} of ${sealed.length}.${tie} Pick a tuning answer at random: ${pairs / tuning.length} of ${sealed.length} on average.`
+  return `Giving the most common practice answer every time gets ${same} of ${sealed.length}.${tie} Picking one at random gets ${pairs / tuning.length} of ${sealed.length} on average.`
 }
 
 export function readerReport() {

@@ -15,3 +15,9 @@ Checks:
 - `pnpm test`: 746 passed, 1 skipped. Type checks, lint and the art check passed. The facts, words, look, scenes, leak and size checks passed separately with `node --import tsx`.
 
 Not checked: `pnpm check` stopped when the sandbox blocked the local socket for `tsx`. The server tests and `E2E_PORT=4391 pnpm e2e --workers=2 --reporter=line how.spec.ts` could not start their local servers. The new browser test covers 320, 390, 768 and 1366 pixels with reduced motion. Layout and keyboard use remain unchecked. No deployment or commit.
+
+## After the agent
+
+Claude Code put the line in plainer words, counted both guesses again with a separate script and got the same numbers, then ran the build and the page tests in Chrome. The best single answer, picked after looking at all 30, also gets 6. Nobody has reviewed it.
+
+Commits: d1ece72a8066

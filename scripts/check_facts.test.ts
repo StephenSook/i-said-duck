@@ -36,7 +36,7 @@ describe('the list of facts', () => {
     const output = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/count_reader.ts'], { encoding: 'utf8' })
     const [score, guesses] = output.trim().split('\n')
     expect(score).toContain('24 out of 30')
-    expect(guesses).toBe('Repeat the most common tuning answer: 6 of 30. Pick a tuning answer at random: 2.1 of 30 on average.')
+    expect(guesses).toBe('Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.')
     const { facts }: Facts = JSON.parse(readFileSync('docs/facts.json', 'utf8'))
     const fact = facts.find((entry) => entry.id === 'reader-guesses')
     expect(fact?.say).toBe(guesses)

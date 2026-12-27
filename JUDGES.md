@@ -84,6 +84,6 @@ Want to check the counting? A second program was written from our description, b
 - We do not know if a player understood the words. We see what they drew.
 - We do not say that changing the words wins rounds. Nobody has tested that.
 - We do not say where a thrown ability lands. The data has the place of the player, not of the landing.
-- The part that reads the arrows missed its own bar. It agreed with the marker in 24 of 30 cases, and we wanted 26. The marker was an AI agent, not a person. The made-up cases were drawn, marked and scored on Dec 26, 2026. Repeat the most common tuning answer: 6 of 30. Pick a tuning answer at random: 2.1 of 30 on average.
+- The part that reads the arrows missed its own bar. It agreed with the marker in 24 of 30 cases, and we wanted 26. The marker was an AI agent, not a person. The made-up cases were drawn, marked and scored on Dec 26, 2026. Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 - No person has checked the pairs of similar rounds, the marks or the floors of the maps.
 - The iPhone app has not run on a real iPad. Nobody has listened to either app with a screen reader.
