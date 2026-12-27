@@ -93,15 +93,22 @@ import Testing
                                           "arrivals": answers.isEmpty ? [] : arrivals]
             let json: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt,
                                        "notes": ["early": early, "text": notes.text, "spot": spot],
-                                       "wording": solo.round.wording, "answers": answers, "reading": reading, "reasons": []]
+                                       "wording": solo.round.wording, "answers": answers, "reading": reading, "reasons": [],
+                                       "goals": [["who": "one", "how": "clear-with-ability", "grade": "best"]]]
             let data = try JSONSerialization.data(withJSONObject: json)
             return try JSONDecoder().decode(LiveShown.self, from: data).reveal(in: content)
         }
         let shown = try live(answers)
         #expect(shown == solo.reveal)
+        #expect(shown.hopedLine == "The coach hoped for: one person clears it with an ability.")
         #expect(shown.spotWord == (leave == nil ? "Nobody took this job." : leave == 0 ? "Seat 2" : "Entry comes first"))
         #expect(shown.spoken.contains(shown.spotWord))
+        #expect(shown.spotLine == (leave == nil ? "Nobody goes to that spot." : leave == 0 ? "Only seat 2 gets there in time." : "Right place, but the entry gets there first."))
         #expect(try live(answers, sure: false).spotWord == TableWords.unsure)
+        #expect(try live(answers, sure: false).spotLine == TableWords.unsure)
+        // The website says the same words for the same answers.
+        let website = try String(contentsOf: repo.appending(path: "web/src/reveal/say.ts"), encoding: .utf8)
+        for words in ["Nobody goes to that spot.", "gets there in time.", "Right place, but the entry gets there first.", "go to the same spot."] { #expect(website.contains(words)) }
         if leave != nil {
             #expect(shown.title == "All five arrows")
             #expect(shown.missingLine == nil)

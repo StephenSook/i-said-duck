@@ -117,7 +117,7 @@ extension GoalResult {
 
 extension Shown {
     public var reveal: RevealFacts {
-        RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goalCount: goals.count,
+        RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
                     owners: reading.owners, reached: reading.visits.contains { $0.arrival != nil })
     }
     public var goalLine: String { reveal.goalLine }
@@ -129,7 +129,7 @@ extension LiveShown {
     public func reveal(in content: Content) -> RevealFacts {
         let arrows = answers.sorted { $0.seat < $1.seat }.compactMap { content.arrow(seat: $0.seat, draft: $0.draft) }
         let result: GoalResult = !reading.sure ? .uncertain : reading.goalsMet.contains(true) ? .met : .missed
-        return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goalCount: reading.goalsMet.count,
+        return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
                            owners: reading.seats, reached: reading.arrivals.contains { $0.at != nil })
     }
 }
@@ -139,7 +139,7 @@ public struct RevealFacts: Equatable, Sendable {
     public let arrows: [Shown.Arrow]
     public let missing: [Seat]
     public let result: GoalResult
-    let goalCount: Int
+    let goals: [Goal]
     let owners: [Seat]
     let reached: Bool
 
@@ -159,7 +159,18 @@ public struct RevealFacts: Equatable, Sendable {
         return owners.count == 1 ? "Seat \(owners[0].rawValue)" : "\(owners.count) arrows"
     }
 
-    public var goalLine: String { result.goalLine(count: goalCount) }
+    /// Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there.
+    public var spotLine: String {
+        if result == .uncertain { return TableWords.unsure }
+        if owners.isEmpty { return reached ? "Right place, but the entry gets there first." : "Nobody goes to that spot." }
+        return owners.count == 1 ? "Only seat \(owners[0].rawValue) gets there in time." : "\(owners.count) arrows go to the same spot."
+    }
+
+    public var goalLine: String { result.goalLine(count: goals.count) }
+    /// What the coach marked, so a miss explains itself.
+    public var hopedLine: String {
+        "The coach hoped for: \(goals.map { $0.rawValue.prefix(1).lowercased() + $0.rawValue.dropFirst() }.joined(separator: ", or "))."
+    }
 
     public var missingLine: String? {
         missing.isEmpty ? nil : "No answer from \(missing.map { "seat \($0.rawValue)" }.joined(separator: ", "))."

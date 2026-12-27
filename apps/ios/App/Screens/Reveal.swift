@@ -61,10 +61,11 @@ struct RevealBoard<Actions: View>: View {
             VStack(alignment: .leading, spacing: 8) {
                 if me == nil && now.missing.isEmpty { Tag(TableWords.all) }
                 if !now.arrows.isEmpty {
-                    if now.result == .uncertain { Text(TableWords.unsure).font(.strong) }
+                    Text(now.spotLine).font(.strong)
                     Text(now.goalLine).font(.quote)
                 }
                 ArrowTable(arrows: now.arrows, missing: now.missingLine)
+                if !now.arrows.isEmpty { Text(now.hopedLine).font(.small) }
                 ForEach(reasons, id: \.seat) { choice in
                     let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
                     Text("Seat \(choice.seat.rawValue), \"\(readable(choice.reason.word))\". \(why).")

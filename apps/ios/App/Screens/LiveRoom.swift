@@ -18,6 +18,8 @@ struct LiveRoom: View {
                 Spacer()
                 Button("Leave room") { dismiss() }.buttonStyle(.quiet)
             }
+            // This bar stays while the page scrolls. Without a limit it covers 40% of a small phone at the largest text size.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .frame(maxWidth: pageWidth).padding(.horizontal, 16)
             if let notice = line.keyNotice { Text(notice).font(.small) }
             if let fault = player.fault, player.status != .stopped {

@@ -114,15 +114,23 @@ public struct LiveShown: Decodable, Sendable {
     public let answers: [LiveAnswer]
     public let reading: Reading
     public let reasons: [Why]
+    /// The answers the coach marked. Everybody sees them once the arrows are shown.
+    public let goals: [Goal]
     public var missing: [Seat] { Seat.allCases.filter { !answers.map(\.seat).contains($0) } }
 
     public init(from decoder: Decoder) throws {
-        struct Result: Decodable { let answers: [LiveAnswer]; let reading: Reading; let reasons: [Why] }
+        struct Result: Decodable { let answers: [LiveAnswer]; let reading: Reading; let reasons: [Why]; let goals: [Mark] }
+        struct Mark: Decodable { let how: How }
+        enum How: String, Decodable {
+            case clear = "clear-with-ability", around = "go-around", ignore
+            var goal: Goal { switch self { case .clear: .oneClears; case .around: .goAround; case .ignore: .ignore } }
+        }
         round = try LiveRound(from: decoder).round
         let result = try Result(from: decoder)
         answers = result.answers
         reading = result.reading
         reasons = result.reasons
+        goals = result.goals.map(\.how.goal)
         let id = round.id
         guard answers.allSatisfy({ $0.roundId == id }), Set(answers.map(\.seat)).count == answers.count else {
             throw invalid(decoder)
