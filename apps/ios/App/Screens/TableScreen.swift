@@ -1,0 +1,149 @@
+import DuckKit
+import SwiftUI
+
+/// The round that was just shown, as a table of time. Everything the picture says is also here in words.
+struct TableScreen: View {
+    private let table: TableModel
+    @State private var turn = -0.55
+    @State private var second: Double
+    @State private var following: Seat?
+    @Environment(Game.self) private var game
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.windowWidth) private var width
+    @Environment(\.windowHeight) private var height
+
+    /// It opens in the middle of the open time, where there is the most to see.
+    init(content: Content, shown: Shown) {
+        table = TableModel(content: content, shown: shown)
+        _second = State(initialValue: (table.start + table.covered) / 2)
+    }
+
+    /// On its side the picture has its own column, so it stays when the words scroll. Very large buttons go to the words, or they would push it away.
+    private var wide: Bool { width > height && width >= 560 }
+    private var status: TableModel.Status { table.status(at: second) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if wide {
+                VStack(spacing: 0) {
+                    picture
+                    if !textSize.isAccessibilitySize { turns.padding(.bottom, 8) }
+                }
+                .frame(width: width * 0.55)
+            }
+            Page(tone: Look.paleSky) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Title(text: TableWords.title)
+                    Text("\(table.ribbons.count == 5 ? TableWords.all : "You drew every answer.") \(TableWords.guide)")
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    // As wide as the screen, and low enough that the slider is under it.
+                    if !wide { picture.frame(height: min(width, height * 0.5)).padding(.horizontal, -16) }
+                    clock
+                    Text(TableWords.window(table)).font(.strong)
+                    Text(TableWords.ring(table)).font(.small)
+                }
+                seats
+            } footer: {
+                Button("Back to the arrows") { game.open(.arrows) }.buttonStyle(.main)
+            }
+        }
+        .background(Look.paleSky.ignoresSafeArea())
+        .onAppear { Sides.mayTurn = true }
+        .onDisappear { Sides.mayTurn = false }
+    }
+
+    private var picture: some View {
+        TablePicture(table: table, turn: turn, second: second, following: following, onTurn: { turn = TableProjection.limit(turn + $0) }, onFollow: follow)
+    }
+
+    private var turns: some View {
+        HStack {
+            turnButton(TableWords.left, by: -0.35)
+            turnButton(TableWords.right, by: 0.35)
+        }
+        .foregroundStyle(Look.deepSky)
+    }
+
+    private func turnButton(_ name: String, by step: Double) -> some View {
+        Button(name) { withAnimation(still ? nil : .easeOut(duration: 0.2)) { turn = TableProjection.limit(turn + step) } }
+            .buttonStyle(.quiet).frame(maxWidth: .infinity)
+    }
+
+    private func follow(_ seat: Seat) { following = following == seat ? nil : seat }
+
+    // MARK: the time
+
+    private var clock: some View {
+        let line = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 16))
+        return VStack(alignment: .leading, spacing: 4) {
+            line {
+                Text(TableWords.time(second)).monospacedDigit()
+                Text(status.rawValue).foregroundStyle(status == .open ? Look.deepCoral : Look.ink)
+            }
+            .font(.quote)
+            Slider(value: Binding(get: { second }, set: { second = ($0 * 100).rounded() / 100 }), in: 0...table.end)
+                .frame(minHeight: 44)
+                .accessibilityLabel("Time")
+                .accessibilityValue(TableWords.spoken(table, at: second, following: following))
+                .accessibilityAdjustableAction { way in
+                    // One second at a time, on whole seconds.
+                    let next = way == .increment ? second.rounded(.down) + 1 : second.rounded(.up) - 1
+                    second = min(max(next, 0), table.end)
+                }
+            if !wide || textSize.isAccessibilitySize { turns }
+            // Always one line here, so nothing jumps when a seat is chosen.
+            if let ribbon = table.ribbon(of: following) {
+                Text("Following seat \(ribbon.id.rawValue). \(TableWords.position(of: ribbon, at: second, in: table.world))").font(.strong)
+            } else {
+                Text(TableWords.follow).font(.strong)
+            }
+        }
+    }
+
+    // MARK: the seats
+
+    private var seats: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Seat.allCases, id: \.self) { seat in
+                if let ribbon = table.ribbon(of: seat) {
+                    Toggle(isOn: Binding(get: { following == seat }, set: { _ in follow(seat) })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Seat \(seat.rawValue). \(TableWords.position(of: ribbon, at: second, in: table.world))").font(.strong).foregroundStyle(Look.deepSky)
+                            Text(TableWords.facts(of: ribbon)).font(.small)
+                            if let ability = TableWords.ability(of: ribbon) { Text(ability).font(.small) }
+                        }
+                    }
+                    .toggleStyle(FollowStyle())
+                } else {
+                    Text("Seat \(seat.rawValue). \(TableWords.missing)").padding(.horizontal, 12).padding(.vertical, 8)
+                }
+            }
+        }
+        .card(padding: 8)
+    }
+}
+
+/// A row that stays marked while we follow its seat.
+private struct FollowStyle: ToggleStyle {
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    func makeBody(configuration: Configuration) -> some View {
+        // Beside very large words the eye takes so much room that a word breaks in the middle.
+        let line = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        Button { configuration.isOn.toggle() } label: {
+            line {
+                configuration.label.multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: configuration.isOn ? "eye.fill" : "eye").foregroundStyle(Look.deepSky).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+            .background(configuration.isOn ? Look.paleSun : .white, in: .rect(cornerRadius: 12))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isToggle)
+    }
+}

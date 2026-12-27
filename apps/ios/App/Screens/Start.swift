@@ -10,21 +10,22 @@ struct Start: View {
 
     var body: some View {
         Page(tone: Look.sun) {
-            Title(text: "Same words. Five ways.", size: 48)
             // On a phone all of it is one card. Side by side, the sentence sits next to the map and not under it.
             if width == .regular {
+                Title(text: "Same words. Five ways.", size: 48)
                 SideBySide {
                     habit.card()
                 } right: {
-                    words.card()
-                    When(twoColumns: true) { CoachAndFive() }
+                    words.card().lookedOver(by: nil, wire: true)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 12) {
-                    habit
-                    words
+                CoachTitle(lines: ["Same words.", "Five", "ways."], size: 48, wire: true) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        habit
+                        words
+                    }
+                    .card()
                 }
-                .card()
             }
         } footer: {
             Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence) } }.buttonStyle(.main)
@@ -54,17 +55,6 @@ struct Start: View {
                 Button("Use my words") { editing = true }.buttonStyle(.quiet).foregroundStyle(Look.deepSky)
             }
             if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
-        }
-    }
-}
-
-/// The website's own drawing. Its background is the same yellow as the page.
-struct CoachAndFive: View {
-    @Environment(\.twoColumns) private var twoColumns
-
-    var body: some View {
-        if let path = Bundle.main.path(forResource: "coach-and-five", ofType: "webp"), let picture = UIImage(contentsOfFile: path) {
-            Image(uiImage: picture).resizable().scaledToFit().frame(maxWidth: 480, maxHeight: twoColumns ? 300 : 460, alignment: .leading).accessibilityHidden(true)
         }
     }
 }

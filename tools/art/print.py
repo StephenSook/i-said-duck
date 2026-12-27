@@ -1,13 +1,13 @@
-"""Prints every drawing the site uses.
+"""Prints every drawing the site and the two phone apps use.
 python3 -B tools/art/print.py          writes the files
 python3 -B tools/art/print.py --check  fails when a file in the repo is not what the sources print
 python3 -B tools/art/print.py hero-wire > hero-wire.svg  prints one big scene no page uses yet"""
 import re,sys
 from collections import Counter
 from pathlib import Path
-import figures as F,scenes,scenes2,states
+import figures as F,phones,scenes,scenes2,states
 from kit import tight,L
-ROOT=Path(__file__).resolve().parents[2];ART=ROOT/'web/src/art'
+ROOT=Path(__file__).resolve().parents[2];ART='web/src/art'
 NOTE='// Printed by tools/art/print.py. Change the drawing there, never here.\n'
 def plain(s):
     """One drawing with no ids, so the same one can stand on a page twice: a shape that is used again is written out again."""
@@ -42,9 +42,9 @@ def files():
     one=dict(waits=lambda w:F.standing(w,F.poses(w)['waits']),draws=lambda w:F.standing(w,F.poses(w)['draws']),sees=lambda w:F.standing(w,F.poses(w)['sees']),head=F.round_head,leans=F.leaning,over=F.over_edge)
     five=re.sub(r'^export const (\w+_)',r'const \1',module({f'{w}_{q}':make(w) for w in who for q,make in one.items()}),flags=re.M)
     five+=''.join(record(q.upper(),[(w,f'{w}_{q}') for w in who]) for q in one)
-    out={'drawn/coach.ts':coach,'drawn/five.ts':five}
-    for n,make in states.ALL.items(): out[f'scenes/{n}.svg']=make()
-    return out
+    out={f'{ART}/drawn/coach.ts':coach,f'{ART}/drawn/five.ts':five}
+    for n,make in states.ALL.items(): out[f'{ART}/scenes/{n}.svg']=make()
+    return {**out,**phones.files()}
 SCENES={**scenes.ALL,**scenes2.ALL,**states.ALL}
 def main():
     if len(sys.argv)>1 and sys.argv[1]!='--check':
@@ -52,13 +52,13 @@ def main():
         return print(SCENES[sys.argv[1]](),end='')
     bad=[];F_=files()
     for n,text in F_.items():
-        p=ART/n
+        p=ROOT/n
         if '--check' in sys.argv:
             if not p.exists() or p.read_text()!=text: bad.append(n)
         else: p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
-    have={str(p.relative_to(ART)) for q in('drawn','scenes') for p in (ART/q).glob('*') if p.is_file()}
+    have={str(p.relative_to(ROOT)) for q in('drawn','scenes') for p in (ROOT/ART/q).glob('*') if p.is_file()}|phones.there(ROOT)
     # The big scenes are printed here too, then tidied by scripts/scenes.ts, which checks them itself.
-    bad+=[f'{n} is not printed by anything' for n in sorted(have-set(F_)-{f'scenes/{k}.svg' for k in SCENES})]
-    print('\n'.join(bad) if bad else f'{len(F_)} drawings match their sources' if '--check' in sys.argv else f'{len(F_)} drawings written')
+    bad+=[f'{n} is not printed by anything' for n in sorted(have-set(F_)-{f'{ART}/scenes/{k}.svg' for k in SCENES})]
+    print('\n'.join(bad) if bad else f'{len(F_)} files match their sources' if '--check' in sys.argv else f'{len(F_)} files written')
     if bad: print('Run python3 -B tools/art/print.py and commit what it writes.');sys.exit(1)
 main()

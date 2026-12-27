@@ -7,6 +7,8 @@ struct Draw: View {
     let seat: Seat
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.windowWidth) private var window
+    @ScaledMetric(relativeTo: .largeTitle) private var faceRoom: CGFloat = 324
     @State private var stroke: Stroke?
     /// Where the finger came down. The system can end a drag without saying so, so the next one is told apart by this.
     @State private var cameDown: CGPoint?
@@ -55,7 +57,10 @@ struct Draw: View {
     private var titleRow: some View {
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
         return layout {
-            Title(text: "Seat \(seat.rawValue) of 5")
+            // The face stays only when the title and the button still fit on one line with it.
+            let face = !textSize.isAccessibilitySize && window - 32 >= faceRoom
+            if face { Head(seat: seat) }
+            Title(text: "Seat \(seat.rawValue) of 5", size: face ? 32 : 40)
             if !drawing.locked.isEmpty {
                 if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
                 Button("Show it now") { game.act { room throws(Refusal) in try room.reveal() } }.buttonStyle(.quiet)
@@ -248,10 +253,9 @@ struct AllLocked: View {
     @Environment(Game.self) private var game
 
     var body: some View {
-        Page(tone: Look.sun) {
+        Page(tone: Look.sun, five: true) {
             Title(text: "Five arrows locked", size: 48)
             Text("Same sentence, five seats. Now see them together.").font(.quote)
-            CoachAndFive()
         } footer: {
             Button("Show all five") { game.act { room throws(Refusal) in try room.reveal() } }.buttonStyle(.main)
         }
