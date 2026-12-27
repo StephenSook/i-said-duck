@@ -20,3 +20,16 @@ I worked in Codex because this copy had no Air session. The tests use the sample
 - `pnpm test` passed 714 tests and skipped one. Types, lint, build, art, words, facts, look, scenes, leaks, size and `git diff --check` passed separately. I used `pnpm exec node --import tsx` for the TypeScript checks.
 - The sandbox blocked the local pipe in `pnpm check` and the socket for the server tests. Both approval requests failed. No server tests ran.
 - Playwright listed 24 cases across three screen sizes. I did not run them. Actual reloads, keyboard focus, reduced motion and layout at 320, 390, 768 and 1366 px still need a browser check.
+
+## After the agent
+
+Claude Code committed the Codex version before changing it, then ran the browser tests. They passed. Two choices were changed:
+
+- Only a reload opened the round again. Reading another page and pressing Back still lost it. Back now opens it too, behind the same page for the next person. A link to Together starts a new round.
+- With all screens side by side, one person sees everything. The page asked that person to pass the laptop, and hid the arrow a real phone shows. Both are undone there.
+
+The new test for Back failed at first because of the test. It went back before the other page had opened. The tests for this page then passed in Chrome, WebKit and Firefox.
+
+Not checked: five people with one laptop, or a screen reader. No person has reviewed the agent's code.
+
+Commits: e6958077923b, 5264cc450dcb
