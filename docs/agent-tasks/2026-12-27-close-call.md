@@ -25,3 +25,4 @@ Commits: 3591745, 48ce81e, 11b2820, a26a5d8
 
 - Read every change. The whole Android check passed outside the sandbox.
 - All 12 Android screen tests passed on a real Pixel 10.
+- The iPhone and iPad screen tests ran on three simulator sizes. Three failed at first. One looked up a card by a name that is too long for the tool. Two times the audit called dark ink on a plain page too faint. The tests now measure that themselves and still catch faint text (736a2715a45e). The failed ones passed on a second run.
