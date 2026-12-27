@@ -8,7 +8,7 @@ import type {
 import type { Content } from '../content.ts'
 import { hitsWall } from '../map/route.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
-import { assignedSeat, lastLine, playerLine } from './lines.ts'
+import { assignedSeat, goalResult, lastLine, playerLine } from './lines.ts'
 import { reasonParts, sameWords, words } from './words.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
@@ -143,9 +143,9 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
     case 'finish': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then write the last line.')
       const last = room.shown.at(-1)!
-      const met = last.reading.goalsMet.some(Boolean)
-      const leftOpen = !met && msg.leftOpen
-      if (!leftOpen && !met) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      const result = goalResult(last.reading)
+      const leftOpen = result !== 'met' && msg.leftOpen
+      if (!leftOpen && result === 'missed') return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
       if (!leftOpen && !assignedSeat(msg.who)) return refuse('who', 'One person needs the job.', 'Choose one seat.')
       if (!leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
       const { early, later, others } = last.habit
@@ -196,7 +196,7 @@ export function viewFor(role: Role, room: Room): View {
   if (phase === 'finished') {
     const shown = room.shown.at(-1)!
     const mine = typeof role === 'number' ? playerLine(role, room.card!, shown, room.content.world.places) : null
-    return { phase, line: lastLine(room.card!, shown.habit), card: room.card!, mine }
+    return { phase, line: lastLine(room.card!, shown.habit, shown.reading), card: room.card!, mine }
   }
   if (phase === 'revealed') return { phase, ...compared(room.shown) }
   if (phase === 'writing') {

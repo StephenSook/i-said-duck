@@ -1,7 +1,7 @@
 // The coach writes here: the first sentence, the new sentence, and the last line. The same forms serve one person alone and a full room.
 import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { assignedSeat } from '../local/lines.ts'
+import { assignedSeat, goalResult } from '../local/lines.ts'
 import { SEATS } from '../local/room.ts'
 import { keep, kept } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
@@ -99,14 +99,15 @@ export type Line = Pick<Card, 'who' | 'withWhat' | 'when' | 'skipIf' | 'leftOpen
 
 export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
   const id = useId()
-  const met = shown.reading.goalsMet.some(Boolean)
+  const result = goalResult(shown.reading)
+  const uncertain = result === 'uncertain'
   const [line, setLine] = useState<Line>(() => {
     const old = kept<Line>(slot)
     if (old && [old.who, old.withWhat, old.when, old.skipIf].every(s => typeof s === 'string' && s.length <= 60)) {
-      return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: !met && old.leftOpen === true }
+      return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: result !== 'met' && old.leftOpen === true }
     }
     return {
-      who: shown.reading.owner === 'one' ? `Seat ${shown.reading.seats[0]}` : 'Seat 2', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
+      who: uncertain ? '' : shown.reading.owner === 'one' ? `Seat ${shown.reading.seats[0]}` : 'Seat 2', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
     }
   })
   const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(slot, next) }
@@ -115,22 +116,23 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
     <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
         <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>
+        {uncertain && <p className="m-0"><b>Too close to call.</b> Choose who has the job or leave it open.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
-          {fields.map(([key, name]) => (
+          {fields.map(([key, name]) => key === 'who' && uncertain ? null : (
             <label key={key} className="grid gap-1" htmlFor={`${id}-${key}`}><b>{name}</b>
               <input id={`${id}-${key}`} className="field" maxLength={60} value={line[key]} onChange={(e) => change({ [key]: e.target.value })} />
             </label>
           ))}
         </div>
-        {!line.leftOpen && !assignedSeat(line.who) && (
+        {!line.leftOpen && (uncertain || !assignedSeat(line.who)) && (
           <label className="grid gap-1"><b>Which seat has the job?</b>
-            <select className="pick" required value="" onChange={(e) => change({ who: e.target.value })}>
+            <select className="pick" required value={assignedSeat(line.who) ? line.who : ''} onChange={(e) => change({ who: e.target.value })}>
               <option value="" disabled>Choose one seat</option>
               {SEATS.map(seat => <option key={seat}>Seat {seat}</option>)}
             </select>
           </label>
         )}
-        {!met && <label className="choice"><input type="checkbox" checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />The words left this open. Leave this open on purpose.</label>}
+        {result !== 'met' && <label className="choice"><input type="checkbox" checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />{!uncertain && 'The words left this open. '}Leave this open on purpose.</label>}
         <Fault why={fault} />
         <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
       </Beside>

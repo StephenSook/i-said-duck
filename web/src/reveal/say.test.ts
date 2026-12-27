@@ -73,7 +73,7 @@ it('lists the widest split first, and does not change the list it was given', ()
 it('nobody answered is said as it is', () => expect(countPlans(read([], 10).reading)).toBe('Nobody answered.'))
 it('the text for a team chat keeps every date, says it is made up, and is not for the match', () => {
   const card = { who: 'Seat 2', withWhat: 'a drone', when: 'first', skipIf: 'you see it is gone', leftOpen: false, early: gone.early, later: gone.later, others: gone.others }
-  const text = cardText(lastLine(card, gone), card, { habit: gone, scene: madeUp.scenes[0]!.scene })
+  const text = cardText(lastLine(card, gone, read([], 10).reading), card, { habit: gone, scene: madeUp.scenes[0]!.scene })
   expect(text.split('\n')).toEqual([
     'The Swans on Pondside, defence. For the day before, not for the match.',
     'We rarely saw it set from this spot: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.',
