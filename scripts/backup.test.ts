@@ -6,13 +6,12 @@ import { hostSettings } from './backup.ts'
 const headers = readFileSync('server/_headers', 'utf8')
 
 it('every page opens, and a missing file or room never answers with the page', () => {
-  const [{ source }] = hostSettings(headers).rewrites as [{ source: string }]
-  const page = new RegExp(`^${source}$`)
+  const page = new RegExp(`^${hostSettings(headers).rewrites[0]!.source}$`)
   for (const route of [...routes, '/a/b']) expect([route, page.test(route)]).toEqual([route, true])
   for (const path of ['/api/rooms', '/api/health', '/api/sessions/x/lock', '/assets/gone.js']) expect([path, page.test(path)]).toEqual([path, false])
 })
 it('sends the same headers as the main site', () => {
-  const [{ headers: sent }] = hostSettings(headers).headers as [{ headers: { key: string, value: string }[] }]
+  const sent = hostSettings(headers).headers[0]!.headers
   expect(sent.map(({ key, value }) => `  ${key}: ${value}`)).toEqual(headers.trimEnd().split('\n').slice(1))
   expect(sent).toContainEqual({ key: 'X-Robots-Tag', value: 'noindex, nofollow' })
 })

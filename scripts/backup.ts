@@ -10,8 +10,8 @@ import { pathToFileURL } from 'node:url'
 /** The host's settings. The same headers as the main site, and every page address gives the same file. */
 export function hostSettings(headers: string) {
   const list = headers.split('\n').slice(1).filter((line) => line.trim()).map((line) => {
-    const at = line.indexOf(':')
-    return { key: line.slice(0, at).trim(), value: line.slice(at + 1).trim() }
+    const [, key, value] = line.match(/^\s+([\w-]+):\s*(\S.*)$/) ?? []
+    return { key, value }
   })
   if (!headers.startsWith('/*\n') || !list.length || list.some(({ key, value }) => !key || !value)) throw Error('Read server/_headers again. Its shape has changed.')
   return {
