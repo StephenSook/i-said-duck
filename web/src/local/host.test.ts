@@ -220,3 +220,17 @@ it('junk is refused with a reason and changes nothing', async () => {
   expect(heard.map((m) => m.type)).toEqual(['refused', 'refused', 'refused', 'refused', 'refused'])
   expect(t.saved()).toBeNull()
 })
+
+it('a message this page does not know yet changes nothing', async () => {
+  const t = table()
+  let heard: Heard | null = null
+  const link = connect({ roomId: 'abcde', seatCode: 'a222', remember: false, dial: (_id, h) => { heard = h; return { send: () => {}, close: () => {} } } })
+  const { screen } = await t.full()
+  const view = screen.get().view!
+  heard!.message({ type: 'welcome', role: 'screen', token: 'key' } as ServerMsg)
+  heard!.message({ type: 'view', view } as ServerMsg)
+  const before = link.get()
+  expect(before.view).toEqual(view)
+  heard!.message({ type: 'news', about: 'something later' } as unknown as ServerMsg)
+  expect(link.get()).toEqual(before)
+})

@@ -1,8 +1,8 @@
 // What any screen may know before the reveal: the map, its walls and the stored walks.
 // No habit is loaded here, so a player's page never holds a later count.
 import type { Notes, Place, PublicScene } from '@duck/contracts'
-import places from '../../content/made-up/places.json'
-import map from '../../content/made-up/world.json'
+import places from '../../content/made-up/places.json' with { type: 'json' }
+import map from '../../content/made-up/world.json' with { type: 'json' }
 import type { World } from './map/route.ts'
 
 export const world = map as unknown as World

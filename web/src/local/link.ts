@@ -49,7 +49,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
       } else if (msg.type === 'refused') {
         justRefused = true
         set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false })
-      } else {
+      } else if (msg.type === 'view') { // anything else is news this page does not know yet
         const moved = !justRefused && pageOf(msg.view) !== pageOf(state.view)
         justRefused = false
         set({ view: msg.view, waiting: false, fault: moved ? null : state.fault })
