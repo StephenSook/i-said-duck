@@ -66,12 +66,26 @@ class Table private constructor(
     val ribbons = details.arrows.zip(visits) { arrow, visit -> Ribbon(arrow, content.constants.runSpeed, end, visit) }
     val covered = ribbons.mapNotNull { it.cover(start, spot) }.fold(limit, ::minOf)
 
+    fun replayStatus(second: Double) = when {
+        ribbons.isEmpty() -> "Nobody answered"
+        result == GoalResult.Uncertain -> TableWords.UNSURE
+        else -> status(second)
+    }
+
+    fun tickAt(second: Double) = replayStatus(second) == "Covered"
+
     fun status(second: Double) = when {
         second < start -> "Before they go in"
         second >= limit -> "After the check"
         second < covered -> "Open"
         else -> "Covered"
     }
+}
+
+fun Shown.Arrow.progress(second: Double) = when {
+    draft.hold || second >= thereAt -> 1.0
+    second <= draft.leaveAt -> 0.0
+    else -> (second - draft.leaveAt) / (thereAt - draft.leaveAt)
 }
 
 private fun between(a: Point, b: Point, t: Double) = Point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)

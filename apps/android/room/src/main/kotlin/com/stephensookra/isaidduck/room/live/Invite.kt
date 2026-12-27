@@ -21,3 +21,7 @@ private fun localHost(host: String): Boolean {
     val (a, b) = parts
     return a == "10" || (a == "172" && b.toInt() in 16..31) || (a == "192" && b == "168")
 }
+
+// App links never get the debug paste field's local-network exception.
+fun appInvite(text: String, site: String): Invite? =
+    if (text == text.trim()) invite(text, site, debug = false) else null
