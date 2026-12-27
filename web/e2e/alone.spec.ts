@@ -157,14 +157,15 @@ test('a double tap on a slow phone is one step, and Back undoes it once', async 
   const show = page.getByRole('button', { name: 'Show all five' })
   let early = 0
   // Measured: the old page still took a press 20 to 60 ms after the first one, and Back then needed two presses.
-  for (const wait of [15, 25, 35, 45, 60]) {
+  // The first pair has no gap at all, so it is always on the old page, however quickly the next one is drawn.
+  for (const wait of [0, 15, 25, 35, 45, 60]) {
     await expect(show).toBeVisible()
     await slow.send('Emulation.setCPUThrottlingRate', { rate: 10 })
     const [steps, again] = await show.evaluate(async (e, wait) => {
       const idx = () => Number((history.state as { idx?: number } | null)?.idx)
       const from = idx()
       ;(e as HTMLElement).click()
-      await new Promise((go) => setTimeout(go, wait))
+      if (wait) await new Promise((go) => setTimeout(go, wait))
       const again = e.isConnected
       ;(e as HTMLElement).click()
       await new Promise((go) => setTimeout(go, 1000))
