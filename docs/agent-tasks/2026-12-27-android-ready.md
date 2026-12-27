@@ -2,7 +2,7 @@
 
 Asked: let a reviewer play alone without a coach. Check privacy, release builds, live rounds, Back, second tries, the table and large text.
 
-Outside Air: Stephen assigned this Android copy to Codex. This record is the only permitted log change.
+JetBrains Air started this task from the command line. The agent did not know that and wrote "Outside Air". Corrected by Claude Code.
 
 ## What changed
 

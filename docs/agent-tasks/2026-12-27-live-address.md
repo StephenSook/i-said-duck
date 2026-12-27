@@ -32,3 +32,11 @@ NOT MEASURED for a full walk. The sandbox stopped the browser and local server. 
 Pravin can install Chromium in the deploy job with `pnpm exec playwright install --with-deps chromium`. In the non-dry branch of `scripts/deploy.ts`, after the build check succeeds, add `run('pnpm walk:live ' + site)`. Keep its exit code as a deploy failure. Run once per deploy. For local CI, run `pnpm build` then `E2E_PORT=4391 pnpm e2e:live`. The local suite starts its own worker.
 
 This task came through the Codex workspace. I used the supplied repo copy to keep the changes local and uncommitted.
+
+## After the agent
+
+Claude Code ran what the sandbox had blocked, against the real room server on this computer. All 6 live tests passed, with the walk, the server that is broken on purpose and the wrong address. One walk makes 361 requests, 8 live lines, one room and one saved session, and removes the session.
+
+`pnpm run deploy` runs this walk by itself now. Not checked: a public address, because there is none yet. No person has reviewed it.
+
+Commits: b72ae2594c36

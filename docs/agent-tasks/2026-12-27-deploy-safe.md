@@ -49,3 +49,13 @@ Restored and checked. Live build feedabcdefff. The database kept its changes.
 ## Not checked
 
 No real Cloudflare history, migration, rollback or walk. The walk script is absent here. The separate server suite and browser tests did not run. The Git comparison uses the refs already here. No fetch ran.
+
+## After the agent
+
+Claude Code asked the real account, read only, what it says before the first deploy. The agent had guessed the words, and the guess was wrong, so the first deploy would have stopped. The script looks for code 10007 now.
+
+The dry run had stopped packing the server. It packs it again and still sends nothing. `pnpm check` and the dry run passed.
+
+Not checked: a real deploy, a real step back. Nothing is online. No person has reviewed it.
+
+Commits: 4db8f4e97950

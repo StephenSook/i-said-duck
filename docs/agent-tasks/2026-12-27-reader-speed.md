@@ -48,3 +48,11 @@ Each row used a fresh process per reader. The first call excludes imports and dr
 - The root suite passed 800 tests and skipped one. Type checks, lint, art, words, facts, look, scenes, build, leak scan and size passed separately. Used `node --import tsx` for the scripts that run through tsx.
 - The sandbox blocked the tsx pipe in `pnpm check`. It also blocked localhost for the Cloudflare workers and Playwright preview. Approval requests failed. Server tests and browser checks for reveal and same answers did not run.
 - No live host CPU or Rust comparison. Drawings that need many exact sums can take longer. The timing table is one local example.
+
+## After the agent
+
+Claude Code compared the two readers again with other drawings: random walks on the two made-up room scenes, 5,779 cases from four seeds, about half of them unsure. None differed. In that run the old reader took about 34 ms for a round and the new one about 0.5 ms.
+
+`pnpm check` and all browser tests passed after joining. The time on the real host is not measured, because nothing is online. No person has reviewed it.
+
+Commits: b8305a2444b6

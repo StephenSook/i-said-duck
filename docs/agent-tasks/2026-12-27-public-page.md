@@ -24,3 +24,16 @@ Run `pnpm share:picture` and inspect the picture, margins and icons. Then run `p
 ## For Pravin
 
 No change needed in `server/_headers` or `scripts/check_live.ts`. The site already sends page requests to the app. I found no separate phone doorway route list in this copy. If one lives elsewhere, allow `/privacy` alongside `/how` and serve `/share.png`, `/apple-touch-icon.png`, `/site.webmanifest`, `/icon-192.png` and `/icon-512.png`.
+
+## After the agent
+
+JetBrains Air started this task from the command line. The agent did not know that, so the lines above that say otherwise are wrong.
+
+Claude Code made the pictures and ran the browser tests that the sandbox had blocked. 854 passed and 4 failed, for two real faults:
+
+- A drawn figure covered the last lines of the privacy page between 768 and 1024 wide. They have room now.
+- The big name at the end of the story took the clicks meant for the Privacy link under it. A mouse could not open the page from there. Fixed, and a test clicks it.
+
+The second link to the page on `/how` is gone, because every page has one at the bottom. No person has reviewed it.
+
+Commits: 208bd6fedf8b

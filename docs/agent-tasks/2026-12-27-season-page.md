@@ -15,3 +15,9 @@ Codex worked in the supplied checkout. The task came through this session, with 
 - `pnpm check` passed art, then the sandbox blocked the tsx socket at facts. The request to run outside the sandbox failed. Direct `pnpm test` had 742 passes, one skip and two failures in the existing leak tests. Their temporary names files must be outside the repo. This task kept all scratch files inside.
 
 **Not checked** against private data, a real outside destination, a browser or hosted CI. No app or server was opened. The code checks the floor and its frame. A person must still check every wall and name against the picture. A new agent or weapon outside the lists stops export for review.
+
+## After the agent
+
+Claude Code ran the whole Python suite and `pnpm check`. Both passed. The tool has not been used on real counts yet, and no real map has been drawn. No person has reviewed it.
+
+Commits: 0985032

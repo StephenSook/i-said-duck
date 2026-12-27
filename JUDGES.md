@@ -11,7 +11,7 @@ A coach finds out what her players would really do with her words, and fixes the
 - **Match data on a screen**. Every team, map and round you can see is made up, so there is no insight for Cloud9 yet.
 - **Sessions with people**. No coach and no team has used it.
 - **Live rooms on several devices**. The pages join the room server, tested with separate browsers on a single computer. A script also played a seat on a real iPhone over home Wi-Fi, in Safari and in our app. The Android app did it on an emulator. No person has played a live round on phones yet, and it is not online.
-- **Most of the work in JetBrains tools**. The log shows 10 tasks so far.
+- **Most of the work in JetBrains tools**. The log shows 13 tasks so far.
 <!-- not-there-yet:end -->
 
 Saved sessions work on a local server only. A coach can save a finished live room for someone new to try.
@@ -58,7 +58,7 @@ The questions come from the [rules](https://cloud9.devpost.com/rules).
 
 | Criterion | Screen | File | Test |
 |---|---|---|---|
-| "How thoroughly and skillfully does the project use JetBrains tools?" | "How it works", `/how`, and the small words that say where a fact came from | `web/src/ui/SourceTag.tsx` and [the log](docs/JETBRAINS-LOG.md), which shows 10 such tasks | `web/e2e/how.spec.ts` |
+| "How thoroughly and skillfully does the project use JetBrains tools?" | "How it works", `/how`, and the small words that say where a fact came from | `web/src/ui/SourceTag.tsx` and [the log](docs/JETBRAINS-LOG.md), which shows 13 such tasks | `web/e2e/how.spec.ts` |
 | "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | The first page, `/` | `web/src/routes/Solo.tsx` | `web/e2e/loop.spec.ts` |
 | "solving a real problem for a real audience" | Coach page and five seats, `/coach` | `web/src/routes/Coach.tsx` | `web/e2e/room.spec.ts` |
 | "How creative and novel is the concept and does the project differ from existing concepts?" | The reveal, after the last arrow | `reader/ts/read.ts` | `web/e2e/look.spec.ts` |
