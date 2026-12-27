@@ -21,8 +21,9 @@ import scenes
 
 ROOT = Path(__file__).resolve().parents[1]
 WEAPONS = {
-    "classic", "shorty", "frenzy", "ghost", "sheriff", "stinger", "spectre", "bucky", "judge", "bulldog",
-    "guardian", "phantom", "vandal", "marshal", "outlaw", "operator", "ares", "odin", "melee", "knife",
+    "classic", "shorty", "frenzy", "ghost", "bandit", "sheriff", "stinger", "spectre", "bucky", "judge",
+    "bulldog", "guardian", "phantom", "vandal", "marshal", "outlaw", "operator", "ares", "odin", "melee",
+    "knife",
 }  # fmt: skip
 
 
