@@ -76,11 +76,21 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
   const text = cardText(lastLine(card, gone), card, { habit: gone, scene: madeUp.scenes[0]!.scene })
   expect(text.split('\n')).toEqual([
     'The Swans on Pondside, defence. For the day before, not for the match.',
+    'Counted in made-up rounds',
     'We rarely saw it set from this spot: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.',
+    'Answered by your team',
     'Our plan was: Seat 2 checks it with a drone, first. Skip it if you see it is gone.',
+    'Counted in made-up rounds',
     'Before: 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030', 'After: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030',
     'Other teams: 20 of 400 rounds, Jan 10, 2030 to Jun 10, 2030', 'Made-up teams on a made-up map.',
   ])
+})
+it('the text for a team chat tags a line the coach wrote as answered, and counts from matches as that', () => {
+  const card = { who: 'Seat 2', withWhat: 'a drone', when: 'first', skipIf: 'you see it is gone', leftOpen: false, early: gone.early, later: gone.later, others: gone.others }
+  const alive = { ...gone, state: 'alive' as const }
+  const text = cardText(lastLine(card, alive), card, { habit: alive, scene: { ...madeUp.scenes[0]!.scene, madeUp: false } }, true).split('\n')
+  expect(text.slice(1, 4)).toEqual(['Answered by you', 'Seat 2 checks it with a drone, first. Skip it if you see it is gone.', 'Counted in matches'])
+  expect(text.join('\n')).not.toMatch(/[Mm]ade-up/)
 })
 
 it('a screen reader hears arrows, because one person may have drawn them all', () => {

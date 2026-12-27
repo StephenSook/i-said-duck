@@ -1,5 +1,6 @@
 import type { Goal, View } from '@duck/contracts'
 import { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { madeUp } from '../content.ts'
 import { closest } from '../local/words.ts'
 import { Opening } from '../reveal/Opening.tsx'
@@ -29,7 +30,7 @@ export function Start({ slot, view, onHabit, onGo, fault, waiting }: { slot: str
     return () => { removeEventListener('pointerdown', end, true); removeEventListener('keydown', end, true) }
   }, [opens])
   return (
-    <Shell tone="sun" title="I Said Duck" loops>
+    <Shell tone="sun" title="I Said Duck" loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
       <div ref={box} className={`start ${opens ? 'opens' : ''}`}>
         <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach={edit ? 'rewrites' : 'says'}>
           <form className="start-in" data-edit={edit} onSubmit={(e) => { e.preventDefault(); if (!waiting) onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>

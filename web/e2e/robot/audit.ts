@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import assert from 'node:assert/strict'
 
-export const routes = ['/', '/habits', '/together', '/coach', '/play', '/screen', '/how', '/table', '/look/kit', '/missing']
+export const routes = ['/', '/story', '/habits', '/together', '/coach', '/play', '/screen', '/how', '/table', '/look/kit', '/missing']
 export function floor(seen: Set<string>) {
   const missing = routes.filter((route) => !seen.has(route))
   return missing.length ? ['missing routes ' + missing.join(', ')] : []
@@ -56,7 +56,9 @@ export async function audit(page: Page, errors: string[], needsMap = false) {
     }
     for (const img of document.images) {
       try {
-        await img.decode()
+        // A picture further down only loads when somebody scrolls near it. Ask for it now, and never wait for ever.
+        img.loading = 'eager'
+        await Promise.race([img.decode(), new Promise((_, late) => setTimeout(late, 5000))])
       } catch {
         faults.push('picture ' + img.src)
       }
@@ -73,10 +75,12 @@ export async function twice(page: Page, name: string) {
   await button.waitFor()
   return button.evaluate(async (el) => {
     if ((el as HTMLButtonElement).disabled) throw Error('Disabled ' + el.textContent)
+    // The router numbers its steps. A press that takes two of them did its work twice, however slow the page is.
+    const step = () => Number((history.state as { idx?: number } | null)?.idx ?? 0)
+    const from = step()
     const state = () =>
       JSON.stringify([
         document.body.innerText,
-        location.href,
         Array.from(document.querySelectorAll('[aria-pressed]'), (n) => n.getAttribute('aria-pressed')),
         document.querySelectorAll('[data-arrow]').length,
         document.body.dataset.effects,
@@ -87,7 +91,11 @@ export async function twice(page: Page, name: string) {
       return state()
     }
     const before = state()
+    const address = location.href
     const once = await click()
+    // Only the address changed, so the page itself is still on its way.
+    const moved = location.href
+    const waiting = before === once && address !== moved
     if (!el.isConnected) {
       // A removed target cannot receive a second user activation.
       ;(el as HTMLElement).click()
@@ -96,7 +104,8 @@ export async function twice(page: Page, name: string) {
     const after = await click()
     // A deferred router commit can appear only in the second snapshot.
     // Count two transitions only when the first one was observed.
-    if (before !== once && once !== after) return 'duplicate'
+    if (step() - from > 1 || (address !== moved && moved !== location.href)) return 'duplicate'
+    if (!waiting && before !== once && once !== after) return 'duplicate'
     return ''
   })
 }
@@ -131,11 +140,21 @@ export async function prove(page: Page) {
     if (key === 'duplicate') faults.push(await twice(page, '0'))
     if (!faults.some((f) => f.startsWith(key))) missed.push(key)
   }
+  // A slow machine changes the address first and the page later. That is one step, unless the second press took another.
+  const late = (steps: string) =>
+    '<!doctype html><button onclick="' + steps + ';setTimeout(()=>{document.body.innerText=\'Shown\'},60)">Go</button>'
+  const step = "history.pushState({idx:(history.state?.idx??0)+1},'','#'+((history.state?.idx??0)+1))"
+  await page.goto('about:blank')
+  await page.setContent(late('if(!this.done){this.done=1;' + step + '}'))
+  if (await twice(page, 'Go')) missed.push('one slow step')
+  await page.goto('about:blank')
+  await page.setContent(late(step))
+  if (!(await twice(page, 'Go'))) missed.push('two slow steps')
   if (!floor(new Set()).length) missed.push('zero visits')
   if (!floor(new Set(routes.slice(1))).length) missed.push('below floor')
   if (!reconcile(new Set(), { '360 old': 'fixed' }, true).length) missed.push('stale known fault')
   if (!reconcile(new Set(['new']), {}, false).length) missed.push('unlisted fault')
-  const count = Object.keys(plants).length + 4
+  const count = Object.keys(plants).length + 6
   console.log(count, 'planted,', count - missed.length, 'caught')
   assert.deepEqual(missed, [])
   await page.close()

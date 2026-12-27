@@ -109,10 +109,22 @@ describe('the job count', () => {
     expect(faultsIn(fewer)).toEqual(['check did not run'])
     expect(faultsIn({})).toHaveLength(EXPECTED.length)
   })
+  const parts = ['browser (1)', 'browser (2)', 'browser (3)', 'browser (4)', 'look (laptop)', 'look (phone)', 'look (small-phone)']
+  const names = ['check', 'robot', 'history', 'python', 'spec', 'android', 'ios', ...parts]
+  const jobs = (omit: string[] = [], failed = '', result = 'failure') =>
+    joinParts(names.filter(n => !omit.includes(n)).map(n => [n, n === failed ? result : 'success']))
+
   it('a split job passes only when every part did', () => {
-    expect(joinParts([['check', 'success'], ['browser (1)', 'success'], ['browser (2)', 'success']])).toEqual({ check: 'success', browser: 'success' })
-    expect(joinParts([['browser (1)', 'success'], ['browser (2)', 'failure'], ['browser (3)', 'success']])).toEqual({ browser: 'failure' })
-    expect(joinParts([['browser (1)', 'success'], ['browser (2)', '']])).toEqual({ browser: '' })
+    expect(jobs()).toEqual(all)
+    expect(jobs([], 'browser (2)')).toEqual({ ...all, browser: 'failure' })
+    expect(jobs([], 'look (phone)', '')).toEqual({ ...all, look: '' })
+  })
+  it.each(parts)('names missing %s even when its siblings passed', (part) => {
+    expect(faultsIn(jobs([part]))).toEqual([part + ' did not run'])
+  })
+  it('one success in each matrix leaves five parts missing', () => {
+    const missing = ['browser (2)', 'browser (3)', 'browser (4)', 'look (phone)', 'look (small-phone)']
+    expect(faultsIn(jobs(missing))).toEqual(missing.map(part => part + ' did not run'))
   })
   it('ci.yml waits for the same jobs', () => {
     const yml = readFileSync('.github/workflows/ci.yml', 'utf8')

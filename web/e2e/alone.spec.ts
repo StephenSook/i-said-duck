@@ -144,6 +144,41 @@ for (const how of ['mouse', 'keys', 'code'] as const) test(`every button that tu
   expect(await page.evaluate(() => (window as unknown as { did: string[] }).did)).toEqual(['print', 'copy'])
 })
 
+test('a double tap on a slow phone is one step, and Back undoes it once', async ({ page, browserName }, info) => {
+  await begin(page)
+  // Only Chromium can slow its processor down, and one size is enough.
+  if (browserName !== 'chromium' || info.project.name !== 'phone') return
+  for (let i = 1; i <= 5; i++) {
+    await expect(page.getByRole('heading', { name: `Seat ${i} of 5` })).toBeVisible()
+    await pick(page, { index: 1 })
+    await lock(page).click()
+  }
+  const slow = await page.context().newCDPSession(page)
+  const show = page.getByRole('button', { name: 'Show all five' })
+  let early = 0
+  // Measured: the old page still took a press 20 to 60 ms after the first one, and Back then needed two presses.
+  for (const wait of [15, 25, 35, 45, 60]) {
+    await expect(show).toBeVisible()
+    await slow.send('Emulation.setCPUThrottlingRate', { rate: 10 })
+    const [steps, again] = await show.evaluate(async (e, wait) => {
+      const idx = () => Number((history.state as { idx?: number } | null)?.idx)
+      const from = idx()
+      ;(e as HTMLElement).click()
+      await new Promise((go) => setTimeout(go, wait))
+      const again = e.isConnected
+      ;(e as HTMLElement).click()
+      await new Promise((go) => setTimeout(go, 1000))
+      return [idx() - from, again] as const
+    }, wait)
+    await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    if (again) early++
+    expect(steps, `${wait} ms between the taps`).toBe(1)
+    await page.goBack()
+  }
+  // Without a second tap on the old page this test would prove nothing.
+  expect(early).toBeGreaterThan(0)
+})
+
 test('double presses all the way through never do a step twice', async ({ page }) => {
   const double = (name: string | RegExp) => page.getByRole('button', { name }).dblclick()
   await page.goto('/')
@@ -491,6 +526,27 @@ test('the card prints on one page, copies as text and saves as a picture', async
   }
 })
 
+test('the reveal, the compare page and the share card say where each fact came from', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await reveal(page)
+  await expect(page.locator('.reveal-said .source-tag')).toHaveText('Answered by you')
+  await expect(page.locator('[data-strip] .source-tag')).toHaveText(['Answered by you', 'Counted in made-up rounds'])
+  await press(page, 'Change the words')
+  await press(page, 'Try it on a similar round')
+  await answerAllFive(page, FIVE.map(() => 'stay'))
+  await press(page, 'Show all five')
+  await press(page, 'Put both side by side')
+  await expect(page.locator('main .source-tag')).toHaveText(['Answered by you', 'Answered by you'])
+  await press(page, 'Write the last line')
+  await finish(page)
+  await expect(page.locator('.print .source-tag')).toHaveText(['Answered by you', 'Counted in made-up rounds', 'Answered by you'])
+  await press(page, 'Copy for team chat')
+  await expect(page.getByText('Copied.')).toBeVisible()
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  expect(text).toContain('Answered by you')
+  expect(text).toContain('Counted in made-up rounds')
+})
+
 test('with reduced motion nothing on the first pages moves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
@@ -540,7 +596,7 @@ for (const width of [320, 360, 380]) test(`the menu fits a screen of ${width} px
     await inside(page.getByRole('banner').locator('a, button').filter({ visible: true }))
     await press(page, 'Menu')
     const links = page.getByRole('dialog', { name: 'Menu' }).getByRole('link')
-    await expect(links).toHaveCount(3)
+    await expect(links).toHaveCount(4)
     // The sheet swings in, so wait until it hangs still.
     await expect.poll(() => page.locator('dialog.menu').evaluate((e) => e.getAnimations().length)).toBe(0)
     await inside(links)

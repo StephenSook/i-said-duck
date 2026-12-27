@@ -1,6 +1,6 @@
 // Back, Forward and reload bring back each step of a practice alone.
 // The link names the round, the words and the step. It never holds an arrow, a key or a guess.
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Content } from '../content.ts'
 import { keep, kept } from './keep.ts'
@@ -57,7 +57,11 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
     // A new entry in the browser's history is a new step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
+  // On a slow phone the old page still takes a press while the next one is drawn. A page can be left only once.
+  const left = useRef<{ saved: boolean } | null>(null)
+  useLayoutEffect(() => { left.current = null }, [location.key])
   const go = useCallback((next: Step, how: 'push' | 'replace' = 'push') => {
+    if (left.current) return left.current.saved
     const name = crypto.randomUUID()
     steps.current.set(name, next)
     // The step this one replaces has left the history, so it must not push out one that Back can still reach.
@@ -68,6 +72,7 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
     for (const old of list.slice(0, -MOST)) keep(slot(old), null)
     keep('duck-steps', list.slice(-MOST))
     const saved = keep(slot(name), { room: packRoom(next.room), side: next.side })
+    if (how === 'push') left.current = { saved }
     void navigate({ pathname: '/', hash: linkOf(next) }, { state: { step: name }, replace: how === 'replace' })
     return saved
   }, [navigate, id])

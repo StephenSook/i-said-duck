@@ -57,7 +57,8 @@ def main():
             if not p.exists() or p.read_text()!=text: bad.append(n)
         else: p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
     have={str(p.relative_to(ART)) for q in('drawn','scenes') for p in (ART/q).glob('*') if p.is_file()}
-    bad+=[f'{n} is not printed by anything' for n in sorted(have-set(F_))]
+    # The big scenes are printed here too, then tidied by scripts/scenes.ts, which checks them itself.
+    bad+=[f'{n} is not printed by anything' for n in sorted(have-set(F_)-{f'scenes/{k}.svg' for k in SCENES})]
     print('\n'.join(bad) if bad else f'{len(F_)} drawings match their sources' if '--check' in sys.argv else f'{len(F_)} drawings written')
     if bad: print('Run python3 -B tools/art/print.py and commit what it writes.');sys.exit(1)
 main()

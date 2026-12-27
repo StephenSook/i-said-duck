@@ -143,7 +143,7 @@ def all_facts(out: Path, read: dict, casts: pl.DataFrame, rounds: pl.DataFrame, 
     found = read["habits-defence"]
     if missing := uses.keys() - {h["id"] for h in found}:
         raise ValueError(f"{len(missing)} habits in facts-habits.json do not exist")
-    _, method = fit.with_model_ranges(found, casts, rounds, out)
+    found, method = fit.with_model_ranges(found, casts, rounds, out)
     checks = {c["habitId"]: c for c in read["checks-defence"]}
     shown = [h for h in found if h["id"] in uses]
     fast = rounds.filter(~pl.col("low_rate"))

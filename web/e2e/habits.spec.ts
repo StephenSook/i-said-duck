@@ -1,14 +1,57 @@
 import { expect, test, type Page } from '@playwright/test'
-import { everyView, find, read, type Look, type Seen } from '../src/habits/count.ts'
+import { everyView } from '../src/habits/count.ts'
 import type { Files } from '../src/habits/join.ts'
 import { files, habit, shipped } from '../src/habits/testing.ts'
 
 const data = shipped()
 const views = everyView(data)
-const look = (view: string): Look => read(new URLSearchParams(view), data)
-const seen = (view: string): Seen => find(look(view), data)
-const kind = (s: Seen) => (s.kind === 'empty' ? s.why : s.kind)
-const first = (why: string) => views.find((v) => kind(seen(v)) === why)!
+// Read the explicit filter values and the supplied boxes without the page's selection or count helpers.
+const look = (view: string) => Object.fromEntries(new URLSearchParams(view))
+function expected(view: string) {
+  const { team, map, side, ability, patch, weapon, comp, on, when } = look(view)
+  const later = look(view).later === '1'
+  const here = (row: { team: string; map: string; side: string }) =>
+    row.team === team && row.map === map && row.side === side
+  const source = data.habits.find(h => here(h) && h.ability === ability)
+  const boxes = (source?.boxes ?? []).filter(b => (!patch || patch === b.patch) &&
+    (!weapon || weapon === b.weapon) && (!comp || comp === [...b.comp].sort().join(',')))
+  const count = (part: string) => {
+    const rows = boxes.filter(b => b.part === part)
+    const hits = rows.filter(b => b.hit && (!when || when === b.window)).length
+    return { hits, rounds: rows.length, text: hits + '/' + rows.length }
+  }
+  const first = count('early')
+  const last = count('later')
+  const mapped = later && (!first.rounds || on === 'later') ? 'later' : 'early'
+  function result() {
+    if (source) {
+      if (first.hits || (last.rounds && (later || !first.rounds))) return 'habit'
+      return !first.rounds ? 'none' : first.rounds >= 30 ? 'never' : 'few'
+    }
+    if (data.weapons.some(w => here(w) && w.weapon === ability)) return 'weapon'
+    const tried = data.tried.filter(here)
+    if (ability === 'Operator' || ability === 'Odin') return tried.length ? 'few' : 'none'
+    const info = data.abilities.find(a => a.ability === ability)
+    if (info && !info.recorded) return 'unrecorded'
+    const row = tried.find(t => t.ability === ability)
+    if (!row?.used?.rounds) return 'none'
+    if (row.used.rounds < 40) return 'few'
+    if (!row.used.hits) return 'never'
+    if (row.tested) return 'spread'
+    return info?.kind === 'device' ? 'few' : 'unsearched'
+  }
+  const kind = result()
+  const show = kind === 'habit'
+  const note = data.oldNotes.find(n => n.habitId === source?.id)
+  return {
+    view, kind, note: note?.keptBy, laterOpen: later,
+    early: show ? first.text : null,
+    later: show && later ? last.text : null,
+    ring: show ? count(mapped).hits : null,
+    others: show ? boxes.filter(b => b.part === mapped && b.stood && !b.hit && (!when || b.window === when)).length : null,
+  }
+}
+const first = (why: string) => views.find(v => expected(v).kind === why)!
 const card = (page: Page) => page.locator('[data-seen]')
 const JUNK = /NaN|undefined|\[object|Infinity/
 
@@ -46,24 +89,19 @@ const season = (page: Page, make: (s: Files['season']) => Files['season']) =>
 
 test('there are views to open, and every kind of answer is among them', () => {
   expect(views.length).toBeGreaterThan(2000)
-  expect(new Set(views.map((v) => kind(seen(v))))).toEqual(new Set(['habit', 'weapon', 'never', 'few', 'none', 'unrecorded', 'unsearched', 'spread']))
+  expect(new Set(views.map((v) => expected(v).kind))).toEqual(new Set(['habit', 'weapon', 'never', 'few', 'none', 'unrecorded', 'unsearched', 'spread']))
 })
 
 for (const team of new Set(views.map((v) => look(v).team))) {
   test(`every filter combination of ${team} gives a full page`, async ({ page }) => {
     test.setTimeout(180_000)
-    const mine = views.filter((v) => look(v).team === team).map((view) => {
-      const s = seen(view)
-      const { later, on, when } = look(view)
-      const boxes = s.kind === 'habit' ? s.boxes : []
-      return {
-        view, kind: kind(s),
-        early: s.kind === 'habit' ? `${s.early.hits}/${s.early.rounds}` : null,
-        later: s.kind === 'habit' && later ? `${s.later.hits}/${s.later.rounds}` : null,
-        ring: s.kind === 'habit' ? s[on].hits : null,
-        // Rounds where they used it somewhere else, each one a part of a number on the map.
-        others: s.kind === 'habit' ? boxes.filter((b) => b.part === on && b.stood && !b.there && (!when || b.window === when)).length : null,
-      }
+    const mine = views.filter(v => look(v).team === team).flatMap(view => {
+      const want = expected(view)
+      if (!want.note || !want.laterOpen) return [want]
+      const closed = new URLSearchParams(view)
+      closed.delete('later')
+      closed.delete('on')
+      return [expected(String(closed)), want]
     })
     await open(page)
     const out = await page.evaluate(async ([list, junk, width]) => {
@@ -80,6 +118,7 @@ for (const team of new Set(views.map((v) => look(v).team))) {
         if (at()?.dataset.view !== want.view) { say('did not open'); continue }
         opened++
         const main = document.querySelector('main')!
+        if (want.note && !!main.querySelector(`section[aria-label="For ${want.note}"]`) !== want.laterOpen) say('old note shown at the wrong time')
         if (new RegExp(junk).test(main.textContent)) say('shows junk')
         if (at()!.dataset.seen !== want.kind) say(`shows ${at()!.dataset.seen}, not ${want.kind}`)
         if (!document.querySelector('.hb-who')?.textContent.trim()) say('says nothing')
@@ -266,7 +305,7 @@ test('the table holds the same rounds as the boxes', async ({ page }) => {
 
 test('the Operator and the Odin say how often, how kept and who, without a name', async ({ page }) => {
   for (const gun of ['Operator', 'Odin']) {
-    await open(page, `?${views.find((v) => look(v).ability === gun && seen(v).kind === 'weapon')}`)
+    await open(page, `?${views.find((v) => look(v).ability === gun && expected(v).kind === 'weapon')}`)
     await expect(page.locator('.hb-who')).toContainText(`held the ${gun}`)
     const facts = page.locator('.hb-facts')
     await expect(facts).toContainText(new RegExp(`Their main ${gun} player held \\d+ of these \\d+ rounds`))
@@ -370,6 +409,18 @@ for (const [name, early, later, says] of [
   })
 }
 
+test('the habit card says its counts are counted and its map is drawn, and believes the file about made up', async ({ page }) => {
+  await open(page, FAKE)
+  await expect(page.locator('.hb-words .source-tag')).toHaveText('Counted in made-up rounds')
+  await expect(page.locator('.hb-facts .source-tag')).toHaveText('Counted in made-up rounds')
+  await expect(page.locator('.hb-side .source-tag')).toHaveText('Drawn by us')
+  await season(page, (s) => ({ ...s, madeUp: false }))
+  await page.reload()
+  await expect(card(page)).toBeVisible()
+  await expect(page.locator('.hb-words .source-tag')).toHaveText('Counted in matches')
+  await expect(page.locator('.hb-facts .source-tag')).toHaveText('Counted in matches')
+})
+
 test('many habits come in one list, the surest first', async ({ page }) => {
   await season(page, (s) => ({ ...s, habits: Array.from({ length: 40 }, (_, i) => habit([[8, 12]], [[6, 12]], { id: `h${i}`, team: `Team ${i}`, range: [i / 100, 0.9] })) }))
   await open(page)
@@ -448,4 +499,42 @@ test('with reduced motion the line through the old number is there at once', asy
   await page.locator('.hb-words').getByRole('button', { name: 'Open the later match' }).click()
   await expect(page.locator('[data-early] s')).toBeVisible({ timeout: 300 })
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0)
+})
+
+test('empty filters keep old notes closed until later matches open', async ({ page }) => {
+  for (const note of data.oldNotes) {
+    for (const filters of ['when=after', 'patch=missing', 'weapon=missing', 'comp=missing']) {
+      const query = '?habit=' + note.habitId + '&' + filters
+      await open(page, query)
+      const section = page.getByRole('region', { name: 'For ' + note.keptBy })
+      await expect(section).toHaveCount(0)
+      await open(page, query + '&later=1')
+      await expect(section).toBeVisible()
+    }
+  }
+})
+
+test('only changed labels explain the recount', async ({ page }) => {
+  for (const h of data.habits) {
+    await open(page, '?habit=' + h.id + '&later=1')
+    const label = page.locator('[data-state]')
+    await expect(label).toBeVisible()
+    const line = 'The answer changes if we start the later matches one match earlier.'
+    if (['Lanterns', 'Anchors', 'Kettles'].includes(h.team)) await expect(page.locator('[data-state] + p')).toHaveText(line)
+    else await expect(card(page)).not.toContainText(line)
+  }
+})
+
+test('later boxes count even without first rounds', async ({ page }) => {
+  const comp = 'Baker,Fixer,Fogger,Runner,Scout'
+  const boxes = files().pond.habits.find(h => h.id === 'geese-pondside-alarm')!.boxes
+    .filter(b => b.patch === '0.2' && [...b.comp].sort().join(',') === comp)
+  expect(boxes.every(b => b.part === 'later')).toBe(true)
+  expect([boxes.filter(b => b.hit).length, boxes.length]).toEqual([4, 10])
+  await open(page, ALIVE + '&patch=0.2&comp=' + encodeURIComponent(comp) + '&later=1')
+  await expect(card(page)).toContainText('No first rounds fit these filters.')
+  await expect(page.locator('[data-later]')).toHaveAttribute('data-later', '4/10')
+  await expect(card(page).locator('[data-ring]')).toHaveAttribute('data-ring', '4')
+  await expect(page.locator('[data-match^="later"] .hb-box')).toHaveCount(10)
+  await expect(page.locator('[data-match^="later"] [data-hit="true"]')).toHaveCount(4)
 })

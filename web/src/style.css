@@ -45,6 +45,9 @@
   .choice:has(:checked) { background: var(--color-pale-sun); box-shadow: inset 0 0 0 3px var(--color-ink); }
   .choice input { width: 20px; height: 20px; accent-color: var(--color-ink); flex: none; }
   .tag { display: inline-block; border-radius: 999px; padding: 4px 12px; font-size: 0.875rem; font-weight: 900; background: var(--color-pale-sun); }
+  /* Where a fact came from. Quiet words with a dot, so nobody takes it for a button. */
+  .source-tag { display: inline-flex; align-items: center; gap: 4px; justify-self: start; font-size: 0.875rem; line-height: 1.4; font-weight: 700; }
+  .source-tag::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--color-sky); }
   /* Words somebody typed. One very long word breaks instead of making the page wider. */
   .typed, .big-words, .compare-words, .round-row, .choice span { overflow-wrap: anywhere; }
   .word { max-width: 100%; overflow-wrap: anywhere; min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--color-paper); font-weight: 800; cursor: pointer; }
