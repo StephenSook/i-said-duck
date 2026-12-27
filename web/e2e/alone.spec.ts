@@ -513,7 +513,7 @@ test('in the replay no player runs over the word at the spot', async ({ page }) 
   expect(hit).toEqual([])
   // The clock never says the entry's second before the entry is there.
   await slider.fill('7.8')
-  await expect(page.getByText(/^Second 7\. The entry comes at second 8\.$/)).toBeVisible()
+  await expect(page.getByText(/^Second 7\. The first attacker goes in at second 8\.$/)).toBeVisible()
 })
 
 test('where the player stood is a button, with the count and the dates', async ({ page }) => {

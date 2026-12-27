@@ -140,7 +140,8 @@ test('the answer and the next step fit one screen', async ({ page }, info) => {
   // Five plans need the most rows.
   await toReveal(page, { places: ['Back yard', 'Far shed', 'Home wall', 'stay', 'Middle gap'] })
   const parts = [page.locator('.reveal svg.map'), page.locator('.reveal h1'), ...(info.project.name === 'laptop' ? [page.locator('.plans'), button(page, 'Change the words')] : [])]
-  await expect(page.locator('.plans tbody tr')).toHaveCount(5)
+  await expect(page.locator('.plans tbody tr')).toHaveCount(3)
+  await expect(page.getByText('2 more plans')).toBeVisible()
   if (info.project.name !== 'small-phone') for (const part of parts) await expect(part).toBeInViewport({ ratio: 1 })
 })
 
