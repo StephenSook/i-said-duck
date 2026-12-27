@@ -30,4 +30,4 @@ Not done: the "Try to cheat" page, the Swift and Kotlin bridges, Bluetooth, and 
 
 A person changed or refused: Pravin approved the three fixes and added rules to each: one list per round, a phone refuses a list without its own fingerprint, the fingerprint of a key covers the room and seat, empty seats count in the digits, and late arrows are checked. Stephen has not approved the plan steps or the contract yet. No person has reviewed the code.
 
-Commits: 70c034d, 5435fe4, c4c6785, 54a04ed, 8852cb2
+Commits: 70c034d, e8a99fa, 2ab4340, bdb0858, c5b4bcb
