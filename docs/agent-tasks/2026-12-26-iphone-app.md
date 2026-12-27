@@ -16,7 +16,9 @@ Failed on the way:
 
 Known fault: when an iPhone was let turn sideways in a test build, the main button stayed behind the keyboard at the largest text size. We did not find the cause. The app keeps an iPhone upright, so nobody meets it today.
 
-Not done: it ran on simulators only. It has not run on a real iPhone or iPad yet. The tests read what the screen reader is told, but nobody has listened to it. The app shows the arrows and does not count plans or say who covers the spot. That waits for the shared reader.
+Later the same day it ran on a real iPhone 17 Pro. In the first run 9 of 12 screen tests passed. Two more passed when repeated: a notification had covered the button in one of them. The last one failed twice, because the contrast check measured a link that was scrolled away under the battery. We corrected the check, and it passed.
+
+Not done: it has not run on a real iPad. The tests read what the screen reader is told, but nobody has listened to it. The app shows the arrows and does not count plans or say who covers the spot. That waits for the shared reader.
 
 A person changed or refused: nothing yet. No person has reviewed it.
 

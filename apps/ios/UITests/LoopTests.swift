@@ -385,6 +385,8 @@ import XCTest
             // Text that is half under the bottom button is measured against the button. It scrolls clear of it.
             let bottom = self.app.buttons.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height >= 52 }?.frame.minY ?? .infinity
             if issue.auditType == .contrast, frame.maxY > bottom - 8 { return true }
+            // Text that is scrolled away under the clock and the battery is not on the page. On a real phone it is measured against the battery.
+            if issue.auditType == .contrast, frame.minY < self.app.statusStrip { return true }
             self.faults.append("\(name): \(issue.compactDescription) \(issue.element?.label ?? "no element") \(frame)")
             return true
         }
@@ -410,4 +412,9 @@ import XCTest
         picture.lifetime = .keepAlways
         add(picture)
     }
+}
+
+private extension XCUIApplication {
+    /// Where a page starts at rest is always lower than this, on an iPhone with a camera cut-out and on an iPad.
+    var statusStrip: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 20 : 50 }
 }
