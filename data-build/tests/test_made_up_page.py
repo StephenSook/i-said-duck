@@ -110,7 +110,9 @@ def test_recount_labels(page):
     rows = build_all.checks(*made_up.read_season().loaded(), "defence", found)
     earlier = {r["habitId"]: r["again"]["cut one match earlier"]["state"] for r in rows}
     assert {h["team"]: earlier[h["id"]] for h in found if h["state"] != earlier[h["id"]]} == {
-        "Lanterns": "unclear", "Anchors": "unclear", "Kettles": "alive",
+        "Lanterns": "unclear",
+        "Anchors": "unclear",
+        "Kettles": "alive",
     }
     assert made_up_page.RECOUNTS.read_text() == made_up_page.recounts()
     assert json.loads(made_up_page.RECOUNTS.read_text()) == {"madeUp": True, "earlier": earlier}

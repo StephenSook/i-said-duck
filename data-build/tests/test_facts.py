@@ -128,8 +128,13 @@ def test_export_after_a_model_wins(built):
     (folder / "early.json").write_text(json.dumps(same))
     score = fit.score(data, mu, np.ones(101))
     score["simple ranges"] = 0
-    score.update(same, ships=True, draws=fit._draws_print(np.load(folder / "draws.npz")),
-                 at="today", plan={"at": "yesterday", "sha256": "fixture"})
+    score.update(
+        same,
+        ships=True,
+        draws=fit._draws_print(np.load(folder / "draws.npz")),
+        at="today",
+        plan={"at": "yesterday", "sha256": "fixture"},
+    )
     (folder / "score.json").write_text(json.dumps(score))
     assert facts.main() == 0
     result = read(built)
