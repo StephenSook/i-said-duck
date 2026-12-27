@@ -5,11 +5,63 @@ import { cardText } from '../reveal/say.ts'
 import { plansOf } from '../reveal/plans.ts'
 import { practice } from '../local/courtyard.ts'
 import { expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders the page for this test
+import { MemoryRouter } from 'react-router'
 import type { Place, SceneRecord } from '@duck/contracts'
 import { readFileSync } from 'node:fs'
 import { hitsWall, inWorld, insideWall, route } from '../map/route.ts'
-import { shipped } from './testing.ts'
-import { ourHabits } from './own.ts'
+import { files, habit, shipped } from './testing.ts'
+import { join } from './join.ts'
+import { ourHabits, smallSample } from './own.ts'
+import { OwnPage } from './Page.tsx'
+
+it('shows only the attacking practice for the exact habit on the link', () => {
+  const raw = files()
+  raw.season.habits.push(habit([[2, 3]], [[1, 2]], { team: 'Thimbles', id: 'small' }))
+  const data = join(raw)
+  data.ready.push('small')
+  const page = (query: string) => renderToStaticMarkup(createElement(MemoryRouter,
+    { initialEntries: ['/habits?view=us' + query] }, createElement(OwnPage, { data })))
+  expect(page('')).toContain('teapots-courtyard-defence-turret')
+  const swans = page('&own=The+Swans')
+  expect(swans).toContain('href="/?habit=swans-pondside-alarm"')
+  expect(swans).toContain('We rarely do now: 1 of 20 rounds, May 10 to Jun 10, 2030.')
+  expect(page('&own=Mugs')).toContain('No practice round')
+  expect(page('&own=Acorns')).toContain('No habits for this team yet.')
+  expect(page('&own=Missing')).toContain('Choose your team')
+  expect(page('&own=The+Geese&habit=geese-pondside-turret&on=later')).toContain('data-ring="4"')
+  expect(page('&own=The+Geese&habit=geese-pondside-turret')).not.toContain('Play as the attackers')
+  const small = page('&own=Thimbles')
+  expect(small).toContain('Too few rounds to say.')
+  expect(small).toContain('2 of 3 rounds, Mar 1, 2031')
+  expect(small).toContain('1 of 2 rounds, Mar 2, 2031')
+  expect(small).not.toMatch(/Play as the attackers|We still do/)
+  delete data.ownTeam
+  expect(page('&habit=swans-pondside-alarm')).toContain('Choose your team')
+})
+
+it('only an explicit team selects habits, even when the season includes Teapots', () => {
+  const raw = files()
+  delete raw.season.ownTeam
+  expect(ourHabits(join(raw)).map(h => h.id)).toEqual([])
+  raw.season.ownTeam = 'The Swans'
+  const data = join(raw)
+  expect(ourHabits(data).map(h => h.id)).toEqual(['swans-pondside-alarm'])
+  expect(ourHabits(data, 'Mugs').map(h => h.team)).toEqual(['Mugs'])
+  expect(ourHabits(data, 'Missing')).toEqual([])
+})
+
+it('keeps small samples only when our team has no larger one', () => {
+  const team = 'Thimbles'
+  const few = habit([[20, 30]], [[5, 10]], { team, id: 'one-match' })
+  const short = habit([[9, 15], [8, 15]], [[5, 9]], { team, id: 'short' })
+  const enough = habit([[9, 15], [8, 15]], [[5, 10]], { team, id: 'enough' })
+  const data = { ...shipped(), ownTeam: team, habits: [few, short] }
+  expect(ourHabits(data)).toHaveLength(2)
+  expect(ourHabits(data).every(smallSample)).toBe(true)
+  expect(ourHabits({ ...data, habits: [...data.habits, enough] })).toEqual([enough])
+})
 
 it('two close attacking starts, with a known defender and every walk on the Courtyard floor', () => {
   const data = shipped()

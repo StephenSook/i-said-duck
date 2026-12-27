@@ -12,6 +12,7 @@ export type MainPlayer = { mainPlayerRounds: number; someoneElseRounds: number }
 export type OldNote = { keptBy: string; habitId: string }
 
 export type HabitData = {
+  ownTeam?: string
   madeUp: boolean; habits: Habit[]; answers: HabitAnswer[]; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer>
   habitMadeUp: Record<string, boolean>; weaponsMadeUp: boolean; triedMadeUp: boolean   // what each file says about itself, for the source tags
   worlds: Record<string, World>; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[]
@@ -20,7 +21,7 @@ export type HabitData = {
 
 export type Files = {
   pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: Pick<SceneRecord, 'habitId'>[] }
-  season: { madeUp: boolean; habits: Habit[] }
+  season: { madeUp: boolean; habits: Habit[]; ownTeam?: string }
   answers: { madeUp: boolean; answers: HabitAnswer[] }
   weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }
   tried: { madeUp: boolean; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[] }
@@ -42,7 +43,7 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files): Ha
     if (w.bought + w.kept !== held || w.agents.reduce((s, a) => s + a.rounds, 0) !== held) throw new Error(`The ${w.weapon} counts of ${w.team} do not match.`)
   }
   return {
-    madeUp,
+    madeUp, ownTeam: season.ownTeam,
     habits, answers: answers.answers, weapons: weapons.weapons, mainPlayer: weapons.mainPlayer,
     habitMadeUp: Object.fromEntries([pond, season].flatMap((f) => f.habits.map((h) => [h.id, f.madeUp]))),
     weaponsMadeUp: weapons.madeUp, triedMadeUp: tried.madeUp,

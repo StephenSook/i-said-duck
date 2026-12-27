@@ -86,17 +86,19 @@ const tried = fields<Tried>({ ...team, ...ability, used: count, tested: flag })
 const note = fields<OldNote>({ keptBy: text, habitId: id })
 const main = fields<MainPlayer>({ mainPlayerRounds: n, someoneElseRounds: n })
 const maps = { madeUp: flag, maps: list(map) }
+const season = { madeUp: flag, habits: list(habit) }
 
 export type Documents = Omit<Files, 'pond' | 'maps'> & {
   world: Floor
   places: { madeUp: boolean; places: Record<string, Place[]> }
   scenes: SceneRecord[]
-  habits: Files['season']
+  habits: Omit<Files['season'], 'ownTeam'>
   maps: { madeUp: boolean; maps: Floor[]; note?: string }
 }
 const documents = fields<Documents>({
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 2, 512),
-  habits: fields({ madeUp: flag, habits: list(habit, 1) }), season: fields({ madeUp: flag, habits: list(habit) }),
+  habits: fields({ madeUp: flag, habits: list(habit, 1) }),
+  season: v => fields(season)(v) || fields({ ...season, ownTeam: text })(v),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
   tried: fields({ madeUp: flag, abilities: list(info, 1), tried: list(tried), oldNotes: list(note) }),
