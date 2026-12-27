@@ -14,7 +14,7 @@ import { ghostEnd } from './ghost.ts'
 import { useHints } from './hints.ts'
 
 const MIN_STEP = 0.6
-/** How close to the dot a finger must start to draw, in screen pixels. Both phone apps use the same. */
+/** How close to the dot a finger or pen must start to draw, in screen pixels. Both phone apps use the same. */
 const REACH = 56
 const BEHIND = 'That is behind a wall. Drag from your dot and go around it.'
 const MOST_POINTS = constants.maxPoints
@@ -73,7 +73,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     const box = svg.current!.getBoundingClientRect()
     return Math.hypot(x - box.left - (start.x / world.size.w) * box.width, y - box.top - (start.y / world.size.h) * box.height) <= REACH
   }
-  // A finger draws only when it starts near the dot. Anywhere else it scrolls the page, so a swipe never changes an arrow. A tap still walks there.
+  // A finger or pen draws only when it starts near the dot. Anywhere else it scrolls the page, so a swipe never changes an arrow. A tap still walks there.
   const tap = useRef<{ id: number; x: number; y: number } | null>(null)
   const isNear = useRef(near)
   isNear.current = near
@@ -85,7 +85,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   }, [])
   const down = (e: PointerEvent<SVGSVGElement>) => {
     if (drawing.current !== null || !e.isPrimary || busy) return
-    if (e.pointerType === 'touch' && !near(e.clientX, e.clientY)) {
+    if (e.pointerType !== 'mouse' && !near(e.clientX, e.clientY)) {
       tap.current = { id: e.pointerId, x: e.clientX, y: e.clientY }
       return
     }
