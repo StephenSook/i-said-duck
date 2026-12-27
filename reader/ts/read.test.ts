@@ -88,12 +88,14 @@ describe('readArrows', () => {
     const drawing = fc.record({
       xs: fc.array(fc.tuple(fc.integer({ min: 0, max: 60 }), fc.integer({ min: 0, max: 40 })), { minLength: 2, maxLength: 12 }),
       gaps: fc.array(fc.integer({ min: 0, max: 9000 }), { minLength: 12, maxLength: 12 }), leaveAt: fc.integer({ min: 0, max: 20 }),
+      visit: fc.nat({ max: 11 }), used: fc.double({ min: 0, max: 1, noNaN: true }),
     })
-    fc.assert(fc.property(drawing, ({ xs, gaps, leaveAt }) => {
-      const path = xs.map(([x, y]) => ({ x, y }))
+    fc.assert(fc.property(drawing, ({ xs, gaps, leaveAt, visit, used }) => {
+      // Every drawing goes through the spot. Without this, almost none did, and a wrong arrival was not seen.
+      const path = xs.map(([x, y], i) => (i === visit % xs.length ? { x: 23, y: 3 } : { x, y }))
       let ms = 0
       const strokeMs = path.map((_, i) => (ms += gaps[i]!))
-      const read = (more: Partial<Answer>) => readArrows([arrow(1, path, { leaveAt, ...more }), away(2)], spot, [clear], 10)
+      const read = (more: Partial<Answer>) => readArrows([arrow(1, path, { leaveAt, stamp: { ability: 'drone', at: used }, ...more }), away(2)], spot, [clear], 10)
       expect(read({ strokeMs })).toEqual(read({}))
     }), { numRuns: 5 })
   })
