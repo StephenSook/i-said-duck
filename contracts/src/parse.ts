@@ -91,8 +91,17 @@ const stamp: Check<Stamp> = orNull(obj<NonNullable<Stamp>>({ ability: text(MAX.s
 const draftTable: Table<Draft> = {
   path: list(point, MAX.points), leaveAt: num(0, MAX.seconds), stamp, endLevel: whole(-9, 9),
   strokeMs: maybe(list(num(0), MAX.points)),
+  hold: maybe((raw, at): true => (raw === true ? true : fail(at, 'must be true, or left out'))),
 }
-export const parseDraft: Check<Draft> = (raw, at = 'draft') => obj<Draft>(draftTable)(raw, at)
+/** A player who holds says so. One point without `hold` is still a dot, and the reader refuses it as too short. */
+function holds<T extends Draft>(d: T, at: string): T {
+  if (!d.hold) return d
+  if (d.path.length !== 1) fail(inside(at, 'path'), 'must be only the starting dot when holding')
+  if (d.leaveAt !== 0) fail(inside(at, 'leaveAt'), 'must be 0 when holding')
+  return d
+}
+const draft = obj<Draft>(draftTable)
+export const parseDraft: Check<Draft> = (raw, at = 'draft') => holds(draft(raw, at), at)
 const goal = obj<Goal>({
   who: oneOf('one', 'any'), how: oneOf('clear-with-ability', 'go-around', 'ignore'), grade: oneOf('best', 'fine'),
 })
@@ -153,7 +162,8 @@ const scene = obj<PublicScene>({
 const notes = obj<Notes>({ habitId: any, text: any, early: count, spot: list(point) })
 const roundTable: Table<Round> = { id: any, scene, notes, wording: any, sealHash: any, sealedAt: any }
 const round = obj<Round>(roundTable)
-const answer = obj<Answer>({ ...draftTable, seat, roundId: any })
+const plainAnswer = obj<Answer>({ ...draftTable, seat, roundId: any })
+const answer: Check<Answer> = (raw, at) => holds(plainAnswer(raw, at), at)
 const reading = obj<Reading>({
   owner: oneOf('nobody', 'one', 'many'), seats: list(seat, 5), usedAbility: list(seat, 5),
   arrivals: list(obj<Reading['arrivals'][number]>({ seat, at: orNull(num(0)), cleared: flag }), 5),
@@ -173,6 +183,7 @@ type Phase<K extends View['phase']> = Extract<View, { phase: K }>
 const view = tagged<View, 'phase'>('phase', {
   lobby: obj<Phase<'lobby'>>({
     phase: oneOf('lobby'), seats: list(obj<Phase<'lobby'>['seats'][number]>({ seat, joined: flag, code: orNull(any) }), 5, 5),
+    habits: orNull(list(habitEarly)),
   }),
   'waiting-for-coach': obj<Phase<'waiting-for-coach'>>({ phase: oneOf('waiting-for-coach') }),
   writing: obj<Phase<'writing'>>({ phase: oneOf('writing'), roundId: any, scene, notes, habit: habitEarly }),
