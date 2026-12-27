@@ -8,7 +8,7 @@
 .hb-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .hb-pick { position: relative; min-width: 0; height: 56px; border-radius: 12px; background: var(--color-pale-sky); }
 .hb-pick label { position: absolute; left: 12px; top: 6px; font-size: 0.875rem; line-height: 1.2; font-weight: 700; pointer-events: none; }
-.hb-pick select { width: 100%; height: 100%; padding: 22px 32px 4px 12px; border: 0; border-radius: 12px; appearance: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.500-4.500' fill='none' stroke='%230a1a33' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 8px; font-size: 1.0625rem; line-height: 1.3; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.hb-pick select { width: 100%; height: 100%; padding: 24px 32px 4px 12px; border: 0; border-radius: 12px; appearance: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.500-4.500' fill='none' stroke='%230a1a33' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 8px; font-size: 1.0625rem; line-height: 1.3; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer; }
 .hb-pick select:disabled { color: #46506a; opacity: 1; cursor: not-allowed; }
 .hb-filters .hb-more { justify-self: start; padding-inline: 0; min-height: 48px; white-space: nowrap; }
 .hb-extra { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -38,7 +38,7 @@
 .hb-big { margin: 0; font-size: min(3.5rem, calc(100cqi / (var(--n) * 0.56))); line-height: 1; font-weight: 1000; letter-spacing: -0.02em; white-space: nowrap; }
 .hb-big small { display: block; margin-top: 4px; font-size: 1.0625rem; font-weight: 900; letter-spacing: 0; }
 .hb-gone { position: relative; text-decoration: none; }
-.hb-gone::after { content: ""; position: absolute; left: -2%; right: -2%; top: 50%; height: 0.11em; border-radius: 99px; background: var(--color-deep-coral); transform-origin: left; animation: hb-strike 300ms var(--ease-pop) 200ms backwards; }
+.hb-gone::after { content: ""; position: absolute; left: -2%; right: -2%; top: 50%; height: 0.11em; border-radius: 999px; background: var(--color-deep-coral); transform-origin: left; animation: hb-strike 400ms var(--ease-pop) 200ms backwards; }
 @keyframes hb-strike { from { transform: scaleX(0); } }
 .hb-state p { margin: 0; line-height: 1.35; }
 .hb-state b { font-size: 1.25rem; font-weight: 900; }
@@ -51,7 +51,7 @@
 .hb-title { margin: 0; font-size: 1.75rem; line-height: 1.1; font-weight: 900; text-wrap: balance; }
 .hb-part { margin: 8px 0 0; font-size: 1.25rem; font-weight: 900; }
 .hb-boxes { display: flex; flex-wrap: wrap; }
-.hb-box { width: 48px; height: 48px; padding: 3px; border: 0; background: transparent; cursor: pointer; }
+.hb-box { width: 48px; height: 48px; padding: 4px; border: 0; background: transparent; cursor: pointer; }
 .hb-box span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 8px; background: #fff; font-size: 1rem; font-weight: 900; }
 .hb-box[data-hit="true"] span { background: var(--color-deep-sky); color: #fff; }
 .hb-box[aria-expanded="true"] span { box-shadow: 0 0 0 3px var(--color-ink); }
@@ -69,7 +69,7 @@
 .hb-two td { white-space: normal; }
 .hb-table tbody tr:nth-child(even) { background: #eef7fd; }
 .hb-answers { display: grid; gap: 24px; }
-.hb-letter { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; background: var(--color-ink); color: #fff; font-weight: 900; }
+.hb-letter { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: var(--color-ink); color: #fff; font-weight: 900; }
 .hb-note { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .hb-note .hb-pick { background: #fff; }
 .hb-note > :last-child { grid-column: 1 / -1; }
