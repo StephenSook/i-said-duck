@@ -8,10 +8,11 @@ import { fresh, owner, parse, prompts, record, validateRow, type Row } from './f
 
 function verify(dir: string) {
   const stamp = JSON.parse(readFileSync(join(dir, files[2]), 'utf8'))
-  expect(new Date(stamp.sealedAt).toISOString()).toBe(stamp.sealedAt)
+  expect(new Date(stamp.sealedAt).toISOString().slice(0, 10)).toBe(stamp.sealedAt)
   expect(digest(readFileSync(join(dir, files[1])))).toBe(stamp.sha256)
 }
-function compare(dir: string, small: boolean) {
+const first: Record<string, Partial<Row['mark']>> = JSON.parse(readFileSync(join(directory, 'first-answers.json'), 'utf8')).first
+function compare(dir: string, small: boolean, before: typeof first = {}) {
   const group = JSON.parse(readFileSync(join(dir, files[small ? 0 : 1]), 'utf8'))
   const ids = prompts.map((_, i) => i).filter((i) => tuning.has(i) === small)
   expect(group.madeUp).toBe(true)
@@ -22,7 +23,7 @@ function compare(dir: string, small: boolean) {
     validateRow(row, id, true)
     const { spot, entryAt } = record(id)
     const result = readArrows(row.answers, spot, [], entryAt)
-    const m = row.mark
+    const m = { ...row.mark, ...before[id] }
     return (
       result.owner === owner(m.seats!) &&
       String(result.seats) === String(m.seats) &&
@@ -63,10 +64,12 @@ if (!files.some((f) => existsSync(join(directory, f)))) {
   process.stderr.write('not marked yet\n')
   it.skip('not marked yet', () => {})
 } else {
-  it('checks the fingerprint before comparing human marks', () => {
+  it('checks the fingerprint, and the page about our method tells both scores', () => {
     verify(directory)
-    process.stdout.write(tally(true) + '\n')
-    if (process.env.OPEN_SEALED === '1') process.stdout.write(tally(false) + '\n')
+    const method = readFileSync(join(directory, '../../docs/METHOD.md'), 'utf8')
+    expect(method).toContain(tally(false))
+    expect(method).toContain(`${compare(directory, true)} of them agree`)
+    expect(method).toContain(`With the first answers, ${compare(directory, false, first)} of the 30 agree, and ${compare(directory, true, first)} of the 10`)
   }, 120000)
 }
 function tally(small: boolean) {

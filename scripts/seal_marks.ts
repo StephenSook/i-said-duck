@@ -22,7 +22,7 @@ export function seal(raw: string, dir: string) {
   const encode = (group: boolean) =>
     JSON.stringify({ version: 1, madeUp: true, rows: rows.filter((r) => tuning.has(r.id) === group) }) + '\n'
   const sealed = encode(false)
-  const stamp = JSON.stringify({ sealedAt: new Date().toISOString(), sha256: digest(sealed) }) + '\n'
+  const stamp = JSON.stringify({ sealedAt: new Date().toISOString().slice(0, 10), sha256: digest(sealed) }) + '\n'
   ;[encode(true), sealed, stamp].forEach((data, i) => writeFileSync(paths[i]!, data, { flag: 'wx' }))
 }
 if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {

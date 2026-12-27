@@ -13,7 +13,8 @@ Run `pnpm exec tsx scripts/seal_marks.ts duck-marks.json` on a complete export.
 The format and numbered prompts are in `reader/cases/format.ts`. Keep their order fixed.
 The split uses the lowest ten SHA-256 values of `duck-marks-v1:` followed by the zero-based decimal prompt ID.
 The other thirty are sealed. Keep the dated fingerprint with the files.
-Use `pnpm vitest run reader/cases` for tuning. Only set `OPEN_SEALED=1` for the final comparison.
+The first set was marked by an AI agent and is opened. `pnpm vitest run reader/cases` checks that `docs/METHOD.md` tells its real score.
+A new set needs its own seed and its own files. Seal it before anybody compares it.
 
 ## Checks
 

@@ -83,4 +83,14 @@ class DrawingTest {
         assertEquals(DrawingFault.Empty, faultIn(stay.copy(path = emptyList()), limits))
         assertEquals(DrawingFault.TooShort, faultIn(stay.copy(hold = false), limits))
     }
+
+    @Test fun `an arrowhead ends where the path ends, and the line stops under it`() {
+        val path = listOf(Point(2.0, 10.0), Point(12.0, 10.0), Point(12.1, 10.1))
+        val (tip, left, right) = path.arrowhead(1.5)
+        assertEquals(path.last(), tip)
+        for (corner in listOf(left, right)) assertTrue(corner.x < tip.x - 2)
+        assertTrue(metres(path.shortBy(1.5).last(), tip) in 1.4..1.6)
+        assertEquals(1, path.shortBy(50.0).size)
+        assertEquals(setOf(Point(3.0, 3.0)), listOf(Point(3.0, 3.0)).arrowhead(1.5).toSet())
+    }
 }
