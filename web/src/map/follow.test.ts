@@ -76,6 +76,19 @@ it('takes a long tap through several doors without cutting through any wall', ()
   expect(path.some((q, i) => i && touchesWall(path[i - 1]!, q, orchard.walls))).toBe(false)
 })
 
+// Real players stand against walls. Their start can lie exactly on a wall's face or corner.
+it.each([
+  ['the left face', p(13, 15), [p(12, 16), p(12, 25)]],
+  ['the right face', p(14, 20), [p(15, 19), p(15, 12)]],
+  ['the left face, along the wall', p(13, 15), [p(13, 18), p(13, 21)]],
+  ['the left face, round the tip', p(13, 24), [p(12.5, 28), p(13.5, 30), p(15, 29)]],
+] as const)('leaves a start on %s', (_, start, fingers) => {
+  const { path } = fingers.reduce((s, q, i) => follow(s, q, metresPerPixel, orchard, i), { path: [start], strokes: [0] } as { path: Point[]; strokes: number[] })
+  expect(path[0]).toEqual(start)
+  expect(distance(path.at(-1)!, fingers.at(-1)!)).toBeLessThan(0.1)
+  expect(path.some((q, i) => i && hitsWall(path[i - 1]!, q, orchard.walls))).toBe(false)
+})
+
 it('keeps only as many safe points as fit, even when time goes backwards', () => {
   const stroke = { path: Array<Point>(constants.maxPoints - 1).fill(p(12, 29)), strokes: Array<number>(constants.maxPoints - 1).fill(50) }
   const capped = follow(stroke, p(15, 29), metresPerPixel, orchard, 40)
@@ -89,7 +102,8 @@ it('keeps only as many safe points as fit, even when time goes backwards', () =>
 it('agrees with the shared phone cases', () => {
   const example = (world: World, start: Point, fingers: Point[], scale = metresPerPixel) => {
     const { path } = fingers.reduce((s, q, i) => follow(s, q, scale, world, i), { path: [start], strokes: [0] })
-    expect(path.some((b, j) => j && touchesWall(path[j - 1]!, b, world.walls))).toBe(false)
+    // Only the first step may touch, when the player stands on a wall's face.
+    expect(path.some((b, j) => j && (j > 1 ? touchesWall : hitsWall)(path[j - 1]!, b, world.walls))).toBe(false)
     return { map: world.name, start, fingers, metresPerPixel: scale, expected: path }
   }
   const cases = [
@@ -99,6 +113,8 @@ it('agrees with the shared phone cases', () => {
     example(orchard, p(12, 15), [p(15, 15), p(13.9, 17), p(12, 29), p(15, 29), p(15, 18)]),
     example(orchard, p(25, 39), [p(28, 39), p(32, 40)]),
     example(orchard, p(12, 15), [p(13.9, 17), p(12, 25)], 0.02),
+    example(orchard, p(13, 24), [p(12.5, 28), p(13.5, 30), p(15, 29)]),
+    example(orchard, p(14, 20), [p(15, 19), p(15, 12)]),
   ]
   const file = new URL('../../../content/made-up/follow-cases.json', import.meta.url)
   const sample = { madeUp: true, cases }
