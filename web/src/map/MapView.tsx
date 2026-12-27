@@ -181,7 +181,9 @@ export function Seconds({ ends, spot, word, dots, lines }: { ends: End[]; spot: 
 }
 
 /** `lit` puts a sun ring round it: this player reached the spot in time. `goes` is the path that begins here. With a short one only the number of the `seat` fits. */
-export function Dot({ at, name, mine = false, lit = false, seat, goes }: { at: Point; name: string; mine?: boolean; lit?: boolean; seat?: Seat | undefined; goes?: Point[] | undefined }) {
+/** `empty` is a seat that gave no answer: only its edge, so it can be read and still never looks like an answer. */
+export function Dot({ at, name, mine = false, lit = false, empty = false, seat, goes }: { at: Point; name: string; mine?: boolean; lit?: boolean; empty?: boolean; seat?: Seat | undefined; goes?: Point[] | undefined }) {
+  const colour = mine ? INK : TEAM
   const { size } = useLetters(2.1)
   if (goes && isShort(goes, name, mine, size)) return <g data-dot={name} data-quiet=""><ShortStart at={at} path={goes} seat={String(seat ?? name)} mine={mine} lit={lit} size={size} /></g>
   const { w: wide, h: tall } = dotSize(name, size)
@@ -189,8 +191,8 @@ export function Dot({ at, name, mine = false, lit = false, seat, goes }: { at: P
   return (
     <g data-dot={name}>
       {lit && <rect {...box(0.9)} fill={SUN} stroke={INK} strokeWidth={0.4} />}
-      <rect {...box(0)} fill={mine ? INK : TEAM} stroke="#fff" strokeWidth={0.4} />
-      <text x={at.x} y={at.y + size * 0.36} textAnchor="middle" fontSize={size} fill="#fff">{name}</text>
+      <rect {...box(0)} fill={empty ? '#fff' : colour} stroke={empty ? colour : '#fff'} strokeWidth={empty ? 0.5 : 0.4} strokeDasharray={empty ? '1.1 0.8' : undefined} />
+      <text x={at.x} y={at.y + size * 0.36} textAnchor="middle" fontSize={size} fill={empty ? colour : '#fff'}>{name}</text>
     </g>
   )
 }
