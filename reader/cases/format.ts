@@ -1,7 +1,9 @@
 import type { Answer, Seat, Draft } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import { isUsable } from '@duck/reader'
-import { madeUp } from '../../web/src/content.ts'
+import scenes from '../../content/made-up/scenes.json' with { type: 'json' }
+import world from '../../content/made-up/world.json' with { type: 'json' }
+import type { SceneRecord } from '@duck/contracts'
 import { hitsWall, inWorld } from '../../web/src/map/route.ts'
 
 export const prompts = [
@@ -46,7 +48,7 @@ export const prompts = [
   'Use smoke far away, then run through the ring.',
   'Give all five players a different destination.',
 ]
-export const record = (i: number) => madeUp.scenes[i % 2]!
+export const record = (i: number) => scenes[i % 2] as SceneRecord
 export const abilities = ['Drone', 'Flash', 'Smoke']
 export const seats: Seat[] = [1, 2, 3, 4, 5]
 export type Mark = { seats: Seat[] | null; usedAbility: Seat[] | null; plans: number | null; unsure: boolean }
@@ -88,7 +90,6 @@ function fields(value: object, names: string) {
 export function validateDraft(d: Draft, id: number, seat: Seat, pending = false) {
   const { scene, entryAt } = record(id)
   const start = scene.players.find((p) => p.seat === seat)!
-  const { world } = madeUp
   const limits = { topSpeed: constants.topSpeed, roundEndsAt: entryAt + constants.openWindow }
   check(Number.isInteger(d.leaveAt) && d.leaveAt >= 0 && d.leaveAt <= limits.roundEndsAt && d.endLevel === 0)
   if (d.stamp !== null) {
@@ -132,7 +133,7 @@ export function validateRow(r: Row, id: number, required: boolean) {
     validateDraft(a, id, a.seat)
   }
   if (r.draft !== null) {
-    fields(r.draft, 'endLevel leaveAt path stamp')
+    fields(r.draft, 'endLevel leaveAt path stamp' + (r.draft.strokeMs ? ' strokeMs' : ''))
     check(!r.review)
     validateDraft(r.draft, id, r.seat, true)
   }
