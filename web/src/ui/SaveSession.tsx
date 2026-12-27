@@ -29,14 +29,14 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
   const [note, setNote] = useState('')
   const active = useRef(false)
   const linkTarget = useRef<HTMLAnchorElement>(null)
-  const confirmTarget = useRef<HTMLButtonElement>(null)
+  const keepTarget = useRef<HTMLButtonElement>(null)
   const deleteTarget = useRef<HTMLButtonElement>(null)
   const goneTarget = useRef<HTMLParagraphElement>(null)
   const moveFocus = useRef(false)
   useLayoutEffect(() => {
     if (!moveFocus.current) return
     moveFocus.current = false
-    const target = gone ? goneTarget : confirm ? confirmTarget : deleteTarget
+    const target = gone ? goneTarget : confirm ? keepTarget : deleteTarget
     const button = target.current ?? linkTarget.current
     button?.focus()
   }, [made, gone, confirm])
@@ -99,8 +99,8 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
         {confirm && <div className="grid gap-2">
           <p className="m-0">Delete this session? Its link will stop working.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="button" ref={confirmTarget} disabled={busy} onClick={() => void change()}>Yes, delete it</button>
-            <button type="button" className="toggle" disabled={busy} onClick={() => { moveFocus.current = true; setConfirm(false) }}>Keep it</button>
+            <button type="button" className="button" disabled={busy} onClick={() => void change()}>Yes, delete it</button>
+            <button type="button" className="toggle" ref={keepTarget} disabled={busy} onClick={() => { moveFocus.current = true; setConfirm(false) }}>Keep it</button>
           </div>
         </div>}
       </> : <>

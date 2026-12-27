@@ -1,0 +1,298 @@
+import { expect, test, type Page } from '@playwright/test'
+import { fits, lock, openTabs, pick, press, sayIt, watch, whole } from './help.ts'
+
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+
+test('room loading holds the screen, then the form keeps rejected words and an offline arrow', async ({ page, context }) => {
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/rooms', async route => { await waiting; await route.fulfill({ status: 200, body: '' }) })
+  await page.goto('/coach')
+  const card = page.locator('main [aria-busy=true]')
+  await expect(card).toContainText('Opening the room.')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await whole(page)
+    expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(640)
+  }
+  release()
+  const player = await context.newPage()
+  await player.goto((await page.locator('.doors a').first().getAttribute('href'))!)
+  await press(page, 'Write the sentence')
+  const text = page.getByLabel('One sentence for tomorrow')
+  await text.fill('???')
+  await press(page, 'Lock the words')
+  await expect(page.getByRole('alert')).toContainText('Write one sentence')
+  await expect(text).toHaveValue('???')
+  await text.fill('Watch the corner.')
+  await press(page, 'Lock the words')
+  await pick(player, 'The corner')
+  const arrow = player.locator('[data-arrow] path').first()
+  const shape = await arrow.getAttribute('d')
+  expect(shape).toBeTruthy()
+  await context.setOffline(true)
+  await expect(player.getByText(/You are offline/)).toBeVisible()
+  await expect(arrow).toHaveAttribute('d', shape!)
+  await expect(player.locator('main')).toContainText('Watch the corner.')
+  await context.setOffline(false)
+  await fits(player)
+})
+
+test('wait for the group, then show all five at once and let a phone choose', async ({ context }) => {
+  const { coach, players, big } = await openTabs(context)
+  await sayIt(coach, 'Watch the corner.')
+  await expect(big!.getByRole('status')).toContainText('Getting the five answers')
+  for (const p of players) {
+    await pick(p, 'The corner')
+    await lock(p).click()
+    await expect(p.getByText(/Which word/)).toBeVisible()
+    await expect(big!.locator('[data-arrow]')).toHaveCount(0)
+  }
+  await big!.evaluate(() => {
+    const root = document.querySelector('main')!
+    new MutationObserver(() => {
+      const n = root.querySelectorAll('[data-arrow]').length
+      if (n && n !== 5) root.dataset.partial = String(n)
+    }).observe(root, { childList: true, subtree: true })
+  })
+  await press(coach, 'Show all five')
+  await expect(big!.locator('[data-arrow]')).toHaveCount(5)
+  await expect(big!.locator('main')).not.toHaveAttribute('data-partial')
+  const phone = players[0]!
+  await expect(phone.getByRole('status')).toContainText('Look at the big screen if')
+  await press(phone, 'Show it on this phone')
+  await expect(phone.locator('[data-arrow]')).toHaveCount(5)
+})
+
+test('opening, curtain and menu accept the first press while moving', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.locator('[data-opening]')).toHaveAttribute('data-opening', 'moving')
+  await press(page, 'Menu')
+  const dialog = page.locator('dialog.menu')
+  await expect(dialog).toBeVisible()
+  await dialog.evaluate(node => node.getAnimations({ subtree: true }).forEach(a => { a.pause(); a.currentTime = 50 }))
+  const close = (await button(page, 'Close').boundingBox())!
+  await page.mouse.click(close.x + close.width / 2, close.y + close.height / 2)
+  expect(await dialog.evaluate(e => e.hasAttribute('open'))).toBe(false)
+  await press(page, 'Draw what you would do')
+  await expect(lock(page)).toBeVisible()
+  await page.goto('/look/kit')
+  await press(page, 'Show sky')
+  await expect(page.locator('.paint')).toHaveCSS('pointer-events', 'none')
+  await press(page, 'Details')
+  await expect(page.getByRole('dialog', { name: 'Details' })).toBeVisible()
+})
+
+// Count clicks at the target, after the document guard. A second press can hit a different button.
+function walk() {
+  const found = new Set<string>()
+  const covered = new Set<string>()
+  const names = async (p: Page) => {
+    const labels = await p.locator('button:visible:enabled:not([aria-disabled=true])').evaluateAll(nodes =>
+      nodes.filter(n => !n.closest('[inert]')).map(n => n.getAttribute('aria-label') || n.textContent!.trim()))
+    for (const name of labels) found.add(name)
+  }
+  const twice = async (p: Page, name: string, how: string) => {
+    const target = button(p, name)
+    await expect(target).toBeVisible()
+    await expect(target).toBeEnabled()
+    // Separate pairs, never the two presses in a pair. Each target scrolls to the same spot.
+    if (how !== 'mouse') await p.waitForTimeout(420)
+    await names(p)
+    await target.evaluate(e => {
+      e.scrollIntoView({ block: 'center', behavior: 'instant' })
+      const root = document.body
+      root.dataset.actions = ''
+      if (!root.dataset.counting) {
+        root.dataset.counting = 'yes'
+        root.addEventListener('click', event => {
+          const hit = (event.target as Element).closest('button')
+          if (hit) root.dataset.actions += hit === document.querySelector('[data-expecting]') ? '1' : '2'
+        }, true)
+      }
+      document.querySelector('[data-expecting]')?.removeAttribute('data-expecting')
+      e.setAttribute('data-expecting', '')
+    })
+    if (how === 'Enter') {
+      await target.focus()
+      await p.keyboard.press('Enter')
+      await p.keyboard.press('Enter')
+    } else {
+      const box = (await target.boundingBox())!
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      if (how === 'mouse') await p.mouse.dblclick(x, y)
+      else { await p.touchscreen.tap(x, y); await p.touchscreen.tap(name === 'Stay here' ? x + 20 : x, y) }
+    }
+    expect(await p.locator('body').getAttribute('data-actions'), how + ' ' + name).toBe('1')
+    covered.add(name)
+  }
+  return { twice, check(min: number) {
+    expect([...found].filter(n => !covered.has(n))).toEqual([])
+    expect(covered.size).toBeGreaterThanOrEqual(min)
+  } }
+}
+
+test.describe('double press', () => {
+  test.use({ hasTouch: true })
+  for (const how of ['Enter', 'touch', 'mouse']) {
+    test('every button in solo and the room acts once by ' + how, async ({ context, page }) => {
+      test.setTimeout(90_000)
+      await context.addInitScript(() => {
+        window.print = () => { document.body.dataset.printed = (document.body.dataset.printed ?? '') + '1' }
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {
+          document.body.dataset.copied = (document.body.dataset.copied ?? '') + '1'
+        } } })
+      })
+      const solo = walk()
+      const room = walk()
+      const twice = (p: Page, name: string) => (p === page ? solo : room).twice(p, name, how)
+      const play = async (p: Page) => {
+        await twice(p, 'Where the player stood')
+        await expect(button(p, 'Where the player stood')).toHaveAttribute('aria-pressed', 'true')
+        await twice(p, 'Play it back')
+        await twice(p, 'Play')
+        const sound = button(p, 'Sound')
+        await expect(sound).toHaveAttribute('aria-pressed', 'false')
+        await sound.evaluate(node => {
+          node.dataset.changes = ''
+          new MutationObserver(records => { node.dataset.changes += '1'.repeat(records.length) })
+            .observe(node, { attributeFilter: ['aria-pressed'] })
+        })
+        await twice(p, 'Sound')
+        await expect(sound).toHaveAttribute('aria-pressed', 'true')
+        await expect(sound).toHaveAttribute('data-changes', '1')
+        await twice(p, 'Pause')
+        const slider = p.getByLabel(/^Second/)
+        await slider.fill('0')
+        await slider.press('ArrowRight')
+        await slider.press('ArrowRight')
+        await expect(slider).toHaveValue('1')
+        await slider.fill((await slider.getAttribute('max'))!)
+        await twice(p, 'Play again')
+        await twice(p, 'Show all arrows')
+      }
+      const card = async (p: Page, restart: string) => {
+        await twice(p, 'Go back')
+        await twice(p, p === page ? 'Finish with these words' : 'Write the last line')
+        const open = p.getByLabel(/Leave this open/)
+        if (await open.isVisible()) await open.check()
+        await twice(p, 'Make the card')
+        await twice(p, 'Print it')
+        await twice(p, 'Copy for team chat')
+        await expect(p.locator('body')).toHaveAttribute('data-printed', '1')
+        await expect(p.locator('body')).toHaveAttribute('data-copied', '1')
+        const saved = p.waitForEvent('download')
+        await twice(p, 'Save as picture')
+        expect((await saved).suggestedFilename()).toMatch(/\.png$/)
+        await twice(p, restart)
+      }
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await page.goto('/')
+      await twice(page, 'Menu')
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await twice(page, 'Close')
+      await twice(page, 'Pause the small moves')
+      await twice(page, 'Play the small moves')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await twice(page, 'Use my words')
+      await page.getByLabel('Your sentence').fill('Watch the corner.')
+      await twice(page, 'Draw what you would do')
+      for (let n = 1; n <= 5; n++) {
+        await expect(page.getByRole('heading', { name: 'Seat ' + n + ' of 5' })).toBeVisible()
+        if (n > 1) {
+          await twice(page, 'Show it with ' + (n - 1) + ' of 5')
+          await expect(page.locator('[data-arrow]')).toHaveCount(n - 1)
+          await page.goBack()
+          await expect(page.getByRole('heading', { name: 'Seat ' + n + ' of 5' })).toBeVisible()
+        }
+        if (n === 1) {
+          await pick(page, 'The corner')
+          await page.getByText('Edit the route').click()
+          const x = page.getByLabel('Across', { exact: true })
+          const y = page.getByLabel('Down', { exact: true })
+          const end = [await x.inputValue(), await y.inputValue()] as const
+          const points = page.getByText(/^Current points\./)
+          const count = async () => (await points.innerText()).match(/ across,/g)?.length ?? 0
+          const before = await count()
+          expect(before).toBeGreaterThan(1)
+          await twice(page, 'Undo point')
+          expect(await count()).toBe(before - 1)
+          await x.fill(end[0])
+          await y.fill(end[1])
+          await twice(page, 'Add point')
+          expect(await count()).toBe(before)
+          await page.getByText('Edit the route').click()
+        }
+        await twice(page, 'Stay here')
+        await expect(button(page, 'Stay here')).toHaveAttribute('aria-pressed', 'true')
+        await twice(page, 'Lock my arrow')
+      }
+      await play(page)
+      await twice(page, 'Change the words')
+      await twice(page, 'Try it on a similar round')
+      await twice(page, 'Stay here')
+      await twice(page, 'Lock my arrow')
+      await twice(page, 'Show it with 1 of 5')
+      await twice(page, 'Put both side by side')
+      await twice(page, 'Change the words again')
+      await expect(page.getByLabel('New sentence')).toBeVisible()
+      await page.goBack()
+      await twice(page, 'Write the last line')
+      await card(page, 'Try another team')
+      solo.check(28)
+
+      await context.route('**/api/rooms', route => route.fulfill({ status: 200, body: '' }))
+      const { coach, players, big, all, faults } = await openTabs(context, { seats: 4 })
+      const fifth = await context.newPage()
+      watch(fifth, faults)
+      all.push(fifth)
+      players.push(fifth)
+      for (const p of all) await p.emulateMedia({ reducedMotion: 'reduce' })
+      await fifth.goto('/play')
+      await fifth.getByLabel(/Type the code/).fill(await coach.locator('.doors li').nth(4).locator('.door-code').innerText())
+      await twice(fifth, 'Take my seat')
+      await expect(big!.getByText('5 of 5 are here.')).toBeVisible()
+      if (await button(coach, 'Menu').isVisible()) {
+        await twice(coach, 'Menu')
+        await twice(coach, 'Close')
+      }
+      await twice(coach, 'Write the sentence')
+      await twice(coach, 'Use an example')
+      await coach.getByLabel('One sentence for tomorrow').fill('Watch the corner.')
+      await twice(coach, 'Lock the words and send them')
+      for (const [i, p] of players.entries()) {
+        await twice(p, 'Stay here')
+        await twice(p, 'Lock my arrow')
+        await p.getByRole('heading', { name: /Which word/ }).waitFor()
+        for (const word of await p.locator('button.word').allTextContents()) await twice(p, word)
+        await twice(p, i % 2 ? 'I chose this' : 'I took it this way')
+        await twice(p, 'They stay')
+        await twice(p, i % 2 ? 'Skip' : 'Keep my guess')
+        await expect(p.getByRole('heading', { name: 'Locked in', exact: true })).toBeVisible()
+      }
+      await twice(coach, 'Show all five')
+      await expect(big!.locator('[data-arrow]')).toHaveCount(5)
+      await twice(players[0]!, 'Show it on this phone')
+      for (const p of [players[0]!, big!, coach]) await play(p)
+      for (const label of ['Change the words', 'Change the words again']) {
+        await twice(coach, label)
+        await twice(coach, 'Try it on a similar round')
+        for (const p of players) {
+          await twice(p, 'Stay here')
+          await twice(p, 'Lock my arrow')
+        }
+        await twice(coach, 'Show all five')
+        await twice(coach, 'Put both side by side')
+      }
+      await twice(coach, 'Write the last line')
+      await card(coach, 'Open a new room')
+      await expect(coach.locator('.doors')).toBeVisible()
+      expect(faults).toEqual([])
+      for (const p of all) await p.close()
+      room.check(24)
+    })
+  }
+})

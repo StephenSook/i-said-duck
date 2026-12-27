@@ -13,9 +13,8 @@ const TONES: Record<Tone, string> = {
   sun: 'bg-sun', sky: 'bg-pale-sky', night: 'bg-night text-white on-night', paper: 'bg-paper', mint: 'bg-pale-mint',
 }
 
-/** Says it once, in words, and only while it is true. Nothing on these pages needs the network after they open. */
 function Offline() {
-  return useOnline() ? null : <p className="fault mt-0 mb-3" role="status">You are offline. This page keeps working, and what you drew is still here.</p>
+  return useOnline() ? null : <p className="fault mt-0 mb-3" role="status">You are offline. Keep this tab open until you reconnect.</p>
 }
 
 /** The loud frame round every page: the ground, the bar on top and the small print below. The first screen is always one full screen. `above` stands over the small print. */

@@ -3,7 +3,7 @@ import habits from '../../content/made-up/habits.json' with { type: 'json' }
 import scenes from '../../content/made-up/scenes.json' with { type: 'json' }
 import { orchard, p, scene } from '../src/map/orchard.fixture.ts'
 import { hitsWall } from '../src/map/route.ts'
-import { fits, lock } from './help.ts'
+import { enter, fits, lock } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -48,7 +48,7 @@ for (const width of [320, 390, 768, 1366]) test(`draw around a partition at ${wi
   expect(draft.path.some((q, i) => i && hitsWall(draft.path[i - 1]!, q, orchard.walls))).toBe(false)
   expect(draft.strokes.length).toBe(draft.path.length)
   await lock(page).press('Enter')
-  await page.getByRole('button', { name: 'Show it with 1 of 5' }).press('Enter')
+  await enter(page.getByRole('button', { name: 'Show it with 1 of 5' }))
   const reveal = page.locator('svg.map').first()
   await expect(reveal.locator('[data-dot]')).toHaveCount(5)
   await expect(reveal.locator('[data-arrow]')).toHaveCount(1)

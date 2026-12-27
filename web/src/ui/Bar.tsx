@@ -32,20 +32,12 @@ export function Bar({ bare, loops }: { bare: boolean; loops: boolean }) {
 function Menu() {
   const trigger = useRef<HTMLButtonElement>(null)
   const sheet = useRef<HTMLDialogElement>(null)
-  const still = useStill()
-  // Somebody who opens it with a key gets it at once. The swing answers a hand.
-  const byHand = useRef(false)
-  const swing = (from: number, to: number, time: number, easing: string) => sheet.current!.animate([{ rotate: `${from}deg` }, { rotate: `${to}deg` }], { duration: time, easing })
   const open = () => {
     // A tap in Safari does not focus the button. Give the dialog a return target.
     trigger.current?.focus({ preventScroll: true })
     sheet.current!.showModal()
-    if (byHand.current && !still) swing(90, 0, 500, getComputedStyle(sheet.current!).getPropertyValue('--ease-swing'))
   }
-  const close = () => {
-    if (!byHand.current || still) return sheet.current?.close()
-    swing(0, 90, 180, 'cubic-bezier(0.55, 0, 1, 0.45)').finished.then(() => sheet.current?.close(), () => sheet.current?.close())
-  }
+  const close = () => sheet.current?.close()
   useEffect(() => {
     const wide = matchMedia('(min-width: 768px)')
     const shut = () => { if (wide.matches) sheet.current?.close() }
@@ -54,10 +46,14 @@ function Menu() {
   }, [])
   return (
     <>
-      <button ref={trigger} type="button" className="pill pill-narrow" aria-haspopup="dialog" onPointerDown={() => { byHand.current = true }} onKeyDown={() => { byHand.current = false }} onClick={open}>Menu</button>
-      <dialog ref={sheet} className="menu" aria-label="Menu" onPointerDown={(e) => { byHand.current = true; if (e.target === sheet.current && e.nativeEvent.offsetX < 0) close() }} onKeyDown={() => { byHand.current = false }}>
+      <button ref={trigger} type="button" className="pill pill-narrow" aria-haspopup="dialog" onClick={open}>Menu</button>
+      <dialog ref={sheet} className="menu" aria-label="Menu" onClick={e => {
+        if (e.target !== e.currentTarget) return
+        const box = e.currentTarget.getBoundingClientRect()
+        if (e.clientX < box.left || e.clientY > box.bottom) close()
+      }}>
         <div className="menu-top"><button type="button" className="pill" onClick={close}>Close</button></div>
-        <nav aria-label="Main">{LINKS.map(([to, name]) => <Link key={to} to={to} onClick={() => sheet.current?.close()}><Title as="span" lines={[name]} /></Link>)}</nav>
+        <nav aria-label="Main">{LINKS.map(([to, name]) => <Link key={to} to={to} onClick={close}><Title as="span" lines={[name]} /></Link>)}</nav>
       </dialog>
     </>
   )
