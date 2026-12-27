@@ -1,9 +1,10 @@
 import type { Goal } from '@duck/contracts'
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { madeUp, type Content } from '../content.ts'
 import { ourTurret } from '../us.ts'
 import { SEATS, apply, newRoom, viewFor } from '../local/room.ts'
+import { afterLock, recordedRoom, recordingFor } from '../local/recorded.ts'
 import { sealHash, secret } from '../local/seal.ts'
 import { readLink, useSteps, type Side, type StepLink } from '../local/useSteps.ts'
 import { later } from '../ui/later.tsx'
@@ -13,6 +14,7 @@ import { Start } from './Start.tsx'
 
 // Fetch the next step as soon as the first page has loaded, while the browser draws it.
 const Steps = later(() => import('./Steps.tsx').then((m) => m.Steps))
+const IdleRun = lazy(() => import('../local/RecordedResult.tsx').then(m => ({ default: m.IdleRun })).catch(() => ({ default: () => null })))
 
 // Fetch as soon as the opening bundle is ready, in parallel with drawing the first page.
 export function warmSteps() {
@@ -49,6 +51,7 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
   const coach = viewFor('coach', room)
   const seat = SEATS.find((s) => !room.now.answers.some((a) => a.seat === s)) ?? null
   const roundId = room.now.id
+  const recording = recordingFor(room)
   const where = `${coach.phase}-${seat}-${room.shown.length}-${side}`
   const drawing = coach.phase === 'coach-waiting' && seat !== null
   const previous = useRef(where)
@@ -65,14 +68,29 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
   const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
     if (busy.current) return
     busy.current = true
+    if (recording && (msg.type === 'lock' || msg.type === 'reveal')) {
+      const from = entry()
+      setWaiting(true)
+      try {
+        const result = await recordedRoom(room, recording)
+        if (entry() === from) setSaved(go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null }))
+      } catch {
+        if (entry() === from) setFault('The recording did not load. Try again.')
+      } finally {
+        setWaiting(false)
+        busy.current = false
+      }
+      return
+    }
     const salt = msg.type === 'seal' ? secret() : ''
     const hash = msg.type === 'seal' ? await sealHash(room.id, roundId, msg.wording.trim(), msg.goals, salt) : ''
     const next = apply(room, role, msg, { now: Date.now(), salt, hash })
     busy.current = false
     if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
-    // One arrow after another is one step, so Back leaves the drawing instead of undoing it seat by seat.
-    setSaved(go({ room: next.room, side: '' }, msg.type === 'lock' ? 'replace' : 'push'))
-  }, [room, roundId, go])
+    // Keep one drawing entry and one reveal entry. Back from the reveal returns to the last pad.
+    const result = msg.type === 'lock' ? afterLock(next.room) : next.room
+    setSaved(go({ room: result, side: '' }, msg.type === 'lock' && result.phase === 'drawing' ? 'replace' : 'push'))
+  }, [room, roundId, go, recording])
   /** Leaves the first page only when the next step is here. The form is locked until then, so what it shows is what is sealed. Without a connection the form stays, with the sentence in it. */
   const now = useRef<typeof room | null>(room)
   useEffect(() => { now.current = room; return () => { now.current = null } }, [room])
@@ -90,7 +108,7 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
     }
     await tell('coach', { type: 'seal', roundId, wording, goals })
   }
-  const show = (page: Side) => go({ room, side: page })
+  const show = (page: Side) => go({ room, side: page, mine: step.mine })
 
   // A link with words in it opens on the drawing. Arrows never travel in a link.
   const opened = useRef('')
@@ -102,11 +120,14 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
 
   useEffect(() => { if (!Steps.here()) warmSteps() }, [])
   const restart = (habitId?: string | null) => go({ room: start(null, habitId), side: '' })
+  const opening = coach.phase === 'writing' && !room.shown.length
+  const canPreview = recording || (opening && !link && !room.passing && room.content.recorded.some(r => r.sceneId === room.now.sceneId))
   return (
-    <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={drawing ? `Seat ${seat} of 5` : undefined}>
-      {coach.phase === 'writing' && !room.shown.length
+    <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
+      {canPreview && !waiting && <Suspense fallback={null}><IdleRun room={room} /></Suspense>}
+      {opening
         ? <Start key={room.id} world={room.content.world} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
-        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
+        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
     </div>
   )
 }

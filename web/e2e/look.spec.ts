@@ -18,10 +18,12 @@ async function toReveal(page: Page, { held = false, places = FIVE } = {}) {
   if (held) await page.clock.install({ time: 0 })
   await page.goto('/')
   await press(page, START)
-  await answerAllFive(page, places)
-  await expect(button(page, 'Show all five')).toBeVisible()
-  if (held) await page.clock.pauseAt(100_000)
-  await press(page, 'Show all five')
+  await answerAllFive(page, places, async control => {
+    if (held && await page.getByRole('heading', { name: 'Seat 5 of 5' }).isVisible() && await control.evaluate(el => el.classList.contains('lock'))) {
+      await page.clock.pauseAt(100_000)
+    }
+    await control.click()
+  })
   if (held) await expect(async () => { await page.clock.runFor(5); expect(await page.locator('.reveal').count()).toBe(1) }).toPass({ intervals: [10], timeout: 15_000 })
 }
 /** How far each word of the title is turned right now. */
@@ -128,7 +130,6 @@ test('a curved arrow starts and ends where the drawn one does', async ({ page })
     raw.push((await read())[0]!)
     await press(page, 'Lock my arrow')
   }
-  await press(page, 'Show all five')
   await expect(page.locator('[data-spot="open"]')).toBeVisible()
   const drawn = await read()
   drawn.forEach((points, i) => expect([points[0], points.at(-1)], `seat ${i + 1}`).toEqual([raw[i]![0], raw[i]!.at(-1)]))
@@ -280,8 +281,7 @@ test('no drawing covers a word or a control, on every step alone', async ({ page
   await clear(page, 'change the words', sizes)
   await press(page, 'Try it on a similar round')
   await answerAllFive(page, FIVE)
-  await clear(page, 'five locked', sizes)
-  await press(page, 'Show all five')
+  await clear(page, 'second reveal', sizes)
   await press(page, 'Put both side by side')
   await clear(page, 'side by side', sizes)
   await press(page, 'Write the last line')

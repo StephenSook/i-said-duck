@@ -76,7 +76,7 @@ export async function draw(page: Page, dx: number, dy: number) {
 type Activate = (control: Locator) => Promise<void>
 const click: Activate = control => control.click()
 
-/** One person, seat after seat, up to the button that shows them all. */
+/** One person, seat after seat. The last lock shows all five. */
 export async function answerAllFive(page: Page, places: string[], activate = click) {
   for (const [i, place] of places.entries()) {
     await expect(page.getByRole('heading', { name: `Seat ${i + 1} of 5` })).toBeVisible()

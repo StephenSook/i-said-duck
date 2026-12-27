@@ -17,7 +17,6 @@ async function answerAllFive(page: Page, place: string) {
     if (seat === 2) await page.getByLabel(/Use an ability/).selectOption('Drone')
     await lock(page).click()
   }
-  await page.getByRole('button', { name: 'Show all five' }).click()
 }
 
 test('one person can finish the whole loop alone', async ({ page }) => {

@@ -141,7 +141,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await picks()
       await press('Lock my arrow')
     }
-    await press(all === 5 ? 'Show all five' : 'Show it with ' + all + ' of 5')
+    if (all < 5) await press('Show it with ' + all + ' of 5')
     await page.getByRole('button', { name: 'Play it back' }).waitFor()
     await check('reveal', true)
   }

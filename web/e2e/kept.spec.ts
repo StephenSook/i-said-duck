@@ -29,7 +29,6 @@ test('after three rounds and a reload, Back still finds the first five arrows', 
   let steps = -1 // Back presses from the last reveal to the first one
   for (let round = 1; round <= 3; round++) {
     await answerAllFive(page, FIVE)
-    await press(page, 'Show all five')
     await expect(page.locator('[data-arrow]')).toHaveCount(5)
     if (round === 3) break
     if (round === 1) { await press(page, 'Change the words'); steps = 0 }

@@ -585,8 +585,6 @@ test.describe('with reduced motion', () => {
         if (look) await w.see(page, 'arrow ' + seat, page.locator('button:enabled', { hasText: 'Lock my arrow' }))
         await press(page, 'Lock my arrow')
       }
-      if (round === 1) await w.see(page, 'locked', 'Five arrows locked')
-      await press(page, 'Show all five')
       await w.see(page, 'reveal ' + round, button(page, round === 1 ? 'Change the words' : 'Put both side by side'))
       if (round === 2) break
       await press(page, 'Play it back')
