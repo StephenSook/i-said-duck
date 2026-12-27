@@ -67,7 +67,12 @@ export async function release(commands: Commands, dry: boolean, address?: string
     run(['pnpm', 'check'], build)
     commands.headers()
     say('Local checks passed for ' + build + '.')
-    if (dry) { say('Dry run complete. Nothing was sent.'); return 0 }
+    if (dry) {
+      problem = 'The server does not pack. Run pnpm --filter server exec wrangler deploy --dry-run.'
+      run([...wrangler, 'deploy', '--dry-run', '--var', 'BUILD_ID:' + build], build)
+      say('Dry run complete. The server packs. Nothing was sent.')
+      return 0
+    }
 
     problem = 'Could not find one live version. Check the Worker deployments.'
     const version = liveVersion(run(list))

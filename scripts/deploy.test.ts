@@ -143,8 +143,9 @@ it.each([{ list: '{}' }, { list: '[{"versions":[]}]' }, { fail: 'deployments lis
   expect(code).toBe(1)
   expect(calls.join(' ')).not.toContain('--remote')
 })
-it('keeps the dry run local', async () => {
+it('packs the server in a dry run and sends nothing', async () => {
   const { code, calls } = await fake({ dry: true, walk: true })
   expect(code).toBe(0)
-  expect(calls.slice(calls.indexOf('pnpm check'))).toEqual(['pnpm check', 'headers'])
+  expect(calls.slice(calls.indexOf('pnpm check'))).toEqual(['pnpm check', 'headers', 'deploy --dry-run --var BUILD_ID:' + next])
+  expect((await fake({ dry: true, fail: 'deploy' })).code).toBe(1)
 })
