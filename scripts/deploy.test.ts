@@ -1,5 +1,9 @@
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { commandOutput, release } from './release.ts'
+import { siteTags } from '../web/site.ts'
+import { commandOutput, joinHeaders, release } from './release.ts'
 import { buildPage } from '../web/build-id.ts'
 
 const next = 'abcdef012345'
@@ -164,4 +168,17 @@ it('packs the server in a dry run and sends nothing', async () => {
   expect(code).toBe(0)
   expect(calls.slice(calls.indexOf('pnpm check'))).toEqual(['pnpm check', 'headers', 'deploy --dry-run --var BUILD_ID:' + next])
   expect((await fake({ dry: true, fail: 'deploy' })).code).toBe(1)
+})
+
+it('a deploy keeps the rules for the app link files, once each, after the rules for every page', () => {
+  const out = mkdtempSync(join(tmpdir(), 'duck-headers-'))
+  siteTags(JSON.stringify({ address: null, appleAppIdPrefix: 'ABCDE12345', androidCertificateFingerprint: Array(32).fill('AB').join(':') }), out)
+  const server = readFileSync('server/_headers', 'utf8')
+  const built = readFileSync(join(out, '_headers'), 'utf8')
+  const joined = joinHeaders(server, built)
+  expect(joined.startsWith(server.trimEnd() + '\n')).toBe(true)
+  for (const name of ['apple-app-site-association', 'assetlinks.json'])
+    expect(joined.split(`/.well-known/${name}\n  Content-Type: application/json\n`)).toHaveLength(2)
+  expect(joinHeaders(server, joined)).toBe(joined)
+  expect(joinHeaders(server, '')).toBe(server)
 })

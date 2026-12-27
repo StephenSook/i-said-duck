@@ -32,7 +32,7 @@ it('every idle loop uses the visible drawing and lasts 4 to 8 seconds', () => {
     'net/dial.ts setInterval(', 'routes/Coach.tsx setInterval(',
     // One-shot waits and timeouts. Check a new timer in case it starts itself again.
     ...['main.tsx', 'net/dial.ts', 'net/dial.ts', 'habits/useHabits.ts', 'local/liveTicket.ts', 'local/recorded.ts',
-      'local/session.ts', 'local/wire.ts', 'motion/Story.tsx', 'reveal/save.ts', 'source/season-start.tsx'].map(path => path + ' setTimeout('),
+      'local/session.ts', 'local/wire.ts', 'motion/Story.tsx', 'reveal/Opening.tsx', 'reveal/save.ts', 'source/season-start.tsx'].map(path => path + ' setTimeout('),
     ...['reveal/PlayBack.tsx', 'ui/motion.ts', 'story/useWheel.ts'].flatMap(path => Array(2).fill(path + ' requestAnimationFrame(')),
   ].sort())
   const footer = files.find(file => file.path === 'motion/Story.tsx')!.code.split('function PeekFooter')[1]
