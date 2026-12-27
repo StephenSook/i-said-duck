@@ -34,6 +34,8 @@ Pravin's change got one more commit while this was built. With it, the room refu
 
 Claude Code committed the Codex version, joined it with the live rooms on both phones, and ran what the sandbox could not. The server tests, the live room tests, the browser tests at three sizes, the look checks, DuckKit and the full Gradle check passed.
 
-Not checked: a real phone with these words, or a line that drops at the moment of a lock outside a test. No person has reviewed the agent's code.
+A script also played a round in the app on a real iPhone, before the room had its last commit. The coach's words began with "Go-around". The app sent it as one word and the room took it.
 
-Commits: 23bbcf2867c6
+Not checked: a real Android phone, a word in Japanese, Chinese or Thai on a phone, or a line that drops at the moment of a lock outside a test. No person has reviewed the agent's code.
+
+Commits: 23bbcf2867c6, e2e848959fdf
