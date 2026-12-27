@@ -23,12 +23,19 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const svg = useRef<SVGSVGElement>(null)
   const me = round.scene.players.find((p) => p.seat === seat)!
   const start = { x: me.x, y: me.y }
-  const [pad, setPad] = useState<Pad>(() => (slot ? kept<Pad>(slot) : null) ?? { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: 1, level: me.level })
+  const [pad, setPad] = useState<Pad>(() => {
+    const old = slot ? kept<Pad>(slot) : null
+    if (old && Array.isArray(old.path) && old.path.length <= constants.maxPoints &&
+      old.path.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && inWorld(p, world)) &&
+      Array.isArray(old.strokes) && old.strokes.every(Number.isFinite) && typeof old.hold === 'boolean' &&
+      typeof old.place === 'string' && typeof old.ability === 'string' && [old.leaveAt, old.at, old.level].every(Number.isFinite)) return old
+    return { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: 1, level: me.level }
+  })
   const [saved, setSaved] = useState(true)
   const [hint, setHint] = useState('')
   const [hints, did] = useHints()
   const step = guess ? 'done' : hints
-  const drawing = useRef(false)
+  const drawing = useRef<number | null>(null)
   const began = useRef(0)
   const touched = useRef(false)
   const change = (more: Partial<Pad>) => { touched.current = true; setHint(''); setPad((old) => ({ ...old, ...more })) }
@@ -46,10 +53,10 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     return { x: ((e.clientX - box.left) / box.width) * world.size.w, y: ((e.clientY - box.top) / box.height) * world.size.h }
   }
   const down = (e: PointerEvent<SVGSVGElement>) => {
-    if (!e.isPrimary || busy) return
+    if (drawing.current !== null || !e.isPrimary || busy) return
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
-    drawing.current = true
+    drawing.current = e.pointerId
     began.current = e.timeStamp
     // A tap away from the dot draws a straight walk there, so tapping works as well as dragging.
     const p = place(e)
@@ -59,7 +66,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     if (wall) setHint('That is behind a wall. Drag from your dot and go around it.')
   }
   const move = (e: PointerEvent<SVGSVGElement>) => {
-    if (!drawing.current || !e.isPrimary) return
+    if (drawing.current !== e.pointerId) return
     const p = place(e)
     const now = Math.round(e.timeStamp - began.current)
     setPad((old) => {
@@ -68,9 +75,9 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       return { ...old, path: [...old.path, p], strokes: [...old.strokes, now] }
     })
   }
-  const up = () => {
-    if (!drawing.current) return
-    drawing.current = false
+  const up = (e: PointerEvent) => {
+    if (drawing.current !== e.pointerId) return
+    drawing.current = null
     if (path.length > 1) did('drag')
   }
 
@@ -90,7 +97,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
         <MapView
           world={world} scene={round.scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
           label={`Map of ${world.name}. ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below.`}
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
         >
           {/* Normal running reaches the inner edge. Nobody in the data got past the outer one. */}
           {!hold && [0, 0.25, 0.5, 0.75, 1].map((share) => (

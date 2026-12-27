@@ -111,21 +111,33 @@
       "issue": "one h1 required",
       "reason": "The coach, a phone and the big screen stand on one page here. Each is a whole page elsewhere, with its own main heading, and each sits in a section with a name",
       "where": [
-        "laptop / room / together",
-        "laptop / room / together, draws",
-        "laptop / room / together, picked word",
-        "laptop / room / together, waits",
-        "laptop / room / together, reveal",
-        "phone / room / together",
-        "phone / room / together, draws",
-        "phone / room / together, picked word",
-        "phone / room / together, waits",
-        "phone / room / together, reveal",
-        "small-phone / room / together",
-        "small-phone / room / together, draws",
-        "small-phone / room / together, picked word",
-        "small-phone / room / together, waits",
-        "small-phone / room / together, reveal"
+        "laptop / room / handed round, draws",
+        "laptop / room / handed round, picked word",
+        "laptop / room / handed round, waits",
+        "laptop / room / handed round, reveal",
+        "laptop / room / side by side",
+        "laptop / room / side by side, draws",
+        "laptop / room / side by side, picked word",
+        "laptop / room / side by side, waits",
+        "laptop / room / side by side, reveal",
+        "phone / room / handed round, draws",
+        "phone / room / handed round, picked word",
+        "phone / room / handed round, waits",
+        "phone / room / handed round, reveal",
+        "phone / room / side by side",
+        "phone / room / side by side, draws",
+        "phone / room / side by side, picked word",
+        "phone / room / side by side, waits",
+        "phone / room / side by side, reveal",
+        "small-phone / room / handed round, draws",
+        "small-phone / room / handed round, picked word",
+        "small-phone / room / handed round, waits",
+        "small-phone / room / handed round, reveal",
+        "small-phone / room / side by side",
+        "small-phone / room / side by side, draws",
+        "small-phone / room / side by side, picked word",
+        "small-phone / room / side by side, waits",
+        "small-phone / room / side by side, reveal"
       ]
     },
     {
@@ -149,15 +161,6 @@
         "phone / rest / later matches",
         "small-phone / rest / /habits",
         "small-phone / rest / more filters",
-        "small-phone / rest / later matches"
-      ]
-    },
-    {
-      "issue": "close 0px in hb-swap",
-      "reason": "The two halves of one switch. They touch because only one of them is on at a time, and the other half undoes a wrong press",
-      "where": [
-        "laptop / rest / later matches",
-        "phone / rest / later matches",
         "small-phone / rest / later matches"
       ]
     }

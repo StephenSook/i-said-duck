@@ -1,6 +1,6 @@
 import type { Reason, Round } from '@duck/contracts'
 import { useState } from 'react'
-import { words } from '../local/words.ts'
+import { reasonParts } from '../local/words.ts'
 
 /** Asked right after the lock, before anybody sees another arrow. It never changes the reading. */
 export function Why({ round, busy, onSay }: { round: Round; busy: boolean; onSay: (reason: Reason) => void }) {
@@ -9,8 +9,7 @@ export function Why({ round, busy, onSay }: { round: Round; busy: boolean; onSay
     <div className="grid gap-4">
       <h1 className="m-0 text-2xl font-black">Locked in. Which word did you act on?</h1>
       <div className="flex flex-wrap gap-2">
-        {round.wording.split(/\s+/).map((w, i) => {
-          const plain = words(w)[0] ?? ''
+        {reasonParts(round.wording).map(({ label: w, key: plain }, i) => {
           return plain && <button key={i} type="button" className="word" aria-pressed={word === plain} onClick={() => setWord(plain)}>{w}</button>
         })}
       </div>

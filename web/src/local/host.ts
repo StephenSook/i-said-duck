@@ -3,6 +3,7 @@
 import type { ClientMsg, Fault, Role, RoomCreated, Seat, ServerMsg } from '@duck/contracts'
 import { ParseError, parseClientMsg } from '@duck/contracts/parse'
 import type { Content } from '../content.ts'
+import { pageTime } from './clock.ts'
 import { packRoom, unpackRoom, type PackedRoom } from './pack.ts'
 import { SEATS, apply, newRoom, viewFor, type Room } from './room.ts'
 import { sealHash, secret } from './seal.ts'
@@ -11,12 +12,18 @@ type Keys = { screen: string; seats: { token: string | null; proven: boolean }[]
 export type SavedRoom = { room: PackedRoom; keys: Keys }
 export type Host = { hear: (client: string, raw: unknown) => Promise<void>; leave: (client: string) => void }
 
-export function createHost({ ticket, content, lobby = true, revealAfter, saved, tell, save, view = viewFor, clock = Date.now }: {
+export function createHost({ ticket, content, lobby = true, revealAfter, saved, tell, save, view = viewFor, clock = pageTime }: {
   ticket: RoomCreated; content: Content; lobby?: boolean; revealAfter?: number; saved?: SavedRoom | null
   tell: (client: string, msg: ServerMsg) => void; save?: (room: SavedRoom) => void
   view?: typeof viewFor; clock?: () => number   // tests plant a leak in `view` to prove they would catch one
 }): Host {
   let room = saved ? unpackRoom(saved.room, content) : newRoom(content, { id: ticket.roomId, ...(lobby ? { codes: ticket.seatCodes } : {}), ...(revealAfter === undefined ? {} : { revealAfter }) })
+  // A reload gets a new time origin. Keep any elapsed wall time, but never add
+  // time to the original wait when the device clock has gone backwards.
+  if (saved && room.phase === 'drawing') {
+    const revealFrom = Math.min(room.now.revealFrom, clock() + room.revealAfter)
+    room = { ...room, now: { ...room.now, revealFrom } }
+  }
   let keys: Keys = saved?.keys ?? { screen: secret(), seats: SEATS.map(() => ({ token: null, proven: false })) }
   const clients = new Map<string, { role: Role; seen: string }>()
 

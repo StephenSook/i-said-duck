@@ -34,7 +34,7 @@ export function Play() {
 
 export type ScreenProps = { view: View; send: Send; fault: string | null; busy: boolean; slot: string }
 
-export function PlayScreen({ view, seat, send, fault, busy, slot, small = false, onOpen }: ScreenProps & { seat: Seat; small?: boolean; onOpen?: (open: boolean) => void }) {
+export function PlayScreen({ view, seat, send, fault, busy, slot, small = false, handoff = false, onOpen }: ScreenProps & { seat: Seat; small?: boolean; handoff?: boolean; onOpen?: (open: boolean) => void }) {
   const [guess, setGuess] = useState<{ round: string; seat: Seat; draft: Draft } | null>(null)
   const seen = useSeen(view, `duck-seen-${slot}-${seat}`)
   const pad = 'round' in view ? `duck-draft-${slot}-${view.round.id}-${seat}` : null
@@ -44,7 +44,7 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false,
   if (view.phase === 'guessing' && view.myGuess && guess?.round !== view.round.id) setGuess({ round: view.round.id, seat: view.aboutSeat, draft: view.myGuess })
 
   const step = `${view.phase}-${locked}-${view.phase === 'drawing' && view.myReason !== null}`
-  useEffect(() => { if (!small) scrollTo({ top: 0 }) }, [step, small])
+  useEffect(() => { if (!small || handoff) scrollTo({ top: 0 }) }, [step, small, handoff])
 
   switch (view.phase) {
     case 'drawing': case 'guessing': {
@@ -73,7 +73,7 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false,
       const mine = view.phase === 'drawing' ? view.mine : null
       return (
         <Waiting seat={seat} doing="draws" title={['Locked in']} line={guess?.round === round.id ? 'Your guess is kept on this page. Waiting for the others.' : 'Waiting for the others.'}>
-          {mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} curve={curveOf(mine.path, world, round.notes.spot)} hold={mine.hold} seat={seat} mine /></MapView>}
+          {!handoff && mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} curve={curveOf(mine.path, world, round.notes.spot)} hold={mine.hold} seat={seat} mine /></MapView>}
           <p className="typed m-0">"{round.wording}"</p>
         </Waiting>
       )
