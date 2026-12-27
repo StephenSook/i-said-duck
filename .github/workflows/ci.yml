@@ -39,6 +39,9 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
       - run: pnpm e2e --shard=${{ matrix.part }}/4
+      - name: seven browsers play one round on the real room server
+        if: matrix.part == 1
+        run: pnpm e2e:live
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

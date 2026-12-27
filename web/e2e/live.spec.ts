@@ -2,7 +2,7 @@ import { expect, test, type WebSocketRoute } from '@playwright/test'
 import { lock, press, sayIt, whole } from './help.ts'
 
 const liveURL = process.env.LIVE_URL
-test.skip(!liveURL, 'Set LIVE_URL to the origin of a running local live room server.')
+test.skip(!liveURL, 'Run pnpm e2e:live. It starts the room server on this computer.')
 
 test('seven devices play one live round and keep their own seats through a drop and reload', async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== 'laptop', 'This test sets all seven device sizes itself.')

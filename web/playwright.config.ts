@@ -2,6 +2,9 @@ import { defineConfig } from '@playwright/test'
 
 const port = process.env.E2E_PORT ?? '4179'
 const baseURL = `http://127.0.0.1:${port}`
+// `pnpm e2e:live` starts the real room server on this computer, and live.spec.ts plays a round on it.
+const live = !!process.env.LIVE
+if (live) process.env.LIVE_URL = baseURL
 
 const engine = process.env.E2E_ENGINE ?? 'chromium'
 if (engine !== 'chromium' && engine !== 'webkit' && engine !== 'firefox') throw new Error('Unknown browser')
@@ -31,6 +34,8 @@ export default defineConfig({
   timeout: 45_000,
   reporter: 'list',
   use: { browserName: engine, baseURL, trace: 'retain-on-failure' },
-  webServer: { command: `pnpm exec vite preview --bypass-lock --port ${port} --strictPort --host 127.0.0.1`, url: baseURL, reuseExistingServer: false },
+  webServer: live
+    ? { command: `pnpm exec wrangler dev --local --ip 127.0.0.1 --port ${port} --show-interactive-dev-session=false`, cwd: '../server', env: { WRANGLER_SEND_METRICS: 'false' }, url: `${baseURL}/api/health`, reuseExistingServer: false }
+    : { command: `pnpm exec vite preview --bypass-lock --port ${port} --strictPort --host 127.0.0.1`, url: baseURL, reuseExistingServer: false },
   projects: projects[engine],
 })
