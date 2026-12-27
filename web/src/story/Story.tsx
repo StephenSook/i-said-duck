@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigationType } from 'react-router'
+import { Link } from 'react-router'
 import '../art/life.css'
 import { Duck } from '../art/Duck.tsx'
 import { Scene } from '../art/Scene.tsx'
@@ -125,10 +125,6 @@ const Goodbye = () => <strong className="goodbye" aria-hidden="true"><span>I sai
 /** The page that explains it to a stranger. It has its own file, so no other page gets heavier. */
 export default function Story() {
   const paused = usePaused()
-  const how = useNavigationType()
-  // A link from the bottom of another page opens this one at its top. Going back returns to the same place.
-  const [fresh] = useState(how !== 'POP')
-  useEffect(() => { if (fresh) scrollTo({ top: 0, behavior: 'instant' }) }, [fresh])
   return (
     <MotionProvider paused={paused}>
       <Shell tone="sun" title="The story" loops className="tale" above={<Goodbye />}><Page /></Shell>

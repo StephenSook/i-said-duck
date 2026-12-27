@@ -1,6 +1,6 @@
-import { StrictMode, Suspense } from 'react'
+import { StrictMode, Suspense, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router'
 import { Broken } from './ui/Broken.tsx'
 import { later as page } from './ui/later.tsx'
 import { pressOnce } from './ui/once.ts'
@@ -23,10 +23,26 @@ const PAGES = {
 const TONE: Record<string, string> = { '/': 'bg-sun', '/play': 'bg-sun', '/story': 'bg-sun', '/how': 'bg-paper' }
 const blank = (path: string) => `min-h-screen ${TONE[path] ?? 'bg-pale-sky'}`
 
+// Restore only after the lazy route has mounted. The old screen may be much shorter.
+const positions = new Map<string, number>()
+function RouteScroll() {
+  const { key, hash } = useLocation()
+  const action = useNavigationType()
+  useLayoutEffect(() => {
+    const top = action === 'POP' ? positions.get(key) : 0
+    if (top !== undefined && !hash) scrollTo({ top, behavior: 'instant' })
+    const remember = () => positions.set(key, scrollY)
+    addEventListener('scroll', remember, { passive: true })
+    return () => removeEventListener('scroll', remember)
+  }, [key, action, hash])
+  return null
+}
+
 function Pages() {
   const { pathname } = useLocation()
   return (
     <Suspense fallback={<div className={blank(pathname)} />}>
+      <RouteScroll />
       <Broken key={pathname}>
         <Routes>{Object.entries(PAGES).map(([path, { Page }]) => <Route key={path} path={path} element={<Page />} />)}</Routes>
       </Broken>
