@@ -1,0 +1,194 @@
+// Counting and filtering. Every number on the page comes from one list of rounds, through countOf.
+import type { Count, Habit, RoundBox, WeaponView } from '@duck/contracts'
+import type { AbilityInfo, HabitData, Kind } from './data.ts'
+import { EARLY_ROUNDS, ENOUGH } from './rule.ts'
+import { distance, middle } from './cluster.ts'
+
+export type Part = RoundBox['part']
+export type Extra = 'patch' | 'when' | 'weapon' | 'comp'
+export type Pick4 = 'team' | 'map' | 'side' | 'ability'
+export type Look = Record<Exclude<Pick4, 'side'> | Extra | 'agent', string> & {
+  side: Habit['side']; later: boolean; on: Part; table: boolean
+}
+/** `there` = they set it in the spot. `hit` = and it also fits the round time that was picked. */
+export type Box = RoundBox & { there: boolean }
+export type Why = 'never' | 'few' | 'none' | 'unrecorded' | 'spread'
+export type Seen =
+  | { kind: 'habit'; habit: Habit; boxes: Box[]; early: Count; later: Count; narrowed: boolean }
+  | { kind: 'weapon'; view: WeaponView }
+  | { kind: 'empty'; why: Why; count: Count | null }
+
+export const WEAPONS = ['Operator', 'Odin'] as const
+export const WINDOWS = ['buy', 's0to20', 's20to40', 'after'] as const
+const PICKS = ['team', 'map', 'side', 'ability'] as const
+const EXTRAS = ['patch', 'when', 'weapon', 'comp'] as const
+const KINDS: Kind[] = ['device', 'recon', 'smoke', 'stall', 'flash']
+const FIRST_AGENTS = ['cypher', 'killjoy', 'vyse', 'chamber']
+
+export const isWeapon = (ability: string) => (WEAPONS as readonly string[]).includes(ability)
+export const compKey = (comp: string[]) => [...comp].sort().join(',')
+const unique = <T>(list: T[]) => [...new Set(list)]
+const fits = (a: Record<Pick4, string>, b: Partial<Record<Pick4, string>>) => PICKS.every((k) => b[k] === undefined || a[k] === b[k])
+
+export function countOf(boxes: RoundBox[], part: Part): Count {
+  const mine = boxes.filter((b) => b.part === part)
+  const days = mine.flatMap((b) => b.date ?? []).sort()
+  return { hits: mine.filter((b) => b.hit).length, rounds: mine.length, series: unique(mine.map((b) => b.match)).length, from: days[0] ?? '', to: days.at(-1) ?? '' }
+}
+
+/** The low end of the range first, so many rounds beat a lucky few. */
+export const strongest = (habits: Habit[]) => [...habits].sort((a, b) => b.range[0] - a.range[0] || b.early.rounds - a.early.rounds || a.id.localeCompare(b.id))
+
+/** Patch, weapon and line-up leave whole rounds out. Round time does not: a round without a use still counts. */
+export const slice = (h: Habit, look: Pick<Look, Extra>): Box[] => h.boxes
+  .filter((b) => (!look.patch || b.patch === look.patch) && (!look.weapon || b.weapon === look.weapon) && (!look.comp || compKey(b.comp) === look.comp))
+  .map((b) => ({ ...b, there: b.hit, hit: b.hit && (!look.when || b.window === look.when) }))
+
+type Known = Record<Pick4, string> & { agent: string }
+const views = (data: HabitData): Known[] => [
+  ...strongest(data.habits),
+  ...data.weapons.map((w) => ({ ...w, ability: w.weapon, agent: '' })),
+]
+
+export function find(look: Look, data: HabitData): Seen {
+  const here = data.tried.filter((t) => t.team === look.team && t.map === look.map && t.side === look.side)
+  if (isWeapon(look.ability)) {
+    const view = data.weapons.find((w) => fits({ ...w, ability: w.weapon }, look))
+    return view ? { kind: 'weapon', view } : { kind: 'empty', why: here.length ? 'few' : 'none', count: null }
+  }
+  if (data.abilities.some((a) => a.ability === look.ability && !a.recorded)) return { kind: 'empty', why: 'unrecorded', count: null }
+  const habit = data.habits.find((h) => fits(h, look))
+  if (habit) {
+    const narrowed = EXTRAS.some((k) => look[k])
+    const boxes = slice(habit, look)
+    const [early, later] = [countOf(boxes, 'early'), countOf(boxes, 'later')]
+    if (!early.rounds) return { kind: 'empty', why: 'none', count: null }
+    if (!early.hits) return { kind: 'empty', why: early.rounds >= EARLY_ROUNDS ? 'never' : 'few', count: early }
+    return { kind: 'habit', habit, boxes, early, later, narrowed }
+  }
+  const used = here.find((t) => t.ability === look.ability)?.used
+  if (!used) return { kind: 'empty', why: 'none', count: null }
+  if (used.rounds < ENOUGH) return { kind: 'empty', why: 'few', count: used }
+  return { kind: 'empty', why: used.hits ? 'spread' : 'never', count: used }
+}
+
+export type Group = { kind: Kind | 'weapon'; list: Pick<AbilityInfo, 'ability' | 'agent'>[] }
+export function menu(look: Pick<Look, 'map' | 'agent'>, data: HabitData) {
+  const agents = new Set(data.tried.filter((t) => t.map === look.map).map((t) => t.agent))
+  const rank = (a: AbilityInfo) => (FIRST_AGENTS.indexOf(a.agent) + 1 || FIRST_AGENTS.length + 1)
+  const known = data.abilities.filter((a) => !agents.size || agents.has(a.agent)).sort((a, b) => rank(a) - rank(b))
+  const shown = known.filter((a) => !look.agent || a.agent === look.agent)
+  const ability: Group[] = KINDS.map((kind) => ({ kind, list: shown.filter((a) => a.kind === kind) }))
+  if (!look.agent) ability.push({ kind: 'weapon', list: WEAPONS.map((w) => ({ ability: w, agent: '' })) })
+  return {
+    team: unique([...data.habits, ...data.weapons, ...data.tried].map((r) => r.team)).sort((a, b) => a.localeCompare(b)),
+    map: Object.keys(data.worlds).sort((a, b) => a.localeCompare(b)), side: ['defence', 'attack'] as const,
+    ability: ability.filter((g) => g.list.length), agent: unique(known.map((a) => a.agent)),
+  }
+}
+
+/** Only what is in the rounds of this habit, so no choice leads nowhere by itself. */
+export function extras(look: Look, data: HabitData): Record<Extra, string[]> {
+  const boxes = data.habits.find((h) => fits(h, look))?.boxes ?? []
+  const all = (get: (b: RoundBox) => string | null) => unique(boxes.flatMap((b) => get(b) || [])).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+  return { patch: all((b) => b.patch), when: boxes.length ? [...WINDOWS] : [], weapon: all((b) => b.weapon), comp: all((b) => compKey(b.comp)) }
+}
+
+/** What a link shows. What the link does not say is filled in with the strongest view that fits. */
+export function read(query: URLSearchParams, data: HabitData): Look {
+  const text = (key: string) => query.get(key) ?? ''
+  const asked = data.habits.find((h) => h.id === query.get('habit'))
+  const said: Partial<Record<Pick4, string>> = {}
+  for (const key of PICKS) {
+    const value = asked?.[key] ?? query.get(key)
+    if (value && (key !== 'side' || value === 'attack' || value === 'defence')) said[key] = value
+  }
+  const agent = text('agent')
+  const all = views(data).filter((v) => !agent || said.ability || v.agent === agent)
+  let base = Object.keys(said).length ? undefined : all.find((v) => data.ready.includes((v as Partial<Habit>).id ?? ''))
+  // Let go of what was asked from the right, until something fits.
+  const keys = PICKS.filter((k) => said[k] !== undefined)
+  for (let n = keys.length; !base && n >= 0; n--) base = all.find((v) => fits(v, Object.fromEntries(keys.slice(0, n).map((k) => [k, said[k]!]))))
+  base ??= { team: '', map: Object.keys(data.worlds)[0] ?? '', side: 'defence', ability: data.abilities[0]?.ability ?? '', agent: '' }
+  const pick = { team: base.team, map: base.map, side: base.side, ability: base.ability, ...said } as Pick<Look, Pick4>
+  const later = text('later') === '1'
+  return {
+    ...pick, agent: data.abilities.some((a) => a.ability === pick.ability && a.agent === agent) ? agent : '',
+    patch: text('patch'), when: text('when'), weapon: text('weapon'), comp: text('comp'),
+    later, on: later && text('on') === 'later' ? 'later' : 'early', table: text('table') === '1',
+  }
+}
+
+export function write(look: Look): URLSearchParams {
+  const out = new URLSearchParams()
+  for (const key of [...PICKS, 'agent', ...EXTRAS] as const) if (look[key]) out.set(key, look[key])
+  if (look.later) out.set('later', '1')
+  if (look.on === 'later') out.set('on', 'later')
+  if (look.table) out.set('table', '1')
+  return out
+}
+
+/** One filter changes. Filters to its left never move. Those to its right move only when nothing fits any more. */
+export function change(look: Look, key: Pick4 | Extra | 'agent', value: string, data: HabitData): Look {
+  let next = { ...look, [key]: value } as Look
+  if ((EXTRAS as readonly string[]).includes(key)) return next
+  const all = views(data)
+  const keep = { team: [3, 2, 1], map: [3, 2], side: [3] }
+  if (key === 'agent' && value) {
+    const mine = menu(next, data).ability.flatMap((g) => g.list)
+    const best = all.find((v) => v.agent === value && fits(v, { team: look.team, map: look.map, side: look.side }))
+    if (!mine.some((a) => a.ability === look.ability)) next.ability = best?.ability ?? mine[0]?.ability ?? look.ability
+  } else if (key !== 'agent') {
+    if (key in keep && !all.some((v) => fits(v, pick4(next)))) {
+      for (const n of keep[key as keyof typeof keep]) {
+        const best = all.find((v) => PICKS.slice(0, n).every((k) => v[k] === next[k]))
+        if (best) { next = { ...next, ...pick4(best) }; break }
+      }
+      const listed = menu({ map: next.map, agent: '' }, data).ability.flatMap((g) => g.list)
+      if (!listed.some((a) => a.ability === next.ability)) next.ability = listed[0]?.ability ?? next.ability
+    }
+    if (!data.abilities.some((a) => a.ability === next.ability && a.agent === next.agent)) next.agent = ''
+  }
+  const offered = extras(next, data)
+  for (const k of EXTRAS) if (!offered[k].includes(next[k])) next[k] = ''
+  return { ...next, later: false, on: 'early' }
+}
+const pick4 = (v: Record<Pick4, string>) => ({ team: v.team, map: v.map, side: v.side, ability: v.ability }) as Pick<Look, Pick4>
+
+/** Every view a person can reach with the filters. The browser test opens all of them. */
+export function everyView(data: HabitData): string[] {
+  const out: string[] = []
+  const blank = read(new URLSearchParams(), data)
+  const { team, map, side } = menu(blank, data)
+  for (const t of team) for (const m of map) for (const s of side) {
+    for (const { ability, agent } of menu({ map: m, agent: '' }, data).ability.flatMap((g) => g.list)) {
+      const look: Look = { ...blank, team: t, map: m, side: s, ability }
+      const add = (more: Partial<Look>) => out.push(String(write({ ...look, ...more })))
+      add({})
+      const offered = extras(look, data)
+      if (!offered.when.length) continue
+      add({ agent })
+      add({ later: true, on: 'later' })
+      for (const patch of ['', ...offered.patch]) for (const when of ['', ...offered.when]) for (const weapon of ['', ...offered.weapon]) for (const comp of ['', ...offered.comp]) {
+        add({ patch, when, weapon, comp, later: true })
+      }
+    }
+  }
+  return unique(out)
+}
+
+export type Note = Record<Exclude<Pick4, 'side'> | 'place', string> & { side: Habit['side'] }
+/** Her old note against our count. A note about another place has no count, because we only count one spot. */
+export function check(note: Note, data: HabitData): { word: 'true' | 'unclear' | 'gone' | 'no-count'; habit: Habit | null; elsewhere: boolean } {
+  const habit = data.habits.find((h) => fits(h, { team: note.team, map: note.map, side: note.side, ability: note.ability })) ?? null
+  if (!habit) return { word: 'no-count', habit, elsewhere: false }
+  if (note.place && !placesNear(habit, data).includes(note.place)) return { word: 'no-count', habit, elsewhere: true }
+  return { word: ({ alive: 'true', unclear: 'unclear', dead: 'gone' } as const)[habit.state], habit, elsewhere: false }
+}
+
+/** The nearest named place, and any other within 10 metres: two people may name one spot differently. */
+export function placesNear(h: Pick<Habit, 'map' | 'spot'>, data: HabitData): string[] {
+  const at = middle(h.spot)
+  const all = [...(data.worlds[h.map]?.places ?? [])].sort((a, b) => distance(a.at, at) - distance(b.at, at))
+  return all.filter((p, i) => !i || distance(p.at, at) <= 10).map((p) => p.name)
+}

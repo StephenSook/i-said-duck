@@ -1,0 +1,108 @@
+import { readFileSync } from 'node:fs'
+import { expect, test } from 'vitest'
+import * as rule from './rule.ts'
+import { boxLine, empty, held, holds, moves, nice, oldNotes, rate, sentence, sure, when } from './say.ts'
+import { box, habit, shipped } from './testing.ts'
+import { check } from './count.ts'
+
+const data = shipped()
+const count = (hits: number, rounds: number, series = 2) => ({ hits, rounds, series, from: '2031-03-01', to: '2031-03-05' })
+
+test('the four empty sentences are four different sentences', () => {
+  const T = { team: 'Mugs', map: 'courtyard', side: 'defence' as const, ability: 'shear', agent: 'vyse' }
+  const all = (['never', 'few', 'none', 'unrecorded', 'spread'] as const).map((why) => empty({ why, count: count(0, 40) }, T).say)
+  expect(all.slice(0, 4)).toEqual([
+    'They never did this in 40 rounds.', 'Too few rounds to say.', 'No matches in the data.', 'The match data does not record this ability.',
+  ])
+  expect(new Set(all).size).toBe(5)
+})
+
+test('every empty sentence has a second line that says what we looked at', () => {
+  const T = { team: 'Mugs', map: 'courtyard', side: 'defence' as const, ability: 'shear', agent: 'vyse' }
+  expect(empty({ why: 'never', count: count(0, 60, 5) }, T).more).toMatch(/Mar 1 to Mar 5, 2031, 5 matches/)
+  expect(empty({ why: 'few', count: count(1, 12, 1) }, T).more).toMatch(/1 of 12 rounds/)
+  expect(empty({ why: 'none', count: null }, T).more).toMatch(/Mugs/)
+  expect(empty({ why: 'unrecorded', count: null }, T).more).toMatch(/not mean/)
+})
+
+test('alive, unclear and dead each have their own words', () => {
+  const words = [
+    holds({ ...habit([[30, 50]], [[12, 20]]), state: 'alive' }), holds({ ...habit([[30, 50]], [[5, 20]]), state: 'unclear' }),
+    holds({ ...habit([[30, 50]], [[1, 20]]), state: 'dead' }),
+  ].map((w) => w.word)
+  expect(words).toEqual(['Still there.', 'Not clear.', 'Mostly gone.'])
+})
+
+test('who, where and how often, in the right words for placed and for thrown abilities', () => {
+  const at = (id: string) => { const h = data.habits.find((x) => x.id === id)!; return sentence(h, data) }
+  expect(at('teapots-courtyard-defence-turret')).toBe('Teapots set the turret near Bakery door.')
+  expect(at('anchors-courtyard-defence-nanoswarm')).toMatch(/^Anchors used the nanoswarm from near /)
+})
+
+test('a rate always comes with its rounds, dates and matches', () => {
+  expect(rate(count(30, 60, 4))).toBe('30 of 60 rounds')
+  expect(rate(count(1, 1, 1))).toBe('1 of 1 round')
+  expect(rate(count(0, 1284))).toBe('0 of 1,284 rounds')
+  expect(when(count(30, 60, 4))).toBe('Mar 1 to Mar 5, 2031, 4 matches')
+  expect(when({ ...count(1, 1, 1), to: '2031-03-01' })).toBe('Mar 1, 2031, 1 match')
+  expect(when({ ...count(1, 1, 1), from: '2030-12-30' })).toBe('Dec 30, 2030 to Mar 5, 2031, 1 match')
+  expect(when({ hits: 0, rounds: 0, series: 0, from: '', to: '' })).toBe('no matches')
+})
+
+test('a box says what it knows, and is silent about what it does not', () => {
+  const full = boxLine({ ...box({ roundNumber: 7 }), there: true }, 'courtyard', null)
+  expect(full.title).toBe('Round 7, Courtyard, against Mugs, Mar 1, 2031')
+  const bare = boxLine({ ...box({ roundNumber: null, date: null, opponent: null, weapon: null, comp: [], stood: null, window: null, hit: false }), there: false }, 'courtyard', null)
+  expect(bare.title).toBe('Courtyard')
+  expect(`${bare.title} ${bare.more.join(' ')}`).not.toMatch(/null|undefined|NaN|against|,\s*$/)
+})
+
+test('watched by eye is said even when nobody watched', () => {
+  const lines = sure(habit([[30, 50]], [[1, 20]])).join(' ')
+  expect(lines).toMatch(/0 of 70 rounds watched by eye/)
+  expect(sure(habit([[30, 50]], [[1, 20]], { byEye: { confirmed: 18, watched: 20 } })).join(' ')).toMatch(/20 of 70 rounds watched by eye\. 18 agreed/)
+})
+
+test('positions say how often they were read, and thin habits say why', () => {
+  expect(sure(habit([[30, 50]])).join(' ')).toMatch(/about five times a second/)
+  expect(sure(habit([[30, 50]], [], { quality: '1hz' })).join(' ')).toMatch(/about once a second/)
+  expect(sure(habit([[30, 50]], [], { thin: true })).join(' ')).toMatch(/one match/)
+})
+
+test('the main holder is counted and never named', () => {
+  const view = data.weapons.find((w) => w.team === 'Mugs')!
+  expect(held(view, data)).toBe('Their main Operator player held 23 of these 36 rounds. Somebody else held 13.')
+  expect(held({ ...view, team: 'Nobody' }, data)).toBeNull()
+  expect(moves(view)).toMatch(/^Moved in 20 of 36 rounds\./)
+})
+
+test('an old note is still true, not clear, gone, or has no count', () => {
+  const ask = (team: string, map: string, ability: string, place = '') => check({ team, map, side: 'defence', ability, place }, data).word
+  expect(ask('Teapots', 'courtyard', 'turret')).toBe('true')
+  expect(ask('Teapots', 'courtyard', 'turret', 'Bakery door')).toBe('true')
+  expect(ask('Teapots', 'courtyard', 'turret', 'Bins')).toBe('no-count')
+  expect(ask('Kettles', 'rooftops', 'alarmbot')).toBe('unclear')
+  expect(ask('Lanterns', 'courtyard', 'trapwire')).toBe('gone')
+  expect(ask('Acorns', 'courtyard', 'trademark')).toBe('no-count')
+})
+
+test('the finished sentence about old notes names both counts', () => {
+  expect(oldNotes(data)[0]).toMatchObject({ say: 'Your notes on Lanterns are out of date: 29 of 48 rounds, then 0 of 12.', madeUp: true })
+})
+
+test('names from the data become words', () => {
+  expect(nice('recon-bolt')).toBe('Recon bolt')
+  expect(nice('Alarm box')).toBe('Alarm box')
+  expect(nice('불사조 게이밍')).toBe('불사조 게이밍')
+  expect(nice('')).toBe('')
+})
+
+test('the side sheet uses the same numbers as docs/METHOD.md', () => {
+  const method = readFileSync(new URL('../../../docs/METHOD.md', import.meta.url), 'utf8')
+  for (const line of [
+    `at least ${rule.EARLY_ROUNDS} early rounds, over at least ${rule.EARLY_MATCHES} matches`, `at least ${rule.LATER_ROUNDS} later rounds`,
+    `hits in at least ${rule.OFTEN}% of early rounds`, `within ${rule.METRES} metres`, `The later rate is ${rule.GONE}% or less`.replace('The', 'the'),
+    `We need ${rule.ANSWER_ROUNDS} rounds in ${rule.ANSWER_MATCHES} matches`, `within ${rule.ANSWER_METRES} metres and aimed within ${rule.ANSWER_DEGREES} degrees`,
+    `more than ${rule.MOVED} metres`, `first ${rule.WEAPON_SECONDS} seconds`,
+  ]) expect(method).toContain(line)
+})
