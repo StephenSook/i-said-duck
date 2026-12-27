@@ -148,6 +148,7 @@ test('a wall clock rollback cannot extend the reveal delay', async ({ context })
 
 test('lifting another finger leaves the drawing finger in control', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone')
+  test.skip(!!process.env.E2E_ENGINE && process.env.E2E_ENGINE !== 'chromium', 'Only Chromium lets a test use two fingers.')
   await page.goto('/')
   await press(page, 'Draw what you would do')
   const dot = page.locator('[data-dot="You"] > :is(rect, circle)').first()

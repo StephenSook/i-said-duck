@@ -40,7 +40,7 @@ test('a broken pad affects only that seat', async ({ page }) => {
     await press(page, 'Seat 2')
     await pick(page, 'The corner')
     await page.evaluate(value => {
-      const key = Object.keys(sessionStorage).find(k => k.startsWith('duck-draft-') && k.endsWith('-2'))!
+      const key = Object.keys(sessionStorage).find(k => /^duck-draft-.*-round-\d+-2-/.test(k))!
       sessionStorage.setItem(key, JSON.stringify(value))
     }, bad)
     await press(page, 'Seat 3')
@@ -63,7 +63,7 @@ test('a damaged coach room offers a working fresh start', async ({ page }) => {
     await expect(other.getByRole('heading', { name: 'You are seat 1' })).toBeVisible()
     await other.close()
     await page.evaluate(damage => {
-      const key = 'duck-room-' + new URL(location.href).searchParams.get('room')
+      const key = Object.keys(sessionStorage).find(k => k.startsWith('duck-room-' + new URL(location.href).searchParams.get('room')))!
       const saved = JSON.parse(sessionStorage[key])
       if (damage.now) Object.assign(saved.room.now, damage.now)
       sessionStorage.setItem(key, JSON.stringify(damage.room ? damage : saved))
@@ -103,12 +103,14 @@ test('the pad stops at the shared point budget', async ({ page }) => {
   const x = dot.x + dot.width / 2
   const y = dot.y + dot.height / 2
   await page.mouse.move(x, y)
+  // Every browser numbers its mouse in its own way.
+  await map.evaluate(svg => svg.addEventListener('pointerdown', e => { (svg as SVGElement).dataset.finger = String((e as PointerEvent).pointerId) }, true))
   await page.mouse.down()
   let count = 1
   for (const [n, expected] of cases.points as [number, number, string][]) {
     await map.evaluate((svg, { count, n, x, y }) => {
       for (let i = count; i < n; i++) svg.dispatchEvent(new PointerEvent('pointermove', {
-        bubbles: true, pointerId: 1, isPrimary: true, clientX: x + (i % 2) * 12, clientY: y,
+        bubbles: true, pointerId: Number((svg as SVGElement).dataset.finger), isPrimary: true, clientX: x + (i % 2) * 12, clientY: y,
       }))
     }, { count, n, x, y })
     count = n

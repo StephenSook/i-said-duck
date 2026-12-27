@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { BACK_TAB, TAB } from './help.ts'
 import { files, habit } from '../src/habits/testing.ts'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -8,7 +9,7 @@ async function tab(p: Page, target: Locator, backwards = false) {
   await expect(target).toBeVisible()
   for (let i = 0; i < 55; i++) {
     if (await target.evaluateAll(es => es.some(e => e === document.activeElement))) return
-    await p.keyboard.press(backwards ? 'Shift+Tab' : 'Tab')
+    await p.keyboard.press(backwards ? BACK_TAB : TAB)
     const problem = await p.evaluate(() => {
       const e = document.activeElement!
       const r = e.getClientRects()[0]!
@@ -20,11 +21,20 @@ async function tab(p: Page, target: Locator, backwards = false) {
   }
   throw Error('Cannot reach ' + String(target))
 }
+/** The first, last or next choice. A closed list in a browser on a Mac does not know these keys, so there the choice is made for it. */
+async function jump(p: Page, key: string) {
+  const list = p.locator('select:focus')
+  if (process.platform !== 'darwin' || !await list.count()) return p.keyboard.press(key)
+  const [open, now] = await list.evaluate(e => [[...(e as HTMLSelectElement).options].filter(o => !o.disabled).map(o => o.index), (e as HTMLSelectElement).selectedIndex] as const)
+  await list.selectOption({ index: key === 'ArrowDown' ? open.find(i => i > now) ?? now : open.at(key === 'End' ? -1 : 0)! })
+}
 async function press(p: Page, name: string) {
   await tab(p, button(p, name))
   await p.keyboard.press('Enter')
 }
 async function story(p: Page, name: string) {
+  // A sheet that still slides is not where it will be.
+  await p.evaluate(() => Promise.race([new Promise(done => setTimeout(done, 1500)), Promise.allSettled(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished))]))
   const tree = await p.locator('body').ariaSnapshot()
   await test.info().attach(name, { body: tree, contentType: 'text/plain' })
   expect.soft(tree).toMatch(/made.up/i)
@@ -44,7 +54,8 @@ async function shot(p: Page, name: string) {
 async function heading(p: Page) {
   const h = p.locator('main h1').first()
   await expect(h).toBeVisible()
-  expect.soft(await h.evaluate(e => {
+  // The next step may still be on its way, so ask until it is here.
+  await expect.poll(() => h.evaluate(e => {
     const step = e.closest('.solo[role=group]')
     return step ? step === document.activeElement && step.getAttribute('aria-label') === e.textContent.trim() &&
       getComputedStyle(e).outlineStyle === 'solid' : e === document.activeElement
@@ -83,7 +94,7 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
         await tab(p, p.getByRole('slider').first())
         await p.keyboard.press('ArrowRight')
         await tab(p, p.getByLabel('Use an ability?'))
-        await p.keyboard.press('ArrowDown')
+        await jump(p, 'ArrowDown')
         await tab(p, p.getByRole('slider').last())
         await p.keyboard.press('ArrowLeft')
         expect.soft(await p.locator(':focus').getAttribute('aria-valuetext')).toContain('95%')
@@ -91,7 +102,7 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
       if (n === 5) await press(p, 'Stay here')
       else {
         await tab(p, p.getByLabel(/Choose a place/))
-        await p.keyboard.press(n === 2 ? 'End' : 'Home')
+        await jump(p, n === 2 ? 'End' : 'Home')
       }
       await story(p, 'choice ' + round + '.' + n)
       if (n === 2) await shot(p, 'seat')
@@ -173,10 +184,10 @@ test('menu, filters, rounds and table', async ({ page: p }) => {
   for (const filter of (await filters.all()).reverse()) {
     await expect(filter).toBeEnabled()
     await tab(p, filter, true)
-    await p.keyboard.press('End')
+    await jump(p, 'End')
     await expect(filter).toBeFocused()
     await story(p, 'filter ' + await filter.getAttribute('id'))
-    await p.keyboard.press('Home')
+    await jump(p, 'Home')
   }
   await p.keyboard.press('Escape')
   expect.soft(await button(p, 'More filters').isVisible()).toBe(true)
@@ -206,7 +217,7 @@ test('table paths and time', async ({ page: p }) => {
   await p.goto('/table')
   for (let n = 1; n <= 5; n++) {
     await tab(p, p.getByLabel('Seat ' + n + ' destination'))
-    await p.keyboard.press(n === 5 ? 'End' : 'Home')
+    await jump(p, n === 5 ? 'End' : 'Home')
   }
   expect.soft(await story(p, 'paths')).toContain('Seat 1 starts near')
   await press(p, 'Open table')
@@ -216,7 +227,7 @@ test('table paths and time', async ({ page: p }) => {
     await press(p, 'Turn right')
   }
   await tab(p, p.getByRole('slider'))
-  await p.keyboard.press('Home')
+  await jump(p, 'Home')
   await p.keyboard.press('ArrowRight')
   await p.keyboard.press('3')
   await expect(p.locator('tbody button').nth(2)).toHaveAttribute('aria-pressed', 'true')
@@ -250,6 +261,7 @@ test('rounds have a shape even without colour', async ({ page: p }) => {
   await expect(hit).toBeVisible()
   expect.soft(await hit.evaluate(e => getComputedStyle(e).textDecorationLine)).toContain('underline')
   await tab(p, p.locator('.hb-box').first())
+  test.skip(!!process.env.E2E_ENGINE && process.env.E2E_ENGINE !== 'chromium', 'Only Chromium can show a page as a colour-blind person sees it.')
   const session = await p.context().newCDPSession(p)
   for (const type of ['protanopia', 'deuteranopia', 'tritanopia'] as const) {
     await session.send('Emulation.setEmulatedVisionDeficiency', { type })
@@ -258,6 +270,7 @@ test('rounds have a shape even without colour', async ({ page: p }) => {
 })
 
 test('coach, player and screen in separate tabs', async ({ page: p, context }) => {
+  test.skip(process.env.E2E_ENGINE === 'firefox', 'Firefox moves focus only in the tab in front, and here two of three are behind it. Each person has a device of their own.')
   test.setTimeout(90000)
   await p.emulateMedia({ reducedMotion: 'reduce' })
   await p.goto('/coach')
@@ -337,7 +350,7 @@ test('tight drawing controls', async ({ page: p }) => {
   await spacing(p)
   await press(p, 'Draw what you would do')
   await tab(p, p.getByLabel(/Choose a place/))
-  await p.keyboard.press('End')
+  await jump(p, 'End')
   await story(p, 'spaced pad')
   await shot(p, 'tight')
   await press(p, 'Lock my arrow')
@@ -350,7 +363,7 @@ test('keeping the chosen opponent and word editor', async ({ page: p }) => {
   await p.goto('/')
   const team = p.getByLabel('Opponent')
   await tab(p, team)
-  await p.keyboard.press('End')
+  await jump(p, 'End')
   expect.soft(await team.evaluate(e => e === document.activeElement)).toBe(true)
   await press(p, 'Use my words')
   await p.keyboard.press('Escape')
@@ -385,7 +398,7 @@ test('a route can turn, undo and lock without dragging', async ({ page: p }) => 
   await press(p, 'Add point')
   await expect(button(p, 'Lock my arrow')).toBeEnabled()
   await tab(p, p.getByRole('spinbutton', { name: 'Down' }), true)
-  await p.keyboard.press('ArrowDown')
+  await jump(p, 'ArrowDown')
   await press(p, 'Add point')
   await expect(p.getByRole('spinbutton', { name: 'Down' })).toHaveValue('5')
   await expect(p.getByRole('status').filter({ hasText: 'Your route' })).toContainText('5 down')
@@ -500,7 +513,7 @@ test('the habit is said once and all nine filter values fit', async ({ page: p }
   const tree = await story(p, 'filter story')
   expect.soft(tree.split(text)).toHaveLength(2)
   await tab(p, p.getByRole('form', { name: 'Filters' }).getByLabel('Line-up'))
-  await p.keyboard.press('End')
+  await jump(p, 'End')
   const clipped = await p.locator('.hb-filters select').evaluateAll(es => es.filter(e => {
     const s = getComputedStyle(e)
     const ctx = document.createElement('canvas').getContext('2d')!
@@ -538,9 +551,9 @@ test('phone controls follow the displayed order', async ({ page: p }) => {
   expect.soft(tree.indexOf('Use my words')).toBeLessThan(tree.indexOf('Draw what you would do'))
   const team = p.getByLabel('Opponent')
   await tab(p, team)
-  await p.keyboard.press('Tab')
+  await p.keyboard.press(TAB)
   await expect(button(p, 'Use my words')).toBeFocused()
-  await p.keyboard.press('Tab')
+  await p.keyboard.press(TAB)
   await expect(button(p, 'Draw what you would do')).toBeFocused()
 })
 
@@ -557,7 +570,7 @@ test('spacing keeps the start button, route help and comparison clear', async ({
     expect.soft(route).toContain('Walls')
     await p.keyboard.press('Escape')
     await tab(p, p.getByLabel(/Choose a place/), true)
-    await p.keyboard.press('End')
+    await jump(p, 'End')
     await press(p, 'Lock my arrow')
     await press(p, 'Show it with 1 of 5')
     await story(p, 'partial reveal ' + round)
@@ -587,7 +600,7 @@ test('closed opponent control has room for its full value', async ({ page: p }) 
   for (const width of [360, 390, 1366]) {
     await p.setViewportSize({ width, height: 768 })
     for (const key of ['Home', 'End']) {
-      await p.keyboard.press(key)
+      await jump(p, key)
       expect.soft(await team.evaluate(e => {
         const s = getComputedStyle(e)
         const ctx = document.createElement('canvas').getContext('2d')!
