@@ -1,7 +1,7 @@
 import type { Cell, Point, PublicScene, Seat } from '@duck/contracts'
 import { pathLength, pointAlong } from '@duck/reader'
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type SVGProps } from 'react'
-import { asDrawn, pointOn, upTo, type Drawn } from './curve.ts'
+import { asDrawn, cutBack, upTo, type Drawn } from './curve.ts'
 import { bestPlace, gather, overlap, type Box } from './place.ts'
 import type { World } from './route.ts'
 
@@ -52,8 +52,12 @@ function wordBox(points: Point[], word: string, avoid: Point[], lines: Point[], 
   ], [{ x, y, w: right - left, h: low - top }, ...avoid.map((p) => dotBox(p, size)), ...lines.map(stepBox)], { w, h })
 }
 
+/** The head of an arrow, in map units: how long, and half as wide. Its tip is the point 0 0. */
+const HEAD = { mine: { long: 3.3, half: 1.9 }, other: { long: 2.6, half: 1.5 } }
+
 /**
- * One arrow. A paper gap keeps it readable where lines cross. `drawn` is 0 to 1. Somebody who stays put gets a ring, not an arrow.
+ * One arrow. The tip is exactly where the player stops, and the line ends under the head, so nothing shows past that point.
+ * A paper gap keeps it readable where lines cross. `drawn` is 0 to 1. Somebody who stays put gets a ring, not an arrow.
  * `curve` is a smooth drawing of the same path. Without it the line is the path itself, point by point.
  */
 export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true, hold = false, guess = false }: {
@@ -72,15 +76,19 @@ export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true
   }
   if (path.length < 2) return null
   const way = curve ?? asDrawn(path)
-  const end = pointOn(way, drawn)
-  const before = pointOn(way, Math.max(0, drawn - 0.04))
-  const angle = (Math.atan2(end.y - before.y, end.x - before.x) * 180) / Math.PI
-  const shape = { d: line(upTo(way, drawn)), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+  const so = upTo(way, drawn)
+  const end = so.at(-1)!
+  const head = mine ? HEAD.mine : HEAD.other
+  // The head points the way the line runs under it. An arrow that is still shorter than its head points the way it will go.
+  const under = cutBack(so, head.long)
+  const [before, ahead] = under.length > 1 ? [under.at(-1)!, end] : [so[0]!, Math.hypot(end.x - so[0]!.x, end.y - so[0]!.y) > 0.01 ? end : way.points[1]!]
+  const angle = (Math.atan2(ahead.y - before.y, ahead.x - before.x) * 180) / Math.PI
+  const shape = { d: line(cutBack(so, head.long * 0.7)), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
   return (
     <g data-arrow={guess ? undefined : seat} data-guess={guess ? seat : undefined}>
       <path {...shape} stroke={PAPER} strokeWidth={wide + 0.7} />
       <path {...shape} strokeDasharray={guess ? '1.6 1.8' : undefined} stroke={colour} strokeWidth={wide} />
-      <path d={mine ? 'M-1.6 -1.9L1.7 0L-1.6 1.9z' : 'M-1.2 -1.5L1.4 0L-1.2 1.5z'} fill={colour} stroke={PAPER} strokeWidth={0.35} transform={`translate(${end.x} ${end.y}) rotate(${angle})`} />
+      <path data-head="" d={`M${-head.long} ${-head.half}L0 0L${-head.long} ${head.half}z`} fill={colour} stroke={PAPER} strokeWidth={0.7} strokeLinejoin="round" paintOrder="stroke" transform={`translate(${end.x} ${end.y}) rotate(${angle})`} />
       {label && <Dot at={path[0]!} name={mine ? 'You' : String(seat)} mine={mine} />}
     </g>
   )
@@ -96,7 +104,7 @@ export function Seconds({ ends, spot, word, dots, lines }: { ends: End[]; spot: 
   const heads = ends.map(head)
   const [xs, ys] = [spot.map((p) => p.x), spot.map((p) => p.y)]
   const ring = { ...middle(spot), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
-  const taken = [ring, ...dots.map((p) => dotBox(p, size)), ...heads.map((p) => ({ x: p.x, y: p.y, w: 3, h: 3 })), wordBox(spot, word, [...dots, ...heads], lines, letters), ...lines.map(stepBox)]
+  const taken = [ring, ...dots.map((p) => dotBox(p, size)), ...heads.map((p) => ({ x: p.x, y: p.y, w: 3, h: 3 })), ...ends.map((e) => ({ ...cutBack(e.path, HEAD.other.long / 2).at(-1)!, w: 3, h: 3 })), wordBox(spot, word, [...dots, ...heads], lines, letters), ...lines.map(stepBox)]
   const groups: End[][] = []
   for (const e of ends.toSorted((a, b) => a.second - b.second)) {
     const near = groups.find((g) => Math.hypot(head(g[0]!).x - head(e).x, head(g[0]!).y - head(e).y) < 4)

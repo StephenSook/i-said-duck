@@ -88,7 +88,7 @@ test('all five arrows start together and end together, and the answer comes late
   await page.clock.runFor(300)
   await expect(page.locator('[data-arrow]')).toHaveCount(0)
   await page.clock.runFor(350)
-  const lines = () => page.locator('[data-arrow]').evaluateAll((all) => all.map((a) => (a.querySelector('path') as SVGPathElement).getTotalLength()))
+  const lines = () => page.locator('[data-arrow]').evaluateAll((all) => all.map((a) => (a.querySelector('path') as SVGPathElement).getTotalLength() + 1.82)) // and the part under the head
   const some = await lines()
   await page.clock.runFor(600)
   const full = await lines()
@@ -117,16 +117,20 @@ test('a curved arrow starts and ends where the drawn one does', async ({ page })
   await page.goto('/')
   await press(page, START)
   const raw: string[][] = []
+  // The line goes under the head, so the end of an arrow is where its tip is.
+  const read = () => page.locator('[data-arrow]').evaluateAll((all) => all.map((a) => {
+    const tip = a.querySelector('[data-head]')!.getAttribute('transform')!.match(/translate\((\S+) (\S+)\)/)!
+    return [...a.querySelector('path')!.getAttribute('d')!.match(/-?[\d.]+ -?[\d.]+/g)!, `${Number(tip[1]).toFixed(2)} ${Number(tip[2]).toFixed(2)}`]
+  }))
   for (const [i, place] of FIVE.entries()) {
     await expect(page.getByRole('heading', { name: `Seat ${i + 1} of 5` })).toBeVisible()
     await pick(page, place)
-    const d = (await page.locator('[data-arrow] path').first().getAttribute('d'))!
-    raw.push(d.match(/-?[\d.]+ -?[\d.]+/g)!)
+    raw.push((await read())[0]!)
     await press(page, 'Lock my arrow')
   }
   await press(page, 'Show all five')
   await expect(page.locator('[data-spot="open"]')).toBeVisible()
-  const drawn = await page.locator('[data-arrow]').evaluateAll((all) => all.map((a) => a.querySelector('path')!.getAttribute('d')!.match(/-?[\d.]+ -?[\d.]+/g)!))
+  const drawn = await read()
   drawn.forEach((points, i) => expect([points[0], points.at(-1)], `seat ${i + 1}`).toEqual([raw[i]![0], raw[i]!.at(-1)]))
   expect(drawn.filter((points, i) => points.length > raw[i]!.length).length, 'some arrows are curves').toBeGreaterThan(1)
 })

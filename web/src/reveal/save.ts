@@ -58,6 +58,7 @@ export async function drawCard(world: World, title: string, line: string, card: 
   trace(shown.notes.spot); g.closePath(); g.stroke()
   g.strokeStyle = TEAM
   g.lineWidth = 0.9
+  g.lineCap = 'butt' // a round end would reach past the point where the player stops
   for (const a of shown.answers) if (!a.hold) { trace(curveOf(a.path, world, shown.notes.spot).points); g.stroke() }
   g.textAlign = 'center'
   g.font = '900 2.2px Nunito, system-ui, sans-serif'

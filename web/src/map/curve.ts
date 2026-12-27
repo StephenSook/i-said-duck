@@ -35,6 +35,17 @@ export function pointOn({ points, shares }: Drawn, share: number): Point {
 /** The line so far. */
 export const upTo = (d: Drawn, share: number): Point[] => share >= 1 ? d.points : [...d.points.filter((_, i) => d.shares[i]! < share), pointOn(d, share)]
 
+/** The same line without its last bit, measured along it. A line shorter than that keeps only its start. */
+export function cutBack(points: Point[], long: number): Point[] {
+  let left = long
+  for (let i = points.length - 1; i > 0; i--) {
+    const step = far(points[i]!, points[i - 1]!)
+    if (step > left) return [...points.slice(0, i), between(points[i]!, points[i - 1]!, left / step)]
+    left -= step
+  }
+  return points.slice(0, 1)
+}
+
 /** How far a point is from a line between two points. */
 function gapTo(p: Point, a: Point, b: Point): number {
   const long = (b.x - a.x) ** 2 + (b.y - a.y) ** 2
