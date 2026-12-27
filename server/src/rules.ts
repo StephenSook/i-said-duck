@@ -41,7 +41,7 @@ const DRAWING_FAULTS: Record<Exclude<Usable, 'ok'>, [string, string]> = {
 }
 /** Holding is a real answer. Its shape is checked by the parser, so the reader's path checks do not apply. Waits on contract question 2. */
 const usable = (d: Draft, record: SceneRecord): Usable =>
-  d.hold ? 'ok' : isUsable(d, { topSpeed: constants.topSpeed, roundEndsAt: record.entryAt + constants.openWindow })
+  d.hold ? 'ok' : isUsable(d, { topSpeed: constants.topSpeed, roundEndsAt: record.roundEndsAt })
 
 const COACH_ONLY = new Set<ClientMsg['type']>(['pick', 'seal', 'reveal', 'next', 'finish'])
 const PLAYER_ONLY = new Set<ClientMsg['type']>(['lock', 'reason', 'guess', 'skip-guess'])
@@ -122,9 +122,9 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
 
 export function roundOf({ now, habit }: RoomState): Round {
   const { id: habitId, team, ability, early } = habit!
-  const { scene, spot } = now.record!
+  const { scene, spot, spotLevel, roundEndsAt } = now.record!
   const text = `${team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds, ${early.from} to ${early.to}.`
-  return { id: now.id, scene, notes: { habitId, text, early, spot }, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
+  return { id: now.id, scene, roundEndsAt, notes: { habitId, text, early, spot, spotLevel }, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
 }
 
 /** Reads the arrows once. The result is saved with the reveal and never worked out again. */

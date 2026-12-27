@@ -16,6 +16,7 @@ export function sceneFaults(s: SceneRecord, all: Rounds, world: { walls: Point[]
     const boxes = habit.boxes.filter((b) => b.part === part)
     if (boxes.length !== habit[part].rounds || boxes.filter((b) => b.hit).length !== habit[part].hits) faults.push(`${part} count does not match its boxes`)
   }
+  if (!(s.roundEndsAt > s.entryAt)) faults.push('the round does not end after the entry')
   if (s.scene.players.filter((p) => p.seat).map((p) => p.seat).join() !== '1,2,3,4,5') faults.push('needs five seats')
   for (const p of s.scene.players) if (world.walls.some((w) => inside(p, w))) faults.push(`a player stands in a wall at ${p.x},${p.y}`)
   const centre = { x: s.spot.reduce((n, p) => n + p.x, 0) / s.spot.length, y: s.spot.reduce((n, p) => n + p.y, 0) / s.spot.length }
