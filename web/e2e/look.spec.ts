@@ -291,7 +291,7 @@ test('no drawing covers a word or a control, in a room and on the other pages', 
   const { coach, players, big } = await openTabs(context, { seats: 1 })
   const seat = players[0]!
   for (const p of [coach, seat, big!]) await p.emulateMedia({ reducedMotion: 'reduce' })
-  await clear(coach, 'coach lobby', sizes); await clear(seat, 'seat lobby', sizes, { words: 3 }); await clear(big!, 'screen lobby', sizes, { words: 3 })
+  await clear(coach, 'coach lobby', sizes, { art: info.project.name === 'laptop' ? 4 : -1 }); await clear(seat, 'seat lobby', sizes, { words: 3 }); await clear(big!, 'screen lobby', sizes, { words: 3 })
   await press(coach, 'Write the sentence')
   await clear(coach, 'coach writes', sizes); await clear(big!, 'screen waits', sizes, { words: 3 })
   await press(coach, 'Use an example'); await press(coach, /Lock the words/)
