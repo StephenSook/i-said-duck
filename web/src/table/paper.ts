@@ -11,12 +11,12 @@ export function paper(canvas: HTMLCanvasElement) {
     gl.deleteProgram(program)
     gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
-  function attach(type: number, source: string) {
-    const shader = gl!.createShader(type)!
-    gl!.shaderSource(shader, source)
-    gl!.compileShader(shader)
-    gl!.attachShader(program, shader)
-    gl!.deleteShader(shader)
+  const attach = (type: number, source: string) => {
+    const shader = gl.createShader(type)!
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    gl.attachShader(program, shader)
+    gl.deleteShader(shader)
   }
   try {
     attach(gl.VERTEX_SHADER, `#version 300 es

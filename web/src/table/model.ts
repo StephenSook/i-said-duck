@@ -23,7 +23,7 @@ export function timeline(shown: Shown) {
     })
     const first = position(answer, 0)
     const last = position(answer, end)
-    return { answer, first, last, moving: second === answer.leaveAt ? [first, last] : moving }
+    return { answer, first, moving: second === answer.leaveAt ? [first, last] : moving }
   })
   return { start, covered, limit, end, tracks }
 }

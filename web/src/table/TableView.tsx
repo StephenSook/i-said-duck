@@ -1,6 +1,5 @@
 import type { Seat, Shown } from '@duck/contracts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import constants from '@duck/contracts/constants.json'
 import { SEATS } from '../local/room.ts'
 import { Arrow, Dot, line, MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
@@ -39,16 +38,35 @@ function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; sh
     placed.push({ x, y, radius })
     return { seat, color, base, x, y, radius }
   })
+  const markers = paths.toSorted((a, b) => Number(b.faded) - Number(a.faded))
+  const groups: (typeof paths)[] = []
+  for (const marker of markers) {
+    if (marker.faded) continue
+    const { x, y } = marker.dot
+    const group = groups.find(([first]) => first && Math.hypot(first.dot.x - x, first.dot.y - y) < 12)
+    if (group) group.push(marker)
+    else groups.push([marker])
+  }
   // Project the waiting lines, time markers and upright type onto the same camera plane.
   return <svg className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
-    {paths.map(({ seat, path, color, dot, moment, faded }) =>
+    {markers.map(({ seat, path, color, faded }) =>
       <g key={seat} data-seat={seat} opacity={faded ? 0.45 : 1}>
         <path d={line([path[0]!, path[1]!]) + line(path.slice(-2))} stroke={color} strokeWidth="3" strokeDasharray="4 4" />
         <path d={line(path)} stroke="transparent" strokeWidth="22" fill="none" />
+      </g>)}
+    {markers.map(({ seat, dot, moment, color, faded }) =>
+      <g key={seat} data-seat={seat} opacity={faded ? 0.3 : 1}>
         <circle data-x={moment.x} data-y={moment.y} data-second={moment.second} cx={dot.x} cy={dot.y} r="7" fill="#ffc93c" stroke={color} strokeWidth="3" />
       </g>)}
+    {groups.filter(group => group.length > 1).map(group => {
+      const { dot, seat } = group[0]!
+      return <g key={seat} transform={`translate(${dot.x} ${dot.y})`} pointerEvents="none">
+        <rect x="-16" y="-11" width="32" height="22" rx="11" fill="#ffc93c" />
+        <text y="5" textAnchor="middle" fontSize="14" fontWeight="1000" fill="#0a1a33">x{group.length}</text>
+      </g>
+    })}
     {labels.map(({ seat, base, color, x, y }) =>
-      <path key={seat} d={line([base, { x, y }])} stroke={color} strokeWidth="3" />)}
+      <path key={seat} data-seat={seat} d={line([base, { x, y }])} stroke={color} strokeWidth="3" />)}
     {labels.map(({ seat, color, radius, x, y }) => {
       return <g key={seat} data-seat={seat} transform={`translate(${x} ${y})`}>
         <rect x={-radius} y="-14" width={radius * 2} height="28" rx="14" fill={color} stroke="white" strokeWidth="3" />
@@ -72,7 +90,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; angle: number; seat?: Seat } | null>(null)
   const [model, setModel] = useState<ReturnType<typeof buildScene>>()
-  const { start, covered, end } = useMemo(() => timeline(shown), [shown])
+  const { start, covered, limit, end } = useMemo(() => timeline(shown), [shown])
   const open = shown.reading.uncoveredFor
   const follow = (n: Seat) => select(old => old === n ? undefined : n)
   useEffect(() => {
@@ -103,9 +121,16 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
       catch { fallback(true) }
     }
     draw()
-    let initial = true
-    const resize = new ResizeObserver(() => { if (!initial) draw(); initial = false })
-    resize.observe(host.current!)
+    const element = host.current!
+    let width = element.clientWidth
+    let height = element.clientHeight
+    const resize = new ResizeObserver(() => {
+      if (width === element.clientWidth && height === element.clientHeight) return
+      width = element.clientWidth
+      height = element.clientHeight
+      draw()
+    })
+    resize.observe(element)
     return () => resize.disconnect()
   }, [model, angle, at, seat, flat])
   useEffect(() => {
@@ -121,7 +146,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [shown, flat])
-  const status = at < start ? 'Before entry' : at > start + constants.openWindow ? 'After the check' : at < covered ? 'Open' : 'Covered'
+  const status = at < start ? 'Before entry' : at >= limit ? 'After the check' : at < covered ? 'Open' : 'Covered'
   return <section className="grid gap-4">
     {flat ? <>
       <p>3D is unavailable. Follow the dots on the flat map.</p>
@@ -156,9 +181,9 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
         <button className="button" onClick={() => turn(a => a + 0.35)}>Turn right</button></>}
       <label className="flex min-w-48 flex-1 items-center gap-3 font-black">
         <span className="whitespace-nowrap">Time {seconds(at)}</span>
-        <input className="slider min-w-0" type="range" min="0" max={end} step="0.01" value={at} onChange={e => onAt(e.target.valueAsNumber)} />
+        <input className="slider min-w-0" type="range" aria-valuetext={seconds(at)} min="0" max={end} step="0.01" value={at} onChange={e => onAt(e.target.valueAsNumber)} />
       </label>
-      <b>{status}</b>
+      <b aria-live="polite">{status}</b>
     </div>
     <p className="text-xl font-extrabold">{!shown.reading.sure && 'Too close to call. '}{open > 0
       ? `The spot stays open for ${seconds(open)} after entry at ${seconds(start)}.`
@@ -171,7 +196,10 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
         const arrival = shown.reading.arrivals.find(a => a.seat === n)?.at
         return <tr key={n} className={seat === n ? 'bg-pale-sun' : 'odd:bg-white'}>
           <th>{answer ? <button className="min-h-12 min-w-12 cursor-pointer underline" aria-pressed={seat === n} onClick={() => follow(n)}>{mine === n ? n + ' (You)' : n}</button> : n}</th>
-          {answer ? <><td>{answer.hold ? 'Stays' : seconds(answer.leaveAt)}</td><td>{answer.hold ? 'Stays' : seconds(finish(answer))}</td><td>{arrival == null ? 'Never' : seconds(arrival)}</td></> : <td colSpan={3}>No answer</td>}
+          {answer ? <>
+            {answer.hold ? <td colSpan={2}>Stays put</td> : <><td>{seconds(answer.leaveAt)}</td><td>{seconds(finish(answer))}</td></>}
+            <td>{arrival == null ? 'Never' : seconds(arrival)}</td>
+          </> : <td colSpan={3}>No answer</td>}
         </tr>
       })}</tbody>
       <tfoot><tr><th colSpan={3}>Time open after entry</th><td>{seconds(open)}</td></tr></tfoot>
