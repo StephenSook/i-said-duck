@@ -47,3 +47,15 @@ public struct Invite: Sendable {
             || (bytes[0] == 172 && (16...31).contains(bytes[1]))
     }
 }
+
+extension Invite: CustomStringConvertible, CustomDebugStringConvertible {
+    public var description: String { "Player invite" }
+    public var debugDescription: String { description }
+}
+
+extension RoomSite {
+    // The local exception is only for a pasted or scanned development link.
+    public func universalLink(_ url: URL) throws(Invite.Fault) -> Invite {
+        try Invite(url.absoluteString, site: origin, local: false)
+    }
+}

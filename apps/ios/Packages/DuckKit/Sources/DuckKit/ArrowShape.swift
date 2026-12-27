@@ -6,6 +6,28 @@ public struct ArrowShape {
     public let line: [CGPoint]
     public let head: [CGPoint]
 
+    public init(path: [Point], wide: CGFloat, unit: CGFloat, world: World) {
+        let points = path.map { CGPoint(x: $0.x * unit, y: $0.y * unit) }
+        let shape = ArrowShape(along: points, wide: wide, straight: unit * 2)
+        // The last shortcut under the head may cut the very corner we just walked around.
+        if unit > 0, path.count > 2, let end = path.last {
+            let floor = FollowMap(world)
+            let start = path[max(0, shape.line.count - 2)]
+            let neck = shape.line.last.map { Point(x: $0.x / unit, y: $0.y / unit) } ?? start
+            if floor.touches(start, neck) || floor.touches(neck, end) {
+                let previous = points[points.count - 2]
+                let tip = points[points.count - 1]
+                let length = hypot(tip.x - previous.x, tip.y - previous.y)
+                let width = min(wide, length / 4)
+                let last = ArrowShape(along: [previous, tip], wide: width, straight: 0)
+                line = points.dropLast(2) + last.line
+                head = last.head
+                return
+            }
+        }
+        self = shape
+    }
+
     /// `path` needs two points or more. `straight` is how far back the head looks for its direction, so the last tiny step of a finger does not turn it.
     public init(along path: [CGPoint], wide: CGFloat, straight: CGFloat) {
         let end = path[path.count - 1]

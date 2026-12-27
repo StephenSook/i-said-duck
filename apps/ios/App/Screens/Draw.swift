@@ -19,6 +19,9 @@ struct Draw: View {
     @State private var stroke: Stroke?
     /// Where the finger came down. The system can end a drag without saying so, so the next one is told apart by this.
     @State private var cameDown: CGPoint?
+    @State private var began = Date()
+    @State private var mapSize = CGSize.zero
+    @ScaledMetric(relativeTo: .caption) private var textScale = 1.0
     @State private var place: String?
     @State private var roomPlaces: [Place]?
     @State private var hold = false
@@ -40,6 +43,7 @@ struct Draw: View {
     private var draft: Draft {
         var draft = hold ? Draft.staying(at: scene.start(of: seat), using: ability)
             : Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
+        if !hold, let stroke, stroke.times.count == draft.path.count { draft.strokeMs = stroke.times }
         draft.endLevel = endLevel
         return draft
     }
@@ -116,7 +120,7 @@ struct Draw: View {
         endLevel = drawing.endLevel
         if !hold && drawing.path.count > 1 {
             var line = newLine
-            line.take(drawing.path)
+            line.take(drawing.path, times: drawing.strokeMs)
             stroke = line
             place = places?.first { $0.routeFrom[seat] == drawing.path }?.name
         }
@@ -141,22 +145,34 @@ struct Draw: View {
     // MARK: the map
 
     private var map: some View {
-        MapPicture(
+        let picture = MapPicture(
             world: world, scene: scene, spot: round.notes.spot, spotWord: "They set up here", me: seat,
             arrows: [MapArrow(seat: seat, path: path, stamp: draft.stamp, mine: true, hold: hold)], names: true
         )
+        let drawing = MapDrawing(map: picture, size: mapSize, textScale: min(textScale, 1.5))
+        let boxes = zip(scene.players, drawing.labels)
+        let moved = boxes.compactMap { drawing.moved($0, $1) ? $0.seat.map { String($0.rawValue) } : nil }
+        let ownLabel = boxes.first { $0.0.seat == seat }.map { $0.1 } ?? .zero
+        return picture
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { mapSize = $0 }
         .overlay {
-            // A drag draws only when it starts near the dot. Anywhere else it scrolls the page, and a tap walks straight there.
+            // A swipe away from the dot or its label scrolls the page.
             GeometryReader { box in
                 let dot = CGPoint(x: path[0].x / world.size.w * box.size.width, y: path[0].y / world.size.h * box.size.height)
-                let near = Path(ellipseIn: CGRect(x: dot.x - 56, y: dot.y - 56, width: 112, height: 112)).intersection(Path(CGRect(origin: .zero, size: box.size)))
+                let near = Path(ellipseIn: CGRect(x: dot.x - 56, y: dot.y - 56, width: 112, height: 112)).union(Path(ownLabel)).intersection(Path(CGRect(origin: .zero, size: box.size)))
                 Color.clear.contentShape(.rect)
                     .gesture(SpatialTapGesture().onEnded { tap in begin(at: point(tap.location, on: box.size), tap: true) })
                 Color.clear.contentShape(near).gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { touch in
                             let spot = point(touch.location, on: box.size)
-                            if cameDown == touch.startLocation { stroke?.move(to: spot) } else { begin(at: spot) }
+                            if cameDown == touch.startLocation {
+                                let ms = (touch.time.timeIntervalSince(began) * 1000).rounded()
+                                stroke?.move(to: spot, metresPerPixel: world.size.w / box.size.width, ms: ms)
+                            } else {
+                                began = touch.time
+                                begin(at: ownLabel.contains(touch.startLocation) ? path[0] : spot)
+                            }
                             cameDown = touch.startLocation
                         }
                         .onEnded { _ in cameDown = nil }
@@ -165,6 +181,7 @@ struct Draw: View {
         }
         .accessibilityElement()
         .accessibilityLabel(round.mapLabel(world: world, seat: seat))
+        .accessibilityValue(moved.isEmpty ? "" : "Lines point to seats \(moved.formatted(.list(type: .and))).")
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("map")
     }

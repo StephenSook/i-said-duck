@@ -125,11 +125,12 @@ private struct LiveReveal: View {
     @State private var table = false
 
     var body: some View {
+        let clock = TableModel(content: game.content, live: now)
         if table {
-            TableScreen(table: TableModel(content: game.content, live: now), solo: false) { table = false }
+            TableScreen(table: clock, solo: false) { table = false }
         } else {
             Page(tone: Look.paleSky) {
-                RevealBoard(now: now.reveal(in: game.content), me: seat, reasons: now.reasons) {
+                RevealBoard(now: now.reveal(in: game.content), me: seat, reasons: now.reasons, clock: clock) {
                     Button(TableWords.open) { table = true }.buttonStyle(.quiet)
                 }
             } footer: { EmptyView() }

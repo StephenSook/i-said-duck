@@ -87,7 +87,9 @@ public struct LiveSeat: Sendable {
                 pingAt = now + 15
                 // This hello is a receipt. The room sends its first view, then no separate reply.
                 return [.save(key), .send(.key(key))]
-            case .refused(let refusal):
+            case .refused(let reply):
+                let echoed = [reply.field, reply.why, reply.fix].contains { $0.contains(code) }
+                let refusal = echoed ? Refusal(field: "seatCode", why: "This invite did not work.", fix: "Ask for a new link.") : reply
                 if !welcomed { return stop(refusal, forget: refusal.field == "token") }
                 fault = refusal
                 pending = nil
