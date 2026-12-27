@@ -32,6 +32,7 @@ const amount = (way: number) => clamp((way - 0.2) / 0.6)
 
 function Moving({ wide }: { wide: boolean }) {
   const track = useRef<HTMLElement>(null)
+  const away = useRef(() => {})
   const tangle = useRef<HTMLDivElement>(null)
   const straight = useRef<HTMLDivElement>(null)
   const sun = useRef<HTMLDivElement>(null)
@@ -90,7 +91,7 @@ function Moving({ wide }: { wide: boolean }) {
       director.play(enter, free)
     })
     addEventListener('resize', update)
-    return () => { stop(); removeEventListener('scroll', update); removeEventListener('resize', update) }
+    return () => { stop(); away.current(); removeEventListener('scroll', update); removeEventListener('resize', update) }
   }, { scope: track })
 
   const go = () => {
@@ -101,6 +102,7 @@ function Moving({ wide }: { wide: boolean }) {
     // A hand on the wheel or the screen takes over at once.
     const drop = () => { way.kill(); done() }
     const done = () => { removeEventListener('wheel', drop); removeEventListener('touchmove', drop) }
+    away.current = drop
     addEventListener('wheel', drop, { passive: true })
     addEventListener('touchmove', drop, { passive: true })
     director.play(way, done)

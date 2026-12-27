@@ -56,7 +56,9 @@ export async function audit(page: Page, errors: string[], needsMap = false) {
     }
     for (const img of document.images) {
       try {
-        await img.decode()
+        // A picture further down only loads when somebody scrolls near it. Ask for it now, and never wait for ever.
+        img.loading = 'eager'
+        await Promise.race([img.decode(), new Promise((_, late) => setTimeout(late, 5000))])
       } catch {
         faults.push('picture ' + img.src)
       }

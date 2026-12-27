@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, useLayoutEffect } from 'react'
+import { StrictMode, Suspense, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router'
 import { Broken } from './ui/Broken.tsx'
@@ -26,16 +26,20 @@ const blank = (path: string) => `min-h-screen ${TONE[path] ?? 'bg-pale-sky'}`
 // Restore only after the lazy route has mounted. The old screen may be much shorter.
 const positions = new Map<string, number>()
 function RouteScroll() {
-  const { key, hash } = useLocation()
+  const { key, hash, pathname } = useLocation()
+  const at = useRef('')
   const action = useNavigationType()
   useLayoutEffect(() => {
-    const top = action === 'POP' ? positions.get(key) : 0
+    // A new filter on the same page keeps the reader's place. Only another page starts at its top.
+    const moved = at.current !== pathname
+    at.current = pathname
+    const top = action === 'POP' ? positions.get(key) : moved ? 0 : undefined
     if (top !== undefined && !hash) scrollTo({ top, behavior: 'instant' })
     const remember = () => positions.set(key, scrollY)
     remember()
     addEventListener('scroll', remember, { passive: true })
     return () => removeEventListener('scroll', remember)
-  }, [key, action, hash])
+  }, [key, action, hash, pathname])
   return null
 }
 

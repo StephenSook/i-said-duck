@@ -232,10 +232,14 @@ for (const delay of [0, 700])
 test('nothing jumps while it loads or scrolls, and no id is there twice, font delay ' + delay, async ({ page }) => {
   if (delay) await page.route('**/*.woff2', async route => { await new Promise(resolve => setTimeout(resolve, delay)); await route.continue() })
   await page.addInitScript(() => {
-    const seen = { shift: 0 }
+    const seen = { shift: 0, what: [] as string[] }
     Object.assign(window, { seen })
     new PerformanceObserver((list) => {
-      for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!e.hadRecentInput) seen.shift += e.value
+      for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean; sources: { node?: Node; previousRect: DOMRect; currentRect: DOMRect }[] })[]) if (!e.hadRecentInput) {
+        seen.shift += e.value
+        const box = (r: DOMRect) => [r.x, r.y, r.width, r.height].map(Math.round).join(' ')
+        for (const s of e.sources) seen.what.push(`${e.value.toFixed(4)} at ${Math.round(e.startTime)} ms, scrolled ${Math.round(scrollY)}: ${s.node instanceof Element ? s.node.outerHTML.slice(0, 90) : s.node?.textContent?.slice(0, 40)} from ${box(s.previousRect)} to ${box(s.currentRect)}`)
+      }
     }).observe({ type: 'layout-shift', buffered: true })
   })
   await open(page)
@@ -244,7 +248,9 @@ test('nothing jumps while it loads or scrolls, and no id is there twice, font de
     await page.evaluate((i) => scrollTo({ top: (i * innerHeight) / 2, behavior: 'instant' }), i)
     await page.waitForTimeout(60)
   }
-  expect(await page.evaluate(() => (window as unknown as { seen: { shift: number } }).seen.shift)).toBeLessThan(0.01)
+  const { shift, what } = await page.evaluate(() => (window as unknown as { seen: { shift: number; what: string[] } }).seen)
+  if (what.length) console.log('moved', shift, what.join('\n'))
+  expect(shift, what.join('\n')).toBeLessThan(0.01)
   const ids = await page.locator('[id]').evaluateAll((all) => all.map((e) => e.id))
   expect(ids.length).toBeGreaterThan(5)
   expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([])
@@ -265,6 +271,33 @@ test('its scripts stay under the limit, and the first page asks for none of its 
   const first = await scripts('/')
   expect(first.length).toBeGreaterThan(1)
   expect(first.filter((n) => /\/Story-/.test(n))).toEqual([])
+})
+
+test('a new view of the same page keeps the place', async ({ page }) => {
+  await page.goto('/habits')
+  const table = page.getByRole('button', { name: 'Show as a table' }).first()
+  await table.scrollIntoViewIfNeeded()
+  await page.evaluate(() => scrollBy({ top: 200, behavior: 'instant' }))
+  const before = await page.evaluate(() => scrollY)
+  expect(before).toBeGreaterThan(100)
+  await table.evaluate((e) => (e as HTMLElement).click())
+  await expect(page.getByRole('button', { name: 'Show as boxes' }).first()).toBeAttached()
+  await page.waitForTimeout(100)
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(before - 60)
+})
+
+test('leaving while the page still scrolls by itself lets the next page stand still', async ({ page }, info) => {
+  laptop(info.project.name)
+  await page.goto('/how')
+  await page.getByRole('link', { name: 'The story' }).first().click()
+  await jump(page, '.knot')
+  await page.getByRole('button', { name: /Say it better|Tangle it again/ }).click()
+  await page.waitForTimeout(150)
+  await page.goBack()
+  await expect(page.locator('.tale')).toHaveCount(0)
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+  await page.waitForTimeout(1200)
+  expect(await page.evaluate(() => scrollY)).toBe(0)
 })
 
 test('a mouse wheel ends where it should, and a key takes over', async ({ page }, info) => {
