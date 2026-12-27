@@ -119,11 +119,12 @@ She stands beside the card on a wide screen and looks over its top edge on a nar
 - Six adults doing a real job: one coach and five players who differ by hair, shape and clothes. Calm faces. Nobody looks like a game character or a real person.
 - The joke: one of the five always has the duck. It never sits beside a number, and never marks a player as wrong.
 - One wire leaves the coach and splits into five.
+- In the phone apps the people stand where the phone website has them. With very large text, or on a phone that lies down, they leave first. A screen reader never hears about them.
 - Every drawing is an SVG in this repo, on named layers, with a note on how it was made.
 - The big scenes are files in `web/src/art/scenes`. They come from the same kit as the people, so run `pnpm art` after a change. No code changes. The tests say what a file must be.
 - The three screens on the story page are pictures of the running site. When a test says they are old, run `pnpm build && pnpm shots`.
 - Skin, hair and cloth tones only drawings may use: #d08a55 #ab6638 #e0663f #7d4630 #5b2e1f #a8432c #f6c7a0 #dd9a70 #f28a66 #a8683f #844a2a #c9502f #e8ae72 #c78547 #ee7d50 #c98f5e #a56d42 #d9683f #d9dce3 #4a2a20 #4a1220 #1f9f71 #167a56. A page never uses them.
-- The people come from one kit in `tools/art`. Change a drawing there and run `pnpm art`. A check fails when a printed file does not match.
+- The people come from one kit in `tools/art`. Change a drawing there and run `pnpm art`. It prints the files for the website, the Android app and the iPhone app. A check fails when a printed file does not match.
 
 ## Words
 

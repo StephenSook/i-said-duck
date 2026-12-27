@@ -90,6 +90,8 @@ public struct SceneRecord: Codable, Hashable, Sendable {
     public let habitId: String
     public let spot: [Point]
     public let similarId: String
+    /// The second the entry comes. The spot has to be covered from here.
+    public let entryAt: Double
     /// Seconds after the freeze. Every round has its own.
     public let roundEndsAt: Double
 }
@@ -126,4 +128,14 @@ public struct Constants: Codable, Hashable, Sendable {
     public let scribble: Scribble
     public let maxPoints: Int
     public let maxCoordinate: Double
+    /// How long after the entry the spot is watched, in seconds.
+    public let openWindow: Double
+    /// An ability used this close to the spot clears it, in metres.
+    public let abilityReach: Double
+    // How far a drawing may be off before the page says it is too close to call.
+    public let fingerWidth: Double
+    public let spotSlack: Double
+    public let shakes: Int
+    public let unsureAbove: Double
+    public let seed: Int32
 }

@@ -4,5 +4,3 @@ Local.xcconfig
 .build/
 .swiftpm/
 Package.resolved
-# copied from web/public by xcodegen, so there is one duck and not two
-App/Assets.xcassets/Duck.imageset/duck.svg

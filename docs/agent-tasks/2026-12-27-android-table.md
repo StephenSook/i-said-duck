@@ -14,7 +14,9 @@ Found in review: the rows could say a spot was covered at entry and that nobody 
 
 Weak: on a phone the table could fill more of the screen.
 
-Not done: nobody has seen it on a real Android phone. Nobody has listened to it with TalkBack.
+Then on a real phone: Claude Code ran the 11 on-screen tests on a Pixel 10 with Android 17, and all passed. It also played one round there by touch. Seat 1 used a drone, seat 2 moved a very short way, seats 3 and 4 stayed, and seat 5 went to a gate. The table opened after the reveal, turned under a finger, and said when the drone was used.
+
+Not done: no person has used it on a phone. Nobody has listened to it with TalkBack. It was not tried on a real tablet.
 
 A person changed or refused: nothing yet. No person has reviewed it.
 

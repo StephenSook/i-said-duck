@@ -14,15 +14,8 @@ abstract class CopyShared : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val texts: ConfigurableFileCollection
 
-    @get:InputFile
-    @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    abstract val picture: RegularFileProperty
-
     @get:OutputDirectory
     abstract val assets: DirectoryProperty
-
-    @get:OutputDirectory
-    abstract val res: DirectoryProperty
 
     @TaskAction
     fun copy() {
@@ -37,7 +30,6 @@ abstract class CopyShared : DefaultTask() {
         rounds.map { (it as Map<*, *>)["scene"] }.forEach { check("scenes.json, round ${(it as Map<*, *>)["id"]}", it) }
 
         texts.forEach { it.copyTo(assets.file(it.name).get().asFile, overwrite = true) }
-        picture.get().asFile.copyTo(res.file("drawable-nodpi/coach_and_five.webp").get().asFile, overwrite = true)
     }
 }
 
@@ -109,10 +101,8 @@ androidComponents.onVariants { variant ->
         texts.from(listOf("world", "habits", "scenes", "places").map { repo.resolve("content/made-up/$it.json") })
         texts.from(repo.resolve("contracts/constants.json"), repo.resolve("NOTICE.md"))
         texts.from(repo.resolve("web/public/fonts/OFL-GoogleSansFlex.txt"), repo.resolve("web/public/fonts/OFL-Nunito.txt"))
-        picture = repo.resolve("web/public/coach-and-five.webp")
     }
     variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyShared::assets)
-    variant.sources.res?.addGeneratedSourceDirectory(copy, CopyShared::res)
 }
 
 dependencies {

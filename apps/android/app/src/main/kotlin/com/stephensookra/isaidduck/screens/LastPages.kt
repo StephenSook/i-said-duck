@@ -27,10 +27,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.stephensookra.isaidduck.Card
+import com.stephensookra.isaidduck.CoachCard
 import com.stephensookra.isaidduck.Extra
 import com.stephensookra.isaidduck.Fault
 import com.stephensookra.isaidduck.Game
+import com.stephensookra.isaidduck.JobCard
 import com.stephensookra.isaidduck.MainButton
 import com.stephensookra.isaidduck.Page
 import com.stephensookra.isaidduck.Paint
@@ -43,6 +44,7 @@ import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Count
 import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.Role.Coach
+import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.dates
 import com.stephensookra.isaidduck.room.riotNotice
@@ -63,8 +65,7 @@ fun WriteLastLine(game: Game) {
         "The last line", Paint.paleSky, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Make the card") { game.send(Coach) { ClientMsg.Finish(it, line) } } },
     ) {
-        Title("The last line")
-        Card {
+        CoachCard(listOf("The last", "line")) {
             Text(if (met) "Write the job in one line." else "The words left this open. Leave it open on purpose or change the words.")
             if (!line.leftOpen) {
                 SentenceField("Who checks it?", line.who) { put(line.copy(who = it)) }
@@ -96,7 +97,8 @@ fun CardPage(game: Game, page: View.Finished) {
         "Your card", Paint.night, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Start again", Paint.sun, Paint.ink, onClick = game::startAgain) },
     ) {
-        Card {
+        // Only a card that says "Seat 2", as the first one does, names one of the five.
+        JobCard(Seat.all.find { !page.line.leftOpen && page.line.who.trim().equals("seat ${it.number}", ignoreCase = true) }) {
             Title(if (page.line.leftOpen) "Still open" else "One job, one person", 48.sp)
             Text(page.line.text, style = Type.quote)
             Text(habit.stillTrue)

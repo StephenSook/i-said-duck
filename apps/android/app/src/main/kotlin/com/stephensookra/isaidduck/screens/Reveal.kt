@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,9 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +38,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stephensookra.isaidduck.Card
+import com.stephensookra.isaidduck.CoachCard
+import com.stephensookra.isaidduck.CrowdCard
 import com.stephensookra.isaidduck.Extra
 import com.stephensookra.isaidduck.Fault
 import com.stephensookra.isaidduck.Game
@@ -50,7 +49,6 @@ import com.stephensookra.isaidduck.MapPicture
 import com.stephensookra.isaidduck.Page
 import com.stephensookra.isaidduck.Paint
 import com.stephensookra.isaidduck.QuietButton
-import com.stephensookra.isaidduck.R
 import com.stephensookra.isaidduck.SentenceField
 import com.stephensookra.isaidduck.Tag
 import com.stephensookra.isaidduck.Title
@@ -72,14 +70,10 @@ import com.stephensookra.isaidduck.twoColumns
 @Composable
 fun AllLocked(game: Game) = Page(
     "Five arrows locked", Paint.sun, onAbout = { game.open(Extra.About) },
-    footer = { MainButton("Show all five") { game.send(Coach) { ClientMsg.Reveal(it) } } },
+    five = true, footer = { MainButton("Show all five") { game.send(Coach) { ClientMsg.Reveal(it) } } },
 ) {
     Title("Five arrows locked", 48.sp)
     Text("Same sentence, five seats. Now see them together.", style = Type.quote)
-    Image(
-        painterResource(R.drawable.coach_and_five), contentDescription = "A coach duck and five players.",
-        Modifier.widthIn(max = 520.dp).fillMaxWidth().align(Alignment.CenterHorizontally), contentScale = ContentScale.FillWidth,
-    )
 }
 
 /** All arrows at the same moment, with the second each one arrives. The marked goals are checked only after reveal. */
@@ -107,13 +101,13 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         QuietButton(TableWords.OPEN) { table.value = true }
     }
     Page(
-        title, Paint.paleSky, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
+        title, Paint.paleSky, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ CrowdCard { map() } }) else null,
         footer = {
             if (first) MainButton("Change the words") { game.send(Coach) { ClientMsg.Next(it) } } else MainButton("Put both side by side") { game.open(Extra.Compare) }
         },
     ) {
         Title(title)
-        if (!wide) Card { map() }
+        if (!wide) CrowdCard { map() }
         Card {
             Tag(if (count == 1) "This one was you" else if (count == 5) "All five are you" else "All $count were you")
             val met = remember(now) { Table(game.content, now).met }
@@ -175,8 +169,7 @@ fun ChangeWords(game: Game, before: Shown) {
         "Change the words", Paint.paleSky, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Try it on a similar round") { game.send(Coach) { ClientMsg.Seal(it, sentence, before.goals) } } },
     ) {
-        Title("Change the words")
-        Card {
+        CoachCard(listOf("Change", "the words")) {
             Text("You said: \"${before.wording}\"")
             Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
                 for ((say, words) in options) {

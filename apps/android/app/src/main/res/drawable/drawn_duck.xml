@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Printed by tools/art/print.py. Change the drawing there, never here. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp" android:height="40dp" android:viewportWidth="140" android:viewportHeight="140">
+    <path android:pathData="M0 70C0 31.3 31.3 0 70 0 108.7 0 140 31.3 140 70 140 108.7 108.7 140 70 140 31.3 140 0 108.7 0 70Z" android:fillColor="#0a1a33" />
+    <path android:pathData="M102 40C114 36 126 42 126 48 126 54 112 58 101 54Z" android:fillColor="#ff5a36" />
+    <path android:pathData="M18 88C14 78 24 72 36 75 50 78 56 70 52 60 42 34 64 16 84 22 106 28 110 52 98 68 112 76 116 94 108 108 100 120 84 122 64 122 38 122 22 108 18 88Z" android:fillColor="#ffc93c" />
+    <path android:pathData="M54 88C66 80 88 82 94 96 86 110 64 112 54 102 49 97 49 92 54 88Z" android:fillColor="#fff" />
+    <path android:pathData="M76.5 42C76.5 39 79 36.5 82 36.5 85 36.5 87.5 39 87.5 42 87.5 45 85 47.5 82 47.5 79 47.5 76.5 45 76.5 42Z" android:fillColor="#0a1a33" />
+</vector>

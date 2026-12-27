@@ -9,18 +9,19 @@ struct ChangeWords: View {
 
     var body: some View {
         Page(tone: Look.paleSky, maxWidth: 760) {
-            Title(text: "Change the words")
-            VStack(alignment: .leading, spacing: 12) {
-                Text("You said: \"\(before.round.wording)\"")
-                ForEach(Sentences.rewords + [(say: "Same words again", text: before.round.wording)], id: \.say) { option in
-                    choice(option.say, option.text)
+            CoachTitle(lines: ["Change", "the words"]) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("You said: \"\(before.round.wording)\"")
+                    ForEach(Sentences.rewords + [(say: "Same words again", text: before.round.wording)], id: \.say) { option in
+                        choice(option.say, option.text)
+                    }
+                    SentenceField(name: "Or write your own", text: $sentence)
+                    Text(whatChanged(in: sentence, since: before.round.wording)).font(.small)
+                    Text("Say who. Say when. Say what to do if it changes.").font(.small)
+                    if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
                 }
-                SentenceField(name: "Or write your own", text: $sentence)
-                Text(whatChanged(in: sentence, since: before.round.wording)).font(.small)
-                Text("Say who. Say when. Say what to do if it changes.").font(.small)
-                if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
+                .card()
             }
-            .card()
         } footer: {
             Button("Try it on a similar round") { game.act { room throws(Refusal) in try room.send(sentence) } }.buttonStyle(.main)
         }

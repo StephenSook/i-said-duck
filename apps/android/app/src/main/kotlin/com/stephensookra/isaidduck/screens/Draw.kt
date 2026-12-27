@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.stephensookra.isaidduck.Extra
 import com.stephensookra.isaidduck.Fault
 import com.stephensookra.isaidduck.Game
@@ -57,6 +59,7 @@ import com.stephensookra.isaidduck.MainButton
 import com.stephensookra.isaidduck.MapArrow
 import com.stephensookra.isaidduck.MapPicture
 import com.stephensookra.isaidduck.Page
+import com.stephensookra.isaidduck.Head
 import com.stephensookra.isaidduck.Paint
 import com.stephensookra.isaidduck.QuietButton
 import com.stephensookra.isaidduck.R
@@ -80,6 +83,7 @@ import com.stephensookra.isaidduck.room.middle
 import com.stephensookra.isaidduck.room.nearestPlace
 import com.stephensookra.isaidduck.room.thereAt
 import com.stephensookra.isaidduck.room.whole
+import com.stephensookra.isaidduck.roomForPeople
 import com.stephensookra.isaidduck.twoColumns
 
 private val times = (0..60).map { if (it == 0) "Right away" else if (it == 1) "After 1 second" else "After $it seconds" }
@@ -131,11 +135,16 @@ fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int) {
 /** After the first lock she may stop early. The empty seats then say that nobody answered. */
 @Composable
 private fun SeatTitle(seat: Seat, locked: Int, onShow: () -> Unit) {
-    FlowRow(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(16.dp, Alignment.Start), itemVerticalAlignment = Alignment.CenterVertically) {
-        Title("Seat ${seat.number} of 5")
-        if (locked > 0) {
-            Spacer(Modifier.weight(1f))
-            QuietButton("Show it now", colour = Paint.ink, spoken = "Show it now, with $locked of 5", onClick = onShow)
+    BoxWithConstraints {
+        // The face stays only when the title and the button still fit on one line with it.
+        val face = roomForPeople() && maxWidth >= 324.dp * LocalDensity.current.fontScale
+        FlowRow(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(if (face) 8.dp else 16.dp, Alignment.Start), itemVerticalAlignment = Alignment.CenterVertically) {
+            if (face) Head(seat)
+            Title("Seat ${seat.number} of 5", if (face) 32.sp else 40.sp)
+            if (locked > 0) {
+                Spacer(Modifier.weight(1f))
+                QuietButton("Show it now", colour = Paint.ink, spoken = "Show it now, with $locked of 5", onClick = onShow)
+            }
         }
     }
 }
