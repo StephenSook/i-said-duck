@@ -40,6 +40,27 @@ pub enum Own {
     Changed,
 }
 
+/// Something the coach's device did that a player must not miss. It stays on the screen until the room ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Warning {
+    /// Nothing when it is about the whole room.
+    pub round: Option<String>,
+    pub text: &'static str,
+}
+
+/// Why something was refused, and whether the player can forget it.
+enum Refused {
+    Once(&'static str),
+    Round(&'static str),
+    Room(&'static str),
+}
+impl From<&'static str> for Refused {
+    fn from(why: &'static str) -> Self {
+        Self::Once(why)
+    }
+}
+const LEFT_OUT: &str = "The list does not have your answer as you locked it, so this phone does not sign it.";
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PhoneState {
     /// How many phones are in the room, so people can count them. Nothing until joining is closed.
@@ -57,8 +78,10 @@ pub struct PhoneState {
     pub goals: Goals,
     /// The coach's device sent a second list for the same round.
     pub two_lists: bool,
-    /// What was refused, and what to do.
+    /// What was refused just now, and what to do. The next step clears it.
     pub fault: Option<String>,
+    /// These stay.
+    pub warnings: Vec<Warning>,
     /// Send these to the coach's device now, in this order. They are given once.
     pub send: Vec<String>,
 }
@@ -103,6 +126,7 @@ pub struct Phone<T, C = Real> {
     /// Rounds that are over. None of them ever comes back.
     past: Vec<String>,
     fault: Option<String>,
+    warnings: Vec<Warning>,
     send: Vec<String>,
     checks: PhantomData<C>,
 }
@@ -119,37 +143,61 @@ impl<T: Tools, C: Checks> Phone<T, C> {
     pub fn with_checks(invite: Invite, key: &[u8; 65], tools: T) -> Option<Self> {
         text::key(&invite.room_key)?;
         let key = base64url(key);
-        Some(Self { invite, key, tools, key_hashes: None, keys: None, same_digits: false, now: None, past: vec![], fault: None, send: vec![], checks: PhantomData })
+        Some(Self {
+            invite,
+            key,
+            tools,
+            key_hashes: None,
+            keys: None,
+            same_digits: false,
+            now: None,
+            past: vec![],
+            fault: None,
+            warnings: vec![],
+            send: vec![],
+            checks: PhantomData,
+        })
     }
 
     /// `now` is this phone's own clock in milliseconds. It only has to go forward.
     pub fn apply(&mut self, now: u64, event: PhoneEvent) -> PhoneState {
-        let result = match event {
-            PhoneEvent::Clock => Ok(()),
-            event => {
-                self.fault = None;
-                self.take(now, event)
-            }
-        };
+        let result = self.take(now, event);
         if let Err(why) = result.and_then(|()| self.sign_list(now)) {
-            self.fault = Some(why.into());
+            let (Refused::Once(text) | Refused::Round(text) | Refused::Room(text)) = why;
+            self.fault = Some(text.into());
+            match why {
+                Refused::Once(_) => {}
+                Refused::Round(_) => self.warn(self.now.as_ref().map(|o| o.round.id.clone()), text),
+                Refused::Room(_) => self.warn(None, text),
+            }
         }
         self.open_if_enough();
         self.state()
     }
 
-    fn take(&mut self, now: u64, event: PhoneEvent) -> Result<(), &'static str> {
+    fn warn(&mut self, round: Option<String>, text: &'static str) {
+        let warning = Warning { round, text };
+        if !self.warnings.contains(&warning) {
+            self.warnings.push(warning);
+        }
+    }
+
+    fn take(&mut self, now: u64, event: PhoneEvent) -> Result<(), Refused> {
+        // A message clears the last fault only once we know the coach's device sent it.
+        if !matches!(event, PhoneEvent::Clock | PhoneEvent::Got(_)) {
+            self.fault = None;
+        }
         match event {
             PhoneEvent::Clock => {}
             PhoneEvent::Connected => {
-                let key_hash = self.key_hash(self.invite.seat, &self.key);
-                self.say(&NearbyMsg::Join { seat_code: self.invite.seat_code.clone(), key_hash });
+                self.join();
             }
             PhoneEvent::Got(text) => {
                 // What the coach's key did not sign did not come from the coach.
                 if let Some((msg, signed)) = line::read(&text)
                     && signed.is_from(&self.tools, &self.invite.room, "coach", &self.invite.room_key)
                 {
+                    self.fault = None;
                     return self.hear(now, msg);
                 }
             }
@@ -170,15 +218,15 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         Ok(())
     }
 
-    fn hear(&mut self, now: u64, msg: NearbyMsg) -> Result<(), &'static str> {
+    fn hear(&mut self, now: u64, msg: NearbyMsg) -> Result<(), Refused> {
         let me = index(self.invite.seat);
         match msg {
             NearbyMsg::Joined { key_hashes } => {
                 if self.key_hashes.as_ref().is_some_and(|known| *known != key_hashes) {
-                    return Err("The coach's device changed who is in the room. Start a new room.");
+                    return Err(Refused::Room("The coach's device changed who is in the room. Start a new room."));
                 }
                 if key_hashes[me] != Some(self.key_hash(self.invite.seat, &self.key)) {
-                    return Err("The coach's device left this phone out. Start a new room.");
+                    return Err(Refused::Room("The coach's device left this phone out. Start a new room."));
                 }
                 self.key_hashes = Some(key_hashes);
                 self.say(&NearbyMsg::Key { seat: self.invite.seat, phone_key: self.key.clone() });
@@ -192,7 +240,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
             NearbyMsg::List { round_id, hashes } => {
                 // Without this, an empty text and "no answer" would give the same signature and show different things.
                 if !hashes.iter().flatten().all(|h| h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))) {
-                    return Err("The list has something that is not a fingerprint, so this phone does not sign it.");
+                    return Err(Refused::Round("The list has something that is not a fingerprint, so this phone does not sign it."));
                 }
                 let open = self.round(&round_id)?;
                 if open.signed.iter().any(|l| l.hashes == hashes) {
@@ -201,7 +249,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
                     // The same check runs again when the list is signed. This one says it at once.
                     if !C::may_sign(!open.signed.is_empty(), true) {
                         open.two_lists = true;
-                        return Err("The coach's device sent a second list for this round. This phone signs only the first.");
+                        return Err(Refused::Round("The coach's device sent a second list for this round. This phone signs only the first."));
                     }
                     open.waiting = Some(hashes);
                 }
@@ -222,7 +270,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         Ok(())
     }
 
-    fn check_keys(&self, keys: &Places) -> Result<(), &'static str> {
+    fn check_keys(&self, keys: &Places) -> Result<(), Refused> {
         let hashes = self.key_hashes.as_ref().ok_or("The keys came before the list of who is in.")?;
         for seat in seats() {
             let i = index(seat);
@@ -232,22 +280,22 @@ impl<T: Tools, C: Checks> Phone<T, C> {
                 _ => false,
             };
             if !C::key_fits(fits) {
-                return Err("A key does not fit its fingerprint, so someone may be in the middle. Start a new room.");
+                return Err(Refused::Room("A key does not fit its fingerprint, so someone may be in the middle. Start a new room."));
             }
             if keys[i].is_some() && (keys[i].as_ref() == Some(&self.invite.room_key) || keys[..i].contains(&keys[i])) {
-                return Err("Two devices have the same key. Start a new room.");
+                return Err(Refused::Room("Two devices have the same key. Start a new room."));
             }
         }
         if keys[index(self.invite.seat)].as_ref() != Some(&self.key) {
-            return Err("The coach's device has another key for this phone. Start a new room.");
+            return Err(Refused::Room("The coach's device has another key for this phone. Start a new room."));
         }
         Ok(())
     }
 
-    fn start(&mut self, now: u64, round: Round) -> Result<(), &'static str> {
+    fn start(&mut self, now: u64, round: Round) -> Result<(), Refused> {
         self.keys.as_ref().ok_or("The round came before the digits.")?;
         if self.past.contains(&round.id) {
-            return Err("That round is over.");
+            return Err("That round is over.".into());
         }
         match &self.now {
             Some(open) if open.round == round => {
@@ -257,8 +305,16 @@ impl<T: Tools, C: Checks> Phone<T, C> {
                 }
                 return Ok(());
             }
-            Some(open) if open.round.id == round.id => return Err("The coach's device changed the round under the same name. This phone keeps the first."),
-            Some(open) => self.past.push(open.round.id.clone()),
+            Some(open) if open.round.id == round.id => {
+                return Err(Refused::Round("The coach's device changed the round under the same name. This phone keeps the first."));
+            }
+            Some(open) => {
+                let id = open.round.id.clone();
+                if open.mine.is_some() && open.opened.is_none() {
+                    self.warn(Some(id.clone()), "A new round started before your locked answer was opened.");
+                }
+                self.past.push(id);
+            }
             None => {}
         }
         self.now = Some(Open {
@@ -278,19 +334,19 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         Ok(())
     }
 
-    fn lock(&mut self, draft: Draft, secret: String) -> Result<(), &'static str> {
+    fn lock(&mut self, draft: Draft, secret: String) -> Result<(), Refused> {
         if !self.same_digits {
-            return Err("First check that every screen shows the same six digits.");
+            return Err("First check that every screen shows the same six digits.".into());
         }
         let open = self.now.as_ref().ok_or("There is no round yet.")?;
         if open.mine.is_some() {
-            return Err("Your answer is locked already.");
+            return Err("Your answer is locked already.".into());
         }
         if open.waiting.is_some() || !open.signed.is_empty() {
-            return Err("The round is closed.");
+            return Err("The round is closed.".into());
         }
         if !secret_is_long_enough(&secret) {
-            return Err("The secret must be 32 random bytes.");
+            return Err("The secret must be 32 random bytes.".into());
         }
         // The others will read this message with the same rules, so an answer they would refuse is never locked.
         let round_id = open.round.id.clone();
@@ -303,18 +359,14 @@ impl<T: Tools, C: Checks> Phone<T, C> {
     }
 
     /// Signs the list that is waiting, once its own place is right and nobody was cut short.
-    fn sign_list(&mut self, now: u64) -> Result<(), &'static str> {
+    fn sign_list(&mut self, now: u64) -> Result<(), Refused> {
         let (Some(open), Some(keys)) = (&mut self.now, &self.keys) else { return Ok(()) };
         let Some(hashes) = &open.waiting else { return Ok(()) };
         let own_place_right = hashes[index(self.invite.seat)].as_ref() == open.mine.as_ref().map(|m| &m.hash);
         let stranger = (0..5).any(|i| keys[i].is_none() && hashes[i].is_some());
         if stranger || !C::may_sign(!open.signed.is_empty(), own_place_right) {
             open.waiting = None;
-            return Err(if stranger {
-                "The list has an answer for an empty seat, so this phone does not sign it."
-            } else {
-                "The list does not have your answer as you locked it, so this phone does not sign it."
-            });
+            return Err(Refused::Round(if stranger { "The list has an answer for an empty seat, so this phone does not sign it." } else { LEFT_OUT }));
         }
         let cut_short = (0..5).any(|i| keys[i].is_some() && hashes[i].is_none());
         if cut_short && now < open.since + WAIT_MS {
@@ -324,6 +376,9 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         let mut by = [false; 5];
         by[index(self.invite.seat)] = true;
         open.signed.push(List { hashes: hashes.clone(), by });
+        // The answer counts after all.
+        let id = Some(open.round.id.clone());
+        self.warnings.retain(|w| w.round != id || w.text != LEFT_OUT);
         self.send_signature(&hashes);
         Ok(())
     }
@@ -337,9 +392,12 @@ impl<T: Tools, C: Checks> Phone<T, C> {
     }
 
     /// Checks every signature against this phone's own copy of the list. One that does not fit spoils the whole message.
-    fn all_signed(&mut self, round_id: &str, signatures: &Places) -> Result<(), &'static str> {
+    fn all_signed(&mut self, round_id: &str, signatures: &Places) -> Result<(), Refused> {
         self.round(round_id)?;
         let (Some(open), Some(keys)) = (&mut self.now, &self.keys) else { return Ok(()) };
+        if open.signed.is_empty() {
+            return Err("The signatures came before this phone signed the list.".into());
+        }
         for (at, list) in open.signed.iter_mut().enumerate() {
             let bytes = list_bytes(&self.invite.room, &self.invite.room_key, keys, &open.round, &list.hashes);
             let good = |i: usize| match (&signatures[i], &keys[i]) {
@@ -355,7 +413,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
                 return Ok(());
             }
         }
-        Err("A signature does not fit the list on this phone, so your arrow stays here.")
+        Err(Refused::Round("A signature does not fit the list on this phone, so your arrow stays here."))
     }
 
     /// The one rule decides for every list this phone has, signed or not.
@@ -391,7 +449,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         }
     }
 
-    fn arrows(&mut self, round_id: &str, arrows: Vec<OpenedArrow>) -> Result<(), &'static str> {
+    fn arrows(&mut self, round_id: &str, arrows: Vec<OpenedArrow>) -> Result<(), Refused> {
         self.round(round_id)?;
         let (Some(open), Some(keys)) = (&mut self.now, &self.keys) else { return Ok(()) };
         let hashes = open.opened.as_ref().ok_or("The arrows came before this phone opened, so it does not show them.")?;
@@ -416,6 +474,10 @@ impl<T: Tools, C: Checks> Phone<T, C> {
     fn key_hash(&self, seat: Seat, key: &str) -> String {
         hex(&self.tools.sha256(&key_bytes(&self.invite.room, seat, key)))
     }
+    fn join(&mut self) {
+        let key_hash = self.key_hash(self.invite.seat, &self.key);
+        self.say(&NearbyMsg::Join { seat_code: self.invite.seat_code.clone(), key_hash });
+    }
     fn say(&mut self, msg: &NearbyMsg) {
         let from = u8::from(self.invite.seat).to_string();
         self.send.push(line::write(&self.tools, &self.invite.room, &from, msg));
@@ -426,6 +488,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
             phones_in: self.key_hashes.as_ref().map(|k| k.iter().flatten().count()),
             digits: self.keys.as_ref().map(|keys| room_code(&self.invite.room_key, keys, |b| self.tools.sha256(b))),
             fault: self.fault.clone(),
+            warnings: self.warnings.clone(),
             send: std::mem::take(&mut self.send),
             ..Default::default()
         };

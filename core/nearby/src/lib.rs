@@ -8,7 +8,7 @@ mod phone;
 mod text;
 
 pub use coach::{Coach, CoachEvent, CoachState, To};
-pub use phone::{Goals, Own, Phone, PhoneEvent, PhoneState};
+pub use phone::{Goals, Own, Phone, PhoneEvent, PhoneState, Warning};
 pub use text::{base64url, from_base64url};
 
 use protocol::{Answer, Draft, OpenedArrow, Places, Round, Seat, SeatState, code_bytes, commit_bytes};

@@ -440,6 +440,90 @@ fn base64url_has_one_spelling() {
     }
 }
 
+fn warned(p: &nearby::PhoneState, part: &str) -> bool {
+    p.warnings.iter().any(|w| w.text.contains(part))
+}
+#[test]
+fn a_left_out_answer_stays_on_the_screen() {
+    let mut l = Liar::<Real>::new();
+    (1..=5).for_each(|n| l.lock(n));
+    l.now = WAIT_MS;
+    let all = l.hashes.clone();
+    l.list(1, &only(&all, &[2, 3, 4, 5]));
+    let left_out = |l: &Liar<Real>| warned(&l.at[0], "does not have your answer");
+    assert!(left_out(&l));
+    l.tell(1, NearbyMsg::Round { round: l.round.clone() });
+    l.act(1, PhoneEvent::Clock);
+    l.act(1, PhoneEvent::Connected);
+    l.signatures(1, &Default::default());
+    assert!(left_out(&l) && l.at[0].locked);
+    // The right list came after all, so the answer counts and nothing is wrong.
+    let mut right = Liar::<Real>::new();
+    (1..=5).for_each(|n| right.lock(n));
+    right.now = WAIT_MS;
+    right.list(1, &only(&all, &[2, 3, 4, 5]));
+    assert!(right.list(1, &all).is_some() && right.at[0].warnings.is_empty());
+    // A new round does not wipe it.
+    l.tell(1, NearbyMsg::Round { round: round("round-2") });
+    assert!(left_out(&l) && l.at[0].warnings.iter().any(|w| w.round.as_deref() == Some("round-1")));
+}
+#[test]
+fn a_lock_that_was_lost_on_the_way_and_came_too_late_stays_on_the_screen() {
+    let mut t = T::drawing(5);
+    (2..=5).for_each(|n| t.lock(n));
+    t.drop(1);
+    t.lock(1);
+    t.now = WAIT_MS;
+    t.coach(CoachEvent::CloseRound);
+    t.back(1);
+    assert!(t.at[0].locked && warned(&t.at[0], "does not have your answer"));
+    t.phone(1, PhoneEvent::Clock);
+    t.coach(CoachEvent::GoOn);
+    assert!(warned(&t.at[0], "does not have your answer"));
+    assert!(t.at[1..].iter().all(|p| p.warnings.is_empty()), "nobody else did anything wrong");
+}
+#[test]
+fn someone_in_the_middle_stays_on_the_screen() {
+    let mut l = Liar::<Real>::hidden();
+    let hashes: Places = std::array::from_fn(|i| Some(key_hash(i as u8 + 1, &Device::new(i as u64 + 1).key())));
+    l.tell(1, NearbyMsg::Joined { key_hashes: hashes.clone() });
+    let mut other = keys(5);
+    other[4] = Some(Device::new(50).key());
+    l.tell(1, NearbyMsg::Keys { phone_keys: other });
+    let middle = |l: &Liar<Real>| warned(&l.at[0], "in the middle");
+    assert!(middle(&l));
+    l.act(1, PhoneEvent::Got("nobody signed this".into()));
+    l.act(1, PhoneEvent::Got(Device::new(70).says("coach", &NearbyMsg::Keys { phone_keys: keys(5) })));
+    assert!(middle(&l) && l.at[0].fault.is_some(), "a message nobody signed clears nothing");
+    l.tell(1, NearbyMsg::Joined { key_hashes: hashes });
+    l.tell(1, NearbyMsg::Keys { phone_keys: keys(5) });
+    l.tell(1, NearbyMsg::Round { round: l.round.clone() });
+    assert!(middle(&l), "right keys later do not take it back");
+}
+#[test]
+fn a_new_round_over_a_locked_answer_stays_on_the_screen() {
+    let mut l = Liar::<Real>::new();
+    l.lock(1);
+    l.tell(1, NearbyMsg::Round { round: round("round-2") });
+    l.act(1, PhoneEvent::Clock);
+    assert!(warned(&l.at[0], "before your locked answer was opened"));
+    // After an ordinary round there is nothing to say.
+    let mut l = opened(Liar::<Real>::new(), &[1, 2, 3, 4, 5]);
+    l.tell(1, NearbyMsg::Round { round: round("round-2") });
+    assert!(l.at[0].warnings.is_empty());
+}
+#[test]
+fn a_phone_that_has_not_signed_yet_blames_nobody() {
+    // The coach went on without phone 5, whose clock runs behind. Nothing is wrong with the signatures.
+    let mut l = Liar::<Real>::new();
+    (1..=4).for_each(|n| l.lock(n));
+    let hashes = l.hashes.clone();
+    assert_eq!(l.list(5, &hashes), None);
+    let signatures: Places = std::array::from_fn(|i| (i < 4).then(|| sign_list(&Device::new(i as u64 + 1), &l.key, &l.keys, &l.round, &hashes)));
+    l.signatures(5, &signatures);
+    assert!(l.at[4].warnings.is_empty());
+}
+
 // Pieces the tests above share.
 fn keys(count: u8) -> Places {
     std::array::from_fn(|i| (i < count.into()).then(|| Device::new(i as u64 + 1).key()))
