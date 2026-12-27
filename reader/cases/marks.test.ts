@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, appendFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, appendFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -60,18 +60,16 @@ it('checks fake marks, exclusive writes and a changed seal', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
-if (!files.some((f) => existsSync(join(directory, f)))) {
-  process.stderr.write('not marked yet\n')
-  it.skip('not marked yet', () => {})
-} else {
-  it('checks the fingerprint, and the page about our method tells both scores', () => {
-    verify(directory)
-    const method = readFileSync(join(directory, '../../docs/METHOD.md'), 'utf8')
-    expect(method).toContain(tally(false))
-    expect(method).toContain(`${compare(directory, true)} of them agree`)
-    expect(method).toContain(`With the first answers, ${compare(directory, false, first)} of the 30 agree, and ${compare(directory, true, first)} of the 10`)
-  }, 120000)
-}
+it.each(files)("requires the published score file %s", (file) => {
+  expect(readFileSync(join(directory, file)).length).toBeGreaterThan(0)
+})
+it('checks the fingerprint, and the page about our method tells both scores', () => {
+  verify(directory)
+  const method = readFileSync(join(directory, '../../docs/METHOD.md'), 'utf8')
+  expect(method).toContain(tally(false))
+  expect(method).toContain(`${compare(directory, true)} of them agree`)
+  expect(method).toContain(`With the first answers, ${compare(directory, false, first)} of the 30 agree, and ${compare(directory, true, first)} of the 10`)
+}, 120000)
 function tally(small: boolean) {
   return `${compare(directory, small)} agree out of ${small ? 10 : 30}`
 }
