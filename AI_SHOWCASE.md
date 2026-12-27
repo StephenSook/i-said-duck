@@ -65,6 +65,7 @@ We do not take an agent's word that the tests passed. We run them again.
 - **An arrow that pointed too far.** We drew the arrowhead past the end of the path. Somebody who stopped outside the ring looked inside it. We found it by marking the test cases, then found it again in the Android and iPhone apps.
 - **A coach inside the coach's card.** A class name was used twice, so she was drawn again where she did not belong. The first fix silently did nothing.
 - **A walk nobody could finish.** The iPhone app let a player walk further than the time allowed. Our tests missed it. Outside reviews found it. After the fix, the app and the website gave the same answer for 40,000 made-up drawings.
+- **A failure that looked like noise.** Our robot is a script that presses the buttons and looks for faults. It failed on GitHub, and the same page passed on our laptop. It looked like a slow machine confusing the script, and partly it was. We made the script stricter instead of running it again, and then it found the real fault: on a very slow phone a double tap took two steps, so Back seemed to do nothing the first time. Fixed, with a test that slows the browser down 10 times.
 - **A card no phone could hold on to.** Our first printed map card scored 0 out of 100 in the image checker. We drew it again and it scores 100. No real phone has tried it yet.
 
 ## The test we did not pass
