@@ -688,6 +688,55 @@ fn a_round_that_everyone_left_does_not_hold_up_the_next() {
     assert_eq!(t.coach_at.fault, None);
 }
 
+/// Seats 1 and 2 signed and are asked to tap. Seats 3 to 5 locked and dropped before the list came.
+fn two_signed() -> T {
+    let mut t = T::drawing(5);
+    (3..=5).for_each(|n| t.lock(n));
+    (3..=5).for_each(|n| t.drop(n));
+    (1..=2).for_each(|n| t.lock(n));
+    for p in &t.at[..2] {
+        assert_eq!((p.seats, p.missing.clone()), (None, Some(vec![seat(3), seat(4), seat(5)])));
+    }
+    t
+}
+#[test]
+fn a_third_signature_that_comes_late_opens_every_phone() {
+    let mut t = two_signed();
+    t.back(3);
+    for p in &t.at[..3] {
+        assert_eq!((p.seats, p.missing.clone()), (Some([Answered, Answered, Answered, LockedNotOpened, LockedNotOpened]), None), "nobody has to tap");
+    }
+    // One that comes after everything was shown counts too.
+    let mut t = two_signed();
+    t.coach(CoachEvent::GoOn);
+    t.back(3);
+    assert!(t.at[..3].iter().all(|p| p.missing.is_none() && p.answers.len() == 3), "{:?}", t.at[0].seats);
+}
+#[test]
+fn a_signature_sent_again_goes_only_to_its_own_phone() {
+    let mut t = two_signed();
+    t.back(3);
+    let before = t.sent.iter().filter(|(n, _)| *n != 3).count();
+    t.drop(3);
+    t.back(3);
+    assert_eq!(t.sent.iter().filter(|(n, _)| *n != 3).count(), before, "the others are not made to send their arrows again");
+}
+#[test]
+fn a_late_signature_for_another_list_is_not_passed_on() {
+    let mut t = two_signed();
+    let mut other = list(&t);
+    other[4] = None;
+    let old = round("round-0");
+    for (seen, hashes) in [(&sealed(), &other), (&old, &list(&t))] {
+        let signature = sign_list(&Device::new(3), &Device::new(100), &keys(5), seen, hashes);
+        t.coach(CoachEvent::Got(Device::new(3).says("3", &NearbyMsg::ListSigned { round_id: "round-1".into(), seat: seat(3), signature })));
+        assert!(t.coach_at.fault.as_ref().is_some_and(|f| f.contains("signed something else")));
+        assert!(t.at[..2].iter().all(|p| p.missing.as_ref().is_some_and(|m| m.len() == 3) && p.warnings.is_empty()));
+    }
+    t.back(3);
+    assert!(t.at[0].seats.is_some(), "its right one still counts");
+}
+
 // Pieces the tests above share.
 /// What this seat would sign for this fingerprint, in the coach's round.
 fn lock_of(n: u8, hash: &str) -> String {

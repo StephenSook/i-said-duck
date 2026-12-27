@@ -207,9 +207,10 @@ impl<T: Tools> Coach<T> {
                     return Err("A phone signed something else. Its signature is not used.");
                 }
                 let late = open.all_signed;
-                self.now.as_mut().expect("read above").signatures[index(seat)] = Some(signature);
+                let first = self.now.as_mut().expect("read above").signatures[index(seat)].replace(signature).is_none();
                 if late {
-                    self.say_signatures(To::One(seat));
+                    // It may be the third, and then nobody has to tap any more. One sent again is news to nobody else.
+                    self.say_signatures(if first { To::All } else { To::One(seat) });
                 }
             }
             NearbyMsg::Open { round_id, seat, draft, secret } => {

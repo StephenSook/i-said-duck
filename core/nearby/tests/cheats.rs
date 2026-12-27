@@ -347,3 +347,38 @@ fn the_coachs_device_can_call_an_arrow_late() {
     let l = passed_on::<Real>(|arrows| arrows[1].late = true);
     assert_eq!(l.at[0].seats.unwrap()[1], SeatState::OpenedLate);
 }
+
+/// Now that a late signature opens a phone by itself, the coach's device tries to make up the third one.
+/// Phones 1 and 2 signed the full list. Seat 3 really signed too, but another list, or the full one in another round.
+#[test]
+fn a_late_signature_counts_only_for_the_list_it_was_made_for() {
+    let mut l = Liar::<Real>::new();
+    (1..=5).for_each(|n| l.lock(n));
+    l.now = nearby::WAIT_MS;
+    let all = l.hashes.clone();
+    let without_five = only(&all, &[1, 2, 3, 4]);
+    let two: Places = [l.list(1, &all), l.list(2, &all), None, None, None];
+    let other_list = l.list(3, &without_five).expect("phone 3 cannot know yet");
+    let by_three = |round: &protocol::Round| sign_list(&Device::new(3), &l.key, &l.keys, round, &all);
+    let (earlier_round, right) = (by_three(&round("round-0")), by_three(&l.round));
+    assert!(!l.signatures(1, &two) && l.at[0].missing.as_ref().is_some_and(|m| m.len() == 3));
+    let place = |i: usize, signature: &Option<String>| {
+        let mut out = two.clone();
+        out[i] = signature.clone();
+        out
+    };
+    let tries = [
+        place(2, &Some(other_list)),
+        place(2, &Some(earlier_round)),
+        place(2, &two[0]),              // seat 1's own, once more
+        place(3, &Some(right.clone())), // seat 3's, shown as seat 4's
+        place(2, &l.locks[2].clone()),  // seat 3's lock
+    ];
+    for signatures in tries {
+        assert!(!l.signatures(1, &signatures) && l.at[0].fault.is_some());
+        // Nothing of it was kept, so two are still two.
+        assert!(!l.signatures(1, &two) && l.at[0].missing == Some(vec![seat(3), seat(4), seat(5)]));
+    }
+    assert!(!l.signatures(1, &[two[0].clone(), None, None, None, None]) && l.at[0].missing.as_ref().is_some_and(|m| m.len() == 3), "the same seat is not counted twice");
+    assert!(l.signatures(1, &place(2, &Some(right))), "the right one opens it, with no tap");
+}
