@@ -1,0 +1,208 @@
+package com.stephensookra.isaidduck.screens
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
+import com.stephensookra.isaidduck.*
+import com.stephensookra.isaidduck.room.Content
+import com.stephensookra.isaidduck.room.Place
+import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.Sentences
+import com.stephensookra.isaidduck.room.View.Drawing
+import com.stephensookra.isaidduck.room.live.*
+import com.stephensookra.isaidduck.room.readable
+
+@Composable
+internal fun LivePages(content: Content, back: () -> Unit) {
+    val activity = LocalActivity.current as ComponentActivity
+    val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
+    val store = remember(activity) { SeatStore(activity.applicationContext) }
+    val session = room.session
+    fun leave() {
+        room.leave()
+        back()
+    }
+    BackHandler { leave() }
+    if (session == null) return Join(room, content, store, ::leave)
+    val state = session.state
+    val status = when (state.status) {
+        Status.Joining -> "Joining"
+        Status.Online -> if (state.pending != null) "Sending" else "Connected"
+        Status.Retrying -> if (state.held) "Offline. Will send when back." else "Reconnecting"
+        Status.Closed -> "Room closed"
+        Status.Elsewhere -> "This seat is open elsewhere."
+        Status.Failed -> "Could not join"
+        Status.Finished -> "Finished"
+    }
+    Column(Modifier.fillMaxSize().background(Paint.sun).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            val number = state.seat?.let { " / Seat ${it.number}" }.orEmpty()
+            val minimum = with(LocalDensity.current) { 14.dp.toSp() }
+            Text(
+                "Live room / $status$number", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                style = Type.strong, maxLines = 2,
+                autoSize = if (minimum < Type.strong.fontSize) TextAutoSize.StepBased(minimum, Type.strong.fontSize) else null,
+            )
+            QuietButton("Back", colour = Paint.ink, onClick = ::leave)
+        }
+        LiveView(session)
+    }
+}
+
+@Composable
+private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () -> Unit) {
+    val activity = LocalActivity.current as ComponentActivity
+    val closed = !BuildConfig.DEBUG && BuildConfig.ROOM_SITE.isEmpty()
+    val saved = remember { store.read()?.link }
+    var fault by remember { mutableStateOf<String?>(null) }
+    fun connect(link: String, allowed: Boolean) {
+        val ticket = invite(link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG) ?: return
+        if (allowed) room.session = Session(content, store, link, ticket)
+        else fault = "Allow local network access to join."
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { connect(room.link, it) }
+    fun join(link: String) {
+        val ticket = invite(link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG)
+        if (ticket == null) {
+            fault = if (link.contains("://")) "That link is for another site." else "Paste the whole player link."
+            return
+        }
+        room.link = link
+        if (ticket.local && Build.VERSION.SDK_INT >= 37 &&
+            activity.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+        ) permission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        else connect(link, true)
+    }
+    Page("Join a room", Paint.sun, null, footer = {
+        if (!closed) MainButton("Join") { join(room.link.trim()) }
+    }) {
+        Title("Join a room")
+        if (closed) Text("Rooms are not open yet.") else {
+            if (saved != null) QuietButton("Return to room", colour = Paint.ink) { join(saved) }
+            SentenceField("Invite link", room.link) { room.link = it; fault = null }
+            Text("Paste the link here, or scan the QR code with your camera to play in the browser.", style = Type.small)
+            fault?.let { Fault(it, "Ask the coach for the player link.") }
+        }
+        QuietButton("Back", colour = Paint.ink, onClick = back)
+    }
+}
+
+@Composable
+internal fun LiveView(session: Session) {
+    val state = session.state
+    val seat = state.seat
+    val view = state.view
+    val send = session.player::submit
+    val round = when (view) {
+        is View.Drawing -> view.round.takeIf { view.mine == null }
+        is View.Guessing -> view.round.takeIf { view.myGuess == null }
+        else -> null
+    }
+    if (round != null && seat != null && state.pending == null) {
+        val target = (view as? View.Guessing)?.aboutSeat ?: seat
+        return key(round.id, round.scene, target, view is View.Guessing) {
+            val places by produceState(emptyList<Place>(), session) {
+                value = session.places(round.scene, target)
+            }
+            val skip = if (view is View.Guessing) ({ send(ClientMsg.Skip(round.id)) }) else null
+            Draw(session.pad, target, Drawing(round.page(), null), 0, places, skip) { draft ->
+                if (view is View.Guessing) send(ClientMsg.Guess(round.id, target, Move(draft)))
+                else send(ClientMsg.Lock(round.id, Move(draft)))
+            }
+        }
+    }
+    val tone = when (view) {
+        is View.Finished -> Paint.night
+        is View.Revealed -> Paint.paleSky
+        else -> Paint.sun
+    }
+    key(view?.javaClass, (view as? View.Revealed)?.now?.id) {
+        Page("Live room", tone, null, footer = {}) {
+            Fault(session.pad.refusal)
+            when (view) {
+                null -> if (state.status == Status.Failed && state.fault == null) Text("The room did not answer. Check your connection.")
+                is View.Lobby, View.Waiting -> {
+                    Title("You are seat ${seat?.number}")
+                    Text("Waiting for the coach's words.")
+                }
+                is View.Drawing -> {
+                    Title(if (view.mine == null) "Arrow ready" else "Locked in")
+                    Text("\"${readable(view.round.wording)}\"", style = Type.quote)
+                    if (state.pending != null) Text("Waiting for the room to confirm.")
+                    else if (view.myReason == null) OneWord(view.round, send)
+                    else {
+                        Text("Waiting for the others.")
+                        view.mine?.let { mine ->
+                            MapPicture(
+                                session.pad.content.world, view.round.scene, view.round.notes.spot, "They set up here",
+                                Modifier.picture("Your own arrow"), me = mine.seat,
+                                arrows = listOf(MapArrow(mine.seat, mine.path, mine.stamp, hold = mine.hold)),
+                            )
+                        }
+                    }
+                }
+                is View.Guessing -> {
+                    Title("Locked in")
+                    Text("\"${readable(view.round.wording)}\"", style = Type.quote)
+                    Text(if (view.myGuess != null) "Your guess is kept on this page. Waiting for the others." else "Waiting for the room to confirm.")
+                }
+                is View.Revealed -> LiveReveal(session.pad.content, view.now, seat, state.guess)
+                is View.Finished -> JobCard(seat) {
+                    Title("Your last line")
+                    Text(readable(view.mine ?: view.line), style = Type.quote)
+                    if (view.mine != null) Text("For everyone: ${readable(view.line)}")
+                    Text(Sentences.CARD_GUIDE, style = Type.small)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OneWord(round: LiveRound, send: (ClientMsg) -> Unit) {
+    var word by rememberSaveable(round.id) { mutableStateOf("") }
+    Text("Which word did you act on?", style = Type.strong)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (choice in round.choices) Toggle(choice, word == choice) { word = choice }
+    }
+    if (word.isNotEmpty()) {
+        MainButton("I took it this way") { send(ClientMsg.Say(round.id, Reason(word, "took-it-this-way"))) }
+        MainButton("I chose this") { send(ClientMsg.Say(round.id, Reason(word, "chose-it"))) }
+    }
+}
+
+@Composable
+private fun LiveReveal(content: Content, now: LiveShown, seat: Seat?, guess: ClientMsg.Guess?) {
+    val details = remember(now, content) { now.details(content) }
+    Title(details.title)
+    Card {
+        Text("\"${readable(now.wording)}\"", style = Type.quote)
+        val dashed = guess?.let { MapArrow(it.aboutSeat, it.draft.path, null, hold = it.draft.hold, guess = true) }
+        ShownMap(content.world, now.scene, now.notes.spot, details, me = seat, guess = dashed)
+        if (dashed != null) Text("The dashed line is your guess for seat ${dashed.seat.number}. It is never scored or saved.", style = Type.small)
+        Results(details)
+        for ((who, why) in now.reasons) {
+            val basis = if (why.basis == "chose-it") "I chose this" else "I took it this way"
+            Text("Seat ${who.number}: \"${readable(why.word)}\". $basis.", style = Type.small)
+        }
+    }
+}

@@ -55,7 +55,7 @@ fun Modifier.picture(words: String) = clearAndSetSemantics {
 }
 
 @Composable
-fun Start(game: Game, writing: View.Writing) {
+fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
     val world = game.content.world
     val notes = writing.notes
     val desk = game.desk
@@ -85,6 +85,7 @@ fun Start(game: Game, writing: View.Writing) {
                 Goals(desk.goals) { game.desk = desk.copy(goals = it) }
             }
             Fault(game.refusal)
+            QuietButton("Join a room", onClick = join)
         }
     }
 }

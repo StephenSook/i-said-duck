@@ -1,0 +1,239 @@
+package com.stephensookra.isaidduck.room.live
+
+import com.stephensookra.isaidduck.room.Seat
+import kotlinx.serialization.json.Json
+import kotlin.test.*
+
+class LiveSeatTest {
+    private var time = 0L
+    private class Task(val due: Long, val run: () -> Unit)
+    private val tasks = mutableListOf<Task>()
+    private fun after(ms: Long, run: () -> Unit): () -> Unit {
+        val task = Task(time + ms, run)
+        tasks.add(task)
+        return { tasks.remove(task) }
+    }
+    private fun advance(ms: Long) {
+        val end = time + ms
+        while (tasks.any { it.due <= end }) {
+            val next = tasks.minBy { it.due }
+            tasks.remove(next)
+            time = next.due
+            next.run()
+        }
+        time = end
+    }
+
+    private class Fake(val events: Events) : Line {
+        val sent = mutableListOf<String>()
+        var closed = false
+        override fun send(text: String) = !closed && sent.add(text)
+        override fun close() { closed = true }
+        fun welcome() {
+            events.open()
+            events.message(fixture("welcome"))
+        }
+        fun page(name: String = "drawing") = events.message(fixture("view-$name"))
+    }
+    private val lines = mutableListOf<Fake>()
+    private val line get() = lines.last()
+    private val seat = LiveSeat("made-up-code-3", ::after, { Fake(it).also(lines::add) })
+    private val lock = Json.decodeFromString<ClientMsg>(fixture("lock", "client"))
+    private val guess = assertIs<ClientMsg.Guess>(Json.decodeFromString<ClientMsg>(fixture("guess", "client")))
+    private val skip = ClientMsg.Skip(guess.roundId)
+
+    private fun kept(draft: Move = guess.draft) {
+        val view = assertIs<View.Guessing>(seat.state.view)
+        line.events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(view.copy(myGuess = draft))))
+    }
+
+    @Test fun aGuessIsSentOnceAndOnlyForTheRequestedSeat() {
+        seat.start()
+        line.welcome()
+        line.page("guessing")
+        seat.submit(guess.copy(aboutSeat = Seat(4)))
+        seat.submit(guess.copy(roundId = "old"))
+        assertNull(seat.state.pending)
+        seat.submit(guess)
+        seat.submit(guess)
+        seat.submit(skip)
+        assertEquals(listOf(guess.text()), line.sent.drop(2))
+        line.events.lost()
+        advance(1000)
+        line.welcome()
+        kept()
+        seat.submit(guess)
+        seat.submit(skip)
+        assertNull(seat.state.pending)
+        assertEquals(2, line.sent.size)
+        assertEquals(guess.draft, assertIs<View.Guessing>(seat.state.view).myGuess)
+        line.page("revealed")
+        assertEquals(guess, seat.state.guess)
+        assertEquals(assertIs<ServerMsg.Page>(serverMsg(fixture("view-revealed"))).view, seat.state.view)
+        line.page("revealed-compare")
+        assertNull(seat.state.guess)
+    }
+
+    @Test fun anEmptyPathCannotBecomeAnArrowAtReveal() {
+        seat.start()
+        line.welcome()
+        line.page("guessing")
+        kept(guess.draft.copy(path = emptyList()))
+        line.page("revealed")
+        assertNull(seat.state.guess)
+    }
+
+    @Test fun aRevealWhileSkippingDoesNotReportALostAnswer() {
+        seat.start()
+        line.welcome()
+        line.page("guessing")
+        seat.submit(skip)
+        line.page("revealed")
+        assertNull(seat.state.fault)
+        assertNull(seat.state.pending)
+        assertNull(seat.state.guess)
+    }
+
+    @Test fun aSkipIsSentOnceAndCannotReplaceAConfirmedGuessOnReturn() {
+        seat.start()
+        line.welcome()
+        line.page("guessing")
+        seat.submit(skip)
+        seat.submit(skip)
+        seat.submit(guess)
+        assertEquals(listOf(skip.text()), line.sent.drop(2))
+        line.events.lost()
+        advance(1000)
+        line.welcome()
+        kept()
+        assertNull(seat.state.pending)
+        assertEquals(2, line.sent.size)
+    }
+
+    @Test fun remembersKeyAndOnlySendsAfterTheNewView() {
+        seat.start()
+        line.welcome()
+        assertEquals(listOf(fixture("hello-seat", "client"), fixture("hello-token", "client")), line.sent)
+        assertEquals(Seat(3), seat.state.seat)
+        line.page()
+        val old = line
+        old.events.lost()
+        seat.submit(lock)
+        seat.submit(lock)
+        assertTrue(seat.state.held)
+        advance(1000)
+        old.events.lost(4004)
+        old.page("finished")
+        line.welcome()
+        assertEquals(listOf(fixture("hello-token", "client"), fixture("hello-token", "client")), line.sent)
+        line.page()
+        line.page()
+        assertEquals(1, line.sent.count { it == lock.text() })
+        assertFalse(seat.state.held)
+        assertEquals(Status.Online, seat.state.status)
+        line.page("drawing-locked")
+        assertNotNull(assertIs<View.Drawing>(seat.state.view).myReason)
+        line.page("finished")
+        assertNull(seat.state.token)
+        assertTrue(line.closed)
+        assertTrue(tasks.isEmpty())
+    }
+
+    @Test fun unansweredPingAndBadInput() {
+        seat.start()
+        line.welcome()
+        line.page()
+        advance(14999)
+        assertEquals(2, line.sent.size)
+        advance(1)
+        assertEquals("ping", line.sent.last())
+        advance(4999)
+        line.events.message("pong")
+        advance(10001)
+        assertEquals(2, line.sent.count { it == "ping" })
+        line.events.message("bad")
+        advance(4999)
+        assertFalse(line.closed)
+        advance(1)
+        assertTrue(line.closed)
+        repeat(8) { advance(15000) }
+        assertTrue(lines.size > 6)
+        assertEquals(Status.Retrying, seat.state.status)
+    }
+
+    @Test fun neverInStopsAfterSixAttempts() {
+        seat.start()
+        for ((i, seconds) in listOf(1, 2, 4, 8, 10).withIndex()) {
+            advance(5000)
+            assertTrue(line.closed)
+            advance(seconds * 1000L - 1)
+            assertEquals(i + 1, lines.size)
+            advance(1)
+            assertEquals(i + 2, lines.size)
+        }
+        advance(60000)
+        assertEquals(Status.Failed, seat.state.status)
+        assertEquals(6, lines.size)
+        assertTrue(tasks.isEmpty())
+    }
+
+    @Test fun closedAndMovedStop() {
+        for ((code, expected) in listOf(4004 to Status.Closed, 4009 to Status.Elsewhere)) {
+            val player = LiveSeat("code", ::after, { Fake(it).also(lines::add) })
+            player.start()
+            line.welcome()
+            line.events.lost(code)
+            assertEquals(expected, player.state.status)
+            assertTrue(tasks.isEmpty())
+            if (code == 4004) assertNull(player.state.token)
+        }
+    }
+
+    @Test fun refusalBeforeWelcomeStopsAndAnotherSeatsAnswerIsIgnored() {
+        seat.start()
+        line.events.open()
+        line.events.message(fixture("refused"))
+        assertEquals(Status.Failed, seat.state.status)
+        assertTrue(tasks.isEmpty())
+        val player = LiveSeat("code", ::after, { Fake(it).also(lines::add) })
+        player.start()
+        line.welcome()
+        line.page()
+        val before = player.state.view
+        line.events.message(fixture("view-drawing-locked").replace("\"seat\":3,\"roundId\"", "\"seat\":4,\"roundId\""))
+        assertSame(before, player.state.view)
+        line.events.message(fixture("refused"))
+        line.page()
+        assertNotNull(player.state.fault)
+    }
+
+    @Test fun whenTheWordsChangeAnOfflineLockCannotAnswerForTheNewRound() {
+        seat.start()
+        line.welcome()
+        line.page()
+        line.events.lost()
+        seat.submit(lock)
+        advance(1000)
+        line.welcome()
+        line.events.message(fixture("view-drawing").replace("made-up-round-1", "made-up-round-2"))
+        assertEquals(2, line.sent.size)
+        assertNull(seat.state.pending)
+        assertNotNull(seat.state.fault)
+    }
+
+    @Test fun aLockAlreadyTakenWhileDisconnectedDoesNotGoOutAgain() {
+        seat.start()
+        line.welcome()
+        line.page()
+        seat.submit(lock)
+        assertEquals(lock.text(), line.sent.last())
+        advance(5000)
+        assertTrue(line.closed)
+        advance(1000)
+        line.welcome()
+        line.page("drawing-locked")
+        assertEquals(2, line.sent.size)
+        assertNull(seat.state.pending)
+        assertNull(seat.state.fault)
+    }
+}

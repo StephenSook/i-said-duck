@@ -1,5 +1,9 @@
 package com.stephensookra.isaidduck.room
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.util.Locale
 import kotlin.math.roundToInt
 
 // Every sentence that comes from numbers. A count never goes out without its dates.
@@ -52,15 +56,19 @@ val Double.whole get() = roundToInt().toString()
 
 private fun seconds(n: Double) = if (n.whole == "1") "1 second" else "${n.whole} seconds"
 
-private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+private val calendar = DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.US)
+private val isoDay = Regex("""\b\d{4}-\d\d-\d\d\b""")
 
-private fun day(iso: String): String {
-    val (year, month, day) = iso.split("-").map(String::toInt)
-    return "${months[month - 1]} $day, $year"
+private fun day(iso: String) = try {
+    LocalDate.parse(iso).format(calendar)
+} catch (_: DateTimeParseException) {
+    iso
 }
 
+fun readable(text: String) = isoDay.replace(text) { day(it.value) }
+
 val Count.share get() = "$hits of $rounds ${if (rounds == 1) "round" else "rounds"}"
-val Count.dates get() = "${day(from)} to ${day(to)}"
+val Count.dates get() = if (from == to) day(from) else "${day(from)} to ${day(to)}"
 
 /** Are the old notes still true? The state comes with the made-up season, not from these arrows. Show it beside the later count and its dates. */
 val Habit.stillTrue get() = when (state) {
@@ -75,10 +83,42 @@ val Shown.Arrow.spoken: String get() {
     return "Seat ${seat.number} leaves at ${seconds(draft.leaveAt)} and ends near $endsNear at ${seconds(thereAt)}$tool."
 }
 
-val Shown.missingLine get() = missing.takeIf { it.isNotEmpty() }?.joinToString(prefix = "No answer from ", postfix = ".") { "seat ${it.number}" }
+/** The room supplies its reading. Solo works it out on the phone. Both show the same facts. */
+data class RevealDetails(
+    val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
+    private val owners: List<Seat>, private val late: Boolean,
+) {
+    val title = when (arrows.size) {
+        0 -> "Nobody answered"
+        1 -> "One arrow"
+        5 -> "All five arrows"
+        else -> "${arrows.size} arrows"
+    }
+    val spotWord = when {
+        arrows.isEmpty() -> title
+        result == GoalResult.Uncertain -> TableWords.UNSURE
+        owners.size == 1 -> "Seat ${owners.single().number}"
+        owners.size > 1 -> "${owners.size} arrows"
+        late -> "Entry comes first"
+        else -> "Nobody took this job."
+    }
+    val missing = Seat.all - arrows.map { it.seat }.toSet()
+    val missingLine = missing.takeIf { it.isNotEmpty() }?.joinToString(prefix = "No answer from ", postfix = ".") { "seat ${it.number}" }
+    /** Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there. */
+    val spotLine = when {
+        result == GoalResult.Uncertain -> TableWords.UNSURE
+        owners.size == 1 -> "Only seat ${owners.single().number} gets there in time."
+        owners.size > 1 -> "${owners.size} arrows go to the same spot."
+        late -> "Right place, but the entry gets there first."
+        else -> "Nobody goes to that spot."
+    }
+    val goalLine = result.goalLine(goals.size)
+    val spoken get() = (listOf(if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") +
+        arrows.map { it.spoken } + listOfNotNull(spotWord, missingLine)).joinToString(" ")
+}
 
-/** The whole picture as one piece of speech. */
-val Shown.spoken get() = (listOf(if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") + arrows.map { it.spoken } + listOfNotNull(missingLine)).joinToString(" ")
+val Shown.missingLine get() = details.missingLine
+val Shown.spoken get() = details.spoken
 
 internal fun GoalResult.goalLine(count: Int) = when (this) {
     GoalResult.Uncertain -> Sentences.WOBBLE
@@ -86,7 +126,7 @@ internal fun GoalResult.goalLine(count: Int) = when (this) {
     GoalResult.Missed -> "This does not match ${if (count == 1) "the answer" else "any answer"} the coach marked. ${Sentences.LEFT_OPEN}"
 }
 
-val Shown.goalLine get() = result.goalLine(goals.size)
+val Shown.goalLine get() = details.goalLine
 
 val View.Finished.text: String get() {
     val body = if (habit.state == Habit.State.Dead) {

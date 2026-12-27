@@ -46,14 +46,33 @@ enum class Kind(val say: String) { First("First words"), NewWords("New words"), 
 data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String, val goals: List<Goal>, val arrows: List<Arrow>, val reading: SpotReading) {
     val result get() = reading.result
     val suggestedLine: LastLine get() {
-        val who = if (result == GoalResult.Uncertain) "" else "Seat ${reading.owner?.number ?: 2}"
+        val who = if (result == GoalResult.Uncertain) "" else "Seat ${reading.owners.singleOrNull()?.number ?: 2}"
         return LastLine(who, "a drone", "before anyone goes in", "you see it is not there")
     }
 
     /** `thereAt` is the second the run ends. It says nothing about who covers the spot. */
     data class Arrow(val seat: Seat, val draft: Draft, val thereAt: Double, val endsNear: String)
 
-    val missing get() = Seat.all - arrows.map { it.seat }.toSet()
+    val details = RevealDetails(
+        arrows, goals, result, reading.owners,
+        late = reading.owners.isEmpty() && reading.visits.any { it.arrival != null },
+    )
+    val missing get() = details.missing
+}
+
+internal fun Content.arrow(seat: Seat, draft: Draft) =
+    Shown.Arrow(seat, draft, draft.thereAt(constants.runSpeed), world.nearestPlace(draft.path.last()))
+
+fun Content.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused? {
+    val start = draft.path.firstOrNull()
+    if (start != null && metres(start, dot) > constants.tolerance) {
+        return Step.Refused("path", "The path must start at your dot.", "Drag from your dot.")
+    }
+    faultIn(draft, Limits(constants, endsAt))?.let { return Step.Refused("path", it.why, it.fix) }
+    if (draft.path.zipWithNext().any { (a, b) -> world.blocks(a, b) }) {
+        return Step.Refused("path", "That is behind a wall.", "Drag from your dot and go around it.")
+    }
+    return null
 }
 
 /** The coach's own last line. */
@@ -112,15 +131,8 @@ class Room private constructor(private val content: Content, private val state: 
         // The first lock stands. A second one changes nothing.
         if (now.answers.any { it.seat == seat }) return Step.Done(this)
         val record = content.record(now.sceneId)
-        val start = draft.path.firstOrNull()
-        val fault = faultIn(draft, content.limits(record))
-        return when {
-            start != null && metres(start, record.scene.dot(seat)) > content.constants.tolerance -> Step.Refused("path", "The path must start at your dot.", "Drag from your dot.")
-            fault != null -> Step.Refused("path", fault.why, fault.fix)
-            draft.path.zipWithNext().any { (a, b) -> content.world.blocks(a, b) } ->
-                Step.Refused("path", "That is behind a wall.", "Drag from your dot and go around it.")
-            else -> with(Phase.Drawing, now.copy(answers = (now.answers + Answer(seat, draft)).sortedBy { it.seat.number }))
-        }
+        content.drawingFault(draft, record.scene.dot(seat), record.roundEndsAt)?.let { return it }
+        return with(Phase.Drawing, now.copy(answers = (now.answers + Answer(seat, draft)).sortedBy { it.seat.number }))
     }
 
     private fun reveal(): Step = when {
@@ -166,7 +178,7 @@ class Room private constructor(private val content: Content, private val state: 
         val record = content.record(play.sceneId)
         val base = before
         val kind = if (base == null) Kind.First else if (words(play.wording) == words(base.wording)) Kind.SameWords else Kind.NewWords
-        val arrows = play.answers.map { Shown.Arrow(it.seat, it.draft, it.draft.thereAt(content.constants.runSpeed), content.world.nearestPlace(it.draft.path.last())) }
+        val arrows = play.answers.map { content.arrow(it.seat, it.draft) }
         return Shown(play.id, kind, record.scene, notes(record), play.wording, play.goals, arrows, readSpot(record, content.constants, arrows, play.goals))
     }
 
