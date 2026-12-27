@@ -75,7 +75,7 @@ export function whenLine({ timing, early, ability, id }: Pick<HabitEarly, 'timin
 export function groupLine(s: Pick<Shown, 'answers'>, alone: boolean, sawBefore: boolean): string {
   const n = s.answers.length
   const who = alone && n === 5 ? 'All five are you.' : n ? `${n} ${n === 1 ? 'seat' : 'seats'} answered.` : 'Nobody answered.'
-  const repeat = alone ? (sawBefore ? ' You saw this round before.' : ' You had not seen this round before.') : ''
+  const repeat = alone ? (sawBefore ? ' You saw this round before.' : ' You had not seen this round before.') : sawBefore ? ' This browser has shown this round before.' : ''
   return `${who} 1 round, played live, not a recording.${repeat}`
 }
 

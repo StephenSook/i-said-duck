@@ -63,6 +63,7 @@ it('says how many seats and rounds, that it was live, and if they saw it before'
   expect(groupLine({ answers: [] }, false, false)).toBe('Nobody answered. 1 round, played live, not a recording.')
   expect(groupLine({ answers: [go(1, 23, 3)] }, true, true)).toBe('1 seat answered. 1 round, played live, not a recording. You saw this round before.')
   expect(groupLine({ answers: [go(1, 23, 3)] }, false, false)).toBe('1 seat answered. 1 round, played live, not a recording.')
+  expect(groupLine({ answers: [go(1, 23, 3)] }, false, true)).toBe('1 seat answered. 1 round, played live, not a recording. This browser has shown this round before.')
   expect(groupLine({ answers: [go(1, 23, 3), go(2, 23, 3), go(3, 23, 3), go(4, 23, 3), go(5, 23, 3)] }, true, true)).toBe('All five are you. 1 round, played live, not a recording. You saw this round before.')
 })
 it('lists the widest split first, and does not change the list it was given', () => {
