@@ -159,7 +159,7 @@ function Names({ world, scene, clear }: { world: World; scene: PublicScene | und
     const box = { x: keepIn(p.at.x, wide / 2, w), y: p.at.y, w: wide, h: size * 1.2 }
     if (taken.some((t) => overlap(t, box) > 0)) return null
     taken.push(box)
-    return <text key={p.name} x={box.x} y={p.at.y + size * 0.35} textAnchor="middle" fontSize={size} fill="#5c5946">{p.name}</text>
+    return <text key={p.name} x={box.x} y={p.at.y + size / 3} textAnchor="middle" fontSize={size} fill="#5c5946">{p.name}</text>
   })
 }
 
