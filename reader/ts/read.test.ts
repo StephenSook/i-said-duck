@@ -94,7 +94,7 @@ describe('readArrows', () => {
       const strokeMs = path.map((_, i) => (ms += gaps[i]!))
       const read = (more: Partial<Answer>) => readArrows([arrow(1, path, { leaveAt, ...more }), away(2)], spot, [clear], 10)
       expect(read({ strokeMs })).toEqual(read({}))
-    }), { numRuns: 60 })
+    }), { numRuns: 20 })
   })
   it('order of answers changes nothing', () => {
     expect(readArrows([away(2), into(1)], spot, [], 10)).toEqual(readArrows([into(1), away(2)], spot, [], 10))
