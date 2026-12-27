@@ -28,8 +28,10 @@ Claude Code committed the Codex version before changing it, then ran the browser
 - Only a reload opened the round again. Reading another page and pressing Back still lost it. Back now opens it too, behind the same page for the next person. A link to Together starts a new round.
 - With all screens side by side, one person sees everything. The page asked that person to pass the laptop, and hid the arrow a real phone shows. Both are undone there.
 
+The first push failed on GitHub, in two checks that had not been run here. Back was made to open the round on every visit, so a typed address opened the old one too. And the agent had renamed "Start over", which the robot presses by name. A typed address now starts a new round, and the button has its old name.
+
 The new test for Back failed at first because of the test. It went back before the other page had opened. The tests for this page then passed in Chrome, WebKit and Firefox.
 
 Not checked: five people with one laptop, or a screen reader. No person has reviewed the agent's code.
 
-Commits: e6958077923b, 5264cc450dcb
+Commits: e6958077923b, 5264cc450dcb, bc30a74825dd
