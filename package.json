@@ -28,7 +28,9 @@
     "leaks": "tsx scripts/leak_scan.ts --repo web/dist",
     "spec": "tsx spec/run.ts",
     "doorways": "tsx scripts/doorways.ts",
-    "routes": "tsx scripts/routes.ts"
+    "routes": "tsx scripts/routes.ts",
+    "map:svg": "tsx scripts/map_svg.ts",
+    "map:card": "tsx scripts/map_card.ts"
   },
   "devDependencies": {
     "@duck/contracts": "workspace:*",

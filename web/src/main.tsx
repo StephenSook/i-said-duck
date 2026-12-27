@@ -26,6 +26,7 @@ const PAGES = {
   '/habits': page(() => import('./routes/Habits.tsx').then((m) => m.Habits)),
   '/table': page(() => import('./table/Practice.tsx').then((m) => m.default)),
   '/look/kit': page(() => import('./motion/Kit.tsx').then((m) => m.default)),
+  '/look/b': page(() => import('./look-b/LookB.tsx').then((m) => m.LookB)),
   '/together': page(() => import('./routes/Together.tsx').then((m) => m.Together)),
   '/how': page(() => import('./routes/More.tsx').then((m) => m.How)),
   '*': page(() => import('./routes/More.tsx').then((m) => m.NotFound)),

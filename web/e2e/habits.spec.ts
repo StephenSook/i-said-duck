@@ -113,7 +113,7 @@ for (const team of new Set(views.map((v) => look(v).team))) {
 test('it opens filled in, with filters, sentence, count and main button on the first screen', async ({ page }, info) => {
   await open(page)
   const words = page.locator('.hb-words')
-  await expect(words).toContainText('The Geese set the alarm box near The corner.')
+  await expect(words).toContainText('The Geese set the alarm box near the corner.')
   await expect(words).toContainText('30 of 50')
   await expect(words).toContainText('Jan 10 to Apr 10, 2030, 4 matches')
   await expect(page.locator('.hb-facts')).toContainText('Other teams: 20 of 400 rounds')

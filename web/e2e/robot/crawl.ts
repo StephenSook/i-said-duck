@@ -226,11 +226,12 @@ export async function data(page: Page, report: Report) {
   const errors = monitor(page)
   for (const [i, name] of names.entries()) {
     await open(page, '/habits?team=' + encodeURIComponent(name))
-    await page
-      .getByText(new RegExp(name + '.*' + counts[i] + ' rounds'))
-      .first()
-      .waitFor()
-    assert.equal(await page.locator('span.size-5').count(), counts[i])
+    const card = page.locator('[data-seen]')
+    await card.locator(':not(option)').getByText(name).filter({ visible: true }).first().waitFor()
+    const words = (await card.innerText()).replace(/\s+/g, ' ')
+    if (counts[i]) assert.match(words, new RegExp('1 of ' + counts[i]!.toLocaleString('en-US').replace(',', ',?') + ' round'))
+    else assert.match(words, /No matches in the data/)
+    assert.equal(await page.locator('.hb-box').count(), counts[i])
     for (const fault of await audit(page, errors, true))
       report(fault === 'overflow navigation' ? fault : name + ' ' + fault)
   }
