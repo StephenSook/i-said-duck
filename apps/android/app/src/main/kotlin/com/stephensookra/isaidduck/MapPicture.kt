@@ -61,7 +61,7 @@ fun MapPicture(
     Spacer(
         modifier.aspectRatio((world.size.w / world.size.h).toFloat()).clip(RoundedCornerShape(12.dp)).background(Paint.paper).drawWithCache {
             // While someone draws, the word stays where it is and the arrow goes over it. After that it makes room for the arrows.
-            val board = Board(this, measurer, size, world, scene, spot, spotWord, me, missing, if (me == null) arrows else emptyList())
+            val board = Board(this, measurer, size, world, scene, spot, spotWord, me, missing, arrows.filter { it.second != null })
             val labels = board.secondLabels(arrows)
             val placeNames = if (names) board.placeNames() else emptyList()
             onDrawBehind { with(board) { draw(arrows, placeNames, labels, drawn()) } }
@@ -186,14 +186,15 @@ private class Board(
         drawPath(ring, Paint.paper)
         drawPath(ring, Color.White, alpha = 0.7f)
         drawPath(ring, Paint.ink, style = Stroke(max(2 * dp, unit * 0.5f), join = StrokeJoin.Round))
-        if (me != null) pill(word, Paint.ink)
+        val drawing = arrows.any { it.second == null }
+        if (drawing) pill(word, Paint.ink)
         // Heads go on last, so nothing hides where an arrow ends.
         val (staying, walking) = arrows.partition { it.hold }
         val walked = walking.map { it to it.path.upTo(drawn.toDouble()) }.filter { (_, path) -> drawn > 0 && path.size > 1 }
         walked.forEach { (arrow, path) -> line(arrow, path) }
         walked.forEach { (arrow) -> arrow.stamp?.let { if (drawn >= it.at) bolt(arrow.path.at(it.at).px()) } }
         walked.forEach { (arrow, path) -> if (short.none { it.first == arrow }) head(arrow, path) }
-        if (me == null) pill(word, Paint.ink)
+        if (!drawing) pill(word, Paint.ink)
         staying.forEach { stay(it, drawn) }
         scene.players.forEachIndexed { i, player ->
             val move = short.firstOrNull { it.first.seat == player.seat }

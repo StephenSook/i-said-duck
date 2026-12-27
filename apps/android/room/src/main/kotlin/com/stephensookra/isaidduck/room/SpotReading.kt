@@ -8,7 +8,7 @@ import kotlin.math.sqrt
 enum class GoalResult { Uncertain, Met, Missed }
 
 data class Visit(val arrival: Double?, val usedAt: Double?, val reaches: Boolean, val clears: Boolean)
-data class SpotReading(val visits: List<Visit>, val owner: Seat?, val result: GoalResult)
+data class SpotReading(val visits: List<Visit>, val owners: List<Seat>, val result: GoalResult)
 
 private fun Draft.arrival(record: SceneRecord, speed: Double, grow: Double, route: List<Point> = path): Double? =
     if (endLevel != record.spotLevel) null else route.distanceToRing(record.spot, grow)?.let { leaveAt + it / speed }
@@ -38,7 +38,7 @@ internal fun readSpot(record: SceneRecord, c: Constants, arrows: List<Shown.Arro
     val seats = owners(visits)
     val plain = minOf(2, seats.size)
     val met = marks(visits)
-    fun reading(result: GoalResult) = SpotReading(visits, seats.singleOrNull()?.let { arrows[it].seat }, result)
+    fun reading(result: GoalResult) = SpotReading(visits, seats.map { arrows[it].seat }, result)
 
     for (grow in listOf(c.spotSlack, -c.spotSlack)) {
         val other = arrows.map { it.draft.visit(record, c, grow) }

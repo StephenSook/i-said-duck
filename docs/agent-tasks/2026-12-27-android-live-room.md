@@ -29,3 +29,23 @@ From apps/android, give ROOM_INVITE a fresh full player link from a local room r
 ```
 
 Left uncommitted for review.
+
+## Part 2. Local rooms, walks, dates and the reveal
+
+Asked to fix the debug lint failure, check the merged release manifest, offer walks around walls and match solo dates and reveals. This follow-up came through the same separate Android working copy outside Air.
+
+- Only the debug XML exempts its base setting from `InsecureBaseConfiguration`. Android cannot list local IP ranges there. The invite reader limits HTTP to local addresses. Gradle's `check` now includes `:app:checkReleaseRoomNetwork` on the merged release manifest.
+- "Go to" uses stored walks when they start at the seat. Otherwise the phone finds and straightens walks like the website. It keeps the result per scene and seat for the session. The work runs off the main thread. Only tests read the server sample marked `madeUp: true`.
+- Live text uses the solo date format. The phone keeps the original words for replies.
+- In this copy both Android maps still said "They set up here". Both now use the same reveal map, spoken description and results. The live room supplies its own reading. "Nobody answered", "Nobody took this job." and "Entry comes first" describe different outcomes. Missing seats stay empty.
+
+### Checks for part 2
+
+- Test first. The new date and debug XML checks failed on the old code. The walk and reveal tests first failed to compile without the new functions. Running the walk tests with the old direct-walk filter in a temporary helper failed both. Seat 1 could pick only Low corner in the first live sample. A fuller reveal test caught a difference for an on-time arrival before the fix.
+- All 72 room tests passed directly with cached Kotlin 2.5.0 and JUnit on JDK 21. All 200 walks across four solo rounds matched the stored points. All 100 walks across both live rounds connected the right endpoints without crossing walls. The same answers gave the same reveal for a stay, a clear and a late arrival.
+- Standalone Android SDK lint with warnings as errors flagged the old XML and passed the new XML for that rule. The release assertions accepted the main source manifest and rejected three altered copies with HTTP enabled, a network config or local network permission.
+- Compiled the room and Android app separately, including the shared and local app tests, with the cached Compose compiler, SDK and temporary R and BuildConfig stand-ins. Both SeatSaveTest checks passed. Added screen checks for a detour, dates and the coach's goals.
+- The sandbox blocked Gradle's cache lock and a temporary cache still needed a socket. It blocked the tsx pipe in `pnpm check` and the preview server on port 4391. Requests to run outside the sandbox were rejected. No full Gradle check, merged release manifest run, Robolectric, browser or phone run. Screen widths 320, 390, 768 and 1366, keyboard, reduced motion and a real Android round remain unchecked.
+- Art, type, ESLint, wording, design, scene and web build checks passed. Vitest reported 696 passes and one skip. The separate facts check still found four count mismatches between docs/facts.json and docs/JETBRAINS-LOG.md. Both files remain unchanged.
+
+Part 2 is uncommitted.

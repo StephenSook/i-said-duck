@@ -46,15 +46,22 @@ enum class Kind(val say: String) { First("First words"), NewWords("New words"), 
 data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String, val goals: List<Goal>, val arrows: List<Arrow>, val reading: SpotReading) {
     val result get() = reading.result
     val suggestedLine: LastLine get() {
-        val who = if (result == GoalResult.Uncertain) "" else "Seat ${reading.owner?.number ?: 2}"
+        val who = if (result == GoalResult.Uncertain) "" else "Seat ${reading.owners.singleOrNull()?.number ?: 2}"
         return LastLine(who, "a drone", "before anyone goes in", "you see it is not there")
     }
 
     /** `thereAt` is the second the run ends. It says nothing about who covers the spot. */
     data class Arrow(val seat: Seat, val draft: Draft, val thereAt: Double, val endsNear: String)
 
-    val missing get() = Seat.all - arrows.map { it.seat }.toSet()
+    val details = RevealDetails(
+        arrows, goals, result, reading.owners,
+        late = reading.owners.isEmpty() && reading.visits.any { it.arrival != null },
+    )
+    val missing get() = details.missing
 }
+
+internal fun Content.arrow(seat: Seat, draft: Draft) =
+    Shown.Arrow(seat, draft, draft.thereAt(constants.runSpeed), world.nearestPlace(draft.path.last()))
 
 /** The coach's own last line. */
 @Serializable
@@ -166,7 +173,7 @@ class Room private constructor(private val content: Content, private val state: 
         val record = content.record(play.sceneId)
         val base = before
         val kind = if (base == null) Kind.First else if (words(play.wording) == words(base.wording)) Kind.SameWords else Kind.NewWords
-        val arrows = play.answers.map { Shown.Arrow(it.seat, it.draft, it.draft.thereAt(content.constants.runSpeed), content.world.nearestPlace(it.draft.path.last())) }
+        val arrows = play.answers.map { content.arrow(it.seat, it.draft) }
         return Shown(play.id, kind, record.scene, notes(record), play.wording, play.goals, arrows, readSpot(record, content.constants, arrows, play.goals))
     }
 

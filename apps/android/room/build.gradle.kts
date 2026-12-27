@@ -29,6 +29,7 @@ val repo = rootDir.resolve("../..").canonicalFile
 tasks.test {
     useJUnitPlatform()
     systemProperty("repo", repo.path)
+    inputs.file(repo.resolve("server/rounds/made-up.json")).withPathSensitivity(PathSensitivity.RELATIVE)
     for (shared in listOf("reader/cases/shared", "content/made-up", "contracts/constants.json", "contracts/fixtures", "NOTICE.md", "web/src")) {
         inputs.files(repo.resolve(shared)).withPathSensitivity(PathSensitivity.RELATIVE)
     }

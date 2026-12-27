@@ -1,4 +1,5 @@
-<network-security-config>
-    <!-- Only the debug invite reader accepts local HTTP addresses. -->
-    <base-config cleartextTrafficPermitted="true" />
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!-- Local room servers use HTTP. Android cannot list IP ranges here,
+         so the debug invite reader restricts HTTP to local addresses. -->
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
 </network-security-config>

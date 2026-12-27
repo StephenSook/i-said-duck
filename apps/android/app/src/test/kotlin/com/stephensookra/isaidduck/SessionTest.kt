@@ -2,6 +2,7 @@ package com.stephensookra.isaidduck
 
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stephensookra.isaidduck.room.blocks
 import com.stephensookra.isaidduck.room.live.*
 import com.stephensookra.isaidduck.screens.LiveView
 import kotlinx.serialization.json.*
@@ -29,6 +30,29 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             override fun send(text: String) = sent.add(text)
             override fun close() = Unit
         }
+    }
+
+    @Test fun aPlaceBehindAWallUsesTheWholeWalk() {
+        val session = page.runOnIdle { start() }
+        page.runOnIdle {
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString().replace("by the kettle.", "on 2030-01-10."))
+        }
+        page.setContent { Look { LiveView(session) } }
+        sees("Jan 10, 2030")
+        val world = session.pad.content.world
+        val scene = (session.state.view as View.Drawing).round.scene
+        val dot = scene.dot(requireNotNull(session.state.seat))
+        val target = world.places.first { world.blocks(dot, it.at) }
+        page.waitUntil { "Go to, Choose a place" in everythingSaid }
+        pick("Go to", target.name)
+        val path = session.pad.desk.sketch.draft(dot).path
+        assertEquals(dot, path.first())
+        assertEquals(target.at, path.last())
+        assertTrue(path.size > 2)
+        for ((a, b) in path.zipWithNext()) assertFalse(world.blocks(a, b))
+        page.runOnIdle { session.player.close() }
     }
 
     @Test fun aNewSessionRestoresTheDrawingAndSendsTheHeldLock() {
@@ -66,8 +90,11 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         doesNotSee("Seat 1 leaves")
         page.runOnIdle { events.message(message("view-revealed").toString()) }
         sees("No answer from seat 5.")
-        page.runOnIdle { events.message(message("view-finished").toString()) }
+        sees("The coach hoped for: one person clears it with an ability, or everyone goes around it.")
+        sees("This matches an answer the coach marked.")
+        page.runOnIdle { events.message(message("view-finished").toString().replace("before the entry", "on 2030-01-10")) }
         sees("Your last line")
+        sees("Jan 10, 2030")
         assertNull(SeatStore(page.activity).read())
     }
 }

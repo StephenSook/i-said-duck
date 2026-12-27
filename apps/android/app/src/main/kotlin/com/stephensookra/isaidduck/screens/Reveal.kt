@@ -56,12 +56,17 @@ import com.stephensookra.isaidduck.Type
 import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
+import com.stephensookra.isaidduck.room.Point
+import com.stephensookra.isaidduck.room.PublicScene
+import com.stephensookra.isaidduck.room.RevealDetails
 import com.stephensookra.isaidduck.room.Role.Coach
+import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Shown
 import com.stephensookra.isaidduck.room.GoalResult
 import com.stephensookra.isaidduck.room.goalLine
 import com.stephensookra.isaidduck.room.TableWords
+import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.whatChanged
 import com.stephensookra.isaidduck.room.spoken
 import com.stephensookra.isaidduck.room.missingLine
@@ -94,10 +99,10 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         game.desk = game.desk.copy(seen = true)
     }
     val count = now.arrows.size
-    val title = if (count == 5) "All five arrows" else if (count == 1) "One arrow" else "$count arrows"
+    val title = now.details.title
     val wide = twoColumns()
     val map: @Composable ColumnScope.() -> Unit = {
-        ShownMap(game, now, Modifier.mapIn(this, wide)) { drawn.value }
+        ShownMap(game.content.world, now.scene, now.notes.spot, now.details, Modifier.mapIn(this, wide)) { drawn.value }
         Text("\"${now.wording}\"", style = Type.strong)
         QuietButton(TableWords.OPEN) { table.value = true }
     }
@@ -111,24 +116,37 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         if (!wide) CrowdCard { map() }
         Card {
             Tag(if (count == 1) "This one was you" else if (count == 5) "All five are you" else "All $count were you")
-            if (now.result == GoalResult.Uncertain) Text(TableWords.UNSURE, style = Type.strong)
-            Text(now.goalLine)
-            ArrowTable(now.arrows, now.missingLine)
-            Text("The coach hoped for: ${now.goals.joinToString(", or ") { it.say.replaceFirstChar(Char::lowercase) }}.", style = Type.small)
+            Results(now.details)
         }
         if (first) QuietButton("Finish with these words") { game.open(Extra.LastLine) }
     }
 }
 
 @Composable
-private fun ShownMap(game: Game, shown: Shown, modifier: Modifier = Modifier, drawn: () -> Float = { 1f }) = MapPicture(
-    game.content.world, shown.scene, shown.notes.spot, "They set up here", modifier.picture(shown.spoken),
-    arrows = shown.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.thereAt, it.draft.hold) }, missing = shown.missing.toSet(), drawn = drawn,
+internal fun ShownMap(
+    world: World, scene: PublicScene, spot: List<Point>, details: RevealDetails,
+    modifier: Modifier = Modifier, me: Seat? = null, drawn: () -> Float = { 1f },
+) = MapPicture(
+    world, scene, spot, details.spotWord, modifier.picture(details.spoken), me = me,
+    arrows = details.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.thereAt, it.draft.hold) },
+    missing = details.missing.toSet(), drawn = drawn,
 )
+
+@Composable
+internal fun Results(details: RevealDetails) {
+    if (details.arrows.isEmpty()) {
+        details.missingLine?.let { Text(it) }
+        return
+    }
+    if (details.result == GoalResult.Uncertain) Text(TableWords.UNSURE, style = Type.strong)
+    Text(details.goalLine)
+    ArrowTable(details.arrows, details.missingLine)
+    Text("The coach hoped for: ${details.goals.joinToString(", or ") { it.say.replaceFirstChar(Char::lowercase) }}.", style = Type.small)
+}
 
 /** The same facts as the picture, for large text and for the screen reader. */
 @Composable
-internal fun ArrowTable(arrows: List<Shown.Arrow>, missingLine: String?) {
+private fun ArrowTable(arrows: List<Shown.Arrow>, missingLine: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(if (bigText()) 12.dp else 4.dp)) {
         if (bigText()) {
             for (arrow in arrows) Text(arrow.spoken)
@@ -223,7 +241,7 @@ private fun Side(game: Game, shown: Shown) {
         },
         Modifier.semantics { heading() },
     )
-    ShownMap(game, shown)
+    ShownMap(game.content.world, shown.scene, shown.notes.spot, shown.details)
     Text(shown.goalLine, style = Type.strong)
     shown.missingLine?.let { Text(it) }
 }

@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -102,6 +103,20 @@ kotlin {
 val repo = rootDir.resolve("../..").canonicalFile
 
 androidComponents.onVariants { variant ->
+    if (variant.buildType == "release") {
+        val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+        val verify = tasks.register("checkReleaseRoomNetwork") {
+            inputs.file(manifest)
+            doLast {
+                val xml = inputs.files.singleFile.readText()
+                check("""android:usesCleartextTraffic="false"""" in xml) { "Release must block plain HTTP" }
+                check("android:networkSecurityConfig" !in xml && "android.permission.ACCESS_LOCAL_NETWORK" !in xml) {
+                    "The local room settings must stay in debug"
+                }
+            }
+        }
+        tasks.named("check") { dependsOn(verify) }
+    }
     val copy = tasks.register<CopyShared>("copyShared${variant.name.replaceFirstChar(Char::uppercase)}") {
         texts.from(listOf("world", "habits", "scenes", "places").map { repo.resolve("content/made-up/$it.json") })
         texts.from(repo.resolve("contracts/constants.json"), repo.resolve("NOTICE.md"))

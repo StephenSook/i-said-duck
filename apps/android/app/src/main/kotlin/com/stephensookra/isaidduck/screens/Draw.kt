@@ -71,6 +71,7 @@ import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Draft
+import com.stephensookra.isaidduck.room.Place
 import com.stephensookra.isaidduck.room.Point
 import com.stephensookra.isaidduck.room.Role.Player
 import com.stephensookra.isaidduck.room.Round
@@ -79,7 +80,6 @@ import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Stroke
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.World
-import com.stephensookra.isaidduck.room.blocks
 import com.stephensookra.isaidduck.room.middle
 import com.stephensookra.isaidduck.room.nearestPlace
 import com.stephensookra.isaidduck.room.thereAt
@@ -92,7 +92,10 @@ private val uses = listOf("At the start" to 0.0, "Halfway" to 0.5, "Near the end
 
 /** One seat draws one arrow. The lists do the whole job without drawing. */
 @Composable
-fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int, liveLock: ((Draft) -> Unit)? = null) {
+fun Draw(
+    game: Game, seat: Seat, page: View.Drawing, locked: Int,
+    places: List<Place> = game.content.places.getValue(page.round.scene.id), liveLock: ((Draft) -> Unit)? = null,
+) {
     val haptics = LocalHapticFeedback.current
     val round = page.round
     val sketch = game.desk.sketch
@@ -121,14 +124,9 @@ fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int, liveLock: ((Dr
             if (!wide) picture()
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val places = remember(round.scene, seat) {
-                val world = game.content.world
-                game.content.places[round.scene.id]?.filter { it.routeFrom[seat]?.firstOrNull() == dot }
-                    ?: world.places.filterNot { world.blocks(dot, it.at) }
-            }
             if (places.isNotEmpty()) Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }) { i ->
                 val place = places[i]
-                game.sketch { walk(Stroke(place.routeFrom[seat] ?: listOf(dot, place.at)), place.name) }
+                game.sketch { walk(Stroke(place.routeFrom.getValue(seat)), place.name) }
             }
             Toggle(Sentences.STAY, sketch.hold) { game.sketch { stay(it) } }
             if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt() + 1)) { game.sketch { copy(leaveAt = it) } }

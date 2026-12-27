@@ -9,9 +9,16 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import com.stephensookra.isaidduck.room.Content
+import com.stephensookra.isaidduck.room.Place
+import com.stephensookra.isaidduck.room.PublicScene
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Step
 import com.stephensookra.isaidduck.room.live.*
+import com.stephensookra.isaidduck.room.readable
+import com.stephensookra.isaidduck.room.walks
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.*
@@ -83,6 +90,16 @@ internal class Session(
     dial: (Events) -> Line = { Socket(invite, it) },
 ) {
     val pad = Game(content)
+    private val walks = ConcurrentHashMap<Pair<PublicScene, Seat>, List<Place>>()
+
+    suspend fun places(scene: PublicScene, seat: Seat) = withContext(Dispatchers.Default) {
+        walks.computeIfAbsent(scene to seat) {
+            val stored = pad.content.places[scene.id]
+            if (!stored.isNullOrEmpty() && stored.all { it.routeFrom[seat]?.firstOrNull() == scene.dot(seat) }) stored
+            else pad.content.world.walks(scene, seat)
+        }
+    }
+
     var state by mutableStateOf(SeatState())
         private set
     val player: LiveSeat
@@ -102,7 +119,7 @@ internal class Session(
         val oldRound = (previous.view as? View.Drawing)?.round?.id
         val drawing = next.view as? View.Drawing
         if (oldRound != drawing?.round?.id || drawing?.mine != null) pad.desk = Desk()
-        pad.refusal = next.fault?.let { Step.Refused(it.field, it.why, it.fix) }
+        pad.refusal = next.fault?.let { Step.Refused(it.field, readable(it.why), readable(it.fix)) }
         state = next
         // Save the key before acknowledging it. A bad new invite must not erase a different seat.
         if (next.token != null) keep(next.token != previous.token || next.pending != previous.pending)

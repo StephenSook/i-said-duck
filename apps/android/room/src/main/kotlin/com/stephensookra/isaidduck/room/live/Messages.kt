@@ -3,6 +3,7 @@ package com.stephensookra.isaidduck.room.live
 import com.stephensookra.isaidduck.room.*
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.*
 
 @Serializable
@@ -95,7 +96,7 @@ private fun PublicScene.checkSeats() {
 @Serializable
 data class LiveRound(val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String, val roundEndsAt: Double) {
     init { scene.checkSeats(); require(roundEndsAt >= 0) }
-    fun page() = Round(id, scene, Notes(notes.text, notes.early.share, "${notes.early.from} to ${notes.early.to}", notes.spot), wording, roundEndsAt)
+    fun page() = Round(id, scene, Notes(readable(notes.text), notes.early.share, notes.early.dates, notes.spot), readable(wording), roundEndsAt)
     val choices get() = words(wording).distinct()
 }
 
@@ -112,16 +113,37 @@ data class LiveAnswer(
 data class LiveShown(
     val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String,
     val answers: List<LiveAnswer>, val reading: Reading, val reasons: List<Why>,
+    val goals: List<Mark>, val entryAt: Double,
 ) {
     init {
         scene.checkSeats()
         require(answers.all { it.roundId == id } && answers.distinctBy { it.seat }.size == answers.size)
     }
-    @Serializable data class Reading(val groups: List<List<Seat>>, val sure: Boolean, val goalsMet: List<Boolean>)
+    @Serializable data class Reading(
+        val seats: List<Seat>, val arrivals: List<Arrival>, val sure: Boolean, val goalsMet: List<Boolean>,
+    )
+    @Serializable data class Arrival(val at: Double?)
+    @Serializable data class Mark(val how: String) {
+        @Transient val goal = when (how) {
+            "clear-with-ability" -> Goal.OneClears
+            "go-around" -> Goal.GoAround
+            "ignore" -> Goal.Ignore
+            else -> error("Unknown goal")
+        }
+    }
     @Serializable data class Why(val seat: Seat, val reason: Reason)
 
-    fun arrows(content: Content) = answers.map {
-        Shown.Arrow(it.seat, it.draft, it.draft.thereAt(content.constants.runSpeed), content.world.nearestPlace(it.path.last()))
+    fun details(content: Content): RevealDetails {
+        val result = when {
+            !reading.sure -> GoalResult.Uncertain
+            reading.goalsMet.any { it } -> GoalResult.Met
+            else -> GoalResult.Missed
+        }
+        return RevealDetails(
+            answers.sortedBy { it.seat.number }.map { content.arrow(it.seat, it.draft) },
+            goals.map { it.goal }, result, reading.seats,
+            late = reading.seats.isEmpty() && reading.arrivals.any { it.at != null && it.at > entryAt },
+        )
     }
 }
 
