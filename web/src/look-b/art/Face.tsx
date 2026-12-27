@@ -70,6 +70,8 @@ export function Face({ skin, jaw = 'long', nose = 'straight', mouth = 'calm', br
         {mouth === 'talk' && <path d="M-42 69C-20 74 -4 74 9 70C8 76 4 79 0 80C-14 83 -30 81 -37 78C-40 75 -42 72 -42 69Z" fill={C.white} />}
         {under}
       </g>
+      {/* Hides the hairline of light skin where the dark half meets a neck of the same colour. */}
+      <path d={JAW[jaw]} fill="none" stroke={skin.dark} strokeWidth="1.500" clipPath={`url(#${id}s)`} />
       <Eye x={-49} y={-21} w={18} look={look} lid={lid} lash={lash} skin={skin.light} />
       <Eye x={24} y={-22} w={23} look={[look[0] * 1.1, look[1]]} lid={lid} lash={lash} skin={skin.dark} />
       <g data-part="brows" fill="none" stroke={brow} strokeWidth={browWide} strokeLinecap="round">
