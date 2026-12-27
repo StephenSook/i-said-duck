@@ -48,9 +48,9 @@ async function act(page: Page, { action, pick }: Step) {
   switch (action) {
     case 'click':
     case 'tap': {
-      // Only what a person can see and reach. While a sheet is open, the page behind it is locked.
+      // Only what a person can see, reach and press. While a sheet is open, the page behind it is locked.
       const sheet = page.locator('dialog:modal')
-      const items = ((await sheet.count()) ? sheet.last() : page).locator('button:enabled,a,input[type=radio],summary').filter({ visible: true })
+      const items = ((await sheet.count()) ? sheet.last() : page).locator('button:enabled:not([aria-disabled=true]),a,input[type=radio],summary').filter({ visible: true })
       const item = items.nth(pick % (await items.count()))
       if (action === 'tap') await item.tap()
       else await item.click()
