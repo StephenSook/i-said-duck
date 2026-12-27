@@ -5,6 +5,9 @@ import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { keep, kept } from './keep.ts'
 import { checkWording } from './room.ts'
+import { rememberSentence } from './library.ts'
+import { needsOpen, planFault } from './lines.ts'
+import { ourTurret } from '../us.ts'
 
 export type Wire = { send: (msg: ClientMsg) => boolean | void; close: () => void }
 export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room') => void }
@@ -68,6 +71,12 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         const moved = !justRefused && pageOf(msg.view) !== pageOf(state.view)
         justRefused = false
         const greeting = welcomed
+        if (state.role === 'coach' && msg.view.phase === 'revealed' && moved) {
+          // Reopening an old reveal must not bring back a line the coach erased.
+          const tried = 'duck-last-tried-' + roomId
+          const shown = msg.view.now
+          if (kept(tried) !== shown.sealHash && rememberSentence(roomId, shown)) keep(tried, shown.sealHash)
+        }
         welcomed = false
         const lock = sentLock
         sentLock = null
@@ -89,6 +98,12 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
 
   /** Anything sent while the room is away waits here, one of each kind, and goes out when the room is back. */
   function send(msg: ClientMsg) {
+    if (msg.type === 'finish' && !msg.leftOpen && state.role === 'coach' && state.view?.phase === 'revealed' && state.view.now.habit.id !== ourTurret) {
+      const reason = needsOpen(msg, state.view.now)
+      if (reason) return set({ fault: reason })
+      const fault = planFault(msg, state.view.now)
+      if (fault) return set({ fault: `${fault.why} ${fault.fix}` })
+    }
     if (msg.type === 'seal') {
       const fault = checkWording(msg.wording.trim())?.refused
       if (fault) return set({ fault: `${fault.why} ${fault.fix}` })

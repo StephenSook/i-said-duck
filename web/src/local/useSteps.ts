@@ -7,6 +7,7 @@ import type { Draft } from '@duck/contracts'
 import { parseDraft } from '@duck/contracts/parse'
 import type { Content } from '../content.ts'
 import { keep, kept } from './keep.ts'
+import { endVisit } from './library.ts'
 import { packRoom, unpackRoom, type PackedRoom } from './pack.ts'
 import type { Room } from './room.ts'
 
@@ -63,6 +64,7 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
   // The logo hands this tab to a new person. Back inside a practice keeps both copies.
   useLayoutEffect(() => {
     if (!fresh) return
+    endVisit()
     steps.current.clear()
     for (const name of savedSteps()) keep(slot(name), null)
     keep('duck-steps', null)

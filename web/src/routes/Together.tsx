@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { Link, useNavigationType } from 'react-router'
 import { madeUp } from '../content.ts'
 import { connect, useLink, type LinkState, type Send } from '../local/link.ts'
+import { endVisit } from '../local/library.ts'
 import { SEATS, type Room } from '../local/room.ts'
 import { openRoom, type OpenRoom } from '../local/tabs.ts'
 import { openTicket } from '../local/ticket.ts'
@@ -28,7 +29,7 @@ export function Together() {
   const retry = useContext(Retrying)
   const [start, setStart] = useState(() => readTogether(retry || (action === 'POP' && (openedBefore || !typed()))))
   useEffect(() => { openedBefore = true }, [])
-  return <Table key={start.room.id} start={start} again={() => setStart(readTogether(false))} />
+  return <Table key={start.room.id} start={start} again={() => { endVisit(); setStart(readTogether(false)) }} />
 }
 
 function Table({ start, again }: { start: ReturnType<typeof readTogether>; again: () => void }) {

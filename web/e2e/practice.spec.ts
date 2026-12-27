@@ -38,7 +38,7 @@ test('a matching practice assigns the job after an open one', async ({ page }) =
   await one(page)
   await press(page, 'Finish with these words')
   await page.getByLabel(/Leave this open/).check()
-  await page.getByLabel('Who checks it?').fill('Seat 5')
+  await expect(page.getByLabel('Who checks it?')).toHaveCount(0)
   await write(page, 'Wait here')
   await page.getByLabel('One person clears').uncheck()
   await page.getByLabel('Nobody spends').check()
