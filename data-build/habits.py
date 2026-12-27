@@ -15,6 +15,9 @@ import load
 import stats
 
 RADIUS = 3.0
+# A use exactly on the edge counts. In binary, 1.8 and 2.4 metres can come out a hair over 3, so we allow
+# one millionth of a square metre. The feed is exact to a centimetre, so nothing else can slip in.
+EDGE = 1e-6
 MIN_MATCHES, MIN_EARLY_ROUNDS, MIN_EARLY_MATCHES, MIN_LATER_ROUNDS = 3, 30, 2, 10
 TIMES_OTHERS = 2
 LATE_SECOND = 40
@@ -132,7 +135,7 @@ class Table:
 
 
 def _near(c: dict, x: float, y: float, radius: float) -> np.ndarray:
-    return (c["x"] - x) ** 2 + (c["y"] - y) ** 2 <= radius**2
+    return (c["x"] - x) ** 2 + (c["y"] - y) ** 2 <= radius**2 + EDGE
 
 
 def _hit_rows(t: Table, c: dict, near: np.ndarray, rows: np.ndarray) -> np.ndarray:
@@ -147,7 +150,7 @@ def _busiest(c: dict, mine: np.ndarray, radius: float) -> tuple[float, float] | 
     if not len(x):
         return None
     _, local = np.unique(c["row"][pick], return_inverse=True)
-    near = (x[:, None] - x[None]) ** 2 + (y[:, None] - y[None]) ** 2 <= radius**2
+    near = (x[:, None] - x[None]) ** 2 + (y[:, None] - y[None]) ** 2 <= radius**2 + EDGE
     rounds = np.zeros((len(x), local.max() + 1), bool)
     for j, r in enumerate(local):
         rounds[:, r] |= near[:, j]

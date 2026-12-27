@@ -2,6 +2,7 @@
 
 import random
 
+import numpy as np
 import pytest
 
 import check_counts
@@ -324,3 +325,14 @@ def test_checks_recount_at_other_sizes_and_an_earlier_cut():
         "cut one match earlier": "unclear",
     }
     assert c["cut one match earlier"]["early"] == [24, 48]
+
+
+def test_a_use_exactly_on_the_edge_counts():
+    """1.8 and 2.4 metres apart is exactly 3 metres, wherever on the map it is."""
+    for tenth in range(0, 900):
+        x, y = tenth / 10, (tenth * 7 % 800) / 10
+        other = {
+            "x": np.array([round(x + 1.8, 1), round(x + 1.81, 2)]),
+            "y": np.array([round(y + 2.4, 1)] * 2),
+        }
+        assert habits._near(other, x, y, habits.RADIUS).tolist() == [True, False]
