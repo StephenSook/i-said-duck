@@ -9,6 +9,8 @@ export async function torture(page: Page) {
   const session = await page.context().newCDPSession(page)
   const original = page.viewportSize()!
   const arrow = page.locator('[data-arrow] path').first()
+  // Playwright calls a perfectly level line hidden, because it has no height. The head always has some.
+  const head = page.locator('[data-arrow] [data-head]')
   const map = page.locator('.drawing')
   const lock = page.getByRole('button', { name: 'Lock my arrow' })
   for (const kind of ['point', 'dense', 'outside', 'touch', 'turn', 'hidden', 'pen']) {
@@ -36,7 +38,7 @@ export async function torture(page: Page) {
           force: type === 'mouseReleased' ? 0 : 0.6,
         })
       }
-      await arrow.waitFor()
+      await head.waitFor()
       const before = await arrow.getAttribute('d')
       await session.send('Input.dispatchMouseEvent', {
         type: 'mouseMoved',
@@ -68,7 +70,7 @@ export async function torture(page: Page) {
         )
       } else if (kind !== 'point') {
         await page.mouse.move(x + dx, y)
-        await arrow.waitFor()
+        await head.waitFor()
         if (kind === 'outside') {
           const before = await arrow.getAttribute('d')
           await page.mouse.move(1, 1)
@@ -106,7 +108,7 @@ export async function torture(page: Page) {
       await page.setViewportSize(original)
     }
     if (kind === 'point') assert(await lock.isDisabled())
-    else await arrow.waitFor()
+    else await head.waitFor()
     assert.deepEqual(await audit(page, errors, true), [], kind)
     await page.getByLabel(/No drawing/).selectOption({ index: 1 })
     await lock.click()
