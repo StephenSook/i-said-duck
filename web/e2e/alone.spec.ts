@@ -550,7 +550,7 @@ for (const width of [320, 360, 380]) test(`the menu fits a screen of ${width} px
 })
 
 test('200 letters without one space never make a page wider than the screen', async ({ page, context }) => {
-  const long = 'x'.repeat(200)
+  const long = '待機'.repeat(100)
   await page.goto('/')
   await press(page, 'Use my words')
   await page.getByLabel('Your sentence').fill(long)

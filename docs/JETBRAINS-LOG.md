@@ -38,3 +38,4 @@ One line per code task: which tool, which agent, what we asked, what a person ch
 | 2026-12-27 | New people on every page, printed from one kit | Outside Air | Claude Code | It had to look at every page in a browser after each change, and the Air command line cannot open one. Record: docs/agent-tasks/2026-12-27-new-people.md | branch web/new-people |
 | 2026-12-27 | The table view in the Android app | Outside Air | Codex | Written task, done in the cloud. All 80 Android tests ran again on Stephen's computer, and the pictures were looked at. Not seen on a real phone yet | branch codex/android-table |
 | 2026-12-27 | Our own habits on the habit map | Outside Air | Codex | Written task, done in the cloud | branch codex/own-team |
+| 2026-12-27 | Eight practice fixes and their browser tests | Outside Air | Codex | Written task, done in the cloud. Record: docs/agent-tasks/2026-12-27-fix-practice.md | branch codex/fix-practice |

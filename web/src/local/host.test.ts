@@ -234,3 +234,17 @@ it('a message this page does not know yet changes nothing', async () => {
   heard!.message({ type: 'news', about: 'something later' } as unknown as ServerMsg)
   expect(link.get()).toEqual(before)
 })
+
+it.each([[-3_600_000, 30_000], [12_000, 18_000], [3_600_000, 0]])('reload after a clock shift of %i ms bounds the wait', async (shift, wait) => {
+  const t = table()
+  const { coach, players } = await t.full()
+  await start(t, coach)
+  await say(t, players[0]!, { type: 'lock', roundId: 'round-1', draft: drawn(players[0]!, 1) })
+  t.wait(shift)
+  t.restart()
+  const back = await t.join('back', { token: ticket.coachToken })
+  const view = back.get().view as Of<'coach-waiting'>
+  expect(Math.max(0, Date.parse(view.revealFrom) - (1000 + shift))).toBe(wait)
+  t.wait(wait)
+  expect((await say(t, back, { type: 'reveal', roundId: 'round-1' })).view?.phase).toBe('revealed')
+})
