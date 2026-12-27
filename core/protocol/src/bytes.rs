@@ -42,6 +42,9 @@ fn word(choice: &impl serde::Serialize) -> String {
 /// - `hold` is an empty part when left out, and one byte 1 when set.
 /// - The secret is 32 random bytes in base64url, made new for each lock. Without it others could try likely arrows
 ///   until one gives the same fingerprint. `core/nearby` must refuse a shorter one when an answer is opened.
+///
+/// # Panics
+/// On a number that is not finite. No message can carry one, so only a draft built by hand can.
 #[allow(clippy::too_many_arguments)] // the plan fixes this list
 pub fn commit_bytes(room: &str, round: &str, wording: &str, seat: Seat, key: &str, draft: &Draft, secret: &str) -> Vec<u8> {
     let path: Vec<u8> = draft.path.iter().flat_map(|p| [number(p.x), number(p.y)]).flatten().collect();
@@ -72,5 +75,6 @@ pub fn commit_bytes(room: &str, round: &str, wording: &str, seat: Seat, key: &st
 }
 
 fn number(n: f64) -> [u8; 8] {
+    assert!(n.is_finite(), "a fingerprint needs real numbers");
     (if n == 0.0 { 0.0 } else { n }).to_be_bytes()
 }

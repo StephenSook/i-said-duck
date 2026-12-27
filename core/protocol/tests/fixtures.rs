@@ -128,6 +128,26 @@ fn commit_bytes_match_the_shared_file() {
 }
 
 #[test]
+fn nan_and_infinity_never_reach_the_commit() {
+    let draft = r#"{"path":[{"x":1,"y":1}],"leaveAt":1,"stamp":{"ability":"smoke","at":1},"endLevel":1,"strokeMs":[1]}"#;
+    assert!(serde_json::from_str::<Draft>(draft).is_ok());
+    for field in [r#""x":1"#, r#""y":1"#, r#""leaveAt":1"#, r#""at":1"#, r#""endLevel":1"#, r#""strokeMs":[1"#] {
+        for bad in ["NaN", "Infinity", "-Infinity", "1e999", "-1e999", "null", "\"NaN\""] {
+            let json = draft.replace(field, &format!("{}{bad}", field.strip_suffix('1').unwrap()));
+            assert_ne!(json, draft);
+            assert!(serde_json::from_str::<Draft>(&json).is_err(), "{json}");
+        }
+    }
+    // A draft built by hand skips the reading, so the function stops as well.
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        let mut by_hand: Draft = serde_json::from_str(draft).unwrap();
+        by_hand.stroke_ms = Some(vec![bad]);
+        let seat = Seat::try_from(1).unwrap();
+        assert!(std::panic::catch_unwind(|| commit_bytes("", "", "", seat, "", &by_hand, "")).is_err(), "{bad}");
+    }
+}
+
+#[test]
 fn every_part_changes_the_commit() {
     let first = &read("commit.json")["cases"][0];
     let mut seen = vec![commit(first)];
