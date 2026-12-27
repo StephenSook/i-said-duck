@@ -21,7 +21,7 @@
     "robot": "node --experimental-strip-types web/e2e/robot/run.ts",
     "words": "tsx scripts/check_words.ts",
     "check": "pnpm run --aggregate-output \"/^check:/\"",
-    "art": "python3 -B tools/art/print.py",
+    "art": "python3 -B tools/art/print.py && tsx scripts/scenes.ts",
     "check:art": "python3 -B tools/art/print.py --check",
     "check:types": "pnpm typecheck",
     "check:lint": "pnpm lint",
@@ -35,6 +35,8 @@
     "spec": "tsx spec/run.ts",
     "doorways": "tsx scripts/doorways.ts",
     "routes": "tsx scripts/routes.ts",
+    "check:scenes": "tsx scripts/scenes.ts --check",
+    "shots": "pnpm --filter web exec tsx e2e/shots.ts",
     "map:svg": "tsx scripts/map_svg.ts",
     "map:card": "tsx scripts/map_card.ts"
   },

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import assert from 'node:assert/strict'
 
-export const routes = ['/', '/habits', '/together', '/coach', '/play', '/screen', '/how', '/table', '/look/kit', '/missing']
+export const routes = ['/', '/story', '/habits', '/together', '/coach', '/play', '/screen', '/how', '/table', '/look/kit', '/missing']
 export function floor(seen: Set<string>) {
   const missing = routes.filter((route) => !seen.has(route))
   return missing.length ? ['missing routes ' + missing.join(', ')] : []
@@ -56,7 +56,9 @@ export async function audit(page: Page, errors: string[], needsMap = false) {
     }
     for (const img of document.images) {
       try {
-        await img.decode()
+        // A picture further down only loads when somebody scrolls near it. Ask for it now, and never wait for ever.
+        img.loading = 'eager'
+        await Promise.race([img.decode(), new Promise((_, late) => setTimeout(late, 5000))])
       } catch {
         faults.push('picture ' + img.src)
       }

@@ -540,7 +540,7 @@ for (const width of [320, 360, 380]) test(`the menu fits a screen of ${width} px
     await inside(page.getByRole('banner').locator('a, button').filter({ visible: true }))
     await press(page, 'Menu')
     const links = page.getByRole('dialog', { name: 'Menu' }).getByRole('link')
-    await expect(links).toHaveCount(3)
+    await expect(links).toHaveCount(4)
     // The sheet swings in, so wait until it hangs still.
     await expect.poll(() => page.locator('dialog.menu').evaluate((e) => e.getAnimations().length)).toBe(0)
     await inside(links)

@@ -1,6 +1,6 @@
-import { StrictMode, Suspense } from 'react'
+import { StrictMode, Suspense, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router'
 import { Broken } from './ui/Broken.tsx'
 import { later as page } from './ui/later.tsx'
 import { pressOnce } from './ui/once.ts'
@@ -15,17 +15,39 @@ const PAGES = {
   '/table': page(() => import('./table/Practice.tsx').then((m) => m.default)),
   '/look/kit': page(() => import('./motion/Kit.tsx').then((m) => m.default)),
   '/together': page(() => import('./routes/Together.tsx').then((m) => m.Together)),
+  '/story': page(() => import('./story/Story.tsx').then((m) => m.default)),
   '/how': page(() => import('./routes/More.tsx').then((m) => m.How)),
   '*': page(() => import('./routes/More.tsx').then((m) => m.NotFound)),
 }
 // The page you open first is loaded before the first paint, so nothing waits behind an empty screen.
-const TONE: Record<string, string> = { '/': 'bg-sun', '/play': 'bg-sun', '/how': 'bg-paper' }
+const TONE: Record<string, string> = { '/': 'bg-sun', '/play': 'bg-sun', '/story': 'bg-sun', '/how': 'bg-paper' }
 const blank = (path: string) => `min-h-screen ${TONE[path] ?? 'bg-pale-sky'}`
+
+// Restore only after the lazy route has mounted. The old screen may be much shorter.
+const positions = new Map<string, number>()
+function RouteScroll() {
+  const { key, hash, pathname } = useLocation()
+  const at = useRef('')
+  const action = useNavigationType()
+  useLayoutEffect(() => {
+    // A new filter on the same page keeps the reader's place. Only another page starts at its top.
+    const moved = at.current !== pathname
+    at.current = pathname
+    const top = action === 'POP' ? positions.get(key) : moved ? 0 : undefined
+    if (top !== undefined && !hash) scrollTo({ top, behavior: 'instant' })
+    const remember = () => positions.set(key, scrollY)
+    remember()
+    addEventListener('scroll', remember, { passive: true })
+    return () => removeEventListener('scroll', remember)
+  }, [key, action, hash, pathname])
+  return null
+}
 
 function Pages() {
   const { pathname } = useLocation()
   return (
     <Suspense fallback={<div className={blank(pathname)} />}>
+      <RouteScroll />
       <Broken key={pathname}>
         <Routes>{Object.entries(PAGES).map(([path, { Page }]) => <Route key={path} path={path} element={<Page />} />)}</Routes>
       </Broken>
