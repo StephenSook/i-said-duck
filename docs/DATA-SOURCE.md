@@ -16,7 +16,17 @@ For every HTML route, replace the one application module tag in the response. Ke
 
 Use the single `assets/season-start-*.js` from the same clean build and the original module's exact src as `data-app`. Escape attribute values. Do not also include the original script. Vite bundles this entry separately. It runs in the page, opens the sentence editor and the sample choice immediately, and starts the application module once after selection. An empty or whitespace-only address also starts the sample directly. Keep the HTML response and all season responses out of browser and shared caches with `Cache-Control: no-store`. Hashed site assets can keep their normal caching.
 
-Publish the whole directory before changing the active version. Change the version for every replacement. Never reuse a version or serve one version's bytes with another version's headers. Each document pins one set through the practice. A new load reads the setting again, including after restoration from the browser's back and forward cache. A change of address, version or sample flag invalidates the old tab's saved steps, rooms, access codes and reveals. No background polling interrupts a drawing.
+Publish the whole directory before changing the active version. Change the version for every replacement. Never reuse a version or serve one version's bytes with another version's headers. Each document pins one set through the practice. A new load reads the setting again, including after restoration from the browser's back and forward cache. A change of address, version or sample flag clears solo steps. No background polling interrupts a drawing.
+
+## One season per practice room
+
+Use a neutral public version such as v1. The room identifies a served set by its resolved public address and madeUp flag. The built sample has its own name. No habit, scene, choice, answer or count goes into that name. Keep versions immutable.
+
+The coach's ticket records the selection. A seat or big screen checks it with the coach's tab before sending a code or key. This works for a typed code, a link and a reconnect. A mismatch leaves the seat free. Room saves, access keys, drawings and reveals stay separate by season. A ticket from before this check requires a new room.
+
+Use the room season reloads the page with a one-time choice in browser history state. The link cannot select a data address. Only the built sample or a version under the currently configured solo directory can be selected. The browser checks all nine files again for a served set. Keep older versions listed only while cleared for use. A missing version offers retry or a new room. With the source switched off, an old served room cannot reopen. A closed coach tab still needs to return before any seat can join.
+
+The loading editor passes the sentence and marked answers directly to the new practice in this document. Retry keeps the editor open. With storage disabled, closing or reloading the document loses its memory.
 
 ## The nine GETs
 
@@ -37,6 +47,8 @@ Each path below is relative to that base. Objects have exactly the fields in the
 A World can also include starts with attack and defence points. Map dimensions are integers from 1 to 1000 metres. Every point is in bounds. Place names are unique on a map. Include every scene's walks, one from each of the five seats to each named place. Scenes form distinct reciprocal pairs for one habit on the opposite side. Use the same spot and level. Entry is after the freeze and before the end, within 300 seconds. Known positions are at most two seconds old.
 
 Use real calendar days in YYYY-MM-DD form, including a date on every round box. A match label is M followed by a positive integer. Numbered rounds are unique within a match for each habit. Hits and series cannot exceed rounds. Both periods contain rounds and the boxes must reproduce their counts and dates. Early timing counts, weapon totals, map names, scene ids, ability and agent pairs, habit ids and note references must agree. Keep all names and copy trimmed and at most 256 characters. Use plain text.
+
+Ability names are unique and separate from the weapon choices. Every tried row and every answer must pair the ability with its listed agent. A habit must match a tried row for that team, map, side and pair. A nonempty lineup includes the habit agent and the opponent cannot be the habit team. A weapon breakdown lists each agent once. A note keeper must be a team in tried or weapons. The ability list does not name every agent who can hold a weapon or appear in a scene.
 
 ## Transport and failure
 
