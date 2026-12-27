@@ -7,7 +7,6 @@ import type {
 } from '@duck/contracts'
 import type { Content } from '../content.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
-import { roundEnd } from '../ground.ts'
 import { lastLine, playerLine } from './lines.ts'
 import { sameWords, words } from './words.ts'
 
@@ -98,10 +97,10 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       if (locked) return { room } // a repeated lock gets the first answer back
       if (phase === 'revealed' || phase === 'finished') return refuse('phase', 'The arrows are already showing, so this one was not counted.', 'Lock before the reveal next time.')
       if (phase !== 'drawing') return refuse('phase', 'The coach has not sent the words yet.', 'Wait for the sentence.')
-      const { scene } = recordOf(room)
+      const { scene, roundEndsAt } = recordOf(room)
       const me = scene.players.find((p) => p.seat === seat)!
       const start = msg.draft.path[0]
-      const fault = isUsable(msg.draft, { topSpeed: constants.topSpeed, roundEndsAt: roundEnd(scene) })
+      const fault = isUsable(msg.draft, { topSpeed: constants.topSpeed, roundEndsAt })
       if (fault !== 'ok') return refuse('path', ...DRAWING_FAULTS[fault])
       if (!start || Math.hypot(start.x - me.x, start.y - me.y) > constants.tolerance) return refuse('path', 'The path must start at your dot.', 'Drag from your dot.')
       if (msg.draft.hold && msg.draft.endLevel !== me.level) return refuse('endLevel', 'Staying put means staying on your level.', 'Draw a path to change level.')
@@ -158,10 +157,10 @@ function earlyOnly(habit: Habit): HabitEarly {
 function roundOf(room: Room): Round {
   const { now } = room
   const { team, ability, early } = habitOf(room)
-  const { scene, spot } = recordOf(room)
+  const { scene, spot, spotLevel, roundEndsAt } = recordOf(room)
   const text = `${team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds, ${early.from} to ${early.to}.`
-  const notes: Notes = { habitId: room.habitId, text, early, spot }
-  return { id: now.id, scene, notes, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
+  const notes: Notes = { habitId: room.habitId, text, early, spot, spotLevel }
+  return { id: now.id, scene, roundEndsAt, notes, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
 }
 
 /** Guesses are left out on purpose. They never reach the reading, the reveal or a saved room. */
@@ -194,7 +193,7 @@ export function viewFor(role: Role, room: Room): View {
   if (phase === 'revealed') return { phase, ...compared(room.shown) }
   if (phase === 'writing') {
     if (!coach) return { phase: 'waiting-for-coach' }
-    return { phase, roundId: now.id, scene: recordOf(room).scene, notes: roundOf(room).notes, habit: earlyOnly(habitOf(room)) }
+    return { phase, roundId: now.id, scene: recordOf(room).scene, notes: roundOf(room).notes, habit: earlyOnly(habitOf(room)), before: baseline(room.shown) }
   }
   const round = roundOf(room)
   if (coach) {

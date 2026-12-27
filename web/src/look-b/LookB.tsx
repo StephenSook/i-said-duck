@@ -3,7 +3,7 @@ import { lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
-import { ABILITIES, roundEnd } from '../ground.ts'
+import { ABILITIES } from '../ground.ts'
 import { SEATS } from '../local/room.ts'
 import { useRoom } from '../local/useRoom.ts'
 import { GOALS } from '../ui/words.ts'
@@ -75,7 +75,7 @@ export function LookB() {
       <Bar loops={false} />
       <main className="lb-draw">
         <div className="card">
-          <DrawPad key={`${roundId}-${seat}`} world={madeUp.world} round={round} seat={seat!} places={madeUp.places[round.scene.id]!} roundEndsAt={roundEnd(round.scene)} abilities={ABILITIES} fault={fault} onLock={(draft) => lock(seat!, draft)}>
+          <DrawPad key={`${roundId}-${seat}`} world={madeUp.world} round={round} seat={seat!} places={madeUp.places[round.scene.id]!} roundEndsAt={round.roundEndsAt} abilities={ABILITIES} fault={fault} onLock={(draft) => lock(seat!, draft)}>
             <Title cap="40px" lines={[`Seat ${seat} of 5`]} />
             <p className="lb-sentence">"{round.wording}"</p>
             <p className="lb-note">{round.notes.text} <b>All five are you.</b></p>

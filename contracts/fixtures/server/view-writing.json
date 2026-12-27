@@ -99,7 +99,8 @@
       "x": 20,
       "y": 6
      }
-    ]
+    ],
+    "spotLevel": 0
    },
    "habit": {
     "id": "made-up-habit-1",
@@ -208,7 +209,8 @@
      "confirmed": 0,
      "watched": 0
     }
-   }
+   },
+   "before": null
   }
  }
 }

@@ -195,6 +195,7 @@ def test_the_model_range_is_used_only_after_a_win_on_the_same_counts(tmp_path):
     same = {"model": "m", "settings": {}, "data": fit._data_print(d.stan())} | scored_at
     mu = np.stack([np.linspace(i / 10, i / 10 + 0.2, 101) for i in range(len(d.cases))], axis=1)
     np.savez(folder / "draws.npz", mu=mu, phi=np.ones(101))
+    same["draws"] = fit._draws_print(np.load(folder / "draws.npz"))
     write("early", same)
     write("score", same | {"ships": False})
     assert use() == (found, "simple")
@@ -209,9 +210,11 @@ def test_the_model_range_is_used_only_after_a_win_on_the_same_counts(tmp_path):
     with pytest.raises(ValueError, match="not the one that was scored"):
         use()
     write("score", same | {"ships": True})
-    write("early", same | {"at": "2000-01-01T11:00:00+00:00"})
-    with pytest.raises(ValueError, match="fitted again after it was scored"):
-        use()
+    for other in ({k: v for k, v in same.items() if k != "draws"}, same | {"draws": "of another fit"}):
+        write("score", other | {"ships": True})
+        with pytest.raises(ValueError, match="score is for another fit"):
+            use()
+    write("score", same | {"ships": True})
     write("early", same | {"data": "old"})
     with pytest.raises(ValueError, match="other counts"):
         use()

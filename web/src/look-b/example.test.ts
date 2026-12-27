@@ -33,13 +33,13 @@ const PATHS: Record<Seat, Point[]> = {
 
 function madeUpReveal(): Shown {
   const roundId = 'made-up-example'
-  const { scene, spot, spotLevel, entryAt } = record
+  const { scene, spot, spotLevel, entryAt, roundEndsAt } = record
   const answers: Answer[] = ([1, 2, 3, 4, 5] as const).map((seat) => ({ seat, roundId, path: PATHS[seat], leaveAt: 0, stamp: null, endLevel: 0 }))
   const goals: Shown['goals'] = [{ who: 'one', how: 'clear-with-ability', grade: 'best' }]
   const habit = madeUp.habits.find((h) => h.id === record.habitId)!
   return {
-    id: roundId, kind: 'first', scene, wording: FIRST_WORDS, sealHash: '', sealedAt: '', salt: '', goals, entryAt, answers, habit, reasons: [],
-    notes: { habitId: habit.id, text: `${habit.team} set the ${habit.ability.toLowerCase()} here in ${share(habit.early)}.`, early: habit.early, spot },
+    id: roundId, kind: 'first', scene, roundEndsAt, wording: FIRST_WORDS, sealHash: '', sealedAt: '', salt: '', goals, entryAt, answers, habit, reasons: [],
+    notes: { habitId: habit.id, text: `${habit.team} set the ${habit.ability.toLowerCase()} here in ${share(habit.early)}.`, early: habit.early, spot, spotLevel },
     seats: answers.map(({ seat }) => ({ seat, state: 'answered' })),
     reading: readArrows(answers, spot, goals, entryAt, { spotLevel }),
   }

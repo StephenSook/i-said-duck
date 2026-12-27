@@ -77,6 +77,26 @@ it('new scenes that go live while a room is open change nothing in it', async ()
   expect(open).toEqual(usual)
 })
 
+it('each round says when it ends, from its own scene, and a lock is held to that', async () => {
+  const t = await sitDown()
+  await startRound(t)
+  const { roundEndsAt, spotLevel } = MADE_UP.scenes[0]!
+  expect(await t.players[0]!.now()).toMatchObject({ round: { roundEndsAt, notes: { spotLevel } } })
+  expect((await lock(t, 1, { leaveAt: roundEndsAt - 0.5 })).refused).toBeNull()
+  expect((await lock(t, 2, { leaveAt: roundEndsAt + 0.5 })).refused).toBe('path')
+})
+it('a coach who reloads while rewording still has the old words', async () => {
+  const t = await sitDown()
+  await startRound(t)
+  expect(await t.coach.now()).toMatchObject({ phase: 'coach-waiting' })
+  await waitThirtySeconds(t)
+  await t.coach.ask(reveal)
+  await t.coach.ask({ type: 'next', roundId: 'round-1' })
+  const reloaded = await Phone.join(t.room.roomId, { token: t.coach.token })
+  expect(await reloaded.now()).toMatchObject({ phase: 'writing', roundId: 'round-2', before: { id: 'round-1', wording: WORDS } })
+  expect(await t.players[0]!.now()).toEqual({ phase: 'waiting-for-coach' })
+})
+
 describe('comparing rounds', () => {
   it('a repeat is compared with the latest new words, not with round 1', async () => {
     const seen = await sayInTurn(['Go left.', 'go left', 'Go right.', 'Go right.'])

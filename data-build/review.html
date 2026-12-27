@@ -109,7 +109,8 @@ const RULES = {
       const name = RULES.nameOf(p), old = RULES.own(saved?.choice, name)
       const what = old && old.print === p.print && !overruled ? RULES.choice(old.what) : null
       if (what) state.choice[name] = what
-      else if (p.status !== 'NOT APPROVED') state.choice[name] = 'use'
+      // Only a person's own yes comes back as a yes. What an AI agent approved still waits for a person's press.
+      else if (p.status === 'APPROVED BY A PERSON') state.choice[name] = 'use'
     }
     return state
   },
@@ -285,6 +286,7 @@ function show() {
   const kind = p.kind === 'flip' ? `One round with the ${h.ability} at the spot, one without.` : `The ${h.ability} was at the spot in both rounds.`
   const notes = [
     `${kind} Seats stand ${p.metresApart.toFixed(1)} m apart on average, ${p.worstSeat.toFixed(1)} m at worst. ${p.sameRole} of 5 seats keep the same role.`,
+    p.status === 'APPROVED BY AN AI AGENT' ? 'An AI agent said yes to this pair. No person has yet.' : '',
     p.close ? 'This is a close pair.' : 'This is not a close pair.',
     h.thin ? 'The habit rests on one strong match.' : '',
     g.steady ? '' : 'The habit changes when counted another way.',

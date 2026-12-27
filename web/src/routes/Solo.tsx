@@ -2,7 +2,7 @@ import type { Goal, View } from '@duck/contracts'
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { madeUp } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
-import { ABILITIES, roundEnd } from '../ground.ts'
+import { ABILITIES } from '../ground.ts'
 import { SEATS, apply, newRoom, viewFor } from '../local/room.ts'
 import { sealHash, secret } from '../local/seal.ts'
 import { useSteps, type Side, type StepLink } from '../local/useSteps.ts'
@@ -76,7 +76,7 @@ export function Solo() {
         {me ? (
           <div className="card">
             <DrawPad key={`${roundId}-${seat}`} slot={`duck-draft-alone-${me.round.sealHash}-${seat}`} world={madeUp.world} round={me.round} seat={seat!} places={madeUp.places[me.round.scene.id]!.toSorted((a, b) => a.name.localeCompare(b.name))}
-              roundEndsAt={roundEnd(me.round.scene)} abilities={ABILITIES} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
+              roundEndsAt={me.round.roundEndsAt} abilities={ABILITIES} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
               <h1 className="title title-md">Seat {seat} of 5</h1>
               <Seats locked={room.now.answers.map((a) => a.seat)} you={seat} />
               <p className="typed m-0 text-2xl leading-tight font-black">"{me.round.wording}"</p>

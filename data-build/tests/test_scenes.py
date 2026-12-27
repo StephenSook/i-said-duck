@@ -123,6 +123,23 @@ def test_the_id_needs_the_private_salt():
     assert a.build(key)["id"] == a.build(key)["id"] != b.build(key)["id"]
 
 
+def test_nobody_can_work_out_the_entry_from_the_end_of_the_round():
+    a, b = make(), make()
+    b.salt = b"another"
+    keys = [("made-up", 1, 1, n) for n in range(1, 60)]
+    gaps = [a.round_end(k, 10, 17) - 17 for k in keys]
+    assert set(gaps) == {9, 10, 11, 12}
+    assert gaps == [a.round_end(k, 10, 17) - 17 for k in keys] != [b.round_end(k, 10, 17) - 17 for k in keys]
+
+
+def test_a_round_carries_its_end_and_the_floor_of_the_spot(tmp_path):
+    pair, habit = one_pair(tmp_path)
+    for r in pair["rounds"]:
+        record = r["record"]
+        assert record["spotLevel"] == habit["spotLevel"]
+        assert 9 <= record["roundEndsAt"] - record["entryAt"] <= 12
+
+
 def poor(side):
     def change(s):
         s.rows["rounds"][0][f"{side}_loadout"] = 9000
@@ -292,13 +309,20 @@ def test_only_a_person_can_approve_and_only_after_marking(tmp_path, monkeypatch)
         assert mark_known.main(wrong) == 1
     with pytest.raises(ValueError, match="changed after you looked"):
         mark_known.main([*use[:4], "0" * 16])
-    with pytest.raises(ValueError, match="by us or by coach"):
+    with pytest.raises(ValueError, match="by us, by coach or by agent"):
         mark_known.main([*use, "robot"])
     assert mark_known.read(tmp_path, mark_known.APPROVED) == {}
     assert mark_known.main(use) == 0
     done = mark_known.with_approvals([again], tmp_path)[0]
     assert done["status"] == "APPROVED BY A PERSON"
     assert [r["record"]["approvedBy"] for r in done["rounds"]] == ["us", "us"]
+    with pytest.raises(ValueError, match="A person approved this pair already"):
+        mark_known.main([*use, "agent"])
+    (tmp_path / mark_known.APPROVED).unlink()
+    assert mark_known.main([*use, "agent"]) == 0
+    looked = mark_known.with_approvals([copy.deepcopy(again)], tmp_path)[0]
+    assert looked["status"] == "APPROVED BY AN AI AGENT"  # never told as if a person had looked
+    assert [r["record"]["approvedBy"] for r in looked["rounds"]] == ["us", "us"]
     enemies = [[p for p in r["record"]["scene"]["players"] if not p["ours"]] for r in done["rounds"]]
     assert [len(e) for e in enemies] == [1, 0]
 
@@ -455,6 +479,16 @@ def test_saved_ticks_go_when_the_data_changed():
     assert rules("read", saved, shown(prints=("new", "bb"))) == {
         "marks": {"round-2": [3]}, "choice": state["choice"]}  # fmt: skip
     assert rules("read", saved, shown(pair_print="new")) == {"marks": state["marks"], "choice": {}}
+
+
+def test_a_yes_from_an_agent_never_turns_into_a_yes_from_a_person():
+    name = "teapots round-1 round-2"
+    page = lambda state: shown(marked=([2], []), state=state)  # noqa: E731
+    assert rules("read", None, page("APPROVED BY A PERSON"))["choice"] == {name: "use"}
+    for state in ("APPROVED BY AN AI AGENT", "NOT APPROVED"):
+        got = rules("read", None, page(state))
+        assert got == {"marks": {"round-1": [2], "round-2": []}, "choice": {}}
+        assert rules("commands", got, page(state), SETUP) == {"n": 0, "text": ""}
 
 
 def test_the_marks_file_wins_when_it_changed():

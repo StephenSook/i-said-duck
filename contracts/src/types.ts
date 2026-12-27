@@ -27,17 +27,17 @@ export type WeaponView = { team: string; map: string; side: 'attack' | 'defence'
   agents: { agent: string; rounds: number }[]; moved: number; forward: number; back: number; early: number; late: number; cells: Cell[] }
 export type Place = { name: string; at: Point; level: number; routeFrom: Record<Seat, Point[]> }
 export type Limits = { topSpeed: number; roundEndsAt: number }
-export type Notes = { habitId: string; text: string; early: Count; spot: Point[] }   // shown before drawing
+export type Notes = { habitId: string; text: string; early: Count; spot: Point[]; spotLevel: number }   // shown before drawing
 export type PublicScene = { schema: 1; madeUp: boolean; id: string; map: string; side: 'attack' | 'defence'; freezeSecond: number
   quality: '5hz' | '1hz'; floor: 'footsteps' | 'hand'
   players: { seat: Seat | null; agent: string; ours: boolean; x: number; y: number; level: number; ageSeconds: number }[] }  // seat is null for enemies. Only enemies marked as known
-export type SceneRecord = { schema: 1; scene: PublicScene; habitId: string; spot: Point[]; spotLevel: number; similarId: string; entryAt: number   // Task 5 writes it, Task 7 reads it
+export type SceneRecord = { schema: 1; scene: PublicScene; habitId: string; spot: Point[]; spotLevel: number; similarId: string; entryAt: number; roundEndsAt: number   // both in seconds after the freeze. The gap between them differs from scene to scene, or a phone could subtract and learn entryAt. Task 5 writes it, Task 7 reads it
   pickedBecause: string; approvedBy: 'coach' | 'us'; approvedAt: string; use: 'solo' | 'room' }
 export type Goal = { who: 'one' | 'any'; how: 'clear-with-ability' | 'go-around' | 'ignore'; grade: 'best' | 'fine' }
 export type Reading = { owner: 'nobody' | 'one' | 'many'; seats: Seat[]; usedAbility: Seat[]
   arrivals: { seat: Seat; at: number | null; cleared: boolean }[]; groups: Seat[][]
   uncoveredFor: number; goalsMet: boolean[]; sure: boolean }
-export type Round = { id: string; scene: PublicScene; notes: Notes; wording: string; sealHash: string; sealedAt: string }
+export type Round = { id: string; scene: PublicScene; roundEndsAt: number; notes: Notes; wording: string; sealHash: string; sealedAt: string }
 export type SeatState = 'answered' | 'no-answer' | 'locked-not-opened' | 'opened-late' | 'did-not-match'   // the last three only in a nearby room
 export type Card = { who: string; withWhat: string; when: string; skipIf: string; leftOpen: boolean; early: Count; later: Count; others: Count }
 export type Shown = Round & { kind: 'first' | 'new-words' | 'same-words'; answers: Answer[]; seats: { seat: Seat; state: SeatState }[]
@@ -48,7 +48,7 @@ export type SavedSession = { id: string; rounds: Shown[]; card: Card; line: stri
 export type View =
   | { phase: 'lobby'; seats: { seat: Seat; joined: boolean; code: string | null }[]; habits: HabitEarly[] | null }   // only the coach gets the codes, and the habits she can pick from
   | { phase: 'waiting-for-coach' }
-  | { phase: 'writing'; roundId: string; scene: PublicScene; notes: Notes; habit: HabitEarly }   // coach only
+  | { phase: 'writing'; roundId: string; scene: PublicScene; notes: Notes; habit: HabitEarly; before: Shown | null }   // coach only. before = the round being reworded
   | { phase: 'drawing'; round: Round; mine: Answer | null; myReason: Reason | null }
   | { phase: 'coach-waiting'; round: Round; lockedCount: number; reasonCount: number; revealFrom: string; goals: Goal[]; habit: HabitEarly }
   | { phase: 'revealed'; now: Shown; before: Shown | null; control: Shown | null }               // control = the same-words group

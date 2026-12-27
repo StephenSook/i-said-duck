@@ -10,6 +10,9 @@ it('a round from the public solo path never reaches a live room', () => {
   const open = new Set(solo.map((s) => s.scene.id))
   expect(MADE_UP.scenes.filter((s) => open.has(s.scene.id))).toEqual([])
 })
+it('a phone cannot take a fixed number off the end of the round and get the entry', () => {
+  expect(new Set(MADE_UP.scenes.map((s) => s.roundEndsAt - s.entryAt)).size).toBeGreaterThan(1)
+})
 it('every room round is whole, made up, and leads to a similar one', () => {
   expect(MADE_UP.scenes.length).toBeGreaterThan(1)
   for (const s of MADE_UP.scenes) expect(sceneFaults(s, MADE_UP, world), s.scene.id).toEqual([])
