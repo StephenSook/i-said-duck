@@ -8,7 +8,7 @@ public func placeLabels(at ends: [CGPoint], size: CGSize, in map: CGRect, avoidi
     for end in ends {
         var best = CGRect.zero
         var bestCost = CGFloat.infinity
-        for ring in 0..<5 {
+        for ring in 0..<12 {
             for step in 0..<16 {
                 let angle = CGFloat(step) * .pi / 8
                 let reach = CGSize(width: size.width / 2 + 12 + CGFloat(ring) * 14, height: size.height / 2 + 12 + CGFloat(ring) * 14)

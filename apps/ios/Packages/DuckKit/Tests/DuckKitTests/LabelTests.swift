@@ -22,6 +22,27 @@ import DuckKit
         #expect(!line.contains(where: spot.contains))
     }
 
+    /// Very large text on a phone: every round, with all five arrows ending at the same place.
+    @Test func veryLargeLabelsDoNotCoverAPersonOrEachOther() throws {
+        let content = try madeUp()
+        let unit = 338 / content.world.size.w
+        let phone = CGRect(x: 0, y: 0, width: 338, height: content.world.size.h * unit)
+        func at(_ p: Point) -> CGPoint { CGPoint(x: p.x * unit, y: p.y * unit) }
+        for scene in content.scenes.map(\.scene) {
+            let people = scene.players.map { CGRect(x: at($0.at).x - 16, y: at($0.at).y - 16, width: 32, height: 32) }
+            for place in content.places[scene.id]! {
+                let walks = Seat.allCases.compactMap { place.routeFrom[$0] }
+                #expect(walks.count == 5)
+                let trails = walks.flatMap { walk in (0...40).compactMap { walk.point(at: Double($0) / 40).map(at) } }
+                let spots = placeLabels(at: walks.map { at($0.last!) }, size: CGSize(width: 71, height: 29), in: phone, avoiding: people, trails: trails)
+                for (i, a) in spots.enumerated() {
+                    #expect(phone.contains(a))
+                    for b in people + spots.dropFirst(i + 1) { #expect(!a.intersects(b), "\(scene.id), \(place.name), seat \(i + 1)") }
+                }
+            }
+        }
+    }
+
     @Test func aLabelNearTheEdgeStaysOnTheMap() {
         let corners = [CGPoint(x: 1, y: 1), CGPoint(x: 359, y: 1), CGPoint(x: 1, y: 245), CGPoint(x: 359, y: 245)]
         for spot in placeLabels(at: corners, size: size, in: map, avoiding: []) { #expect(map.contains(spot)) }
