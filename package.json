@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test -c web/playwright.config.ts",
+    "robot": "node --experimental-strip-types web/e2e/robot/run.ts",
     "words": "tsx scripts/check_words.ts",
     "check": "pnpm run --aggregate-output \"/^check:/\"",
     "check:types": "pnpm typecheck",
