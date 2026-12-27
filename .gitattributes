@@ -1,3 +1,4 @@
 * text=auto eol=lf
 *.svg text
 *.woff2 binary
+docs/JETBRAINS-LOG.md merge=union

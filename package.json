@@ -18,6 +18,8 @@
     "robot": "node --experimental-strip-types web/e2e/robot/run.ts",
     "words": "tsx scripts/check_words.ts",
     "check": "pnpm run --aggregate-output \"/^check:/\"",
+    "art": "python3 -B tools/art/print.py",
+    "check:art": "python3 -B tools/art/print.py --check",
     "check:types": "pnpm typecheck",
     "check:lint": "pnpm lint",
     "check:words": "pnpm words",
