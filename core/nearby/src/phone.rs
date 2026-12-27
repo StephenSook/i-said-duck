@@ -79,7 +79,7 @@ pub struct PhoneState {
     pub seats: Option<[SeatState; 5]>,
     /// Only arrows that match their fingerprint and that a player could run.
     pub answers: Vec<Answer>,
-    /// Show each one with its reason. `seats` still calls it answered or late, because it did come.
+    /// Why each seat that says `Refused` was refused.
     pub refused: Vec<RefusedArrow>,
     pub own: Own,
     pub goals: Goals,

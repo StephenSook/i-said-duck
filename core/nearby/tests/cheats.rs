@@ -408,6 +408,6 @@ fn a_refused_arrow_and_a_changed_one_are_not_mixed_up() {
         l.tell(1, NearbyMsg::Opened { round_id: "round-1".into(), arrows: Five(vec![OpenedArrow { answer, secret: secret(2), late: false }]) });
         (l.at[0].refused.len(), l.at[0].answers.len(), l.at[0].seats.unwrap()[1])
     };
-    assert_eq!(show(&mut l, far), (1, 0, SeatState::Answered));
-    assert_eq!(show(&mut l, draft(2)), (1, 0, SeatState::Answered), "it stays refused");
+    assert_eq!(show(&mut l, far), (1, 0, SeatState::Refused));
+    assert_eq!(show(&mut l, draft(2)), (1, 0, SeatState::Refused), "it stays refused");
 }

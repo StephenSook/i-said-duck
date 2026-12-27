@@ -34,7 +34,7 @@ pub struct CoachState {
     /// Nothing until the arrows are shown.
     pub seats: Option<[SeatState; 5]>,
     pub answers: Vec<Answer>,
-    /// Show each one with its reason. `seats` still calls it answered or late, because it did come.
+    /// Why each seat that says `Refused` was refused.
     pub refused: Vec<RefusedArrow>,
     pub reasons: Vec<(Seat, Reason)>,
     pub fault: Option<String>,

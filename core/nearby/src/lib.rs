@@ -151,6 +151,7 @@ fn seat_state(hash: &Option<String>, came: &Option<Came>) -> SeatState {
         (None, _) => SeatState::NoAnswer,
         (_, None) => SeatState::LockedNotOpened,
         (_, Some(c)) if !c.fits => SeatState::DidNotMatch,
+        (_, Some(c)) if c.refused.is_some() => SeatState::Refused, // late or not
         (_, Some(c)) if c.late => SeatState::OpenedLate,
         _ => SeatState::Answered,
     }

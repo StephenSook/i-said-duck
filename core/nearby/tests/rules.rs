@@ -737,17 +737,25 @@ fn a_late_signature_for_another_list_is_not_passed_on() {
     assert!(t.at[0].seats.is_some(), "its right one still counts");
 }
 
-/// A phone that breaks the rules locks this arrow in seat 2 and signs everything as it should. Its fingerprint is right.
-fn locked_by_a_bad_phone(draft: protocol::Draft) -> T {
+fn bad_hash(draft: &protocol::Draft) -> String {
+    hex(&sha256(&protocol::commit_bytes(ROOM, "round-1", &sealed().wording, seat(2), &Device::new(2).key(), draft, &secret(2))))
+}
+/// A phone that breaks the rules locks this arrow in seat 2. Its fingerprint is right. Everyone else locks too.
+fn commit_by_a_bad_phone(draft: &protocol::Draft) -> T {
     let mut t = T::drawing(5);
     t.up[1] = false;
-    let me = Device::new(2);
-    let hash = hex(&sha256(&protocol::commit_bytes(ROOM, "round-1", &sealed().wording, seat(2), &me.key(), &draft, &secret(2))));
-    let id = || "round-1".to_string();
-    t.coach(CoachEvent::Got(me.says("2", &NearbyMsg::Commit { round_id: id(), seat: seat(2), signature: lock_of(2, &hash), hash: hash.clone() })));
+    let hash = bad_hash(draft);
+    t.coach(CoachEvent::Got(Device::new(2).says("2", &NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(2), signature: lock_of(2, &hash), hash })));
     [1, 3, 4, 5].into_iter().for_each(|n| t.lock(n));
+    t
+}
+/// The same phone also signs and opens as it should.
+fn locked_by_a_bad_phone(draft: protocol::Draft) -> T {
+    let mut t = commit_by_a_bad_phone(&draft);
+    let me = Device::new(2);
+    let id = || "round-1".to_string();
     let mut hashes = list(&t);
-    hashes[1] = Some(hash);
+    hashes[1] = Some(bad_hash(&draft));
     let signature = sign_list(&me, &Device::new(100), &keys(5), &sealed(), &hashes);
     t.coach(CoachEvent::Got(me.says("2", &NearbyMsg::ListSigned { round_id: id(), seat: seat(2), signature })));
     t.coach(CoachEvent::Got(me.says("2", &NearbyMsg::Open { round_id: id(), seat: seat(2), draft, secret: secret(2) })));
@@ -776,10 +784,24 @@ fn an_arrow_nobody_could_run_is_refused_on_every_screen() {
             let p = &t.at[n];
             assert_eq!(p.answers.iter().map(|a| u8::from(a.seat)).collect::<Vec<_>>(), [1, 3, 4, 5], "{why}: it does not count as an answer");
             assert!(p.refused.len() == 1 && p.refused[0].seat == seat(2) && p.refused[0].why.contains(why), "{why}: {:?}", p.refused);
-            assert_eq!(p.seats, Some([Answered; 5]), "it matched, so nobody is told that it was changed");
+            assert_eq!(p.seats, Some([Answered, Refused, Answered, Answered, Answered]), "it matched, so nobody is told that it was changed");
         }
+        assert_eq!(t.coach_at.seats, t.at[0].seats);
         assert_eq!((&t.coach_at.answers, &t.coach_at.refused), (&t.at[0].answers, &t.at[0].refused));
     }
+}
+#[test]
+fn a_refused_arrow_that_comes_late_is_refused_and_not_late() {
+    let (bad, _) = bad_arrows().remove(0);
+    let mut t = commit_by_a_bad_phone(&bad);
+    t.coach(CoachEvent::GoOn); // seat 2 signs nothing, so the others are shown without it
+    t.coach(CoachEvent::GoOn);
+    assert_eq!(t.at[0].seats, Some([Answered, LockedNotOpened, Answered, Answered, Answered]));
+    t.coach(CoachEvent::Got(Device::new(2).says("2", &NearbyMsg::Open { round_id: "round-1".into(), seat: seat(2), draft: bad, secret: secret(2) })));
+    for seats in [t.at[0].seats, t.at[4].seats, t.coach_at.seats] {
+        assert_eq!(seats, Some([Answered, Refused, Answered, Answered, Answered]));
+    }
+    assert_eq!((t.at[0].refused.len(), t.at[0].answers.len()), (1, 4));
 }
 #[test]
 fn an_arrow_the_others_would_refuse_is_never_locked() {
