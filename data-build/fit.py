@@ -242,6 +242,11 @@ def _data_print(given: dict) -> str:
     return sha256(json.dumps(given).encode()).hexdigest()
 
 
+def _draws_print(kept) -> str:
+    """One print for the draws of a fit. The same fit made twice has the same print."""
+    return sha256(b"".join(kept[k].tobytes() for k in ("mu", "phi"))).hexdigest()
+
+
 def with_model_ranges(found: list[dict], casts, rounds, out: Path) -> tuple[list[dict], str]:
     """The same defence habits with the model's range, and which method gave it.
 
@@ -259,9 +264,10 @@ def with_model_ranges(found: list[dict], casts, rounds, out: Path) -> tuple[list
         raise ValueError("The model was fitted on other counts. Fit it again, or take the model folder away.")
     if any(early[k] != scored[k] for k in ("model", "settings")):
         raise ValueError("The fitted model is not the one that was scored.")
-    if datetime.fromisoformat(early["at"]) > datetime.fromisoformat(scored["at"]):
-        raise ValueError("The model was fitted again after it was scored, so the score is for an older fit.")
-    low, high = np.quantile(np.load(folder / "draws.npz")["mu"], [(1 - RANGE) / 2, (1 + RANGE) / 2], axis=0)
+    kept = np.load(folder / "draws.npz")
+    if scored.get("draws") != _draws_print(kept):
+        raise ValueError("The score is for another fit than the one we have now.")
+    low, high = np.quantile(kept["mu"], [(1 - RANGE) / 2, (1 + RANGE) / 2], axis=0)
     ranges = {c.habit_id: [round(float(a), 3), round(float(b), 3)]
               for c, a, b in zip(d.cases, low, high, strict=True) if c.habit}  # fmt: skip
     return [h | {"range": ranges[h["id"]]} for h in found], "model"
@@ -303,6 +309,7 @@ def main(words: list[str]) -> int:
         raise ValueError("The later matches were scored already. The plan allows one score.")
     kept = np.load(folder / "draws.npz")
     result = stamp | {
+        "draws": _draws_print(kept),
         "health": early["health"],
         **score(d, kept["mu"], kept["phi"]),
         "simple ranges": left_out(d),

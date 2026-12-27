@@ -299,6 +299,9 @@ def test_only_a_person_can_approve_and_only_after_marking(tmp_path, monkeypatch)
     done = mark_known.with_approvals([again], tmp_path)[0]
     assert done["status"] == "APPROVED BY A PERSON"
     assert [r["record"]["approvedBy"] for r in done["rounds"]] == ["us", "us"]
+    with pytest.raises(ValueError, match="A person approved this pair already"):
+        mark_known.main([*use, "agent"])
+    (tmp_path / mark_known.APPROVED).unlink()
     assert mark_known.main([*use, "agent"]) == 0
     looked = mark_known.with_approvals([copy.deepcopy(again)], tmp_path)[0]
     assert looked["status"] == "APPROVED BY AN AI AGENT"  # never told as if a person had looked
@@ -459,6 +462,16 @@ def test_saved_ticks_go_when_the_data_changed():
     assert rules("read", saved, shown(prints=("new", "bb"))) == {
         "marks": {"round-2": [3]}, "choice": state["choice"]}  # fmt: skip
     assert rules("read", saved, shown(pair_print="new")) == {"marks": state["marks"], "choice": {}}
+
+
+def test_a_yes_from_an_agent_never_turns_into_a_yes_from_a_person():
+    name = "teapots round-1 round-2"
+    page = lambda state: shown(marked=([2], []), state=state)  # noqa: E731
+    assert rules("read", None, page("APPROVED BY A PERSON"))["choice"] == {name: "use"}
+    for state in ("APPROVED BY AN AI AGENT", "NOT APPROVED"):
+        got = rules("read", None, page(state))
+        assert got == {"marks": {"round-1": [2], "round-2": []}, "choice": {}}
+        assert rules("commands", got, page(state), SETUP) == {"n": 0, "text": ""}
 
 
 def test_the_marks_file_wins_when_it_changed():

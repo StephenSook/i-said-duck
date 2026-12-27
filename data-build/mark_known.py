@@ -99,6 +99,9 @@ def approve(folder: Path, pair: dict, seen: str, by: str = "us") -> None:
         raise ValueError("This list was built before the marks. Run scenes.py, then approve.")
     if seen != seen_print(pair):
         raise ValueError("This pair changed after you looked at it. Open the page again.")
+    old = read(folder, APPROVED).get(_name(pair))
+    if by == "agent" and old and old["by"] != "agent" and old["print"] == _published_print(pair, known):
+        raise ValueError("A person approved this pair already. An agent cannot take that over.")
     now = datetime.now(UTC).isoformat(timespec="seconds")
     line = {"by": by, "at": now, "print": _published_print(pair, known)}
     _write(folder, APPROVED, read(folder, APPROVED) | {_name(pair): line})
