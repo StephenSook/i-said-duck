@@ -242,7 +242,7 @@ test('spacing and contrast at desktop and zoom widths', async ({ page: p }, info
   // Each project takes a different size. The narrow sizes match 1280 at 200% and 400%.
   const [width, height] = info.project.name === 'laptop' ? [1440, 900] : info.project.name === 'phone' ? [640, 400] : [320, 200]
   await p.setViewportSize({ width, height })
-  for (const path of ['/', '/habits', '/together', '/table', '/coach', '/play', '/screen', '/how', '/lost']) {
+  for (const path of ['/', '/habits', '/together', '/table', '/coach', '/play', '/screen', '/how', '/saved', '/lost']) {
     await p.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'none' })
     await p.goto(path)
     await expect(p.locator('h1').first()).toBeVisible()

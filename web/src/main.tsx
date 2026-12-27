@@ -10,6 +10,7 @@ const PAGES = {
   '/': page(() => import('./routes/Solo.tsx').then((m) => { m.warmSteps(); return m.Solo })),
   '/coach': page(() => import('./routes/Coach.tsx').then((m) => m.Coach)),
   '/play': page(() => import('./routes/Play.tsx').then((m) => m.Play)),
+  '/saved': page(() => import('./routes/Saved.tsx').then((m) => m.Saved)),
   '/screen': page(() => import('./routes/Screen.tsx').then((m) => m.Screen)),
   '/habits': page(() => import('./routes/Habits.tsx').then((m) => m.Habits)),
   '/table': page(() => import('./table/Practice.tsx').then((m) => m.default)),
@@ -20,7 +21,7 @@ const PAGES = {
   '*': page(() => import('./routes/More.tsx').then((m) => m.NotFound)),
 }
 // The page you open first is loaded before the first paint, so nothing waits behind an empty screen.
-const TONE: Record<string, string> = { '/': 'bg-sun', '/play': 'bg-sun', '/story': 'bg-sun', '/how': 'bg-paper' }
+const TONE: Record<string, string> = { '/': 'bg-sun', '/play': 'bg-sun', '/saved': 'bg-sun', '/story': 'bg-sun', '/how': 'bg-paper' }
 const blank = (path: string) => `min-h-screen ${TONE[path] ?? 'bg-pale-sky'}`
 
 // Restore only after the lazy route has mounted. The old screen may be much shorter.

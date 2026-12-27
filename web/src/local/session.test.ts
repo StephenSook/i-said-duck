@@ -1,0 +1,73 @@
+import { readFileSync } from 'node:fs'
+import { afterEach, expect, it, vi } from 'vitest'
+import { lock, open, remove, save } from './session.ts'
+
+const id = 'a'.repeat(22)
+const key = 'b'.repeat(22)
+const draft = { path: [{ x: 1, y: 2 }], leaveAt: 0, stamp: null, endLevel: 0, hold: true as const }
+const fault = { field: 'id', why: 'missing', fix: 'ask the coach' }
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+it('sends keys only as bearer headers and sends only the draft to lock', async () => {
+  const send = vi.fn()
+    .mockResolvedValueOnce(Response.json({ id, deleteKey: key }, { status: 201 }))
+    .mockResolvedValueOnce(Response.json(fault, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({}, { status: 422 }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+  vi.stubGlobal('fetch', send)
+  expect(await save(id, key)).toEqual({ id, deleteKey: key })
+  await expect(open(id, key)).rejects.toThrow('missing')
+  await expect(lock(id, draft)).rejects.toThrow('drawing')
+  await remove(id, key)
+  expect(send.mock.calls.map(([url, init]) => [url, init.method, new Headers(init.headers).get('authorization'), init.body])).toEqual([
+    ['/api/sessions', 'POST', 'Bearer ' + key, JSON.stringify({ roomId: id })],
+    ['/api/sessions/' + id, 'GET', 'Bearer ' + key, undefined],
+    ['/api/sessions/' + id + '/lock', 'POST', null, JSON.stringify({ draft })],
+    ['/api/sessions/' + id, 'DELETE', 'Bearer ' + key, undefined],
+  ])
+})
+
+it('distinguishes a static page, bad data and a lost connection', async () => {
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } }))
+    .mockResolvedValueOnce(Response.json({ id, round: {} }))
+    .mockRejectedValueOnce(new Error(key)))
+  await expect(open(id)).rejects.toThrow('no room server')
+  await expect(open(id)).rejects.toThrow('could not read')
+  await expect(open(id)).rejects.toThrow('Check your connection.')
+})
+
+it('stops waiting for the body after five seconds', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }),
+    json: () => new Promise(() => {}),
+  }))
+  const result = expect(open(id)).rejects.toThrow('took too long')
+  await vi.advanceTimersByTimeAsync(5000)
+  await result
+})
+
+it('checks closed and opened replies with the made-up room examples', async () => {
+  const fixture = (name: string) => JSON.parse(readFileSync(
+    new URL('../../../contracts/fixtures/server/view-' + name + '.json', import.meta.url), 'utf8',
+  )).msg.view
+  const { round } = fixture('drawing')
+  const { line, card } = fixture('finished')
+  const result = { visitorToken: key, mine: draft, session: { id, line, card, rounds: [fixture('revealed').now], savedAt: '2026-12-27' } }
+  vi.stubGlobal('fetch', vi.fn()
+    .mockResolvedValueOnce(Response.json({ id, round }))
+    .mockResolvedValueOnce(Response.json({ id, round: { ...round, answers: [] } }))
+    .mockResolvedValueOnce(Response.json(result))
+    .mockResolvedValueOnce(Response.json(result))
+    .mockResolvedValueOnce(Response.json(result)))
+  expect(await open(id)).toEqual({ id, round })
+  await expect(open(id)).rejects.toThrow('could not read')
+  expect(await lock(id, draft)).toEqual(result)
+  expect(await open(id, key)).toEqual(result)
+  await expect(open(id)).rejects.toThrow('could not read')
+})

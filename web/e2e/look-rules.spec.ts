@@ -536,7 +536,7 @@ function coverage(opened: Set<string>) {
   const missed = pages().filter((path) => !opened.has(path))
   if (missed.length) throw Error('unvisited route ' + missed.join(', '))
 }
-const WALKED = { alone: ['/'], room: ['/coach', '/play', '/screen', '/together'], rest: ['/habits', '/story', '/table', '/look/kit', '/how', '*'] }
+const WALKED = { alone: ['/'], room: ['/coach', '/play', '/screen', '/together'], rest: ['/habits', '/story', '/table', '/look/kit', '/how', '/saved', '*'] }
 test('every page belongs to a walk', () => coverage(new Set(Object.values(WALKED).flat())))
 
 test.describe('with reduced motion', () => {
@@ -701,6 +701,7 @@ test.describe('with reduced motion', () => {
     await w.see(page, 'table open', page.locator('[data-open]'))
     await open('/look/kit', 'Motion kit')
     await open('/how', 'How it works')
+    await open('/saved', 'This session is missing or was deleted.')
     await open('/story', page.locator('h1').first())
     for (const [i, part] of (await page.locator('main section').all()).entries()) {
       await part.scrollIntoViewIfNeeded()

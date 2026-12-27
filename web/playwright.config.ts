@@ -35,7 +35,7 @@ export default defineConfig({
   reporter: 'list',
   use: { browserName: engine, baseURL, trace: 'retain-on-failure' },
   webServer: live
-    ? { command: `pnpm exec wrangler dev --local --ip 127.0.0.1 --port ${port} --show-interactive-dev-session=false`, cwd: '../server', env: { WRANGLER_SEND_METRICS: 'false' }, url: `${baseURL}/api/health`, reuseExistingServer: false }
+    ? { command: `pnpm exec wrangler d1 migrations apply DB --local && pnpm exec wrangler dev --local --ip 127.0.0.1 --port ${port} --show-interactive-dev-session=false`, cwd: '../server', env: { WRANGLER_SEND_METRICS: 'false' }, url: `${baseURL}/api/health`, reuseExistingServer: false }
     : { command: `pnpm exec vite preview --bypass-lock --port ${port} --strictPort --host 127.0.0.1`, url: baseURL, reuseExistingServer: false },
   projects: projects[engine],
 })
