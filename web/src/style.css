@@ -200,3 +200,9 @@ button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underlin
   .strip { color: var(--color-ink); background: white; }
   .page button:disabled { border-color: GrayText; }
 }
+/* The solo step owns focus. Its visible name is the seat heading. */
+.solo[role=group]:focus-visible { outline: none !important; }
+.solo[role=group]:focus-visible .seat-head h1 { outline: 3px solid var(--color-deep-sky); outline-offset: 4px; }
+@media (max-width: 1023px) {
+  .title-row:has(+ div .look-over) { margin-bottom: min(100px, 26vw); }
+}

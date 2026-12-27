@@ -1,5 +1,5 @@
 import type { Goal, View } from '@duck/contracts'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { madeUp } from '../content.ts'
 import { closest } from '../local/words.ts'
 import { Opening } from '../reveal/Opening.tsx'
@@ -9,6 +9,14 @@ import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { firstTime } from '../ui/loops.ts'
 import { GOALS, readable } from '../ui/words.ts'
+
+// Match the displayed order when the phone puts the main action below the map.
+const tall = () => matchMedia('(max-width: 1023px) and (min-height: 781px)')
+function watchSize(tell: () => void) {
+  const size = tall()
+  size.addEventListener('change', tell)
+  return () => size.removeEventListener('change', tell)
+}
 
 /** The first page: the coach, her sentence, and the map she means. */
 export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
@@ -20,6 +28,8 @@ export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<V
   const ready = madeUp.habits.filter((h) => madeUp.scenes.some((s) => s.habitId === h.id))
   const [text, setText, saved] = useKept('duck-words-start', FIRST_WORDS)
   const [edit, setEdit] = useState(text !== FIRST_WORDS)
+  const afterMap = useSyncExternalStore(watchSize, () => tall().matches) && !edit
+  const draw = <button className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
   const [picked, setPicked] = useState([0])
   const { habit, notes } = view
   const near = edit && text !== FIRST_WORDS ? closest(text, madeUp.recorded) : null
@@ -56,7 +66,7 @@ export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<V
               <p className="note">{readable(notes.text)}</p>
               {fault && <p className="fault m-0" role="alert">{fault}</p>}
               {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
-              <button className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
+              {!afterMap && draw}
             </div>
             <div className="start-side">
               <Opening world={madeUp.world} scene={view.scene} habit={habit} spot={notes.spot} label={readable(notes.text)} />
@@ -69,6 +79,7 @@ export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<V
                 {!edit && <button type="button" className="toggle" disabled={waiting} ref={editButton} onClick={() => { setEdit(true); requestAnimationFrame(() => editor.current?.focus()) }}>Use my words</button>}
               </div>
             </div>
+            {afterMap && draw}
           </form>
         </Poster>
       </div>
