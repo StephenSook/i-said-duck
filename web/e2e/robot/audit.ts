@@ -7,7 +7,14 @@ export function floor(seen: Set<string>) {
   return missing.length ? ['missing routes ' + missing.join(', ')] : []
 }
 
-export function monitor(page: Page) {
+export async function open(page: Page, path: string) {
+  await page.goto(path)
+  await page.locator('main').waitFor()
+  // The habit page asks for its counts after it opens.
+  await page.waitForLoadState('networkidle')
+}
+
+export function monitor(page: Page, strict = false) {
   const errors: string[] = []
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push('console ' + m.text())
@@ -15,7 +22,7 @@ export function monitor(page: Page) {
   page.on('pageerror', (e) => errors.push('exception ' + e.message))
   // Leaving a page while a file still loads cancels that file. The browser does that, it is not a fault.
   page.on('requestfailed', (r) => {
-    if (r.failure()?.errorText !== 'net::ERR_ABORTED') errors.push('request ' + r.url() + ' ' + r.failure()?.errorText)
+    if (strict || r.failure()?.errorText !== 'net::ERR_ABORTED') errors.push('request ' + r.url() + ' ' + r.failure()?.errorText)
   })
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push('HTTP ' + r.status() + ' ' + r.url())

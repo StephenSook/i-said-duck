@@ -1,26 +1,9 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
-import { BACK_TAB, TAB } from './help.ts'
+import { expect, test, type Page } from '@playwright/test'
+import { tab, TAB } from './help.ts'
 import { files, habit } from '../src/habits/testing.ts'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
-// Only the keyboard moves focus. Check the actual focus target, including intermediate stops.
-async function tab(p: Page, target: Locator, backwards = false) {
-  await expect(target).toBeVisible()
-  for (let i = 0; i < 55; i++) {
-    if (await target.evaluateAll(es => es.some(e => e === document.activeElement))) return
-    await p.keyboard.press(backwards ? BACK_TAB : TAB)
-    const problem = await p.evaluate(() => {
-      const e = document.activeElement!
-      const r = e.getClientRects()[0]!
-      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-      if (e === document.body || !e.contains(hit) || parseFloat(getComputedStyle(e).outlineWidth) < 3)
-        return e.outerHTML.slice(0, 110)
-    })
-    expect.soft(problem).toBeUndefined()
-  }
-  throw Error('Cannot reach ' + String(target))
-}
 /** The first, last or next choice. A closed list in a browser on a Mac does not know these keys, so there the choice is made for it. */
 async function jump(p: Page, key: string) {
   const list = p.locator('select:focus')
