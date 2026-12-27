@@ -1,0 +1,40 @@
+{
+ "madeUp": true,
+ "about": "One printable line.",
+ "msg": {
+  "type": "view",
+  "view": {
+   "phase": "finished",
+   "line": "Seat 1 clears the kettle with the drone before the entry. Skip it if the kettle is already clear.",
+   "card": {
+    "who": "Seat 1",
+    "withWhat": "drone",
+    "when": "before the entry",
+    "skipIf": "the kettle is already clear",
+    "leftOpen": false,
+    "early": {
+     "hits": 6,
+     "rounds": 10,
+     "series": 2,
+     "from": "2000-01-01",
+     "to": "2000-01-02"
+    },
+    "later": {
+     "hits": 1,
+     "rounds": 10,
+     "series": 1,
+     "from": "2000-01-03",
+     "to": "2000-01-03"
+    },
+    "others": {
+     "hits": 2,
+     "rounds": 20,
+     "series": 4,
+     "from": "2000-01-01",
+     "to": "2000-01-03"
+    }
+   },
+   "mine": null
+  }
+ }
+}

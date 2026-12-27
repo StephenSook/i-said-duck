@@ -1,0 +1,13 @@
+{
+ "madeUp": true,
+ "about": "The coach writes the last line.",
+ "msg": {
+  "type": "finish",
+  "roundId": "made-up-round-1",
+  "who": "Seat 1",
+  "withWhat": "drone",
+  "when": "before the entry",
+  "skipIf": "the kettle is already clear",
+  "leftOpen": false
+ }
+}

@@ -1,0 +1,417 @@
+{
+ "madeUp": true,
+ "about": "All answers at once. Seat 5 never answered, and it says so.",
+ "msg": {
+  "type": "view",
+  "view": {
+   "phase": "revealed",
+   "now": {
+    "id": "made-up-round-1",
+    "scene": {
+     "schema": 1,
+     "madeUp": true,
+     "id": "made-up-scene-1",
+     "map": "Teapot",
+     "side": "attack",
+     "freezeSecond": 10,
+     "quality": "5hz",
+     "floor": "hand",
+     "players": [
+      {
+       "seat": 1,
+       "agent": "Scout",
+       "ours": true,
+       "x": 2,
+       "y": 2,
+       "level": 0,
+       "ageSeconds": 0
+      },
+      {
+       "seat": 2,
+       "agent": "Scout",
+       "ours": true,
+       "x": 2,
+       "y": 4,
+       "level": 0,
+       "ageSeconds": 0
+      },
+      {
+       "seat": 3,
+       "agent": "Scout",
+       "ours": true,
+       "x": 2,
+       "y": 6,
+       "level": 0,
+       "ageSeconds": 0
+      },
+      {
+       "seat": 4,
+       "agent": "Scout",
+       "ours": true,
+       "x": 2,
+       "y": 8,
+       "level": 0,
+       "ageSeconds": 0
+      },
+      {
+       "seat": 5,
+       "agent": "Scout",
+       "ours": true,
+       "x": 2,
+       "y": 10,
+       "level": 0,
+       "ageSeconds": 0
+      },
+      {
+       "seat": null,
+       "agent": "Sentinel",
+       "ours": false,
+       "x": 30,
+       "y": 3,
+       "level": 0,
+       "ageSeconds": 1
+      }
+     ]
+    },
+    "notes": {
+     "habitId": "made-up-habit-1",
+     "text": "They often set a tripwire by the kettle.",
+     "early": {
+      "hits": 6,
+      "rounds": 10,
+      "series": 2,
+      "from": "2000-01-01",
+      "to": "2000-01-02"
+     },
+     "spot": [
+      {
+       "x": 20,
+       "y": 0
+      },
+      {
+       "x": 26,
+       "y": 0
+      },
+      {
+       "x": 26,
+       "y": 6
+      },
+      {
+       "x": 20,
+       "y": 6
+      }
+     ]
+    },
+    "wording": "Someone clear the kettle first.",
+    "sealHash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sealedAt": "2000-01-01T10:00:00.000Z",
+    "kind": "first",
+    "answers": [
+     {
+      "path": [
+       {
+        "x": 2,
+        "y": 2
+       },
+       {
+        "x": 23,
+        "y": 3
+       }
+      ],
+      "leaveAt": 1.5,
+      "stamp": {
+       "ability": "drone",
+       "at": 0.9
+      },
+      "endLevel": 0,
+      "strokeMs": [
+       0,
+       640
+      ],
+      "seat": 1,
+      "roundId": "made-up-round-1"
+     },
+     {
+      "path": [
+       {
+        "x": 2,
+        "y": 4
+       },
+       {
+        "x": 2,
+        "y": 30
+       }
+      ],
+      "leaveAt": 0,
+      "stamp": null,
+      "endLevel": 0,
+      "seat": 2,
+      "roundId": "made-up-round-1"
+     },
+     {
+      "path": [
+       {
+        "x": 2,
+        "y": 6
+       },
+       {
+        "x": 2,
+        "y": 30
+       }
+      ],
+      "leaveAt": 0,
+      "stamp": null,
+      "endLevel": 0,
+      "seat": 3,
+      "roundId": "made-up-round-1"
+     },
+     {
+      "path": [
+       {
+        "x": 2,
+        "y": 8
+       },
+       {
+        "x": 2,
+        "y": 30
+       }
+      ],
+      "leaveAt": 0,
+      "stamp": null,
+      "endLevel": 0,
+      "seat": 4,
+      "roundId": "made-up-round-1"
+     }
+    ],
+    "seats": [
+     {
+      "seat": 1,
+      "state": "answered"
+     },
+     {
+      "seat": 2,
+      "state": "answered"
+     },
+     {
+      "seat": 3,
+      "state": "answered"
+     },
+     {
+      "seat": 4,
+      "state": "answered"
+     },
+     {
+      "seat": 5,
+      "state": "no-answer"
+     }
+    ],
+    "goals": [
+     {
+      "who": "one",
+      "how": "clear-with-ability",
+      "grade": "best"
+     },
+     {
+      "who": "any",
+      "how": "go-around",
+      "grade": "fine"
+     }
+    ],
+    "salt": "made-up-salt",
+    "entryAt": 8,
+    "reading": {
+     "owner": "one",
+     "seats": [
+      1
+     ],
+     "usedAbility": [
+      1
+     ],
+     "arrivals": [
+      {
+       "seat": 1,
+       "at": 4.83711048318821,
+       "cleared": true
+      },
+      {
+       "seat": 2,
+       "at": null,
+       "cleared": false
+      },
+      {
+       "seat": 3,
+       "at": null,
+       "cleared": false
+      },
+      {
+       "seat": 4,
+       "at": null,
+       "cleared": false
+      }
+     ],
+     "groups": [
+      [
+       2,
+       3,
+       4
+      ],
+      [
+       1
+      ]
+     ],
+     "uncoveredFor": 0,
+     "goalsMet": [
+      true,
+      false
+     ],
+     "sure": true
+    },
+    "habit": {
+     "id": "made-up-habit-1",
+     "team": "Paper Foxes",
+     "map": "Teapot",
+     "side": "defence",
+     "agent": "Sentinel",
+     "ability": "tripwire",
+     "patch": "0.0",
+     "early": {
+      "hits": 6,
+      "rounds": 10,
+      "series": 2,
+      "from": "2000-01-01",
+      "to": "2000-01-02"
+     },
+     "spot": [
+      {
+       "x": 20,
+       "y": 0
+      },
+      {
+       "x": 26,
+       "y": 0
+      },
+      {
+       "x": 26,
+       "y": 6
+      },
+      {
+       "x": 20,
+       "y": 6
+      }
+     ],
+     "spotLevel": 0,
+     "cells": [
+      {
+       "x": 23,
+       "y": 3,
+       "level": 0,
+       "count": 6
+      }
+     ],
+     "others": {
+      "hits": 2,
+      "rounds": 20,
+      "series": 4,
+      "from": "2000-01-01",
+      "to": "2000-01-03"
+     },
+     "range": [
+      0.35,
+      0.8
+     ],
+     "boxes": [
+      {
+       "hit": true,
+       "part": "early",
+       "match": "M1",
+       "date": null,
+       "roundNumber": 3,
+       "stood": {
+        "x": 24,
+        "y": 9
+       },
+       "event": "Made-up Cup",
+       "patch": "0.0",
+       "opponent": null,
+       "agent": "Sentinel",
+       "weapon": null,
+       "comp": [
+        "Sentinel",
+        "Scout"
+       ],
+       "window": "buy"
+      },
+      {
+       "hit": false,
+       "part": "early",
+       "match": "M1",
+       "date": null,
+       "roundNumber": 4,
+       "stood": null,
+       "event": "Made-up Cup",
+       "patch": "0.0",
+       "opponent": null,
+       "agent": "Sentinel",
+       "weapon": null,
+       "comp": [
+        "Sentinel",
+        "Scout"
+       ],
+       "window": null
+      },
+      {
+       "hit": false,
+       "part": "later",
+       "match": "M3",
+       "date": null,
+       "roundNumber": 5,
+       "stood": null,
+       "event": "Made-up Cup",
+       "patch": "0.0",
+       "opponent": null,
+       "agent": "Sentinel",
+       "weapon": null,
+       "comp": [
+        "Sentinel",
+        "Scout"
+       ],
+       "window": null
+      }
+     ],
+     "timing": {
+      "buy": 5,
+      "s0to20": 1,
+      "s20to40": 0,
+      "after": 0
+     },
+     "thin": false,
+     "quality": "5hz",
+     "roster": "unknown",
+     "byEye": {
+      "confirmed": 0,
+      "watched": 0
+     },
+     "later": {
+      "hits": 1,
+      "rounds": 10,
+      "series": 1,
+      "from": "2000-01-03",
+      "to": "2000-01-03"
+     },
+     "state": "dead"
+    },
+    "reasons": [
+     {
+      "seat": 1,
+      "reason": {
+       "word": "Someone",
+       "basis": "took-it-this-way"
+      }
+     }
+    ]
+   },
+   "before": null,
+   "control": null
+  }
+ }
+}

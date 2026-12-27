@@ -1,0 +1,21 @@
+{
+ "madeUp": true,
+ "about": "The coach locks her words and her good answers.",
+ "msg": {
+  "type": "seal",
+  "roundId": "made-up-round-1",
+  "wording": "Someone clear the kettle first.",
+  "goals": [
+   {
+    "who": "one",
+    "how": "clear-with-ability",
+    "grade": "best"
+   },
+   {
+    "who": "any",
+    "how": "go-around",
+    "grade": "fine"
+   }
+  ]
+ }
+}
