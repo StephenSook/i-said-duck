@@ -61,12 +61,20 @@ function headOf(path: Point[], drawn: number, long: number) {
   const [before, ahead] = Math.hypot(tip.x - from.x, tip.y - from.y) > 0.01 ? [from, tip] : [tip, path.find((p) => Math.hypot(p.x - tip.x, p.y - tip.y) > 0.01) ?? tip]
   return { turn: Math.atan2(ahead.y - before.y, ahead.x - before.x), straight: straight * drawn, run }
 }
+/** One arrow in map units: the line under the head, and the head. The page and the saved picture both draw this. */
+export function arrowShape(path: Point[], way: Drawn = asDrawn(path), drawn = 1, head: { long: number; half: number } = HEAD.other) {
+  const { turn, straight, run } = headOf(path, drawn, head.long)
+  const tip = pointOn(way, drawn)
+  // Never longer than the way gone so far, so its back corners do not stick out behind the start.
+  const long = Math.min(head.long, Math.hypot(tip.x - path[0]!.x, tip.y - path[0]!.y) + 0.8)
+  return { tip, turn, long, half: (head.half * long) / head.long, under: run ? cutBack([...upTo(way, straight), tip], run * 0.7) : way.points.slice(0, 1) }
+}
 const dotSize = (name: string, size: number) => ({ w: name.length > 1 ? size * 0.6 * name.length + size * 0.9 : size * 1.7, h: size * 1.7 })
 /**
  * True when the name on the start would lie over the head of this path. Then the start is a plain dot with the number of the seat, and the head is painted on top of it.
  * The dot stays on the start and the tip on the true end.
  */
-function isShort(path: Point[] | undefined, name: string, mine: boolean, size: number): boolean {
+export function isShort(path: Point[] | undefined, name: string, mine: boolean, size: number): boolean {
   if (!path || path.length < 2) return false
   const { long, half } = mine ? HEAD.mine : HEAD.other
   const [start, tip, { turn }, box] = [path[0]!, path.at(-1)!, headOf(path, 1, long), dotSize(name, size)]
@@ -77,30 +85,39 @@ const Head = ({ tip, turn, long, half, colour, ...rest }: { tip: Point; turn: nu
   <path {...rest} d={`M${-long} ${-half}L0 0L${-long} ${half}z`} fill={colour} stroke={PAPER} strokeWidth={0.7} strokeLinejoin="round" paintOrder="stroke" transform={`translate(${tip.x} ${tip.y}) rotate(${(turn * 180) / Math.PI})`} />
 )
 
+/** The parts of a short arrow's start, for the page and the saved picture. The tick is drawn from the tip, turned the way the arrow goes. */
+export function shortShape(at: Point, path: Point[], size: number, head: { long: number; half: number } = HEAD.other) {
+  const [tip, { turn }] = [path.at(-1)!, headOf(path, 1, head.long)]
+  const away = Math.hypot(tip.x - at.x, tip.y - at.y)
+  const ahead = (tip.x - at.x) * Math.cos(turn) + (tip.y - at.y) * Math.sin(turn)
+  const inside = away < size
+  // The number goes to the side of the dot that the tick leaves free. After a turn back that is the side in front of the tick.
+  const mark = ahead - size * 0.22
+  const back = inside ? Math.max(-size * 0.35, Math.min(size * 0.35, mark < 0 ? -mark - size * 0.55 : size * 0.55 - mark)) : 0
+  const long = Math.min(head.long, away - size * 0.38 - 0.4)
+  const [arm, side, thick] = [size * 0.28, size * 0.5, size * 0.17]
+  return {
+    tip, turn, inside, long, half: (head.half * long) / head.long,
+    number: { x: at.x - Math.cos(turn) * back, y: at.y - Math.sin(turn) * back + size * 0.36 },
+    tick: [{ x: -arm, y: -side }, { x: 0, y: 0 }, { x: -arm, y: side }, { x: -arm - thick, y: side }, { x: -thick, y: 0 }, { x: -arm - thick, y: -side }],
+  }
+}
+
 /**
  * The start of a short arrow, with its head on top. When the end lies outside the dot, the head is as long as it can be without touching the number.
  * When the end lies on the dot itself, a white tick marks it, and inside the dot the number makes room for the tick.
  */
 function ShortStart({ at, path, seat, mine, lit, size }: { at: Point; path: Point[]; seat: string; mine: boolean; lit: boolean; size: number }) {
-  const { long, half } = mine ? HEAD.mine : HEAD.other
   const colour = mine ? INK : TEAM
-  const [tip, { turn }] = [path.at(-1)!, headOf(path, 1, long)]
-  const away = Math.hypot(tip.x - at.x, tip.y - at.y)
-  const ahead = (tip.x - at.x) * Math.cos(turn) + (tip.y - at.y) * Math.sin(turn)
-  const inside = away < size
-  // The number goes to the side of the dot that the tick leaves free. After a turn back that is the side in front of the tick.
-  const tick = ahead - size * 0.22
-  const back = inside ? Math.max(-size * 0.35, Math.min(size * 0.35, tick < 0 ? -tick - size * 0.55 : size * 0.55 - tick)) : 0
-  const fits = Math.min(long, away - size * 0.38 - 0.4)
-  const [arm, side, thick] = [size * 0.28, size * 0.5, size * 0.17]
+  const { tip, turn, inside, number, tick, long, half } = shortShape(at, path, size, mine ? HEAD.mine : HEAD.other)
   return (
     <>
       {lit && <circle cx={at.x} cy={at.y} r={size * 0.85 + 0.9} fill={SUN} stroke={INK} strokeWidth={0.4} />}
       <circle cx={at.x} cy={at.y} r={size * 0.85} fill={colour} stroke="#fff" strokeWidth={0.4} />
-      <text x={at.x - Math.cos(turn) * back} y={at.y - Math.sin(turn) * back + size * 0.36} textAnchor="middle" fontSize={size} fill="#fff">{seat}</text>
+      <text x={number.x} y={number.y} textAnchor="middle" fontSize={size} fill="#fff">{seat}</text>
       {inside
-        ? <path data-over="" d={`M${-arm} ${-side}L0 0L${-arm} ${side}L${-arm - thick} ${side}L${-thick} 0L${-arm - thick} ${-side}z`} fill="#fff" stroke={colour} strokeWidth={size * 0.12} paintOrder="stroke" transform={`translate(${tip.x} ${tip.y}) rotate(${(turn * 180) / Math.PI})`} />
-        : <Head tip={tip} turn={turn} long={fits} half={(half * fits) / long} colour={colour} data-over="" />}
+        ? <path data-over="" d={`${line(tick)}z`} fill="#fff" stroke={colour} strokeWidth={size * 0.12} paintOrder="stroke" transform={`translate(${tip.x} ${tip.y}) rotate(${(turn * 180) / Math.PI})`} />
+        : <Head tip={tip} turn={turn} long={long} half={half} colour={colour} data-over="" />}
     </>
   )
 }
@@ -125,19 +142,13 @@ export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true
     return <g data-arrow={guess ? undefined : seat} data-hold=""><circle {...round} stroke={PAPER} strokeWidth={1.6} /><circle {...round} stroke={colour} strokeWidth={mine ? 1.1 : 0.85} /></g>
   }
   if (path.length < 2) return null
-  const way = curve ?? asDrawn(path)
-  const head = mine ? HEAD.mine : HEAD.other
-  const { turn, straight, run } = headOf(path, drawn, head.long)
-  const tip = pointOn(way, drawn)
-  // Never longer than the way gone so far, so its back corners do not stick out behind the start.
-  const long = Math.min(head.long, Math.hypot(tip.x - path[0]!.x, tip.y - path[0]!.y) + 0.8)
-  const under = run ? cutBack([...upTo(way, straight), tip], run * 0.7) : way.points.slice(0, 1)
+  const { tip, turn, long, half, under } = arrowShape(path, curve, drawn, mine ? HEAD.mine : HEAD.other)
   const shape = { d: line(under), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
   return (
     <g data-arrow={guess ? undefined : seat} data-guess={guess ? seat : undefined}>
       <path {...shape} stroke={PAPER} strokeWidth={wide + 0.7} />
       <path {...shape} strokeDasharray={guess ? '1.6 1.8' : undefined} stroke={colour} strokeWidth={wide} />
-      <Head tip={tip} turn={turn} long={long} half={(head.half * long) / head.long} colour={colour} data-head="" />
+      <Head tip={tip} turn={turn} long={long} half={half} colour={colour} data-head="" />
       {label && <Dot at={path[0]!} name={mine && !guess ? 'You' : String(seat)} mine={mine} seat={seat} goes={path} />}
     </g>
   )
