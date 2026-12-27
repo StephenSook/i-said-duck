@@ -113,7 +113,7 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
   const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(slot, next) }
   const seat = assignedSeat(line.who)
   const chooseSeat = (
-    <label key="who" className="grid gap-1"><b>Which seat has the job?</b>
+    <label key="who" className="grid gap-1"><b>Which seat?</b>
       <select className="pick" required disabled={line.leftOpen} value={seat ? `Seat ${seat}` : ''} onChange={(e) => change({ who: e.target.value })}>
         <option value="" disabled>Choose one seat</option>
         {SEATS.map(n => <option key={n}>Seat {n}</option>)}
