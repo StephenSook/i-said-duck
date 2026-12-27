@@ -147,6 +147,7 @@
   header, footer, .fault { display: none !important; }
   .page, .page-first { min-height: 0 !important; background: #fff !important; }
   .crowd, .player, .coach, .look-over { display: none !important; }
+  .page .poster { padding-top: 0 !important; }
   main { max-width: none !important; padding: 0 !important; }
   .print { max-width: none; padding: 0; gap: 10pt; break-inside: avoid; }
   .print .big-title { --cap: 32pt; }

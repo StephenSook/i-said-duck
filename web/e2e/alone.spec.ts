@@ -326,6 +326,9 @@ test('the card prints on one page, copies as text and saves as a picture', async
   const bytes = await (await file.createReadStream()).toArray().then((parts) => Buffer.concat(parts as Buffer[]))
   expect(bytes.subarray(1, 4).toString()).toBe('PNG')
   expect(bytes.length).toBeGreaterThan(20_000)
+  // Without the coach there is no room kept for the coach.
+  await page.emulateMedia({ media: 'print' })
+  expect(await page.locator('.poster').first().evaluate((e) => getComputedStyle(e).paddingTop)).toBe('0px')
   if (info.project.name !== 'laptop') return
   for (const format of ['A4', 'Letter'] as const) {
     const pdf = (await page.pdf({ format, printBackground: false })).toString('latin1')
