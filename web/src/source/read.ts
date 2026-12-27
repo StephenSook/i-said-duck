@@ -1,0 +1,48 @@
+import type { Documents } from './fields.ts'
+import { seasonOf } from './season.ts'
+
+const names: Record<keyof Documents, string> = {
+  world: 'world', scenes: 'scenes', places: 'places', habits: 'habits', season: 'season/habits',
+  answers: 'answers', weapons: 'weapons', tried: 'tried', maps: 'maps',
+}
+
+const limit = 2_000_000
+async function read(url: URL, version: string, signal: AbortSignal): Promise<unknown> {
+  const response = await fetch(url, {
+    signal, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+    headers: { Accept: 'application/json' },
+  })
+  if (response.status !== 200 || response.headers.get('X-Season-Version') !== version ||
+      !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('Content-Type') ?? '') ||
+      Number(response.headers.get('Content-Length')) > limit || !response.body) throw new Error('Missing season file.')
+
+  // Content-Length may be absent or describe compressed bytes.
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let bytes = 0
+  let text = ''
+  for (;;) {
+    const chunk = await reader.read()
+    if (chunk.done) break
+    bytes += chunk.value.byteLength
+    if (bytes > limit) throw new Error('Season file too large.')
+    text += decoder.decode(chunk.value, { stream: true })
+  }
+  return JSON.parse(text + decoder.decode())
+}
+
+export async function readSeason(address: string, stop: AbortController) {
+  const base = new URL(address, location.origin)
+  const version = base.pathname.split('/').at(-2)
+  if (!version || !/^[\w-]{1,64}$/.test(version) || !base.pathname.endsWith('/solo/' + version + '/') ||
+      base.username || base.password || base.search || base.hash ||
+      (base.protocol !== 'https:' && base.origin !== location.origin)) throw new Error('Invalid season address.')
+
+  try {
+    const entries = await Promise.all(Object.entries(names).map(async ([key, file]) =>
+      [key, await read(new URL(file + '.json', base), version, stop.signal)] as const))
+    return seasonOf(Object.fromEntries(entries))
+  } finally {
+    stop.abort()
+  }
+}

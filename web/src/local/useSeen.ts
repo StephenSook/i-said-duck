@@ -1,9 +1,11 @@
+import { seasonId } from '../source/index.ts'
 import type { Shown, View } from '@duck/contracts'
 import { useEffect, useState } from 'react'
 import { keep, kept } from './keep.ts'
 
 /** Every round this page has been shown, oldest first. The contract sends the newest one and the ones beside it, so the page remembers the rest. */
-export function useSeen(view: View | null, slot: string): Shown[] {
+export function useSeen(view: View | null, name: string): Shown[] {
+  const slot = name + '-' + seasonId
   const [seen, setSeen] = useState<Shown[]>(() => kept<Shown[]>(slot) ?? [])
   if (view?.phase === 'revealed') {
     const missing = [view.before, view.control, view.now].filter((s) => s !== null).filter((s) => !seen.some((x) => x.id === s.id))
