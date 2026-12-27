@@ -6,6 +6,8 @@ import { expect, it, vi } from 'vitest'
 import { madeUp } from '../content.ts'
 import { keep } from '../local/keep.ts'
 import { SEATS } from '../local/room.ts'
+import { CoachScreen } from '../routes/Coach.tsx'
+import { Results } from '../routes/Saved.tsx'
 import { CardView } from './CardView.tsx'
 import { Compare } from './Compare.tsx'
 import { Paths } from './Paths.tsx'
@@ -83,9 +85,10 @@ it('keeps the sentence plain until a word is tapped, then marks each copy', () =
 
 it('labels the saved group separately from the visitor', () => {
   const shown = show(go(1, 12), go(3, 12), go(5, 12))
-  const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><Paths shown={shown} world={world} /></MemoryRouter>)
-  expect(at('/saved')).toContain('3 seats answered. 1 recorded round.')
-  expect(at('/')).not.toContain('recorded round')
+  expect(render(<Paths shown={shown} world={world} />)).not.toContain('recorded round')
+  const group = savedResults([shown]).split('aria-label="First group"')
+  expect(group[0]).not.toContain('recorded round')
+  expect(group[1]).toContain('3 seats answered. 1 recorded round.')
 })
 
 it('counts each attempt and calls out a repeated round without claiming a cause', () => {
@@ -142,4 +145,38 @@ it('keeps a late ability separate from a job nobody attempted', () => {
   expect(picture(shown)).not.toContain('data-empty-uniform')
   expect(summary(shown)).toContain('Seat 2 uses an ability after the first attacker goes in.')
   expect(lit(picture(shown))).toEqual([])
+})
+
+function savedResults(rounds: Shown[]) {
+  const mine = { ...go(2, 12), path: [scene.players.find(p => p.seat === 2)!, { x: 12, y: 3 }] }
+  const card = { ...habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  const session = { id: 'example', rounds, line: 'Still open.', savedAt: '', card }
+  return render(<MemoryRouter initialEntries={['/saved']}><Results reply={{ session, mine, visitorToken: '' }} fault={null} /></MemoryRouter>)
+}
+
+it('keeps the visitor out of the three saved seats, including on earlier rounds', () => {
+  const shown = show(go(1, 12), go(3, 12), go(5, 12))
+  const html = savedResults([show(), { ...shown, id: 'round-2' }])
+  expect(html).toContain('The first group')
+  expect(html).not.toMatch(/first five/i)
+  expect(html.match(/3 seats answered. 1 recorded round\./g)).toHaveLength(1)
+  expect(html).toContain('Nobody answered. 1 recorded round.')
+  expect(html).toContain('Their seat 2 did not answer.')
+  expect(html.match(/data-arrow=/g)).toHaveLength(4)
+})
+
+it.each([true, false])('shows one live caption on the coach screen, small = %s', small => {
+  const now = show(go(1, 12), go(3, 12), go(5, 12))
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  try {
+    const html = render(<MemoryRouter><CoachScreen small={small} slot="sample" busy={false} ticket={null} fault={null}
+      send={vi.fn()} onNew={vi.fn()} view={{ phase: 'revealed', now, before: null, control: null }} /></MemoryRouter>)
+    expect(html.match(/3 seats answered. 1 live round\./g)).toHaveLength(1)
+  } finally { vi.unstubAllGlobals() }
+})
+
+it('names the first attacker on both the clock and the late answer', () => {
+  const shown = show(go(3, 23, 9))
+  expect(summary(shown)).toContain('Seat 3 reaches the spot after the first attacker goes in.')
+  expect(render(<TimeStrip shown={shown} />)).toContain('First attacker 10 s')
 })

@@ -88,8 +88,10 @@ import DuckKit
         for text in [Sentences.leaveOpen, Sentences.cardGuide, Sentences.newSentence] { #expect(form.contains(text)) }
         let steps = try page("routes/Steps.tsx")
         for text in [Sentences.again, Sentences.lastLine, Sentences.lastRound] { #expect(steps.contains(">\(text)<")) }
+        #expect(try page("reveal/Reveal.tsx").contains(Sentences.playersSaid))
+        #expect(Sentences.noClaim == "You can see if the plans changed. We cannot tell if the new words helped.")
         let compare = try page("reveal/Compare.tsx")
-        for text in [Sentences.sameMap, Sentences.similarMaps, Sentences.practice, Sentences.noClaim] { #expect(compare.contains(text)) }
+        for text in [Sentences.sameMap, Sentences.similarMaps, Sentences.practice, Sentences.unchanged, Sentences.noClaim] { #expect(compare.contains(text)) }
     }
 
     /// The repo's own word check does not read Swift, so this one does.

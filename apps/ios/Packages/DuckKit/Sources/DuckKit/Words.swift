@@ -27,7 +27,9 @@ public enum Sentences {
     public static let sameMap = "The first and last maps show the same round again."
     public static let similarMaps = "Two similar rounds, not the same one."
     public static let practice = "This shows how the test works."
-    public static let noClaim = "It does not show that new words help."
+    public static let playersSaid = "Players said"
+    public static let unchanged = "The words did not change."
+    public static let noClaim = "You can see if the plans changed. We cannot tell if the new words helped."
     public static let stay = "Stay here"
     public static let staying = "You stay on your dot."
     public static let stays = "Stays put"
@@ -118,8 +120,11 @@ extension GoalResult {
 
 extension Shown {
     public var reveal: RevealFacts {
-        RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
-                    owners: reading.owners, reached: reading.visits.contains { $0.arrival != nil })
+        let visits = zip(answers, reading.visits)
+        return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
+                           owners: reading.owners, arrivals: visits.compactMap { $1.arrival != nil ? $0.seat : nil },
+                           clears: visits.compactMap { $1.clears ? $0.seat : nil },
+                           used: visits.compactMap { $1.reaches ? $0.seat : nil })
     }
     public var goalLine: String { reveal.goalLine }
     public var missingLine: String? { reveal.missingLine }
@@ -131,7 +136,10 @@ extension LiveShown {
         let arrows = answers.sorted { $0.seat < $1.seat }.compactMap { content.arrow(seat: $0.seat, draft: $0.draft) }
         let result: GoalResult = !reading.sure ? .uncertain : reading.goalsMet.contains(true) ? .met : .missed
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
-                           owners: reading.seats, reached: reading.arrivals.contains { $0.at != nil })
+                           owners: reading.seats.sorted(),
+                           arrivals: reading.arrivals.filter { $0.at != nil }.map(\.seat).sorted(),
+                           clears: reading.arrivals.filter { $0.cleared == true }.map(\.seat).sorted(),
+                           used: (reading.usedAbility ?? []).sorted())
     }
 }
 
@@ -142,7 +150,26 @@ public struct RevealFacts: Equatable, Sendable {
     public let result: GoalResult
     let goals: [Goal]
     let owners: [Seat]
-    let reached: Bool
+    let arrivals: [Seat]
+    let clears: [Seat]
+    let used: [Seat]
+
+    public func groupLine(alone: Bool) -> String {
+        let n = arrows.count
+        if n == 0 { return alone ? "Nobody answered. 1 round alone." : "Nobody answered. 1 live round." }
+        let seats = n == 1 ? "1 seat answered." : "\(n) seats answered."
+        if alone { return n == 5 ? TableWords.all : "1 person alone. \(seats) 1 round." }
+        return "\(seats) 1 live round. We do not know how many people played or who saw it before."
+    }
+
+    private func names(_ seats: [Seat]) -> String {
+        let numbers = seats.map { String($0.rawValue) }
+        guard let last = numbers.last else { return "" }
+        if seats.count == 1 { return "Seat \(last)" }
+        return "Seats \(numbers.dropLast().joined(separator: ", ")) and \(last)"
+    }
+
+    private var covered: [Seat] { Set(owners + clears).sorted() }
 
     public var title: String {
         switch arrows.count {
@@ -156,15 +183,28 @@ public struct RevealFacts: Equatable, Sendable {
     public var spotWord: String {
         if arrows.isEmpty { return title }
         if result == .uncertain { return TableWords.unsure }
-        if owners.isEmpty { return reached ? "Entry comes first" : "Nobody took this job." }
+        if covered.count > owners.count { return "Covered" }
+        if owners.isEmpty { return arrivals.isEmpty && used.isEmpty ? "Nobody took this job." : "Attackers go in first" }
         return owners.count == 1 ? "Seat \(owners[0].rawValue)" : "\(owners.count) arrows"
     }
 
     /// Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there.
     public var spotLine: String {
+        if arrows.isEmpty { return "" }
         if result == .uncertain { return TableWords.unsure }
-        if owners.isEmpty { return reached ? "Right place, but the entry gets there first." : "Nobody goes to that spot." }
-        return owners.count == 1 ? "Only seat \(owners[0].rawValue) gets there in time." : "\(owners.count) arrows go to the same spot."
+        if covered.count > owners.count {
+            let how = owners.isEmpty ? "with an ability" : "by moving there or using an ability"
+            return "\(names(covered)) \(covered.count == 1 ? "covers" : "cover") the spot \(how)."
+        }
+        if owners.count == 1 { return "Only seat \(owners[0].rawValue) gets there in time." }
+        if !owners.isEmpty { return "\(names(owners)) reach the spot in time." }
+        if !arrivals.isEmpty {
+            return "\(names(arrivals)) \(arrivals.count == 1 ? "reaches" : "reach") the spot after the first attacker goes in."
+        }
+        if !used.isEmpty {
+            return "\(names(used)) \(used.count == 1 ? "uses an ability" : "use abilities") after the first attacker goes in."
+        }
+        return "Nobody goes to that spot."
     }
 
     public var goalLine: String { result.goalLine(count: goals.count) }

@@ -56,6 +56,7 @@ import com.stephensookra.isaidduck.Type
 import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
+import com.stephensookra.isaidduck.room.Kind
 import com.stephensookra.isaidduck.room.Point
 import com.stephensookra.isaidduck.room.PublicScene
 import com.stephensookra.isaidduck.room.RevealDetails
@@ -98,7 +99,6 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         if (!game.desk.seen) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         game.desk = game.desk.copy(seen = true)
     }
-    val count = now.arrows.size
     val title = now.details.title
     val wide = twoColumns()
     val map: @Composable ColumnScope.() -> Unit = {
@@ -115,7 +115,8 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         Title(title)
         if (!wide) CrowdCard { map() }
         Card {
-            Tag(if (count == 1) "This one was you" else if (count == 5) "All five are you" else "All $count were you")
+            if (now.missing.isEmpty()) Tag(TableWords.ALL)
+            else Text(now.details.groupLine(alone = true), style = Type.small)
             Results(now.details)
         }
         if (first) QuietButton("Finish with these words") { game.open(Extra.LastLine) }
@@ -235,7 +236,9 @@ fun Compare(game: Game, before: Shown, now: Shown) {
             Card { Side(game, before) }
             Card { Side(game, now) }
         }
-        Text("Two similar rounds, not the same one. All ${before.arrows.size + now.arrows.size} arrows were you. This shows how the test works. It does not show that new words help.")
+        val rounds = if (before.scene.id == now.scene.id) "The first and last maps show the same round again." else "Two similar rounds, not the same one."
+        val change = if (now.kind == Kind.SameWords) Sentences.UNCHANGED else Sentences.NO_CLAIM
+        Text("$rounds All ${before.arrows.size + now.arrows.size} arrows were you. This shows how the test works. $change")
     }
 }
 
@@ -249,6 +252,8 @@ private fun Side(game: Game, shown: Shown) {
         Modifier.semantics { heading() },
     )
     ShownMap(game.content.world, shown.scene, shown.notes.spot, shown.details)
+    Text(shown.details.groupLine(alone = true), style = Type.small)
+    Text(shown.details.spotLine)
     Text(shown.goalLine, style = Type.strong)
     shown.missingLine?.let { Text(it) }
 }

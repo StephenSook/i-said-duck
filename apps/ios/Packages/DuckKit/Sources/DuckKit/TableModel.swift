@@ -87,7 +87,7 @@ public struct TableModel: Sendable {
         }
     }
 
-    public enum Status: String, Sendable { case before = "Before entry", open = "Open", covered = "Covered", after = "After the check" }
+    public enum Status: String, Sendable { case before = "Before they go in", open = "Open", covered = "Covered", after = "After the check" }
 
     public func status(at second: Double) -> Status {
         second < start ? .before : second >= limit ? .after : second < covered ? .open : .covered

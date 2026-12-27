@@ -145,8 +145,9 @@ data class LiveShown(
     }
     @Serializable data class Reading(
         val seats: List<Seat>, val arrivals: List<Arrival>, val sure: Boolean, val goalsMet: List<Boolean>,
+        val usedAbility: List<Seat> = emptyList(),
     )
-    @Serializable data class Arrival(val at: Double?)
+    @Serializable data class Arrival(val at: Double?, val seat: Seat, val cleared: Boolean = false)
     @Serializable data class Mark(val how: String) {
         @Transient val goal = when (how) {
             "clear-with-ability" -> Goal.OneClears
@@ -165,8 +166,10 @@ data class LiveShown(
         }
         return RevealDetails(
             answers.sortedBy { it.seat.number }.map { content.arrow(it.seat, it.draft) },
-            goals.map { it.goal }, result, reading.seats,
-            late = reading.seats.isEmpty() && reading.arrivals.any { it.at != null && it.at > entryAt },
+            goals.map { it.goal }, result, reading.seats.sortedBy { it.number },
+            late = reading.arrivals.filter { it.at != null && it.at > entryAt }.map { it.seat }.sortedBy { it.number },
+            clears = reading.arrivals.filter { it.cleared }.map { it.seat }.sortedBy { it.number },
+            used = reading.usedAbility.sortedBy { it.number },
         )
     }
 }

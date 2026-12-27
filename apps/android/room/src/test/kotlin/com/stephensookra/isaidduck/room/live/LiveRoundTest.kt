@@ -10,6 +10,12 @@ class LiveRoundTest {
     @Test fun theRevealKeepsTheRoomsReading() {
         val details = now.details(madeUp)
         assertEquals("Seat 1", details.spotWord)
+        assertEquals("4 seats answered. 1 live round. We do not know how many people played or who saw it before.", details.groupLine(false))
+        assertEquals("1 person alone. 4 seats answered. 1 round.", details.groupLine(true))
+        val website = repo.resolve("web/src/reveal")
+        assertContains(website.resolve("Reveal.tsx").readText(), Sentences.PLAYERS_SAID)
+        assertContains(website.resolve("Compare.tsx").readText(), Sentences.NO_CLAIM)
+        assertContains(website.resolve("Compare.tsx").readText(), Sentences.UNCHANGED)
         assertEquals(Sentences.MATCHES, details.goalLine)
         assertEquals(listOf(Goal.OneClears, Goal.GoAround), details.goals)
         assertEquals("No answer from seat 5.", details.missingLine)
@@ -18,6 +24,20 @@ class LiveRoundTest {
         assertEquals(Sentences.WOBBLE, unsure.goalLine)
         val many = now.copy(reading = now.reading.copy(seats = listOf(Seat(1), Seat(2))))
         assertEquals("2 arrows", many.details(madeUp).spotWord)
+        assertEquals("Seats 1 and 2 reach the spot in time.", many.details(madeUp).spotLine)
+        val ability = now.copy(reading = now.reading.copy(
+            seats = emptyList(), arrivals = listOf(LiveShown.Arrival(null, Seat(2), true)), usedAbility = listOf(Seat(2)),
+        ))
+        assertEquals("Seat 2 covers the spot with an ability.", ability.details(madeUp).spotLine)
+        assertEquals("Seat 2 uses an ability after the first attacker goes in.",
+            ability.copy(reading = ability.reading.copy(arrivals = emptyList())).details(madeUp).spotLine)
+        val late = ability.reading.copy(usedAbility = emptyList(), arrivals = listOf(
+            LiveShown.Arrival(now.entryAt + 1, Seat(3)), LiveShown.Arrival(now.entryAt + 2, Seat(1)),
+        ))
+        assertEquals("Seats 1 and 3 reach the spot after the first attacker goes in.", now.copy(reading = late).details(madeUp).spotLine)
+        val mixed = ability.reading.copy(seats = listOf(Seat(1)))
+        assertEquals("Seats 1 and 2 cover the spot by moving there or using an ability.", now.copy(reading = mixed).details(madeUp).spotLine)
+        assertEquals("", now.copy(answers = emptyList()).details(madeUp).spotLine)
         assertEquals("Nobody answered", now.copy(answers = emptyList()).details(madeUp).title)
     }
 
@@ -54,8 +74,9 @@ class LiveRoundTest {
                 },
                 goals = now.goals.take(1),
                 reading = LiveShown.Reading(
-                    solo.reading.owners, solo.reading.visits.map { LiveShown.Arrival(it.arrival) },
+                    solo.reading.owners, solo.arrows.zip(solo.reading.visits) { arrow, visit -> LiveShown.Arrival(visit.arrival, arrow.seat, visit.clears) },
                     solo.result != GoalResult.Uncertain, listOf(solo.result == GoalResult.Met),
+                    solo.arrows.zip(solo.reading.visits).filter { it.second.reaches }.map { it.first.seat },
                 ),
             )
             val details = live.details(madeUp)
@@ -67,8 +88,8 @@ class LiveRoundTest {
             assertEquals(solo.spoken, details.spoken)
             if (play == stayed) assertEquals("Nobody took this job.", details.spotWord)
             if (play == stayed) assertEquals("Nobody goes to that spot.", details.spotLine)
-            if (play == late) assertEquals("Right place, but the entry gets there first.", details.spotLine)
-            if (play == late) assertEquals("Entry comes first", details.spotWord)
+            if (play == late) assertEquals("Seat 1 reaches the spot after the first attacker goes in.", details.spotLine)
+            if (play == late) assertEquals("Attackers go in first", details.spotWord)
         }
     }
 

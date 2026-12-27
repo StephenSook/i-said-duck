@@ -41,7 +41,7 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         press("Turn right")
         page.onNodeWithTag("table").performScrollTo().performTouchInput { swipeLeft() }
         page.onNode(hasContentDescription("Time")).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(0f)) }
-        sees("Before entry")
+        sees("Before they go in")
         val spoken = page.onNode(hasContentDescription("Time")).fetchSemanticsNode()
             .config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription]
         for (seat in Seat.all) assertTrue(spoken.contains("Seat ${seat.number}. Stays put near"))
@@ -93,7 +93,7 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
             }
         }
         page.mainClock.advanceTimeBy(600)
-        sees("The spot stays open for 0.59 s after entry at 8 s.")
+        sees("The spot stays open for 0.59 s after the first attacker goes in at 8 s.")
         sees("Seat 5. Stays put")
         checkButtons()
         val bitmap = page.onRoot().captureToImage().asAndroidBitmap()

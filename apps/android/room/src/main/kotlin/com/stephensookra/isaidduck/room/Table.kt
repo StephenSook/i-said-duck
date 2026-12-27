@@ -67,7 +67,7 @@ class Table private constructor(
     val covered = ribbons.mapNotNull { it.cover(start, spot) }.fold(limit, ::minOf)
 
     fun status(second: Double) = when {
-        second < start -> "Before entry"
+        second < start -> "Before they go in"
         second >= limit -> "After the check"
         second < covered -> "Open"
         else -> "Covered"

@@ -126,7 +126,7 @@ import Testing
         // Two metres outside the ring: never in the spot, and still within reach of it.
         let near = Point(x: record.spot.map(\.x).max()! + 2, y: spot.y)
         let covers = said(.staying(at: near, using: "Drone"))
-        #expect(covers.words == "Uses drone at 0 s. That covers the spot at entry.")
+        #expect(covers.words == "Uses drone at 0 s. That covers the spot when the first attacker goes in.")
         #expect(covers.table.covered == covers.table.start)
         #expect(TableWords.facts(of: covers.table.ribbons[0]) == "Never reaches the spot.")
 
@@ -141,7 +141,7 @@ import Testing
 
         #expect(said(.staying(at: near)).words == nil)
         // At the very second of the entry it still counts.
-        #expect(said(Draft(path: [near, Point(x: near.x + 27, y: near.y)], leaveAt: 8, stamp: Stamp(ability: "Drone", at: 0))).words == "Uses drone at 8 s. That covers the spot at entry.")
+        #expect(said(Draft(path: [near, Point(x: near.x + 27, y: near.y)], leaveAt: 8, stamp: Stamp(ability: "Drone", at: 0))).words == "Uses drone at 8 s. That covers the spot when the first attacker goes in.")
     }
 
     @Test func somebodyWhoStaysIsAPost() throws {
@@ -272,7 +272,7 @@ import Testing
         #expect(view.contains("`\(line(try practice(record)))`"))
         #expect(view.contains("`\(line(table(record, [.staying(at: record.spot.middle)])))`"))
         #expect(view.contains("{!shown.reading.sure && '\(TableWords.unsure) '}"))
-        #expect(TableWords.window(try practice(content.scenes[1])) == "Too close to call. The spot stays open for 3.77 s after entry at 8 s.")
+        #expect(TableWords.window(try practice(content.scenes[1])) == "Too close to call. The spot stays open for 3.77 s after the first attacker goes in at 8 s.")
     }
 
     @Test func secondsLookLikeTheWebsites() {

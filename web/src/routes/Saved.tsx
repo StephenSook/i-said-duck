@@ -12,7 +12,7 @@ import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Paths } from '../reveal/Paths.tsx'
 import { Picture } from '../reveal/Picture.tsx'
 import { nameAt } from '../reveal/plans.ts'
-import { summary } from '../reveal/say.ts'
+import { groupLine, summary } from '../reveal/say.ts'
 import { useRoomFocus } from '../ui/focus.ts'
 import { savedHere, SaveSession } from '../ui/SaveSession.tsx'
 import { Shell } from '../ui/Shell.tsx'
@@ -111,7 +111,7 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
   if (!seat) return <div className="grid gap-4">
     <Title lines={['Take', 'any seat']} size="xl" stack />
     <div className="card grid gap-4">
-      <p className="m-0 text-xl font-extrabold">Five players got one sentence. Draw what you would do. Then see what they did.</p>
+      <p className="m-0 text-xl font-extrabold">Draw what you would do. Then see the saved answers.</p>
       <div className="flex flex-wrap gap-2">
         {seats.map(s => <button className="toggle flex items-center gap-2" type="button" key={s} onClick={() => setSeat(s)}><Head seat={s} />Seat {s}</button>)}
       </div>
@@ -132,7 +132,7 @@ function stop(draft: Draft) {
 }
 const ability = (draft: Draft) => draft.stamp?.ability ?? 'no ability'
 
-function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fault: string | null }) {
+export function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fault: string | null }) {
   const round = session.rounds.at(-1)!
   const start = mine.path[0]!
   const seat = round.scene.players.filter(p => p.seat !== null).reduce((nearest, p) =>
@@ -143,7 +143,7 @@ function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fa
     : mine.path.length !== old.path.length || mine.path.some((p, i) => p.x !== old.path[i]?.x || p.y !== old.path[i]?.y)
       ? 'The paths differ.' : '')
   return <div className="grid gap-4">
-    <Title lines={['You and', 'the first five']} />
+    <Title lines={['You and', 'the first group']} />
     {fault && <p className="fault m-0" role="alert">{fault}</p>}
     <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
     <div className="grid gap-4 md:grid-cols-2">
@@ -156,7 +156,7 @@ function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fa
         <p className="m-0">Seat {seat} {stop(mine)}. Uses {ability(mine)}.</p>
       </section>
       <section className="card grid content-start gap-3" aria-label="First group">
-        <h2 className="m-0 text-2xl font-black">The first five</h2>
+        <h2 className="m-0 text-2xl font-black">The first group</h2>
         <Group shown={round} />
         <p className="m-0">{old ? <>
       Their seat {seat} {stop(old)}. Uses {ability(old)}. {movement}{' '}
@@ -185,7 +185,8 @@ function Group({ shown }: { shown: Shown }) {
   return <>
     <Picture world={world} shown={shown} />
     <Paths world={world} shown={shown} />
-    <p className="m-0">{summary(shown)}</p>
+    <p className="m-0 text-base">{groupLine(shown, false, undefined, true)}</p>
+    {shown.answers.length > 0 && <p className="m-0">{summary(shown)}</p>}
     {shown.seats.filter(s => s.state !== 'answered').map(s => <p className="m-0" key={s.seat}>Seat {s.seat}: no answer.</p>)}
   </>
 }

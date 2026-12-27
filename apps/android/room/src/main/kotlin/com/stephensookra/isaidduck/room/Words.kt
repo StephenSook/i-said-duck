@@ -11,6 +11,9 @@ import kotlin.math.roundToInt
 /** The website keeps these in web/src/routes/Solo.tsx. A test fails if the two stop matching. */
 object Sentences {
     const val WOBBLE = "A small wobble in one arrow would change this, so we do not score it."
+    const val PLAYERS_SAID = "Players said"
+    const val UNCHANGED = "The words did not change."
+    const val NO_CLAIM = "You can see if the plans changed. We cannot tell if the new words helped."
     const val MATCHES = "This matches an answer the coach marked."
     const val LEFT_OPEN = "The words left this open."
     const val CHOOSE_JOB = "Choose who has the job or leave it open."
@@ -86,7 +89,8 @@ val Shown.Arrow.spoken: String get() {
 /** The room supplies its reading. Solo works it out on the phone. Both show the same facts. */
 data class RevealDetails(
     val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
-    private val owners: List<Seat>, private val late: Boolean,
+    private val owners: List<Seat>, private val late: List<Seat>,
+    private val clears: List<Seat>, private val used: List<Seat>,
 ) {
     val title = when (arrows.size) {
         0 -> "Nobody answered"
@@ -94,22 +98,43 @@ data class RevealDetails(
         5 -> "All five arrows"
         else -> "${arrows.size} arrows"
     }
+    fun groupLine(alone: Boolean): String {
+        val n = arrows.size
+        if (n == 0) return if (alone) "Nobody answered. 1 round alone." else "Nobody answered. 1 live round."
+        val seats = if (n == 1) "1 seat answered." else "$n seats answered."
+        if (alone) return if (n == 5) TableWords.ALL else "1 person alone. $seats 1 round."
+        return "$seats 1 live round. We do not know how many people played or who saw it before."
+    }
+
+    private fun names(seats: List<Seat>): String {
+        if (seats.size == 1) return "Seat ${seats.single().number}"
+        return "Seats ${seats.dropLast(1).joinToString { it.number.toString() }} and ${seats.last().number}"
+    }
+
+    private val covered = (owners + clears).distinct().sortedBy { it.number }
     val spotWord = when {
         arrows.isEmpty() -> title
         result == GoalResult.Uncertain -> TableWords.UNSURE
+        covered.size > owners.size -> "Covered"
         owners.size == 1 -> "Seat ${owners.single().number}"
         owners.size > 1 -> "${owners.size} arrows"
-        late -> "Entry comes first"
+        late.isNotEmpty() || used.isNotEmpty() -> "Attackers go in first"
         else -> "Nobody took this job."
     }
     val missing = Seat.all - arrows.map { it.seat }.toSet()
     val missingLine = missing.takeIf { it.isNotEmpty() }?.joinToString(prefix = "No answer from ", postfix = ".") { "seat ${it.number}" }
     /** Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there. */
     val spotLine = when {
+        arrows.isEmpty() -> ""
         result == GoalResult.Uncertain -> TableWords.UNSURE
+        covered.size > owners.size -> {
+            val how = if (owners.isEmpty()) "with an ability" else "by moving there or using an ability"
+            "${names(covered)} ${if (covered.size == 1) "covers" else "cover"} the spot $how."
+        }
         owners.size == 1 -> "Only seat ${owners.single().number} gets there in time."
-        owners.size > 1 -> "${owners.size} arrows go to the same spot."
-        late -> "Right place, but the entry gets there first."
+        owners.size > 1 -> "${names(owners)} reach the spot in time."
+        late.isNotEmpty() -> "${names(late)} ${if (late.size == 1) "reaches" else "reach"} the spot after the first attacker goes in."
+        used.isNotEmpty() -> "${names(used)} ${if (used.size == 1) "uses an ability" else "use abilities"} after the first attacker goes in."
         else -> "Nobody goes to that spot."
     }
     val goalLine = result.goalLine(goals.size)
