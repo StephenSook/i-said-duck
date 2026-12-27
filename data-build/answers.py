@@ -73,6 +73,7 @@ def _order(a: dict) -> tuple:
 def find_answers(
     found: list[dict], casts: pl.DataFrame, rounds: pl.DataFrame, plants: pl.DataFrame,
     floors: levels.Floors | None = None,
+    *, responders: dict[str, set] | None = None,
 ) -> list[dict]:  # fmt: skip
     """Every answer, in the shape of `HabitAnswer`. Needs 3 rounds in 2 matches."""
     floors = floors or levels.Floors({})
@@ -116,6 +117,8 @@ def find_answers(
                 "from": str(base["day"].min()), "to": str(base["day"].max()),
             }  # fmt: skip
             g = g.sort("occurred_at", "event_id")
+            if responders is not None:
+                responders.setdefault(habit["id"], set()).update(g["team_id"].unique())
             mine.append({
                 "habitId": habit["id"], "ability": ability, "agent": agent,
                 "from": _standing_place(g["x"].to_numpy(), g["y"].to_numpy()), "window": window,
