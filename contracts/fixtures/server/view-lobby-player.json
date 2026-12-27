@@ -1,0 +1,37 @@
+{
+ "madeUp": true,
+ "about": "A player sees who has joined, with no codes.",
+ "msg": {
+  "type": "view",
+  "view": {
+   "phase": "lobby",
+   "seats": [
+    {
+     "seat": 1,
+     "joined": true,
+     "code": null
+    },
+    {
+     "seat": 2,
+     "joined": true,
+     "code": null
+    },
+    {
+     "seat": 3,
+     "joined": false,
+     "code": null
+    },
+    {
+     "seat": 4,
+     "joined": false,
+     "code": null
+    },
+    {
+     "seat": 5,
+     "joined": false,
+     "code": null
+    }
+   ]
+  }
+ }
+}

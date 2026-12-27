@@ -1,0 +1,8 @@
+{
+ "madeUp": true,
+ "about": "A player skips the guess.",
+ "msg": {
+  "type": "skip-guess",
+  "roundId": "made-up-round-1"
+ }
+}
