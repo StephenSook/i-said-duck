@@ -50,7 +50,7 @@ export function How() {
           )
         })}
       </div>
-      <div className="mt-8">
+      <div className="mt-20">
         <p className="note">
           {__BUILD_ID__ === 'dirty' ? 'This build has uncommitted changes.' : __BUILD_ID__ === null ? 'This is a local build.' : (
             <>This page was built from <a className="underline" href={`https://github.com/StephenSook/i-said-duck/commit/${__BUILD_ID__}`}>{__BUILD_ID__}</a></>
