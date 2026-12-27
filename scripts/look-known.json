@@ -119,9 +119,7 @@
       "issue": "cut off strong I Said Duck",
       "reason": "Nothing is cut in the picture. The letters are stretched 1.35 times, so the empty room round them passes the edge of the footer",
       "where": [
-        "laptop / rest / /look/kit",
-        "phone / rest / /look/kit",
-        "small-phone / rest / /look/kit"
+        "laptop / rest / /look/kit"
       ]
     },
     {

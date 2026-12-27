@@ -106,7 +106,8 @@
 .tale .scene .scene-art { position: absolute; bottom: 0; left: 50%; width: min(100vw - 16px, var(--figure) * 0.8 * var(--ratio)); translate: -50% 0; }
 @media (min-aspect-ratio: 1/1) { .tale .scene .scene-art:is([data-scene="joke-wide"], [data-scene="straight-wires"]) { width: min(100vw - 16px, var(--figure) * 1.2); translate: -50% 6%; } }
 .tale .ground { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tale .wheel-nav { position: relative; grid-row: 2; display: grid; grid-template: "say say" auto "back next" auto / 1fr 1fr; gap: 16px 8px; width: min(100% - 2 * var(--side), 640px); min-height: calc(var(--shown) - 48px); margin: 0 auto; align-content: start; }
+/* Narrow enough that the first letter stays inside the curve. */
+.tale .wheel-nav { position: relative; grid-row: 2; display: grid; grid-template: "say say" auto "back next" auto / 1fr 1fr; gap: 16px 8px; width: min(100% - 2 * var(--side), var(--disc) * 0.4, 420px); min-height: calc(var(--shown) - 48px); margin: 0 auto; align-content: start; }
 .tale .wheel-nav [role="status"] { grid-area: say; display: grid; gap: 4px; min-height: 96px; align-content: start; font: 400 clamp(2.25rem, 1.6rem + 2vw, 4rem) / 1 var(--font-title); }
 .tale .wheel-nav .line { font: 800 clamp(1.125rem, 1rem + 0.6vw, 1.625rem) / 1.3 var(--font-body); }
 .tale .wheel-nav button { min-height: 56px; font-size: 1.125rem; }

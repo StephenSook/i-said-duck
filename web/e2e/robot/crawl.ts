@@ -92,6 +92,8 @@ export async function crawl(page: Page, report: Report, short: boolean) {
         .evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value))
       assert(values.length)
       for (const v of [...values.slice(1), values[0]!]) {
+        // An old choice that the new list lacks stays only until something else is picked.
+        if (!(await select.locator('option').evaluateAll((opts, v) => opts.some((o) => (o as HTMLOptionElement).value === v), v))) continue
         await select.selectOption(v)
         await expect(select).toHaveValue(v)
         await check('pick ' + v, true)

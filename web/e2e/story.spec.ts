@@ -522,3 +522,27 @@ test.describe('review: short screens', () => {
       await expect.soft(images.nth(i)).toHaveAccessibleName(words, { timeout: 500 })
   })
 })
+
+test('the words on the disc stay clear of its edge in every scene', async ({ page }, info) => {
+  test.skip(info.project.name !== 'laptop', 'Sets its own sizes')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const width of [320, 390, 768, 1024, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 768 })
+    await page.goto('/story')
+    const say = page.locator('.wheel [role=status]')
+    for (let scene = 1; scene <= 4; scene++) {
+      await expect(say).toHaveText(new RegExp(`^${scene}\\. `))
+      const room = await say.evaluate(node => {
+        const disc = document.querySelector('.disc')!.getBoundingClientRect()
+        const r = disc.width / 2, x = disc.left + r, y = disc.top + r
+        const words = document.createRange()
+        words.selectNodeContents(node)
+        // The dark edge is 1% of the disc. Letters start a little below the top of their line.
+        return r * 0.98 - Math.max(...[...words.getClientRects()].flatMap(b =>
+          [b.left, b.right].map(at => Math.hypot(at - x, b.top + b.height * 0.2 - y))))
+      })
+      expect.soft(room, `${width} wide, scene ${scene}`).toBeGreaterThan(0)
+      await page.locator('.wheel').getByRole('button', { name: 'Next' }).click()
+    }
+  }
+})
