@@ -8,8 +8,10 @@ import { later } from '../ui/later.tsx'
 import { GOALS } from '../ui/words.ts'
 import { Start } from './Start.tsx'
 
-// The first page needs none of this. It comes down right after, long before anybody has drawn, so the page still works offline.
+// Fetch the next step as soon as the first page has loaded, while the browser draws it.
 const Steps = later(() => import('./Steps.tsx').then((m) => m.Steps))
+const prefetch = () => Steps.first().catch(() => { /* the step asks again when it opens */ })
+if (location.pathname === '/') void prefetch()
 
 /** A habit with no round, or one we do not know, opens the first round as usual. */
 const start = (link: StepLink | null, habitId?: string | null) => newRoom(madeUp, {
@@ -72,7 +74,7 @@ export function Solo() {
     void tell('coach', { type: 'seal', roundId, wording: link.words, goals: [GOALS[0]!.goal] })
   }, [link, tell, roundId])
 
-  useEffect(() => { Steps.first().catch(() => { /* the step asks again when it opens */ }) }, [])
+  useEffect(() => { if (!Steps.here()) void prefetch() }, [])
   const restart = (habitId?: string | null) => go({ room: start(null, habitId), side: '' })
   return (
     <div ref={top} tabIndex={-1} className="outline-none">
