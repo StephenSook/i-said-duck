@@ -1,0 +1,97 @@
+// One screen's end of a room. A screen only ever takes `view` and `send`, so it cannot tell where the room lives.
+// `Dial` is the only part that knows: tabs of one browser today, a socket when the live room is wired in.
+import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { keep, kept } from './keep.ts'
+
+export type Wire = { send: (msg: ClientMsg) => void; close: () => void }
+export type Heard = { open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room') => void }
+export type Dial = (roomId: string, heard: Heard) => Wire
+
+export type LinkState = {
+  at: 'joining' | 'open' | 'left' | 'no-room' | 'refused'
+  role: Role | null
+  view: View | null
+  fault: string | null   // why the last message was refused, and what to do
+  waiting: boolean       // something was sent and the room has not answered yet
+  held: boolean          // something is kept here until the room is back
+  saved: boolean         // false when this browser would not keep the key
+}
+export type Send = (msg: ClientMsg) => void
+export type RoomLink = { get: () => LinkState; subscribe: (tell: () => void) => () => void; send: Send; close: () => void }
+
+const JOINING: LinkState = { at: 'joining', role: null, view: null, fault: null, waiting: false, held: false, saved: true }
+const pageOf = (v: View | null) => (v ? `${v.phase}-${'round' in v ? v.round.id : 'now' in v ? v.now.id : ''}` : '')
+
+export function connect({ roomId, seatCode, token, dial, remember = true }: {
+  roomId: string; seatCode?: string | undefined; token?: string | undefined; dial: Dial; remember?: boolean
+}): RoomLink {
+  const slot = `duck-key-${roomId}`
+  const listeners = new Set<() => void>()
+  let state = JOINING
+  let key = token ?? (remember ? kept<string>(slot) : null) ?? undefined
+  let outbox: ClientMsg[] = []
+  let welcomed = false      // the next view is the greeting, not an answer
+  let justRefused = false   // the view after a refusal must not wipe the reason
+  const set = (change: Partial<LinkState>) => { state = { ...state, ...change }; for (const tell of listeners) tell() }
+
+  const wire = dial(roomId, {
+    open() {
+      if (key) wire.send({ type: 'hello', token: key })
+      else if (seatCode) wire.send({ type: 'hello', seatCode })
+      else set({ at: 'refused', fault: 'This page has no seat yet. Type your seat code.' })
+    },
+    message(msg) {
+      if (msg.type === 'welcome') {
+        key = msg.token
+        welcomed = true
+        set({ at: 'open', role: msg.role, saved: !remember || keep(slot, msg.token) })
+      } else if (msg.type === 'refused') {
+        justRefused = true
+        set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false })
+      } else {
+        const moved = !justRefused && pageOf(msg.view) !== pageOf(state.view)
+        justRefused = false
+        set({ view: msg.view, waiting: false, fault: moved ? null : state.fault })
+        if (!welcomed) return
+        welcomed = false
+        const late = outbox
+        outbox = []
+        if (late.length) set({ held: false })
+        late.forEach(send)
+      }
+    },
+    lost(why) { set({ at: why, waiting: false }) },
+  })
+
+  /** Anything sent while the room is away waits here, one of each kind, and goes out when the room is back. */
+  function send(msg: ClientMsg) {
+    if (state.at !== 'open') {
+      outbox = [...outbox.filter((m) => m.type !== msg.type), msg]
+      return set({ held: true, fault: null })
+    }
+    set({ waiting: true, fault: null })
+    wire.send(msg)
+  }
+  return {
+    get: () => state, send,
+    subscribe(tell) { listeners.add(tell); return () => { listeners.delete(tell) } },
+    close() { listeners.clear(); wire.close() },
+  }
+}
+
+/** Joins when `make` changes, and leaves when the page goes. Pass null to stay out. */
+export function useLink(make: (() => RoomLink) | null): LinkState & { send: Send } {
+  const [link, setLink] = useState<RoomLink | null>(null)
+  useEffect(() => {
+    if (!make) return
+    const mine = make()
+    setLink(mine)
+    return () => { mine.close(); setLink(null) }
+  }, [make])
+  const state = useSyncExternalStore(
+    useCallback((tell: () => void) => link?.subscribe(tell) ?? (() => {}), [link]),
+    () => link?.get() ?? JOINING,
+  )
+  return { ...state, send: useCallback((msg: ClientMsg) => link?.send(msg), [link]) }
+}
