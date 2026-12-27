@@ -1,0 +1,63 @@
+### Asks for answers before the reveal, from outside. Run it in WebStorm, or: ijhttp --env-file server/http/env.json --env local server/http/attack.http
+### Every request must be refused, or give nothing about a round.
+
+### Open a room
+POST {{site}}/api/rooms
+
+> {%
+  client.test('a room opens with five codes', () => client.assert(response.status === 201 && response.body.seatCodes.length === 5))
+  client.global.set('room', response.body.roomId)
+%}
+
+### Read the room without a socket
+GET {{site}}/api/rooms/{{room}}
+
+> {%
+  client.test('no room can be read by address', () => client.assert(response.status === 404))
+%}
+
+### Read the socket address as a page
+GET {{site}}/api/rooms/{{room}}/socket
+
+> {%
+  client.test('the socket address says nothing', () => client.assert(response.status === 426 && !JSON.stringify(response.body).includes('path')))
+%}
+
+### List every room
+GET {{site}}/api/rooms
+
+> {%
+  client.test('rooms are never listed', () => client.assert(response.status === 405))
+%}
+
+### List every scene
+GET {{site}}/api/scenes
+
+> {%
+  client.test('scenes are never listed', () => client.assert(response.status === 404))
+%}
+
+### Health gives the build and nothing about a round
+GET {{site}}/api/health
+
+> {%
+  client.test('health holds no round', () => client.assert(response.status === 200 && !/round|scene|wording|answers/.test(JSON.stringify(response.body))))
+%}
+
+### Come from another site
+POST {{site}}/api/rooms
+Origin: https://other.example
+
+> {%
+  client.test('another site is refused', () => client.assert(response.status === 403))
+%}
+
+### Join the live room as a stranger and ask for the reveal
+WEBSOCKET {{socket}}/api/rooms/{{room}}/socket
+Content-Type: application/json
+
+{"type":"reveal","roundId":"round-1"}
+=== wait-for-server
+{"type":"hello","token":"a guess"}
+=== wait-for-server
+{"type":"hello","seatCode":"a guess","isCoach":true}
