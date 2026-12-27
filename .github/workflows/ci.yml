@@ -45,6 +45,31 @@ jobs:
           name: browser-traces-${{ matrix.part }}
           path: web/test-results
           retention-days: 7
+  look:
+    # The look rules, measured in a browser. One worker on its own machine, or the timing says nothing.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [laptop, phone, small-phone]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm look:pages --project=${{ matrix.size }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: look-${{ matrix.size }}
+          path: web/test-results
+          retention-days: 7
   robot:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -143,7 +168,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm spec
   jobs:
-    needs: [check, browser, robot, history, python, spec, android, ios]
+    needs: [check, browser, look, robot, history, python, spec, android, ios]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3

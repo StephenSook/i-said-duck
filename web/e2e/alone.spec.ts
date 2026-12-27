@@ -605,3 +605,25 @@ test('with reduced motion a button stays still when pressed', async ({ page }) =
     await page.mouse.up()
   }
 })
+test('the whole name of every opponent can be read, also on the widths between', async ({ page }, info) => {
+  await page.goto('/')
+  const cut = () => page.getByLabel('Opponent').evaluate((field: HTMLSelectElement) => {
+    const css = getComputedStyle(field)
+    const room = field.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
+    return [...field.options].filter((o) => {
+      const words = document.createElement('span')
+      Object.assign(words.style, { position: 'absolute', whiteSpace: 'nowrap', fontFamily: css.fontFamily, fontSize: css.fontSize, fontWeight: css.fontWeight })
+      words.textContent = o.text
+      document.body.append(words)
+      const wide = words.getBoundingClientRect().width
+      words.remove()
+      return wide < 20 || wide > room
+    }).map((o) => o.text)
+  })
+  expect(await cut()).toEqual([])
+  if (info.project.name !== 'laptop') return
+  for (const width of [320, 768, 1024]) {
+    await page.setViewportSize({ width, height: 768 })
+    expect(await cut(), `${width}`).toEqual([])
+  }
+})
