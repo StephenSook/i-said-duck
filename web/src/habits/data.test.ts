@@ -33,8 +33,8 @@ test('a weapon view whose parts do not add up stops everything', () => {
   expect(() => join(raw)).toThrow(/do not match/)
 })
 
-test('a file that is not marked made up is never called made up', () => {
+test('a single counted file in the made-up set stops the whole season', () => {
   const raw = files()
   raw.season.madeUp = false
-  expect(join(raw).madeUp).toBe(false)
+  expect(() => join(raw)).toThrow(/do not match/)
 })

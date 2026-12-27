@@ -30,6 +30,8 @@ const same = (a: Count, b: Count) => a.hits === b.hits && a.rounds === b.rounds 
 
 /** Puts the files together. A number that differs from its own rounds stops the page, it is never shown. */
 export function join({ pond, season, answers, weapons, tried, maps }: Files): HabitData {
+  const madeUp = pond.world.madeUp
+  if (typeof madeUp !== 'boolean' || [season, answers, weapons, tried, maps, ...maps.maps].some(f => f.madeUp !== madeUp)) throw new Error('The season files do not match.')
   const habits = [...pond.habits, ...season.habits]
   for (const h of habits) {
     if (!same(countOf(h.boxes, 'early'), h.early) || !same(countOf(h.boxes, 'later'), h.later)) throw new Error(`The counts of ${h.id} do not match its rounds.`)
@@ -39,7 +41,7 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files): Ha
     if (w.bought + w.kept !== held || w.agents.reduce((s, a) => s + a.rounds, 0) !== held) throw new Error(`The ${w.weapon} counts of ${w.team} do not match.`)
   }
   return {
-    madeUp: [pond.world, season, answers, weapons, tried, maps].every((f) => f.madeUp === true),
+    madeUp,
     habits, answers: answers.answers, weapons: weapons.weapons, mainPlayer: weapons.mainPlayer,
     worlds: Object.fromEntries([pond.world, ...maps.maps].map((w) => [w.name, w])),
     abilities: tried.abilities, tried: tried.tried, oldNotes: tried.oldNotes,

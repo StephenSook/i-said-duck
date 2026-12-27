@@ -1,0 +1,109 @@
+// Validate JSON before it reaches a component. Exact keys also keep private fields out.
+import type { Count, Habit, HabitAnswer, Place, SceneRecord, WeaponView } from '@duck/contracts'
+import type { AbilityInfo, MainPlayer, OldNote, Tried } from '../habits/join.ts'
+import type { World } from '../map/route.ts'
+
+export function requireValid(ok: unknown): asserts ok {
+  if (!ok) throw new Error('The season files do not match.')
+}
+
+type Check = (value: unknown) => boolean
+const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+const fields = <T>(shape: Record<keyof T, Check>): Check => {
+  const keys = Object.keys(shape) as (keyof T & string)[]
+  return v => object(v) && keys.length === Object.keys(v).length && keys.every(k => Object.hasOwn(v, k) && shape[k](v[k]))
+}
+const list = (item: Check, min = 0, max = 100_000): Check =>
+  v => Array.isArray(v) && v.length >= min && v.length <= max && v.every(item)
+const dictionary = (item: Check): Check => v => object(v) && Object.entries(v).every(([k, x]) => text(k) && item(x))
+const one = (...choices: unknown[]): Check => v => choices.includes(v)
+const nullable = (check: Check): Check => v => v === null || check(v)
+const number = (min: number, max: number): Check => v => typeof v === 'number' && v >= min && v <= max
+const integer = (min = 0, max = 10_000_000): Check => v => Number.isInteger(v) && number(min, max)(v)
+const n = integer()
+const flag = one(true, false)
+const text: Check = v => typeof v === 'string' && v.length <= 256 && !!v.trim() && v === v.trim()
+  && !/[\p{Cc}\u2013\u2014\u2018\u2019\u201c\u201d;]/u.test(v) && !Object.hasOwn(Object.prototype, v)
+const id: Check = v => typeof v === 'string' && text(v) && /^[\w-]{1,96}$/.test(v)
+const day: Check = v => typeof v === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.test(v)
+  && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v
+const countFields = fields<Count>({ hits: n, rounds: n, series: n, from: day, to: day })
+const count: Check = v => {
+  if (!countFields(v)) return false
+  const c = v as Count
+  return c.hits <= c.rounds && c.series <= c.rounds && (c.rounds === 0 || c.series > 0) && c.from <= c.to
+}
+const level = integer(0, 10)
+const xy = { x: number(0, 1000), y: number(0, 1000) }
+const point = fields(xy)
+const polygon = list(point, 3, 512)
+const cells = list(fields({ x: n, y: n, level, count: integer(1) }))
+const side = one('attack', 'defence')
+const quality = one('1hz', '5hz')
+const windowOfUse = one('buy', 's0to20', 's20to40', 'after', null)
+const place = { name: text, at: point, level }
+const world = {
+  madeUp: flag, name: text, size: fields({ w: integer(1, 1000), h: integer(1, 1000) }),
+  walls: list(polygon, 0, 256), places: list(fields(place), 1, 256),
+}
+type Floor = World & { starts?: { attack: World['places'][number]['at']; defence: World['places'][number]['at'] } }
+const floor = fields({ ...world, starts: fields({ attack: point, defence: point }) })
+const plain = fields<World>(world)
+const map: Check = v => plain(v) || floor(v)
+const path = list(point, 1, 512)
+const walks = fields<Place>({ ...place, routeFrom: fields({ 1: path, 2: path, 3: path, 4: path, 5: path }) })
+const scene = fields<SceneRecord>({
+  schema: one(1), habitId: id, spot: polygon, spotLevel: level, similarId: id, entryAt: number(0, 300), roundEndsAt: number(0, 300),
+  pickedBecause: text, approvedBy: one('us', 'coach'), approvedAt: day, use: one('solo'),
+  scene: fields<SceneRecord['scene']>({
+    schema: one(1), madeUp: flag, id, map: text, side, freezeSecond: number(0, 300), quality, floor: one('footsteps', 'hand'),
+    players: list(fields({ ...xy, level, seat: nullable(integer(1, 5)), agent: text, ours: flag, ageSeconds: number(0, 2) }), 5, 10),
+  }),
+})
+const team = { team: text, map: text, side }
+const ability = { agent: text, ability: text }
+const habit = fields<Habit>({
+  id, ...team, ...ability, patch: text, early: count, later: count, others: count, spot: polygon, spotLevel: level, cells,
+  range: list(number(0, 1), 2, 2), timing: fields({ buy: n, s0to20: n, s20to40: n, after: n }),
+  state: one('alive', 'unclear', 'dead'), thin: flag, quality, roster: one('same-five', 'changed', 'unknown'),
+  byEye: fields({ confirmed: n, watched: n }),
+  boxes: list(fields<Habit['boxes'][number]>({
+    hit: flag, part: one('early', 'later'), match: v => typeof v === 'string' && /^M[1-9]\d{0,7}$/.test(v),
+    date: day, roundNumber: nullable(integer(1, 999)), stood: nullable(point), event: text, patch: text,
+    opponent: nullable(text), agent: text, weapon: nullable(text), comp: list(text, 0, 5), window: windowOfUse,
+  })),
+})
+const answer = fields<HabitAnswer>({ habitId: id, ...ability, from: point, window: windowOfUse, teams: n, count })
+const weapon = fields<WeaponView>({
+  ...team, weapon: one('Operator', 'Odin'), held: count, bought: n, kept: n, moved: n, forward: n, back: n, early: n, late: n,
+  agents: list(fields({ agent: text, rounds: n })), cells,
+})
+const info = fields<AbilityInfo>({ ...ability, kind: one('device', 'recon', 'smoke', 'stall', 'flash'), placed: flag, recorded: flag })
+const tried = fields<Tried>({ ...team, ...ability, used: count, tested: flag })
+const note = fields<OldNote>({ keptBy: text, habitId: id })
+const main = fields<MainPlayer>({ mainPlayerRounds: n, someoneElseRounds: n })
+const maps = { madeUp: flag, maps: list(map) }
+
+export type Documents = {
+  world: Floor
+  places: Record<string, Place[]>
+  scenes: SceneRecord[]
+  habits: { madeUp: boolean; habits: Habit[] }
+  season: { madeUp: boolean; habits: Habit[] }
+  answers: { madeUp: boolean; answers: HabitAnswer[] }
+  weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }
+  tried: { madeUp: boolean; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[] }
+  maps: { madeUp: boolean; maps: Floor[]; note?: string }
+}
+const documents = fields<Documents>({
+  world: map, places: dictionary(list(walks, 1, 256)), scenes: list(scene, 2, 512),
+  habits: fields({ madeUp: flag, habits: list(habit, 1) }), season: fields({ madeUp: flag, habits: list(habit) }),
+  answers: fields({ madeUp: flag, answers: list(answer) }),
+  weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
+  tried: fields({ madeUp: flag, abilities: list(info, 1), tried: list(tried), oldNotes: list(note) }),
+  maps: v => fields(maps)(v) || fields({ ...maps, note: text })(v),
+})
+
+export function checkFields(input: unknown): asserts input is Documents {
+  requireValid(documents(input))
+}
