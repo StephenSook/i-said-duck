@@ -29,6 +29,8 @@ data class Stroke(val path: List<Point>, /** True while the finger is behind a w
 
 data class Limits(val constants: Constants, val roundEndsAt: Double)
 
+internal val Constants.minimumWalk get() = minPath - 1e-9
+
 /** The website keeps these in web/src/draw/faults.ts. A test fails if the two stop matching. */
 enum class DrawingFault(internal val why: String, internal val fix: String) {
     Empty("There is no path yet.", "Drag from your dot to where you would go."),
@@ -50,7 +52,7 @@ fun faultIn(draft: Draft, limits: Limits): DrawingFault? {
     return when {
         !real -> DrawingFault.Empty
         draft.hold -> if (path.size == 1 && draft.leaveAt == 0.0) null else DrawingFault.Empty
-        length < c.minPath - 1e-9 -> DrawingFault.TooShort
+        length < c.minimumWalk -> DrawingFault.TooShort
         isScribble(path, length, c.scribble) -> DrawingFault.Scribble
         length > c.topSpeed * (limits.roundEndsAt - draft.leaveAt) -> DrawingFault.TooFar
         else -> null

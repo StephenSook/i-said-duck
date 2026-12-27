@@ -2,6 +2,7 @@ package com.stephensookra.isaidduck
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -19,6 +20,8 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
             val envelope = buildJsonObject { put("room", text) }.toString()
             for (saved in listOf(text, envelope)) {
                 val game = requireNotNull(saver.restore(saved))
+                runBlocking { game.readPending() }
+                assertFalse(game.busy)
                 assertTrue(game.coach is View.Writing)
                 assertTrue(game.open.isEmpty())
             }
@@ -36,7 +39,9 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         val game = Game(content)
         assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, "Go", listOf(Goal.OneClears)) })
         assertTrue(game.send(Role.Player(seat)) { ClientMsg.Lock(it, draft) })
-        assertTrue(game.send(Role.Coach) { ClientMsg.Reveal(it) })
-        assertEquals(a.getValue("cleared").jsonPrimitive.boolean, Table(content, (game.coach as View.Revealed).now).met)
+        game.reveal()
+        runBlocking { game.readPending() }
+        assertFalse(game.busy)
+        assertEquals(a.getValue("cleared").jsonPrimitive.boolean, (game.coach as View.Revealed).now.result == GoalResult.Met)
     }
 }

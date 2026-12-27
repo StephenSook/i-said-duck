@@ -13,7 +13,7 @@ class WordsTest {
         assertEquals("30 of 50 rounds", habit.early.share)
         assertEquals("Jan 10, 2030 to Apr 10, 2030", habit.early.dates)
         assertEquals("1 of 1 round", Count(1, 1, "2030-01-10", "2030-01-10").share)
-        val sent = shareText(LastLine(leftOpen = true), habit)
+        val sent = View.Finished(LastLine(leftOpen = true), habit, GoalResult.Missed).shareText
         for (part in listOf("30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030", "12 of 20 rounds, May 10, 2030 to Jun 10, 2030", "made up")) assertContains(sent, part)
     }
 

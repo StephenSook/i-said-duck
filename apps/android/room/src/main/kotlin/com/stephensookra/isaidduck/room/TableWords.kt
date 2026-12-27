@@ -3,6 +3,7 @@ package com.stephensookra.isaidduck.room
 import java.util.Locale
 
 object TableWords {
+    const val UNSURE = "Too close to call."
     const val TITLE = "Table view"
     const val OPEN = "Open table"
     const val GUIDE = "Higher means later. Yellow dots show the same second."
@@ -16,16 +17,17 @@ object TableWords {
     fun window(table: Table): String {
         val start = seconds(table.start)
         val open = seconds(table.covered - table.start)
-        return if (table.covered > table.start) "The spot stays open for $open after entry at $start."
+        val said = if (table.covered > table.start) "The spot stays open for $open after entry at $start."
         else "The spot is covered at entry ($start)."
+        return if (table.result == GoalResult.Uncertain) "$UNSURE $said" else said
     }
 
     /** The ability can cover the spot when the player never gets there, so the words must say so. */
-    fun ability(table: Table, ribbon: Ribbon): String? {
+    fun ability(ribbon: Ribbon): String? {
         val stamp = ribbon.arrow.draft.stamp ?: return null
         val at = ribbon.usedAt ?: return null
         val used = "Uses ${stamp.ability.lowercase()} at ${seconds(at)}."
-        return if (ribbon.reaches && at <= table.start) "$used That covers the spot at entry." else used
+        return if (ribbon.clears) "$used That covers the spot at entry." else used
     }
 
     fun position(world: World, ribbon: Ribbon, second: Double): String {

@@ -6,6 +6,14 @@ import kotlin.math.roundToInt
 
 /** The website keeps these in web/src/routes/Solo.tsx. A test fails if the two stop matching. */
 object Sentences {
+    const val WOBBLE = "A small wobble in one arrow would change this, so we do not score it."
+    const val MATCHES = "This matches an answer the coach marked."
+    const val LEFT_OPEN = "The words left this open."
+    const val CHOOSE_JOB = "Choose who has the job or leave it open."
+    const val WHICH_SEAT = "Which seat?"
+    const val CHOOSE_SEAT = "Choose one seat"
+    const val LEAVE_OPEN = "Leave this open on purpose."
+    const val CARD_GUIDE = "One line for the day before. Players may not bring it into an official match."
     const val FIRST = "Somebody clear the alarm box before we go in."
     val behindAWall = "That is behind a wall." to "Drag from your dot and go around it."
     const val STAY = "Stay here"
@@ -72,5 +80,22 @@ val Shown.missingLine get() = missing.takeIf { it.isNotEmpty() }?.joinToString(p
 /** The whole picture as one piece of speech. */
 val Shown.spoken get() = (listOf(if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") + arrows.map { it.spoken } + listOfNotNull(missingLine)).joinToString(" ")
 
-fun shareText(line: LastLine, habit: Habit) =
-    "${line.text} ${habit.team}: ${habit.early.share}, ${habit.early.dates}. Then ${habit.later.share}, ${habit.later.dates}. This is a practice round. The team and the counts are made up."
+internal fun GoalResult.goalLine(count: Int) = when (this) {
+    GoalResult.Uncertain -> Sentences.WOBBLE
+    GoalResult.Met -> Sentences.MATCHES
+    GoalResult.Missed -> "This does not match ${if (count == 1) "the answer" else "any answer"} the coach marked. ${Sentences.LEFT_OPEN}"
+}
+
+val Shown.goalLine get() = result.goalLine(goals.size)
+
+val View.Finished.text: String get() {
+    val body = if (habit.state == Habit.State.Dead) {
+        "We rarely saw it set from this spot: ${habit.later.share}, ${habit.later.dates}. Skip this check unless you see it."
+    } else line.text
+    if (result != GoalResult.Uncertain) return body
+    val choice = if (line.leftOpen) "The coach left the job open." else "The coach chose ${line.who}."
+    return "$choice The drawing did not settle it. $body"
+}
+
+val View.Finished.shareText get() =
+    "$text ${habit.team}: ${habit.early.share}, ${habit.early.dates}. Then ${habit.later.share}, ${habit.later.dates}. This is a practice round. The team and the counts are made up."

@@ -50,34 +50,47 @@ import com.stephensookra.isaidduck.room.dates
 import com.stephensookra.isaidduck.room.riotNotice
 import com.stephensookra.isaidduck.room.share
 import com.stephensookra.isaidduck.room.shareText
-import com.stephensookra.isaidduck.room.Table
+import com.stephensookra.isaidduck.room.GoalResult
+import com.stephensookra.isaidduck.room.Sentences
+import com.stephensookra.isaidduck.room.TableWords
+import com.stephensookra.isaidduck.room.text
 import com.stephensookra.isaidduck.room.stillTrue
 import com.stephensookra.isaidduck.shared
 
 @Composable
 fun WriteLastLine(game: Game) {
-    val met = Table(game.content, (game.coach as View.Revealed).now).met
-    val line = game.desk.line
+    val now = (game.coach as View.Revealed).now
+    val line = game.desk.line ?: now.suggestedLine
     fun put(new: LastLine) {
         game.desk = game.desk.copy(line = new)
+        game.refusal = null
     }
     Page(
         "The last line", Paint.paleSky, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Make the card") { game.send(Coach) { ClientMsg.Finish(it, line) } } },
     ) {
         CoachCard(listOf("The last", "line")) {
-            Text(if (met) "Write the job in one line." else "The words left this open. Leave it open on purpose or change the words.")
-            if (!line.leftOpen) {
+            Text(Sentences.CARD_GUIDE)
+            if (now.result == GoalResult.Uncertain) {
+                Text("${TableWords.UNSURE} ${Sentences.CHOOSE_JOB}", style = Type.strong)
+            } else {
                 SentenceField("Who checks it?", line.who) { put(line.copy(who = it)) }
-                SentenceField("With what?", line.withWhat) { put(line.copy(withWhat = it)) }
-                SentenceField("When?", line.`when`) { put(line.copy(`when` = it)) }
-                SentenceField("Skip it if", line.skipIf) { put(line.copy(skipIf = it)) }
             }
-            if (!met) Row(
+            if (!line.leftOpen && (now.result == GoalResult.Uncertain || line.assignedSeat == null)) {
+                val seats = Seat.all.map { "Seat ${it.number}" }
+                Pick(Sentences.WHICH_SEAT, line.assignedSeat?.let { "Seat ${it.number}" } ?: Sentences.CHOOSE_SEAT, seats) {
+                    put(line.copy(who = seats[it]))
+                }
+            }
+            SentenceField("With what?", line.withWhat) { put(line.copy(withWhat = it)) }
+            SentenceField("When?", line.`when`) { put(line.copy(`when` = it)) }
+            SentenceField("Skip it if", line.skipIf) { put(line.copy(skipIf = it)) }
+            if (now.result == GoalResult.Missed) Text(Sentences.LEFT_OPEN, style = Type.strong)
+            if (now.result != GoalResult.Met) Row(
                 Modifier.fillMaxWidth().toggleable(line.leftOpen, role = Role.Switch) { put(line.copy(leftOpen = it)) }.heightIn(min = 48.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {
-                Text("Leave this open on purpose", Modifier.weight(1f), style = Type.strong)
+                Text(Sentences.LEAVE_OPEN, Modifier.weight(1f), style = Type.strong)
                 Switch(
                     line.leftOpen, null,
                     colors = SwitchDefaults.colors(checkedTrackColor = Paint.deepSky, uncheckedTrackColor = Color.White, uncheckedThumbColor = Paint.ink, uncheckedBorderColor = Paint.ink),
@@ -97,17 +110,16 @@ fun CardPage(game: Game, page: View.Finished) {
         "Your card", Paint.night, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Start again", Paint.sun, Paint.ink, onClick = game::startAgain) },
     ) {
-        // Only a card that says "Seat 2", as the first one does, names one of the five.
-        JobCard(Seat.all.find { !page.line.leftOpen && page.line.who.trim().equals("seat ${it.number}", ignoreCase = true) }) {
+        JobCard(page.line.assignedSeat) {
             Title(if (page.line.leftOpen) "Still open" else "One job, one person", 48.sp)
-            Text(page.line.text, style = Type.quote)
+            Text(page.text, style = Type.quote)
             Text(habit.stillTrue)
             CountRow("Early matches", habit.early)
             CountRow("Later matches", habit.later)
             CountRow("Other teams", habit.others)
             Text("Made up, like every team and count in this copy.", style = Type.small)
             QuietButton("Share this card") {
-                val card = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText(page.line, habit))
+                val card = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, page.shareText)
                 context.startActivity(Intent.createChooser(card, null))
             }
         }

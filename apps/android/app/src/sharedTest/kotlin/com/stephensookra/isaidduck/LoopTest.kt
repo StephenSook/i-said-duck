@@ -63,6 +63,9 @@ abstract class Hands<A : ComponentActivity>(kind: Class<A>) {
         val button = page.onNode(hasClickAction() and (hasText(words) or hasContentDescription(words)))
         if (button.fetchSemanticsNode().canScroll()) button.performScrollTo()
         button.assertIsDisplayed().performClick()
+        if (words == "Show all five" || words.startsWith("Show it now")) {
+            page.waitUntil { "Open table" in everythingSaid }
+        }
         page.waitForIdle()
     }
 
@@ -85,23 +88,7 @@ abstract class Hands<A : ComponentActivity>(kind: Class<A>) {
         up()
     }
 
-    protected val drawnLine get() = Regex("You leave at 3 s and get there at \\d+ s\\.").find(everythingSaid)?.value
-}
-
-@RunWith(AndroidJUnit4::class)
-class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
-    private lateinit var content: Content
-
-    @Before
-    fun read() {
-        content = page.activity.bundled()
-    }
-
-    private fun start(textSize: Float = 1f) = page.setContent {
-        DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(textSize)) { Look { App(content) } }
-    }
-
-    private fun drawFive() {
+    protected fun drawFive() {
         val places = listOf("The corner", "Long gate", "Garden", "Middle gap", "Low road")
         places.forEachIndexed { i, place ->
             sees("Seat ${i + 1} of 5")
@@ -118,12 +105,30 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
+    protected val drawnLine get() = Regex("You leave at 3 s and get there at \\d+ s\\.").find(everythingSaid)?.value
+}
+
+@RunWith(AndroidJUnit4::class)
+class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
+    private lateinit var content: Content
+
+    @Before
+    fun read() {
+        content = page.activity.bundled()
+    }
+
+    private fun start(textSize: Float = 1f) = page.setContent {
+        DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(textSize)) { Look { App(content) } }
+    }
+
     private fun playWholeLoop(textSize: Float) {
         start(textSize)
         sees("Same words. Five ways.")
         sees("30 of 50 rounds")
         checkButtons()
+        doesNotSee("Answers you would be happy with")
         press("Use my words")
+        sees("Answers you would be happy with")
         page.onNode(hasContentDescription("Your sentence")).performScrollTo().performTextReplacement("Go and look at the box.")
         checkButtons()
         press("Draw what you would do")
@@ -135,7 +140,12 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         press("Show all five")
         sees("All five arrows")
         sees("All five are you")
-        sees("The words left this open.")
+        sees("Too close to call.")
+        sees("A small wobble in one arrow would change this, so we do not score it.")
+        doesNotSee("The words left this open.")
+        press("Open table")
+        sees("Too close to call. The spot")
+        press("Back to arrows")
         sees("Seat 2 leaves at 2 seconds and ends near Long gate")
         sees("The coach hoped for: one person clears it with an ability.")
         checkButtons()
@@ -154,10 +164,18 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Two similar rounds, not the same one. All 10 arrows were you.")
         checkButtons()
         press("Write the last line")
+        sees("Too close to call. Choose who has the job or leave it open.")
+        sees("Which seat?, Choose one seat")
+        page.onNode(hasText("Leave this open on purpose.") and hasClickAction()).assert(isOff())
         checkButtons()
         press("Make the card")
+        sees("One person needs the job. Choose one seat.")
+        pick("Which seat?", "Seat 2")
+        sees("Which seat?, Seat 2")
+        doesNotSee("One person needs the job.")
+        press("Make the card")
         sees("One job, one person")
-        sees("Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is not there.")
+        sees("The coach chose Seat 2. The drawing did not settle it. Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is not there.")
         sees("Later matches")
         sees("Made up, like every team and count in this copy.")
         checkButtons()
@@ -271,7 +289,9 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("This one was you")
         sees("No answer from seat 2, seat 3, seat 4, seat 5.")
         press("Finish with these words")
-        page.onNode(hasText("Leave this open on purpose")).performScrollTo().performClick()
+        press("Make the card")
+        sees("This plan does not match an answer you marked.")
+        press("Leave this open on purpose.")
         press("Make the card")
         sees("Still open: nobody has this job.")
     }
@@ -280,6 +300,21 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
 /** The app's own activity, closed and opened again by Android. */
 @RunWith(AndroidJUnit4::class)
 class KeepTest : Hands<MainActivity>(MainActivity::class.java) {
+    @Test
+    fun aCloseCallKeepsTheOpenChoice() {
+        press("Draw what you would do")
+        drawFive()
+        press("Show all five")
+        press("Finish with these words")
+        sees("Which seat?, Choose one seat")
+        press("Leave this open on purpose.")
+        page.activityRule.scenario.recreate()
+        page.waitUntil { "Make the card" in everythingSaid }
+        page.onNode(hasText("Leave this open on purpose.") and hasClickAction()).assert(isOn())
+        press("Make the card")
+        sees("The coach left the job open. The drawing did not settle it. Still open: nobody has this job.")
+    }
+
     @Test
     fun aHalfDrawnArrowIsKept() {
         press("Draw what you would do")
@@ -290,7 +325,7 @@ class KeepTest : Hands<MainActivity>(MainActivity::class.java) {
         assertTrue("The drag drew nothing:\n$everythingSaid", before != null)
 
         page.activityRule.scenario.recreate()
-        page.waitForIdle()
+        page.waitUntil { drawnLine != null }
         assertEquals(before, drawnLine)
         sees("Ability, Smoke")
         press("Lock my arrow")
@@ -302,7 +337,7 @@ class KeepTest : Hands<MainActivity>(MainActivity::class.java) {
         press("Draw what you would do")
         press("Stay here")
         page.activityRule.scenario.recreate()
-        page.waitForIdle()
+        page.waitUntil { "You stay on your dot." in everythingSaid }
         sees("You stay on your dot.")
         press("Lock my arrow")
         sees("Seat 2 of 5")
