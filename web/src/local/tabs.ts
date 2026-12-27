@@ -29,13 +29,20 @@ export async function openRoom({ ticket, content, revealAfter, tabs, onSave }: {
     })
     if (!got) return null
   }
+  const saved = tabs ? kept<SavedRoom>(slot) : null
   const mails = new Map<string, BroadcastChannel>()
   const here = new Map<string, (msg: ServerMsg) => void>()
-  const host = createHost({
-    ticket, content, lobby: tabs, ...(revealAfter === undefined ? {} : { revealAfter }), saved: tabs ? kept<SavedRoom>(slot) : null,
-    tell: (client, msg) => { mails.get(client)?.postMessage(msg); here.get(client)?.(structuredClone(msg)) },
-    ...(tabs ? { save: (room: SavedRoom) => onSave?.(keep(slot, room)) } : {}),
-  })
+  let host: ReturnType<typeof createHost>
+  try {
+    host = createHost({
+      ticket, content, lobby: tabs, ...(revealAfter === undefined ? {} : { revealAfter }), saved,
+      tell: (client, msg) => { mails.get(client)?.postMessage(msg); here.get(client)?.(structuredClone(msg)) },
+      ...(tabs ? { save: (room: SavedRoom) => onSave?.(keep(slot, room)) } : {}),
+    })
+  } catch (error) {
+    letGo()
+    throw error
+  }
   const door = tabs ? new BroadcastChannel(channel(roomId, 'door')) : null
   if (door) {
     door.onmessage = ({ data }) => {

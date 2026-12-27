@@ -3,7 +3,7 @@ import { Five, Head } from '../art/Figures.tsx'
 import { madeUp } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
-import { SEATS, viewFor, type apply, type Room } from '../local/room.ts'
+import { MAX_ROUNDS, SEATS, viewFor, type apply, type Room } from '../local/room.ts'
 import type { Side } from '../local/useSteps.ts'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
@@ -61,13 +61,15 @@ export function Steps({ room, side, seat, coach, fault, saved, tell, show, resta
   }
   if (coach.phase === 'revealed') {
     const { now, before, control } = coach
+    const full = room.shown.length >= MAX_ROUNDS
     const next = () => tell('coach', { type: 'next', roundId })
     if (side === 'last') return <Shell tone="sky" title="The last line" loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
     if (side === 'compare' && before) return (
       <Shell tone="sky" title="Side by side" loops>
         <Compare world={world} now={now} before={before} control={control} alone>
+          {full && <p className="m-0 self-center">That was the last round.</p>}
           <button type="button" className="button" onClick={() => show('last')}>Write the last line</button>
-          <button type="button" className="toggle" onClick={next}>Change the words again</button>
+          {!full && <button type="button" className="toggle" onClick={next}>Change the words again</button>}
         </Compare>
       </Shell>
     )

@@ -53,7 +53,7 @@ const say = async (t: ReturnType<typeof table>, link: RoomLink, msg: ClientMsg) 
 const drawn = (link: RoomLink, seat: Seat, more: Partial<Draft> = {}): Draft => {
   const { round } = link.get().view as Of<'drawing'>
   const me = round.scene.players.find((p) => p.seat === seat)!
-  return { path: [{ x: me.x, y: me.y }, { x: mark(seat), y: 20 }], leaveAt: 0, stamp: null, endLevel: me.level, ...more }
+  return { path: [{ x: me.x, y: me.y }, { x: 3, y: mark(seat) }], leaveAt: 0, stamp: null, endLevel: me.level, ...more }
 }
 const start = async (t: ReturnType<typeof table>, coach: RoomLink, wording = 'Somebody clear it.') => {
   if (coach.get().view!.phase === 'lobby') await say(t, coach, { type: 'pick', habitId: madeUp.habits[0]!.id })
@@ -118,7 +118,7 @@ it.each<[string, (role: Role, room: Parameters<typeof viewFor>[1]) => object, st
   await host.hear('coach', { type: 'seal', roundId: 'round-1', wording: 'Somebody clear it.', goals })
   const { scene } = madeUp.scenes.find((s) => s.habitId === madeUp.habits[0]!.id)!
   const me = scene.players.find((p) => p.seat === 1)!
-  await host.hear('seat-1', { type: 'lock', roundId: 'round-1', draft: { path: [{ x: me.x, y: me.y }, { x: mark(1), y: 20 }], leaveAt: 0, stamp: null, endLevel: 0 } })
+  await host.hear('seat-1', { type: 'lock', roundId: 'round-1', draft: { path: [{ x: me.x, y: me.y }, { x: 3, y: mark(1) }], leaveAt: 0, stamp: null, endLevel: 0 } })
   await host.hear('seat-2', { type: 'skip-guess', roundId: 'round-1' }) // refused, so seat 2 is shown its page again
   expect(leaks(2, heard)).toContain(found)
 })

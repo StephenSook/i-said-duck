@@ -50,7 +50,7 @@ data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val not
     val missing get() = Seat.all - arrows.map { it.seat }.toSet()
 }
 
-/** The coach's own last line. This build does not check it against the arrows. */
+/** The coach's own last line. */
 @Serializable
 data class LastLine(val who: String = "", val withWhat: String = "", val `when`: String = "", val skipIf: String = "", val leftOpen: Boolean = false) {
     internal val isComplete get() = leftOpen || listOf(who, withWhat, `when`, skipIf).all { words(it).isNotEmpty() }
@@ -114,6 +114,8 @@ class Room private constructor(private val content: Content, private val state: 
         return when {
             start != null && metres(start, record.scene.dot(seat)) > content.constants.tolerance -> Step.Refused("path", "The path must start at your dot.", "Drag from your dot.")
             fault != null -> Step.Refused("path", fault.why, fault.fix)
+            draft.path.zipWithNext().any { (a, b) -> content.world.blocks(a, b) } ->
+                Step.Refused("path", "That is behind a wall.", "Drag from your dot and go around it.")
             else -> with(Phase.Drawing, now.copy(answers = (now.answers + Answer(seat, draft)).sortedBy { it.seat.number }))
         }
     }
@@ -126,14 +128,18 @@ class Room private constructor(private val content: Content, private val state: 
 
     private fun next(): Step {
         if (state.phase != Phase.Revealed) return Step.Refused("phase", "Show this round first.", "Then change the words.")
+        if (state.plays.size >= MAX_ROUNDS) return Step.Refused("phase", "This room has used all its rounds.", "Write the last line, or open a new room.")
         val similar = Play("round-${state.plays.size + 1}", content.record(now.sceneId).similarId)
         return Step.Done(Room(content, State(Phase.Writing, state.plays + similar)))
     }
 
-    private fun finish(line: LastLine): Step = when {
-        state.phase != Phase.Revealed -> Step.Refused("phase", "Show this round first.", "Then write the last line.")
-        !line.isComplete -> Step.Refused("who", "The line needs who, with what, when, and when to skip it.", "Fill in all four.")
-        else -> with(Phase.Finished, line = line)
+    private fun finish(line: LastLine): Step {
+        if (state.phase != Phase.Revealed) return Step.Refused("phase", "Show this round first.", "Then write the last line.")
+        val met = Table(content, shown(now)).met
+        if (!met && !line.leftOpen) return Step.Refused("leftOpen", "This plan does not match an answer you marked.", "Change the words or leave this open on purpose.")
+        val card = line.copy(leftOpen = !met)
+        if (!card.isComplete) return Step.Refused("who", "The line needs who, with what, when, and when to skip it.", "Fill in all four.")
+        return with(Phase.Finished, line = card)
     }
 
     private val habit get() = content.habit(content.record(now.sceneId).habitId)
@@ -148,15 +154,24 @@ class Room private constructor(private val content: Content, private val state: 
         return Round(now.id, record.scene, notes(record), now.wording, content.limits(record).roundEndsAt)
     }
 
+    private fun baseline(play: Play): Play? {
+        var base: Play? = null
+        for (older in state.plays) {
+            if (older == play) break
+            if (base == null || words(older.wording) != words(base.wording)) base = older
+        }
+        return base
+    }
+
     private fun shown(play: Play): Shown {
         val record = content.record(play.sceneId)
-        val first = state.plays.first()
-        val kind = if (play == first) Kind.First else if (words(play.wording) == words(first.wording)) Kind.SameWords else Kind.NewWords
+        val base = baseline(play)
+        val kind = if (base == null) Kind.First else if (words(play.wording) == words(base.wording)) Kind.SameWords else Kind.NewWords
         val arrows = play.answers.map { Shown.Arrow(it.seat, it.draft, it.draft.thereAt(content.constants.runSpeed), content.world.nearestPlace(it.draft.path.last())) }
         return Shown(play.id, kind, record.scene, notes(record), play.wording, play.goals, arrows)
     }
 
-    private val before get() = state.plays.dropLast(1).lastOrNull()?.let(::shown)
+    private val before get() = baseline(now)?.let(::shown)
 
     /** The only code that decides what a screen may see. */
     fun viewFor(role: Role): View = when (state.phase) {
@@ -170,7 +185,27 @@ class Room private constructor(private val content: Content, private val state: 
     }
 
     companion object {
-        /** Opens a room that [save] wrote. */
-        fun open(content: Content, saved: String) = Room(content, Json.decodeFromString(saved))
+        const val MAX_ROUNDS = 6
+
+        /** Replay through the same guards as live input before a saved room can reach a screen. */
+        fun open(content: Content, saved: String): Room {
+            val state = Json.decodeFromString<State>(saved)
+            require(state.plays.size in 1..MAX_ROUNDS)
+            var room = Room(content)
+            fun send(msg: ClientMsg, role: Role = Role.Coach) {
+                room = (room.apply(role, msg) as? Step.Done)?.room ?: error("Invalid saved turn")
+            }
+            for ((index, play) in state.plays.withIndex()) {
+                if (index > 0) send(ClientMsg.Next(room.roundId))
+                val last = index == state.plays.lastIndex
+                if (last && state.phase == Phase.Writing) break
+                send(ClientMsg.Seal(play.id, play.wording, play.goals))
+                for (answer in play.answers) send(ClientMsg.Lock(play.id, answer.draft), Role.Player(answer.seat))
+                if (!last || state.phase != Phase.Drawing) send(ClientMsg.Reveal(play.id))
+            }
+            state.line?.let { send(ClientMsg.Finish(room.roundId, it)) }
+            require(room.state == state)
+            return room
+        }
     }
 }

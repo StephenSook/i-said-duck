@@ -10,7 +10,7 @@ import { ghostEnd } from './ghost.ts'
 import { useHints } from './hints.ts'
 
 const MIN_STEP = 0.6
-const MOST_POINTS = constants.maxPoints - 10
+const MOST_POINTS = constants.maxPoints
 
 /** What is on the pad. Kept in this tab as it changes, so a locked phone or a reload loses nothing. */
 type Pad = { path: Point[]; strokes: number[]; hold: boolean; place: string; leaveAt: number; ability: string; at: number; level: number }
@@ -88,7 +88,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const ready = hold || path.length > 1
   const ghost = step === 'drag' && !ready ? ghostEnd(start, round.notes.spot, world, round.scene.players) : null
   const levels = [...new Set(world.places.map((p) => p.level))].sort((a, b) => a - b)
-  const guide = hint || tooFar || (step === 'drag' && !ready ? 'Drag where you go.' : step === 'when' && !hold ? 'Set when you leave.' : '')
+  const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || (step === 'drag' && !ready ? 'Drag where you go.' : step === 'when' && !hold ? 'Set when you leave.' : '')
 
   return (
     <div className="pad-box"><div className={children ? 'drawpad-wide' : 'grid gap-4'}>

@@ -18,12 +18,13 @@ import com.stephensookra.isaidduck.room.Step
 import com.stephensookra.isaidduck.room.Stroke
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.stayOn
+import com.stephensookra.isaidduck.room.contains
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** The arrow a player is drawing now. It is not in the room until it is locked. */
 @Serializable
-data class Sketch(val stroke: Stroke? = null, val place: String? = null, val leaveAt: Int = 0, val ability: String? = null, val useAt: Double = 0.8, val hold: Boolean = false) {
+data class Sketch(val stroke: Stroke? = null, val place: String? = null, val leaveAt: Int = 0, val ability: String? = null, val useAt: Double = 1.0, val hold: Boolean = false) {
     fun draft(dot: Point) = if (hold) stayOn(dot, ability) else Draft(stroke?.path.orEmpty(), leaveAt.toDouble(), ability?.let { Stamp(it, useAt) })
 
     /** Staying and walking are two answers, so one takes the place of the other. The ability is kept. */
@@ -103,7 +104,24 @@ class Game private constructor(val content: Content, private val saved: Saved) {
         /** Keeps the round and the half-drawn arrow when the phone turns, or when Android closes the app behind another one. */
         fun saver(content: Content) = Saver<Game, String>(
             save = { Json.encodeToString(Saved(it.room.save(), it.desk, it.open)) },
-            restore = { Game(content, Json.decodeFromString<Saved>(it)) },
+            restore = { text ->
+                runCatching {
+                    val saved = Json.decodeFromString<Saved>(text)
+                    val game = Game(content, saved)
+                    val sketch = saved.desk.sketch
+                    require(sketch.useAt in listOf(0.0, 0.5, 0.8, 1.0) && sketch.leaveAt in 0..60)
+                    sketch.stroke?.path?.let { path ->
+                        require(path.size in 1..content.constants.maxPoints && path.all { it in content.world })
+                        require(game.player?.let { (seat, page) -> page.round.scene.dot(seat) } == path.first())
+                    }
+                    for (page in saved.open) when (page) {
+                        Extra.Compare -> require((game.coach as? View.Revealed)?.before != null)
+                        Extra.LastLine -> require(game.coach is View.Revealed)
+                        Extra.About -> Unit
+                    }
+                    game
+                }.getOrElse { Game(content) }
+            },
         )
     }
 }

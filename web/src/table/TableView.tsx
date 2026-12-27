@@ -14,7 +14,8 @@ type Props = {
   still: boolean
   mine?: Seat
 }
-const seconds = (value: number) => Number(value.toFixed(2)) + ' s'
+const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, useGrouping: false })
+export const seconds = (value: number) => decimal.format(value) + ' s'
 
 function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; shown: Shown }) {
   const { paths, gap, width, size } = picture

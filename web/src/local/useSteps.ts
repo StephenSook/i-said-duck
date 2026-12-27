@@ -62,7 +62,10 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
       const live = steps.current.get(id)
       if (live) return live
       const old = kept<{ room: PackedRoom; side: Side }>(slot(id))
-      if (old?.room?.id && old.room.id !== 'practice' && Array.isArray(old.room.shown) && old.room.now) return { room: unpackRoom(old.room, content), side: old.side }
+      if (old?.room?.id && old.room.id !== 'practice') {
+        try { return { room: unpackRoom(old.room, content), side: old.side } }
+        catch { /* A broken history entry starts fresh. */ }
+      }
     }
     const room = first(link, habitId)
     if (writing) room.id = opening.id

@@ -93,7 +93,7 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
             }
         }
         page.mainClock.advanceTimeBy(600)
-        sees("The spot stays open for 3.4 s after entry at 8 s.")
+        sees("The spot stays open for 0.59 s after entry at 8 s.")
         sees("Seat 5. Stays put")
         checkButtons()
         val bitmap = page.onRoot().captureToImage().asAndroidBitmap()

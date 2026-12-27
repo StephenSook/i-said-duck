@@ -74,7 +74,7 @@ data class PublicScene(val id: String, val madeUp: Boolean = false, val players:
 data class SceneRecord(val scene: PublicScene, val habitId: String, val spot: List<Point>, val similarId: String, val entryAt: Double, val roundEndsAt: Double)
 
 @Serializable
-data class World(val madeUp: Boolean = false, val name: String, val size: Size, val walls: List<List<Point>>, val places: List<Place>) {
+data class World(val madeUp: Boolean = false, val name: String, val size: Size, val walls: List<List<Point>>, val places: List<Place>, val maxPoints: Int = 600) {
     @Serializable
     data class Size(val w: Double, val h: Double)
 }

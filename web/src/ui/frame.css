@@ -103,9 +103,6 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 
 /* Several screens on one page. Each is small, so it holds only its own words and map. */
 .tile :is(.coach, .look-over, .player, .crowd, .five, .head) { display: none; }
-@media (min-width: 1024px) {
-  .handoff-form .poster-card > .grid { grid-template-columns: 1fr 1fr; gap: 32px; }
-}
 .tile .poster-card { grid-column: 1 / -1; padding: 0; }
 .tile .poster, .tile .reveal { padding: 0; margin: 0; }
 .tile .reveal-card { padding: 0; }

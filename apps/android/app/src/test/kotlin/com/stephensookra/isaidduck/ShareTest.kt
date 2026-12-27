@@ -15,6 +15,7 @@ class ShareTest : Hands<MainActivity>(MainActivity::class.java) {
     fun theSharedCardSaysItIsMadeUpAndDatesItsCounts() {
         press("Draw what you would do")
         pick("Go to", "The corner")
+        pick("Ability", "Drone")
         press("Lock my arrow")
         press("Show it now, with 1 of 5")
         press("Finish with these words")

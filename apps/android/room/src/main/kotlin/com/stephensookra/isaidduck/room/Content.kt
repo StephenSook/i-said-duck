@@ -34,7 +34,8 @@ class Content private constructor(
                 require(season.habits.any { it.id == record.habitId }) { "$id has no habit" }
                 require(places[id].orEmpty().isNotEmpty() && places.getValue(id).all { it.routeFrom.keys.containsAll(Seat.all) }) { "$id has no places" }
             }
-            return Content(world, season.habits, scenes, places, json.decodeFromString(file("constants.json")))
+            val constants = json.decodeFromString<Constants>(file("constants.json"))
+            return Content(world.copy(maxPoints = constants.maxPoints), season.habits, scenes, places, constants)
         }
     }
 }

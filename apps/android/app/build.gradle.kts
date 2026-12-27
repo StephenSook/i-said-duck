@@ -83,6 +83,7 @@ android {
     // The same tests of the whole loop run on this computer and on a real phone.
     sourceSets {
         named("test") { kotlin.directories += "src/sharedTest/kotlin" }
+        named("test") { resources.directories += rootDir.resolve("../../reader/cases/shared").path }
         named("androidTest") { kotlin.directories += "src/sharedTest/kotlin" }
     }
     testOptions.unitTests.isIncludeAndroidResources = true

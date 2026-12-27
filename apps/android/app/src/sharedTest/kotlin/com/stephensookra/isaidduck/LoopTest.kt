@@ -108,7 +108,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             sees("All five are you. Nobody else has answered.")
             pick("Go to", place)
             pick("Leave", "After 2 seconds")
-            if (i == 1) pick("Ability", "Drone")
+            if (i == 0) pick("Ability", "Drone")
             checkButtons()
             // Before the reveal a page never says where another seat went, what the coach hoped for, or the later count.
             places.take(i).forEach { doesNotSee("ends near $it") }
@@ -134,8 +134,8 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         checkButtons()
         press("Show all five")
         sees("All five arrows")
-        sees("All five were you")
-        sees("This version does not say who owns the spot. It only shows the arrows.")
+        sees("All five are you")
+        sees("The words left this open.")
         sees("Seat 2 leaves at 2 seconds and ends near Long gate")
         sees("The coach hoped for: one person clears it with an ability.")
         checkButtons()

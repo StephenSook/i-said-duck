@@ -120,7 +120,7 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
             </label>
           ))}
         </div>
-        {!met && <label className="choice"><input type="checkbox" checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />These arrows do not match an answer you marked. Leave this open on purpose.</label>}
+        {!met && <label className="choice"><input type="checkbox" checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />The words left this open. Leave this open on purpose.</label>}
         <Fault why={fault} />
         <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
       </Beside>
