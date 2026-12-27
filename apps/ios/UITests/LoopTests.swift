@@ -202,12 +202,19 @@ import XCTest
         if main != nil { button.tap() } else { app.typeText("\n"); wait() }
     }
 
+    /// The page goes on behind the main button. Something there counts as hittable, but the tap goes to the button.
+    private func underTheMainButton(_ element: XCUIElement) -> Bool {
+        let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Start again"]
+        let main = app.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
+        return !names.contains(element.label) && main.exists && element.frame.maxY > main.frame.minY
+    }
+
     /// Scrolls until this can be pressed.
-    @discardableResult private func reach(_ element: XCUIElement, up: Bool = true) -> XCUIElement {
+    @discardableResult private func reach(_ element: XCUIElement, up: Bool = true, along x: Double = 0.03) -> XCUIElement {
         let keyboard = app.keyboards.firstMatch
-        for _ in 0..<12 where !element.isHittable || (keyboard.exists && element.frame.maxY > keyboard.frame.minY) {
-            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: up ? 0.4 : 0.2))
-            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: up ? 0.2 : 0.4)), withVelocity: .slow, thenHoldForDuration: 0.05)
+        for _ in 0..<12 where !element.isHittable || underTheMainButton(element) || (keyboard.exists && element.frame.maxY > keyboard.frame.minY) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.4 : 0.2))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.2 : 0.4)), withVelocity: .slow, thenHoldForDuration: 0.05)
         }
         return element
     }
@@ -231,7 +238,7 @@ import XCTest
         lockFromTheList(["Garden"])
         app.buttons["Show it now, with 1 of 5"].tap()
         wait()
-        app.buttons["Finish with these words"].tap()
+        reach(app.buttons["Finish with these words"]).tap()
         wait()
         func gap() -> CGFloat { app.textFields["Skip it if"].frame.minY - app.textFields["When?"].frame.minY }
         let before = gap()
@@ -239,6 +246,142 @@ import XCTest
         wait()
         shoot("fields after very large text")
         XCTAssertEqual(gap(), before, accuracy: 1)
+    }
+
+    // MARK: the table
+
+    func testTheTableOpensAfterTheRevealAndFollowsASeat() throws { try table(named: "table", audit: true) }
+
+    func testTheTableOnItsSide() throws { try table(named: "table on its side", audit: true, sideways: true) }
+
+    func testTheTableAtTheLargestTextSize() throws {
+        app.launchArguments = Self.veryLargeText
+        try table(named: "table, very large text", audit: false)
+    }
+
+    func testTheTableOnItsSideAtTheLargestTextSize() throws {
+        app.launchArguments = Self.veryLargeText
+        try table(named: "table on its side, very large text", audit: false, sideways: true)
+    }
+
+    /// The same choices as web/e2e/table.spec.ts, so the same numbers.
+    private func table(named name: String, audit: Bool, sideways: Bool = false) throws {
+        prefix = name
+        let open = app.buttons["Open table"]
+        app.launch()
+        XCTAssert(app.buttons["Draw what you would do"].waitForExistence(timeout: 5))
+        XCTAssertFalse(open.exists)
+        app.buttons["Draw what you would do"].tap()
+        wait()
+        for (place, second) in [("Back yard", 0), ("The corner", 6), ("Low road", 2), ("Middle gap", 4)] {
+            XCTAssertFalse(open.exists)
+            choose("Go to", place)
+            if second > 0 { choose("Leave", "After \(second) seconds") }
+            lock()
+        }
+        press(app.switches["Stay here"].firstMatch)
+        choose("Ability", "Drone")
+        lock()
+        XCTAssert(app.buttons["Show all five"].waitForExistence(timeout: 3))
+        XCTAssertFalse(open.exists)
+        app.buttons["Show all five"].tap()
+        wait()
+        reach(open).tap()
+        XCTAssert(app.images["table"].waitForExistence(timeout: 3))
+        wait()
+        if sideways {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            wait()
+        }
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCTAssertEqual(app.frame.width > app.frame.height, sideways, "\(app.frame)")
+
+        let picture = app.images["table"]
+        XCTAssertEqual(picture.label, "Table view. The spot stays open for 3.4 s after entry at 8 s.")
+        // With very large text the words above the picture fill the first screen.
+        if audit { XCTAssert(app.frame.contains(picture.frame), "\(picture.frame)") }
+        try look("open", audit)
+        clear(picture)
+        shoot("the picture")
+        XCTAssert(app.staticTexts["Time 9.7 s"].exists)
+        let slider = app.sliders["Time"]
+        XCTAssertEqual(slider.value as? String, "9.7 s, Open. Seat 1. Stopped near Back yard. Seat 2. Moving near Long gate. Seat 3. Moving near Middle gap. Seat 4. Moving near Middle gap. Seat 5. Stays put near Home wall")
+
+        // A tap on a path follows its seat, and the same tap lets go. The paths stand left of the middle.
+        let said = app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'Following seat '"))
+        let path = [0.2, 0.25, 0.3, 0.35, 0.4].lazy.map { picture.coordinate(withNormalizedOffset: CGVector(dx: $0, dy: 0.7)) }.first { spot in
+            spot.tap()
+            self.wait()
+            return said.exists
+        }
+        XCTAssertNotNil(path, "no path under the finger")
+        shoot("a path tapped")
+        path?.tap()
+        wait()
+        XCTAssertFalse(said.exists)
+
+        // Move the time to the very start.
+        clear(slider)
+        let knob = slider.coordinate(withNormalizedOffset: CGVector(dx: 9.7 / 18, dy: 0.5))
+        knob.press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: -0.1, dy: 0.5)))
+        wait()
+        XCTAssert(app.staticTexts["Time 0 s"].exists, app.debugDescription)
+        XCTAssert((slider.value as? String ?? "").hasPrefix("0 s, Before entry. Seat 1. Moving near"))
+        shoot("the start")
+
+        // Turn it with the button and with a finger.
+        reach(app.buttons["Turn right"], along: 0.97).tap()
+        app.buttons["Turn right"].tap()
+        wait()
+        shoot("turned")
+        reach(picture, up: false, along: 0.97)
+        let grip = picture.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9))
+        grip.press(forDuration: 0.05, thenDragTo: picture.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.9)))
+        wait()
+        shoot("dragged back")
+
+        if audit, !sideways, UIDevice.current.userInterfaceIdiom == .phone {
+            // Up and down on the picture still moves the page.
+            let before = picture.frame.minY
+            picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.05, thenDragTo: picture.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+            wait()
+            XCTAssertLessThan(picture.frame.minY, before - 40)
+        }
+
+        // Follow a seat from its row.
+        let row = app.switches.element(matching: NSPredicate(format: "label BEGINSWITH 'Seat 2. '"))
+        clear(row)
+        XCTAssertEqual(row.label, "Seat 2. Waiting near Home wall, Leaves at 6 s. Ends near The corner at 12.08 s. At the spot by 11.4 s.")
+        XCTAssertEqual(row.value as? String, "0")
+        row.tap()
+        wait()
+        XCTAssertEqual(row.value as? String, "1")
+        XCTAssertEqual(slider.value as? String, "0 s, Before entry. Seat 2. Waiting near Home wall")
+        XCTAssert(app.staticTexts["Following seat 2. Waiting near Home wall"].exists)
+        try look("following", audit)
+        let last = app.switches.element(matching: NSPredicate(format: "label BEGINSWITH 'Seat 5. '"))
+        clear(last)
+        XCTAssertEqual(last.label, "Seat 5. Stays put near Home wall, Never reaches the spot., Uses drone at 0 s.")
+        shoot("the rows")
+
+        reach(app.buttons["Back to the arrows"], along: 0.97).tap()
+        XCTAssert(app.staticTexts["All five arrows"].waitForExistence(timeout: 3))
+        wait()
+        if UIDevice.current.userInterfaceIdiom == .phone { XCTAssert(app.frame.width < app.frame.height, "the arrows are upright again") }
+        XCTAssertEqual(faults, [], "\n" + faults.joined(separator: "\n"))
+    }
+
+    /// Scrolls until all of this is above the main button. A tap goes to the middle, and the button may be over it.
+    private func clear(_ element: XCUIElement) {
+        // On its side the page is on the right, and the picture on the left stays.
+        reach(element, along: 0.97)
+        let button = app.buttons["Back to the arrows"]
+        for _ in 0..<12 {
+            let bottom = button.isHittable && button.frame.maxY > element.frame.minY ? button.frame.minY : app.frame.maxY
+            guard element.frame.maxY > bottom, element.frame.minY > app.statusStrip + 8 else { return }
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.05)
+        }
     }
 
     // MARK: the loop
