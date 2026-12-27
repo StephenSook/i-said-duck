@@ -184,7 +184,7 @@ describe('the leak scan opens packed files', () => {
   it('a .gz member is opened and read, and a broken one fails', () => {
     expect(found([{ name: 'list.gz', data: gzipSync('words') }])).toEqual([])
     expect(found([{ name: 'list.gz', data: gzipSync('words\nby Quillfeather') }])).toEqual(['app.apk!list.gz:2 real name'])
-    expect(found([{ name: 'list.gz', data: 'words' }])).toEqual(['app.apk!list.gz:0 packed file that cannot be read'])
+    expect(found([{ name: 'list.gz', data: 'words' }, { name: 'b.txt', data: 'words' }])).toEqual(['app.apk!list.gz:0 packed file that cannot be read'])
   })
 
   it('an empty zip, or one with folders only, has zero members read', () => {
