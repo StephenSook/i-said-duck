@@ -1,5 +1,7 @@
 # Keep the arrow after a tap behind a wall
 
+Commits: 8e65f645885f
+
 I worked outside Air because the task asked for changes in this local copy.
 
 ## Request and change
@@ -16,4 +18,4 @@ Keep the drawn arrow, chosen place or "Stay here" when a tap away from the dot h
 
 ## Not checked
 
-The full Gradle build, remaining repository checks and touch gestures on a device or simulator.
+Touch gestures on a device or simulator. Claude Code ran the full Gradle check and the DuckKit tests outside the sandbox afterwards, and both passed.
