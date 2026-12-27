@@ -9,6 +9,7 @@ const Kit = lazy(() => import('./motion/Kit.tsx'))
 const Habits = lazy(() => import('./routes/Habits.tsx').then((m) => ({ default: m.Habits })))
 const Together = lazy(() => import('./routes/Together.tsx').then((m) => ({ default: m.Together })))
 const How = lazy(() => import('./routes/More.tsx').then((m) => ({ default: m.How })))
+const LookB = lazy(() => import('./look-b/LookB.tsx').then((m) => ({ default: m.LookB })))
 const NotFound = lazy(() => import('./routes/More.tsx').then((m) => ({ default: m.NotFound })))
 
 createRoot(document.getElementById('root')!).render(
@@ -22,6 +23,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/habits" element={<Habits />} />
           <Route path="/together" element={<Together />} />
           <Route path="/how" element={<How />} />
+          <Route path="/look/b" element={<LookB />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
