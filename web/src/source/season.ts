@@ -1,6 +1,6 @@
 import type { Point, Seat } from '@duck/contracts'
 import type { Content } from '../content.ts'
-import { WINDOWS } from '../habits/count.ts'
+import { WINDOWS, isWeapon } from '../habits/count.ts'
 import { join, type HabitData } from '../habits/join.ts'
 import { inWorld } from '../map/route.ts'
 import { checkFields, requireValid as check, type Documents } from './fields.ts'
@@ -45,9 +45,12 @@ function checkHabits(data: HabitData) {
   const { habits, answers, weapons, worlds, mainPlayer, tried, abilities, oldNotes } = data
   const index = new Map(habits.map(h => [h.id, h]))
   check(index.size === habits.length)
+  // Menus look up an ability by name alone, including the two weapon choices.
+  check(distinct(abilities.map(a => a.ability)) && abilities.every(a => !isWeapon(a.ability)))
   const known = new Set(abilities.map(a => JSON.stringify([a.agent, a.ability])))
   for (const t of tried) check(Object.hasOwn(worlds, t.map) && known.has(JSON.stringify([t.agent, t.ability])))
   const uses = new Set(tried.map(t => JSON.stringify([t.team, t.map, t.side, t.agent, t.ability])))
+  const teams = new Set([...tried, ...weapons].map(row => row.team))
   for (const h of habits) {
     const world = worlds[h.map]
     check(world && uses.has(JSON.stringify([h.team, h.map, h.side, h.agent, h.ability])))
@@ -57,18 +60,21 @@ function checkHabits(data: HabitData) {
     check(h.spot.every(p => inWorld(p, world)) && h.cells.every(c => inWorld(c, world) && c.count <= h.early.rounds))
     const numbered = h.boxes.filter(b => b.roundNumber !== null)
     check(distinct(numbered.map(b => b.match + '/' + b.roundNumber)))
-    check(h.boxes.every(b => b.agent === h.agent && (!b.stood || inWorld(b.stood, world))))
+    check(h.boxes.every(b => b.agent === h.agent && b.opponent !== h.team &&
+      (!b.comp.length || b.comp.includes(b.agent)) && (!b.stood || inWorld(b.stood, world))))
     for (const key of WINDOWS) check(h.timing[key] === h.boxes.filter(b => b.hit && b.part === 'early' && b.window === key).length)
   }
   for (const a of answers) {
+    check(known.has(JSON.stringify([a.agent, a.ability])))
     const habit = index.get(a.habitId)
     check(habit && inWorld(a.from, worlds[habit.map]!) && a.teams <= a.count.hits)
   }
-  for (const note of oldNotes) check(index.has(note.habitId))
+  for (const note of oldNotes) check(index.has(note.habitId) && teams.has(note.keptBy))
   const keys = weapons.map(w => [w.team, w.map, w.side, w.weapon.toLowerCase()].join('/'))
   check(distinct(keys) && keys.length === Object.keys(mainPlayer).length)
   weapons.forEach((w, i) => {
     const main = mainPlayer[keys[i]!]
+    check(distinct(w.agents.map(a => a.agent)))
     const held = w.held.hits
     const map = worlds[w.map]
     check(map && w.cells.every(c => inWorld(c, map) && c.count <= held))
