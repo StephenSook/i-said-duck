@@ -121,6 +121,7 @@ for (const how of ['mouse', 'keys', 'code'] as const) test(`every button that tu
   await page.waitForTimeout(2600)
   await twice(page, 'Where the player stood', how)
   await expect(button('Where the player stood')).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(450)
   await twice(page, 'Play it back', how)
   await expect(button('Show all arrows')).toBeVisible()
   await page.waitForTimeout(450)

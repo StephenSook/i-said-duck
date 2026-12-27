@@ -18,7 +18,7 @@ test('keyboard, shared links and Back keep the team and the match in sync', asyn
   await expect(own.getByRole('link', { name: 'Play as the attackers' })).toHaveCount(1)
   await expect(page.getByText('Practise this')).toHaveCount(0)
   await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '30')
-  await own.getByRole('button', { name: 'Later match' }).press('Enter')
+  await enter(own.getByRole('button', { name: 'Later match' }))
   await page.reload()
   await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '8')
   await expect(own).toContainText('We still do: 8 of 12 rounds, Mar 5, 2031.')
