@@ -22,3 +22,23 @@ Tests first with made-up rounds (`madeUp: true`). I ran cached Kotlin and Compos
 - `git diff --check` passed. `pnpm check` passed art, then the sandbox denied the facts check's tsx pipe. Gradle could not lock its cache. Both approval requests failed.
 
 No release build, Android lint, physical TalkBack or phone timing check. The A16 and Pixel 10 still need release measurements.
+
+## After the agent
+
+I built the release app before and after this change and ran both on a real Galaxy A16 (90 Hz), twice each, in turn. Eight strokes of 0.3 seconds.
+
+| | Middle frame | 90th percentile | 99th percentile |
+|---|---:|---:|---:|
+| Before | 14 ms, 14 ms | 16, 17 | 18, 19 |
+| After | 12 ms, 12 ms | 15, 14 | 17, 18 |
+| The phone's own Settings list, same strokes | 21 ms | 27 | 42 |
+
+On a Pixel 10, slow strokes went from 11 ms to 8 ms.
+
+**My first measurement was misleading.** The 22 ms that started this task came from very slow strokes. They draw about 15 frames a second, and the phone's processor rests in between. This change did not move that number (24 ms). I also tried to keep the map as a finished picture. It changed nothing, so I took it out.
+
+The target in the request, under 11 ms for a middle frame, is not met. 12 ms is close, and better than the phone's own list.
+
+Not checked: how it feels under a real finger.
+
+Commits: cd26b96
