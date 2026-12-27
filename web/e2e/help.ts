@@ -65,7 +65,7 @@ export async function draw(page: Page, dx: number, dy: number) {
   await map.scrollIntoViewIfNeeded()
   const box = (await map.boundingBox())!
   const wide = await map.evaluate((e) => (e as unknown as SVGSVGElement).viewBox.baseVal.width)
-  const dot = (await map.locator('[data-dot="You"] > :is(rect, circle)').boundingBox())!
+  const dot = (await map.locator('[data-dot="You"] > :is(rect, circle)').first().boundingBox())!
   const [x, y] = [dot.x + dot.width / 2, dot.y + dot.height / 2]
   await page.mouse.move(x, y)
   await page.mouse.down()

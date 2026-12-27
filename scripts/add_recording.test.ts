@@ -35,21 +35,22 @@ async function sample(wording = FIRST_WORDS) {
 
 it('keeps only the known words, five anonymous answers and public context', async () => {
   const reply = await sample()
-  const result = await convert(reply, consent)
+  const result = await convert(reply, consent, 5)
   expect(result).toMatchObject({ madeUp: true, consent, recordedOn: '2030-01-02', people: 5, wording: FIRST_WORDS })
   expect(result.answers).toHaveLength(5)
   const json = JSON.stringify(result)
   for (const value of [id, key, salt, 'Private', 'https:', 'round-1', 'pond-1']) expect(json).not.toContain(value)
   expect(json).not.toMatch(/"\w*(id|key|name|token|link)":/i)
   reply.session.id = 't'.repeat(22)
-  await expect(convert(reply, consent)).rejects.toThrow(/seal/i)
-  expect(await convert(reply, consent, id)).toEqual(result)
+  await expect(convert(reply, consent, 5)).rejects.toThrow(/seal/i)
+  expect(await convert(reply, consent, 5, id)).toEqual(result)
 })
 
 it('refuses missing consent, impossible dates, unknown words, a bad seal or a missing seat', async () => {
   const reply = await sample()
-  for (const date of ['', '2030-02-29', '01/02/2030']) await expect(convert(reply, date)).rejects.toThrow(/consent/i)
-  await expect(convert(await sample('Go to https://example.invalid'), consent)).rejects.toThrow(/words/i)
+  for (const people of [1, 4, NaN]) await expect(convert(reply, consent, people)).rejects.toThrow(/five different people/)
+  for (const date of ['', '2030-02-29', '01/02/2030']) await expect(convert(reply, date, 5)).rejects.toThrow(/consent/i)
+  await expect(convert(await sample('Go to https://example.invalid'), consent, 5)).rejects.toThrow(/words/i)
   for (const change of [
     (r: typeof reply.session.rounds[number]) => { r.sealHash = '0'.repeat(64) },
     (r: typeof reply.session.rounds[number]) => { r.answers.pop() },
@@ -59,13 +60,13 @@ it('refuses missing consent, impossible dates, unknown words, a bad seal or a mi
   ]) {
     const copy = structuredClone(reply)
     change(copy.session.rounds[0]!)
-    await expect(convert(copy, consent)).rejects.toThrow()
+    await expect(convert(copy, consent, 5)).rejects.toThrow()
   }
 })
 
 it('replays the exported five and makes the same card even when the visitor draws elsewhere', async () => {
   const reply = await sample()
-  const { scene, ...data } = await convert(reply, consent)
+  const { scene, ...data } = await convert(reply, consent, 5)
   const sceneId = madeUp.scenes[scene]!.scene.id
   const run = { ...data, sceneId, id: 'test', answers: data.answers.map(a => ({ ...a, roundId: 'test' })) }
   const room = newRoom({ ...madeUp, recorded: [run] }, { sceneId })
@@ -75,9 +76,9 @@ it('replays the exported five and makes the same card even when the visitor draw
   const result = await recordedRoom(step.room, run)
   const shown = result.shown[0]!
   expect(shown.reading).toEqual(reply.session.rounds[0]!.reading)
-  expect(countLine(shown, run.answers[0]!, madeUp.world)).toMatch(/^Five /)
+  expect(countLine(shown, run.answers[0]!)).toMatch(/^Five /)
   const mine = { path: madeUp.places[sceneId]![0]!.routeFrom[1], endLevel: 0, leaveAt: 0, stamp: null }
-  expect(countLine(shown, mine, madeUp.world)).toMatch(/^None /)
+  expect(countLine(shown, mine)).toMatch(/^None /)
   const card = apply(result, 'coach', { type: 'finish', roundId, leftOpen: true, who: '', withWhat: '', when: '', skipIf: '' }, { now: 1 })
   expect(card).toMatchObject({ room: { card: reply.session.card } })
 })

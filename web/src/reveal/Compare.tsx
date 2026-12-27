@@ -1,6 +1,8 @@
 import { Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
 import { Fragment, type ReactNode } from 'react'
+import { runLabel } from '../local/recorded.ts'
+import type { Room } from '../local/room.ts'
 import type { World } from '../map/route.ts'
 import { Peek } from '../ui/Poster.tsx'
 import { answerSource } from '../ui/source.ts'
@@ -27,8 +29,8 @@ export function Reworded({ pieces }: { pieces: Piece[] }) {
 }
 
 /** Show each attempt on its own map. A same-words round sits beside them at the same size. */
-export function Compare({ world, now, before, control, alone, children }: {
-  world: World; now: Shown; before: Shown; control: Shown | null; alone: boolean; children?: ReactNode
+export function Compare({ world, now, before, control, alone, recordings, children }: {
+  world: World; now: Shown; before: Shown; control: Shown | null; alone: boolean; recordings?: Room['recordings']; children?: ReactNode
 }) {
   const same = now.kind === 'same-words'
   const pieces = diffWords(before.wording, now.wording)
@@ -52,9 +54,9 @@ export function Compare({ world, now, before, control, alone, children }: {
             <Paths world={world} shown={s} />
             <p className="sr-only">{s.reading.sure && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, no answer. `)}</p>
             <div className="grid gap-1">
-              {s.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
+              {s.answers.length > 0 && <SourceTag {...answerSource(alone && !recordings?.[s.id])} />}
               <p className="m-0 text-xl leading-snug font-extrabold">{summary(s)}</p>
-              <p className="m-0 text-base">{groupLine(s, alone, seenEarlier(s, list))}</p>
+              <p className="m-0 text-base">{recordings?.[s.id] ? runLabel(recordings[s.id]!) : groupLine(s, alone, seenEarlier(s, list))}</p>
             </div>
           </section>
         ))}
@@ -62,7 +64,7 @@ export function Compare({ world, now, before, control, alone, children }: {
       <div className="card mt-4 grid gap-3 lg:mt-6 lg:flex lg:items-center lg:justify-between lg:gap-6">
         <p className="m-0 max-w-[65ch]">
           {same ? 'The words did not change.' : changeLine(pieces)} {rounds}{' '}
-          {alone && 'This shows how the test works. '}
+          {alone && !list.some(s => recordings?.[s.id]) && 'This shows how the test works. '}
           {!same && 'You can see if the plans changed. We cannot tell if the new words helped.'}
         </p>
         {children && <div className="result-options flex min-w-0 flex-wrap gap-2">{children}</div>}

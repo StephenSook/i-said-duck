@@ -75,12 +75,7 @@ export function Steps({ room, mine = null, waiting, side, seat, coach, fault, sa
     if (side === 'last') return <Shell context={source ? runLabel(source) : context} tone="sky" title="The last line" loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
     if (side === 'compare' && before) return (
       <Shell context={context} tone="sky" title="Side by side" loops>
-        {room.recordings && [before, control, now].map(s => {
-          if (!s) return null
-          const recording = room.recordings?.[s.id]
-          return <p key={s.id} className="mt-0 font-bold">{recording ? runLabel(recording) : 'Your arrows.'} "{s.wording}"</p>
-        })}
-        <Compare world={world} now={now} before={before} control={control} alone={alone && !room.recordings}>
+        <Compare world={world} now={now} before={before} control={control} alone={!room.passing} recordings={room.recordings}>
           {full && <p className="m-0 self-center">That was the last round.</p>}
           <button type="button" className="button" onClick={() => show('last')}>Write the last line</button>
           {!full && <button type="button" className="toggle" onClick={next}>Change the words again</button>}
@@ -111,7 +106,7 @@ export function Steps({ room, mine = null, waiting, side, seat, coach, fault, sa
     return (
       <Shell tone="night" title="The answer" loops>
         <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone}
-          recording={source && { ...source, wording: shown.wording, comparison: mine ? countLine(shown, mine, world) : null }}>
+          recording={source && { ...source, wording: shown.wording, comparison: mine ? countLine(shown, mine) : null }}>
           <button type="button" className="button" onClick={() => restart(other)}>{shown.habit.state === 'dead' ? 'Back to the first team' : 'Try another team'}</button>
         </CardView>
       </Shell>

@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { answerAllFive, finish, fits, lock, openTabs, press } from './help.ts'
+import habits from '../../content/made-up/habits.json' with { type: 'json' }
+import scenes from '../../content/made-up/scenes.json' with { type: 'json' }
+import { orchard, scene } from '../src/map/orchard.fixture.ts'
+import { answerAllFive, draw, finish, fits, lock, openTabs, press } from './help.ts'
 
 test('lock five opens the reveal once and Back returns to seat five', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -126,4 +129,28 @@ test('finishing and reloading keep the visitor separate from the recording in pr
   await expect(card.getByText(/Recorded run, 5 people, Jan 2, 2030/)).toBeVisible()
   await expect(card).toContainText(/You\s+.*of the five went this way too\./)
   await expect(card).not.toContainText(/skipped|before anyone drew|live round/)
+})
+
+test('an arrow that is too short stays on the pad, also when a recording is ready', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const habit = { ...habits.habits[0]!, map: orchard.name, ability: 'TrapWire' }
+  const recorded = {
+    madeUp: true, id: 'test', sceneId: scene.id, wording: 'Somebody clear the trapwire before we go in.', people: 5,
+    recordedOn: '2030-01-02', consent: '2030-01-02', kind: 'first', sawRoundBefore: false, reasons: [],
+    answers: scene.players.map(({ seat, x, y }) => ({ seat, roundId: 'test', path: [{ x, y }], hold: true, stamp: null, leaveAt: 0, endLevel: 0 })),
+  }
+  const content = { madeUp: true, world: orchard, habits: [habit], scenes: [{ ...scenes[0]!, habitId: habit.id, scene }], places: { [scene.id]: [] }, recorded: [recorded] }
+  await page.addInitScript(data => {
+    Object.assign(window, { duckSeason: { address: '/solo/orchard/', season: { content: data, data: { madeUp: true } } } })
+  }, content)
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByText('Recorded run, 5 people, Jan 2, 2030.')).toBeVisible()
+  await draw(page, 0, 0.6)
+  await lock(page).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your arrow', exact: true })).toBeVisible()
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await expect(page.getByRole('heading', { name: 'Five of the five went this way too.' })).toBeVisible()
 })

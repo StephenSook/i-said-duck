@@ -69,6 +69,12 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
     if (busy.current) return
     busy.current = true
     if (recording && (msg.type === 'lock' || msg.type === 'reveal')) {
+      // The visitor's arrow never enters this room, but it must be one that the room would take.
+      const tried = msg.type === 'lock' ? apply(room, role, msg, { now: Date.now() }) : null
+      if (tried && 'refused' in tried) {
+        busy.current = false
+        return setFault(`${tried.refused.why} ${tried.refused.fix}`)
+      }
       const from = entry()
       setWaiting(true)
       try {

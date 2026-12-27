@@ -100,6 +100,18 @@ it('counts each attempt and calls out a repeated round without claiming a cause'
   expect(html).toContain('You can see if the plans changed. We cannot tell if the new words helped.')
 })
 
+it('names who drew each side when a recording stands beside a round drawn here', () => {
+  const before = show(go(1, 12), go(2, 12), go(3, 12), go(4, 12), go(5, 12))
+  const now: Shown = { ...show(go(2, 12)), kind: 'new-words', id: 'round-2', wording: 'Wait' }
+  const recordings = { [before.id]: { people: 5, recordedOn: '2030-01-02', sawRoundBefore: false } }
+  const html = render(<MemoryRouter><Compare world={world} before={before} now={now} control={null} alone recordings={recordings} /></MemoryRouter>)
+  const [, first, second] = html.split('<section')
+  expect(first).toContain('Recorded run, 5 people, Jan 2, 2030.')
+  expect(first).not.toMatch(/person alone|live round/)
+  expect(second).toContain('1 person alone.')
+  expect(second).not.toContain('Recorded run')
+})
+
 it('keeps all five plans and only three table rows, with one next step', () => {
   const shown = show(...SEATS.map((seat, i) => go(seat, 10 + i * 12)))
   expect(shown.reading.groups).toHaveLength(5)

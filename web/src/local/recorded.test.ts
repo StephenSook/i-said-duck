@@ -9,6 +9,7 @@ import { CoachScreen } from '../routes/Coach.tsx'
 import type { Draft, Seat, Shown } from '@duck/contracts'
 import { expect, it, vi } from 'vitest'
 import { madeUp, type Recording } from '../content.ts'
+import { ABILITIES } from '../ground.ts'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { GOALS } from '../ui/words.ts'
 import { apply, newRoom, SEATS, viewFor, type Room } from './room.ts'
@@ -93,8 +94,8 @@ it('draw and skip leave exactly the same five recorded seats, reading and seal',
   const shown = result.shown[0]!
   expect(shown.seats.every(s => s.state === 'answered')).toBe(true)
   expect(shown.sealHash).toBe(room.now.sealHash)
-  expect(countLine(shown, draft(1), madeUp.world)).toBe('Three of the five went this way too.')
-  expect(countLine(shown, null, madeUp.world)).toBe('You skipped this one.')
+  expect(countLine(shown, draft(1))).toBe('Three of the five went this way too.')
+  expect(countLine(shown, null)).toBe('You skipped this one.')
   expect(unpackRoom(packRoom(result), room.content).shown).toEqual(result.shown)
   expect(result.shown).toEqual((await recordedRoom(room, run)).shown)
   const partial = { ...run, answers: run.answers.slice(1) }
@@ -108,9 +109,21 @@ it('counts zero through five from the plans without changing their groups', asyn
     const groups = [SEATS.slice(0, n), SEATS.slice(n)].filter(g => g.length)
     const sample: Shown = { ...shown, answers, reading: { ...shown.reading, groups } }
     const before = structuredClone(sample)
-    expect(countLine(sample, draft(1), madeUp.world)).toMatch(new RegExp('^' + word + ' '))
+    expect(countLine(sample, draft(1))).toMatch(new RegExp('^' + word + ' '))
     expect(sample).toEqual(before)
   }
+})
+
+it('never calls another way in or another ability choice the same plan', async () => {
+  const shown = (await recordedRoom(drawing([run]), run)).shown[0]!
+  const { spot } = shown.notes
+  const middle = { x: spot.reduce((n, p) => n + p.x, 0) / spot.length, y: spot.reduce((n, p) => n + p.y, 0) / spot.length }
+  const from = (dx: number): Draft => ({ path: [{ x: middle.x + dx, y: middle.y }, middle], stamp: null, leaveAt: 0, endLevel: shown.notes.spotLevel })
+  const answers = SEATS.map(seat => ({ ...from(20), seat, roundId: shown.id }))
+  const sample: Shown = { ...shown, answers, reading: { ...shown.reading, groups: [SEATS] } }
+  expect(countLine(sample, from(20))).toMatch(/^Five /)
+  expect(countLine(sample, from(-20))).toMatch(/^None /)
+  expect(countLine(sample, { ...from(20), stamp: { ability: ABILITIES[0]!, at: 1 } })).toMatch(/^None /)
 })
 
 it('cancels idle playback on input and unmount', () => {
@@ -194,9 +207,9 @@ it('keeps two plans for the same place apart by arrival time and level', async (
   const split = { ...run, answers: SEATS.map(seat => ({ ...draft(seat), seat, leaveAt: seat <= 2 ? 0 : 8, roundId: 'test' })) }
   const shown = (await recordedRoom(drawing([split]), split)).shown[0]!
   expect(shown.reading.groups).toEqual([[3, 4, 5], [1, 2]])
-  expect(countLine(shown, draft(1), madeUp.world)).toMatch(/^Two /)
-  expect(countLine(shown, { ...draft(1), leaveAt: 8 }, madeUp.world)).toMatch(/^Three /)
-  expect(countLine(shown, { ...draft(1), endLevel: 1 }, madeUp.world)).toMatch(/^None /)
+  expect(countLine(shown, draft(1))).toMatch(/^Two /)
+  expect(countLine(shown, { ...draft(1), leaveAt: 8 })).toMatch(/^Three /)
+  expect(countLine(shown, { ...draft(1), endLevel: 1 })).toMatch(/^None /)
 })
 
 it('does not arm the timer with reduced motion', () => {
@@ -266,7 +279,7 @@ it.each([true, false])('the printable card separates the recorded answers from t
 it('puts the same sources on the picture and in chat', async () => {
   const shown = (await recordedRoom(drawing([run]), run)).shown[0]!
   const card = { ...shown.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
-  const recording = { ...run, comparison: countLine(shown, draft(1), madeUp.world) }
+  const recording = { ...run, comparison: countLine(shown, draft(1)) }
   const lines: string[] = []
   const g = new Proxy({
     measureText: (text: string) => ({ width: text.length * 15 }),

@@ -1,4 +1,4 @@
-// node --import tsx scripts/add_recording.ts saved.json --consent YYYY-MM-DD [--room ROOM] [--add]
+// node --import tsx scripts/add_recording.ts saved.json --consent YYYY-MM-DD --people 5 [--room ROOM] [--add]
 import { readFileSync, writeFileSync } from 'node:fs'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
@@ -13,8 +13,10 @@ import { FIRST_WORDS } from '../web/src/ui/Sentence.tsx'
 // Only the site's prepared sentences can pass through. Never copy a coach's free text.
 const known = [FIRST_WORDS, 'Seat 2, clear the alarm box before we go in.', 'Somebody clear the alarm box in the first five seconds.']
 
-export async function convert(input: unknown, consent: string, room?: string): Promise<Header & SavedArrows> {
+export async function convert(input: unknown, consent: string, people: number, room?: string): Promise<Header & SavedArrows> {
   if (!validDates({ consent, recordedOn: consent })) throw Error('Use --consent YYYY-MM-DD.')
+  // One person can fill all five seats, so the file cannot say how many played. Whoever ran the round says it.
+  if (people !== SEATS.length) throw Error('Use --people 5, only when five different people drew.')
   const id = (input as { session?: { id?: unknown } })?.session?.id
   if (!sessionId(id)) throw Error('Use the session reply after locking.')
   const { session } = opened(input, id)
@@ -51,7 +53,7 @@ export async function convert(input: unknown, consent: string, room?: string): P
     return { seat, reason: { word, basis } }
   })
   return {
-    madeUp: true, scene, consent, recordedOn, people: answers.length, wording: round.wording, kind: round.kind, answers, reasons,
+    madeUp: true, scene, consent, recordedOn, people, wording: round.wording, kind: round.kind, answers, reasons,
     sawRoundBefore: session.rounds.slice(0, -1).some(r => r.scene.id === round.scene.id),
   }
 }
@@ -69,11 +71,11 @@ function add({ answers, reasons, ...header }: Header & SavedArrows) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const { positionals, values } = parseArgs({ allowPositionals: true, options: {
-      consent: { type: 'string' }, room: { type: 'string' }, add: { type: 'boolean' },
+      consent: { type: 'string' }, people: { type: 'string' }, room: { type: 'string' }, add: { type: 'boolean' },
     } })
-    if (positionals.length !== 1 || !values.consent) throw Error('Use saved.json --consent YYYY-MM-DD.')
+    if (positionals.length !== 1 || !values.consent) throw Error('Use saved.json --consent YYYY-MM-DD --people 5.')
     const data = JSON.parse(readFileSync(positionals[0]!, 'utf8'))
-    const run = await convert(data, values.consent, values.room)
+    const run = await convert(data, values.consent, Number(values.people), values.room)
     if (values.add) add(run)
     else console.log(JSON.stringify(run, null, 2))
   } catch (error) {

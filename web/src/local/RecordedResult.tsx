@@ -21,7 +21,7 @@ export function RecordedResult({ world, shown, source, mine, children }: {
   const still = useStill()
   return (
     <div className="grid gap-4">
-      <Title lines={[countLine(shown, mine, world)]} size="md" />
+      <Title lines={[countLine(shown, mine)]} size="md" />
       <p className="typed m-0 text-xl font-black">"{shown.wording}"</p>
       <div className="grid gap-4 md:grid-cols-2">
         <section className="card grid content-start gap-3">

@@ -1,9 +1,6 @@
 import type { Draft, Shown } from '@duck/contracts'
 import type { Content, SavedArrows } from '../content.ts'
-import type { World } from '../map/route.ts'
-import constants from '@duck/contracts/constants.json' with { type: 'json' }
-import { plansOf } from '../reveal/plans.ts'
-import { stopsAt } from '../reveal/replay.ts'
+import { joinsPlan } from '@duck/reader'
 import { firstWords } from '../ui/Sentence.tsx'
 import { day, GOALS } from '../ui/words.ts'
 import { kept } from './keep.ts'
@@ -73,19 +70,13 @@ export async function recordedRoom(room: Room, run: Run) {
 
 export const SKIPPED = 'You skipped this one.'
 
-export function countLine(shown: Shown, mine: Draft | null, world: World) {
+export function countLine(shown: Shown, mine: Draft | null) {
   if (!mine) return SKIPPED
-  // A place name can cover several plans. Match a whole existing group without moving any seat.
-  const end = mine.path.at(-1)!
-  const match = plansOf(shown, world).find(plan => plan.seats.every(seat => {
-    const other = shown.answers.find(a => a.seat === seat)!
-    if (mine.hold || other.hold) return !!mine.hold && !!other.hold
-    const point = other.path.at(-1)!
-    return mine.endLevel === other.endLevel
-      && Math.hypot(point.x - end.x, point.y - end.y) <= constants.samePlan.metres * constants.unitsPerMetre
-      && Math.abs(stopsAt(other) - stopsAt(mine)) <= constants.samePlan.seconds
-  }))
-  const count = match?.seats.length ?? 0
+  // The reader decides what the same plan is: the place, the time, the way in and the ability. No seat moves.
+  const { spot, spotLevel } = shown.notes
+  const match = shown.reading.groups.find(seats => joinsPlan({ ...mine, seat: 1, roundId: shown.id },
+    shown.answers.filter(a => seats.includes(a.seat)), spot, spotLevel))
+  const count = match?.length ?? 0
   if (!count) return 'None of the five went this way.'
   return `${['', 'One', 'Two', 'Three', 'Four', 'Five'][count]} of the five went this way too.`
 }
