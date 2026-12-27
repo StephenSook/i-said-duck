@@ -15,6 +15,11 @@ data class Stroke(val path: List<Point>, /** True while the finger is behind a w
 
     /** A touch near the dot starts a drag. A touch further away walks straight there, so tapping works as well as dragging. */
     fun begin(at: Point, world: World): Stroke {
+        val line = beginDrag(at, world)
+        return if (line.touchedWall) copy(touchedWall = true) else line
+    }
+
+    fun beginDrag(at: Point, world: World): Stroke {
         val dot = Stroke(path.take(1))
         return if (metres(path[0], at) > NEAR_THE_DOT) dot.move(at, world) else dot
     }

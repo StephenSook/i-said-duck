@@ -172,11 +172,11 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, modifier: 
                 val near = (down.position - dot.on(size, world)).getDistance() <= reach
                 if (!near) {
                     // Away from the dot a drag scrolls the page, and a tap walks straight there.
-                    waitForUpOrCancellation()?.let { put(line().begin(it.position.onMap(size, world), world)) }
+                    waitForUpOrCancellation()?.let { game.sketch { tap(line().begin(it.position.onMap(size, world), world)) } }
                     return@awaitEachGesture
                 }
                 down.consume()
-                put(line().begin(down.position.onMap(size, world), world))
+                put(line().beginDrag(down.position.onMap(size, world), world))
                 while (true) {
                     val touch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     val steps = touch.historical.map { it.position } + touch.position
@@ -205,8 +205,8 @@ private fun Status(game: Game, dot: Point) {
     Box(Modifier.fillMaxWidth().heightIn(min = room).semantics { liveRegion = LiveRegionMode.Polite }, Alignment.CenterStart) {
         when {
             refusal != null -> Fault(refusal)
-            sketch.stroke?.path?.size == game.content.constants.maxPoints -> Text("Point limit reached. Start a shorter line.", style = Type.strong)
             sketch.stroke?.touchedWall == true -> Sentences.behindAWall.let { (why, fix) -> Fault(why, fix) }
+            sketch.stroke?.path?.size == game.content.constants.maxPoints -> Text("Point limit reached. Start a shorter line.", style = Type.strong)
             sketch.hold -> Text(Sentences.STAYING, style = Type.strong)
             (sketch.stroke?.path ?: listOf(dot)).size > 1 -> Text("You leave at ${sketch.leaveAt} s and get there at ${there.whole} s.", style = Type.strong)
             else -> Text("Drag from your dot, or choose a place.", style = Type.strong)

@@ -37,6 +37,21 @@ class DrawingTest {
         assertTrue(blocked.touchedWall)
     }
 
+    @Test fun `a blocked tap keeps the arrow until the next tap or drag`() {
+        val walk = listOf(dot, Point(3.0, 18.0), Point(7.0, 18.0))
+        val blocked = Stroke(walk).begin(Point(18.0, 10.0), room)
+        assertTrue(blocked.touchedWall)
+        assertEquals(walk, blocked.path)
+        assertEquals(null, faultIn(Draft(blocked.path), limits))
+
+        val tap = blocked.begin(Point(3.0, 2.0), room)
+        assertEquals(listOf(dot, Point(3.0, 2.0)), tap.path)
+        assertFalse(tap.touchedWall)
+        val drag = blocked.beginDrag(dot, room).move(Point(5.0, 10.0), room)
+        assertEquals(listOf(dot, Point(5.0, 10.0)), drag.path)
+        assertFalse(drag.touchedWall)
+    }
+
     @Test fun `a new drag starts again from the dot, and a line never leaves the map`() {
         val drawn = Stroke(listOf(dot)).begin(dot, room).move(Point(5.0, 10.0), room)
         assertEquals(listOf(dot), drawn.begin(Point(2.5, 10.0), room).path)
