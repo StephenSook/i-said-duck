@@ -92,6 +92,7 @@ export function validateDraft(d: Draft, id: number, seat: Seat, pending = false)
   const start = scene.players.find((p) => p.seat === seat)!
   const limits = { topSpeed: constants.topSpeed, roundEndsAt: entryAt + constants.openWindow }
   check(Number.isInteger(d.leaveAt) && d.leaveAt >= 0 && d.leaveAt <= limits.roundEndsAt && d.endLevel === 0)
+  if (d.hold !== undefined) check(d.hold === true && d.path.length === 1 && d.leaveAt === 0 && !d.strokeMs)
   if (d.stamp !== null) {
     fields(d.stamp, 'ability at')
     check(
@@ -118,7 +119,7 @@ export function validateDraft(d: Draft, id: number, seat: Seat, pending = false)
   // A single start point is reserved for the explicit Stay put action.
   if (!pending)
     check(
-      d.path.length === 1 ? d.stamp === null && d.leaveAt === 0 && !d.strokeMs : isUsable(d, limits) === 'ok',
+      d.path.length === 1 ? (d.stamp === null || d.stamp.at === 0) && d.leaveAt === 0 && !d.strokeMs : isUsable(d, limits) === 'ok',
     )
 }
 export function validateRow(r: Row, id: number, required: boolean) {
@@ -127,13 +128,18 @@ export function validateRow(r: Row, id: number, required: boolean) {
   check(Array.isArray(r.answers) && r.answers.length <= 5)
   let last = 0
   for (const a of r.answers) {
+    // Older pad saves include the hold flag. Locked marks use just the start point.
+    if (a.hold === true) {
+      check(a.path.length === 1)
+      delete a.hold
+    }
     fields(a, 'endLevel leaveAt path roundId seat stamp' + (a.strokeMs ? ' strokeMs' : ''))
     check(seats.includes(a.seat) && a.seat > last && a.roundId === record(id).scene.id)
     last = a.seat
     validateDraft(a, id, a.seat)
   }
   if (r.draft !== null) {
-    fields(r.draft, 'endLevel leaveAt path stamp' + (r.draft.strokeMs ? ' strokeMs' : ''))
+    fields(r.draft, 'endLevel' + (r.draft.hold ? ' hold' : '') + ' leaveAt path stamp' + (r.draft.strokeMs ? ' strokeMs' : ''))
     check(!r.review)
     validateDraft(r.draft, id, r.seat, true)
   }
