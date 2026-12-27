@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { change, extras, menu, type Extra, type Look, type Pick4 } from './count.ts'
 import type { HabitData } from './join.ts'
-import { KIND, WINDOW, nice } from './say.ts'
+import { KIND, WINDOW_PICK, nice } from './say.ts'
 
 export function Choose({ name, value, onPick, children, off = false }: { name: string; value: string; onPick: (value: string) => void; children: ReactNode; off?: boolean }) {
   const id = useId()
@@ -54,7 +54,7 @@ export function Filters({ look, data, open, onOpen, go }: { look: Look; data: Ha
           <option value="">Any</option>{list.agent.map((a) => <option key={a} value={a}>{nice(a)}</option>)}
         </Choose>
         {extra('patch', 'Patch', 'Any', (v) => `Patch ${v}`)}
-        {extra('when', 'Round time', 'Any', (v) => nice(WINDOW[v as keyof typeof WINDOW] ?? v).replace(/^\w/, (c) => c.toUpperCase()))}
+        {extra('when', 'Round time', 'Any', (v) => WINDOW_PICK[v as keyof typeof WINDOW_PICK] ?? v)}
         {extra('weapon', 'Weapon in hand', 'Any', nice)}
         {extra('comp', 'Line-up', 'Any', (v) => v.split(',').map(nice).join(', '))}
       </div>

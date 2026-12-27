@@ -62,13 +62,13 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
   return (
     <div className="hb-table" role="region" aria-label="Every round as a table" tabIndex={0}>
       <table>
-        <caption>One row for each round. {(['early', 'later'] as Part[]).filter((p) => boxes.some((b) => b.part === p)).map((p) => `${p === 'early' ? 'First' : 'Later'} matches: ${count(boxes.filter((b) => b.part === p))}.`).join(' ')}</caption>
-        <thead><tr>{['Date', 'Against', 'Round', 'Here', 'Used near', 'When', 'Patch', 'Weapon', 'Line-up'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <caption><span>One row for each round. {(['early', 'later'] as Part[]).filter((p) => boxes.some((b) => b.part === p)).map((p) => `${p === 'early' ? 'First' : 'Later'} matches: ${count(boxes.filter((b) => b.part === p))}.`).join(' ')}</span></caption>
+        <thead><tr>{['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Patch', 'Weapon', 'Line-up'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
           {boxes.map((b, i) => (
             <tr key={i} data-part={b.part}>
-              <td>{b.date && when({ hits: 0, rounds: 0, series: 1, from: b.date, to: b.date }).replace(', 1 match', '')}</td><td>{b.opponent}</td><td>{b.roundNumber}</td>
-              <td><b>{b.hit ? 'Yes' : 'No'}</b></td><td>{b.stood ? near(b.stood, map, data) : 'Not used'}</td><td>{b.window && nice(WINDOW[b.window]).replace(/^\w/, (c) => c.toUpperCase())}</td>
+              <td>{b.date && when({ hits: 0, rounds: 0, series: 1, from: b.date, to: b.date }).replace(', 1 match', '')}</td><td>{b.roundNumber}</td><td><b>{b.hit ? 'Yes' : 'No'}</b></td>
+              <td>{b.opponent}</td><td>{b.stood ? near(b.stood, map, data) : 'Not used'}</td><td>{b.window && nice(WINDOW[b.window]).replace(/^\w/, (c) => c.toUpperCase())}</td>
               <td>{b.patch}</td><td>{b.weapon && nice(b.weapon)}</td><td>{b.comp.map(nice).join(', ')}</td>
             </tr>
           ))}
@@ -88,9 +88,9 @@ export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData 
   const places = new Map<string, number>()
   for (const c of view.cells) { const n = near(c, view.map, data); places.set(n, Math.max(places.get(n) ?? 0, c.count)) }
   return (
-    <div className="hb-table" role="region" aria-label="The same as a table" tabIndex={0}>
+    <div className="hb-table hb-two" role="region" aria-label="The same as a table" tabIndex={0}>
       <table>
-        <caption>{view.team}, {view.weapon}, {nice(view.map)}, {view.side}.</caption>
+        <caption><span>{view.team}, {view.weapon}, {nice(view.map)}, {view.side}.</span></caption>
         <thead><tr><th scope="col">What</th><th scope="col">How often</th></tr></thead>
         <tbody>
           {rows.map(([a, b]) => <tr key={a}><td>{a}</td><td>{b}</td></tr>)}
