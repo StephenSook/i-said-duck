@@ -134,7 +134,11 @@ Some pairs show the same place with the device and without it.
 
 **The build never approves a pair by itself.** `scenes.py` writes one private page that opens from disk and needs no network. Somebody looks at both rounds, ticks the enemies the attackers could know about, and says which pairs are good. The page then writes the commands to run. An approval covers everything that would be published. If one place, time or mark changes, the pair is not approved any more.
 
-The private list keeps who looked: a person, a coach or an AI agent. The first pairs were marked by an AI agent, Claude Code. No person has checked them yet. The match data does not say what a player saw or heard, so the agent followed one careful rule. It marks an enemy as known only when the data shows it. If the data cannot show it, the enemy stays hidden.
+The private list keeps who looked: a person, a coach or an AI agent. The first pairs were marked by an AI agent, Claude Code. No person has checked them yet. The match data does not say what a player saw or heard, so the agent followed one careful rule. It marks an enemy as known only when the data shows it. If the data cannot show it, the enemy stays hidden. It said yes only when all of this was true:
+
+- the pair is close, and we are sure which floor every player is on
+- the habit is steady, and does not rest on one strong match
+- no enemy stands within 20 metres of an attacker in either round, so nobody is likely to have been seen
 
 If nobody went to the spot in that round, the entry time is the usual time over all teams, and the suggestion says so.
 
