@@ -10,10 +10,22 @@ export function position(answer: Answer, second: number) {
 
 export const finish = (a: Answer) => a.leaveAt + pathLength(a.path) / constants.runSpeed
 
-export function timeline(shown: Shown) {
+function windowFor(shown: Shown) {
   const start = shown.entryAt
   const covered = start + shown.reading.uncoveredFor
   const limit = start + constants.openWindow
+  return { start, covered, limit }
+}
+
+export function coverageAt(shown: Shown, at: number) {
+  const { start, covered, limit } = windowFor(shown)
+  if (at < start) return 'Before entry'
+  if (at >= limit) return 'After the check'
+  return at < covered ? 'Open' : 'Covered'
+}
+
+export function timeline(shown: Shown) {
+  const { start, covered, limit } = windowFor(shown)
   const end = Math.max(limit, ...shown.answers.map(finish))
   const tracks = shown.answers.filter(a => a.path.length).map(answer => {
     let second = answer.leaveAt

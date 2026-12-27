@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SEATS } from '../local/room.ts'
 import { Arrow, Dot, line, MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
-import { finish, position, timeline } from './model.ts'
+import { coverageAt, finish, position, timeline } from './model.ts'
 import type { buildScene, Projection } from './scene.ts'
 
 type Props = {
@@ -91,7 +91,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; angle: number; seat?: Seat } | null>(null)
   const [model, setModel] = useState<ReturnType<typeof buildScene>>()
-  const { start, covered, limit, end } = useMemo(() => timeline(shown), [shown])
+  const { start, end } = useMemo(() => timeline(shown), [shown])
   const open = shown.reading.uncoveredFor
   const follow = (n: Seat) => select(old => old === n ? undefined : n)
   useEffect(() => {
@@ -147,7 +147,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [shown, flat])
-  const status = at < start ? 'Before entry' : at >= limit ? 'After the check' : at < covered ? 'Open' : 'Covered'
+  const status = coverageAt(shown, at)
   return <section className="grid gap-4">
     {flat ? <>
       <p>3D is unavailable. Follow the dots on the flat map.</p>

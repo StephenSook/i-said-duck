@@ -3,13 +3,13 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Arrow, Dot, MapView, Spot } from '../map/MapView.tsx'
 import { curveOf, pointOn } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
+import { coverageAt } from '../table/model.ts'
 import { clockEnd, shareAt } from './replay.ts'
 import { softNote, wakeSound } from './sound.ts'
 import { TimeStrip } from './TimeStrip.tsx'
 
 const FASTER = 2
 const STEPS = 24
-const NOT_YET = 'Entry not here yet'
 const KEYS: Record<string, number> = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5, PageUp: 3, PageDown: -3 }
 
 /** All five on one clock. The spot shows stripes and the word Open while nobody covers it. */
@@ -43,7 +43,8 @@ export function PlayBack({ world, shown, still }: { world: World; shown: Shown; 
 
   const lines = useMemo(() => new Map(shown.answers.map((a) => [a.seat, curveOf(a.path, world, shown.notes.spot)])), [shown, world])
   const second = Math.floor(at + 1e-6)
-  const open = at >= shown.entryAt && at < shown.entryAt + shown.reading.uncoveredFor
+  const status = coverageAt(shown, at)
+  const open = status === 'Open'
   // The dots move, so the word keeps clear of every place they pass.
   const ways = useMemo(() => shown.answers.flatMap((a) => (a.hold ? [a.path[0]!] : Array.from({ length: STEPS + 1 }, (_, i) => pointOn(lines.get(a.seat)!, i / STEPS)))), [shown, lines])
   return (
@@ -51,7 +52,7 @@ export function PlayBack({ world, shown, still }: { world: World; shown: Shown; 
       <MapView world={world} showNames={false} label={`${second} seconds after the freeze`}>
         <Spot part="ring" points={shown.notes.spot} word="" open={open} />
         {shown.answers.map((a) => <Arrow key={a.seat} path={a.path} curve={lines.get(a.seat)!} hold={a.hold} seat={a.seat} label={false} drawn={a.hold ? 1 : Math.max(0.001, shareAt(a, reached(a.seat), at))} />)}
-        <Spot part="word" points={shown.notes.spot} word={open ? 'Open' : at >= shown.entryAt ? 'Covered' : NOT_YET} room={NOT_YET} open={open} avoid={ways} />
+        <Spot part="word" points={shown.notes.spot} word={status} room="After the check" open={open} avoid={ways} />
         {shown.answers.map((a) => <Dot key={a.seat} at={a.hold ? a.path[0]! : pointOn(lines.get(a.seat)!, shareAt(a, reached(a.seat), at))} name={String(a.seat)} />)}
       </MapView>
       <TimeStrip shown={shown} at={at} />
