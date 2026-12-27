@@ -28,14 +28,14 @@ export function Shell({ tone, title, bare = false, children }: { tone: Tone; tit
   useEffect(() => { document.title = title === 'I Said Duck' ? title : `${title} | I Said Duck` }, [title])
   return (
     <div className={`flex min-h-screen flex-col ${TONES[tone]}`}>
-      <header className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 md:min-h-[72px] md:px-12">
+      <header className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 max-[350px]:gap-1 max-[350px]:px-2 md:min-h-[72px] md:px-12">
         <Link to="/" className="flex min-h-12 items-center gap-2 text-inherit no-underline" aria-label="I Said Duck, first page">
           <Duck className="h-9 w-10" /><span className="hidden text-xl font-black sm:inline">I Said Duck</span>
         </Link>
         {!bare && (
           <nav aria-label="Main" className="flex rounded-full bg-white px-2 text-ink max-[400px]:px-1">
             {[['/habits', 'Habit map'], ['/together', 'Together'], ['/how', 'How it works']].map(([to, name]) => (
-              <Link key={to} to={to!} className="flex min-h-12 items-center px-2 text-base font-extrabold whitespace-nowrap text-ink no-underline hover:underline max-[400px]:px-1.5 max-[400px]:text-[0.9375rem] sm:px-3">{name}</Link>
+              <Link key={to} to={to!} className="flex min-h-12 items-center px-2 text-base font-extrabold whitespace-nowrap text-ink no-underline hover:underline max-[400px]:px-1.5 max-[400px]:text-[0.9375rem] max-[350px]:px-1 max-[350px]:text-sm sm:px-3">{name}</Link>
             ))}
           </nav>
         )}
