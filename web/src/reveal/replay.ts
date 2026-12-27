@@ -1,10 +1,14 @@
 // Where each player is at any second of the replay.
 import constants from '@duck/contracts/constants.json'
-import type { Answer } from '@duck/contracts'
+import type { Answer, Shown } from '@duck/contracts'
 import { pathLength } from '@duck/reader'
 
 export const runTime = (a: Pick<Answer, 'path'>) => pathLength(a.path) / constants.runSpeed
 export const stopsAt = (a: Pick<Answer, 'path' | 'leaveAt'>) => a.leaveAt + runTime(a)
+
+/** The last second of the replay: the round is over, the spot has had its time, and everybody has stopped. */
+export const clockEnd = (shown: Pick<Shown, 'entryAt' | 'roundEndsAt' | 'answers'>) =>
+  Math.max(shown.roundEndsAt, shown.entryAt + constants.openWindow, ...shown.answers.map(stopsAt))
 
 /** How far along the path the finger was at each point, 0 to 1. */
 function shares(a: Answer): number[] {
