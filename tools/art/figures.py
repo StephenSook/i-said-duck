@@ -42,7 +42,7 @@ def coach_listens():
       L=dict(e=(-228,264),w=(-104,352),h='grip',turn=-8,s=1.12),held=clipboard(BOARD)))
 def pen(tip,back): return P(taper([tip,((tip[0]*3+back[0])/4,(tip[1]*3+back[1])/4)],[2,6],2),C['ink'])+P(taper([((tip[0]*3+back[0])/4,(tip[1]*3+back[1])/4),back],[7,8],2),C['sun'])
 def coach_rewrites():
-    return coach_at(dict(mood='writes',face='left',legs='stand',tilt=-5,at=(-6,-172),R=dict(e=(250,262),w=(166,250),h='fist',turn=172,flip=True,s=1.08,under=pen((-34,318),(132,132))),
+    return coach_at(dict(mood='writes',face='left',legs='stand',tilt=-5,at=(-6,-172),R=dict(e=(250,262),w=(166,250),h='fist',turn=172,flip=True,s=1.08,under=pen((-8,331),(172,159))),
       L=dict(e=(-230,264),w=(-118,362),h='grip',turn=-8,s=1.12),held=clipboard('translate(-18 322) rotate(-5) scale(1.14)')))
 # On a phone: her head over the top edge of the card, down to the nose. The frame is 650 by 250 and starts at (-130, -36). The edge is y = 214.
 def peek(w,m,view='three',flip=True,x=345,y=164,z=.95): return g(head(w,m,view),t=f'translate({x} {y}) rotate(3) scale({-z if flip else z} {z})')
