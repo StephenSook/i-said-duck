@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { check, numbers, type Facts, type Repo } from './check_facts.ts'
+import { readFileSync } from 'node:fs'
+import { check, here, numbers, type Facts, type Repo } from './check_facts.ts'
 
 const long = 'Plain words that say nothing we would have to back up. '.repeat(5)
 const files = (): Record<string, string> => ({
@@ -34,6 +35,7 @@ describe('the list of facts', () => {
   it.each([
     ['a false number', ' We tested it with 41 players.', 'the number 41 is not on the list'],
     ['a false number in words', ' Three coaches tried it.', 'the number Three is not on the list'],
+    ['a zero in words', ' Zero coaches tried it.', 'the number Zero is not on the list'],
     ['a listed number with other words', ' It agreed in 24 of 30 matches.', 'the number 24 is not on the list'],
     ['a listed number inside a bigger one', ' It agreed in 124 of 30 cases.', 'the number 124 is not on the list'],
     ['a tool nobody listed', ' We used Junie.', 'names Junie'],
@@ -86,6 +88,13 @@ describe('things that are not there yet', () => {
     expect(run((_, l) => { l.missing.push({ id: 'site', say: 'The public site' }) })).toContain('"The public site" is not there yet, and the page does not say so')
     expect(run((_, l) => { l.missing = [] })).toContain('"The film" is marked as not there yet, but not in facts.json')
     expect(run((f) => { f['JUDGES.md'] = f['JUDGES.md']!.replace('<!-- not-there-yet:start -->', '') })).toContain('is gone, but the list still has them')
+  })
+
+  it('and our own score cannot be lent to another sentence', () => {
+    const real = JSON.parse(readFileSync('docs/facts.json', 'utf8')) as Facts
+    const lent = ' In tests with people, 24 of 30 coaches agreed, we wanted 26, and 24 of 30 cases were theirs.'
+    const faults = check(real, { ...here, read: (path) => (path === 'JUDGES.md' ? `${here.read(path)}${lent}` : here.read(path)) }).join('\n')
+    for (const n of ['24', '30', '26']) expect(faults).toContain(`JUDGES.md: the number ${n} is not on the list`)
   })
 
   it('stop the final check', () => {

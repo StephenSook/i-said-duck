@@ -32,7 +32,7 @@ const TOOLS = ['JetBrains Air', 'Air', 'Junie', 'WebStorm', 'PyCharm', 'DataGrip
   'TLA+', 'Stan', 'Rust', 'DuckDB', 'Cloudflare', 'Playwright', 'Vitest', 'fast-check', 'Kotlin', 'Compose', 'SwiftUI', 'Swift', 'React', 'Three.js', 'TypeScript', 'Python', 'SQL', 'D1', 'TestFlight', 'Bluetooth']
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']
 const BIG = ['thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety', 'hundred', 'hundreds', 'thousand', 'thousands', 'million', 'dozen', 'dozens', 'twice', 'half']
-const NUMBER = new RegExp(`(?<![A-Za-z0-9_]|\\d[.,])\\d+(?:[.,]\\d+)*|\\b(?:${[...WORDS.slice(2), ...BIG].join('|')})\\b`, 'gi')
+const NUMBER = new RegExp(`(?<![A-Za-z0-9_]|\\d[.,])\\d+(?:[.,]\\d+)*|\\b(?:${[...WORDS.filter((word) => word !== 'one'), ...BIG].join('|')})\\b`, 'gi')
 
 const flat = (text: string) => text.replace(/\s+/g, ' ')
 const safe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
