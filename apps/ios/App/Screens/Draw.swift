@@ -19,6 +19,7 @@ struct Draw: View {
     private var scene: PublicScene { drawing.round.scene }
     private var path: [Point] { stroke?.path ?? [scene.start(of: seat)] }
     private var opponent: Point { scene.players.first { $0.seat == nil }?.at ?? drawing.round.notes.spot.middle }
+    private var tooFar: Bool { game.room.isTooFar(path, leavingAt: Double(leaveAt)) }
     private var draft: Draft { Draft(path: path, leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) }) }
 
     var body: some View {
@@ -38,7 +39,7 @@ struct Draw: View {
             // With very large text the map is far above the button, so the reason is said beside the button.
             if textSize.isAccessibilitySize, let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
         } footer: {
-            Button("Lock my arrow") {
+            Button(tooFar ? Sentences.tooFar : "Lock my arrow") {
                 game.act { room throws(Refusal) in try room.lock(draft, seat: seat, round: drawing.round.id) }
             }
             .buttonStyle(.main)
@@ -109,15 +110,20 @@ struct Draw: View {
 
     /// One line that always says where things stand, so nothing jumps.
     @ViewBuilder private var status: some View {
-        if !textSize.isAccessibilitySize, let refusal = game.refusal {
-            Fault(why: refusal.why, fix: refusal.fix)
-        } else if stroke?.touchedWall == true {
-            Fault(why: "A wall is in the way.", fix: "Drag from your dot and go around it.")
+        if let fault {
+            Fault(why: fault.why, fix: fault.fix)
         } else if path.count > 1 {
             Text("You leave at \(leaveAt) s and get there at \(draft.thereAt(running: game.content.constants.runSpeed).whole) s.").font(.strong).monospacedDigit()
         } else {
             Text("Drag from your dot, or choose a place.").font(.strong)
         }
+    }
+
+    /// What is wrong now. A wall or a late second is said before anyone tries to lock.
+    private var fault: Refusal? {
+        if !textSize.isAccessibilitySize, let refusal = game.refusal { return refusal }
+        if stroke?.touchedWall == true { return .wall }
+        return tooFar ? .tooFar : nil
     }
 
     // MARK: the lists
@@ -130,9 +136,11 @@ struct Draw: View {
                 }
             }
             Choice(name: "Leave", value: Self.when(leaveAt)) {
-                Picker("Leave", selection: $leaveAt) {
-                    ForEach(0...Int(game.room.endsAt), id: \.self) { Text(Self.when($0)).tag($0) }
-                }
+                // Rows and not a Picker, because a Picker in a menu does not show the heading.
+                let seconds = Array(0...Int(game.room.endsAt))
+                let late = seconds.filter { game.room.isTooFar(path, leavingAt: Double($0)) }
+                ForEach(seconds.dropLast(late.count), id: \.self, content: leaveRow)
+                if !late.isEmpty { Section(Sentences.tooFar) { ForEach(late, id: \.self, content: leaveRow) } }
             }
             Choice(name: "Ability", value: ability ?? "None") {
                 Picker("Ability", selection: $ability) {
@@ -146,6 +154,10 @@ struct Draw: View {
                 }
             }
         }
+    }
+
+    private func leaveRow(_ second: Int) -> some View {
+        Toggle(Self.when(second), isOn: Binding(get: { leaveAt == second }, set: { _ in leaveAt = second }))
     }
 
     private func choose(_ name: String?) {

@@ -34,9 +34,9 @@ import XCTest
         app.buttons["Draw what you would do"].tap()
         wait()
         app.buttons["Lock my arrow"].tap()
-        XCTAssert(app.staticTexts["There is no path yet. Drag from your dot to where you would go, or choose a place."].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["There is no path yet. Drag from your dot to where you would go."].waitForExistence(timeout: 3))
         drag(from: (6, 6), to: (40, 6))
-        XCTAssert(app.staticTexts["A wall is in the way. Drag from your dot and go around it."].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["That is behind a wall. Drag from your dot and go around it."].waitForExistence(timeout: 3))
         shoot("refused")
         tap(at: (6, 30))
         XCTAssert(app.staticTexts["You leave at 0 s and get there at 4 s."].waitForExistence(timeout: 3))
@@ -60,11 +60,45 @@ import XCTest
         app.buttons["Draw what you would do"].tap()
         wait()
         app.buttons["Lock my arrow"].tap()
-        let why = app.staticTexts["There is no path yet. Drag from your dot to where you would go, or choose a place."]
+        let why = app.staticTexts["There is no path yet. Drag from your dot to where you would go."]
         XCTAssert(why.waitForExistence(timeout: 3))
         wait()
         shoot("refused, very large text")
         XCTAssert(app.frame.contains(why.frame), "\(why.frame)")
+    }
+
+    /// Nobody can run anywhere in the last second, and Long gate is 26.68 metres from seat 1.
+    func testATimeThatIsTooLateSaysSo() { chooseATimeThatIsTooLate(named: "too late") }
+
+    func testATimeThatIsTooLateSaysSoWithVeryLargeText() {
+        app.launchArguments = Self.veryLargeText
+        chooseATimeThatIsTooLate(named: "too late, very large text")
+    }
+
+    private func chooseATimeThatIsTooLate(named name: String) {
+        prefix = name
+        let why = app.staticTexts["Nobody runs that far in this time. Leave earlier or go somewhere closer."].firstMatch
+        app.launch()
+        app.buttons["Draw what you would do"].tap()
+        wait()
+        choose("Leave", "After 18 seconds", keep: "the list")
+        XCTAssert(why.exists)
+        XCTAssert(app.buttons["Too far to run in time"].exists)
+        shoot("no path yet")
+
+        choose("Go to", "Long gate")
+        app.buttons["Too far to run in time"].tap()
+        wait()
+        shoot("refused")
+        XCTAssert(why.exists)
+        XCTAssert(app.staticTexts["Seat 1 of 5"].exists)
+
+        choose("Leave", "After 15 seconds", keep: "the list with a path")
+        XCTAssert(app.buttons["Too far to run in time"].exists)
+        choose("Leave", "After 14 seconds")
+        XCTAssertFalse(why.exists)
+        lock()
+        XCTAssert(app.staticTexts["Seat 2 of 5"].waitForExistence(timeout: 3))
     }
 
     func testADoubleTapDoesNotSkipThePicture() {
@@ -200,14 +234,25 @@ import XCTest
     private func tap(at p: (Double, Double)) { on(p).tap() }
     private func on(_ p: (Double, Double)) -> XCUICoordinate { map.coordinate(withNormalizedOffset: CGVector(dx: p.0 / 76, dy: p.1 / 52)) }
 
-    private func choose(_ list: String, _ item: String) {
+    private var mainButton: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["Lock my arrow", "Too far to run in time"])).firstMatch
+    }
+
+    private func choose(_ list: String, _ item: String, keep picture: String? = nil) {
         let button = app.buttons[list].firstMatch
         // The main button stays at the bottom, so a list may be under it.
-        for _ in 0..<8 where button.frame.maxY > min(app.buttons["Lock my arrow"].frame.minY, app.frame.height * 0.9) { app.swipeUp(velocity: .slow) }
+        for _ in 0..<8 where button.frame.maxY > min(mainButton.frame.minY, app.frame.height * 0.9) { app.swipeUp(velocity: .slow) }
         button.tap()
         let row = app.buttons[item].firstMatch
-        XCTAssert(row.waitForExistence(timeout: 3), "\(item) is not in \(list)")
-        for _ in 0..<8 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        // With very large text only the rows on the screen exist, so a far one is scrolled to first.
+        if !row.waitForExistence(timeout: 1) || !row.isHittable {
+            for _ in 0..<20 where !row.exists || !row.isHittable { app.swipeUp(velocity: .slow) }
+        }
+        XCTAssert(row.exists, "\(item) is not in \(list)")
+        if let picture {
+            shoot(picture)
+            XCTAssert(app.staticTexts["Too far to run in time"].exists, app.debugDescription)
+        }
         row.tap()
         wait()
     }
