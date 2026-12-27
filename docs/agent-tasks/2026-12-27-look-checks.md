@@ -12,8 +12,19 @@ Found in the pages and fixed: the number of a seat that nobody answered had a co
 
 Planted: faults in the real source and pages, in 13 runs, each removed again. 12 runs caught everything they should. In one, a line made too wide was still inside the screen, so nothing was wrong there. On a phone the same line does leave the screen, and that was the 13th run.
 
-Not done: the opponent's name is still cut off at 320 and at 1024 px. The checks run in Chromium only.
+Failed on GitHub, though every run on the laptop had passed. All four were made to fail again in a Linux container with the fonts that GitHub has, two of them only with half a processor:
+
+- The first button came late, and with the fonts held back it never came. The page was wrong. Until our font arrives the browser uses its own, which on GitHub is a third wider. The sentence took more lines and pushed the button under the edge of a phone screen. The words now start in a font of the same width. The same look found that the button was under the edge at 360 by 800 and 375 by 812 even with our font, so more phones now get the button before the map.
+- Five more files had arrived before the button. They are fetched ahead, and start only after the button is there. They looked early because the button was late. The check now fails when any other file is on the line together with the files we weigh. It also opens the page with every other file and all fonts held back for good.
+- Something moved with reduced motion on. On a slow machine the walk measured the page before, or a page that was still changing. Each step now waits for something that only that step shows. One change was real: a line on the card came in late and pushed the buttons down 24 px. It keeps its place now.
+- Pale words on the table page. That was the browser's own warning about an empty form, lying over a field. The walk had never opened the table. It fills in the form now, and fails when the table does not open.
+
+Changed after review: the time limit is for the whole first action, until seat 1 is on the screen, and the laptop has its own. Height under 48 px and gaps under 8 px are two rules now. Found by them and fixed: the links in the bar and the seats in the table touched each other. Two rows on the habit page still touch, and the list of exceptions says why.
+
+Planted for the new rules: 13 faults, and 12 were caught. The thirteenth put one old number back, and another rule already covered it, so nothing was wrong. With both numbers back it was caught.
+
+Not done: the checks run in Chromium only, and no real phone was timed. The slow phone is a laptop held back to a quarter of its speed. The laptop time uses a line of 10 Mbit with 40 ms of delay, which is our own choice.
 
 A person changed or refused: nothing yet. No person has reviewed it.
 
-Commits: 738d7ae, dfc3c43, 1c13c72, 5827afe, bfe0612, 56cc135, 9dc03ff
+Commits: 738d7ae, dfc3c43, 1c13c72, 5827afe, bfe0612, 56cc135, 9dc03ff, 3ddf4b9, b1dc5a2, d9cebf8, ac58ffd, ff30476, 86708fd, 3949db4
