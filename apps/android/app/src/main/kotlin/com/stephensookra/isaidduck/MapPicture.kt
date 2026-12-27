@@ -67,8 +67,8 @@ fun MapPicture(
     val measurer = rememberTextMeasurer(32)
     Spacer(
         modifier.aspectRatio((world.size.w / world.size.h).toFloat()).clip(RoundedCornerShape(12.dp)).background(Paint.paper).drawWithCache {
-            // While someone draws, the word stays where it is and the arrow goes over it. After that it makes room for the arrows.
-            val board = Board(this, measurer, size, world, scene, spot, spotWord, me, missing, arrows.filter { it.second != null })
+            // The pad is the map with the names. There the word stays where it is under a moving finger. Anywhere else it makes room for the arrows.
+            val board = Board(this, measurer, size, world, scene, spot, spotWord, me, missing, if (names) emptyList() else arrows)
             val labels = board.secondLabels(arrows)
             val placeNames = if (names) board.placeNames() else emptyList()
             onDrawBehind { with(board) { draw(arrows, placeNames, labels, drawn(), progress) } }
