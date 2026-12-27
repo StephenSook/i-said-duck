@@ -133,6 +133,14 @@ The floor shows only squares of 1 metre where three or more different players wa
 
 On maps with floors above each other, the height of an ability use tells the floor. We look for squares where uses come from two separate heights, and take the height that parts most of them. A player has no height in the data. So we take the floor from uses close by, and mark it when we are not sure. `levels.py` lists ten uses for a person to look up in match video. Nobody has checked these floors by eye yet.
 
+## Does the reader agree with a person
+
+A person draws 40 made-up situations and marks them before seeing what the reader says. Each mark says who gets there in time, who has the ability, how many different plans there are, and whether the person is sure.
+
+Ten cases are for tuning. The other thirty are sealed. We sort the SHA-256 hash of `duck-marks-v1:` plus the number of each case, and the lowest ten are for tuning. A dated fingerprint shows if a mark changed later.
+
+The reader agrees only if all of those parts are the same. We say how many agree out of how many we checked. Nobody has marked the cases yet, so there is no number.
+
 ## What we cannot say
 
 - We see where a device was used, not whether it worked.

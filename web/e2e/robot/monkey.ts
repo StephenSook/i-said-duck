@@ -22,7 +22,9 @@ async function act(page: Page, { action, pick }: Step) {
   switch (action) {
     case 'click':
     case 'tap': {
-      const items = page.locator('button:enabled,a,input[type=radio],summary')
+      // Only what a person can see, on a page that has finished loading.
+      await page.waitForLoadState('networkidle')
+      const items = page.locator('button:enabled,a,input[type=radio],summary').filter({ visible: true })
       const item = items.nth(pick % (await items.count()))
       if (action === 'tap') await item.tap()
       else await item.click()
