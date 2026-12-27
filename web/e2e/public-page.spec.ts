@@ -9,13 +9,13 @@ test('the built page tells readers what coaches get without changing robots', as
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/apple-touch-icon.png')
 })
 
-test('both privacy links work by keyboard and the page fits', async ({ page }) => {
+test('the privacy link works by keyboard and by mouse, and the page fits', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const [path, parent] of [['/', '.foot'], ['/how', 'main']] as const) {
+  for (const [path, by] of [['/', 'key'], ['/how', 'key'], ['/story', 'mouse']] as const) {
     await page.goto(path)
-    const link = page.locator(parent).getByRole('link', { name: 'Privacy', exact: true })
-    await link.focus()
-    await page.keyboard.press('Enter')
+    const link = page.locator('.foot').getByRole('link', { name: 'Privacy', exact: true })
+    if (by === 'mouse') await link.click()
+    else { await link.focus(); await page.keyboard.press('Enter') }
     await expect(page).toHaveURL(/\/privacy$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Privacy' })).toBeVisible()
   }
