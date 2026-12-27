@@ -1,6 +1,6 @@
 // Counting and filtering. Every number on the page comes from one list of rounds, through countOf.
 import type { Count, Habit, RoundBox, WeaponView } from '@duck/contracts'
-import type { AbilityInfo, HabitData, Kind } from './data.ts'
+import type { AbilityInfo, HabitData, Kind } from './join.ts'
 import { EARLY_ROUNDS, ENOUGH } from './rule.ts'
 import { distance, middle } from './cluster.ts'
 
@@ -67,7 +67,7 @@ export function find(look: Look, data: HabitData): Seen {
     return { kind: 'habit', habit, boxes, early, later, narrowed }
   }
   const used = here.find((t) => t.ability === look.ability)?.used
-  if (!used) return { kind: 'empty', why: 'none', count: null }
+  if (!used?.rounds) return { kind: 'empty', why: 'none', count: null }
   if (used.rounds < ENOUGH) return { kind: 'empty', why: 'few', count: used }
   return { kind: 'empty', why: used.hits ? 'spread' : 'never', count: used }
 }

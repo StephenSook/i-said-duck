@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { clear, squares } from './cluster.ts'
+import { apart, clear, squares } from './cluster.ts'
 
 const cells = Array.from({ length: 60 }, (_, i) => ({ x: (i * 37) % 117, y: (i * 23) % 88, level: 0, count: 1 + (i % 4) }))
 const sum = (list: { count: number }[]) => list.reduce((s, c) => s + c.count, 0)
@@ -28,7 +28,9 @@ test('no two squares cover each other, none covers the ring, all stay on the map
 
 test('for weapons a merged square keeps the biggest count, because one round can stand in two', () => {
   const near = [{ x: 10, y: 10, level: 0, count: 7 }, { x: 11, y: 10, level: 0, count: 5 }]
-  expect(squares(near, { scale: 5, world, merge: 'max' }).map((s) => s.count)).toEqual([7])
+  expect(squares(near, { scale: 5, world, merge: 'max' })).toMatchObject([{ count: 7, more: true }])
+  expect(squares(near.slice(0, 1), { scale: 5, world, merge: 'max' })).toMatchObject([{ count: 7, more: false }])
+  expect(squares(near, { scale: 5, world, merge: 'sum' })).toMatchObject([{ more: false }])
   expect(squares(near, { scale: 5, world, merge: 'sum' }).map((s) => s.count)).toEqual([12])
 })
 
@@ -36,4 +38,24 @@ test('names that would touch something are left out, nearest first', () => {
   const names = [{ name: 'Far', at: { x: 100, y: 80 } }, { name: 'Near', at: { x: 30, y: 30 } }, { name: 'Touching near', at: { x: 32, y: 31 } }]
   expect(clear(names, { scale: 5, world, from: { x: 28, y: 28 }, boxes: [] }).map((n) => n.name)).toEqual(['Near', 'Far'])
   expect(clear(names, { scale: 5, world, from: { x: 28, y: 28 }, boxes: [{ x: 30, y: 30, w: 8, h: 8 }] }).map((n) => n.name)).not.toContain('Near')
+})
+
+test('no square covers the word under the ring', () => {
+  const word = { x: 60, y: 54, w: 24, h: 6 }
+  const under = [[60, 54], [50, 53], [70, 55], [60, 57]].map(([x, y]) => ({ x: x!, y: y!, level: 0, count: 1 }))
+  for (const scale of [2.6, 5.6, 9]) {
+    const out = squares([...cells, ...under], { scale, world, merge: 'sum', ring: { x: 60, y: 45, r: 5 }, avoid: [word] })
+    expect(sum(out)).toBe(sum(cells) + 4)
+    for (const s of out) expect(Math.abs(s.x - word.x) >= (s.w + word.w) / 2 - 0.01 || Math.abs(s.y - word.y) >= (s.h + word.h) / 2 - 0.01).toBe(true)
+  }
+})
+
+test('two letters on the same place both stay readable', () => {
+  const ring = { x: 30, y: 25, r: 6 }
+  const out = apart([{ x: 44, y: 27 }, { x: 44, y: 27 }, { x: 45, y: 28 }, { x: 31, y: 25 }], { size: 11, world, ring, avoid: [] })
+  out.forEach((a, i) => {
+    expect(Math.hypot(a.x - ring.x, a.y - ring.y)).toBeGreaterThanOrEqual(ring.r + 5.5 - 0.01)
+    out.slice(i + 1).forEach((b) => expect(Math.abs(a.x - b.x) >= 11 - 0.01 || Math.abs(a.y - b.y) >= 11 - 0.01).toBe(true))
+  })
+  expect(out[0]).toMatchObject({ x: 44, y: 27 })
 })

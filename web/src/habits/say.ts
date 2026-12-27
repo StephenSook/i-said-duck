@@ -2,7 +2,7 @@
 import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/contracts'
 import { distance, middle } from './cluster.ts'
 import { WINDOWS, type Box, type Look, type Why } from './count.ts'
-import type { HabitData, Kind } from './data.ts'
+import type { HabitData, Kind } from './join.ts'
 
 export const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`
 /** "recon-bolt" becomes "Recon bolt". Names people gave stay as they are. */

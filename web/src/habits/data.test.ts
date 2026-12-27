@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { countOf } from './count.ts'
-import { join } from './data.ts'
+import { join } from './join.ts'
 import { files, shipped } from './testing.ts'
 
 test('the made-up files join into one set, and it says it is made up', () => {
