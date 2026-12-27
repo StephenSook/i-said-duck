@@ -42,7 +42,7 @@ it('three marked cases of arriving late give the exact words', () => {
 it('says who is there first, and the gaps', () => {
   expect(firstLine(shown([go(1, 23, 3), go(2, 23, 3, 2), go(3, 2, 30)]))).toBe('Seat 1 is there first, at 3 s, 7 s before the entry. Seat 2 comes 2 s later.')
   expect(firstLine(shown([go(1, 23, 3, 9)]))).toBe('Seat 1 is there first, at 12 s, 2 s after the entry.')
-  expect(firstLine(shown([go(1, 23, 3), go(2, 23, 4)]))).toContain('Seat 2 comes at the same time.')
+  expect(firstLine(shown([go(1, 23, 3), go(2, 23, 4)]))).toContain('Seat 2 comes less than 1 s later.')
   expect(firstLine(shown([go(3, 2, 30)]))).toBe('Nobody reaches the spot.')
 })
 it('gives one tick for each answer, at the second they reach the spot or stop', () => {
@@ -113,4 +113,16 @@ it('the time beside an arrowhead is when they get there, and for an arrow that o
   const reached = (seat: number) => s.reading.arrivals.find((a) => a.seat === seat)!.at!
   expect(headAt(s, ends)).toBe(reached(1))
   expect(headAt(s, through)).toBeGreaterThan(reached(2) + 3)
+})
+
+it('names all seats tied for first without picking a winner', () => {
+  expect(firstLine(shown([go(3, 23, 3), go(1, 23, 3), go(2, 23, 3, 2)]))).toBe(
+    'Seats 1 and 3 reach the spot together, at 3 s, 7 s before the entry. Seat 2 comes 2 s later.',
+  )
+})
+
+it('uses the real gap when close arrivals round to different seconds', () => {
+  expect(firstLine(shown([go(1, 23, 3), go(2, 23, 3, 0.3)], 3.6))).toBe(
+    'Seat 1 is there first, at 3 s, less than 1 s before the entry. Seat 2 comes less than 1 s later.',
+  )
 })

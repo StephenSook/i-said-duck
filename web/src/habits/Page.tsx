@@ -70,7 +70,10 @@ export function Page({ data }: { data: HabitData }) {
                 <h2 id="hb-rounds" className="hb-title">{seen.kind === 'habit' ? 'Every round' : 'The counts'}</h2>
                 {seen.kind === 'habit' && <button type="button" className="button hb-soft" aria-pressed={look.table} onClick={() => go({ ...look, table: !look.table })}>{look.table ? 'Show as boxes' : 'Show as a table'}</button>}
               </div>
-              {seen.kind === 'weapon' ? <WeaponTable view={seen.view} data={data} /> : <EveryRound look={look} seen={seen} data={data} go={go} />}
+              {seen.kind === 'weapon' ? <>
+                <p className="m-0">Only totals are available for this weapon.</p>
+                <WeaponTable view={seen.view} data={data} />
+              </> : <EveryRound look={look} seen={seen} data={data} go={go} />}
             </section>
           )}
           {seen.kind === 'habit' && <Answers habit={seen.habit} data={data} say={say} />}
@@ -86,6 +89,7 @@ export function Page({ data }: { data: HabitData }) {
           ))}
           {seen.kind === 'habit' && (
             <section className="grid gap-3" aria-labelledby="hb-sure"><h2 id="hb-sure" className="hb-title">How sure is this</h2>
+              {seen.narrowed && <p className="m-0">This uses all first and later matches.</p>}
               <ul className="hb-list">{sure(seen.habit).map((line) => <li key={line}>{line}</li>)}</ul>
             </section>
           )}
@@ -302,6 +306,7 @@ function Answers({ habit, data, say }: { habit: Habit; data: HabitData; say: str
   return (
     <section className="grid gap-4" aria-labelledby="hb-answers">
       <h2 id="hb-answers" className="hb-title">What {say} did about it</h2>
+      <p className="m-0">All first matches: {rate(habit.early)}, {when(habit.early)}.</p>
       {!list.length ? <p className="m-0">No ability was used against it often enough to count.</p> : (
         <div className="hb-answers">
           <HabitMap world={data.worlds[habit.map]!} ring={{ spot: habit.spot, word: nice(habit.ability), count: habit.early.hits }} letters={list.map((a, i) => ({ ...a.from, letter: letter(i) }))} label={`Where ${say} stood: ${list.map((a, i) => `${letter(i)}, ${nice(a.ability)}`).join('. ')}.`} />
