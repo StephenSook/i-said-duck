@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Answer, Goal, Point, Seat } from '@duck/contracts'
 import { isUsable, reachRadius, readArrows } from './read.ts'
 
@@ -55,6 +56,15 @@ describe('readArrows', () => {
   it('an ability used after the entry has come does not count as cleared', () => {
     const r = readArrows([into(1, { leaveAt: 9, stamp: { ability: 'drone', at: 1 } })], spot, [clear], 10)
     expect(r.arrivals[0]!.cleared).toBe(false)
+  })
+  it('metres walked far from the spot still count towards the arrival', () => {
+    const detour = [{ x: 2, y: 30 }, { x: 2, y: 20 }, { x: 10, y: 20 }, { x: 10, y: 3 }, { x: 23, y: 3 }]
+    const r = readArrows([arrow(1, detour)], spot, [], 30)
+    expect(r.arrivals[0]!.at).toBeCloseTo((10 + 8 + 17 + 10) / constants.runSpeed, 3)
+  })
+  it('one long step across the spot reaches it, though both its ends are outside', () => {
+    const r = readArrows([arrow(1, [{ x: 2, y: 3 }, { x: 60, y: 3 }])], spot, [], 30)
+    expect(r.arrivals[0]!.at).toBeCloseTo(18 / constants.runSpeed, 3)
   })
   it('groups people who go to the same place at the same time', () => {
     const r = readArrows([into(1), into(2), away(3), into(4, { leaveAt: 9 }), away(5)], spot, [], 10)

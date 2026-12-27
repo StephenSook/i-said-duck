@@ -48,15 +48,27 @@ export function pointAlong(path: Point[], share: number): Point {
   return path[path.length - 1] ?? { x: 0, y: 0 }
 }
 
+const boxAround = (polygon: Point[], room: number) => {
+  const xs = polygon.map((p) => p.x)
+  const ys = polygon.map((p) => p.y)
+  return { left: Math.min(...xs) - room, right: Math.max(...xs) + room, top: Math.min(...ys) - room, bottom: Math.max(...ys) + room }
+}
+
 /** Metres walked before first standing in the spot, or null. Steps are small, then the edge is found by halving. */
 function metresToSpot(path: Point[], spot: Point[], grow: number): number | null {
   if (!path[0]) return null
   if (inSpot(path[0], spot, grow)) return 0
+  const box = boxAround(spot, Math.max(0, grow) + 1e-6)
   let walked = 0
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1]!
     const b = path[i]!
     const step = gap(a, b)
+    // Most of a path is nowhere near the spot. If this whole step is outside the box around it, no point on it can be inside.
+    if (Math.max(a.x, b.x) < box.left || Math.min(a.x, b.x) > box.right || Math.max(a.y, b.y) < box.top || Math.min(a.y, b.y) > box.bottom) {
+      walked += step
+      continue
+    }
     const at = (t: number): Point => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
     const pieces = Math.max(1, Math.ceil(step / 0.25))
     for (let k = 1; k <= pieces; k++) {
