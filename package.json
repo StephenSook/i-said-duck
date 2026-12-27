@@ -26,6 +26,7 @@
     "deploy": "node scripts/deploy.ts",
     "leaks": "tsx scripts/leak_scan.ts --repo web/dist",
     "spec": "tsx spec/run.ts",
+    "doorways": "tsx scripts/doorways.ts",
     "routes": "tsx scripts/routes.ts"
   },
   "devDependencies": {
