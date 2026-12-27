@@ -10,6 +10,7 @@ pub enum CoachEvent {
     /// Nobody can join after this. For one more player, start a new room.
     CloseJoining,
     /// `seal_hash` in the round is filled in here. `salt` is 32 random bytes in base64url, new for each round.
+    /// Refused until the arrows of the round before are shown.
     StartRound { round: Round, goals: Vec<Goal>, salt: String },
     /// Stop waiting for answers. Refused until 30 seconds have passed, unless everyone has locked.
     CloseRound,
@@ -136,6 +137,10 @@ impl<T: Tools> Coach<T> {
         }
         if goals.is_empty() || !secret_is_long_enough(&salt) {
             return Err("Mark a good answer first. The salt must be 32 random bytes.");
+        }
+        // Every phone takes a new round at once, so the locked answers of the open one would be gone.
+        if self.now.as_ref().is_some_and(|p| !p.shown) {
+            return Err("The last round is still open. Show its answers first. After 30 seconds you can close it without the missing ones.");
         }
         if self.now.as_ref().is_some_and(|p| p.round.id == round.id) || self.past.contains(&round.id) {
             return Err("That round was played already.");

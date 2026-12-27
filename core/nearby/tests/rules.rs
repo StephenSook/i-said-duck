@@ -653,6 +653,41 @@ fn a_lock_with_a_bad_signature_never_reaches_the_list() {
     assert_eq!(t.at[0].seats, Some([Answered; 5]), "the right one still counts, and nobody is held up");
 }
 
+#[test]
+fn a_new_round_does_not_wipe_the_open_one() {
+    let next = |id: &str| CoachEvent::StartRound { round: round(id), goals: goals("ignore"), salt: secret(98) };
+    let refused = |t: &T| {
+        assert!(t.coach_at.fault.as_ref().is_some_and(|f| f.contains("still open")), "{:?}", t.coach_at.fault);
+        assert!(t.at.iter().all(|p| p.round.as_ref().is_some_and(|r| r.id == "round-1") && p.warnings.is_empty()), "no phone was told of another round");
+    };
+    let mut t = T::drawing(5);
+    t.lock(1);
+    t.coach(next("round-2"));
+    refused(&t);
+    assert_eq!(t.coach_at.locked_count, 1, "the lock is still there");
+    // Closed, but the arrows are not shown yet: phone 5 may still be signing.
+    (2..=4).for_each(|n| t.lock(n));
+    t.up[4] = false;
+    t.now = WAIT_MS;
+    t.coach(CoachEvent::CloseRound);
+    t.coach(next("round-2"));
+    refused(&t);
+    t.coach(CoachEvent::GoOn);
+    assert_eq!(t.at[0].seats, Some([Answered, Answered, Answered, Answered, NoAnswer]), "the round ended as it should");
+    t.coach(next("round-2"));
+    assert!(t.coach_at.fault.is_none() && t.at[0].round.as_ref().is_some_and(|r| r.id == "round-2") && t.at[0].warnings.is_empty());
+}
+#[test]
+fn a_round_that_everyone_left_does_not_hold_up_the_next() {
+    let mut t = T::drawing(5);
+    (1..=5).for_each(|n| t.drop(n));
+    t.now = WAIT_MS;
+    t.coach(CoachEvent::CloseRound);
+    t.coach(CoachEvent::GoOn);
+    t.coach(CoachEvent::StartRound { round: round("round-2"), goals: goals("ignore"), salt: secret(98) });
+    assert_eq!(t.coach_at.fault, None);
+}
+
 // Pieces the tests above share.
 /// What this seat would sign for this fingerprint, in the coach's round.
 fn lock_of(n: u8, hash: &str) -> String {
