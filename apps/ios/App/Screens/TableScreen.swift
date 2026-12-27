@@ -127,9 +127,13 @@ struct TableScreen: View {
 
 /// A row that stays marked while we follow its seat.
 private struct FollowStyle: ToggleStyle {
+    @Environment(\.dynamicTypeSize) private var textSize
+
     func makeBody(configuration: Configuration) -> some View {
+        // Beside very large words the eye takes so much room that a word breaks in the middle.
+        let line = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         Button { configuration.isOn.toggle() } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            line {
                 configuration.label.multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Image(systemName: configuration.isOn ? "eye.fill" : "eye").foregroundStyle(Look.deepSky).accessibilityHidden(true)
