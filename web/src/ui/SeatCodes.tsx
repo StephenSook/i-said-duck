@@ -5,7 +5,7 @@ import { roomKind } from '../local/roomKind.ts'
 import { inviteLink } from '../local/ticket.ts'
 
 /** A QR code as one path. Dark on white, with the quiet edge that cameras need. */
-function Qr({ text, label }: { text: string; label: string }) {
+export function Qr({ text, label }: { text: string; label: string }) {
   const code = qrcode(0, 'M')
   code.addData(text)
   code.make()

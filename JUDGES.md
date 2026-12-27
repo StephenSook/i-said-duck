@@ -14,6 +14,8 @@ A coach finds out what her players would really do with her words, and fixes the
 - **Most of the work in JetBrains tools**. The log shows 9 tasks so far.
 <!-- not-there-yet:end -->
 
+Saved sessions work on a local server only. A coach can save a finished live room for someone new to try.
+
 ## Start here
 
 - [Run it](README.md#run-it)

@@ -10,6 +10,7 @@ const PAGES = {
   '/': page(() => import('./routes/Solo.tsx').then((m) => { m.warmSteps(); return m.Solo })),
   '/coach': page(() => import('./routes/Coach.tsx').then((m) => m.Coach)),
   '/play': page(() => import('./routes/Play.tsx').then((m) => m.Play)),
+  '/saved': page(() => import('./routes/Saved.tsx').then((m) => m.Saved)),
   '/screen': page(() => import('./routes/Screen.tsx').then((m) => m.Screen)),
   '/habits': page(() => import('./routes/Habits.tsx').then((m) => m.Habits)),
   '/table': page(() => import('./table/Practice.tsx').then((m) => m.default)),

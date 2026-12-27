@@ -24,6 +24,7 @@ import { Reveal } from '../reveal/Reveal.tsx'
 import { countPlans, goalLine, spotLine } from '../reveal/say.ts'
 import { FirstWords, LastLine, NewWords } from '../ui/CoachForms.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
+import { SaveSession } from '../ui/SaveSession.tsx'
 import { SeatCodes } from '../ui/SeatCodes.tsx'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
@@ -99,6 +100,7 @@ export function Coach() {
         </div></Poster>
       ) : view && ticket ? <InLiveRoom value={live}><CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} /></InLiveRoom>
         : (link.at === 'joining' || !live) && <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>}
+      {live && roomId && <SaveSession key={roomId} roomId={roomId} coachKey={view?.phase === 'finished' && !ended ? ticket?.coachToken : undefined} />}
     </Shell>
   )
 }

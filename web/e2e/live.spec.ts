@@ -1,5 +1,5 @@
 import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
-import { lock, press, sayIt, whole } from './help.ts'
+import { finish, lock, press, sayIt, whole } from './help.ts'
 
 const liveURL = process.env.LIVE_URL
 test.skip(!liveURL, 'Run pnpm e2e:live. It starts the room server on this computer.')
@@ -130,5 +130,80 @@ test('a live room takes every word that the phone offers', async ({ browser }, t
     await expect(player.getByRole('alert')).toHaveCount(0)
   } finally {
     await Promise.all(contexts.map(c => c.close()))
+  }
+})
+
+test('a saved session waits for a new arrow, opens again and can be deleted', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'laptop', 'This test sets the visitor sizes itself.')
+  test.setTimeout(90_000)
+  const coachContext = await browser.newContext({ reducedMotion: 'reduce' })
+  const visitorContext = await browser.newContext({ viewport: { width: 320, height: 844 }, reducedMotion: 'reduce' })
+  try {
+    let coach = await coachContext.newPage()
+    await coach.goto(new URL('/coach', liveURL).href)
+    await expect(coach.locator('.doors a')).toHaveCount(6)
+    const coachURL = coach.url()
+    const links = await coach.locator('.doors a').evaluateAll(all => all.slice(0, 5).map(a => (a as HTMLAnchorElement).href))
+    const players = await Promise.all(links.map(async link => {
+      const page = await coachContext.newPage()
+      await page.goto(link)
+      await expect(page.getByRole('heading', { name: /You are seat/ })).toBeVisible()
+      return page
+    }))
+    const words = 'Somebody clear the alarm box before we go in.'
+    await sayIt(coach, words)
+    await Promise.all(players.map(async page => {
+      await press(page, 'Stay here')
+      await lock(page).click()
+    }))
+    await press(coach, 'Show all five')
+    await press(coach, 'Write the last line')
+    await finish(coach)
+    await press(coach, 'Save for someone new')
+    const panel = () => coach.getByRole('region', { name: 'Save for someone new' })
+    await expect(panel().getByRole('img', { name: 'Code for the saved session' })).toBeVisible()
+    const link = (await panel().getByRole('link').getAttribute('href'))!
+    expect(new URL(link).pathname).toBe('/saved')
+    expect(new URL(link).search).toBe('')
+    expect(new URL(link).hash).toMatch(/^#[\w-]{22}$/)
+
+    const visitor = await visitorContext.newPage()
+    const api = (url: string) => new URL(url).pathname.startsWith('/api/sessions/')
+    const early = visitor.waitForResponse(r => api(r.url()) && r.request().method() === 'GET')
+    let locks = 0
+    visitor.on('request', r => { if (api(r.url()) && r.method() === 'POST') locks++ })
+    await visitor.goto(link)
+    const before = await (await early).json()
+    expect(Object.keys(before).sort()).toEqual(['id', 'round'])
+    expect(Object.keys(before.round).sort()).toEqual(['id', 'notes', 'roundEndsAt', 'scene', 'sealHash', 'sealedAt', 'wording'])
+    const firstGroup = visitor.getByRole('region', { name: 'First group', exact: true })
+    await expect(firstGroup).toHaveCount(0)
+    await press(visitor, /^Seat 3$/)
+    await expect(visitor.getByText('"' + words + '"')).toBeVisible()
+    await expect(visitor.locator('[data-arrow]')).toHaveCount(0)
+    await whole(visitor)
+    await press(visitor, 'Stay here')
+    await lock(visitor).evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
+    await expect(firstGroup.locator('[data-arrow]')).toHaveCount(5)
+    await expect(visitor.getByRole('heading', { name: 'The last line' })).toBeVisible()
+    for (const width of [320, 390, 768, 1366]) {
+      await visitor.setViewportSize({ width, height: 844 })
+      await whole(visitor)
+    }
+    await visitor.reload()
+    await expect(firstGroup.locator('[data-arrow]')).toHaveCount(5)
+    expect(locks).toBe(1)
+
+    await coach.close()
+    coach = await coachContext.newPage()
+    await coach.goto(coachURL)
+    await press(coach, 'Delete this session')
+    await press(coach, 'Yes, delete it')
+    await expect(panel().getByText('This session is gone. The link no longer works.')).toBeVisible()
+    await visitor.reload()
+    await expect(visitor.getByRole('heading', { name: 'This session is missing or was deleted.' })).toBeVisible()
+    await expect(visitor.locator('[data-arrow]')).toHaveCount(0)
+  } finally {
+    await Promise.all([coachContext.close(), visitorContext.close()])
   }
 })
