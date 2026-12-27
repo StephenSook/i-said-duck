@@ -2,7 +2,7 @@ import type { Count, Goal, Habit } from '@duck/contracts'
 
 const calendar = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 export const day = (iso: string) => calendar.format(new Date(`${iso}T12:00:00Z`))
-export const dates = (c: Count) => `${day(c.from)} to ${day(c.to)}`
+export const dates = (c: Count) => (c.from === c.to ? day(c.from) : `${day(c.from)} to ${day(c.to)}`)
 /** Notes are written with dates like 2030-01-10. People read Jan 10, 2030. */
 export const readable = (text: string) => text.replace(/\b\d{4}-\d\d-\d\d\b/g, day)
 export const share = (c: Count) => `${c.hits} of ${c.rounds} rounds`

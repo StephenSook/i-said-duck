@@ -18,4 +18,5 @@ it('dates read like dates, wherever they sit in a sentence, and the day never sl
   expect(readable('No date here. Code 12-34.')).toBe('No date here. Code 12-34.')
   const count = { hits: 3, rounds: 10, series: 2, from: '2030-12-31', to: '2031-01-01' }
   expect(`${share(count)}, ${dates(count)}`).toBe('3 of 10 rounds, Dec 31, 2030 to Jan 1, 2031')
+  expect(dates({ ...count, to: count.from })).toBe('Dec 31, 2030')
 })
