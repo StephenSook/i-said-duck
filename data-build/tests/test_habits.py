@@ -1,7 +1,11 @@
 """The frozen counting rule. Every team, map and match is made up."""
 
+import random
+
+import numpy as np
 import pytest
 
+import check_counts
 import habits
 from made_up import AGENTS, Season, always, first
 
@@ -173,6 +177,33 @@ def test_changing_only_later_matches_never_moves_an_early_number():
     assert a["later"] != b["later"]
 
 
+@pytest.mark.parametrize("seed", range(12))
+def test_no_later_match_can_move_an_early_count_in_python_or_sql(seed):
+    """The later matches are filled with other uses, places and seconds each time. Early must not notice."""
+
+    def build(rng):
+        s = Season()
+        for day in range(9):
+            late = day >= 6
+            s.match(T, L, day, uses={
+                (team, "turret"): (lambda n, t=team: (30 + rng.uniform(-9, 9), 40 + rng.uniform(-9, 9),
+                                                      rng.uniform(-9, 70)) if rng.random() < 0.7 else None)
+                if late else first(8 if team == T else 5, *where)
+                for team, where in ((T, SPOT), (L, (32.0, 41.0)))
+            })  # fmt: skip
+        return s
+
+    a, b = build(random.Random(seed)), build(random.Random(seed + 1000))
+    one, two = (habits.count_cases(*s.loaded()) for s in (a, b))
+    look = lambda c: (c.key, c.x, c.y, c.early, c.others, c.late_second)  # noqa: E731
+    assert [look(c) for c in one] == [look(c) for c in two]
+    assert len(one) == 2
+    assert [c.later for c in one] != [c.later for c in two]
+    first_sql, second_sql = (check_counts.sql_counts(s.tables()) for s in (a, b))
+    assert {k: (*v[:2], *v[4:6]) for k, v in first_sql.items()} == {
+        k: (*v[:2], *v[4:6]) for k, v in second_sql.items()}  # fmt: skip
+
+
 def test_others_are_counted_only_before_the_cut():
     s = season((6, 6, 6, 6, 6), (0, 0))
     before = only(habits.find_habits(*s.loaded()))["others"]
@@ -294,3 +325,14 @@ def test_checks_recount_at_other_sizes_and_an_earlier_cut():
         "cut one match earlier": "unclear",
     }
     assert c["cut one match earlier"]["early"] == [24, 48]
+
+
+def test_a_use_exactly_on_the_edge_counts():
+    """1.8 and 2.4 metres apart is exactly 3 metres, wherever on the map it is."""
+    for tenth in range(0, 900):
+        x, y = tenth / 10, (tenth * 7 % 800) / 10
+        other = {
+            "x": np.array([round(x + 1.8, 1), round(x + 1.81, 2)]),
+            "y": np.array([round(y + 2.4, 1)] * 2),
+        }
+        assert habits._near(other, x, y, habits.RADIUS).tolist() == [True, False]

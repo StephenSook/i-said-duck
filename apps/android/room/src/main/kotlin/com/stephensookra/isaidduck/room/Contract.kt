@@ -1,0 +1,87 @@
+package com.stephensookra.isaidduck.room
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+// The part of contracts/src/types.ts that one practice round needs. 1 unit is 1 metre. x goes right, y goes down.
+
+/** One of five. It is written as a plain number in every file. */
+@JvmInline
+@Serializable
+value class Seat(val number: Int) {
+    init {
+        require(number in 1..5) { "There is no seat $number" }
+    }
+
+    companion object {
+        val all = (1..5).map(::Seat)
+    }
+}
+
+@Serializable
+data class Point(val x: Double, val y: Double)
+
+/** Where on the path an ability is used, 0 to 1. */
+@Serializable
+data class Stamp(val ability: String, val at: Double)
+
+/** `leaveAt` is in seconds after the freeze. */
+@Serializable
+data class Draft(val path: List<Point>, val leaveAt: Double = 0.0, val stamp: Stamp? = null)
+
+@Serializable
+data class Answer(val seat: Seat, val draft: Draft)
+
+/** The answers a coach can say she would be happy with. */
+@Serializable
+enum class Goal(val say: String) {
+    OneClears("One person clears it with an ability"),
+    GoAround("Everyone goes around it"),
+    Ignore("Nobody spends anything on it"),
+}
+
+@Serializable
+data class Count(val hits: Int, val rounds: Int, val from: String, val to: String)
+
+@Serializable
+data class Habit(val id: String, val team: String, val ability: String, val early: Count, val later: Count, val others: Count, val state: State) {
+    @Serializable
+    enum class State {
+        @SerialName("alive") Alive,
+        @SerialName("unclear") Unclear,
+        @SerialName("dead") Dead,
+    }
+}
+
+@Serializable
+data class Place(val name: String, val at: Point, val routeFrom: Map<Seat, List<Point>> = emptyMap())
+
+@Serializable
+data class PublicScene(val id: String, val madeUp: Boolean = false, val players: List<Player>) {
+    /** An enemy has no seat. */
+    @Serializable
+    data class Player(val seat: Seat?, val x: Double, val y: Double) {
+        val at get() = Point(x, y)
+    }
+
+    /** Every scene is checked for five seats when it is read, so a dot is always there. */
+    fun dot(seat: Seat): Point = players.first { it.seat == seat }.at
+}
+
+@Serializable
+data class SceneRecord(val scene: PublicScene, val habitId: String, val spot: List<Point>, val similarId: String, val entryAt: Double)
+
+@Serializable
+data class World(val madeUp: Boolean = false, val name: String, val size: Size, val walls: List<List<Point>>, val places: List<Place>) {
+    @Serializable
+    data class Size(val w: Double, val h: Double)
+}
+
+@Serializable
+data class Constants(
+    val runSpeed: Double, val topSpeed: Double, val tolerance: Double, val openWindow: Double,
+    val minPath: Double, val maxPoints: Int, val maxCoordinate: Double, val scribble: Scribble,
+) {
+    @Serializable
+    data class Scribble(val turns: Double, val ratio: Double)
+}

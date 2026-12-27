@@ -1,0 +1,83 @@
+import DuckKit
+import SwiftUI
+
+/// All arrows at the same moment, with the second each one arrives. No verdict: that needs the shared reader.
+struct Reveal: View {
+    let now: Shown
+    let before: Shown?
+    @Environment(Game.self) private var game
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var drawn = 0.0
+
+    var body: some View {
+        Page(tone: Look.paleSky) {
+            Title(text: now.arrows.count == 5 ? "All five arrows" : now.arrows.count == 1 ? "One arrow" : "\(now.arrows.count) arrows")
+            SideBySide(share: 0.62) {
+                VStack(alignment: .leading, spacing: 12) {
+                    ShownMap(shown: now, drawn: drawn)
+                    Text("\"\(now.round.wording)\"").font(.strong)
+                }
+                .card()
+            } right: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Tag(now.arrows.count == 1 ? "This one was you" : "All \(now.arrows.count == 5 ? "five" : "\(now.arrows.count)") were you")
+                    Text("This version does not say who owns the spot. It only shows the arrows.")
+                    ArrowTable(shown: now)
+                }
+                .card()
+                if before == nil {
+                    Button("Finish with these words") { game.open(.lastLine) }.buttonStyle(.quiet)
+                }
+            }
+        } footer: {
+            if before == nil {
+                Button("Change the words") { game.act { room throws(Refusal) in try room.next() } }.buttonStyle(.main)
+            } else {
+                Button("Put both side by side") { game.open(.compare) }.buttonStyle(.main)
+            }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: drawn)
+        .onAppear {
+            if still { drawn = 1 } else { withAnimation(.easeOut(duration: 0.6).delay(0.25)) { drawn = 1 } }
+        }
+    }
+}
+
+struct ShownMap: View {
+    let shown: Shown
+    var drawn = 1.0
+    @Environment(Game.self) private var game
+
+    var body: some View {
+        MapPicture(
+            world: game.content.world, scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: "They set up here",
+            arrows: shown.arrows.map { MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.thereAt) }, missing: shown.missing, drawn: drawn
+        )
+        .accessibilityElement()
+        .accessibilityLabel(shown.spoken)
+        .accessibilityAddTraits(.isImage)
+    }
+}
+
+/// The same facts as the picture, for large text and for the screen reader.
+private struct ArrowTable: View {
+    let shown: Shown
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(shown.arrows) { arrow in
+                let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                layout {
+                    Text("Seat \(arrow.seat.rawValue)").font(.strong)
+                    Text("near \(arrow.endsNear)\(arrow.stamp.map { ", \($0.ability.lowercased())" } ?? "")")
+                    if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
+                    Text("at \(arrow.thereAt.whole) s").font(.strong).monospacedDigit()
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(arrow.spoken)
+            }
+            if let missing = shown.missingLine { Text(missing) }
+        }
+    }
+}

@@ -3,6 +3,7 @@
 //   tsx scripts/leak_scan.ts --repo --names <file>    also every real name, run on Stephen's Mac before each push
 // It prints the place and the rule, never the text it found, so the log cannot leak it either.
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { extname, isAbsolute, join, relative, sep } from 'node:path'
 
@@ -16,8 +17,11 @@ const RULES: [string, RegExp][] = [
 ]
 /** Made-up examples need times too. They all use this one invented day. */
 const MADE_UP_TIME = /2000-01-01T\d\d:\d\d(:\d\d(\.\d+)?)?Z?/g
-const BINARY = new Set(['.png', '.webp', '.jpg', '.ico', '.woff2', '.wasm', '.pdf'])
+const BINARY = new Set(['.png', '.webp', '.jpg', '.ico', '.woff2', '.ttf', '.wasm', '.pdf'])
 const PACKED = new Set(['.apk', '.aab', '.ipa', '.zip', '.gz', '.jar', '.parquet', '.duckdb', '.sqlite'])
+/** The starter that Gradle publishes, allowed only while it is byte for byte the file on services.gradle.org (9.9.1). */
+export const GRADLE = { file: 'apps/android/gradle/wrapper/gradle-wrapper.jar', sha256: '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8' }
+export const isGradle = (file: string, bytes: Buffer) => file === GRADLE.file && createHash('sha256').update(bytes).digest('hex') === GRADLE.sha256
 /** Package versions, checksums and upload times only. They are written by pnpm and uv, and hold no text of ours. */
 const SKIP = new Set(['pnpm-lock.yaml', 'data-build/uv.lock'])
 /** The data build has to name the columns it reads. Its code may do that, and nothing else in the repo may. Ids and times fail there too. */
@@ -97,7 +101,7 @@ function main(args: string[]): number {
       const inName = root === '--repo' ? file : relative(root, file)
       faults.push(...scanText(file, inName.replace(/[_/\\]/g, ' '), names).map((f) => ({ ...f, line: 0, rule: `${f.rule} in the file name` })))
       const kind = extname(file).toLowerCase()
-      if (PACKED.has(kind)) faults.push({ file, line: 0, rule: 'packed file this scan cannot open' })
+      if (PACKED.has(kind) && !isGradle(file, readFileSync(file))) faults.push({ file, line: 0, rule: 'packed file this scan cannot open' })
       if (PACKED.has(kind) || BINARY.has(kind) || SKIP.has(file)) continue
       read++
       const text = readFileSync(file, 'utf8')

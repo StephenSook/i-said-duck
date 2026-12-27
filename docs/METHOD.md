@@ -10,7 +10,7 @@ A habit is one device that one team keeps putting in one spot on one map. We cou
 2. Take every round on that side where the team had the agent with that device. A round counts even if the device was never used.
 3. Put the team's matches on that map in order. The newest third, rounded down and at least one, is "later". The rest is "early".
 4. In the early rounds, find the busiest spot. For each use, count the early rounds with a use within 3 metres of it. The highest count wins. A tie goes to the use that came first.
-5. A round is a hit if the team used the device within 3 metres of that spot. Two uses in one round are one hit.
+5. A round is a hit if the team used the device within 3 metres of that spot. Exactly 3 metres counts. Two uses in one round are one hit.
 6. Count the later rounds with the same spot. The spot never moves.
 7. Count the other teams the same way, with the same spot, in matches that began before our later matches.
 
@@ -37,9 +37,13 @@ If the Teapots did it in 0 of 20 later rounds, the habit is dead. The page strik
 
 Some devices are set after second 40. A round that ended before then never had the chance. If the middle first-hit second of a habit is after 40, we count only rounds that were still being played at that second. This is true for early, later and other teams. Whether there are enough rounds to test is decided before this step. The habit must then pass the limits again.
 
+## Counted twice
+
+A second program counts everything again. Another model wrote it from this page, before it saw our code. A check compares the two on 200 made-up seasons, and they must agree on every case. The first time, they did not: we had left out some uses that were exactly 3 metres away. That is fixed. Both hand checks are in `data-build/second/FINDINGS.md`.
+
 ## What we leave out
 
-The build counts each of these and prints the number. The numbers stay private.
+The build counts the rows each filter drops, also when a filter drops nothing. The numbers stay private for now. They appear here when the entry opens.
 
 - matches the data marks as not valid
 - rounds where the order of sides is broken
@@ -50,17 +54,43 @@ The build counts each of these and prints the number. The numbers stay private.
 
 We keep uses that the feed marks as outside the grid, because they still have a good position.
 
-Teams are joined by their id, never by name.
+Teams are joined by their id, never by name. A team can change its name, and two teams can share one.
+
+A spot is flat, as seen from above. On a map with floors above each other, one spot can hold uses from two floors.
 
 ## How sure we are
 
-- **Range.** Beside each early rate is a 90% range. It leans on what the other teams do at that spot, so a small sample moves towards them. This is simple shrinkage with a beta-binomial. It treats rounds as separate, but rounds in one match are alike. So the true range is likely wider.
+- **Range.** Beside each early rate is a 90% range. It says where the team's early rate sits. It does not say what the team will do next. There are two ways to make it, and each number says which one it used. See "Two ways to make the range" below.
 - **Thin.** A habit is thin when it stops being a habit without the match that gave it most hits.
 - **Counted again.** We count each habit again with a spot of 2 and of 4 metres, and with the cut moved one match earlier. If the answer changes, the page must say so.
-- **Luck.** We test many cases, so some look special by luck. We ask how likely each count is if the team were like the others. Then we correct for every case we tested, with the Benjamini-Hochberg method at 5%. We do this three times: by round, by team in each match, and by match. The last two are stricter. Fewer habits pass them, and those are the honest ones to quote.
+- **Luck.** We test many cases, so some look special by luck. We ask how likely each count is if the team were like the others. Then we correct for every case we tested, with the Benjamini-Hochberg method at 5%. We do this three times: by round, by team in each match, and by match. The last two are stricter. Fewer habits pass them, and those are the honest ones to quote. A second script does the whole check again from the SQL count, with no shared code. If one case differs, it fails.
 - **Same team?** We compare the five players who played most in the early rounds with those in the later rounds. A new name or a changed five is marked.
 - **Two counts.** The same rule is written twice, once in Python and once in SQL, with no shared code. If one case differs, the build stops.
 - **No comparison, no number.** If no other team played that agent on that map before the cut, the build stops.
+
+## Two ways to make the range
+
+**The simple way.** We lean on what the other teams do at that spot, so a small sample moves towards them. This is shrinkage with a beta-binomial. It treats rounds as separate, but rounds in one match are alike.
+
+**The model.** `data-build/model.stan` groups rounds by match. It learns how alike the matches of one team are. It also learns from the other teams, the device and the team's other setups.
+
+A model is easy to fool yourself with, so it had to earn its place:
+
+1. We wrote the plan first and saved its fingerprint. The plan says what is predicted, how it is scored, which matches are held back and when the model may be used.
+2. The model sees early matches only.
+3. It must pass its own health checks. The sampler must not get stuck. Seasons made up by the model must look like the real early one.
+4. We score three methods on the later matches, once: the plain rate, the simple way and the model. The score is the log score, which punishes a method that is sure and wrong.
+5. The model is used only if it beats both of the others, on all tested cases and on the habits, and by more than chance.
+
+If it does not win, the simple range stays and this page says so. The scores of all three appear here when the entry opens. The model was made for defence. Attack habits always use the simple range.
+
+**Made-up example.** The Teapots did it in 30 of 60 early rounds. In one match they did it 12 times out of 12, and in another 0 out of 12. The simple way sees 60 separate rounds. The model sees that whole matches differ, so it trusts those 60 rounds less.
+
+**A range can sit below the team's own early rate.** Both ways do this. We pick the spots that look busiest, so part of a high early rate is luck, and the range leans back towards what is normal. The page must say this in words when it shows such a range beside the count.
+
+**What the model does not know.** It does not know that a team can drop a habit on purpose. That is why we count the later matches and show them.
+
+The fitted model never leaves the Mac it was made on.
 
 ## What the attackers did
 
@@ -79,15 +109,19 @@ We show where the holder stood in the first 40 seconds, in squares of 1 metre. "
 
 ## Frozen rounds
 
-A round is frozen at second 10. It is refused unless
+A round is frozen at second 8, 10 or 12. We fixed these three before we looked at any pair. Both rounds of a pair stop at the same second. A round is refused unless
 
 - both teams had full money
-- nobody had died yet
+- it was five against five, and nobody had died yet
 - all ten players were seen in the last 2 seconds
 
 Only the five attackers are shown. An enemy is shown only if a person marked that enemy as known in that round. Positions are rounded to 1 metre. The id of a round is scrambled with a private key, so it does not lead back to the match.
 
-A similar round comes from another match. We match the five attackers of one round with the five of the other, and take the average distance. The code only suggests pairs. A person approves each one.
+A similar round always comes from another match. We match the five attackers of one round with the five of the other, so that the five distances together are as small as possible. Seat 1 in the second round is the player who stands nearest to where seat 1 stood in the first, and so on. We show the average distance and the worst seat. A pair is "close" when the average is 5 metres or less and no seat is more than 10 metres away. Pairs that are not close are shown with that warning. What people answered plays no part in the choice.
+
+Some pairs show the same place with the device and without it.
+
+**A person approves each pair, never the code.** `scenes.py` writes one private page that opens from disk and needs no network. A person ticks the enemies the attackers could know about, and says which pairs are good. The page then writes the commands to run. An approval covers everything that would be published. If one place, time or mark changes, the pair is not approved any more.
 
 If nobody went to the spot in that round, the entry time is the usual time over all teams, and the suggestion says so.
 
@@ -101,14 +135,22 @@ One map unit is 1 metre. The point 0,0 is the top left, and y goes down. Every m
 
 The floor shows only squares of 1 metre where three or more different players walked. Walls, doors and place names are not in the data. They are drawn by hand.
 
-On maps with floors above each other, the height of an ability use tells the floor. A player has no height in the data. So we take the floor from uses close by, and mark it when we are not sure. Nobody has checked these floors by eye yet.
+On maps with floors above each other, the height of an ability use tells the floor. We look for squares where uses come from two separate heights, and take the height that parts most of them. A player has no height in the data. So we take the floor from uses close by, and mark it when we are not sure. `levels.py` lists ten uses for a person to look up in match video. Nobody has checked these floors by eye yet.
+
+## Does the reader agree with a person
+
+A person draws 40 made-up situations and marks them before seeing what the reader says. Each mark says who gets there in time, who has the ability, how many different plans there are, and whether the person is sure.
+
+Ten cases are for tuning. The other thirty are sealed. We sort the SHA-256 hash of `duck-marks-v1:` plus the number of each case, and the lowest ten are for tuning. A dated fingerprint shows if a mark changed later.
+
+The reader agrees only if all of those parts are the same. We say how many agree out of how many we checked. Nobody has marked the cases yet, so there is no number.
 
 ## What we cannot say
 
 - We see where a device was used, not whether it worked.
 - Some feeds record once a second. The page marks them.
 - For devices that are thrown, the spot is where the player stood. Our example habits use only devices that are put down close to the player.
-- A habit says what a team did. It does not say what the team will do next.
+- A habit says what a team did. It does not say what the team will do next. The range is about the early rate. It is not a forecast.
 - We test the words, not the movement.
 
 ## Run it
@@ -121,6 +163,8 @@ uv sync --locked
 uv run pytest
 ```
 
+Three of the tests fit the model on made-up rows. They need the Stan program, version 2.40.0, and are skipped without it. Install it once with `uv run install_cmdstan --version 2.40.0`. Set `NEED_STAN=1` to make a missing Stan a failure and not a skip.
+
 `content/made-up/season/season.json` is a made-up season with five planted habits and three traps. `planted.json` beside it says what they are. The tests must find those five and nothing else.
 
 To build from match data you need your own licence for it. Set three variables: `DUCK_RAW` for the match files, `DUCK_DATA` for the tables built from them, and `DUCK_OUT` for a private folder outside this repo. The build refuses to write inside the repo. This repo does not make the tables. `data-build/made_up.py` lists the columns they need. Then run these in order:
@@ -129,8 +173,16 @@ To build from match data you need your own licence for it. Set three variables: 
 uv run python replay.py
 uv run python replay.py alive
 uv run python check_counts.py
+uv run python luck_again.py
 uv run python speed.py
 uv run python floor.py
+uv run python levels.py
+uv run python fit.py early
+uv run python fit.py score
 uv run python build_all.py
 uv run python scenes.py
+uv run python contract.py
+uv run python facts.py
 ```
+
+`fit.py` needs the plan and its fingerprint in the private folder, and it scores only once. Leave both lines out and the simple range is used. `contract.py` checks every file against `contracts/src/types.ts`. `facts.py` writes one private file with every number the page needs, each with its count, dates, patch and matches.

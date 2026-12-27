@@ -1,0 +1,26 @@
+[versions]
+android-gradle = "9.4.1"
+kotlin = "2.5.0"
+serialization = "1.13.0"
+compose-bom = "2026.09.00"
+activity = "1.13.1"
+robolectric = "4.18.1"
+test-runner = "1.7.0"
+espresso = "3.7.0"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "android-gradle" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+
+[libraries]
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-ui-test = { module = "androidx.compose.ui:ui-test-junit4" }
+compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+test-runner = { module = "androidx.test:runner", version.ref = "test-runner" }
+test-espresso = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }

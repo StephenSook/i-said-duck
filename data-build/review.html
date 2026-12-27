@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private: mark known enemies</title>
+<style>
+  :root { --ink: #0a1a33; --sky: #0067b8; --pale: #dcebf7; --floor: #c3d3e2; --sun: #ffd23f; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 16px/1.4 system-ui, sans-serif; color: var(--ink); background: var(--pale); display: grid;
+    grid-template-columns: 290px 1fr; height: 100vh; }
+  button { font: inherit; font-weight: 700; min-height: 48px; padding: 0 18px; border: 2px solid var(--ink);
+    border-radius: 8px; background: #fff; color: var(--ink); cursor: pointer; }
+  button[aria-pressed="true"], button.main { background: var(--ink); color: #fff; }
+  :focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+  nav { background: #fff; border-right: 2px solid var(--ink); overflow-y: auto; padding: 14px 12px; }
+  nav h2 { font-size: 15px; margin: 16px 0 2px; }
+  nav p { font-size: 14px; }
+  nav button { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 6px;
+    padding: 0 12px; font-weight: 400; font-size: 15px; }
+  nav button[aria-current="true"] { background: var(--sun); font-weight: 700; }
+  main { overflow-y: auto; padding: 14px 22px 0; }
+  .top { display: flex; gap: 16px; align-items: center; justify-content: space-between; }
+  h1 { font-size: 24px; line-height: 1.2; }
+  .ask { font-size: 17px; margin: 4px 0 2px; }
+  .facts { font-size: 15px; margin: 2px 0 6px; }
+  .rounds { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  section { background: #fff; border: 2px solid var(--ink); border-radius: 10px; padding: 10px 14px; }
+  section h2 { font-size: 18px; }
+  section > p { font-size: 14px; }
+  svg { display: block; width: 100%; height: clamp(260px, calc(100vh - 610px), 560px); background: var(--pale); border-radius: 6px; margin: 6px 0; }
+  .foe { cursor: pointer; }
+  .list { display: grid; gap: 2px; }
+  .list label { display: grid; grid-template-columns: 24px 30px 1fr; gap: 8px; align-items: center; min-height: 34px;
+    font-size: 15px; line-height: 1.25; padding: 1px 6px; border-radius: 6px; cursor: pointer; }
+  .list label:hover, .list label.hot { background: var(--pale); }
+  .list input { width: 22px; height: 22px; accent-color: var(--ink); }
+  .badge { width: 28px; height: 28px; border: 2px solid var(--ink); display: grid; place-items: center; font-weight: 700; }
+  .on .badge { background: var(--ink); color: #fff; }
+  .none { width: 100%; margin-top: 6px; }
+  .end { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; position: sticky; bottom: 0; margin: 12px -22px 0;
+    padding: 10px 22px; background: var(--sun); border-top: 2px solid var(--ink); }
+  .say { font-weight: 700; }
+  .key { display: flex; gap: 20px; font-size: 15px; margin: 0 0 8px; flex-wrap: wrap; align-items: center; }
+  .key span { display: inline-flex; gap: 7px; align-items: center; }
+  .key svg { width: 26px; height: 26px; margin: 0; background: none; }
+  dialog { border: 2px solid var(--ink); border-radius: 12px; padding: 22px; width: min(860px, 92vw); margin: auto; color: var(--ink); }
+  dialog pre { background: #f3f6f9; border: 1px solid var(--ink); padding: 12px; font-size: 14px; overflow: auto; max-height: 50vh; margin: 12px 0; }
+  @media (max-width: 1000px) { body { display: block; height: auto; } .rounds { grid-template-columns: 1fr; }
+    nav { border-right: 0; border-bottom: 2px solid var(--ink); max-height: 40vh; } }
+</style>
+<nav aria-label="Pairs of rounds"><p><b>Private.</b> Keep this page on this Mac.</p><div id="menu"></div></nav>
+<main>
+  <div class="top"><h1 id="title"></h1><button class="main" id="show">Show my commands</button></div>
+  <p class="ask"><b>Tick an enemy only if the attackers could know where they are by now.</b> Seen, heard, or given away by an ability. Not sure? Leave it empty.</p>
+  <p class="facts" id="facts"></p>
+  <div class="key">
+    <span><svg viewBox="-3 -3 6 6"><circle r="2.4" fill="#0067b8"/></svg>Attacker, and the way they came</span>
+    <span><svg viewBox="-3 -3 6 6"><rect x="-2.2" y="-2.2" width="4.4" height="4.4" fill="#fff" stroke="#0a1a33" stroke-width=".7"/></svg>Enemy</span>
+    <span><svg viewBox="-3 -3 6 6"><rect x="-2.2" y="-2.2" width="4.4" height="4.4" fill="#0a1a33"/></svg>Enemy you ticked</span>
+    <span><svg viewBox="-3 -3 6 6"><circle r="2.2" fill="none" stroke="#0a1a33" stroke-width=".7" stroke-dasharray="1.2 .7"/></svg>The spot</span>
+  </div>
+  <div class="rounds" id="rounds"></div>
+  <div class="end">
+    <button id="use">Good pair, use it</button>
+    <button id="skip">Skip this pair</button>
+    <span class="say" id="say" role="status"></span>
+    <button id="next" style="margin-left:auto">Next pair</button>
+  </div>
+</main>
+<dialog id="out">
+  <h1>Run these in Terminal</h1>
+  <p id="count"></p>
+  <pre id="commands" tabindex="0"></pre>
+  <button class="main" id="copy">Copy</button>
+  <button id="save">Download as a file</button>
+  <button id="close">Close</button>
+</dialog>
+<script id="rules">
+// What a browser saved is never trusted. It ends up in commands a person runs, so only whole numbers, ids
+// from this page and the two words "use" and "skip" get through, both when read and when printed.
+const RULES = {
+  nameOf: (p) => [p.habitId, ...p.rounds.map((r) => r.id)].join(' '),
+  // null means nobody answered. A list with nothing good left in it is not the answer "nobody" either.
+  marks(list, round) {
+    if (!Array.isArray(list)) return null
+    const good = list.filter((n) => Number.isInteger(n) && n >= 1 && n <= round.enemies.length)
+    return list.length && !good.length ? null : [...new Set(good)].sort((a, b) => a - b)
+  },
+  choice: (word) => (word === 'use' || word === 'skip' ? word : null),
+  own: (box, key) => (box && typeof box === 'object' && Object.hasOwn(box, key) && box[key] && typeof box[key] === 'object' ? box[key] : null),
+  same: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+
+  // `print` ties each saved entry to the data it was made on. `file` is what known.json said then. When
+  // known.json says something else now, known.json wins, and a choice made on the old marks goes too.
+  read(saved, pairs) {
+    const state = { marks: {}, choice: {} }
+    for (const p of pairs) {
+      let overruled = false
+      for (const r of p.rounds) {
+        const old = RULES.own(saved?.marks, r.id)
+        const mine = old && old.print === r.print ? RULES.marks(old.list, r) : null
+        const file = RULES.marks(r.marked, r)
+        const keep = mine && RULES.same(old.file, r.marked)
+        if (file && mine && !keep && !RULES.same(file, mine)) overruled = true
+        const list = keep ? mine : file
+        if (list) state.marks[r.id] = list
+      }
+      const name = RULES.nameOf(p), old = RULES.own(saved?.choice, name)
+      const what = old && old.print === p.print && !overruled ? RULES.choice(old.what) : null
+      if (what) state.choice[name] = what
+      else if (p.status !== 'NOT APPROVED') state.choice[name] = 'use'
+    }
+    return state
+  },
+
+  write(state, pairs) {
+    const out = { marks: {}, choice: {} }
+    for (const p of pairs) {
+      for (const r of p.rounds) if (r.id in state.marks) out.marks[r.id] = { print: r.print, file: r.marked, list: state.marks[r.id] }
+      const name = RULES.nameOf(p)
+      if (name in state.choice) out.choice[name] = { print: p.print, what: state.choice[name] }
+    }
+    return out
+  },
+
+  answered: (state, p) => p.rounds.every((r) => RULES.marks(state.marks[r.id], r) !== null),
+
+  commands(state, pairs, setup) {
+    const use = pairs.filter((p) => RULES.choice(state.choice[RULES.nameOf(p)]) === 'use' && RULES.answered(state, p))
+    if (!use.length) return { n: 0, text: '' }
+    const rounds = new Map(use.flatMap((p) => p.rounds.map((r) => [r.id, r])))
+    const run = 'uv run python'
+    const lines = [...rounds.values()].map((r) => [run, 'mark_known.py', r.id, ...RULES.marks(state.marks[r.id], r)].join(' '))
+    const yes = use.map((p) => `${run} mark_known.py use ${RULES.nameOf(p)} ${p.print}`)
+    // Each step runs only if the one before it worked.
+    return { n: use.length, text: [...setup, ...lines, `${run} scenes.py`, ...yes, `${run} scenes.py`].join(' &&\n') + '\n' }
+  },
+}
+</script>
+<script>
+const DATA = /*DATA*/null
+const NS = 'http://www.w3.org/2000/svg'
+const $ = (id) => document.getElementById(id)
+const pairs = DATA.groups.flatMap((g, i) => g.pairs.map((p, n) => ({ ...p, group: i, n: n + 1, habitId: g.habit.id })))
+const nameOf = RULES.nameOf
+
+// marks: round id -> list of known enemies. choice: pair -> 'use' or 'skip'. Kept in this browser only.
+const KEEP = 'known-enemies'
+let saved = null
+try { saved = JSON.parse(localStorage.getItem(KEEP)) } catch { /* start empty */ }
+const state = RULES.read(saved, pairs)
+const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(RULES.write(state, pairs))) } catch { /* works until closed */ } }
+let at = 0
+
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+const draw = (tag, attrs, parent, text) => {
+  const e = document.createElementNS(NS, tag)
+  for (const k in attrs) e.setAttribute(k, attrs[k])
+  if (text !== undefined) e.textContent = text
+  parent.append(e)
+  return e
+}
+const cap = (s) => s[0].toUpperCase() + s.slice(1).replace(/-/g, ' ')
+const rate = (c) => `${c.hits} of ${c.rounds}`
+const dated = (c) => `${rate(c)} rounds (${c.from === c.to ? c.from : `${c.from} to ${c.to}`})`
+
+// Players can stand on top of each other. Push the numbers apart and tie each one to the real place.
+function spread(players, gap) {
+  const at = players.map((p, i) => ({ x: p.x + i * 0.01, y: p.y }))
+  for (let turn = 0; turn < 300; turn++) {
+    let moved = false
+    for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
+      const dx = at[j].x - at[i].x, dy = at[j].y - at[i].y, far = Math.hypot(dx, dy) || 0.01
+      if (far >= gap) continue
+      const push = (gap - far) / 2 / far
+      at[i].x -= dx * push; at[i].y -= dy * push; at[j].x += dx * push; at[j].y += dy * push
+      moved = true
+    }
+    if (!moved) break
+  }
+  return at
+}
+
+// Both maps show the same part of the floor, so the two rounds can be compared.
+function view(pair, spot) {
+  const all = [...spot, ...pair.rounds.flatMap((r) => [...r.attackers, ...r.enemies])]
+  const xs = all.map((p) => p.x), ys = all.map((p) => p.y), m = 9
+  let x = Math.min(...xs) - m, y = Math.min(...ys) - m, w = Math.max(...xs) + m - x, h = Math.max(...ys) + m - y
+  const want = 1.2
+  if (w / h < want) { x -= (h * want - w) / 2; w = h * want } else { y -= (w / want - h) / 2; h = w / want }
+  return [x, y, w, h]
+}
+
+function map(round, group, box, toggle) {
+  const u = box[2] / 100
+  const svg = document.createElementNS(NS, 'svg')
+  svg.setAttribute('viewBox', box.join(' '))
+  svg.setAttribute('role', 'img')
+  svg.setAttribute('aria-label', `${round.name}. The same enemies are in the list below.`)
+  draw('path', { d: DATA.floors[group.habit.map], fill: '#c3d3e2', 'fill-rule': 'evenodd' }, svg)
+  const spot = group.habit.spot
+  const mx = spot.reduce((s, p) => s + p.x, 0) / spot.length, my = spot.reduce((s, p) => s + p.y, 0) / spot.length
+  draw('circle', { cx: mx, cy: my, r: 3, fill: '#ffd23f', 'fill-opacity': 0.55, stroke: '#0a1a33', 'stroke-width': u * 0.5, 'stroke-dasharray': `${u * 1.4} ${u * 0.8}` }, svg)
+  for (const p of round.attackers) {
+    if (p.route.length > 1) draw('polyline', { points: p.route.map((q) => q.join(',')).join(' '), fill: 'none', stroke: '#0067b8', 'stroke-width': u * 0.5, 'stroke-linejoin': 'round' }, svg)
+  }
+  const everyone = [...round.attackers.map((p, i) => ({ ...p, n: i + 1 })), ...round.enemies.map((p, i) => ({ ...p, n: i + 1, foe: true }))]
+  const places = spread(everyone, u * 5.2)
+  everyone.forEach((p, i) => {
+    if (Math.hypot(places[i].x - p.x, places[i].y - p.y) > u) {
+      draw('line', { x1: p.x, y1: p.y, x2: places[i].x, y2: places[i].y, stroke: '#0a1a33', 'stroke-width': u * 0.3 }, svg)
+      draw('circle', { cx: p.x, cy: p.y, r: u * 0.7, fill: '#0a1a33' }, svg)
+    }
+  })
+  everyone.forEach((p, i) => {
+    const { x, y } = places[i], r = u * 2.3
+    const known = p.foe && (state.marks[round.id] || []).includes(p.n)
+    const g = draw('g', p.foe ? { class: 'foe' } : {}, svg)
+    if (p.foe) {
+      draw('rect', { x: x - r, y: y - r, width: 2 * r, height: 2 * r, fill: known ? '#0a1a33' : '#fff', stroke: '#0a1a33', 'stroke-width': u * 0.5 }, g)
+      g.addEventListener('click', () => toggle(p.n))
+    } else draw('circle', { cx: x, cy: y, r, fill: '#0067b8', stroke: '#fff', 'stroke-width': u * 0.3 }, g)
+    draw('text', { x, y: y + u * 1.15, 'font-size': u * 3.3, 'font-weight': 700, 'text-anchor': 'middle', fill: p.foe && !known ? '#0a1a33' : '#fff' }, g, p.n)
+    draw('title', {}, g, `${p.foe ? 'Enemy' : 'Attacker'} ${p.n}, ${cap(p.agent)}`)
+  })
+  return svg
+}
+
+function used(e) {
+  const live = e.used.filter(([, s]) => s >= 0)
+  return live.length ? `Used ${live.map(([a, s]) => `${a.replace(/-/g, ' ')} at second ${s}`).join(', ')}.` : 'No ability used yet.'
+}
+
+function card(round, pair, group, box) {
+  const mine = () => state.marks[round.id]
+  const toggle = (n) => {
+    const now = new Set(mine() || [])
+    if (now.has(n)) now.delete(n); else now.add(n)
+    if (now.size) state.marks[round.id] = [...now].sort(); else delete state.marks[round.id]
+    keep(); show()
+  }
+  const device = group.habit.ability.replace(/-/g, ' ')
+  const about = `${round.date}, against ${round.opponent}, round ${round.number}, stopped at second ${round.freeze}. The ${device} ${round.deviceSet ? 'was' : 'was not'} set at the spot.`
+  const list = el('div', { className: 'list' })
+  round.enemies.forEach((e, i) => {
+    const on = (mine() || []).includes(i + 1)
+    const box = el('input', { type: 'checkbox', checked: on, id: `${round.id}-${i + 1}` })
+    box.addEventListener('change', () => toggle(i + 1))
+    const near = `${cap(e.agent)}, ${e.nearest} m from the nearest attacker. ${used(e)}`
+    list.append(el('label', { className: on ? 'on' : '' }, box, el('span', { className: 'badge', textContent: i + 1 }), el('span', { textContent: near })))
+  })
+  const nobody = el('button', { className: 'none', id: `${round.id}-none`, textContent: 'They know about nobody' })
+  nobody.setAttribute('aria-pressed', String(mine()?.length === 0))
+  nobody.addEventListener('click', () => { if (mine()?.length === 0) delete state.marks[round.id]; else state.marks[round.id] = []; keep(); show() })
+  return el('section', {}, el('h2', { textContent: round.name }), el('p', { textContent: about }), map(round, group, box, toggle), list, nobody)
+}
+
+const answered = (p) => RULES.answered(state, p)
+const done = (p) => state.choice[nameOf(p)] === 'skip' || (state.choice[nameOf(p)] === 'use' && answered(p))
+
+function menu() {
+  const box = $('menu')
+  box.replaceChildren()
+  DATA.groups.forEach((g, i) => {
+    const h = g.habit
+    box.append(el('h2', { textContent: `${g.title}: ${h.team}` }),
+      el('p', { textContent: `${cap(h.map)}, ${h.ability}. ${dated(h.early)}, then ${dated(h.later)}.` }))
+    pairs.forEach((p, j) => {
+      if (p.group !== i) return
+      const word = done(p) ? (state.choice[nameOf(p)] === 'use' ? 'use' : 'skip') : ''
+      const kind = p.kind === 'flip' ? 'with and without' : 'alike'
+      const b = el('button', {}, el('span', { textContent: `Pair ${p.n}, ${kind}, ${p.metresApart.toFixed(1)} m` }), el('b', { textContent: word }))
+      b.setAttribute('aria-current', String(j === at))
+      b.addEventListener('click', () => { at = j; show(); document.querySelector('main').scrollTop = 0 })
+      box.append(b)
+    })
+  })
+}
+
+function show() {
+  const p = pairs[at], g = DATA.groups[p.group], h = g.habit
+  menu()
+  $('title').textContent = `${h.team} on ${cap(h.map)}, pair ${p.n}`
+  const kind = p.kind === 'flip' ? `One round with the ${h.ability} at the spot, one without.` : `The ${h.ability} was at the spot in both rounds.`
+  const notes = [
+    `${kind} Seats stand ${p.metresApart.toFixed(1)} m apart on average, ${p.worstSeat.toFixed(1)} m at worst. ${p.sameRole} of 5 seats keep the same role.`,
+    p.close ? 'This is a close pair.' : 'This is not a close pair.',
+    h.thin ? 'The habit rests on one strong match.' : '',
+    g.steady ? '' : 'The habit changes when counted another way.',
+    p.rounds.every((r) => r.levelsSure) ? '' : 'We are not sure which floor every player is on.',
+    p.rounds.some((r) => r.quality === '1hz') ? 'Places were recorded once a second.' : '',
+  ]
+  $('facts').textContent = notes.filter(Boolean).join(' ')
+  const box = view(p, h.spot)
+  $('rounds').replaceChildren(...p.rounds.map((r) => card(r, p, g, box)))
+  const choice = state.choice[nameOf(p)]
+  $('use').setAttribute('aria-pressed', String(choice === 'use'))
+  $('skip').setAttribute('aria-pressed', String(choice === 'skip'))
+  const missing = p.rounds.filter((r) => !(r.id in state.marks)).map((r) => r.name.toLowerCase())
+  $('say').textContent = choice === 'use' && missing.length ? `The ${missing.join(' and the ')} still needs a tick, or "They know about nobody".` : choice === 'use' ? 'Ready to use.' : choice === 'skip' ? 'Skipped.' : ''
+  $('next').disabled = at === pairs.length - 1
+}
+
+for (const what of ['use', 'skip']) $(what).addEventListener('click', () => {
+  const key = nameOf(pairs[at])
+  if (state.choice[key] === what) delete state.choice[key]; else state.choice[key] = what
+  keep(); show()
+})
+$('next').addEventListener('click', () => { at = Math.min(at + 1, pairs.length - 1); show(); document.querySelector('main').scrollTop = 0 })
+$('show').addEventListener('click', () => {
+  const { n, text } = RULES.commands(state, pairs, DATA.setup)
+  $('count').textContent = n ? `${n} ${n === 1 ? 'pair' : 'pairs'} to use. Nothing is approved until you run this.` : 'Nothing yet. Press "Good pair, use it" on a pair, and answer both rounds.'
+  $('commands').textContent = text
+  $('commands').hidden = $('copy').hidden = $('save').hidden = !n
+  $('out').showModal()
+})
+$('close').addEventListener('click', () => $('out').close())
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('commands').textContent) } catch {
+    const r = document.createRange(); r.selectNodeContents($('commands')); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand('copy')
+  }
+  $('copy').textContent = 'Copied'
+  setTimeout(() => { $('copy').textContent = 'Copy' }, 1500)
+})
+$('save').addEventListener('click', () => {
+  const a = el('a', { href: URL.createObjectURL(new Blob([$('commands').textContent], { type: 'text/plain' })), download: 'mark-known.sh' })
+  a.click()
+  URL.revokeObjectURL(a.href)
+})
+if (pairs.length) show()
+else {
+  $('title').textContent = 'No pairs to look at'
+  $('facts').textContent = 'No two rounds were alike enough. Nothing is wrong with this page.'
+  for (const id of ['use', 'skip', 'next', 'show']) $(id).disabled = true
+}
+</script>
+</html>
