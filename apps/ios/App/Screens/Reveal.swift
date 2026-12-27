@@ -18,6 +18,7 @@ struct Reveal: View {
                     Text("\"\(now.round.wording)\"").font(.strong)
                 }
                 .card()
+                .lookedOverByAll()
             } right: {
                 VStack(alignment: .leading, spacing: 8) {
                     Tag(now.arrows.count == 1 ? "This one was you" : "All \(now.arrows.count == 5 ? "five" : "\(now.arrows.count)") were you")

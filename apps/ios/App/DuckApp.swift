@@ -8,7 +8,12 @@ import SwiftUI
         WindowGroup {
             switch content {
             case .success(let content): Loop(game: Game(content: content))
-            case .failure(let fault): Text("The practice round could not be read. Please install the app again. (\(String(describing: fault)))").padding()
+            case .failure(let fault):
+                VStack(spacing: 24) {
+                    Text("The practice round could not be read. Please install the app again. (\(String(describing: fault)))")
+                    Drawn("loose_plug").aspectRatio(950 / 410, contentMode: .fit).frame(maxWidth: 320)
+                }
+                .padding()
             }
         }
     }
@@ -71,6 +76,7 @@ struct Loop: View {
     var body: some View {
         GeometryReader { window in
             ZStack { page.id(key).transition(.opacity) }.environment(\.windowWidth, window.size.width)
+                .environment(\.windowHeight, window.size.height).environment(\.windowBottom, window.safeAreaInsets.bottom)
         }
         .animation(still ? nil : .easeOut(duration: 0.15), value: key)
         .environment(game)
