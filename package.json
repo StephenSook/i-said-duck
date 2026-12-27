@@ -16,7 +16,10 @@
     "test": "vitest run",
     "e2e": "playwright test -c web/playwright.config.ts",
     "words": "tsx scripts/check_words.ts",
-    "check": "pnpm typecheck && pnpm lint && pnpm words && pnpm test && pnpm build",
+    "check": "pnpm typecheck && pnpm lint && pnpm words && pnpm look && pnpm test && pnpm build && pnpm size",
+    "look": "tsx scripts/check_look.ts",
+    "size": "tsx scripts/check_size.ts",
+    "check:look": "pnpm look && pnpm test scripts/look.test.ts && pnpm build && pnpm size && pnpm e2e look-rules --workers=1",
     "routes": "tsx scripts/routes.ts"
   },
   "devDependencies": {
