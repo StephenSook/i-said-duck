@@ -1,3 +1,7 @@
+import { countedLabels } from '../source/labels.ts'
+// Ask Vite for a standalone entry with its own dependencies. Only configured HTML runs it.
+import entryUrl from '../source/season-start.tsx?worker&url'
+import { world } from '../ground.ts'
 import { useEffect, type ReactNode } from 'react'
 import { Bar } from './Bar.tsx'
 import { usePaused } from './loops.ts'
@@ -23,8 +27,8 @@ export function Shell({ tone, title, bare = false, loops = false, children }: { 
         <Bar bare={bare} loops={loops} />
         <main><Offline />{children}</main>
       </div>
-      <footer className="foot">
-        <p>This copy runs on a made-up map with made-up teams. No real match is shown.</p>
+      <footer ref={world.madeUp ? undefined : countedLabels} className="foot" data-source-entry={entryUrl}>
+        <p>{world.madeUp ? 'This copy runs on a made-up map with made-up teams. No real match is shown.' : 'Match data: GRID'}</p>
         <p>I Said Duck isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
       </footer>
     </div>

@@ -1,4 +1,4 @@
-// The one door for everything the habit map shows. Real numbers come in here later, with the same types.
+import { selected } from '../source/index.ts'
 import answersUrl from '../../../content/made-up/answers.json?url&no-inline'
 import mapsUrl from '../../../content/made-up/maps.json?url&no-inline'
 import seasonUrl from '../../../content/made-up/season/habits.json?url&no-inline'
@@ -14,6 +14,7 @@ async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
 }
 
 export async function loadHabits(signal?: AbortSignal): Promise<HabitData> {
+  if (selected) return selected.data
   const [season, answers, weapons, tried, maps] = await Promise.all([
     get<Files['season']>(seasonUrl, signal), get<Files['answers']>(answersUrl, signal), get<Files['weapons']>(weaponsUrl, signal),
     get<Files['tried']>(triedUrl, signal), get<Files['maps']>(mapsUrl, signal),

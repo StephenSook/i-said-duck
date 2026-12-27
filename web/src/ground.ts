@@ -1,13 +1,12 @@
-// What any screen may know before the reveal: the map, its walls and the stored walks.
-// No habit is loaded here, so a player's page never holds a later count.
+import { selected } from './source/index.ts'
 import type { Place, PublicScene } from '@duck/contracts'
 import places from '../../content/made-up/places.json' with { type: 'json' }
 import map from '../../content/made-up/world.json' with { type: 'json' }
 import type { World } from './map/route.ts'
 
-export const world = map as unknown as World
+export const world = selected?.content.world ?? map as unknown as World
 export const ABILITIES = ['Drone', 'Flash', 'Smoke']
-const walks = places as unknown as Record<string, Place[]>
+const walks = selected?.content.places ?? places as unknown as Record<string, Place[]>
 
 /** The stored walks for this round, in the order of the alphabet so the list says nothing about the spot. Null when we do not have the round. */
 export const placesFor = (scene: PublicScene): Place[] | null =>
