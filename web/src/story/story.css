@@ -188,3 +188,9 @@
   .open .lead { font-size: 1.125rem; max-width: 48ch; }
   .tale .open .button { min-height: 48px; font-size: 1.125rem; }
 }
+@media (min-width: 640px) and (max-width: 1023px) and (min-height: 360px) and (max-height: 639px) {
+  .tale .open { min-height: calc(100svh - 56px); padding-top: 0; }
+  .open-say { margin-left: 46vw; align-self: center; padding-bottom: 32px; }
+  .tale .shout { --cap: min(18vw, 23svh); }
+  .shouter { position: absolute; bottom: 0; left: -2vw; width: min(48vw, (100svh - 72px) * 1.16); margin: 0; }
+}
