@@ -1,5 +1,6 @@
 """Frozen rounds. Every player, place and round is made up."""
 
+import dataclasses
 import json
 
 import polars as pl
@@ -7,8 +8,9 @@ import pytest
 
 import habits
 import mark_known
+import review
 import scenes
-from made_up import Season, first
+from made_up import BOX, Season, first
 
 T, L = "Teapots", "Lanterns"
 SPOT = (60.0, 40.0)
@@ -249,10 +251,240 @@ def test_a_flip_pair_has_the_device_in_one_round_only():
 
 
 def test_marks_are_kept_in_the_private_folder(tmp_path):
-    ten = [{"player_id": f"p{i}", "agent": "sova", "ours": i < 5, "x": i, "y": i} for i in range(10)]
-    mark_known.save(tmp_path, "round-abc", ten, [2, 5])
+    enemies = ["p5", "p6", "p7", "p8", "p9"]
+    mark_known.save(tmp_path, "round-abc", enemies, [2, 5])
     assert mark_known.read(tmp_path) == {"round-abc": ["p6", "p9"]}
-    mark_known.save(tmp_path, "round-abc", ten, [])
+    mark_known.save(tmp_path, "round-abc", enemies, [])
     assert mark_known.read(tmp_path) == {"round-abc": []}
     with pytest.raises(ValueError, match="1 to 5"):
-        mark_known.save(tmp_path, "round-abc", ten, [6])
+        mark_known.save(tmp_path, "round-abc", enemies, [6])
+
+
+def one_pair(folder, known=None, flip=False):
+    s = season()
+    casts, rounds = s.loaded()
+    habit = habits.find_habits(casts, rounds)[0]
+    pair = make(s, known=known).candidates(habit, flip)[0]
+    (folder / "candidates").mkdir(exist_ok=True)
+    (folder / "candidates" / "example-1.json").write_text(json.dumps([pair]))
+    return pair, habit
+
+
+def test_only_a_person_can_approve_and_only_after_marking(tmp_path, monkeypatch):
+    monkeypatch.setenv("DUCK_OUT", str(tmp_path))
+    pair, habit = one_pair(tmp_path)
+    a, b = (r["record"]["scene"]["id"] for r in pair["rounds"])
+    name = habit["id"]
+    assert mark_known.main([a, "2"]) == 0
+    with pytest.raises(ValueError, match="both rounds"):
+        mark_known.main(["use", name, a, b])
+    assert mark_known.main([b]) == 0
+    assert mark_known.main(["use", name, a, b]) == 0
+    assert mark_known.main(["use", name, b, a]) == mark_known.main(["use", "other", a, b]) == 1
+    assert mark_known.main(["round-none"]) == 1
+
+    again, _ = one_pair(tmp_path, known=mark_known.read(tmp_path))
+    done = mark_known.with_approvals([again], tmp_path)[0]
+    assert done["status"] == "APPROVED BY A PERSON"
+    assert [r["record"]["approvedBy"] for r in done["rounds"]] == ["us", "us"]
+    enemies = [[p for p in r["record"]["scene"]["players"] if not p["ours"]] for r in done["rounds"]]
+    assert [len(e) for e in enemies] == [1, 0]
+
+
+def test_an_approval_does_not_cover_a_changed_scene(tmp_path, monkeypatch):
+    monkeypatch.setenv("DUCK_OUT", str(tmp_path))
+    pair, habit = one_pair(tmp_path)
+    ids = [r["record"]["scene"]["id"] for r in pair["rounds"]]
+    for i in ids:
+        mark_known.main([i])
+    assert mark_known.main(["use", habit["id"], *ids]) == 0
+    mark_known.main([ids[0], "3"])  # one more known enemy after the approval
+    pair, _ = one_pair(tmp_path, known=mark_known.read(tmp_path))
+    assert mark_known.with_approvals([pair], tmp_path)[0]["status"] == "NOT APPROVED"
+
+
+def test_the_review_page_is_offline_and_names_no_player(tmp_path):
+    floors = tmp_path / "floors"
+    floors.mkdir()
+    (floors / "yard.svg").write_text('<svg viewBox="0 0 9 9"><path fill="x" d="M0 0L9 0L9 9Z"/></svg>')
+    known = {}
+    pair, habit = one_pair(tmp_path, flip=True)
+    known[pair["rounds"][0]["record"]["scene"]["id"]] = [f"{T} 3"]
+    pair, habit = one_pair(tmp_path, known, flip=True)
+    habit["team"] = "</script><b>Teapots"
+    text = review.page([{"title": "Main example 1", "steady": True, "habit": habit, "pairs": [pair]}], floors)
+    assert "http://www.w3.org/2000/svg" in text
+    assert text.count("http") == 1 + text.count("http-equiv")
+    assert "default-src 'none'" in text
+    assert text.count("</script>") == 1
+    for player in [f"{who} {n}" for who in (T, L) for n in range(1, 6)]:
+        assert player not in text
+    got = review.data([{"title": "x", "steady": True, "habit": habit, "pairs": [pair]}], floors)
+    first, second = got["groups"][0]["pairs"][0]["rounds"]
+    assert got["floors"] == {"yard": "M0 0L9 0L9 9Z"}
+    assert (len(first["enemies"]), len(first["attackers"])) == (5, 5)
+    assert (first["marked"], second["marked"]) == ([5], None)  # player 3 has sova, the last by agent name
+    assert (first["deviceSet"], second["deviceSet"]) == (True, False)
+    assert first["enemies"][0]["nearest"] == 40
+
+
+def test_rounds_are_found_by_team_id_even_after_a_new_name():
+    s = season()
+    for m in s.rows["maps"][-2:]:
+        m["team1_name"] = "New Teapots"
+    s.match("Impostors", L, 3.5, names={"Impostors": T})  # another team with the same name
+    casts, rounds = s.loaded()
+    habit = next(h for h in habits.find_habits(casts, rounds) if h["ability"] == "turret")
+    assert make(s).funnel(habit, 10)["rounds"] == habit["early"]["rounds"] + habit["later"]["rounds"] == 96
+
+
+def test_the_whole_run_from_tables_to_the_page(tmp_path, monkeypatch, capsys):
+    data, out = tmp_path / "data", tmp_path / "out"
+    (out / "candidates").mkdir(parents=True)
+    data.mkdir()
+    s = season()
+    for name, frame in s.tables().items():
+        frame.write_parquet(data / f"{name}.parquet")
+    kills().write_parquet(data / "kills.parquet")
+    walk(s.loaded()[1]).write_parquet(out / "positions_map.parquet")
+    (out / "bounds.json").write_text(json.dumps({"yard": dataclasses.asdict(BOX)}))
+    monkeypatch.setenv("DUCK_DATA", str(data))
+    monkeypatch.setenv("DUCK_OUT", str(out))
+    scenes.everything.cache_clear()
+    assert scenes.main() == 1  # no examples yet
+
+    habit = "teapots-yard-defence-turret"
+    (out / "examples.json").write_text(json.dumps([{"id": habit, "flip": True}]))
+    (out / "candidates" / "spare-9.json").write_text("[]")
+    assert scenes.main() == 0
+    folder = out / "candidates"
+    assert sorted(f.name for f in folder.iterdir()) == ["example-1.json", "review.html", "why.json"]
+    pairs = json.loads((folder / "example-1.json").read_text())
+    assert [p["kind"] for p in pairs] == ["similar"] * 6 + ["flip"] * 6
+    why = json.loads((folder / "why.json").read_text())[habit]
+    assert set(why["funnel"]) == {"8", "10", "12"}
+    assert {line["way"] for line in why["similar"]} >= {"best partner by place", "same agent in each seat"}
+    assert "Start here. Example 1" in (folder / "review.html").read_text()
+
+    ids = [r["record"]["scene"]["id"] for r in pairs[0]["rounds"]]
+    assert [mark_known.main([i]) for i in ids] == [0, 0]
+    assert mark_known.main(["use", habit, *ids]) == 0
+    scenes.everything.cache_clear()
+    capsys.readouterr()
+    assert scenes.main() == 0
+    assert "1 approved by a person" in capsys.readouterr().out
+    scenes.everything.cache_clear()
+
+
+def spare(name, state, low, ability="turret", map_name="yard"):
+    return {"id": f"{name}-{map_name}-{ability}", "team": name, "map": map_name, "ability": ability,
+            "state": state, "range": [low, 1.0]}  # fmt: skip
+
+
+def test_spares_are_the_same_team_with_a_close_device_strongest_first():
+    found = [
+        spare("Mugs", "alive", 0.3), spare("Kettles", "alive", 0.6), spare("Acorns", "unclear", 0.9),
+        spare("Anchors", "alive", 0.8, "spycam"), spare("Lanterns", "alive", 0.7),
+        spare("Mugs", "dead", 0.5, "trapwire"), spare("Kettles", "dead", 0.9, "alarmbot", "roof"),
+    ]  # fmt: skip
+    checks = [{"habitId": h["id"], "roster": {"oneTeam": h["team"] != "Lanterns"}} for h in found]
+    alive, dead = scenes.spares(found, checks)
+    assert [h["id"] for h in alive] == ["Kettles-yard-turret"]
+    # Mugs have one of each on the same map, so both come first.
+    assert [h["id"] for h in dead] == ["Mugs-yard-turret", "Mugs-yard-trapwire", "Kettles-roof-alarmbot"]
+
+
+def person(x, y, agent):
+    return {"x": x, "y": y, "agent": agent}
+
+
+def test_partners_by_place_by_role_and_by_agent():
+    a = [person(0, 0, "jett"), person(10, 0, "omen"), person(20, 0, "sova")]
+    b = [person(20, 1, "omen"), person(0, 1, "raze"), person(10, 1, "sova")]
+    assert scenes.partners(a, b) == [1, 2, 0]
+    assert scenes.partners(a, b, "role") == [1, 0, 2]  # jett and raze share a role
+    assert scenes.partners(a, b, "agent") is None  # nobody plays jett in the other round
+    assert scenes.partners(a, a[::-1], "agent") == [2, 1, 0]
+
+
+def test_an_agent_we_do_not_know_only_matches_itself():
+    a, b = [person(0, 0, "someone-new")], [person(0, 0, "someone-newer")]
+    assert scenes.partners(a, b, "role") is None
+    assert scenes.partners(a, a, "role") == [0]
+
+
+def upside_down(rounds):
+    """In the later matches the attackers stand in the opposite order."""
+    p, order = walk(rounds), rounds.select(KEYS).unique(maintain_order=True)["series_id"].unique().sort()
+    late = p["series_id"].is_in(order[4:].to_list()) & (p["x"] < 65)
+    return p.with_columns(y=pl.when(late).then(88 - pl.col("y")).otherwise(pl.col("y")))
+
+
+def test_a_seat_stands_in_the_same_place_in_both_rounds():
+    s = season()
+    sc = make(s, positions=upside_down)
+    a, b = key_of(sc), late_key(s)
+    c = sc.compare(a, b, 10)
+    assert (c["metresApart"], c["worstSeat"], c["order"]) == (0, 0, [4, 3, 2, 1, 0])
+    assert c["bySeatNumber"] == pytest.approx((8 + 4 + 0 + 4 + 8) / 5)
+    assert (c["sameAgent"], c["sameRole"]) == (1, 1)
+    first, second = sc.build(a, 10)["players"], sc.build(b, 10, c["order"])["players"]
+    assert [p["seat"] for p in second] == [1, 2, 3, 4, 5]
+    assert [(p["x"], p["y"]) for p in first] == [(p["x"], p["y"]) for p in second]
+    assert [p["agent"] for p in first] == [p["agent"] for p in second][::-1]
+
+
+def test_candidates_seat_the_second_round_like_the_first():
+    s = season()
+    casts, rounds = s.loaded()
+    habit = habits.find_habits(casts, rounds)[0]
+    pairs = make(s, positions=upside_down).candidates(habit, flip=False)
+    assert pairs
+    for p in pairs:
+        a, b = ([(q["x"], q["y"]) for q in r["record"]["scene"]["players"]] for r in p["rounds"])
+        assert a == b
+
+
+def late_key(s):
+    rounds = s.loaded()[1]
+    last = rounds.filter((pl.col("round_number") == 1) & (pl.col("side") == "attack")).sort("match_start")
+    return last.select(KEYS).row(-1)
+
+
+def test_only_the_seconds_fixed_in_advance_are_tried():
+    assert scenes.FREEZES == (8, 10, 12)
+    sc = make()
+    with pytest.raises(ValueError, match="fixed"):
+        sc.ten(key_of(sc), 11)
+
+
+@pytest.mark.parametrize(("second", "usable"), [(7.9, ()), (8.1, (8,)), (10.5, (8, 10)), (12.5, (8, 10, 12))])
+def test_a_death_refuses_every_later_freeze(second, usable):
+    key = key_of(make())
+    sc = make(deaths=kills((*key, second)))
+    assert tuple(f for f in scenes.FREEZES if key in sc.usable([key], f)) == usable
+
+
+def test_the_same_round_at_another_second_is_another_scene():
+    sc = make()
+    key = key_of(sc)
+    ids = {sc.build(key, f)["id"] for f in scenes.FREEZES}
+    assert len(ids) == 3
+    assert [sc.build(key, f)["players"][0]["x"] for f in scenes.FREEZES] == [28, 30, 32]
+
+
+def test_the_funnel_says_which_filter_costs_what():
+    s = season()
+    s.rows["rounds"][0]["attacker_loadout"] = 9000
+    s.rows["rounds"][1]["defender_loadout"] = 9000
+    plain = make(s)
+    third = key_of(plain, 3)
+    casts, rounds = s.loaded()
+    habit = habits.find_habits(casts, rounds)[0]
+    f = make(s, deaths=kills((*third, 5.0), (*key_of(plain, 1), 5.0))).funnel(habit, 10)
+    assert f["rounds"] == 8 * 12
+    assert (f["one team had little money"], f["someone died before the freeze"]) == (2, 1)
+    assert f["usable"] == 8 * 12 - 3
+    assert f["usable with the device set"] == 8 * 9 - 3
+    # Alone, the money rule refuses 2 and the death rule 2, because one round fails both.
+    assert (f["alone"]["one team had little money"], f["alone"]["someone died before the freeze"]) == (2, 2)
