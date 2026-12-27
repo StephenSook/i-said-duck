@@ -228,7 +228,9 @@ test('words stand out from their ground', async ({ page }) => {
   expect(poor).toEqual([])
 })
 
-test('nothing jumps while it loads or scrolls, and no id is there twice', async ({ page }) => {
+for (const delay of [0, 700])
+test('nothing jumps while it loads or scrolls, and no id is there twice, font delay ' + delay, async ({ page }) => {
+  if (delay) await page.route('**/*.woff2', async route => { await new Promise(resolve => setTimeout(resolve, delay)); await route.continue() })
   await page.addInitScript(() => {
     const seen = { shift: 0 }
     Object.assign(window, { seen })
@@ -284,4 +286,172 @@ test('the three pictures still show what the site shows', async ({ browser, base
   await walk(page, async (name, part, says) => { now.push({ name, says, print: await print(part) }) })
   expect(now, 'The site looks different now. Run: pnpm build && pnpm shots').toEqual(shots.map(({ name, says, print }) => ({ name, says, print })))
   await page.close()
+})
+
+const landscape = { width: 844, height: 390 }
+const zoom = { width: 341, height: 192 }
+
+for (const idle of ['late', 'missing']) test('review: one pose with idle callback ' + idle, async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone')
+  await page.addInitScript((idle) => {
+    if (idle === 'missing') Reflect.deleteProperty(window, 'requestIdleCallback')
+    else window.requestIdleCallback = (fn) => window.setTimeout(() => fn({ timeRemaining: () => 5, didTimeout: false }), 1100)
+  }, idle)
+  await open(page)
+  await along(page, .05)
+  expect.soft((await knotted(page)).count).toEqual(ONE_EACH)
+  await page.waitForTimeout(1600)
+  expect((await knotted(page)).count).toEqual(ONE_EACH)
+})
+
+test('review: no hidden loops', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone')
+  await open(page)
+  for (const t of [.05, .95]) {
+    await along(page, t)
+    await page.waitForTimeout(1800)
+    const hidden = await page.locator('.knot-art').evaluate(e => e.getAnimations({ subtree: true }).filter(a =>
+      a.playState === 'running' && getComputedStyle((a.effect as KeyframeEffect).target!).visibility === 'hidden').length)
+    expect.soft(hidden).toBe(0)
+  }
+})
+
+test('review: wire work on a slow phone', async ({ browser, baseURL }, info) => {
+  test.skip(info.project.name !== 'phone')
+  for (let load = 0; load < 2; load++) {
+    const page = await browser.newPage({ baseURL: baseURL!, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    const session = await page.context().newCDPSession(page)
+    await session.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+    await page.addInitScript(() => {
+      const tasks: PerformanceEntry[] = []
+      const samples: number[] = []
+      Object.assign(window, { tasks, samples })
+      new PerformanceObserver(list => tasks.push(...list.getEntries())).observe({ type: 'longtask' })
+      const point = SVGPathElement.prototype.getPointAtLength
+      SVGPathElement.prototype.getPointAtLength = function (at) {
+        if (this.closest('.knot-art')) samples.push(performance.now())
+        return point.call(this, at)
+      }
+    })
+    await open(page)
+    await page.waitForTimeout(1500)
+    await along(page, .6)
+    await expect(page.locator('.knot-stage')).toHaveAttribute('data-better', 'true')
+    await page.waitForTimeout(300)
+    const work = await page.evaluate(() => {
+      const { samples, tasks } = window as unknown as { samples: number[]; tasks: PerformanceEntry[] }
+      return tasks.filter(t => samples.some(s => s >= t.startTime && s <= t.startTime + t.duration)).map(t => t.duration)
+    })
+    expect.soft(Math.max(0, ...work)).toBeLessThanOrEqual(50)
+    await page.close()
+  }
+})
+
+test('review: pinch over every scene', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone')
+  const session = await page.context().newCDPSession(page)
+  for (const selector of ['.open', '.knot-art', '.port']) {
+    await open(page)
+    await jump(page, selector)
+    await page.waitForTimeout(250)
+    for (let x = 25; x <= 155; x += 5) {
+      await session.send('Input.dispatchTouchEvent', { type: x === 25 ? 'touchStart' : 'touchMove',
+        touchPoints: [195 - x, 195 + x].map((x, id) => ({ x, y: 422, id })) })
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(() => page.evaluate(() => visualViewport!.scale), { message: selector, timeout: 1500 }).toBeGreaterThan(1)
+    await expect(page.locator('.wheel-nav [role=status]')).toContainText('1. Say it')
+    await page.goto('about:blank')
+  }
+})
+
+test.describe('review: short screens', () => {
+  test.beforeEach(async ({ page }, info) => {
+    laptop(info.project.name)
+    await page.setViewportSize(zoom)
+  })
+
+  test('all four questions fit with their sentences', async ({ page }) => {
+    await open(page)
+    const seen = await page.locator('.cards').evaluate(async box => {
+      const start = scrollY + box.getBoundingClientRect().top
+      const read = new Set<number>()
+      for (let y = start - innerHeight; y <= start + box.clientHeight; y += 12) {
+        scrollTo({ top: y, behavior: 'instant' })
+        await new Promise(requestAnimationFrame)
+        box.querySelectorAll('li').forEach((li, i) => {
+          if (['q', 'b'].every(tag => {
+            const e = li.querySelector(tag)!
+            const r = e.getBoundingClientRect()
+            return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth &&
+              e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+          })) read.add(i)
+        })
+      }
+      return [...read]
+    })
+    expect(seen).toEqual([0, 1, 2, 3])
+  })
+
+  test('Next tabs to a visible link', async ({ page }) => {
+    await open(page)
+    await button(page, 'Next').focus()
+    await page.keyboard.press('Tab')
+    await expect(page.locator(':focus')).toBeInViewport({ ratio: 1, timeout: 1500 })
+  })
+
+  test('menu scrolls by key and wheel', async ({ page }) => {
+    await open(page)
+    await button(page, 'Menu').press('Enter')
+    const menu = page.getByRole('dialog')
+    for (const link of await menu.getByRole('link').all()) {
+      await page.keyboard.press('Tab')
+      await expect(link).toBeFocused()
+      await expect(link).toBeInViewport({ ratio: 1, timeout: 1200 })
+      await link.click({ trial: true })
+    }
+    await page.mouse.move(120, 90)
+    await page.mouse.wheel(0, -500)
+    await expect(menu.getByRole('button')).toBeInViewport({ ratio: 1 })
+  })
+
+  test('the opening action fits', async ({ page }) => {
+    for (const size of [landscape, { width: 1023, height: 600 }, { width: 683, height: 384 }]) {
+      await page.setViewportSize(size)
+      await open(page)
+      await expect.soft(page.locator('.open a')).toBeInViewport({ ratio: 1, timeout: 600 })
+    }
+  })
+
+  for (const name of ['Habit map', 'Together', 'How it works']) test(name + ' starts at the top and Back restores', async ({ page }) => {
+    await page.setViewportSize(landscape)
+    await open(page)
+    await along(page, .45)
+    const old = await page.evaluate(() => scrollY)
+    await page.getByRole('navigation').getByText(name).click()
+    await expect(page.locator('.tale')).toHaveCount(0)
+    await expect(page.locator('h1').first()).toBeInViewport({ timeout: 2000 })
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+    await page.goBack()
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(old)
+  })
+
+  test('pictures recover online', async ({ page, context }) => {
+    await page.setViewportSize(landscape)
+    await open(page)
+    const pictures = page.locator('.screens img')
+    await context.setOffline(true)
+    await jump(page, '.screens')
+    await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).complete && !(e as HTMLImageElement).naturalWidth).length)).toBe(3)
+    await context.setOffline(false)
+    await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).naturalWidth).length)).toBe(3)
+    await pictures.evaluateAll(all => Promise.all(all.map(e => (e as HTMLImageElement).decode())))
+  })
+
+  test('picture names match the crops', async ({ page }) => {
+    await open(page)
+    const images = page.locator('.screens img')
+    for (const [i, words] of [/You.*arrow/i, /Too close to call/i, /Somebody.*Seat 2.*Too close to call/i].entries())
+      await expect.soft(images.nth(i)).toHaveAccessibleName(words, { timeout: 500 })
+  })
 })
