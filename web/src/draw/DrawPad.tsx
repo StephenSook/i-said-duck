@@ -23,7 +23,14 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const svg = useRef<SVGSVGElement>(null)
   const me = round.scene.players.find((p) => p.seat === seat)!
   const start = { x: me.x, y: me.y }
-  const [pad, setPad] = useState<Pad>(() => (slot ? kept<Pad>(slot) : null) ?? { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: 1, level: me.level })
+  const [pad, setPad] = useState<Pad>(() => {
+    const old = slot ? kept<Pad>(slot) : null
+    if (old && Array.isArray(old.path) && old.path.length <= constants.maxPoints &&
+      old.path.every(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && inWorld(p, world)) &&
+      Array.isArray(old.strokes) && old.strokes.every(Number.isFinite) && typeof old.hold === 'boolean' &&
+      typeof old.place === 'string' && typeof old.ability === 'string' && [old.leaveAt, old.at, old.level].every(Number.isFinite)) return old
+    return { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: 1, level: me.level }
+  })
   const [saved, setSaved] = useState(true)
   const [hint, setHint] = useState('')
   const [hints, did] = useHints()

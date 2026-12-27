@@ -138,10 +138,12 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
     case 'finish': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then write the last line.')
       const last = room.shown.at(-1)!
-      if (!msg.leftOpen && !last.reading.goalsMet.some(Boolean)) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
-      if (!msg.leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
+      const met = last.reading.goalsMet.some(Boolean)
+      const leftOpen = !met && msg.leftOpen
+      if (!leftOpen && !met) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      if (!leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
       const { early, later, others } = last.habit
-      const { who, withWhat, when, skipIf, leftOpen } = msg
+      const { who, withWhat, when, skipIf } = msg
       return { room: { ...room, phase: 'finished', card: { who, withWhat, when, skipIf, leftOpen, early, later, others } } }
     }
 

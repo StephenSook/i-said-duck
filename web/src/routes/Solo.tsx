@@ -13,7 +13,7 @@ const Steps = later(() => import('./Steps.tsx').then((m) => m.Steps))
 
 /** A habit with no round, or one we do not know, opens the first round as usual. */
 const start = (link: StepLink | null, habitId?: string | null) => newRoom(madeUp, {
-  revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && madeUp.scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
+  id: crypto.randomUUID(), revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && madeUp.scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
 })
 
 /** Which step of the browser's history we are on. */
@@ -77,8 +77,8 @@ export function Solo() {
   return (
     <div ref={top} tabIndex={-1} className="outline-none">
       {coach.phase === 'writing' && !room.shown.length
-        ? <Start key={coach.habit.id} view={coach} fault={fault} onHabit={(id) => go({ room: start(null, id), side: '' }, 'replace')} onGo={begin} waiting={waiting} />
-        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page room={room} side={side} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
+        ? <Start key={room.id} slot={`duck-words-${room.id}-start`} view={coach} fault={fault} onHabit={(id) => go({ room: start(null, id), side: '' }, 'replace')} onGo={begin} waiting={waiting} />
+        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
     </div>
   )
 }

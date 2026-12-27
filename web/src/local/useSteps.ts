@@ -44,7 +44,7 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
       const live = steps.current.get(id)
       if (live) return live
       const old = kept<{ room: PackedRoom; side: Side }>(slot(id))
-      if (old) return { room: unpackRoom(old.room, content), side: old.side }
+      if (old?.room?.id && old.room.id !== 'practice' && Array.isArray(old.room.shown) && old.room.now) return { room: unpackRoom(old.room, content), side: old.side }
     }
     return { room: first(link, habitId), side: '' }
     // A new entry in the browser's history is a new step.
@@ -56,7 +56,8 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
     // The step this one replaces has left the history, so it must not push out one that Back can still reach.
     const gone = how === 'replace' ? id : undefined
     if (gone) keep(slot(gone), null)
-    const list = [...(kept<string[]>('duck-steps') ?? []).filter((s) => s !== gone), name]
+    const prior = kept<unknown>('duck-steps')
+    const list = [...(Array.isArray(prior) ? prior.filter((s): s is string => typeof s === 'string' && s !== gone) : []), name]
     for (const old of list.slice(0, -MOST)) keep(slot(old), null)
     keep('duck-steps', list.slice(-MOST))
     const saved = keep(slot(name), { room: packRoom(next.room), side: next.side })
@@ -64,6 +65,6 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
     return saved
   }, [navigate, id])
   // Once its round is open the habit leaves the address, so Back comes to this same page and not to a fresh one.
-  useEffect(() => { if (habitId !== null && !link) go(step, 'replace') }, [habitId, link, go, step])
+  useEffect(() => { if (!id && !link) go(step, 'replace') }, [id, link, go, step])
   return { step, link, go }
 }
