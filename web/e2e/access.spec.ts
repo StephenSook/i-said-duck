@@ -1,0 +1,352 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+
+// Only the keyboard moves focus. Check the actual focus target, including intermediate stops.
+async function tab(p: Page, target: Locator, backwards = false) {
+  await expect(target).toBeVisible()
+  for (let i = 0; i < 55; i++) {
+    if (await target.evaluateAll(es => es.includes(document.activeElement!))) return
+    await p.keyboard.press(backwards ? 'Shift+Tab' : 'Tab')
+    const problem = await p.evaluate(() => {
+      const e = document.activeElement!
+      const r = e.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      if (e === document.body || !e.contains(hit) || parseFloat(getComputedStyle(e).outlineWidth) < 3)
+        return e.outerHTML.slice(0, 110)
+    })
+    expect.soft(problem).toBeUndefined()
+  }
+  throw Error('Cannot reach ' + String(target))
+}
+async function press(p: Page, name: string) {
+  await tab(p, button(p, name))
+  await p.keyboard.press('Enter')
+}
+async function story(p: Page, name: string) {
+  const tree = await p.locator('body').ariaSnapshot()
+  await test.info().attach(name, { body: tree, contentType: 'text/plain' })
+  expect.soft(tree).toMatch(/made.up/i)
+  const clipped = await p.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>(
+    'h1, h2, .big-word, p, button, label, input, select, textarea, .hb-table, .strip-entry b, table, .logo'
+  )).filter(e => {
+    const r = e.getBoundingClientRect()
+    return r.width > 2 && !e.closest('svg') && (r.left < -1 || r.right > innerWidth + 1 ||
+      (e.matches('.hb-table, button, h1, h2') && e.scrollWidth > e.clientWidth + 2))
+  }).map(e => e.tagName + ' ' + e.innerText.slice(0, 24)))
+  expect.soft(clipped, name).toEqual([])
+  return tree
+}
+async function shot(p: Page, name: string) {
+  await p.screenshot({ path: test.info().outputPath(name + '.png'), animations: 'disabled' })
+}
+async function heading(p: Page) {
+  const h = p.locator('main h1').first()
+  await expect(h).toBeVisible()
+  expect.soft(await h.evaluate(e => e === document.activeElement)).toBe(true)
+}
+async function spacing(p: Page) {
+  await p.addStyleTag({ content: '* { line-height:1.5!important; letter-spacing:.12em!important; word-spacing:.16em!important } p { margin-bottom:2em!important }' })
+}
+
+test('both sentences and ten choices by keyboard', async ({ page: p }) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.goto('/')
+  await p.locator('h1').waitFor()
+  await shot(p, 'start')
+  await story(p, 'first')
+  await press(p, 'Use my words')
+  const words = p.getByLabel('Your sentence')
+  expect.soft(await words.evaluate(e => e === document.activeElement)).toBe(true)
+  await tab(p, words)
+  await p.keyboard.press('Control+a')
+  await p.keyboard.type('Cover the corner.')
+  await story(p, 'editor')
+  await press(p, 'Draw what you would do')
+  for (const round of [1, 2]) {
+    for (let n = 1; n <= 5; n++) {
+      await expect(p.getByRole('heading', { name: 'Seat ' + n + ' of 5' })).toBeVisible()
+      await heading(p)
+      const tree = await story(p, 'draw ' + round + '.' + n)
+      expect.soft(tree).toContain('All five are you')
+      expect.soft(tree).toContain('stored route')
+      expect.soft(tree).not.toMatch(/Goes to|There by|Players said/)
+      if (n === 1) {
+        await tab(p, p.getByRole('slider').first())
+        await p.keyboard.press('ArrowRight')
+        await tab(p, p.getByLabel('Use an ability?'))
+        await p.keyboard.press('ArrowDown')
+        await tab(p, p.getByRole('slider').last())
+        await p.keyboard.press('ArrowLeft')
+        expect.soft(await p.locator(':focus').getAttribute('aria-valuetext')).toContain('95%')
+      }
+      if (n === 5) await press(p, 'Stay here')
+      else {
+        await tab(p, p.getByLabel(/Choose a place/))
+        await p.keyboard.press(n === 2 ? 'End' : 'Home')
+      }
+      await story(p, 'choice ' + round + '.' + n)
+      if (n === 2) await shot(p, 'seat')
+      await press(p, 'Lock my arrow')
+    }
+    await story(p, 'ready ' + round)
+    await press(p, 'Show all five')
+    await heading(p)
+    const result = await story(p, 'answer ' + round)
+    expect.soft(result).toContain('Goes to')
+    expect.soft(result).toContain('Seat 1 leaves')
+    expect.soft(await p.locator('.reveal-facts [role=status]').count()).toBe(0)
+    await shot(p, 'answer')
+    if (round === 1) {
+      await press(p, 'Play it back')
+      await story(p, 'replay')
+      expect.soft(await p.getByRole('slider').evaluate(e => e === document.activeElement)).toBe(true)
+      await p.keyboard.press('ArrowRight')
+      await p.keyboard.press('Escape')
+      expect.soft(await button(p, 'Play it back').isVisible()).toBe(true)
+      await tab(p, button(p, 'Change the words'), true)
+      await p.keyboard.press('Enter')
+      await heading(p)
+      await tab(p, p.getByLabel('New sentence'))
+      await p.keyboard.press('Control+a')
+      await p.keyboard.type('Cover the corner with a drone.')
+      await story(p, 'rewrite')
+      await press(p, 'Try it on a similar round')
+    }
+  }
+  await press(p, 'Put both side by side')
+  await heading(p)
+  const comparison = await story(p, 'comparison')
+  expect.soft(comparison.match(/Seat 1 leaves/g)).toHaveLength(2)
+  await shot(p, 'compare')
+  await press(p, 'Write the last line')
+  await heading(p)
+  await story(p, 'line')
+  await tab(p, p.getByLabel('Who checks it?'))
+  await p.keyboard.press('Control+a')
+  await p.keyboard.type('Seat 1')
+  if (await p.getByRole('checkbox').count()) {
+    await tab(p, p.getByRole('checkbox'))
+    await p.keyboard.press('Space')
+  }
+  await press(p, 'Make the card')
+  await heading(p)
+  expect(await story(p, 'card')).toContain('Print it')
+  await shot(p, 'card')
+})
+
+test('menu, filters, rounds and table', async ({ page: p }) => {
+  await p.goto('/')
+  if (await button(p, 'Menu').isVisible()) {
+    await press(p, 'Menu')
+    await expect(button(p, 'Close')).toBeFocused()
+    await p.keyboard.press('Escape')
+    await expect(button(p, 'Menu')).toBeFocused()
+    await p.keyboard.press('Space')
+  }
+  await tab(p, p.getByRole('link', { name: /Habit map/i }))
+  await p.keyboard.press('Enter')
+  await expect(p.locator('.hb-who')).toBeVisible()
+  await heading(p)
+  await press(p, 'How this was counted')
+  await expect(button(p, 'Close')).toBeFocused()
+  await p.keyboard.press('Escape')
+  await expect(button(p, 'How this was counted')).toBeFocused()
+  await press(p, 'More filters')
+  const filters = p.getByRole('form', { name: 'Filters' }).getByRole('combobox')
+  await expect(filters).toHaveCount(9)
+  for (const filter of await filters.all()) {
+    if (!await filter.isEnabled()) continue
+    await tab(p, filter)
+    await p.keyboard.press('End')
+    await expect(filter).toBeFocused()
+    await story(p, 'filter ' + await filter.getAttribute('id'))
+    await p.keyboard.press('Home')
+  }
+  await p.keyboard.press('Escape')
+  expect.soft(await button(p, 'More filters').isVisible()).toBe(true)
+  await p.goto('/habits')
+  await tab(p, button(p, 'Open the later matches').first())
+  await p.keyboard.press('Enter')
+  await expect(p.locator('[data-later]')).toBeFocused()
+  expect.soft(await p.locator(':focus').evaluate(e => getComputedStyle(e).outlineWidth)).toBe('3px')
+  await story(p, 'later')
+  await shot(p, 'later')
+  const boxes = p.locator('.hb-box')
+  await tab(p, boxes.first())
+  await p.keyboard.press('ArrowRight')
+  await expect(boxes.nth(1)).toBeFocused()
+  await p.keyboard.press('Space')
+  await expect(p.locator('.hb-open')).toBeVisible()
+  await story(p, 'round')
+  await p.keyboard.press('Escape')
+  expect.soft(await p.locator('.hb-open').count()).toBe(0)
+  await tab(p, button(p, 'Show as a table'), true)
+  await p.keyboard.press('Enter')
+  await tab(p, p.locator('.hb-table'))
+  await story(p, 'table of rounds')
+})
+
+test('table paths and time', async ({ page: p }) => {
+  await p.goto('/table')
+  for (let n = 1; n <= 5; n++) {
+    await tab(p, p.getByLabel('Seat ' + n + ' destination'))
+    await p.keyboard.press(n === 5 ? 'End' : 'Home')
+  }
+  await story(p, 'paths')
+  await press(p, 'Open table')
+  await heading(p)
+  await tab(p, p.getByRole('slider'))
+  await p.keyboard.press('Home')
+  await p.keyboard.press('ArrowRight')
+  await p.keyboard.press('3')
+  await expect(p.locator('tbody button').nth(2)).toHaveAttribute('aria-pressed', 'true')
+  expect.soft(await story(p, 'table')).toContain('Seat 1 leaves')
+  await p.keyboard.press('Escape')
+  expect.soft(await button(p, 'Open table').isVisible()).toBe(true)
+})
+
+for (const [width, height] of [[1440, 900], [640, 400], [320, 200]] as const) {
+  test('spacing and contrast at ' + width, async ({ page: p }, info) => {
+    test.skip(info.project.name !== 'laptop')
+    await p.setViewportSize({ width, height })
+    await p.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' })
+    for (const path of ['/', '/habits', '/together', '/table', '/coach', '/play', '/screen', '/how', '/lost']) {
+      await p.goto(path)
+      await expect(p.locator('h1').first()).toBeVisible()
+      await spacing(p)
+      await story(p, path)
+      await shot(p, 'forced' + path.replace('/', '-'))
+    }
+  })
+}
+
+test('rounds have a shape even without colour', async ({ page: p }) => {
+  await p.goto('/habits')
+  const hit = p.locator('.hb-box[data-hit=true] span').first()
+  await expect(hit).toBeVisible()
+  expect.soft(await hit.evaluate(e => getComputedStyle(e).textDecorationLine)).toContain('underline')
+  await tab(p, p.locator('.hb-box').first())
+  const session = await p.context().newCDPSession(p)
+  for (const type of ['protanopia', 'deuteranopia', 'tritanopia'] as const) {
+    await session.send('Emulation.setEmulatedVisionDeficiency', { type })
+    await shot(p, type)
+  }
+})
+
+test('coach, player and screen in separate tabs', async ({ page: p, context }) => {
+  test.setTimeout(90000)
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.goto('/coach')
+  await expect(p.locator('.doors')).toBeVisible()
+  await story(p, 'lobby')
+  async function join(name: string) {
+    await tab(p, p.getByRole('link', { name }))
+    const next = context.waitForEvent('page')
+    await p.keyboard.press('Enter')
+    const child = await next
+    await child.emulateMedia({ reducedMotion: 'reduce' })
+    await child.locator('h1').first().waitFor()
+    return child
+  }
+  const phone = await join('Open seat 1 in a new tab')
+  await expect(p.locator('.door-taken')).toBeVisible()
+  expect.soft(await p.locator('.door-taken').evaluate(e => e === document.activeElement)).toBe(true)
+  const screen = await join('Open big screen in a new tab')
+  await press(p, 'Write the sentence')
+  await heading(p)
+  await press(p, 'Use an example')
+  expect.soft(await p.getByRole('textbox').evaluate(e => e === document.activeElement)).toBe(true)
+  await tab(p, p.locator('summary'))
+  await p.keyboard.press('Enter')
+  await p.keyboard.press('Escape')
+  expect.soft(await p.locator('details').evaluate(e => e.open)).toBe(false)
+  await tab(p, button(p, 'Lock the words and send them'), true)
+  await p.keyboard.press('Enter')
+  await expect(button(phone, 'Stay here')).toBeVisible()
+  await heading(phone)
+  await story(phone, 'player')
+  await press(phone, 'Stay here')
+  await press(phone, 'Lock my arrow')
+  await expect(button(phone, 'Somebody')).toBeVisible()
+  await heading(phone)
+  await story(phone, 'why')
+  await press(phone, 'Somebody')
+  await press(phone, 'I chose this')
+  await press(phone, 'Skip')
+  await expect(phone.getByText('Waiting for the others.')).toBeVisible()
+  await heading(phone)
+  for (const page of [phone, screen, p]) {
+    const tree = await story(page, 'sealed ' + new URL(page.url()).pathname)
+    expect(tree).not.toMatch(/Seat 1 stays|Players said|Goes to|I chose this/)
+    if (page !== p) expect(tree).not.toMatch(/of 5 locked|clears it with an ability/)
+  }
+  await expect(button(p, 'Show it with 1 of 5')).toBeEnabled({ timeout: 34000 })
+  await press(p, 'Show it with 1 of 5')
+  await press(phone, 'Show it on this phone')
+  for (const page of [phone, screen, p]) {
+    await expect(page.locator('.plans')).toBeVisible()
+    await heading(page)
+    const tree = await story(page, 'revealed ' + new URL(page.url()).pathname)
+    expect(tree).toContain('no answer')
+    expect.soft(tree).toContain('Seat 1 stays')
+    expect.soft(tree).toContain('Seat 1 chose')
+  }
+})
+
+test('together keeps focus on the active screen', async ({ page: p }) => {
+  await p.goto('/together')
+  await expect(p.getByRole('textbox')).toBeVisible()
+  await press(p, 'Lock the words and send them')
+  await press(p, 'Stay here')
+  await press(p, 'Lock my arrow')
+  await expect(button(p, 'Somebody')).toBeVisible()
+  expect.soft(await p.locator(':focus').innerText({ timeout: 500 }).catch(() => '')).toContain('Which word')
+  await press(p, 'Somebody')
+  await press(p, 'I chose this')
+  await press(p, 'Skip')
+  await story(p, 'together waiting')
+})
+
+test('tight drawing controls', async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 200 })
+  await p.goto('/')
+  await spacing(p)
+  await press(p, 'Draw what you would do')
+  await tab(p, p.getByLabel(/Choose a place/))
+  await p.keyboard.press('End')
+  await story(p, 'spaced pad')
+  await shot(p, 'tight')
+  await press(p, 'Lock my arrow')
+  await press(p, 'Show it with 1 of 5')
+  await expect(button(p, 'Change the words')).toBeVisible()
+  await story(p, 'spaced answer')
+})
+
+test('keeping the chosen opponent and word editor', async ({ page: p }) => {
+  await p.goto('/')
+  const team = p.getByLabel('Opponent')
+  await tab(p, team)
+  await p.keyboard.press('End')
+  expect.soft(await team.evaluate(e => e === document.activeElement)).toBe(true)
+  await press(p, 'Use my words')
+  await p.keyboard.press('Escape')
+  expect.soft(await button(p, 'Use my words').isVisible()).toBe(true)
+})
+
+test('selection and movement stay visible in forced colours', async ({ page: p }) => {
+  await p.emulateMedia({ forcedColors: 'active' })
+  await p.goto('/')
+  await press(p, 'Draw what you would do')
+  await press(p, 'Stay here')
+  expect.soft(await button(p, 'Stay here').evaluate(e => getComputedStyle(e).textDecorationLine)).toContain('underline')
+  await press(p, 'Lock my arrow')
+  expect.soft(await p.locator('[data-seat=locked]').first().evaluate(e => getComputedStyle(e).borderStyle)).toBe('solid')
+  await press(p, 'Show it with 1 of 5')
+  await heading(p)
+  await expect.soft(p.locator('.reveal')).toHaveAttribute('data-side', 'arrows')
+  expect.soft(await p.locator('[inert]').count()).toBe(0)
+  await press(p, 'Where the player stood')
+  await p.keyboard.press('Escape')
+  expect.soft(await p.locator('.reveal').getAttribute('data-side')).toBe('arrows')
+})
