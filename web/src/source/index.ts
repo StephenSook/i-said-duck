@@ -20,5 +20,6 @@ if (typeof window !== 'undefined') {
       else sessionStorage.removeItem(key)
     }
   } catch { /* no session storage, so there is no saved room to restore */ }
-  addEventListener('pageshow', e => { if (e.persisted) location.reload() })
+  // Back from another site can bring an old page to life with files that were switched off since.
+  if (snapshot) addEventListener('pageshow', e => { if (e.persisted) location.reload() })
 }

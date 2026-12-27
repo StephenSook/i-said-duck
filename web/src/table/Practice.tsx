@@ -18,7 +18,7 @@ export default function Practice() {
     <div className="mx-auto w-full max-w-5xl">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Title lines={['Table view']} size="md" />
-        <p className="tag m-0">Made-up round. All five are you.</p>
+        <p className="tag m-0">{madeUp.world.madeUp ? 'Made-up round. All five are you.' : 'All five are you.'}</p>
       </div>
       <form className={shown ? 'hidden' : 'card'} onSubmit={e => {
         e.preventDefault()
@@ -29,7 +29,7 @@ export default function Practice() {
       }}>
         <p className="mb-4 text-2xl font-black">Cover the corner before we go in at {record.entryAt} s.</p>
         <div className="grid items-start gap-4 md:grid-cols-[1.4fr_1fr]">
-          <MapView world={madeUp.world} scene={record.scene} label="Made-up map with five starts and the corner" clear={record.spot}>
+          <MapView world={madeUp.world} scene={record.scene} label={(madeUp.world.madeUp ? 'Made-up map' : 'Map') + ' with five starts and the corner'} clear={record.spot}>
             <Spot points={record.spot} word="The corner" />
           </MapView>
           <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">

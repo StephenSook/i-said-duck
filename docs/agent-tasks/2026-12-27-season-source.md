@@ -23,3 +23,5 @@ Not tested: a real phone, another browser, a deployed host or match data. The br
 A person changed or refused: no review recorded yet.
 
 Commits: bced798, 60b1ae5, 4320f3e, 8616d9c, the retry test, 386ae0e
+
+Then changed by Claude Code: the made-up labels on two pages were corrected from outside after the page was drawn. Each page now asks the map file itself. A page only loads again after Back when it used match files.
