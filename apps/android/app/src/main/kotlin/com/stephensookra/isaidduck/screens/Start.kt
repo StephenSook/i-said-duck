@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.stephensookra.isaidduck.Card
+import com.stephensookra.isaidduck.CoachCard
 import com.stephensookra.isaidduck.Extra
 import com.stephensookra.isaidduck.Fault
 import com.stephensookra.isaidduck.Game
@@ -35,7 +36,6 @@ import com.stephensookra.isaidduck.Page
 import com.stephensookra.isaidduck.Paint
 import com.stephensookra.isaidduck.QuietButton
 import com.stephensookra.isaidduck.SentenceField
-import com.stephensookra.isaidduck.Title
 import com.stephensookra.isaidduck.Type
 import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
@@ -71,8 +71,7 @@ fun Start(game: Game, writing: View.Writing) {
         "I Said Duck", Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
         footer = { MainButton("Draw what you would do") { game.send(Coach) { ClientMsg.Seal(it, wording, desk.goals) } } },
     ) {
-        Title("Same words. Five ways.", 48.sp)
-        Card {
+        CoachCard(listOf("Same words.", "Five", "ways."), 48.sp, wire = true) {
             if (!wide) map()
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Text(notes.text)

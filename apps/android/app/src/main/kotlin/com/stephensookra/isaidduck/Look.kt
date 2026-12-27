@@ -21,10 +21,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
@@ -87,6 +89,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -152,12 +155,13 @@ private val LocalAwake = staticCompositionLocalOf { { true } }
 /**
  * A coloured page: the header, what is on it, and one main button that is always on screen.
  * `beside` is the left column when there is room for two. It fits the height of the screen, so a map is always whole.
+ * With `five`, everybody stands behind the button, when that leaves enough room for the words.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Page(
     name: String, tone: Color, onAbout: (() -> Unit)?, beside: (@Composable ColumnScope.() -> Unit)? = null,
-    widest: Dp = if (beside == null) 760.dp else 1240.dp, footer: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit,
+    widest: Dp = if (beside == null) 760.dp else 1240.dp, five: Boolean = false, footer: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit,
 ) {
     val dark = tone == Paint.night
     val activity = LocalActivity.current as? ComponentActivity
@@ -195,7 +199,17 @@ fun Page(
                         content()
                         if (!sticky) footer()
                     }
-                    if (sticky) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) { footer() }
+                    if (sticky) Box(Modifier.fillMaxWidth(), Alignment.BottomCenter) {
+                        val under = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+                        val row = this@BoxWithConstraints.maxWidth.coerceAtMost(520.dp)
+                        val words = 275.dp * LocalDensity.current.fontScale
+                        // The row ends at the end of the screen, not above the system's own bar. With less room it stands lower, down to the shoulders.
+                        val tall = (row / FIVE - under).coerceAtMost(this@BoxWithConstraints.maxHeight - words)
+                        if (five && tall + under >= row / FIVE * 0.7f) {
+                            Five(row, Modifier.padding(top = 8.dp).height(tall))
+                        }
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) { footer() }
+                    }
                 }
             }
         }
@@ -205,17 +219,17 @@ fun Page(
 @Composable
 private fun Header(dark: Boolean, onAbout: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        if (!bigText()) Image(painterResource(R.drawable.duck), contentDescription = null, Modifier.size(40.dp))
+        if (!bigText()) Image(painterResource(R.drawable.drawn_duck), contentDescription = null, Modifier.size(40.dp))
         Box(Modifier.weight(1f)) { Tag("Made-up round") }
         if (onAbout != null) QuietButton("About", colour = if (dark) Color.White else Paint.ink, onClick = onAbout)
     }
 }
 
-/** Giant rounded capitals. The screen reader gets the plain words. */
+/** Giant rounded capitals. The screen reader gets the plain words. `shown` is the same text, cut into lines. */
 @Composable
-fun Title(text: String, size: TextUnit = 40.sp) {
+fun Title(text: String, size: TextUnit = 40.sp, shown: String = text) {
     Text(
-        text.uppercase(), Modifier.clearAndSetSemantics {
+        shown.uppercase(), Modifier.clearAndSetSemantics {
             this.text = AnnotatedString(text)
             heading()
         },
