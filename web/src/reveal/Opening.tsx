@@ -1,37 +1,52 @@
-import type { HabitEarly, PublicScene } from '@duck/contracts'
-import { inSpot } from '@duck/reader'
-import { useEffect } from 'react'
-import { MapView, Spot, Stood } from '../map/MapView.tsx'
+import type { HabitEarly, Point, PublicScene } from '@duck/contracts'
+import { useEffect, useState } from 'react'
+import type { Picture } from '../local/peek-opening.ts'
+import { SEATS } from '../local/room.ts'
+import { Dot, MapView, Spot, Stood } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
-import { useClock, useStill } from '../ui/motion.ts'
+import { share } from '../ui/words.ts'
 
-const FLIPS = 8
-const LONG = 1.3
+function Device({ at }: { at: Point }) {
+  return <g data-device="" transform={`translate(${at.x} ${at.y})`} className="stroke-ink" strokeWidth=".45">
+    <rect x="-2" y="-2" width="4" height="4" rx=".8" className="fill-sun" />
+    <circle r=".85" className="fill-deep-coral" />
+  </g>
+}
 
-/** A few rounds flip past while the spot stays still, then the count. Every number on the way is a true count of the boxes so far. */
-export function Opening({ world, scene, habit, spot, label }: { world: World; scene: PublicScene; habit: HabitEarly; spot: HabitEarly['spot']; label: string }) {
-  const still = useStill()
-  const [t, finish] = useClock(true, LONG, still)
-  const moving = t < LONG
+type Props = {
+  world: World; scene: PublicScene; habit: HabitEarly; spot: Point[]; label: string
+  play: boolean; rounds: Picture[]
+}
+
+export function Opening({ world, scene, habit, spot, label, play, rounds }: Props) {
+  // Without pictures the diamonds are aggregate counts, never a device or a particular round.
+  const steps = rounds.length || Math.min(8, habit.cells.length)
+  const duration = rounds.length ? Math.min(3000, steps * 400) : 1300
+  const [index, setIndex] = useState(0)
   useEffect(() => {
-    if (!moving) return
-    addEventListener('pointerdown', finish)
-    addEventListener('keydown', finish)
-    return () => { removeEventListener('pointerdown', finish); removeEventListener('keydown', finish) }
-  })
-  const flip = Math.min(FLIPS, Math.floor((t / LONG) * FLIPS) + 1)
-  const n = moving ? Math.max(1, Math.round(habit.boxes.length * (flip / FLIPS) ** 1.6)) : habit.boxes.length
-  const hits = habit.boxes.slice(0, n).filter((b) => b.hit).length
-  const hit = habit.boxes[n - 1]?.hit
-  const cell = habit.cells.find((c) => inSpot(c, spot) === hit)
-  const kind = scene.madeUp ? 'made-up rounds' : 'rounds'
+    if (!play) return
+    const timers = Array.from({ length: steps }, (_, i) =>
+      window.setTimeout(() => setIndex(i + 1), duration * (i + 1) / steps))
+    return () => timers.forEach(clearTimeout)
+  }, [play, steps, duration])
+
+  const moving = play && index < steps
+  const frame = moving ? rounds[index] : rounds.at(-1)
+  const cell = moving && !frame ? habit.cells[Math.floor(index * habit.cells.length / steps)] : undefined
+  const markers = frame?.players.map((point, i) => ({ ...point, seat: SEATS[i]! }))
+  const count = frame ? rounds.length : habit.early.rounds
+  const which = frame ? (count === 1 ? 'First' : `First ${count}`) : count
+  const caption = `${which} ${scene.madeUp ? 'made-up ' : ''}${count === 1 ? 'round' : 'rounds'}`
   return (
     <div className="relative self-start" data-opening={moving ? 'moving' : 'still'}>
-      <MapView world={world} scene={scene} label={label} showNames={false}>
-        <Spot points={spot} word={`${hits} of ${n} rounds`} bare={moving} />
-        {moving && cell && <Stood cells={[{ ...cell, count: n }]} />}
+      <MapView world={world} {...(markers ? { markers } : { scene })} label={label} showNames={false}>
+        <Spot points={spot} word={share(habit.early)} bare={!!frame || moving} part={moving ? 'ring' : undefined}
+          avoid={frame ? [...frame.players, ...(frame.device ? [frame.device] : [])] : scene.players} />
+        {cell && <Stood cells={[cell]} />}
+        {markers?.map(p => <Dot key={p.seat} seat={p.seat} at={p} name={String(p.seat)} />)}
+        {frame?.device && <Device at={frame.device} />}
       </MapView>
-      <span className="tag map-tag">{moving ? `Round ${n} of ${habit.boxes.length} ${kind}` : `${n} ${kind}`}</span>
+      <span className="tag map-tag" aria-hidden="true">{caption}</span>
     </div>
   )
 }
