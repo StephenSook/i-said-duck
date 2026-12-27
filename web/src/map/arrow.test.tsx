@@ -3,7 +3,7 @@ import type { Point } from '@duck/contracts'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- this is React's own writer, not our room code
 import { describe, expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
-import { Arrow } from './MapView.tsx'
+import { Arrow, MapView } from './MapView.tsx'
 import { asDrawn, curveOf, pointOn, type Drawn } from './curve.ts'
 
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -23,7 +23,7 @@ function look(path: Point[], kind: { mine?: boolean; guess?: boolean }, drawn: n
     const reach = p.includes('stroke-linecap="round"') ? Number(p.match(/stroke-width="([\d.]+)"/)![1]) / 2 : 0
     return (end.x - tip.x) * Math.cos(a) + (end.y - tip.y) * Math.sin(a) + reach
   })
-  return { tip, past: Math.max(...past), haloBehind: head.includes('paint-order="stroke"') }
+  return { tip, past: Math.max(...past), haloBehind: head.includes('paint-order="stroke"'), turn, line: parts.filter((p) => p !== head).flatMap((p) => pairs(p.match(/ d="([^"]+)"/)![1]!)) }
 }
 
 const KINDS = [['yours', { mine: true }], ['another', {}], ['a guess', { guess: true }]] as const
@@ -38,6 +38,20 @@ describe.each(KINDS)('the arrow: %s', (_, kind) => {
     expect(past).toBeLessThan(0)
     expect(haloBehind).toBe(true)
   })
+  // A finger often slides back a little as it lifts. That is not a turn, so the head keeps the way they came and no line shows past it.
+  it.each([0.4, 1, 1.4])('a slip of %f back at the very end does not turn the head round', (slip) => {
+    const { tip, past, turn, line } = look([{ x: 7, y: 21 }, { x: 20, y: 21 }, { x: 20 - slip, y: 21 }], kind, 1)
+    expect(far(tip, { x: 20 - slip, y: 21 })).toBeLessThan(0.05)
+    expect(Math.abs(turn)).toBeLessThan(1)
+    expect(past).toBeLessThan(0)
+    expect(Math.max(...line.map((p) => p.x))).toBeLessThan(20 - slip)
+  })
+  it.each([1.8, 3, 5])('a real turn back of %f does turn the head round', (back) => {
+    const { tip, turn, line } = look([{ x: 7, y: 21 }, { x: 20, y: 21 }, { x: 20 - back, y: 21 }], kind, 1)
+    expect(far(tip, { x: 20 - back, y: 21 })).toBeLessThan(0.05)
+    expect(Math.abs(turn)).toBeCloseTo(180, 0)
+    expect(Math.max(...line.map((p) => p.x))).toBeCloseTo(20, 1)
+  })
   it('and the same for every stored route, as a path and as a curve', () => {
     let seen = 0
     for (const { scene, spot } of madeUp.scenes) for (const place of madeUp.places[scene.id]!) for (const path of Object.values(place.routeFrom) as Point[][]) if (path.length > 1) {
@@ -49,5 +63,40 @@ describe.each(KINDS)('the arrow: %s', (_, kind) => {
       }
     }
     expect(seen).toBeGreaterThan(50)
+  })
+})
+
+// A small move is an answer too. Its head must never lie under the name on the player's own dot.
+describe('a short move', () => {
+  const { world, scenes } = madeUp
+  const scene = scenes[0]!.scene
+  const ways = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4)
+  const moves = scene.players.filter((p) => p.seat).flatMap((p) => ways.flatMap((way) => [1, 2.5, 4, 6, 9].map((long) => ({ seat: p.seat!, from: { x: p.x, y: p.y }, to: { x: p.x + Math.cos(way) * long, y: p.y + Math.sin(way) * long } }))))
+    .filter(({ to }) => to.x > 1 && to.y > 1)
+  const drawn = ({ seat, from, to }: (typeof moves)[number]) => {
+    const svg = renderToStaticMarkup(<MapView world={world} scene={scene} me={seat} label="" showNames={false} under={[from, to]}><Arrow path={[from, to]} seat={seat} mine label={false} /></MapView>)
+    const [, x, y] = svg.match(/translate\((\S+) (\S+)\)/)!.map(Number) as [number, number, number]
+    const [, left, top, wide, tall] = svg.match(/data-dot="You"><rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/)!.map(Number) as [number, number, number, number, number]
+    return { tip: { x, y }, left, top, wide, tall }
+  }
+  it('shows its head beside the name, with the tip on the true end', () => {
+    expect(moves.length).toBeGreaterThan(150)
+    const hidden = moves.filter((m) => {
+      const { tip, left, top, wide, tall } = drawn(m)
+      expect(far(tip, m.to)).toBeLessThan(0.05)
+      return tip.x > left && tip.x < left + wide && tip.y > top && tip.y < top + tall
+    })
+    expect(hidden).toEqual([])
+  })
+  it('and the name stays on the map, near its own dot', () => {
+    for (const m of moves) {
+      const { left, top, wide, tall } = drawn(m)
+      expect(Math.min(left, top)).toBeGreaterThanOrEqual(0)
+      expect(far({ x: left + wide / 2, y: top + tall / 2 }, m.from)).toBeLessThan(9)
+    }
+  })
+  it('a longer arrow leaves the name where the player stands', () => {
+    const { left, top, wide, tall } = drawn({ seat: 2, from: { x: 7, y: 21 }, to: { x: 25, y: 21 } })
+    expect(far({ x: left + wide / 2, y: top + tall / 2 }, { x: 7, y: 21 })).toBeLessThan(0.01)
   })
 })

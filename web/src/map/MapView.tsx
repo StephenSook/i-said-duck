@@ -1,7 +1,7 @@
 import type { Cell, Point, PublicScene, Seat } from '@duck/contracts'
 import { pathLength, pointAlong } from '@duck/reader'
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type SVGProps } from 'react'
-import { asDrawn, cutBack, upTo, type Drawn } from './curve.ts'
+import { asDrawn, cutBack, endOf, upTo, type Drawn } from './curve.ts'
 import { bestPlace, gather, overlap, type Box } from './place.ts'
 import type { World } from './route.ts'
 
@@ -55,6 +55,49 @@ function wordBox(points: Point[], word: string, avoid: Point[], lines: Point[], 
 /** The head of an arrow, in map units: how long, and half as wide. Its tip is the point 0 0. */
 const HEAD = { mine: { long: 3.3, half: 1.9 }, other: { long: 2.6, half: 1.5 } }
 
+/** Where the head is and the way it points, in radians. An arrow that has hardly begun points the way it will go. */
+function headOf(whole: Point[], soFar: Point[], { long }: { long: number }) {
+  const { from, tip, line } = endOf(soFar, long)
+  const [before, ahead] = Math.hypot(tip.x - from.x, tip.y - from.y) > 0.01 ? [from, tip] : [tip, whole.find((p) => Math.hypot(p.x - tip.x, p.y - tip.y) > 0.01) ?? tip]
+  return { tip, line, turn: Math.atan2(ahead.y - before.y, ahead.x - before.x) }
+}
+
+/** What a name on a dot needs, so it can keep clear of the head of its own arrow. `line` is the whole line as it is drawn. */
+export type Goes = { line: Point[]; mine: boolean }
+/**
+ * Where the name of a player goes. On their own spot, unless that would hide the head of their own short arrow.
+ * Then it steps back just far enough, so everybody can see that a small move was a move. The arrow itself never shifts.
+ */
+function nameSpot(at: Point, box: { w: number; h: number }, goes: Goes | undefined, others: Point[], { size, w, h }: { size: number; w: number; h: number }): Point {
+  if (!goes || goes.line.length < 2) return at
+  const head = goes.mine ? HEAD.mine : HEAD.other
+  const { tip, turn } = headOf(goes.line, goes.line, head)
+  const part = (back: number, side: number) => ({ x: tip.x - Math.cos(turn) * back - Math.sin(turn) * side, y: tip.y - Math.sin(turn) * back + Math.cos(turn) * side })
+  const parts = [part(0, 0), part(head.long, 0), part(head.long, head.half), part(head.long, -head.half), part(head.long / 2, head.half / 2), part(head.long / 2, -head.half / 2)]
+  const hides = (p: Point) => parts.some((q) => Math.abs(q.x - p.x) < box.w / 2 + 0.4 && Math.abs(q.y - p.y) < box.h / 2 + 0.4)
+  if (!hides(at)) return at
+  const ways = [4, 3, 5, 2, 6, 1, 7, 0].map((k) => {
+    const to = turn + (k * Math.PI) / 4
+    let p = at
+    for (let far = 0.25; far < 20 && hides(p); far += 0.25) p = { x: at.x + Math.cos(to) * far, y: at.y + Math.sin(to) * far }
+    return p
+  })
+  const free = (p: Point) => p.x > box.w / 2 && p.y > box.h / 2 && p.x < w - box.w / 2 && p.y < h - box.h / 2
+    && others.every((o) => (o.x === at.x && o.y === at.y) || overlap({ ...p, ...box }, dotBox(o, size)) === 0)
+  return ways.find(free) ?? ways[0]!
+}
+const dotSize = (name: string, size: number, lit = false) => {
+  const h = size * 1.7
+  return { w: (name.length > 1 ? size * 0.6 * name.length + size * 0.9 : h) + (lit ? 1.8 : 0), h: h + (lit ? 1.8 : 0) }
+}
+export type Start = { at: Point; name: string; lit?: boolean; goes?: Goes | undefined }
+/** Where each name goes. One answer for the names themselves and for the labels that keep clear of them. */
+export function useNameSpots(starts: Start[]): Point[] {
+  const letters = useLetters(2.1)
+  const others = starts.map((s) => s.at)
+  return starts.map(({ at, name, lit, goes }) => nameSpot(at, dotSize(name, letters.size, lit), goes, others, letters))
+}
+
 /**
  * One arrow. The tip is exactly where the player stops, and the line ends under the head, so nothing shows past that point.
  * A paper gap keeps it readable where lines cross. `drawn` is 0 to 1. Somebody who stays put gets a ring, not an arrow.
@@ -76,20 +119,16 @@ export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true
   }
   if (path.length < 2) return null
   const way = curve ?? asDrawn(path)
-  const so = upTo(way, drawn)
-  const end = so.at(-1)!
   const head = mine ? HEAD.mine : HEAD.other
-  // The head points the way the line runs under it. An arrow that is still shorter than its head points the way it will go.
-  const under = cutBack(so, head.long)
-  const [before, ahead] = under.length > 1 ? [under.at(-1)!, end] : [so[0]!, Math.hypot(end.x - so[0]!.x, end.y - so[0]!.y) > 0.01 ? end : way.points[1]!]
-  const angle = (Math.atan2(ahead.y - before.y, ahead.x - before.x) * 180) / Math.PI
-  const shape = { d: line(cutBack(so, head.long * 0.7)), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+  const { tip, turn, line: under } = headOf(way.points, upTo(way, drawn), head)
+  const angle = (turn * 180) / Math.PI
+  const shape = { d: line(under), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
   return (
     <g data-arrow={guess ? undefined : seat} data-guess={guess ? seat : undefined}>
       <path {...shape} stroke={PAPER} strokeWidth={wide + 0.7} />
       <path {...shape} strokeDasharray={guess ? '1.6 1.8' : undefined} stroke={colour} strokeWidth={wide} />
-      <path data-head="" d={`M${-head.long} ${-head.half}L0 0L${-head.long} ${head.half}z`} fill={colour} stroke={PAPER} strokeWidth={0.7} strokeLinejoin="round" paintOrder="stroke" transform={`translate(${end.x} ${end.y}) rotate(${angle})`} />
-      {label && <Dot at={path[0]!} name={mine ? 'You' : String(seat)} mine={mine} />}
+      <path data-head="" d={`M${-head.long} ${-head.half}L0 0L${-head.long} ${head.half}z`} fill={colour} stroke={PAPER} strokeWidth={0.7} strokeLinejoin="round" paintOrder="stroke" transform={`translate(${tip.x} ${tip.y}) rotate(${angle})`} />
+      {label && <Named starts={[{ at: path[0]!, name: mine ? 'You' : String(seat), goes: { line: way.points, mine } }]} mine={mine} />}
     </g>
   )
 }
@@ -131,11 +170,18 @@ export function Seconds({ ends, spot, word, dots, lines }: { ends: End[]; spot: 
   })
 }
 
+const Named = ({ starts, mine }: { starts: Start[]; mine: boolean }) => useNameSpots(starts).map((at, i) => <Dot key={i} at={at} name={starts[i]!.name} mine={mine} />)
+
+/** Everybody on the map before the round. `mover` is the seat whose arrow is being drawn, and `under` is that arrow. */
+function People({ scene, me, mover, under }: { scene: PublicScene; me: Seat | undefined; mover: Seat | undefined; under: Point[] }) {
+  const spots = useNameSpots(scene.players.map((p) => ({ at: p, name: p.ours ? (p.seat === me ? 'You' : String(p.seat)) : 'E', goes: p.ours && p.seat === mover ? { line: under, mine: true } : undefined })))
+  return scene.players.map((p, i) => (p.ours ? <Dot key={i} at={spots[i]!} name={p.seat === me ? 'You' : String(p.seat)} mine={p.seat === me} /> : <Enemy key={i} at={p} />))
+}
+
 /** `lit` puts a sun ring round it: this player reached the spot in time. */
 export function Dot({ at, name, mine = false, lit = false }: { at: Point; name: string; mine?: boolean; lit?: boolean }) {
   const { size } = useLetters(2.1)
-  const tall = size * 1.7
-  const wide = name.length > 1 ? size * 0.6 * name.length + size * 0.9 : tall
+  const { w: wide, h: tall } = dotSize(name, size)
   const box = (more: number) => ({ x: at.x - wide / 2 - more, y: at.y - tall / 2 - more, width: wide + more * 2, height: tall + more * 2, rx: tall / 2 + more })
   return (
     <g data-dot={name}>
@@ -212,8 +258,8 @@ export function Stood({ cells }: { cells: Cell[] }) {
   ))
 }
 
-export function MapView({ world, scene, label, children, me, showNames = true, clear, under = NO_ONE, svgRef, className = '', ...rest }: {
-  world: World; scene?: PublicScene; label: string; children?: ReactNode; me?: Seat; showNames?: boolean; clear?: Point[]; under?: Point[]; svgRef?: Ref<SVGSVGElement>
+export function MapView({ world, scene, label, children, me, mover = me, showNames = true, clear, under = NO_ONE, svgRef, className = '', ...rest }: {
+  world: World; scene?: PublicScene; label: string; children?: ReactNode; me?: Seat; mover?: Seat | undefined; showNames?: boolean; clear?: Point[]; under?: Point[]; svgRef?: Ref<SVGSVGElement>
 } & Omit<SVGProps<SVGSVGElement>, 'ref'>) {
   const { w, h } = world.size
   const own = useRef<SVGSVGElement>(null)
@@ -242,7 +288,7 @@ export function MapView({ world, scene, label, children, me, showNames = true, c
         {world.walls.map((wall, i) => <path key={i} d={line(wall) + 'Z'} fill={WALL} stroke={WALL} strokeWidth={0.8} strokeLinejoin="round" />)}
         {showNames && <Names world={world} scene={scene} clear={clear} under={under} />}
         {children}
-        {scene?.players.map((p, i) => (p.ours ? <Dot key={i} at={p} name={p.seat === me ? 'You' : String(p.seat)} mine={p.seat === me} /> : <Enemy key={i} at={p} />))}
+        {scene && <People scene={scene} me={me} mover={mover} under={under} />}
       </Glass>
     </svg>
   )
