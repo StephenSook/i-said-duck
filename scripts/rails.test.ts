@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { EXPECTED, faultsIn } from './check_jobs.ts'
+import { EXPECTED, faultsIn, joinParts } from './check_jobs.ts'
 import { scanText } from './leak_scan.ts'
 
 // Plants are put together here, so this file never holds one whole.
@@ -98,6 +98,11 @@ describe('the job count', () => {
     const { check: _, ...fewer } = all
     expect(faultsIn(fewer)).toEqual(['check did not run'])
     expect(faultsIn({})).toHaveLength(EXPECTED.length)
+  })
+  it('a split job passes only when every part did', () => {
+    expect(joinParts([['check', 'success'], ['browser (1)', 'success'], ['browser (2)', 'success']])).toEqual({ check: 'success', browser: 'success' })
+    expect(joinParts([['browser (1)', 'success'], ['browser (2)', 'failure'], ['browser (3)', 'success']])).toEqual({ browser: 'failure' })
+    expect(joinParts([['browser (1)', 'success'], ['browser (2)', '']])).toEqual({ browser: '' })
   })
   it('ci.yml waits for the same jobs', () => {
     const yml = readFileSync('.github/workflows/ci.yml', 'utf8')
