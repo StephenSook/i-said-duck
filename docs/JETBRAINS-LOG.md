@@ -26,3 +26,4 @@ One line per code task: which tool, which agent, what we asked, what a person ch
 | 2026-12-26 | Printed map card | Outside Air | Claude Code | Built in its own copy of the repo. The first card scored 0 in the image checker and was drawn again | branch content/kit |
 | 2026-12-26 | A second look for the first page | Outside Air | Claude Code | Built in its own copy of the repo. One of two looks, not picked yet | branch look/opus |
 | 2026-12-26 | A second program that counts everything again | Outside Air | Codex | Written task, done in the cloud by a model that had not seen our code. Found one real fault, fixed | branch codex/second-counter |
+| 2026-12-26 | First Android app | Outside Air | Claude Code | Built with the Gradle command line, because it had to be driven on a real phone the whole time. Plays a whole round on a Pixel 10 with no internet | branch app/android |
