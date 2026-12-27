@@ -227,8 +227,12 @@ private class Board(
     }
 
     private fun DrawScope.head(arrow: MapArrow, walked: List<Point>) {
-        val head = walked.arrowhead(long(arrow)).map { it.px() }.closed()
+        val corners = walked.arrowhead(long(arrow)).map { it.px() }
+        val head = corners.closed()
         drawPath(head, Paint.paper, style = Stroke(3 * dp, join = StrokeJoin.Round))
+        // The paper edge cuts the line off from its head. This joins them again.
+        val neck = (corners[1] + corners[2]) / 2f
+        if (walked.shortBy(long(arrow)).size > 1) drawLine(colour(arrow), neck + (neck - corners[0]) * 0.15f, neck, wide(arrow))
         drawPath(head, colour(arrow))
     }
 
