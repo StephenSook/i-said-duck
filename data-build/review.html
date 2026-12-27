@@ -76,22 +76,81 @@
   <button id="save">Download as a file</button>
   <button id="close">Close</button>
 </dialog>
+<script id="rules">
+// What a browser saved is never trusted. It ends up in commands a person runs, so only whole numbers, ids
+// from this page and the two words "use" and "skip" get through, both when read and when printed.
+const RULES = {
+  nameOf: (p) => [p.habitId, ...p.rounds.map((r) => r.id)].join(' '),
+  // null means nobody answered. A list with nothing good left in it is not the answer "nobody" either.
+  marks(list, round) {
+    if (!Array.isArray(list)) return null
+    const good = list.filter((n) => Number.isInteger(n) && n >= 1 && n <= round.enemies.length)
+    return list.length && !good.length ? null : [...new Set(good)].sort((a, b) => a - b)
+  },
+  choice: (word) => (word === 'use' || word === 'skip' ? word : null),
+  own: (box, key) => (box && typeof box === 'object' && Object.hasOwn(box, key) && box[key] && typeof box[key] === 'object' ? box[key] : null),
+  same: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+
+  // `print` ties each saved entry to the data it was made on. `file` is what known.json said then. When
+  // known.json says something else now, known.json wins, and a choice made on the old marks goes too.
+  read(saved, pairs) {
+    const state = { marks: {}, choice: {} }
+    for (const p of pairs) {
+      let overruled = false
+      for (const r of p.rounds) {
+        const old = RULES.own(saved?.marks, r.id)
+        const mine = old && old.print === r.print ? RULES.marks(old.list, r) : null
+        const file = RULES.marks(r.marked, r)
+        const keep = mine && RULES.same(old.file, r.marked)
+        if (file && mine && !keep && !RULES.same(file, mine)) overruled = true
+        const list = keep ? mine : file
+        if (list) state.marks[r.id] = list
+      }
+      const name = RULES.nameOf(p), old = RULES.own(saved?.choice, name)
+      const what = old && old.print === p.print && !overruled ? RULES.choice(old.what) : null
+      if (what) state.choice[name] = what
+      else if (p.status !== 'NOT APPROVED') state.choice[name] = 'use'
+    }
+    return state
+  },
+
+  write(state, pairs) {
+    const out = { marks: {}, choice: {} }
+    for (const p of pairs) {
+      for (const r of p.rounds) if (r.id in state.marks) out.marks[r.id] = { print: r.print, file: r.marked, list: state.marks[r.id] }
+      const name = RULES.nameOf(p)
+      if (name in state.choice) out.choice[name] = { print: p.print, what: state.choice[name] }
+    }
+    return out
+  },
+
+  answered: (state, p) => p.rounds.every((r) => RULES.marks(state.marks[r.id], r) !== null),
+
+  commands(state, pairs, setup) {
+    const use = pairs.filter((p) => RULES.choice(state.choice[RULES.nameOf(p)]) === 'use' && RULES.answered(state, p))
+    if (!use.length) return { n: 0, text: '' }
+    const rounds = new Map(use.flatMap((p) => p.rounds.map((r) => [r.id, r])))
+    const run = 'uv run python'
+    const lines = [...rounds.values()].map((r) => [run, 'mark_known.py', r.id, ...RULES.marks(state.marks[r.id], r)].join(' '))
+    const yes = use.map((p) => `${run} mark_known.py use ${RULES.nameOf(p)} ${p.print}`)
+    // Each step runs only if the one before it worked.
+    return { n: use.length, text: [...setup, ...lines, `${run} scenes.py`, ...yes, `${run} scenes.py`].join(' &&\n') + '\n' }
+  },
+}
+</script>
 <script>
 const DATA = /*DATA*/null
 const NS = 'http://www.w3.org/2000/svg'
 const $ = (id) => document.getElementById(id)
-const pairs = DATA.groups.flatMap((g, i) => g.pairs.map((p, n) => ({ ...p, group: i, n: n + 1 })))
-const nameOf = (p) => [DATA.groups[p.group].habit.id, ...p.rounds.map((r) => r.id)].join(' ')
+const pairs = DATA.groups.flatMap((g, i) => g.pairs.map((p, n) => ({ ...p, group: i, n: n + 1, habitId: g.habit.id })))
+const nameOf = RULES.nameOf
 
 // marks: round id -> list of known enemies. choice: pair -> 'use' or 'skip'. Kept in this browser only.
 const KEEP = 'known-enemies'
-let state = { marks: {}, choice: {} }
-try { state = { ...state, ...JSON.parse(localStorage.getItem(KEEP) || '{}') } } catch { /* start empty */ }
-for (const p of pairs) {
-  for (const r of p.rounds) if (r.marked && !(r.id in state.marks)) state.marks[r.id] = r.marked
-  if (p.status !== 'NOT APPROVED' && !state.choice[nameOf(p)]) state.choice[nameOf(p)] = 'use'
-}
-const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(state)) } catch { /* works until closed */ } }
+let saved = null
+try { saved = JSON.parse(localStorage.getItem(KEEP)) } catch { /* start empty */ }
+const state = RULES.read(saved, pairs)
+const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(RULES.write(state, pairs))) } catch { /* works until closed */ } }
 let at = 0
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
@@ -196,7 +255,7 @@ function card(round, pair, group, box) {
   return el('section', {}, el('h2', { textContent: round.name }), el('p', { textContent: about }), map(round, group, box, toggle), list, nobody)
 }
 
-const answered = (p) => p.rounds.every((r) => r.id in state.marks)
+const answered = (p) => RULES.answered(state, p)
 const done = (p) => state.choice[nameOf(p)] === 'skip' || (state.choice[nameOf(p)] === 'use' && answered(p))
 
 function menu() {
@@ -242,15 +301,6 @@ function show() {
   $('next').disabled = at === pairs.length - 1
 }
 
-function commands() {
-  const use = pairs.filter((p) => state.choice[nameOf(p)] === 'use' && answered(p))
-  const rounds = [...new Set(use.flatMap((p) => p.rounds.map((r) => r.id)))]
-  const run = 'uv run python'
-  const lines = [...rounds.map((id) => [run, 'mark_known.py', id, ...state.marks[id]].join(' ')),
-    ...use.map((p) => `${run} mark_known.py use ${nameOf(p)}`)]
-  return { n: use.length, text: lines.length ? [...DATA.setup, ...lines, `${run} scenes.py`].join('\n') + '\n' : '' }
-}
-
 for (const what of ['use', 'skip']) $(what).addEventListener('click', () => {
   const key = nameOf(pairs[at])
   if (state.choice[key] === what) delete state.choice[key]; else state.choice[key] = what
@@ -258,7 +308,7 @@ for (const what of ['use', 'skip']) $(what).addEventListener('click', () => {
 })
 $('next').addEventListener('click', () => { at = Math.min(at + 1, pairs.length - 1); show(); document.querySelector('main').scrollTop = 0 })
 $('show').addEventListener('click', () => {
-  const { n, text } = commands()
+  const { n, text } = RULES.commands(state, pairs, DATA.setup)
   $('count').textContent = n ? `${n} ${n === 1 ? 'pair' : 'pairs'} to use. Nothing is approved until you run this.` : 'Nothing yet. Press "Good pair, use it" on a pair, and answer both rounds.'
   $('commands').textContent = text
   $('commands').hidden = $('copy').hidden = $('save').hidden = !n

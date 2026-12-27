@@ -7,6 +7,7 @@ folder. Player ids never go into it. It cannot approve anything: it only writes 
 import json
 import os
 import shlex
+from hashlib import sha256
 from pathlib import Path
 
 import load
@@ -26,16 +27,28 @@ def floor_path(folder: Path, map_name: str) -> str:
 
 def _round(r: dict, name: str) -> dict:
     scene, private = r["record"]["scene"], r["private"]
+    places = [scene["id"], private["attackers"], private["enemies"]]
     keep = ("date", "number", "opponent", "part", "deviceSet", "entry", "attackers", "levelsSure", "marked")
     return {
-        "name": name, "id": scene["id"], "freeze": scene["freezeSecond"], "quality": scene["quality"],
+        "name": name, "id": scene["id"], "print": sha256(json.dumps(places).encode()).hexdigest()[:16],
+        "freeze": scene["freezeSecond"], "quality": scene["quality"],
         "entryAt": r["record"]["entryAt"], **{k: private[k] for k in keep},
         "enemies": [{k: v for k, v in e.items() if k != "player"} for e in private["enemies"]],
     }  # fmt: skip
 
 
 def _pair(p: dict) -> dict:
-    keep = ("kind", "metresApart", "worstSeat", "sameRole", "sameAgent", "sameLevel", "close", "status")
+    keep = (
+        "kind",
+        "metresApart",
+        "worstSeat",
+        "sameRole",
+        "sameAgent",
+        "sameLevel",
+        "close",
+        "status",
+        "print",
+    )
     rounds = [_round(r, name) for r, name in zip(p["rounds"], ("First round", "Second round"), strict=True)]
     return {**{k: p[k] for k in keep}, "rounds": rounds}
 

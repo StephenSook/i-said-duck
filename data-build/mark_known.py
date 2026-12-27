@@ -5,11 +5,14 @@ gives you the commands to run. By hand they look like this:
 
     python mark_known.py round-id 2 5         enemies 2 and 5 are known in this round
     python mark_known.py round-id             nobody is
-    python mark_known.py use habit-id round-id twin    a person approves this pair for this habit
+    python scenes.py                          rebuild, so the pair carries the marks
+    python mark_known.py use habit-id round-id twin seen
+                                              a person approves this pair for this habit
 
-The marks stay in the private folder. An enemy without a mark never leaves this Mac. Nothing but the third
-command can approve a pair, and it refuses a pair with an unmarked round. If a scene changes after that,
-the approval no longer counts. Run scenes.py again to rebuild.
+The marks stay in the private folder. An enemy without a mark never leaves this Mac. Nothing but the last
+command can approve a pair. `seen` is the print of what the page showed, so nobody approves a round they did
+not look at. It refuses a pair with an unmarked round, and a list that was built before the marks. An
+approval covers everything we would publish. If one word or place of it changes, it no longer counts.
 """
 
 import json
@@ -50,21 +53,49 @@ def _name(pair: dict) -> str:
     return " ".join([pair["rounds"][0]["record"]["habitId"], *_ids(pair)])
 
 
-def _print_of(pair: dict, known: dict) -> str:
-    """Changes when a place, a seat or a mark changes, so an old approval cannot cover a new scene."""
-    seats = [[p for p in r["record"]["scene"]["players"] if p["ours"]] for r in pair["rounds"]]
-    marks = [known.get(i) for i in _ids(pair)]
-    return sha256(json.dumps([_ids(pair), seats, marks], sort_keys=True).encode()).hexdigest()
+def _hash(value) -> str:
+    return sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def approve(folder: Path, pair: dict, by: str = "us") -> None:
+def seen_print(pair: dict) -> str:
+    """What a person looked at on the page, all of it, before any mark or approval."""
+    rounds = []
+    for r in pair["rounds"]:
+        record = {k: v for k, v in r["record"].items() if k not in ("approvedBy", "approvedAt")}
+        ours = [p for p in record["scene"]["players"] if p["ours"]]
+        private = {k: v for k, v in r["private"].items() if k != "marked"}
+        rounds.append([record | {"scene": record["scene"] | {"players": ours}}, private])
+    return _hash([{k: v for k, v in pair.items() if k not in ("status", "rounds", "print")}, rounds])[:16]
+
+
+def _published_print(pair: dict, known: dict) -> str:
+    """Everything we would publish, known enemies too, and the marks. Only the approval itself is left out."""
+    records = [{k: v for k, v in r["record"].items() if k not in ("approvedBy", "approvedAt")}
+               for r in pair["rounds"]]  # fmt: skip
+    return _hash([records, [sorted(known.get(i, ["no mark"])) for i in _ids(pair)]])
+
+
+def _built_with(pair: dict, known: dict) -> bool:
+    """Was this list built after the marks we have now?"""
+    for i, r in zip(_ids(pair), pair["rounds"], strict=True):
+        marked, enemies = r["private"]["marked"], r["private"]["enemies"]
+        if marked is None or sorted(enemies[n - 1]["player"] for n in marked) != sorted(known[i]):
+            return False
+    return True
+
+
+def approve(folder: Path, pair: dict, seen: str, by: str = "us") -> None:
     known = read(folder)
     if by not in ("us", "coach"):
         raise ValueError("A pair is approved by us or by coach.")
     if any(i not in known for i in _ids(pair)):
         raise ValueError("Mark both rounds first. If nobody is known, run the command with no numbers.")
+    if not _built_with(pair, known):
+        raise ValueError("This list was built before the marks. Run scenes.py, then approve.")
+    if seen != seen_print(pair):
+        raise ValueError("This pair changed after you looked at it. Open the page again.")
     now = datetime.now(UTC).isoformat(timespec="seconds")
-    line = {"by": by, "at": now, "print": _print_of(pair, known)}
+    line = {"by": by, "at": now, "print": _published_print(pair, known)}
     _write(folder, APPROVED, read(folder, APPROVED) | {_name(pair): line})
 
 
@@ -72,8 +103,9 @@ def with_approvals(found: list[dict], folder: Path) -> list[dict]:
     """The same pairs, with what a person already approved filled in."""
     known, approved = read(folder), read(folder, APPROVED)
     for pair in found:
+        pair["print"] = seen_print(pair)
         line = approved.get(_name(pair))
-        if line and line["print"] == _print_of(pair, known):
+        if line and line["print"] == _published_print(pair, known):
             pair["status"] = "APPROVED BY A PERSON"
             for r in pair["rounds"]:
                 r["record"] |= {"approvedBy": line["by"], "approvedAt": line["at"]}
@@ -89,8 +121,8 @@ def main(words: list[str]) -> int:
     folder = load.out_dir()
     if words[0] == "use":
         pair = next((p for p in pairs(folder) if _name(p).split() == words[1:4]), None)
-        if pair:
-            approve(folder, pair, *words[4:5])
+        if pair and len(words) in (5, 6):
+            approve(folder, pair, *words[4:])
             print("Approved. Run scenes.py again to rebuild.")
             return 0
     else:
@@ -101,7 +133,7 @@ def main(words: list[str]) -> int:
                     save(folder, words[0], [e["player"] for e in r["private"]["enemies"]], numbers)
                     print(f"{len(set(numbers))} enemies marked as known. Run scenes.py again to rebuild.")
                     return 0
-    print("No candidate has that id.")
+    print("No candidate matches that.")
     return 1
 
 

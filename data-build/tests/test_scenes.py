@@ -1,10 +1,12 @@
 """Frozen rounds. Every player, place and round is made up."""
 
+import copy
 import dataclasses
 import json
 
 import polars as pl
 import pytest
+from py_mini_racer import mini_racer
 
 import habits
 import mark_known
@@ -275,15 +277,25 @@ def test_only_a_person_can_approve_and_only_after_marking(tmp_path, monkeypatch)
     pair, habit = one_pair(tmp_path)
     a, b = (r["record"]["scene"]["id"] for r in pair["rounds"])
     name = habit["id"]
+    seen = mark_known.seen_print(pair)
+    use = ["use", name, a, b, seen]
     assert mark_known.main([a, "2"]) == 0
     with pytest.raises(ValueError, match="both rounds"):
-        mark_known.main(["use", name, a, b])
+        mark_known.main(use)
     assert mark_known.main([b]) == 0
-    assert mark_known.main(["use", name, a, b]) == 0
-    assert mark_known.main(["use", name, b, a]) == mark_known.main(["use", "other", a, b]) == 1
-    assert mark_known.main(["round-none"]) == 1
+    with pytest.raises(ValueError, match="built before the marks"):
+        mark_known.main(use)
 
     again, _ = one_pair(tmp_path, known=mark_known.read(tmp_path))
+    assert mark_known.seen_print(again) == seen  # marks do not change what the page showed
+    for wrong in (["use", name, b, a, seen], ["use", "other", a, b, seen], use[:4], ["round-none"]):
+        assert mark_known.main(wrong) == 1
+    with pytest.raises(ValueError, match="changed after you looked"):
+        mark_known.main([*use[:4], "0" * 16])
+    with pytest.raises(ValueError, match="by us or by coach"):
+        mark_known.main([*use, "robot"])
+    assert mark_known.read(tmp_path, mark_known.APPROVED) == {}
+    assert mark_known.main(use) == 0
     done = mark_known.with_approvals([again], tmp_path)[0]
     assert done["status"] == "APPROVED BY A PERSON"
     assert [r["record"]["approvedBy"] for r in done["rounds"]] == ["us", "us"]
@@ -291,16 +303,53 @@ def test_only_a_person_can_approve_and_only_after_marking(tmp_path, monkeypatch)
     assert [len(e) for e in enemies] == [1, 0]
 
 
-def test_an_approval_does_not_cover_a_changed_scene(tmp_path, monkeypatch):
-    monkeypatch.setenv("DUCK_OUT", str(tmp_path))
-    pair, habit = one_pair(tmp_path)
+def approved_pair(folder):
+    pair, habit = one_pair(folder)
     ids = [r["record"]["scene"]["id"] for r in pair["rounds"]]
-    for i in ids:
-        mark_known.main([i])
-    assert mark_known.main(["use", habit["id"], *ids]) == 0
-    mark_known.main([ids[0], "3"])  # one more known enemy after the approval
+    assert [mark_known.main([ids[0], "3"]), mark_known.main([ids[1]])] == [0, 0]
+    pair, _ = one_pair(folder, known=mark_known.read(folder))
+    assert mark_known.main(["use", habit["id"], *ids, mark_known.seen_print(pair)]) == 0
+    return pair
+
+
+def status(pair, folder):
+    return mark_known.with_approvals([copy.deepcopy(pair)], folder)[0]["status"]
+
+
+def leaves(value, path=()):
+    """Every single value in a record, with the way to reach it."""
+    if isinstance(value, dict | list) and value:
+        for k, v in value.items() if isinstance(value, dict) else enumerate(value):
+            yield from leaves(v, (*path, k))
+    else:
+        yield path
+
+
+def test_changing_any_published_field_ends_the_approval(tmp_path, monkeypatch):
+    monkeypatch.setenv("DUCK_OUT", str(tmp_path))
+    pair = approved_pair(tmp_path)
+    assert status(pair, tmp_path) == "APPROVED BY A PERSON"
+    tried = set()
+    for n, r in enumerate(pair["rounds"]):
+        for path in leaves(r["record"]):
+            other = copy.deepcopy(pair)
+            spot = other["rounds"][n]["record"]
+            for step in path[:-1]:
+                spot = spot[step]
+            spot[path[-1]] = "something else"
+            free = path[0] in ("approvedBy", "approvedAt")
+            assert status(other, tmp_path) == ("APPROVED BY A PERSON" if free else "NOT APPROVED"), path
+            tried |= {path[0]} | ({"known enemy"} if path[:3] == ("scene", "players", 5) else set())
+    assert tried >= {"scene", "spot", "entryAt", "similarId", "habitId", "approvedBy", "known enemy"}
+
+
+def test_changing_a_mark_ends_the_approval(tmp_path, monkeypatch):
+    monkeypatch.setenv("DUCK_OUT", str(tmp_path))
+    pair = approved_pair(tmp_path)
+    mark_known.main([pair["rounds"][1]["record"]["scene"]["id"], "4"])
+    assert status(pair, tmp_path) == "NOT APPROVED"  # the old list, the new marks
     pair, _ = one_pair(tmp_path, known=mark_known.read(tmp_path))
-    assert mark_known.with_approvals([pair], tmp_path)[0]["status"] == "NOT APPROVED"
+    assert status(pair, tmp_path) == "NOT APPROVED"
 
 
 def test_the_review_page_is_offline_and_names_no_player(tmp_path):
@@ -311,12 +360,13 @@ def test_the_review_page_is_offline_and_names_no_player(tmp_path):
     pair, habit = one_pair(tmp_path, flip=True)
     known[pair["rounds"][0]["record"]["scene"]["id"]] = [f"{T} 3"]
     pair, habit = one_pair(tmp_path, known, flip=True)
+    mark_known.with_approvals([pair], tmp_path)
     habit["team"] = "</script><b>Teapots"
     text = review.page([{"title": "Main example 1", "steady": True, "habit": habit, "pairs": [pair]}], floors)
     assert "http://www.w3.org/2000/svg" in text
     assert text.count("http") == 1 + text.count("http-equiv")
     assert "default-src 'none'" in text
-    assert text.count("</script>") == 1
+    assert text.count("</script>") == 2  # the rules and the page, so the planted one was made harmless
     for player in [f"{who} {n}" for who in (T, L) for n in range(1, 6)]:
         assert player not in text
     got = review.data([{"title": "x", "steady": True, "habit": habit, "pairs": [pair]}], floors)
@@ -326,6 +376,111 @@ def test_the_review_page_is_offline_and_names_no_player(tmp_path):
     assert (first["marked"], second["marked"]) == ([5], None)  # player 3 has sova, the last by agent name
     assert (first["deviceSet"], second["deviceSet"]) == (True, False)
     assert first["enemies"][0]["nearest"] == 40
+
+
+SETUP = ["cd here"]
+
+
+def rules(call, *args):
+    """Runs the real rules from the page in a small JavaScript engine."""
+    html = review.TEMPLATE.read_text()
+    script = html[html.index('<script id="rules">') + 19 : html.index("</script>")]
+    with mini_racer() as js:
+        js.eval(script.replace("const RULES", "var RULES"))
+        return json.loads(js.eval(f"JSON.stringify(RULES.{call}(...{json.dumps(args)}))"))
+
+
+def shown(marked=(None, None), prints=("aa", "bb"), pair_print="cc", state="NOT APPROVED"):
+    rounds = [{"id": f"round-{i}", "print": p, "marked": m, "enemies": [{}] * 5}
+              for i, p, m in zip("12", prints, marked, strict=True)]  # fmt: skip
+    return [{"habitId": "teapots", "print": pair_print, "status": state, "rounds": rounds}]
+
+
+def test_ticks_come_back_and_become_commands():
+    state = {"marks": {"round-1": [2, 5], "round-2": []}, "choice": {"teapots round-1 round-2": "use"}}
+    saved = rules("write", state, shown())
+    assert rules("read", saved, shown()) == state
+    got = rules("commands", state, shown(), SETUP)
+    assert got["text"] == (
+        "cd here &&\n"
+        "uv run python mark_known.py round-1 2 5 &&\n"
+        "uv run python mark_known.py round-2 &&\n"
+        "uv run python scenes.py &&\n"
+        "uv run python mark_known.py use teapots round-1 round-2 cc &&\n"
+        "uv run python scenes.py\n"
+    )
+
+
+BAD = "; echo x"
+
+
+@pytest.mark.parametrize("bad", [BAD, "2", 0, 6, 1.5, -1, None, True, [2], {"a": 2}])
+def test_a_planted_mark_never_reaches_a_command(bad):
+    name = "teapots round-1 round-2"
+    line = lambda what: {"print": "aa", "file": None, "list": what}  # noqa: E731
+    saved = {
+        "marks": {"round-1": line([2, bad]), "round-2": line([bad]) | {"print": "bb"}, BAD: line([1])},
+        "choice": {name: {"print": "cc", "what": "use"}, BAD: {"print": "cc", "what": "use"}},
+    }
+    # The good mark stays. A list with nothing good in it is no answer, so the pair is not printed.
+    state = rules("read", saved, shown())
+    assert state == {"marks": {"round-1": [2]}, "choice": {name: "use"}}
+    assert rules("commands", state, shown(), SETUP) == {"n": 0, "text": ""}
+    # The same again when the state itself is bad at the moment of printing.
+    state = {"marks": {"round-1": [2, bad], "round-2": [], BAD: [1]}, "choice": {name: "use", BAD: "use"}}
+    got = rules("commands", state, shown(), SETUP)
+    assert (got["n"], "echo" in got["text"]) == (1, False)
+    assert "mark_known.py round-1 2 &&" in got["text"]
+
+
+@pytest.mark.parametrize("what", [BAD, "USE", 1, None, ["use"], {"use": 1}])
+def test_only_use_and_skip_are_choices(what):
+    name = "teapots round-1 round-2"
+    saved = {"choice": {name: {"print": "cc", "what": what}}}
+    assert rules("read", saved, shown())["choice"] == {}
+    state = {"marks": {"round-1": [], "round-2": []}, "choice": {name: what}}
+    assert rules("commands", state, shown(), SETUP)["n"] == 0
+
+
+@pytest.mark.parametrize(
+    "saved", [None, 3, "x", [], {"marks": 1, "choice": "use"}, {"marks": {"round-1": 7}}]
+)
+def test_a_broken_save_is_an_empty_start(saved):
+    assert rules("read", saved, shown()) == {"marks": {}, "choice": {}}
+
+
+def test_saved_ticks_go_when_the_data_changed():
+    state = {"marks": {"round-1": [2], "round-2": [3]}, "choice": {"teapots round-1 round-2": "use"}}
+    saved = rules("write", state, shown())
+    assert rules("read", saved, shown(prints=("new", "bb"))) == {
+        "marks": {"round-2": [3]}, "choice": state["choice"]}  # fmt: skip
+    assert rules("read", saved, shown(pair_print="new")) == {"marks": state["marks"], "choice": {}}
+
+
+def test_the_marks_file_wins_when_it_changed():
+    state = {"marks": {"round-1": [2], "round-2": []}, "choice": {"teapots round-1 round-2": "use"}}
+    saved = rules("write", state, shown())
+    # The commands were run, so the file now says the same. Nothing is lost.
+    assert rules("read", saved, shown(marked=([2], []))) == state
+    # Somebody marked round 1 another way. The file wins, and the old yes was about other marks.
+    got = rules("read", saved, shown(marked=([4], [])))
+    assert got == {"marks": {"round-1": [4], "round-2": []}, "choice": {}}
+    # New ticks on top of an unchanged file are kept.
+    later = rules("write", {"marks": {"round-1": [1], "round-2": []}, "choice": {}}, shown(marked=([4], [])))
+    assert rules("read", later, shown(marked=([4], [])))["marks"] == {"round-1": [1], "round-2": []}
+
+
+def test_the_page_carries_a_print_that_follows_the_data(tmp_path):
+    pair, habit = one_pair(tmp_path)
+    group = [{"title": "x", "steady": True, "habit": habit, "pairs": [pair]}]
+    pair["print"] = mark_known.seen_print(pair)
+    first = review.data(group, tmp_path)["groups"][0]["pairs"][0]
+    pair["rounds"][0]["private"]["enemies"][0]["x"] += 1
+    pair["print"] = mark_known.seen_print(pair)
+    second = review.data(group, tmp_path)["groups"][0]["pairs"][0]
+    assert first["print"] != second["print"]
+    assert [a["print"] == b["print"] for a, b in zip(first["rounds"], second["rounds"], strict=True)] == [
+        False, True]  # fmt: skip
 
 
 def test_rounds_are_found_by_team_id_even_after_a_new_name():
@@ -368,7 +523,12 @@ def test_the_whole_run_from_tables_to_the_page(tmp_path, monkeypatch, capsys):
 
     ids = [r["record"]["scene"]["id"] for r in pairs[0]["rounds"]]
     assert [mark_known.main([i]) for i in ids] == [0, 0]
-    assert mark_known.main(["use", habit, *ids]) == 0
+    use = ["use", habit, *ids, pairs[0]["print"]]
+    with pytest.raises(ValueError, match="built before the marks"):
+        mark_known.main(use)
+    scenes.everything.cache_clear()
+    assert scenes.main() == 0  # the same steps, in the same order, as the page prints
+    assert mark_known.main(use) == 0
     scenes.everything.cache_clear()
     capsys.readouterr()
     assert scenes.main() == 0

@@ -31,6 +31,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "C4", "PT"]
 
 [dependency-groups]
 dev = [
+    "mini-racer==0.14.1",
     "pytest==9.2.0",
     "ruff==0.17.8",
 ]
