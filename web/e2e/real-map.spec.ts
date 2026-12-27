@@ -29,7 +29,7 @@ for (const width of [320, 390, 768, 1366]) test(`draw around a partition at ${wi
   const pen = await map.evaluate((el, points) => {
     const matrix = (el as unknown as SVGSVGElement).getScreenCTM()!
     return points.map(q => {
-      const { x, y } = matrix.transformPoint(q)
+      const { x, y } = new DOMPoint(q.x, q.y).matrixTransform(matrix)
       return { x, y }
     })
   }, [p(12, 20), p(12, 29), p(15, 29), p(16, 18)])
