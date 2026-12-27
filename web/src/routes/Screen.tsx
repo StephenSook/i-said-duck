@@ -1,5 +1,6 @@
 import type { View } from '@duck/contracts'
 import { Crowd, Five } from '../art/Figures.tsx'
+import { Quiet } from '../art/Quiet.tsx'
 import { world } from '../ground.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
@@ -29,7 +30,7 @@ export function BigScreen({ view, slot }: { view: View; slot: string }) {
   switch (view.phase) {
     case 'lobby': {
       const here = view.seats.filter((s) => s.joined).map((s) => s.seat)
-      return <div className="ready"><Title lines={['Take', 'your seats']} size="xl" stack /><p className="big-line" role="status">{here.length} of 5 are here.</p><Five doing="waits" here={here} /></div>
+      return <div className="ready"><Title lines={['Take', 'your seats']} size="xl" stack /><p className="big-line" role="status">{here.length} of 5 are here.</p>{here.length ? <Five doing="waits" here={here} /> : <Quiet what="seats" />}</div>
     }
     case 'drawing': return (
       <div className="card big-draw">

@@ -74,10 +74,10 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .look-over { z-index: 3; position: absolute; right: 4px; bottom: 100%; width: min(244px, calc(100vw - 162px)); aspect-ratio: 650 / 250; pointer-events: none; }
 .look-over svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 /* Her jacket is the colour of the night, so on a night page she wears the other blue. */
-.on-night :is(.coach, .look-over) [fill="#2b2a7c"] { fill: var(--color-deep-sky); }
+.on-night :is(.coach, .look-over, .player, .crowd) [fill="#2b2a7c"] { fill: var(--color-deep-sky); }
 .look-over .edge-body { clip-path: inset(-50% -50% 0 -50%); }
 .player { position: relative; flex: 1 1 260px; min-height: 260px; max-height: 460px; margin: auto 0 -32px; pointer-events: none; }
-.player svg { position: absolute; inset: 0; }
+.player :is(svg, img) { position: absolute; inset: 0; }
 @media (min-width: 1024px) {
   .poster { gap: 20px; }
   .poster:has(.coach) > .big-title { max-width: calc((100% + 24px) * 8 / 12 - 24px); }
@@ -121,8 +121,11 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 @media (min-width: 1024px) { .how { grid-template-columns: 1fr 1fr; gap: 48px; } .how section { grid-template-columns: 180px minmax(0, 1fr); gap: 24px; } }
 
 .lost { display: grid; flex: 1; gap: 24px; align-content: space-between; padding-top: 16px; }
-.lost > svg { width: 100%; max-height: 52svh; margin-bottom: -20px; overflow: visible; }
-@media (min-width: 1024px) { .lost { grid-template-columns: 5fr 7fr; align-content: stretch; } .lost > div { align-content: start; } .lost > svg { align-self: end; max-height: 64svh; } }
+/* A drawing of a quiet state stands on the bottom of its place. */
+.quiet-art { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; }
+.lost > .quiet-art { height: auto; max-height: 52svh; align-self: end; }
+.ready > .quiet-art { flex: 1 1 200px; height: auto; min-height: 0; margin-bottom: -8px; }
+@media (min-width: 1024px) { .lost { grid-template-columns: 5fr 7fr; align-content: stretch; } .lost > div { align-content: start; } .lost > .quiet-art { max-height: 64svh; } }
 
 /* The first page */
 .start { flex: 1; }

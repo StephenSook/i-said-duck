@@ -1,7 +1,7 @@
 import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
-import { Duck } from '../art/Duck.tsx'
 import { Standing, type Doing } from '../art/Figures.tsx'
+import { Quiet } from '../art/Quiet.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 
@@ -30,7 +30,7 @@ export function NotFound() {
     <Shell tone="mint" title="Page not found">
       <div className="lost">
         <div className="grid gap-6"><Title lines={['Nobody', 'went here']} size="xl" stack /><Link to="/" className="button justify-self-start">Back to the first page</Link></div>
-        <svg viewBox="-150 -125 320 150" aria-hidden="true"><path d="M-150 14C-120 -30 -90 30 -66 8" fill="none" stroke="#0a1a33" strokeWidth="6" strokeLinecap="round" /><path d="M-72 -3h18v22h-18z M-54 1h12v4h-12z M-54 11h12v4h-12z" fill="#ff5a36" /><Duck /></svg>
+        <Quiet what="plug" />
       </div>
     </Shell>
   )

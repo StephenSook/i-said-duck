@@ -1,4 +1,5 @@
 import { createContext, lazy, useContext, useEffect, useState, type ComponentType } from 'react'
+import { Quiet } from '../art/Quiet.tsx'
 import { Title } from './Title.tsx'
 
 const Again = createContext(() => {})
@@ -31,6 +32,7 @@ function Lost() {
         <p className="m-0" role="alert">Check your connection. Your sentence and your arrow are still in this tab.</p>
         <button type="button" className="button justify-self-start" onClick={again}>Try again</button>
       </div>
+      <div className="mt-6 max-w-[34rem]"><Quiet what="plug" /></div>
     </main>
   )
 }
