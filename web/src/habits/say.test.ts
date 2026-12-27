@@ -8,13 +8,13 @@ import { check } from './count.ts'
 const data = shipped()
 const count = (hits: number, rounds: number, series = 2) => ({ hits, rounds, series, from: '2031-03-01', to: '2031-03-05' })
 
-test('the four empty sentences are four different sentences', () => {
+test('every empty sentence is a different sentence', () => {
   const T = { team: 'Mugs', map: 'courtyard', side: 'defence' as const, ability: 'shear', agent: 'vyse' }
-  const all = (['never', 'few', 'none', 'unrecorded', 'spread'] as const).map((why) => empty({ why, count: count(0, 40) }, T, data).say)
+  const all = (['never', 'few', 'none', 'unrecorded', 'spread', 'unsearched'] as const).map((why) => empty({ why, count: count(0, why === 'few' ? 39 : 40) }, T, data).say)
   expect(all.slice(0, 4)).toEqual([
     'They never did this in 40 rounds.', 'Too few rounds to say.', 'No matches in the data.', 'The match data does not record this ability.',
   ])
-  expect(new Set(all).size).toBe(5)
+  expect(new Set(all).size).toBe(6)
 })
 
 test('every empty sentence has a second line that says what we looked at', () => {
@@ -23,6 +23,16 @@ test('every empty sentence has a second line that says what we looked at', () =>
   expect(empty({ why: 'few', count: count(1, 12, 1) }, T, data).more).toMatch(/1 of 12 rounds/)
   expect(empty({ why: 'none', count: null }, T, data).more).toMatch(/Mugs/)
   expect(empty({ why: 'unrecorded', count: null }, T, data).more).toMatch(/not mean/)
+})
+
+test('when nobody looked for a spot, the page never says that there is none', () => {
+  const T = { team: 'Mugs', map: 'courtyard', side: 'defence' as const, ability: 'shear', agent: 'vyse' }
+  const few = empty({ why: 'few', count: count(3, 60, 5) }, T, data)
+  expect(few.say).toBe('Not enough to find one spot.')
+  expect(few.more).toMatch(/3 of 60 rounds.*at least 30 rounds in the first matches, with some uses, and 10 in the later ones\. Mar 1/)
+  const thrown = empty({ why: 'unsearched', count: count(8, 60, 5) }, T, data)
+  expect(thrown.say).toBe('We do not look for one spot for this ability.')
+  expect(thrown.more).toMatch(/8 of 60 rounds.*Mar 1 to Mar 5, 2031, 5 matches/)
 })
 
 test('no matches says which agent is missing, not that the team never played there', () => {
