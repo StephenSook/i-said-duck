@@ -147,4 +147,4 @@ def files():
     return out
 def there(root):
     """Every file that says it is one of ours, so one that nothing prints any more is found too."""
-    return {str(p.relative_to(root)) for p in [*(root/ANDROID).glob('drawn_*'),*(root/IPHONE).rglob('*')] if p.is_file() and p.name!='.DS_Store'}
+    return {p.relative_to(root).as_posix() for p in [*(root/ANDROID).glob('drawn_*'),*(root/IPHONE).rglob('*')] if p.is_file() and p.name!='.DS_Store'}

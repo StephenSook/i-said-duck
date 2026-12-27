@@ -50,6 +50,7 @@ SCENES={**scenes.ALL,**scenes2.ALL,**states.ALL}
 def main():
     if len(sys.argv)>1 and sys.argv[1]!='--check':
         if sys.argv[1] not in SCENES: sys.exit(f'No scene {sys.argv[1]}. There are: '+', '.join(SCENES))
+        sys.stdout.reconfigure(newline="\n")  # Windows would end each line with \r\n
         return print(SCENES[sys.argv[1]](),end='')
     bad=[];F_=files()
     for n,text in F_.items():
@@ -62,7 +63,7 @@ def main():
         if '--check' in sys.argv:
             if not p.exists() or p.read_text()!=text: bad.append(n)
         else: p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
-    have={str(p.relative_to(ROOT)) for q in('drawn','scenes') for p in (ROOT/ART/q).glob('*') if p.is_file()}|phones.there(ROOT)
+    have={p.relative_to(ROOT).as_posix() for q in('drawn','scenes') for p in (ROOT/ART/q).glob('*') if p.is_file()}|phones.there(ROOT)
     # The big scenes are printed here too, then tidied by scripts/scenes.ts, which checks them itself.
     bad+=[f'{n} is not printed by anything' for n in sorted(have-set(F_)-{f'{ART}/scenes/{k}.svg' for k in SCENES})]
     print('\n'.join(bad) if bad else f'{len(F_)} files match their sources' if '--check' in sys.argv else f'{len(F_)} files written')
