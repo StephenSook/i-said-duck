@@ -1,5 +1,5 @@
 import type { Cell, Draft, Seat, Shown } from '@duck/contracts'
-import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood } from '../map/MapView.tsx'
+import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { countPlans, headAt, inArrows, isLate, spotLine } from './say.ts'
@@ -18,6 +18,7 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
   const word = spotWord(shown)
   const room = word.length > SET_UP.length ? word : SET_UP
   const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: headAt(shown, a) }))
+  const lines = ends.flatMap((e) => stepsOf(curveOf(e.path, world, spot).points))
   const dots = shown.scene.players.filter((p) => p.seat)
   return (
     <MapView world={world} label={settled ? inArrows(`${countPlans(reading)} ${spotLine(shown)}`) : 'Five arrows are coming in.'} showNames={false}>
@@ -27,8 +28,8 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
       {answers.map((a) => (
         <Arrow key={a.seat} path={a.path} curve={curveOf(a.path, world, spot)} hold={a.hold} seat={a.seat} mine={a.seat === mine} label={false} drawn={drawn} />
       ))}
-      {settled && !stood && <Seconds ends={ends} spot={spot} word={room} dots={dots} />}
-      <Spot part="word" points={spot} word={settled ? word : SET_UP} room={room} open={settled && isOpen(shown)} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} />
+      {settled && !stood && <Seconds ends={ends} spot={spot} word={room} dots={dots} lines={lines} />}
+      <Spot part="word" points={spot} word={settled ? word : SET_UP} room={room} open={settled && isOpen(shown)} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} lines={lines} />
       {dots.map((p) => {
         const seat = p.seat!
         const answered = answers.some((a) => a.seat === seat)

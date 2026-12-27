@@ -33,8 +33,12 @@ const useLetters = (units: number) => {
 const keepIn = (x: number, half: number, size: number) => Math.max(half + 0.3, Math.min(size - half - 0.3, x))
 const dotBox = (p: Point, size: number): Box => ({ x: p.x, y: p.y, w: size * 2.4, h: size * 2.4 })
 
-/** Under the ring first. Then wherever it covers no player and no arrowhead. */
-function wordBox(points: Point[], word: string, avoid: Point[], { size, w, h, wide }: ReturnType<typeof useLetters>): Box {
+/** A line as small steps, so a label can keep off it. Less weight than a dot or an arrowhead: those must never be covered. */
+export const stepsOf = (path: Point[]): Point[] => { const n = Math.ceil(pathLength(path)); return n ? Array.from({ length: n + 1 }, (_, i) => pointAlong(path, i / n)) : [] }
+const stepBox = (p: Point): Box => ({ ...p, w: 1.2, h: 1.2 })
+
+/** Under the ring first. Then wherever it covers no player and no arrowhead, and as little as possible of any line. */
+function wordBox(points: Point[], word: string, avoid: Point[], lines: Point[], { size, w, h, wide }: ReturnType<typeof useLetters>): Box {
   const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)]
   const [left, right, top, low] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
   const box = { w: wide(word), h: size * 1.6 }
@@ -44,8 +48,8 @@ function wordBox(points: Point[], word: string, avoid: Point[], { size, w, h, wi
   return bestPlace([
     at(x, under), at(x, over), at(x + aside, under), at(x - aside, under), at(x + aside, over), at(x - aside, over),
     at(right + 1 + box.w / 2, y), at(left - 1 - box.w / 2, y),
-    ...[1, 2].flatMap((row) => [0, aside, -aside].flatMap((dx) => [at(x + dx, under + box.h * row), at(x + dx, over - box.h * row)])),
-  ], [{ x, y, w: right - left, h: low - top }, ...avoid.map((p) => dotBox(p, size))], { w, h })
+    ...[1, 2, 3].flatMap((row) => [0, aside, -aside].flatMap((dx) => [at(x + dx, under + box.h * row), at(x + dx, over - box.h * row)])),
+  ], [{ x, y, w: right - left, h: low - top }, ...avoid.map((p) => dotBox(p, size)), ...lines.map(stepBox)], { w, h })
 }
 
 /**
@@ -84,7 +88,7 @@ export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true
 
 export type End = { seat: Seat; path: Point[]; second: number; mine: boolean }
 /** When each arrow gets to its own head. Arrows that end at one place share one label. On a phone the time strip holds the seconds instead. */
-export function Seconds({ ends, spot, word, dots }: { ends: End[]; spot: Point[]; word: string; dots: Point[] }) {
+export function Seconds({ ends, spot, word, dots, lines }: { ends: End[]; spot: Point[]; word: string; dots: Point[]; lines: Point[] }) {
   const letters = useLetters(2)
   const { size, w, h, px } = letters
   if (px < 6) return null
@@ -92,7 +96,7 @@ export function Seconds({ ends, spot, word, dots }: { ends: End[]; spot: Point[]
   const heads = ends.map(head)
   const [xs, ys] = [spot.map((p) => p.x), spot.map((p) => p.y)]
   const ring = { ...middle(spot), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
-  const taken = [ring, ...dots.map((p) => dotBox(p, size)), ...heads.map((p) => ({ x: p.x, y: p.y, w: 3, h: 3 })), wordBox(spot, word, [...dots, ...heads], letters)]
+  const taken = [ring, ...dots.map((p) => dotBox(p, size)), ...heads.map((p) => ({ x: p.x, y: p.y, w: 3, h: 3 })), wordBox(spot, word, [...dots, ...heads], lines, letters), ...lines.map(stepBox)]
   const groups: End[][] = []
   for (const e of ends.toSorted((a, b) => a.second - b.second)) {
     const near = groups.find((g) => Math.hypot(head(g[0]!).x - head(e).x, head(g[0]!).y - head(e).y) < 4)
@@ -105,7 +109,7 @@ export function Seconds({ ends, spot, word, dots }: { ends: End[]; spot: Point[]
     const towards = Math.atan2(at.y - from.y, at.x - from.x)
     const rows = group.map((e) => ({ seat: e.seat, mine: e.mine, text: `${group.length > 1 ? `${e.mine ? 'You' : e.seat} at ` : ''}${Math.round(e.second)} s` }))
     const [wide, tall] = [Math.max(...rows.map((r) => r.text.length)) * size * 0.52 + size * 0.7, rows.length * size * 1.15 + size * 0.3]
-    const box = bestPlace([0, 1, -1, 2, -2, 3, -3, 4].flatMap((k) => [1, 1.5].map((far) => {
+    const box = bestPlace([0, 1, -1, 2, -2, 3, -3, 4].flatMap((k) => [1, 1.5, 2].map((far) => {
       const turn = towards + (k * Math.PI) / 4
       return { x: at.x + Math.cos(turn) * (2 + wide / 2) * far, y: at.y + Math.sin(turn) * (1.6 + tall / 2) * far, w: wide, h: tall }
     })), taken, { w, h })
@@ -138,12 +142,12 @@ export function Dot({ at, name, mine = false, lit = false }: { at: Point; name: 
  * The ring and its word. `bare` leaves what is inside the ring clear. `part` draws one of the two, so arrows can go between them.
  * `room` is the longest word this spot will show, so the word does not jump when it changes.
  */
-export function Spot({ points, word, open = false, bare = false, part, avoid, room = word }: {
-  points: Point[]; word: string; open?: boolean; bare?: boolean; part?: 'ring' | 'word'; avoid?: Point[]; room?: string
+export function Spot({ points, word, open = false, bare = false, part, avoid, lines = [], room = word }: {
+  points: Point[]; word: string; open?: boolean; bare?: boolean; part?: 'ring' | 'word'; avoid?: Point[]; lines?: Point[]; room?: string
 }) {
   const letters = useLetters(2.1)
   const { size, wide: widthOf } = letters
-  const box = wordBox(points, room.length > word.length ? room : word, avoid ?? letters.players, letters)
+  const box = wordBox(points, room.length > word.length ? room : word, avoid ?? letters.players, lines, letters)
   const wide = widthOf(word)
   return (
     <g {...(part === 'ring' ? { 'data-ring': '' } : { 'data-spot': open ? 'open' : 'shut' })}>
@@ -164,7 +168,7 @@ function Names({ world, scene, clear, under }: { world: World; scene: PublicScen
   const letters = useLetters(2.1)
   const players = scene?.players ?? []
   const taken: Box[] = players.map((p) => ({ x: p.x, y: p.y, w: size * 3.2, h: size * 2 }))
-  if (clear) taken.push({ ...middle(clear), w: 9, h: 9 }, wordBox(clear, SET_UP, players, letters))
+  if (clear) taken.push({ ...middle(clear), w: 9, h: 9 }, wordBox(clear, SET_UP, players, [], letters))
   const steps = under.length > 1 ? Math.ceil(pathLength(under)) : 0
   const arrow: Box[] = steps ? Array.from({ length: steps + 1 }, (_, i) => ({ ...pointAlong(under, i / steps), w: 2.4, h: 2.4 })) : []
   return world.places.map((p) => {

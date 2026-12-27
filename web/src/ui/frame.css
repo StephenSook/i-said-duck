@@ -51,7 +51,8 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 @media (max-width: 1023px) { .big-title[data-stack="narrow"] .line, .poster > .big-title .line { flex-basis: 100%; } .page:not(.tile) .poster[data-plain]:has(.look-over) { padding-top: 88px; } }
 .big-title-md { --cap: 32px; }
 .big-title-xl { --cap: 48px; }
-@media (max-width: 359px) { .big-title-lg { --cap: 34px; } .big-title-xl { --cap: 40px; } }
+@media (max-width: 389px) { .big-title-lg { --cap: 34px; } }
+@media (max-width: 359px) { .big-title-xl { --cap: 40px; } }
 @media (min-width: 1024px) {
   .big-title-md { --cap: 40px; }
   .big-title-lg { --cap: clamp(48px, min(4.7vw, 8.5svh), 64px); }
