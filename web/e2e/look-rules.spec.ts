@@ -683,6 +683,7 @@ test.describe('with reduced motion', () => {
     await open('/habits', 'Habit map')
     await press(page, 'More filters')
     await w.see(page, 'more filters', button(page, 'Fewer filters'))
+    await open('/habits?view=us', 'Our own habits', 'our own habits')
     await open('/habits?team=Nobody', page.getByText(/Nothing is marked on this map|What this team does do here/), 'no matches')
     for (const [i, name] of [/^Open the later match/, 'Show as a table'].entries()) {
       await page.goto('/habits')
