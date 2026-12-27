@@ -30,13 +30,18 @@ const safeMessage = (e: unknown) => e instanceof SessionError ? e.message : 'Cou
 export function Saved() {
   const id = useLocation().hash.slice(1)
   const [seen, setSeen] = useState('')
-  const [mine] = useState(() => savedHere(id))
   return <Shell title="Saved session" tone={seen === id ? 'night' : 'sun'} bare>
     <div className="grid gap-4">
       {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} /> : <Notice>{missing}</Notice>}
-      {mine && <SaveSession key={mine} roomId={mine} boxed />}
+      <Mine key={'mine-' + id} id={id} />
     </div>
   </Shell>
+}
+
+/** Keyed by the link, so the delete button always belongs to the session on this page. It stays after a delete, to say so. */
+function Mine({ id }: { id: string }) {
+  const [room] = useState(() => savedHere(id))
+  return room && <SaveSession roomId={room} boxed />
 }
 
 function Notice({ children }: { children: string }) {
@@ -106,7 +111,7 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
   if (!seat) return <div className="grid gap-4">
     <Title lines={['Take', 'any seat']} size="xl" stack />
     <div className="card grid gap-4">
-      <p className="m-0 text-xl font-extrabold">Five players heard one sentence. Draw what you would do. Then see what they did.</p>
+      <p className="m-0 text-xl font-extrabold">Five players got one sentence. Draw what you would do. Then see what they did.</p>
       <div className="flex flex-wrap gap-2">
         {seats.map(s => <button className="toggle flex items-center gap-2" type="button" key={s} onClick={() => setSeat(s)}><Head seat={s} />Seat {s}</button>)}
       </div>

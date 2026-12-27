@@ -84,6 +84,8 @@ export function Coach() {
   const lost = room === 'broken' || roomId !== null && !ticket
   const ended = live && (link.at === 'no-room' || link.at === 'refused')
   const { view } = link
+  // Deleting a saved session closes the room. The last page stays, with the reply and the only copy of the delete key.
+  const finished = view?.phase === 'finished'
   // The answer is on night. The pages beside it, where the coach writes, are on sky.
   const [aside, setAside] = useState(false)
 
@@ -92,7 +94,7 @@ export function Coach() {
       {!opening && ticket && live && (view || link.at !== 'joining') && <LineNote link={link} live />}
       {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. Keep this page open to keep your place.</p>}
       {opening ? <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>
-        : ended ? <button type="button" className="button self-start" onClick={fresh}>Open a new room</button>
+        : ended && !finished ? <button type="button" className="button self-start" onClick={fresh}>Open a new room</button>
         : mismatch ? <SeasonChange wanted={mismatch} /> : lost || room === 'elsewhere' ? (
         <Poster coach="listens" title={<Title lines={room === 'broken' ? ["Can't load", 'room'] : lost ? ['That room', 'is not here'] : ['Open in', 'another tab']} size="xl" stack />}><div className="grid gap-4">
           <p className="m-0">{room === 'broken' ? 'The saved room could not be read. Open a new room to start again.' : lost ? live ? 'Open the room in the browser that made it.' : 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
@@ -100,7 +102,7 @@ export function Coach() {
         </div></Poster>
       ) : view && ticket ? <InLiveRoom value={live}><CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} /></InLiveRoom>
         : (link.at === 'joining' || !live) && <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>}
-      {live && roomId && !(view?.phase === 'finished' && !ended) && <SaveSession key={roomId} roomId={roomId} boxed />}
+      {live && roomId && !finished && <SaveSession key={roomId} roomId={roomId} boxed />}
     </Shell>
   )
 }
@@ -174,7 +176,9 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
     }
     case 'finished': return seen.length
       ? <CardView world={madeUp.world} roomId={slot} line={view.line} card={view.card} shown={seen.at(-1)!} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ticket.coachToken} />}><button type="button" className="button" onClick={onNew}>Open a new room</button></CardView>
-      : <p className="card typed m-0 text-2xl font-black">{view.line}</p>
+      : <div className="grid gap-4"><p className="card typed m-0 text-2xl font-black">{view.line}</p>
+        {live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ticket.coachToken} boxed />}
+        <button type="button" className="button justify-self-start" onClick={onNew}>Open a new room</button></div>
     default: return null
   }
 }

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type WebSocketRoute } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test'
 import { finish, lock, press, sayIt, whole } from './help.ts'
 
 const liveURL = process.env.LIVE_URL
@@ -133,31 +133,37 @@ test('a live room takes every word that the phone offers', async ({ browser }, t
   }
 })
 
+const words = 'Somebody clear the alarm box before we go in.'
+/** A live room played to its last page. */
+async function finishedRoom(context: BrowserContext) {
+  const coach = await context.newPage()
+  await coach.goto(new URL('/coach', liveURL).href)
+  await expect(coach.locator('.doors a')).toHaveCount(6)
+  const links = await coach.locator('.doors a').evaluateAll(all => all.slice(0, 5).map(a => (a as HTMLAnchorElement).href))
+  const players = await Promise.all(links.map(async link => {
+    const page = await context.newPage()
+    await page.goto(link)
+    await expect(page.getByRole('heading', { name: /You are seat/ })).toBeVisible()
+    return page
+  }))
+  await sayIt(coach, words)
+  await Promise.all(players.map(async page => {
+    await press(page, 'Stay here')
+    await lock(page).click()
+  }))
+  await press(coach, 'Show all five')
+  await press(coach, 'Write the last line')
+  await finish(coach)
+  return coach
+}
+
 test('a saved session waits for a new arrow, opens again and can be deleted', async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== 'laptop', 'This test sets the visitor sizes itself.')
   test.setTimeout(90_000)
   const coachContext = await browser.newContext({ reducedMotion: 'reduce' })
   const visitorContext = await browser.newContext({ viewport: { width: 320, height: 844 }, reducedMotion: 'reduce' })
   try {
-    let coach = await coachContext.newPage()
-    await coach.goto(new URL('/coach', liveURL).href)
-    await expect(coach.locator('.doors a')).toHaveCount(6)
-    const links = await coach.locator('.doors a').evaluateAll(all => all.slice(0, 5).map(a => (a as HTMLAnchorElement).href))
-    const players = await Promise.all(links.map(async link => {
-      const page = await coachContext.newPage()
-      await page.goto(link)
-      await expect(page.getByRole('heading', { name: /You are seat/ })).toBeVisible()
-      return page
-    }))
-    const words = 'Somebody clear the alarm box before we go in.'
-    await sayIt(coach, words)
-    await Promise.all(players.map(async page => {
-      await press(page, 'Stay here')
-      await lock(page).click()
-    }))
-    await press(coach, 'Show all five')
-    await press(coach, 'Write the last line')
-    await finish(coach)
+    let coach = await finishedRoom(coachContext)
     await press(coach, 'Save for someone new')
     const panel = () => coach.getByRole('region', { name: 'Save for someone new' })
     await expect(panel().getByRole('img', { name: 'Code for the saved session' })).toBeVisible()
@@ -199,6 +205,13 @@ test('a saved session waits for a new arrow, opens again and can be deleted', as
     await coach.close()
     coach = await coachContext.newPage()
     await coach.goto(link)
+    const remove = coach.getByRole('button', { name: 'Delete this session' })
+    await expect(remove).toBeVisible()
+    // Another link in the same tab must not keep this session's delete button.
+    await coach.evaluate(() => { location.hash = 'A'.repeat(22) })
+    await expect(coach.getByRole('heading', { name: 'This session is missing or was deleted.' })).toBeVisible()
+    await expect(remove).toHaveCount(0)
+    await coach.evaluate(hash => { location.hash = hash }, new URL(link).hash)
     await press(coach, 'Delete this session')
     await press(coach, 'Yes, delete it')
     await expect(panel().getByText('This session is gone. The link no longer works.')).toBeVisible()
@@ -207,5 +220,34 @@ test('a saved session waits for a new arrow, opens again and can be deleted', as
     await expect(visitor.locator('[data-arrow]')).toHaveCount(0)
   } finally {
     await Promise.all([coachContext.close(), visitorContext.close()])
+  }
+})
+
+test('the last page can still delete its session after the room closes, with storage off', async ({ browser }, testInfo) => {
+  test.skip(testInfo.project.name !== 'laptop', 'One size is enough for this.')
+  test.setTimeout(90_000)
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  await context.addInitScript(() => {
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith('duck-saved-')) throw new DOMException('full', 'QuotaExceededError')
+      set.call(this, key, value)
+    }
+  })
+  try {
+    const coach = await finishedRoom(context)
+    await press(coach, 'Save for someone new')
+    await expect(coach.getByText('Storage is off. Keep this page open to delete the session.')).toBeVisible()
+    // The server closes the room before its reply. The reply is lost once, so the coach needs the key again.
+    await context.route('**/api/sessions/**', async route => { await route.fetch(); await route.abort() }, { times: 1 })
+    await press(coach, 'Delete this session')
+    await press(coach, 'Yes, delete it')
+    await expect(coach.getByText('This room has closed.')).toBeVisible()
+    await expect(coach.getByText('The link may still work. Try deleting it again.')).toBeVisible()
+    await press(coach, 'Delete this session')
+    await press(coach, 'Yes, delete it')
+    await expect(coach.getByText('This session is gone. The link no longer works.')).toBeVisible()
+  } finally {
+    await context.close()
   }
 })
