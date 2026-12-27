@@ -1,3 +1,4 @@
+import { Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Crowd } from '../art/Figures.tsx'
@@ -64,12 +65,12 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
         controls.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
         setSide('')
       }
-    }} className="reveal"  data-side={side || 'arrows'} style={{ '--rows': Math.max(1, plans.length) } as CSSProperties}>
+    }} className="reveal" data-side={side || 'arrows'} style={{ '--rows': Math.max(1, plans.length) } as CSSProperties}>
       <Crowd up={skipped ? 'still' : t >= AT.spot} />
       <div className="card reveal-card" ref={map}>
         <div className="reveal-map">
           {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} />
-            : <Picture world={world} shown={shown} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} />}
+            : <div aria-hidden="true"><Picture world={world} shown={shown} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>}
           {side === 'stood' && <p className="m-0" data-stood-note="">The player stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
         </div>
         <div className="reveal-facts">
@@ -84,6 +85,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
                   <tbody>{plans.map((p) => <tr key={p.seats.join()}><th scope="row">{and(p.seats)}</th><td>{p.place}</td><td className="num">{Math.round(p.second)} s</td></tr>)}</tbody>
                 </table>
               )}
+              <Paths world={world} shown={shown} />
               {missing.length > 0 && <p className="m-0"><b>{seatsSay(missing)}:</b> no answer.</p>}
             </div>
           </div>

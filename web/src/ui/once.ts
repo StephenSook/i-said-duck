@@ -3,7 +3,10 @@ const SAME_PLACE = 16
 const SAME_PRESS = 400
 
 export function pressOnce(root: Document = document) {
-  root.addEventListener('keydown', () => { root.documentElement.dataset.keyboard = '' }, true)
+  root.addEventListener('keydown', e => {
+    root.documentElement.dataset.keyboard = ''
+    if (e.key !== 'Enter' && e.key !== ' ') last.button = null
+  }, true)
   root.addEventListener('pointerdown', () => { delete root.documentElement.dataset.keyboard }, true)
   let last: { button: Element | null; x: number; y: number; at: number } = { button: null, x: 0, y: 0, at: -Infinity }
   const button = (e: Event) => (e.target as Element | null)?.closest?.('button, a, [type=submit]') ?? null

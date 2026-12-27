@@ -48,8 +48,8 @@ export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<V
                     <textarea ref={editor} id={`${id}-w`} className="field" rows={3} maxLength={200} disabled={waiting} value={text} onChange={(e) => setText(e.target.value)} />
                   </label>
                   {near && near.wording !== text
-                    ? <p className="typed m-0" role="status">Is this what you mean? "{near.wording}" <button type="button" className="toggle" disabled={waiting} onClick={() => { setText(near.wording); editor.current?.focus() }}>Yes, use it</button></p>
-                    : <p className="m-0 text-base" role="status">Nobody has answered this yet, so you draw all five.</p>}
+                    ? <p className="typed m-0">Is this what you mean? "{near.wording}" <button type="button" className="toggle" disabled={waiting} onClick={() => { setText(near.wording); editor.current?.focus() }}>Yes, use it</button></p>
+                    : <p className="m-0 text-base">Nobody has answered this yet, so you draw all five.</p>}
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed"><small>The coach says</small>"{text}"</p>}

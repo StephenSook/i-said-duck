@@ -57,7 +57,7 @@ export function PlayBack({ world, shown, still }: { world: World; shown: Shown; 
       <TimeStrip shown={shown} at={at} />
       <label className="grid" htmlFor={id}>
         <span>Second <b>{second}</b>. The entry comes at second <b>{shown.entryAt}</b>.</span>
-        <input id={id} className="slider" type="range" min={0} max={end} step={0.1} value={at} aria-valuetext={`Second ${second}`}
+        <input id={id} className="slider" type="range" min={0} max={end} step={0.1} value={at} aria-valuetext={`Second ${+at.toFixed(1)}. ${open ? 'Open' : at >= shown.entryAt ? 'Covered' : NOT_YET}.`}
           onChange={(e) => { setPlaying(false); go(Number(e.target.value)) }}
           onKeyDown={(e) => { const by = KEYS[e.key]; if (by) { e.preventDefault(); setPlaying(false); go(now.current + by) } }} />
       </label>
