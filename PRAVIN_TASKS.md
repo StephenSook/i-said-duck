@@ -124,11 +124,11 @@ Stephen's side started on December 26 and needed a workspace to build in. So par
 
 **Task 25. Room core and cheat tests (P).** `core/room-client`, `core/nearby`, `spec/Nearby.tla`. Messages, room states and `commit_bytes` by Jan 3. `check_draft`, `read_arrows` and `reach_ring` come from Task 11, by Jan 6.
 - [ ] Interfaces: `check_draft`, `read_arrows`, `reach_ring`, `parse_server_msg`, `encode_client_msg`, `RoomClient.apply(Event) -> ClientState`, and `commit_bytes(room, round, wording, seat, key, draft, secret) -> Vec<u8>` with a length in front of each part.
-- [ ] Tests: `changed_arrow_is_caught`, `copied_fingerprint_fails`, `two_lists_are_caught`, `late_lock_is_refused`, `late_open_is_labelled`, `missing_phone_does_not_block_reveal`.
-- [ ] Both planted bugs are found by TLA+ and replayed on the real code.
+- [x] Tests: `changed_arrow_is_caught`, `copied_fingerprint_fails`, `two_lists_are_caught`, `late_lock_is_refused`, `late_open_is_labelled`, `missing_phone_does_not_block_reveal`.
+- [x] Both planted bugs are found by TLA+ and replayed on the real code.
 - [ ] The same example files pass in Rust and TypeScript by Jan 3, and in Swift and Kotlin by Jan 6.
 - **Done means:** six seats in one browser finish a round, and Peek, Change my arrow and Drop out are each refused or shown. That page ships as "Try to cheat".
-- [ ] Test `changed_goal_breaks_seal`.
+- [x] Test `changed_goal_breaks_seal`.
 - **Until it passes:** if a planted bug is not found or a cheat test fails, the apps use server rooms and solo play only, with no no-server claim. The claim comes back the day it passes.
 
 **Task 30. Phone release (S submits, P runs the checks).** By Jan 10.
