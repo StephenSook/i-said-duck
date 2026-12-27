@@ -1,6 +1,6 @@
 // Back, Forward and reload bring back each step of a practice alone.
 // The link names the round, the words and the step. It never holds an arrow, a key or a guess.
-import { useCallback, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Content } from '../content.ts'
 import { keep, kept } from './keep.ts'
@@ -31,12 +31,14 @@ export function readLink(hash: string): StepLink | null {
   return round && words ? { round, words, step: p.get('step') ?? 'draw' } : null
 }
 
-export function useSteps(content: Content, first: (link: StepLink | null) => Room) {
+export function useSteps(content: Content, first: (link: StepLink | null, habitId: string | null) => Room) {
   const location = useLocation()
   const navigate = useNavigate()
   const id = (location.state as { step?: string } | null)?.step
   const steps = useRef(new Map<string, Step>())
   const link = useMemo(() => (id ? null : readLink(location.hash)), [id, location.hash])
+  // The habit page links here with the habit to practise.
+  const habitId = useMemo(() => (id ? null : new URLSearchParams(location.search).get('habit')), [id, location.search])
   const step = useMemo<Step>(() => {
     if (id) {
       const live = steps.current.get(id)
@@ -44,7 +46,7 @@ export function useSteps(content: Content, first: (link: StepLink | null) => Roo
       const old = kept<{ room: PackedRoom; side: Side }>(slot(id))
       if (old) return { room: unpackRoom(old.room, content), side: old.side }
     }
-    return { room: first(link), side: '' }
+    return { room: first(link, habitId), side: '' }
     // A new entry in the browser's history is a new step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
@@ -58,5 +60,7 @@ export function useSteps(content: Content, first: (link: StepLink | null) => Roo
     void navigate({ pathname: '/', hash: linkOf(next) }, { state: { step: name }, replace: how === 'replace' })
     return saved
   }, [navigate])
+  // Once its round is open the habit leaves the address, so Back comes to this same page and not to a fresh one.
+  useEffect(() => { if (habitId !== null && !link) go(step, 'replace') }, [habitId, link, go, step])
   return { step, link, go }
 }
