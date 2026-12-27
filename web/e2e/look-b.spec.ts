@@ -177,9 +177,13 @@ test('the sheet shows everyone three ways, in parts that can move', async ({ pag
   await expect(page.locator('.lb-sheet [data-part="duck"]')).toHaveCount(1)
 })
 
-test('the phone menu opens, closes and gives focus back', async ({ page }, info) => {
-  test.skip(info.project.name === 'laptop', 'the laptop shows the links in the bar')
+test('the links sit in the bar on a laptop, and in a menu that gives focus back on a phone', async ({ page }, info) => {
   await page.goto('/look/b')
+  if (info.project.name === 'laptop') {
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Habit map', 'Together', 'How it works'])
+    await expect(button(page, 'Menu')).toBeHidden()
+    return
+  }
   await button(page, 'Menu').tap()
   const sheet = page.getByRole('dialog', { name: 'Menu' })
   await expect(sheet.getByRole('link')).toHaveText([/Habit map/, /Together/, /How it works/])
