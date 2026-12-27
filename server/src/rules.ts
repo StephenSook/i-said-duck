@@ -10,24 +10,26 @@ export const REVEAL_AFTER = 30_000
 export const MAX_ROUNDS = 6
 
 export type Live = {
-  id: string; sceneId: string; kind: Shown['kind']; wording: string; goals: Goal[]; salt: string; sealHash: string
+  id: string; record: SceneRecord | null; kind: Shown['kind']; wording: string; goals: Goal[]; salt: string; sealHash: string
   sealedAt: number; revealFrom: number; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[]
 }
+/** `habit` and `now.record` are copies, kept from the moment they are picked. A deploy in the middle of a room changes neither. */
 export type RoomState = {
-  id: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'; habitId: string
+  id: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'; habit: Habit | null
   seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null
 }
 /** What the room lends the rules: the time, a fresh salt, a hash and the rounds. */
 export type Tools = { now: number; salt: () => string; seal: (room: string, round: string, wording: string, goals: Goal[], salt: string) => string; rounds: Rounds }
 export type Step = { state: RoomState } | { refused: Fault }
 
-const fresh = (n: number, sceneId: string): Live =>
-  ({ id: `round-${n}`, sceneId, kind: 'first', wording: '', goals: [], salt: '', sealHash: '', sealedAt: 0, revealFrom: 0, answers: [], reasons: [] })
+const fresh = (n: number, record: SceneRecord | null): Live =>
+  ({ id: `round-${n}`, record, kind: 'first', wording: '', goals: [], salt: '', sealHash: '', sealedAt: 0, revealFrom: 0, answers: [], reasons: [] })
 export const newRoom = (id: string, codes: string[]): RoomState =>
-  ({ id, phase: 'lobby', habitId: '', seats: SEATS.map((seat, i) => ({ seat, joined: false, code: codes[i]! })), now: fresh(1, ''), shown: [], card: null })
+  ({ id, phase: 'lobby', habit: null, seats: SEATS.map((seat, i) => ({ seat, joined: false, code: codes[i]! })), now: fresh(1, null), shown: [], card: null })
 
-export const sceneOf = (state: RoomState, rounds: Rounds): SceneRecord => rounds.scenes.find((s) => s.scene.id === state.now.sceneId)!
-export const habitOf = (state: RoomState, rounds: Rounds): Habit => rounds.habits.find((h) => h.id === state.habitId)!
+/** The latest round that brought words of its own. A repeat is compared with it, never with round 1. */
+export const lastNew = (shown: Shown[]) => shown.findLast((s) => s.kind !== 'same-words') ?? null
+export const sameWords = (a: string, b: string) => words(a).join(' ') === words(b).join(' ')
 const words = (sentence: string) => sentence.toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, ' ').split(/\s+/).filter(Boolean)
 const refuse = (field: string, why: string, fix: string): Step => ({ refused: { field, why, fix } })
 
@@ -54,16 +56,17 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
   switch (msg.type) {
     case 'pick': {
       if (state.shown.length || (phase !== 'lobby' && phase !== 'writing')) return refuse('phase', 'This round has already started.', 'Open a new room to pick another habit.')
-      const scene = tools.rounds.scenes.find((s) => s.habitId === msg.habitId)
-      if (!scene) return refuse('habitId', 'No round is ready for that habit.', 'Pick another one.')
-      return { state: { ...state, phase: 'writing', habitId: msg.habitId, now: fresh(1, scene.scene.id) } }
+      const record = tools.rounds.scenes.find((s) => s.habitId === msg.habitId)
+      const habit = tools.rounds.habits.find((h) => h.id === msg.habitId)
+      if (!record || !habit) return refuse('habitId', 'No round is ready for that habit.', 'Pick another one.')
+      return { state: { ...state, phase: 'writing', habit, now: fresh(1, record) } }
     }
     case 'seal': {
       if (phase !== 'writing') return refuse('phase', phase === 'lobby' ? 'Pick a habit first.' : 'The words are already locked.', phase === 'lobby' ? 'Then write your sentence.' : 'Reveal this round first.')
       const wording = msg.wording.trim()
       if (!words(wording).length) return refuse('wording', 'Write one sentence first.', 'Say who, when, and what to do if it changes.')
-      const first = state.shown[0]
-      const kind = !first ? 'first' : words(first.wording).join(' ') === words(wording).join(' ') ? 'same-words' : 'new-words'
+      const before = lastNew(state.shown)
+      const kind = !before ? 'first' : sameWords(before.wording, wording) ? 'same-words' : 'new-words'
       const salt = tools.salt()
       return update({
         wording, goals: msg.goals, kind, salt, sealHash: tools.seal(state.id, now.id, wording, msg.goals, salt),
@@ -75,7 +78,7 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       if (now.answers.some((a) => a.seat === seat)) return { state } // a repeated lock gets the first answer back
       if (phase === 'revealed' || phase === 'finished') return refuse('phase', 'The arrows are already showing, so this one was not counted.', 'Lock before the reveal next time.')
       if (phase !== 'drawing') return refuse('phase', 'The coach has not sent the words yet.', 'Wait for the sentence.')
-      const record = sceneOf(state, tools.rounds)
+      const record = now.record!
       const me = record.scene.players.find((p) => p.seat === seat)!
       const start = msg.draft.path[0]
       const fault = usable(msg.draft, record)
@@ -94,12 +97,14 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
     case 'reveal':
       if (phase !== 'drawing') return refuse('phase', 'There is nothing to reveal yet.', 'Send the words first.')
       if (now.answers.length < SEATS.length && tools.now < now.revealFrom) return refuse('time', 'Some players are still drawing.', 'Wait for all five, or 30 seconds.')
-      return { state: { ...state, phase: 'revealed', shown: [...state.shown, show(state, tools.rounds)] } }
+      return { state: { ...state, phase: 'revealed', shown: [...state.shown, show(state)] } }
 
     case 'next': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then change the words.')
       if (state.shown.length >= MAX_ROUNDS) return refuse('phase', 'This room has used all its rounds.', 'Write the last line, or open a new room.')
-      return { state: { ...state, phase: 'writing', now: fresh(state.shown.length + 1, sceneOf(state, tools.rounds).similarId) } }
+      const similar = tools.rounds.scenes.find((s) => s.scene.id === now.record!.similarId)
+      if (!similar) return refuse('phase', 'There is no similar round to try.', 'Write the last line, or open a new room.')
+      return { state: { ...state, phase: 'writing', now: fresh(state.shown.length + 1, similar) } }
     }
     case 'finish': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then write the last line.')
@@ -115,21 +120,20 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
   }
 }
 
-export function roundOf(state: RoomState, rounds: Rounds): Round {
-  const { now, habitId } = state
-  const { team, ability, early } = habitOf(state, rounds)
-  const { scene, spot } = sceneOf(state, rounds)
+export function roundOf({ now, habit }: RoomState): Round {
+  const { id: habitId, team, ability, early } = habit!
+  const { scene, spot } = now.record!
   const text = `${team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds, ${early.from} to ${early.to}.`
   return { id: now.id, scene, notes: { habitId, text, early, spot }, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
 }
 
 /** Reads the arrows once. The result is saved with the reveal and never worked out again. */
-function show(state: RoomState, rounds: Rounds): Shown {
+function show(state: RoomState): Shown {
   const { now } = state
-  const record = sceneOf(state, rounds)
+  const record = now.record!
   return {
-    ...roundOf(state, rounds), kind: now.kind, answers: now.answers, goals: now.goals, salt: now.salt, entryAt: record.entryAt,
-    habit: habitOf(state, rounds), reasons: now.reasons,
+    ...roundOf(state), kind: now.kind, answers: now.answers, goals: now.goals, salt: now.salt, entryAt: record.entryAt,
+    habit: state.habit!, reasons: now.reasons,
     seats: SEATS.map((seat) => ({ seat, state: now.answers.some((a) => a.seat === seat) ? 'answered' : 'no-answer' })),
     reading: readArrows(now.answers, record.spot, now.goals, record.entryAt, { spotLevel: record.spotLevel }),
   }
