@@ -10,5 +10,5 @@ test('only alive habits count as held and all later matches set the date range',
 })
 
 test('the made-up fixture gives a dated result', () => {
-  expect(madeUpHabitResult()).toBe('1 of 3 made-up habits still held in later matches (2030-05-10 to 2030-06-10).')
+  expect(madeUpHabitResult()).toBe('1 of 3 made-up habits still held in later matches, May 10, 2030 to Jun 10, 2030.')
 })

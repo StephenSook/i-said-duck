@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('the made-up habit count and its command fit on the screen', async ({ page }) => {
   await page.goto('/how')
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Is this habit real?' }) })
-  const count = section.getByText('1 of 3 made-up habits still held in later matches (2030-05-10 to 2030-06-10).', { exact: true })
+  const count = section.getByText('1 of 3 made-up habits still held in later matches, May 10, 2030 to Jun 10, 2030.', { exact: true })
   const command = section.getByText('pnpm habits:count', { exact: true })
   await count.scrollIntoViewIfNeeded()
   await expect(count).toBeInViewport({ ratio: 1 })

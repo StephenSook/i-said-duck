@@ -1,4 +1,5 @@
 import fixture from '../../../content/made-up/habits.json' with { type: 'json' }
+import { day } from '../ui/words.ts'
 
 export function countHeld(habits: readonly { state: string; later: { from: string; to: string } }[]) {
   const dates = habits.flatMap(({ later }) => [later.from, later.to]).filter(Boolean).sort()
@@ -13,6 +14,6 @@ export function countHeld(habits: readonly { state: string; later: { from: strin
 export function madeUpHabitResult() {
   if (!fixture.madeUp) throw new Error('Expected made-up habits.')
   const { held, total, from, to } = countHeld(fixture.habits)
-  const dates = from && to ? ` (${from} to ${to})` : ''
+  const dates = from && to ? `, ${day(from)} to ${day(to)}` : ''
   return `${held} of ${total} made-up habits still held in later matches${dates}.`
 }
