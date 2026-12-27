@@ -1,38 +1,45 @@
 import constants from '@duck/contracts/constants.json'
 import type { Draft, Place, Point, Round, Seat } from '@duck/contracts'
 import { isUsable, pathLength, pointAlong, reachRadius } from '@duck/reader'
-import { useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
-import { Arrow, MapView, Spot } from '../map/MapView.tsx'
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { keep, kept } from '../local/keep.ts'
+import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { hitsWall, inWorld, type World } from '../map/route.ts'
+import { DRAWING_FAULTS } from './faults.ts'
+import { ghostEnd } from './ghost.ts'
+import { useHints } from './hints.ts'
 
 const MIN_STEP = 0.6
+const MOST_POINTS = constants.maxPoints - 10
 
-/** Keep a line under the point limit without changing its shape much. */
-const thin = (path: Point[]) => {
-  const every = Math.ceil(path.length / 300)
-  return path.filter((_, i) => i % every === 0 || i === path.length - 1)
-}
+/** What is on the pad. Kept in this tab as it changes, so a locked phone or a reload loses nothing. */
+type Pad = { path: Point[]; strokes: number[]; hold: boolean; place: string; leaveAt: number; ability: string; at: number; level: number }
 
-export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, onLock, fault, busy = false, children }: {
+export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, onLock, fault, busy = false, slot, button = 'Lock my arrow', guess = false, children }: {
   world: World; round: Round; seat: Seat; places: Place[]; roundEndsAt: number; abilities: string[]
-  onLock: (draft: Draft) => void; fault: string | null; busy?: boolean; children?: ReactNode
+  onLock: (draft: Draft) => void; fault: string | null; busy?: boolean; slot?: string; button?: string; guess?: boolean; children?: ReactNode
 }) {
   const id = useId()
   const svg = useRef<SVGSVGElement>(null)
   const me = round.scene.players.find((p) => p.seat === seat)!
   const start = { x: me.x, y: me.y }
-  const [path, setPath] = useState<Point[]>([])
-  const [leaveAt, setLeaveAt] = useState(0)
-  const [ability, setAbility] = useState('')
-  const [at, setAt] = useState(0.8)
+  const [pad, setPad] = useState<Pad>(() => (slot ? kept<Pad>(slot) : null) ?? { path: [], strokes: [], hold: false, place: '', leaveAt: 0, ability: '', at: 1, level: me.level })
+  const [saved, setSaved] = useState(true)
   const [hint, setHint] = useState('')
+  const [hints, did] = useHints()
+  const step = guess ? 'done' : hints
   const drawing = useRef(false)
   const began = useRef(0)
-  const strokes = useRef<number[]>([])
+  const touched = useRef(false)
+  const change = (more: Partial<Pad>) => { touched.current = true; setHint(''); setPad((old) => ({ ...old, ...more })) }
+  useEffect(() => { if (slot && touched.current) setSaved(keep(slot, pad)) }, [slot, pad])
 
+  const { path, hold, leaveAt, ability, at, level } = pad
   const limits = { topSpeed: constants.topSpeed, roundEndsAt }
-  const draft: Draft = { path: thin(path), leaveAt, stamp: ability ? { ability, at } : null, endLevel: 0 }
-  const ready = isUsable(draft, limits)
+  const draft: Draft = hold
+    ? { path: [start], leaveAt: 0, stamp: ability ? { ability, at: 0 } : null, endLevel: me.level, hold: true }
+    : { path, leaveAt, stamp: ability ? { ability, at } : null, endLevel: level, ...(pad.strokes.length === path.length ? { strokeMs: pad.strokes } : {}) }
+  const tooFar = !hold && path.length > 1 && isUsable(draft, limits) === 'too-far' ? DRAWING_FAULTS['too-far'].join(' ') : ''
 
   const place = (e: PointerEvent): Point => {
     const box = svg.current!.getBoundingClientRect()
@@ -44,92 +51,113 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     e.currentTarget.setPointerCapture(e.pointerId)
     drawing.current = true
     began.current = e.timeStamp
-    strokes.current = [0]
-    setHint('')
     // A tap away from the dot draws a straight walk there, so tapping works as well as dragging.
     const p = place(e)
     const straight = Math.hypot(p.x - start.x, p.y - start.y) > 4
-    if (straight && hitsWall(start, p, world.walls)) {
-      setPath([start])
-      setHint('That is behind a wall. Drag from your dot and go around it.')
-    } else setPath(straight ? [start, p] : [start])
+    const wall = straight && hitsWall(start, p, world.walls)
+    change({ hold: false, place: '', strokes: straight && !wall ? [0, 0] : [0], path: straight && !wall ? [start, p] : [start], level: me.level })
+    if (wall) setHint('That is behind a wall. Drag from your dot and go around it.')
   }
   const move = (e: PointerEvent<SVGSVGElement>) => {
     if (!drawing.current || !e.isPrimary) return
     const p = place(e)
-    const now = e.timeStamp - began.current
-    setPath((old) => {
-      const last = old[old.length - 1] ?? start
-      if (!inWorld(p, world) || Math.hypot(p.x - last.x, p.y - last.y) < MIN_STEP) return old
-      if (hitsWall(last, p, world.walls)) return old
-      strokes.current.push(now)
-      return [...old, p]
+    const now = Math.round(e.timeStamp - began.current)
+    setPad((old) => {
+      const last = old.path.at(-1) ?? start
+      if (old.path.length >= MOST_POINTS || !inWorld(p, world) || Math.hypot(p.x - last.x, p.y - last.y) < MIN_STEP || hitsWall(last, p, world.walls)) return old
+      return { ...old, path: [...old.path, p], strokes: [...old.strokes, now] }
     })
   }
-  const up = () => { drawing.current = false }
+  const up = () => {
+    if (!drawing.current) return
+    drawing.current = false
+    if (path.length > 1) did('drag')
+  }
 
   const reach = reachRadius(leaveAt, limits)
-  const stampAt = path.length > 1 ? pointAlong(path, at) : null
-  const seconds = path.length > 1 ? leaveAt + pathLength(path) / constants.runSpeed : null
+  const usual = (reach * constants.runSpeed) / constants.topSpeed
+  const stampAt = !ability ? null : hold ? start : path.length > 1 ? pointAlong(path, at) : null
+  const seconds = !hold && path.length > 1 ? leaveAt + pathLength(path) / constants.runSpeed : null
+  const ready = hold || path.length > 1
+  const ghost = step === 'drag' && !ready ? ghostEnd(start, round.notes.spot, world, round.scene.players) : null
+  const levels = [...new Set(world.places.map((p) => p.level))].sort((a, b) => a - b)
+  const guide = hint || tooFar || (step === 'drag' && !ready ? 'Drag where you go.' : step === 'when' && !hold ? 'Set when you leave.' : '')
 
   return (
-    <div className={children ? 'drawpad-wide' : 'grid gap-4'}>
+    <div className="pad-box"><div className={children ? 'drawpad-wide' : 'grid gap-4'}>
       {children && <div className="intro grid content-start gap-3">{children}</div>}
-      <div className="pad grid content-start gap-3"><MapView
-        world={world} scene={round.scene} me={seat} svgRef={svg} className="drawing"
-        clear={round.notes.spot}
-        label={`Map of ${world.name}. You are seat ${seat}. Drag from your dot, or use the list below.`}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      >
-        <circle cx={start.x} cy={start.y} r={reach} fill="none" stroke="#0a1a33" strokeOpacity={0.35} strokeWidth={0.4} strokeDasharray="1.4 1.4" />
-        <Spot points={round.notes.spot} word="They set up here" />
-        <Arrow path={path} seat={seat} mine label={false} />
-        {stampAt && ability && (
-          <g transform={`translate(${stampAt.x} ${stampAt.y})`}>
-            <rect x={-1.7} y={-1.7} width={3.4} height={3.4} rx={0.8} fill="#ffc93c" stroke="#0a1a33" strokeWidth={0.5} />
-            <path d="M0.4 -1.1L-0.8 0.3H0.1L-0.3 1.2L0.9 -0.3H0z" fill="#0a1a33" />
-          </g>
-        )}
-      </MapView>
-      {hint && <p className="fault m-0" role="status">{hint}</p>}
+      <div className="pad grid content-start gap-2">
+        <MapView
+          world={world} scene={round.scene} {...(guess ? {} : { me: seat })} svgRef={svg} className="drawing" clear={round.notes.spot}
+          label={`Map of ${world.name}. ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below.`}
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        >
+          {/* Normal running reaches the inner edge. Nobody in the data got past the outer one. */}
+          {!hold && [0, 0.25, 0.5, 0.75, 1].map((share) => (
+            <circle key={share} cx={start.x} cy={start.y} r={usual + (reach - usual) * share} fill="none" stroke="#0a1a33" strokeOpacity={0.34 * (1 - share) + 0.06} strokeWidth={0.5} />
+          ))}
+          <Spot points={round.notes.spot} word={SET_UP} />
+          <Arrow path={hold ? [start] : path} hold={hold} seat={seat} mine label={false} guess={guess} />
+          {ghost && (
+            <g className="ghost" style={{ '--gx': `${ghost.x - start.x}px`, '--gy': `${ghost.y - start.y}px` } as React.CSSProperties} aria-hidden="true">
+              <path d={`M${start.x} ${start.y}L${ghost.x} ${ghost.y}`} pathLength={1} stroke="#0a1a33" strokeWidth={0.8} strokeLinecap="round" fill="none" />
+              <circle cx={start.x} cy={start.y} r={2.2} fill="#ffc93c" stroke="#0a1a33" strokeWidth={0.5} />
+            </g>
+          )}
+          {stampAt && (
+            <g transform={`translate(${stampAt.x} ${stampAt.y})`} data-stamp="">
+              <rect x={-1.7} y={-1.7} width={3.4} height={3.4} rx={0.8} fill="#ffc93c" stroke="#0a1a33" strokeWidth={0.5} />
+              <path d="M0.4 -1.1L-0.8 0.3H0.1L-0.3 1.2L0.9 -0.3H0z" fill="#0a1a33" />
+            </g>
+          )}
+        </MapView>
+        <p className="guide m-0" role="status" data-loud={hint || tooFar ? '' : undefined}>{guide}</p>
       </div>
 
       <div className="controls grid content-start gap-3">
-      <div className={children ? 'grid gap-3' : 'grid gap-4 sm:grid-cols-2'}>
-        <label className="grid" htmlFor={`${id}-t`}>
-          <span>Leave at <b>{leaveAt.toFixed(0)} s</b>{seconds !== null && <>, there at <b>{seconds.toFixed(0)} s</b></>}</span>
-          <input id={`${id}-t`} className="slider" type="range" min={0} max={roundEndsAt} step={1} value={leaveAt} onChange={(e) => setLeaveAt(Number(e.target.value))} />
-        </label>
-        <label className="grid gap-1" htmlFor={`${id}-a`}>
-          <span>Use an ability?</span>
-          <select id={`${id}-a`} className="pick" value={ability} onChange={(e) => setAbility(e.target.value)}>
-            <option value="">No</option>
-            {abilities.map((a) => <option key={a}>{a}</option>)}
-          </select>
-        </label>
-        {ability && (
-          <label className="grid" htmlFor={`${id}-s`}>
-            <span>Where on your path?</span>
-            <input id={`${id}-s`} className="slider" type="range" min={0} max={1} step={0.05} value={at} onChange={(e) => setAt(Number(e.target.value))} />
+        <div className={children ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-2'}>
+          <label className="grid" htmlFor={`${id}-t`}>
+            <span>{hold ? (guess ? 'They stay on their dot.' : 'You stay on your dot.') : <>Leave at <b>{leaveAt} s</b>{seconds !== null && <>, there at <b>{seconds.toFixed(0)} s</b></>}</>}</span>
+            <input id={`${id}-t`} className="slider" type="range" min={0} max={roundEndsAt} step={1} value={hold ? 0 : leaveAt} disabled={hold} aria-valuetext={`${leaveAt} seconds`}
+              onChange={(e) => { change({ leaveAt: Number(e.target.value) }); did('when') }} />
           </label>
-        )}
-        <label className="grid gap-1" htmlFor={`${id}-p`}>
-          <span>No drawing? Choose a place</span>
-          <select id={`${id}-p`} className="pick" value="" onChange={(e) => {
-            const chosen = places.find((p) => p.name === e.target.value)
-            if (chosen) { strokes.current = []; setHint(''); setPath(chosen.routeFrom[seat]) }
-          }}>
-            <option value="" disabled>Pick where you would go</option>
-            {places.map((p) => <option key={p.name}>{p.name}</option>)}
-          </select>
-        </label>
+          <div className="grid grid-cols-2 items-end gap-3">
+            {!guess && <label className="grid gap-1" htmlFor={`${id}-a`}>
+              <span>Use an ability?</span>
+              <select id={`${id}-a`} className="pick" value={ability} onChange={(e) => change({ ability: e.target.value })}>
+                <option value="">No</option>
+                {abilities.map((a) => <option key={a}>{a}</option>)}
+              </select>
+            </label>}
+            <button type="button" className="toggle" aria-pressed={hold} onClick={() => change(hold ? { hold: false } : { hold: true, path: [], strokes: [], place: '', leaveAt: 0 })}>{guess ? 'They stay' : 'Stay here'}</button>
+          </div>
+          {ability && !hold && (
+            <label className="grid" htmlFor={`${id}-s`}>
+              <span>Where on your path? <b>{at === 1 ? 'At the end' : at === 0 ? 'At the start' : `${Math.round(at * 100)}% of the way`}</b></span>
+              <input id={`${id}-s`} className="slider" type="range" min={0} max={1} step={0.05} value={at} onChange={(e) => change({ at: Number(e.target.value) })} />
+            </label>
+          )}
+          <label className="grid gap-1" htmlFor={`${id}-p`}>
+            <span>No drawing? Choose a place</span>
+            <select id={`${id}-p`} className="pick" value={pad.place} onChange={(e) => {
+              const chosen = places.find((p) => p.name === e.target.value)
+              if (chosen) { change({ place: chosen.name, path: chosen.routeFrom[seat], strokes: [], hold: false, level: chosen.level }); did('drag') }
+            }}>
+              <option value="" disabled>{guess ? 'Pick where they would go' : 'Pick where you would go'}</option>
+              {places.map((p) => <option key={p.name}>{p.name}</option>)}
+            </select>
+          </label>
+          {levels.length > 1 && !hold && (
+            <label className="grid gap-1" htmlFor={`${id}-l`}>
+              <span>You end on level</span>
+              <select id={`${id}-l`} className="pick" value={level} onChange={(e) => change({ level: Number(e.target.value) })}>{levels.map((l) => <option key={l}>{l}</option>)}</select>
+            </label>
+          )}
+        </div>
+        {fault && <p className="fault m-0" role="alert">{fault}</p>}
+        {!saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your drawing is gone.</p>}
+        <button type="button" className="button lock w-full" data-follow={step === 'done'} disabled={!ready || busy} onClick={() => onLock(draft)}>{button}</button>
       </div>
-
-      {fault && <p className="fault m-0" role="alert">{fault}</p>}
-      <button type="button" className="button w-full" disabled={path.length < 2 || busy} onClick={() => onLock(strokes.current.length === path.length ? { ...draft, path, strokeMs: strokes.current } : draft)}>
-        {ready === 'too-far' ? 'Too far to run in time' : 'Lock my arrow'}
-      </button>
-      </div>
-    </div>
+    </div></div>
   )
 }
