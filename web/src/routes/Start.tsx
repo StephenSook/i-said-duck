@@ -1,11 +1,11 @@
 import { nice } from '../habits/say.ts'
 import { describe } from '../map/describe.ts'
 import { instruction, ourTurret, perspective } from '../us.ts'
-import type { World } from '../map/route.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
-import { madeUp } from '../content.ts'
+import { madeUp, type Content } from '../content.ts'
+import { recordingsForScene, runLabel } from '../local/recorded.ts'
 import { closest } from '../local/words.ts'
 import { Opening } from '../reveal/Opening.tsx'
 import { Poster } from '../ui/Poster.tsx'
@@ -57,7 +57,8 @@ export function RoundFilters({ habit, onHabit, waiting }: {
 }
 
 /** The first page: the coach, her sentence, and the map she means. */
-export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault, waiting }: { world: World; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
+export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fault, waiting }: { content: Content; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
+  const { world } = content
   const id = useId()
   const editor = useRef<HTMLTextAreaElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
@@ -80,7 +81,7 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
     held.current = !!main.current && document.activeElement === main.current
     tell()
   }), [])
-  const afterMap = useSyncExternalStore(resized, () => tall().matches) && !edit
+  const afterMap = useSyncExternalStore(resized, () => tall().matches, () => false) && !edit
   useLayoutEffect(() => {
     if (held.current) main.current?.focus({ preventScroll: true })
     held.current = false
@@ -88,7 +89,9 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
   const { habit, notes } = view
   const note = readable(notes.text)
-  const near = !us && edit && text !== FIRST_WORDS ? closest(text, madeUp.recorded) : null
+  const runs = edit && !us && !passing ? recordingsForScene(content, view.scene.id) : []
+  const exact = runs.find(r => r.wording === text.trim())
+  const near = !exact && closest(text, runs)
   // The first press or key ends the opening, so it never makes anybody wait.
   useEffect(() => {
     if (!opens) return
@@ -116,7 +119,8 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
                   {us ? <>
                     <p className="m-0 font-bold">{perspective(!passing)}</p>
                     <label className="choice"><input type="checkbox" checked={passing} disabled={waiting} onChange={e => onPass(e.target.checked)} />Pass between five players</label>
-                  </> : near && near.wording !== text
+                  </> : exact ? <p className="m-0 text-base" role="status">{runLabel(exact)} Draw one arrow or skip.</p>
+                    : near
                     ? <p className="typed m-0">Is this what you mean? "{near.wording}" <button type="button" className="toggle" disabled={waiting} onClick={() => { setText(near.wording); editor.current?.focus() }}>Yes, use it</button></p>
                     : <p className="m-0 text-base">Nobody has answered this yet. You draw all five arrows.</p>}
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />

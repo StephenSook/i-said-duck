@@ -2,6 +2,7 @@
 import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, Count, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
+import { runLabel, SKIPPED, type RunSource } from '../local/recorded.ts'
 import { finalLine, goalResult } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
@@ -123,6 +124,15 @@ export const worstFirst = <T extends Pick<Shown, 'reading'>>(rounds: T[]): T[] =
 
 type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'>
 
+export type CardRecording = RunSource & { wording: string; comparison: string | null }
+
+export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, recording?: CardRecording) {
+  if (!recording) return groupLine(s, alone, sawBefore)
+  const seen = recording.sawRoundBefore ? ' They saw this round before.' : ''
+  const visitor = recording.comparison ? `You\n${recording.comparison}` : SKIPPED
+  return `${runLabel(recording)} "${recording.wording}"${seen}\n${visitor}`
+}
+
 export function lineSource({ habit, scene, answers }: CardRound, alone: boolean): Source {
   if (habit.id === ourTurret && !alone && answers.length > 0) return { from: 'answered', by: 'coach' }
   if (habit.state === 'dead') return { from: 'counted', madeUp: scene.madeUp }
@@ -131,7 +141,7 @@ export function lineSource({ habit, scene, answers }: CardRound, alone: boolean)
 
 const count = (name: string, c: Count) => `${name}: ${share(c)}, ${dates(c)}`
 /** The card as plain text for a team chat. Every count keeps its dates. */
-export function cardText(line: string, card: Card, s: CardRound, alone = false, sawBefore?: boolean): string {
+export function cardText(line: string, card: Card, s: CardRound, alone = false, sawBefore?: boolean, recording?: CardRecording): string {
   const { habit } = s
   const gone = habit.state === 'dead'
   const counted = sourceWords({ from: 'counted', madeUp: s.scene.madeUp })
@@ -139,7 +149,7 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
   return [
     ...(habit.id === ourTurret ? [perspective(alone, s.answers.length), 'Our change near Bakery door'] : []),
     `${habit.team} on ${habit.map}, ${habit.side}. For the day before, not for the match.`,
-    sourceWords(lineSource(s, alone)), line, groupLine(s, alone, sawBefore),
+    sourceWords(lineSource(s, alone)), line, cardCaption(s, alone, sawBefore, recording),
     ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
     counted, count('Before', card.early), count('After', card.later), count('Other teams', card.others),
     ...(s.scene.madeUp ? ['Made-up teams on a made-up map.'] : []),

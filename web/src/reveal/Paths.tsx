@@ -1,6 +1,4 @@
 import type { Shown } from '@duck/contracts'
-import { useMatch } from 'react-router'
-import { groupLine } from './say.ts'
 import type { World } from '../map/route.ts'
 import { nameAt } from './plans.ts'
 import { stopsAt } from './replay.ts'
@@ -12,9 +10,7 @@ const time = (seconds: number) => {
 
 /** Use only revealed answers. A group heading cannot describe individual times or holds. */
 export function Paths({ shown, world }: { shown: Shown; world: World }) {
-  const saved = useMatch('/saved')
-  return <>
-    {saved && <p className="m-0 text-base">{groupLine(shown, false, undefined, true)}</p>}
+  return (
     <ul className="sr-only" aria-label="Paths">
       {shown.answers.map(a => {
         const end = a.path.at(-1)!
@@ -28,5 +24,5 @@ export function Paths({ shown, world }: { shown: Shown; world: World }) {
         </li>
       })}
     </ul>
-  </>
+  )
 }

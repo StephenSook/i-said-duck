@@ -43,7 +43,7 @@ class TableTest {
 
         val (covered, words) = said(stayOn(near, "Drone"))
         assertEquals(covered.start, covered.covered)
-        assertEquals("Uses drone at 0 s. That covers the spot at entry.", words)
+        assertEquals("Uses drone at 0 s. That covers the spot when the first attacker goes in.", words)
 
         val late = Draft(listOf(near), leaveAt = covered.start + 1, stamp = Stamp("Drone", 0.0))
         assertEquals("Uses drone at ${TableWords.seconds(covered.start + 1)}.", said(late).second)
@@ -73,7 +73,7 @@ class TableTest {
                 val radius = if (view.dots.count { metres(it, dot) < 12 } > 1) 20.0 else 8.0
                 assertTrue(view.labels.none { it.grow(radius).holds(dot) }, "A number covers a time marker")
             }
-            assertEquals("Before entry", table.status(0.0))
+            assertEquals("Before they go in", table.status(0.0))
             assertEquals("Open", table.status(table.start))
             assertEquals(if (table.covered == table.limit) "After the check" else "Covered", table.status(table.covered))
             val post = table.ribbons.last()

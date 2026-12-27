@@ -22,7 +22,7 @@ import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
-import { countPlans, goalLine, spotLine } from '../reveal/say.ts'
+import { goalLine, groupLine, summary } from '../reveal/say.ts'
 import { FirstWords, LastLine } from '../ui/CoachForms.tsx'
 import { Reword } from '../local/Reword.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
@@ -176,8 +176,16 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
       const change = !full && <button type="button" className={before ? 'toggle' : 'button main-button'} disabled={busy} onClick={next}>{before ? 'Change the words again' : 'Change the words'}</button>
       const main = <>{why}{before ? <button type="button" className="button main-button" onClick={() => open('compare')}>Put both side by side</button> : change}</>
       const more = <><p className="m-0">{habitLine(now.habit)}</p><div className="flex flex-wrap gap-2">{before && change}<button type="button" className="toggle" onClick={() => open('last')}>Write the last line</button></div></>
-      if (small) return <div className="grid gap-3"><div className="grid gap-1">{now.answers.length > 0 && <SourceTag {...answerSource()} />}<p className="m-0 text-xl font-extrabold">{countPlans(now.reading)} {spotLine(now)}</p></div><p className="m-0">{goalLine(now)}</p>{main}{more}</div>
-      return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={sawBefore(now, seen)} action={main}>{more}</Reveal>
+      const repeat = sawBefore(now, seen)
+      if (small) return <div className="grid gap-3">
+        <div className="grid gap-1">
+          {now.answers.length > 0 && <SourceTag {...answerSource()} />}
+          <p className="m-0 text-xl font-extrabold">{summary(now)}</p>
+          <p className="m-0 text-base">{groupLine(now, false, repeat)}</p>
+        </div>
+        <p className="m-0">{goalLine(now)}</p>{main}{more}
+      </div>
+      return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={repeat} action={main}>{more}</Reveal>
     }
     case 'finished': return seen.length
       ? <CardView world={madeUp.world} roomId={slot} line={view.line} card={view.card} shown={seen.at(-1)!} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ticket.coachToken} />}><button type="button" className="button" onClick={onNew}>Open a new room</button></CardView>

@@ -5,8 +5,8 @@ import { madeUp } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
 import { MAX_ROUNDS, SEATS, viewFor, type apply, type Room } from '../local/room.ts'
-import { recordingFor } from '../local/recorded.ts'
-import { RecordedResult, runLabel } from '../local/RecordedResult.tsx'
+import { countLine, recordingFor, runLabel } from '../local/recorded.ts'
+import { RecordedResult } from '../local/RecordedResult.tsx'
 import type { Side } from '../local/useSteps.ts'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
@@ -109,8 +109,9 @@ export function Steps({ room, mine = null, waiting, side, seat, coach, fault, sa
   if (coach.phase === 'finished' && shown) {
     const other = madeUp.scenes.find((s) => s.habitId !== shown.habit.id)?.habitId
     return (
-      <Shell context={source && runLabel(source)} tone="night" title="The answer" loops>
-        <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone}>
+      <Shell tone="night" title="The answer" loops>
+        <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone}
+          recording={source && { ...source, wording: shown.wording, comparison: mine ? countLine(shown, mine, world) : null }}>
           <button type="button" className="button" onClick={() => restart(other)}>{shown.habit.state === 'dead' ? 'Back to the first team' : 'Try another team'}</button>
         </CardView>
       </Shell>

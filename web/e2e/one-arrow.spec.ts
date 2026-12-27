@@ -72,3 +72,58 @@ for (const live of [false, true]) test('change and seal the second set of answer
   await finish(page)
   await expect(page.getByText(/The good answers were locked/)).toBeVisible()
 })
+
+test('the compact coach keeps the seat count and clock at every width', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/together')
+  await press(page, 'Show all screens side by side')
+  await press(page, /Lock the words/)
+  await press(page, 'Stay here')
+  await lock(page).press('Enter')
+  const coach = page.getByLabel('Coach screen')
+  const clock = page.getByLabel('Big screen').locator('.strip-entry b')
+  await page.addStyleTag({ content: 'html { font-size: 200% }' })
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(coach.getByText(/1 seat answered\. 1 live round\./)).toBeVisible()
+    await expect(clock).toHaveText(/^First attacker \d+ s$/)
+    await fits(page)
+    expect(await clock.evaluate(label => {
+      const strip = label.closest('.strip')!
+      const rect = label.getBoundingClientRect()
+      const bounds = strip.getBoundingClientRect()
+      return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 &&
+        [...strip.querySelectorAll('.strip-tick')].every(tick => tick.getBoundingClientRect().top >= rect.bottom)
+    })).toBe(true)
+  }
+})
+
+test('finishing and reloading keep the visitor separate from the recording in print', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await answerAllFive(page, Array(5).fill('stay'))
+  await expect(page.locator('.reveal')).toBeVisible()
+  // Stand in for a recorded result in this test tab only. The shipped list stays empty.
+  await page.evaluate(() => {
+    const key = 'duck-step-' + history.state.usr.step
+    const step = JSON.parse(sessionStorage[key])
+    const shown = step.room.shown[0]
+    if (shown.scene.madeUp !== true) throw Error('Expected a made-up round')
+    step.room.recordings = { [shown.id]: { people: 5, recordedOn: '2030-01-02', sawRoundBefore: false } }
+    const { path, hold, leaveAt, stamp, endLevel } = shown.answers[0]
+    step.mine = { path, hold, leaveAt, stamp, endLevel }
+    sessionStorage[key] = JSON.stringify(step)
+  })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'You', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Finish with these words' }).press('Enter')
+  await finish(page)
+  await expect(page.locator('.print')).toContainText('You locked your choices')
+  await page.reload()
+  await page.emulateMedia({ media: 'print' })
+  const card = page.locator('.print')
+  await expect(card.getByText(/Recorded run, 5 people, Jan 2, 2030/)).toBeVisible()
+  await expect(card).toContainText(/You\s+.*of the five went this way too\./)
+  await expect(card).not.toContainText(/skipped|before anyone drew|live round/)
+})

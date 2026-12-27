@@ -129,7 +129,8 @@ public struct LiveShown: Decodable, Sendable {
         public let sure: Bool
         public let groups: [[Seat]]
         public let uncoveredFor: Double
-        struct Arrival: Decodable, Sendable { let at: Double? }
+        struct Arrival: Decodable, Sendable { let seat: Seat; let at: Double?; let cleared: Bool? }
+        let usedAbility: [Seat]?
         let seats: [Seat]
         let arrivals: [Arrival]
     }

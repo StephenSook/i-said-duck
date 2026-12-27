@@ -5,7 +5,7 @@ import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import { plansOf } from '../reveal/plans.ts'
 import { stopsAt } from '../reveal/replay.ts'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
-import { GOALS } from '../ui/words.ts'
+import { day, GOALS } from '../ui/words.ts'
 import { kept } from './keep.ts'
 import { apply, SEATS, type Room } from './room.ts'
 
@@ -15,10 +15,17 @@ const date = (s: unknown) => typeof s === 'string' && /^[1-9]\d{3}-\d\d-\d\d$/.t
   && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s
 export const validDates = (run: { consent?: unknown; recordedOn?: unknown }) => date(run.consent) && date(run.recordedOn)
 
+export type RunSource = NonNullable<Room['recordings']>[string]
+export const runLabel = (source: RunSource) => `Recorded run, ${source.people} people, ${day(source.recordedOn)}.`
+
+export function recordingsForScene(content: Content, sceneId: string) {
+  return content.recorded.filter(r => r.sceneId === sceneId && r.people === SEATS.length
+    && r.madeUp === content.madeUp && validDates(r))
+}
+
 export function recordingFor(room: Room) {
   if (room.passing || room.phase !== 'drawing' || room.now.answers.length) return
-  return room.content.recorded.find(r => r.sceneId === room.now.sceneId && r.wording === room.now.wording
-    && r.people === SEATS.length && r.madeUp === room.content.madeUp && validDates(r))
+  return recordingsForScene(room.content, room.now.sceneId).find(r => r.wording === room.now.wording)
 }
 
 // Read the latest form only when the timer fires. This copy never enters browser history.
@@ -64,8 +71,10 @@ export async function recordedRoom(room: Room, run: Run) {
   })
 }
 
+export const SKIPPED = 'You skipped this one.'
+
 export function countLine(shown: Shown, mine: Draft | null, world: World) {
-  if (!mine) return 'You skipped this one.'
+  if (!mine) return SKIPPED
   // A place name can cover several plans. Match a whole existing group without moving any seat.
   const end = mine.path.at(-1)!
   const match = plansOf(shown, world).find(plan => plan.seats.every(seat => {

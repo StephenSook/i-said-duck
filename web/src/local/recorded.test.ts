@@ -1,6 +1,9 @@
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders test pages in memory
 import { MemoryRouter } from 'react-router'
+import { Start } from '../routes/Start.tsx'
+import { drawCard } from '../reveal/save.ts'
+import { cardText } from '../reveal/say.ts'
 import { Steps } from '../routes/Steps.tsx'
 import { CoachScreen } from '../routes/Coach.tsx'
 import type { Draft, Seat, Shown } from '@duck/contracts'
@@ -131,7 +134,7 @@ it('cancels idle playback on input and unmount', () => {
 })
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
-vi.mock('../ui/motion.ts', () => ({ useStill: () => true }))
+vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 const inRouter = (node: ReactNode) => renderToStaticMarkup(createElement(MemoryRouter, null, node))
 const page = (room: Room, mine: Draft | null = null) => inRouter(createElement(Steps, {
   room, side: '', seat: room.phase === 'drawing' ? 1 : null, coach: viewFor('coach', room), saved: true,
@@ -206,4 +209,63 @@ it('loads an indexed file only when asked for the five', async () => {
     expect(load).toHaveBeenCalledOnce()
     expect(shown.shown).toEqual((await recordedRoom(drawing([run]), run)).shown)
   } finally { vi.doUnmock('../source/recorded-answers.json') }
+})
+
+it('offers only playable recordings for the current scene, with exact words first', () => {
+  const slot = 'test-editor'
+  const view = viewFor('coach', newRoom(madeUp))
+  if (view.phase !== 'writing') throw Error('Expected the opening form')
+  const edit = (text: string, recorded: Recording[]) => {
+    keep(slot, { text, picked: [1] })
+    try {
+      return renderToStaticMarkup(createElement(Start, {
+        slot, content: { ...madeUp, recorded }, view, passing: false, onPass: vi.fn(), onHabit: vi.fn(), onGo: vi.fn(), waiting: false, fault: null,
+      }))
+    } finally { keep(slot, null) }
+  }
+  const other = { ...run, sceneId: 'other' }
+  const invalid = { ...run, consent: '' }
+  const changed = { ...run, wording: 'Wait by the wall.' }
+  for (const text of [FIRST_WORDS, ' Wait by the wall. ']) {
+    const html = edit(text, [other, invalid, run, changed])
+    expect(html.includes('Recorded run, 5 people, Jan 2, 2030.')).toBe(true)
+    expect(html).not.toMatch(/Nobody has answered|Yes, use it|You draw all five/)
+  }
+  expect(edit('Wait by the wall', [changed])).toContain('Yes, use it')
+  expect(edit('Wait by the wall.', [{ ...changed, wording: 'Wait by the wall!' }, changed])).not.toContain('Yes, use it')
+  expect(edit('Wait by the wall', [{ ...changed, sceneId: 'other' }])).not.toContain('Yes, use it')
+  expect(edit(FIRST_WORDS, [other, invalid])).toContain('Nobody has answered this yet.')
+})
+
+it.each([true, false])('the printable card separates the recorded answers from the visitor, drew = %s', async drew => {
+  const room = await recordedRoom(drawing([run]), run)
+  const card = { ...room.shown[0]!.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  const html = page({ ...room, phase: 'finished', card }, drew ? draft(1) : null)
+  const printed = html.slice(html.indexOf('print result-card'), html.indexOf('result-options'))
+  for (const words of ['Recorded run, 5 people, Jan 2, 2030.', FIRST_WORDS, drew ? 'You\nThree of the five went this way too.' : 'You skipped this one.']) {
+    expect(printed.includes(words), words).toBe(true)
+  }
+  expect(printed).not.toMatch(/before anyone drew|live round|All five are you|do not know how many/)
+})
+
+it('puts the same sources on the picture and in chat', async () => {
+  const shown = (await recordedRoom(drawing([run]), run)).shown[0]!
+  const card = { ...shown.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  const recording = { ...run, comparison: countLine(shown, draft(1), madeUp.world) }
+  const lines: string[] = []
+  const g = new Proxy({
+    measureText: (text: string) => ({ width: text.length * 15 }),
+    fillText: (text: string) => lines.push(text),
+  }, { get: (target, key) => Reflect.get(target, key) ?? vi.fn() })
+  vi.stubGlobal('document', { fonts: { ready: Promise.resolve() }, createElement: () => ({ getContext: () => g }) })
+  try {
+    await drawCard(madeUp.world, 'Still open', 'Still open.', card, shown, false, false, recording)
+    expect(lines).toContain('You')
+    for (const copy of [lines.join(' '), cardText('Still open.', card, shown, false, false, recording)]) {
+      expect(copy).toContain('Recorded run, 5 people, Jan 2, 2030.')
+      expect(copy).toContain(FIRST_WORDS)
+      expect(copy).toMatch(/You\s+Three of the five went this way too\./)
+      expect(copy).not.toMatch(/live round|All five are you/)
+    }
+  } finally { vi.unstubAllGlobals() }
 })

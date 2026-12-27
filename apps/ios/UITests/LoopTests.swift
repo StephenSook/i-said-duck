@@ -122,7 +122,7 @@ import XCTest
         XCTAssert(app.staticTexts["Too close to call."].exists)
         XCTAssert(app.staticTexts["A small wobble in one arrow would change this, so we do not score it."].exists)
         press(app.buttons["Open table"])
-        XCTAssert(app.staticTexts["Too close to call. The spot stays open for 3.77 s after entry at 8 s."].exists)
+        XCTAssert(app.staticTexts["Too close to call. The spot stays open for 3.77 s after the first attacker goes in at 8 s."].exists)
         press(app.buttons["Back to the arrows"])
         press(app.buttons["Put both side by side"])
         press(app.buttons["Write the last line"])
@@ -376,7 +376,7 @@ import XCTest
             UIGraphicsImageRenderer(size: CGSize(width: 390, height: 24)).image { context in
                 page.setFill()
                 context.fill(CGRect(x: 0, y: 0, width: 390, height: 24))
-                ("The spot stays open for 0.59 s after entry." as NSString).draw(at: .zero, withAttributes: [.font: UIFont.systemFont(ofSize: 17), .foregroundColor: ink])
+                ("The spot stays open for 0.59 s after the first attacker goes in." as NSString).draw(at: .zero, withAttributes: [.font: UIFont.systemFont(ofSize: 17), .foregroundColor: ink])
             }
         }
         let ink = UIColor(red: 10 / 255, green: 26 / 255, blue: 51 / 255, alpha: 1)
@@ -440,7 +440,7 @@ import XCTest
         XCTAssertEqual(app.frame.width > app.frame.height, sideways, "\(app.frame)")
 
         let picture = app.images["table"]
-        XCTAssertEqual(picture.label, "Table view. The spot stays open for 0.59 s after entry at 8 s.")
+        XCTAssertEqual(picture.label, "Table view. The spot stays open for 0.59 s after the first attacker goes in at 8 s.")
         // With very large text the words above the picture fill the first screen.
         if audit { XCTAssert(app.frame.contains(picture.frame), "\(picture.frame)") }
         try look("open", audit)
@@ -469,7 +469,7 @@ import XCTest
         knob.press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: -0.1, dy: 0.5)))
         wait()
         XCTAssert(app.staticTexts["Time 0 s"].exists, app.debugDescription)
-        XCTAssert((slider.value as? String ?? "").hasPrefix("0 s, Before entry. Seat 1. Moving near"))
+        XCTAssert((slider.value as? String ?? "").hasPrefix("0 s, Before they go in. Seat 1. Moving near"))
         shoot("the start")
 
         // Turn it with the button and with a finger.
@@ -499,7 +499,7 @@ import XCTest
         row.tap()
         wait()
         XCTAssertEqual(row.value as? String, "1")
-        XCTAssertEqual(slider.value as? String, "0 s, Before entry. Seat 2. Waiting near Home wall")
+        XCTAssertEqual(slider.value as? String, "0 s, Before they go in. Seat 2. Waiting near Home wall")
         XCTAssert(app.staticTexts["Following seat 2. Waiting near Home wall"].exists)
         try look("following", audit)
         let last = app.switches.element(matching: NSPredicate(format: "label BEGINSWITH 'Seat 5. '"))

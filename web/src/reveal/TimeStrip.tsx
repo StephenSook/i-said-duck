@@ -6,7 +6,7 @@ import { firstLine, ticks, whenLine } from './say.ts'
 
 const LEAST_GAP = 18 // Leave room for 40px ticks on a phone with double-size text.
 
-/** One clock for all five: when each one reaches the spot, or stops somewhere else, and when the entry comes. */
+/** One clock for all five: when each one reaches the spot, or stops somewhere else, and when the first attacker goes in. */
 export function TimeStrip({ shown, at, alone = false }: { shown: Shown; at?: number; alone?: boolean }) {
   const all = ticks(shown)
   const end = clockEnd(shown) + 0.5
@@ -23,7 +23,7 @@ export function TimeStrip({ shown, at, alone = false }: { shown: Shown; at?: num
   return (
     <figure className="m-0 grid gap-2" data-strip="">
       <div className="strip" style={{ '--rows': Math.max(1, rows.length) } as React.CSSProperties} aria-hidden="true">
-        <span className="strip-entry" style={{ left: `${entry}%` }}><b style={{ translate: `-${entry}%` }}>Entry {Math.round(shown.entryAt)} s</b></span>
+        <span className="strip-entry" style={{ '--entry': `${entry}%` } as React.CSSProperties}><b>First attacker {Math.round(shown.entryAt)} s</b></span>
         {at !== undefined && <span className="strip-now" style={{ left: `${left(at)}%` }} />}
         {placed.map((t) => <span key={t.seat} className="strip-tick" data-there={t.there} style={{ left: `${t.x}%`, '--row': t.row } as React.CSSProperties}>{t.seat}</span>)}
       </div>

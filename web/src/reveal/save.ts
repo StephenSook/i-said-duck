@@ -6,7 +6,7 @@ import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
-import { groupLine, lineSource } from './say.ts'
+import { cardCaption, lineSource, type CardRecording } from './say.ts'
 
 const WIDE = 1200
 const EDGE = 72
@@ -14,7 +14,7 @@ const [INK, PAPER, TEAM, SKY] = ['#0a1a33', '#f4f1e6', '#0067b8', '#00aeef']
 const LETTER = 2.2 // the seat number, in map units
 const TAG = 52 // the height a source tag takes, with the room under it
 
-export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown, alone = false, sawBefore?: boolean): Promise<HTMLCanvasElement> {
+export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown, alone = false, sawBefore?: boolean, recording?: CardRecording): Promise<HTMLCanvasElement> {
   await document.fonts.ready
   const canvas = document.createElement('canvas')
   const g = canvas.getContext('2d')!
@@ -45,7 +45,7 @@ export async function drawCard(world: World, title: string, line: string, card: 
   const said = wrap(line, width)
   if (shown.habit.id === ourTurret) said.push(...wrap(perspective(alone, shown.answers.length) + ' Courtyard, near Bakery door.', width))
   font(26, 700)
-  const group = wrap(groupLine(shown, alone, sawBefore), width)
+  const group = cardCaption(shown, alone, sawBefore, recording).split('\n').flatMap(row => wrap(row, width))
   const scale = (WIDE - EDGE * 2) / world.size.w
   const gone = shown.habit.state === 'dead'
   const mapTop = 190 + said.length * 56 + group.length * 36 + TAG + (gone ? TAG : 0)

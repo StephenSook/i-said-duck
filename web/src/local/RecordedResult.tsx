@@ -10,14 +10,11 @@ import { goalLine, summary } from '../reveal/say.ts'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
 import { day } from '../ui/words.ts'
-import { countLine, idlePlayback, preview } from './recorded.ts'
+import { countLine, idlePlayback, preview, runLabel, type RunSource } from './recorded.ts'
 import type { Room } from './room.ts'
 
-type Source = NonNullable<Room['recordings']>[string]
-export const runLabel = (source: Source) => `Recorded run, ${source.people} people, ${day(source.recordedOn)}.`
-
 export function RecordedResult({ world, shown, source, mine, children }: {
-  world: World; shown: Shown; source: Source; mine: Draft | null; children: ReactNode
+  world: World; shown: Shown; source: RunSource; mine: Draft | null; children: ReactNode
 }) {
   const spot = shown.notes.spot
   const [playing, setPlaying] = useState(false)

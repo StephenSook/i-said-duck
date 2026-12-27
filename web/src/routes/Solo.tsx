@@ -89,8 +89,8 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
     if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
     // Keep one drawing entry and one reveal entry. Back from the reveal returns to the last pad.
     const result = msg.type === 'lock' ? afterLock(next.room) : next.room
-    setSaved(go({ room: result, side: '' }, msg.type === 'lock' && result.phase === 'drawing' ? 'replace' : 'push'))
-  }, [room, roundId, go, recording])
+    setSaved(go({ room: result, side: '', mine: msg.type === 'finish' ? step.mine : undefined }, msg.type === 'lock' && result.phase === 'drawing' ? 'replace' : 'push'))
+  }, [room, roundId, go, recording, step.mine])
   /** Leaves the first page only when the next step is here. The form is locked until then, so what it shows is what is sealed. Without a connection the form stays, with the sentence in it. */
   const now = useRef<typeof room | null>(room)
   useEffect(() => { now.current = room; return () => { now.current = null } }, [room])
@@ -126,7 +126,7 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
       {canPreview && !waiting && <Suspense fallback={null}><IdleRun room={room} /></Suspense>}
       {opening
-        ? <Start key={room.id} world={room.content.world} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
+        ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
         : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
     </div>
   )
