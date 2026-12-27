@@ -99,7 +99,9 @@ export function boxLine(b: Box, map: string, data: HabitData | null): { title: s
   const title = [b.roundNumber !== null && `Round ${b.roundNumber}`, nice(map), b.opponent && `against ${b.opponent}`, b.date && day(b.date)].filter(Boolean).join(', ')
   const at = b.stood && data ? near(b.stood, map, data) : ''
   const time = b.window ? `, ${WINDOW[b.window]}` : ''
-  const did = b.there ? `They did it here${time}.` : b.stood ? `They did it somewhere else${at && `, near ${at}`}${time}.` : 'They did not do it here.'
+  const here = b.hit ? 'They did it here' : 'They did it here at another time'
+  const did = b.there ? `${here}${time}.`
+    : b.stood ? `They did it somewhere else${at && `, near ${at}`}${time}.` : 'They did not do it here.'
   const more = [
     did, [b.event, b.patch && `patch ${b.patch}`, b.weapon && `${plain(b.weapon)} in hand`].filter(Boolean).join(', '),
     b.comp.length ? `Line-up: ${b.comp.map(nice).join(', ')}` : '',

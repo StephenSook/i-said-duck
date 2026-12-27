@@ -38,6 +38,7 @@ extension Content {
     private(set) var room: Room
     private(set) var refusal: Refusal?
     private(set) var page = Page.arrows
+    var lastLine = LastLine()
 
     init(content: Content) {
         self.content = content
@@ -48,6 +49,11 @@ extension Content {
     func act(_ change: (inout Room) throws(Refusal) -> Void) {
         do {
             try change(&room)
+            if case .revealed(let shown, _) = room.view {
+                lastLine = shown.suggestedLine
+            } else {
+                lastLine = LastLine()
+            }
             refusal = nil
             page = .arrows
         } catch {
@@ -65,6 +71,7 @@ extension Content {
 
     func startAgain() {
         room = Room(content: content)
+        lastLine = LastLine()
         open(.arrows)
     }
 }
@@ -120,7 +127,7 @@ struct Loop: View {
             case .arrows: Reveal(now: now, before: before)
             case .table: TableScreen(content: game.content, shown: now)
             case .compare: Compare(before: before ?? now, now: now)
-            case .lastLine: WriteLastLine(shown: now)
+            case .lastLine: WriteLastLine(shown: now, line: $game.lastLine)
             }
         case .finished(let card): CardPage(card: card)
         }

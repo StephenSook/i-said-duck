@@ -3,7 +3,7 @@ import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, Count, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { finalLine, goalResult } from '../local/lines.ts'
-import { answerSource, sourceWords } from '../ui/source.ts'
+import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
 
@@ -57,12 +57,17 @@ export const headAt = (s: Pick<Shown, 'reading' | 'notes'>, a: Answer) =>
 const sec = (n: number) => `${Math.round(n)} s`
 /** Who reaches the spot first, and the gap to the next one or to the entry. */
 export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'>): string {
-  const [first, next] = ticks(s).filter((t) => t.there)
+  const arrivals = ticks(s).filter((t) => t.there)
+  const first = arrivals[0]
   if (!first) return 'Nobody reaches the spot.'
-  const lead = Math.round(s.entryAt) - Math.round(first.at)
-  const entry = lead > 0 ? `${lead} s before the entry` : lead < 0 ? `${-lead} s after the entry` : 'together with the entry'
-  const gap = next ? ` Seat ${next.seat} comes ${Math.round(next.at) === Math.round(first.at) ? 'at the same time' : `${Math.round(next.at) - Math.round(first.at)} s later`}.` : ''
-  return `Seat ${first.seat} is there first, at ${sec(first.at)}, ${entry}.${gap}`
+  const tied = arrivals.filter((t) => t.at - first.at < 0.05)
+  const next = arrivals[tied.length]
+  const lead = s.entryAt - first.at
+  const gapWords = (seconds: number) => seconds < 1 ? 'less than 1 s' : sec(seconds)
+  const entry = lead === 0 ? 'together with the entry' : `${gapWords(Math.abs(lead))} ${lead > 0 ? 'before' : 'after'} the entry`
+  const gap = next ? ` Seat ${next.seat} comes ${gapWords(next.at - first.at)} later.` : ''
+  const who = tied.length === 1 ? `Seat ${first.seat} is there first` : `${seatsSay(tied.map(t => t.seat))} reach the spot together`
+  return `${who}, at ${sec(first.at)}, ${entry}.${gap}`
 }
 
 const WHEN = { buy: 'before the round started', s0to20: 'in the first 20 seconds', s20to40: 'between second 20 and second 40', after: 'after second 40' } as const
@@ -83,9 +88,17 @@ export function groupLine(s: Pick<Shown, 'answers'>, alone: boolean, sawBefore: 
 export const worstFirst = <T extends Pick<Shown, 'reading'>>(rounds: T[]): T[] =>
   rounds.toSorted((a, b) => b.reading.groups.length - a.reading.groups.length || b.reading.uncoveredFor - a.reading.uncoveredFor)
 
+type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'>
+
+export function lineSource({ habit, scene, answers }: CardRound, alone: boolean): Source {
+  if (habit.id === ourTurret && !alone && answers.length > 0) return { from: 'answered', by: 'coach' }
+  if (habit.state === 'dead') return { from: 'counted', madeUp: scene.madeUp }
+  return answerSource(alone, answers.length)
+}
+
 const count = (name: string, c: Count) => `${name}: ${share(c)}, ${dates(c)}`
 /** The card as plain text for a team chat. Every count keeps its dates. */
-export function cardText(line: string, card: Card, s: Pick<Shown, 'habit' | 'scene' | 'answers'>, alone = false): string {
+export function cardText(line: string, card: Card, s: CardRound, alone = false): string {
   const { habit } = s
   const gone = habit.state === 'dead'
   const counted = sourceWords({ from: 'counted', madeUp: s.scene.madeUp })
@@ -93,7 +106,7 @@ export function cardText(line: string, card: Card, s: Pick<Shown, 'habit' | 'sce
   return [
     ...(habit.id === ourTurret ? [perspective(alone, s.answers.length), 'Our change near Bakery door'] : []),
     `${habit.team} on ${habit.map}, ${habit.side}. For the day before, not for the match.`,
-    gone ? counted : answered, line, ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
+    sourceWords(lineSource(s, alone)), line, ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
     counted, count('Before', card.early), count('After', card.later), count('Other teams', card.others),
     ...(s.scene.madeUp ? ['Made-up teams on a made-up map.'] : []),
   ].join('\n')

@@ -630,6 +630,22 @@ test('contrast borders leave room around the counting help', async ({ page: p })
   }
 })
 
+test('turning the phone keeps the keyboard on the main button', async ({ page: p }) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.goto('/')
+  await p.waitForFunction(() => !('duckDraft' in window))
+  const draw = button(p, 'Draw what you would do')
+  const below = () => p.evaluate(() => !document.querySelector('.start-say .main-button') && !!document.querySelector('.main-button'))
+  await expect.poll(below).toBe(true)
+  await draw.focus()
+  await p.setViewportSize({ width: 844, height: 390 })
+  await expect.poll(below).toBe(false)
+  await expect(draw).toBeFocused()
+  await p.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(below).toBe(true)
+  await expect(draw).toBeFocused()
+})
+
 test('shorter phone layouts put the draw button before the opponent', async ({ page: p }) => {
   await p.emulateMedia({ reducedMotion: 'reduce' })
   await p.goto('/')
@@ -637,8 +653,11 @@ test('shorter phone layouts put the draw button before the opponent', async ({ p
   const opponent = p.getByLabel('Opponent')
   for (const [width, height] of [[360, 844], [390, 820], [540, 900], [800, 1024]] as const) {
     await p.setViewportSize({ width, height })
-    await expect(draw).toBeVisible()
-    expect((await draw.boundingBox())!.y).toBeLessThan((await opponent.boundingBox())!.y)
+    // A new size gives the button a new place, so it can be out of the page for a moment.
+    await expect.poll(async () => {
+      const [first, second] = [await draw.boundingBox(), await opponent.boundingBox()]
+      return !!first && !!second && first.y < second.y
+    }, { message: 'button above the opponent at ' + width }).toBe(true)
     const tree = await story(p, 'order at ' + width)
     expect.soft(tree.indexOf('Draw what you would do')).toBeLessThan(tree.indexOf('Opponent'))
   }

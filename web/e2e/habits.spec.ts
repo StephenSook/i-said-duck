@@ -319,6 +319,7 @@ test('the Operator and the Odin say how often, how kept and who, without a name'
     await expect(facts).toContainText(/Kept from the round before in \d+\. Bought or handed over in \d+/)
     await expect(facts).toContainText(/Moved in \d+ of \d+ rounds/)
     await expect(page.getByRole('region', { name: 'The same as a table' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'The counts' })).toContainText('Only totals are available for this weapon.')
   }
 })
 
@@ -569,4 +570,29 @@ test('see it yourself opens a round by keyboard and returns to its line', async 
   await expect(first).toBeFocused()
   await page.keyboard.press(TAB)
   await expect(lines.nth(1)).toBeFocused()
+})
+
+test('same-count: answers label the full first matches beside a filtered map', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: 'More filters' }).press('Enter')
+  await page.getByLabel('Patch').selectOption('0.1')
+  await expect(card(page).locator('[data-ring="14"]')).toBeVisible()
+  await expect(card(page).locator('[data-early]')).toHaveAttribute('data-early', '14/25')
+  const answers = page.getByRole('region', { name: 'What attackers did about it' })
+  await expect(answers.locator('[data-ring="30"]')).toBeVisible()
+  await expect(answers).toContainText('All first matches: 30 of 50 rounds, Jan 10 to Apr 10, 2030, 4 matches.')
+})
+
+test('same-count: a No box explains an ability used outside the chosen time', async ({ page }) => {
+  await open(page, '?when=buy')
+  const rounds = page.getByRole('region', { name: 'Every round' })
+  const first = data.habits.find(h => h.id === 'geese-pondside-alarm')!
+  const index = first.boxes.findIndex(b => b.part === 'early' && b.hit && b.window === 's0to20')
+  await expect(rounds.getByRole('button', { name: /Round .* no/ }).first()).toBeVisible()
+  const box = rounds.locator('.hb-box').nth(index)
+  await expect(box).toHaveAttribute('data-hit', 'false')
+  await box.press('Enter')
+  await expect(rounds.locator('.hb-open')).toContainText('They did it here at another time, 0 to 20 seconds in.')
+  await rounds.getByRole('button', { name: 'Show as a table' }).click()
+  await expect(rounds.locator('tbody tr').nth(index).locator('td').nth(2)).toContainText('No')
 })

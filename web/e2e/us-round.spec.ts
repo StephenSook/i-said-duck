@@ -99,6 +99,35 @@ test('five players pass one device without seeing the previous answer', async ({
   await expect(page.locator('.reveal-said .source-tag')).toHaveText('Answers from seats')
   await expect(page.locator('.reveal')).toContainText('5 seats answered.')
   await expect(page.locator('main')).not.toContainText('All five are you')
+  await press(page, 'Finish with these words')
+  const change = 'Move our turret to Top gate.'
+  await page.getByLabel('What will we change on defence?').fill(change)
+  await press(page, 'Make the card')
+  const card = page.locator('.print')
+  const credit = 'Written by the coach'
+  for (const media of ['screen', 'print'] as const) {
+    await page.emulateMedia({ media })
+    await expect(card.getByText(change)).toBeVisible()
+    await expect.soft(card.locator('.source-tag').first()).toHaveText(credit)
+  }
+  await page.emulateMedia({ media: 'screen' })
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => { document.body.dataset.copied = text } } })
+    const fill = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      document.body.dataset.picture = (document.body.dataset.picture ?? '') + text + '\n'
+      fill.call(this, text, ...args)
+    }
+  })
+  await press(page, 'Copy for team chat')
+  const saved = page.waitForEvent('download')
+  await press(page, 'Save as picture')
+  expect((await saved).suggestedFilename()).toMatch(/\.png$/)
+  for (const attr of ['data-copied', 'data-picture']) {
+    const text = await page.locator('body').getAttribute(attr)
+    expect.soft(text).toContain(credit + '\n' + change)
+    expect.soft(text).not.toContain('Answers from seats')
+  }
 })
 
 test('the ordinary opening does not load our practice data or list us', async ({ page }) => {

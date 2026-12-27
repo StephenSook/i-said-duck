@@ -10,7 +10,7 @@ import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { clock, dates, share } from '../ui/words.ts'
-import { cardText } from './say.ts'
+import { cardText, lineSource } from './say.ts'
 import { pictureName, savePicture } from './save.ts'
 
 const SEATS = [1, 2, 3, 4, 5] as const
@@ -43,8 +43,7 @@ export function CardView({ world, roomId, line, card, shown, alone = false, chil
       <Title lines={words} size="xl" />
       {us && <p className="m-0 font-bold">{perspective(alone, shown.answers.length)} Courtyard, near Bakery door.</p>}
       <div className="grid gap-1">
-        {/* When the habit has gone, the line is made from the later count, not from what the coach wrote. */}
-        <SourceTag {...(gone ? { from: 'counted', madeUp } : answered)} />
+        <SourceTag {...lineSource(shown, alone)} />
         <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
       </div>
       {gone && !card.leftOpen && <div className="grid gap-1"><SourceTag {...answered} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
