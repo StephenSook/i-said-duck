@@ -27,6 +27,7 @@
     "reader",
     "scripts",
     "spec",
+    "core/wasm",
     "e2e",
     "*.ts"
   ],
