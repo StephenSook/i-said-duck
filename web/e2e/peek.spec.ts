@@ -36,8 +36,8 @@ const arrows = (coach: Page) => coach.evaluate(() => {
   const slot = Object.keys(sessionStorage).find((k) => k.startsWith('duck-room-'))!
   return (JSON.parse(sessionStorage.getItem(slot)!) as { room: { now: { answers: unknown[] } } }).room.now.answers
 }) as Promise<Answer[]>
-/** Every way the end of an arrow could be written: as a number in a message, or rounded in a drawing. */
-const traces = (a: Answer) => a.path.slice(1).flatMap((p) => [String(p.x), String(p.y), `${p.x.toFixed(2)} ${p.y.toFixed(2)}`]).filter((t) => t.length > 5)
+/** Look for coordinate pairs. Integer mouse pixels can give unrelated paths the same x or y. */
+const traces = (a: Answer) => a.path.slice(1).flatMap((p) => [JSON.stringify(p), `${p.x.toFixed(2)} ${p.y.toFixed(2)}`]).filter((t) => t.length > 5)
 
 async function peek(seat: Seat | 'screen', page: Page, all: Answer[], also: ('goals')[] = ['goals']) {
   const { messages, pages, stored, address } = await everything(page)

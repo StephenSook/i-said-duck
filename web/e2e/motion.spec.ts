@@ -102,6 +102,7 @@ test('drawing, pause and visibility stop the footer loop', async ({ page }) => {
 
 test('4x CPU frame intervals and layout shifts', async ({ page }, info) => {
   test.skip(info.project.name !== 'laptop')
+  test.skip(info.project.use.browserName !== 'chromium', 'CPU throttling and layout shift tracing require CDP.')
   const client = await page.context().newCDPSession(page)
   await client.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   await page.goto(path)
