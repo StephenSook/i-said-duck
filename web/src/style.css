@@ -156,7 +156,7 @@
 }
 
 /* Space for a keyboard ring even on a very short screen. */
-:focus-visible { scroll-margin-block: 10px; }
+:focus-visible { scroll-margin-block: 8px; }
 html[data-keyboard] .drawpad-wide .lock-bar[data-follow] { position: static; }
 .page { overflow-wrap: anywhere; }
 .page :is(button, .field, .pick, fieldset, .grid, .pad, .intro, .controls) { min-width: 0; }
@@ -164,7 +164,7 @@ html[data-keyboard] .drawpad-wide .lock-bar[data-follow] { position: static; }
 .destination-labels { display: contents; }
 .seats [data-seat="locked"] { border: 3px solid var(--color-ink); }
 button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underline-offset: 3px; }
-.strip-tick[data-there="true"] { border-radius: 4px; }
+.strip-tick[data-there="true"] { border-radius: 0; }
 @media (max-width: 480px) {
   .practice .destinations { grid-template-columns: auto minmax(0, 1fr); }
   .practice .destination-labels { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -181,7 +181,7 @@ button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underlin
   .seat-head .head { width: 48px; height: 48px; }
   .page .big-title { --cap: 32px; }
   .page .button { padding-inline: 12px; }
-  .page .how section { grid-template-columns: 1fr; row-gap: 40px; }
+  .page .how section { grid-template-columns: 1fr; row-gap: 48px; }
   .how-art { max-width: 96px; }
 }
 @media (forced-colors: active) {
@@ -196,5 +196,5 @@ button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underlin
 .solo[role=group]:focus-visible { outline: none !important; }
 .solo[role=group]:focus-visible .seat-head h1 { outline: 3px solid var(--color-deep-sky); outline-offset: 4px; }
 @media (max-width: 1023px) {
-  .title-row:has(+ div .look-over) { margin-bottom: min(100px, 26vw); }
+  .title-row:has(+ div .look-over) { margin-bottom: min(96px, 26vw); }
 }
