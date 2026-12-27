@@ -25,7 +25,7 @@ def test_boundaries():
     assert adjust(dict(enumerate([0.01, 0.03, 0.03, 0.9]))) == pytest.approx(
         {0: 0.04, 1: 0.04, 2: 0.04, 3: 0.9}
     )
-    assert sum(interval(5, 10, 5, 10)) == pytest.approx(1)
+    assert sum(interval(5, 10, [(5, 10)])) == pytest.approx(1)
 
 
 def test_private_failure(tmp_path, capsys):
@@ -35,7 +35,8 @@ def test_private_failure(tmp_path, capsys):
         Season({"rounds": [], "maps": [], "series": []})
 
 
-def test_weapons():
+@pytest.mark.parametrize("weapon", ["odin", "operator"])
+def test_weapons(weapon):
     tables = made_up.read_season().rows
     first = tables["player_round"][0]
     pair = [
@@ -44,6 +45,83 @@ def test_weapons():
         if r["series_id"] == first["series_id"] and r["player_id"] == first["player_id"]
     ][:2]
     for r in pair:
-        r["weapon"] = "odin"
+        r["weapon"] = weapon
     tables["positions"] = [dict(r, round_seconds=s, x=0, y=s * 30) for r in pair for s in (0, 20, 40)]
-    assert Season(tables).weapons["odin", "kept", "moved"] == 1
+    (counts,) = Season(tables).weapons.values()
+    assert counts["kept"] == counts["bought"] == 1
+    assert counts["moved"] == counts["early"] == counts["late"] == 2
+    assert sum(v for k, v in counts.items() if isinstance(k, tuple)) == 6
+
+
+def test_exact_radius_and_duplicate_casts():
+    sample = made_up.Season()
+    for day in range(5):
+        sample.match(
+            "A",
+            "B",
+            day,
+            uses={("A", "turret"): made_up.always(10.1, 10.1), ("B", "turret"): made_up.always(11.9, 12.5)},
+        )
+    rows = sample.rows
+    rows["ability_casts"] *= 2
+    result = Season(rows).cases()
+    assert len(result) == 2
+    for case in result.values():
+        assert case["early"] == case["others"] == (48, 48)
+        assert not case["habit"]
+
+
+def test_parquet(tmp_path, capsys):
+    sample = made_up.read_season()
+    for name, frame in sample.tables().items():
+        frame.write_parquet(tmp_path / (name + ".parquet"))
+    assert main([str(tmp_path)]) == 0
+    output = capsys.readouterr()
+    assert not output.err
+    assert "'habits': 5" in output.out
+    assert all(p not in output.out for p in sample.players)
+    sample.tables()["rounds"].head(0).write_parquet(tmp_path / "rounds.parquet")
+    assert main([str(tmp_path)]) == 1
+    assert capsys.readouterr().out == "{'completed': 0}\n"
+
+
+def test_thin_and_refitting():
+    sample = made_up.Season()
+    for day, n in enumerate((12, 4, 3, 2, 0)):
+        sample.match("A", "B", day, uses={("A", "turret"): made_up.first(n, 10, 10)})
+    (case,) = Season(sample.rows).cases().values()
+    assert case["thin"]
+    assert case["early"] == (21, 48)
+    assert case["state"] == "dead"
+    assert case["steady"]["cut one match earlier"] == ("dead", (19, 36), (2, 24), (0, 36))
+
+
+def test_plant_windows_and_close_range():
+    sample = made_up.Season()
+    for day in range(5):
+        sample.match(
+            "A",
+            "B",
+            day,
+            uses={("A", "turret"): made_up.always(10, 10)},
+            attack_uses={("B", "spycam"): made_up.always(16, 10, 20)},
+        )
+    rows = sample.rows
+    rows["plants"] = [dict(r, round_seconds=20) for r in rows["rounds"] if r["round_number"] > 1]
+    case = Season(rows).cases()["A", "yard", "defender", "turret"]
+    assert case["answers"] == {("cypher", "spycam", "s20to40"): (5, 60, 1)}
+
+
+def test_late_setup_rechecks_minimum():
+    sample = made_up.Season()
+    for day in range(5):
+        sample.match(
+            "A",
+            "B",
+            day,
+            live_seconds=lambda i: 60 if i < 9 else 45,
+            uses={("A", "turret"): made_up.first(9, 10, 10, 60)},
+        )
+    (case,) = Season(sample.rows).cases().values()
+    assert (case["early"], case["later"], case["others"]) == ((36, 36), (9, 9), (0, 36))
+    assert not case["habit"]

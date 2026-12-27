@@ -2,7 +2,6 @@
 
 import sys
 from collections import Counter
-from functools import lru_cache
 
 import polars as pl
 
@@ -42,16 +41,19 @@ def first(sample):
                 item["range"] = tuple(h["range"])
                 item["changed"] = h["roster"] == "changed"
                 item["thin"] = h["thin"]
-                item["steady"] = (
-                    not h["thin"],
-                    *(
-                        v["state"] in ("alive", "dead", "unclear")
-                        for k, v in steady[c.key].items()
-                        if k != "3 m"
-                    ),
-                )
+                item["steady"] = {
+                    label: (
+                        line["state"],
+                        *(tuple(line[k]) for k in ("early", "later", "others") if k in line),
+                    )
+                    for label, line in steady[c.key].items()
+                }
                 item["answers"] = {
-                    (a["agent"], a["ability"]): (a["count"]["hits"], a["count"]["rounds"], a["teams"])
+                    (a["agent"], a["ability"], a["window"]): (
+                        a["count"]["hits"],
+                        a["count"]["rounds"],
+                        a["teams"],
+                    )
                     for a in responses
                     if a["habitId"] == h["id"]
                 }
@@ -84,16 +86,12 @@ def compare(sample):
         errors = [name for name, v in target.items() if case.get(name) != v]
         unequal += bool(errors)
         diff.update(errors)
-    if held != sum(n for k, n in own.weapons.items() if len(k) == 3):
+    if held != sum(g["held"] for g in own.weapons.values()):
         diff["weapon"] += 1
     return len(keys), len(keys) - unequal, diff
 
 
 def run(n):
-    # Cache repeated peer histograms without changing the reference fit.
-    fit = stats.fit_prior
-    cached = lru_cache(maxsize=8192)(fit)
-    stats.fit_prior = lambda h, r: cached(tuple(h), tuple(r))
     totals = Counter()
     smallest = {}
     all_cases = equal = 0
@@ -114,4 +112,8 @@ def run(n):
 
 
 if __name__ == "__main__":
-    sys.exit(run(int(sys.argv[1]) if sys.argv[1:] else 200))
+    try:
+        sys.exit(run(int(sys.argv[1]) if sys.argv[1:] else 200))
+    except Exception:
+        print({"completed": 0})
+        sys.exit(2)

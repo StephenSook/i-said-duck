@@ -2,16 +2,29 @@
 
 import math
 from collections import Counter, defaultdict
-from functools import lru_cache
 from statistics import median
 
 from scipy.spatial import cKDTree
-from scipy.special import bdtrc, betaincinv, stdtr
+
+from . import holders
+from .probability import histogram, interval, luck
 
 DEVICES = dict.fromkeys(("turret", "alarmbot", "nanoswarm"), "killjoy") | dict.fromkeys(
     ("spycam", "trapwire", "cyber-cage"), "cypher"
 )
-SMOKES = {"sky-smoke", "dark-cover", "nebula", "toxic-screen"}
+DEVICES.update(
+    {
+        "razorvine": "vyse",
+        "shear": "vyse",
+        "arc-rose": "vyse",
+        "trademark": "chamber",
+        "barrier-mesh": "deadlock",
+        "sonic-sensor": "deadlock",
+        "annihilation": "deadlock",
+    }
+)
+EPS = 1e-10
+SMOKES = {"sky-smoke", "dark-cover", "nebula"}
 
 
 def game(r):
@@ -32,12 +45,6 @@ def state(h, n, b, m):
     return "alive" if 5 * h >= 2 * n and h * m >= 2 * b * n else "unclear"
 
 
-@lru_cache(maxsize=8192)
-def interval(h, n, b, m):
-    p = (b + 0.5) / (m + 1)
-    return tuple(float(betaincinv(h + 10 * p, n - h + 10 * (1 - p), q)) for q in (0.05, 0.95))
-
-
 def adjust(values):
     order = sorted(values, key=values.get, reverse=True)
     ceiling = 1.0
@@ -48,32 +55,20 @@ def adjust(values):
     return result
 
 
-def luck(early, others, hits):
-    h = sum(i in hits for i, _ in early)
-    p = sum(i in hits for i, _ in others) / len(others)
-    yield float(bdtrc(h - 1, len(early), p)) if h else 1.0
-    # Sandwich variance of the difference of proportions, grouped two ways.
-    for paired in (False, True):
-        scores = Counter()
-        for rows, rate, sign in ((early, h / len(early), 1), (others, p, -1)):
-            for i, t in rows:
-                scores[i[:-1] if paired else (i[:-1], t)] += sign * ((i in hits) - rate) / len(rows)
-        g = len(scores)
-        variance = sum(x * x for x in scores.values()) * g / max(g - 1, 1)
-        delta = h / len(early) - p
-        yield float(stdtr(g - 1, -delta / math.sqrt(variance))) if variance else float(delta <= 0)
-
-
 class Season:
     def __init__(self, tables):
         self.omitted = Counter()
         starts = {(s["series_id"], s["session"]): s["started_at"] for s in tables["series"] if s["valid"]}
+        self.names = {}
+        self.starts = starts
         maps = {}
         self.dates = {}
         for row in tables["maps"]:
             k = game(row)
             if k[:2] in starts:
                 maps[k] = row["map"]
+                for tag in ("team1", "team2"):
+                    self.names[k, row[tag + "_id"]] = row[tag + "_name"]
                 self.dates[k] = starts[k[:2]]
             else:
                 self.omitted["invalid"] += 1
@@ -103,6 +98,9 @@ class Season:
             self.people[i, t][r["player_id"]] += 1
             self.roster[maps[game(r)], r["side"], r["agent"]][i] = t
         self.uses = defaultdict(lambda: defaultdict(list))
+        plants = defaultdict(lambda: math.inf)
+        for r in tables.get("plants", ()):
+            plants[rid(r)] = min(plants[rid(r)], r["round_seconds"])
         self.attack = defaultdict(list)
         for r in tables["ability_casts"]:
             i = rid(r)
@@ -121,43 +119,33 @@ class Season:
                 continue
             if (
                 r["side"] == "attacker"
-                and 0 < s < (self.rounds[i].get("plant_seconds") or math.inf)
+                and 0 <= s < min(plants[i], self.rounds[i].get("plant_seconds", math.inf))
                 and r["ability"] not in SMOKES
             ):
                 self.attack[i].append(r)
             self.uses[maps[game(r)], r["side"], r["ability"]][i].append((s, point(r)))
-        self.weapons = self.weapon_counts(tables.get("positions", []))
+        self.weapons = self.weapon_counts(tables.get("positions", []), maps)
 
-    def weapon_counts(self, positions):
+    def weapon_counts(self, positions, maps):
         tracks = defaultdict(dict)
         for r in positions:
             if r.get("alive", True) and 0 <= r["round_seconds"] <= 40:
-                tracks[rid(r), r["player_id"]][r["round_seconds"]] = point(r)
+                tracks[rid(r), r["player_id"]][r.get("second", r["round_seconds"])] = (
+                    (r["x"], r["y"]) if r.get("map_units") else point(r)
+                )
             elif not r.get("alive", True):
                 self.omitted["dead"] += 1
-        counts = Counter()
-        for (i, p), r in self.players.items():
-            w = (r["weapon"] or "").lower()
-            if w not in ("operator", "odin"):
-                continue
-            prev = self.players.get(((*i[:-1], i[-1] - 1), p), {})
-            kept = prev.get("alive") and (prev.get("weapon") or "").lower() == w
-            track = tracks[i, p]
-            gaps = [math.dist(track[a], track[a + 20]) for a in (0, 20) if a in track and a + 20 in track]
-            moved = "moved" if any(d > 5 for d in gaps) else "still" if len(gaps) == 2 else "unknown"
-            counts[w, "kept" if kept else "bought", moved] += 1
-            for square in {(math.floor(x), math.floor(y)) for x, y in track.values()}:
-                counts[w, square] += 1
-        return counts
+        return holders.count(self.players, maps, tracks)
 
     def answers(self, key, center):
         _, board, _, device = key
+        center = tuple(map(round, center))
         found = defaultdict(set)
         teams = defaultdict(set)
         pool = {
             i
             for i, events in self.uses[board, "defender", device].items()
-            if any(math.dist(x, center) <= 3 for _, x in events)
+            if any(math.dist(x, center) <= 3 + EPS for _, x in events)
         }
         for i in pool:
             for r in self.attack[i]:
@@ -165,29 +153,30 @@ class Season:
                 dx, dy = center[0] - x, center[1] - y
                 d = math.hypot(dx, dy)
                 a, b = r["aim_y"] or 0, -(r["aim_x"] or 0)
-                if d <= 6 or (
-                    d <= 25
+                if d <= 6 + EPS or (
+                    d <= 25 + EPS
                     and math.hypot(a, b) > 0
                     and dx * a + dy * b >= math.cos(math.pi / 6) * d * math.hypot(a, b)
                 ):
-                    k = r["agent"], r["ability"]
+                    s = r["round_seconds"]
+                    k = r["agent"], r["ability"], "s0to20" if s < 20 else "s20to40" if s < 40 else "after"
                     found[k].add(i)
                     teams[k].add(r["team_id"])
         return {
             k: (len(ids), len(pool.intersection(self.roster[board, "attacker", k[0]])), len(teams[k]))
             for k, ids in found.items()
-            if len(ids) >= 3 and len({i[:-1] for i in ids}) >= 2
+            if len(ids) >= 3 and len({i[:2] for i in ids}) >= 2
         }
 
     def evaluate(self, key, radius=3, shift=0, exclude=None):
         team, board, side, device = key
-        games = sorted(self.games[team, board], key=lambda g: (self.dates[g], g))
+        eligible = self.roster[board, side, DEVICES[device]]
+        games = sorted({i[:2] for i, t in eligible.items() if t == team}, key=lambda m: (self.starts[m], m))
         split = len(games) - max(1, len(games) // 3) - shift
         if split < 2:
             return None
         before = set(games[:split]) - {exclude}
-        cut = self.dates[games[split]]
-        eligible = self.roster[board, side, DEVICES[device]]
+        cut = self.starts[games[split]]
         early = []
         later = []
         others = []
@@ -195,30 +184,30 @@ class Season:
             if t != team:
                 if self.dates[i[:-1]] < cut:
                     others.append((i, t))
-            elif i[:-1] in before:
+            elif i[:2] in before:
                 early.append((i, t))
-            elif i[:-1] != exclude:
+            elif i[:2] != exclude:
                 later.append((i, t))
 
         def enough():
-            return len(early) >= 30 and len(later) >= 10 and len({i[:-1] for i, _ in early}) >= 2
+            return len(early) >= 30 and len(later) >= 10 and len({i[:2] for i, _ in early}) >= 2
 
         if not enough():
             return None
-        if not others:
-            raise ValueError
         events = self.uses[board, side, device]
         samples = sorted((self.dates[i[:-1]], i, s, x) for i, _ in early for s, x in events.get(i, ()))
         if not samples:
             return None
+        if not others:
+            raise ValueError
         tree = cKDTree([x for *_, x in samples])
-        groups = tree.query_ball_tree(tree, radius)
+        groups = tree.query_ball_tree(tree, radius + EPS)
         winner = max(range(len(groups)), key=lambda j: len({samples[u][1] for u in groups[j]}))
         center = samples[winner][-1]
         hits = {}
         for i, casts in events.items():
             for s, x in casts:
-                if math.dist(x, center) <= radius:
+                if math.dist(x, center) <= radius + EPS:
                     hits[i] = min(s, hits.get(i, s))
         middle = median(hits[i] for i, _ in early if i in hits)
         if middle > 40:
@@ -245,25 +234,40 @@ class Season:
         }
         if exclude or shift or radius != 3:
             return result
-        result["range"] = interval(h, n, b, m)
+
         result["p"] = tuple(luck(early, others, hits)) if early else (1.0,) * 3
         if habit:
-            most = Counter(i[:-1] for i, _ in early if i in hits).most_common(1)[0][0]
+            result["range"] = interval(h, n, histogram(others, hits))
+            top = Counter(i[:2] for i, _ in early if i in hits)
 
             def holds(**kwargs):
                 check = self.evaluate(key, **kwargs)
                 return bool(check and check["habit"])
 
-            result["steady"] = (holds(exclude=most), holds(radius=2), holds(radius=4), holds(shift=1))
-            result["thin"] = not result["steady"][0]
+            result["thin"] = any(not holds(exclude=m) for m in top if top[m] == max(top.values()))
+            result["steady"] = {}
+            for name, r, offset in (
+                ("2 m", 2, 0),
+                ("3 m", 3, 0),
+                ("4 m", 4, 0),
+                ("cut one match earlier", 3, 1),
+            ):
+                check = result if r == 3 and not offset else self.evaluate(key, r, offset)
+                result["steady"][name] = (
+                    (check["state"] or "not a habit", check["early"], check["later"], check["others"])
+                    if check
+                    else ("too few rounds",)
+                )
 
             def five(rows):
                 people = Counter()
                 for pair in rows:
                     people.update(self.people[pair])
-                return {p for p, _ in people.most_common(5)}
+                return set(sorted(people, key=lambda p: (-people[p], p))[:5])
 
-            result["changed"] = five(early) != five(later)
+            result["changed"] = (
+                five(early) != five(later) or len({self.names[i[:-1], team] for i, _ in early + later}) > 1
+            )
             result["answers"] = self.answers(key, center) if side == "defender" else {}
         return result
 
@@ -275,7 +279,9 @@ class Season:
                     key = team, board, side, device
                     if case := self.evaluate(key):
                         results[key] = case
-        corrections = [adjust({k: v["p"][j] for k, v in results.items()}) for j in range(3)]
-        for k, v in results.items():
-            v["q"] = tuple(c[k] for c in corrections)
+        for side in ("attacker", "defender"):
+            family = {k: v for k, v in results.items() if k[2] == side}
+            corrections = [adjust({k: v["p"][j] for k, v in family.items()}) for j in range(3)]
+            for k, v in family.items():
+                v["q"] = tuple(c[k] for c in corrections)
         return results
