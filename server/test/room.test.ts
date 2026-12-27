@@ -7,6 +7,8 @@ import { MADE_UP, type Rounds } from '../src/rounds.ts'
 import { GOALS, Phone, SEATS, WORDS, arrow, inside, lock, makeRoom, mark, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
 
 const reveal = { type: 'reveal', roundId: 'round-1' } as const
+/** A browser cannot read a 404 on a socket. It can read why an open one was closed. */
+const knock = async (roomId: string) => { const phone = await Phone.open(roomId); await expect(phone.next()).rejects.toThrow('socket closed'); return phone.closed }
 
 it('six screens finish the whole loop', async () => {
   const t = await sitDown()
@@ -52,6 +54,23 @@ async function sayInTurn(wordings: string[]) {
   }
   return seen
 }
+it('the words decide which rounds are repeats, and only the words', async () => {
+  const kinds = async (wordings: string[]) => (await sayInTurn(wordings)).map((v) => v.now.kind)
+  expect(await kinds(['Go-around, now!', 'go around now', 'Go-around later.'])).toEqual(['first', 'same-words', 'new-words'])
+  expect(await kinds(['ここで待つ!', 'ここで待つ', 'ここで待て'])).toEqual(['first', 'same-words', 'new-words'])
+})
+it('a player can tap any word the page offers, however their browser splits it', async () => {
+  const t = await sitDown()
+  await startRound(t, 'Go-around, now! ドローンで確認して')
+  await lock(t, 1)
+  const say = async (word: string) => {
+    const phone = await Phone.join(t.room.roomId, { token: t.players[0]!.token }) // a fresh page, so the speed limit is not what stops it
+    return (await phone.ask({ type: 'reason', roundId: 'round-1', reason: { word, basis: 'chose-it' } })).refused
+  }
+  // Firefox offers the whole of the third word. Chrome, Safari and the server cut it after the first letter.
+  for (const word of ['go-around', 'now', 'ドローン', 'ローン', '確認']) expect([word, await say(word)]).toEqual([word, null])
+  for (const word of ['go', 'go-around,', 'go-around now', 'later', 'ドロンー', '!', '待つ']) expect([word, await say(word)]).toEqual([word, 'word'])
+})
 it('new scenes that go live while a room is open change nothing in it', async () => {
   const read = async (deploy: boolean) => {
     const t = await sitDown()
@@ -215,7 +234,7 @@ describe('late messages', () => {
     await inside(t, (room) => { room.saved = { ...room.saved, expires: Date.now() - 1 } })
     await runDurableObjectAlarm(t.stub)
     expect(await inside(t, async (_, ctx) => (await ctx.storage.list()).size)).toBe(0)
-    expect((await web(`/api/rooms/${t.room.roomId}/socket`, { headers: { upgrade: 'websocket' } })).status).toBe(404)
+    expect(await knock(t.room.roomId)).toBe(4004)
   })
 })
 
@@ -324,7 +343,7 @@ describe('doors', () => {
     await expect.poll(() => stranger.heard.length).toBe(4)
     expect(stranger.heard.every((h) => JSON.parse(h).type === 'refused')).toBe(true)
     expect((await web(`/api/rooms/${room.roomId}/socket`, { headers: { upgrade: 'websocket', origin: 'https://other.test' } })).status).toBe(403)
-    expect((await web(`/api/rooms/${'x'.repeat(22)}/socket`, { headers: { upgrade: 'websocket' } })).status).toBe(404)
+    expect(await knock('x'.repeat(22))).toBe(4004)
   })
   it('strangers who say nothing cannot keep players out, and one key cannot fill the room', async () => {
     const t = await sitDown()
