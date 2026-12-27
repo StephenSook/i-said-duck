@@ -73,7 +73,7 @@ test('the first press on the button counts even while the title swings', async (
 test('the reveal shows the five arrows you drew, the plans in a table and five faces', async ({ page }) => {
   await toReveal(page)
   await expect(page.getByText('All five are you', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '5 people, 3 plans.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '5 arrows, 3 plans.' })).toBeVisible()
   await expect(page.locator('[data-arrow]')).toHaveCount(5)
   await expect(page.locator('[data-spot="open"]')).toContainText('Nobody')
   await expect(page.locator('.big-line')).toHaveText('Nobody goes to that spot.')

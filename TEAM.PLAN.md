@@ -27,7 +27,7 @@ She writes one sentence. Five players each draw where they would go. All five ar
 2. **Write.** The coach writes one sentence and marks the answers she would be happy with. That locks before anyone draws.
 3. **Draw.** Five phones show the habit, the sentence and one frozen round. Each player draws a path, sets when to leave, and marks an ability if they would use one.
 4. **Say why, before seeing anyone.** Each player taps the word they acted on, then "I took it this way" or "I chose this".
-5. **Reveal.** All five arrows appear together. One line counts it: "5 people, 3 plans."
+5. **Reveal.** All five arrows appear together. One line counts it: "5 arrows, 3 plans." It counts arrows, because one person can fill every seat.
 6. **Reword.** She changes the words. The players get a similar round, not the same one.
 7. **Compare.** Old and new sit side by side, beside a group that got the same words again.
 8. **Finish.** One printable line for the day before.
@@ -377,7 +377,7 @@ The repo also holds one made-up sample round and a made-up season with five plan
 - [ ] The spot you see and the spot we score come from the same points. Check: `drawn_spot_is_scored_spot`.
 - [ ] If the answer changes when the spot grows or shrinks by 1 metre, say "too close to call".
 - [ ] The reveal sentence comes from real arrival times: "Right place, but the entry gets there first." Check: three marked cases give the exact words.
-- [ ] Group the five arrows by path, with time kept: "5 people, 3 plans". Check: the groups match a human's.
+- [ ] Group the five arrows by path, with time kept: "5 arrows, 3 plans". Check: the groups match a human's.
 - [ ] The reach ring fades at the edge. Refuse only past the outer edge, and say "No recorded player got here this fast." Dashes and teleports are left out of the speed limit.
 - [ ] Locking with nothing drawn is refused and scores nothing. Check: `empty_is_refused`.
 - [ ] Pauses in a drawing replay but never change the reading. Check: `stroke_never_changes_reading`.

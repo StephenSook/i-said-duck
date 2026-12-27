@@ -40,7 +40,7 @@ test('after three rounds and a reload, Back still finds the first five arrows', 
   }
   await page.reload()
   for (let i = 0; i < steps; i++) await page.goBack()
-  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
   await expect(page.getByText('"Somebody clear the alarm box before we go in."').first()).toBeVisible()
   await expect(page.locator('[data-arrow]')).toHaveCount(5)
 })

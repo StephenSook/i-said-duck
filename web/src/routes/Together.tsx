@@ -72,7 +72,7 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
         <button className="word" aria-pressed={demo} disabled={coach.busy} onClick={() => setDemo(true)}>Show all screens side by side</button>
         <Link className="toggle" to="/coach">Open them in their own tabs</Link>
       </div>}
-      {demo && <p className="print:hidden">All five are you. This demonstration shows the coach's answers and each phone.</p>}
+      {demo && <p className="print:hidden">Try all five seats. This demonstration shows the coach's answers and each phone.</p>}
       <div ref={views} className={`grid items-start gap-4 print:block ${layout}`} onFocus={e => {
         e.currentTarget.querySelector('[data-active]')?.removeAttribute('data-active')
         e.target.closest('[data-viewer]')?.setAttribute('data-active', '')

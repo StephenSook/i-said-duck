@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { answerAllFive, fits, press } from './help.ts'
+import { answerAllFive, fits, lock, press } from './help.ts'
 
 const url = '/?habit=teapots-courtyard-defence-turret'
 test('play both sides of the wording change and take one change home', async ({ page, context }) => {
@@ -72,6 +72,7 @@ test('play both sides of the wording change and take one change home', async ({ 
   const picture = await page.locator('body').getAttribute('data-picture')
   expect(picture).toContain('Move the turret to Top gate.')
   expect(picture).toContain('Attackers against our turret. All five are you.')
+  expect(picture).toContain('Answered by you')
   expect(picture).toMatch(/made-up/i)
   await press(page, 'Try another team')
   await expect(page.getByLabel('Opponent')).toBeVisible()
@@ -88,6 +89,16 @@ test('five players pass one device without seeing the previous answer', async ({
   await expect(page.getByText('Seat 2 of 5')).toBeVisible()
   await expect(page.locator('[data-arrow]')).toHaveCount(0)
   await expect(page.getByText(/Show it with/)).toHaveCount(0)
+  for (let seat = 2; seat <= 5; seat++) {
+    await expect(page.getByText(`Seat ${seat} of 5`)).toBeVisible()
+    await press(page, 'Stay here')
+    await lock(page).click()
+  }
+  await press(page, 'Show all five')
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
+  await expect(page.locator('.reveal-said .source-tag')).toHaveText('Answers from seats')
+  await expect(page.locator('.reveal')).toContainText('5 seats answered.')
+  await expect(page.locator('main')).not.toContainText('All five are you')
 })
 
 test('the ordinary opening does not load our practice data or list us', async ({ page }) => {
