@@ -25,3 +25,13 @@ A temporary Swift check recreated the form using its state and game code without
 - DuckKit passed 90 tests with a temporary module cache and `swift test --disable-sandbox` inside the workspace sandbox. All three edited Swift files parsed.
 - The sandbox blocked the tsx pipe in `pnpm check`, the server workers and preview port 4391. Approval requests failed. Playwright listed 105 tests in four files. None ran.
 - Still unchecked are keyboard use, reduced motion, widths 320, 390, 768 and 1366, actual browser history, clipboard, PNG and print. No iOS app build or iPhone or iPad screen test ran.
+
+## After the agent
+
+- Raw result: `git show ab4612694d42`, exactly as the agent left it.
+- Added by Claude Code: a browser test that a round begun from the logo keeps its own Back and Forward.
+- Claude Code ran what the sandbox blocked. The new iPhone test passed on three simulators. Browser tests ran in three engines, with one failure in WebKit.
+- That failure was older than this task. A new screen size moves the main button on the first page, and a keyboard on it lost its place. A test now shows it, and the button keeps the keyboard.
+- No person has reviewed it.
+
+Commits: ab4612694d42
