@@ -13,7 +13,10 @@ export function monitor(page: Page) {
     if (m.type() === 'error') errors.push('console ' + m.text())
   })
   page.on('pageerror', (e) => errors.push('exception ' + e.message))
-  page.on('requestfailed', (r) => errors.push('request ' + r.url() + ' ' + r.failure()?.errorText))
+  // Leaving a page while a file still loads cancels that file. The browser does that, it is not a fault.
+  page.on('requestfailed', (r) => {
+    if (r.failure()?.errorText !== 'net::ERR_ABORTED') errors.push('request ' + r.url() + ' ' + r.failure()?.errorText)
+  })
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push('HTTP ' + r.status() + ' ' + r.url())
   })
