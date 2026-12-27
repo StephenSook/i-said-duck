@@ -16,7 +16,7 @@ export type Why = 'never' | 'few' | 'none' | 'unrecorded' | 'unsearched' | 'spre
 export type Seen =
   | { kind: 'habit'; habit: Habit; boxes: Box[]; early: Count; later: Count; narrowed: boolean }
   | { kind: 'weapon'; view: WeaponView }
-  | { kind: 'empty'; why: Why; count: Count | null; habit?: Habit }   // `habit` = there is one, but not with these extra filters
+  | { kind: 'empty'; why: Why; count: Count | null; habit?: Habit; boxes?: Box[] }   // A filter may leave rounds but no hits.
 
 export const WEAPONS = ['Operator', 'Odin'] as const
 export const WINDOWS = ['buy', 's0to20', 's20to40', 'after'] as const
@@ -30,8 +30,8 @@ export const compKey = (comp: string[]) => [...comp].sort().join(',')
 const unique = <T>(list: T[]) => [...new Set(list)]
 const fits = (a: Record<Pick4, string>, b: Partial<Record<Pick4, string>>) => PICKS.every((k) => b[k] === undefined || a[k] === b[k])
 
-export function countOf(boxes: RoundBox[], part: Part): Count {
-  const mine = boxes.filter((b) => b.part === part)
+export function countOf(boxes: RoundBox[], part?: Part): Count {
+  const mine = part ? boxes.filter((b) => b.part === part) : boxes
   const days = mine.flatMap((b) => b.date ?? []).sort()
   return { hits: mine.filter((b) => b.hit).length, rounds: mine.length, series: unique(mine.map((b) => b.match)).length, from: days[0] ?? '', to: days.at(-1) ?? '' }
 }
@@ -63,7 +63,7 @@ export function find(look: Look, data: HabitData): Seen {
     const boxes = slice(habit, look)
     const [early, later] = [countOf(boxes, 'early'), countOf(boxes, 'later')]
     if (!early.rounds && !later.rounds) return { kind: 'empty', why: 'none', count: null, habit }
-    if (!early.hits && (!later.rounds || (!look.later && early.rounds))) return { kind: 'empty', why: early.rounds >= EARLY_ROUNDS ? 'never' : 'few', count: early, habit }
+    if (!early.hits && (!later.rounds || (!look.later && early.rounds))) return { kind: 'empty', why: early.rounds >= EARLY_ROUNDS ? 'never' : 'few', count: early, habit, boxes }
     return { kind: 'habit', habit, boxes, early, later, narrowed }
   }
   const row = here.find((t) => t.ability === look.ability)

@@ -61,13 +61,13 @@ export function Filters({ look, data, open, onOpen, go }: { look: Look; data: Ha
       </button>
       {data.madeUp && <span className="tag hb-small">Made-up season</span>}
       <div id={id} className="hb-extra" hidden={!open}>
-        <Choose name="Agent" value={look.agent} onPick={set('agent')}>
+        <Choose name="Agent (character)" value={look.agent} onPick={set('agent')}>
           <option value="">Any</option>{list.agent.map((a) => <option key={a} value={a}>{nice(a)}</option>)}
         </Choose>
-        {extra('patch', 'Patch', 'Any', (v) => `Patch ${v}`)}
+        {extra('patch', 'Patch (game version)', 'Any', (v) => `Patch ${v}`)}
         {extra('when', 'Round time', 'Any', (v) => WINDOW_PICK[v as keyof typeof WINDOW_PICK] ?? v)}
         {extra('weapon', 'Weapon in hand', 'Any', nice)}
-        {extra('comp', 'Line-up', 'Any', (v) => v.split(',').map(nice).join(', '))}
+        {extra('comp', 'Line-up (team characters)', 'Any', (v) => v.split(',').map(nice).join(', '))}
       </div>
     </form>
   )

@@ -24,7 +24,7 @@ const RESULTS: Partial<Record<Seat, { text: string; guesses?: string; command: s
   1: { text: __MARKED_READER_RESULT__, guesses: __READER_GUESSES__, command: 'pnpm -s reader:count' },
   5: { text: __PEEK_SCREEN_RESULT__, command: 'pnpm -s peek:count' },
   // This counts the made-up habits, so it only stands beside them.
-  ...(world.madeUp && { 3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm habits:count' } }),
+  ...(world.madeUp && { 3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm -s habits:count' } }),
 }
 
 export function How() {
@@ -44,6 +44,7 @@ export function How() {
                   <div className="mt-2">
                     <p className="m-0 font-bold">{result.text}</p>
                     {result.guesses && <p className="m-0">{result.guesses}</p>}
+                    {result.guesses && <p className="note">The same AI agent drew and marked the cases. No person has checked the marks.</p>}
                     <p className="note"><code>{result.command}</code></p>
                   </div>
                 )}

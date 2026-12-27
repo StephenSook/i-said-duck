@@ -1,4 +1,5 @@
 import fixture from '../../../content/made-up/habits.json' with { type: 'json' }
+import { checkPublishedResults } from '../../../scripts/check_facts.ts'
 import { day } from '../ui/words.ts'
 
 export function countHeld(habits: readonly { state: string; later: { from: string; to: string } }[]) {
@@ -12,6 +13,8 @@ export function countHeld(habits: readonly { state: string; later: { from: strin
 }
 
 export function madeUpHabitResult() {
+  // Vite calls this while preparing the results for /how, before writing any files.
+  checkPublishedResults()
   if (!fixture.madeUp) throw new Error('Expected made-up habits.')
   const { held, total, from, to } = countHeld(fixture.habits)
   const dates = from && to ? `, ${day(from)} to ${day(to)}` : ''
