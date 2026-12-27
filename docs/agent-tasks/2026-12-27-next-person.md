@@ -32,6 +32,7 @@ A temporary Swift check recreated the form using its state and game code without
 - Added by Claude Code: a browser test that a round begun from the logo keeps its own Back and Forward.
 - Claude Code ran what the sandbox blocked. The new iPhone test passed on three simulators. Browser tests ran in three engines, with one failure in WebKit.
 - That failure was older than this task. A new screen size moves the main button on the first page, and a keyboard on it lost its place. A test now shows it, and the button keeps the keyboard.
+- The review on GitHub found a dead end: a player who could not answer had no way to let the coach finish. Claude Code added "Give it to the coach". It takes the player's screen away first, and it can be taken back.
 - No person has reviewed it.
 
 Commits: ab4612694d42

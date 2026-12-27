@@ -104,6 +104,36 @@ test('one phone cannot see another arrow in the shared room', async ({ page }) =
   await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(2)
 })
 
+test('a player who cannot answer gives the laptop to the coach', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/together')
+  await page.getByRole('button', { name: /Lock the words/ }).click()
+  const give = page.getByRole('button', { name: 'Give it to the coach' })
+  await expect(page.getByLabel(/No drawing/)).toBeVisible()
+  await expect(give).toHaveCount(0) // nobody has locked, so there is nothing to show
+  await page.getByLabel(/No drawing/).selectOption({ index: 1 })
+  await lock(page).click()
+  await sayWhy(page, 'clear')
+  await page.getByRole('button', { name: 'Seat 2' }).click()
+  await page.getByLabel(/No drawing/).selectOption({ index: 1 })
+  const drawn = await page.getByLabel(/No drawing/).inputValue()
+  await give.dblclick() // the second press must not show the arrows
+  await expect(page.getByLabel('Phone, seat 2')).toHaveCount(0)
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  const coach = page.getByLabel('Coach screen')
+  await expect(coach.getByRole('heading', { name: 'Coach' })).toBeFocused()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 })
+    await fits(page)
+  }
+  await coach.getByRole('button', { name: 'Back to seat 2' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Seat 2' })).toBeFocused()
+  await expect(page.getByLabel(/No drawing/)).toHaveValue(drawn)
+  await give.press('Enter')
+  await coach.getByRole('button', { name: 'Show it with 1 of 5' }).press('Enter')
+  await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(1)
+})
+
 test('together warns before a reload clears locked arrows', async ({ page }) => {
   await page.goto('/together')
   const warning = page.getByText('Reloading starts over and clears all arrows.')
