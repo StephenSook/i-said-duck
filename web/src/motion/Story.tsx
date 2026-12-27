@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { useMotion, watch } from './Motion.tsx'
+import { useMedia } from '../story/wide.ts'
 import { BounceButton } from './Controls.tsx'
 
 function letters(text: string) {
@@ -80,11 +81,11 @@ export function DoubleFrame({ children }: { children: ReactNode }) {
 }
 
 // Scrub a paused timeline directly. No polling or pin spacers, even between scroll events.
-export function useScroll(kind: 'stack' | 'split' | 'drift' | 'hang') {
+export function useScroll(kind: 'stack' | 'split' | 'drift' | 'hang', plain = false) {
   const ref = useRef<HTMLDivElement>(null)
   const { still } = useMotion()
   useGSAP(() => {
-    if (still) return
+    if (still || plain) return
     const node = ref.current!
     const track = gsap.timeline({ paused: true, defaults: { ease: 'none' } })
     if (kind === 'stack') {
@@ -132,16 +133,17 @@ export function useScroll(kind: 'stack' | 'split' | 'drift' | 'hang') {
       window.removeEventListener('scroll', update)
       window.removeEventListener('resize', update)
     }
-  }, { dependencies: [still, kind], revertOnUpdate: true })
+  }, { dependencies: [still, kind, plain], revertOnUpdate: true })
   return { ref, still }
 }
 
 export function CardThrow({ cards }: { cards: [ReactNode, ReactNode, ReactNode, ReactNode?] }) {
-  const { ref, still } = useScroll('stack')
+  const short = useMedia('(max-height: 639px)')
+  const { ref, still } = useScroll('stack', short)
   const end = useId()
   return <>
     {!still && <a className="skip-stack" href={'#' + end}>Skip cards</a>}
-    <div ref={ref} className={still ? 'plain-list' : 'stack'}>
+    <div ref={ref} className={still || short ? 'plain-list' : 'stack'}>
       <ol>{cards.map((card, i) => <li key={i} style={{ zIndex: 4 - i }}>{card}</li>)}</ol>
     </div>
     <div id={end} tabIndex={-1}/>

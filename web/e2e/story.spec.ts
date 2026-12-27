@@ -38,7 +38,7 @@ test('nothing is wider than the screen at any size', async ({ page }, info) => {
   await open(page)
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height })
-    for (const css of ['.open', '.hang', '.knot-stage', '.wheel', '.screens', '.stack', '.three', '.next', '.foot']) {
+    for (const css of ['.open', '.hang', '.knot-stage', '.wheel', '.screens', '.cards', '.three', '.next', '.foot']) {
       await jump(page, css)
       await whole(page)
       // Cutting the side off would hide a word, so each word is asked where it ends. Cards on their way out may leave.

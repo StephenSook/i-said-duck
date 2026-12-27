@@ -6,7 +6,7 @@ import { useMotion, watch } from '../motion/Motion.tsx'
 import { usePaused } from '../ui/loops.ts'
 import { Title } from '../ui/Title.tsx'
 import { clamp, knot } from './knot.ts'
-import { useWide } from './wide.ts'
+import { useMedia, useWide } from './wide.ts'
 
 const TANGLE = 'The coach says one word. One wire leaves her, splits into five and gets into a knot. One player gets down, one looks up, one points away, one waits, and one has a rubber duck on the head.'
 const STRAIGHT = 'The same coach and the same five players. Now five straight wires go from her to each of them, and the duck is off the head.'
@@ -17,7 +17,8 @@ const After = () => <h2><Title as="span" lines={['Say who.', 'Say when.']} size=
 export function Untangle() {
   const { still } = useMotion()
   const wide = useWide()
-  if (!still) return <Moving key={String(wide)} wide={wide} />
+  const short = useMedia('(max-height: 319px)')
+  if (!still && !short) return <Moving key={String(wide)} wide={wide} />
   return (
     <section className="part both" data-slope="up">
       <div><Before /><Scene name={wide ? 'joke-wide' : 'joke-tall'} label={TANGLE} className="joke-art" /></div>
