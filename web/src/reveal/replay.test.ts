@@ -35,7 +35,7 @@ describe('shareAt', () => {
   })
   it('somebody who stays put never moves', () => expect(shareAt(answer({ path: [{ x: 3, y: 3 }], leaveAt: 0, hold: true }), 0, 5)).toBe(0))
   it('for any drawing: never backwards, and leaving, reaching the spot and stopping keep the seconds of the reading', () => {
-    fc.assert(fc.property(
+    return fc.assert(fc.property(
       fc.array(fc.tuple(fc.integer({ min: 0, max: 70 }), fc.integer({ min: 0, max: 50 }), fc.integer({ min: 0, max: 4000 })), { minLength: 2, maxLength: 20 }),
       fc.integer({ min: 0, max: 12 }), fc.double({ min: 0.05, max: 0.95, noNaN: true }),
       (points, leaveAt, part) => {

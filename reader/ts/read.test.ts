@@ -90,8 +90,8 @@ describe('readArrows', () => {
       gaps: fc.array(fc.integer({ min: 0, max: 9000 }), { minLength: 12, maxLength: 12 }), leaveAt: fc.integer({ min: 0, max: 20 }),
       visit: fc.nat({ max: 11 }), used: fc.double({ min: 0, max: 1, noNaN: true }),
     })
-    fc.assert(fc.property(drawing, ({ xs, gaps, leaveAt, visit, used }) => {
-      // Every drawing goes through the spot. Without this, almost none did, and a wrong arrival was not seen.
+    return fc.assert(fc.property(drawing, ({ xs, gaps, leaveAt, visit, used }) => {
+      // Every drawing goes through the spot, so each one has an arrival to compare.
       const path = xs.map(([x, y], i) => (i === visit % xs.length ? { x: 23, y: 3 } : { x, y }))
       let ms = 0
       const strokeMs = path.map((_, i) => (ms += gaps[i]!))
