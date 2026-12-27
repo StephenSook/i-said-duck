@@ -17,9 +17,12 @@ public func placeLabels(at ends: [CGPoint], size: CGSize, in map: CGRect, avoidi
                     y: min(max(end.y + sin(angle) * reach.height - size.height / 2, map.minY), map.maxY - size.height),
                     width: size.width, height: size.height
                 )
+                // Every other cost only adds to this one.
+                let far = hypot(box.midX - end.x, box.midY - end.y)
+                guard far < bestCost else { continue }
                 let near = box.insetBy(dx: -2, dy: -2)
                 let cost = placed.reduce(0) { $0 + area(near, $1) * 100 } + avoiding.reduce(0) { $0 + area(near, $1) * 10 }
-                    + ends.reduce(0) { $0 + (near.contains($1) ? 400 : 0) } + trails.reduce(0) { $0 + (near.contains($1) ? 12 : 0) } + hypot(box.midX - end.x, box.midY - end.y)
+                    + ends.reduce(0) { $0 + (near.contains($1) ? 400 : 0) } + trails.reduce(0) { $0 + (near.contains($1) ? 12 : 0) } + far
                 if cost < bestCost { (best, bestCost) = (box, cost) }
             }
         }

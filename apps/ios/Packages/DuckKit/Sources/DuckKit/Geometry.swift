@@ -2,6 +2,17 @@ import Foundation
 
 func metres(_ a: Point, _ b: Point) -> Double { hypot(b.x - a.x, b.y - a.y) }
 
+/// `share` of the way from a to b, 0 to 1.
+func between(_ a: Point, _ b: Point, _ share: Double) -> Point { Point(x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share) }
+
+/// How far a point is from the closest point of a straight line between a and b.
+func metres(from p: Point, toLine a: Point, _ b: Point) -> Double {
+    let (x, y) = (b.x - a.x, b.y - a.y)
+    let square = x * x + y * y
+    let share = square == 0 ? 0 : ((p.x - a.x) * x + (p.y - a.y) * y) / square
+    return metres(p, between(a, b, min(max(share, 0), 1)))
+}
+
 extension [Point] {
     public var metres: Double { zip(self, dropFirst()).reduce(0) { $0 + DuckKit.metres($1.0, $1.1) } }
 
