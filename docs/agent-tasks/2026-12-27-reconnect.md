@@ -12,8 +12,10 @@ Checked: five planted faults were caught, then removed. They were a silence nobo
 
 Failed on the way: the first try may have reached an older local server that was already running on the same port, so it was done again on its own port, with a build name that showed which code answered. Cleaning up after the first try also broke that older server by mistake.
 
+Found in review: Greptile saw that the answer to a ping stopped the 5 second wait of a join, so a phone could still hang. A test showed it first, then it was fixed.
+
 Not done: no screen uses this yet, and it was not tried on the live link or on a real phone.
 
 A person changed or refused: nothing yet. No person has reviewed it.
 
-Commits: df17dc4, f90a0c5, 41a40a9
+Commits: 5a5e6de, df17dc4, f90a0c5, 41a40a9
