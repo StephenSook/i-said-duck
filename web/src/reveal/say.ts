@@ -3,26 +3,24 @@ import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, Count, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { finalLine, goalResult } from '../local/lines.ts'
-import { sourceWords } from '../ui/source.ts'
+import { answerSource, sourceWords } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
 
-const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
+export const arrowCount = (n: number) => `${n} ${n === 1 ? 'arrow' : 'arrows'}`
 export const and = (list: (string | number)[]) => (list.length < 2 ? String(list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`)
 export const seatsSay = (seats: Seat[]) => `${seats.length === 1 ? 'Seat' : 'Seats'} ${and(seats)}`
 
 export const countPlans = (r: Reading) => {
   const n = r.groups.reduce((s, g) => s + g.length, 0)
-  return n ? `${people(n)}, ${r.groups.length === 1 ? '1 plan' : `${r.groups.length} plans`}.` : 'Nobody answered.'
+  return n ? `${arrowCount(n)}, ${r.groups.length === 1 ? '1 plan' : `${r.groups.length} plans`}.` : 'Nobody answered.'
 }
-/** The same count for a screen reader. One person may have drawn every arrow, so it counts arrows. */
-export const inArrows = (text: string) => text.replace(/\b(\d+) (?:people|person)\b/g, (_, n: string) => `${n} ${n === '1' ? 'arrow' : 'arrows'}`)
 /** Somebody goes to the right place, but only after the entry is there. */
 export const isLate = ({ reading: r, entryAt }: Pick<Shown, 'reading' | 'entryAt'>) => r.sure && r.owner === 'nobody' && r.arrivals.some((a) => a.at !== null && a.at > entryAt)
 
 export function spotLine({ reading: r, entryAt }: Pick<Shown, 'reading' | 'entryAt'>): string {
   if (!r.sure) return 'Too close to call.'
-  if (r.owner === 'many') return `${r.seats.length} people go to the same spot.`
+  if (r.owner === 'many') return `${arrowCount(r.seats.length)} go to the same spot.`
   if (r.owner === 'one') return `Only seat ${r.seats[0]} gets there in time.`
   return isLate({ reading: r, entryAt }) ? 'Right place, but the entry gets there first.' : 'Nobody goes to that spot.'
 }
@@ -74,34 +72,33 @@ export function whenLine({ timing, early, ability, id }: Pick<HabitEarly, 'timin
   return `${id === ourTurret ? 'We' : 'They'} set the ${ability.toLowerCase()} ${WHEN[when]} in ${hits} of ${early.rounds} rounds, ${dates(early)}.`
 }
 
-/** How many people, how many rounds, live or recorded, and if they saw this round before. */
 export function groupLine(s: Pick<Shown, 'answers'>, alone: boolean, sawBefore: boolean): string {
-  const who = alone ? 'All five are you' : people(s.answers.length)
-  return `${who}. 1 round, played live, not a recording. ${sawBefore ? (alone ? 'You saw this round before.' : 'This group saw this round before.') : (alone ? 'You had not seen this round before.' : 'This group had not seen this round before.')}`
+  const n = s.answers.length
+  const who = alone && n === 5 ? 'All five are you.' : n ? `${n} ${n === 1 ? 'seat' : 'seats'} answered.` : 'Nobody answered.'
+  const repeat = alone ? (sawBefore ? ' You saw this round before.' : ' You had not seen this round before.') : sawBefore ? ' This browser has shown this round before.' : ''
+  return `${who} 1 round, played live, not a recording.${repeat}`
 }
 
-/** The round where people split the most comes first. After that, the one that left the spot open longest. */
+/** The round where plans split the most comes first. After that, the one that left the spot open longest. */
 export const worstFirst = <T extends Pick<Shown, 'reading'>>(rounds: T[]): T[] =>
   rounds.toSorted((a, b) => b.reading.groups.length - a.reading.groups.length || b.reading.uncoveredFor - a.reading.uncoveredFor)
 
 const count = (name: string, c: Count) => `${name}: ${share(c)}, ${dates(c)}`
 /** The card as plain text for a team chat. Every count keeps its dates. */
-export function cardText(line: string, card: Card, s: Pick<Shown, 'habit' | 'scene'>, alone = false): string {
+export function cardText(line: string, card: Card, s: Pick<Shown, 'habit' | 'scene' | 'answers'>, alone = false): string {
   const { habit } = s
   const gone = habit.state === 'dead'
   const counted = sourceWords({ from: 'counted', madeUp: s.scene.madeUp })
-  const answered = sourceWords({ from: 'answered', by: alone ? 'you' : 'team' })
+  const answered = sourceWords(answerSource(alone, s.answers.length))
   return [
-    ...(habit.id === ourTurret ? [perspective(alone), 'Our change near Bakery door'] : []),
+    ...(habit.id === ourTurret ? [perspective(alone, s.answers.length), 'Our change near Bakery door'] : []),
     `${habit.team} on ${habit.map}, ${habit.side}. For the day before, not for the match.`,
-    gone ? counted : answered, line, ...(gone && !card.leftOpen ? [answered, `Our plan was: ${finalLine(card)}`] : []),
+    gone ? counted : answered, line, ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
     counted, count('Before', card.early), count('After', card.later), count('Other teams', card.others),
     ...(s.scene.madeUp ? ['Made-up teams on a made-up map.'] : []),
   ].join('\n')
 }
 
-/** In the other team's seats, count drawings even when one person fills every seat. */
 export function summary(s: Shown) {
-  const text = countPlans(s.reading) + ' ' + spotLine(s)
-  return s.habit.id === ourTurret ? inArrows(text) : text
+  return countPlans(s.reading) + ' ' + spotLine(s)
 }

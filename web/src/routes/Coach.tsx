@@ -23,6 +23,7 @@ import { SeatCodes } from '../ui/SeatCodes.tsx'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
+import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { GOALS, clock, dates, habitLine, readable, share } from '../ui/words.ts'
@@ -138,7 +139,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
       const change = !full && <button type="button" className={before ? 'toggle' : 'button main-button'} disabled={busy} onClick={next}>{before ? 'Change the words again' : 'Change the words'}</button>
       const main = <>{why}{before ? <button type="button" className="button main-button" onClick={() => open('compare')}>Put both side by side</button> : change}</>
       const more = <><p className="m-0">{habitLine(now.habit)}</p><div className="flex flex-wrap gap-2">{before && change}<button type="button" className="toggle" onClick={() => open('last')}>Write the last line</button></div></>
-      if (small) return <div className="grid gap-3"><div className="grid gap-1">{now.answers.length > 0 && <SourceTag from="answered" by="team" />}<p className="m-0 text-xl font-extrabold">{countPlans(now.reading)} {spotLine(now)}</p></div><p className="m-0">{goalLine(now)}</p>{main}{more}</div>
+      if (small) return <div className="grid gap-3"><div className="grid gap-1">{now.answers.length > 0 && <SourceTag {...answerSource()} />}<p className="m-0 text-xl font-extrabold">{countPlans(now.reading)} {spotLine(now)}</p></div><p className="m-0">{goalLine(now)}</p>{main}{more}</div>
       return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={sawBefore(now, seen)} action={main}>{more}</Reveal>
     }
     case 'finished': return seen.length

@@ -185,7 +185,7 @@ def page_files() -> dict[str, str]:
     tries = answers.find_answers(found, casts, rounds, no_plants)
     return {
         "habits.json": _saved(habits=pond["habits"]),
-        "season/habits.json": _saved(habits=found),
+        "season/habits.json": _saved(ownTeam="Teapots", habits=found),
         "answers.json": _saved(answers=pond["answers"] + tries),
         "weapons.json": _saved(weapons=pond["weapons"] + views, mainPlayer=pond["mainPlayer"] | main_player),
         "tried.json": _saved(abilities=pond["abilities"] + abilities, tried=pond["tried"] + looked,

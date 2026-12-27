@@ -40,7 +40,7 @@ test('the opening is short, made up in words, and the first press works while it
 
 test('no arrow covers the word at the spot, and a screen reader hears arrows, not people', async ({ page }) => {
   await reveal(page, ['The corner', 'The corner', 'The corner', 'The corner', 'The corner'])
-  await expect(page.getByRole('heading', { name: '5 people, 1 plan.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '5 arrows, 1 plan.' })).toBeVisible()
   const map = page.locator('svg.map').first()
   await expect(map).toHaveAttribute('aria-label', /^5 arrows, 1 plan\./)
   const top = await map.locator('[data-spot] text').evaluate((word) => {
@@ -94,7 +94,7 @@ test('any press during the reveal shows the finished picture', async ({ page }) 
   expect(await next.evaluate((e) => !!e.closest('[inert]'))).toBe(true)
   await page.mouse.click(8, 300)
   expect(await next.evaluate((e) => !!e.closest('[inert]'))).toBe(false)
-  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
 })
 
 /** Two presses, 40 ms apart, on the button that is there now, whatever the first one changes. */
@@ -209,7 +209,7 @@ test('double presses all the way through never do a step twice', async ({ page }
     await lock(page).dblclick()
   }
   await double('Show all five')
-  await expect(page.getByRole('heading', { name: '5 people, 1 plan.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '5 arrows, 1 plan.' })).toBeVisible()
   await double('Change the words')
   await expect(page.getByRole('heading', { name: 'Change the words' })).toBeVisible()
   await double('Try it on a similar round')
@@ -273,9 +273,9 @@ test('back, forward and reload keep every step', async ({ page }) => {
   await press(page, 'Change the words')
   await expect(page.getByRole('heading', { name: 'Change the words' })).toBeVisible()
   await page.goBack()
-  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
   await expect(page.locator('[data-arrow]')).toHaveCount(5)
   await page.goForward()
   await expect(page.getByRole('heading', { name: 'Change the words' })).toBeVisible()
@@ -297,7 +297,7 @@ test('the whole loop works with no connection', async ({ page, context }) => {
   await expect(page.getByText(/offline|No connection/i)).toBeVisible()
   await answerAllFive(page, FIVE)
   await press(page, 'Show all five')
-  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
   await press(page, 'Finish with these words')
   await finish(page)
   await expect(page.getByRole('heading', { name: /One job|Still open/ })).toBeVisible()
@@ -450,7 +450,7 @@ for (const wide of [0, 256, 326]) test(`short moves can be read and nothing move
     await lock(page).click()
   }
   await press(page, 'Show all five')
-  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
   await expect(page.locator('svg.map').first().locator('[data-over]')).toHaveCount(5)
   const marks = await page.locator('svg.map').first().evaluate((svg) => {
     const s = svg as unknown as SVGSVGElement
@@ -660,7 +660,7 @@ test('200 letters without one space never make a page wider than the screen', as
   await fits(page)
   await answerAllFive(page, FIVE)
   await press(page, 'Show all five')
-  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
   await fits(page)
   await press(page, 'Change the words')
   await page.getByLabel('New sentence').fill(`${'y'.repeat(99)} ${'x'.repeat(100)}`)

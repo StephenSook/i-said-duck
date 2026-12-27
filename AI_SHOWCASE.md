@@ -89,10 +89,22 @@ The next test needs new drawings, made and marked by people.
 
 This is still the thinnest part of our entry, so here it is without polish.
 
-**The log shows 3 tasks in JetBrains tools, all from Dec 27, 2026.** None of the 30 rows for Dec 26, 2026 is one.
+**The log shows 7 tasks in JetBrains tools, all from Dec 27, 2026.** None of the 30 rows for Dec 26, 2026 is one.
 
-- **Junie** made the small words that say if a fact was counted, drawn or answered. Its raw version is `6eca7d7`. It told us itself what failed on the way. We changed how the words look and took them off one map.
-- **JetBrains Air**, started from the command line, ran Codex for 2 of them. It put the counts on "How it works", each with the command that repeats it. Its raw first version is `4e118dd`.
+Each row leads from what we asked to a test you can run. The commit is the agent's own version, before anybody changed it.
+
+| What we asked for | Tool | Its own version | Where you see it | Code | Test |
+|---|---|---|---|---|---|
+| Small words that say if a fact was counted, drawn or answered | Junie | [`6eca7d7`](https://github.com/StephenSook/i-said-duck/commit/6eca7d7) | Under the counts on `/habits` | `web/src/ui/source.ts` | `web/src/ui/source.test.tsx` |
+| How many made-up habits still held later | JetBrains Air | [`4e118dd`](https://github.com/StephenSook/i-said-duck/commit/4e118dd) | `/how`, "Is this habit real?" | `web/src/habits/held.ts` | `web/src/habits/held.test.ts` |
+| How often the reader agreed, and how many screens we check for early peeks | JetBrains Air | [`7ea6d35`](https://github.com/StephenSook/i-said-duck/commit/7ea6d35) | `/how`, the other counts | `web/src/routes/More.tsx` | `web/src/local/peek-screens.test.ts` |
+| Example rounds, so a coach can see where a habit happened | JetBrains Air | [`764a4858613d`](https://github.com/StephenSook/i-said-duck/commit/764a4858613d) | `/habits`, "See it yourself" | `web/src/habits/say.ts` | `web/src/habits/examples.test.ts` |
+| Count arrows, not people, because one person may have drawn them all | JetBrains Air | [`0cd8b03197e1`](https://github.com/StephenSook/i-said-duck/commit/0cd8b03197e1) | The reveal, the timeline and the printed card | `web/src/reveal/say.ts` | `web/src/reveal/say.test.ts` |
+| The page says which code it was built from, and the editor gets run buttons | JetBrains Air | [`da8bb51d0bac`](https://github.com/StephenSook/i-said-duck/commit/da8bb51d0bac) | `/how`, the last line | `web/build-id.ts` | `web/build-id.test.ts` |
+| One command that checks a season of matches and packs it for the site | JetBrains Air | [`78c4722b3fc2`](https://github.com/StephenSook/i-said-duck/commit/78c4722b3fc2) | In a terminal, `pnpm season:pack` | `scripts/pack_season.ts` | `scripts/pack_season.test.ts` |
+
+- **Junie** told us itself what failed on the way. We changed how the words look and took them off one map.
+- **JetBrains Air**, started from the command line, ran Codex for 6 of them. In one it put the counts on "How it works", each with the command that repeats it. 2 of the 8 browser tests failed when we ran them. The tests were wrong and the page was right.
 
 The rest was done in Claude Code and Codex, outside JetBrains Air. The reasons are in [the log](docs/JETBRAINS-LOG.md), one for each task. Most often the work needed a real browser open the whole time, or it opened match files, and those may not go through Air.
 

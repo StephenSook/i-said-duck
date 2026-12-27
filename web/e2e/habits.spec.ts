@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { TAB } from './help.ts'
 import { everyView } from '../src/habits/count.ts'
 import type { Files } from '../src/habits/join.ts'
 import { files, habit, shipped } from '../src/habits/testing.ts'
@@ -542,4 +543,30 @@ test('later boxes count even without first rounds', async ({ page }) => {
   await expect(card(page).locator('[data-ring]')).toHaveAttribute('data-ring', '4')
   await expect(page.locator('[data-match^="later"] .hb-box')).toHaveCount(10)
   await expect(page.locator('[data-match^="later"] [data-hit="true"]')).toHaveCount(4)
+})
+
+test('see it yourself opens a round by keyboard and returns to its line', async ({ page }, info) => {
+  if (info.project.name === 'small-phone') await page.setViewportSize({ width: 320, height: 640 })
+  if (info.project.name === 'tablet') await page.setViewportSize({ width: 768, height: 1024 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await season(page, (s) => ({ ...s, habits: [habit([[2, 3], [2, 3], [2, 3]], [[2, 3]])] }))
+  await open(page, FAKE)
+  const examples = page.getByRole('region', { name: 'See it yourself' })
+  const lines = examples.getByRole('button')
+  await expect(lines).toHaveText([
+    'Mar 3, 2031, Mugs, Courtyard, Round 2',
+    'Mar 2, 2031, Mugs, Courtyard, Round 2',
+    'Mar 1, 2031, Mugs, Courtyard, Round 2',
+  ])
+  const first = lines.first()
+  expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+  await first.focus()
+  await page.keyboard.press('Enter')
+  await expect(first).toHaveAttribute('aria-expanded', 'true')
+  await expect(examples.locator('.hb-open')).toContainText('Made-up Cup, patch 0.1')
+  await page.keyboard.press('Escape')
+  await expect(examples.locator('.hb-open')).toHaveCount(0)
+  await expect(first).toBeFocused()
+  await page.keyboard.press(TAB)
+  await expect(lines.nth(1)).toBeFocused()
 })

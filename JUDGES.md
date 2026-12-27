@@ -11,7 +11,7 @@ A coach finds out what her players would really do with her words, and fixes the
 - **Match data on a screen**. Every team, map and round you can see is made up, so there is no insight for Cloud9 yet.
 - **Sessions with people**. No coach and no team has used it.
 - **Live rooms on several devices**. The room server is built and tested, but the pages do not use it yet.
-- **Most of the work in JetBrains tools**. The log shows 3 tasks so far.
+- **Most of the work in JetBrains tools**. The log shows 7 tasks so far.
 <!-- not-there-yet:end -->
 
 ## Start here
@@ -56,7 +56,7 @@ The questions come from the [rules](https://cloud9.devpost.com/rules).
 
 | Criterion | Screen | File | Test |
 |---|---|---|---|
-| "How thoroughly and skillfully does the project use JetBrains tools?" | "How it works", `/how`, and the small words that say where a fact came from | `web/src/ui/SourceTag.tsx` and [the log](docs/JETBRAINS-LOG.md), which shows 3 such tasks | `web/e2e/how.spec.ts` |
+| "How thoroughly and skillfully does the project use JetBrains tools?" | "How it works", `/how`, and the small words that say where a fact came from | `web/src/ui/SourceTag.tsx` and [the log](docs/JETBRAINS-LOG.md), which shows 7 such tasks | `web/e2e/how.spec.ts` |
 | "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | The first page, `/` | `web/src/routes/Solo.tsx` | `web/e2e/loop.spec.ts` |
 | "solving a real problem for a real audience" | Coach page and five seats, `/coach` | `web/src/routes/Coach.tsx` | `web/e2e/room.spec.ts` |
 | "How creative and novel is the concept and does the project differ from existing concepts?" | The reveal, after the last arrow | `reader/ts/read.ts` | `web/e2e/look.spec.ts` |

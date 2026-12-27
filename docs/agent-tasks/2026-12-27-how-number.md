@@ -14,4 +14,6 @@ Changed by Claude Code: the dates read "May 10, 2030" like on the other pages, n
 
 A person changed or refused: nothing yet. No person has reviewed it.
 
-Commits: 4e118dd
+A second task the same day, with the same tool and agent, added the two other counts on that page. Raw result: `git show 7ea6d35`. Two of its browser tests failed outside the sandbox, because they scrolled to the count and not to the command under it. The tests were changed, the page was not.
+
+Commits: 4e118dd, 7ea6d35

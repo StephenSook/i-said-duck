@@ -56,8 +56,8 @@ describe('the reveal of a made-up test round', () => {
     expect(Object.keys(first).filter((k) => /answer|reading|arrow|path/i.test(k))).toEqual([])
     expect(JSON.stringify(first)).not.toMatch(/"path"|"answers"|"leaveAt"/)
   })
-  it('reads as five people, three plans and nobody at the spot', () => {
-    expect(countPlans(shown.reading)).toBe('5 people, 3 plans.')
+  it('reads as five arrows, three plans and nobody at the spot', () => {
+    expect(countPlans(shown.reading)).toBe('5 arrows, 3 plans.')
     expect(shown.reading).toMatchObject({ owner: 'nobody', sure: true })
     expect(spotLine(shown)).toBe('Nobody goes to that spot.')
   })

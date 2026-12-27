@@ -8,7 +8,8 @@ const TAGS: [Source, string][] = [
   [{ from: 'counted', madeUp: false }, 'Counted in matches'],
   [{ from: 'drawn' }, 'Drawn by us'],
   [{ from: 'answered', by: 'you' }, 'Answered by you'],
-  [{ from: 'answered', by: 'team' }, 'Answered by your team'],
+  [{ from: 'answered', by: 'seats' }, 'Answers from seats'],
+  [{ from: 'answered', by: 'none' }, 'Nobody answered'],
 ]
 /** Things the types forbid, as they could still arrive from a file or a server. */
 const UNKNOWN = [{}, { from: 'heard' }, { from: 'counted' }, { from: 'counted', madeUp: 'yes' }, { from: 'counted', madeUp: null }, { from: 'answered' }, { from: 'answered', by: 'them' }] as unknown as Source[]
