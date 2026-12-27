@@ -23,10 +23,10 @@ export function Words({ tone, title, pose, scene, notes, text, onText, action, o
       if (!opens || !firstTime('look-b-open')) return
       // The one big moment: the words swing in, and the wire that starts as one line falls open into five.
       const tl = gsap.timeline()
-      tl.from('.lb-title .lb-word', { rotation: -30, duration: 0.9, ease: 'elastic.out(1,0.8)', stagger: 0.06 })
+      tl.from('.lb-stage .lb-word', { rotation: -30, duration: 0.9, ease: 'elastic.out(1,0.8)', stagger: 0.06 })
       gsap.utils.toArray<SVGGElement>('.lb-first [data-part="wire"]').forEach((wire) => {
         const strands = wire.querySelectorAll('[data-part="strand"]')
-        tl.from(strands, { rotation: (i: number) => [-62, -22, 24, 48, 92][i] ?? 0, svgOrigin: '0 0', duration: 0.9, ease: 'elastic.out(1,0.8)', stagger: 0.03 }, 0.4)
+        tl.from(strands, { rotation: (i: number) => [-62, -22, 24, 48, 92][i] ?? 0, svgOrigin: '0 0', duration: 0.9, ease: 'elastic.out(1,0.8)', stagger: 0.03 }, 0.1)
       })
       const end = () => tl.progress(1)
       addEventListener('pointerdown', end, { once: true, capture: true })
