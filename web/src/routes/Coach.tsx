@@ -16,6 +16,7 @@ import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { dialLive, liveSeason } from '../local/liveRoom.ts'
 import { LineNote } from '../ui/Join.tsx'
 import { openTicket } from '../local/ticket.ts'
+import type { Side } from '../local/useSteps.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { CardView } from '../reveal/CardView.tsx'
@@ -108,10 +109,13 @@ export function Coach() {
 }
 
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
-export function CoachScreen({ view, send, fault, busy, slot, ticket, small = false, onNew, onAside }: ScreenProps & { ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void }) {
+export function CoachScreen({ view, send, fault, busy, slot, ticket, small = false, onNew, onAside, initialSide = '', onSide }: ScreenProps & {
+  ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
+  initialSide?: Side; onSide?: (side: Side) => void
+}) {
   const live = useContext(InLiveRoom)
   const seen = useSeen(view, `duck-seen-${slot}-coach`)
-  const [side, setSide] = useState({ round: '', page: '' as '' | 'compare' | 'last' })
+  const [side, setSide] = useState({ round: view.phase === 'revealed' ? view.now.id : '', page: initialSide })
   const [joined, setJoined] = useState<Seat[] | null>(null)
   if (view.phase === 'lobby') {
     const now = view.seats.filter((s) => s.joined).map((s) => s.seat)
@@ -157,7 +161,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
     case 'revealed': {
       const { now, before, control } = view
       const page = side.round === now.id ? side.page : ''
-      const open = (to: typeof page) => { setSide({ round: now.id, page: to }); scrollTo({ top: 0 }) }
+      const open = (to: typeof page) => { setSide({ round: now.id, page: to }); onSide?.(to); scrollTo({ top: 0 }) }
       const full = seen.length >= MAX_ROUNDS || now.id === `round-${MAX_ROUNDS}`
       const next = () => send({ type: 'next', roundId: now.id })
       if (page === 'last') return <LastLine world={madeUp.world} slot={`duck-line-${slot}-${now.id}`} shown={now} fault={fault} busy={busy} onBack={() => open('')} onGo={(line) => send({ type: 'finish', roundId: now.id, ...line })} />

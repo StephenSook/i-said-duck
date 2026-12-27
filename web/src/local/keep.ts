@@ -14,8 +14,15 @@ export function keep(key: string, value: unknown): boolean {
     return false
   }
 }
-export function kept<T>(key: string): T | null {
+export function kept<T>(key: string, damaged: T | null = null): T | null {
   let text = memory.get(key)
   try { text ??= sessionStorage.getItem(key) ?? undefined } catch { /* storage is off, so only the memory counts */ }
-  try { return JSON.parse(text ?? 'null') as T | null } catch { return null }
+  if (text === undefined) return null
+  try { return JSON.parse(text) as T ?? damaged } catch { return damaged }
+}
+
+export function forgetMatching(pattern: RegExp) {
+  const keys = new Set(memory.keys())
+  try { for (const key of Object.keys(sessionStorage)) keys.add(key) } catch { /* storage is off */ }
+  for (const key of keys) if (pattern.test(key)) keep(key, null)
 }

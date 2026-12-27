@@ -10,10 +10,12 @@ import { sealHash, secret } from './seal.ts'
 
 type Keys = { screen: string; seats: { token: string | null; proven: boolean }[] }   // seat 1 first
 export type SavedRoom = { room: PackedRoom; keys: Keys }
+export type LocalRoom = { room: Room; save: (room: Room) => void }
 export type Host = { hear: (client: string, raw: unknown) => Promise<void>; leave: (client: string) => void }
 
-export function createHost({ ticket, content, lobby = true, revealAfter, saved, tell, save, view = viewFor, clock = pageTime }: {
+export function createHost({ ticket, content, lobby = true, revealAfter, saved, local, tell, save, view = viewFor, clock = pageTime }: {
   ticket: RoomCreated; content: Content; lobby?: boolean; revealAfter?: number; saved?: SavedRoom | null
+  local?: LocalRoom
   tell: (client: string, msg: ServerMsg) => void; save?: (room: SavedRoom) => void
   view?: typeof viewFor; clock?: () => number   // tests plant a leak in `view` to prove they would catch one
 }): Host {
@@ -22,7 +24,8 @@ export function createHost({ ticket, content, lobby = true, revealAfter, saved, 
     saved.keys.seats.some(k => typeof k.proven !== 'boolean' || (k.token !== null && typeof k.token !== 'string')))) {
     throw Error('Invalid saved room')
   }
-  let room = saved ? unpackRoom(saved.room, content) : newRoom(content, { id: ticket.roomId, ...(lobby ? { codes: ticket.seatCodes } : {}), ...(revealAfter === undefined ? {} : { revealAfter }) })
+  // On one device all the screens open together with fresh keys, even after a reload.
+  let room = saved ? unpackRoom(saved.room, content) : local?.room ?? newRoom(content, { id: ticket.roomId, ...(lobby ? { codes: ticket.seatCodes } : {}), ...(revealAfter === undefined ? {} : { revealAfter }) })
   // A reload gets a new time origin. Keep any elapsed wall time, but never add
   // time to the original wait when the device clock has gone backwards.
   if (saved && room.phase === 'drawing') {
@@ -88,7 +91,10 @@ export function createHost({ ticket, content, lobby = true, revealAfter, saved, 
     const hash = msg.type === 'seal' ? await sealHash(room.id, room.now.id, msg.wording.trim(), msg.goals, salt) : ''
     const step = apply(room, role, msg, { now: clock(), salt, hash })
     if ('refused' in step) { refuse(client, step.refused); return show(client, true) }
-    if (step.room !== room) put(step.room) // saved before anybody is told
+    if (step.room !== room) {
+      put(step.room)
+      local?.save(room) // saved before anybody is told
+    }
     showAll(client)
   }
 
