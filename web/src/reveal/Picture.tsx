@@ -26,14 +26,14 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
       {answers.map((a) => (
         <Arrow key={a.seat} path={a.path} hold={a.hold} seat={a.seat} mine={a.seat === mine} label={false} drawn={drawn} />
       ))}
-      {settled && <Seconds ends={ends} spot={spot} word={room} dots={dots} />}
+      {settled && !stood && <Seconds ends={ends} spot={spot} word={room} dots={dots} />}
       <Spot part="word" points={spot} word={settled ? word : SET_UP} room={room} open={settled && isOpen(shown)} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} />
       {dots.map((p) => {
         const seat = p.seat!
         const answered = answers.some((a) => a.seat === seat)
         return <g key={seat} opacity={seen * (answered ? 1 : 0.55)}><Dot at={p} name={seat === mine ? 'You' : String(seat)} mine={seat === mine} lit={settled && reading.sure && reading.seats.includes(seat)} /></g>
       })}
-      {stood?.map((c, i) => <Stood key={i} at={c} rounds={c.count} />)}
+      {stood && <Stood cells={stood} />}
     </MapView>
   )
 }

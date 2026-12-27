@@ -1,7 +1,7 @@
-import type { Point, PublicScene, Seat } from '@duck/contracts'
+import type { Cell, Point, PublicScene, Seat } from '@duck/contracts'
 import { pathLength, pointAlong } from '@duck/reader'
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type SVGProps } from 'react'
-import { bestPlace, overlap, type Box } from './place.ts'
+import { bestPlace, gather, overlap, type Box } from './place.ts'
 import type { World } from './route.ts'
 
 const INK = '#0a1a33'
@@ -180,16 +180,16 @@ function Enemy({ at }: { at: Point }) {
   )
 }
 
-/** Where a player stood, as a paper diamond with its number of rounds. */
-export function Stood({ at, rounds }: { at: Point; rounds: number }) {
+/** Where the player stood, as paper diamonds with their number of rounds. Close ones are one diamond, so every number can be read. */
+export function Stood({ cells }: { cells: Cell[] }) {
   const { size } = useLetters(2)
-  const r = size * 1.25
-  return (
-    <g data-stood={rounds}>
-      <path d={`M${at.x} ${at.y - r}L${at.x + r} ${at.y}L${at.x} ${at.y + r}L${at.x - r} ${at.y}z`} fill="#fff" stroke={INK} strokeWidth={0.5} />
-      <text x={at.x} y={at.y + size * 0.36} textAnchor="middle" fontSize={size} fill={INK}>{rounds}</text>
+  const r = size * 1.35
+  return gather(cells, r + 0.3).map(({ x, y, count }) => (
+    <g key={`${x} ${y}`} data-stood={count}>
+      <path d={`M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}z`} fill="#fff" stroke={INK} strokeWidth={0.5} />
+      <text x={x} y={y + size * 0.36} textAnchor="middle" fontSize={size} fill={INK}>{count}</text>
     </g>
-  )
+  ))
 }
 
 export function MapView({ world, scene, label, children, me, showNames = true, clear, under = NO_ONE, svgRef, className = '', ...rest }: {

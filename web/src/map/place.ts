@@ -19,3 +19,20 @@ export function bestPlace(options: Box[], taken: Box[], world: { w: number; h: n
   }
   return best!.box
 }
+
+/** Diamonds of radius `r` that would touch become one, in the middle of their rounds, with the rounds added up. */
+export function gather<T extends { x: number; y: number; count: number }>(cells: T[], r: number): { x: number; y: number; count: number }[] {
+  const out = cells.map(({ x, y, count }) => ({ x, y, count }))
+  for (;;) {
+    let near = { gap: 2 * r, i: -1, j: -1 }
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+      const gap = Math.abs(out[i]!.x - out[j]!.x) + Math.abs(out[i]!.y - out[j]!.y)
+      if (gap < near.gap) near = { gap, i, j }
+    }
+    if (near.i < 0) return out
+    const [a, b] = [out[near.i]!, out[near.j]!]
+    const count = a.count + b.count
+    out[near.i] = { x: (a.x * a.count + b.x * b.count) / count, y: (a.y * a.count + b.y * b.count) / count, count }
+    out.splice(near.j, 1)
+  }
+}

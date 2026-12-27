@@ -29,7 +29,7 @@ export function Opening({ world, scene, habit, spot, label }: { world: World; sc
     <div className="relative self-start" data-opening={moving ? 'moving' : 'still'}>
       <MapView world={world} scene={scene} label={label} showNames={false}>
         <Spot points={spot} word={`${hits} of ${n} rounds`} bare={moving} />
-        {moving && cell && <Stood at={cell} rounds={n} />}
+        {moving && cell && <Stood cells={[{ ...cell, count: n }]} />}
       </MapView>
       <span className="tag map-tag">{moving ? `Round ${n} of ${habit.boxes.length} ${kind}` : `${n} ${kind}`}</span>
     </div>

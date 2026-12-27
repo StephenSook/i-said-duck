@@ -281,6 +281,11 @@ test('where the player stood is a button, with the count and the dates', async (
   await expect(page.locator('[data-stood]')).toHaveCount(0)
   await press(page, 'Where the player stood')
   await expect(page.locator('[data-stood]').first()).toBeVisible()
+  // Every number can be read: no diamond covers another one, and together they hold every round.
+  await page.locator('svg.map').first().evaluate((map) => map.scrollIntoView({ block: 'center' }))
+  const seen = await page.locator('[data-stood]').evaluateAll((all) => all.map((e) => { const t = e.querySelector('text')!.getBoundingClientRect(); return { rounds: Number(e.getAttribute('data-stood')), open: document.elementsFromPoint(t.x + t.width / 2, t.y + t.height / 2)[0]!.closest('[data-stood]') === e } }))
+  expect(seen.every((s) => s.open)).toBe(true)
+  expect(seen.reduce((s, x) => s + x.rounds, 0)).toBe(madeUp.habits.find((h) => h.team === 'The Geese')!.cells.reduce((s, c) => s + c.count, 0))
   await expect(page.getByText(/The player stood here in these rounds\. \d+ of \d+ rounds .*\w+ \d+, \d{4} to/)).toBeVisible()
 })
 
