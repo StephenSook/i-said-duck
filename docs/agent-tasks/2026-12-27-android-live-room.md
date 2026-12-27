@@ -49,3 +49,22 @@ Asked to fix the debug lint failure, check the merged release manifest, offer wa
 - Art, type, ESLint, wording, design, scene and web build checks passed. Vitest reported 696 passes and one skip. The separate facts check still found four count mismatches between docs/facts.json and docs/JETBRAINS-LOG.md. Both files remain unchanged.
 
 Part 2 is uncommitted.
+
+## Part 3. Guess a teammate's move
+
+Asked to add the website's private guess and keep the room bar short at double text size. Codex worked outside Air in the separate Android copy requested for this task.
+
+- Draw uses the teammate's dot, the same drawing checks and the cached walks. Players can draw, pick a place, stay or skip. Nobody else's answer appears before the reveal.
+- The room confirms the guess before the page says it is kept. Only that round's reveal gets the dashed line or stay ring. The guess stays out of scores and the private save. After a restart, the phone can show it again only if the room sends it back.
+- The bar fits two lines or fewer. Only its label shrinks to fit.
+
+### Checks for part 3
+
+- Test first. On the old code, two new room tests failed because Skip could replace a confirmed guess. Four new Robolectric tests failed on the missing step, skip flow, confirmation and large bar. Two later tests caught an empty path and a false warning when Skip met the reveal.
+- All 76 room tests passed. All 18 selected app checks passed, including SessionTest and JoinTest on API 26 and 36 and two SeatSaveTest checks. The tests used messages marked `madeUp: true`. They covered duplicate actions, reconnects, a new session, privacy and the reveal.
+- At 320 by 640 dp and font scale 2.0 the bar fit without clipping within 160 dp. Tests picked a walk at 390 dp, used Enter on a focused Skip button at 768 dp and checked pixels on overlapping paths after a drag at 1366 dp. All seven SessionTest cases also passed on API 36 with Compose motion scale set to zero in a temporary test rule.
+- Ran Kotlin 2.5.0 and JUnit directly on JDK 21 with cached libraries. Robolectric used a temporary SDK resource package, test manifest and debug BuildConfig. No Gradle build, Android lint, physical phone or real process kill.
+- The sandbox blocked the Gradle cache lock, the `pnpm check` pipe, server test workers and the browser preview on port 4391. Automatic approval rejected the requests to run outside it. Art, types, ESLint, wording, design, scenes, web build, leak and size checks passed. Vitest reported 696 passes and one skip. The four facts and JetBrains log mismatches from part 2 remain.
+- No live round. This copy's `server/src/rules.ts` refuses both guess actions. The server is outside this task.
+
+Part 3 is uncommitted.

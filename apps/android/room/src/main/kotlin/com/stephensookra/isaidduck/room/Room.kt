@@ -63,6 +63,18 @@ data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val not
 internal fun Content.arrow(seat: Seat, draft: Draft) =
     Shown.Arrow(seat, draft, draft.thereAt(constants.runSpeed), world.nearestPlace(draft.path.last()))
 
+fun Content.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused? {
+    val start = draft.path.firstOrNull()
+    if (start != null && metres(start, dot) > constants.tolerance) {
+        return Step.Refused("path", "The path must start at your dot.", "Drag from your dot.")
+    }
+    faultIn(draft, Limits(constants, endsAt))?.let { return Step.Refused("path", it.why, it.fix) }
+    if (draft.path.zipWithNext().any { (a, b) -> world.blocks(a, b) }) {
+        return Step.Refused("path", "That is behind a wall.", "Drag from your dot and go around it.")
+    }
+    return null
+}
+
 /** The coach's own last line. */
 @Serializable
 data class LastLine(val who: String = "", val withWhat: String = "", val `when`: String = "", val skipIf: String = "", val leftOpen: Boolean = false) {
@@ -119,15 +131,8 @@ class Room private constructor(private val content: Content, private val state: 
         // The first lock stands. A second one changes nothing.
         if (now.answers.any { it.seat == seat }) return Step.Done(this)
         val record = content.record(now.sceneId)
-        val start = draft.path.firstOrNull()
-        val fault = faultIn(draft, content.limits(record))
-        return when {
-            start != null && metres(start, record.scene.dot(seat)) > content.constants.tolerance -> Step.Refused("path", "The path must start at your dot.", "Drag from your dot.")
-            fault != null -> Step.Refused("path", fault.why, fault.fix)
-            draft.path.zipWithNext().any { (a, b) -> content.world.blocks(a, b) } ->
-                Step.Refused("path", "That is behind a wall.", "Drag from your dot and go around it.")
-            else -> with(Phase.Drawing, now.copy(answers = (now.answers + Answer(seat, draft)).sortedBy { it.seat.number }))
-        }
+        content.drawingFault(draft, record.scene.dot(seat), record.roundEndsAt)?.let { return it }
+        return with(Phase.Drawing, now.copy(answers = (now.answers + Answer(seat, draft)).sortedBy { it.seat.number }))
     }
 
     private fun reveal(): Step = when {

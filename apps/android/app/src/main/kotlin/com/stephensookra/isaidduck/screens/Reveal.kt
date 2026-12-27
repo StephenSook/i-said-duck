@@ -69,6 +69,7 @@ import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.whatChanged
 import com.stephensookra.isaidduck.room.spoken
 import com.stephensookra.isaidduck.room.missingLine
+import com.stephensookra.isaidduck.room.nearestPlace
 import com.stephensookra.isaidduck.room.whole
 import com.stephensookra.isaidduck.twoColumns
 
@@ -124,12 +125,18 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
 @Composable
 internal fun ShownMap(
     world: World, scene: PublicScene, spot: List<Point>, details: RevealDetails,
-    modifier: Modifier = Modifier, me: Seat? = null, drawn: () -> Float = { 1f },
-) = MapPicture(
-    world, scene, spot, details.spotWord, modifier.picture(details.spoken), me = me,
-    arrows = details.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.thereAt, it.draft.hold) },
-    missing = details.missing.toSet(), drawn = drawn,
-)
+    modifier: Modifier = Modifier, me: Seat? = null, guess: MapArrow? = null, drawn: () -> Float = { 1f },
+) {
+    val arrows = details.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.thereAt, it.draft.hold) }
+    val extra = guess?.let {
+        val move = if (it.hold) "is to stay" else "ends near ${world.nearestPlace(it.path.last())}"
+        " Your guess for seat ${it.seat.number} $move."
+    }.orEmpty()
+    MapPicture(
+        world, scene, spot, details.spotWord, modifier.picture(details.spoken + extra), me = me,
+        arrows = arrows + listOfNotNull(guess), missing = details.missing.toSet(), drawn = drawn,
+    )
+}
 
 @Composable
 internal fun Results(details: RevealDetails) {

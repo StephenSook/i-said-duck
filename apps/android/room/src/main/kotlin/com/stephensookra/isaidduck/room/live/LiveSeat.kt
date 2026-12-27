@@ -22,6 +22,7 @@ data class SeatState(
     val view: View? = null,
     val pending: ClientMsg? = null,
     val fault: ServerMsg.Refused? = null,
+    val guess: ClientMsg.Guess? = null,
 ) {
     val held get() = pending != null && status != Status.Online
 }
@@ -72,7 +73,7 @@ class LiveSeat(
         is ClientMsg.Lock -> view is View.Drawing && view.round.id == roundId && view.mine == null
         is ClientMsg.Say -> view is View.Drawing && view.round.id == roundId && view.mine != null && view.myReason == null
         is ClientMsg.Guess -> view is View.Guessing && view.round.id == roundId && view.aboutSeat == aboutSeat && view.myGuess == null
-        is ClientMsg.Skip -> view is View.Guessing && view.round.id == roundId
+        is ClientMsg.Skip -> view is View.Guessing && view.round.id == roundId && view.myGuess == null
         is ClientMsg.Hello -> false
     }
 
@@ -165,12 +166,20 @@ class LiveSeat(
                         page is View.Drawing && (action is ClientMsg.Lock && action.roundId != page.round.id ||
                             action is ClientMsg.Say && action.roundId != page.round.id) ->
                             ServerMsg.Refused("roundId", "The words changed.", "Read the new words and draw again.")
-                        action != null && pending == null && page !is View.Drawing && page !is View.Guessing ->
+                        (action is ClientMsg.Lock || action is ClientMsg.Say) && page !is View.Drawing && page !is View.Guessing ->
                             ServerMsg.Refused("phase", "The round moved on.", "Check the reveal for your answer.")
                         greeting || page != state.view -> null
                         else -> state.fault
                     }
-                    state = state.copy(view = page, status = Status.Online, pending = pending, fault = fault)
+                    // The reveal contains only answers. Carry the room's confirmation in memory for this round.
+                    val guess = when (page) {
+                        is View.Guessing -> page.myGuess?.takeIf { it.path.isNotEmpty() }?.let {
+                            ClientMsg.Guess(page.round.id, page.aboutSeat, it)
+                        }
+                        is View.Revealed -> state.guess?.takeIf { it.roundId == page.now.id }
+                        else -> null
+                    }
+                    state = state.copy(view = page, status = Status.Online, pending = pending, fault = fault, guess = guess)
                     if (page is View.Finished) return end(Status.Finished)
                     if (greeting && pending != null) say(pending.text())
                 }

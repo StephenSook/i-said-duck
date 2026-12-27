@@ -39,6 +39,76 @@ class LiveSeatTest {
     private val line get() = lines.last()
     private val seat = LiveSeat("made-up-code-3", ::after, { Fake(it).also(lines::add) })
     private val lock = Json.decodeFromString<ClientMsg>(fixture("lock", "client"))
+    private val guess = assertIs<ClientMsg.Guess>(Json.decodeFromString<ClientMsg>(fixture("guess", "client")))
+    private val skip = ClientMsg.Skip(guess.roundId)
+
+    private fun kept(draft: Move = guess.draft) {
+        val view = assertIs<View.Guessing>(seat.state.view)
+        line.events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(view.copy(myGuess = draft))))
+    }
+
+    @Test fun aGuessIsSentOnceAndOnlyForTheRequestedSeat() {
+        seat.start()
+        line.welcome()
+        line.page("guessing")
+        seat.submit(guess.copy(aboutSeat = Seat(4)))
+        seat.submit(guess.copy(roundId = "old"))
+        assertNull(seat.state.pending)
+        seat.submit(guess)
+        seat.submit(guess)
+        seat.submit(skip)
+        assertEquals(listOf(guess.text()), line.sent.drop(2))
+        line.events.lost()
+        advance(1000)
+        line.welcome()
+        kept()
+        seat.submit(guess)
+        seat.submit(skip)
+        assertNull(seat.state.pending)
+        assertEquals(2, line.sent.size)
+        assertEquals(guess.draft, assertIs<View.Guessing>(seat.state.view).myGuess)
+        line.page("revealed")
+        assertEquals(guess, seat.state.guess)
+        assertEquals(assertIs<ServerMsg.Page>(serverMsg(fixture("view-revealed"))).view, seat.state.view)
+        line.page("revealed-compare")
+        assertNull(seat.state.guess)
+    }
+
+    @Test fun anEmptyPathCannotBecomeAnArrowAtReveal() {
+        seat.start()
+        line.welcome()
+        line.page("guessing")
+        kept(guess.draft.copy(path = emptyList()))
+        line.page("revealed")
+        assertNull(seat.state.guess)
+    }
+
+    @Test fun aRevealWhileSkippingDoesNotReportALostAnswer() {
+        seat.start()
+        line.welcome()
+        line.page("guessing")
+        seat.submit(skip)
+        line.page("revealed")
+        assertNull(seat.state.fault)
+        assertNull(seat.state.pending)
+        assertNull(seat.state.guess)
+    }
+
+    @Test fun aSkipIsSentOnceAndCannotReplaceAConfirmedGuessOnReturn() {
+        seat.start()
+        line.welcome()
+        line.page("guessing")
+        seat.submit(skip)
+        seat.submit(skip)
+        seat.submit(guess)
+        assertEquals(listOf(skip.text()), line.sent.drop(2))
+        line.events.lost()
+        advance(1000)
+        line.welcome()
+        kept()
+        assertNull(seat.state.pending)
+        assertEquals(2, line.sent.size)
+    }
 
     @Test fun remembersKeyAndOnlySendsAfterTheNewView() {
         seat.start()

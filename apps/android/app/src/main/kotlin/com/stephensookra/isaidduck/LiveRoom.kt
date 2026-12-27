@@ -109,16 +109,14 @@ internal class Session(
             state = SeatState(seat = saved.seat, token = saved.token, view = saved.drawing, pending = saved.pending)
             pad.desk = Desk(sketch = saved.sketch)
         }
-        pad.onSketch = { keep(false) }
+        pad.onSketch = { if (state.view is View.Drawing) keep(false) }
         player = LiveSeat(invite.code, ::after, dial, state, ::update)
         player.start()
     }
 
     private fun update(next: SeatState) {
         val previous = state
-        val oldRound = (previous.view as? View.Drawing)?.round?.id
-        val drawing = next.view as? View.Drawing
-        if (oldRound != drawing?.round?.id || drawing?.mine != null) pad.desk = Desk()
+        if (previous.view != next.view) pad.desk = Desk()
         pad.refusal = next.fault?.let { Step.Refused(it.field, readable(it.why), readable(it.fix)) }
         state = next
         // Save the key before acknowledging it. A bad new invite must not erase a different seat.
@@ -128,7 +126,9 @@ internal class Session(
 
     private fun keep(immediate: Boolean) {
         val drawing = (state.view as? View.Drawing)?.takeIf { it.mine == null }
-        val save = SavedSeat(link, state.token ?: return, state.seat ?: return, state.pending, drawing, pad.desk.sketch)
+        val pending = state.pending.takeUnless { it is ClientMsg.Guess || it is ClientMsg.Skip }
+        val sketch = if (drawing != null) pad.desk.sketch else Sketch()
+        val save = SavedSeat(link, state.token ?: return, state.seat ?: return, pending, drawing, sketch)
         store.save(save, immediate)
     }
 }
