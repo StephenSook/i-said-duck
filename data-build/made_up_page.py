@@ -1,0 +1,196 @@
+"""The files the habit page reads, all made up: habits, answers to them, big weapons, and what we looked for.
+
+The season in content/made-up/season/ goes through the same code as real matches. Pondside is planned here.
+`python made_up_page.py` writes the season and every file.
+"""
+
+import json
+import math
+import random
+import sys
+
+import polars as pl
+
+import answers
+import habits
+import load
+import made_up
+import stats
+import tried
+import weapons
+
+# Pondside, the small map of the practice rounds in scenes.json. Its habits are planned by hand, because
+# those rounds need them to stay where they are.
+DAYS = ["2030-01-10", "2030-02-10", "2030-03-10", "2030-04-10", "2030-05-10", "2030-06-10"]
+AGAINST = ["The Herons", "The Magpies", "The Otters", "The Moles", "The Herons", "The Otters"]
+PONDSIDE = [
+    {"id": "geese-pondside-alarm", "team": "The Geese", "ability": "Alarm box", "spot": (39.8, 19.3),
+     "hits": [(7, 13), (7, 12), (9, 13), (7, 12), (4, 10), (8, 10)], "state": "alive", "thin": False,
+     "elsewhere": [(49, 10), (44, 33), (52, 33), (37, 8)], "others": [15, 0, 1, 0, 0, 3, 0, 1]},
+    {"id": "swans-pondside-alarm", "team": "The Swans", "ability": "Alarm box", "spot": (69.8, 6.3),
+     "hits": [(7, 13), (4, 12), (7, 13), (6, 12), (1, 10), (0, 10)], "state": "dead", "thin": False,
+     "elsewhere": [(68, 20), (50, 16), (71, 34), (60, 20)], "others": [0, 13, 0, 2, 0, 0, 5, 0]},
+    {"id": "geese-pondside-turret", "team": "The Geese", "ability": "Turret", "spot": (43.8, 36.3),
+     "hits": [(10, 13), (3, 12), (4, 13), (4, 12), (2, 10), (2, 10)], "state": "unclear", "thin": True,
+     "elsewhere": [(53, 27), (38, 9), (62, 34)], "others": [2, 16, 0, 1, 0, 9, 2, 0]},
+]  # fmt: skip
+REST = ["Fixer", "Scout", "Fogger", "Runner"]
+
+
+def _count(hits: int, rounds: int, series: int, start: str = DAYS[0], end: str = DAYS[-1]) -> dict:
+    return {"hits": hits, "rounds": rounds, "series": series, "from": start, "to": end}
+
+
+def _habit(p: dict, rng: random.Random) -> dict:
+    boxes, cells = [], {}
+    for m, (hits, rounds) in enumerate(p["hits"]):
+        which = set(rng.sample(range(rounds), hits))
+        for n in range(rounds):
+            hit = n in which
+            # In one missed round of five they did not use it at all.
+            used = hit or rng.random() < 0.8
+            x, y = p["spot"] if hit else rng.choice(p["elsewhere"])
+            at = {"x": round(x + rng.uniform(-1.5, 1.5)), "y": round(y + rng.uniform(-1.5, 1.5))}
+            boxes.append({
+                "hit": hit, "part": "early" if m < 4 else "later", "match": f"M{m + 1}", "date": DAYS[m],
+                "roundNumber": n + 1 if m % 2 == 0 else n + 13, "stood": at if used else None,
+                "event": "Made-up Cup", "patch": "0.1" if m < 2 else "0.2", "opponent": AGAINST[m],
+                "agent": "Fixer", "weapon": made_up.USUAL[n % 12],
+                "comp": [*REST, "Baker" if m in (1, 4) else "Spark"],
+                "window": rng.choice(["buy", "buy", "s0to20"]) if used else None,
+            })  # fmt: skip
+            if used and m < 4:
+                cells[at["x"], at["y"]] = cells.get((at["x"], at["y"]), 0) + 1
+    part = {k: [b for b in boxes if b["part"] == k] for k in ("early", "later")}
+    count = {k: _count(sum(b["hit"] for b in v), len(v), len({b["match"] for b in v}), v[0]["date"],
+                            v[-1]["date"]) for k, v in part.items()}  # fmt: skip
+    windows = [b["window"] for b in part["early"] if b["hit"]]
+    low, high = stats.shrink_range(count["early"]["hits"], count["early"]["rounds"], p["others"], [50] * 8)
+    return {
+        "id": p["id"], "team": p["team"], "map": "Pondside", "side": "defence", "agent": "Fixer",
+        "ability": p["ability"], "patch": "0.1 to 0.2", **count,
+        "spot": [{"x": round(p["spot"][0] + 3.7 * math.cos(math.pi * i / 8), 2),
+                  "y": round(p["spot"][1] + 3.7 * math.sin(math.pi * i / 8), 2)} for i in range(16)],
+        "spotLevel": 0,
+        "cells": [{"x": x, "y": y, "level": 0, "count": n} for (x, y), n in sorted(cells.items())],
+        "others": _count(sum(p["others"]), 400, 40, "2030-01-10", "2030-05-04"), "range": [low, high],
+        "boxes": boxes, "timing": {w: windows.count(w) for w in ("buy", "s0to20", "s20to40", "after")},
+        "state": p["state"], "thin": p["thin"], "quality": "5hz", "roster": "same-five",
+        "byEye": {"confirmed": 0, "watched": 0},
+    }  # fmt: skip
+
+
+ANSWERS = [
+    ("geese-pondside-alarm", "Drone", "Scout", (17, 20), "s0to20", 3, (14, 42)),
+    ("geese-pondside-alarm", "Flash", "Spark", (28, 21), "s20to40", 2, (6, 29)),
+    ("swans-pondside-alarm", "Drone", "Scout", (52, 11), "s0to20", 2, (5, 25)),
+]
+ABILITIES = [("Alarm box", "Fixer", "device", True, True), ("Door chime", "Fixer", "device", True, True),
+                  ("Trip bell", "Fixer", "device", True, False), ("Turret", "Fixer", "device", True, True),
+                  ("Drone", "Scout", "recon", False, True), ("Smoke", "Fogger", "smoke", False, True),
+                  ("Flash", "Spark", "flash", False, True)]  # fmt: skip
+# Rounds with any use, for each team, in the order above. The trip bell is not in the feed, so it has none.
+USED = {"The Geese": [64, 0, None, 46, 31, 44, 12], "The Swans": [61, 0, None, 9, 27, 38, 15]}
+
+
+def _walk(rng: random.Random, places: list[tuple], rounds: int) -> list[dict]:
+    cells: dict[tuple, int] = {}
+    for x, y, share in places:
+        for _ in range(round(rounds * share)):
+            at = (round(x + rng.uniform(-1.4, 1.4)), round(y + rng.uniform(-1.4, 1.4)))
+            cells[at] = cells.get(at, 0) + 1
+    return [{"x": x, "y": y, "level": 0, "count": n} for (x, y), n in sorted(cells.items()) if n > 1]
+
+
+def _weapon(rng, team, weapon, held, kept, agents, moves, places) -> dict:
+    moved, forward, back, early, late = moves
+    return {
+        "team": team, "map": "Pondside", "side": "defence", "weapon": weapon,
+        "held": _count(held, 70, 6), "bought": held - kept, "kept": kept,
+        "moved": moved, "forward": forward, "back": back, "early": early, "late": late,
+        "agents": [{"agent": a, "rounds": n} for a, n in agents],
+        "cells": _walk(rng, places, held),
+    }  # fmt: skip
+
+
+def pondside() -> dict:
+    rng = random.Random(11)
+    held = [
+        _weapon(rng, "The Geese", "Operator", 28, 10, [("Runner", 23), ("Scout", 5)], (13, 9, 2, 11, 4),
+                     [(51, 19, 0.9), (52, 31, 0.5), (69, 19, 0.3)]),
+        _weapon(rng, "The Swans", "Odin", 17, 6, [("Fixer", 17)], (3, 0, 3, 0, 3),
+                     [(70, 15, 1.0), (70, 32, 0.4)]),
+    ]  # fmt: skip
+    looked = []
+    for team, uses in USED.items():
+        for (ability, agent, *_), used in zip(ABILITIES, uses, strict=True):
+            rounds = 48 if agent == "Spark" else 70
+            if used is not None:
+                looked.append({
+                    "team": team, "map": "Pondside", "side": "defence", "agent": agent, "ability": ability,
+                    "used": _count(used, rounds, 4 if agent == "Spark" else 6),
+                    "tested": used > 0,
+                })  # fmt: skip
+    return {
+        "habits": [_habit(p, rng) for p in PONDSIDE],
+        "answers": [
+            {"habitId": habit, "ability": ability, "agent": agent, "from": {"x": x, "y": y}, "window": window,
+             "teams": teams, "count": _count(*count, 6)}
+            for habit, ability, agent, (x, y), window, teams, count in ANSWERS
+        ],
+        "weapons": held,
+        "mainPlayer": {
+            "The Geese/Pondside/defence/operator": {"mainPlayerRounds": 21, "someoneElseRounds": 7},
+            "The Swans/Pondside/defence/odin": {"mainPlayerRounds": 17, "someoneElseRounds": 0},
+        },
+        "abilities": [dict(zip(("ability", "agent", "kind", "placed", "recorded"), a, strict=True))
+                      for a in ABILITIES],
+        "tried": looked,
+    }  # fmt: skip
+
+
+# A team that keeps its own notes, and the habit those notes are about. It fills the one finished sentence.
+OLD_NOTES = [{"keptBy": "Teapots", "habitId": "lanterns-courtyard-defence-trapwire"}]
+
+
+def _saved(**lists) -> str:
+    """One row on each line, so a change is easy to read."""
+    parts = []
+    for name, value in lists.items():
+        text = json.dumps(value)
+        if isinstance(value, list):
+            text = "[\n" + ",\n".join(json.dumps(v, separators=(",", ":")) for v in value) + "\n]"
+        parts.append(f'"{name}":{text}')
+    return '{"madeUp":true,\n' + ",\n".join(parts) + "}\n"
+
+
+def page_files() -> dict[str, str]:
+    """What the habit page reads. The season's numbers come out of the same code as the real ones."""
+    s, pond = made_up.read_season(), pondside()
+    casts, rounds = s.loaded()
+    found = habits.find_habits(casts, rounds)
+    keys = {k: made_up.SCHEMA["rounds"][k] for k in load.ROUND}
+    no_plants = pl.DataFrame(schema={**keys, "round_seconds": pl.Float64})
+    main_player: dict = {}
+    views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, main_player)
+    looked, abilities = tried.look(casts, rounds)
+    tries = answers.find_answers(found, casts, rounds, no_plants)
+    return {
+        "habits.json": _saved(habits=pond["habits"]),
+        "season/habits.json": _saved(habits=found),
+        "answers.json": _saved(answers=pond["answers"] + tries),
+        "weapons.json": _saved(weapons=pond["weapons"] + views, mainPlayer=pond["mainPlayer"] | main_player),
+        "tried.json": _saved(abilities=pond["abilities"] + abilities, tried=pond["tried"] + looked,
+                             oldNotes=OLD_NOTES),
+    }  # fmt: skip
+
+
+def write_page() -> None:
+    for name, text in page_files().items():
+        (made_up.CONTENT / name).write_text(text)
+
+
+if __name__ == "__main__":
+    made_up.write_season()
+    write_page()
+    sys.exit(0)

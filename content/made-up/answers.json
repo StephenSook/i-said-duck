@@ -1,0 +1,14 @@
+{"madeUp":true,
+"answers":[
+{"habitId":"geese-pondside-alarm","ability":"Drone","agent":"Scout","from":{"x":17,"y":20},"window":"s0to20","teams":3,"count":{"hits":14,"rounds":42,"series":6,"from":"2030-01-10","to":"2030-06-10"}},
+{"habitId":"geese-pondside-alarm","ability":"Flash","agent":"Spark","from":{"x":28,"y":21},"window":"s20to40","teams":2,"count":{"hits":6,"rounds":29,"series":6,"from":"2030-01-10","to":"2030-06-10"}},
+{"habitId":"swans-pondside-alarm","ability":"Drone","agent":"Scout","from":{"x":52,"y":11},"window":"s0to20","teams":2,"count":{"hits":5,"rounds":25,"series":6,"from":"2030-01-10","to":"2030-06-10"}},
+{"habitId":"lanterns-courtyard-defence-trapwire","ability":"recon-bolt","agent":"sova","from":{"x":74,"y":33},"window":"s0to20","teams":4,"count":{"hits":17,"rounds":48,"series":8,"from":"2031-03-01","to":"2031-03-05"}},
+{"habitId":"lanterns-courtyard-defence-trapwire","ability":"shock-bolt","agent":"sova","from":{"x":106,"y":35},"window":"s20to40","teams":4,"count":{"hits":11,"rounds":48,"series":8,"from":"2031-03-01","to":"2031-03-05"}},
+{"habitId":"teapots-courtyard-defence-turret","ability":"recon-bolt","agent":"sova","from":{"x":47,"y":32},"window":"s0to20","teams":5,"count":{"hits":17,"rounds":49,"series":10,"from":"2031-03-01","to":"2031-03-05"}},
+{"habitId":"teapots-courtyard-defence-turret","ability":"paranoia","agent":"omen","from":{"x":44,"y":26},"window":"s20to40","teams":2,"count":{"hits":5,"rounds":35,"series":7,"from":"2031-03-01","to":"2031-03-05"}},
+{"habitId":"mugs-rooftops-defence-spycam","ability":"trapwire","agent":"cypher","from":{"x":94,"y":36},"window":"s0to20","teams":3,"count":{"hits":3,"rounds":47,"series":10,"from":"2031-03-11","to":"2031-03-15"}},
+{"habitId":"mugs-rooftops-defence-spycam","ability":"paranoia","agent":"omen","from":{"x":92,"y":28},"window":"after","teams":5,"count":{"hits":11,"rounds":43,"series":9,"from":"2031-03-11","to":"2031-03-15"}},
+{"habitId":"kettles-rooftops-defence-alarmbot","ability":"recon-bolt","agent":"sova","from":{"x":53,"y":76},"window":"s0to20","teams":5,"count":{"hits":12,"rounds":41,"series":10,"from":"2031-03-11","to":"2031-03-15"}},
+{"habitId":"kettles-rooftops-defence-alarmbot","ability":"paranoia","agent":"omen","from":{"x":54,"y":57},"window":"s0to20","teams":5,"count":{"hits":13,"rounds":42,"series":11,"from":"2031-03-11","to":"2031-03-15"}}
+]}
