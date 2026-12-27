@@ -29,6 +29,7 @@
     "check:types": "pnpm typecheck",
     "check:lint": "pnpm lint",
     "check:words": "pnpm words",
+    "check:facts": "tsx scripts/check_facts.ts",
     "check:look": "pnpm look",
     "check:test": "pnpm test",
     "check:server": "pnpm --filter server test",
