@@ -131,7 +131,7 @@ test('ten seeded interruptions per move', async ({ page }, info) => {
   test.skip(info.project.name !== 'laptop')
   test.setTimeout(240_000)
   let seed = 7219
-  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32)
+  const random = () => ((seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) >>> 0) / 2 ** 32)
   const interrupt = async (ms: number) => {
     await page.waitForTimeout(Math.floor(ms * (.05 + random() * .9)))
     if (random() < .5) await page.keyboard.press('Shift')
@@ -171,6 +171,7 @@ test('ten seeded interruptions per move', async ({ page }, info) => {
     await expect(page.locator('.sky-stage')).toHaveCount(1)
     await interrupt(700)
     expect(await page.locator('.paint').evaluate(node => node.getBoundingClientRect().left >= innerWidth)).toBeTruthy()
+    await page.mouse.move(5 + n, 5)
     await page.locator('.double-frame').scrollIntoViewIfNeeded()
     await interrupt(800)
     const [a, b] = await matrix('.double-frame > div')
