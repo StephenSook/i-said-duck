@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import assert from 'node:assert/strict'
 
-export const routes = ['/', '/habits', '/together', '/how', '/missing']
+export const routes = ['/', '/habits', '/together', '/how', '/table', '/look/kit', '/look/b', '/missing']
 export function floor(seen: Set<string>) {
   const missing = routes.filter((route) => !seen.has(route))
   return missing.length ? ['missing routes ' + missing.join(', ')] : []

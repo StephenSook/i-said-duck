@@ -95,3 +95,9 @@ exactly 30 squared in tenths of a metre. Counting it is required.
   added. Its lower endpoint is 134.49733 thousandths. Round to 134,
   as the independent counter does. The first program gives 135.
   The other three endpoint differences were not individually refitted.
+
+## After the repair
+
+The first counter now counts a use exactly on the edge. The two programs give the same
+answer for all 29,200 cases of 200 made-up seasons. madeUp: true. Run
+`uv run python -m second.compare` in data-build to see it.
