@@ -263,7 +263,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         val range = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range
         for (step in 0..10) {
             val target = range.endInclusive * step / 10
-            slider.performSemanticsAction(SemanticsActions.SetProgress) { it(target) }
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { setTo -> assertTrue(setTo(target)) }
             sees("Seat 5. No answer")
             val config = slider.fetchSemanticsNode().config
             assertEquals(target, config[SemanticsProperties.ProgressBarRangeInfo].current, 0.01f)

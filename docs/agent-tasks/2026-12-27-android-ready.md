@@ -41,3 +41,16 @@ For the device test, set `ROOM_INVITE` to a fresh player link reachable by the p
 ```sh
 ./gradlew :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.roomInvite=$ROOM_INVITE"
 ```
+
+## After the agent
+
+Claude Code ran everything the sandbox had blocked.
+
+- The build tools make release tests only when asked, so `:app:testReleaseUnitTest` did not exist. It is switched on in `app/build.gradle.kts` now.
+- One test line stopped the strict compiler. Fixed.
+- With no site: 83 tests for the room code, 73 on debug and 73 on release passed, none skipped. Lint and the release build passed.
+- With a made-up site address: the same on release, with lint and build.
+
+Not checked: a real phone, a real room and the privacy button on a live site. No person has reviewed it.
+
+Commits: b109478b8500

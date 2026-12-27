@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.HostTestBuilder
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import java.util.zip.ZipFile
@@ -104,6 +105,11 @@ kotlin {
 }
 
 val repo = rootDir.resolve("../..").canonicalFile
+
+// The build tools test debug only, unless asked. People get release, so test that too.
+androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {
+    it.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = true
+}
 
 androidComponents.onVariants { variant ->
     val copy = tasks.register<CopyShared>("copyShared${variant.name.replaceFirstChar(Char::uppercase)}") {
