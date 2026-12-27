@@ -58,6 +58,8 @@ function SeatCode({ fault, onJoin }: { fault: string | null; onJoin: (text: stri
 
 type Status = Pick<LinkState, 'at' | 'held' | 'saved'> & { waiting?: boolean }
 
+export const roomEnded = (at: LinkState['at']) => at === 'no-room' || at === 'refused'
+
 export function lineWords({ at, held, saved, waiting }: Status, live: boolean) {
   if (!live && at === 'left') return held
     ? 'The coach left. Your arrow is kept here and goes in when the coach is back.'
@@ -68,7 +70,8 @@ export function lineWords({ at, held, saved, waiting }: Status, live: boolean) {
         : at === 'joining' ? 'Joining the room.'
           : !saved ? 'Not saved. If this page closes, your seat is gone.'
             : live && waiting && !held ? 'Waiting for the room to answer.' : ''
-  return [status, held ? 'Your last step has not been sent yet.' : ''].filter(Boolean).join(' ')
+  if (!held) return status
+  return [status, roomEnded(at) ? 'Your last step was not sent.' : 'Your last step has not been sent yet.'].filter(Boolean).join(' ')
 }
 
 /** A strip at the top of a page that is in a room, when something about the line is worth saying. */
@@ -77,7 +80,7 @@ export function LineNote({ link, live, retry }: { link: Status; live: boolean; r
   if (!words) return null
   return <div className="fault mb-3 flex flex-wrap items-center gap-3">
     <p className="m-0" role="status">{words}</p>
-    {retry && (link.at === 'no-room' || link.at === 'refused') &&
+    {retry && roomEnded(link.at) &&
       <a className="toggle" href={retry} target="_blank" rel="noopener">Try another code in a new tab</a>}
   </div>
 }

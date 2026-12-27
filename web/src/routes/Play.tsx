@@ -14,7 +14,7 @@ import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
-import { LineNote, Outside } from '../ui/Join.tsx'
+import { LineNote, Outside, roomEnded } from '../ui/Join.tsx'
 import { Poster } from '../ui/Poster.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
@@ -32,16 +32,16 @@ export function Play() {
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && typeof role === 'number'
         ? <InLiveRoom value={live}>
           <LineNote link={link} live={live} retry="/play" />
-          <PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held || link.at === 'no-room' || link.at === 'refused'} slot={`${roomId}`} onOpen={setOpen} />
+          <PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held} ended={roomEnded(link.at)} slot={`${roomId}`} onOpen={setOpen} />
         </InLiveRoom>
         : <Outside live={live} at={link.at} fault={role === 'screen' || role === 'coach' ? 'That code is not for a player.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )
 }
 
-export type ScreenProps = { view: View; send: Send; fault: string | null; busy: boolean; slot: string }
+export type ScreenProps = { view: View; send: Send; fault: string | null; busy: boolean; ended?: boolean; slot: string }
 
-export function PlayScreen({ view, seat, send, fault, busy, slot, small = false, handoff = false, onOpen }: ScreenProps & { seat: Seat; small?: boolean; handoff?: boolean; onOpen?: (open: boolean) => void }) {
+export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot, small = false, handoff = false, onOpen }: ScreenProps & { seat: Seat; small?: boolean; handoff?: boolean; onOpen?: (open: boolean) => void }) {
   const [guess, setGuess] = useState<{ round: string; seat: Seat; draft: Draft } | null>(null)
   const seen = useSeen(view, `duck-seen-${slot}-${seat}`)
   const pad = 'round' in view ? `duck-draft-${slot}-${view.round.id}-${seat}-${seasonId}` : null
@@ -60,28 +60,30 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false,
       const { round } = view
       if (view.phase === 'drawing' && !view.mine) return (
         <Pad small={small}>
-          <DrawPad key={round.id} slot={pad!} world={world} round={round} seat={seat} places={placesFor(round.scene) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
+          <DrawPad key={round.id} ended={ended} slot={pad!} world={world} round={round} seat={seat} places={placesFor(round.scene) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
             fault={fault} busy={busy} onLock={(draft) => send({ type: 'lock', roundId: round.id, draft })}>
             <Words seat={seat} wording={round.wording} notes={round.notes.text} />
           </DrawPad>
         </Pad>
       )
-      if (view.phase === 'drawing' && !view.myReason) return (
+      if (!ended && view.phase === 'drawing' && !view.myReason) return (
         <Poster player={<Standing seat={seat} doing="draws" />}><Why key={round.id} round={round} busy={busy} onSay={(reason) => send({ type: 'reason', roundId: round.id, reason })} />{fault && <p className="fault mb-0" role="alert">{fault}</p>}</Poster>
       )
       if (view.phase === 'guessing' && !view.myGuess) return (
         <Pad small={small}>
-          <DrawPad key={`${round.id}-guess`} guess world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
+          <DrawPad key={`${round.id}-guess`} ended={ended} guess world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
             fault={fault} busy={busy} button="Keep my guess" onLock={(draft) => send({ type: 'guess', roundId: round.id, aboutSeat: view.aboutSeat, draft })}>
+            {ended ? <p className="typed m-0">"{round.wording}"</p> : <>
             <h1 className="m-0 text-2xl font-black">Where will seat {view.aboutSeat} go?</h1>
             <p className="m-0">A guess for fun. It is never scored or saved, and only you see it.</p>
             <button type="button" className="toggle justify-self-start" disabled={busy} onClick={() => send({ type: 'skip-guess', roundId: round.id })}>Skip</button>
+            </>}
           </DrawPad>
         </Pad>
       )
       const mine = view.phase === 'drawing' ? view.mine : null
       return (
-        <Waiting seat={seat} doing="draws" title={['Locked in']} line="Getting the five answers. Waiting for the others.">
+        <Waiting seat={seat} doing="draws" title={['Locked in']} line={ended ? '' : 'Getting the five answers. Waiting for the others.'}>
           {guess?.round === round.id && <p className="m-0">Your guess is kept on this page.</p>}
           {!handoff && mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} curve={curveOf(mine.path, world, round.notes.spot)} hold={mine.hold} seat={seat} mine /></MapView>}
           <p className="typed m-0">"{round.wording}"</p>
@@ -97,7 +99,7 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false,
         <p className="m-0 text-base">For the day before. Players may not bring it into an official match.</p>
       </div></Poster>
     )
-    default: return <Waiting seat={seat} doing="waits" title={['You are', `seat ${seat}`]} line="Waiting for the coach's words." />
+    default: return ended ? null : <Waiting seat={seat} doing="waits" title={['You are', `seat ${seat}`]} line="Waiting for the coach's words." />
   }
 }
 
@@ -116,7 +118,7 @@ export function Words({ seat, wording, notes, children }: { seat: Seat; wording:
 function Waiting({ seat, doing, title, line, children }: { seat: Seat; doing: Doing; title: readonly string[]; line: string; children?: ReactNode }) {
   return (
     <Poster title={<Title lines={title} size="xl" stack />} player={<Standing seat={seat} doing={doing} />}><div className="grid gap-4">
-      <p className="m-0 text-xl font-extrabold" role="status">{line}</p>
+      {line && <p className="m-0 text-xl font-extrabold" role="status">{line}</p>}
       {children}
     </div></Poster>
   )

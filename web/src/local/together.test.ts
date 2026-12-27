@@ -1,10 +1,11 @@
 import type { ClientMsg, ServerMsg } from '@duck/contracts'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders the handoff for this test
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, NavigationType, Router } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { madeUp } from '../content.ts'
 import { Together } from '../routes/Together.tsx'
+import { Broken } from '../ui/Broken.tsx'
 import { apply, newRoom, recordOf, viewFor, type Room } from './room.ts'
 import { openRoom } from './tabs.ts'
 import { openTicket } from './ticket.ts'
@@ -101,6 +102,19 @@ it('only the demo coach reveals a single accepted arrow, with four unanswered se
     expect(view.now.answers).toEqual(room.now.answers)
     expect(view.now.seats.filter(s => s.state === 'no-answer').map(s => s.seat)).toEqual([2, 3, 4, 5])
   }
+})
+
+it('a retry on a link keeps the handoff, while a new link starts fresh', () => {
+  storage()
+  saveTogether(locked(), readTogether(false).turn)
+  const navigator = { createHref: vi.fn(), go: vi.fn(), push: vi.fn(), replace: vi.fn() }
+  const page = new Broken({ children: createElement(Together) })
+  const html = () => renderToStaticMarkup(createElement(Router, {
+    location: '/together', navigationType: NavigationType.Push, navigator,
+  }, page.render()))
+  expect(html()).toContain('Opening the room.')
+  page.state = { ...page.state, ...Broken.getDerivedStateFromError(), broken: false }
+  expect(html()).toContain('Pass to the next seat')
 })
 
 it('the first HTML asks for the next person without any private screen or drawing', () => {

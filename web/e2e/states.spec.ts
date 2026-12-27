@@ -123,7 +123,7 @@ function walk() {
       const x = box.x + box.width / 2
       const y = box.y + box.height / 2
       if (how === 'mouse') await p.mouse.dblclick(x, y)
-      else { await p.touchscreen.tap(x, y); await p.touchscreen.tap(x, y) }
+      else { await p.touchscreen.tap(x, y); await p.touchscreen.tap(name === 'Stay here' ? x + 20 : x, y) }
     }
     expect(await p.locator('body').getAttribute('data-actions'), how + ' ' + name).toBe('1')
     covered.add(name)
@@ -153,9 +153,22 @@ test.describe('double press', () => {
         await expect(button(p, 'Where the player stood')).toHaveAttribute('aria-pressed', 'true')
         await twice(p, 'Play it back')
         await twice(p, 'Play')
+        const sound = button(p, 'Sound')
+        await expect(sound).toHaveAttribute('aria-pressed', 'false')
+        await sound.evaluate(node => {
+          node.dataset.changes = ''
+          new MutationObserver(records => { node.dataset.changes += '1'.repeat(records.length) })
+            .observe(node, { attributeFilter: ['aria-pressed'] })
+        })
         await twice(p, 'Sound')
+        await expect(sound).toHaveAttribute('aria-pressed', 'true')
+        await expect(sound).toHaveAttribute('data-changes', '1')
         await twice(p, 'Pause')
         const slider = p.getByLabel(/^Second/)
+        await slider.fill('0')
+        await slider.press('ArrowRight')
+        await slider.press('ArrowRight')
+        await expect(slider).toHaveValue('1')
         await slider.fill((await slider.getAttribute('max'))!)
         await twice(p, 'Play again')
         await twice(p, 'Show all arrows')
@@ -201,11 +214,16 @@ test.describe('double press', () => {
           const x = page.getByLabel('Across', { exact: true })
           const y = page.getByLabel('Down', { exact: true })
           const end = [await x.inputValue(), await y.inputValue()] as const
+          const points = page.getByText(/^Current points\./)
+          const count = async () => (await points.innerText()).match(/ across,/g)?.length ?? 0
+          const before = await count()
+          expect(before).toBeGreaterThan(1)
           await twice(page, 'Undo point')
+          expect(await count()).toBe(before - 1)
           await x.fill(end[0])
           await y.fill(end[1])
           await twice(page, 'Add point')
-          await expect(button(page, 'Undo point')).toBeEnabled()
+          expect(await count()).toBe(before)
           await page.getByText('Edit the route').click()
         }
         await twice(page, 'Stay here')

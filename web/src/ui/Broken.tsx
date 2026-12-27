@@ -1,12 +1,12 @@
-import { Component, type ReactNode } from 'react'
+import { Component, createContext, type ReactNode } from 'react'
 import { Title } from './Title.tsx'
 
 /** Retrying in this document keeps drafts even if the browser blocked storage. */
-export class Broken extends Component<{ children: ReactNode }, { broken: boolean }> {
-  override state = { broken: false }
-  static getDerivedStateFromError() { return { broken: true } }
+export class Broken extends Component<{ children: ReactNode }, { broken: boolean; retry: boolean }> {
+  override state = { broken: false, retry: false }
+  static getDerivedStateFromError() { return { broken: true, retry: true } }
   override render() {
-    if (!this.state.broken) return this.props.children
+    if (!this.state.broken) return <Retrying value={this.state.retry}>{this.props.children}</Retrying>
     return (
       <main className="min-h-screen bg-pale-sky p-4 md:p-12">
         <div className="card grid max-w-[34rem] gap-4">
@@ -18,3 +18,5 @@ export class Broken extends Component<{ children: ReactNode }, { broken: boolean
     )
   }
 }
+
+export const Retrying = createContext(false)

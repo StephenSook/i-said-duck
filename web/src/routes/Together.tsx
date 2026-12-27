@@ -1,5 +1,5 @@
 import type { RoomCreated, Seat, Shown } from '@duck/contracts'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigationType } from 'react-router'
 import { madeUp } from '../content.ts'
 import { connect, useLink, type LinkState, type Send } from '../local/link.ts'
@@ -9,6 +9,7 @@ import { openTicket } from '../local/ticket.ts'
 import { demoReveal, firstTurn, prepareTogether, readTogether, saveTogether, type Turn } from '../local/together.ts'
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
+import { Retrying } from '../ui/Broken.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { RoomWait } from '../ui/Join.tsx'
 import { Shell } from '../ui/Shell.tsx'
@@ -23,8 +24,9 @@ const typed = () => (performance.getEntriesByType('navigation')[0] as Performanc
 /** The coach, the phones and the big screen on one page, for somebody with one laptop. Each still gets only its own view, over the same kind of line. */
 export function Together() {
   const action = useNavigationType()
-  // A reload and the back button open the round this tab already has. A link or a typed address starts a new one.
-  const [start, setStart] = useState(() => readTogether(action === 'POP' && (openedBefore || !typed())))
+  // Try again remounts this page without changing the original link's navigation type.
+  const retry = useContext(Retrying)
+  const [start, setStart] = useState(() => readTogether(retry || (action === 'POP' && (openedBefore || !typed()))))
   useEffect(() => { openedBefore = true }, [])
   return <Table key={start.room.id} start={start} again={() => setStart(readTogether(false))} />
 }
