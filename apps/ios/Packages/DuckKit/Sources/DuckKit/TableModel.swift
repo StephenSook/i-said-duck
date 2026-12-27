@@ -43,9 +43,12 @@ public struct Ribbon: Identifiable, Sendable {
 
     /// Where they are at this second. After the run they stand at its end.
     public func at(_ second: Double) -> Moment {
-        let length = arrow.path.metres
-        let share = length == 0 ? 0 : (second - arrow.leavesAt) * speed / length
-        return Moment(point: arrow.path.point(at: share) ?? end.point, second: second)
+        Moment(point: arrow.path.point(at: share(at: second)) ?? end.point, second: second)
+    }
+
+    fileprivate func share(at second: Double) -> Double {
+        if second >= arrow.thereAt || arrow.hold { return 1 }
+        return max(0, (second - arrow.leavesAt) * speed / arrow.path.metres)
     }
 
     /// The piece of the ribbon between two seconds. Empty when the run is over before it starts.
@@ -108,4 +111,23 @@ public struct TableModel: Sendable {
     }
 
     public func ribbon(of seat: Seat?) -> Ribbon? { ribbons.first { $0.id == seat } }
+}
+
+extension TableModel {
+    public struct Playback: Sendable {
+        public let shares: [Seat: Double]
+        public let status: Status
+
+        public func tick(playing: Bool, reducedMotion: Bool) -> Bool {
+            playing && !reducedMotion && status == .covered && !shares.isEmpty
+        }
+    }
+
+    public func playback(at second: Double) -> Playback {
+        var shares: [Seat: Double] = [:]
+        for ribbon in ribbons {
+            shares[ribbon.id] = ribbon.share(at: second)
+        }
+        return Playback(shares: shares, status: status(at: second))
+    }
 }

@@ -8,7 +8,7 @@ import XCTest
         }
         let app = XCUIApplication()
         app.launchEnvironment["DUCK_FRESH"] = "1"
-        app.launchArguments = ["-joinRoom", invite]
+        app.launchEnvironment["DUCK_INVITE"] = invite
         app.launch()
         XCTAssertTrue(app.staticTexts["Live room"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 15))

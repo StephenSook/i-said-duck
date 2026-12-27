@@ -150,7 +150,8 @@ import XCTest
         wait()
         app.buttons["Lock my arrow"].tap()
         XCTAssert(app.staticTexts["There is no path yet. Drag from your dot to where you would go."].waitForExistence(timeout: 3))
-        drag(from: (6, 6), to: (40, 6))
+        // A reachable floor tap now bends around the wall. A tap inside it still fails.
+        tap(at: (28, 6))
         XCTAssert(app.staticTexts["That is behind a wall. Drag from your dot and go around it."].waitForExistence(timeout: 3))
         shoot("refused")
         tap(at: (6, 30))

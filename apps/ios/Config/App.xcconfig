@@ -4,3 +4,11 @@
 // Set to the HTTPS origin when rooms open. Write the slash pair as /$()/ in xcconfig.
 DUCK_SITE =
 #include? "Local.xcconfig"
+
+// Use an HTTPS origin with no port or path. The last path component is its host.
+DUCK_HOST = $(DUCK_SITE:file)
+// Only the empty site matches this setting. Other names expand to an empty suffix.
+DUCK_EMPTY_ = YES
+DUCK_LINKS_YES =
+DUCK_LINKS_ = Config/Links.entitlements
+DUCK_ENTITLEMENTS = $(DUCK_LINKS_$(DUCK_EMPTY_$(DUCK_SITE:identifier)))

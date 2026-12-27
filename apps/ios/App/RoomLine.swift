@@ -83,9 +83,13 @@ private struct Locked {
     }
 
     /// Throws an `Invite.Fault` when the link is not for one of our rooms.
-    init(_ link: String, site: RoomSite, saved: SavedPlay) throws(Invite.Fault) {
-        self.saved = saved
+    convenience init(_ link: String, site: RoomSite, saved: SavedPlay) throws(Invite.Fault) {
         let invite = try Invite(link, site: site.origin, local: site.local)
+        self.init(invite, link: link, saved: saved)
+    }
+
+    init(_ invite: Invite, link: String, saved: SavedPlay) {
+        self.saved = saved
         let key = SeatKey(invite: invite)
         self.link = link
         self.key = key

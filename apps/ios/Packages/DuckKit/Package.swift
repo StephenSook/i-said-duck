@@ -8,6 +8,6 @@ let package = Package(
     products: [.library(name: "DuckKit", targets: ["DuckKit"])],
     targets: [
         .target(name: "DuckKit"),
-        .testTarget(name: "DuckKitTests", dependencies: ["DuckKit"]),
+        .testTarget(name: "DuckKitTests", dependencies: ["DuckKit"], resources: [.copy("follow-cases.json")]),
     ]
 )

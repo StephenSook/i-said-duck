@@ -15,20 +15,25 @@ import Testing
         #expect(!room.blocks(from: Point(x: 2, y: 2), to: Point(x: 6, y: 12)))
     }
 
+    // Keep the refusal tests beyond the new detour budget.
+    let longWall = World(madeUp: true, name: "Long", size: .init(w: 20, h: 40), walls: [
+        [Point(x: 8, y: 0), Point(x: 12, y: 0), Point(x: 12, y: 32), Point(x: 8, y: 32)],
+    ], places: [])
+
     @Test func aDragIntoAWallStopsAtItAndGoesOnOnceTheWayIsClear() {
-        var stroke = Stroke(start: Point(x: 2, y: 10), world: room, most: 600)
+        var stroke = Stroke(start: Point(x: 2, y: 10), world: longWall, most: 600)
         stroke.begin(at: Point(x: 2, y: 10))
         for x in stride(from: 3.0, through: 18, by: 1) { stroke.move(to: Point(x: x, y: 10)) }
         #expect(stroke.path.last == Point(x: 7, y: 10))
         #expect(stroke.touchedWall)
-        for y in stride(from: 11.0, through: 18, by: 1) { stroke.move(to: Point(x: 7, y: y)) }
-        stroke.move(to: Point(x: 18, y: 18))
-        #expect(stroke.path.last == Point(x: 18, y: 18))
-        for (a, b) in zip(stroke.path, stroke.path.dropFirst()) { #expect(!room.blocks(from: a, to: b)) }
+        for y in stride(from: 11.0, through: 34, by: 1) { stroke.move(to: Point(x: 7, y: y)) }
+        stroke.move(to: Point(x: 18, y: 34))
+        #expect(stroke.path.last == Point(x: 18, y: 34))
+        for (a, b) in zip(stroke.path, stroke.path.dropFirst()) { #expect(!longWall.blocks(from: a, to: b)) }
     }
 
     @Test func aTapWalksStraightThereUnlessAWallIsInTheWay() {
-        var stroke = Stroke(start: Point(x: 2, y: 10), world: room, most: 600)
+        var stroke = Stroke(start: Point(x: 2, y: 10), world: longWall, most: 600)
         stroke.begin(at: Point(x: 18, y: 10))
         #expect(stroke.path == [Point(x: 2, y: 10)])
         #expect(stroke.touchedWall)
@@ -39,7 +44,7 @@ import Testing
     @Test func aBlockedTapKeepsTheArrowUntilTheNextTapOrDrag() throws {
         let dot = Point(x: 2, y: 10)
         let walk = [dot, Point(x: 3, y: 18), Point(x: 7, y: 18)]
-        var stroke = Stroke(start: dot, world: room, most: 600)
+        var stroke = Stroke(start: dot, world: longWall, most: 600)
         stroke.take(walk)
         stroke.begin(at: Point(x: 18, y: 10))
         #expect(stroke.touchedWall)
