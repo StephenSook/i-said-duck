@@ -2,10 +2,11 @@ import type { Point, Seat } from '@duck/contracts'
 import type { Content } from '../content.ts'
 import { WINDOWS, isWeapon } from '../habits/count.ts'
 import { join, type HabitData } from '../habits/join.ts'
+import { readOpening, type OpeningData } from '../local/peek-opening.ts'
 import { inWorld } from '../map/route.ts'
 import { checkFields, requireValid as check, type Documents } from './fields.ts'
 
-export type Season = { content: Content; data: HabitData }
+export type Season = { content: Content; data: HabitData; opening?: OpeningData }
 
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const distinct = (keys: string[]) => new Set(keys).size === keys.length
@@ -99,5 +100,6 @@ export function seasonOf(input: unknown): Season {
   const data = join({ ...input, pond: content })
   checkHabits(data)
   checkRounds(input)
+  if (habits.opening) return { content, data, opening: readOpening(habits.opening, habits.habits, world) }
   return { content, data }
 }
