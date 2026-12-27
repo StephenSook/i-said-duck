@@ -27,3 +27,11 @@ I used Codex outside Air because the task came through this workspace. The share
 
 - The sandbox blocked the local pipe for `pnpm check` and the sockets for the server suite and Playwright. Approval requests failed. Playwright listed the updated live test. It did not run.
 - No browser or device checks of layout at 320, 390, 768 or 1366 px, keyboard use, reduced motion or real connection drops. Retry tests use simulated lines. They cover reconnects within a session, not a killed app.
+
+## After the agent
+
+Claude Code committed the Codex version unchanged, joined it with the live rooms on both phones, and ran what the sandbox could not. The server tests, the live room tests, the browser tests at three sizes, the look checks, DuckKit and the full Gradle check passed.
+
+Not checked: a real phone with these words, or a line that drops at the moment of a lock outside a test. No person has reviewed the agent's code.
+
+Commits: 23bbcf2867c6
