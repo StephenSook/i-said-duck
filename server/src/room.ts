@@ -24,6 +24,8 @@ const MAX_PER_ROLE = 3
 const BURST = 30
 const PER_SECOND = 5
 const CUT_OFF = 150
+/** Our page uses its key the moment it gets it. One that has not by now never got it. Shorter than the 5 seconds a phone waits before it asks again. */
+const KEY_LOST = 4000
 
 export class Room extends DurableObject<Env> {
   private saved: Saved | null
@@ -94,7 +96,10 @@ export class Room extends DurableObject<Env> {
     }
     if (msg.type === 'hello' && role === null) return this.hello(ws, msg)
     if (role === null) return this.refuse(ws, { field: 'type', why: 'Say hello first.', fix: 'Scan the code again.' })
-    if (typeof role === 'number') this.prove(role)
+    if (typeof role === 'number') {
+      this.prove(role)
+      if (msg.type === 'hello' && 'token' in msg && msg.token === this.saved.keys.seats[role].token) return // only to say the key arrived
+    }
 
     const step = apply(this.saved.state, role, msg, this.tools())
     if ('refused' in step) {
@@ -142,10 +147,13 @@ export class Room extends DurableObject<Env> {
     const place = state.seats.find((s) => s.code === msg.seatCode)
     if (!place) return this.refuse(ws, { field: 'seatCode', why: 'This code does not open this room.', fix: 'Scan the code again.' })
     const { seat } = place
-    // If the connection dropped before the phone got its key, the same code works again. After that it never does.
-    if (keys.seats[seat].token && (keys.seats[seat].proven || this.sockets([seat]).length)) {
+    // If the connection dropped or went silent before the phone got its key, the same code works again. After that it never does.
+    const before = this.sockets([seat])
+    const alive = before.some((old) => Date.now() - (old.deserializeAttachment() as Badge).since < KEY_LOST)
+    if (keys.seats[seat].token && (keys.seats[seat].proven || alive)) {
       return this.refuse(ws, { field: 'seatCode', why: 'This seat is taken.', fix: 'Ask the coach for another code.' })
     }
+    for (const old of before) old.close(4009, 'Another page took this place.')
     const token = secret()
     this.save({
       ...this.saved!, keys: { ...keys, seats: { ...keys.seats, [seat]: { token, proven: false } } },

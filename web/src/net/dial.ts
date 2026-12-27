@@ -1,0 +1,87 @@
+// A phone's line to the live room. It notices silence, closes the line and tries again by itself.
+// It fits the `Dial` in local/link.ts, which keeps the key. What a screen sees there as `at`:
+//   joining = first try, open = connected, left = trying again, refused or no-room = given up, with the reason in `fault`.
+import { parseServerMsg } from '@duck/contracts/parse'
+import type { Dial } from '../local/link.ts'
+
+/** The room answers every message. No answer in this time means the line is dead, even if it looks open. */
+export const ANSWER_MS = 5_000
+/** The room answers a ping without waking up, so an idle room still sleeps. */
+export const PING_MS = 15_000
+/** A phone that has never been let in stops after this many tries. One that has been in never stops. */
+export const TRIES = 6
+/** 1, 2, 4, 8, then 10 seconds. */
+const waitAfter = (tries: number) => Math.min(1000 * 2 ** (tries - 1), 10_000)
+
+export const dialRoom: Dial = (roomId, heard) => {
+  let ws: WebSocket | null = null
+  let tries = 0
+  let beenIn = false
+  let welcomed = false // on this line
+  let said = false
+  let silence: ReturnType<typeof setTimeout> | undefined
+  let later: ReturnType<typeof setTimeout> | undefined
+
+  const answered = () => { clearTimeout(silence); silence = undefined }
+  const expectAnswer = () => { silence ??= setTimeout(() => lost(), ANSWER_MS) }
+  const say = (text: string) => {
+    if (ws?.readyState !== WebSocket.OPEN) return
+    ws.send(text)
+    said = true
+    expectAnswer()
+  }
+  // Only once we are in: the answer to a ping must never pass for the answer to a join.
+  const ping = setInterval(() => { if (welcomed) say('ping') }, PING_MS)
+
+  function hangUp() {
+    answered()
+    const old = ws
+    ws = null // from here on, nothing the old line says counts
+    old?.close()
+  }
+  function stop() { clearInterval(ping); clearTimeout(later); hangUp() }
+  function giveUp(why: string, fix: string) {
+    stop()
+    heard.lost('left')
+    heard.message({ type: 'refused', field: 'room', why, fix })
+  }
+  function lost(code?: number) {
+    hangUp()
+    if (code === 4004) { stop(); return heard.lost('no-room') }
+    if (code === 4009 && welcomed) return giveUp('This seat is open on another page.', 'Go on there, or reload this page.')
+    tries++
+    if (!beenIn && tries >= TRIES) return giveUp('The room did not answer.', 'Check the connection, then reload this page.')
+    heard.lost('left')
+    later = setTimeout(open, waitAfter(tries))
+  }
+
+  function open() {
+    const mine = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/rooms/${roomId}/socket`)
+    welcomed = false
+    ws = mine
+    expectAnswer()
+    mine.onopen = () => {
+      if (ws !== mine) return
+      said = false
+      heard.open()
+      if (!said) stop() // this page has no code and no key, so there is nothing to wait for
+    }
+    mine.onclose = ({ code }) => { if (ws === mine) lost(code) }
+    mine.onmessage = ({ data }) => {
+      if (ws !== mine) return
+      if (data === 'pong') return answered()
+      let msg
+      try { msg = parseServerMsg(JSON.parse(data as string)) } catch { return } // not an answer, so the wait goes on
+      answered()
+      if (msg.type === 'refused' && !welcomed) stop() // asking again would get the same no
+      heard.message(msg)
+      if (msg.type !== 'welcome') return
+      welcomed = beenIn = true
+      tries = 0
+      // The key is kept now. Using it once tells the room so, and spends the seat code for good.
+      if (typeof msg.role === 'number') mine.send(JSON.stringify({ type: 'hello', token: msg.token }))
+    }
+  }
+  open()
+  return { send: (msg) => say(JSON.stringify(msg)), close: stop }
+}

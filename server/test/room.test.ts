@@ -285,6 +285,38 @@ describe('doors', () => {
     await expect(Phone.join(room.roomId, code)).rejects.toThrow('taken')
     expect((await Phone.join(room.roomId, { token: second.token })).role).toBe(1)
   })
+  it('a seat whose key was lost on the way opens again for the same code, and only once the line is silent', async () => {
+    const t = await sitDown()
+    const code = { seatCode: t.room.seatCodes[0]! }
+    const age = (ms: number) => inside(t, (_room, ctx) => {
+      for (const ws of ctx.getWebSockets()) if ((ws.deserializeAttachment() as { role: unknown }).role === 1) ws.serializeAttachment({ role: 1, since: Date.now() - ms })
+    })
+    await age(3000)
+    await expect(Phone.join(t.room.roomId, code)).rejects.toThrow('taken')
+    await age(4500)
+    const back = await Phone.join(t.room.roomId, code)
+    expect(back.role).toBe(1)
+    await expect.poll(() => t.players[0]!.closed).toBe(4009)
+    await expect(Phone.join(t.room.roomId, { token: t.players[0]!.token })).rejects.toThrow('not welcome')
+    // Saying the key arrived brings no answer, and spends the code however quiet the phone is after it.
+    back.send({ type: 'hello', token: back.token })
+    expect(await back.sync()).toEqual([])
+    await age(60_000)
+    await expect(Phone.join(t.room.roomId, code)).rejects.toThrow('taken')
+  })
+  it('a_copied_code_cannot_take_a_seat: not from a player who is in, however long they are quiet', async () => {
+    const t = await sitDown()
+    const player = t.players[0]!
+    player.send({ type: 'hello', token: player.token }) // what our page does the moment it is let in
+    await player.sync()
+    await inside(t, (_room, ctx) => {
+      for (const ws of ctx.getWebSockets()) if ((ws.deserializeAttachment() as { role: unknown }).role === 1) ws.serializeAttachment({ role: 1, since: Date.now() - 60 * 60_000 })
+    })
+    await expect(Phone.join(t.room.roomId, { seatCode: t.room.seatCodes[0]! })).rejects.toThrow('taken')
+    expect(player.closed).toBeNull()
+    await startRound(t)
+    expect((await lock(t, 1)).view).toMatchObject({ mine: { seat: 1 } })
+  })
   it('a stranger, another site and junk get nothing', async () => {
     const room = await makeRoom()
     const stranger = await Phone.open(room.roomId)
