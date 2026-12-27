@@ -32,6 +32,7 @@ function RouteScroll() {
     const top = action === 'POP' ? positions.get(key) : 0
     if (top !== undefined && !hash) scrollTo({ top, behavior: 'instant' })
     const remember = () => positions.set(key, scrollY)
+    remember()
     addEventListener('scroll', remember, { passive: true })
     return () => removeEventListener('scroll', remember)
   }, [key, action, hash])
