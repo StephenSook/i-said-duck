@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { extname, isAbsolute, join, relative, sep } from 'node:path'
-import { crc32, inflateRawSync } from 'node:zlib'
+import { crc32, gunzipSync, inflateRawSync } from 'node:zlib'
 
 export type Fault = { file: string; line: number; rule: string }
 
@@ -28,6 +28,9 @@ const PACKED = new Set(['.apk', '.aab', '.ipa', '.zip', '.gz', '.jar', '.parquet
 /** The packed kinds that are zip files. These are opened. */
 const ZIPS = new Set(['.apk', '.aab', '.ipa', '.zip'])
 const MEMBER_LIMIT = 200 * 1024 * 1024
+/** Compiled code of others holds these: the most threads a pool may have, and two compiler builds. Only these, and only in program files. */
+const PROGRAMS = new Set(['.dex', '.so'])
+const PROGRAM_NUMBERS = new Set([2_097_150, 9_519_653, 9_352_603].map(String))
 /** The starter that Gradle publishes, allowed only while it is byte for byte the file on services.gradle.org (9.9.1). */
 export const GRADLE = { file: 'apps/android/gradle/wrapper/gradle-wrapper.jar', sha256: '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8' }
 export const isGradle = (file: string, bytes: Buffer) => file === GRADLE.file && createHash('sha256').update(bytes).digest('hex') === GRADLE.sha256
@@ -204,7 +207,7 @@ export function scanPacked(file: string, bytes: Buffer, names: string[] = [], ro
     for (const rule of new Set(inName.map((f) => f.rule))) fault(place, `${rule} in the member name`)
     if (rounds.some((id) => member.name.includes(id))) fault(place, `${room} in the member name`)
 
-    const content = unpack(bytes, member)
+    let content = unpack(bytes, member)
     if (typeof content === 'string') { fault(place, content); continue }
     if (member.name.endsWith('/') && !content.length) continue
     const kind = extname(member.name).toLowerCase()
@@ -215,11 +218,15 @@ export function scanPacked(file: string, bytes: Buffer, names: string[] = [], ro
       read += inner.read
       continue
     }
-    if (PACKED.has(kind)) { fault(place, 'packed file this scan cannot open'); continue }
+    if (kind === '.gz') {
+      try { content = gunzipSync(content, { maxOutputLength: MEMBER_LIMIT }) } catch { fault(place, 'packed file that cannot be read'); continue }
+    } else if (PACKED.has(kind)) { fault(place, 'packed file this scan cannot open'); continue }
     try {
       const binary = content.includes(0)
       const blocks = binary ? stringsIn(content) : [content.toString('utf8')]
-      const hits = blocks.flatMap((text) => scanText(as, text, names, kind === '.js' ? allowed : undefined))
+      const numbers = kind === '.js' ? allowed : PROGRAMS.has(kind) ? PROGRAM_NUMBERS : undefined
+      // The bytes of a letter shape or a picture can look like a number. They cannot look like a name or a key by chance.
+      const hits = blocks.flatMap((text) => scanText(as, text, names, numbers)).filter((f) => !(BINARY.has(kind) && f.rule === 'seven-digit id'))
       // A line number means nothing in a binary member, so each rule is said once.
       if (binary) for (const rule of new Set(hits.map((f) => f.rule))) fault(place, rule)
       else for (const hit of hits) fault(place, hit.rule, hit.line)

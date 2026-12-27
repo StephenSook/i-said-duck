@@ -28,3 +28,17 @@ Tool: Junie.
 - Not read: zip comments, the APK signing block and other bytes the zip directory does not list, strings under 6 characters in binary members, UTF-16BE outside compiled plists, and text that is compressed inside a member, such as in a picture.
 - The command still takes folders, not a single app file.
 - No line in `docs/JETBRAINS-LOG.md`, because the task allowed three files only.
+
+## After the agent
+
+I ran the scan on a real release build of the Android app. It read 117 members and gave eight alarms. All eight were false: a thread limit, two compiler build numbers in four library files, two fonts, and one zipped list it could not open.
+
+- Three exact numbers now pass, and only inside `.dex` and `.so` files.
+- Fonts and pictures may hold any seven digits. A name or a key there still fails.
+- `.gz` members are opened and read.
+
+The same build now passes with 118 members read. With the private list of names it still flags two library files. I looked: ordinary words and place names, none of ours. That run stays a check by hand.
+
+Not checked: an `.ipa` and an `.aab`.
+
+Commits: 0c00feec90df
