@@ -28,6 +28,12 @@ const LIBRARIES = ['react-dom/cjs/react-dom-client.production.js', 'gsap/gsap-co
 const libraryNumbers = () => new Set(LIBRARIES.map((f) => join('web/node_modules', f)).filter((f) => existsSync(f))
   .flatMap((f) => readFileSync(f, 'utf8').match(/(?<!\d)\d{7}(?!\d)/g) ?? []))
 
+/** Live rooms use rounds that are not public, so their ids may not appear in anything we serve as a file. */
+const roomRounds = (): string[] => {
+  const { habits, scenes } = JSON.parse(readFileSync('server/rounds/made-up.json', 'utf8')) as { habits: { id: string }[]; scenes: { scene: { id: string } }[] }
+  return [...habits.map((h) => h.id), ...scenes.map((s) => s.scene.id)]
+}
+
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 const namePattern = (names: string[], flags = 'iu') => new RegExp(`(?<![\\p{L}\\p{N}])(${names.map(escape).join('|')})(?![\\p{L}\\p{N}])`, flags)
@@ -85,6 +91,7 @@ function main(args: string[]): number {
   for (const root of args) {
     if (root !== '--repo' && !existsSync(root)) { say(`${root} does not exist, so this check proves nothing`); return 1 }
     let read = 0
+    const secret = root === '--repo' ? [] : roomRounds()
     const allowed = root === '--repo' ? new Set<string>() : libraryNumbers()
     for (const file of root === '--repo' ? repoFiles() : walk(root)) {
       const inName = root === '--repo' ? file : relative(root, file)
@@ -93,7 +100,9 @@ function main(args: string[]): number {
       if (PACKED.has(kind)) faults.push({ file, line: 0, rule: 'packed file this scan cannot open' })
       if (PACKED.has(kind) || BINARY.has(kind) || SKIP.has(file)) continue
       read++
-      faults.push(...scanText(file, readFileSync(file, 'utf8'), names, kind === '.js' ? allowed : undefined))
+      const text = readFileSync(file, 'utf8')
+      faults.push(...scanText(file, text, names, kind === '.js' ? allowed : undefined))
+      if (secret.some((id) => text.includes(id))) faults.push({ file, line: 0, rule: 'a live room round in a public file' })
     }
     if (!read) { say(`no files read in ${root}, so this check proves nothing`); return 1 }
     say(`${root === '--repo' ? 'repo' : root}: ${read} files read${names.length ? `, ${names.length} names checked` : ''}`)

@@ -66,8 +66,24 @@ jobs:
       - name: secret scan
         run: |
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2 detect --source /repo --redact --exit-code 1
+  spec:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm spec
   jobs:
-    needs: [check, browser, history, python]
+    needs: [check, browser, history, python, spec]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3

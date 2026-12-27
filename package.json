@@ -25,6 +25,7 @@
     "check:site": "pnpm build && pnpm leaks",
     "deploy": "node scripts/deploy.ts",
     "leaks": "tsx scripts/leak_scan.ts --repo web/dist",
+    "spec": "tsx spec/run.ts",
     "routes": "tsx scripts/routes.ts"
   },
   "devDependencies": {

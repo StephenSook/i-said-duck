@@ -10,6 +10,11 @@ export default ts.config(
   {
     files: ['web/**/*.{ts,tsx}'],
     plugins: { 'react-hooks': hooks },
-    rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error',
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/server/**', 'server', 'server/*'], message: 'The web build may not import the room code or its rounds.' }] }],
+    },
   },
+  // Logs hold no paths and no wording, so the room writes no logs at all.
+  { files: ['server/src/**/*.ts'], rules: { 'no-console': 'error' } },
 )
