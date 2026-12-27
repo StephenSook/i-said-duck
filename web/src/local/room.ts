@@ -8,7 +8,7 @@ import type {
 import type { Content } from '../content.ts'
 import { hitsWall } from '../map/route.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
-import { lastLine, playerLine } from './lines.ts'
+import { assignedSeat, lastLine, playerLine } from './lines.ts'
 import { reasonParts, sameWords, words } from './words.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
@@ -146,6 +146,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       const met = last.reading.goalsMet.some(Boolean)
       const leftOpen = !met && msg.leftOpen
       if (!leftOpen && !met) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      if (!leftOpen && !assignedSeat(msg.who)) return refuse('who', 'One person needs the job.', 'Choose one seat.')
       if (!leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
       const { early, later, others } = last.habit
       const { who, withWhat, when, skipIf } = msg

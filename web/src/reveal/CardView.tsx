@@ -1,7 +1,7 @@
 import type { Card, Shown } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
-import { finalLine, playerLine } from '../local/lines.ts'
+import { assignedSeat, finalLine, playerLine } from '../local/lines.ts'
 import { sealHolds } from '../local/seal.ts'
 import type { World } from '../map/route.ts'
 import { Poster } from '../ui/Poster.tsx'
@@ -19,7 +19,7 @@ export function CardView({ world, roomId, line, card, shown, children }: { world
   const words = gone ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : ['One job.', 'One person.']
   const title = words.join(' ')
   // The player with the job stands beside it. When no seat has it, or it is still open, the coach does.
-  const seat = gone || card.leftOpen ? undefined : SEATS.find((s) => card.who.trim().toLowerCase() === `seat ${s}`)
+  const seat = gone || card.leftOpen ? undefined : assignedSeat(card.who)
   const [told, setTold] = useState('')
   const [holds, setHolds] = useState<boolean | null>(null)
   useEffect(() => { let on = true; void sealHolds(roomId, shown).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, shown])

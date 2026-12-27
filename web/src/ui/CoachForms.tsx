@@ -1,6 +1,8 @@
 // The coach writes here: the first sentence, the new sentence, and the last line. The same forms serve one person alone and a full room.
 import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { assignedSeat } from '../local/lines.ts'
+import { SEATS } from '../local/room.ts'
 import { keep, kept } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
 import { Picture } from '../reveal/Picture.tsx'
@@ -120,6 +122,14 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
             </label>
           ))}
         </div>
+        {!line.leftOpen && !assignedSeat(line.who) && (
+          <label className="grid gap-1"><b>Which seat has the job?</b>
+            <select className="pick" required value="" onChange={(e) => change({ who: e.target.value })}>
+              <option value="" disabled>Choose one seat</option>
+              {SEATS.map(seat => <option key={seat}>Seat {seat}</option>)}
+            </select>
+          </label>
+        )}
         {!met && <label className="choice"><input type="checkbox" checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />The words left this open. Leave this open on purpose.</label>}
         <Fault why={fault} />
         <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
