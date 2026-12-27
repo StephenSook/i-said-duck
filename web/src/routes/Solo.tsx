@@ -38,7 +38,7 @@ export function Solo() {
 /** Which step of the browser's history we are on. */
 const entry = () => `${location.href} ${(history.state as { key?: string } | null)?.key ?? ''}`
 
-/** One device holds the coach and all five seats. Only tried sentences and their summaries outlive the tab. */
+/** One device holds the coach and all five seats. */
 function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: string) => Content }) {
   const start = (link: StepLink | null, habitId?: string | null) => newRoom(choose(habitId, link?.round), {
     revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && choose(habitId, link.round).scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),

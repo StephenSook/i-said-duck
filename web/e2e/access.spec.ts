@@ -128,13 +128,9 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
   await press(p, 'Write the last line')
   await heading(p)
   expect.soft(await story(p, 'line')).toContain('Seat 1 leaves')
-  await tab(p, p.getByLabel('Who checks it?'))
-  await p.keyboard.press('Control+a')
-  await p.keyboard.type('Seat 1')
-  if (await p.getByRole('checkbox').count()) {
-    await tab(p, p.getByRole('checkbox'))
-    await p.keyboard.press('Space')
-  }
+  await expect(p.getByLabel('Who checks it?')).toHaveCount(0)
+  await tab(p, p.getByLabel(/Leave this open/))
+  await p.keyboard.press('Space')
   await press(p, 'Make the card')
   await heading(p)
   expect(await story(p, 'card')).toContain('Print it')

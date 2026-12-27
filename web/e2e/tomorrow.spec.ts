@@ -71,7 +71,118 @@ test('the retry opens after the saved reveal and compares only the arrows drawn'
   await widths(page)
   expect(requests).toEqual(['GET', 'POST'])
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Go to the shed.')
+  await press(page, 'Back to saved arrows')
+  await expect(page.getByText('No other round for this habit.')).toBeVisible()
+  await expect(retry).toHaveCount(0)
   expect(faults).toEqual([])
+})
+
+test('the logo and Start over clear only the sentences the coach did not keep', async ({ page }) => {
+  const title = page.getByText('Sentences tried here', { exact: true })
+  const box = page.getByLabel('Keep these on this computer')
+  const rows = page.locator('.round-row')
+  const logo = page.getByRole('link', { name: 'I Said Duck, first page' })
+  await first(page, 'Wait by the gate.')
+  await title.press('Enter')
+  await expect(rows).toHaveCount(1)
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Wait by the gate.')
+  await logo.press('Enter')
+  await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
+  await first(page, 'Watch the gate.')
+  await title.press('Enter')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Watch the gate.')
+  await expect(box).not.toBeChecked()
+  await box.press('Space')
+  expect(await page.evaluate(() => localStorage.getItem('duck-sentences'))).toContain('Watch the gate.')
+  await logo.press('Enter')
+  await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
+  await first(page, 'Hold here.')
+  await title.press('Enter')
+  await expect(rows).toHaveCount(2)
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Hold here.')
+  await page.goto('/together')
+  await press(page, 'Start over')
+  await first(page, 'Go now.')
+  await title.press('Enter')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.last()).toContainText('Watch the gate.')
+  await box.check()
+  await box.uncheck()
+  expect(await page.evaluate(() => localStorage.getItem('duck-sentences'))).toBeNull()
+  await expect(rows).toHaveCount(2)
+  await widths(page)
+})
+
+test('Back updates one result', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+  const title = page.getByText('Sentences tried here', { exact: true })
+  const rows = page.locator('.round-row')
+  await title.press('Enter')
+  await expect(rows).toContainText('1 arrow')
+  await page.goBack()
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await press(page, 'Show it with 2 of 5')
+  await title.press('Enter')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('2 arrows')
+})
+
+test('the coach can retry a blocked local cleanup after the link is gone', async ({ page }) => {
+  await first(page, 'Watch the gate.')
+  const id = 'v'.repeat(22)
+  await page.evaluate(id => {
+    const room = JSON.parse(sessionStorage['duck-step-' + history.state.usr.step]).room
+    localStorage.setItem('duck-saved-' + room.id, JSON.stringify({ id, deleteKey: 'k'.repeat(22) }))
+  }, id)
+  let gone = false
+  await page.route('**/api/sessions/**', route => {
+    if (route.request().method() === 'DELETE' && !gone) {
+      gone = true
+      return route.fulfill({ status: 204 })
+    }
+    return route.fulfill({ status: 404, json: {} })
+  })
+  await page.goto('/saved#' + id)
+  await page.evaluate(() => {
+    const remove = Storage.prototype.removeItem
+    Storage.prototype.removeItem = function (name) {
+      if (name === 'duck-sentences') {
+        Storage.prototype.removeItem = remove
+        throw Error('blocked')
+      }
+      remove.call(this, name)
+    }
+  })
+  await press(page, 'Delete this session')
+  await press(page, 'Yes, delete it')
+  await expect(page.getByRole('alert')).toContainText('browser')
+  await expect(page.locator('main')).not.toContainText('This session is gone')
+  await press(page, 'Delete this session')
+  await press(page, 'Yes, delete it')
+  await expect(page.locator('main')).toContainText('This session is gone')
+  expect(await page.evaluate(() => sessionStorage.getItem('duck-sentences'))).toBeNull()
+})
+
+test('an uncertain miss can finish without assigning a seat', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await pick(page, 'Far shed')
+  await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+  await press(page, 'Finish with these words')
+  await expect(page.locator('main')).toContainText('Too close to call')
+  await expect(page.getByLabel('Which seat?')).toHaveCount(0)
+  await expect(page.locator('main')).toContainText('Change the words')
+  await widths(page)
+  await page.getByLabel(/Leave this open/).press('Space')
+  await press(page, 'Make the card')
+  await expect(page.locator('.print')).toContainText('Still open')
 })
 
 test('the coach keeps the cue while fixing it and can erase one or all tried lines', async ({ page }) => {
@@ -100,6 +211,8 @@ test('the coach keeps the cue while fixing it and can erase one or all tried lin
   const rows = page.locator('.round-row')
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText(words)
+  await page.getByLabel('Keep these on this computer').check()
+  expect(await page.evaluate(() => localStorage.getItem('duck-sentences'))).toContain(words)
   await widths(page)
   await rows.first().getByRole('button').press('Enter')
   await expect(rows).toHaveCount(1)
@@ -108,6 +221,7 @@ test('the coach keeps the cue while fixing it and can erase one or all tried lin
   await expect(page.getByText('No sentences saved here.')).toBeVisible()
   await page.reload()
   await title.press('Enter')
+  await expect(page.getByText('No sentences saved here.')).toBeVisible()
   await expect(rows).toHaveCount(0)
   expect(faults).toEqual([])
 })

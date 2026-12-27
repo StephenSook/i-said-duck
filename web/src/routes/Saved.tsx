@@ -9,7 +9,7 @@ import { liveSeason } from '../local/liveRoom.ts'
 import { localDate, rememberSentence } from '../local/library.ts'
 import { afterLock } from '../local/recorded.ts'
 import { apply, SEATS, viewFor } from '../local/room.ts'
-import { retryRoom, unusedRound } from '../local/retry.ts'
+import { completedRetry, retryRoom, unusedRound } from '../local/retry.ts'
 import { Sentences } from '../local/Sentences.tsx'
 import { lock, open, SessionError, sessionId } from '../local/session.ts'
 import { curveOf } from '../map/curve.ts'
@@ -19,6 +19,7 @@ import { Picture } from '../reveal/Picture.tsx'
 import { nameAt } from '../reveal/plans.ts'
 import { groupLine, summary } from '../reveal/say.ts'
 import { useRoomFocus } from '../ui/focus.ts'
+import { SessionNotice } from '../local/SessionNotice.tsx'
 import { savedHere, SaveSession } from '../ui/SaveSession.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -45,7 +46,7 @@ export function Saved() {
 /** Keyed by the link, so the delete button always belongs to the session on this page. It stays after a delete, to say so. */
 function Mine({ id }: { id: string }) {
   const [room] = useState(() => savedHere(id))
-  return room && <SaveSession roomId={room} boxed />
+  return room && <><SaveSession roomId={room} boxed /><SessionNotice roomId={room} /></>
 }
 
 function Notice({ children }: { children: string }) {
@@ -104,7 +105,7 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
     }
   }
 
-  if (problem) return <Notice>{problem}</Notice>
+  if (problem) return <Notice>{problem === missing && savedHere(id) ? 'This link no longer works.' : problem}</Notice>
   if (!reply) return <Notice>Opening the session.</Notice>
   if ('session' in reply) {
     return reply.session.rounds.every(canDraw) ? <Results reply={reply} fault={fault} /> : <Notice>{unsupported}</Notice>
@@ -138,9 +139,9 @@ const ability = (draft: Draft) => draft.stamp?.ability ?? 'no ability'
 
 export function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fault: string | null }) {
   const round = session.rounds.at(-1)!
-  const [retry, setRetry] = useState(false)
-  const other = unusedRound(session.rounds)
-  if (retry && other) return <Retry session={session} other={other} back={() => setRetry(false)} />
+  const [retry, setRetry] = useState<SceneRecord | null>(null)
+  if (retry) return <Retry session={session} other={retry} back={() => setRetry(null)} />
+  const other = unusedRound(session.rounds, session.id)
   const start = mine.path[0]!
   const seat = round.scene.players.filter(p => p.seat !== null).reduce((nearest, p) =>
     Math.hypot(p.x - start.x, p.y - start.y) < Math.hypot(nearest.x - start.x, nearest.y - start.y) ? p : nearest).seat!
@@ -184,7 +185,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
     <section className="card grid gap-2">
       <h2 className="m-0 text-2xl font-black">The last line</h2>
       <p className="typed m-0">{session.line}</p>
-      {other ? <button className="button justify-self-start" type="button" onClick={() => setRetry(true)}>Try a similar round</button>
+      {other ? <button className="button justify-self-start" type="button" onClick={() => setRetry(other)}>Try a similar round</button>
         : <p className="m-0">No other round for this habit.</p>}
       {savedHere(session.id) && <Sentences />}
     </section>
@@ -215,7 +216,10 @@ function Retry({ session, other, back }: { session: SavedSession; other: SceneRe
     if ('refused' in step) return setFault(step.refused.why + ' ' + step.refused.fix)
     setFault(null)
     const next = afterLock(step.room)
-    if (next.phase === 'revealed' && savedHere(session.id)) rememberSentence(session.id, next.shown[0]!, room.id)
+    if (next.phase === 'revealed') {
+      completedRetry(session.id, other.scene.id)
+      if (savedHere(session.id)) rememberSentence(session.id, next.shown[0]!, room.id)
+    }
     setRoom(next)
   }
 

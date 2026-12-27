@@ -26,8 +26,10 @@ export const goalResult = (reading: Reading) =>
 
 type Plan = Extract<ClientMsg, { type: 'finish' }>
 
+export const matchesGoal = (shown: Shown) => shown.goals.some((_, i) => shown.reading.goalsMet[i])
+
 export function needsOpen(plan: Plan, shown: Shown) {
-  return !plan.leftOpen && !shown.goals.some((_, i) => shown.reading.goalsMet[i])
+  return !plan.leftOpen && !matchesGoal(shown)
     ? 'This plan does not match an answer you marked. Change the words, or tick "leave this open on purpose".' : null
 }
 
@@ -36,13 +38,10 @@ export function planFault({ who, withWhat, when, skipIf }: Plan, shown: Shown) {
   if (!withWhat.trim() || !when.trim()) return { field: 'who', why: 'The line needs who, with what, when, and when to skip it.', fix: 'Fill in all four.' }
   const cue = words(skipIf).join(' ')
   const copied = [who, withWhat, when, shown.wording].some(part => sameWords(part, cue))
-  const own = /\b(we|our|us|seat|i|my|ours|your)\b/.test(cue)
-  const multiple = /\b(and|or|then)\b/.test(cue) || /[;.!?]\s*\S/.test(skipIf)
-  const enemy = /\b(they|their|enemy|opponent|enemies|opponents|defender|defenders)\b/.test(cue)
-  const device = cue.includes(shown.habit.ability.toLowerCase()) || /\b(it|alarm|box|trap|turret|wire)\b/.test(cue)
-  const visible = /\b(gone|missing|empty|moved|broken|destroyed|elsewhere|absent|not there|isn't there|no|removed)\b/.test(cue)
-  const action = /\b(move|moves|place|places|put|puts|set|sets|leave|leaves|rotate|rotates|push|pushes|show|shows|cross|crosses|smoke|smokes|at|by|behind|near)\b/.test(cue)
-  if (!copied && !own && !multiple && ((device && visible) || (enemy && (visible || action)))) return null
+  const enemy = /\b(they|their|theirs|them|enemy|enemies|opponents?|defenders?|attackers?|other team)\b/.test(cue)
+  const device = /\b(alarm|box|trap|turret|wire|device|it is)\b/.test(cue)
+  const named = [shown.habit.ability, shown.habit.team].some(name => (' ' + cue + ' ').includes(' ' + words(name).join(' ') + ' '))
+  if (cue && !copied && (enemy || device || named)) return null
   return { field: 'skipIf', why: 'For "Skip it if", name one thing you can see about the other team.',
     fix: `Try "their ${shown.habit.ability.toLowerCase()} is gone".` }
 }

@@ -1,5 +1,6 @@
 import type { SceneRecord, Shown } from '@duck/contracts'
 import { madeUp } from '../content.ts'
+import { keep, kept } from './keep.ts'
 import { spotName } from './lines.ts'
 import { newRoom } from './room.ts'
 
@@ -18,9 +19,19 @@ function lowRoad({ habit, notes, scene }: Shown): SceneRecord | undefined {
   }
 }
 
-export function unusedRound(rounds: Shown[]) {
+function retries(id: string) {
+  const used = kept<unknown>('duck-retries-' + id)
+  return Array.isArray(used) ? used.filter((scene): scene is string => typeof scene === 'string') : []
+}
+
+export function completedRetry(id: string, scene: string) {
+  keep('duck-retries-' + id, [...retries(id), scene])
+}
+
+export function unusedRound(rounds: Shown[], sessionId?: string) {
   const last = rounds.at(-1)!
-  const unused = (id: string) => !rounds.some(s => s.scene.id === id)
+  const used = sessionId ? retries(sessionId) : []
+  const unused = (id: string) => !used.includes(id) && !rounds.some(s => s.scene.id === id)
   const available = madeUp.scenes.filter(r => r.habitId === last.habit.id && r.scene.map === last.scene.map && r.use === 'solo')
   const similar = available.find(r => r.scene.id === last.scene.id)?.similarId
   if (available.length) return available.find(r => r.scene.id === similar && unused(r.scene.id)) ?? available.find(r => unused(r.scene.id))

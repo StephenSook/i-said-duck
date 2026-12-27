@@ -26,6 +26,7 @@ import { goalLine, groupLine, summary } from '../reveal/say.ts'
 import { FirstWords, LastLine } from '../ui/CoachForms.tsx'
 import { Reword } from '../local/Reword.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
+import { SessionNotice } from '../local/SessionNotice.tsx'
 import { SaveSession } from '../ui/SaveSession.tsx'
 import { SeatCodes } from '../ui/SeatCodes.tsx'
 import { firstWords } from '../ui/Sentence.tsx'
@@ -105,6 +106,7 @@ export function Coach() {
       ) : view && ticket ? <InLiveRoom value={live}><CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} /></InLiveRoom>
         : (link.at === 'joining' || !live) && <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>}
       {live && roomId && !finished && <SaveSession key={roomId} roomId={roomId} boxed />}
+      {live && roomId && <SessionNotice key={'notice-' + roomId} roomId={roomId} />}
     </Shell>
   )
 }

@@ -5,12 +5,13 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { madeUp } from '../content.ts'
 import { Results } from '../routes/Saved.tsx'
+import { LastLine } from '../ui/CoachForms.tsx'
 import { GOALS } from '../ui/words.ts'
 import { apply, newRoom, viewFor, type Room } from './room.ts'
 import { connect, type Heard } from './link.ts'
-import { remove, save } from './session.ts'
-import { forgetSentence, rememberSentence, sentences } from './library.ts'
-import { retryRoom, unusedRound } from './retry.ts'
+import { remove, save, watchCleanup } from './session.ts'
+import { endVisit, forgetSentence, keepSentences, rememberSentence, sentences } from './library.ts'
+import { completedRetry, retryRoom, unusedRound } from './retry.ts'
 import { placesFor } from '../ground.ts'
 
 const roomId = 'a'.repeat(22)
@@ -57,6 +58,18 @@ it('offers a retry only with an unused round of this habit', () => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('remembers a completed retry on this saved page only', () => {
+  storage()
+  const reply = savedExample()
+  const page = () => render(<MemoryRouter><Results reply={reply} fault={null} /></MemoryRouter>)
+  const scene = unusedRound(reply.session.rounds)!.scene.id
+  expect(page()).toContain('Try a similar round')
+  completedRetry(sessionId, scene)
+  expect(page().includes('No other round for this habit.')).toBe(true)
+  reply.session.id = 'd'.repeat(22)
+  expect(page()).toContain('Try a similar round')
+})
+
 it('has a separate made-up practice for the bundled room after it opens', () => {
   const example: { scenes: SceneRecord[]; habits: Habit[] } = JSON.parse(readFileSync(
     new URL('../../../server/rounds/made-up.json', import.meta.url), 'utf8'))
@@ -101,14 +114,108 @@ function coachShows(shown: Shown, role: 'coach' | 'screen' | 1) {
 }
 
 function storage() {
-  const store: Record<string, string> = {}
-  vi.stubGlobal('localStorage', {
-    getItem: (name: string) => store[name] ?? null,
-    setItem: (name: string, value: string) => { store[name] = value },
-    removeItem: (name: string) => { delete store[name] },
-  })
-  return () => JSON.stringify(store)
+  for (const name of ['sessionStorage', 'localStorage']) {
+    const data: Record<string, string> = {}
+    vi.stubGlobal(name, Object.defineProperties(data, {
+      getItem: { value: (key: string) => data[key] ?? null },
+      setItem: { value: vi.fn((key: string, value: string) => { data[key] = value }) },
+      removeItem: { value: vi.fn((key: string) => { delete data[key] }) },
+    }))
+  }
+  return () => JSON.stringify([sessionStorage, localStorage])
 }
+
+it('keeps new wording in the tab and drops old history that had no consent', () => {
+  storage()
+  const shown = played().shown[0]!
+  rememberSentence(roomId, shown)
+  expect(sessionStorage.getItem('duck-sentences')).toContain(shown.wording)
+  expect(localStorage.getItem('duck-sentences')).toBeNull()
+  localStorage.setItem('duck-sentences', JSON.stringify([{ ...sentences()![0], id: 'legacy' }]))
+  expect(sentences()?.map(row => row.id)).toEqual([shown.sealHash])
+  expect(localStorage.getItem('duck-sentences')).toBeNull()
+  vi.mocked(sessionStorage.removeItem).mockImplementationOnce(() => {}).mockImplementationOnce(() => { throw Error('blocked') })
+  endVisit()
+  expect(sentences()).toEqual([])
+})
+
+it('keeps only with a tick, resets consent at handoff and erases the lasting copy on untick', () => {
+  storage()
+  const shown = played().shown[0]!
+  rememberSentence(roomId, shown)
+  expect(localStorage.getItem('duck-sentences')).toBeNull()
+  expect(keepSentences(true)).toBe(true)
+  expect(localStorage.getItem('duck-sentences')).toContain(shown.wording)
+  endVisit()
+  rememberSentence('another', { ...shown, sealHash: 'next', wording: 'Hold here.' })
+  expect(localStorage.getItem('duck-sentences')).not.toContain('Hold here.')
+  expect(sentences()).toHaveLength(2)
+  endVisit()
+  expect(sentences()?.map(r => r.wording)).toEqual([shown.wording])
+  expect(keepSentences(true)).toBe(true)
+  vi.mocked(localStorage.removeItem).mockImplementationOnce(() => { throw Error('blocked') })
+  expect(keepSentences(false)).toBe(false)
+  expect(localStorage.getItem('duck-sentences')).toContain(shown.wording)
+  expect(keepSentences(false)).toBe(true)
+  expect(localStorage.getItem('duck-sentences')).toBeNull()
+  expect(sentences()).toHaveLength(1)
+  expect(keepSentences(true)).toBe(true)
+  vi.mocked(sessionStorage.setItem).mockImplementationOnce(() => { throw Error('full') })
+  expect(keepSentences(false)).toBe(false)
+  expect(localStorage.getItem('duck-sentences')).toBeNull()
+  endVisit()
+  expect(sentences()).toEqual([])
+})
+
+it('replaces the result when Back adds an arrow under the same seal', () => {
+  storage()
+  const shown = played().shown[0]!
+  rememberSentence(roomId, shown)
+  expect(sentences()![0]!.result).toContain('1 arrow')
+  rememberSentence(roomId, { ...shown, reading: { ...shown.reading, groups: [[1], [2]] } })
+  expect(sentences()).toEqual([expect.objectContaining({ result: expect.stringContaining('2 arrows') })])
+})
+
+it('clears the room and the saved id even if a write failed at save', async () => {
+  storage()
+  const shown = played().shown[0]!
+  rememberSentence(roomId, shown)
+  expect(keepSentences(true)).toBe(true)
+  endVisit()
+  rememberSentence(sessionId, { ...shown, sealHash: 'retry' })
+  rememberSentence('another', { ...shown, sealHash: 'other' })
+  vi.mocked(localStorage.setItem).mockImplementationOnce(() => { throw Error('full') })
+  const notice = vi.fn()
+  const stop = watchCleanup(roomId, notice)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({ id: sessionId, deleteKey: key }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 })))
+  const saved = await save(roomId, key)
+  expect(notice).toHaveBeenCalledWith(expect.stringContaining('browser'))
+  localStorage.setItem('duck-saved-' + roomId, JSON.stringify(saved))
+  expect(sentences()?.some(r => r.room === roomId)).toBe(true)
+  await remove(sessionId, key)
+  expect(sentences()?.map(r => r.id)).toEqual(['other'])
+  expect(localStorage.getItem('duck-sentences')).toBeNull()
+  stop()
+})
+
+it('reports a blocked cleanup and retries after the server link is gone', async () => {
+  storage()
+  rememberSentence(roomId, played().shown[0]!)
+  localStorage.setItem('duck-saved-' + roomId, JSON.stringify({ id: sessionId, deleteKey: key }))
+  const notice = vi.fn()
+  const stop = watchCleanup(roomId, notice)
+  vi.mocked(sessionStorage.removeItem).mockImplementationOnce(() => { throw Error('blocked') })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(Response.json({}, { status: 404 })))
+  await expect(remove(sessionId, key)).rejects.toMatchObject({ kind: 'cleanup' })
+  expect(notice).toHaveBeenCalledWith(expect.stringMatching(/browser.*again/))
+  expect(sentences()).toHaveLength(1)
+  await expect(remove(sessionId, key)).rejects.toMatchObject({ kind: 'missing' })
+  expect(sentences()).toEqual([])
+  expect(notice).toHaveBeenLastCalledWith('')
+  stop()
+})
 
 it('keeps only coach sentences and results, once per reveal, until the link is deleted', async () => {
   const text = storage()
@@ -144,7 +251,7 @@ it('lists each attempt newest first and erases one or all', () => {
   expect(forgetSentence('later')).toBe(true)
   expect(sentences()?.map(s => s.id)).toEqual(['earlier'])
   expect(forgetSentence()).toBe(true)
-  expect(text()).toBe('{}')
+  expect(text()).toBe('[{},{}]')
 })
 
 it('treats an already missing link as deleted and leaves other practice alone', async () => {
@@ -171,12 +278,12 @@ it('requires a marked goal for a job and exactly one seat on the coach link', ()
   expect(send).toHaveBeenCalledWith(open)
 })
 
-it('keeps an empty, copied, own-side or double cue off the card and off the wire', () => {
+it('keeps empty, copied and unrelated cues off the card and off the wire', () => {
   const room = played()
   const shown = room.shown[0]!
   expect(shown.reading.goalsMet).toContain(true)
   const { link, send } = coachShows(shown, 'coach')
-  for (const skipIf of [' ', 'CHECK the corner!', finish.when, 'Seat 1 checks it with a drone', 'we go in early', 'their box is gone or they move', 'they hope to win', 'their box is gone. They move.']) {
+  for (const skipIf of [' ', 'CHECK the corner!', finish.when, 'Seat 1 checks it with a drone', 'we go in early', 'no chance at all']) {
     const msg = { ...finish, skipIf }
     expect(apply(room, 'coach', msg, { now: 2 })).toMatchObject({ refused: { field: 'skipIf' } })
     link.send(msg)
@@ -186,6 +293,33 @@ it('keeps an empty, copied, own-side or double cue off the card and off the wire
   link.send(finish)
   expect(send).toHaveBeenCalledWith(finish)
   expect(step(room, finish).card).toMatchObject({ skipIf: finish.skipIf, others: shown.habit.others })
+})
+
+it('accepts an opponent or device cue without guessing what the coach saw', () => {
+  const room = played()
+  const { link, send } = coachShows(room.shown[0]!, 'coach')
+  for (const skipIf of ['I see their alarm box is gone', 'Their alarm box is disabled', 'The turret flashes',
+    'They have no chance', 'They hope to win at all costs', 'their box is gone or they move', 'their box is gone. They move.']) {
+    const msg = { ...finish, skipIf }
+    expect(step(room, msg).card?.skipIf).toBe(skipIf)
+    link.send(msg)
+    expect(send).toHaveBeenCalledWith(msg)
+  }
+})
+
+it('offers a seat only when a marked goal matches, even if the reading is uncertain', () => {
+  const shown = played().shown[0]!
+  const form = () => render(<MemoryRouter><LastLine world={madeUp.world} slot="test" shown={shown}
+    busy={false} fault={null} onGo={vi.fn()} onBack={vi.fn()} /></MemoryRouter>)
+  shown.reading = { ...shown.reading, sure: false, goalsMet: [true] }
+  expect(form()).toContain('Which seat?')
+  for (const sure of [false, true]) {
+    shown.reading = { ...shown.reading, sure, goalsMet: [false] }
+    const html = form()
+    expect(html).not.toMatch(/Which seat|Who checks it|Choose who/)
+    expect(html).toContain('Change the words')
+    expect(html).toContain('Leave this open on purpose.')
+  }
 })
 
 it('a recorded miss stays open even when the old habit has gone', () => {
