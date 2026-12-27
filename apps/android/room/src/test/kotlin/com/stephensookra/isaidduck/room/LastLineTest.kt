@@ -4,6 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.test.*
 
+private val lenient = Json { ignoreUnknownKeys = true }
+
 class LastLineTest {
     @Serializable private data class Fault(val field: String, val why: String, val fix: String)
     @Serializable private data class Table(val madeUp: Boolean, val wording: String, val faults: Map<String, Fault>, val cases: List<List<String>>)
@@ -15,7 +17,7 @@ class LastLineTest {
 
     @Test fun websiteCases() {
         val file = repo.resolve("apps/android/room/src/test/resources/last-line.json")
-        val table = Json { ignoreUnknownKeys = true }.decodeFromString<Table>(file.readText())
+        val table = lenient.decodeFromString<Table>(file.readText())
         assertTrue(table.madeUp && table.cases.size >= 40)
         val room = revealed(table.wording)
         assertEquals(table.cases.first()[3], room.revealed.now.suggestedLine.skipIf)
