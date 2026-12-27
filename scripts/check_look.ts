@@ -40,6 +40,16 @@ function closest(s: string) {
   return colours.toSorted((a, b) => distance(a) - distance(b))[0]!
 }
 
+/** Classes that begin like a colour and set something else. Any other word after the dash is a colour, or a class that does nothing. */
+const plain: Record<string, RegExp> = {
+  bg: /^(?:auto|cover|contain|fixed|local|scroll|(?:no-)?repeat(?:-[xy]|-round|-space)?|center|(?:top|bottom)(?:-left|-right)?|left|right|clip-(?:border|padding|content|text)|origin-(?:border|padding|content))$/,
+  text: /^(?:left|right|center|justify|start|end|xs|sm|base|lg|xl|wrap|nowrap|balance|pretty|ellipsis|clip)$/,
+  border: /^(?:solid|dashed|dotted|double|hidden|collapse|separate)$/,
+  ring: /^inset$/,
+  fill: /^$/,
+  stroke: /^$/,
+}
+
 export type Looked = { colours: number; sizes: number; times: number }
 export function inspect(path: string, source: string, looked: Looked = { colours: 0, sizes: 0, times: 0 }) {
   const errors: string[] = []
@@ -144,12 +154,11 @@ export function inspect(path: string, source: string, looked: Looked = { colours
     }
     for (const m of clean.matchAll(/\btext-(xs|\[([\d.]+)(px|rem)\])/g))
       dimension(m.index, 'font', m[1] === 'xs' ? 12 : Number(m[2]) * (m[3] === 'rem' ? 16 : 1))
-    for (const m of clean.matchAll(/\b(?:bg|text|fill|stroke|border|ring)-([a-z][\w-]*)/g)) {
-      const name = m[1]!
-      if (
-        !tokens.has(name) &&
-        !/^(?:left|right|center|base|sm|xs|lg|xl|inherit|transparent|current|none|balance|wrap|nowrap)$/.test(name)
-      )
+    for (const m of clean.matchAll(/\b(bg|text|fill|stroke|border|ring)-([a-z][\w-]*)/g)) {
+      const kind = m[1]!
+      // border-t-ink colours one side, and border-t-2 makes it thick.
+      const name = kind === 'border' ? m[2]!.replace(/^[xytrblse](?:-|$)/, '') : m[2]!
+      if (name && !/^\d+$/.test(name) && !tokens.has(name) && !plain[kind]!.test(name) && !/^(?:inherit|transparent|current|none)$/.test(name))
         report(m.index, 'colour', name, 'a palette token')
     }
     for (const block of clean.matchAll(/\bAT\s*=\s*\{([^}]+)\}/g))

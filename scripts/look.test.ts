@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { blind, inspect, unexpected } from './check_look.ts'
-import { budgets, excess, measure } from './check_size.ts'
+import { budgets, excess, laptopLimit, measure, phoneLimit } from './check_size.ts'
 
 const plants = [
   ['colour', '#ff0000'],
@@ -33,6 +33,13 @@ const plants = [
 it.each(plants)('rejects %s in %s', (rule, value) => {
   expect(inspect('plant.tsx', '\n' + value).join('\n')).toContain('plant.tsx:2 ' + rule + ' ')
 })
+it.each(['border-solid', 'border-dashed', 'border-dotted', 'border-t-2', 'border-b', 'border-collapse', 'text-ellipsis', 'text-clip', 'text-pretty', 'text-start', 'text-justify', 'bg-cover', 'bg-no-repeat', 'bg-center', 'ring-inset', 'border-ink', 'border-t-ink', 'bg-pale-sun', 'text-white'])('knows that %s is no wrong colour', (name) => {
+  expect(inspect('ok.tsx', `className="${name}"`)).toEqual([])
+})
+it.each(['border-red-500', 'border-t-red-500', 'border-tomato', 'text-gray-400', 'text-dashed', 'bg-solid', 'ring-blue-500', 'fill-slate-900', 'stroke-red-500', 'bg-brand'])('still rejects %s', (name) => {
+  expect(inspect('plant.tsx', `className="${name}"`)).toEqual([expect.stringMatching(/^plant.tsx:1 colour /)])
+})
+it('reads both time limits from the rule book', () => expect([phoneLimit, laptopLimit]).toEqual([2500, 1000]))
 it('reads every part of a value in a style sheet', () => {
   expect(inspect('plant.css', 'padding: clamp(8px, 2vw, 13px)')).toEqual(['plant.css:1 spacing 13px, use 12px'])
 })

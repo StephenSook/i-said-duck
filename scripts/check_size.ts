@@ -20,6 +20,7 @@ export const budgets = {
   total: limit('Everything on first load', 'KB'),
 }
 export const phoneLimit = limit('First button, slow phone', 's')
+export const laptopLimit = limit('First button, laptop', 's')
 
 const isScript = (path: string) => /\.m?js$/i.test(path)
 const isText = (path: string) => /\.(m?js|css|html)$/i.test(path)
