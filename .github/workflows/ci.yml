@@ -111,8 +111,11 @@ jobs:
           cache: gradle
       - run: ./gradlew :room:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
   ios:
-    runs-on: macos-26
+    # The compiler in Xcode 26.6 crashes on this app. This is the Xcode we build with.
+    runs-on: xcode-27
     timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     defaults:
       run:
         working-directory: apps/ios
