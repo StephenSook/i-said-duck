@@ -127,6 +127,8 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 /* The first page */
 .start { flex: 1; }
 .start .poster { justify-content: safe center; padding-bottom: 0; }
+/* Four links reach over her wire on the smallest wide screen, so she stands a little lower there. */
+@media (min-width: 1024px) and (max-width: 1199px) { .start .coach { top: 8px; } }
 .start-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .start-say, .start-side { display: flex; flex-direction: column; gap: 12px; }
 .sentence { margin: 0; font-size: 1.5rem; line-height: 1.15; font-weight: 900; text-wrap: balance; overflow-wrap: anywhere; }

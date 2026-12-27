@@ -1,0 +1,287 @@
+// The page that explains it to a stranger. How it looks is judged by eye. These are the parts a machine can hold on to.
+import { readFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
+import { expect, test, type Page } from '@playwright/test'
+import { fits, watch, whole } from './help.ts'
+import { print, settings, walk, type Shots } from './shots.ts'
+
+const SIZES = [[320, 640], [390, 844], [768, 1024], [1366, 768], [1440, 900], [2560, 1440], [683, 384]] as const // the last one is a laptop at 200% zoom
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const open = async (page: Page, calm = false) => {
+  if (calm) await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/story')
+  await expect(page.locator('h1')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+}
+const jump = (page: Page, css: string) => page.locator(css).first().evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+const running = (page: Page) => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)
+const laptop = (project: string) => test.skip(project !== 'laptop', 'It sets its own sizes, so once is enough')
+
+test('it opens from the first page and leads into a round', async ({ page }) => {
+  const faults = watch(page)
+  await page.goto('/')
+  await page.getByRole('link', { name: 'New here? See the story' }).click()
+  await expect(page).toHaveURL(/\/story$/)
+  await expect(page).toHaveTitle('The story | I Said Duck')
+  await expect(page.locator('h1')).toHaveAccessibleName('Duck!')
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+  await expect(page.locator('footer')).toContainText('No real match is shown')
+  await expect(page.locator('footer')).toContainText("isn't endorsed by Riot Games")
+  await fits(page)
+  await page.locator('.next').getByRole('link', { name: 'Play a round' }).click()
+  await expect(button(page, 'Draw what you would do')).toBeVisible()
+  expect(faults).toEqual([])
+})
+
+test('nothing is wider than the screen at any size', async ({ page }, info) => {
+  laptop(info.project.name)
+  await open(page)
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height })
+    for (const css of ['.open', '.hang', '.knot-stage', '.wheel', '.screens', '.stack', '.three', '.next', '.foot']) {
+      await jump(page, css)
+      await whole(page)
+      // Cutting the side off would hide a word, so each word is asked where it ends. Cards on their way out may leave.
+      const cut = await page.locator('main :is(h1, h2, h3, p, button, a), .goodbye span').evaluateAll((all) => all.filter((e) => !e.closest('.stack')).map((e) => ({ text: e.textContent!.slice(0, 24), r: e.getBoundingClientRect() })).filter(({ r }) => r.width > 1 && (r.left < -1 || r.right > innerWidth + 1)).map(({ text }) => text))
+      expect(cut, `${width} ${css}`).toEqual([])
+    }
+  }
+})
+
+test('the coach points at the words and never covers them', async ({ page }, info) => {
+  laptop(info.project.name)
+  await open(page, true)
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+    const hit = await page.evaluate(() => {
+      const boxes = (css: string) => [...document.querySelectorAll(css)].map((e) => e.getBoundingClientRect())
+      const words = boxes('.open :is(.glyph, .lead, .button)')
+      const body = boxes('.shouter :is([data-part="arm-left"], [data-part="arm-right"], [data-part="head"])')
+      if (words.length < 7 || body.length < 3) return -1
+      return body.filter((a) => words.some((b) => a.left < b.right - 4 && a.right > b.left + 4 && a.top < b.bottom - 4 && a.bottom > b.top + 4)).length
+    })
+    expect(hit, `${width}`).toBe(0)
+  }
+})
+
+test('the small moves run, and one press stops all of them', async ({ page }) => {
+  await open(page)
+  await expect.poll(() => running(page)).toBeGreaterThan(3)
+  await button(page, 'Pause the small moves').click()
+  for (const css of ['.open', '.knot-stage', '.wheel', '.three', '.peekers']) {
+    await jump(page, css)
+    await page.waitForTimeout(300)
+    expect(await running(page), css).toBe(0)
+  }
+  await button(page, 'Play the small moves').click()
+  await expect.poll(() => running(page)).toBeGreaterThan(3)
+})
+
+test('a drawing that is off the screen stands still', async ({ page }) => {
+  await open(page)
+  await jump(page, '.goodbye')
+  await expect(page.locator('.peekers [data-live]')).toHaveCount(1)
+  await expect(page.locator('.shouter [data-live]')).toHaveCount(0)
+})
+
+test('with less motion everything is still, and every fact is there', async ({ page }) => {
+  await open(page, true)
+  for (const fact of ['A coach says one sentence.', 'Drawn alone', 'Shown together', 'Said again', 'The words left this open.', 'Who is somebody?', 'Safe for who?', 'How soon is soon?', 'The bird?', 'The round in them is made-up.', 'Four made-up sentences.']) await expect(page.getByText(fact).first()).toBeVisible()
+  await expect(page.locator('.plain-list li')).toHaveCount(4)
+  await expect(button(page, 'Say it better')).toHaveCount(0)
+  // Both pictures are there, one with the knot and one without it.
+  await expect(page.getByRole('img', { name: /gets into a knot/ })).toBeVisible()
+  await expect(page.getByRole('img', { name: /five straight wires/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Say who. Say when.' })).toBeVisible()
+  await expect(button(page, 'Pause the small moves')).toHaveCount(0)
+  for (const css of ['.open', '.hang', '.wheel', '.foot']) {
+    await jump(page, css)
+    expect(await running(page), css).toBe(0)
+  }
+  expect(await page.locator('.strand').evaluateAll((all) => all.map((e) => getComputedStyle(e).transform))).toEqual(Array(5).fill('none'))
+  // The four steps are one press each, and the words change with no turn in between.
+  for (const step of ['2. Draw it', '3. See it split', '4. Fix it', '1. Say it']) {
+    await button(page, 'Next').click()
+    await expect(page.getByRole('status')).toContainText(step)
+  }
+})
+
+test('the wheel answers a press at once, a key, and a swipe', async ({ page }) => {
+  await open(page)
+  await jump(page, '.wheel')
+  const status = page.getByRole('status')
+  await button(page, 'Next').click()
+  await button(page, 'Next').click()
+  await expect(status).toContainText('3. See it split', { timeout: 500 })
+  await expect(page.locator('.tale .scene[inert]')).toHaveCount(3)
+  await page.locator('.wheel').focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(status).toContainText('2. Draw it', { timeout: 500 })
+  await jump(page, '.wheel')
+  const box = (await page.locator('.port').boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.7, box.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.3, box.y + 100, { steps: 4 })
+  await page.mouse.up()
+  await expect(status).toContainText('3. See it split')
+})
+
+const knotted = (page: Page) => page.locator('.knot-art').evaluate((art) => {
+  const seen = (name: string) => [...art.querySelectorAll<SVGElement>(`[data-part="${name}"]`)].filter((e) => getComputedStyle(e).visibility === 'visible').length
+  const wires = [1, 2, 3, 4, 5].map((n) => `wire-${n}`)
+  return { wires: wires.map((n) => art.querySelector(`[data-scene^="joke"] [data-part="${n}"] path`)!.getAttribute('d')).join(), dashes: getComputedStyle(art.querySelector('[data-scene^="joke"] [data-part="wire-1"]')!).strokeDasharray, over: seen('wires-over'), count: ['coach', 'player-1', 'player-2', 'player-3', 'player-4', 'player-5', 'duck', 'trunk', 'splitter', ...wires].map(seen) }
+})
+const ONE_EACH = Array(14).fill(1)
+/** Moves to a part of the way through the block that stays in place. */
+const along = (page: Page, share: number) => page.locator('.knot').evaluate((e, share) => { const { top, height } = e.getBoundingClientRect(); scrollTo({ top: scrollY + top + (height - innerHeight) * share, behavior: 'instant' }) }, share)
+
+test('the tangle comes straight while the page scrolls, and goes back the same way', async ({ page }) => {
+  const faults = watch(page)
+  await open(page)
+  await along(page, 0.05)
+  await expect(page.locator('.knot-art [data-busy]')).toHaveCount(1)
+  await expect(page.locator('.knot-art [data-busy]')).toHaveCount(0, { timeout: 6000 })
+  const before = await knotted(page)
+  expect(before).toEqual({ wires: before.wires, dashes: 'none', over: 1, count: ONE_EACH })
+  const seen = new Set([before.wires])
+  for (const share of [0.3, 0.4, 0.5, 0.6, 0.7]) {
+    await along(page, share)
+    await expect.poll(async () => seen.has((await knotted(page)).wires)).toBe(false)
+    const now = await knotted(page)
+    seen.add(now.wires)
+    // At every moment there is one of each person, one duck and one of each wire.
+    expect(now, `${share}`).toEqual({ wires: now.wires, dashes: 'none', over: 0, count: ONE_EACH })
+  }
+  await along(page, 0.95)
+  await expect(page.getByRole('heading', { name: 'Say who. Say when.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'One word. Five plans.' })).toHaveCount(0)
+  await expect(page.locator('.knot-art')).toHaveAccessibleName(/five straight wires/)
+  expect((await knotted(page)).count).toEqual(ONE_EACH)
+  await along(page, 0.05)
+  await expect.poll(() => knotted(page)).toEqual(before)
+  expect(faults).toEqual([])
+})
+
+test('one press does the same, both ways, and a scroll takes over', async ({ page }, info) => {
+  await open(page)
+  await along(page, 0.05)
+  await button(page, 'Say it better').focus()
+  await page.keyboard.press('Enter')
+  await expect(button(page, 'Tangle it again')).toBeFocused()
+  await expect(page.locator('.knot-art')).toHaveAccessibleName(/five straight wires/)
+  await page.waitForTimeout(1200)
+  await button(page, 'Tangle it again').click()
+  await expect(button(page, 'Say it better')).toBeVisible()
+  await page.waitForTimeout(1200)
+  if (info.project.name !== 'laptop') return // Only a mouse has a wheel.
+  await button(page, 'Say it better').click()
+  await page.waitForTimeout(200)
+  await page.mouse.wheel(0, -120)
+  await page.waitForTimeout(500)
+  const rest = await page.evaluate(() => scrollY)
+  await page.waitForTimeout(700)
+  expect(await page.evaluate(() => scrollY)).toBe(rest)
+})
+
+test('with a keyboard every stop is on the screen, marked, and in front', async ({ page }, info) => {
+  laptop(info.project.name)
+  await open(page)
+  const want = await page.locator('.tale :is(a[href], button, [tabindex="0"])').evaluateAll((all) => all.filter((e) => e.checkVisibility()).length)
+  const seen: string[] = []
+  for (let i = 0; i < want; i++) {
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(60)
+    const at = await page.evaluate(() => {
+      const e = document.activeElement!
+      const r = e.getBoundingClientRect()
+      const top = document.elementFromPoint(r.left + r.width / 2, Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)))
+      const style = getComputedStyle(e)
+      return { name: e.getAttribute('aria-label') ?? e.textContent!, on: r.bottom > 0 && r.top < innerHeight, front: e.contains(top), ring: style.outlineStyle !== 'none' || style.boxShadow !== 'none' }
+    })
+    expect(at).toEqual({ name: at.name, on: true, front: true, ring: true })
+    seen.push(at.name)
+  }
+  expect(new Set(seen).size).toBeGreaterThan(9)
+})
+
+test('words stand out from their ground', async ({ page }) => {
+  await open(page, true)
+  const poor = await page.evaluate(() => {
+    const rgb = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number)
+    const light = (color: string) => {
+      const [r, g, b] = rgb(color).map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+    }
+    const ground = (e: Element | null): string => {
+      if (!e) return 'rgb(255, 255, 255)'
+      const color = getComputedStyle(e).backgroundColor
+      return rgb(color)[3] === 0 ? ground(e.parentElement) : color
+    }
+    const words = [...document.querySelectorAll('.tale *')].filter((e) => e.checkVisibility() && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+    if (words.length < 40) return ['only looked at ' + words.length]
+    return words.map((e) => {
+      const [a, b] = [light(getComputedStyle(e).color), light(ground(e))]
+      return { text: e.textContent!.slice(0, 20), ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), need: parseFloat(getComputedStyle(e).fontSize) >= 24 ? 3 : 4.5 }
+    }).filter((w) => !(w.ratio >= w.need)).map((w) => `${w.text} ${w.ratio}`)
+  })
+  expect(poor).toEqual([])
+})
+
+test('nothing jumps while it loads or scrolls, and no id is there twice', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen = { shift: 0 }
+    Object.assign(window, { seen })
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!e.hadRecentInput) seen.shift += e.value
+    }).observe({ type: 'layout-shift', buffered: true })
+  })
+  await open(page)
+  const steps = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight / (innerHeight / 2)))
+  for (let i = 0; i <= steps; i++) {
+    await page.evaluate((i) => scrollTo({ top: (i * innerHeight) / 2, behavior: 'instant' }), i)
+    await page.waitForTimeout(60)
+  }
+  expect(await page.evaluate(() => (window as unknown as { seen: { shift: number } }).seen.shift)).toBeLessThan(0.01)
+  const ids = await page.locator('[id]').evaluateAll((all) => all.map((e) => e.id))
+  expect(ids.length).toBeGreaterThan(5)
+  expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([])
+})
+
+test('its scripts stay under the limit, and the first page asks for none of its own', async ({ page }, info) => {
+  laptop(info.project.name)
+  const scripts = async (path: string) => {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+    return page.evaluate(() => performance.getEntriesByType('resource').map((r) => new URL(r.name).pathname).filter((n) => n.endsWith('.js')))
+  }
+  const story = await scripts('/story')
+  const weight = story.map((n) => gzipSync(readFileSync(new URL('../dist' + n, import.meta.url))).length).reduce((a, b) => a + b, 0)
+  console.log('story page scripts, compressed bytes', weight, 'in', story.length)
+  expect(story.filter((n) => /\/Story-/.test(n)).length).toBeGreaterThan(0)
+  expect(weight).toBeLessThan(250_000)
+  const first = await scripts('/')
+  expect(first.length).toBeGreaterThan(1)
+  expect(first.filter((n) => /\/Story-/.test(n))).toEqual([])
+})
+
+test('a mouse wheel ends where it should, and a key takes over', async ({ page }, info) => {
+  laptop(info.project.name)
+  await open(page)
+  await page.mouse.move(600, 400)
+  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 120)
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(360)
+  await page.keyboard.press('Home')
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
+})
+
+test('the three pictures still show what the site shows', async ({ browser, baseURL }, info) => {
+  laptop(info.project.name)
+  test.setTimeout(90_000)
+  const { shots } = JSON.parse(readFileSync(new URL('../src/story/shots/shots.json', import.meta.url), 'utf8')) as Shots
+  const page = await browser.newPage({ ...settings, baseURL: baseURL! })
+  const now: { name: string; says: string; print: string }[] = []
+  await walk(page, async (name, part, says) => { now.push({ name, says, print: await print(part) }) })
+  expect(now, 'The site looks different now. Run: pnpm build && pnpm shots').toEqual(shots.map(({ name, says, print }) => ({ name, says, print })))
+  await page.close()
+})

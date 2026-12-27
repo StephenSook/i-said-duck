@@ -212,13 +212,13 @@ test.describe('with less motion', () => {
 test('the links sit in the bar on a laptop, and in a menu that gives focus back on a phone', async ({ page }, info) => {
   await page.goto('/')
   if (info.project.name === 'laptop') {
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Habit map', 'Together', 'How it works'])
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['The story', 'Habit map', 'Together', 'How it works'])
     await expect(button(page, 'Menu')).toBeHidden()
     return
   }
   await button(page, 'Menu').tap()
   const sheet = page.getByRole('dialog', { name: 'Menu' })
-  await expect(sheet.getByRole('link')).toHaveText([/Habit map/, /Together/, /How it works/])
+  await expect(sheet.getByRole('link')).toHaveText([/The story/, /Habit map/, /Together/, /How it works/])
   await sheet.getByRole('button', { name: 'Close' }).tap()
   await expect(sheet).toBeHidden()
   await expect(button(page, 'Menu')).toBeFocused()
