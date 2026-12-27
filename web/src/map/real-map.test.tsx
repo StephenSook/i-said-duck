@@ -63,6 +63,14 @@ it('only colours the margins as wall on an enclosed map', () => {
   const background = (world: typeof orchard) => render(<MapView world={world} label="" />).split('>')[0]
   expect(background(orchard)).toContain(WALL)
   expect(background(madeUp.world)).not.toContain(WALL)
+  // A real floor can touch the edge of its map in a place or two. Outside is still not floor.
+  const notched = (share: number) => {
+    const { w, h } = orchard.size, gap = w * share
+    return { ...orchard, walls: [[p(0, 0), p(2, 0), p(2, h), p(0, h)], [p(w - 2, 0), p(w, 0), p(w, h), p(w - 2, h)],
+      [p(0, 0), p(w - gap, 0), p(w - gap, 2), p(0, 2)], [p(gap, h - 2), p(w, h - 2), p(w, h), p(gap, h)]] }
+  }
+  expect(background(notched(0.15))).toContain(WALL)
+  expect(background(notched(0.6))).not.toContain(WALL)
 })
 
 it('does not cut through a partition on the last bend under the arrowhead', () => {

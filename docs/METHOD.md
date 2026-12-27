@@ -176,6 +176,27 @@ What we saw afterwards, so it is a lead and not a result: in 33 of the 40 cases 
 
 These thirty are now used up. The next check needs new drawings, made and marked by people.
 
+## What others found about short instructions
+
+We looked for a study of our exact question: one short instruction, several people at once, and how many of them took it differently. We did not find one. These come closest. None of them is about this game. We read each page on Dec 27, 2026.
+
+| Field | What was tested | What came out |
+|---|---|---|
+| [Army, 2000](https://coloradofirecamp.com/safety-drill/commanders-intent-study.htm) | Four commanders each gave a written plan to four leaders under them. Then two surprises came | 17 of 32 answers matched what the commander meant |
+| [Speech, 2002](https://mdl.uchicago.edu/research-content/keysar-2002-speakers-overestimation-of-their-effectiveness.md) | People read out sentences that can mean two things | Listeners got 61%, and a coin gets 50%. When a listener had it wrong, the speaker thought it was right 46% of the time |
+| [Hospital, 2010](https://pubmed.ncbi.nlm.nih.gov/20142285/) | One doctor hands patients over to the next. Summary only | The most important point did not get across 60% of the time, and the sender believed it had |
+| [Judo, 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC3761889/) | 58 athletes repeat what their coach just told them. Summary only | The more ideas in the talk, the less of it came back |
+| [Hospital, 2014](https://pubmed.ncbi.nlm.nih.gov/25114268/) | Say it back, in 88 practice emergencies. Summary only | Doctors who said it back were about 8 times as likely to know it later |
+
+**Some of it goes against us.**
+
+- [Pilots, 2006](https://www.faa.gov/sites/faa.gov/files/data_research/research/med_humanfacs/oamtechreports/200625.pdf): saying it back did not catch much. Pilots said 93.8% of messages back correctly. When they did not, the controller corrected 8% of them.
+- [Operating rooms, 2025](https://pmc.ncbi.nlm.nih.gov/articles/PMC12597367/): saying who should do it made no clear difference on its own, 86% done against 81%. Our hint says "Say who". It helped together with saying it back.
+- [Trauma teams, 2016](https://pmc.ncbi.nlm.nih.gov/articles/PMC4735161/): when the leader asked for a reply, the team decided sooner. When the others did it, the team decided later. More talk is not always better.
+- [Tennis pairs, 2009](https://pubmed.ncbi.nlm.nih.gov/19650394/) and [an esports study, 2025](https://pubmed.ncbi.nlm.nih.gov/40882969/): the better teams talked more, not less. Both are about players in the match, not about a coach.
+
+So we do not say that shorter is better, or that naming a seat fixes a sentence. We show the coach what five people took from it, before the match.
+
 ## What we cannot say
 
 - We see where a device was used, not whether it worked.
