@@ -7,6 +7,7 @@ import kotlin.math.roundToInt
 /** The website keeps these in web/src/routes/Solo.tsx. A test fails if the two stop matching. */
 object Sentences {
     const val FIRST = "Somebody clear the alarm box before we go in."
+    val behindAWall = "That is behind a wall." to "Drag from your dot and go around it."
     val rewords = listOf(
         "Say who" to "Seat 2, clear the alarm box before we go in.",
         "Say when" to "Somebody clear the alarm box in the first five seconds.",

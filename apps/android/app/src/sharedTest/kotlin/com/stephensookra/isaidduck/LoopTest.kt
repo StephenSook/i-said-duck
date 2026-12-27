@@ -171,7 +171,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         start()
         press("Draw what you would do")
         press("Lock my arrow")
-        sees("There is no path yet. Drag from your dot to where you would go, or choose a place.")
+        sees("There is no path yet. Drag from your dot to where you would go.")
         sees("Seat 1 of 5")
     }
 

@@ -56,8 +56,16 @@ class WordsTest {
         assertContains(page, "'${Sentences.FIRST}'")
         for ((say, text) in Sentences.rewords) assertContains(page, "say: '$say', text: '$text'")
         assertContains(repo.resolve("web/src/ground.ts").readText(), "ABILITIES = [${Sentences.abilities.joinToString { "'$it'" }}]")
+        assertContains(repo.resolve("web/src/draw/DrawPad.tsx").readText(), "'${Sentences.behindAWall.toList().joinToString(" ")}'")
         val words = repo.resolve("web/src/ui/words.ts").readText()
         for (goal in Goal.entries) assertContains(words, "say: '${goal.say}'")
+    }
+
+    /** Every reason a drawing is refused, read out of the website's file. A new or changed one there fails here. */
+    @Test fun `a refused drawing says what the website says`() {
+        val line = Regex("^ *'?([a-z-]+)'?: \\['(.+)', '(.+)'],$", RegexOption.MULTILINE)
+        val website = line.findAll(repo.resolve("web/src/draw/faults.ts").readText()).associate { it.destructured.let { (name, why, fix) -> name to "$why $fix" } }
+        assertEquals(website, DrawingFault.entries.associate { it.name.replace(Regex("(?<=.)[A-Z]"), "-$0").lowercase() to "${it.why} ${it.fix}" })
     }
 
     /** The repo's own word check does not read Kotlin, so this one does. */

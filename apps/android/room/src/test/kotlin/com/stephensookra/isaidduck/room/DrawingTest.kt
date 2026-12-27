@@ -55,7 +55,8 @@ class DrawingTest {
     @Test fun `the drawing checks agree with the website at each edge`() {
         fun check(vararg path: Point, leaveAt: Double = 0.0) = faultIn(Draft(path.toList(), leaveAt), limits)
         val a = Point(0.0, 0.0)
-        assertEquals(DrawingFault.Empty, check(a))
+        assertEquals(DrawingFault.Empty, check())
+        assertEquals(DrawingFault.TooShort, check(a))
         assertEquals(DrawingFault.TooShort, check(a, Point(0.99, 0.0)))
         assertEquals(null, check(a, Point(1.0, 0.0)))
         // Nobody can run further than 6.75 metres a second for the time that is left.

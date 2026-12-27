@@ -195,7 +195,7 @@ private fun Status(game: Game, dot: Point) {
     Box(Modifier.fillMaxWidth().heightIn(min = room).semantics { liveRegion = LiveRegionMode.Polite }, Alignment.CenterStart) {
         when {
             refusal != null -> Fault(refusal)
-            sketch.stroke?.touchedWall == true -> Fault("A wall is in the way.", "Drag from your dot and go around it.")
+            sketch.stroke?.touchedWall == true -> Sentences.behindAWall.let { (why, fix) -> Fault(why, fix) }
             (sketch.stroke?.path ?: listOf(dot)).size > 1 -> Text("You leave at ${sketch.leaveAt} s and get there at ${there.whole} s.", style = Type.strong)
             else -> Text("Drag from your dot, or choose a place.", style = Type.strong)
         }
