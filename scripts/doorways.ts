@@ -31,9 +31,13 @@ export function floor({ world, answers, spotLevel }: Finished) {
   const dots = answers.filter(a => a.endLevel === spotLevel).map(a => a.path[0]!)
   if (!dots.length || !dots.every(free)) throw Error('Check the player dots and floor.')
   // The route finder rounds to metres. Check every actual segment, including both ends.
-  const reachable = (p: Point) => dots.some(d => clear(d, p)) || dots.some(d => {
+  const reachableDots = [...dots]
+  const reachable = (p: Point) => reachableDots.some(d => clear(d, p)) || dots.some(d => {
     const walk = route(d, p, world)
-    return walk.length > 1 && walk.every((q, i) => free(q) && (!i || clear(walk[i - 1]!, q)))
+    if (walk.length < 2 || !walk.every((q, i) => free(q) && (!i || clear(walk[i - 1]!, q)))) return false
+    // Reuse verified bends as starting points for subsequent walks.
+    reachableDots.push(...walk.slice(1, -1))
+    return true
   })
   return (ring: Point[], centre: Point) => ring.every(free)
     && edges(ring).every(([a, b]) => clear(a, b))
@@ -174,18 +178,40 @@ function batch(jobs: Job[]) {
 
 const share = (n: number, total: number) => total
   ? `${n}/${total} (${(100 * n / total).toFixed(1)}%)` : 'no cases (0/0)'
-function describe({ index, recordedOn, people, base, moves }: Result) {
+function overview(rounds: Result[]) {
+  const dates = rounds.map(r => r.recordedOn).sort()
+  const date = dates[0] === dates.at(-1) ? dates[0] : `${dates[0]} to ${dates.at(-1)}`
+  const lines = [`${rounds.length} rounds, ${date}`]
+  for (const [i, metres] of distances.entries()) {
+    const moves = rounds.map(r => r.moves[i]!)
+    const sum = (key: 'owner' | 'advice' | 'becameUnsure' | 'unvisited' | 'total' | 'visitedAdvice') =>
+      moves.reduce((n, m) => n + m[key], 0)
+    const total = sum('total')
+    const visited = total - sum('unvisited')
+    lines.push(metres ? `[ Move ${metres} m ]` : '[ Across the map ]',
+      `Seats changed in ${share(sum('owner'), total)}.`,
+      `Advice changed in ${share(sum('advice'), total)}.`,
+      `Became too close to call in ${share(sum('becameUnsure'), total)}.`,
+      `No visits in ${share(sum('unvisited'), total)}.`,
+      visited ? `Advice changed at ${share(sum('visitedAdvice'), visited)} of visited places.` : 'No visited places to compare.')
+  }
+  return lines
+}
+
+function describe({ index, recordedOn, people, base, moves, goals }: Result) {
   const lines = [`Round ${index + 1} on ${recordedOn}. ${people === 1 && base.arrivals.length === 5 ? 'All five are you.' : base.arrivals.length + ' arrows.'}`,
-    `Original ring. Seats in time: ${base.seats.join(', ') || 'none'}. ${base.groups.length} plans. Open for ${base.uncoveredFor.toFixed(2)} s. ${base.sure ? 'Sure.' : 'Too close to call.'}`]
+    `Original ring. Seats in time: ${base.seats.join(', ') || 'none'}. ${base.groups.length === 1 ? '1 plan' : base.groups.length + ' plans'}. Open for ${base.uncoveredFor.toFixed(2)} s. ${base.sure ? 'Sure.' : 'Too close to call.'}`]
   for (const m of moves) {
     const rate = (n: number) => share(n, m.total)
     const visited = m.total - m.unvisited
-    lines.push(m.metres ? `Move ${m.metres} m` : 'Across the map',
+    lines.push(m.metres ? `[ Move ${m.metres} m ]` : '[ Across the map ]',
       `Seats in time changed in ${rate(m.owner)}. Advice changed in ${rate(m.advice)}.`,
       `Became too close to call in ${rate(m.becameUnsure)}. Certainty changed in ${rate(m.certainty)}.`,
       `Plan count changed in ${rate(m.plans)}. Open time changed in ${rate(m.openTime)}.`,
-      ...m.goals.map((g, i) => `Goal ${i + 1} started ${base.goalsMet[i] ? 'met' : 'unmet'}. Met in ${rate(g.met)}. Changed in ${rate(g.changed)}.`),
-      `Nobody visited ${rate(m.unvisited)}. Among places visited, seats changed in ${share(m.visitedOwner, visited)} and advice changed in ${share(m.visitedAdvice, visited)}.`)
+      ...m.goals.map((g, i) => `Goal ${i + 1} (${goals[i]!.how.replaceAll('-', ' ')}) started ${base.goalsMet[i] ? 'met' : 'unmet'}. Met in ${rate(g.met)}. Changed in ${rate(g.changed)}.`),
+      `Nobody visited ${rate(m.unvisited)}.`,
+      visited ? `At visited places, seats changed in ${share(m.visitedOwner, visited)} and advice changed in ${share(m.visitedAdvice, visited)}.`
+        : 'No visited places to compare.')
   }
   return lines
 }
@@ -202,9 +228,14 @@ function main() {
   return Promise.all(batches.map(batch)).then(parts => {
     const rounds = parts.flat().sort((a, b) => a.index - b.index)
     const lines = [
-      'Who gets there and what changes when the ring moves?',
-      'Advice means a marked goal matches, The words left this open, or too close to call. The coach writes the sentence.',
-      'A common mistake is to treat every change across the map as a sign that the words are fragile.',
+      'What if the ring moves?',
+      ...(rounds.length > 1 ? overview(rounds) : []),
+      '[ How to read this ]',
+      'Seats are the people who arrive by entry time.',
+      'The coach writes the sentence. We compare three readings.',
+      'A marked goal matches. The words left this open. Too close to call.',
+      'A high share of changes can make the words look fragile.',
+      'A low share can hide changes if most rings miss every path.',
       'Moving off every path can remove a job entirely. Compare visited places and short moves near the original ring.',
       'Each move also turns the ring. Visits include late arrivals. Goal counts include uncertain readings.',
       ...rounds.flatMap(describe),
@@ -212,7 +243,9 @@ function main() {
     const label = madeUp ? warning : 'Doorways'
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'doorways.json'), JSON.stringify({ label, madeUp, random: C.random, rounds }) + '\n')
-    writeFileSync(join(dir, 'doorways.txt'), lines.map(line => madeUp ? warning + ' | ' + line : line).join('\n') + '\n')
+    const summary = lines.flatMap(line => line.startsWith('[') || line.startsWith('Round ') ? ['', line] : [line])
+    const labelled = summary.map(line => madeUp ? warning + (line ? ' | ' + line : '') : line)
+    writeFileSync(join(dir, 'doorways.txt'), labelled.join('\n') + '\n')
     console.log(label + ' | Wrote doorways.json and doorways.txt')
   })
 }
@@ -226,7 +259,8 @@ if (process.argv[1] && resolve(process.argv[1]) === self) {
     })
   } else {
     Promise.resolve().then(main).catch(e => {
-      console.error(warning + ' | No report. ' + String(e).split('\n')[0])
+      const reason = e instanceof SyntaxError ? 'Invalid JSON.' : String(e).split('\n')[0]
+      console.error('No report | made-up input, not a result | ' + reason)
       process.exitCode = 1
     })
   }
