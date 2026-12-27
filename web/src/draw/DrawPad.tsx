@@ -156,7 +156,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
         </div>
         {fault && <p className="fault m-0" role="alert">{fault}</p>}
         {!saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your drawing is gone.</p>}
-        <button type="button" className="button lock w-full" data-follow={step === 'done'} disabled={!ready || busy} onClick={() => onLock(draft)}>{button}</button>
+        <div className="lock-bar" data-follow={step === 'done' && ready}><button type="button" className="button lock w-full" disabled={!ready || busy} onClick={() => onLock(draft)}>{button}</button></div>
       </div>
     </div></div>
   )

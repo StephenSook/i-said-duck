@@ -146,8 +146,8 @@
 .map text { font-family: var(--font-body); font-weight: 900; }
 .map.drawing { touch-action: none; cursor: crosshair; }
 
-/* On a phone the lock button stays in reach of the thumb while the controls scroll. */
-@media (max-width: 1023px) { .drawpad-wide .lock:not(:disabled)[data-follow="true"] { position: sticky; bottom: 12px; z-index: 5; outline: 4px solid #fff; } }
+/* On a phone the lock button stays in reach of the thumb while the controls scroll. Its white band hides what passes under it. */
+@media (max-width: 1023px) { .drawpad-wide .lock-bar[data-follow="true"] { position: sticky; bottom: 0; z-index: 5; margin: -12px 0; padding: 12px 0; background: #fff; } }
 
 .big-draw { display: grid; gap: 16px; }
 @media (min-width: 1024px) { .big-draw { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 32px; } }
