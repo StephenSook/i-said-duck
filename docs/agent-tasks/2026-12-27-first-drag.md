@@ -18,3 +18,15 @@ Tests first. The old pad lacked a finger. The old hint allowed a start on the sp
 `pnpm test` passed 863 with one skip. Types, lint, build, art, words, facts, look, scenes, leaks, size and diff checks passed separately.
 
 The sandbox blocked the `pnpm check` pipe, server workers, preview port 4391 and Chromium. Approval requests failed. Playwright listed 18 cases plus three room walks. None ran. Screen fit, input, motion, reload and five-second comprehension remain unchecked.
+
+## After the agent
+
+Claude Code ran the browser tests. Six failed, and all but the picture check were real faults.
+
+- At 320 px only 86% of the map was in view. The map is a little lower now.
+- On a laptop only 81% of the lock button was in view. The controls sit closer now.
+- On a phone, the first tap after a key press was lost. The lock bar jumped over the button in the middle of the tap. The page now waits for the tap to end before it moves. A new test fails on the old rule at all three sizes.
+- The story pictures were old. They were taken again.
+- The first page showed "defence" in small letters. Names start with a capital now.
+
+Commits: e4bf5a4c0dd1

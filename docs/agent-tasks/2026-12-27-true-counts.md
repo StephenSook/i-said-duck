@@ -1,6 +1,6 @@
 # True counts
 
-Codex worked in the assigned copy with made-up examples (`madeUp: true`). This session had no Air controls. The launcher is unknown.
+Codex worked in the assigned copy with made-up examples (`madeUp: true`). It ran in a plain Codex session, outside Air.
 
 ## Asked
 
@@ -30,3 +30,9 @@ Agent, ability, patch, line-up, match versus round, Operator and Odin now have s
 ## Not checked
 
 The sandbox blocked the tsx socket in `pnpm check` and the preview server on port 4391. Requests to run outside the sandbox failed. The separate server suite did not run. Playwright tests for habits, own-team and how did not start. The layout at 320, 390, 768 and 1366 px, keyboard use, button sizes and reduced motion remain unverified. No deployment or commit.
+
+## After the agent
+
+Claude Code ran what the sandbox could not. The first full browser run had 9 failures: three tests at three sizes still looked for the old name of the game version menu. The tests were wrong, not the page. They use the new name now.
+
+Commits: 81d8760715e9

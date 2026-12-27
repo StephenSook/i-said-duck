@@ -1,6 +1,6 @@
 # Result words
 
-Codex worked in the assigned Air copy. No commit. The examples use made-up scenes with `madeUp: true`.
+Codex worked outside Air. No commit. The examples use made-up scenes with `madeUp: true`.
 
 ## Request and changes
 
@@ -29,3 +29,9 @@ Make each result clear to a new player. Keep empty seats empty, explain the map,
 - Test first. On the original code 17 of 25 focused tests failed. These included a figure for an empty round and a drone that covered the spot despite stopping short. Further tests caught late ability wording, five faces for three answers and a solo empty round called live. The final focused run passed 29 of 29.
 - `pnpm test` passed 869 with one skipped. Typecheck, lint and build passed. The direct Node runs of the facts, look, words, scenes, leak and size checks passed. The facts check lists 19 manual comparisons and seven missing items. `git diff --check` passed.
 - `pnpm check` passed the art check, then stopped at `check:facts`. The sandbox denied the tsx socket. The Playwright preview could not listen on port 4391. Requests to run outside the sandbox failed. Playwright listed 27 reveal cases. No browser opened. Layout at 320, 390, 768 and 1366 pixels with 200% text, keyboard, reduced motion, print and image output remain unchecked in a browser. I did not run phone tests.
+
+## After the agent
+
+This task was sent to Air first. The AI credits had run out and Air gave back an empty report, so the same written task ran in a plain Codex session. Claude Code ran the browser tests after the branches were joined.
+
+Commits: e52ab15854ac
