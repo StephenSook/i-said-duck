@@ -1,0 +1,149 @@
+// The line on the screen is a drawing of the path somebody drew. The path itself is what gets read, and it never changes.
+// A curve is kept only when it is honest: same start, same end, never through a wall, never more than a finger's width away,
+// and in the spot at the same moments as the path. If no curve can do that, the path is drawn as it is.
+import constants from '@duck/contracts/constants.json'
+import type { Point } from '@duck/contracts'
+import { inSpot, pathLength } from '@duck/reader'
+import { hitsWall, inWorld, type World } from './route.ts'
+
+/** Points, and how far along the path each one is, 0 to 1. A dot on the curve is always as far along as a dot on the path. */
+export type Drawn = { points: Point[]; shares: number[] }
+
+const STEPS = 96
+/** Half the width of an arrow on the map. A curve keeps this far from walls and from a spot that the path does not enter. */
+const LINE = 0.5
+/** The share of the path by which a curve may come into the spot, or leave it, before or after the path does. */
+const SLACK = 0.02
+
+const between = (a: Point, b: Point, t: number): Point => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+
+export function asDrawn(path: Point[]): Drawn {
+  const all = pathLength(path)
+  let gone = 0
+  return { points: path, shares: path.map((p, i) => { if (i) gone += far(path[i - 1]!, p); return i === path.length - 1 ? 1 : all ? gone / all : 0 }) }
+}
+
+/** Where a dot is after this share of the path. */
+export function pointOn({ points, shares }: Drawn, share: number): Point {
+  if (share >= 1) return points.at(-1)!
+  const i = shares.findIndex((s) => s >= share)
+  if (i <= 0) return points[0]!
+  const [from, to] = [shares[i - 1]!, shares[i]!]
+  return between(points[i - 1]!, points[i]!, to > from ? (share - from) / (to - from) : 1)
+}
+/** The line so far. */
+export const upTo = (d: Drawn, share: number): Point[] => share >= 1 ? d.points : [...d.points.filter((_, i) => d.shares[i]! < share), pointOn(d, share)]
+
+/** How far a point is from a line between two points. */
+function gapTo(p: Point, a: Point, b: Point): number {
+  const long = (b.x - a.x) ** 2 + (b.y - a.y) ** 2
+  const t = long ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / long)) : 0
+  return far(p, between(a, b, t))
+}
+const gapToShape = (p: Point, shape: Point[]) => Math.min(...shape.map((a, i) => gapTo(p, a, shape[(i + 1) % shape.length]!)))
+const nearest = (points: Point[], shape: Point[]) => Math.min(...points.map((p) => gapToShape(p, shape)))
+
+/** Only the points that make the shape. The small shakes of a hand go. */
+function corners(path: Point[], least: number): number[] {
+  const keep = new Set([0, path.length - 1])
+  const split = (from: number, to: number) => {
+    let [worst, at] = [least, -1]
+    for (let i = from + 1; i < to; i++) { const gap = gapTo(path[i]!, path[from]!, path[to]!); if (gap > worst) [worst, at] = [gap, i] }
+    if (at > 0) { keep.add(at); split(from, at); split(at, to) }
+  }
+  split(0, path.length - 1)
+  return [...keep].sort((a, b) => a - b)
+}
+
+/** A smooth line through these places on the path. `pull` is how far it swings: 1 is a wide bend, 0 is straight lines. `out` takes each corner a little wider, clear of the wall it goes round. */
+function bend(raw: Drawn, at: number[], pull: number, out: number): Drawn {
+  const on = at.map((s) => pointOn(raw, s))
+  const points = on.map((p, i) => {
+    const [a, b] = [on[i - 1], on[i + 1]]
+    if (!a || !b || !out) return p
+    const [back, next] = [far(p, a), far(p, b)]
+    const away = { x: (p.x - a.x) / back + (p.x - b.x) / next, y: (p.y - a.y) / back + (p.y - b.y) / next }
+    const long = Math.hypot(away.x, away.y)
+    return long < 0.05 ? p : { x: p.x + (away.x / long) * out, y: p.y + (away.y / long) * out }
+  })
+  const turn = points.map((_, i) => {
+    const [a, b] = [Math.max(0, i - 1), Math.min(points.length - 1, i + 1)]
+    const run = at[b]! - at[a]!
+    return { x: (pull * (points[b]!.x - points[a]!.x)) / run, y: (pull * (points[b]!.y - points[a]!.y)) / run }
+  })
+  let k = 0
+  const shares = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS)
+  const line = shares.map((s): Point => {
+    while (k < at.length - 2 && s > at[k + 1]!) k++
+    const run = at[k + 1]! - at[k]!
+    const t = Math.min(1, (s - at[k]!) / run)
+    const [h0, h1, h2, h3] = [2 * t ** 3 - 3 * t ** 2 + 1, t ** 3 - 2 * t ** 2 + t, -2 * t ** 3 + 3 * t ** 2, t ** 3 - t ** 2]
+    const mix = (axis: 'x' | 'y') => h0 * points[k]![axis] + h1 * run * turn[k]![axis] + h2 * points[k + 1]![axis] + h3 * run * turn[k + 1]![axis]
+    return { x: mix('x'), y: mix('y') }
+  })
+  // The two ends are the very same points, not nearly the same.
+  line[0] = raw.points[0]!
+  line[STEPS] = raw.points.at(-1)!
+  return { points: line, shares }
+}
+
+/** The shares at which a line touches the edge of the spot. Worked out, not sampled, so a short cut through a corner counts too. */
+function gates({ points, shares }: Drawn, spot: Point[]): number[] {
+  const out: number[] = []
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1]!, points[i]!]
+    spot.forEach((c, k) => {
+      const d = spot[(k + 1) % spot.length]!
+      const flat = (b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x)
+      if (!flat) return
+      const t = ((c.x - a.x) * (d.y - c.y) - (c.y - a.y) * (d.x - c.x)) / flat
+      const u = ((c.x - a.x) * (b.y - a.y) - (c.y - a.y) * (b.x - a.x)) / flat
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) out.push(shares[i - 1]! + (shares[i]! - shares[i - 1]!) * t)
+    })
+  }
+  // A line through a corner of the spot meets two edges at once.
+  return out.sort((x, y) => x - y).filter((s, i, all) => i === 0 || s - all[i - 1]! > 1e-9)
+}
+
+/** Everything a curve must keep. Used on the page and in the tests, so both ask the same questions. */
+export function honest(curve: Drawn, raw: Drawn, world: World, spot: Point[]): boolean {
+  const dense = curve.shares.map((s) => pointOn(raw, s))
+  if (curve.points.some((p, i) => far(p, dense[i]!) > constants.fingerWidth || !inWorld(p, world))) return false
+  if (curve.points.some((p, i) => i > 0 && hitsWall(curve.points[i - 1]!, p, world.walls))) return false
+  if (world.walls.some((wall) => nearest(curve.points, wall) < Math.min(LINE, nearest(dense, wall)) - 1e-6)) return false
+  const [mine, theirs] = [gates(curve, spot), gates(raw, spot)]
+  if (mine.length !== theirs.length || mine.some((s, i) => Math.abs(s - theirs[i]!) > SLACK)) return false
+  return theirs.length > 0 || inSpot(raw.points[0]!, spot) || nearest(curve.points, spot) >= Math.min(LINE * 2, nearest(dense, spot)) - 1e-6
+}
+
+function smooth(path: Point[], world: World, spot: Point[]): Drawn {
+  const raw = asDrawn(path)
+  const all = pathLength(path)
+  if (path.length < 3 || !all) return raw
+  const key = corners(path, 0.7).map((i) => raw.shares[i]!)
+  if (key.length < 3) return raw
+  // Widest bend first. Extra places beside each corner keep the long parts straight when a wide bend would hit something.
+  for (const beside of [Infinity, 9, 6, 4, 2.5, 1.5]) for (const out of [0, 0.6, 1.1]) for (const pull of [1, 0.75, 0.5]) {
+    const at = [...key]
+    if (beside < Infinity) key.forEach((s, i) => { for (const [on, to] of [[i > 0, -1], [i < key.length - 1, 1]] as const) if (on) {
+      const next = s + (to * beside) / all
+      if (Math.abs(key[i + to]! - s) > (beside * 1.6) / all) at.push(next)
+    } })
+    at.sort((a, b) => a - b)
+    const places = at.filter((s, i) => i === 0 || s - at[i - 1]! > 1e-6)
+    const curve = bend(raw, places, pull, out)
+    if (honest(curve, raw, world, spot)) return curve
+  }
+  return raw
+}
+
+// A path is drawn many times while it moves, and it never changes, so each one is worked out once.
+const done = new WeakMap<Point[], { world: World; spot: Point[]; drawn: Drawn }>()
+export function curveOf(path: Point[], world: World, spot: Point[]): Drawn {
+  const had = done.get(path)
+  if (had && had.world === world && had.spot === spot) return had.drawn
+  const drawn = smooth(path, world, spot)
+  done.set(path, { world, spot, drawn })
+  return drawn
+}
