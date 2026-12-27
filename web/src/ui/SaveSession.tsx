@@ -3,7 +3,15 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { remove, save, savedLink, SessionError, sessionId } from '../local/session.ts'
 import { Qr } from './SeatCodes.tsx'
 
-const slot = (roomId: string) => 'duck-saved-' + roomId
+const FRONT = 'duck-saved-'
+const slot = (roomId: string) => FRONT + roomId
+/** The room this browser saved the session from, so the link itself leads back to the delete button after the room is gone. */
+export function savedHere(id: string): string | null {
+  try {
+    const rooms = Object.keys(localStorage).filter(key => key.startsWith(FRONT)).map(key => key.slice(FRONT.length))
+    return rooms.find(room => savedFor(room)?.id === id) ?? null
+  } catch { return null }
+}
 
 function savedFor(roomId: string): SessionCreated | null {
   try {
@@ -12,7 +20,7 @@ function savedFor(roomId: string): SessionCreated | null {
   } catch { return null }
 }
 
-export function SaveSession({ roomId, coachKey }: { roomId: string; coachKey: string | undefined }) {
+export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: string; coachKey?: string | undefined; boxed?: boolean }) {
   const [made, setMade] = useState(() => savedFor(roomId))
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
@@ -76,26 +84,27 @@ export function SaveSession({ roomId, coachKey }: { roomId: string; coachKey: st
 
   if (!made && !gone && !coachKey) return null
 
-  return <section className="card grid gap-3 print:hidden" aria-label="Save for someone new">
+  return <section className={`${boxed ? 'card ' : ''}grid gap-3 print:hidden`} aria-label="Save for someone new">
+    <h2 className="m-0 text-2xl font-black">{link ? 'Saved for someone new' : 'Let someone new try it'}</h2>
     {gone ? <p className="m-0" role="status" tabIndex={-1} ref={goneTarget}>This session is gone. The link no longer works.</p>
       : link ? <>
         <a ref={linkTarget} className="wrap-anywhere underline" href={link}>{link}</a>
         <Qr text={link} label="Code for the saved session" />
-        <p className="m-0">Only this browser can delete it. Use this coach page.</p>
+        <p className="m-0">They draw first, then see your five. Only this browser can delete it: open the link here.</p>
         {!stored && <p className="fault m-0" role="alert">Storage is off. Keep this page open to delete the session.</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="button" onClick={copy}>Copy the link</button>
-          {!confirm && <button type="button" className="button" ref={deleteTarget} onClick={() => { moveFocus.current = true; setNote(''); setConfirm(true) }}>Delete this session</button>}
+          {!confirm && <button type="button" className="toggle" ref={deleteTarget} onClick={() => { moveFocus.current = true; setNote(''); setConfirm(true) }}>Delete this session</button>}
         </div>
         {confirm && <div className="grid gap-2">
           <p className="m-0">Delete this session? Its link will stop working.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="button" ref={confirmTarget} disabled={busy} onClick={() => void change()}>Yes, delete it</button>
-            <button type="button" className="button" disabled={busy} onClick={() => { moveFocus.current = true; setConfirm(false) }}>Cancel</button>
+            <button type="button" className="toggle" disabled={busy} onClick={() => { moveFocus.current = true; setConfirm(false) }}>Keep it</button>
           </div>
         </div>}
       </> : <>
-        <p className="m-0">Anyone with the link can read your words. Leave names out.</p>
+        <p className="m-0">Anyone with the link can read your words. If they hold a name, do not save.</p>
         <button type="button" className="button justify-self-start" disabled={busy} onClick={() => void change()}>Save for someone new</button>
       </>}
     {note && <p className="m-0" role="status">{note}</p>}

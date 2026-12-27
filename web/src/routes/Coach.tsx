@@ -2,7 +2,7 @@ import { seasonId } from '../source/index.ts'
 import { SeasonChange } from './SeasonChange.tsx'
 import { describe } from '../map/describe.ts'
 import type { HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { MAX_ROUNDS } from '../local/room.ts'
@@ -100,13 +100,14 @@ export function Coach() {
         </div></Poster>
       ) : view && ticket ? <InLiveRoom value={live}><CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} /></InLiveRoom>
         : (link.at === 'joining' || !live) && <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>}
-      {live && roomId && <SaveSession key={roomId} roomId={roomId} coachKey={view?.phase === 'finished' && !ended ? ticket?.coachToken : undefined} />}
+      {live && roomId && !(view?.phase === 'finished' && !ended) && <SaveSession key={roomId} roomId={roomId} boxed />}
     </Shell>
   )
 }
 
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
 export function CoachScreen({ view, send, fault, busy, slot, ticket, small = false, onNew, onAside }: ScreenProps & { ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void }) {
+  const live = useContext(InLiveRoom)
   const seen = useSeen(view, `duck-seen-${slot}-coach`)
   const [side, setSide] = useState({ round: '', page: '' as '' | 'compare' | 'last' })
   const [joined, setJoined] = useState<Seat[] | null>(null)
@@ -172,7 +173,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
       return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={sawBefore(now, seen)} action={main}>{more}</Reveal>
     }
     case 'finished': return seen.length
-      ? <CardView world={madeUp.world} roomId={slot} line={view.line} card={view.card} shown={seen.at(-1)!}><button type="button" className="button" onClick={onNew}>Open a new room</button></CardView>
+      ? <CardView world={madeUp.world} roomId={slot} line={view.line} card={view.card} shown={seen.at(-1)!} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ticket.coachToken} />}><button type="button" className="button" onClick={onNew}>Open a new room</button></CardView>
       : <p className="card typed m-0 text-2xl font-black">{view.line}</p>
     default: return null
   }

@@ -142,7 +142,6 @@ test('a saved session waits for a new arrow, opens again and can be deleted', as
     let coach = await coachContext.newPage()
     await coach.goto(new URL('/coach', liveURL).href)
     await expect(coach.locator('.doors a')).toHaveCount(6)
-    const coachURL = coach.url()
     const links = await coach.locator('.doors a').evaluateAll(all => all.slice(0, 5).map(a => (a as HTMLAnchorElement).href))
     const players = await Promise.all(links.map(async link => {
       const page = await coachContext.newPage()
@@ -180,6 +179,8 @@ test('a saved session waits for a new arrow, opens again and can be deleted', as
     await expect(firstGroup).toHaveCount(0)
     await press(visitor, /^Seat 3$/)
     await expect(visitor.getByText('"' + words + '"')).toBeVisible()
+    await expect(visitor.getByLabel('No drawing? Choose a place').getByRole('option')).toHaveCount(11)
+    await expect(visitor.getByRole('button', { name: 'Delete this session' })).toHaveCount(0)
     await expect(visitor.locator('[data-arrow]')).toHaveCount(0)
     await whole(visitor)
     await press(visitor, 'Stay here')
@@ -194,9 +195,10 @@ test('a saved session waits for a new arrow, opens again and can be deleted', as
     await expect(firstGroup.locator('[data-arrow]')).toHaveCount(5)
     expect(locks).toBe(1)
 
+    // The coach's page is closed and the room may be gone. The link itself leads back to the delete button.
     await coach.close()
     coach = await coachContext.newPage()
-    await coach.goto(coachURL)
+    await coach.goto(link)
     await press(coach, 'Delete this session')
     await press(coach, 'Yes, delete it')
     await expect(panel().getByText('This session is gone. The link no longer works.')).toBeVisible()

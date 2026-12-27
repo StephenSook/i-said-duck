@@ -1,6 +1,7 @@
 import type { Draft, Seat, SessionClosed, SessionOpened, Shown } from '@duck/contracts'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
+import { Head } from '../art/Figures.tsx'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES, placesFor, world } from '../ground.ts'
 import { keep, kept } from '../local/keep.ts'
@@ -13,8 +14,10 @@ import { Picture } from '../reveal/Picture.tsx'
 import { nameAt } from '../reveal/plans.ts'
 import { summary } from '../reveal/say.ts'
 import { useRoomFocus } from '../ui/focus.ts'
+import { savedHere, SaveSession } from '../ui/SaveSession.tsx'
 import { Shell } from '../ui/Shell.tsx'
-import { readable } from '../ui/words.ts'
+import { Title } from '../ui/Title.tsx'
+import { Words } from './Play.tsx'
 
 const seats = [1, 2, 3, 4, 5] as const
 const missing = new SessionError('missing').message
@@ -26,8 +29,13 @@ const safeMessage = (e: unknown) => e instanceof SessionError ? e.message : 'Cou
 
 export function Saved() {
   const id = useLocation().hash.slice(1)
-  return <Shell title="Saved session" tone="sun" bare>
-    {sessionId(id) ? <Visit key={id} id={id} /> : <Notice>{missing}</Notice>}
+  const [seen, setSeen] = useState('')
+  const [mine] = useState(() => savedHere(id))
+  return <Shell title="Saved session" tone={seen === id ? 'night' : 'sun'} bare>
+    <div className="grid gap-4">
+      {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} /> : <Notice>{missing}</Notice>}
+      {mine && <SaveSession key={mine} roomId={mine} boxed />}
+    </div>
   </Shell>
 }
 
@@ -35,7 +43,7 @@ function Notice({ children }: { children: string }) {
   return <div className="card"><h1 className="m-0 text-2xl font-black">{children}</h1></div>
 }
 
-function Visit({ id }: { id: string }) {
+function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
   const slot = 'duck-visit-' + id
   const [reply, setReply] = useState<SessionClosed | SessionOpened | null>(null)
   const [problem, setProblem] = useState('')
@@ -56,6 +64,7 @@ function Visit({ id }: { id: string }) {
 
   const step = problem ? 'problem' : !reply ? 'loading' : 'session' in reply ? 'shown' : seat ? 'draw' : 'choose'
   useRoomFocus(step)
+  useEffect(() => { if (step === 'shown') onSeen(id) }, [step, id, onSeen])
 
   async function send(draft: Draft) {
     if (active.current || kept(slot) !== null) return
@@ -94,17 +103,19 @@ function Visit({ id }: { id: string }) {
   const { round } = reply
   if (!canDraw(round)) return <Notice>{unsupported}</Notice>
 
-  return <div className="card grid gap-3">
-    {!seat ? <>
-      <h1 className="m-0 text-2xl font-black">Pick a seat</h1>
+  if (!seat) return <div className="grid gap-4">
+    <Title lines={['Take', 'any seat']} size="xl" stack />
+    <div className="card grid gap-4">
+      <p className="m-0 text-xl font-extrabold">Five players heard one sentence. Draw what you would do. Then see what they did.</p>
       <div className="flex flex-wrap gap-2">
-        {seats.map(s => <button className="button" type="button" key={s} onClick={() => setSeat(s)}>Seat {s}</button>)}
+        {seats.map(s => <button className="toggle flex items-center gap-2" type="button" key={s} onClick={() => setSeat(s)}><Head seat={s} />Seat {s}</button>)}
       </div>
-    </> : <DrawPad world={world} round={round} seat={seat} places={placesFor(round.scene)!} slot={slot + '-draft-' + seat}
+    </div>
+  </div>
+  return <div className="card">
+    { <DrawPad world={world} round={round} seat={seat} places={placesFor(round.scene)!} slot={slot + '-draft-' + seat}
       roundEndsAt={round.roundEndsAt} abilities={ABILITIES} busy={busy} fault={fault} onLock={draft => void send(draft)}>
-      <h1 className="m-0 text-2xl font-black">You are seat {seat}</h1>
-      <p className="typed m-0">"{round.wording}"</p>
-      <p className="m-0">{readable(round.notes.text)}</p>
+      <Words seat={seat} wording={round.wording} notes={round.notes.text} />
     </DrawPad>}
   </div>
 }
@@ -127,12 +138,12 @@ function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fa
     : mine.path.length !== old.path.length || mine.path.some((p, i) => p.x !== old.path[i]?.x || p.y !== old.path[i]?.y)
       ? 'The paths differ.' : '')
   return <div className="grid gap-4">
-    <h1 className="m-0 text-3xl font-black">Side by side</h1>
+    <Title lines={['You and', 'the first five']} />
     {fault && <p className="fault m-0" role="alert">{fault}</p>}
-    <p className="typed m-0">"{round.wording}"</p>
+    <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
     <div className="grid gap-4 md:grid-cols-2">
       <section className="card grid content-start gap-3">
-        <h2 className="m-0 text-2xl font-black">New visitor: you</h2>
+        <h2 className="m-0 text-2xl font-black">You</h2>
         <MapView world={world} label="Your arrow" showNames={false}>
           <Spot points={round.notes.spot} word={SET_UP} />
           <Arrow path={mine.path} curve={curveOf(mine.path, world, round.notes.spot)} hold={mine.hold} seat={seat} mine />
@@ -140,17 +151,17 @@ function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fa
         <p className="m-0">Seat {seat} {stop(mine)}. Uses {ability(mine)}.</p>
       </section>
       <section className="card grid content-start gap-3" aria-label="First group">
-        <h2 className="m-0 text-2xl font-black">First group</h2>
+        <h2 className="m-0 text-2xl font-black">The first five</h2>
         <Group shown={round} />
-      </section>
-    </div>
-    <p className="card m-0">{old ? <>
-      First group seat {seat} {stop(old)}. Uses {ability(old)}. {movement}{' '}
+        <p className="m-0">{old ? <>
+      Their seat {seat} {stop(old)}. Uses {ability(old)}. {movement}{' '}
       {mine.leaveAt !== old.leaveAt && `You left at ${mine.leaveAt} s. They left at ${old.leaveAt} s. `}
       {ability(mine) === ability(old) && mine.stamp?.at !== old.stamp?.at && 'You used the ability at different points.'}
-    </> : `First group seat ${seat} did not answer.`}</p>
+    </> : `Their seat ${seat} did not answer.`}</p>
+      </section>
+    </div>
     {session.rounds.length > 1 && <section className="grid gap-3">
-      <h2 className="m-0 text-2xl font-black">Other rounds from the first group</h2>
+      <h2 className="m-0 text-2xl font-black">Their other rounds</h2>
       <div className="grid gap-4 md:grid-cols-2">{session.rounds.slice(0, -1).map((shown, i) =>
         <section className="card grid gap-3" key={shown.id}>
           <h3 className="m-0 text-xl font-black">Round {i + 1}</h3>
