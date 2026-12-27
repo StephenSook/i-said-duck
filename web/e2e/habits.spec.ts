@@ -329,7 +329,7 @@ test('practise is there only when there is a round to practise', async ({ page }
   await expect(link).toHaveAttribute('href', '/?habit=geese-pondside-alarm')
   await link.click()
   // The first page takes the habit out of the address at once, so look at what it opened.
-  await expect(page.locator('form.first-words').getByLabel('Opponent')).toHaveValue('geese-pondside-alarm')
+  await expect(page.locator('form.start-in').getByLabel('Opponent')).toHaveValue('geese-pondside-alarm')
 })
 
 test('how this was counted opens beside the page and closes again', async ({ page }) => {

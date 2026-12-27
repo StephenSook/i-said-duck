@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { inSpot } from '@duck/reader'
 import { madeUp } from '../src/content.ts'
 import { answerAllFive, draw, finish, fits, lock, pick, press, watch } from './help.ts'
@@ -371,10 +371,22 @@ for (const width of [320, 360, 380]) test(`the menu fits a screen of ${width} px
     await page.goto(path)
     await expect(page.locator('h1').first()).toBeVisible()
     // Every word of the menu is on the screen, not only inside a page that grew.
-    for (const link of await page.locator('nav a').all()) {
-      const box = (await link.boundingBox())!
-      expect(box.x + box.width, `${path} ${await link.innerText()}`).toBeLessThanOrEqual(width)
+    const inside = async (links: Locator) => {
+      for (const link of await links.all()) {
+        const box = (await link.boundingBox())!
+        expect(box.x, path).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, `${path} ${await link.innerText()}`).toBeLessThanOrEqual(width)
+        expect(box.height, `${path} ${await link.innerText()}`).toBeGreaterThanOrEqual(47.5)
+      }
     }
+    await inside(page.getByRole('banner').locator('a, button').filter({ visible: true }))
+    await press(page, 'Menu')
+    const links = page.getByRole('dialog', { name: 'Menu' }).getByRole('link')
+    await expect(links).toHaveCount(3)
+    // The sheet swings in, so wait until it hangs still.
+    await expect.poll(() => page.locator('dialog.menu').evaluate((e) => e.getAnimations().length)).toBe(0)
+    await inside(links)
+    await page.keyboard.press('Escape')
     await fits(page)
   }
 })
