@@ -1,1 +1,27 @@
-{}
+{
+  "360 overflow navigation": "Open / at 360x640. The navigation extends past the right edge.",
+  "360 double Play it back": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "360 double Play": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "360 double Pause": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "360 double Play again": "At the end of playback the second press pauses the restart.",
+  "360 double Show all arrows": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "360 double Print it": "Two presses on the final card invoke print twice.",
+  "360 double Copy for team chat": "Two presses on the final card write the clipboard twice.",
+  "360 / solid overflow content": "Use my words, enter 200 consecutive x letters and start drawing. The sentence exceeds the page width.",
+  "390 double Play it back": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "390 double Play": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "390 double Pause": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "390 double Play again": "At the end of playback the second press pauses the restart.",
+  "390 double Show all arrows": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "390 double Print it": "Two presses on the final card invoke print twice.",
+  "390 double Copy for team chat": "Two presses on the final card write the clipboard twice.",
+  "390 / solid overflow content": "Use my words, enter 200 consecutive x letters and start drawing. The sentence exceeds the page width.",
+  "1366 double Play it back": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "1366 double Play": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "1366 double Pause": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "1366 double Play again": "At the end of playback the second press pauses the restart.",
+  "1366 double Show all arrows": "Two rapid presses on the reveal toggle playback or its view twice.",
+  "1366 double Print it": "Two presses on the final card invoke print twice.",
+  "1366 double Copy for team chat": "Two presses on the final card write the clipboard twice.",
+  "1366 / solid overflow content": "Use my words, enter 200 consecutive x letters and start drawing. The sentence exceeds the page width."
+}
