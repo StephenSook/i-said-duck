@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { box, own } from './scene.ts'
-import { PARTS, ready } from '../../../scripts/scenes.ts'
+import { PARTS, ready, SMALL } from '../../../scripts/scenes.ts'
 
 const folder = new URL('./scenes/', import.meta.url)
 const LIMIT = 60_000
@@ -34,7 +34,7 @@ function faults(svg: string): string[] {
   return found
 }
 
-const files = readdirSync(folder)
+const files = readdirSync(folder).filter((file) => !SMALL.includes(file.replace('.svg', '')))
 const read = (file: string) => readFileSync(new URL(file, folder), 'utf8')
 
 it('every scene the page asks for is there', () => {

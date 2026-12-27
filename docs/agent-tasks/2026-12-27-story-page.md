@@ -6,7 +6,7 @@ Asked: a page that tells a stranger in under a minute what the product does, wit
 
 Raw result: `git show 4873e07` for the drawings, `git show 707e6fb` for the page and `git show e8d3d4f` for the links and the tests.
 
-How the drawings are made: a Python program with one set of rules for heads, hands and wires prints each SVG. Another AI agent wrote it. `pnpm scenes <folder>` makes the files small, gives every id its own name and puts them in `web/src/art/scenes`. No picture was traced or copied. The program itself is not in this repo.
+How the drawings are made: a Python program with one set of rules for heads, hands and wires prints each SVG. Another AI agent wrote it. `pnpm art` prints them and names the layers. No picture was traced or copied. The program was kept outside this repo at first. It is in `tools/art` now, the same kit that prints the people, and a check fails when a file differs from it.
 
 How the big moment works: the tangle and the straight wires are two drawings with the same part names. Each wire is measured at 91 points in both, and redrawn between them while the page scrolls. A press does the same. With less motion on, both pictures stand still, one after the other.
 

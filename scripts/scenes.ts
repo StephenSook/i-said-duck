@@ -1,7 +1,8 @@
-// Brings a drawing into the site: tsx scripts/scenes.ts <folder with .svg files>
+// Brings the big scenes into the site: tsx scripts/scenes.ts, or with --check to see if they are up to date.
 // It names the layers with data-part, moves a layer's own transform to a group around it, so the layer can move freely,
 // and takes out names and words the page adds itself. A file that is ready already comes through unchanged.
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** The layers a page may move. Nothing else gets a name. */
@@ -35,15 +36,22 @@ export function ready(svg: string): string {
     .replace(/\sclass="[^"]*"/g, '') + '\n'
 }
 
-const [folder] = process.argv.slice(2)
-if (process.argv[1]?.endsWith('scenes.ts') && folder) {
-  const to = 'web/src/art/scenes'
-  mkdirSync(to, { recursive: true })
-  const files = readdirSync(folder).filter((name) => name.endsWith('.svg'))
-  if (!files.length) throw new Error('No .svg files in that folder')
-  for (const name of files) {
-    const svg = ready(readFileSync(join(folder, name), 'utf8'))
-    writeFileSync(join(to, name), svg)
-    console.log(name, svg.length, [...new Set([...svg.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]))].join(' '))
-  }
+const to = 'web/src/art/scenes'
+/** These three go into the site as tools/art prints them. Everything else in the folder is a big scene. */
+export const SMALL = ['empty-chairs', 'loose-plug', 'unplugged']
+
+/** One source for every person: tools/art prints the scene, and this file tidies it. */
+if (process.argv[1]?.endsWith('scenes.ts')) {
+  const check = process.argv.includes('--check')
+  const names = readdirSync(to).filter((file) => file.endsWith('.svg')).map((file) => file.slice(0, -4)).filter((name) => !SMALL.includes(name))
+  if (!names.length) throw new Error('No scenes in ' + to)
+  const old = names.filter((name) => {
+    const svg = ready(execFileSync('python3', ['-B', 'tools/art/print.py', name], { encoding: 'utf8' }))
+    const file = join(to, name + '.svg')
+    if (readFileSync(file, 'utf8') === svg) return false
+    if (!check) writeFileSync(file, svg)
+    return true
+  })
+  if (check && old.length) throw new Error('Not what tools/art prints: ' + old.join(', ') + '. Run pnpm art.')
+  console.log(check ? `${names.length} scenes match their sources` : `${old.length} of ${names.length} scenes written`)
 }

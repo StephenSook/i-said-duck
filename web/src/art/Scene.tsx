@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, type CSSProperties, type Ref } from 'react'
 import { box, own, type SceneName } from './scene.ts'
 
-const files = import.meta.glob<string>('./scenes/*.svg', { query: '?raw', import: 'default', eager: true })
+const files = import.meta.glob<string>(['./scenes/*.svg', '!./scenes/{empty-chairs,loose-plug,unplugged}.svg'], { query: '?raw', import: 'default', eager: true })
 
 /**
  * One drawing, written into the page so its parts can move. `label` says what it shows. Without one it is decoration.
