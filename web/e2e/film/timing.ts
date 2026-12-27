@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import places from '../../../content/made-up/places.json' with { type: 'json' }
 
 const tokens = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+(?:['.-][\p{L}\p{N}]+)*/gu) ?? []
+// Nobody reads a whole page in a film. After five seconds the headline is read, and the voice carries the rest.
 export function reading(before: string, now: string) {
   const old = new Map<string, number>()
   for (const w of tokens(before)) old.set(w, (old.get(w) ?? 0) + 1)
@@ -9,27 +11,38 @@ export function reading(before: string, now: string) {
     if (old.get(w)) old.set(w, old.get(w)! - 1)
     else added++
   }
-  return Math.max(1.5, added / 3)
+  return Math.min(5, Math.max(1.5, added / 3))
 }
 
 export type Point = { x: number; y: number }
-export function curve(a: Point, b: Point, duration = 1100, bend = 0.1) {
-  const n = Math.ceil(duration * 60 / 1000)
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const u = i / n
-    const t = u * u * (3 - 2 * u)
-    const bow = bend * 4 * t * (1 - t)
-    const dx = b.x - a.x, dy = b.y - a.y
-    return { x: a.x + t * dx - bow * dy, y: a.y + t * dy + bow * dx, ms: u * duration }
-  })
-}
+// The coach's first words send two players to the same spot. The new words name seat 2, and only seat 2 goes.
+const GOES = [['Long gate', 'The corner', 'Middle gap', 'The corner', 'Back yard'],
+  ['Long gate', 'The corner', 'Middle gap', 'Top stairs', 'Back yard']] as const
 
+/** One seat's line on the screen, sixty points a second: slow, fast, slow, along the route the site itself knows. */
 export function stroke(start: Point & { scale: number }, seat: number, again: boolean) {
-  const moves = again ? [[1, 13], [35, 1], [11, 5], [2, 12], [13, -5]] as const
-    : [[14, 1], [14, -2], [12, 7], [5, -7], [-9, -3]] as const
-  const [dx, dy] = moves[seat - 1]!
-  const { x, y, scale } = start
-  return curve(start, { x: x + dx * scale, y: y + dy * scale }, 1200, seat === 2 ? -0.045 : 0.1)
+  const place = places[again ? 'pond-2' : 'pond-1'].find(p => p.name === GOES[again ? 1 : 0][seat - 1])!
+  const route = place.routeFrom[String(seat) as '1']
+  const [home] = route
+  const line = route.map(p => ({ x: start.x + (p.x - home!.x) * start.scale, y: start.y + (p.y - home!.y) * start.scale }))
+  const legs = line.slice(1).map((b, i) => Math.hypot(b.x - line[i]!.x, b.y - line[i]!.y))
+  const length = legs.reduce((sum, leg) => sum + leg, 0)
+  const duration = 1600
+  const n = duration * 60 / 1000
+  const out: (Point & { ms: number })[] = []
+  let [leg, before] = [0, 0]
+  for (let i = 0; i <= n; i++) {
+    const u = i / n
+    const far = u * u * (3 - 2 * u) * length
+    // Go through each corner of the route. A shortcut across one can cut into a wall.
+    while (leg < legs.length - 1 && far > before + legs[leg]!) {
+      before += legs[leg++]!
+      out.push({ ...line[leg]!, ms: (u - 0.5 / n) * duration })
+    }
+    const [a, b, t] = [line[leg]!, line[leg + 1]!, Math.min(1, (far - before) / legs[leg]!)]
+    out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, ms: u * duration })
+  }
+  return out
 }
 
 export function checkText(text: string) {

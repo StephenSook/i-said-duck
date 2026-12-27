@@ -1,7 +1,7 @@
 // Playwright also discovers .test.ts files under e2e.
 if (process.env.VITEST) {
   const { it, expect } = await import('vitest')
-  const { reading, curve, timeFile, copies, verifyMovie, checkText } = await import('./timing.ts')
+  const { reading, timeFile, copies, verifyMovie, checkText } = await import('./timing.ts')
   const { options, outside, runAll, sizes, withSite } = await import('./kit.ts')
   const { parts } = await import('./parts.ts')
 
@@ -9,24 +9,25 @@ if (process.env.VITEST) {
     expect(reading('the same', 'the same')).toBe(1.5)
     expect(reading('go left', 'Go left. Go left and take the corner!')).toBe(2)
     expect(reading('', 'one two three four five six seven eight nine')).toBe(3)
+    expect(reading('', Array.from({ length: 96 }, (_, i) => 'word' + i).join(' '))).toBe(5)
   })
 
-  it('keeps a slow bend and eases in and out without a jump', () => {
-    const line = curve({ x: 5, y: 8 }, { x: 105, y: 8 })
-    expect(line[0]).toMatchObject({ x: 5, y: 8, ms: 0 })
-    expect(line.at(-1)).toMatchObject({ x: 105, y: 8 })
-    expect(line.at(-1)!.ms).toBeGreaterThanOrEqual(900)
-    expect(Math.abs(line[Math.floor(line.length / 2)]!.y - 8)).toBeGreaterThan(5)
-    line.slice(1).forEach(({ x, y, ms }, i) => {
-      const last = line[i]!
-      expect(ms).toBeGreaterThan(last.ms)
-      expect(Math.hypot(x - last.x, y - last.y)).toBeLessThan(4)
-    })
+  it('sends two players to the same spot first, and only seat 2 after the new words', async () => {
+    const { stroke } = await import('./timing.ts')
+    const { inSpot } = await import('@duck/reader')
+    const { default: scenes } = await import('../../../content/made-up/scenes.json')
+    const there = [false, true].map((again, i) => scenes[i]!.scene.players.flatMap(({ seat, x, y }) => {
+      if (!seat) return []
+      const path = stroke({ x, y, scale: 1 }, seat, again)
+      path.slice(1).forEach((p, j) => expect(p.ms).toBeGreaterThan(path[j]!.ms))
+      return inSpot(path.at(-1)!, scenes[i]!.spot) ? [seat] : []
+    }))
+    expect(there).toEqual([[2, 4], [2]])
   })
 
   it('draws all ten made-up arrows clear of walls at both scales', async () => {
     const { stroke } = await import('./timing.ts')
-    const { touchesWall } = await import('../../src/map/route.ts')
+    const { hitsWall } = await import('../../src/map/route.ts')
     const { default: scenes } = await import('../../../content/made-up/scenes.json')
     const { default: world } = await import('../../../content/made-up/world.json')
     expect(world.madeUp).toBe(true)
@@ -37,7 +38,7 @@ if (process.env.VITEST) {
         const path = stroke({ x: x * scale, y: y * scale, scale }, seat!, i === 1)
           .map(p => ({ x: p.x / scale, y: p.y / scale }))
         expect(path[0]).toEqual({ x, y })
-        expect(path.some((p, j) => j && touchesWall(path[j - 1]!, p, world.walls))).toBe(false)
+        expect(path.some((p, j) => j && hitsWall(path[j - 1]!, p, world.walls))).toBe(false)
       }
     }
   })
