@@ -39,7 +39,8 @@ test('a keyboard choice stays in the link across habits, periods and views', asy
   await page.goto('/habits?view=us')
   const pick = page.getByRole('combobox', { name: 'Our team' })
   await expect(pick).toHaveValue('Teapots')
-  await pick.press('ArrowDown')
+  await pick.focus()
+  await page.keyboard.type('Th')   // on a Mac the down arrow opens the list
   await expect(pick).toHaveValue('The Geese')
   await expect(pick).toBeFocused()
   const own = page.locator('.hb-own')
