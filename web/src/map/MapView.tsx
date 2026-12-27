@@ -291,12 +291,13 @@ function enclosed({ walls, size: { w, h } }: World) {
       const b = wall[(i + 1) % wall.length]!
       if (a[axis] === edge && b[axis] === edge) spans.push([Math.min(a[along], b[along]), Math.max(a[along], b[along])])
     })
-    let end = 0
+    let end = 0, walled = 0
     for (const [a, b] of spans.sort((a, b) => a[0] - b[0])) {
-      if (a > end) return false
+      walled += Math.max(0, b - Math.max(a, end))
       end = Math.max(end, b)
     }
-    return end === length
+    // The floor of a real map touches the edge in a place or two. What lies past it is still not floor.
+    return walled >= length * 0.75
   }
   return covered('x', 0, h) && covered('x', w, h) && covered('y', 0, w) && covered('y', h, w)
 }

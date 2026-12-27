@@ -66,7 +66,8 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
 
   const place = (clientX: number, clientY: number) => {
     const matrix = svg.current!.getScreenCTM()!.inverse()
-    const { x, y } = matrix.transformPoint({ x: clientX, y: clientY })
+    // A browser gives an SVG its own kind of matrix, without the newer methods.
+    const { x, y } = new DOMPoint(clientX, clientY).matrixTransform(matrix)
     return { point: { x, y }, scale: Math.hypot(matrix.a, matrix.b) }
   }
   const near = (x: number, y: number) => {
