@@ -31,7 +31,7 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
 
   const px = 1 / (scale || 1)
   const at = ring && middle(ring.spot)
-  const r = ring && at ? Math.max(ring.spot.reduce((s, p) => s + distance(p, at), 0) / ring.spot.length, 17 * px) : 0
+  const r = ring && at ? Math.max(ring.spot.reduce((s, p) => s + distance(p, at), 0) / ring.spot.length, (ring.count > 999 ? 26 : 17) * px) : 0
   const word = ring && at && pill(ring.word, at, r, world, px)
   const around = { world: world.size, ring: at && { ...at, r: r + 6 * px }, avoid: word ? [word] : [] }
   const cells = scale ? squares(marks, { scale, merge, ...around }) : []
@@ -63,7 +63,7 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
           <g data-ring={ring.count}>
             <circle cx={at.x} cy={at.y} r={r} fill={dark} stroke="#fff" strokeWidth={9 * px} />
             <circle cx={at.x} cy={at.y} r={r} fill={dark} stroke={INK} strokeWidth={5 * px} />
-            <text x={at.x} y={at.y + 6 * px} textAnchor="middle" fontSize={(ring.count > 999 ? 12 : 17) * px} fill={light}>{ring.count.toLocaleString('en-US')}</text>
+            <text x={at.x} y={at.y + 5.5 * px} textAnchor="middle" fontSize={(ring.count > 999 ? 14 : 17) * px} fill={light}>{ring.count.toLocaleString('en-US')}</text>
             <rect x={word.x - word.w / 2} y={word.y - word.h / 2} width={word.w} height={word.h} rx={word.h / 2} fill={INK} />
             <text x={word.x} y={word.y + 5 * px} textAnchor="middle" fontSize={15 * px} fill="#fff">{ring.word}</text>
           </g>

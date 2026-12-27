@@ -1,5 +1,5 @@
 import type { Count, Habit, WeaponView } from '@duck/contracts'
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { middle } from './cluster.ts'
 import { find, isWeapon, read, strongest, write, type Look, type Part, type Seen } from './count.ts'
@@ -24,6 +24,9 @@ export function Page({ data }: { data: HabitData }) {
   const visit = (next: Look) => { go(next, true); scrollTo({ top: 0 }); top.current?.focus({ preventScroll: true }) }
   const to = (v: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => ({ ...look, team: v.team, map: v.map, side: v.side, ability: v.ability, agent: '', patch: '', when: '', weapon: '', comp: '', later: false, on: 'early', table: false }) as Look
   const say = look.side === 'defence' ? 'attackers' : 'defenders'
+  const now = seen.kind === 'habit' ? seen.habit.id : ''
+  // A note tells both numbers, so it waits while its own later matches are still shut.
+  const notes = oldNotes(data).filter((n) => n.habit.id !== now || look.later)
 
   return (
     <>
@@ -34,7 +37,7 @@ export function Page({ data }: { data: HabitData }) {
           <div className="hb-words">
             {seen.kind === 'habit' && <HabitWords look={look} seen={seen} data={data} go={go} />}
             {seen.kind === 'weapon' && <WeaponWords view={seen.view} />}
-            {seen.kind === 'empty' && <EmptyWords look={look} seen={seen} data={data} go={go} visit={(h) => visit(to(h))} />}
+            {seen.kind === 'empty' && <EmptyWords look={look} seen={seen} data={data} go={visit} visit={(h) => visit(to(h))} />}
           </div>
           <Floor look={look} seen={seen} data={data} go={go} visit={(h) => visit(to(h))} />
           {seen.kind === 'habit' && <Facts look={look} seen={seen} />}
@@ -56,12 +59,12 @@ export function Page({ data }: { data: HabitData }) {
           {seen.kind === 'habit' && <Answers habit={seen.habit} data={data} say={say} />}
         </div>
         <div className="grid content-start gap-12">
-          {oldNotes(data).map((n) => (
+          {notes.map((n) => (
             <section key={n.keptBy} className="grid gap-2" aria-label={`For ${n.keptBy}`}>
               <p className="m-0"><b>For {n.keptBy}</b>{n.madeUp && <span className="tag ml-2">Made up</span>}</p>
               <p className="m-0 text-xl leading-snug font-black">{n.say}</p>
               <p className="m-0 text-base">{n.more}</p>
-              <button type="button" className="button hb-soft justify-self-start" onClick={() => visit(to(n.habit))}>Show it on the map</button>
+              {n.habit.id !== now && <button type="button" className="button hb-soft justify-self-start" onClick={() => visit({ ...to(n.habit), later: true })}>Show it on the map</button>}
             </section>
           ))}
           {seen.kind === 'habit' && (
@@ -70,11 +73,11 @@ export function Page({ data }: { data: HabitData }) {
             </section>
           )}
           <section className="grid gap-3" aria-labelledby="hb-old"><h2 id="hb-old" className="hb-title">Check an old note</h2>
-            <OldNote look={look} data={data} onShow={(note) => visit(to(note))} />
+            <OldNote look={look} data={data} onShow={(note) => visit({ ...to(note), later: true })} />
           </section>
         </div>
       </div>
-      <AllHabits data={data} now={seen.kind === 'habit' ? seen.habit.id : ''} visit={(h) => visit(to(h))} />
+      <AllHabits data={data} now={now} visit={(h) => visit(to(h))} />
     </>
   )
 }
@@ -130,11 +133,18 @@ function Big({ count, beside = count, gone = false }: { count: Count; beside?: C
   )
 }
 
+/** Opens the later matches. The button that did it is gone then, so the focus goes to what took its place. */
+function useOpen<T extends HTMLElement>(look: Look, go: (next: Look, step?: boolean) => void) {
+  const after = useRef<T>(null)
+  const pressed = useRef(false)
+  useEffect(() => { if (look.later && pressed.current) after.current?.focus({ preventScroll: true }); pressed.current = false }, [look.later])
+  return [after, () => { pressed.current = true; go({ ...look, later: true }, true) }] as const
+}
+
 function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; data: HabitData; go: (next: Look, step?: boolean) => void }) {
   const { habit, early, later, narrowed } = seen
   const state = holds(habit)
-  const after = useRef<HTMLDivElement>(null)
-  const open = () => { go({ ...look, later: true }, true); requestAnimationFrame(() => after.current?.focus({ preventScroll: true })) }
+  const [after, open] = useOpen<HTMLDivElement>(look, go)
   const ready = data.ready.includes(habit.id)
   return (
     <>
@@ -224,6 +234,7 @@ function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'emp
 function EveryRound({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; data: HabitData; go: (next: Look, step?: boolean) => void }) {
   const { habit, boxes, early, later } = seen
   const part = (p: Part) => boxes.filter((b) => b.part === p)
+  const [after, open] = useOpen<HTMLHeadingElement>(look, go)
   if (look.table) return <RoundTable boxes={look.later ? boxes : part('early')} map={habit.map} data={data} />
   const key = `${habit.id} ${look.patch} ${look.when} ${look.weapon} ${look.comp}`
   return (
@@ -232,8 +243,8 @@ function EveryRound({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
       <h3 className="hb-part">{partName(early, 'early')}: {rate(early)}</h3>
       <Boxes key={`early ${key}`} boxes={part('early')} map={habit.map} data={data} />
       {look.later
-        ? later.rounds > 0 && <><h3 className="hb-part">{partName(later, 'later')}: {rate(later)}</h3><Boxes key={`later ${key}`} boxes={part('later')} map={habit.map} data={data} /></>
-        : <button type="button" className="button hb-soft justify-self-start" onClick={() => go({ ...look, later: true }, true)}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>}
+        ? later.rounds > 0 && <><h3 ref={after} tabIndex={-1} className="hb-part">{partName(later, 'later')}: {rate(later)}</h3><Boxes key={`later ${key}`} boxes={part('later')} map={habit.map} data={data} /></>
+        : <button type="button" className="button hb-soft justify-self-start" onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>}
     </>
   )
 }
