@@ -1,3 +1,4 @@
+import { nice } from '../habits/say.ts'
 import { describe } from '../map/describe.ts'
 import { instruction, ourTurret, perspective } from '../us.ts'
 import type { World } from '../map/route.ts'
@@ -48,7 +49,7 @@ export function RoundFilters({ habit, onHabit, waiting }: {
         <b>{label}</b>
         <select className={fixed ? 'min-h-12 appearance-none rounded-xl bg-paper px-2 font-extrabold text-ink opacity-100' : 'pick min-w-0 flex-auto'}
           value={habit.id} disabled={waiting || fixed} onChange={e => onHabit(e.target.value)}>
-          {[...choices].map(([name, id]) => <option key={id} value={id}>{name}</option>)}
+          {[...choices].map(([name, id]) => <option key={id} value={id}>{nice(name)}</option>)}
         </select>
       </label>
     })}
@@ -127,7 +128,7 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
               {!afterMap && draw}
             </div>
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
-              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(160px,26svh)] sm:[&_.map]:max-h-[max(220px,36svh)]'}>
+              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,min(26svh,32svh-46px))] sm:[&_.map]:max-h-[max(220px,36svh)]'}>
               {!us && <RoundFilters habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} label={describe(world, view.scene, notes.spot)} />
               {!edit && <button type="button" className="toggle order-3 self-start" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>}

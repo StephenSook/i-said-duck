@@ -176,8 +176,8 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
         <p className="guide m-0" role="status" data-loud={hint || tooFar ? '' : undefined}>{guide}</p>
       </div>
 
-      <div className="controls grid content-start gap-3">
-        <div className={children ? 'grid gap-3' : 'grid gap-3 sm:grid-cols-2'}>
+      <div className="controls grid content-start gap-3 lg:gap-2">
+        <div className={children ? 'grid gap-3 lg:gap-2' : 'grid gap-3 sm:grid-cols-2'}>
           <label className="grid" htmlFor={`${id}-t`}>
             <span>{hold ? (guess ? 'They stay on their dot.' : 'You stay on your dot.') : <>Leave at <b>{leaveAt} s</b>{seconds !== null && <>, there at <b>{seconds.toFixed(0)} s</b></>}</>}</span>
             <input id={`${id}-t`} className="slider" type="range" min={0} max={roundEndsAt} step={1} value={hold ? 0 : leaveAt} disabled={hold} aria-valuetext={`${leaveAt} seconds`}

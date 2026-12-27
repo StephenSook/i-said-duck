@@ -1,5 +1,6 @@
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders test pages in memory
+import { MemoryRouter } from 'react-router'
 import { Steps } from '../routes/Steps.tsx'
 import { CoachScreen } from '../routes/Coach.tsx'
 import type { Draft, Seat, Shown } from '@duck/contracts'
@@ -131,7 +132,8 @@ it('cancels idle playback on input and unmount', () => {
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true }))
-const page = (room: Room, mine: Draft | null = null) => renderToStaticMarkup(createElement(Steps, {
+const inRouter = (node: ReactNode) => renderToStaticMarkup(createElement(MemoryRouter, null, node))
+const page = (room: Room, mine: Draft | null = null) => inRouter(createElement(Steps, {
   room, side: '', seat: room.phase === 'drawing' ? 1 : null, coach: viewFor('coach', room), saved: true,
   fault: null, tell: vi.fn(), show: vi.fn(), restart: vi.fn(), mine,
 }))
@@ -161,7 +163,7 @@ it('both reword forms start from the answers used before', () => {
   const first = SEATS.reduce(lock, room)
   const next = apply(first, 'coach', { type: 'next', roundId: first.now.id }, { now: 2 })
   if ('refused' in next) throw Error(next.refused.why)
-  const coach = renderToStaticMarkup(createElement(CoachScreen, {
+  const coach = inRouter(createElement(CoachScreen, {
     view: viewFor('coach', next.room), slot: 'test', ticket: null, busy: false, send: vi.fn(), fault: null, onNew: vi.fn(),
   }))
   for (const html of [page(next.room), coach]) {
