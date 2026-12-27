@@ -16,8 +16,8 @@ export function useSeat(page: 'play' | 'screen') {
   const navigate = useNavigate()
   const [seat, setSeat] = useState<Seat | null>(() => {
     const roomId = new URLSearchParams(location.search).get('room')
-    const kind = roomKind(roomId)
-    return readInvite(location.hash) ?? (kind && roomId ? { roomId: kind === 'practice' ? roomId.toLowerCase() : roomId } : null)
+    // A broken room name is kept too, so the page can say that no room is open there.
+    return readInvite(location.hash) ?? (roomId ? { roomId: roomKind(roomId) === 'practice' ? roomId.toLowerCase() : roomId } : null)
   })
   // Another seat link opened in this same tab changes only the part after the #.
   const [opened, setOpened] = useState(location.hash)
