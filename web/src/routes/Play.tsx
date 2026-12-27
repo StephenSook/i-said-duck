@@ -2,25 +2,31 @@ import type { Draft, Seat, View } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { Why } from '../draw/Why.tsx'
+import { Head, Standing, type Doing } from '../art/Figures.tsx'
 import { ABILITIES, placesFor, world } from '../ground.ts'
 import { keep } from '../local/keep.ts'
 import type { Send } from '../local/link.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
+import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { LineNote, Outside } from '../ui/Join.tsx'
+import { Poster } from '../ui/Poster.tsx'
 import { Shell } from '../ui/Shell.tsx'
+import { Title } from '../ui/Title.tsx'
 import { readable } from '../ui/words.ts'
 
 /** A player's page. It never loads the rounds, only what the room sends to this seat. */
 export function Play() {
   const { link, roomId, join } = useSeat('play')
   const { view, role } = link
+  const [open, setOpen] = useState(false)
+  const drawing = (view?.phase === 'drawing' && !view.mine) || (view?.phase === 'guessing' && !view.myGuess)
   return (
-    <Shell tone={view?.phase === 'finished' ? 'night' : 'sun'} title={typeof role === 'number' ? `Seat ${role}` : 'Take your seat'} bare>
+    <Shell loops={!drawing} tone={view?.phase === 'finished' || (view?.phase === 'revealed' && open) ? 'night' : 'sun'} title={typeof role === 'number' ? `Seat ${role}` : 'Take your seat'} bare>
       {view && typeof role === 'number'
-        ? <><LineNote link={link} /><PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={`${roomId}`} /></>
+        ? <><LineNote link={link} /><PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={`${roomId}`} onOpen={setOpen} /></>
         : <Outside at={link.at} fault={role === 'screen' || role === 'coach' ? 'That code is not for a player.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )
@@ -28,7 +34,7 @@ export function Play() {
 
 export type ScreenProps = { view: View; send: Send; fault: string | null; busy: boolean; slot: string }
 
-export function PlayScreen({ view, seat, send, fault, busy, slot, small = false }: ScreenProps & { seat: Seat; small?: boolean }) {
+export function PlayScreen({ view, seat, send, fault, busy, slot, small = false, onOpen }: ScreenProps & { seat: Seat; small?: boolean; onOpen?: (open: boolean) => void }) {
   const [guess, setGuess] = useState<{ round: string; seat: Seat; draft: Draft } | null>(null)
   const seen = useSeen(view, `duck-seen-${slot}-${seat}`)
   const pad = 'round' in view ? `duck-draft-${slot}-${view.round.id}-${seat}` : null
@@ -36,6 +42,9 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false 
   // Once the room has the arrow, the copy in this tab goes.
   useEffect(() => { if (pad && locked) keep(pad, null) }, [pad, locked])
   if (view.phase === 'guessing' && view.myGuess && guess?.round !== view.round.id) setGuess({ round: view.round.id, seat: view.aboutSeat, draft: view.myGuess })
+
+  const step = `${view.phase}-${locked}-${view.phase === 'drawing' && view.myReason !== null}`
+  useEffect(() => { if (!small) scrollTo({ top: 0 }) }, [step, small])
 
   switch (view.phase) {
     case 'drawing': case 'guessing': {
@@ -49,7 +58,7 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false 
         </Pad>
       )
       if (view.phase === 'drawing' && !view.myReason) return (
-        <div className="card max-w-[44rem]"><Why key={round.id} round={round} busy={busy} onSay={(reason) => send({ type: 'reason', roundId: round.id, reason })} />{fault && <p className="fault mb-0" role="alert">{fault}</p>}</div>
+        <Poster player={<Standing seat={seat} doing="draws" />}><Why key={round.id} round={round} busy={busy} onSay={(reason) => send({ type: 'reason', roundId: round.id, reason })} />{fault && <p className="fault mb-0" role="alert">{fault}</p>}</Poster>
       )
       if (view.phase === 'guessing' && !view.myGuess) return (
         <Pad small={small}>
@@ -63,22 +72,22 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false 
       )
       const mine = view.phase === 'drawing' ? view.mine : null
       return (
-        <Waiting title="Locked in" line={guess?.round === round.id ? 'Your guess is kept on this page. Waiting for the others.' : 'Waiting for the others.'}>
-          {mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} hold={mine.hold} seat={seat} mine /></MapView>}
+        <Waiting seat={seat} doing="draws" title={['Locked in']} line={guess?.round === round.id ? 'Your guess is kept on this page. Waiting for the others.' : 'Waiting for the others.'}>
+          {mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} curve={curveOf(mine.path, world, round.notes.spot)} hold={mine.hold} seat={seat} mine /></MapView>}
           <p className="typed m-0">"{round.wording}"</p>
         </Waiting>
       )
     }
-    case 'revealed': return <Shown key={view.now.id} view={view} seat={seat} guess={guess?.round === view.now.id ? guess : null} again={sawBefore(view.now, seen)} />
+    case 'revealed': return <Shown key={view.now.id} view={view} seat={seat} guess={guess?.round === view.now.id ? guess : null} again={sawBefore(view.now, seen)} onOpen={onOpen} />
     case 'finished': return (
-      <div className="card grid max-w-[44rem] gap-4">
+      <Poster player={<Standing seat={seat} doing="sees" />}><div className="grid gap-4">
         <p className="m-0 font-black">Seat {seat}, your line</p>
         <h1 className="typed m-0 text-3xl leading-tight font-black">{view.mine ?? view.line}</h1>
         {view.mine && <p className="typed m-0"><b>For everyone: </b>{view.line}</p>}
         <p className="m-0 text-base">For the day before. Players may not bring it into an official match.</p>
-      </div>
+      </div></Poster>
     )
-    default: return <Waiting title={`You are seat ${seat}`} line="Waiting for the coach's words." />
+    default: return <Waiting seat={seat} doing="waits" title={['You are', `seat ${seat}`]} line="Waiting for the coach's words." />
   }
 }
 
@@ -87,27 +96,27 @@ const Pad = ({ small, children }: { small: boolean; children: ReactNode }) => (s
 export function Words({ seat, wording, notes, children }: { seat: Seat; wording: string; notes: string; children?: ReactNode }) {
   return (
     <>
-      <h1 className="m-0 text-base font-black">Seat {seat}</h1>
+      <div className="seat-head"><Head seat={seat} /><h1 className="m-0 text-xl font-black">Seat {seat}</h1></div>
       <p className="typed m-0 text-2xl leading-tight font-black">"{wording}"</p>
       <p className="m-0 text-base">{readable(notes)} {children}</p>
     </>
   )
 }
 
-function Waiting({ title, line, children }: { title: string; line: string; children?: ReactNode }) {
+function Waiting({ seat, doing, title, line, children }: { seat: Seat; doing: Doing; title: readonly string[]; line: string; children?: ReactNode }) {
   return (
-    <div className="card grid max-w-[44rem] gap-4">
-      <h1 className="title title-lg">{title}</h1>
+    <Poster title={<Title lines={title} size="xl" stack />} player={<Standing seat={seat} doing={doing} />}><div className="grid gap-4">
       <p className="m-0 text-xl font-extrabold" role="status">{line}</p>
       {children}
-    </div>
+    </div></Poster>
   )
 }
 
-function Shown({ view, seat, guess, again }: { view: Extract<View, { phase: 'revealed' }>; seat: Seat; guess: { seat: Seat; draft: Draft } | null; again: boolean }) {
+function Shown({ view, seat, guess, again, onOpen }: { view: Extract<View, { phase: 'revealed' }>; seat: Seat; guess: { seat: Seat; draft: Draft } | null; again: boolean; onOpen: ((open: boolean) => void) | undefined }) {
   const [here, setHere] = useState(false)
+  useEffect(() => { onOpen?.(here); return () => onOpen?.(false) }, [here, onOpen])
   if (!here) return (
-    <Waiting title="Look up" line="Look at the big screen.">
+    <Waiting seat={seat} doing="sees" title={['Look up']} line="Look at the big screen.">
       <button type="button" className="toggle justify-self-start" onClick={() => setHere(true)}>Show it on this phone</button>
     </Waiting>
   )

@@ -12,9 +12,12 @@ import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { countPlans, goalLine, spotLine } from '../reveal/say.ts'
-import { FIRST_WORDS, FirstWords, LastLine, NewWords } from '../ui/CoachForms.tsx'
+import { FirstWords, LastLine, NewWords } from '../ui/CoachForms.tsx'
+import { Peek, Poster } from '../ui/Poster.tsx'
 import { SeatCodes } from '../ui/SeatCodes.tsx'
+import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { Shell } from '../ui/Shell.tsx'
+import { Title } from '../ui/Title.tsx'
 import { GOALS, clock, dates, habitLine, readable, share } from '../ui/words.ts'
 import type { ScreenProps } from './Play.tsx'
 
@@ -42,24 +45,25 @@ export function Coach() {
   const link = useLink(ticket && room && room !== 'elsewhere' ? make : null)
   const lost = roomId !== null && ticket === null && kept(`duck-coach-${roomId}`) === null
   const { view } = link
+  // The answer is on night. The pages beside it, where the coach writes, are on sky.
+  const [aside, setAside] = useState(false)
 
   return (
-    <Shell tone={view?.phase === 'finished' ? 'night' : 'sky'} title="Coach">
+    <Shell tone={view?.phase === 'finished' || view?.phase === 'revealed' && !aside ? 'night' : 'sky'} title="Coach" loops={view?.phase !== 'coach-waiting'}>
       {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. Keep this page open, or the room is gone.</p>}
       {lost || room === 'elsewhere' ? (
-        <div className="card grid max-w-[34rem] gap-4">
-          <h1 className="title title-lg" style={{ '--lines': 2 } as React.CSSProperties}>{lost ? 'That room is not here' : 'Open in another tab'}</h1>
+        <Poster coach="listens" title={<Title lines={lost ? ['That room', 'is not here'] : ['Open in', 'another tab']} size="xl" stack />}><div className="grid gap-4">
           <p className="m-0">{lost ? 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
-        </div>
-      ) : view && ticket ? <CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting} slot={ticket.roomId} ticket={ticket} onNew={fresh} />
+        </div></Poster>
+      ) : view && ticket ? <CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} />
         : <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>}
     </Shell>
   )
 }
 
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
-export function CoachScreen({ view, send, fault, busy, slot, ticket, small = false, onNew }: ScreenProps & { ticket: RoomCreated | null; small?: boolean; onNew: () => void }) {
+export function CoachScreen({ view, send, fault, busy, slot, ticket, small = false, onNew, onAside }: ScreenProps & { ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void }) {
   const seen = useSeen(view, `duck-seen-${slot}-coach`)
   const [side, setSide] = useState({ round: '', page: '' as '' | 'compare' | 'last' })
   const [joined, setJoined] = useState<Seat[] | null>(null)
@@ -67,6 +71,10 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
     const now = view.seats.filter((s) => s.joined).map((s) => s.seat)
     if (joined?.join() !== now.join()) setJoined(now)
   }
+  const aside = view.phase === 'revealed' && side.round === view.now.id && side.page !== ''
+  useEffect(() => onAside?.(aside), [aside, onAside])
+  const step = `${view.phase}-${'roundId' in view ? view.roundId : ''}`
+  useEffect(() => { if (!small) scrollTo({ top: 0 }) }, [step, small])
   const why = fault && <p className="fault m-0" role="alert">{fault}</p>
   const codes = ticket && <details className="card codes"><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={joined} /></details>
   const wide = small ? '' : 'lg:grid-cols-2 lg:gap-6'
@@ -74,7 +82,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
   switch (view.phase) {
     case 'lobby': return (
       <div className={`grid items-start gap-4 ${wide}`}>
-        <h1 className="title title-lg lg:col-span-2">Open the five seats</h1>
+        <Title lines={['Open the', 'five seats']} className="title-row lg:col-span-2" />
         <div className="card">{ticket && <SeatCodes ticket={ticket} joined={joined} />}</div>
         <PickHabit habits={view.habits ?? []} busy={busy} onPick={(habitId) => send({ type: 'pick', habitId })}>{why}</PickHabit>
       </div>
@@ -83,16 +91,15 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
       const old = view.before
       if (old) return <NewWords world={madeUp.world} key={view.roundId} slot={`duck-words-${slot}-${view.roundId}`} old={old} rounds={seen} fault={fault} busy={busy} onGo={(wording) => send({ type: 'seal', roundId: view.roundId, wording, goals: old.goals })} />
       return (
-        <div className={`grid items-start gap-4 ${wide}`}>
-          <div className={small ? 'grid gap-3' : 'card grid gap-3'}>
+        <Poster form coach="rewrites" title={!small && <Title lines={['Say it in', 'one sentence']} />} below={!small && codes}><div className={`grid items-start gap-4 ${wide}`}>
+          <div className="grid gap-3">
             <MapView world={madeUp.world} scene={view.scene} label={readable(view.notes.text)} showNames={false}><Spot points={view.notes.spot} word={SET_UP} /></MapView>
             <p className="m-0">{readable(view.notes.text)}</p>
           </div>
           <div className="grid gap-4">
-            <div className={small ? '' : 'card'}><FirstWords key={view.roundId} first={small ? FIRST_WORDS : ''} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} /></div>
-            {codes}
+            <FirstWords key={view.roundId} first={small ? FIRST_WORDS : ''} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
           </div>
-        </div>
+        </div></Poster>
       )
     }
     case 'coach-waiting': return <CoachWaiting view={view} busy={busy} small={small} onShow={() => send({ type: 'reveal', roundId: view.round.id })}>{why}{codes}</CoachWaiting>
@@ -108,17 +115,11 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
           <button type="button" className="toggle" disabled={busy} onClick={next}>Change the words again</button>
         </Compare>
       )
-      const actions = (
-        <div className={small ? 'grid gap-3' : 'card grid gap-3'}>
-          <p className="m-0">{habitLine(now.habit)}</p>
-          {why}
-          {before && <button type="button" className="button" onClick={() => open('compare')}>Put both side by side</button>}
-          <button type="button" className={before ? 'toggle' : 'button'} disabled={busy} onClick={next}>{before ? 'Change the words again' : 'Change the words'}</button>
-          <button type="button" className="toggle" onClick={() => open('last')}>Write the last line</button>
-        </div>
-      )
-      if (small) return <div className="grid gap-3"><p className="m-0 text-xl font-extrabold">{countPlans(now.reading)} {spotLine(now)}</p><p className="m-0">{goalLine(now)}</p>{actions}</div>
-      return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={sawBefore(now, seen)}>{actions}</Reveal>
+      const change = <button type="button" className={before ? 'toggle' : 'button main-button'} disabled={busy} onClick={next}>{before ? 'Change the words again' : 'Change the words'}</button>
+      const main = <>{why}{before ? <button type="button" className="button main-button" onClick={() => open('compare')}>Put both side by side</button> : change}</>
+      const more = <><p className="m-0">{habitLine(now.habit)}</p><div className="flex flex-wrap gap-2">{before && change}<button type="button" className="toggle" onClick={() => open('last')}>Write the last line</button></div></>
+      if (small) return <div className="grid gap-3"><p className="m-0 text-xl font-extrabold">{countPlans(now.reading)} {spotLine(now)}</p><p className="m-0">{goalLine(now)}</p>{main}{more}</div>
+      return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={sawBefore(now, seen)} action={main}>{more}</Reveal>
     }
     case 'finished': return seen.length
       ? <CardView world={madeUp.world} roomId={slot} line={view.line} card={view.card} shown={seen.at(-1)!}><button type="button" className="button" onClick={onNew}>Open a new room</button></CardView>
@@ -131,7 +132,8 @@ function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; b
   const name = useId()
   const [id, setId] = useState(habits[0]?.id ?? '')
   return (
-    <form className="card grid gap-4" onSubmit={(e) => { e.preventDefault(); onPick(id) }}>
+    <form className="card relative grid gap-4" onSubmit={(e) => { e.preventDefault(); onPick(id) }}>
+      <Peek stay="wide" />
       <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
         {habits.map((h) => (
           <label key={h.id} className="choice"><input type="radio" name={name} checked={h.id === id} onChange={() => setId(h.id)} />
@@ -162,16 +164,15 @@ function CoachWaiting({ view, busy, small, onShow, children }: { view: Extract<V
   const left = useLeft(view.revealFrom)
   const all = locked === 5
   return (
-    <div className="grid max-w-[52rem] gap-4">
-      <div className={small ? 'grid gap-4' : 'card grid gap-4'}>
-        <h1 className="title title-lg" role="status">{locked} of 5 locked</h1>
+    <Poster coach="listens" title={<Title lines={[`${locked} of 5`, 'locked']} size={small ? 'lg' : 'xl'} role="status" />}>
+      <div className="grid gap-4">
         <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
         <p className="m-0">{locked > 0 && `${said} of ${locked} said why. `}{!all && left > 0 && 'You can show it when all five lock, or after 30 seconds.'}</p>
         <div className="sealed"><Lock /><p className="m-0">Locked at {clock(round.sealedAt)}, before anyone drew: {goals.map((g) => GOALS.find((x) => x.goal.how === g.how && x.goal.who === g.who)?.say ?? g.how).join('. ')}.</p></div>
         {children}
         <button type="button" className="button justify-self-start" disabled={busy || (!all && left > 0) || locked === 0} onClick={onShow}>{all ? 'Show all five' : left > 0 ? `Show it in ${left} s` : `Show it with ${locked} of 5`}</button>
       </div>
-    </div>
+    </Poster>
   )
 }
 
