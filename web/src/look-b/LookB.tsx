@@ -3,9 +3,9 @@ import { lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
-import { SEATS, roundEnds } from '../local/room.ts'
+import { ABILITIES, roundEnd } from '../ground.ts'
+import { SEATS } from '../local/room.ts'
 import { useRoom } from '../local/useRoom.ts'
-import { ABILITIES } from '../routes/Solo.tsx'
 import { GOALS } from '../ui/words.ts'
 import { Bar } from './Bar.tsx'
 import { Foot } from './Foot.tsx'
@@ -49,7 +49,7 @@ export function LookB() {
   const tell = async (...args: Parameters<typeof send>) => { const why = await send(...args); setFault(why); return !why }
   const seal = async () => { if (await tell('coach', { type: 'seal', roundId, wording: text, goals: [GOALS[0]!.goal] })) go('draw') }
   const lock = async (from: Seat, draft: Parameters<Parameters<typeof DrawPad>[0]['onLock']>[0]) => {
-    if (await tell(from, { type: 'lock', roundId, draft }) && from === SEATS[SEATS.length - 1] && await tell('coach', { type: 'reveal', roundId }, true)) go('reveal')
+    if (await tell(from, { type: 'lock', roundId, draft }) && from === SEATS[SEATS.length - 1] && await tell('coach', { type: 'reveal', roundId })) go('reveal')
   }
   const change = async () => { if (!own || await tell('coach', { type: 'next', roundId })) go('words') }
 
@@ -75,7 +75,7 @@ export function LookB() {
       <Bar loops={false} />
       <main className="lb-draw">
         <div className="card">
-          <DrawPad key={`${roundId}-${seat}`} world={madeUp.world} round={round} seat={seat!} places={madeUp.places[round.scene.id]!} roundEndsAt={roundEnds(room.now.record)} abilities={ABILITIES} fault={fault} onLock={(draft) => lock(seat!, draft)}>
+          <DrawPad key={`${roundId}-${seat}`} world={madeUp.world} round={round} seat={seat!} places={madeUp.places[round.scene.id]!} roundEndsAt={roundEnd(round.scene)} abilities={ABILITIES} fault={fault} onLock={(draft) => lock(seat!, draft)}>
             <Title cap="40px" lines={[`Seat ${seat} of 5`]} />
             <p className="lb-sentence">"{round.wording}"</p>
             <p className="lb-note">{round.notes.text} <b>All five are you.</b></p>

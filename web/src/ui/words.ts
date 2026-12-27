@@ -2,6 +2,8 @@ import type { Count, Goal, Habit } from '@duck/contracts'
 
 export const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 export const dates = (c: Count) => `${day(c.from)} to ${day(c.to)}`
+/** Notes are written with dates like 2030-01-10. People read Jan 10, 2030. */
+export const readable = (text: string) => text.replace(/\b\d{4}-\d\d-\d\d\b/g, day)
 export const share = (c: Count) => `${c.hits} of ${c.rounds} rounds`
 
 /** Are the notes still true? Always with the count and the dates. */
@@ -17,3 +19,6 @@ export const GOALS: { goal: Goal; say: string }[] = [
   { goal: { who: 'any', how: 'go-around', grade: 'best' }, say: 'Everyone goes around it' },
   { goal: { who: 'any', how: 'ignore', grade: 'best' }, say: 'Nobody spends anything on it' },
 ]
+
+/** The time on this device, for "locked at". */
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })

@@ -23,17 +23,21 @@ MIN_ROUNDS, MIN_MATCHES = 3, 2
 KINDS = {
     "device": tuple(load.AGENT_OF),
     "recon": (
-        "recon-bolt", "owl-drone", "haunt", "prowler", "trailblazer", "seekers", "stealth-drone", "boom-bot",
+        "recon-bolt", "owl-drone", "haunt", "prowler", "trailblazer", "stealth-drone", "boom-bot",
         "wingman", "thrash", "zero-point",
     ),
-    "smoke": ("poison-cloud", "toxic-screen", "cloudburst", "cove", "cascade", "high-tide"),
+    "smoke": ("poison-cloud", "toxic-screen", "cloudburst", "cove", "cascade", "high-tide", "dark-cover",
+              "fast-lane", "contingency"),
     "stall": (
         "slow-orb", "barrier-orb", "incendiary", "snake-bite", "hot-hands", "blaze", "mosh-pit", "gravnet",
         "seize", "shock-bolt", "paint-shells", "frag-ment", "special-delivery", "aftershock", "fault-line",
-        "undercut", "saturate",
+        "undercut", "saturate", "blast-pack", "relay-bolt", "meddle", "chokehold", "showstopper",
+        "hunter's-fury", "rolling-thunder", "nightfall", "kill-contract", "convergent-paths", "bassquake",
+        "reckoning",
     ),
     "flash": (
         "flashpoint", "curveball", "guiding-light", "blindside", "flash-drive", "leer", "dizzy", "paranoia",
+        "storm-surge", "fakeout",
     ),
 }  # fmt: skip
 KIND_OF = {ability: kind for kind, abilities in KINDS.items() for ability in abilities}
