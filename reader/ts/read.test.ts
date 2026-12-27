@@ -83,7 +83,8 @@ describe('readArrows', () => {
     const plain = readArrows([into(1), away(2)], spot, [clear], 10)
     expect(readArrows([into(1, { strokeMs: [0, 900] }), away(2)], spot, [clear], 10)).toEqual(plain)
   })
-  it('pauses while drawing never change the reading, for any drawing', () => {
+  // 20 drawings in four parts, because all of them in one test came close to its time limit on a busy machine.
+  it.each([1, 2, 3, 4])('pauses while drawing never change the reading, for any drawing, part %i', () => {
     const drawing = fc.record({
       xs: fc.array(fc.tuple(fc.integer({ min: 0, max: 60 }), fc.integer({ min: 0, max: 40 })), { minLength: 2, maxLength: 12 }),
       gaps: fc.array(fc.integer({ min: 0, max: 9000 }), { minLength: 12, maxLength: 12 }), leaveAt: fc.integer({ min: 0, max: 20 }),
@@ -94,7 +95,7 @@ describe('readArrows', () => {
       const strokeMs = path.map((_, i) => (ms += gaps[i]!))
       const read = (more: Partial<Answer>) => readArrows([arrow(1, path, { leaveAt, ...more }), away(2)], spot, [clear], 10)
       expect(read({ strokeMs })).toEqual(read({}))
-    }), { numRuns: 20 })
+    }), { numRuns: 5 })
   })
   it('order of answers changes nothing', () => {
     expect(readArrows([away(2), into(1)], spot, [], 10)).toEqual(readArrows([into(1), away(2)], spot, [], 10))
