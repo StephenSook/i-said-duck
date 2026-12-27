@@ -449,3 +449,16 @@ test('with reduced motion the line through the old number is there at once', asy
   await expect(page.locator('[data-early] s')).toBeVisible({ timeout: 300 })
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)).toBe(0)
 })
+
+test('empty filters keep old notes closed until later matches open', async ({ page }) => {
+  for (const note of data.oldNotes) {
+    for (const filters of ['when=after', 'patch=missing', 'weapon=missing', 'comp=missing']) {
+      const query = '?habit=' + note.habitId + '&' + filters
+      await open(page, query)
+      const section = page.getByRole('region', { name: 'For ' + note.keptBy })
+      await expect(section).toHaveCount(0)
+      await open(page, query + '&later=1')
+      await expect(section).toBeVisible()
+    }
+  }
+})
