@@ -382,3 +382,32 @@ fn a_late_signature_counts_only_for_the_list_it_was_made_for() {
     assert!(!l.signatures(1, &[two[0].clone(), None, None, None, None]) && l.at[0].missing.as_ref().is_some_and(|m| m.len() == 3), "the same seat is not counted twice");
     assert!(l.signatures(1, &place(2, &Some(right))), "the right one opens it, with no tap");
 }
+
+/// The coach's device cannot use the check on the arrow itself. A changed arrow is still called changed, and not refused,
+/// and a refused one that its player really locked cannot be swapped for a better one.
+#[test]
+fn a_refused_arrow_and_a_changed_one_are_not_mixed_up() {
+    let changed = passed_on::<Real>(|arrows| arrows[1].answer.path[1].x = 702.0);
+    assert!(changed.at.iter().all(|p| p.seats.unwrap()[1] == SeatState::DidNotMatch && p.refused.is_empty()));
+    assert_eq!(changed.at[1].own, Own::Changed);
+
+    let mut l = Liar::<Real>::new();
+    (1..=5).for_each(|n| l.lock(n));
+    let mut far = draft(2);
+    far.path[1].x = 702.0;
+    let hash = hex(&sha256(&protocol::commit_bytes(ROOM, "round-1", &l.round.wording, seat(2), &Device::new(2).key(), &far, &secret(2))));
+    l.locks[1] = Some(sign_lock(&Device::new(2), &l.key, &l.keys, &l.round, 2, &hash));
+    l.hashes[1] = Some(hash);
+    let all = l.hashes.clone();
+    l.list(1, &all).expect("the lock is real");
+    let signatures: Places = std::array::from_fn(|i| Some(sign_list(&Device::new(i as u64 + 1), &l.key, &l.keys, &l.round, &all)));
+    assert!(l.signatures(1, &signatures));
+    let show = |l: &mut Liar<Real>, d: protocol::Draft| {
+        let answer =
+            Answer { path: d.path, leave_at: d.leave_at, stamp: d.stamp, end_level: d.end_level, stroke_ms: d.stroke_ms, hold: d.hold, seat: seat(2), round_id: "round-1".into() };
+        l.tell(1, NearbyMsg::Opened { round_id: "round-1".into(), arrows: Five(vec![OpenedArrow { answer, secret: secret(2), late: false }]) });
+        (l.at[0].refused.len(), l.at[0].answers.len(), l.at[0].seats.unwrap()[1])
+    };
+    assert_eq!(show(&mut l, far), (1, 0, SeatState::Answered));
+    assert_eq!(show(&mut l, draft(2)), (1, 0, SeatState::Answered), "it stays refused");
+}

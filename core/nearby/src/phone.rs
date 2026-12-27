@@ -1,4 +1,7 @@
-use crate::{Came, Checks, Invite, Real, Tools, WAIT_MS, base64url, fingerprint, hex, index, line, room_code, seat_state, seats, secret_is_long_enough, text};
+use crate::{
+    Came, Checks, Invite, Real, RefusedArrow, Tools, WAIT_MS, base64url, drawing_fault, fingerprint, hex, index, line, refused_arrows, room_code, seat_state, seats,
+    secret_is_long_enough, text, usable_answers,
+};
 use protocol::{
     Answer, Draft, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, encode_nearby_msg, key_bytes, list_bytes, lock_bytes, parse_nearby_msg, seal_bytes,
 };
@@ -74,8 +77,10 @@ pub struct PhoneState {
     pub missing: Option<Vec<Seat>>,
     /// Nothing until this phone has opened.
     pub seats: Option<[SeatState; 5]>,
-    /// Only arrows that match their fingerprint.
+    /// Only arrows that match their fingerprint and that a player could run.
     pub answers: Vec<Answer>,
+    /// Show each one with its reason. `seats` still calls it answered or late, because it did come.
+    pub refused: Vec<RefusedArrow>,
     pub own: Own,
     pub goals: Goals,
     /// The coach's device sent a second list for the same round.
@@ -366,6 +371,9 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         let round_id = open.round.id.clone();
         let msg = NearbyMsg::Open { round_id: round_id.clone(), seat: self.invite.seat, draft: draft.clone(), secret: secret.clone() };
         parse_nearby_msg(&encode_nearby_msg(&msg)).map_err(|_| "This arrow cannot be sent. Draw it again.")?;
+        if let Some(why) = drawing_fault(&draft, &open.round) {
+            return Err(why.into());
+        }
         let hash = fingerprint(&self.tools, &self.invite.room, &open.round, self.invite.seat, &self.key, &draft, &secret);
         let keys = self.keys.as_ref().ok_or("There are no digits yet.")?;
         let bytes = lock_bytes(&self.invite.room, &self.invite.room_key, keys, &open.round, self.invite.seat, &hash);
@@ -523,7 +531,8 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         match (&open.opened, open.ask) {
             (Some(hashes), _) => {
                 state.seats = Some(std::array::from_fn(|i| seat_state(&hashes[i], &open.came[i])));
-                state.answers = open.came.iter().flatten().filter(|c| c.fits).map(|c| c.answer.clone()).collect();
+                state.answers = usable_answers(&open.came);
+                state.refused = refused_arrows(&open.came);
                 if open.shown && open.mine.is_some() {
                     state.own = match &open.came[index(self.invite.seat)] {
                         None => Own::NotPassedOn,

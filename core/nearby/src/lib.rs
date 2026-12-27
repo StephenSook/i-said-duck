@@ -13,6 +13,7 @@ pub use text::{base64url, from_base64url};
 
 use protocol::{Answer, Draft, OpenedArrow, Places, Round, Seat, SeatState, code_bytes, commit_bytes};
 use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
 
 /// The system's own hashing and signing. The key pair stays inside the system, one new pair for each room.
 pub trait Tools {
@@ -89,6 +90,30 @@ fn fingerprint(tools: &impl Tools, room: &str, round: &Round, seat: Seat, key: &
     hex(&tools.sha256(&commit_bytes(room, &round.id, &round.wording, seat, key, draft, secret)))
 }
 
+/// What is wrong with a drawing, or nothing. The words are the ones the room server uses. Everyone checks with the round they
+/// signed, so every screen says the same.
+fn drawing_fault(draft: &Draft, round: &Round) -> Option<&'static str> {
+    let limits = serde_json::json!({ "topSpeed": *TOP_SPEED, "roundEndsAt": round.round_ends_at });
+    match geometry::check_draft(&serde_json::to_string(draft).unwrap_or_default(), &limits.to_string()).as_str() {
+        "ok" => None,
+        "too-short" => Some("That path is too short to read."),
+        "scribble" => Some("That path loops too much to read."),
+        "too-far" => Some("Nobody runs that far in this time."),
+        _ => Some("That is not a drawing we can read."),
+    }
+}
+static TOP_SPEED: LazyLock<f64> = LazyLock::new(|| {
+    let constants: serde_json::Value = serde_json::from_str(include_str!("../../../contracts/constants.json")).expect("constants.json");
+    constants["topSpeed"].as_f64().expect("a top speed")
+});
+
+/// An arrow that is the one its player locked, but not a drawing we can use. It is not in `answers`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RefusedArrow {
+    pub seat: Seat,
+    pub why: &'static str,
+}
+
 /// An arrow that came, and whether it is the one that was locked.
 #[derive(Clone)]
 struct Came {
@@ -96,21 +121,29 @@ struct Came {
     secret: String,
     late: bool,
     fits: bool,
+    /// Why it cannot be used, though it fits.
+    refused: Option<&'static str>,
 }
 impl Came {
     fn check(tools: &impl Tools, room: &str, round: &Round, keys: &Places, hashes: &Places, arrow: OpenedArrow) -> Self {
         let OpenedArrow { answer, secret, late } = arrow;
         let i = index(answer.seat);
+        let Answer { path, leave_at, stamp, end_level, stroke_ms, hold, .. } = answer.clone();
+        let draft = Draft { path, leave_at, stamp, end_level, stroke_ms, hold };
         let fits = match (&keys[i], &hashes[i]) {
-            (Some(key), Some(hash)) => {
-                let Answer { path, leave_at, stamp, end_level, stroke_ms, hold, .. } = answer.clone();
-                let draft = Draft { path, leave_at, stamp, end_level, stroke_ms, hold };
-                answer.round_id == round.id && secret_is_long_enough(&secret) && fingerprint(tools, room, round, answer.seat, key, &draft, &secret) == *hash
-            }
+            (Some(key), Some(hash)) => answer.round_id == round.id && secret_is_long_enough(&secret) && fingerprint(tools, room, round, answer.seat, key, &draft, &secret) == *hash,
             _ => false,
         };
-        Self { answer, secret, late, fits }
+        // A changed arrow is called changed, whatever it looks like. Only a real one can be refused.
+        let refused = if fits { drawing_fault(&draft, round) } else { None };
+        Self { answer, secret, late, fits, refused }
     }
+}
+fn usable_answers(came: &[Option<Came>; 5]) -> Vec<Answer> {
+    came.iter().flatten().filter(|c| c.fits && c.refused.is_none()).map(|c| c.answer.clone()).collect()
+}
+fn refused_arrows(came: &[Option<Came>; 5]) -> Vec<RefusedArrow> {
+    came.iter().flatten().filter_map(|c| Some(RefusedArrow { seat: c.answer.seat, why: c.refused? })).collect()
 }
 
 fn seat_state(hash: &Option<String>, came: &Option<Came>) -> SeatState {

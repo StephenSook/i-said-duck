@@ -737,6 +737,75 @@ fn a_late_signature_for_another_list_is_not_passed_on() {
     assert!(t.at[0].seats.is_some(), "its right one still counts");
 }
 
+/// A phone that breaks the rules locks this arrow in seat 2 and signs everything as it should. Its fingerprint is right.
+fn locked_by_a_bad_phone(draft: protocol::Draft) -> T {
+    let mut t = T::drawing(5);
+    t.up[1] = false;
+    let me = Device::new(2);
+    let hash = hex(&sha256(&protocol::commit_bytes(ROOM, "round-1", &sealed().wording, seat(2), &me.key(), &draft, &secret(2))));
+    let id = || "round-1".to_string();
+    t.coach(CoachEvent::Got(me.says("2", &NearbyMsg::Commit { round_id: id(), seat: seat(2), signature: lock_of(2, &hash), hash: hash.clone() })));
+    [1, 3, 4, 5].into_iter().for_each(|n| t.lock(n));
+    let mut hashes = list(&t);
+    hashes[1] = Some(hash);
+    let signature = sign_list(&me, &Device::new(100), &keys(5), &sealed(), &hashes);
+    t.coach(CoachEvent::Got(me.says("2", &NearbyMsg::ListSigned { round_id: id(), seat: seat(2), signature })));
+    t.coach(CoachEvent::Got(me.says("2", &NearbyMsg::Open { round_id: id(), seat: seat(2), draft, secret: secret(2) })));
+    t
+}
+/// Each arrow, and part of what the screens should say about it.
+fn bad_arrows() -> Vec<(protocol::Draft, &'static str)> {
+    let with = |change: fn(&mut protocol::Draft)| {
+        let mut d = draft(2);
+        change(&mut d);
+        d
+    };
+    vec![
+        (with(|d| d.path[1].x = 702.0), "that far"), // the 700 metres Stephen found
+        (with(|d| d.leave_at = 18.9), "that far"),
+        (with(|d| d.leave_at = 19.5), "not a drawing"), // after the round is over
+        (with(|d| d.path.truncate(1)), "too short"),
+        (with(|d| d.path = d.path.iter().cycle().take(40).cloned().collect()), "loops"),
+    ]
+}
+#[test]
+fn an_arrow_nobody_could_run_is_refused_on_every_screen() {
+    for (bad, why) in bad_arrows() {
+        let t = locked_by_a_bad_phone(bad);
+        for n in [0, 2, 3, 4] {
+            let p = &t.at[n];
+            assert_eq!(p.answers.iter().map(|a| u8::from(a.seat)).collect::<Vec<_>>(), [1, 3, 4, 5], "{why}: it does not count as an answer");
+            assert!(p.refused.len() == 1 && p.refused[0].seat == seat(2) && p.refused[0].why.contains(why), "{why}: {:?}", p.refused);
+            assert_eq!(p.seats, Some([Answered; 5]), "it matched, so nobody is told that it was changed");
+        }
+        assert_eq!((&t.coach_at.answers, &t.coach_at.refused), (&t.at[0].answers, &t.at[0].refused));
+    }
+}
+#[test]
+fn an_arrow_the_others_would_refuse_is_never_locked() {
+    for (bad, why) in bad_arrows() {
+        let mut t = T::drawing(5);
+        t.phone(1, PhoneEvent::Lock { draft: bad, secret: secret(1) });
+        assert!(!t.at[0].locked && t.at[0].fault.as_ref().is_some_and(|f| f.contains(why)), "{why}: {:?}", t.at[0].fault);
+        t.lock(1);
+        assert!(t.at[0].locked, "the player draws again");
+    }
+    // A player who sprints all the way just gets there: 21 metres in 3.5 seconds.
+    let mut t = T::drawing(5);
+    let mut sprint = draft(1);
+    sprint.leave_at = 15.5;
+    t.phone(1, PhoneEvent::Lock { draft: sprint, secret: secret(1) });
+    assert!(t.at[0].locked, "{:?}", t.at[0].fault);
+    // Staying on your dot is a real answer.
+    let mut t = T::drawing(3);
+    let mut stay = draft(1);
+    stay.path.truncate(1);
+    (stay.leave_at, stay.hold) = (0.0, serde_json::from_str("true").unwrap());
+    t.phone(1, PhoneEvent::Lock { draft: stay, secret: secret(1) });
+    (2..=3).for_each(|n| t.lock(n));
+    assert_eq!((t.at[1].answers.len(), t.at[1].refused.len()), (3, 0), "{:?}", t.at[0].fault);
+}
+
 // Pieces the tests above share.
 /// What this seat would sign for this fingerprint, in the coach's round.
 fn lock_of(n: u8, hash: &str) -> String {

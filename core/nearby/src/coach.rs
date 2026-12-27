@@ -1,4 +1,4 @@
-use crate::{Came, Tools, WAIT_MS, base64url, hex, index, line, room_code, seat_state, seats, secret_is_long_enough, text};
+use crate::{Came, RefusedArrow, Tools, WAIT_MS, base64url, hex, index, line, refused_arrows, room_code, seat_state, seats, secret_is_long_enough, text, usable_answers};
 use protocol::{Answer, Five, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, key_bytes, list_bytes, lock_bytes, seal_bytes};
 
 #[allow(clippy::large_enum_variant)] // one event is held at a time
@@ -34,6 +34,8 @@ pub struct CoachState {
     /// Nothing until the arrows are shown.
     pub seats: Option<[SeatState; 5]>,
     pub answers: Vec<Answer>,
+    /// Show each one with its reason. `seats` still calls it answered or late, because it did come.
+    pub refused: Vec<RefusedArrow>,
     pub reasons: Vec<(Seat, Reason)>,
     pub fault: Option<String>,
     /// Send these now, in this order. They are given once.
@@ -354,7 +356,8 @@ impl<T: Tools> Coach<T> {
             state.locked_count = open.commits.iter().flatten().count();
             if let Some(list) = open.list.as_ref().filter(|_| open.shown) {
                 state.seats = Some(std::array::from_fn(|i| seat_state(&list[i], &open.came[i])));
-                state.answers = open.came.iter().flatten().filter(|c| c.fits).map(|c| c.answer.clone()).collect();
+                state.answers = usable_answers(&open.came);
+                state.refused = refused_arrows(&open.came);
                 state.reasons = seats().filter_map(|s| Some((s, open.reasons[index(s)].clone()?))).collect();
             }
         }
