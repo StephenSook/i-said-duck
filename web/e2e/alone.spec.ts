@@ -179,6 +179,25 @@ test('a double tap on a slow phone is one step, and Back undoes it once', async 
   expect(early).toBeGreaterThan(0)
 })
 
+test('the second of two quick presses does not touch what took the place of the button', async ({ page }, info) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await pick(page, 'The corner')
+  await lock(page).click({ trial: true }) // Waits until it stands still.
+  await page.waitForTimeout(500) // On a small phone the first page's button stood here too, and nobody is as quick as this test.
+  const box = (await lock(page).boundingBox())!
+  // The next page may put its time slider exactly there, as it does on an iPad.
+  await page.addStyleTag({ content: `[aria-label="Seat 2 of 5"] .slider { position: fixed; z-index: 99; left: 0; top: ${box.y}px; width: ${box.x + box.width}px; height: ${box.height}px; }` })
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  if (info.project.use.hasTouch) { await page.touchscreen.tap(x, y); await page.touchscreen.tap(x, y) } else await page.mouse.dblclick(x, y)
+  await expect(page.getByRole('heading', { name: 'Seat 2 of 5' })).toBeVisible()
+  await expect(page.getByText('Leave at 0 s')).toBeVisible()
+  // A press that comes later is meant.
+  await page.waitForTimeout(500)
+  if (info.project.use.hasTouch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y)
+  await expect(page.getByText('Leave at 0 s')).toHaveCount(0)
+})
+
 test('double presses all the way through never do a step twice', async ({ page }) => {
   const double = (name: string | RegExp) => page.getByRole('button', { name }).dblclick()
   await page.goto('/')
@@ -310,7 +329,7 @@ test('while the next step is still on its way, the first page waits for it, and 
   let send = () => {}
   const held = new Promise<void>((done) => { send = done })
   await page.route(steps, async (r) => { await held; await r.continue() })
-  await page.goto('/')
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
   await press(page, 'Draw what you would do')
   await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
   send()
@@ -333,7 +352,7 @@ test('while the first page waits it is locked, so what it shows is what is seale
   let send = () => {}
   const held = new Promise<void>((done) => { send = done })
   await page.route(steps, async (r) => { await held; await r.continue() })
-  await page.goto('/')
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
   await press(page, 'Use my words')
   const [words, team] = [page.getByLabel('Your sentence'), page.getByLabel('Opponent')]
   await words.fill('Two of us take the pond.')
@@ -374,7 +393,7 @@ test('a page that is still loading is not lost when the next step arrives first'
   const [held, shut] = [new Promise<void>((done) => { send = done }), new Promise<void>((done) => { open = done })]
   await page.route(steps, async (r) => { await held; await r.continue() })
   await page.route(/assets\/More-/, async (r) => { await shut; await r.continue() })
-  await page.goto('/')
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
   await press(page, 'Draw what you would do')
   await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
   const menu = page.getByRole('button', { name: 'Menu' })
@@ -525,7 +544,7 @@ test('the card prints on one page, copies as text and saves as a picture', async
     : await page.evaluate(() => (window as Window & { copied?: string }).copied)
   expect(text).toMatch(/\d+ of \d+ rounds/)
   expect(text).toMatch(/[Mm]ade-up/)
-  expect(text).toContain('All five are you')
+  expect(text).toContain('Answered by you')
   expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/)
   const [file] = await Promise.all([page.waitForEvent('download'), press(page, 'Save as picture')])
   expect(file.suggestedFilename()).toMatch(/^last-line-[a-z0-9-]+-the-[a-z]+\.png$/)
@@ -545,7 +564,12 @@ test('the card prints on one page, copies as text and saves as a picture', async
 })
 
 test('the reveal, the compare page and the share card say where each fact came from', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  if (!process.env.E2E_ENGINE) await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  // Other browsers do not let a test read the clipboard, so there the page gets one we can read.
+  else await page.addInitScript(() => {
+    let text = ''
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => { text = t }, readText: async () => text } })
+  })
   await reveal(page)
   await expect(page.locator('.reveal-said .source-tag')).toHaveText('Answered by you')
   await expect(page.locator('[data-strip] .source-tag')).toHaveText(['Answered by you', 'Counted in made-up rounds'])

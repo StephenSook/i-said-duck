@@ -1,6 +1,6 @@
 // The look of the whole product: people, titles and motion, and that none of them ever gets in the way of the words.
 import { expect, test, type Page } from '@playwright/test'
-import { answerAllFive, finish, openTabs, pick, press, watch } from './help.ts'
+import { TAB, answerAllFive, finish, openTabs, pick, press, watch } from './help.ts'
 
 let faults: string[]
 test.beforeEach(({ page }) => { faults = watch(page) })
@@ -149,7 +149,7 @@ test('the keyboard alone can start, answer and lock', async ({ page }) => {
   await expect(button(page, START)).toBeVisible()
   const reach = async (name: string) => {
     for (let i = 0; i < 20; i++) {
-      await page.keyboard.press('Tab')
+      await page.keyboard.press(TAB)
       const at = await page.evaluate(() => {
         const e = document.activeElement as HTMLElement
         const s = getComputedStyle(e)
