@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import { Bar } from './Bar.tsx'
 import { Foot } from './Foot.tsx'
 import { Title } from './Title.tsx'
@@ -25,13 +25,13 @@ export function People() {
     <div ref={page} className="lb lb-paper">
       <Bar />
       <main className="lb-people">
-        <Title lines={['One coach, five players']} />
+        <Title lines={['One coach,', 'five players']} />
         <ul className="lb-sheet">
           {COACH.map((pose, i) => (
             <li className="lb-big" key={pose}><svg viewBox="-270 -70 960 760" role="img" aria-label={`The coach ${SAYS[i]!}`}><path d="M-270 -70H690V690H-270Z" fill={GROUND.coach[i]} /><g transform={`translate(${i ? -150 : 40} 0)`}><CoachFigure pose={pose} /></g></svg></li>
           ))}
-          {DOES.flatMap((does, i) => PLAYERS.map((who) => (
-            <li key={who + does}><svg viewBox="-20 -130 500 780" role="img" aria-label={`${NAME[who]} ${does}`}><path d="M-20 -130H480V650H-20Z" fill={GROUND[who][i]} /><Player who={who} pose={POSES[who][i]} /></svg></li>
+          {DOES.flatMap((does, i) => PLAYERS.map((who, n) => (
+            <li key={who + does} style={{ '--who': n } as CSSProperties}><svg viewBox="-20 -130 500 780" role="img" aria-label={`${NAME[who]} ${does}`}><path d="M-20 -130H480V650H-20Z" fill={GROUND[who][i]} /><Player who={who} pose={POSES[who][i]} /></svg></li>
           )))}
         </ul>
       </main>

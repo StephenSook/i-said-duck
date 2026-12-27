@@ -80,6 +80,7 @@ button.lb-pill:active { scale: 0.97; }
 }
 @media (min-width: 1024px) and (max-width: 1199px) { .lb-stage { --cap: min(5.9vw, 11.4svh); } .lb-main { font-size: 1rem; } .lb-mapbox { align-self: center; } }
 @media (min-width: 1600px) { .lb-stage { --cap: clamp(56px, min(5.7vw, 11.4svh), 108px); } .lb-coach { --fig: min(38.6vw, calc((100svh - 72px) * 0.76), 730px); } .lb-sentence { font-size: 2.25rem; } .lb-note { font-size: 1.125rem; } }
+@media (min-width: 1800px) { .lb-sentence { font-size: 2.75rem; } .lb-sentence small, .lb-note { font-size: 1.375rem; } .lb .lb-main { min-height: 64px; font-size: 1.375rem; } .lb-pill a, .lb-logo { font-size: 1.125rem; } .lb-logo { font-size: 1.5rem; } }
 
 /* The map keeps its rules and loses its hard wall corners. */
 .lb .map { border-radius: 12px; }
@@ -128,7 +129,8 @@ button.lb-pill:active { scale: 0.97; }
 .lb-sheet li { grid-column: span 3; }
 .lb-sheet .lb-big { grid-column: span 5; }
 .lb-sheet svg { display: block; width: 100%; height: auto; }
-@media (max-width: 639px) { .lb-sheet { grid-template-columns: repeat(6, minmax(0, 1fr)); } .lb-sheet li { grid-column: span 2; } .lb-sheet .lb-big { grid-column: 1 / -1; } }
+@media (max-width: 639px) { .lb-sheet { grid-template-columns: repeat(6, minmax(0, 1fr)); } .lb-sheet li { order: var(--who); grid-column: span 2; } .lb-sheet .lb-big { order: -1; grid-column: 1 / -1; } }
+@media (min-width: 640px) { .lb-people .lb-title { display: flex; column-gap: 0.22em; } }
 @media (min-width: 1024px) { .lb-people { --cap: 64px; } .lb-sheet { gap: 12px; } }
 
 /* Small print */
