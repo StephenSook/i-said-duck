@@ -3,7 +3,7 @@
   "shots": [
     {
       "name": "alone",
-      "says": "Seat 1 of 5, one arrow",
+      "says": "You draw one arrow past Long gate. Leave at 0 s, there at 8 s.",
       "print": "44c9448adb6fb11f9a355690f9a49ed6bfe868e92c9411871677a3c815a576b6",
       "width": 896,
       "height": 928,
@@ -12,7 +12,7 @@
     },
     {
       "name": "together",
-      "says": "5 people, 5 plans.",
+      "says": "Five arrows on one map. All five are you. 5 people, 5 plans. Too close to call.",
       "print": "ee4b98fdeb8ba498b81305530b0661f81ba8f700deb53233e097aa1e3b930655",
       "width": 896,
       "height": 928,
@@ -21,7 +21,7 @@
     },
     {
       "name": "again",
-      "says": "New words, with the change marked",
+      "says": "New words replace \"Somebody\" with \"Seat 2\" in \"Seat 2, clear the alarm box before we go in.\" Five arrows. 5 people, 5 plans. Too close to call.",
       "print": "d95c7eb1bd44d7b8360ffdc2ffedd265e84f12a6ae12b5a3f898cfd47b3f40fa",
       "width": 896,
       "height": 928,

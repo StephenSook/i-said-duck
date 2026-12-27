@@ -168,3 +168,5 @@
 .tale .foot { background: var(--color-coral); overflow-x: clip; }
 .goodbye { --cap: calc((100vw - 2 * var(--side)) / 5.05); position: relative; display: block; height: var(--cap); margin: 16px 0 48px; font: 400 calc(var(--cap) / 0.972) / 0.72 var(--font-title); text-transform: uppercase; text-align: center; white-space: nowrap; }
 .goodbye span { display: inline-block; transform: scaleY(1.35); transform-origin: left top; }
+.tale .double-frame img:has(+ .crop-description) { opacity: 0; }
+.crop-description { position: absolute; inset: 0; display: grid; align-content: center; padding: 16px; font-weight: 800; }

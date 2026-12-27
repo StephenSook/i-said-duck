@@ -48,6 +48,24 @@ const Ground = () => (
   </svg>
 )
 
+function Picture({ src, shot }: { src: string; shot: typeof list.shots[number] }) {
+  const [failed, setFailed] = useState(false)
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    if (!failed) return
+    const reconnect = () => retry(n => n + 1)
+    addEventListener('online', reconnect)
+    return () => removeEventListener('online', reconnect)
+  }, [failed])
+  return (
+    <DoubleFrame>
+      <img key={attempt} src={src} width={shot.width} height={shot.height} loading="lazy" decoding="async"
+        alt={shot.says} onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
+      {failed && <span className="crop-description" aria-hidden="true">{shot.says}</span>}
+    </DoubleFrame>
+  )
+}
+
 function Page() {
   const { still } = useMotion()
   const wide = useWide()
@@ -89,7 +107,7 @@ function Page() {
             const shot = list.shots.find((s) => s.name === name)!
             return (
               <li key={name}>
-                <DoubleFrame><img src={src} width={shot.width} height={shot.height} loading="lazy" decoding="async" alt={`The screen says: ${shot.says}`} /></DoubleFrame>
+                <Picture src={src} shot={shot} />
                 <h3>{head}</h3><p>{line}</p>
               </li>
             )
@@ -113,7 +131,7 @@ function Page() {
         <p className="lead">Next stop</p>
         <h2><Title as="span" lines={['Your words,', 'your round']} size="xl" /></h2>
         <Link to="/" className="button big">Play a round</Link>
-        <p>On your own, you play the coach and all five players.</p>
+        <p>On your own, you play the coach. All five are you.</p>
         <Scene name="five-heads" className="peekers" />
       </section>
     </>
