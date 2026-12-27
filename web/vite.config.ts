@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 import { markedReaderResult } from '../reader/cases/score.ts'
-import { buildId } from './build-id.ts'
+import { buildId, buildPage } from './build-id.ts'
 import { peekScreenResult } from './e2e/peek-screens.ts'
 import { madeUpHabitResult } from './src/habits/held.ts'
 
@@ -22,7 +22,7 @@ export default defineConfig(({ command, isPreview }) => {
   const id = buildId(command === 'build' ? process.env.BUILD_ID : undefined, status?.status === 0 ? status.stdout : null)
 
   return {
-    plugins: [react(), tailwind(), noLiveRooms],
+    plugins: [react(), tailwind(), noLiveRooms, buildPage(id)],
     define: {
       __BUILD_ID__: JSON.stringify(id),
       __MADE_UP_HABIT_RESULT__: JSON.stringify(madeUpHabitResult()),
