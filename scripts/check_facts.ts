@@ -2,7 +2,7 @@
 // It checks that each number, tool and quote is on the list and that its proof is still there.
 // It cannot tell if a sentence is true, and it does not look at the word "one" or at figures inside a name.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join } from 'node:path/posix'
 import { pathToFileURL } from 'node:url'
 
 export type Proof = {
