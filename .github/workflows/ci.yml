@@ -73,6 +73,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - name: a second program, written apart from the first, must count the same
+        run: uv run python -m second.compare 20
       # The model tests need Stan. It takes minutes to build, so it is kept between runs.
       - uses: actions/cache@v4
         with:
