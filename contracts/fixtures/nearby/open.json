@@ -1,0 +1,32 @@
+{
+ "madeUp": true,
+ "about": "A phone sends its arrow and the secret of its fingerprint.",
+ "msg": {
+  "type": "open",
+  "roundId": "made-up-round-1",
+  "seat": 1,
+  "draft": {
+   "path": [
+    {
+     "x": 2,
+     "y": 6
+    },
+    {
+     "x": 23,
+     "y": 3
+    }
+   ],
+   "leaveAt": 1.5,
+   "stamp": {
+    "ability": "drone",
+    "at": 0.9
+   },
+   "endLevel": 0,
+   "strokeMs": [
+    0,
+    640
+   ]
+  },
+  "secret": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+ }
+}
