@@ -44,6 +44,8 @@ def test_weapons(weapon):
         for r in tables["player_round"]
         if r["series_id"] == first["series_id"] and r["player_id"] == first["player_id"]
     ][:2]
+    for r in tables["player_round"]:
+        r["weapon"] = "vandal"  # the made-up season has holders of its own
     for r in pair:
         r["weapon"] = weapon
     tables["positions"] = [dict(r, round_seconds=s, x=0, y=s * 30) for r in pair for s in (0, 20, 40)]
