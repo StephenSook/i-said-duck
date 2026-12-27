@@ -20,6 +20,7 @@ data class Stroke(val path: List<Point>, /** True while the finger is behind a w
     }
 
     fun move(to: Point, world: World): Stroke = when {
+        path.size >= world.maxPoints -> this
         to !in world || metres(path.last(), to) < MIN_STEP -> this
         world.blocks(path.last(), to) -> copy(touchedWall = true)
         else -> Stroke(path + to)

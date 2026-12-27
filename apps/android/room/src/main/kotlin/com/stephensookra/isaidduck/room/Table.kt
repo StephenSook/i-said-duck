@@ -59,6 +59,14 @@ class Table(content: Content, shown: Shown) {
     val ribbons = shown.arrows.filter { it.draft.path.isNotEmpty() }.map { Ribbon(it, speed, end, spot) }
     val covered = ribbons.mapNotNull { it.cover(start, speed, spot) }.fold(limit, ::minOf)
 
+    val met = shown.goals.any { goal ->
+        when (goal) {
+            Goal.OneClears -> ribbons.count { it.reaches && (it.usedAt ?: Double.POSITIVE_INFINITY) <= start } == 1
+            Goal.Ignore -> ribbons.isNotEmpty() && ribbons.none { it.reaches }
+            Goal.GoAround -> ribbons.isNotEmpty() && ribbons.none { it.reaches || it.arrival != null }
+        }
+    }
+
     fun status(second: Double) = when {
         second < start -> "Before entry"
         second >= limit -> "After the check"

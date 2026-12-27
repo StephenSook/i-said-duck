@@ -1,8 +1,11 @@
+import cases from '../../../reader/cases/shared/round.json'
+import { isUsable } from '@duck/reader'
+import { seconds } from '../table/TableView.tsx'
 import type { ClientMsg, Draft, Goal, Role, Seat, Shown, View } from '@duck/contracts'
 import { parseServerMsg } from '@duck/contracts/parse'
 import { describe, expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
-import { SEATS, apply, guessAbout, newRoom, viewFor, type Room } from './room.ts'
+import { SEATS, apply, compared, guessAbout, newRoom, viewFor, type Room } from './room.ts'
 
 const goals: Goal[] = [{ who: 'one', how: 'clear-with-ability', grade: 'best' }]
 const step = (room: Room, role: Role, msg: ClientMsg, now = 0) => {
@@ -209,4 +212,54 @@ it('the final line needs a goal that was met, or a tick to leave it open', () =>
   const done = { type: 'finish', roundId: 'round-1', who: 'Seat 2', withWhat: 'a drone', when: 'before we go in', skipIf: 'you see it is gone', leftOpen: false } as const
   expect(refusal(shown, 'coach', done)).toBe('leftOpen')
   expect(viewFor('coach', step(shown, 'coach', { ...done, leftOpen: true }))).toMatchObject({ phase: 'finished' })
+})
+
+it('uses the shared drawing and time boundaries', () => {
+  const limits = { topSpeed: 6.75, roundEndsAt: 18 }
+  const draft = (path: Draft['path']): Draft => ({ path, leaveAt: 0, stamp: null, endLevel: 0 })
+  for (const [x, y, u, v, ok] of cases.moves as [number, number, number, number, boolean][]) {
+    expect(isUsable(draft([{ x, y }, { x: u, y: v }]), limits)).toBe(ok ? 'ok' : 'too-short')
+  }
+  for (const [n, , expected] of cases.points as [number, number, string][]) {
+    const path = Array.from({ length: n }, (_, i) => ({ x: 6 + i % 2, y: 6 }))
+    expect(isUsable(draft(path), limits)).toBe(expected)
+  }
+  for (const [time, expected] of cases.seconds as [number, string][]) expect(seconds(time)).toBe(expected)
+  const room = seal(newRoom(madeUp))
+  const path = cases.wall.path.map(p => ({ x: p[0]!, y: p[1]! }))
+  expect(refusal(room, 1, { type: 'lock', roundId: room.now.id, draft: draft(path) })).toBe(cases.wall.refusal)
+  expect(room.now.answers).toHaveLength(cases.wall.count)
+  const a = cases.ability
+  const route = madeUp.places[cases.scene]!.find(p => p.name === a.place)!.routeFrom[1]
+  const locked = step(room, 1, { type: 'lock', roundId: room.now.id, draft: { ...draft(route), stamp: { ability: a.ability, at: a.at } } })
+  const reading = step(locked, 'coach', { type: 'reveal', roundId: room.now.id }, 31000).shown[0]!.reading
+  expect(reading.arrivals[0]!.cleared).toBe(a.cleared)
+  expect(reading.goalsMet).toEqual([a.cleared])
+})
+
+it('agrees on sentence length, comparisons, the last round and leaving a job open', () => {
+  for (const [wording, size, ok] of cases.sentences as [string, number, boolean][]) {
+    expect(wording.length).toBe(size)
+    expect(refusal(newRoom(madeUp), 'coach', { type: 'seal', roundId: 'round-1', wording, goals })).toBe(ok ? null : 'wording')
+  }
+  for (const series of cases.series) {
+    let room = newRoom(madeUp, { revealAfter: 0 })
+    for (let i = 0; i < cases.rounds.max; i++) {
+      room = seal(i ? next(room) : room, series.words[i] ?? 'Go')
+      const me = sceneNow(room).players.find(p => p.seat === 1)!
+      const draft: Draft = { path: [{ x: me.x, y: me.y }], leaveAt: 0, stamp: null, endLevel: me.level, hold: true }
+      room = reveal(step(room, 1, { type: 'lock', roundId: room.now.id, draft }))
+      if (series.words[i]) {
+        const { now, before } = compared(room.shown)
+        expect(now.kind).toBe(series.kinds[i])
+        expect(before?.id).toBe(series.before[i] ? `round-${series.before[i]}` : undefined)
+      }
+    }
+    const roundId = room.now.id
+    expect(refusal(room, 'coach', { type: 'next', roundId })).toBe(cases.rounds.refusal)
+    const [who, withWhat, when, skipIf] = cases.finish.fields as [string, string, string, string]
+    const card = { type: 'finish', roundId, who, withWhat, when, skipIf, leftOpen: false } as const
+    expect(refusal(room, 'coach', card)).toBe(cases.finish.refusal)
+    expect(step(room, 'coach', { ...card, leftOpen: true }).card?.leftOpen).toBe(cases.finish.allowOpen)
+  }
 })
