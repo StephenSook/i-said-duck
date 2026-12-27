@@ -26,7 +26,7 @@
     "reader:count": "node --import tsx scripts/count_reader.ts",
     "peek:count": "node --import tsx scripts/count_peek.ts",
     "words": "tsx scripts/check_words.ts",
-    "check": "pnpm run --aggregate-output \"/^check:/\"",
+    "check": "pnpm run --aggregate-output \"/^check:(?!test$)/\" && pnpm check:test",
     "art": "python3 -B tools/art/print.py && tsx scripts/scenes.ts",
     "check:art": "python3 -B tools/art/print.py --check",
     "check:types": "pnpm typecheck",
