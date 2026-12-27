@@ -16,7 +16,7 @@ export type Why = 'never' | 'few' | 'none' | 'unrecorded' | 'spread'
 export type Seen =
   | { kind: 'habit'; habit: Habit; boxes: Box[]; early: Count; later: Count; narrowed: boolean }
   | { kind: 'weapon'; view: WeaponView }
-  | { kind: 'empty'; why: Why; count: Count | null }
+  | { kind: 'empty'; why: Why; count: Count | null; habit?: Habit }   // `habit` = there is one, but not with these extra filters
 
 export const WEAPONS = ['Operator', 'Odin'] as const
 export const WINDOWS = ['buy', 's0to20', 's20to40', 'after'] as const
@@ -62,8 +62,8 @@ export function find(look: Look, data: HabitData): Seen {
     const narrowed = EXTRAS.some((k) => look[k])
     const boxes = slice(habit, look)
     const [early, later] = [countOf(boxes, 'early'), countOf(boxes, 'later')]
-    if (!early.rounds) return { kind: 'empty', why: 'none', count: null }
-    if (!early.hits) return { kind: 'empty', why: early.rounds >= EARLY_ROUNDS ? 'never' : 'few', count: early }
+    if (!early.rounds) return { kind: 'empty', why: 'none', count: null, habit }
+    if (!early.hits) return { kind: 'empty', why: early.rounds >= EARLY_ROUNDS ? 'never' : 'few', count: early, habit }
     return { kind: 'habit', habit, boxes, early, later, narrowed }
   }
   const used = here.find((t) => t.ability === look.ability)?.used
@@ -99,8 +99,14 @@ export function read(query: URLSearchParams, data: HabitData): Look {
   const text = (key: string) => query.get(key) ?? ''
   const asked = data.habits.find((h) => h.id === query.get('habit'))
   const said: Partial<Record<Pick4, string>> = {}
+  const known: Record<Pick4, string[]> = {
+    team: views(data).concat(data.tried).map((v) => v.team), map: Object.keys(data.worlds), side: ['defence', 'attack'],
+    ability: [...WEAPONS, ...data.abilities.map((a) => a.ability)],
+  }
   for (const key of PICKS) {
-    const value = asked?.[key] ?? query.get(key)
+    const typed = query.get(key)
+    const loose = known[key].includes(typed ?? '') ? typed : known[key].find((k) => k.toLowerCase() === typed?.toLowerCase()) ?? typed
+    const value = asked?.[key] ?? loose
     if (value && (key !== 'side' || value === 'attack' || value === 'defence')) said[key] = value
   }
   const agent = text('agent')

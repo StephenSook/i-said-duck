@@ -30,7 +30,7 @@ export function Page({ data }: { data: HabitData }) {
 
   return (
     <>
-      <p className="sr-only" role="status">{seen.kind === 'habit' ? `${sentence(seen.habit, data)} ${rate(seen.early)}.` : seen.kind === 'weapon' ? `${seen.view.team}, ${seen.view.weapon}, ${rate(seen.view.held)}.` : empty(seen, look).say}</p>
+      <p className="sr-only" role="status">{seen.kind === 'habit' ? `${sentence(seen.habit, data)} ${rate(seen.early)}.` : seen.kind === 'weapon' ? `${seen.view.team}, ${seen.view.weapon}, ${rate(seen.view.held)}.` : empty(seen, look, data).say}</p>
       <section ref={top} tabIndex={-1} aria-label="The habit" className="card" data-view={String(query)} data-seen={seen.kind === 'empty' ? seen.why : seen.kind}>
         <Filters look={look} data={data} open={more} onOpen={() => setMore(!more)} go={go} />
         <div className="hb-main">
@@ -217,7 +217,7 @@ function WeaponFacts({ view, data }: { view: WeaponView; data: HabitData }) {
 }
 
 function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'empty'>; data: HabitData; go: (next: Look) => void; visit: Visit }) {
-  const { say, more } = empty(seen, look)
+  const { say, more } = empty(seen, look, data)
   const extra = !!(look.patch || look.when || look.weapon || look.comp) && !isWeapon(look.ability)
   const best = strongest(data.habits).filter((h) => h.early.hits)
   const theirs = best.find((h) => h.team === look.team)

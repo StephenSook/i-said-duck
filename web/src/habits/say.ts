@@ -18,6 +18,8 @@ export const patches = (patch: string) => (patch.includes(' to ') ? `Patches ${p
 export const WINDOW: Record<(typeof WINDOWS)[number], string> = {
   buy: 'before the round starts', s0to20: '0 to 20 seconds in', s20to40: '20 to 40 seconds in', after: 'after 40 seconds',
 }
+/** Short enough for a filter on a phone. */
+export const WINDOW_PICK: typeof WINDOW = { buy: 'Buy phase', s0to20: '0 to 20 s', s20to40: '20 to 40 s', after: 'After 40 s' }
 export const KIND: Record<Kind | 'weapon', string> = {
   device: 'Devices', recon: 'Recon', smoke: 'Smokes', stall: 'Stall', flash: 'Flashes', weapon: 'Big weapons',
 }
@@ -42,17 +44,20 @@ export function holds(h: Pick<Habit, 'state' | 'early' | 'later'>): { word: stri
   return { word: 'Not clear.', more: less ? 'Less often than before, but not gone.' : 'Other teams do it almost as often.' }
 }
 
-export function empty(seen: { why: Why; count: Count | null }, look: Pick<Look, 'team' | 'map' | 'side' | 'ability'>): { say: string; more: string } {
-  const { why, count } = seen
+export function empty(seen: { why: Why; count: Count | null; habit?: Habit }, look: Pick<Look, 'team' | 'map' | 'side' | 'ability'>, data: HabitData): { say: string; more: string } {
+  const { why, count, habit } = seen
   const thing = plain(look.ability)
   const where = `${nice(look.map)}, ${look.side}`
   const dated = count ? `${when(count)}.` : ''
-  if (why === 'never') return { say: `They never did this in ${many(count?.rounds ?? 0, 'round')}.`, more: `${look.team} on ${where}, ${thing}. ${dated}` }
+  // With extra filters we count one spot, not the whole ability, and the words say so.
+  const here = habit && `${look.team}, ${thing}${place(near(middle(habit.spot), habit.map, data), '')}, with these filters`
+  const agent = data.abilities.find((a) => a.ability === look.ability)?.agent
+  if (why === 'never') return { say: `They never did this in ${many(count?.rounds ?? 0, 'round')}.`, more: here ? `${here}. ${dated}` : `${look.team} on ${where}, ${thing}. ${dated}` }
   if (why === 'few') return {
     say: 'Too few rounds to say.',
-    more: count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}. ${dated}` : `${look.team} on ${where} hardly ever had the ${look.ability}.`,
+    more: count && here ? `${here}: ${rate(count)}. ${dated}` : count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}. ${dated}` : `${look.team} on ${where} hardly ever had the ${look.ability}.`,
   }
-  if (why === 'none') return { say: 'No matches in the data.', more: `We have no rounds of ${look.team} on ${where} that fit these filters.` }
+  if (why === 'none') return { say: 'No matches in the data.', more: `We have no rounds of ${look.team}${!habit && agent ? ` with ${nice(agent)}` : ''} on ${where}${habit ? ' that fit these filters' : ''}.` }
   if (why === 'unrecorded') return { say: 'The match data does not record this ability.', more: `That does not mean ${look.team} never use it. We cannot see it.` }
   return { say: 'No one spot stands out.', more: count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}, but not often enough from one place. ${dated}` : '' }
 }

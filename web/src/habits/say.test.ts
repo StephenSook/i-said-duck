@@ -10,7 +10,7 @@ const count = (hits: number, rounds: number, series = 2) => ({ hits, rounds, ser
 
 test('the four empty sentences are four different sentences', () => {
   const T = { team: 'Mugs', map: 'courtyard', side: 'defence' as const, ability: 'shear', agent: 'vyse' }
-  const all = (['never', 'few', 'none', 'unrecorded', 'spread'] as const).map((why) => empty({ why, count: count(0, 40) }, T).say)
+  const all = (['never', 'few', 'none', 'unrecorded', 'spread'] as const).map((why) => empty({ why, count: count(0, 40) }, T, data).say)
   expect(all.slice(0, 4)).toEqual([
     'They never did this in 40 rounds.', 'Too few rounds to say.', 'No matches in the data.', 'The match data does not record this ability.',
   ])
@@ -19,10 +19,24 @@ test('the four empty sentences are four different sentences', () => {
 
 test('every empty sentence has a second line that says what we looked at', () => {
   const T = { team: 'Mugs', map: 'courtyard', side: 'defence' as const, ability: 'shear', agent: 'vyse' }
-  expect(empty({ why: 'never', count: count(0, 60, 5) }, T).more).toMatch(/Mar 1 to Mar 5, 2031, 5 matches/)
-  expect(empty({ why: 'few', count: count(1, 12, 1) }, T).more).toMatch(/1 of 12 rounds/)
-  expect(empty({ why: 'none', count: null }, T).more).toMatch(/Mugs/)
-  expect(empty({ why: 'unrecorded', count: null }, T).more).toMatch(/not mean/)
+  expect(empty({ why: 'never', count: count(0, 60, 5) }, T, data).more).toMatch(/Mar 1 to Mar 5, 2031, 5 matches/)
+  expect(empty({ why: 'few', count: count(1, 12, 1) }, T, data).more).toMatch(/1 of 12 rounds/)
+  expect(empty({ why: 'none', count: null }, T, data).more).toMatch(/Mugs/)
+  expect(empty({ why: 'unrecorded', count: null }, T, data).more).toMatch(/not mean/)
+})
+
+test('no matches says which agent is missing, not that the team never played there', () => {
+  const T = { team: 'Acorns', map: 'courtyard', side: 'defence' as const, ability: 'arc-rose' }
+  expect(empty({ why: 'none', count: null }, T, data).more).toBe('We have no rounds of Acorns with Vyse on Courtyard, defence.')
+})
+
+test('with extra filters, a count of one spot is not called a count of the whole ability', () => {
+  const habit = data.habits.find((h) => h.team === 'Mugs')!
+  const T = { team: 'Mugs', map: 'rooftops', side: 'defence' as const, ability: 'spycam' }
+  const { more } = empty({ why: 'few', count: count(0, 22), habit }, T, data)
+  expect(more).toBe('Mugs, spycam near Water tank, with these filters: 0 of 22 rounds. Mar 1 to Mar 5, 2031, 2 matches.')
+  expect(empty({ why: 'never', count: count(0, 40), habit }, T, data).more).toMatch(/near Water tank, with these filters/)
+  expect(empty({ why: 'none', count: null, habit }, T, data).more).toBe('We have no rounds of Mugs on Rooftops, defence that fit these filters.')
 })
 
 test('alive, unclear and dead each have their own words', () => {

@@ -125,3 +125,14 @@ test('the extra filters offer only what is in the rounds', () => {
   expect(extras(look, data).comp).toHaveLength(2)
   expect(extras(at('team=Teapots&map=courtyard&side=defence&ability=Operator'), data).patch).toEqual([])
 })
+
+test('a link does not mind capital letters', () => {
+  expect(at('team=the swans&map=pondside&ability=odin')).toMatchObject({ team: 'The Swans', map: 'Pondside', ability: 'Odin' })
+  expect(at('team=Nobody at all')).toMatchObject({ team: 'Nobody at all' })
+})
+
+test('every link opens exactly the view it was made from', () => {
+  const all = everyView(data)
+  expect(all.length).toBeGreaterThan(2000)
+  expect(all.filter((text) => String(write(at(text))) !== text)).toEqual([])
+})
