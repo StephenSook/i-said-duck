@@ -11,6 +11,15 @@ async function hidden(page: Page) {
   expect(await page.content()).not.toMatch(/data-arrow=|data-guess=|Your own arrow|"path":/)
 }
 
+/** The links are in the bar, or behind Menu on a phone. Wait until this page has closed. */
+async function go(page: Page, name: string) {
+  const title = await page.title()
+  const menu = page.getByRole('button', { name: 'Menu' })
+  if (await menu.isVisible()) await menu.click()
+  await page.getByRole('link', { name, exact: true }).first().click()
+  await expect(page).not.toHaveTitle(title)
+}
+
 async function resume(page: Page, who: string) {
   await page.reload()
   const ready = page.getByRole('button', { name: "I'm " + who })
@@ -145,7 +154,7 @@ test('the fifth handoff still needs the coach to show all five', async ({ page }
   await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(5)
 })
 
-test('the demonstration cannot restore a locked arrow on a phone', async ({ page }) => {
+test('the side by side demonstration comes back at the same seat, with nobody to pass to', async ({ page }) => {
   await page.goto('/together')
   await press(page, 'Show all screens side by side')
   await press(page, /Lock the words/)
@@ -155,9 +164,33 @@ test('the demonstration cannot restore a locked arrow on a phone', async ({ page
   await press(page, 'clear')
   await press(page, 'I chose this')
   await press(page, 'Skip')
-  await expect(page.getByRole('heading', { name: 'Locked in' })).toBeVisible()
-  await resume(page, 'seat 3')
-  await expect(page.getByRole('heading', { name: 'Locked in' })).toBeVisible()
+  const phone = page.getByLabel('Phone, seat 3')
+  await expect(phone.getByRole('heading', { name: 'Locked in' })).toBeVisible()
+  await page.reload()
+  await expect(phone.getByRole('heading', { name: 'Locked in' })).toBeVisible()
+  await expect(page.getByText(/Pass the laptop to/)).toHaveCount(0)
+  await expect(page.locator('[data-arrow]:not([data-arrow="3"])')).toHaveCount(0)
+})
+
+test('the back button opens the same round, and a link to the page starts a new one', async ({ page }) => {
+  await page.goto('/together')
+  await page.getByLabel('One sentence for tomorrow').fill('Wait here.')
+  await press(page, /Lock the words/)
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await sayWhy(page, 'Wait')
+  await press(page, 'Seat 2')
+  await go(page, 'How it works')
+  await page.goBack()
+  const ready = page.getByRole('button', { name: "I'm seat 2" })
+  await expect(ready).toBeVisible()
+  await hidden(page)
+  await ready.press('Enter')
+  await expect(page.getByText('"Wait here."')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Seat 1' })).toBeDisabled()
+  await go(page, 'How it works')
+  await go(page, 'Together')
+  await expect(page.getByLabel('One sentence for tomorrow')).toBeVisible()
   await hidden(page)
 })
 

@@ -16,10 +16,8 @@ import { BigScreen } from './Screen.tsx'
 /** The coach, the phones and the big screen on one page, for somebody with one laptop. Each still gets only its own view, over the same kind of line. */
 export function Together() {
   const action = useNavigationType()
-  const [start, setStart] = useState(() => {
-    const visit = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
-    return readTogether(action === 'POP' && visit?.type === 'reload')
-  })
+  // A reload and the back button open the round this tab already has. A link to this page starts a new one.
+  const [start, setStart] = useState(() => readTogether(action === 'POP'))
   return <Table key={start.room.id} start={start} again={() => setStart(readTogether(false))} />
 }
 
@@ -51,7 +49,7 @@ function Table({ start, again }: { start: ReturnType<typeof readTogether>; again
     })
     return () => { on = false; open?.close() }
   }, [ticket, start, move])
-  const [ask, setAsk] = useState(start.resumed && start.room.phase === 'drawing')
+  const [ask, setAsk] = useState(start.resumed && start.room.phase === 'drawing' && !start.turn.demo)
   const { turn } = step
   const { seat, withCoach, demo } = turn
   const passed = !demo && !withCoach && step.room.now.guesses.some(g => g.seat === seat)
@@ -145,7 +143,7 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
               {SEATS.map(n => <button key={n} className="word min-w-12 disabled:cursor-default data-[done=true]:line-through" aria-label={`Seat ${n}`} aria-pressed={n === seat} data-done={done.includes(n)}
                 disabled={!demo && n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
             </div>
-            <PlayScreen {...link} slot={slot} seat={s} small handoff />
+            <PlayScreen {...link} slot={slot} seat={s} small handoff={!demo} />
             {passing && done.length > 0 && view.lockedCount === done.length && <button type="button" className="toggle justify-self-start" onClick={() => give(true)}>Give it to the coach</button>}
           </section>
         }}</On>)}
