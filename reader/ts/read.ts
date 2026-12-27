@@ -54,8 +54,8 @@ const boxAround = (polygon: Point[], room: number) => {
   return { left: Math.min(...xs) - room, right: Math.max(...xs) + room, top: Math.min(...ys) - room, bottom: Math.max(...ys) + room }
 }
 
-/** Metres walked before first standing in the spot, or null. Steps are small, then the edge is found by halving. */
-function metresToSpot(path: Point[], spot: Point[], grow: number): number | null {
+/** Metres walked before first standing in the spot, or null. The first contact can be a single vertex. */
+export function metresToSpot(path: Point[], spot: Point[], grow = 0): number | null {
   if (!path[0]) return null
   if (inSpot(path[0], spot, grow)) return 0
   const box = boxAround(spot, Math.max(0, grow) + 1e-6)
@@ -69,19 +69,47 @@ function metresToSpot(path: Point[], spot: Point[], grow: number): number | null
       walked += step
       continue
     }
-    const at = (t: number): Point => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
-    const pieces = Math.max(1, Math.ceil(step / 0.25))
-    for (let k = 1; k <= pieces; k++) {
-      if (!inSpot(at(k / pieces), spot, grow)) continue
-      let low = (k - 1) / pieces
-      let high = k / pieces
-      for (let n = 0; n < 24; n++) {
-        const middle = (low + high) / 2
-        if (inSpot(at(middle), spot, grow)) high = middle
-        else low = middle
-      }
-      return walked + high * step
+    if (!step) continue
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    let first = Infinity
+    // Offset boundaries consist of parallel lines and circular arcs around vertices.
+    // Check candidates against the whole polygon to discard extensions and hidden arcs.
+    const consider = (t: number) => {
+      if (t < -1e-12 || t > 1 + 1e-12 || t >= first) return
+      t = Math.max(0, Math.min(1, t))
+      if (inSpot({ x: a.x + dx * t, y: a.y + dy * t }, spot, grow + (grow ? 1e-9 : 0))) first = t
     }
+    for (let k = 0; k < spot.length; k++) {
+      const c = spot[k]!
+      const d = spot[(k + 1) % spot.length]!
+      const ex = d.x - c.x
+      const ey = d.y - c.y
+      const x = c.x - a.x
+      const y = c.y - a.y
+      const det = dx * ey - dy * ex
+      const cross = x * ey - y * ex
+      const mid = (x * dx + y * dy) / (step * step)
+      if (!grow) {
+        if (det) consider(cross / det)
+        // Includes collinear overlap and a touch at either end of an edge.
+        if (Math.abs(x * dy - y * dx) <= 1e-9 * step) consider(mid)
+      } else {
+        const offset = grow * Math.hypot(ex, ey)
+        if (det) {
+          consider((cross - offset) / det)
+          consider((cross + offset) / det)
+        }
+        const radius2 = grow * grow - ((x * dy - y * dx) / step) ** 2
+        if (radius2 >= -1e-12) {
+          const half = Math.sqrt(Math.max(0, radius2)) / step
+          consider(mid - half)
+          consider(mid + half)
+        }
+      }
+    }
+    consider(1)
+    if (first < Infinity) return walked + first * step
     walked += step
   }
   return null
@@ -134,13 +162,18 @@ export function random(seed: number): () => number {
 function shaken(a: Answer, next: () => number): Answer {
   const angle = next() * 2 * Math.PI
   const far = (Math.sqrt(next()) * C.fingerWidth) / 2
-  const last = Math.max(1, a.path.length - 1)
-  return { ...a, path: a.path.map((p, i) => ({ x: p.x + (Math.cos(angle) * far * i) / last, y: p.y + (Math.sin(angle) * far * i) / last })) }
+  const length = pathLength(a.path) || 1
+  let distance = 0
+  return { ...a, path: a.path.map((p, i) => {
+    if (i) distance += gap(a.path[i - 1]!, p)
+    const shift = far * distance / length
+    return { x: p.x + Math.cos(angle) * shift, y: p.y + Math.sin(angle) * shift }
+  }) }
 }
 
 /** Which of the answers she marked did this plan meet? No arrows at all meets none. Staying put on purpose is an answer. */
 function meets(answers: Answer[], spot: Point[], goals: Goal[], deadline: number, spotLevel: number, grow = 0): boolean[] {
-  const answered = answers.some((a) => a.hold || pathLength(a.path) >= C.minPath)
+  const answered = answers.some((a) => a.hold || pathLength(a.path) >= C.minPath - 1e-9)
   const used = answers.map((a) => usedAtSpot(a, spot, spotLevel, grow))
   const spent = used.some((at) => at < Infinity)
   const cleared = used.filter((at) => at <= deadline).length
@@ -239,7 +272,7 @@ export function isUsable(d: Draft, limits: Limits): Usable {
   if (d.path.some((p) => !between(p.x, -C.maxCoordinate, C.maxCoordinate) || !between(p.y, -C.maxCoordinate, C.maxCoordinate))) return 'empty'
   if (d.hold) return d.path.length === 1 && d.leaveAt === 0 ? 'ok' : 'empty'
   const length = pathLength(d.path)
-  if (length < C.minPath) return 'too-short'
+  if (length < C.minPath - 1e-9) return 'too-short'
   if (isScribble(d.path, length)) return 'scribble'
   return length > reachRadius(d.leaveAt, limits) ? 'too-far' : 'ok'
 }

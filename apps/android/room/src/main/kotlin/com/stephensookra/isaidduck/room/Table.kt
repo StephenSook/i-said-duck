@@ -1,6 +1,6 @@
 package com.stephensookra.isaidduck.room
 
-import kotlin.math.ceil
+import kotlin.math.abs
 
 data class Moment(val point: Point, val second: Double)
 
@@ -89,7 +89,7 @@ private fun Point.insideRing(spot: List<Point>, reach: Double = 0.0): Boolean {
     return inside
 }
 
-/** Match the web reader's quarter metre samples and edge refinement, including a touch on the edge. */
+/** Earliest contact with any edge, including a single vertex or collinear overlap. */
 private fun List<Point>.distanceToRing(spot: List<Point>): Double? {
     if (first().insideRing(spot)) return 0.0
     var walked = 0.0
@@ -97,17 +97,28 @@ private fun List<Point>.distanceToRing(spot: List<Point>): Double? {
         val a = this[i - 1]
         val b = this[i]
         val length = metres(a, b)
-        val pieces = ceil(length / 0.25).coerceAtLeast(1.0)
-        for (k in 1..pieces.toInt()) {
-            var high = k / pieces
-            if (!between(a, b, high).insideRing(spot)) continue
-            var low = (k - 1) / pieces
-            repeat(24) {
-                val mid = (low + high) / 2
-                if (between(a, b, mid).insideRing(spot)) high = mid else low = mid
-            }
-            return walked + high * length
+        if (length == 0.0) continue
+        val dx = b.x - a.x
+        val dy = b.y - a.y
+        var first = Double.POSITIVE_INFINITY
+        fun consider(t: Double) {
+            if (t !in -1e-12..1.000000000001 || t >= first) return
+            val share = t.coerceIn(0.0, 1.0)
+            if (between(a, b, share).insideRing(spot)) first = share
         }
+        for (k in spot.indices) {
+            val c = spot[k]
+            val d = spot[(k + 1) % spot.size]
+            val ex = d.x - c.x
+            val ey = d.y - c.y
+            val x = c.x - a.x
+            val y = c.y - a.y
+            val det = dx * ey - dy * ex
+            if (det != 0.0) consider((x * ey - y * ex) / det)
+            if (abs(x * dy - y * dx) <= 1e-9 * length) consider((x * dx + y * dy) / (length * length))
+        }
+        consider(1.0)
+        if (first.isFinite()) return walked + first * length
         walked += length
     }
     return null
