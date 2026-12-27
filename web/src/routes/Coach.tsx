@@ -28,13 +28,13 @@ import { Reword } from '../local/Reword.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { SaveSession } from '../ui/SaveSession.tsx'
 import { SeatCodes } from '../ui/SeatCodes.tsx'
-import { FIRST_WORDS } from '../ui/Sentence.tsx'
+import { firstWords } from '../ui/Sentence.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
-import { GOALS, clock, dates, habitLine, readable, share } from '../ui/words.ts'
+import { GOALS, clock, dates, habitLine, nice, readable, share } from '../ui/words.ts'
 import type { ScreenProps } from './Play.tsx'
 
 /** Opens a live room if a server answers. A practice room lives in this tab. */
@@ -153,7 +153,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
             <p className="m-0">{readable(view.notes.text)}</p>
           </div>
           <div className="grid gap-4">
-            <FirstWords key={view.roundId} first={small ? FIRST_WORDS : ''} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
+            <FirstWords key={view.roundId} example={firstWords(view.habit)} filled={small} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
           </div>
         </div></Poster>
       )
@@ -197,7 +197,7 @@ function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; b
       <fieldset className="m-0 space-y-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
         {habits.map((h) => (
           <label key={h.id} className="choice"><input type="radio" name={name} checked={h.id === id} onChange={() => setId(h.id)} />
-            <span><b>{h.team}</b>, {h.map}, {h.side}, {h.ability.toLowerCase()}<span className="block text-base">{share(h.early)}, {dates(h.early)}</span></span></label>
+            <span><b>{h.team}</b>, {nice(h.map)}, {h.side}, {h.ability.toLowerCase()}<span className="block text-base">{share(h.early)}, {dates(h.early)}</span></span></label>
         ))}
         {!habits.length && <p className="m-0">No habit has a round ready yet.</p>}
       </fieldset>

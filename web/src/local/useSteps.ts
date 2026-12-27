@@ -39,7 +39,7 @@ export function readLink(hash: string): StepLink | null {
 }
 
 declare global {
-  interface Window { duckDraft?: { id: string; text: string; picked: number[] } }
+  interface Window { duckDraft?: { id: string; text?: string; picked: number[] } }
 }
 
 // The loader and the app have separate module memory even in the same document.

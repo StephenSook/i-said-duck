@@ -23,7 +23,7 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
   const lines = useMemo(() => answers.filter((a) => !a.hold).flatMap((a) => stepsOf(curves.get(a.seat)!.points)), [answers, curves])
   const dots = shown.scene.players.filter((p) => p.seat)
   return (
-    <MapView world={world} label={(us ? 'Attackers against our turret. ' : '') + (settled ? summary(shown) : answers.length ? `${arrowCount(answers.length)} coming in.` : 'Nobody answered.')} showNames={false}>
+    <MapView world={world} markers={dots} me={mine} label={(us ? 'Attackers against our turret. ' : '') + (settled ? summary(shown) : answers.length ? `${arrowCount(answers.length)} coming in.` : 'Nobody answered.')} showNames={false}>
       <Spot part="ring" points={spot} word={word} open={open} />
       {settled && outline && <EmptyUniform shown={shown} />}
       {guess && <Arrow path={guess.draft.path} curve={curveOf(guess.draft.path, world, spot)} seat={guess.seat} label={false} guess />}
@@ -32,12 +32,12 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
       ))}
       {settled && !stood && <Seconds ends={ends} spot={spot} word={room} dots={dots} lines={lines} />}
       <Spot part="word" points={spot} word={settled ? word : setup} room={room} open={open} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} lines={lines} />
+      {stood && <Stood cells={stood} />}
       {dots.map((p) => {
         const seat = p.seat!
         const answered = answers.some((a) => a.seat === seat)
         return <g key={seat} opacity={seen}><Dot at={p} empty={!answered} name={seat === mine ? 'You' : String(seat)} mine={seat === mine} seat={seat} goes={drawn >= 1 ? answers.find((a) => a.seat === seat && !a.hold)?.path : undefined} lit={settled && answered && lit.includes(seat)} /></g>
       })}
-      {stood && <Stood cells={stood} />}
     </MapView>
   )
 }

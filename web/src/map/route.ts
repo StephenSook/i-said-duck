@@ -60,12 +60,23 @@ export function route(from: Point, to: Point, world: World): Point[] {
   return []
 }
 
-function straighten(line: Point[], world: World): Point[] {
+// Unlike stored paths, new bends must not even graze a corner or run along an edge.
+export function touchesWall(a: Point, b: Point, walls: Point[][]): boolean {
+  return walls.some(wall => insideWall(b, wall) || wall.some((c, i) => touchesEdge(a, b, c, wall[(i + 1) % wall.length]!)))
+}
+
+export function touchesEdge(a: Point, b: Point, c: Point, d: Point) {
+  return Math.max(a.x, b.x) >= Math.min(c.x, d.x) && Math.min(a.x, b.x) <= Math.max(c.x, d.x)
+    && Math.max(a.y, b.y) >= Math.min(c.y, d.y) && Math.min(a.y, b.y) <= Math.max(c.y, d.y)
+    && side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0
+}
+
+export function straighten(line: Point[], world: World, blocked = hitsWall): Point[] {
   const out = [line[0]!]
   let at = 0
   while (at < line.length - 1) {
     let next = line.length - 1
-    while (next > at + 1 && hitsWall(line[at]!, line[next]!, world.walls)) next--
+    while (next > at + 1 && blocked(line[at]!, line[next]!, world.walls)) next--
     out.push(line[next]!)
     at = next
   }

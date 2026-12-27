@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders test pages in memory
 import { Steps } from '../routes/Steps.tsx'
@@ -61,6 +62,8 @@ it('previews the current opening sentence without leaving the first page', async
   const slot = `duck-words-${room.id}-start`
   expect((await preview(room))?.shown[0]?.answers).toHaveLength(5)
   expect(room.phase).toBe('writing')
+  const other = { ...room.content, habits: room.content.habits.map(h => ({ ...h, ability: 'Trapwire' })) }
+  expect(await preview({ ...room, content: other })).toBeUndefined()
   expect(await preview({ ...room, passing: true })).toBeUndefined()
   expect(await preview({ ...room, content: { ...madeUp, recorded: [] } })).toBeUndefined()
   keep(slot, { text: 'A different sentence.', picked: [1] })
@@ -131,7 +134,8 @@ it('cancels idle playback on input and unmount', () => {
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true }))
-const page = (room: Room, mine: Draft | null = null) => renderToStaticMarkup(createElement(Steps, {
+const render = (child: ReactNode) => renderToStaticMarkup(createElement(MemoryRouter, null, child))
+const page = (room: Room, mine: Draft | null = null) => render(createElement(Steps, {
   room, side: '', seat: room.phase === 'drawing' ? 1 : null, coach: viewFor('coach', room), saved: true,
   fault: null, tell: vi.fn(), show: vi.fn(), restart: vi.fn(), mine,
 }))
@@ -161,13 +165,26 @@ it('both reword forms start from the answers used before', () => {
   const first = SEATS.reduce(lock, room)
   const next = apply(first, 'coach', { type: 'next', roundId: first.now.id }, { now: 2 })
   if ('refused' in next) throw Error(next.refused.why)
-  const coach = renderToStaticMarkup(createElement(CoachScreen, {
+  const coach = render(createElement(CoachScreen, {
     view: viewFor('coach', next.room), slot: 'test', ticket: null, busy: false, send: vi.fn(), fault: null, onNew: vi.fn(),
   }))
   for (const html of [page(next.room), coach]) {
     expect(html.match(/type="checkbox"/g)).toHaveLength(3)
     expect(html.match(/type="checkbox" checked=""/g)).toHaveLength(2)
   }
+})
+
+it('offers both rewordings for the ability in the round', () => {
+  const room = drawing()
+  room.content.habits = room.content.habits.map(h => ({ ...h, ability: 'Trapwire' }))
+  room.now.wording = 'Somebody clear the trapwire before we go in.'
+  const first = SEATS.reduce(lock, room)
+  const next = apply(first, 'coach', { type: 'next', roundId: first.now.id }, { now: 2 })
+  if ('refused' in next) throw Error(next.refused.why)
+  const html = page(next.room)
+  expect(html).toContain('Seat 2, clear the trapwire before we go in.')
+  expect(html).toContain('Somebody clear the trapwire in the first five seconds.')
+  expect(html).not.toContain('alarm box')
 })
 
 it('keeps two plans for the same place apart by arrival time and level', async () => {

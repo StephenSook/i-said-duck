@@ -1,3 +1,4 @@
+import { nice } from '../ui/words.ts'
 // Every sentence on the habit map. One place, so the tests can read them all.
 import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/contracts'
 import { distance, middle } from './cluster.ts'
@@ -6,8 +7,7 @@ import type { HabitData, Kind } from './join.ts'
 import { EARLY_ROUNDS, ENOUGH, LATER_ROUNDS } from './rule.ts'
 
 export const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`
-/** "recon-bolt" becomes "Recon bolt". Names people gave stay as they are. */
-export const nice = (name: string) => (name && name === name.toLowerCase() ? name[0]!.toUpperCase() + name.slice(1).replaceAll('-', ' ') : name)
+export { nice }
 export const plain = (name: string) => nice(name).toLowerCase()
 
 export const rate = (c: Count) => `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`

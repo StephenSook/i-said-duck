@@ -4,7 +4,7 @@ import { inSpot } from '@duck/reader'
 import type { Answer, Card, Count, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { finalLine, goalResult } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
-import { dates, share } from '../ui/words.ts'
+import { dates, nice, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
 
 export const arrowCount = (n: number) => `${n} ${n === 1 ? 'arrow' : 'arrows'}`
@@ -138,7 +138,7 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
   const answered = sourceWords(answerSource(alone, s.answers.length))
   return [
     ...(habit.id === ourTurret ? [perspective(alone, s.answers.length), 'Our change near Bakery door'] : []),
-    `${habit.team} on ${habit.map}, ${habit.side}. For the day before, not for the match.`,
+    `${habit.team} on ${nice(habit.map)}, ${habit.side}. For the day before, not for the match.`,
     sourceWords(lineSource(s, alone)), line, groupLine(s, alone, sawBefore),
     ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
     counted, count('Before', card.early), count('After', card.later), count('Other teams', card.others),
