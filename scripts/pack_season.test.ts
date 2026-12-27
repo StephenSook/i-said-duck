@@ -57,6 +57,7 @@ test.each([
     const [first, ...rest] = data.habits as { early: { rounds: number; hits: number } }[]
     return { ...data, habits: [{ ...first, early: { ...first!.early, hits: first!.early.rounds + 1 } }, ...rest] }
   })],
+  ['file too large', 'tried.json is too large', () => writeFileSync(join(from, 'tried.json'), readFileSync(join(from, 'tried.json'), 'utf8') + ' '.repeat(2_000_001))],
   ['wrong shape', 'places.json', () => change('places.json', data => data.places)],
   ['wrong version', 'world.json', () => { to = join(root, 'bad version') }],
   ['unknown ownTeam', 'do not agree with each other', () => change('season/habits.json', data => ({ ...data, ownTeam: 'Made-up missing team' }))],

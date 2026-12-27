@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { brokenFiles } from '../web/src/source/fields.ts'
-import { names, readSeason } from '../web/src/source/read.ts'
+import { limit, names, readSeason } from '../web/src/source/read.ts'
 
 class Refusal extends Error {}
 
@@ -23,6 +23,7 @@ function why(files: Map<string, Uint8Array>) {
   for (const [key, name] of Object.entries(names)) {
     const bytes = files.get(name + '.json')
     if (!bytes) return 'Cannot read ' + name + '.json.'
+    if (bytes.byteLength > limit) return name + '.json is too large. The site reads at most ' + limit + ' bytes.'
     try { input[key] = JSON.parse(new TextDecoder().decode(bytes)) } catch { return name + '.json is not JSON.' }
   }
   const broken = brokenFiles(input).map(key => names[key] + '.json')

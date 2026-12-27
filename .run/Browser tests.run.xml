@@ -3,7 +3,7 @@
     <package-json value="$PROJECT_DIR$/package.json" />
     <command value="run" />
     <scripts>
-      <script value="e2e" />
+      <script value="e2e:fresh" />
     </scripts>
     <package-manager value="pnpm" />
     <method v="2" />

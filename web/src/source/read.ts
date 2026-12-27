@@ -6,7 +6,7 @@ export const names: Record<keyof Documents, string> = {
   answers: 'answers', weapons: 'weapons', tried: 'tried', maps: 'maps',
 }
 
-const limit = 2_000_000
+export const limit = 2_000_000
 async function read(url: URL, version: string, signal: AbortSignal): Promise<unknown> {
   const response = await fetch(url, {
     signal, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',

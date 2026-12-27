@@ -7,7 +7,7 @@ const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { script
 it.each([
   ['Site', 'dev'],
   ['All checks', 'check'],
-  ['Browser tests', 'e2e'],
+  ['Browser tests', 'e2e:fresh'],
   ['Habit count', 'habits:count'],
 ])('%s is a valid shared configuration for %s', (name, script) => {
   const xml = readFileSync(`.run/${name}.run.xml`, 'utf8')
