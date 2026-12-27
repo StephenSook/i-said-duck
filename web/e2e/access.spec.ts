@@ -322,6 +322,21 @@ test('together keeps focus on the active screen', async ({ page: p }) => {
   await story(p, 'together waiting')
 })
 
+test('the duck stays above the drawing, its words and its buttons while scrolling', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await page.locator('svg.drawing').waitFor()
+  const home = page.getByRole('link', { name: 'I Said Duck, first page' })
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 390 })
+    for (const target of [page.locator('h1').first(), page.locator('svg.drawing'), button(page, 'Stay here')]) {
+      await target.evaluate(el => el.scrollIntoView({ block: 'start' }))
+      expect(await home.evaluate(link => link.getBoundingClientRect().bottom), String(width)).toBeLessThanOrEqual(0)
+    }
+  }
+})
+
 test('tight drawing controls', async ({ page: p }) => {
   await p.setViewportSize({ width: 320, height: 200 })
   await p.goto('/')

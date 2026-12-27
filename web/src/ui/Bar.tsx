@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { Duck } from '../art/Duck.tsx'
 import { setPaused, usePaused } from './loops.ts'
@@ -11,10 +11,17 @@ const LINKS = [['/story', 'The story'], ['/habits', 'Habit map'], ['/together', 
 export function Bar({ bare, loops }: { bare: boolean; loops: boolean }) {
   const paused = usePaused()
   const still = useStill()
+  const logo = useRef<HTMLAnchorElement>(null)
+  useLayoutEffect(() => {
+    const update = () => logo.current?.toggleAttribute('data-small', scrollY > 0)
+    update()
+    addEventListener('scroll', update, { passive: true })
+    return () => removeEventListener('scroll', update)
+  }, [])
   return (
     <header className="bar">
-      <Link to="/" state={{ fresh: true }} className="logo" aria-label="I Said Duck, first page">
-        <svg viewBox="-64 -122 140 140" aria-hidden="true"><Duck logo /></svg>I Said Duck
+      <Link to="/" state={{ fresh: true }} ref={logo} className="logo" aria-label="I Said Duck, first page">
+        <svg viewBox="-64 -122 140 140" aria-hidden="true"><Duck logo /></svg><span>I Said Duck</span>
       </Link>
       <div className="bar-end">
         {!bare && <><nav aria-label="Main" className="pill pill-wide">{LINKS.map(([to, name]) => <Link key={to} to={to}>{name}</Link>)}</nav><Menu /></>}

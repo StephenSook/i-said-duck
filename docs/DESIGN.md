@@ -52,7 +52,7 @@ The story page is the one exception. It goes through sun, coral, paper and mint 
 
 ## Letters
 
-- Big titles: Google Sans Flex, narrow, heavy and round, in capitals, stretched 1.35 times tall. Everything else: Nunito.
+- Big titles use Google Sans Flex in capitals, stretched 1.35 times tall. The web font fixes width at 25, weight at 1000 and roundness at 100. Check the gaps inside a, e, g, s, B, R, 8 and 6 at both first title sizes. Body text uses Nunito.
 - Both are self-hosted, with their licences beside them.
 - A normal heading always holds the words. Titles sit left. Capitals are for giant titles only.
 - A title is rejected if a letter closes up, if it is cut off, or if it breaks at 200% zoom or on a 360 px phone.
@@ -69,7 +69,9 @@ The story page is the one exception. It goes through sun, coral, paper and mint 
 
 - 12 columns on a laptop, gap 24, side margin 48. 4 columns on a phone, gap 16, margin 16.
 - Spacing is one of 4, 8, 12, 16, 20, 24, 32, 48, 64, 96 or 128.
-- Buttons are 48 px high, 8 px apart.
+- Text lines up on the left. The wide page edge and the space above the story skip link follow the screen size.
+- Buttons are at least 48 px high, 8 px apart.
+- The home link keeps its place and name. Scroll down to see just the duck. Scroll to the top for the full name. The small mark has an ink circle on light pages and a white circle on night.
 - Corners mean something. A full pill can be pressed. 24 px is a card. 12 px is a part inside a card. 0 is a block of colour.
 - No soft shadows, no gradients, no thin outlines. Depth comes from overlap, tilt and colour.
 
@@ -109,7 +111,7 @@ She stands beside the card on a wide screen and looks over its top edge on a nar
 3. Only position, turn, size and see-through change.
 4. Pages start still. Motion turns on only if the device allows it. With reduced motion you get the finished picture at once.
 5. Anything started from the keyboard changes at once.
-6. One button pauses all loops. Nothing moves by itself while somebody draws.
+6. One button pauses all loops for this visit. They run only on screen in a visible tab. They stop while somebody draws. Only the story page smooths scrolling.
 7. Product pages move with plain CSS, off the main thread. The motion library loads only on the story page and the kit page.
 8. The reveal: dots at 0.30 s, all arrows from 0.45 to 1.05 s, still until 1.65 s, then the spot, the sentence at 2.10 s and the button at 2.40 s. Any click jumps to the end.
 
