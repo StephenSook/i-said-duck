@@ -149,6 +149,8 @@ public struct Shown: Sendable, Identifiable {
         /// The second the run ends. It says nothing about who covers the spot.
         public let thereAt: Double
         public let endsNear: String
+        /// They stayed on their dot, so there is a ring and no arrow.
+        public let hold: Bool
         public var id: Seat { seat }
     }
     public let round: Round
@@ -168,7 +170,7 @@ public struct Shown: Sendable, Identifiable {
             return Arrow(
                 seat: answer.seat, path: draft.path, stamp: draft.stamp, leavesAt: draft.leaveAt,
                 thereAt: draft.thereAt(running: runSpeed),
-                endsNear: world.nearestPlace(to: end)
+                endsNear: world.nearestPlace(to: end), hold: draft.hold
             )
         }
     }

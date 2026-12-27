@@ -20,6 +20,7 @@ extension Constants {
         if let stamp = draft.stamp, !(0...1).contains(stamp.at) { return .noPath }
         let map = -maxCoordinate...maxCoordinate
         guard path.allSatisfy({ map.contains($0.x) && map.contains($0.y) }) else { return .noPath }
+        if draft.hold { return path.count == 1 && draft.leaveAt == 0 ? nil : .noPath }
         if path.metres < minPath { return .tooShort }
         if isScribble(path) { return .loops }
         return isTooFar(path, leavingAt: draft.leaveAt, roundEndsAt: end) ? .tooFar : nil

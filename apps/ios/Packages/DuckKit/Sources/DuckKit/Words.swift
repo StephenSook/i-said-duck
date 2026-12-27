@@ -2,7 +2,7 @@ import Foundation
 
 // Every sentence that comes from numbers. A count never goes out without its dates.
 
-/// The website keeps the sentences in web/src/ui/CoachForms.tsx and the abilities in web/src/ground.ts. A test fails if they stop matching.
+/// The website keeps the sentences in web/src/ui/CoachForms.tsx and the abilities in web/src/ground.ts. The words for staying are in web/src/draw and web/src/table. A test fails if they stop matching.
 public enum Sentences {
     public static let first = "Somebody clear the alarm box before we go in."
     public static let rewords = [
@@ -10,6 +10,9 @@ public enum Sentences {
         (say: "Say when", text: "Somebody clear the alarm box in the first five seconds."),
     ]
     public static let abilities = ["Drone", "Flash", "Smoke"]
+    public static let stay = "Stay here"
+    public static let staying = "You stay on your dot."
+    public static let stays = "Stays put"
 }
 
 func words(_ sentence: String) -> [String] {
@@ -68,6 +71,7 @@ extension Habit {
 extension Shown.Arrow {
     public var spoken: String {
         let tool = stamp.map { ", with a \($0.ability.lowercased())" } ?? ""
+        if hold { return "Seat \(seat.rawValue) \(Sentences.stays.lowercased()) near \(endsNear)\(tool)." }
         return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends near \(endsNear) at \(seconds(thereAt))\(tool)."
     }
 }
