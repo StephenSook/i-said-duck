@@ -134,7 +134,7 @@ function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; b
   return (
     <form className="card relative grid gap-4" onSubmit={(e) => { e.preventDefault(); onPick(id) }}>
       <Peek stay="wide" />
-      <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
+      <fieldset className="m-0 space-y-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
         {habits.map((h) => (
           <label key={h.id} className="choice"><input type="radio" name={name} checked={h.id === id} onChange={() => setId(h.id)} />
             <span><b>{h.team}</b>, {h.map}, {h.side}, {h.ability.toLowerCase()}<span className="block text-base">{share(h.early)}, {dates(h.early)}</span></span></label>
