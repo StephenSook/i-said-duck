@@ -97,7 +97,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
               {plans.length > 0 && (
                 <table className="plans">
                   <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There by</th></tr></thead>
-                  <tbody>{plans.map((p) => <tr key={p.seats.join()}><th scope="row">{and(p.seats)}</th><td>{p.place}</td><td className="num">{Math.round(p.second)} s</td></tr>)}</tbody>
+                  <tbody>{plans.map((p) => <tr key={p.seats.join()}><th scope="row">{and(p.seats.map(s => s === mine ? `${s} (you)` : String(s)))}</th><td>{p.place}</td><td className="num">{Math.round(p.second)} s</td></tr>)}</tbody>
                 </table>
               )}
               <Paths world={world} shown={shown} />
