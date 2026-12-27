@@ -1,6 +1,6 @@
 import { describe } from '../map/describe.ts'
 import type { Goal, View } from '@duck/contracts'
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { madeUp } from '../content.ts'
 import { closest } from '../local/words.ts'
@@ -35,6 +35,13 @@ export function Start({ slot, view, onHabit, onGo, fault, waiting }: { slot: str
   const ready = madeUp.habits.filter((h) => madeUp.scenes.some((s) => s.habitId === h.id))
   const { text, setText, picked, setPicked, saved } = useSentence(slot, FIRST_WORDS)
   const [edit, setEdit] = useState(text !== FIRST_WORDS || picked.length !== 1 || picked[0] !== 0)
+  // The pressed button goes away with its view, so the next key must already belong to what took its place.
+  const turned = useRef(false)
+  const turn = (to: boolean) => { turned.current = true; setEdit(to) }
+  useLayoutEffect(() => {
+    if (turned.current) (edit ? editor.current : editButton.current)?.focus()
+    turned.current = false
+  }, [edit])
   const afterMap = useSyncExternalStore(watchSize, () => tall().matches) && !edit
   const draw = <button className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
   const { habit, notes } = view
@@ -53,8 +60,7 @@ export function Start({ slot, view, onHabit, onGo, fault, waiting }: { slot: str
         <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach={edit ? 'rewrites' : 'says'}>
           <form className="start-in" onKeyDown={e => {
             if (e.key === 'Escape' && edit && !waiting) {
-              setEdit(false)
-              requestAnimationFrame(() => editButton.current?.focus())
+              turn(false)
             }
           }} data-edit={edit} onSubmit={(e) => { e.preventDefault(); if (!waiting) onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
             <div className="start-say">
@@ -82,7 +88,7 @@ export function Start({ slot, view, onHabit, onGo, fault, waiting }: { slot: str
                     {ready.map((h) => <option key={h.id} value={h.id}>{h.team}, {h.map}</option>)}
                   </select>
                 </label>
-                {!edit && <button type="button" className="toggle" disabled={waiting} ref={editButton} onClick={() => { setEdit(true); requestAnimationFrame(() => editor.current?.focus()) }}>Use my words</button>}
+                {!edit && <button type="button" className="toggle" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>}
               </div>
             </div>
             {afterMap && draw}

@@ -15,7 +15,9 @@
 .foot p + p { margin-top: 8px; }
 
 /* The bar */
-.bar { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 56px; padding: 4px var(--side); }
+.bar { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 4px var(--side); }
+/* Only on the narrowest glass, or while the title font is on its way the menu would jump down and up again. */
+@media (max-width: 339px) { .bar { flex-wrap: wrap; } }
 @media (min-width: 1024px) { .bar { min-height: 72px; padding-block: 12px; } }
 .logo { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: inherit; font-size: 1.25rem; font-weight: 900; text-decoration: none; white-space: nowrap; }
 .logo svg { width: 40px; height: 40px; overflow: visible; }
@@ -103,6 +105,9 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 
 /* Several screens on one page. Each is small, so it holds only its own words and map. */
 .tile :is(.coach, .look-over, .player, .crowd, .five, .head) { display: none; }
+@media (min-width: 1024px) {
+  .handoff-form .poster-card > .grid { grid-template-columns: 1fr 1fr; gap: 32px; }
+}
 .tile .poster-card { grid-column: 1 / -1; padding: 0; }
 .tile .poster, .tile .reveal { padding: 0; margin: 0; }
 .tile .reveal-card { padding: 0; }

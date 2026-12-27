@@ -103,7 +103,7 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
           {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}
         </button>}
         <On room={room} roomId={slot} seatCode={ticket.screenCode} show={demo || view.phase === 'revealed'}>{link =>
-          <section className="grid gap-4 print:hidden lg:col-span-full" aria-label="Big screen">
+          <section className="grid gap-4 print:hidden lg:col-span-full" data-viewer="screen" aria-label="Big screen">
             <h2 className="m-0 text-2xl font-black">Big screen</h2>
             <BigScreen view={link.view} slot={slot} />
           </section>}

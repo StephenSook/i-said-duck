@@ -59,8 +59,9 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   const after = (on: boolean) => ({ className: 'reveal-part', 'data-on': on, inert: !on })
 
   useLayoutEffect(() => {
-    if (said && map.current && !map.current.closest('.tile') && document.activeElement === document.body) introduce(map.current)
-  }, [said])
+    // A press that ends the opening is still on its way to a button, so the page must not move under it. A view beside others leaves the focus alone.
+    if (said && map.current && !map.current.closest('.tile, [data-viewer]') && document.activeElement === document.body) introduce(map.current, 'h1', skipped)
+  }, [said, skipped])
   return (
     <div onKeyDown={e => {
       if (side && e.key === 'Escape') {

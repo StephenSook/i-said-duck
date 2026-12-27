@@ -163,7 +163,8 @@
 :focus-visible { scroll-margin-block: 8px; }
 html[data-keyboard] .drawpad-wide .lock-bar[data-follow] { position: static; }
 .page { overflow-wrap: anywhere; }
-.page :is(button, .field, .pick, fieldset, .grid, .pad, .intro, .controls) { min-width: 0; }
+/* In the base layer, so a control that names its own least width keeps it. */
+@layer base { :where(.page) :where(button, .field, .pick, fieldset, .grid, .pad, .intro, .controls) { min-width: 0; } }
 .page :is(.toggle, .button) { max-width: 100%; }
 .destination-labels { display: contents; }
 .seats [data-seat="locked"] { border: 3px solid var(--color-ink); }
