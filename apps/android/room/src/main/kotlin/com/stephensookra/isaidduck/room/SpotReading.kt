@@ -10,13 +10,16 @@ enum class GoalResult { Uncertain, Met, Missed }
 data class Visit(val arrival: Double?, val usedAt: Double?, val reaches: Boolean, val clears: Boolean)
 data class SpotReading(val visits: List<Visit>, val owners: List<Seat>, val result: GoalResult)
 
-private fun Draft.arrival(record: SceneRecord, speed: Double, grow: Double, route: List<Point> = path): Double? =
-    if (endLevel != record.spotLevel) null else route.distanceToRing(record.spot, grow)?.let { leaveAt + it / speed }
+private fun Draft.arrival(spot: List<Point>, level: Int, speed: Double, grow: Double, route: List<Point> = path): Double? =
+    if (endLevel != level) null else route.distanceToRing(spot, grow)?.let { leaveAt + it / speed }
 
-internal fun Draft.visit(record: SceneRecord, c: Constants, grow: Double = 0.0): Visit {
-    val used = stamp?.let { leaveAt + it.at * path.metres / c.runSpeed }
-    val reaches = endLevel == record.spotLevel && stamp != null && path.at(stamp.at).insideRing(record.spot, c.abilityReach + grow)
-    return Visit(arrival(record, c.runSpeed, grow), used, reaches, reaches && used != null && used <= record.entryAt)
+internal fun Draft.visit(record: SceneRecord, constants: Constants, grow: Double = 0.0) =
+    visit(record.spot, record.spotLevel, record.entryAt, constants, grow)
+
+internal fun Draft.visit(spot: List<Point>, level: Int, entryAt: Double, constants: Constants, grow: Double = 0.0): Visit {
+    val used = stamp?.let { leaveAt + it.at * path.metres / constants.runSpeed }
+    val reaches = endLevel == level && stamp != null && path.at(stamp.at).insideRing(spot, constants.abilityReach + grow)
+    return Visit(arrival(spot, level, constants.runSpeed, grow), used, reaches, reaches && used != null && used <= entryAt)
 }
 
 /** As in reader/ts/read.ts, compare each mark separately and count owners as nobody, one or many. */
@@ -49,7 +52,7 @@ internal fun readSpot(record: SceneRecord, c: Constants, arrows: List<Shown.Arro
     repeat(c.shakes) {
         val count = arrows.count { arrow ->
             val path = shake.path(arrow.draft.path, c.fingerWidth)
-            (arrow.draft.arrival(record, c.runSpeed, 0.0, path) ?: Double.POSITIVE_INFINITY) <= deadline
+            (arrow.draft.arrival(record.spot, record.spotLevel, c.runSpeed, 0.0, path) ?: Double.POSITIVE_INFINITY) <= deadline
         }
         if (minOf(2, count) != plain) changed++
     }

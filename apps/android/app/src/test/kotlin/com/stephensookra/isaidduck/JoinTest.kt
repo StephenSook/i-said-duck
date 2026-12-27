@@ -1,25 +1,45 @@
 package com.stephensookra.isaidduck
 
+import android.content.Intent
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 @RunWith(AndroidJUnit4::class)
 class JoinTest : Hands<MainActivity>(MainActivity::class.java) {
-    @Test fun anotherSiteCannotTakeASeat() {
-        press("Join a room")
-        if (!BuildConfig.DEBUG && BuildConfig.ROOM_SITE.isEmpty()) {
-            sees("Rooms are not open yet.")
+    @Test fun aboutExplainsTheKeyAndOnlyLinksToTheRoomSite() {
+        press("About")
+        sees("The room makes your key. This phone sends it back each time you rejoin.")
+        sees("The room gets your seat number, arrow, times and the word you tap.")
+        sees("Nobody types a name.")
+        sees("The room empties after 24 hours. If the coach saves the session, a copy stays.")
+        doesNotSee("Your key stays on this phone")
+        if (BuildConfig.ROOM_SITE.isBlank()) {
+            doesNotSee("Privacy policy")
         } else {
+            press("Privacy policy")
+            val intent = shadowOf(page.activity).nextStartedActivity
+            assertEquals(Intent.ACTION_VIEW, intent.action)
+            assertEquals(BuildConfig.ROOM_SITE.trimEnd('/') + "/privacy", intent.dataString)
+        }
+    }
+
+    @Test fun joinOnlyAppearsWhenAvailableAndRejectsOtherSites() {
+        if (!BuildConfig.DEBUG && BuildConfig.ROOM_SITE.isBlank()) {
+            doesNotSee("Join a room")
+        } else {
+            press("Join a room")
             page.onNode(hasContentDescription("Invite link")).performTextReplacement(
                 "https://elsewhere.invalid/play#aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbb",
             )
             press("Join")
             sees("That link is for another site.")
+            press("Back")
         }
-        press("Back")
         press("Draw what you would do")
         sees("All five are you")
     }

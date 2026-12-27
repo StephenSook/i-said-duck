@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.stephensookra.isaidduck.BuildConfig
 import com.stephensookra.isaidduck.Card
 import com.stephensookra.isaidduck.CoachCard
 import com.stephensookra.isaidduck.Extra
@@ -82,22 +83,26 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
                 QuietButton("Use my words") { game.desk = desk.copy(sentence = wording) }
             } else {
                 SentenceField("Your sentence", wording) { game.desk = desk.copy(sentence = it) }
-                Goals(desk.goals) { game.desk = desk.copy(goals = it) }
+                Goals(game)
             }
             Fault(game.refusal)
-            QuietButton("Join a room", onClick = join)
+            if (BuildConfig.DEBUG || BuildConfig.ROOM_SITE.isNotBlank()) QuietButton("Join a room", onClick = join)
         }
     }
 }
 
 /** What the coach marks before anyone draws. No player sees it before the reveal. */
 @Composable
-private fun Goals(picked: List<Goal>, onChange: (List<Goal>) -> Unit) {
+internal fun Goals(game: Game) {
+    val picked = game.desk.goals
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Answers you would be happy with", style = Type.strong)
         for (goal in Goal.entries) {
             val on = goal in picked
-            ChoiceRow(on, Modifier.toggleable(on, role = Role.Checkbox) { onChange(Goal.entries.filter { g -> if (g == goal) it else g in picked }) }) {
+            ChoiceRow(on, Modifier.toggleable(on, role = Role.Checkbox) { checked ->
+                game.desk = game.desk.copy(goals = Goal.entries.filter { if (it == goal) checked else it in picked })
+                game.refusal = null
+            }) {
                 Checkbox(on, null, colors = CheckboxDefaults.colors(checkedColor = Paint.ink, uncheckedColor = Paint.ink))
                 Text(goal.say)
             }

@@ -21,6 +21,21 @@ class LiveRoundTest {
         assertEquals("Nobody answered", now.copy(answers = emptyList()).details(madeUp).title)
     }
 
+    @Test fun liveTableDoesNotNeedASoloSceneOrFillEmptySeats() {
+        for (answers in listOf(now.answers.reversed(), emptyList())) {
+            val live = now.copy(scene = now.scene.copy(id = "made-up-live-only"), answers = answers)
+            val table = Table(madeUp, live)
+            assertEquals(live.entryAt, table.start)
+            assertEquals(live.notes.spot, table.spot)
+            assertEquals(answers.map { it.seat }.sortedBy { it.number }, table.ribbons.map { it.arrow.seat })
+            for (step in 0..100) {
+                val projection = TableProjection(table, 320.0, 240.0, 0.0, step * table.end / 100)
+                assertEquals(answers.size, projection.dots.size)
+                assertEquals(answers.size, projection.paths.size)
+            }
+        }
+    }
+
     @Test fun sameAnswersGiveTheSameReveal() {
         val room = Room(madeUp).sealed()
         val seat = Seat(2)
@@ -30,9 +45,10 @@ class LiveRoundTest {
         val late = stayed.lock(1, "The corner", leaveAt = 6.0)
         for (play in listOf(stayed, clear, late)) {
             val solo = play.shown().revealed.now
+            val record = madeUp.record(solo.scene.id)
             val live = now.copy(
-                scene = solo.scene, wording = solo.wording, notes = now.notes.copy(spot = solo.notes.spot),
-                entryAt = madeUp.record(solo.scene.id).entryAt,
+                scene = solo.scene, wording = solo.wording, notes = now.notes.copy(spot = solo.notes.spot, spotLevel = record.spotLevel),
+                entryAt = record.entryAt,
                 answers = solo.arrows.reversed().map { (who, d) ->
                     LiveAnswer(who, now.id, d.path, d.leaveAt, d.stamp, d.endLevel, d.hold)
                 },
@@ -43,6 +59,10 @@ class LiveRoundTest {
                 ),
             )
             val details = live.details(madeUp)
+            val table = Table(madeUp, live)
+            assertEquals(Table(madeUp, solo).covered, table.covered)
+            assertEquals(solo.result, table.result)
+            assertEquals(solo.reading.visits.map { it.arrival }, table.ribbons.map { it.arrival })
             assertEquals(solo.details, details)
             assertEquals(solo.spoken, details.spoken)
             if (play == stayed) assertEquals("Nobody took this job.", details.spotWord)

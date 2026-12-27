@@ -8,6 +8,7 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.assertIsFocused
@@ -25,8 +26,10 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.blocks
+import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.live.*
 import com.stephensookra.isaidduck.screens.LivePages
+import com.stephensookra.isaidduck.screens.LiveBar
 import com.stephensookra.isaidduck.screens.LiveView
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -189,24 +192,130 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         page.runOnIdle { second.player.close() }
     }
 
-    @Config(qualifiers = "w320dp-h640dp")
-    @Test fun largeTextKeepsTheWholeRoomBarInTwoLines() {
-        val session = guessing()
-        page.runOnIdle { ViewModelProvider(page.activity)[LiveRoom::class.java].session = session }
-        page.setContent {
-            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
-                Look { LivePages(session.pad.content) {} }
+    private fun drawingRoom(): LiveRoom {
+        val room = page.runOnIdle {
+            ViewModelProvider(page.activity)[LiveRoom::class.java].also {
+                it.session = start()
+                events.open()
+                events.message(message("welcome").toString())
+                events.message(message("view-drawing").toString())
             }
         }
-        val bar = page.onNodeWithText("Live room / Connected / Seat 3")
-        val layouts = mutableListOf<TextLayoutResult>()
-        bar.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
-        assertTrue(layouts.single().lineCount in 1..2)
-        assertFalse(layouts.single().hasVisualOverflow)
-        val bottom = maxOf(bar.fetchSemanticsNode().boundsInRoot.bottom, page.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot.bottom)
-        assertTrue(bottom <= 160 * page.density.density)
-        checkButtons()
-        page.runOnIdle { session.player.close() }
+        val content = requireNotNull(room.session).pad.content
+        page.setContent { Look { LivePages(content) {} } }
+        return room
+    }
+
+    private fun back() = page.runOnIdle { page.activity.onBackPressedDispatcher.onBackPressed() }
+
+    @Test fun unmarkedRoundShowsOnlyTheRefusal() {
+        val session = requireNotNull(drawingRoom().session)
+        sees("Lock my arrow")
+        val bad = message("view-drawing").toString().replace("\"madeUp\":true", "\"madeUp\":false")
+        page.runOnIdle { events.message(bad) }
+        sees("This round is not marked as made up.")
+        doesNotSee("Lock my arrow")
+        assertNull(session.state.view)
+        assertNull(SeatStore(page.activity).read()?.drawing)
+    }
+
+    @Test fun bothBackButtonsProtectAnUnfinishedDrawing() {
+        val room = drawingRoom()
+        page.waitUntil { "Go to, Choose a place" in everythingSaid }
+        pick("Go to", "The corner")
+        val sketch = requireNotNull(room.session).pad.desk.sketch
+        assertNotNull(sketch.stroke)
+        back()
+        sees("Leave the room?")
+        sees("Your drawing is kept on this phone.")
+        press("Stay")
+        assertEquals(sketch, requireNotNull(room.session).pad.desk.sketch)
+        press("Back")
+        press("Leave")
+        assertNull(room.session)
+        assertEquals(sketch, SeatStore(page.activity).read()?.sketch)
+    }
+
+    @Test fun backLeavesAnUntouchedSeatAtOnce() {
+        val room = drawingRoom()
+        back()
+        assertNull(room.session)
+    }
+
+    @Test fun backLeavesAfterLock() {
+        val room = drawingRoom()
+        press("Stay here")
+        back()
+        press("Stay")
+        press("Lock my arrow")
+        back()
+        assertNull(room.session)
+    }
+
+    @Test fun liveTableFollowsOnlyAnswersUntilTheNextPage() {
+        drawingRoom()
+        doesNotSee("Open table")
+        page.runOnIdle { events.message(message("view-revealed").toString()) }
+        press("Open table")
+        doesNotSee("You drew every answer")
+        doesNotSee("All five are you")
+        val slider = page.onNodeWithContentDescription("Time").performScrollTo()
+        val range = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range
+        for (step in 0..10) {
+            val target = range.endInclusive * step / 10
+            slider.performSemanticsAction(SemanticsActions.SetProgress) { setTo -> assertTrue(setTo(target)) }
+            sees("Seat 5. No answer")
+            val config = slider.fetchSemanticsNode().config
+            assertEquals(target, config[SemanticsProperties.ProgressBarRangeInfo].current, 0.01f)
+            val positions = config[SemanticsProperties.StateDescription]
+            assertTrue("Seat 1." in positions)
+            assertFalse("Seat 5." in positions)
+        }
+        back()
+        sees("No answer from seat 5.")
+        press("Open table")
+        press("Back to arrows")
+        press("Open table")
+        page.runOnIdle { events.message(message("view-finished").toString()) }
+        sees("Your last line")
+        doesNotSee("Back to arrows")
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    @Test fun allRoomStatusesFitAtDoubleTextSize() {
+        val current = androidx.compose.runtime.mutableStateOf(SeatState())
+        page.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) {
+                Look { LiveBar(current.value) {} }
+            }
+        }
+        val action = ClientMsg.Skip("made-up-round")
+        val cases = listOf(
+            SeatState(Status.Joining) to "Joining",
+            SeatState(Status.Online) to "Connected",
+            SeatState(Status.Online, pending = action) to "Sending",
+            SeatState(Status.Retrying) to "Reconnecting",
+            SeatState(Status.Retrying, pending = action) to "Offline. Will send when back.",
+            SeatState(Status.Closed) to "Room closed",
+            SeatState(Status.Elsewhere) to "This seat is open elsewhere.",
+            SeatState(Status.Failed) to "Could not join",
+            SeatState(Status.Finished) to "Finished",
+        )
+        assertEquals(Status.entries.toSet(), cases.map { it.first.status }.toSet())
+        for ((state, text) in cases) {
+            page.runOnIdle { current.value = state.copy(seat = Seat(3)) }
+            sees("Seat 3")
+            val bar = page.onNodeWithText(text)
+            val layouts = mutableListOf<TextLayoutResult>()
+            bar.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+            val layout = layouts.single()
+            assertTrue(text, layout.lineCount in 1..2)
+            assertFalse(text, layout.hasVisualOverflow)
+            assertEquals(Type.strong.fontSize, layout.layoutInput.style.fontSize)
+            for (line in 1 until layout.lineCount) assertTrue(text, text[layout.getLineStart(line) - 1].isWhitespace())
+            assertTrue(text, bar.fetchSemanticsNode().boundsInRoot.bottom <= 160 * page.density.density)
+            checkButtons()
+        }
     }
 
     @Test fun aPlaceBehindAWallUsesTheWholeWalk() {

@@ -24,7 +24,7 @@ class LiveRoomTest : Hands<MainActivity>(MainActivity::class.java) {
         press("Join a room")
         page.onNode(hasContentDescription("Invite link")).performTextReplacement(link)
         press("Join")
-        page.waitUntil(15000) { "Live room / Connected" in everythingSaid }
+        page.waitUntil(15000) { "Connected" in everythingSaid }
         sees("Seat ")
         press("Back")
     }
