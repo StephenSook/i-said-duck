@@ -39,6 +39,8 @@ Colour says where you are.
 
 - Team arrows are deep sky, numbered 1 to 5 at the start dot. The arrowhead shows its second.
 - Your arrow is ink, twice as thick, tagged "You", with a paper gap around it.
+- An arrow is a smooth drawing of the path somebody drew. It starts and ends at the same points, stays within a finger's width of the path, goes through no wall, and enters the spot only when the path does. If no curve can do that, the page draws the raw path. The answer always comes from the raw path.
+- A label covers no player and no arrowhead, and as little of any line as it can.
 - The spot is an ink ring with a word. It fills with deep coral stripes, and the word "Open", only while nobody covers it.
 - Enemies are deep coral diamonds marked E.
 
@@ -71,13 +73,21 @@ Sun, edge to edge. The title sits in columns 1 to 7. A white card holds the sent
 
 The button shows without scrolling at 1366 x 768 and 390 x 844. If things do not fit, the drawing shrinks first, then the map, never the button.
 
+## The answer
+
+Night, with one white card. Five faces look over its top edge. On a laptop the map is on the left. The title, one line, a table of who goes where and when, and the one next button are on the right, all in view at 1366 x 768. What can wait sits below. On a phone the map comes first, then the title.
+
+## The coach on other screens
+
+She stands beside the card on a wide screen and looks over its top edge on a narrow one. Never both. The parts are in `web/src/ui` (bar, title, poster) and `web/src/art` (people), and every page uses the same ones.
+
 ## Motion
 
 | Move | Time | Used for |
 |---|---|---|
 | `open` | 0.9 s | The first title, once per visit |
 | `sheet` | 0.4 s in, 0.2 s out | Detail sheet |
-| `pop` | 0.8 s, 0.06 s apart | Titles and drawings arriving, once per visit |
+| `pop` | 0.8 s, 0.06 s apart | The five faces coming up at the answer |
 | `press` | 0.12 s, to 0.97 | Every button |
 | `hover` | 0.4 s, to 1.06 | Big buttons, mouse only |
 | `swing` | 0.5 s in, 0.2 s out | Menu |
@@ -93,8 +103,9 @@ The button shows without scrolling at 1366 x 768 and 390 x 844. If things do not
 3. Only position, turn, size and see-through change.
 4. Pages start still. Motion turns on only if the device allows it. With reduced motion you get the finished picture at once.
 5. Anything started from the keyboard changes at once.
-6. One button pauses all loops. Nothing moves while somebody draws.
-7. The reveal: dots at 0.30 s, all arrows from 0.45 to 1.05 s, still until 1.65 s, then the spot, the sentence at 2.10 s and the button at 2.40 s. Any click jumps to the end.
+6. One button pauses all loops. Nothing moves by itself while somebody draws.
+7. Product pages move with plain CSS, off the main thread. The motion library loads only on the kit page.
+8. The reveal: dots at 0.30 s, all arrows from 0.45 to 1.05 s, still until 1.65 s, then the spot, the sentence at 2.10 s and the button at 2.40 s. Any click jumps to the end.
 
 ## Drawings
 
