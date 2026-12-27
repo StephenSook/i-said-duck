@@ -75,11 +75,11 @@ public struct LiveRound: Decodable, Sendable {
     public let round: Round
     public let roundEndsAt: Double
     public var choices: [String] {
-        var keys: [String] = []
+        var words: [String] = []
         func add(_ piece: String) {
-            let key = piece.lowercased().replacingOccurrences(
+            let word = piece.lowercased().replacingOccurrences(
                 of: #"^[^\p{L}\p{N}']+|[^\p{L}\p{N}\p{M}']+$"#, with: "", options: .regularExpression)
-            if !key.isEmpty, key.utf16.count <= 140, !keys.contains(key) { keys.append(key) }
+            if !word.isEmpty, word.utf16.count <= 140, !words.contains(word) { words.append(word) }
         }
         // Only these scripts use dictionary boundaries. Keep links like "go-around" intact elsewhere.
         let dictionary = #"[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}]"#
@@ -97,7 +97,7 @@ public struct LiveRound: Decodable, Sendable {
                 }
             }
         }
-        return keys
+        return words
     }
 
     public init(from decoder: Decoder) throws {
