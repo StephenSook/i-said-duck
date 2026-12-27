@@ -1,3 +1,6 @@
+// Holds the source of the website to the numbers in docs/DESIGN.md: colours, spacing, corners, text size and time.
+// The rules are read from that file, so there is one rulebook and not two. What is left out on purpose is in
+// look-known.json, with a reason for each. A reason for something that is gone is a fault too.
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -21,15 +24,24 @@ const times = new Map(
 )
 const reveal = numbers(book.match(/The reveal: .+/)![0])
 const marks = new Map(['dots', 'arrows', 'drawn', 'spot', 'words', 'next'].map((key, i) => [key, reveal[i]!]))
-const hex = (s: string) =>
-  s.length === 4 ? '#' + [...s.toLowerCase().slice(1)].map((c) => c + c).join('') : s.toLowerCase()
+const hex = (raw: string) => {
+  const s = raw.toLowerCase().replace('%23', '#')
+  return s.length === 4 ? '#' + [...s.slice(1)].map((c) => c + c).join('') : s
+}
+// Names a browser knows as a colour. A word after "color:" in a script is often a type or a variable.
+const NAMED = new Set(
+  (
+    'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat whitesmoke yellow yellowgreen'
+  ).split(' '),
+)
 const rgb = (s: string) => [1, 3, 5].map((i) => parseInt(hex(s).slice(i, i + 2), 16))
 function closest(s: string) {
   const distance = (c: string) => rgb(c).reduce((d, v, i) => d + (v - rgb(s)[i]!) ** 2, 0)
   return colours.toSorted((a, b) => distance(a) - distance(b))[0]!
 }
 
-export function inspect(path: string, source: string) {
+export type Looked = { colours: number; sizes: number; times: number }
+export function inspect(path: string, source: string, looked: Looked = { colours: 0, sizes: 0, times: 0 }) {
   const errors: string[] = []
   const css = path.endsWith('.css')
   const clean = source
@@ -43,7 +55,8 @@ export function inspect(path: string, source: string) {
     const near = allowed.reduce((a, b) => (Math.abs(n - a) <= Math.abs(n - b) ? a : b))
     report(pos, rule, n + unit, near + unit)
   }
-  for (const m of clean.matchAll(/#[\da-f]{3,8}\b/gi)) {
+  for (const m of clean.matchAll(/(?:#|%23)[\da-f]{3,8}\b/gi)) {
+    looked.colours++
     if (!colours.includes(hex(m[0]))) report(m.index, 'colour', m[0], closest(m[0]))
   }
   for (const m of clean.matchAll(/\b(?:rgba?|hsla?|oklch|oklab|hwb|lab|lch|color)\([^)]*\)/gi)) {
@@ -66,12 +79,8 @@ export function inspect(path: string, source: string) {
   for (const m of clean.matchAll(
     /(?:\b(?:color|background(?:-color)?|fill|stroke|borderColor|backgroundColor)|--color-[\w-]+)\s*[:=]\s*['"]?([a-z]+)\b/gi,
   )) {
-    if (
-      !/^(rgba?|hsla?|oklch|oklab|hwb|lab|lch|color|inherit|initial|unset|none|white|currentcolor|transparent|url|var|no|linear|radial|conic)$/i.test(
-        m[1]!,
-      )
-    )
-      report(m.index, 'colour', m[1]!, 'a palette token')
+    looked.colours++
+    if (NAMED.has(m[1]!.toLowerCase())) report(m.index, 'colour', m[1]!, 'a palette token')
   }
   for (const [rule, re] of [
     ['gradient', /[\w-]*gradient\(|bg-(?:gradient|linear|radial|conic)-/gi],
@@ -86,14 +95,17 @@ export function inspect(path: string, source: string) {
     }
   }
   function dimension(pos: number, prop: string, n: number) {
+    looked.sizes++
     if (/font/i.test(prop)) {
       if (n < minimum) report(pos, 'body text', n + 'px', minimum + 'px')
     } else if (/radius|rounded/i.test(prop)) check(pos, 'radius', n, radii)
     else check(pos, 'spacing', n, spaces)
   }
-  for (const m of clean.matchAll(
-    /\b((?:padding|margin|gap|rowGap|columnGap|row-gap|column-gap|border[\w-]*radius|font-?size|font\b)[\w-]*)\s*:\s*([^;},]+)/gi,
-  )) {
+  // In a style sheet a value runs to the semicolon, commas included: clamp(8px, 2vw, 13px). In a script it ends at the comma.
+  const sized = css
+    ? /\b((?:padding|margin|gap|row-gap|column-gap|border[\w-]*radius|font-size|font\b)[\w-]*)\s*:\s*([^;}]+)/gi
+    : /\b((?:padding|margin|gap|rowGap|columnGap|border[\w-]*radius|font-?size|font\b)[\w-]*)\s*:\s*([^;},]+)/gi
+  for (const m of clean.matchAll(sized)) {
     const value = m[2]!
     for (const d of value.matchAll(/([\d.]+)(px|rem)\b/g))
       dimension(m.index, m[1]!, Number(d[1]) * (d[2] === 'rem' ? 16 : 1))
@@ -104,8 +116,10 @@ export function inspect(path: string, source: string) {
     if (!css && /^\s*\d+(\.\d+)?\s*$/.test(value)) dimension(m.index, m[1]!, Number(value))
   }
   if (!css) {
-    for (const m of clean.matchAll(/\b(?:duration|delay)\s*:\s*([\d.]+)\b(?!ms|s)/gi))
+    for (const m of clean.matchAll(/\bduration\s*:\s*([\d.]+)\b(?!ms|s)/gi)) {
+      looked.times++
       check(m.index, 'motion', Number(m[1]) * (Number(m[1]) < 10 ? 1000 : 1), [...times.values()].flat(), 'ms')
+    }
     for (const m of clean.matchAll(/\b(?:shadow|blur|rounded)(?=[\s"']|$)/g))
       if (m[0] === 'rounded') dimension(m.index, 'radius', 4)
       else report(m.index, m[0], m[0], 'none')
@@ -142,47 +156,66 @@ export function inspect(path: string, source: string) {
       for (const m of block[1]!.matchAll(/(\w+):\s*([\d.]+)/g))
         if (marks.has(m[1]!)) check(block.index + m.index, 'motion ' + m[1], Number(m[2]), [marks.get(m[1]!)!], 's')
   }
+  // The table says how long a move takes. How long it waits first is not a move, so a delay is left out.
   for (const m of clean.matchAll(
     /(?:animation|transition|duration|--[\w-]+)[\w-]*\s*:\s*([^;}]+)|\bduration-(\d+)/gi,
   )) {
-    const context = clean.slice(0, m.index).split(/[{}]/).at(-2)?.trim() ?? ''
+    if (/^[\w-]*delay/i.test(m[0])) continue
+    const context = (clean.slice(0, m.index).split(/[{}]/).at(-2)?.trim() ?? '').replace(/\[[^\]]*\]/g, '')
     const move = m[0].replaceAll(/var\([^)]+\)/g, '') + ' ' + (context.endsWith('.button') ? 'press' : context)
     const name = [...times.keys()].find((k) => new RegExp('\\b' + k + '\\b').test(move))
     const allowed = name ? times.get(name)! : [...times.values()].flat()
     const values = m[2]
       ? [Number(m[2])]
-      : [...m[0].matchAll(/([\d.]+)(ms|s)\b/g)].map((t) => Number(t[1]) * (t[2] === 'ms' ? 1 : 1000))
+      : m[1]!.split(',').flatMap((layer) => {
+          const first = /(?<![\w.])([\d.]+)(ms|s)\b/.exec(layer)
+          return first ? [Number(first[1]) * (first[2] === 'ms' ? 1 : 1000)] : []
+        })
+    looked.times += values.length
     for (const n of values)
       if (n && !(n >= 4000 && n <= 8000 && (!name || name === 'idle'))) check(m.index, 'motion', n, allowed, 'ms')
   }
   return errors
 }
 
-export function unexpected(actual: string[], known: { issue: string; reason: string }[]) {
+export type Known = { issue: string; reason: string; times?: number }
+/** What is left after the known issues, each used as often as it says. A known issue that is not there any more is left over too. */
+export function unexpected(actual: string[], known: Known[]) {
   const left = [...actual]
-  for (const { issue, reason } of known) {
-    const i = left.indexOf(issue)
-    if (i < 0 || !reason.trim()) left.push('stale or unexplained exception ' + issue)
-    else left.splice(i, 1)
+  for (const { issue, reason, times = 1 } of known) {
+    if (!reason.trim()) left.push('unexplained exception ' + issue)
+    for (let n = 0; n < times; n++) {
+      // A line number changes with every edit above it, so an exception names the file and the value only.
+      const i = left.findIndex((found) => found.replace(/^(\S+?):\d+ /, '$1 ') === issue)
+      if (i < 0) left.push('stale exception ' + issue)
+      else left.splice(i, 1)
+    }
   }
   return left
 }
+/** A check that looked at nothing says "no faults" in the same words as one that looked at everything. */
+export function blind(looked: Looked) {
+  return (Object.keys(looked) as (keyof Looked)[]).filter((kind) => !looked[kind]).map((kind) => 'looked at no ' + kind)
+}
 
 if (resolve(process.argv[1] ?? '') === import.meta.filename) {
-  const files = readdirSync('web/src', { recursive: true, encoding: 'utf8' }).filter((p) => /\.(css|tsx?)$/.test(p))
-  const issues = files.flatMap((p) => inspect('web/src/' + p, readFileSync('web/src/' + p, 'utf8')))
+  const looked = { colours: 0, sizes: 0, times: 0 }
+  // Tests are not part of the site.
+  const files = readdirSync('web/src', { recursive: true, encoding: 'utf8' })
+    .filter((p) => /\.(css|tsx?)$/.test(p) && !/\.test\.tsx?$/.test(p))
+    .map((p) => 'web/src/' + p.replaceAll('\\', '/'))
+  const issues = files.flatMap((p) => inspect(p, readFileSync(p, 'utf8'), looked))
   const styles = files
     .filter((p) => p.endsWith('.css'))
-    .map((p) => readFileSync('web/src/' + p, 'utf8'))
+    .map((p) => readFileSync(p, 'utf8'))
     .join('\n')
   for (const [name, colour] of tokens)
     if (name !== 'white' && !styles.includes('--color-' + name + ':'))
       issues.push('web/src/style.css:1 missing token --color-' + name + ', use ' + colour)
-  const known = JSON.parse(readFileSync('scripts/look-known.json', 'utf8'))
-  const errors = unexpected(issues, known.source)
-  const config = readFileSync('web/playwright.config.ts', 'utf8')
-  for (const project of Object.keys(known.browser))
-    if (!config.includes("name: '" + project + "'")) errors.push('stale browser exceptions for ' + project)
-  if (!files.length || errors.length) throw Error('Look check failed\n' + errors.join('\n'))
-  console.log('Checked ' + files.length + ' source files, ' + issues.length + ' known issues')
+  const known = JSON.parse(readFileSync('scripts/look-known.json', 'utf8')) as { source: Known[] }
+  const errors = [...unexpected(issues, known.source), ...blind(looked)]
+  if (errors.length) throw Error('Look check failed\n' + errors.join('\n'))
+  console.log(
+    `look ok: ${files.length} files, ${looked.colours} colours, ${looked.sizes} sizes and ${looked.times} times, ${issues.length} on the list of exceptions`,
+  )
 }

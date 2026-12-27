@@ -1,76 +1,145 @@
 {
   "source": [
-    {"issue": "web/src/style.css:38 colour #cfd3dc, use #d3f5e6", "reason": "Disabled button background"},
-    {"issue": "web/src/style.css:38 colour #46506a, use #2b2a7c", "reason": "Disabled button text"},
-    {"issue": "web/src/style.css:50 colour #fbe3dd, use #f4f1e6", "reason": "Error notice background"},
-    {"issue": "web/src/style.css:43 spacing 38px, use 32px", "reason": "Select padding reserves space for the arrow"},
-    {"issue": "web/src/map/MapView.tsx:94 colour #d9d3bd, use #fff1bf", "reason": "Map wall fill"},
-    {"issue": "web/src/map/MapView.tsx:96 colour #6a6751, use #0b6b4c", "reason": "Place name fill"},
-    {"issue": "web/src/routes/Habits.tsx:71 radius 4px, use 0px", "reason": "Habit round squares use rounded-sm"}
+    {
+      "issue": "web/src/style.css colour #cfd3dc, use #d3f5e6",
+      "reason": "A control that is switched off has to look off. The book has no grey, and every colour in it means something else"
+    },
+    {
+      "issue": "web/src/style.css colour #46506a, use #2b2a7c",
+      "times": 4,
+      "reason": "A control that is switched off has to look off. The book has no grey, and every colour in it means something else. Words that were taken out of a sentence use the same grey"
+    },
+    {
+      "issue": "web/src/habits/habits.css colour #46506a, use #2b2a7c",
+      "reason": "A control that is switched off has to look off. The book has no grey, and every colour in it means something else"
+    },
+    {
+      "issue": "web/src/style.css colour #5d6472, use #2b2a7c",
+      "times": 2,
+      "reason": "The example inside an empty field, and \"nobody said\", must not look like words somebody wrote"
+    },
+    {
+      "issue": "web/src/style.css colour #fbe3dd, use #f4f1e6",
+      "times": 2,
+      "reason": "The ground of a fault message: a pale deep coral. Paper would make it look like any other box"
+    },
+    {
+      "issue": "web/src/habits/habits.css colour #e9eef5, use #e2e0fa",
+      "times": 2,
+      "reason": "A filter or a map with nothing in it. Pale sky means a filter you can use, and paper means a map"
+    },
+    {
+      "issue": "web/src/habits/habits.css colour #eef7fd, use #ffffff",
+      "reason": "Every second row of the wide table, so an eye keeps its row. Half of pale sky, because full pale sky means a field"
+    },
+    {
+      "issue": "web/src/habits/habits.css colour rgb(10 26 51 / 0.5), use #0a1a33",
+      "reason": "Ink you can see through, behind an open sheet, so the page under it stays in sight"
+    },
+    {
+      "issue": "web/src/motion/motion.css colour #0a1a3399, use #0a1a33",
+      "reason": "Ink you can see through, behind an open sheet, so the page under it stays in sight"
+    },
+    {
+      "issue": "web/src/art/kit.ts colour #8a2413, use #c2321a",
+      "reason": "Skin in the drawings, one step darker than deep coral. Never used on a page"
+    },
+    {
+      "issue": "web/src/map/MapView.tsx colour #d8cfae, use #fff1bf",
+      "reason": "Walls on the flat map. A wall must stand out from paper, and must not look like an arrow, an enemy or a spot"
+    },
+    {
+      "issue": "web/src/map/MapView.tsx colour #4f4c39, use #0b6b4c",
+      "reason": "Names of places are quieter than names of players, and ink is for players"
+    },
+    {
+      "issue": "web/src/habits/HabitMap.tsx colour #4f4c39, use #0b6b4c",
+      "reason": "The same place names on the habit map"
+    },
+    {
+      "issue": "web/src/table/scene.ts colour #bdcfe2, use #d3f5e6",
+      "reason": "Walls in the 3D table, on white. A pale blue, because the light brown of the flat map is made for paper"
+    },
+    {
+      "issue": "web/src/table/scene.ts colour #829cb9, use #6fb2de",
+      "reason": "The time before the entry in the 3D table. A heat colour here would read as a count"
+    },
+    {
+      "issue": "web/src/table/scene.ts colour #a7cbe3, use #d3f5e6",
+      "reason": "An arrow that is not the chosen one in the 3D table: deep sky, faded"
+    },
+    {
+      "issue": "web/src/style.css radius 6px, use 12px",
+      "reason": "A marked word inside a sentence. At 12 px it looks like a pill, and a pill can be pressed"
+    },
+    {
+      "issue": "web/src/habits/habits.css radius 8px, use 12px",
+      "reason": "A 40 px square that stands for one round. At 12 px a row of them stops looking like squares"
+    },
+    {
+      "issue": "web/src/habits/habits.css radius 6px, use 12px",
+      "reason": "The same square at 24 px, in the key. At 12 px it is a circle"
+    },
+    {
+      "issue": "web/src/ui/frame.css spacing 28px, use 24px",
+      "reason": "Not a gap: how high the coach may stand, worked out from her drawing"
+    },
+    {
+      "issue": "web/src/ui/frame.css spacing 56px, use 48px",
+      "reason": "Not a gap: the strip of the card that the coach's arm crosses, as wide as the arm is on that screen"
+    },
+    {
+      "issue": "web/src/ui/frame.css spacing 80px, use 64px",
+      "reason": "The widest that same strip gets"
+    },
+    {
+      "issue": "web/src/ui/frame.css spacing 112px, use 96px",
+      "reason": "The same strip on a screen of 1500 px or more, where her arm is longer"
+    },
+    {
+      "issue": "web/src/style.css motion 2400ms, use 1000ms",
+      "times": 2,
+      "reason": "The finger that shows how to draw, until the first touch. It is a short lesson and not decoration, so the times for loops do not fit it"
+    },
+    {
+      "issue": "web/src/motion/Story.tsx motion 550ms, use 500ms",
+      "reason": "One letter of the title. The letters start 0.35 s apart in all, so the whole title takes the 0.9 s of open"
+    },
+    {
+      "issue": "web/src/motion/Story.tsx motion 2000ms, use 1000ms",
+      "reason": "Half of a loop. It goes there and back, so one loop is 4 s, as idle asks"
+    }
   ],
-  "browser": {
-    "laptop": [
-      {"issue": "reduced motion scale", "reason": "style.css:36 the first button changes scale during a press with reduced motion", "steps": ["press"]},
-      {"issue": "zoom title covered", "reason": "Solo.tsx:96 the title uses two lines of space after wrapping to four", "steps": ["start"]},
-      {"issue": "cut off text 24 of 50 rounds", "reason": "MapView.tsx:73 the count extends beyond the right map edge", "steps": ["other opponent"]},
-      {"issue": "contrast text 2", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast text 3", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast text 4", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast text 5", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast textarea One sentence for tomorrow", "reason": "Together.tsx:53 the placeholder is rendered at half opacity", "steps": ["/together", "empty sentence", "shared rewrite", "shared reset"]},
-      {"issue": "contrast text Top stairs", "reason": "MapView.tsx:96 the place name crosses a count marker", "steps": ["habit 1"]},
-      {"issue": "overlap text Top stairs / text 26", "reason": "Habits.tsx:45 a cell count overlaps a place name", "steps": ["habit 1"]},
-      {"issue": "contrast text Middle gap", "reason": "MapView.tsx:96 the name crosses a wall or marker", "steps": ["habit 2"]},
-      {"issue": "overlap text Middle gap / text 22", "reason": "Habits.tsx:45 a cell count overlaps a place name", "steps": ["habit 2"]}
-    ],
-    "phone": [
-      {"issue": "reduced motion scale", "reason": "style.css:36 the first button changes scale during a press with reduced motion", "steps": ["press"]},
-      {"issue": "zoom title covered", "reason": "Solo.tsx:96 the title uses two lines of space after wrapping to four", "steps": ["start"]},
-      {"issue": "cut off text 24 of 50 rounds", "reason": "MapView.tsx:73 the count extends beyond the right map edge", "steps": ["other opponent"]},
-      {"issue": "contrast text 2", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast text 3", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast text 4", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast text 5", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast textarea One sentence for tomorrow", "reason": "Together.tsx:53 the placeholder is rendered at half opacity", "steps": ["/together", "empty sentence", "shared rewrite", "shared reset"]},
-      {"issue": "contrast text Top stairs", "reason": "MapView.tsx:96 the place name crosses a count marker", "steps": ["habit 1"]},
-      {"issue": "contrast text Middle gap", "reason": "MapView.tsx:96 the name crosses a wall or marker", "steps": ["habit 1", "habit 2"]},
-      {"issue": "overlap text Top stairs / text 26", "reason": "Habits.tsx:45 a cell count overlaps a place name", "steps": ["habit 1"]},
-      {"issue": "overlap text Middle gap / text 22", "reason": "Habits.tsx:45 a cell count overlaps a place name", "steps": ["habit 2"]}
-    ],
-    "small-phone": [
-      {"issue": "reduced motion scale", "reason": "style.css:36 the first button changes scale during a press with reduced motion", "steps": ["press"]},
-      {"issue": "sideways scroll 21px", "reason": "Shell.tsx:28 navigation extends past the 360px viewport", "steps": [
-          "start", "edit", "invalid sentence", "round 1 seat 1",
-          "path 1 seat 1", "round 1 seat 2", "path 1 seat 2", "round 1 seat 3",
-          "path 1 seat 3", "round 1 seat 4", "path 1 seat 4", "round 1 seat 5",
-          "path 1 seat 5", "locked 1", "reveal 1", "replay 1",
-          "rewrite", "round 2 seat 1", "path 2 seat 1", "round 2 seat 2",
-          "path 2 seat 2", "round 2 seat 3", "path 2 seat 3", "round 2 seat 4",
-          "path 2 seat 4", "round 2 seat 5", "path 2 seat 5", "locked 2",
-          "reveal 2", "replay 2", "compare", "finish",
-          "result", "copied", "other opponent", "missing seats",
-          "early finish", "old notes", "/together", "empty sentence",
-          "shared draw", "reason", "picked word", "waiting",
-          "partial", "shared rewrite", "shared path 1", "shared reason 1",
-          "shared waiting 1", "shared path 2", "shared reason 2", "shared waiting 2",
-          "shared path 3", "shared reason 3", "shared waiting 3", "shared path 4",
-          "shared reason 4", "shared waiting 4", "shared path 5", "shared reason 5",
-          "shared waiting 5", "shared reveal", "shared reset", "/habits",
-          "table", "habit 0", "habit 1", "habit 2",
-          "no matches", "/how", "*"
-        ]},
-      {"issue": "zoom title covered", "reason": "Solo.tsx:96 the title uses two lines of space after wrapping to four", "steps": ["start"]},
-      {"issue": "cut off select Opponent", "reason": "Solo.tsx:103 the selected opponent is wider than the field", "steps": ["start", "edit", "invalid sentence", "other opponent"]},
-      {"issue": "cut off text 24 of 50 rounds", "reason": "MapView.tsx:73 the count extends beyond the right map edge", "steps": ["other opponent"]},
-      {"issue": "contrast text 2", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast text 3", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast text 4", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast text 5", "reason": "Reveal.tsx:24 unanswered seats are faded with their labels", "steps": ["missing seats", "partial"]},
-      {"issue": "contrast textarea One sentence for tomorrow", "reason": "Together.tsx:53 the placeholder is rendered at half opacity", "steps": ["/together", "empty sentence", "shared rewrite", "shared reset"]},
-      {"issue": "contrast text Top stairs", "reason": "MapView.tsx:96 the place name crosses a count marker", "steps": ["habit 1"]},
-      {"issue": "overlap text Top stairs / text 26", "reason": "Habits.tsx:45 a cell count overlaps a place name", "steps": ["habit 1"]},
-      {"issue": "contrast text Middle gap", "reason": "MapView.tsx:96 the name crosses a wall or marker", "steps": ["habit 2"]},
-      {"issue": "overlap text Middle gap / text 22", "reason": "Habits.tsx:45 a cell count overlaps a place name", "steps": ["habit 2"]}
-    ]
-  }
+  "browser": [
+    {
+      "issue": "one h1 required",
+      "reason": "The coach, a phone and the big screen stand on one page here. Each is a whole page elsewhere, with its own main heading, and each sits in a section with a name",
+      "where": [
+        "laptop / room / together",
+        "laptop / room / together, draws",
+        "laptop / room / together, picked word",
+        "laptop / room / together, waits",
+        "laptop / room / together, reveal",
+        "phone / room / together",
+        "phone / room / together, draws",
+        "phone / room / together, picked word",
+        "phone / room / together, waits",
+        "phone / room / together, reveal",
+        "small-phone / room / together",
+        "small-phone / room / together, draws",
+        "small-phone / room / together, picked word",
+        "small-phone / room / together, waits",
+        "small-phone / room / together, reveal"
+      ]
+    },
+    {
+      "issue": "cut off strong I Said Duck",
+      "reason": "Nothing is cut in the picture. The letters are stretched 1.35 times, so the empty room round them passes the edge of the footer",
+      "where": [
+        "laptop / rest / /look/kit",
+        "phone / rest / /look/kit",
+        "small-phone / rest / /look/kit"
+      ]
+    }
+  ]
 }

@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { inspect, unexpected } from './check_look.ts'
+import { blind, inspect, unexpected } from './check_look.ts'
 import { budgets, excess, measure } from './check_size.ts'
 
 const plants = [
@@ -26,55 +26,81 @@ const plants = [
   ['colour', 'className="bg-red-500"'],
   ['radius', 'className="rounded-lg"'],
   ['body text', 'className="text-xs"'],
+  ['colour', 'color: tomato'],
+  ['colour', "url(data:image/svg+xml,stroke='%23ff0000')"],
+  ['motion', 'transition: scale 330ms linear 200ms'],
 ]
 it.each(plants)('rejects %s in %s', (rule, value) => {
   expect(inspect('plant.tsx', '\n' + value).join('\n')).toContain('plant.tsx:2 ' + rule + ' ')
 })
-it('rejects stale exceptions and new instances', () => {
-  const entry = { issue: 'fault', reason: 'existing' }
-  expect(unexpected([], [entry])).toEqual(['stale or unexplained exception fault'])
-  expect(unexpected(['fault', 'fault'], [entry])).toEqual(['fault'])
+it('reads every part of a value in a style sheet', () => {
+  expect(inspect('plant.css', 'padding: clamp(8px, 2vw, 13px)')).toEqual(['plant.css:1 spacing 13px, use 12px'])
+})
+it('leaves a wait before a move, a type and a variable alone', () => {
+  expect(inspect('ok.css', 'transition: scale 200ms linear 130ms; animation-delay: 2.4s')).toEqual([])
+  expect(inspect('ok.ts', 'const paint = (color: string) => ({ fill: color, stroke: faded })')).toEqual([])
+})
+it('rejects stale exceptions, unexplained ones and new faults, wherever the line has moved to', () => {
+  const entry = { issue: 'a.css spacing 13px, use 12px', reason: 'a reason' }
+  const at = (line: number) => `a.css:${line} spacing 13px, use 12px`
+  expect(unexpected([at(7)], [entry])).toEqual([])
+  expect(unexpected([], [entry])).toEqual(['stale exception ' + entry.issue])
+  expect(unexpected([at(7), at(9)], [entry])).toEqual([at(9)])
+  expect(unexpected([at(7), at(9)], [{ ...entry, times: 2 }])).toEqual([])
+  expect(unexpected([at(7)], [{ ...entry, reason: ' ' }])).toEqual(['unexplained exception ' + entry.issue])
+})
+it('fails when it looked at nothing', () => {
+  const looked = { colours: 0, sizes: 0, times: 0 }
+  inspect('empty.css', '', looked)
+  expect(blind(looked)).toEqual(['looked at no colours', 'looked at no sizes', 'looked at no times'])
+  inspect('a.css', 'color: #fff; padding: 4px; transition: scale 120ms', looked)
+  expect(blind(looked)).toEqual([])
 })
 it('allows the full pill, hard edge, shorthand white and legal motion', () => {
   expect(inspect('ok.css', 'border-radius:999px; box-shadow: inset 0 0 0 3px #fff; animation: open .9s')).toEqual([])
 })
 it.each(Object.keys(budgets) as (keyof typeof budgets)[])('rejects excess %s', (key) => {
   expect(excess({ ...budgets, [key]: budgets[key] + 1 })).toEqual([expect.stringContaining(key + ' ')])
+  expect(excess(budgets)).toEqual([])
 })
-it('counts an independent preload only in first-load scripts and total', () => {
+
+function built(files: Record<string, string>) {
   const dir = mkdtempSync(join(tmpdir(), 'look-'))
   try {
-    const html = '<link rel="modulepreload" href="/prefetch.js">'
-    writeFileSync(join(dir, 'index.html'), html)
-    writeFileSync(join(dir, 'prefetch.js'), 'export const value = 42')
-    const result = measure(dir)
-    expect(result.critical).toBe(gzipSync(html).length)
-    expect(result.scripts).toBeGreaterThan(0)
-    expect(result.total).toBe(result.critical + result.scripts)
-  } finally {
-    rmSync(dir, { recursive: true })
-  }
-})
-it('follows static imports, cycles, preloads and styles once, excluding lazy code', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'look-'))
-  try {
-    const files = {
-      'index.html':
-        '<link rel="stylesheet" href="a.css"><script src="/a.js"></script><link rel="modulepreload" href="b.js">',
-      'a.css': '@import "b.css";',
-      'b.css': 'body{background:url(img.png)} @font-face{src:url(font.woff2)}',
-      'a.js': 'import"./b.js";import("./lazy.js")',
-      'b.js': 'export * from "./c.js"',
-      'c.js': 'import "./a.js"',
-      'font.woff2': '12345',
-      'img.png': '123',
-    }
     for (const [name, value] of Object.entries(files)) writeFileSync(join(dir, name), value)
-    const size = (...names: (keyof typeof files)[]) => names.reduce((s, k) => s + gzipSync(files[k]).length, 0)
-    const scripts = size('a.js', 'b.js', 'c.js')
-    const critical = scripts + size('index.html', 'a.css', 'b.css')
-    expect(measure(dir)).toEqual({ critical, scripts, fonts: 5, total: critical + 8 })
+    return measure(dir)
   } finally {
     rmSync(dir, { recursive: true })
   }
+}
+const FACE = '@font-face{src:url(font.woff2);font-display:swap}'
+const FILES = {
+  'index.html': '<link rel="stylesheet" href="a.css"><script src="/a.js"></script><link rel="modulepreload" href="hint.js">',
+  'a.css': '@import "b.css";',
+  'b.css': 'body{background:url(img.png)}' + FACE,
+  'a.js': 'const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["first.js","first.css","other.js"])))=>i.map(i=>d[i]);import"./b.js";const p={"/":q(()=>w(()=>import(`./first.js`),__vite__mapDeps([0,1]))),"/other":q(()=>import(`./other.js`))}',
+  'b.js': 'export * from "./c.js"',
+  'c.js': 'import "./a.js"',
+  'first.js': 'import "./c.js"',
+  'first.css': 'p{margin:0}',
+  'other.js': 'export const other = "another page"',
+  'hint.js': 'export const hint = "nothing needs this"',
+  'font.woff2': '12345',
+  'img.png': '123',
+}
+it('counts the entry, its imports and the first page with its styles, once, and no other page', () => {
+  const needed = ['index.html', 'a.css', 'b.css', 'a.js', 'b.js', 'c.js', 'first.js', 'first.css'] as const
+  const result = built(FILES)
+  expect(result.faults).toEqual([])
+  expect(result.critical).toBe(needed.reduce((sum, name) => sum + gzipSync(FILES[name]).length, 0))
+  expect(result.fonts).toBe(5)
+  expect(result.files.toSorted()).toEqual([...needed, 'font.woff2'].map((name) => '/' + name).toSorted())
+})
+it('fails when it cannot find the first page, so a small number is never a wrong number', () => {
+  expect(built({ ...FILES, 'a.js': 'import"./b.js"' }).faults).toEqual([expect.stringContaining('first page was not found')])
+})
+it('fails when a font could hold the words or the button back', () => {
+  expect(built({ ...FILES, 'b.css': FACE.replace('swap', 'block') }).faults).toEqual([expect.stringContaining('hides its words')])
+  const early = '<link rel="preload" as="font" href="/font.woff2" crossorigin>'
+  expect(built({ ...FILES, 'index.html': early + FILES['index.html'] }).faults).toEqual([expect.stringContaining('asked for before the button')])
 })

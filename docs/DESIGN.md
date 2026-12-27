@@ -133,10 +133,12 @@ Loading keeps its final size. Empty shows the button that fills it. An error say
 
 | Check | Limit |
 |---|---|
-| Sent before the first button works | 150 KB |
+| Sent before the first button works: page, styles and scripts | 150 KB |
+| Fonts, counted on their own | 80 KB |
 | All scripts on first load | 250 KB |
-| Fonts | 80 KB |
 | Everything on first load | 900 KB |
 | First button, slow phone | 2.5 s |
 | First button, laptop | 1.0 s |
 | Tracking and cookie boxes | None |
+
+Sizes are compressed. Fonts have their own row because the button does not wait for them: the words show in a font of the device until ours arrive. A test holds the fonts back and presses the button.
