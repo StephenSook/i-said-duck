@@ -157,21 +157,15 @@ struct MapPicture: View, Animatable {
 
     private func draw(_ arrow: MapArrow, in context: GraphicsContext) {
         let walked = arrow.path.first(share: map.drawn)
-        guard walked.count > 1, map.drawn > 0, let end = walked.last else { return }
+        guard walked.count > 1, map.drawn > 0 else { return }
         let wide = max(arrow.mine ? 5 : 3.5, unit * (arrow.mine ? 0.9 : 0.6))
         let colour = arrow.mine ? Look.ink : Look.deepSky
-        let trail = line(walked)
+        let arrowShape = ArrowShape(along: walked.map(at), wide: wide, straight: unit * 2)
+        let trail = Path { $0.addLines(arrowShape.line) }
         context.stroke(trail, with: .color(Look.paper), style: StrokeStyle(lineWidth: wide + 4, lineCap: .round, lineJoin: .round))
         context.stroke(trail, with: .color(colour), style: StrokeStyle(lineWidth: wide, lineCap: .round, lineJoin: .round))
 
-        // The head points along the last stretch, not along the last tiny step of a finger.
-        let back = walked.last { hypot($0.x - end.x, $0.y - end.y) > 2 } ?? walked[0]
-        let turn = atan2(end.y - back.y, end.x - back.x)
-        let long = wide * 2.2
-        let tip = at(end)
-        let head = shape([CGPoint(x: long, y: 0), CGPoint(x: -long * 0.8, y: long), CGPoint(x: -long * 0.8, y: -long)].map {
-            CGPoint(x: tip.x + $0.x * cos(turn) - $0.y * sin(turn), y: tip.y + $0.x * sin(turn) + $0.y * cos(turn))
-        })
+        let head = shape(arrowShape.head)
         context.stroke(head, with: .color(Look.paper), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
         context.fill(head, with: .color(colour))
 
