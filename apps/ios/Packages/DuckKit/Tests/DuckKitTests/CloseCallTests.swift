@@ -66,8 +66,8 @@ import Testing
             let template = "${goals.length === 1 ? 'the answer' : 'any answer'}"
             #expect(say.replacing(template, with: n == 1 ? "the answer" : "any answer").contains(GoalResult.missed.goalLine(count: n)))
         }
-        #expect(try web("local/room.ts").contains("refuse('who', '\(seatFault.why)', '\(seatFault.fix)')"))
         let lines = try web("local/lines.ts")
+        #expect(lines.contains("{ field: 'who', why: '\(seatFault.why)', fix: '\(seatFault.fix)' }"))
         let habits = try madeUp().habits
         for open in [true, false] {
             var job = line
