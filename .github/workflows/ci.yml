@@ -184,8 +184,21 @@ jobs:
           java-version: 17
       - run: pnpm install --frozen-lockfile
       - run: pnpm spec
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      # The version is in core/rust-toolchain.toml, and nowhere else.
+      - run: rustup toolchain install
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
   jobs:
-    needs: [check, browser, browsers, look, robot, history, python, spec, android, ios]
+    needs: [check, browser, browsers, look, robot, history, python, spec, android, ios, rust]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3
