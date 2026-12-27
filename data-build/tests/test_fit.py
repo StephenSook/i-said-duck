@@ -191,7 +191,8 @@ def test_the_model_range_is_used_only_after_a_win_on_the_same_counts(tmp_path):
     folder = tmp_path / "model"
     folder.mkdir()
     write = lambda name, value: (folder / f"{name}.json").write_text(json.dumps(value))  # noqa: E731
-    same = {"model": "m", "settings": {}, "data": fit._data_print(d.stan()), "at": "2000-01-01T10:00:00+00:00"}
+    scored_at = {"at": "2000-01-01T10:00:00+00:00"}
+    same = {"model": "m", "settings": {}, "data": fit._data_print(d.stan())} | scored_at
     mu = np.stack([np.linspace(i / 10, i / 10 + 0.2, 101) for i in range(len(d.cases))], axis=1)
     np.savez(folder / "draws.npz", mu=mu, phi=np.ones(101))
     write("early", same)
