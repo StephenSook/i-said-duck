@@ -3,10 +3,11 @@ python3 -B tools/art/print.py          writes the files
 python3 -B tools/art/print.py --check  fails when a file in the repo is not what the sources print
 python3 -B tools/art/print.py hero-wire > hero-wire.svg  prints one big scene no page uses yet"""
 import re,sys
+import xml.etree.ElementTree as xml
 from collections import Counter
 from pathlib import Path
 import figures as F,phones,scenes,scenes2,states
-from kit import tight,L
+from kit import DUCK,tight,L
 ROOT=Path(__file__).resolve().parents[2];ART='web/src/art'
 NOTE='// Printed by tools/art/print.py. Change the drawing there, never here.\n'
 def plain(s):
@@ -51,6 +52,11 @@ def main():
         if sys.argv[1] not in SCENES: sys.exit(f'No scene {sys.argv[1]}. There are: '+', '.join(SCENES))
         return print(SCENES[sys.argv[1]](),end='')
     bad=[];F_=files()
+    for n,text in F_.items():
+        if n.endswith('.svg'): xml.fromstring(text)  # stops here when a browser could not draw it
+    # The header draws the duck itself, small and first of all. It must stay the same duck.
+    header=(ROOT/ART/'Duck.tsx').read_text()
+    if any(f'd="{d}"' not in header for d in DUCK): bad.append(f'{ART}/Duck.tsx is not the duck in tools/art/kit.py')
     for n,text in F_.items():
         p=ROOT/n
         if '--check' in sys.argv:
