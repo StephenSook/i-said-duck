@@ -1,0 +1,10 @@
+{
+ "madeUp": true,
+ "about": "A phone signs the list.",
+ "msg": {
+  "type": "list-signed",
+  "roundId": "made-up-round-1",
+  "seat": 1,
+  "signature": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ"
+ }
+}

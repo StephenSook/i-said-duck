@@ -1,0 +1,21 @@
+{
+ "madeUp": true,
+ "about": "The coach shows the answers she marked, and the salt of her seal.",
+ "msg": {
+  "type": "coach-open",
+  "roundId": "made-up-round-1",
+  "goals": [
+   {
+    "who": "one",
+    "how": "clear-with-ability",
+    "grade": "best"
+   },
+   {
+    "who": "any",
+    "how": "go-around",
+    "grade": "fine"
+   }
+  ],
+  "salt": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk"
+ }
+}

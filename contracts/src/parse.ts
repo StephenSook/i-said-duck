@@ -3,7 +3,7 @@
 // Each table below is typed against types.ts. If the two drift apart, this file stops compiling.
 import constants from '../constants.json' with { type: 'json' }
 import type {
-  Answer, Card, Cell, ClientMsg, Count, Draft, Goal, Habit, HabitEarly, Notes, Point, PublicScene, Reading,
+  Answer, Card, Cell, ClientMsg, Count, Draft, Goal, Habit, HabitEarly, NearbyMsg, Notes, Point, PublicScene, Reading,
   Reason, Round, RoundBox, Seat, ServerMsg, Shown, Stamp, View,
 } from './types.ts'
 
@@ -204,5 +204,27 @@ const serverMsg = tagged<ServerMsg, 'type'>('type', {
   refused: obj<Reply<'refused'>>({ type: oneOf('refused'), field: any, why: any, fix: any }),
 })
 
+// A room with no server. Phones read these in Rust, so this keeps the shapes in types.ts and in Rust the same.
+type Near<K extends NearbyMsg['type']> = Extract<NearbyMsg, { type: K }>
+const five = list(orNull(any), 5, 5)
+const nearbyMsg = () => tagged<NearbyMsg, 'type'>('type', {
+  join: obj<Near<'join'>>({ type: oneOf('join'), seatCode: any, keyHash: any }),
+  joined: obj<Near<'joined'>>({ type: oneOf('joined'), keyHashes: five }),
+  key: obj<Near<'key'>>({ type: oneOf('key'), seat, phoneKey: any }),
+  keys: obj<Near<'keys'>>({ type: oneOf('keys'), phoneKeys: five }),
+  round: obj<Near<'round'>>({ type: oneOf('round'), round }),
+  commit: obj<Near<'commit'>>({ type: oneOf('commit'), roundId: any, seat, hash: any }),
+  list: obj<Near<'list'>>({ type: oneOf('list'), roundId: any, hashes: five }),
+  'list-signed': obj<Near<'list-signed'>>({ type: oneOf('list-signed'), roundId: any, seat, signature: any }),
+  'all-signed': obj<Near<'all-signed'>>({ type: oneOf('all-signed'), roundId: any, signatures: five }),
+  open: obj<Near<'open'>>({ type: oneOf('open'), roundId: any, seat, draft: parseDraft, secret: any }),
+  reason: obj<Near<'reason'>>({ type: oneOf('reason'), roundId: any, seat, reason }),
+  opened: obj<Near<'opened'>>({
+    type: oneOf('opened'), roundId: any, arrows: list(obj<Near<'opened'>['arrows'][number]>({ answer, secret: any, late: flag }), 5),
+  }),
+  'coach-open': obj<Near<'coach-open'>>({ type: oneOf('coach-open'), roundId: any, goals: list(goal), salt: any }),
+})
+
+export const parseNearbyMsg = (raw: unknown): NearbyMsg => nearbyMsg()(raw, '')
 export const parseClientMsg = (raw: unknown): ClientMsg => clientMsg(raw, '')
 export const parseServerMsg = (raw: unknown): ServerMsg => serverMsg(raw, '')

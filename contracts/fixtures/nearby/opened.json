@@ -1,0 +1,66 @@
+{
+ "madeUp": true,
+ "about": "The arrows the coach's device has. Seat 2 opened late.",
+ "msg": {
+  "type": "opened",
+  "roundId": "made-up-round-1",
+  "arrows": [
+   {
+    "answer": {
+     "path": [
+      {
+       "x": 2,
+       "y": 6
+      },
+      {
+       "x": 23,
+       "y": 3
+      }
+     ],
+     "leaveAt": 1.5,
+     "stamp": {
+      "ability": "drone",
+      "at": 0.9
+     },
+     "endLevel": 0,
+     "strokeMs": [
+      0,
+      640
+     ],
+     "seat": 1,
+     "roundId": "made-up-round-1"
+    },
+    "secret": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+    "late": false
+   },
+   {
+    "answer": {
+     "path": [
+      {
+       "x": 2,
+       "y": 6
+      },
+      {
+       "x": 23,
+       "y": 3
+      }
+     ],
+     "leaveAt": 1.5,
+     "stamp": {
+      "ability": "drone",
+      "at": 0.9
+     },
+     "endLevel": 0,
+     "strokeMs": [
+      0,
+      640
+     ],
+     "seat": 2,
+     "roundId": "made-up-round-1"
+    },
+    "secret": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE",
+    "late": true
+   }
+  ]
+ }
+}
