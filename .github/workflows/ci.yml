@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -38,9 +38,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm build
-      - run: pnpm e2e --shard=${{ matrix.part }}/4
+      - run: pnpm e2e --shard=${{ matrix.part }}/6
       - name: seven browsers play one round on the real room server
-        if: matrix.part == 1
+        if: matrix.part == 6
         run: pnpm e2e:live
       - uses: actions/upload-artifact@v4
         if: failure()
