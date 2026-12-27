@@ -30,7 +30,15 @@ export function SceneWheel({ scenes }: { scenes: [Scene, Scene, Scene, Scene] })
   function turn(delta: number) {
     const next = step + delta
     setStep(next)
-    director.play(gsap.to(disc.current, { rotation: -90 * next, duration: still ? 0 : 1, ease: 'power3.inOut' }))
+    const node = disc.current!
+    const incoming = node.children[(index + delta + 4) % 4]!
+    const outgoing = node.children[index]!
+    const motion = gsap.timeline()
+      .to(node, { rotation: -90 * next, duration: 1, ease: 'power3.inOut' })
+      .fromTo(outgoing, { opacity: 1 }, { opacity: 0, duration: .4 }, 0)
+      .fromTo(incoming, { opacity: 0 }, { opacity: 1, duration: .5 }, .5)
+    if (still) motion.totalProgress(1)
+    else director.play(motion)
   }
   return <section aria-label="Scenes" className="wheel" tabIndex={0} onKeyDown={e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
@@ -51,14 +59,14 @@ export function SceneWheel({ scenes }: { scenes: [Scene, Scene, Scene, Scene] })
 
 export function DoubleFrame({ children }: { children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null)
-  const { director, still } = useMotion()
+  const { director } = useMotion()
   useGSAP(() => {
-    if (still) return
     const node = frame.current!
     let seen = false
     return watch(node, visible => {
-      if (!visible || seen || director.still) return
+      if (!visible || seen) return
       seen = true
+      if (director.still) return
       director.play(gsap.from(node.children, { scale: .65, rotation: 0, duration: .8, ease: 'back.out(2)' }))
     })
   })

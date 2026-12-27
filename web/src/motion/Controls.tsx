@@ -28,8 +28,8 @@ function Sheet({ menu, label, children }: { menu?: boolean; label: string; child
   function show(open: boolean) {
     const node = dialog.current!
     if (open) node.showModal()
-    const away = { yPercent: -115, rotation: menu ? -12 : 0 }
-    const here = { yPercent: 0, rotation: 0 }
+    const away = { y: -innerHeight, rotation: menu ? -12 : 0 }
+    const here = { y: 0, rotation: 0 }
     director.play(gsap.fromTo(node, open ? away : here, {
       ...(open ? here : away), duration: open ? menu ? .5 : .4 : .2, ease: open ? 'power3.out' : 'power2.in',
     }), () => {
@@ -65,7 +65,7 @@ export function Curtain() {
   const { director, still } = useMotion()
   useGSAP(() => {
     if (key !== previous.current && !still && !director.keyboard) {
-      director.play(gsap.fromTo(paint.current, { xPercent: -101 }, { xPercent: 101, duration: .7, ease: 'power1.inOut' }))
+      director.play(gsap.fromTo(paint.current, { x: 0, xPercent: -101 }, { xPercent: 101, duration: .7, ease: 'power1.inOut' }))
     }
     previous.current = key
   }, { dependencies: [key, still], revertOnUpdate: true })
