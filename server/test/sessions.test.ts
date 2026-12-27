@@ -4,7 +4,7 @@ import type { SessionClosed, SessionCreated, SessionOpened } from '@duck/contrac
 import { describe, expect, it } from 'vitest'
 import { MADE_UP } from '../src/rounds.ts'
 import { MAX_VISITORS } from '../src/sessions.ts'
-import { SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, web } from './help.ts'
+import { Phone, SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, web } from './help.ts'
 
 const CARD = { who: 'Seat 1', withWhat: 'a drone', when: 'before we go', skipIf: 'you see it is gone' }
 const LINE = 'Still open: nobody has this job.'
@@ -182,8 +182,10 @@ describe('deleting', () => {
     expect(await inside(t, (room, ctx) => [room.saved, [...ctx.storage.kv.list()].length])).toEqual([null, 0])
     const after = [
       await web(at(made.id)), await ask('GET', at(made.id), visitorToken), await ask('POST', `${at(made.id)}/lock`, undefined, { draft: mine }),
-      await ask('DELETE', at(made.id), made.deleteKey), await save(t), await web(`/api/rooms/${t.room.roomId}/socket`, { headers: { upgrade: 'websocket' } }),
+      await ask('DELETE', at(made.id), made.deleteKey), await save(t),
     ]
+    const phone = await Phone.open(t.room.roomId)
+    await expect(phone.next()).rejects.toThrow('socket closed with 4004')
     for (const reply of after) {
       expect(reply.status).toBe(404)
       expect(leaks(await reply.text(), t, made)).toEqual([])
