@@ -78,14 +78,30 @@ it('matches uncached readings for distant misses, ability reach and near edges',
   }
 })
 
+// DOORWAYS_BENCH=1 runs the same byte comparisons on 30 moving rounds.
+// Short walks leave most of the floor untouched. This is not a worst case.
+const bench = process.env.DOORWAYS_BENCH === '1'
 it('repeats both files with one and four workers and labels every line', () => {
   const dir = mkdtempSync(join(tmpdir(), 'doorways-'))
   try {
     const input = join(dir, 'input.json')
-    const rounds = seats.slice(0, 4).map(s => ({ ...example, answers: seats.map(i => walk(i, s + 1, 4)) }))
+    const rounds = Array.from({ length: bench ? 30 : 4 }, (_, i) => ({
+      ...example,
+      spot: box(38, 30),
+      answers: seats.map(seat => ({
+        ...walk(seat, 10 + seat),
+        path: [{ x: 5 + i, y: 10 + seat }, { x: 9 + i, y: 10 + seat }],
+      })),
+    }))
     writeFileSync(input, JSON.stringify({ madeUp: true, rounds }))
     const run = (workers: string) => {
+      const start = performance.now()
       const stdout = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/doorways.ts', input, dir, workers], { encoding: 'utf8' })
+      if (bench) {
+        const seconds = (performance.now() - start) / 1000
+        console.log(`made-up input, not a result | ${workers} workers in ${seconds.toFixed(2)} s`)
+        expect(seconds).toBeLessThan(60)
+      }
       const files = ['json', 'txt'].map(ext => readFileSync(join(dir, 'doorways.' + ext), 'utf8'))
       for (const output of [stdout, ...files]) {
         expect(output.trim().split('\n').every(line => line.includes('made-up input, not a result'))).toBe(true)
@@ -98,6 +114,34 @@ it('repeats both files with one and four workers and labels every line', () => {
     expect(run('1')).toEqual(first)
     expect(run('4')).toEqual(first)
   } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}, bench ? 185000 : 30000)
+
+// Set DOORWAYS_BROWSER to a local Chromium executable to check the actual plain text.
+it.runIf(process.env.DOORWAYS_BROWSER)('keeps the summary readable at phone and laptop widths', async () => {
+  const { chromium } = await import('@playwright/test')
+  const browser = await chromium.launch({ executablePath: process.env.DOORWAYS_BROWSER })
+  const dir = mkdtempSync(join(tmpdir(), 'doorways-view-'))
+  try {
+    const input = join(dir, 'input.json')
+    const round = { ...example, answers: seats.map(s => walk(s, 4, 4)) }
+    writeFileSync(input, JSON.stringify({ madeUp: true, rounds: [round] }))
+    execFileSync(process.execPath, ['--import', 'tsx', 'scripts/doorways.ts', input, dir])
+    const page = await browser.newPage({ reducedMotion: 'reduce' })
+    await page.route('http://localhost/doorways.txt', route =>
+      route.fulfill({ path: join(dir, 'doorways.txt'), contentType: 'text/plain' }))
+    await page.goto('http://localhost/doorways.txt')
+    expect(await page.locator('body').innerText()).toContain('All five are you')
+    for (const [width, height] of [[1366, 768], [1440, 900], [390, 844], [360, 640]] as const) {
+      await page.setViewportSize({ width, height })
+      for (const zoom of [1, 2]) {
+        await page.evaluate(z => { document.body.style.zoom = String(z) }, zoom)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      }
+    }
+  } finally {
+    await browser.close()
     rmSync(dir, { recursive: true, force: true })
   }
 }, 30000)
