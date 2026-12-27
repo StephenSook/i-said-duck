@@ -38,11 +38,15 @@ Each path below is relative to that base. Objects have exactly the fields in the
 | `places.json` | Object with madeUp and places. The latter is the scene id to Place array dictionary from the built sample. Wrap that dictionary at publication time so the walks carry their own flag. |
 | `scenes.json` | Array of SceneRecord, each with scene.madeUp and use set to solo |
 | `habits.json` | Object with madeUp and habits, an array of Habit for the practice map |
-| `season/habits.json` | Object with madeUp and habits, the additional Habit array |
+| `season/habits.json` | Object with madeUp and habits, the additional Habit array. Optional `ownTeam` string. |
 | `maps.json` | Object with madeUp and maps, the additional World array. Optional note string. |
 | `answers.json` | Object with madeUp and answers, an array of HabitAnswer. These are aggregate uses of abilities. There are no player drawings. |
 | `weapons.json` | Object with madeUp, weapons (WeaponView array) and mainPlayer. Key each MainPlayer by team/map/side/lowercase weapon. |
 | `tried.json` | Object with madeUp, abilities (AbilityInfo array), tried (Tried array) and oldNotes (OldNote array) |
+
+Set `ownTeam` to an exact team name from tried or weapons. The built sample uses `"ownTeam":"Teapots"`. Omit it to let the coach choose under **Us**. A coach's choice overrides the file and travels in the link, for example `/habits?view=us&own=The+Swans`. An unknown name in the link asks for a new choice. The opponent filter and habit id never pick our team.
+
+The attacking practice button needs a defence habit with enough rounds and a matching pair in `scenes.json`. Only the built sample has the extra Courtyard pair.
 
 A World can also include starts with attack and defence points. Map dimensions are integers from 1 to 1000 metres. Every point is in bounds. Place names are unique on a map. Include every scene's walks, one from each of the five seats to each named place. Scenes form distinct reciprocal pairs for one habit on the opposite side. Use the same spot and level. Entry is after the freeze and before the end, within 300 seconds. Known positions are at most two seconds old.
 

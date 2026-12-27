@@ -1,15 +1,15 @@
 import { ourTurret } from '../us.ts'
 import recounts from './recounts.json' with { type: 'json' }
-import { OUR_TEAM, ourHabits, ourLine, ourNow, smallSample } from './own.ts'
+import { ourHabits, ourLine, ourNow, smallSample } from './own.ts'
 import type { Count, Habit, WeaponView } from '@duck/contracts'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { middle } from './cluster.ts'
-import { find, isWeapon, read, strongest, write, type Look, type Part, type Seen } from './count.ts'
+import { find, isWeapon, menu, read, strongest, write, type Look, type Part, type Seen } from './count.ts'
 import type { HabitData } from './join.ts'
 import { useMore } from './useMore.ts'
-import { Filters } from './Filters.tsx'
+import { Choose, Filters } from './Filters.tsx'
 import { HabitMap, type Mark } from './HabitMap.tsx'
 import { OldNote } from './OldNote.tsx'
 import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
@@ -25,7 +25,11 @@ export function Page({ data }: { data: HabitData }) {
   const seen = find(look, data)
   const [more, setMore] = useState(() => ['agent', 'patch', 'when', 'weapon', 'comp'].some((k) => query.get(k)))
   const top = useRef<HTMLElement>(null)
-  const go = (next: Look, step = false) => setQuery(write(next), { replace: !step })
+  const go = (next: Look, step = false) => {
+    const params = write(next)
+    if (query.has('own')) params.set('own', query.get('own')!)
+    setQuery(params, { replace: !step })
+  }
   /** Another view from further down the page: go there, and go up to it. */
   const visit = (next: Look) => { go(next, true); scrollTo({ top: 0 }); top.current?.focus({ preventScroll: true }) }
   const to = (v: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => ({ ...look, team: v.team, map: v.map, side: v.side, ability: v.ability, agent: '', patch: '', when: '', weapon: '', comp: '', later: false, on: 'early', table: false }) as Look
@@ -333,37 +337,56 @@ function AllHabits({ data, now, visit }: { data: HabitData; now: string; visit: 
 
 export function OwnPage({ data }: { data: HabitData }) {
   const [query, setQuery] = useSearchParams()
-  const list = ourHabits(data)
+  const teams = menu({ map: '', agent: '' }, data).team
+  const asked = query.get('own') ?? data.ownTeam
+  const team = asked && teams.includes(asked) ? asked : ''
+  const list = ourHabits(data, team)
   const h = list.find(item => item.id === query.get('habit')) ?? list[0]
   const top = useRef<HTMLElement>(null)
-  if (!h) return <p className="card" role="status">{data.madeUp ? 'No habits for our team in the made-up season.' : 'These counts do not say which team is ours.'}</p>
+  const picker = (
+    <Choose name="Our team" value={team} onPick={own => setQuery({ view: 'us', own })}>
+      {!team && <option value="" disabled>Choose a team</option>}
+      {teams.map(t => <option key={t} value={t}>{t}</option>)}
+    </Choose>
+  )
+  const tag = data.madeUp && <span className="tag">Made-up season</span>
+  if (!h) return (
+    <section className="card" aria-label="Our own habits">
+      <div className="grid gap-3">
+        {picker}
+        <p role="status" className="m-0">{tag} {team ? 'No habits for this team yet.' : 'Choose your team above to see its habits.'}</p>
+      </div>
+    </section>
+  )
 
   const params = new URLSearchParams({ habit: h.id, later: '1', on: query.get('on') ?? '' })
   const look = read(params, data)
   const seen = find(look, data)
   const few = smallSample(h)
+  const canAttack = h.side === 'defence' && (data.ready.includes(h.id) || h.id === ourTurret)
   return (
     <section className="card hb-own" ref={top} tabIndex={-1} aria-label="Our own habits">
       <div className="hb-words">
-        <p className="m-0"><span className="tag">Made-up season</span> We are {OUR_TEAM}. {nice(h.map)}, {h.side}.</p>
+        {picker}
+        <p className="m-0">{tag} {nice(h.map)}, {h.side}.</p>
         <h2 className="hb-who" aria-live="polite" aria-atomic="true">
           {few ? 'Too few rounds to say.' : ourLine(h, data, h === list[0])}
         </h2>
         {!few && <p className="m-0 text-xl font-bold">{ourNow(h)}</p>}
         {few && <p className="m-0">{sentence(h, data)} First: {rate(h.early)}, {when(h.early)}. Later: {rate(h.later)}, {when(h.later)}.</p>}
       </div>
-      {seen.kind === 'habit' && <HabitFloor look={look} seen={seen} data={data} go={next => setQuery({ view: 'us', habit: h.id, on: next.on })} />}
+      {seen.kind === 'habit' && <HabitFloor look={look} seen={seen} data={data} go={next => setQuery({ view: 'us', own: team, habit: h.id, on: next.on })} />}
       <div className="hb-comparison">
         <p className="m-0"><b>Our team, first matches:</b> {rate(h.early)}, {when(h.early)}.</p>
         {seen.kind === 'habit' ? <Facts look={look} seen={seen} data={data} /> : <p className="m-0"><b>Other teams:</b> {rate(h.others)}, {when(h.others)}.</p>}
-        {!few && h.id === ourTurret
+        {!few && (canAttack
           ? <Link className="button col-span-full justify-self-start" to={`/?habit=${h.id}`}>Play as the attackers</Link>
-          : <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>}
+          : <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>)}
       </div>
       {list.length > 1 && <nav aria-label="More of our habits" className="flex flex-wrap gap-2">
         {list.filter(item => item !== h).map(item => (
           <button key={item.id} type="button" className="button hb-soft" onClick={() => {
-            setQuery({ view: 'us', habit: item.id })
+            setQuery({ view: 'us', own: team, habit: item.id })
             top.current?.focus()
           }}>{nice(item.ability)}, {nice(item.map)}, {item.side}</button>
         ))}
