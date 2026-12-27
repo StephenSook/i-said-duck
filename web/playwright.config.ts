@@ -12,7 +12,11 @@ const touch = (name: string, width: number, height: number) => ({
 })
 const phone = touch('phone', 390, 844)
 const projects = {
-  chromium: [laptop, phone, touch('small-phone', 360, 640)],
+  chromium: [
+    laptop, // size 1
+    phone, // size 2
+    touch('small-phone', 360, 640), // size 3
+  ],
   webkit: [laptop, phone, touch('tablet', 820, 1180)],
   firefox: [laptop],
 }

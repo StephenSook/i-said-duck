@@ -12,7 +12,7 @@
     {"id": "five-into-plans", "kind": "number", "say": "five arrows into plans", "proof": [{"file": "contracts/src/types.ts", "find": "export type Seat = 1 | 2 | 3 | 4 | 5"}]},
     {"id": "node", "kind": "number", "say": "Node 22.19 or newer", "proof": [{"file": "package.json", "find": "\"node\": \">=22.19\""}]},
     {"id": "pnpm", "kind": "number", "say": "pnpm 10", "proof": [{"file": "package.json", "find": "pnpm@10"}]},
-    {"id": "sizes", "kind": "number", "say": "three screen sizes", "proof": [{"file": "web/playwright.config.ts", "lines": "\\{ name: '", "is": 3}]},
+    {"id": "sizes", "kind": "number", "say": "three screen sizes", "proof": [{"file": "web/playwright.config.ts", "lines": "// size \\d$", "is": 3}]},
     {"id": "people", "kind": "number", "say": "two people, Stephen Sookra and Pravin Ireri", "proof": [{"file": "TEAM.PLAN.md", "lines": "^- \\*\\*(Stephen|Pravin)\\*\\* builds", "is": 2}]},
     {"id": "cases-equal", "kind": "number", "say": "two agree on all 29,200 cases of 200 made-up seasons", "proof": [{"file": "data-build/second/FINDINGS.md", "find": "The two programs give the same answer for all 29,200 cases of 200 made-up seasons"}, {"file": "data-build/second/compare.py", "find": "200"}]},
     {"id": "radius", "kind": "number", "say": "radius of 3 metres", "proof": [{"file": "docs/METHOD.md", "find": "within 3 metres of that spot. Exactly 3 metres counts"}]},

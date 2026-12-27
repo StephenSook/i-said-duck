@@ -133,7 +133,7 @@ export function inspect(path: string, source: string, looked: Looked = { colours
       looked.times++
       check(m.index, 'motion', Number(m[1]) * (Number(m[1]) < 10 ? 1000 : 1), [...times.values()].flat(), 'ms')
     }
-    for (const m of clean.matchAll(/\b(?:shadow|blur|rounded)(?=[\s"']|$)/g))
+    for (const m of clean.matchAll(/(?<!EventListener\(')\b(?:shadow|blur|rounded)(?=[\s"']|$)/g))
       if (m[0] === 'rounded') dimension(m.index, 'radius', 4)
       else report(m.index, m[0], m[0], 'none')
     for (const m of clean.matchAll(

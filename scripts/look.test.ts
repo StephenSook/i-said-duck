@@ -39,6 +39,10 @@ it.each(['border-solid', 'border-dashed', 'border-dotted', 'border-t-2', 'border
 it.each(['border-red-500', 'border-t-red-500', 'border-tomato', 'text-gray-400', 'text-dashed', 'bg-solid', 'ring-blue-500', 'fill-slate-900', 'stroke-red-500', 'bg-brand'])('still rejects %s', (name) => {
   expect(inspect('plant.tsx', `className="${name}"`)).toEqual([expect.stringMatching(/^plant.tsx:1 colour /)])
 })
+it('knows the event a window sends when it loses the focus from the class with the same name', () => {
+  expect(inspect('ok.tsx', "window.addEventListener('blur', stop); window.removeEventListener('blur', stop)")).toEqual([])
+  expect(inspect('plant.tsx', `className="blur"`)).toEqual([expect.stringMatching(/ blur /)])
+})
 it('reads both time limits from the rule book', () => expect([phoneLimit, laptopLimit]).toEqual([2500, 1000]))
 it('reads every part of a value in a style sheet', () => {
   expect(inspect('plant.css', 'padding: clamp(8px, 2vw, 13px)')).toEqual(['plant.css:1 spacing 13px, use 12px'])
