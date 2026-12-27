@@ -101,7 +101,7 @@ test('any press during the reveal shows the finished picture', async ({ page }) 
 const twice = (page: Page, name: string, how: 'mouse' | 'keys' | 'code') => {
   const button = page.getByRole('button', { name, exact: true })
   if (how === 'mouse') return button.dblclick()
-  if (how === 'keys') return button.focus().then(() => page.keyboard.press('Enter')).then(() => page.keyboard.press('Enter'))
+  if (how === 'keys') return button.focus().then(() => page.keyboard.press('Shift')).then(() => page.keyboard.press('Enter')).then(() => page.keyboard.press('Enter'))
   return button.evaluate(async (e) => { (e as HTMLElement).click(); await new Promise((r) => setTimeout(r, 40)); if (e.isConnected) (e as HTMLElement).click() })
 }
 for (const how of ['mouse', 'keys', 'code'] as const) test(`every button that turns something on and off acts once when pressed twice, ${how}`, async ({ page }) => {
@@ -121,7 +121,6 @@ for (const how of ['mouse', 'keys', 'code'] as const) test(`every button that tu
   await page.waitForTimeout(2600)
   await twice(page, 'Where the player stood', how)
   await expect(button('Where the player stood')).toHaveAttribute('aria-pressed', 'true')
-  await page.waitForTimeout(450)
   await twice(page, 'Play it back', how)
   await expect(button('Show all arrows')).toBeVisible()
   await page.waitForTimeout(450)
