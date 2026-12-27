@@ -60,7 +60,7 @@ export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'>): st
   const arrivals = ticks(s).filter((t) => t.there)
   const first = arrivals[0]
   if (!first) return 'Nobody reaches the spot.'
-  const tied = arrivals.filter((t) => t.at === first.at)
+  const tied = arrivals.filter((t) => t.at - first.at < 0.05)
   const next = arrivals[tied.length]
   const lead = s.entryAt - first.at
   const gapWords = (seconds: number) => seconds < 1 ? 'less than 1 s' : sec(seconds)

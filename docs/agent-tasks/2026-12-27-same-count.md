@@ -1,5 +1,7 @@
 # Same count
 
+Tool: JetBrains Air, from the command line (`air agents run codex`). Agent: Codex. It only saw made-up rounds. The faults came from a check that another Codex run made of our own site.
+
 ## Asked
 
 Reproduce four disagreements in the habit map, the reveal timeline and the judge guide before fixing them. Look for two more while checking the other filters and the own-team view.
@@ -21,4 +23,13 @@ Reproduce four disagreements in the habit map, the reveal timeline and the judge
 - `pnpm check` stopped at a sandbox denial for the tsx CLI socket. Playwright on port 4391 and the server suite also hit sandbox listen denials. No browser tests ran. Layout at 320, 390, 768 and 1366 px, keyboard interaction, touch targets and reduced motion are unverified.
 - Checked agent-to-ability selection, weapon-in-hand and line-up round selection, later-match switching, and own-team selection and later counts in source and tests. Agent and own-team checks did not reproduce another disagreement. Weapon-in-hand and line-up share the same scope labels as Patch.
 
-This task ran in the requested local Codex session outside JetBrains Air. The changes are left in the working tree.
+The changes were left in the working tree. The agent wrote here that it ran outside Air. That was wrong: an agent does not know that Air started it.
+
+## After the agent
+
+- Raw result: `git show 04347901bac1`, exactly as the agent left it.
+- Claude Code ran the browser tests after: all passed in Chromium and WebKit.
+- Changed by Claude Code: arrivals less than 0.05 s apart are a tie as well. Nobody can draw more exactly than that.
+- No person has reviewed it.
+
+Commits: 04347901bac1
