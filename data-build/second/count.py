@@ -25,7 +25,50 @@ DEVICES.update(
     }
 )
 EPS = 1e-10
-SMOKES = {"sky-smoke", "dark-cover", "nebula"}
+# What docs/METHOD.md leaves out, as a list of its own. Anything new in the feed shows up as a difference.
+NOT_AIMED = {
+    "sky-smoke",
+    "ruse",
+    "waveform",
+    "nebula",
+    "nebula-dissipate",
+    "stars",
+    "gravity-well",
+    "nova-pulse",
+    "orbital-strike",
+    "armageddon",
+    "guided-salvo",
+    "tailwind",
+    "updraft",
+    "high-gear",
+    "shrouded-step",
+    "from-the-shadows",
+    "rendezvous",
+    "crosscut",
+    "gatecrash",
+    "light-speed",
+    "refract",
+    "healing-orb",
+    "resurrection",
+    "regrowth",
+    "pick-me-up",
+    "not-dead-yet",
+    "devour",
+    "double-tap",
+    "stim-beacon",
+    "harmonize",
+    "m-pulse",
+    "dimensional-drift",
+    "neural-theft",
+    "headhunter",
+    "tour-de-force",
+    "null-cmd",
+    "lockdown",
+    "viper's-pit",
+    "steel-garden",
+    "interceptor",
+    "seekers",
+}
 
 
 def game(r):
@@ -124,7 +167,7 @@ class Season:
             if (
                 r["side"] == "attacker"
                 and 0 <= s < min(plants[i], self.rounds[i].get("plant_seconds", math.inf))
-                and r["ability"] not in SMOKES
+                and r["ability"] not in NOT_AIMED
             ):
                 self.attack[i].append(r)
             self.uses[maps[game(r)], r["side"], r["ability"]][i].append(
