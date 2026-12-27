@@ -21,15 +21,17 @@ export function diffWords(before: string, after: string): Piece[] {
   return out
 }
 
-/** How many separate places changed. One lone word in common does not split a change in two. */
+/** How many separate places changed. One lone word in common does not split a change in two. A sentence that keeps less than a third of its words is never one change. */
 export function changes(pieces: Piece[]): number {
+  const kept = pieces.filter((p) => p.is === 'same').length
   let count = 0
   let same = 2
   for (const p of pieces) {
     if (p.is === 'same') same++
     else { if (same > 1) count++; same = 0 }
   }
-  return count
+  const longest = kept + Math.max(...(['gone', 'new'] as const).map((is) => pieces.filter((p) => p.is === is).length))
+  return count === 1 && kept * 3 < longest ? 2 : count
 }
 
 export function changeLine(pieces: Piece[]): string {

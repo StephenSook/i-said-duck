@@ -18,6 +18,11 @@ describe('diffWords', () => {
     expect(changeLine(diffWords(OLD, 'Somebody clear the alarm box in the first five seconds.'))).toBe('One thing changed.')
     expect(changeLine(diffWords(OLD, 'Seat 2, clear the alarm box in the first five seconds.'))).toContain('more than one thing')
   })
+  it('a sentence with hardly a word left is not one change', () => {
+    expect(changeLine(diffWords(OLD, 'Seat 2, drone the corner at five seconds, then all go left.'))).toContain('more than one thing')
+    expect(changeLine(diffWords(OLD, 'Wait for me.'))).toContain('more than one thing')
+    expect(changeLine(diffWords('Clear it.', 'Drone it.'))).toBe('One thing changed.')
+  })
   it('works with an empty side', () => {
     expect(show('', 'Go now')).toBe('+Go +now')
     expect(show('Go now', '')).toBe('-Go -now')
