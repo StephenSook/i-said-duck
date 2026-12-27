@@ -10,7 +10,7 @@ A habit is one device that one team keeps putting in one spot on one map. We cou
 2. Take every round on that side where the team had the agent with that device. A round counts even if the device was never used.
 3. Put the team's matches on that map in order. The newest third, rounded down and at least one, is "later". The rest is "early".
 4. In the early rounds, find the busiest spot. For each use, count the early rounds with a use within 3 metres of it. The highest count wins. A tie goes to the use that came first.
-5. A round is a hit if the team used the device within 3 metres of that spot. Two uses in one round are one hit.
+5. A round is a hit if the team used the device within 3 metres of that spot. Exactly 3 metres counts. Two uses in one round are one hit.
 6. Count the later rounds with the same spot. The spot never moves.
 7. Count the other teams the same way, with the same spot, in matches that began before our later matches.
 

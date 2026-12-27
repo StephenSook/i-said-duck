@@ -282,7 +282,7 @@ class Scenes:
         )  # fmt: skip
         used = self.casts.filter(
             (pl.col("ability") == habit["ability"]) & (pl.col("side") == "defence")
-            & ((pl.col("x") - x) ** 2 + (pl.col("y") - y) ** 2 <= habits.RADIUS**2)
+            & ((pl.col("x") - x) ** 2 + (pl.col("y") - y) ** 2 <= habits.RADIUS**2 + habits.EDGE)
         ).join(theirs, on=[*load.ROUND, "team_id"], how="semi")  # fmt: skip
         first = used.group_by(load.ROUND).agg(pl.col("round_seconds").min())
         return theirs.select(load.ROUND).rows(), {r[:4]: r[4] for r in first.iter_rows()}
