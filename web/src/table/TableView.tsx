@@ -185,6 +185,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
         <input className="slider min-w-0" type="range" aria-valuetext={seconds(at)} min="0" max={end} step="0.01" value={at} onChange={e => onAt(e.target.valueAsNumber)} />
       </label>
       <b aria-live="polite">{status}</b>
+      <span role="status" className="sr-only">{seat ? `Following seat ${seat}.` : 'Showing all paths.'}</span>
     </div>
     <p className="text-xl font-extrabold">{!shown.reading.sure && 'Too close to call. '}{open > 0
       ? `The spot stays open for ${seconds(open)} after entry at ${seconds(start)}.`

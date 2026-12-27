@@ -1,3 +1,4 @@
+import { describe } from '../map/describe.ts'
 import type { HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -99,7 +100,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
       return (
         <Poster form coach="rewrites" title={!small && <Title lines={['Say it in', 'one sentence']} />} below={!small && codes}><div className={`grid items-start gap-4 ${wide}`}>
           <div className="grid gap-3">
-            <MapView world={madeUp.world} scene={view.scene} label={readable(view.notes.text)} showNames={false}><Spot points={view.notes.spot} word={SET_UP} /></MapView>
+            <MapView world={madeUp.world} scene={view.scene} label={describe(madeUp.world, view.scene, view.notes.spot)} showNames={false}><Spot points={view.notes.spot} word={SET_UP} /></MapView>
             <p className="m-0">{readable(view.notes.text)}</p>
           </div>
           <div className="grid gap-4">

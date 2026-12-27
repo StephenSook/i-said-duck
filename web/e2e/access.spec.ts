@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-
 import { files, habit } from '../src/habits/testing.ts'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -61,7 +60,9 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
   await p.goto('/')
   await p.locator('h1').waitFor()
   await shot(p, 'start')
-  await story(p, 'first')
+  const first = await story(p, 'first')
+  expect.soft(first).toContain('The spot is near')
+  expect.soft(first.split(await p.locator('.note').innerText())).toHaveLength(2)
   await press(p, 'Use my words')
   const words = p.getByLabel('Your sentence')
   await expect(words).toBeFocused()
@@ -101,6 +102,9 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
     await heading(p)
     const result = await story(p, 'answer ' + round)
     expect.soft(result).toContain('Goes to')
+    expect.soft(result).toContain('Seat 1 leaves at 1 second and')
+    expect.soft(result).toContain('Uses Drone 95%')
+    expect.soft(result).not.toContain('1 seconds and')
     expect.soft(result).toContain('Seat 1 leaves')
     expect.soft(await p.locator('.reveal-facts [role=status]').count()).toBe(0)
     await shot(p, 'answer')
@@ -117,7 +121,9 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
       await tab(p, p.getByLabel('New sentence'))
       await p.keyboard.press('Control+a')
       await p.keyboard.type('Cover the corner with a drone.')
-      await story(p, 'rewrite')
+      const rewrite = await story(p, 'rewrite')
+      expect.soft(rewrite.split('Only seat 2 gets there in time.').length).toBeLessThanOrEqual(2)
+      expect.soft(rewrite).toContain('Seat 1 leaves')
       await press(p, 'Try it on a similar round')
     }
   }
@@ -128,7 +134,7 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
   await shot(p, 'compare')
   await press(p, 'Write the last line')
   await heading(p)
-  await story(p, 'line')
+  expect.soft(await story(p, 'line')).toContain('Seat 1 leaves')
   await tab(p, p.getByLabel('Who checks it?'))
   await p.keyboard.press('Control+a')
   await p.keyboard.type('Seat 1')
@@ -162,10 +168,11 @@ test('menu, filters, rounds and table', async ({ page: p }) => {
   await press(p, 'More filters')
   const filters = p.getByRole('form', { name: 'Filters' }).getByRole('combobox')
   await expect(filters).toHaveCount(9)
-  await tab(p, filters.first(), true)
-  for (const filter of await filters.all()) {
-    if (!await filter.isEnabled()) continue
-    await tab(p, filter)
+  // The opponent can clear every extra filter. Exercise those first on the opening habit.
+  await tab(p, filters.last())
+  for (const filter of (await filters.all()).reverse()) {
+    await expect(filter).toBeEnabled()
+    await tab(p, filter, true)
     await p.keyboard.press('End')
     await expect(filter).toBeFocused()
     await story(p, 'filter ' + await filter.getAttribute('id'))
@@ -201,33 +208,41 @@ test('table paths and time', async ({ page: p }) => {
     await tab(p, p.getByLabel('Seat ' + n + ' destination'))
     await p.keyboard.press(n === 5 ? 'End' : 'Home')
   }
-  await story(p, 'paths')
+  expect.soft(await story(p, 'paths')).toContain('Seat 1 starts near')
   await press(p, 'Open table')
   await heading(p)
+  if (await button(p, 'Turn left').isVisible()) {
+    await press(p, 'Turn left')
+    await press(p, 'Turn right')
+  }
   await tab(p, p.getByRole('slider'))
   await p.keyboard.press('Home')
   await p.keyboard.press('ArrowRight')
   await p.keyboard.press('3')
   await expect(p.locator('tbody button').nth(2)).toHaveAttribute('aria-pressed', 'true')
-  expect.soft(await story(p, 'table')).toContain('Seat 1 leaves')
+  const table = await story(p, 'table')
+  expect.soft(table).toContain('Seat 1 leaves')
+  expect.soft(table).toContain('Following seat 3')
   await p.keyboard.press('Escape')
   expect.soft(await button(p, 'Open table').isVisible()).toBe(true)
 })
 
-for (const [width, height] of [[1440, 900], [640, 400], [320, 200]] as const) {
-  test('spacing and contrast at ' + width, async ({ page: p }, info) => {
-    test.skip(info.project.name !== 'laptop')
-    await p.setViewportSize({ width, height })
-    await p.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' })
-    for (const path of ['/', '/habits', '/together', '/table', '/coach', '/play', '/screen', '/how', '/lost']) {
-      await p.goto(path)
-      await expect(p.locator('h1').first()).toBeVisible()
-      await spacing(p)
-      await story(p, path)
-      await shot(p, 'forced' + path.replace('/', '-'))
-    }
-  })
-}
+test('spacing and contrast at desktop and zoom widths', async ({ page: p }, info) => {
+  // Each project takes a different size. The narrow sizes match 1280 at 200% and 400%.
+  const [width, height] = info.project.name === 'laptop' ? [1440, 900] : info.project.name === 'phone' ? [640, 400] : [320, 200]
+  await p.setViewportSize({ width, height })
+  for (const path of ['/', '/habits', '/together', '/table', '/coach', '/play', '/screen', '/how', '/lost']) {
+    await p.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'none' })
+    await p.goto(path)
+    await expect(p.locator('h1').first()).toBeVisible()
+    if (path === '/habits') await expect(p.locator('.hb-who')).toBeVisible()
+    if (width === 1440) await shot(p, 'desktop' + path.replace('/', '-'))
+    await p.emulateMedia({ forcedColors: 'active' })
+    await spacing(p)
+    await story(p, path)
+    await shot(p, 'forced' + path.replace('/', '-'))
+  }
+})
 
 test('rounds have a shape even without colour', async ({ page: p }) => {
   await p.goto('/habits')
@@ -494,6 +509,9 @@ test('the habit is said once and all nine filter values fit', async ({ page: p }
     return s.opacity !== '0' && ctx.measureText(value).width > e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
   }).map(e => (e as HTMLSelectElement).value))
   expect.soft(clipped).toEqual([])
+  for (const select of await p.locator('.hb-filters select').all()) {
+    expect(await select.evaluate(e => e.previousElementSibling?.textContent)).toBe(await select.evaluate(e => (e as HTMLSelectElement).selectedOptions[0]!.text))
+  }
   await shot(p, 'filter-values')
 })
 
@@ -512,7 +530,9 @@ test('the seat choices tell which seats have locked', async ({ page: p }) => {
 
 test('phone controls follow the displayed order', async ({ page: p }) => {
   await p.setViewportSize({ width: 390, height: 844 })
+  await p.emulateMedia({ reducedMotion: 'reduce' })
   await p.goto('/')
+  await p.locator('h1').waitFor()
   const tree = await story(p, 'tall phone')
   expect.soft(tree.indexOf('Use my words')).toBeLessThan(tree.indexOf('Draw what you would do'))
   const team = p.getByLabel('Opponent')
@@ -556,4 +576,23 @@ test('spacing keeps the start button, route help and comparison clear', async ({
   }
   await press(p, 'Make the card')
   await story(p, 'narrow card')
+})
+
+test('closed opponent control has room for its full value', async ({ page: p }) => {
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.goto('/')
+  const team = p.getByLabel('Opponent')
+  await tab(p, team)
+  for (const width of [360, 390, 1366]) {
+    await p.setViewportSize({ width, height: 768 })
+    for (const key of ['Home', 'End']) {
+      await p.keyboard.press(key)
+      expect.soft(await team.evaluate(e => {
+        const s = getComputedStyle(e)
+        const ctx = document.createElement('canvas').getContext('2d')!
+        ctx.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily
+        return e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - ctx.measureText((e as HTMLSelectElement).selectedOptions[0]!.text).width
+      }), 'room at ' + width).toBeGreaterThanOrEqual(-1)
+    }
+  }
 })

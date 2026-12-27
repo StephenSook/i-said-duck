@@ -67,7 +67,7 @@
   .big-words { margin: 0; font-size: clamp(1.75rem, 1.2rem + 2.4vw, 3.25rem); line-height: 1.12; font-weight: 900; }
   .sealed { display: flex; gap: 12px; align-items: flex-start; border-radius: 12px; padding: 12px 16px; background: var(--color-pale-sky); }
 
-  .seats { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .seats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .seats li { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 999px; font-size: 0.9375rem; font-weight: 900; }
   .seats [data-seat="locked"] { background: var(--color-deep-sky); color: #fff; }
   .seats [data-seat="empty"] { background: var(--color-paper); }
@@ -158,22 +158,14 @@
 /* Space for a keyboard ring even on a very short screen. */
 :focus-visible { scroll-margin-block: 10px; }
 html[data-keyboard] .drawpad-wide .lock-bar[data-follow] { position: static; }
-.menu { max-height: 100dvh; overflow: auto; }
-.bar, .seats { flex-wrap: wrap; }
 .page { overflow-wrap: anywhere; }
 .page :is(button, .field, .pick, fieldset, .grid, .pad, .intro, .controls) { min-width: 0; }
-.page :is(.main-button, .plans .num) { white-space: normal; }
 .page :is(.toggle, .button) { max-width: 100%; }
 .destination-labels { display: contents; }
-.big-title .line { display: flex; align-items: center; height: auto; min-height: calc(var(--cap) * 1.1); max-width: 100%; }
-.big-title .tall { transform-origin: left center; white-space: normal; }
-.big-title .big-word { max-width: 100%; }
 .seats [data-seat="locked"] { border: 3px solid var(--color-ink); }
 button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underline-offset: 3px; }
 .strip-tick[data-there="true"] { border-radius: 4px; }
 @media (max-width: 480px) {
-  .start-picks label { flex-wrap: wrap; }
-  .start-picks select { flex-basis: 10rem; }
   .practice .destinations { grid-template-columns: auto minmax(0, 1fr); }
   .practice .destination-labels { display: flex; gap: 8px; flex-wrap: wrap; }
   .practice .destination-labels b + b::before { content: "/ "; }

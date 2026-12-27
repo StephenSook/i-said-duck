@@ -1,3 +1,4 @@
+import { describe } from '../map/describe.ts'
 import type { Shown } from '@duck/contracts'
 import { useState } from 'react'
 import { madeUp } from '../content.ts'
@@ -35,7 +36,7 @@ export default function Practice() {
       }}>
         <p className="mb-4 text-2xl font-black">Cover the corner before we go in at {record.entryAt} s.</p>
         <div className="grid items-start gap-4 md:grid-cols-[1.4fr_1fr]">
-          <MapView world={madeUp.world} scene={record.scene} label="Made-up map with five starts and the corner" clear={record.spot}>
+          <MapView world={madeUp.world} scene={record.scene} label={describe(madeUp.world, record.scene, record.spot)} clear={record.spot}>
             <Spot points={record.spot} word="The corner" />
           </MapView>
           <div className="destinations grid grid-cols-[auto_1fr_auto] items-center gap-2">

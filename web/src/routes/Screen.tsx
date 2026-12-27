@@ -1,3 +1,4 @@
+import { describe } from '../map/describe.ts'
 import type { View } from '@duck/contracts'
 import { Crowd, Five } from '../art/Figures.tsx'
 import { Quiet } from '../art/Quiet.tsx'
@@ -37,7 +38,7 @@ export function BigScreen({ view, slot }: { view: View; slot: string }) {
     case 'drawing': return (
       <div className="card big-draw">
         <Peek stay="both" />
-        <div><MapView world={world} scene={view.round.scene} label={readable(view.round.notes.text)} showNames={false}><Spot points={view.round.notes.spot} word={SET_UP} /></MapView></div>
+        <div><MapView world={world} scene={view.round.scene} label={describe(world, view.round.scene, view.round.notes.spot)} showNames={false}><Spot points={view.round.notes.spot} word={SET_UP} /></MapView></div>
         <div className="grid content-start gap-4">
           <h1 className="big-words">"{view.round.wording}"</h1>
           <p className="m-0 text-lg">{readable(view.round.notes.text)}</p>

@@ -1,3 +1,4 @@
+import { describe } from '../map/describe.ts'
 import type { Goal, View } from '@duck/contracts'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { madeUp } from '../content.ts'
@@ -69,7 +70,7 @@ export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<V
               {!afterMap && draw}
             </div>
             <div className="start-side">
-              <Opening world={madeUp.world} scene={view.scene} habit={habit} spot={notes.spot} label={readable(notes.text)} />
+              <Opening world={madeUp.world} scene={view.scene} habit={habit} spot={notes.spot} label={describe(madeUp.world, view.scene, notes.spot)} />
               <div className="start-picks">
                 <label htmlFor={`${id}-h`}><b>Opponent</b>
                   <select id={`${id}-h`} className="pick" disabled={waiting} value={habit.id} onChange={(e) => onHabit(e.target.value)}>

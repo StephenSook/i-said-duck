@@ -156,4 +156,3 @@
   .hb-table:not(.hb-two) td { display: grid; grid-template-columns: minmax(5rem, 36%) 1fr; gap: 8px; padding-block: 4px; }
   .hb-column { display: block; font-weight: 900; }
 }
-
