@@ -1,11 +1,14 @@
-import type { Answer, Point, PublicScene, Seat } from '@duck/contracts'
+import type { Point, PublicScene, Seat } from '@duck/contracts'
 import { pointAlong } from '@duck/reader'
-import type { ReactNode, Ref, SVGProps } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type SVGProps } from 'react'
+import { bestPlace, overlap, type Box } from './place.ts'
 import type { World } from './route.ts'
 
 const INK = '#0a1a33'
 const TEAM = '#0067b8'
 const OPEN = '#c2321a'
+const PAPER = '#f4f1e6'
+const SUN = '#ffc93c'
 
 export const line = (path: Point[]) => path.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join('')
 const middle = (points: Point[]) => ({
@@ -13,99 +16,208 @@ const middle = (points: Point[]) => ({
   y: points.reduce((s, p) => s + p.y, 0) / points.length,
 })
 
-/** One arrow. A paper gap keeps it readable where lines cross. `drawn` is 0 to 1. */
-export function Arrow({ path, seat, mine = false, drawn = 1, label = true, second }: {
-  path: Point[]; seat: Seat; mine?: boolean; drawn?: number; label?: boolean; second?: number
+/** How big one map unit is on the glass, in px, the size of the map, and who stands on it. */
+const Glass = createContext<{ px: number; w: number; h: number; players: Point[] }>({ px: 10, w: 76, h: 52, players: [] })
+const LEAST_PX = 14
+const NO_ONE: Point[] = []
+/** What the ring says before anybody has answered. */
+export const SET_UP = 'They set up here'
+/** Letters keep their map size on a big map, and never go under 14 px on a small one. */
+const useLetters = (units: number) => {
+  const glass = useContext(Glass)
+  const size = Math.max(units, LEAST_PX / glass.px)
+  return { ...glass, size, wide: (text: string) => text.length * size * 0.56 + size * 1.1 }
+}
+const keepIn = (x: number, half: number, size: number) => Math.max(half + 0.3, Math.min(size - half - 0.3, x))
+const dotBox = (p: Point, size: number): Box => ({ x: p.x, y: p.y, w: size * 2.4, h: size * 2.4 })
+
+/** Under the ring first. Then wherever it covers no player and no arrowhead. */
+function wordBox(points: Point[], word: string, avoid: Point[], { size, w, h, wide }: ReturnType<typeof useLetters>): Box {
+  const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)]
+  const [left, right, top, low] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const box = { w: wide(word), h: size * 1.6 }
+  const [x, y] = [(left + right) / 2, (top + low) / 2]
+  const [under, over, aside] = [low + 1 + box.h / 2, top - 1 - box.h / 2, box.w / 2 - 2]
+  const at = (bx: number, by: number) => ({ x: bx, y: by, ...box })
+  return bestPlace([
+    at(x, under), at(x, over), at(x + aside, under), at(x - aside, under), at(x + aside, over), at(x - aside, over),
+    at(right + 1 + box.w / 2, y), at(left - 1 - box.w / 2, y), at(x, under + box.h), at(x, over - box.h),
+  ], [{ x, y, w: right - left, h: low - top }, ...avoid.map((p) => dotBox(p, size))], { w, h })
+}
+
+/** One arrow. A paper gap keeps it readable where lines cross. `drawn` is 0 to 1. Somebody who stays put gets a ring, not an arrow. */
+export function Arrow({ path, seat, mine = false, drawn = 1, label = true, hold = false, guess = false }: {
+  path: Point[]; seat: Seat; mine?: boolean; drawn?: number; label?: boolean; hold?: boolean | undefined; guess?: boolean
 }) {
-  if (path.length < 2 || drawn <= 0) return null
-  const wide = mine ? 1.5 : 0.85
+  const { px } = useContext(Glass)
+  if (!path.length || drawn <= 0) return null
+  const wide = mine ? 1.7 : 0.85
   const colour = mine ? INK : TEAM
+  if (hold) {
+    const round = { cx: path[0]!.x, cy: path[0]!.y, r: mine ? Math.max(4.6, 26 / px) : Math.max(3.4, 17 / px), fill: 'none', opacity: drawn }
+    return <g data-arrow={guess ? undefined : seat} data-hold=""><circle {...round} stroke={PAPER} strokeWidth={1.6} /><circle {...round} stroke={colour} strokeWidth={mine ? 1.1 : 0.85} /></g>
+  }
+  if (path.length < 2) return null
   const end = pointAlong(path, drawn)
   const before = pointAlong(path, Math.max(0, drawn - 0.04))
   const angle = (Math.atan2(end.y - before.y, end.x - before.x) * 180) / Math.PI
-  const shape = { d: line(path), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round', pathLength: 1, strokeDasharray: `${drawn} 2` } as const
+  const shape = { d: line(path), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+  const grow = guess ? { strokeDasharray: '1.6 1.8' } : { pathLength: 1, strokeDasharray: `${drawn} 2` }
   return (
-    <g data-arrow={seat}>
-      <path {...shape} stroke="#f4f1e6" strokeWidth={wide + 0.9} />
-      <path {...shape} stroke={colour} strokeWidth={wide} />
-      <path d={mine ? 'M-1.6 -1.9L1.7 0L-1.6 1.9z' : 'M-1.2 -1.5L1.4 0L-1.2 1.5z'} fill={colour} stroke="#f4f1e6" strokeWidth={0.35} transform={`translate(${end.x} ${end.y}) rotate(${angle})`} />
-      {second !== undefined && drawn >= 1 && (
-        <Second at={end} towards={angle} text={`${second.toFixed(0)} s`} colour={colour} />
-      )}
+    <g data-arrow={guess ? undefined : seat} data-guess={guess ? seat : undefined}>
+      <path {...shape} pathLength={1} strokeDasharray={`${drawn} 2`} stroke={PAPER} strokeWidth={wide + 0.7} />
+      <path {...shape} {...grow} stroke={colour} strokeWidth={wide} />
+      <path d={mine ? 'M-1.6 -1.9L1.7 0L-1.6 1.9z' : 'M-1.2 -1.5L1.4 0L-1.2 1.5z'} fill={colour} stroke={PAPER} strokeWidth={0.35} transform={`translate(${end.x} ${end.y}) rotate(${angle})`} />
       {label && <Dot at={path[0]!} name={mine ? 'You' : String(seat)} mine={mine} />}
     </g>
   )
 }
 
-/** The arrival second sits just past the arrowhead, so it never covers its own arrow. */
-function Second({ at, towards, text, colour }: { at: Point; towards: number; text: string; colour: string }) {
-  const turn = (towards * Math.PI) / 180
-  const wide = text.length * 1.05 + 1
-  const x = Math.max(wide / 2, Math.min(76 - wide / 2, at.x + Math.cos(turn) * (2 + wide / 2)))
-  const y = Math.max(1.6, Math.min(50.400, at.y + Math.sin(turn) * 3.4))
+export type End = { seat: Seat; path: Point[]; second: number; mine: boolean }
+/** When each arrow gets to its own head. Arrows that end at one place share one label. On a phone the time strip holds the seconds instead. */
+export function Seconds({ ends, spot, word, dots }: { ends: End[]; spot: Point[]; word: string; dots: Point[] }) {
+  const letters = useLetters(2)
+  const { size, w, h, px } = letters
+  if (px < 6) return null
+  const head = (e: End) => e.path.at(-1)!
+  const heads = ends.map(head)
+  const taken = [...dots.map((p) => dotBox(p, size)), ...heads.map((p) => ({ x: p.x, y: p.y, w: 3, h: 3 })), wordBox(spot, word, [...dots, ...heads], letters)]
+  const groups: End[][] = []
+  for (const e of ends.toSorted((a, b) => a.second - b.second)) {
+    const near = groups.find((g) => Math.hypot(head(g[0]!).x - head(e).x, head(g[0]!).y - head(e).y) < 4)
+    if (near) near.push(e)
+    else groups.push([e])
+  }
+  return groups.map((group) => {
+    const at = head(group[0]!)
+    const from = pointAlong(group[0]!.path, 0.96)
+    const towards = Math.atan2(at.y - from.y, at.x - from.x)
+    const rows = group.map((e) => ({ seat: e.seat, mine: e.mine, text: `${group.length > 1 ? `${e.mine ? 'You' : e.seat} at ` : ''}${Math.round(e.second)} s` }))
+    const [wide, tall] = [Math.max(...rows.map((r) => r.text.length)) * size * 0.52 + size * 0.7, rows.length * size * 1.15 + size * 0.3]
+    const box = bestPlace([0, 1, -1, 2, -2, 3, -3, 4].flatMap((k) => [1, 1.5].map((far) => {
+      const turn = towards + (k * Math.PI) / 4
+      return { x: at.x + Math.cos(turn) * (2 + wide / 2) * far, y: at.y + Math.sin(turn) * (1.6 + tall / 2) * far, w: wide, h: tall }
+    })), taken, { w, h })
+    taken.push(box)
+    return (
+      <g key={group[0]!.seat} data-seconds={group.length}>
+        <rect x={box.x - wide / 2} y={box.y - tall / 2} width={wide} height={tall} rx={Math.min(tall / 2, size * 0.7)} fill="#fff" />
+        {rows.map((r, i) => <text key={r.seat} x={box.x} y={box.y - tall / 2 + size * (1 + i * 1.15)} textAnchor="middle" fontSize={size} fill={r.mine ? INK : TEAM}>{r.text}</text>)}
+      </g>
+    )
+  })
+}
+
+/** `lit` puts a sun ring round it: this player reached the spot in time. */
+export function Dot({ at, name, mine = false, lit = false }: { at: Point; name: string; mine?: boolean; lit?: boolean }) {
+  const { size } = useLetters(2.1)
+  const tall = size * 1.7
+  const wide = name.length > 1 ? size * 0.6 * name.length + size * 0.9 : tall
+  const box = (more: number) => ({ x: at.x - wide / 2 - more, y: at.y - tall / 2 - more, width: wide + more * 2, height: tall + more * 2, rx: tall / 2 + more })
   return (
     <g>
-      <rect x={x - wide / 2} y={y - 1.4} width={wide} height={2.8} rx={1.4} fill="#fff" />
-      <text x={x} y={y + 0.7} textAnchor="middle" fontSize={2} fill={colour}>{text}</text>
+      {lit && <rect {...box(0.9)} fill={SUN} stroke={INK} strokeWidth={0.4} />}
+      <rect {...box(0)} fill={mine ? INK : TEAM} stroke="#fff" strokeWidth={0.4} />
+      <text x={at.x} y={at.y + size * 0.36} textAnchor="middle" fontSize={size} fill="#fff">{name}</text>
     </g>
   )
 }
 
-export function Dot({ at, name, mine = false }: { at: Point; name: string; mine?: boolean }) {
-  const wide = name.length > 1
-  return (
-    <g>
-      <rect x={at.x - (wide ? 2.7 : 1.8)} y={at.y - 1.8} width={wide ? 5.4 : 3.6} height={3.6} rx={1.8} fill={mine ? INK : TEAM} stroke="#fff" strokeWidth={0.4} />
-      <text x={at.x} y={at.y + 0.75} textAnchor="middle" fontSize={2.1} fill="#fff">{name}</text>
-    </g>
-  )
-}
-
-/** The word sits under the ring, because players stand and arrive above it. `bare` leaves what is inside the ring clear. */
-export function Spot({ points, word, open = false, bare = false }: { points: Point[]; word: string; open?: boolean; bare?: boolean }) {
-  const { x } = middle(points)
-  const under = Math.max(...points.map((p) => p.y)) + 1
-  const wide = word.length * 1.15 + 2.4
+/**
+ * The ring and its word. `bare` leaves what is inside the ring clear. `part` draws one of the two, so arrows can go between them.
+ * `room` is the longest word this spot will show, so the word does not jump when it changes.
+ */
+export function Spot({ points, word, open = false, bare = false, part, avoid, room = word }: {
+  points: Point[]; word: string; open?: boolean; bare?: boolean; part?: 'ring' | 'word'; avoid?: Point[]; room?: string
+}) {
+  const letters = useLetters(2.1)
+  const { size, wide: widthOf } = letters
+  const box = wordBox(points, room.length > word.length ? room : word, avoid ?? letters.players, letters)
+  const wide = widthOf(word)
   return (
     <g data-spot={open ? 'open' : 'shut'}>
-      <path d={line(points) + 'Z'} fill={open ? 'url(#stripes)' : '#fff'} fillOpacity={open ? 1 : bare ? 0 : 0.7} stroke={INK} strokeWidth={0.6} />
-      <rect x={x - wide / 2} y={under} width={wide} height={3.4} rx={1.7} fill={open ? OPEN : INK} />
-      <text x={x} y={under + 2.45} textAnchor="middle" fontSize={2.1} fill="#fff">{word}</text>
+      {part !== 'word' && <path d={line(points) + 'Z'} fill={open ? 'url(#stripes)' : '#fff'} fillOpacity={open ? 1 : bare ? 0 : 0.7} stroke={INK} strokeWidth={0.6} />}
+      {part !== 'ring' && (
+        <>
+          <rect x={box.x - wide / 2} y={box.y - box.h / 2} width={wide} height={box.h} rx={box.h / 2} fill={open ? OPEN : INK} />
+          <text x={box.x} y={box.y + size * 0.36} textAnchor="middle" fontSize={size} fill="#fff">{word}</text>
+        </>
+      )}
     </g>
   )
 }
 
-/** True when a place name would sit behind the ring or the word under it. */
-const nearSpot = (at: Point, spot: Point[]) => {
-  const c = middle(spot)
-  return Math.abs(at.x - c.x) < 16 && at.y > c.y - 4 && at.y < c.y + 10
+/** Place names, without the ones that would sit on a player, on the spot or on another name. */
+function Names({ world, scene, clear }: { world: World; scene: PublicScene | undefined; clear: Point[] | undefined }) {
+  const { size, w } = useLetters(1.8)
+  const letters = useLetters(2.1)
+  const players = scene?.players ?? []
+  const taken: Box[] = players.map((p) => ({ x: p.x, y: p.y, w: size * 3.2, h: size * 2 }))
+  if (clear) taken.push({ ...middle(clear), w: 9, h: 9 }, wordBox(clear, SET_UP, players, letters))
+  return world.places.map((p) => {
+    const wide = p.name.length * size * 0.54
+    const box = { x: keepIn(p.at.x, wide / 2, w), y: p.at.y, w: wide, h: size * 1.2 }
+    if (taken.some((t) => overlap(t, box) > 0)) return null
+    taken.push(box)
+    return <text key={p.name} x={box.x} y={p.at.y + size * 0.35} textAnchor="middle" fontSize={size} fill="#5c5946">{p.name}</text>
+  })
+}
+
+function Enemy({ at }: { at: Point }) {
+  const { size } = useLetters(1.9)
+  const r = size * 1.1
+  return (
+    <g>
+      <path d={`M${at.x} ${at.y - r}L${at.x + r} ${at.y}L${at.x} ${at.y + r}L${at.x - r} ${at.y}z`} fill={OPEN} stroke="#fff" strokeWidth={0.4} />
+      <text x={at.x} y={at.y + size * 0.36} textAnchor="middle" fontSize={size} fill="#fff">E</text>
+    </g>
+  )
+}
+
+/** Where a player stood, as a paper diamond with its number of rounds. */
+export function Stood({ at, rounds }: { at: Point; rounds: number }) {
+  const { size } = useLetters(2)
+  const r = size * 1.25
+  return (
+    <g data-stood={rounds}>
+      <path d={`M${at.x} ${at.y - r}L${at.x + r} ${at.y}L${at.x} ${at.y + r}L${at.x - r} ${at.y}z`} fill="#fff" stroke={INK} strokeWidth={0.5} />
+      <text x={at.x} y={at.y + size * 0.36} textAnchor="middle" fontSize={size} fill={INK}>{rounds}</text>
+    </g>
+  )
 }
 
 export function MapView({ world, scene, label, children, me, showNames = true, clear, svgRef, className = '', ...rest }: {
   world: World; scene?: PublicScene; label: string; children?: ReactNode; me?: Seat; showNames?: boolean; clear?: Point[]; svgRef?: Ref<SVGSVGElement>
 } & Omit<SVGProps<SVGSVGElement>, 'ref'>) {
+  const { w, h } = world.size
+  const own = useRef<SVGSVGElement>(null)
+  const [px, setPx] = useState(10)
+  useLayoutEffect(() => {
+    const el = own.current!
+    const measure = () => { const { width, height } = el.getBoundingClientRect(); if (width) setPx(Math.min(width / w, height / h)) }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [w, h])
+  const both = useCallback((el: SVGSVGElement | null) => {
+    own.current = el
+    if (typeof svgRef === 'function') svgRef(el)
+    else if (svgRef) svgRef.current = el
+  }, [svgRef])
   return (
-    <svg ref={svgRef} viewBox={`0 0 ${world.size.w} ${world.size.h}`} role="img" aria-label={label} className={`map ${className}`} {...rest}>
+    <svg ref={both} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} className={`map ${className}`} {...rest}>
       <defs>
         <pattern id="stripes" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="2" height="2" fill="#fff" /><rect width="1.1" height="2" fill={OPEN} />
         </pattern>
       </defs>
-      {world.walls.map((w, i) => <path key={i} d={line(w) + 'Z'} fill="#d9d3bd" />)}
-      {showNames && world.places.filter((p) => !clear || !nearSpot(p.at, clear)).map((p) => (
-        <text key={p.name} x={p.at.x} y={p.at.y + 0.6} textAnchor="middle" fontSize={1.8} fill="#6a6751">{p.name}</text>
-      ))}
-      {children}
-      {scene?.players.map((p, i) => p.ours
-        ? <Dot key={i} at={p} name={p.seat === me ? 'You' : String(p.seat)} mine={p.seat === me} />
-        : (
-          <g key={i}>
-            <path d={`M${p.x} ${p.y - 2.1}L${p.x + 2.1} ${p.y}L${p.x} ${p.y + 2.1}L${p.x - 2.1} ${p.y}z`} fill={OPEN} stroke="#fff" strokeWidth={0.4} />
-            <text x={p.x} y={p.y + 0.7} textAnchor="middle" fontSize={1.9} fill="#fff">E</text>
-          </g>
-        ))}
+      <Glass value={{ px, w, h, players: scene?.players ?? NO_ONE }}>
+        {world.walls.map((wall, i) => <path key={i} d={line(wall) + 'Z'} fill="#d9d3bd" />)}
+        {showNames && <Names world={world} scene={scene} clear={clear} />}
+        {children}
+        {scene?.players.map((p, i) => (p.ours ? <Dot key={i} at={p} name={p.seat === me ? 'You' : String(p.seat)} mine={p.seat === me} /> : <Enemy key={i} at={p} />))}
+      </Glass>
     </svg>
   )
 }
-
-export const endSecond = (a: Answer, length: number, speed: number) => a.leaveAt + length / speed
