@@ -125,3 +125,54 @@ def test_late_setup_rechecks_minimum():
     (case,) = Season(sample.rows).cases().values()
     assert (case["early"], case["later"], case["others"]) == ((36, 36), (9, 9), (0, 36))
     assert not case["habit"]
+
+
+def test_death_and_revival():
+    from datetime import timedelta
+
+    sample = made_up.Season()
+    sample.match("A", "B", 0)
+    rows = sample.rows
+    player = rows["player_round"][0]
+    player["weapon"] = "operator"
+    start = rows["rounds"][0]["live_at"]
+    rows["life"] = [
+        dict(player, at=start + timedelta(seconds=s), lives=alive) for s, alive in ((20, False), (40, True))
+    ]
+    rows["positions"] = [
+        dict(player, second=s, occurred_at=start + timedelta(seconds=s), x=0, y=100 * s)
+        for s in (0, 20, 30, 40)
+    ]
+    result = Season(rows)
+    assert result.omitted["dead"] == 2
+    (counts,) = result.weapons.values()
+    assert sum(n for k, n in counts.items() if isinstance(k, tuple)) == 2
+
+
+@pytest.mark.parametrize("weapon", ["operator", "odin"])
+def test_nonempty_weapon_comparison(weapon):
+    import polars as pl
+
+    import weapons
+
+    sample = made_up.Season()
+    for day in range(2):
+        sample.match("A", "B", day)
+    positions = []
+    for row in sample.rows["player_round"]:
+        if row["side"] == "defender" and row["team_id"] == "A" and row["agent"] == "jett":
+            row["weapon"] = weapon
+            row["alive"] = row["round_number"] != 2
+            for s, x in ((0, 12.0), (20, 17.0), (40, 23.0)):
+                positions.append(dict(row, second=s, x=x, y=15.0, map="yard", map_units=True, alive=True))
+    _, rounds = sample.loaded()
+    (reference,) = weapons.find_views(
+        sample.tables()["player_round"], rounds, pl.DataFrame(positions).drop("side", "team_id", "weapon")
+    )
+    (own,) = Season({**sample.rows, "positions": positions}).weapons.values()
+    assert own["held"] == reference["held"]["hits"] == 24
+    for name in ("bought", "kept", "early", "late", "moved"):
+        assert own[name] == reference[name]
+    assert {(c["x"], c["y"]): c["count"] for c in reference["cells"]} == {
+        k: n for k, n in own.items() if isinstance(k, tuple)
+    }

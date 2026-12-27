@@ -1,6 +1,7 @@
 """Independent census over normalized season tables."""
 
 import math
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from statistics import median
 
@@ -35,7 +36,9 @@ def rid(r):
     return (*game(r), r["round_number"])
 
 
-def point(r):
+def point(r, box=None):
+    if box:
+        return (r["y"] - box["min_y"]) / 100, (box["max_x"] - r["x"]) / 100
     return r["y"] / 100 + 40, 70 - r["x"] / 100
 
 
@@ -60,6 +63,7 @@ class Season:
         self.omitted = Counter()
         starts = {(s["series_id"], s["session"]): s["started_at"] for s in tables["series"] if s["valid"]}
         self.names = {}
+        self.bounds = tables.get("bounds", {})
         self.starts = starts
         maps = {}
         self.dates = {}
@@ -123,18 +127,40 @@ class Season:
                 and r["ability"] not in SMOKES
             ):
                 self.attack[i].append(r)
-            self.uses[maps[game(r)], r["side"], r["ability"]][i].append((s, point(r)))
-        self.weapons = self.weapon_counts(tables.get("positions", []), maps)
+            self.uses[maps[game(r)], r["side"], r["ability"]][i].append(
+                (s, point(r, self.bounds.get(maps[game(r)])))
+            )
+        self.weapons = self.weapon_counts(tables.get("positions", []), maps, tables.get("life", ()))
 
-    def weapon_counts(self, positions, maps):
+    def weapon_counts(self, positions, maps, changes):
+        timeline = defaultdict(list)
+        for change in changes:
+            timeline[game(change), change["player_id"]].append((change["at"], change["lives"]))
+        for events in timeline.values():
+            events.sort()
         tracks = defaultdict(dict)
         for r in positions:
-            if r.get("alive", True) and 0 <= r["round_seconds"] <= 40:
-                tracks[rid(r), r["player_id"]][r.get("second", r["round_seconds"])] = (
-                    (r["x"], r["y"]) if r.get("map_units") else point(r)
-                )
-            elif not r.get("alive", True):
+            i, p = rid(r), r["player_id"]
+            if i not in self.rounds:
+                continue
+            events = timeline.get((game(r), p))
+            alive = r.get("alive", True)
+            if events:
+                when = r.get("occurred_at") or r["at"]
+                j = bisect_right(events, (when, True))
+                if j and events[j - 1][0] >= self.rounds[i]["live_at"]:
+                    alive = events[j - 1][1]
+            if not alive:
                 self.omitted["dead"] += 1
+                continue
+            second = r.get("second", r.get("round_seconds"))
+            if 0 <= second <= 40 and (self.players.get((i, p), {}).get("weapon") or "").lower() in (
+                "operator",
+                "odin",
+            ):
+                tracks[i, p][second] = (
+                    (r["x"], r["y"]) if r.get("map_units") else point(r, self.bounds.get(maps[game(r)]))
+                )
         return holders.count(self.players, maps, tracks)
 
     def answers(self, key, center):
@@ -149,7 +175,7 @@ class Season:
         }
         for i in pool:
             for r in self.attack[i]:
-                x, y = point(r)
+                x, y = point(r, self.bounds.get(board))
                 dx, dy = center[0] - x, center[1] - y
                 d = math.hypot(dx, dy)
                 a, b = r["aim_y"] or 0, -(r["aim_x"] or 0)

@@ -1,5 +1,6 @@
 """Only fixed labels and totals cross the command boundary."""
 
+import json
 import sys
 import warnings
 from collections import Counter
@@ -13,31 +14,32 @@ def read(folder):
         import made_up
 
         return made_up.read_season(folder).rows
+    import pyarrow.dataset as ds
     import pyarrow.parquet as pq
 
-    tables = {}
-    for name in (
-        "series",
-        "maps",
-        "rounds",
-        "player_round",
-        "ability_casts",
-        "positions",
-        "plants",
-        "positions_map",
-        "alive",
-    ):
-        path = folder / (name + ".parquet")
-        if not path.exists():
-            path = folder / name
-        if path.exists():
-            tables[name] = pq.read_table(path).to_pylist()
-    if "positions_map" in tables:
-        tables["positions"] = tables.pop("positions_map")
-        for row in tables["positions"]:
-            row["map_units"] = True
-    elif "alive" in tables:
-        tables["positions"] = tables.pop("alive")
+    def path(name):
+        file = folder / (name + ".parquet")
+        return file if file.exists() else folder / name
+
+    tables = {
+        name: pq.read_table(path(name)).to_pylist()
+        for name in ("series", "maps", "rounds", "player_round", "ability_casts", "plants", "life")
+        if path(name).exists()
+    }
+    if (folder / "bounds.json").exists():
+        tables["bounds"] = json.loads((folder / "bounds.json").read_text())
+
+    def tracks(name):
+        for batch in ds.dataset(path(name), format="parquet").to_batches(batch_size=8192):
+            for row in batch.to_pylist():
+                if name == "positions_map":
+                    row["map_units"] = True
+                yield row
+
+    for name in ("positions_map", "alive", "positions", "positions_alive"):
+        if path(name).exists():
+            tables["positions"] = tracks(name)
+            break
     return tables
 
 
@@ -75,12 +77,13 @@ def main(args):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             (folder,) = args
+            made_up = (Path(folder) / "season.json").is_file()
             data = read(Path(folder))
             result = totals(Season(data))
     except Exception:
         print({"completed": 0})
         return 1
-    if (Path(folder) / "season.json").is_file():
+    if made_up:
         print("madeUp: true")
     print(result)
     return 0

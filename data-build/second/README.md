@@ -49,3 +49,59 @@ opportunities, so one round can contribute many times. Ranges stay in memory.
   The made-up season (madeUp: true) has no such tracks or plant column.
 
 Work outside Air used the requested cloud workspace for clean room isolation.
+
+## Decisions after opening the other program
+
+This section supersedes the initial choices above. The original implementation
+is in 813d12d. The comparison in a23a947 ran against that implementation.
+
+* Does a series on two maps contribute two matches to the same cut? Use the
+  series and session as a match within each map. Split only matches with the
+  agent on this side. Use the expanded device list for normalized tables.
+  On roster ties choose the lower id. A changed team name also counts.
+* Do all tied top matches have to pass or just one? Drop each tied match in
+  turn. Any failure means thin. Check 2, 3 and 4 metres and the earlier cut
+  separately. Compare both counts and later state at each setting.
+* Should tiny representation errors exclude exact edges? Keep a tolerance
+  of 0.0000000001 metres for searches and counts. This is far below the
+  resolution of the made-up inputs.
+* Are peer teams pooled or fitted individually? Use one observation per
+  team and a symmetric half hit in one extra round. Maximize beta-binomial
+  likelihood over strengths 1 to 200 using analytic derivatives. Compare
+  equal-tail endpoints rounded to three decimals.
+* Should larger units change the variance or the trial? Each team in a
+  match, then each match, now contributes a single yes if it has any hit.
+  Use one-sided binomial tails for all three. Correct across all cases per
+  side, before restricting the totals to habits.
+* Do responses use the internal or displayed spot? Use the rounded spot,
+  count from zero inclusive and split at 20 and 40 seconds before enforcing
+  minimums. Use the earliest plant. Absent plants mean no recorded plant.
+  The written exclusion of map smokes is narrower than the first program's
+  list of included abilities. The generated sample only uses devices.
+* Do two holders count twice? Use one per team round and weapon, selected
+  by frequency on this map and side then id. Reset on round 13 and overtime.
+  Use the first sample through second 2 and last samples through 20 and 40
+  in their respective windows. Missing segments contribute no movement and
+  increment incomplete. Round coordinates to metre cells. Totals include
+  sparse groups and cells, before public display thresholds.
+
+## Inputs and checks
+
+In a single directory provide series, maps, rounds, player_round and
+ability_casts as parquet files named after the tables. Supply bounds.json for
+the map origin, otherwise the made-up origin applies. Translation leaves
+distances unchanged but can change rounding. Optional plants and life tables
+supply plant and death or revival times. Position priority is positions_map
+(in metres), alive, positions, then positions_alive (game units). For raw
+positions supply life or per-sample alive flags. Otherwise the counter assumes
+living positions. Raw event reversal requires upstream normalization.
+No floor labels are available in the made-up season.
+
+Run `uv run python -m second.compare` for seeds 0 through 199. A positive
+integer argument changes the number of seasons. All have the same size.
+Break size ties by lowest seed. Compare the union of keys, both sides,
+coordinates to eight decimals, three pairs of counts, qualification and
+three corrected decisions. For habits also compare state, range, thin,
+roster change, all four recounts and answer counts by time window.
+The generator supplies zero special weapons. Separate tests exercise both
+weapons. A disagreement returns 1 and an execution failure returns 2.
