@@ -82,4 +82,15 @@ describe('the reveal of a made-up test round', () => {
     expect(one(place.at.x - 20, place.at.y).place).toBe('Open ground')
     expect(one(6, 6, true)).toMatchObject({ place: 'Stays put', second: 0 })
   })
+  it('gives a group the name of a place only when each of them earns it alone', () => {
+    const named = (...ends: Point[]) => plansOf({
+      ...shown, answers: ends.map((end, i) => ({ ...shown.answers[i]!, path: [at(7, 21), at(25, 22), end] })), reading: { ...shown.reading, groups: [ends.map((_, i) => (i + 1) as Seat)] },
+    }, madeUp.world)[0]!.place
+    const [above, below] = [at(35.85, 16.85), at(35.85, 21.75)]
+    expect([named(above), named(below)]).toEqual(['Near The corner', 'Near The corner'])
+    expect(named(above, below)).toBe('Near The corner')
+    const corner = madeUp.world.places.find((p) => p.name === 'The corner')!.at
+    expect(named(corner, at(corner.x + 1, corner.y))).toBe('The corner')
+    expect(named(corner, above)).toBe('Near The corner')
+  })
 })
