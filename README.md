@@ -21,6 +21,8 @@ You need Node 22.19 or newer and pnpm 10.
 
 Open the address it prints. You can play a whole round alone.
 
+The shared run configurations are Site, All checks, Browser tests and Habit count.
+
 ## Check it
 
     pnpm check

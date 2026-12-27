@@ -27,3 +27,23 @@ for (const { heading, text, command } of [
     expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 }
+
+test('the build line fits and any commit link works by keyboard', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/how')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    const line = page.getByText(/^(This page was built from [0-9a-f]{12}|This is a local build\.|This build has uncommitted changes\.)$/)
+    await expect(line).toBeVisible()
+    expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const commit = line.getByRole('link')
+    const id = (await line.textContent())?.match(/[0-9a-f]{12}$/)?.[0]
+    if (id) {
+      await expect(commit).toHaveAttribute('href', `https://github.com/StephenSook/i-said-duck/commit/${id}`)
+      await commit.focus()
+      await expect(commit).toBeFocused()
+    } else {
+      await expect(commit).toHaveCount(0)
+    }
+  }
+})

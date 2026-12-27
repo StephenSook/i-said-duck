@@ -6,6 +6,7 @@ import { Quiet } from '../art/Quiet.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 
+declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
 
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
@@ -48,6 +49,13 @@ export function How() {
             </section>
           )
         })}
+      </div>
+      <div className="mt-8">
+        <p className="note">
+          {__BUILD_ID__ === 'dirty' ? 'This build has uncommitted changes.' : __BUILD_ID__ === null ? 'This is a local build.' : (
+            <>This page was built from <a className="underline" href={`https://github.com/StephenSook/i-said-duck/commit/${__BUILD_ID__}`}>{__BUILD_ID__}</a></>
+          )}
+        </p>
       </div>
     </Shell>
   )
