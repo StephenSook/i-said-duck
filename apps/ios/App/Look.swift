@@ -46,10 +46,13 @@ struct Title: View {
     }
 }
 
+/// The widest a page gets, however wide the window is.
+let pageWidth: CGFloat = 1180
+
 /// A coloured page: the header, what is on it, and one main button that is always on screen.
 struct Page<Main: View, Footer: View>: View {
     let tone: Color
-    var maxWidth: CGFloat = 1180
+    var maxWidth = pageWidth
     @ViewBuilder let main: Main
     @ViewBuilder let footer: Footer
     @State private var about = false
@@ -76,6 +79,10 @@ struct Page<Main: View, Footer: View>: View {
             // The reason is the last thing above the button. With very large text it could be half off the screen.
             if refusal != nil, textSize.isAccessibilitySize { place.scrollTo(edge: .bottom) }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            // A plain strip behind the clock, so text that scrolls up does not run into it.
+            Color.clear.frame(height: 0).background(tone, ignoresSafeAreaEdges: .top)
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // With very large text the button would fill half the screen, so it goes after the page instead.
             if !textSize.isAccessibilitySize {
@@ -92,7 +99,7 @@ struct Page<Main: View, Footer: View>: View {
             try? await Task.sleep(for: .milliseconds(400))
             awake = true
         }
-        .sheet(isPresented: $about) { About() }
+        .sheet(isPresented: $about) { About().presentationSizing(.page) }
     }
 
     /// The next page has its button in the same place. Waiting a moment stops a double tap from pressing both.
@@ -171,6 +178,13 @@ struct Fault: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The width of the window. It is read once at the top, so what is on a page can never change it.
+    @Entry var windowWidth: CGFloat = 0
+    /// Inside `SideBySide`: whether there are two columns.
+    @Entry var twoColumns = false
+}
+
 /// Two columns when there is room, one above the other when there is not.
 struct SideBySide<Left: View, Right: View>: View {
     /// The share of the width for the left column.
@@ -178,17 +192,26 @@ struct SideBySide<Left: View, Right: View>: View {
     @ViewBuilder let left: Left
     @ViewBuilder let right: Right
     @Environment(\.dynamicTypeSize) private var textSize
-    @State private var width: CGFloat = 0
-
-    private var wide: Bool { width >= 900 && !textSize.isAccessibilitySize }
+    @Environment(\.windowWidth) private var window
 
     var body: some View {
-        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 24)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+        let width = min(window - 32, pageWidth)
+        let two = width >= 900 && !textSize.isAccessibilitySize
+        let layout = two ? AnyLayout(HStackLayout(alignment: .top, spacing: 24)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
         layout {
-            left.frame(width: wide ? (width - 24) * share : nil)
-            right.frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 16) { left }.frame(width: two ? (width - 24) * share : nil)
+            VStack(alignment: .leading, spacing: 16) { right }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+        .environment(\.twoColumns, two)
     }
+}
+
+/// Something that has one place in one column and another place in two.
+struct When<Content: View>: View {
+    let twoColumns: Bool
+    @ViewBuilder let content: Content
+    @Environment(\.twoColumns) private var two
+
+    var body: some View { if two == twoColumns { content } }
 }

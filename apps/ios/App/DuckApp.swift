@@ -69,15 +69,17 @@ struct Loop: View {
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
-        ZStack { page.id(key).transition(.opacity) }
-            .animation(still ? nil : .easeOut(duration: 0.15), value: key)
-            .environment(game)
-            .foregroundStyle(Look.ink)
-            .font(.body17)
-            .tint(Look.ink)
-            .onChange(of: key) { AccessibilityNotification.ScreenChanged().post() }
-            // Here and not on the drawing page, because that page is replaced at the moment of the lock.
-            .sensoryFeedback(trigger: locked) { old, new in new > old ? .impact(weight: .light) : nil }
+        GeometryReader { window in
+            ZStack { page.id(key).transition(.opacity) }.environment(\.windowWidth, window.size.width)
+        }
+        .animation(still ? nil : .easeOut(duration: 0.15), value: key)
+        .environment(game)
+        .foregroundStyle(Look.ink)
+        .font(.body17)
+        .tint(Look.ink)
+        .onChange(of: key) { AccessibilityNotification.ScreenChanged().post() }
+        // Here and not on the drawing page, because that page is replaced at the moment of the lock.
+        .sensoryFeedback(trigger: locked) { old, new in new > old ? .impact(weight: .light) : nil }
     }
 
     private var locked: Int {

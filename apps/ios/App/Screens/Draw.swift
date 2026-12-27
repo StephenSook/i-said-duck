@@ -23,15 +23,16 @@ struct Draw: View {
 
     var body: some View {
         Page(tone: Look.sun) {
-            SideBySide(share: 0.64) {
+            SideBySide(share: 0.6) {
                 VStack(alignment: .leading, spacing: 8) {
                     titleRow
                     Text("\"\(drawing.round.wording)\"").font(.quote)
                     Text("All five are you. Nobody else has answered.")
                     map
-                    status
+                    When(twoColumns: false) { status }
                 }
             } right: {
+                When(twoColumns: true) { status }
                 choices
             }
             // With very large text the map is far above the button, so the reason is said beside the button.
