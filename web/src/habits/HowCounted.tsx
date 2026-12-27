@@ -4,9 +4,11 @@ import * as rule from './rule.ts'
 /** The rule in plain words. The numbers come from rule.ts, and a test compares them with docs/METHOD.md. */
 export function HowCounted() {
   const sheet = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   return (
     <>
-      <button type="button" className="button quiet" onClick={() => sheet.current?.showModal()}>How this was counted</button>
+      {/* A press in Safari does not focus the button, so the sheet would not know where to go back to. */}
+      <button ref={trigger} type="button" className="button quiet" onClick={() => { trigger.current?.focus({ preventScroll: true }); sheet.current?.showModal() }}>How this was counted</button>
       <dialog ref={sheet} className="hb-sheet" aria-labelledby="hb-how" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
         <div>
           <header><h2 id="hb-how">How this was counted</h2><button type="button" className="button" onClick={() => sheet.current?.close()}>Close</button></header>
