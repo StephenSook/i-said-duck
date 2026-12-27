@@ -1,5 +1,6 @@
 import type { Seat, Shown } from '@duck/contracts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import constants from '@duck/contracts/constants.json'
 import { SEATS } from '../local/room.ts'
 import { Arrow, Dot, line, MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
@@ -109,10 +110,10 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
   }, [model, angle, at, seat, flat])
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLSelectElement) return
       const n = shown.answers.find(a => String(a.seat) === e.key)?.seat
       if (n) follow(n)
-      if (!flat && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+      if (!flat && !(e.target instanceof HTMLInputElement) && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
         e.preventDefault()
         turn(a => a + (['ArrowRight', 'ArrowUp'].includes(e.key) ? 0.25 : -0.25))
       }
@@ -120,7 +121,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [shown, flat])
-  const status = at < start ? 'Before entry' : at < covered ? 'Open' : 'Covered'
+  const status = at < start ? 'Before entry' : at > start + constants.openWindow ? 'After the check' : at < covered ? 'Open' : 'Covered'
   return <section className="grid gap-4">
     {flat ? <>
       <p>3D is unavailable. Follow the dots on the flat map.</p>
@@ -170,7 +171,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
         const arrival = shown.reading.arrivals.find(a => a.seat === n)?.at
         return <tr key={n} className={seat === n ? 'bg-pale-sun' : 'odd:bg-white'}>
           <th>{answer ? <button className="min-h-12 min-w-12 cursor-pointer underline" aria-pressed={seat === n} onClick={() => follow(n)}>{mine === n ? n + ' (You)' : n}</button> : n}</th>
-          {answer ? <><td>{seconds(answer.leaveAt)}</td><td>{seconds(finish(answer))}</td><td>{arrival == null ? 'Never' : seconds(arrival)}</td></> : <td colSpan={3}>No answer</td>}
+          {answer ? <><td>{answer.hold ? 'Stays' : seconds(answer.leaveAt)}</td><td>{answer.hold ? 'Stays' : seconds(finish(answer))}</td><td>{arrival == null ? 'Never' : seconds(arrival)}</td></> : <td colSpan={3}>No answer</td>}
         </tr>
       })}</tbody>
       <tfoot><tr><th colSpan={3}>Time open after entry</th><td>{seconds(open)}</td></tr></tfoot>

@@ -16,7 +16,8 @@ export function practice(data: FormData): Shown {
     const player = scene.players.find(p => p.seat === seat)!
     if (!place && choice !== 'Stay here') throw new Error('Choose a place for every seat.')
     return {
-      seat, roundId: scene.id, stamp: null, leaveAt: Number(data.get('leave' + seat)),
+      seat, roundId: scene.id, stamp: null,
+      ...(place ? { leaveAt: Number(data.get('leave' + seat)) } : { hold: true as const, leaveAt: 0 }),
       endLevel: place?.level ?? player.level,
       path: place?.routeFrom[seat] ?? [{ x: player.x, y: player.y }],
     }
@@ -27,6 +28,6 @@ export function practice(data: FormData): Shown {
     wording: 'Cover the corner before we go in.',
     sealHash: '', sealedAt: new Date().toISOString(), salt: '', goals: [], reasons: [],
     seats: SEATS.map(seat => ({ seat, state: 'answered' })),
-    reading: readArrows(answers, spot, [], entryAt, { spotLevel: habit.spotLevel }),
+    reading: readArrows(answers, spot, [], entryAt, { spotLevel: record.spotLevel ?? habit.spotLevel }),
   }
 }

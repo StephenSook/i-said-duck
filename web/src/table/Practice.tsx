@@ -10,12 +10,13 @@ import { TableView } from './TableView.tsx'
 
 export default function Practice() {
   const [shown, setShown] = useState<Shown>()
+  const [holding, setHolding] = useState<Record<number, boolean>>({})
   const [at, setAt] = useState(0)
   const still = useStill()
   return <main className="min-h-screen bg-pale-sky px-4 py-4 md:px-12 md:py-8">
     <div className="mx-auto max-w-5xl">
-      <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="title title-lg">Table view</h1>
+      <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="title title-lg max-md:mb-3">Table view</h1>
         <div className="flex items-center gap-2 font-black"><Duck className="w-10" />Made-up round. All five are you.</div>
       </header>
       <form hidden={!!shown} onSubmit={e => {
@@ -34,14 +35,15 @@ export default function Practice() {
             <b>Seat</b><b>Destination</b><b>Leave at</b>
             {SEATS.map(n => <div className="contents" key={n}>
               <b>{n}</b>
-              <select className="pick min-w-0" name={'place' + n} aria-label={'Seat ' + n + ' destination'} required defaultValue="">
+              <select className="pick min-w-0" name={'place' + n} aria-label={'Seat ' + n + ' destination'} required defaultValue=""
+                onChange={e => setHolding({ ...holding, [n]: e.target.value === 'Stay here' })}>
                 <option value="" disabled>Choose</option>
                 {places.map(p => <option key={p.name}>{p.name}</option>)}
                 <option>Stay here</option>
               </select>
-              <select className="pick" name={'leave' + n} aria-label={'Seat ' + n + ' leave at'}>
+              {holding[n] ? <span>Stays</span> : <select className="pick" name={'leave' + n} aria-label={'Seat ' + n + ' leave at'}>
                 {Array.from({ length: record.entryAt + 1 }, (_, i) => <option value={i} key={i}>{i} s</option>)}
-              </select>
+              </select>}
             </div>)}
             <button className="button col-span-full mt-2">Open table</button>
           </div>
