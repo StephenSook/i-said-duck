@@ -1,0 +1,33 @@
+{
+  "source": [
+    {
+      "issue": "web/src/style.css:38 colour #cfd3dc, use #d3f5e6",
+      "reason": "Disabled button background"
+    },
+    {
+      "issue": "web/src/style.css:38 colour #46506a, use #2b2a7c",
+      "reason": "Disabled button text"
+    },
+    {
+      "issue": "web/src/style.css:50 colour #fbe3dd, use #f4f1e6",
+      "reason": "Error notice background"
+    },
+    {
+      "issue": "web/src/style.css:43 spacing 38px, use 32px",
+      "reason": "Select padding reserves space for the arrow"
+    },
+    {
+      "issue": "web/src/map/MapView.tsx:94 colour #d9d3bd, use #fff1bf",
+      "reason": "Map wall fill"
+    },
+    {
+      "issue": "web/src/map/MapView.tsx:96 colour #6a6751, use #0b6b4c",
+      "reason": "Place name fill"
+    },
+    {
+      "issue": "web/src/routes/Habits.tsx:71 radius 4px, use 0px",
+      "reason": "Habit round squares use rounded-sm"
+    }
+  ],
+  "browser": {}
+}
