@@ -111,6 +111,15 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
     }
   })
   const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(slot, next) }
+  const seat = assignedSeat(line.who)
+  const chooseSeat = (
+    <label key="who" className="grid gap-1"><b>Which seat has the job?</b>
+      <select className="pick" required disabled={line.leftOpen} value={seat ? `Seat ${seat}` : ''} onChange={(e) => change({ who: e.target.value })}>
+        <option value="" disabled>Choose one seat</option>
+        {SEATS.map(n => <option key={n}>Seat {n}</option>)}
+      </select>
+    </label>
+  )
   const fields = [['who', 'Who checks it?'], ['withWhat', 'With what?'], ['when', 'When?'], ['skipIf', 'Skip it if']] as const
   return (
     <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>
@@ -118,20 +127,13 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
         <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>
         {uncertain && <p className="m-0"><b>Too close to call.</b> Choose who has the job or leave it open.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
-          {fields.map(([key, name]) => key === 'who' && uncertain ? null : (
+          {fields.map(([key, name]) => key === 'who' && uncertain ? chooseSeat : (
             <label key={key} className="grid gap-1" htmlFor={`${id}-${key}`}><b>{name}</b>
               <input id={`${id}-${key}`} className="field" maxLength={60} value={line[key]} onChange={(e) => change({ [key]: e.target.value })} />
             </label>
           ))}
         </div>
-        {!line.leftOpen && (uncertain || !assignedSeat(line.who)) && (
-          <label className="grid gap-1"><b>Which seat has the job?</b>
-            <select className="pick" required value={assignedSeat(line.who) ? line.who : ''} onChange={(e) => change({ who: e.target.value })}>
-              <option value="" disabled>Choose one seat</option>
-              {SEATS.map(seat => <option key={seat}>Seat {seat}</option>)}
-            </select>
-          </label>
-        )}
+        {!uncertain && !line.leftOpen && !seat && chooseSeat}
         {result !== 'met' && <label className="choice"><input type="checkbox" checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />{!uncertain && 'The words left this open. '}Leave this open on purpose.</label>}
         <Fault why={fault} />
         <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
