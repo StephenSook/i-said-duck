@@ -2,6 +2,7 @@ import type { Shown } from '@duck/contracts'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Crowd } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
+import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { useClock, useStill } from '../ui/motion.ts'
 import { dates, share } from '../ui/words.ts'
@@ -52,7 +53,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
       <Crowd up={skipped ? 'still' : t >= AT.spot} />
       <div className="card reveal-card" ref={map}>
         <div className="reveal-map">
-          {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} />
+          {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} />
             : <Picture world={world} shown={shown} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} />}
           {side === 'stood' && <p className="m-0" role="status">The player stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
         </div>
@@ -60,8 +61,13 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
           <p className="sr-only" role="status">{said ? inArrows(`${countPlans(shown.reading)} ${spotLine(shown)}`) : ''}</p>
           <div {...after(said)}>
             <div className="reveal-said">
-              {alone && <p className="tag m-0 justify-self-start">All five are you</p>}
-              <Title lines={countPlans(shown.reading).split(/(?<=,) /)} stack />
+              <div className="grid gap-1">
+                <div className="flex flex-wrap gap-1">
+                  {alone && <p className="tag m-0 justify-self-start">All five are you</p>}
+                  {shown.answers.length > 0 && <SourceTag from="answered" by={alone ? 'you' : 'team'} />}
+                </div>
+                <Title lines={countPlans(shown.reading).split(/(?<=,) /)} stack />
+              </div>
               <p className="big-line">{spotLine(shown)}</p>
               {plans.length > 0 && (
                 <table className="plans">
@@ -78,7 +84,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
       <div className="reveal-more">
         <div className="card">
           <div {...after(said)}>
-            {side !== 'replay' && <TimeStrip shown={shown} />}
+            {side !== 'replay' && <TimeStrip shown={shown} alone={alone} />}
             <div className={`flex flex-wrap gap-2 ${side === 'replay' ? '' : 'mt-3'}`} inert={moving}>
               <button type="button" className="toggle" aria-pressed={side === 'replay'} onClick={() => look(side === 'replay' ? '' : 'replay')}>{side === 'replay' ? 'Show all arrows' : 'Play it back'}</button>
               <button type="button" className="toggle" aria-pressed={side === 'stood'} onClick={() => look(side === 'stood' ? '' : 'stood')}>Where the player stood</button>

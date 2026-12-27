@@ -5,6 +5,7 @@ import { finalLine, playerLine } from '../local/lines.ts'
 import { sealHolds } from '../local/seal.ts'
 import type { World } from '../map/route.ts'
 import { Poster } from '../ui/Poster.tsx'
+import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { clock, dates, share } from '../ui/words.ts'
 import { cardText } from './say.ts'
@@ -13,9 +14,11 @@ import { savePicture } from './save.ts'
 const SEATS = [1, 2, 3, 4, 5] as const
 
 /** The one card. It prints on one page, with each player's own line under it. */
-export function CardView({ world, roomId, line, card, shown, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; children?: ReactNode }) {
+export function CardView({ world, roomId, line, card, shown, alone = false, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; children?: ReactNode }) {
   const { habit } = shown
   const gone = habit.state === 'dead'
+  const by = alone ? 'you' : 'team'
+  const { madeUp } = shown.scene
   const words = gone ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : ['One job.', 'One person.']
   const title = words.join(' ')
   // The player with the job stands beside it. When no seat has it, or it is still open, the coach does.
@@ -23,21 +26,28 @@ export function CardView({ world, roomId, line, card, shown, children }: { world
   const [told, setTold] = useState('')
   const [holds, setHolds] = useState<boolean | null>(null)
   useEffect(() => { let on = true; void sealHolds(roomId, shown).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, shown])
-  const copy = () => navigator.clipboard.writeText(cardText(line, card, shown)).then(() => setTold('Copied.'), () => setTold('Copy did not work. Select the line and copy it by hand.'))
-  const save = () => savePicture(world, title, line, card, shown).then((ok) => setTold(ok ? 'Saved as last-line.png.' : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
+  const copy = () => navigator.clipboard.writeText(cardText(line, card, shown, alone)).then(() => setTold('Copied.'), () => setTold('Copy did not work. Select the line and copy it by hand.'))
+  const save = () => savePicture(world, title, line, card, shown, alone).then((ok) => setTold(ok ? 'Saved as last-line.png.' : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
   return (
-    <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })}><div className="print grid gap-5 md:p-4">
+    <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })}><div className="print grid gap-4 md:p-4">
       <Title lines={words} size="xl" />
-      <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
-      {gone && !card.leftOpen && <p className="typed m-0">The plan was: {finalLine(card)}</p>}
-      <ul className="counts">
-        {([['Before', card.early], ['After', card.later], ['Other teams', card.others]] as const).map(([name, c]) => (
-          <li key={name}><b>{name}</b><span>{gone && name === 'Before' ? <s>{share(c)}</s> : share(c)}</span><span>{dates(c)}</span></li>
-        ))}
-      </ul>
+      <div className="grid gap-1">
+        {/* When the habit has gone, the line is made from the later count, not from what the coach wrote. */}
+        <SourceTag {...(gone ? { from: 'counted', madeUp } : { from: 'answered', by })} />
+        <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
+      </div>
+      {gone && !card.leftOpen && <div className="grid gap-1"><SourceTag from="answered" by={by} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
+      <div className="grid gap-1">
+        <SourceTag from="counted" madeUp={madeUp} />
+        <ul className="counts">
+          {([['Before', card.early], ['After', card.later], ['Other teams', card.others]] as const).map(([name, c]) => (
+            <li key={name}><b>{name}</b><span>{gone && name === 'Before' ? <s>{share(c)}</s> : share(c)}</span><span>{dates(c)}</span></li>
+          ))}
+        </ul>
+      </div>
       {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
       <section className="grid gap-1">
-        <h2 className="m-0 text-xl font-black">What each player takes away</h2>
+        <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">What each player takes away</h2><SourceTag from="answered" by={by} /></div>
         <ul className="typed m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
       </section>
       <p className="m-0 text-base">

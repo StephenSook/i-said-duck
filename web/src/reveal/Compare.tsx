@@ -2,6 +2,7 @@ import type { Shown } from '@duck/contracts'
 import { Fragment, type ReactNode } from 'react'
 import type { World } from '../map/route.ts'
 import { Peek } from '../ui/Poster.tsx'
+import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
 import { Picture } from './Picture.tsx'
@@ -40,8 +41,14 @@ export function Compare({ world, now, before, control, alone, children }: {
             {i === list.length - 1 && <Peek stay="wide" />}
             <h2 className="m-0 text-2xl font-black">{s === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[s.kind]}</h2>
             <p className="compare-words m-0">"{s === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
-            <Picture world={world} shown={s} />
-            <p className="m-0 text-xl leading-snug font-extrabold">{countPlans(s.reading)} {spotLine(s)}</p>
+            <div className="grid gap-1">
+              <SourceTag from="drawn" />
+              <Picture world={world} shown={s} />
+            </div>
+            <div className="grid gap-1">
+              {s.answers.length > 0 && <SourceTag from="answered" by={alone ? 'you' : 'team'} />}
+              <p className="m-0 text-xl leading-snug font-extrabold">{countPlans(s.reading)} {spotLine(s)}</p>
+            </div>
           </section>
         ))}
       </div>
