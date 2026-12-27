@@ -22,15 +22,15 @@ import { readable } from '../ui/words.ts'
 
 /** A player's page. It never loads the rounds, only what the room sends to this seat. */
 export function Play() {
-  const { link, roomId, join, invite } = useSeat('play')
+  const { link, roomId, join, invite, live } = useSeat('play')
   const { view, role } = link
   const [open, setOpen] = useState(false)
   const drawing = (view?.phase === 'drawing' && !view.mine) || (view?.phase === 'guessing' && !view.myGuess)
   return (
     <Shell loops={!drawing} tone={view?.phase === 'finished' || (view?.phase === 'revealed' && open) ? 'night' : 'sun'} title={typeof role === 'number' ? `Seat ${role}` : 'Take your seat'} bare>
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && typeof role === 'number'
-        ? <><LineNote link={link} /><PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={`${roomId}`} onOpen={setOpen} /></>
-        : <Outside at={link.at} fault={role === 'screen' || role === 'coach' ? 'That code is not for a player.' : link.fault} started={roomId !== null} onJoin={join} />}
+        ? <><LineNote link={link} live={live} /><PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={`${roomId}`} onOpen={setOpen} /></>
+        : <Outside live={live} at={link.at} fault={role === 'screen' || role === 'coach' ? 'That code is not for a player.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )
 }

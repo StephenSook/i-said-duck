@@ -1,6 +1,7 @@
 import type { RoomCreated, Seat } from '@duck/contracts'
 import { useRef } from 'react'
 import qrcode from 'qrcode-generator'
+import { roomKind } from '../local/roomKind.ts'
 import { inviteLink } from '../local/ticket.ts'
 
 /** A QR code as one path. Dark on white, with the quiet edge that cameras need. */
@@ -16,6 +17,7 @@ function Qr({ text, label }: { text: string; label: string }) {
 
 /** One place per screen: scan it, open it in a new tab, or read the code out loud. A used code is gone. */
 export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Seat[] | null }) {
+  const live = roomKind(ticket.roomId) === 'live'
   const active = useRef('')
   const doors = [
     ...ticket.seatCodes.map((code, i) => ({ page: 'play' as const, name: `Seat ${i + 1}`, code, taken: joined?.includes((i + 1) as Seat) ?? false })),
@@ -23,7 +25,7 @@ export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Sea
   ]
   return (
     <div className="grid gap-3">
-      <ul className="doors">
+      <ul className="doors" data-live={live}>
         {doors.map(({ page, name, code, taken }) => {
           const link = inviteLink(page, ticket.roomId, code)
           return (
@@ -37,7 +39,7 @@ export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Sea
               }}>Joined</span> : (
                 <>
                   <Qr text={link} label={`Code for ${name}`} />
-                  <span className="door-code">{ticket.roomId}-{code}</span>
+                  {!live && <span className="door-code">{ticket.roomId}-{code}</span>}
                   <a onFocus={() => { active.current = name }} className="toggle w-full" href={link} target="_blank" rel="noopener" aria-label={`Open ${name.toLowerCase()} in a new tab`}>Open</a>
                 </>
               )}
@@ -45,7 +47,7 @@ export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Sea
           )
         })}
       </ul>
-      <p className="m-0 text-base">This practice room lives in this browser, so open each seat here in a new tab. A phone's camera cannot join it yet.</p>
+      <p className="m-0 text-base">{live ? 'Scan a code or open its link.' : 'This practice room works in this browser only. Other devices cannot join.'}</p>
     </div>
   )
 }

@@ -1,11 +1,11 @@
 import { seasonId } from '../source/index.ts'
 // One screen's end of a room. A screen only ever takes `view` and `send`, so it cannot tell where the room lives.
-// `Dial` is the only part that knows: tabs of one browser today, a socket when the live room is wired in.
+// A dial can reach another tab or a live room.
 import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { keep, kept } from './keep.ts'
 
-export type Wire = { send: (msg: ClientMsg) => void; close: () => void }
+export type Wire = { send: (msg: ClientMsg) => boolean | void; close: () => void }
 export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room') => void }
 export type Dial = (roomId: string, heard: Heard) => Wire
 
@@ -53,33 +53,33 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         key = msg.token
         welcomed = true
         if (remember && seatCode) keep(codeSlot, seatCode)
-        set({ at: 'open', role: msg.role, saved: !remember || keep(slot, msg.token) })
+        set({ role: msg.role, saved: !remember || keep(slot, msg.token) })
       } else if (msg.type === 'refused') {
         justRefused = true
         set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false })
       } else if (msg.type === 'view') { // anything else is news this page does not know yet
         const moved = !justRefused && pageOf(msg.view) !== pageOf(state.view)
         justRefused = false
-        set({ view: msg.view, waiting: false, fault: moved ? null : state.fault })
-        if (!welcomed) return
+        const greeting = welcomed
         welcomed = false
+        set({ view: msg.view, waiting: false, fault: greeting || moved ? null : state.fault, ...(greeting ? { at: 'open' } : {}) })
+        if (!greeting) return
         const late = outbox
         outbox = []
-        if (late.length) set({ held: false })
-        late.forEach(send)
+        for (const pending of late) send(pending)
+        set({ held: outbox.length > 0 })
       }
     },
-    lost(why) { set({ at: why, waiting: false }) },
+    lost(why) { welcomed = false; set({ at: why, waiting: false, fault: null }) },
   })
 
   /** Anything sent while the room is away waits here, one of each kind, and goes out when the room is back. */
   function send(msg: ClientMsg) {
-    if (state.at !== 'open') {
+    if (state.at !== 'open' || wire.send(msg) === false) {
       outbox = [...outbox.filter((m) => m.type !== msg.type), msg]
       return set({ held: true, fault: null })
     }
     set({ waiting: true, fault: null })
-    wire.send(msg)
   }
   return {
     get: () => state, send,

@@ -1,5 +1,6 @@
 // What the coach's page gets when it opens a room: the same shape the live room hands out.
 import type { RoomCreated } from '@duck/contracts'
+import { roomKind } from './roomKind.ts'
 import { secret } from './seal.ts'
 
 /** No 0, 1, i, l or o, so a code can be read out loud across a table. */
@@ -19,6 +20,14 @@ export const inviteLink = (page: 'play' | 'screen', roomId: string, seatCode: st
 /** Reads a code from a link, or from what somebody typed: "ab2cd x7qk" and "AB2CD-X7QK" both work. */
 export function readInvite(text: string): { roomId: string; seatCode: string } | null {
   const end = text.slice(text.indexOf('#') + 1).trim()
-  const [, roomId, seatCode] = /^([\w-]+)\.([\w-]+)$/.exec(end) ?? /^(\w+)[-\s]+(\w+)$/.exec(end.toLowerCase()) ?? []
-  return roomId && seatCode ? { roomId, seatCode } : null
+  const dotted = /^([\w-]+)\.([\w-]+)$/.exec(end)
+  const live = /^([\w-]{22})(?:\s+|\s*-\s*)([\w-]{22})$/.exec(end)
+  const practice = /^(\w+)[-\s]+(\w+)$/.exec(end)
+  const [, roomId, seatCode] = dotted ?? live ?? practice ?? []
+  if (!roomId || !seatCode) return null
+  if (roomKind(roomId) === 'live' && /^[\w-]{22}$/.test(seatCode)) return { roomId, seatCode }
+  if (roomKind(roomId) === 'practice' && /^\w{4}$/.test(seatCode)) {
+    return { roomId: roomId.toLowerCase(), seatCode: seatCode.toLowerCase() }
+  }
+  return null
 }
