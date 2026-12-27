@@ -109,6 +109,11 @@ async function read(page: Page, mode?: typeof modes[number], large = false) {
   await expect(map.locator('[data-spot] text')).toHaveText(/\d+ of \d+ rounds/)
   await expect(map.getByText('E', { exact: true }).first()).toBeVisible()
   await see('first')
+  if (large) {
+    const filters = page.getByRole('group', { name: 'Round filters' })
+    await expect(filters.getByLabel('Opponent')).toBeVisible()
+    if (page.viewportSize()!.width >= 390) await expect(filters.getByLabel('Map')).toBeVisible()
+  }
   await press(page, 'Draw what you would do')
   await pick(page, 'The corner')
   await lock(page).click()
@@ -209,6 +214,15 @@ async function read(page: Page, mode?: typeof modes[number], large = false) {
   await open('/story')
   await expect(page.locator('.wheel [role=status]')).toHaveText(/^1\. \S/)
   await see('story')
+  if (large) {
+    const wheel = page.locator('.wheel')
+    await expect(wheel.getByRole('button')).toHaveText(['Back', 'Next'])
+    for (const scene of [4, 3, 2]) {
+      await wheel.press('ArrowLeft')
+      await expect(wheel.getByRole('status')).toHaveText(new RegExp('^' + scene + '\\. '))
+      await see('story scene ' + scene)
+    }
+  }
   await open('/together')
   await selected(page.locator('main div:has(> button.word)').first())
   await see('together-coach')

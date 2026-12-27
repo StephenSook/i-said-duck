@@ -1,7 +1,7 @@
 /* The story page. Everything hangs under .tale, so nothing here reaches another page. */
 .tale main { display: block; padding: 0; }
 .tale .page-first { overflow: visible; }
-.tale { scroll-padding-top: 96px; }
+.tale { --slope: 6vw; scroll-padding-top: 96px; }
 
 /* The bar follows, as white pills, so the pause button is always in reach. */
 .tale .bar { position: sticky; top: 0; z-index: 20; pointer-events: none; }
@@ -19,7 +19,7 @@
 .tale .button.big { min-height: 64px; padding: 0 32px; font-size: 1.375rem; }
 
 /* One block of colour cuts into the next at a slant. */
-.tale [data-slope]::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 6vw; background: inherit; }
+.tale [data-slope]::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: var(--slope); background: inherit; }
 .tale [data-slope="up"]::before { clip-path: polygon(0 100%, 100% 0, 100% 100%); }
 .tale [data-slope="down"]::before { clip-path: polygon(0 0, 100% 100%, 0 100%); }
 
@@ -79,11 +79,12 @@
 }
 
 /* 4. The disc. People come up behind its edge, the words lie still on it. */
-.tale .turn { --disc: clamp(720px, 96vw, 1800px); --figure: clamp(340px, min(44vw, 62svh), 860px); --sunk: clamp(24px, 3vw, 64px); --shown: calc(clamp(208px, 14vw, 280px) + 6vw); padding-bottom: 0; background: var(--color-paper); }
+.tale .turn { --disc: clamp(720px, 96vw, 1800px); --figure: clamp(340px, min(44vw, 62svh), 860px); --sunk: clamp(24px, 3vw, 64px); --shown: clamp(208px, 14vw, 280px); padding-bottom: 0; background: var(--color-paper); }
 :where(.tale) .turn .big-title { justify-content: center; }
-.tale .wheel { position: relative; justify-self: stretch; width: auto; max-width: none; margin: 24px calc(-1 * var(--side)) 0; }
-.tale .port { position: relative; aspect-ratio: auto; height: calc(var(--figure) * 0.8 - var(--sunk) + var(--shown)); overflow: clip; touch-action: pan-y pinch-zoom; }
-.tale .disc { position: absolute; top: calc(var(--figure) * 0.8 - var(--sunk)); left: 50%; width: var(--disc); height: var(--disc); margin-left: calc(var(--disc) / -2); overflow: visible; aspect-ratio: auto; border-radius: 0; background: none; }
+/* Let the caption and buttons set the height. Leave room below them for the next slope. */
+.tale .wheel { --edge: calc(var(--figure) * 0.8 - var(--sunk)); position: relative; display: grid; grid-template-rows: calc(var(--edge) + 48px) auto var(--slope); justify-self: stretch; width: auto; max-width: none; margin: 24px calc(-1 * var(--side)) 0; }
+.tale .port { position: absolute; inset: 0; aspect-ratio: auto; overflow: clip; touch-action: pan-y pinch-zoom; }
+.tale .disc { position: absolute; top: var(--edge); left: 50%; width: var(--disc); height: var(--disc); margin-left: calc(var(--disc) / -2); overflow: visible; aspect-ratio: auto; border-radius: 0; background: none; }
 .tale .scene { position: absolute; inset: auto; top: calc(var(--sunk) - var(--figure) * 0.8); left: 50%; display: block; width: var(--figure); margin-left: calc(var(--figure) / -2); padding: 0; transform-origin: 50% calc(var(--figure) * 0.8 - var(--sunk) + var(--disc) / 2); }
 .tale .scene::before, .tale .scene::after { content: none; }
 .tale .scene svg { width: 100%; max-height: none; transform: none; }
@@ -92,7 +93,7 @@
 .tale .scene .scene-art { position: absolute; bottom: 0; left: 50%; width: min(100vw - 16px, var(--figure) * 0.8 * var(--ratio)); translate: -50% 0; }
 @media (min-aspect-ratio: 1/1) { .tale .scene .scene-art:is([data-scene="joke-wide"], [data-scene="straight-wires"]) { width: min(100vw - 16px, var(--figure) * 1.2); translate: -50% 6%; } }
 .tale .ground { position: absolute; inset: 0; width: 100%; height: 100%; }
-.tale .wheel-nav { position: absolute; left: 50%; bottom: 0; display: grid; grid-template: "say say" auto "back next" auto / 1fr 1fr; gap: 16px 8px; width: min(100% - 2 * var(--side), 640px); height: calc(var(--shown) - 48px); margin: 0; translate: -50% 0; align-content: start; }
+.tale .wheel-nav { position: relative; grid-row: 2; display: grid; grid-template: "say say" auto "back next" auto / 1fr 1fr; gap: 16px 8px; width: min(100% - 2 * var(--side), 640px); min-height: calc(var(--shown) - 48px); margin: 0 auto; align-content: start; }
 .tale .wheel-nav [role="status"] { grid-area: say; display: grid; gap: 4px; min-height: 96px; align-content: start; text-align: center; font: 400 clamp(2.25rem, 1.6rem + 2vw, 4rem) / 1 var(--font-title); }
 .tale .wheel-nav .line { font: 800 clamp(1.125rem, 1rem + 0.6vw, 1.625rem) / 1.3 var(--font-body); }
 .tale .wheel-nav button { min-height: 56px; font-size: 1.125rem; }

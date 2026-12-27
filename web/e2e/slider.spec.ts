@@ -106,13 +106,32 @@ test('drag the thumb out and back, and hold it during play', async ({ page, hasT
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
   await up()
   if (touch) {
-    const before = await page.evaluate(() => scrollY)
-    const beside = track.x - 5
+    const swipe = await slider.evaluateHandle(e => {
+      const { left, top } = e.getBoundingClientRect()
+      const beside = left - 5
+      const root = document.scrollingElement!
+      const start = {
+        before: scrollY, room: root.scrollHeight - root.clientHeight - scrollY,
+        beside, y: top, hit: document.elementFromPoint(beside, top)?.tagName, target: '',
+      }
+      // A finger can hit a nearby control even when the point is outside it.
+      document.addEventListener('touchstart', event => {
+        start.target = (event.target as Element).tagName
+      }, { once: true, capture: true, passive: true })
+      return start
+    })
+    const { before, room, beside, y, hit } = await swipe.jsonValue()
+    expect(room, 'room to scroll below the slider').toBeGreaterThan(0)
     expect(beside).toBeGreaterThan(0)
-    await down(beside, track.y)
-    for (const dy of [15, 50, 100, 150]) await move(beside, track.y - dy)
+    expect(hit).toBeDefined()
+    expect(hit).not.toBe('INPUT')
+    await down(beside, y)
+    for (const dy of [15, 50, 100, 150]) await move(beside, y - dy)
     await up()
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before)
+    const { target } = await swipe.jsonValue()
+    await swipe.dispose()
+    expect(target).toBeTruthy()
+    await expect.poll(() => page.evaluate(() => scrollY), { message: `Point on ${hit}, touch on ${target}, ${room}px left` }).toBeGreaterThan(before)
     expect(await slider.inputValue()).toBe(held)
     await whole(page)
   }

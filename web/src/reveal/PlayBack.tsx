@@ -62,7 +62,7 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
       <TimeStrip shown={shown} at={at} alone={alone} />
       <label className="grid" htmlFor={id}>
         <span>Second <b>{second}</b>. The first attacker goes in at second <b>{shown.entryAt}</b>.</span>
-        <input id={id} className="slider touch-none" type="range" min={0} max={end} step={0.1} value={at} aria-valuetext={`Second ${+at.toFixed(1)}. ${status}.`}
+        <input id={id} className="slider touch-pan-y touch-pinch-zoom [&::-webkit-slider-thumb]:touch-none [&::-moz-range-thumb]:touch-none" type="range" min={0} max={end} step={0.1} value={at} aria-valuetext={`Second ${+at.toFixed(1)}. ${status}.`}
           onPointerDown={() => setPlaying(false)}
           onChange={(e) => { setPlaying(false); go(Number(e.target.value)) }}
           onKeyDown={(e) => { const by = KEYS[e.key]; if (by) { e.preventDefault(); setPlaying(false); go(now.current + by) } }} />

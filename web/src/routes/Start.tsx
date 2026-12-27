@@ -29,7 +29,7 @@ function watchSize(tell: () => void) {
 
 const filters = [
   ['map', 'Map', 'max-[390px]:hidden'],
-  ['team', 'Opponent', 'max-[390px]:flex max-[390px]:items-center max-[390px]:gap-2'],
+  ['team', 'Opponent', 'max-[390px]:flex max-[390px]:flex-wrap max-[390px]:items-center max-[390px]:gap-2'],
   ['side', 'Side', '@max-[28rem]:hidden'],
   ['ability', 'Ability', '@max-[28rem]:hidden'],
 ] as const
@@ -38,7 +38,7 @@ export function RoundFilters({ habit, onHabit, waiting }: {
   habit: HabitEarly; onHabit: (id: string) => void; waiting: boolean
 }) {
   const ready = madeUp.habits.filter(h => madeUp.scenes.some(s => s.habitId === h.id))
-  return <div role="group" aria-label="Round filters" className="@container order-2 flex gap-2 text-base lg:order-none">
+  return <div role="group" aria-label="Round filters" className="@container order-2 flex flex-wrap gap-2 text-base lg:order-none">
     {filters.map(([field, label, layout]) => {
       // Each option opens a playable round. Keep the current round for shared values.
       const choices = new Map(ready.map(h => [h[field], h.id]))
