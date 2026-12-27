@@ -61,8 +61,10 @@ class WordsTest {
     /** These sentences live in the website's code, not in a shared file. This catches a drift. */
     @Test fun `our sentences match the website`() {
         val page = repo.resolve("web/src/ui/CoachForms.tsx").readText()
-        assertContains(repo.resolve("web/src/ui/Sentence.tsx").readText(), "'${Sentences.FIRST}'")
-        for ((say, text) in Sentences.rewords) assertContains(page, "say: '$say', text: '$text'")
+        // The website fills in the ability. Every round in the app is about the alarm box.
+        fun filled(text: String, name: String) = text.replace("alarm box", "\${$name}").also { assertTrue(it != text) }
+        assertContains(repo.resolve("web/src/ui/Sentence.tsx").readText(), "`${filled(Sentences.FIRST, "ability.toLowerCase()")}`")
+        for ((say, text) in Sentences.rewords) assertContains(page, "say: '$say', text: `${filled(text, "thing")}`")
         assertContains(repo.resolve("web/src/ground.ts").readText(), "ABILITIES = [${Sentences.abilities.joinToString { "'$it'" }}]")
         val pad = repo.resolve("web/src/draw/DrawPad.tsx").readText()
         for (said in listOf(Sentences.behindAWall.toList().joinToString(" "), Sentences.STAY, Sentences.STAYING)) assertContains(pad, "'$said'")
