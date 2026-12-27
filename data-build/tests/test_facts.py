@@ -2,11 +2,14 @@
 
 import json
 
+import numpy as np
 import pytest
 from test_build_all import folders  # noqa: F401
 
 import build_all
 import facts
+import fit
+import load
 import made_up
 
 
@@ -111,3 +114,27 @@ def test_a_habit_that_does_not_exist_stops_it(built):
     (built / "facts-habits.json").write_text(json.dumps({"no-such-habit": "example"}))
     with pytest.raises(ValueError, match="do not exist"):
         facts.main()
+
+
+def test_export_after_a_model_wins(built):
+    ids = pick(built)
+    casts, rounds, _ = load.load()
+    data = fit.gather(casts, rounds)
+    folder = built / "model"
+    folder.mkdir()
+    mu = np.tile(np.linspace(0.1, 0.3, 101)[:, None], (1, len(data.cases)))
+    np.savez(folder / "draws.npz", mu=mu, phi=np.ones(101))
+    same = {"model": "fixture", "settings": {}, "data": fit._data_print(data.stan())}
+    (folder / "early.json").write_text(json.dumps(same))
+    score = fit.score(data, mu, np.ones(101))
+    score["simple ranges"] = 0
+    score.update(same, ships=True, draws=fit._draws_print(np.load(folder / "draws.npz")),
+                 at="today", plan={"at": "yesterday", "sha256": "fixture"})
+    (folder / "score.json").write_text(json.dumps(score))
+    assert facts.main() == 0
+    result = read(built)
+    assert result["range"]["method"] == "model"
+    # The fifth and ninety-fifth steps of a uniform grid of 100 intervals.
+    assert [(h["range"], h["rangeFrom"]) for h in result["habits"].values()] == [
+        ([0.11, 0.29], "model") for _ in ids
+    ]
