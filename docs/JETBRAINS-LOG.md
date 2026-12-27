@@ -39,3 +39,4 @@ One line per code task: which tool, which agent, what we asked, what a person ch
 | 2026-12-27 | The table view in the Android app | Outside Air | Codex | Written task, done in the cloud. All 80 Android tests ran again on Stephen's computer, and the pictures were looked at. Not seen on a real phone yet | branch codex/android-table |
 | 2026-12-27 | Eight practice fixes and their browser tests | Outside Air | Codex | Written task, done in the cloud. Record: docs/agent-tasks/2026-12-27-fix-practice.md | branch codex/fix-practice |
 | 2026-12-27 | Same answers for a round | Outside Air | Codex | Written task, done in the cloud. Record: docs/agent-tasks/2026-12-27-same-answers.md | branch codex/same-answers |
+| 2026-12-27 | Reveal, last line and saved practice | Outside Air | Codex | Written task, done in the cloud. Record in docs/agent-tasks/2026-12-27-fix-reveal.md | branch codex/fix-reveal |
