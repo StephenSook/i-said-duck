@@ -1,8 +1,9 @@
+// It lives here because the website may never load the room's rounds.
 import type { SceneRecord } from '@duck/contracts'
 import { expect, it } from 'vitest'
-import live from '../../server/rounds/made-up.json' with { type: 'json' }
-import { placesFor, world } from './ground.ts'
-import { hitsWall } from './map/route.ts'
+import live from '../server/rounds/made-up.json' with { type: 'json' }
+import { placesFor, world } from '../web/src/ground.ts'
+import { hitsWall } from '../web/src/map/route.ts'
 
 const { scenes } = live as unknown as { scenes: SceneRecord[] }
 
