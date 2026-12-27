@@ -1,0 +1,59 @@
+name: live robot
+# Opens the live site once an hour and after every deploy, and finishes the solo path.
+# The address is a repository secret. Nothing here may print it.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &files
+      - .github/workflows/live-robot.yml
+      - .github/workflows/live-robot-watch.yml
+      - scripts/live_alarm.ts
+      - scripts/walk_live.ts
+  pull_request:
+    paths: *files
+permissions:
+  contents: read
+concurrency:
+  group: live-robot-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  walk:
+    # A fork cannot read the secret.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # The robot uses the walk from the commit that is live.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: finish the solo path, with one more try after 30 seconds
+        run: node scripts/walk_live.ts --solo "$LIVE_URL" || { sleep 30; node scripts/walk_live.ts --solo "$LIVE_URL"; }
+        env:
+          LIVE_URL: ${{ secrets.LIVE_URL }}
+  alarm:
+    needs: walk
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: node scripts/live_alarm.ts site "$RESULT"
+        env:
+          RESULT: ${{ needs.walk.result }}
+          GH_TOKEN: ${{ github.token }}

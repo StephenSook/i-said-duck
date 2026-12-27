@@ -1,0 +1,33 @@
+name: live robot watch
+# The second alarm. It asks GitHub when the live robot last finished, and never opens the site.
+on:
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/live-robot.yml
+      - .github/workflows/live-robot-watch.yml
+      - scripts/live_alarm.ts
+permissions:
+  contents: read
+  actions: read
+  issues: write
+concurrency:
+  group: live-robot-watch-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  watch:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: node scripts/live_alarm.ts robot
+        env:
+          ROBOT: live-robot.yml
+          BRANCH: ${{ github.head_ref || 'main' }}
+          GH_TOKEN: ${{ github.token }}
