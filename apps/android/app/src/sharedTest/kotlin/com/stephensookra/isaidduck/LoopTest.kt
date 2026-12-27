@@ -15,7 +15,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -32,30 +31,18 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /** Plays the app the way a person does: read the words, touch the buttons. */
-@RunWith(AndroidJUnit4::class)
-class LoopTest {
+abstract class Hands<A : ComponentActivity>(kind: Class<A>) {
     @get:Rule
-    val page = createAndroidComposeRule<ComponentActivity>()
-
-    private lateinit var content: Content
-
-    @Before
-    fun read() {
-        content = page.activity.bundled()
-    }
-
-    private fun start(textSize: Float = 1f) = page.setContent {
-        DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(textSize)) { Look { App(content) } }
-    }
+    val page = createAndroidComposeRule(kind)
 
     private val nodes get() = page.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()
 
     private fun SemanticsNode.says(): String = (config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() + config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }).joinToString(" ")
 
-    private val everythingSaid get() = nodes.joinToString("\n") { it.says() }
+    protected val everythingSaid get() = nodes.joinToString("\n") { it.says() }
 
     /** Every button on this page has words and is at least 48 dp high and wide. */
-    private fun checkButtons() {
+    protected fun checkButtons() {
         val buttons = page.onAllNodes(hasClickAction()).fetchSemanticsNodes()
         assertTrue("No button was found, so nothing was checked", buttons.isNotEmpty())
         val least = 47.9f * page.density.density
@@ -66,7 +53,7 @@ class LoopTest {
         }
     }
 
-    private fun press(words: String) {
+    protected fun press(words: String) {
         page.mainClock.advanceTimeBy(500)
         val button = page.onNode(hasClickAction() and (hasText(words) or hasContentDescription(words)))
         if (button.fetchSemanticsNode().canScroll()) button.performScrollTo()
@@ -76,14 +63,28 @@ class LoopTest {
 
     private fun SemanticsNode.canScroll() = generateSequence(parent) { it.parent }.any { it.config.contains(SemanticsActions.ScrollBy) }
 
-    private fun pick(list: String, choice: String) {
+    protected fun pick(list: String, choice: String) {
         page.onNode(hasContentDescription("$list, ", substring = true)).performScrollTo().performClick()
         page.onNode(hasText(choice) and hasAnyAncestor(isPopup())).performScrollTo().performClick()
         page.waitForIdle()
     }
 
-    private fun sees(words: String) = assertTrue("\"$words\" is not on this page:\n$everythingSaid", words in everythingSaid)
-    private fun doesNotSee(words: String) = assertTrue("\"$words\" may not be on this page yet", words !in everythingSaid)
+    protected fun sees(words: String) = assertTrue("\"$words\" is not on this page:\n$everythingSaid", words in everythingSaid)
+    protected fun doesNotSee(words: String) = assertTrue("\"$words\" may not be on this page yet", words !in everythingSaid)
+}
+
+@RunWith(AndroidJUnit4::class)
+class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
+    private lateinit var content: Content
+
+    @Before
+    fun read() {
+        content = page.activity.bundled()
+    }
+
+    private fun start(textSize: Float = 1f) = page.setContent {
+        DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(textSize)) { Look { App(content) } }
+    }
 
     private fun drawFive() {
         val places = listOf("The corner", "Long gate", "Garden", "Middle gap", "Low road")
@@ -155,34 +156,6 @@ class LoopTest {
     @Test
     fun theWholeLoopAtDoubleTextSize() = playWholeLoop(2f)
 
-    private fun drag() = page.onNodeWithTag("map").performScrollTo().performTouchInput {
-        // Seat 1 starts at 6, 6 on a map of 76 by 52.
-        fun at(x: Float, y: Float) = Offset(x / 76 * width, y / 52 * height)
-        down(at(6f, 6f))
-        listOf(at(7f, 9f), at(7.5f, 13f), at(8f, 17f), at(14f, 18f), at(23f, 19f)).forEach { moveTo(it) }
-        up()
-    }
-
-    private val drawnLine get() = Regex("You leave at 3 s and get there at \\d+ s\\.").find(everythingSaid)?.value
-
-    @Test
-    fun aHalfDrawnArrowIsThereAfterAndroidClosesTheApp() {
-        val phone = StateRestorationTester(page)
-        phone.setContent { Look { App(content) } }
-        press("Draw what you would do")
-        drag()
-        pick("Leave", "After 3 seconds")
-        pick("Ability", "Smoke")
-        val before = drawnLine
-        assertTrue("The drag drew nothing:\n$everythingSaid", before != null)
-
-        phone.emulateSavedInstanceStateRestore()
-        assertEquals(before, drawnLine)
-        sees("Ability, Smoke")
-        press("Lock my arrow")
-        sees("Seat 2 of 5")
-    }
-
     @Test
     fun aLockWithNoArrowSaysWhatToDo() {
         start()
@@ -218,5 +191,36 @@ class LoopTest {
         page.onNode(hasText("Leave this open on purpose")).performScrollTo().performClick()
         press("Make the card")
         sees("Still open: nobody has this job.")
+    }
+}
+
+/** The app's own activity, closed and opened again by Android: this is what turning the phone does. */
+@RunWith(AndroidJUnit4::class)
+class KeepTest : Hands<MainActivity>(MainActivity::class.java) {
+    private fun drag() = page.onNodeWithTag("map").performScrollTo().performTouchInput {
+        // Seat 1 starts at 6, 6 on a map of 76 by 52.
+        fun at(x: Float, y: Float) = Offset(x / 76 * width, y / 52 * height)
+        down(at(6f, 6f))
+        listOf(at(7f, 9f), at(7.5f, 13f), at(8f, 17f), at(14f, 18f), at(23f, 19f)).forEach { moveTo(it) }
+        up()
+    }
+
+    private val drawnLine get() = Regex("You leave at 3 s and get there at \\d+ s\\.").find(everythingSaid)?.value
+
+    @Test
+    fun aHalfDrawnArrowIsKept() {
+        press("Draw what you would do")
+        drag()
+        pick("Leave", "After 3 seconds")
+        pick("Ability", "Smoke")
+        val before = drawnLine
+        assertTrue("The drag drew nothing:\n$everythingSaid", before != null)
+
+        page.activityRule.scenario.recreate()
+        page.waitForIdle()
+        assertEquals(before, drawnLine)
+        sees("Ability, Smoke")
+        press("Lock my arrow")
+        sees("Seat 2 of 5")
     }
 }
