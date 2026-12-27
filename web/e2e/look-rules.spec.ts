@@ -648,6 +648,8 @@ test.describe('with reduced motion', () => {
     await seat.getByRole('heading', { name: /Which word/ }).waitFor()
     await w.see(seat, 'seat, why', /Which word/)
     await page.goto('/together')
+    await w.see(page, 'together, handoff', button(page, 'Pass the laptop'))
+    await press(page, 'Show all screens side by side')
     await w.see(page, 'together', 'Same words. Five ways.')
     await page.getByLabel('One sentence for tomorrow').fill('Clear it.')
     await press(page, 'Lock the words and send them')
