@@ -58,7 +58,7 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
     // A new entry in the browser's history is a new step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
-  const go = useCallback((next: Step, how: 'push' | 'replace' = 'push') => {
+  const go = useCallback((next: Step, how: 'push' | 'replace' | 'initial' = 'push') => {
     const name = crypto.randomUUID()
     steps.current.set(name, next)
     // The step this one replaces has left the history, so it must not push out one that Back can still reach.
@@ -69,10 +69,17 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
     for (const old of list.slice(0, -MOST)) keep(slot(old), null)
     keep('duck-steps', list.slice(-MOST))
     const saved = keep(slot(name), { room: packRoom(next.room), side: next.side })
-    void navigate({ pathname: '/', search: next.room.habitId === ourTurret ? '?habit=' + ourTurret : '', hash: linkOf(next) }, { state: { step: name }, replace: how === 'replace' })
+    const search = next.room.habitId === ourTurret ? '?habit=' + ourTurret : ''
+    // Keep the existing router key and scroll position. Going to the same address
+    // again just to remember the draft makes the phone draw the opening twice.
+    if (how === 'initial' && window.location.pathname === '/' && window.location.search === search && !window.location.hash) {
+      history.replaceState({ ...history.state, usr: { step: name } }, '')
+    } else {
+      void navigate({ pathname: '/', search, hash: linkOf(next) }, { state: { step: name }, replace: how !== 'push' })
+    }
     return saved
   }, [navigate, id])
   // Give the initial form a history entry too, so Back and reload retain its draft.
-  useEffect(() => { if (!id && !link) go(step, 'replace') }, [id, link, go, step])
+  useEffect(() => { if (!id && !link) go(step, 'initial') }, [id, link, go, step])
   return { step, link, go }
 }

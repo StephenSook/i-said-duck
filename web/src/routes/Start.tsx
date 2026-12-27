@@ -23,6 +23,7 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
   const { text, setText, picked, setPicked, saved } = useSentence(slot, us ? instruction : FIRST_WORDS)
   const [edit, setEdit] = useState(us || text !== FIRST_WORDS || picked.length !== 1 || picked[0] !== 0)
   const { habit, notes } = view
+  const note = readable(notes.text)
   const near = !us && edit && text !== FIRST_WORDS ? closest(text, madeUp.recorded) : null
   // The first press or key ends the opening, so it never makes anybody wait.
   useEffect(() => {
@@ -52,13 +53,13 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed"><small>The coach says</small>"{text}"</p>}
-              <p className="note">{readable(notes.text)}</p>
+              <p className="note">{note}</p>
               {fault && <p className="fault m-0" role="alert">{fault}</p>}
               {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
               <button className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
             </div>
             <div className="start-side">
-              <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} label={readable(notes.text)} />
+              <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} label={note} />
               {!us && <div className="start-picks">
                 <label htmlFor={`${id}-h`}><b>Opponent</b>
                   <select id={`${id}-h`} className="pick" disabled={waiting} value={habit.id} onChange={(e) => onHabit(e.target.value)}>
