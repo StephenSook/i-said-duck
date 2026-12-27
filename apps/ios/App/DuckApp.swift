@@ -1,0 +1,111 @@
+import DuckKit
+import SwiftUI
+
+@main struct DuckApp: App {
+    private let content = Result { try Content.bundled() }
+
+    var body: some Scene {
+        WindowGroup {
+            switch content {
+            case .success(let content): Loop(game: Game(content: content))
+            case .failure(let fault): Text("The practice round could not be read. Please install the app again. (\(String(describing: fault)))").padding()
+            }
+        }
+    }
+}
+
+extension Content {
+    /// The made-up files from the website, copied in when the app is built.
+    static func bundled() throws -> Content {
+        guard let folder = Bundle.main.url(forResource: "made-up", withExtension: nil),
+              let constants = Bundle.main.url(forResource: "constants", withExtension: "json")
+        else { throw ContentFault.notComplete("app files") }
+        return try Content(folder: folder, constants: constants)
+    }
+}
+
+@MainActor @Observable final class Game {
+    /// Which page of a finished round is open.
+    enum Page { case arrows, compare, lastLine }
+
+    let content: Content
+    private(set) var room: Room
+    private(set) var refusal: Refusal?
+    private(set) var page = Page.arrows
+
+    init(content: Content) {
+        self.content = content
+        room = Room(content: content)
+    }
+
+    /// Every button goes through here. A refused action leaves the room as it was and says why.
+    func act(_ change: (inout Room) throws(Refusal) -> Void) {
+        do {
+            try change(&room)
+            refusal = nil
+            page = .arrows
+        } catch {
+            refusal = error
+            AccessibilityNotification.Announcement("\(error.why) \(error.fix)").post()
+        }
+    }
+
+    func open(_ page: Page) {
+        self.page = page
+        refusal = nil
+    }
+
+    func forgetRefusal() { refusal = nil }
+
+    func startAgain() {
+        room = Room(content: content)
+        open(.arrows)
+    }
+}
+
+/// One page at a time, in the order of the loop.
+struct Loop: View {
+    @State var game: Game
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    var body: some View {
+        ZStack { page.id(key).transition(.opacity) }
+            .animation(still ? nil : .easeOut(duration: 0.15), value: key)
+            .environment(game)
+            .foregroundStyle(Look.ink)
+            .font(.body17)
+            .tint(Look.ink)
+            .onChange(of: key) { AccessibilityNotification.ScreenChanged().post() }
+            // Here and not on the drawing page, because that page is replaced at the moment of the lock.
+            .sensoryFeedback(trigger: locked) { old, new in new > old ? .impact(weight: .light) : nil }
+    }
+
+    private var locked: Int {
+        if case .drawing(let drawing) = game.room.view { drawing.locked.count } else { 0 }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch game.room.view {
+        case .writing(let writing):
+            if let before = writing.before { ChangeWords(before: before) } else { Start(writing: writing) }
+        case .drawing(let drawing):
+            if let seat = drawing.next { Draw(drawing: drawing, seat: seat) } else { AllLocked() }
+        case .revealed(let now, let before):
+            switch game.page {
+            case .arrows: Reveal(now: now, before: before)
+            case .compare: Compare(before: before ?? now, now: now)
+            case .lastLine: WriteLastLine()
+            }
+        case .finished(let card): CardPage(card: card)
+        }
+    }
+
+    private var key: String {
+        switch game.room.view {
+        case .writing: "write \(game.room.roundID)"
+        case .drawing(let drawing): "draw \(game.room.roundID) \(drawing.next?.rawValue ?? 0)"
+        case .revealed: "show \(game.room.roundID) \(game.page)"
+        case .finished: "card"
+        }
+    }
+}
