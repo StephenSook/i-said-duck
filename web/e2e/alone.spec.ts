@@ -59,6 +59,34 @@ test('the round you write about sits beside the form where there is room, and is
   await expect(page.locator('svg.map')).toHaveCount(page.viewportSize()!.width > 1000 ? 1 : 0)
 })
 
+test('no place name peeks out from under an arrow, and the ring of somebody who stays is whole', async ({ page }) => {
+  await begin(page)
+  for (const place of ['The corner', 'Back yard', 'Low road']) {
+    await pick(page, place)
+    const touching = await page.locator('.drawing').evaluate((map) => {
+      const line = map.querySelector<SVGPathElement>('[data-arrow] path')!
+      const points = Array.from({ length: 200 }, (_, i) => line.getPointAtLength((line.getTotalLength() * i) / 199))
+      return [...map.querySelectorAll<SVGTextElement>(':scope > text')].filter((t) => { const b = t.getBBox(); return points.some((p) => p.x > b.x && p.x < b.x + b.width && p.y > b.y && p.y < b.y + b.height) }).map((t) => t.textContent)
+    })
+    expect(touching, place).toEqual([])
+    await lock(page).click()
+    await expect(page.getByRole('heading', { name: `Seat ${{ 'The corner': 2, 'Back yard': 3, 'Low road': 4 }[place]} of 5` })).toBeVisible()
+  }
+  await page.goBack()
+  for (const seat of [1, 2, 3, 4, 5]) {
+    if (seat === 1) await press(page, 'Draw what you would do')
+    await expect(page.getByRole('heading', { name: `Seat ${seat} of 5` })).toBeVisible()
+    await press(page, 'Stay here')
+    const cut = await page.locator('[data-hold] circle').last().evaluate((ring) => {
+      const [a, b] = [ring.getBoundingClientRect(), ring.closest('svg')!.getBoundingClientRect()]
+      return Math.max(b.left - a.left, b.top - a.top, a.right - b.right, a.bottom - b.bottom)
+    })
+    // On a phone the word in the ring needs the room, so a ring by the edge may lose a hair of its line.
+    expect(cut, `seat ${seat}`).toBeLessThanOrEqual(page.viewportSize()!.width > 1000 ? 0 : 3)
+    await lock(page).click()
+  }
+})
+
 test('any press during the reveal shows the finished picture', async ({ page }) => {
   await reveal(page)
   const next = page.getByRole('button', { name: 'Change the words' })

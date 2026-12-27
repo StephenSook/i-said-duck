@@ -1,5 +1,5 @@
 import type { Point, PublicScene, Seat } from '@duck/contracts'
-import { pointAlong } from '@duck/reader'
+import { pathLength, pointAlong } from '@duck/reader'
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type SVGProps } from 'react'
 import { bestPlace, overlap, type Box } from './place.ts'
 import type { World } from './route.ts'
@@ -49,12 +49,15 @@ function wordBox(points: Point[], word: string, avoid: Point[], { size, w, h, wi
 export function Arrow({ path, seat, mine = false, drawn = 1, label = true, hold = false, guess = false }: {
   path: Point[]; seat: Seat; mine?: boolean; drawn?: number; label?: boolean; hold?: boolean | undefined; guess?: boolean
 }) {
-  const { px } = useContext(Glass)
+  const { px, w, h } = useContext(Glass)
   if (!path.length || drawn <= 0) return null
   const wide = mine ? 1.7 : 0.85
   const colour = mine ? INK : TEAM
   if (hold) {
-    const round = { cx: path[0]!.x, cy: path[0]!.y, r: mine ? Math.max(4.6, 26 / px) : Math.max(3.4, 17 / px), fill: 'none', opacity: drawn }
+    const { x, y } = path[0]!
+    const edge = Math.min(x, y, w - x, h - y) - 0.8
+    const [least, most] = mine ? [Math.max(3.4, 22 / px), Math.max(4.6, 26 / px)] : [Math.max(2.8, 15 / px), Math.max(3.4, 17 / px)]
+    const round = { cx: x, cy: y, r: Math.max(least, Math.min(most, edge)), fill: 'none', opacity: drawn }
     return <g data-arrow={guess ? undefined : seat} data-hold=""><circle {...round} stroke={PAPER} strokeWidth={1.6} /><circle {...round} stroke={colour} strokeWidth={mine ? 1.1 : 0.85} /></g>
   }
   if (path.length < 2) return null
@@ -147,18 +150,21 @@ export function Spot({ points, word, open = false, bare = false, part, avoid, ro
   )
 }
 
-/** Place names, without the ones that would sit on a player, on the spot or on another name. */
-function Names({ world, scene, clear }: { world: World; scene: PublicScene | undefined; clear: Point[] | undefined }) {
+/** Place names, without the ones that would sit on a player, on the spot, on another name or under your arrow. */
+function Names({ world, scene, clear, under }: { world: World; scene: PublicScene | undefined; clear: Point[] | undefined; under: Point[] }) {
   const { size, w } = useLetters(1.8)
   const letters = useLetters(2.1)
   const players = scene?.players ?? []
   const taken: Box[] = players.map((p) => ({ x: p.x, y: p.y, w: size * 3.2, h: size * 2 }))
   if (clear) taken.push({ ...middle(clear), w: 9, h: 9 }, wordBox(clear, SET_UP, players, letters))
+  const steps = under.length > 1 ? Math.ceil(pathLength(under)) : 0
+  const arrow: Box[] = steps ? Array.from({ length: steps + 1 }, (_, i) => ({ ...pointAlong(under, i / steps), w: 2.4, h: 2.4 })) : []
   return world.places.map((p) => {
     const wide = p.name.length * size * 0.54
     const box = { x: keepIn(p.at.x, wide / 2, w), y: p.at.y, w: wide, h: size * 1.2 }
     if (taken.some((t) => overlap(t, box) > 0)) return null
     taken.push(box)
+    if (arrow.some((t) => overlap(t, box) > 0)) return null
     return <text key={p.name} x={box.x} y={p.at.y + size / 3} textAnchor="middle" fontSize={size} fill="#4f4c39">{p.name}</text>
   })
 }
@@ -186,8 +192,8 @@ export function Stood({ at, rounds }: { at: Point; rounds: number }) {
   )
 }
 
-export function MapView({ world, scene, label, children, me, showNames = true, clear, svgRef, className = '', ...rest }: {
-  world: World; scene?: PublicScene; label: string; children?: ReactNode; me?: Seat; showNames?: boolean; clear?: Point[]; svgRef?: Ref<SVGSVGElement>
+export function MapView({ world, scene, label, children, me, showNames = true, clear, under = NO_ONE, svgRef, className = '', ...rest }: {
+  world: World; scene?: PublicScene; label: string; children?: ReactNode; me?: Seat; showNames?: boolean; clear?: Point[]; under?: Point[]; svgRef?: Ref<SVGSVGElement>
 } & Omit<SVGProps<SVGSVGElement>, 'ref'>) {
   const { w, h } = world.size
   const own = useRef<SVGSVGElement>(null)
@@ -214,7 +220,7 @@ export function MapView({ world, scene, label, children, me, showNames = true, c
       </defs>
       <Glass value={{ px, w, h, players: scene?.players ?? NO_ONE }}>
         {world.walls.map((wall, i) => <path key={i} d={line(wall) + 'Z'} fill="#d9d3bd" />)}
-        {showNames && <Names world={world} scene={scene} clear={clear} />}
+        {showNames && <Names world={world} scene={scene} clear={clear} under={under} />}
         {children}
         {scene?.players.map((p, i) => (p.ours ? <Dot key={i} at={p} name={p.seat === me ? 'You' : String(p.seat)} mine={p.seat === me} /> : <Enemy key={i} at={p} />))}
       </Glass>
