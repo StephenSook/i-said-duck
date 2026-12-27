@@ -40,7 +40,7 @@ class FollowTest {
 
     @Test fun everySharedDrag() {
         val sample = Json.decodeFromString<Cases>(shared("follow-cases.json"))
-        assertTrue(sample.madeUp && sample.cases.size >= 6)
+        assertTrue(sample.madeUp && sample.cases.size >= 8)
         val maps = listOf(madeUp.world, orchard).associateBy { it.name }
         for (case in sample.cases) {
             val world = maps.getValue(case.map)
@@ -50,7 +50,8 @@ class FollowTest {
             assertEquals(line, Json.decodeFromString<Stroke>(Json.encodeToString(line)))
             assertEquals(case.expected.size, line.path.size, case.map)
             case.expected.zip(line.path).forEach { (a, b) -> assertTrue(metres(a, b) < 1e-8, "$a != $b") }
-            assertTrue(line.path.zipWithNext().none { (a, b) -> world.touchesWall(a, b) })
+            // A start on a wall's face touches it. That first step still may not go through.
+            assertTrue(line.path.zipWithNext().none { (a, b) -> if (world.touchesWall(a, a)) world.blocks(a, b) else world.touchesWall(a, b) })
         }
     }
 

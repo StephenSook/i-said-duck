@@ -13,7 +13,8 @@ class AndroidLiveTest {
             val placed = seatLabels(seats, size, Box(0.0, 0.0, width.toDouble(), 220.0))
             assertEquals(5, placed.size)
             for ((seat, label) in placed) {
-                assertFalse(label.holds(seats.getValue(seat).middle))
+                // The label is a circle, so its box may reach over the start while the drawn label does not.
+                assertTrue(metres(label.middle, seats.getValue(seat).middle) >= size * 1.08)
                 for ((other, box) in placed) if (other != seat) assertTrue(metres(label.middle, box.middle) >= size * 1.18)
             }
             assertTrue(seatLabels(seats.filterKeys { it.number == 1 }, size, Box(0.0, 0.0, width.toDouble(), 220.0)).isEmpty())
