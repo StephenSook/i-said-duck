@@ -61,8 +61,8 @@ MakeList(seats, filled) ==
 
 (* A phone signs one list, and only if its own place is right. A fake phone signs anything. *)
 (* A list with an empty place is signed only after the 30 seconds. One without is signed at *)
-(* once, but only if every seat really locked. NOT AGREED OR BUILT YET: today's phone does  *)
-(* not check that, so it has the fault "made-up-locks", and the checker finds that cheat.   *)
+(* once, but only if every seat really locked: each lock comes with its own signature. The  *)
+(* fault "made-up-locks" takes that check out, which is how the plan was before.            *)
 EveryLockIsReal(l) == Real \subseteq right[l]
 Sign(p, l) ==
   /\ l <= made /\ l \notin signed[p]

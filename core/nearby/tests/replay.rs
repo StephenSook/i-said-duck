@@ -18,6 +18,12 @@ impl Checks for SignsTwo {
         own_place_right
     }
 }
+struct NoLockSignatures;
+impl Checks for NoLockSignatures {
+    fn locks_are_real(_: bool) -> bool {
+        true
+    }
+}
 struct BelievesDropouts;
 impl Checks for BelievesDropouts {
     fn opens_by_itself(signed: bool, _: usize) -> bool {
@@ -46,12 +52,9 @@ fn play<C: Checks>(name: &str, fake: Option<u8>) -> Vec<&'static str> {
             "MakeList" => {
                 let right: Vec<u8> = s["right"].as_array().unwrap().iter().map(|n| n.as_u64().unwrap() as u8).collect();
                 let mut hashes = only(&l.hashes, &right);
-                // A place that is not right is empty or made up. One made-up place, at a seat that never signs this list, tells the two lists apart.
+                // A place that is not right is empty, or made up when the list is to look full.
                 if s["full"] == true {
                     hashes.iter_mut().for_each(|h| _ = h.get_or_insert(if list == 0 { "e" } else { "f" }.repeat(64)));
-                } else if list == 1 {
-                    let at = (1..=5).find(|n| !right.contains(n) && !signs(2).contains(n)).unwrap();
-                    hashes[usize::from(at) - 1] = Some("f".repeat(64));
                 }
                 assert!(!lists.contains(&hashes));
                 lists.push(hashes);
@@ -71,7 +74,8 @@ fn play<C: Checks>(name: &str, fake: Option<u8>) -> Vec<&'static str> {
                 };
                 out |= l.signatures(n, &signed[list].clone());
                 if step == "Tap" {
-                    assert!(!out && l.at[usize::from(n) - 1].missing.is_some(), "the phone names who is missing first");
+                    // A phone that did not sign has nobody to name, and then a tap opens nothing.
+                    assert!(!out && l.at[usize::from(n) - 1].missing.is_some() == signed[list][usize::from(n) - 1].is_some(), "the phone names who is missing first");
                     out = has_arrow(&l.act(n, PhoneEvent::OpenAnyway).send);
                 }
                 if out {
@@ -126,10 +130,10 @@ fn a_phone_that_believes_the_coach_about_dropouts() {
     assert_eq!(play::<BelievesDropouts>("nearby-believes-dropouts", None), ["NoOpenBeforeSignedList"]);
     assert_eq!(play::<Real>("nearby-believes-dropouts", None), [""; 0]);
 }
-/// NOT FIXED YET: the real phone still has this fault.
 #[test]
-fn a_made_up_lock_works_on_todays_phone() {
-    assert_eq!(play::<Real>("nearby-made-up-locks", None), ["NobodyStillDrawing"]);
+fn a_made_up_lock() {
+    assert_eq!(play::<NoLockSignatures>("nearby-made-up-locks", None), ["NobodyStillDrawing"]);
+    assert_eq!(play::<Real>("nearby-made-up-locks", None), [""; 0]);
 }
 #[test]
 fn the_cheats_we_cannot_stop_still_work() {

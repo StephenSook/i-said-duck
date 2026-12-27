@@ -28,7 +28,7 @@ const JOBS: Job[] = [
   nearby('nearby-signs-two', 'signs-two', 'OneListForEveryone'),
   // The first version of the plan: a phone opened when the coach's device said the others had dropped.
   nearby('nearby-believes-dropouts', 'believes-dropouts', 'NoOpenBeforeSignedList'),
-  // What the phone does today. Stephen found it on December 27, and the fix is not agreed yet.
+  // The second version of the plan: a list held only fingerprints. Stephen found this one.
   nearby('nearby-made-up-locks', 'made-up-locks', 'NobodyStillDrawing'),
   // Not faults. These are the cheats the plan says we cannot stop, and the checker must find them too.
   nearby('nearby-cannot-stop-fake-phone', 'none', 'OneListForEveryone', 'One'),

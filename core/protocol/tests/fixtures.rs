@@ -1,5 +1,7 @@
 //! The same files contracts/src/parse.test.ts reads.
-use protocol::{ClientMsg, Draft, Goal, Seat, commit_bytes, encode_client_msg, encode_nearby_msg, parse_nearby_msg, parse_server_msg, seal_bytes};
+use protocol::{
+    ClientMsg, Draft, Goal, NearbyMsg, Places, Round, Seat, commit_bytes, encode_client_msg, encode_nearby_msg, lock_bytes, parse_nearby_msg, parse_server_msg, seal_bytes,
+};
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 
@@ -172,6 +174,38 @@ fn every_part_changes_the_commit() {
     ] {
         let bytes = commit(&changed(first, at, |o| drop(o.insert(key.into(), other.clone()))));
         assert!(!seen.contains(&bytes), "{at}/{key} = {other} did not change the bytes");
+        seen.push(bytes);
+    }
+}
+
+#[test]
+fn every_part_changes_the_lock_and_its_label_comes_first() {
+    let NearbyMsg::Round { round } = parse_nearby_msg(&read("nearby/round.json")["msg"].to_string()).unwrap() else { panic!() };
+    let seat = |n: u8| Seat::try_from(n).unwrap();
+    let keys: Places = std::array::from_fn(|i| Some(format!("key-{i}")));
+    let lock = |room: &str, coach: &str, keys: &Places, round: &Round, n: u8, hash: &str| lock_bytes(room, coach, keys, round, seat(n), hash);
+    let first = lock("room", "coach", &keys, &round, 1, "hash");
+    assert!(first.starts_with(b"\0\0\0\x0bduck-lock-1"));
+    let mut seen = vec![first];
+    let with = |change: &dyn Fn(&mut Round)| {
+        let mut other = round.clone();
+        change(&mut other);
+        lock("room", "coach", &keys, &other, 1, "hash")
+    };
+    let mut moved = keys.clone();
+    moved[4] = None;
+    for bytes in [
+        lock("room-", "coach", &keys, &round, 1, "hash"),
+        lock("room", "coach-", &keys, &round, 1, "hash"),
+        lock("room", "coach", &moved, &round, 1, "hash"),
+        lock("room", "coach", &keys, &round, 2, "hash"),
+        lock("room", "coach", &keys, &round, 1, "hash-"),
+        with(&|r| r.id += "-"),
+        with(&|r| r.wording += "-"),
+        with(&|r| r.seal_hash += "-"),
+        with(&|r| r.scene.players[0].x += 1.0),
+    ] {
+        assert!(!seen.contains(&bytes));
         seen.push(bytes);
     }
 }

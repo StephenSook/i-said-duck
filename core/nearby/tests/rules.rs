@@ -45,7 +45,7 @@ fn copied_fingerprint_fails() {
     let copy = t.sent.iter().find_map(|(_, l)| if let NearbyMsg::Commit { hash, .. } = read(l) { Some(hash) } else { None }).unwrap();
     let me = Device::new(2);
     t.up[1] = false;
-    t.coach(CoachEvent::Got(me.says("2", &NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(2), hash: copy.clone() })));
+    t.coach(CoachEvent::Got(me.says("2", &NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(2), hash: copy.clone(), signature: lock_of(2, &copy) })));
     (3..=5).for_each(|n| t.lock(n));
     let mut hashes = list(&t); // what the real phones sent, so the copy is not in it
     hashes[1] = Some(copy);
@@ -60,8 +60,8 @@ fn copied_fingerprint_fails() {
 fn two_lists_are_caught() {
     let mut l = Liar::<Real>::new();
     (1..=5).for_each(|n| l.lock(n));
-    let mut other = l.hashes.clone();
-    other[4] = Some("0".repeat(64));
+    l.now = WAIT_MS;
+    let other = only(&l.hashes, &[1, 2, 3, 4]); // a real lock left out is the only other list a phone would sign
     let all = l.hashes.clone();
     let mut a: Places = Default::default();
     let mut b: Places = Default::default();
@@ -94,7 +94,7 @@ fn late_lock_is_refused() {
     t.lock(5);
     assert!(!t.at[4].locked && t.at[4].fault.is_some());
     // A phone that breaks the rule and sends it anyway.
-    t.coach(CoachEvent::Got(Device::new(5).says("5", &NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(5), hash: "0".repeat(64) })));
+    t.coach(CoachEvent::Got(Device::new(5).says("5", &zero_lock(5))));
     assert!(t.coach_at.fault.is_some() && t.coach_at.locked_count == 4);
     assert_eq!(t.at[0].seats.unwrap()[4], NoAnswer);
 }
@@ -174,10 +174,10 @@ fn changed_goal_breaks_seal() {
         l.round = next.clone();
         l.tell(1, NearbyMsg::Round { round: next.clone() });
         l.act(1, PhoneEvent::Lock { draft: draft(1), secret: secret(1) });
-        let NearbyMsg::Commit { hash, .. } = read(&l.at[0].send[0]) else { panic!() };
+        let NearbyMsg::Commit { hash, signature, .. } = read(&l.at[0].send[0]) else { panic!() };
         let hashes = [Some(hash), None, None, None, None];
         l.now = WAIT_MS;
-        l.tell(1, NearbyMsg::List { round_id: "round-2".into(), hashes: hashes.clone() });
+        l.tell(1, NearbyMsg::List { round_id: "round-2".into(), hashes: hashes.clone(), signatures: [Some(signature), None, None, None, None] });
         let coach_open = NearbyMsg::CoachOpen { round_id: "round-2".into(), goals: goals(goal), salt };
         assert_eq!(l.tell(1, coach_open.clone()).goals, Goals::NotOpened, "nothing shows before this phone opened");
         let mut signatures: Places = Default::default();
@@ -223,6 +223,7 @@ fn a_short_secret_is_refused_when_locking_and_when_opening() {
         let mut l = Liar::<Real>::new();
         (1..=5).for_each(|n| l.lock(n));
         l.hashes[1] = Some(hex(&sha256(&protocol::commit_bytes(ROOM, "round-1", &l.round.wording, seat(2), &Device::new(2).key(), &draft(2), &bad))));
+        l.locks[1] = Some(sign_lock(&Device::new(2), &l.key, &l.keys, &l.round, 2, l.hashes[1].as_ref().unwrap()));
         let l = sign_and_open(l, &[1, 3, 4, 5]);
         let mut late = arrows(&[2]);
         late.0[0].secret = bad.clone();
@@ -285,7 +286,7 @@ fn a_second_answer_is_refused() {
     t.lock(1);
     t.phone(1, PhoneEvent::Lock { draft: draft(2), secret: secret(2) });
     assert!(t.at[0].fault.is_some());
-    t.coach(CoachEvent::Got(Device::new(1).says("1", &NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(1), hash: "0".repeat(64) })));
+    t.coach(CoachEvent::Got(Device::new(1).says("1", &zero_lock(1))));
     assert!(t.coach_at.fault.is_some());
     (2..=5).for_each(|n| t.lock(n));
     assert_eq!(t.at[1].seats, Some([Answered; 5]));
@@ -325,7 +326,8 @@ fn nobody_joins_after_the_digits() {
     // An answer for an empty seat is refused too.
     let mut hashes = list(&t);
     hashes[4] = Some("0".repeat(64));
-    let line = Device::new(100).says("coach", &NearbyMsg::List { round_id: "round-1".into(), hashes });
+    let signatures = [None, None, None, None, Some(sign_lock(&Device::new(5), &Device::new(100), &keys(3), &sealed(), 5, &"0".repeat(64)))];
+    let line = Device::new(100).says("coach", &NearbyMsg::List { round_id: "round-1".into(), hashes, signatures });
     t.now = WAIT_MS;
     t.phone(1, PhoneEvent::Got(line));
     assert!(t.at[0].fault.is_some() && t.sent.iter().all(|(_, l)| !matches!(read(l), NearbyMsg::ListSigned { .. })));
@@ -394,11 +396,11 @@ fn nobody_nearby_can_speak_for_the_coach_or_a_seat() {
     let stranger = Device::new(70);
     let mut l = Liar::<Real>::new();
     (1..=5).for_each(|n| l.lock(n));
-    let msg = NearbyMsg::List { round_id: "round-1".into(), hashes: l.hashes.clone() };
+    let msg = NearbyMsg::List { round_id: "round-1".into(), hashes: l.hashes.clone(), signatures: l.locks.clone() };
     assert!(l.act(1, PhoneEvent::Got(stranger.says("coach", &msg))).send.is_empty());
     assert!(l.act(1, PhoneEvent::Got(Device::new(2).says("2", &msg))).send.is_empty());
     let mut t = T::drawing(5);
-    let commit = NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(2), hash: "0".repeat(64) };
+    let commit = zero_lock(2);
     t.coach(CoachEvent::Got(stranger.says("2", &commit)));
     t.coach(CoachEvent::Got(Device::new(1).says("1", &commit)));
     assert_eq!(t.coach_at.locked_count, 0);
@@ -588,7 +590,78 @@ fn the_coach_sees_who_has_not_shown_a_key() {
     assert!(t.coach_at.missing.is_empty() && t.at.iter().all(|p| p.digits.is_some() && p.digits == t.coach_at.digits));
 }
 
+#[test]
+fn a_place_has_a_fingerprint_and_a_signature_or_neither() {
+    for half in [|h: &mut Places, _: &mut Places| h[3] = None, |_: &mut Places, s: &mut Places| s[3] = None] {
+        let mut l = Liar::<Real>::new();
+        (1..=5).for_each(|n| l.lock(n));
+        l.now = WAIT_MS;
+        let (mut hashes, mut signatures) = (l.hashes.clone(), l.locks.clone());
+        half(&mut hashes, &mut signatures);
+        assert_eq!(l.list_with(1, &hashes, &signatures), None);
+        assert!(warned(&l.at[0], "did not sign") && l.act(1, PhoneEvent::Clock).send.is_empty());
+    }
+}
+
+/// A real system may give another signature each time it signs the same bytes. This one counts how often it signs a lock.
+struct Counting(Device, std::rc::Rc<std::cell::Cell<u32>>);
+impl nearby::Tools for Counting {
+    fn sha256(&self, bytes: &[u8]) -> [u8; 32] {
+        sha256(bytes)
+    }
+    fn sign(&self, bytes: &[u8]) -> [u8; 64] {
+        if bytes[4..].starts_with(b"duck-lock-") {
+            self.1.set(self.1.get() + 1);
+        }
+        self.0.sign(bytes)
+    }
+    fn verify(&self, key: &[u8; 65], bytes: &[u8], signature: &[u8; 64]) -> bool {
+        self.0.verify(key, bytes, signature)
+    }
+}
+#[test]
+fn a_phone_signs_one_lock_and_sends_the_same_one_after_a_drop() {
+    let coach = Device::new(100);
+    let me = Device::new(1);
+    let count = std::rc::Rc::new(std::cell::Cell::new(0));
+    let mut phone = nearby::Phone::new(invite(1, &coach), &me.raw(), Counting(me.clone(), count.clone())).unwrap();
+    let mut tell = |event| phone.apply(0, event);
+    let got = |msg: NearbyMsg| PhoneEvent::Got(coach.says("coach", &msg));
+    let key_hashes: Places = std::array::from_fn(|i| keys(5)[i].as_ref().map(|k| key_hash(i as u8 + 1, k)));
+    tell(got(NearbyMsg::Joined { key_hashes }));
+    tell(got(NearbyMsg::Keys { phone_keys: keys(5) }));
+    tell(PhoneEvent::SameDigits);
+    tell(got(NearbyMsg::Round { round: sealed() }));
+    let first = read(&tell(PhoneEvent::Lock { draft: draft(1), secret: secret(1) }).send[0]);
+    assert!(matches!(first, NearbyMsg::Commit { .. }));
+    for _ in 0..2 {
+        tell(PhoneEvent::Connected);
+        assert_eq!(read(&tell(got(NearbyMsg::Round { round: sealed() })).send[0]), first);
+        assert!(tell(PhoneEvent::Lock { draft: draft(2), secret: secret(2) }).send.is_empty());
+    }
+    assert_eq!(count.get(), 1);
+}
+
+#[test]
+fn a_lock_with_a_bad_signature_never_reaches_the_list() {
+    let mut t = T::drawing(5);
+    let NearbyMsg::Commit { round_id, seat: two, hash, .. } = zero_lock(2) else { panic!() };
+    let bad = NearbyMsg::Commit { round_id, seat: two, hash, signature: lock_of(3, &"0".repeat(64)) };
+    t.coach(CoachEvent::Got(Device::new(2).says("2", &bad)));
+    assert!(t.coach_at.fault.is_some() && t.coach_at.locked_count == 0);
+    (1..=5).for_each(|n| t.lock(n));
+    assert_eq!(t.at[0].seats, Some([Answered; 5]), "the right one still counts, and nobody is held up");
+}
+
 // Pieces the tests above share.
+/// What this seat would sign for this fingerprint, in the coach's round.
+fn lock_of(n: u8, hash: &str) -> String {
+    sign_lock(&Device::new(n.into()), &Device::new(100), &keys(5), &sealed(), n, hash)
+}
+fn zero_lock(n: u8) -> NearbyMsg {
+    let hash = "0".repeat(64);
+    NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(n), signature: lock_of(n, &hash), hash }
+}
 fn keys(count: u8) -> Places {
     std::array::from_fn(|i| (i < count.into()).then(|| Device::new(i as u64 + 1).key()))
 }

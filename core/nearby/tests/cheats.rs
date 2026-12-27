@@ -1,5 +1,5 @@
-//! The three cheats found in the first version of the plan on December 27, and the ones we cannot stop.
-//! Each of the three must work on the old steps and fail on the new ones. The old steps are the real phone with one check taken out.
+//! The four cheats found on December 27, three of them in the first version of the plan, and the ones we cannot stop.
+//! Each of the four must work on the old steps and fail on the new ones. The old steps are the real phone with one check taken out.
 mod common;
 use common::*;
 use nearby::{Checks, Own, PhoneEvent, Real, Tools, room_code};
@@ -26,6 +26,14 @@ impl Checks for NoKeyFingerprint {
 struct NoSecrets;
 impl Checks for NoSecrets {
     fn arrow_fits(_: bool) -> bool {
+        true
+    }
+}
+
+/// The second version: a list held only fingerprints, so nobody could tell a made-up lock from a real one.
+struct NoLockSignatures;
+impl Checks for NoLockSignatures {
+    fn locks_are_real(_: bool) -> bool {
         true
     }
 }
@@ -89,7 +97,12 @@ fn same_digits<C: Checks>(before: [u64; 4]) -> (bool, bool) {
     l.lock(1);
     let hashes: Places = std::array::from_fn(|i| if i == 0 { l.hashes[0].clone() } else { Some("0".repeat(64)) });
     let mut signatures: Places = Default::default();
-    signatures[0] = l.list(1, &hashes);
+    // The other four seats are hers here, so she signs their locks with their keys.
+    let locks: Places = std::array::from_fn(|i| {
+        let hash = hashes[i].as_ref()?;
+        if i == 0 { l.locks[0].clone() } else { Some(sign_lock(&Device::new(FAKES[i - 1]), &coach, &shown, &l.round, i as u8 + 1, hash)) }
+    });
+    signatures[0] = l.list_with(1, &hashes, &locks);
     for (i, n) in FAKES.into_iter().enumerate() {
         signatures[i + 1] = Some(sign_list(&Device::new(n), &coach, &shown, &l.round, &hashes));
     }
@@ -180,52 +193,136 @@ fn a_hidden_arrow_shows_on_its_owners_phone() {
     assert_eq!((l.at[1].own, l.at[0].own), (Own::NotPassedOn, Own::Fine));
 }
 
+/// A fingerprint, and the signature that is said to go with it.
+type Lock = (String, String);
 /// Phones 1 to 3 lock at 5 seconds, and get a list where `rest` stands for seats 4 and 5. Gives back whose arrows came out.
-fn five_seconds_in(l: &mut Liar<Real>, rest: [Option<String>; 2]) -> Vec<u8> {
+fn five_seconds_in<C: Checks>(l: &mut Liar<C>, rest: [Lock; 2]) -> Vec<u8> {
     l.now = 5_000;
     (1..=3).for_each(|n| l.lock(n));
-    let mut hashes = only(&l.hashes, &[1, 2, 3]);
-    let [four, five] = rest;
-    (hashes[3], hashes[4]) = (four, five);
-    let signatures: Places = std::array::from_fn(|i| if i < 3 { l.list(i as u8 + 1, &hashes) } else { None });
+    let (mut hashes, mut locks) = (only(&l.hashes, &[1, 2, 3]), only(&l.locks, &[1, 2, 3]));
+    for (i, (hash, signature)) in rest.into_iter().enumerate() {
+        (hashes[i + 3], locks[i + 3]) = (Some(hash), Some(signature));
+    }
+    let signatures: Places = std::array::from_fn(|i| if i < 3 { l.list_with(i as u8 + 1, &hashes, &locks) } else { None });
     (1..=3).filter(|&n| l.signatures(n, &signatures)).collect()
 }
-/// Found by Stephen on December 27. NOT FIXED YET: this is what today's phone does.
-#[test]
-fn cheat_4_works_today_a_made_up_lock_for_someone_still_drawing() {
-    let mut l = Liar::<Real>::new();
-    let made_up = || Some("a".repeat(64));
-    assert_eq!(five_seconds_in(&mut l, [made_up(), made_up()]), [1, 2, 3], "the list looks full, so nobody waits");
-    assert_eq!(l.at[0].seats.unwrap()[3], SeatState::LockedNotOpened, "phone 1 says seat 4 locked, and it did not");
-    l.lock(4);
-    assert!(l.at[3].locked, "seat 4 was still drawing");
+/// Nothing came out, the phones say why, and the round still ends as it should: after 30 seconds, without seats 4 and 5.
+fn is_stopped(mut l: Liar<Real>, out: Vec<u8>) {
+    assert_eq!(out, [0u8; 0]);
+    assert!(l.at[..3].iter().all(|p| p.warnings.iter().any(|w| w.text.contains("did not sign"))));
+    l.now = nearby::WAIT_MS;
+    assert!((1..=3).all(|n| l.act(n, PhoneEvent::Clock).send.is_empty()), "waiting does not make it right");
+    let honest = only(&l.hashes, &[1, 2, 3]);
+    let signatures: Places = std::array::from_fn(|i| if i < 3 { l.list(i as u8 + 1, &honest) } else { None });
+    assert!((1..=3).all(|n| l.signatures(n, &signatures)));
+    assert_eq!(l.at[0].seats.unwrap()[3], SeatState::NoAnswer, "nobody says seat 4 locked");
 }
-/// A cousin of cheat 4, NOT FIXED YET. Nothing is made up: seats 4 and 5 really locked, but on other words under the same round name.
-/// So a list that only carries the signed `commit` messages does not stop it. The signature has to cover the whole round.
+
+/// Found by Stephen. The list looks full, so nobody waits, while seat 4 is still drawing.
+fn made_up_locks<C: Checks>() -> (Vec<u8>, Liar<C>) {
+    let mut l = Liar::<C>::new();
+    let hash = "a".repeat(64);
+    // The best she can do is sign it herself.
+    let rest = [4, 5].map(|n| (hash.clone(), sign_lock(&l.key, &l.key, &l.keys, &l.round, n, &hash)));
+    let out = five_seconds_in(&mut l, rest);
+    (out, l)
+}
 #[test]
-fn cheat_4_cousin_works_today_a_real_lock_on_other_words() {
-    let mut l = Liar::<Real>::shown(|n| {
+fn cheat_4_a_made_up_lock_for_someone_still_drawing() {
+    let (out, mut old) = made_up_locks::<NoLockSignatures>();
+    assert_eq!((out, old.at[0].seats.unwrap()[3]), (vec![1, 2, 3], SeatState::LockedNotOpened));
+    old.lock(4);
+    assert!(old.at[3].locked, "seat 4 was still drawing");
+    let (out, new) = made_up_locks::<Real>();
+    is_stopped(new, out);
+}
+
+/// Nothing is made up here: seats 4 and 5 really locked, but on other words under the same round name.
+/// So the signature on the `commit` message is good, and it would not be enough. The one on the lock covers the whole round.
+fn locks_on_other_words<C: Checks>() -> (Vec<u8>, Liar<C>) {
+    let mut l = Liar::<C>::shown(|n| {
         let mut r = round("round-1");
         if n > 3 {
             r.wording = "Other words.".into();
         }
         r
     });
-    let real = [4, 5].map(|n| {
+    let rest = [4, 5].map(|n| {
         l.lock(n);
         let line: serde_json::Value = serde_json::from_str(&l.at[usize::from(n) - 1].send[0]).unwrap();
         let signature = nearby::from_base64url(line["signature"].as_str().unwrap()).unwrap().try_into().unwrap();
         let bytes = protocol::message_bytes(ROOM, &n.to_string(), line["msg"].as_str().unwrap());
-        assert!(Device::new(100).verify(&Device::new(n.into()).raw(), &bytes, &signature), "the lock is truly signed by its seat");
-        l.hashes[usize::from(n) - 1].clone()
+        assert!(Device::new(100).verify(&Device::new(n.into()).raw(), &bytes, &signature), "the message is truly signed by its seat");
+        real_lock(&l, n)
     });
-    assert_eq!(five_seconds_in(&mut l, real), [1, 2, 3]);
-    // Now seat 4 gets the words the others answered, and has not answered them yet.
-    let mut next = round("round-2");
-    next.wording = l.round.wording.clone();
-    l.tell(4, NearbyMsg::Round { round: next });
-    l.act(4, PhoneEvent::Lock { draft: draft(4), secret: secret(4) });
-    assert!(l.at[3].locked);
+    let out = five_seconds_in(&mut l, rest);
+    (out, l)
+}
+fn real_lock<C>(l: &Liar<C>, n: u8) -> Lock {
+    let i = usize::from(n) - 1;
+    (l.hashes[i].clone().unwrap(), l.locks[i].clone().unwrap())
+}
+#[test]
+fn cheat_4_cousin_a_real_lock_on_other_words() {
+    assert_eq!(locks_on_other_words::<NoLockSignatures>().0, [1, 2, 3]);
+    let (out, new) = locks_on_other_words::<Real>();
+    is_stopped(new, out);
+}
+
+/// Seats 4 and 5 locked in round 1. Round 2 has the same words, and their old locks are shown again.
+fn locks_from_an_earlier_round<C: Checks>() -> (Vec<u8>, Liar<C>) {
+    let mut l = Liar::<C>::new();
+    let rest = [4, 5].map(|n| {
+        l.lock(n);
+        real_lock(&l, n)
+    });
+    l.round = round("round-2");
+    assert_eq!(l.round.wording, round("round-1").wording);
+    (1..=5).for_each(|n| _ = l.tell(n, NearbyMsg::Round { round: round("round-2") }));
+    let out = five_seconds_in(&mut l, rest);
+    (out, l)
+}
+#[test]
+fn cheat_4_cousin_a_real_lock_from_an_earlier_round() {
+    assert_eq!(locks_from_an_earlier_round::<NoLockSignatures>().0, [1, 2, 3]);
+    let (out, new) = locks_from_an_earlier_round::<Real>();
+    is_stopped(new, out);
+}
+
+type SignsAs = fn(&Liar<Real>, &Device, &str) -> String;
+/// Every other signature seat 4 gives, and seat 3's own lock, shown as the lock of seat 4.
+#[test]
+fn no_other_signature_passes_as_a_lock_and_no_lock_as_another() {
+    let four = Device::new(4);
+    let hash = "a".repeat(64);
+    let tries: [SignsAs; 5] = [
+        |l, by, hash| sign_list(by, &l.key, &l.keys, &l.round, &[None, None, None, Some(hash.into()), None]),
+        |l, by, hash| nearby::base64url(&by.sign(&protocol::message_bytes(ROOM, "4", &format!("{}{hash}", l.round.id)))),
+        |_, by, hash| nearby::base64url(&by.sign(&protocol::key_bytes(ROOM, seat(4), hash))),
+        |l, by, hash| sign_lock(by, &l.key, &l.keys, &l.round, 5, hash),
+        |l, by, hash| nearby::base64url(&by.sign(&protocol::lock_bytes(ROOM, &l.key.key(), &l.keys, &l.round, seat(4), hash)[15..])), // no label
+    ];
+    for sign in tries {
+        let mut l = Liar::<Real>::new();
+        let five = (hash.clone(), sign_lock(&Device::new(5), &l.key, &l.keys, &l.round, 5, &hash));
+        let bad = (hash.clone(), sign(&l, &four, &hash));
+        let out = five_seconds_in(&mut l, [bad, five]);
+        is_stopped(l, out);
+    }
+    let mut l = Liar::<Real>::new();
+    l.lock(3);
+    let copied = real_lock(&l, 3);
+    let five = (hash.clone(), sign_lock(&Device::new(5), &l.key, &l.keys, &l.round, 5, &hash));
+    l = Liar::new();
+    let out = five_seconds_in(&mut l, [copied, five]);
+    is_stopped(l, out);
+    // And the other way round: a lock is no signature on a list.
+    let mut l = Liar::<Real>::new();
+    (1..=5).for_each(|n| l.lock(n));
+    let all = l.hashes.clone();
+    assert!(l.list(1, &all).is_some());
+    let locks = l.locks.clone();
+    assert!(!l.signatures(1, &locks) && !l.at[0].warnings.is_empty());
 }
 
 /// We cannot stop this one. After 30 seconds the round closes, and only the coach's device can tell seat 4 so.

@@ -3,7 +3,7 @@
 use nearby::{Checks, Coach, CoachEvent, CoachState, Invite, Phone, PhoneEvent, PhoneState, Real, To, Tools, base64url};
 use p256::ecdsa::signature::{Signer, Verifier};
 use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
-use protocol::{Draft, Goal, NearbyMsg, Places, Round, Seat, encode_nearby_msg, key_bytes, list_bytes, message_bytes, parse_nearby_msg};
+use protocol::{Draft, Goal, NearbyMsg, Places, Round, Seat, encode_nearby_msg, key_bytes, list_bytes, lock_bytes, message_bytes, parse_nearby_msg};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
@@ -79,6 +79,9 @@ pub fn key_hash(n: u8, key: &str) -> String {
 }
 pub fn sign_list(by: &Device, coach: &Device, keys: &Places, round: &Round, hashes: &Places) -> String {
     base64url(&by.sign(&list_bytes(ROOM, &coach.key(), keys, round, hashes)))
+}
+pub fn sign_lock(by: &Device, coach: &Device, keys: &Places, round: &Round, n: u8, hash: &str) -> String {
+    base64url(&by.sign(&lock_bytes(ROOM, &coach.key(), keys, round, seat(n), hash)))
 }
 /// True if an arrow is among these messages.
 pub fn has_arrow(lines: &[String]) -> bool {
@@ -166,6 +169,8 @@ pub struct Liar<C = Real> {
     pub keys: Places,
     pub round: Round,
     pub hashes: Places,
+    /// The signature that came with each fingerprint.
+    pub locks: Places,
     pub now: u64,
 }
 impl<C: Checks> Liar<C> {
@@ -192,7 +197,7 @@ impl<C: Checks> Liar<C> {
     pub fn hidden() -> Self {
         let key = Device::new(100);
         let phones = (1..=5).map(|n| Phone::with_checks(invite(n, &key), &Device::new(n.into()).raw(), Device::new(n.into())).unwrap()).collect();
-        Self { key, phones, at: vec![PhoneState::default(); 5], keys: Default::default(), round: round("round-1"), hashes: Default::default(), now: 0 }
+        Self { key, phones, at: vec![PhoneState::default(); 5], keys: Default::default(), round: round("round-1"), hashes: Default::default(), locks: Default::default(), now: 0 }
     }
     pub fn act(&mut self, n: u8, event: PhoneEvent) -> &PhoneState {
         let i = usize::from(n) - 1;
@@ -205,17 +210,26 @@ impl<C: Checks> Liar<C> {
     }
     pub fn lock(&mut self, n: u8) {
         self.act(n, PhoneEvent::Lock { draft: draft(n), secret: secret(n) });
-        let Some(NearbyMsg::Commit { hash, .. }) = self.at[usize::from(n) - 1].send.first().map(|l| read(l)) else { panic!("{:?}", self.at[usize::from(n) - 1].fault) };
+        let Some(NearbyMsg::Commit { hash, signature, .. }) = self.at[usize::from(n) - 1].send.first().map(|l| read(l)) else { panic!("{:?}", self.at[usize::from(n) - 1].fault) };
         self.hashes[usize::from(n) - 1] = Some(hash);
+        self.locks[usize::from(n) - 1] = Some(signature);
     }
-    /// Shows a list to one phone, and gives back its signature if it signed.
+    /// Shows a list to one phone, and gives back its signature if it signed. Each lock that came goes with its own signature.
+    /// The coach's device has none for a made-up one, so it signs that itself.
     pub fn list(&mut self, n: u8, hashes: &Places) -> Option<String> {
-        let state = self.tell(n, NearbyMsg::List { round_id: "round-1".into(), hashes: hashes.clone() });
+        let signatures = std::array::from_fn(|i| {
+            let hash = hashes[i].as_ref()?;
+            if hashes[i] == self.hashes[i] { self.locks[i].clone() } else { Some(sign_lock(&self.key, &self.key, &self.keys, &self.round, i as u8 + 1, hash)) }
+        });
+        self.list_with(n, hashes, &signatures)
+    }
+    pub fn list_with(&mut self, n: u8, hashes: &Places, signatures: &Places) -> Option<String> {
+        let state = self.tell(n, NearbyMsg::List { round_id: self.round.id.clone(), hashes: hashes.clone(), signatures: signatures.clone() });
         state.send.iter().find_map(|l| if let NearbyMsg::ListSigned { signature, .. } = read(l) { Some(signature) } else { None })
     }
     /// Shows these signatures to one phone. True if its arrow came out.
     pub fn signatures(&mut self, n: u8, signatures: &Places) -> bool {
-        has_arrow(&self.tell(n, NearbyMsg::AllSigned { round_id: "round-1".into(), signatures: signatures.clone() }).send)
+        has_arrow(&self.tell(n, NearbyMsg::AllSigned { round_id: self.round.id.clone(), signatures: signatures.clone() }).send)
     }
 }
 /// Only these seats keep what they have.

@@ -97,6 +97,18 @@ pub fn list_bytes(room: &str, room_key: &str, phone_keys: &Places, round: &Round
     join_parts(&parts)
 }
 
+/// What a phone signs when it locks. It covers everything `list_bytes` covers about the round, then the seat and its fingerprint.
+/// So a lock cannot be made up for a seat, and one from another round, other words or another seat does not fit.
+/// Its label keeps it apart from every other signature here.
+pub fn lock_bytes(room: &str, room_key: &str, phone_keys: &Places, round: &Round, seat: Seat, hash: &str) -> Vec<u8> {
+    let round = serde_json::to_vec(round).expect("a round is always JSON");
+    let seat = u8::from(seat).to_string();
+    let mut parts = vec![&b"duck-lock-1"[..], room.as_bytes(), room_key.as_bytes(), &round];
+    parts.extend(phone_keys.iter().map(|p| p.as_deref().unwrap_or("").as_bytes()));
+    parts.extend([seat.as_bytes(), hash.as_bytes()]);
+    join_parts(&parts)
+}
+
 /// What a device signs around each message. `from` is `coach`, or the number of the seat.
 pub fn message_bytes(room: &str, from: &str, json: &str) -> Vec<u8> {
     join_parts(&[b"duck-message-1", room.as_bytes(), from.as_bytes(), json.as_bytes()])

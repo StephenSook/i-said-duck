@@ -1,5 +1,7 @@
 use crate::{Came, Checks, Invite, Real, Tools, WAIT_MS, base64url, fingerprint, hex, index, line, room_code, seat_state, seats, secret_is_long_enough, text};
-use protocol::{Answer, Draft, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, encode_nearby_msg, key_bytes, list_bytes, parse_nearby_msg, seal_bytes};
+use protocol::{
+    Answer, Draft, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, encode_nearby_msg, key_bytes, list_bytes, lock_bytes, parse_nearby_msg, seal_bytes,
+};
 use std::marker::PhantomData;
 
 pub enum PhoneEvent {
@@ -90,6 +92,8 @@ struct Mine {
     draft: Draft,
     secret: String,
     hash: String,
+    /// Made once, when the player locks. After a drop the same one goes out again.
+    signature: String,
 }
 /// A list this phone signed, and the seats it knows signed the same one.
 struct List {
@@ -239,12 +243,13 @@ impl<T: Tools, C: Checks> Phone<T, C> {
                 self.keys = Some(phone_keys);
             }
             NearbyMsg::Round { round } => self.start(now, round)?,
-            NearbyMsg::List { round_id, hashes } => {
+            NearbyMsg::List { round_id, hashes, signatures } => {
                 // Without this, an empty text and "no answer" would give the same signature and show different things.
                 if !hashes.iter().flatten().all(|h| h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))) {
                     return Err(Refused::Round("The list has something that is not a fingerprint, so this phone does not sign it."));
                 }
-                let open = self.round(&round_id)?;
+                self.round(&round_id)?;
+                let (Some(open), Some(keys)) = (&mut self.now, &self.keys) else { return Ok(()) };
                 if open.signed.iter().any(|l| l.hashes == hashes) {
                     self.send_signature(&hashes);
                 } else {
@@ -252,6 +257,12 @@ impl<T: Tools, C: Checks> Phone<T, C> {
                     if !C::may_sign(!open.signed.is_empty(), true) {
                         open.two_lists = true;
                         return Err(Refused::Round("The coach's device sent a second list for this round. This phone signs only the first."));
+                    }
+                    // A wrong place of our own is said more clearly when the list would be signed.
+                    let own_place_right = hashes[me].as_ref() == open.mine.as_ref().map(|m| &m.hash);
+                    let real = line::locks_are_real(&self.tools, &self.invite.room, &self.invite.room_key, keys, &open.round, &hashes, &signatures);
+                    if own_place_right && !C::locks_are_real(real) {
+                        return Err(Refused::Round("The list has a lock that its player did not sign for this round, so this phone does not sign it."));
                     }
                     open.waiting = Some(hashes);
                 }
@@ -301,9 +312,9 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         }
         match &self.now {
             Some(open) if open.round == round => {
-                let again = open.mine.as_ref().filter(|_| open.signed.is_empty()).map(|m| m.hash.clone());
-                if let Some(hash) = again {
-                    self.say(&NearbyMsg::Commit { round_id: round.id, seat: self.invite.seat, hash });
+                let again = open.mine.as_ref().filter(|_| open.signed.is_empty()).map(|m| (m.hash.clone(), m.signature.clone()));
+                if let Some((hash, signature)) = again {
+                    self.say(&NearbyMsg::Commit { round_id: round.id, seat: self.invite.seat, hash, signature });
                 }
                 return Ok(());
             }
@@ -356,8 +367,11 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         let msg = NearbyMsg::Open { round_id: round_id.clone(), seat: self.invite.seat, draft: draft.clone(), secret: secret.clone() };
         parse_nearby_msg(&encode_nearby_msg(&msg)).map_err(|_| "This arrow cannot be sent. Draw it again.")?;
         let hash = fingerprint(&self.tools, &self.invite.room, &open.round, self.invite.seat, &self.key, &draft, &secret);
-        self.say(&NearbyMsg::Commit { round_id, seat: self.invite.seat, hash: hash.clone() });
-        self.now.as_mut().expect("checked above").mine = Some(Mine { draft, secret, hash });
+        let keys = self.keys.as_ref().ok_or("There are no digits yet.")?;
+        let bytes = lock_bytes(&self.invite.room, &self.invite.room_key, keys, &open.round, self.invite.seat, &hash);
+        let signature = base64url(&self.tools.sign(&bytes));
+        self.say(&NearbyMsg::Commit { round_id, seat: self.invite.seat, hash: hash.clone(), signature: signature.clone() });
+        self.now.as_mut().expect("checked above").mine = Some(Mine { draft, secret, hash, signature });
         Ok(())
     }
 
@@ -366,10 +380,9 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         let (Some(open), Some(keys)) = (&mut self.now, &self.keys) else { return Ok(()) };
         let Some(hashes) = &open.waiting else { return Ok(()) };
         let own_place_right = hashes[index(self.invite.seat)].as_ref() == open.mine.as_ref().map(|m| &m.hash);
-        let stranger = (0..5).any(|i| keys[i].is_none() && hashes[i].is_some());
-        if stranger || !C::may_sign(!open.signed.is_empty(), own_place_right) {
+        if !C::may_sign(!open.signed.is_empty(), own_place_right) {
             open.waiting = None;
-            return Err(Refused::Round(if stranger { "The list has an answer for an empty seat, so this phone does not sign it." } else { LEFT_OUT }));
+            return Err(Refused::Round(LEFT_OUT));
         }
         let cut_short = (0..5).any(|i| keys[i].is_some() && hashes[i].is_none());
         if cut_short && now < open.since + WAIT_MS {

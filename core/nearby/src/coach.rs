@@ -1,5 +1,5 @@
 use crate::{Came, Tools, WAIT_MS, base64url, hex, index, line, room_code, seat_state, seats, secret_is_long_enough, text};
-use protocol::{Answer, Five, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, key_bytes, list_bytes, seal_bytes};
+use protocol::{Answer, Five, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, key_bytes, list_bytes, lock_bytes, seal_bytes};
 
 #[allow(clippy::large_enum_variant)] // one event is held at a time
 pub enum CoachEvent {
@@ -50,6 +50,8 @@ struct Playing {
     salt: String,
     since: u64,
     commits: Places,
+    /// The signature from each lock.
+    locks: Places,
     list: Option<Places>,
     signatures: Places,
     /// The signatures went out, so the phones may open.
@@ -146,6 +148,7 @@ impl<T: Tools> Coach<T> {
             salt,
             since: now,
             commits: Default::default(),
+            locks: Default::default(),
             list: None,
             signatures: Default::default(),
             all_signed: false,
@@ -169,8 +172,14 @@ impl<T: Tools> Coach<T> {
                 let player = self.players[index(seat)].as_mut().filter(|p| self.closed && fits && !taken && p.key_hash == hash);
                 player.ok_or("A phone sent a key that does not fit. Start a new room.")?.key = Some(phone_key);
             }
-            NearbyMsg::Commit { round_id, seat, hash } => {
-                let open = self.from(seat, &round_id, signed)?;
+            NearbyMsg::Commit { round_id, seat, hash, signature } => {
+                self.from(seat, &round_id, signed)?;
+                let (Some(open), Some(keys), Some(key)) = (&self.now, &self.keys, self.key(seat)) else { return Ok(()) };
+                // One bad signature in the list would make every phone refuse it.
+                if !line::verify(&self.tools, key, &lock_bytes(&self.room, &self.room_key, keys, &open.round, seat, &hash), &signature) {
+                    return Err("A lock was not signed for this round, so it does not count.");
+                }
+                let open = self.now.as_mut().expect("read above");
                 let place = &mut open.commits[index(seat)];
                 if place.as_ref() == Some(&hash) {
                     return Ok(()); // sent twice
@@ -182,6 +191,7 @@ impl<T: Tools> Coach<T> {
                     return Err("An answer came after the round was closed, so it does not count.");
                 }
                 *place = Some(hash);
+                open.locks[index(seat)] = Some(signature);
             }
             NearbyMsg::ListSigned { round_id, seat, signature } => {
                 self.from(seat, &round_id, signed)?;
@@ -252,11 +262,11 @@ impl<T: Tools> Coach<T> {
         let Some(phone_keys) = self.keys.clone() else { return };
         self.say(to, &NearbyMsg::Keys { phone_keys });
         let Some(open) = &self.now else { return };
-        let (round, list, all_signed, shown) = (open.round.clone(), open.list.clone(), open.all_signed, open.shown);
+        let (round, list, signatures, all_signed, shown) = (open.round.clone(), open.list.clone(), open.locks.clone(), open.all_signed, open.shown);
         let round_id = round.id.clone();
         self.say(to, &NearbyMsg::Round { round });
         if let Some(hashes) = list {
-            self.say(to, &NearbyMsg::List { round_id, hashes });
+            self.say(to, &NearbyMsg::List { round_id, hashes, signatures });
         }
         if all_signed {
             self.say_signatures(to);
@@ -294,7 +304,7 @@ impl<T: Tools> Coach<T> {
 
     fn make_list(&mut self) {
         if let Some(open) = &mut self.now {
-            let msg = NearbyMsg::List { round_id: open.round.id.clone(), hashes: open.commits.clone() };
+            let msg = NearbyMsg::List { round_id: open.round.id.clone(), hashes: open.commits.clone(), signatures: open.locks.clone() };
             open.list = Some(open.commits.clone());
             self.say(To::All, &msg);
         }

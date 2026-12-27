@@ -52,6 +52,9 @@ pub trait Checks {
     fn opens_by_itself(signed: bool, signers: usize) -> bool {
         signed && signers >= ENOUGH
     }
+    fn locks_are_real(real: bool) -> bool {
+        real
+    }
     fn arrow_fits(fits: bool) -> bool {
         fits
     }
