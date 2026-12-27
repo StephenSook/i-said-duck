@@ -3,5 +3,5 @@
 mod bytes;
 mod messages;
 
-pub use bytes::{commit_bytes, seal_bytes};
+pub use bytes::{code_bytes, commit_bytes, key_bytes, list_bytes, message_bytes, seal_bytes};
 pub use messages::*;

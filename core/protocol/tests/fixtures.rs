@@ -1,5 +1,5 @@
 //! The same files contracts/src/parse.test.ts reads.
-use protocol::{ClientMsg, Draft, Goal, Seat, commit_bytes, encode_client_msg, parse_server_msg, seal_bytes};
+use protocol::{ClientMsg, Draft, Goal, Seat, commit_bytes, encode_client_msg, encode_nearby_msg, parse_nearby_msg, parse_server_msg, seal_bytes};
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 
@@ -43,6 +43,9 @@ fn client(msg: &Value) -> Result<Value, String> {
     let read: ClientMsg = serde_json::from_value(msg.clone()).map_err(|e| e.to_string())?;
     Ok(serde_json::from_str(&encode_client_msg(&read)).unwrap())
 }
+fn nearby(msg: &Value) -> Result<Value, String> {
+    parse_nearby_msg(&msg.to_string()).map(|m| serde_json::from_str(&encode_nearby_msg(&m)).unwrap())
+}
 fn changed(msg: &Value, at: &str, change: impl Fn(&mut serde_json::Map<String, Value>)) -> Value {
     let mut copy = msg.clone();
     change(copy.pointer_mut(at).unwrap().as_object_mut().unwrap());
@@ -52,7 +55,7 @@ fn changed(msg: &Value, at: &str, change: impl Fn(&mut serde_json::Map<String, V
 #[test]
 fn every_example_reads_back_the_same_and_an_extra_or_missing_field_is_refused() {
     type Read = fn(&Value) -> Result<Value, String>;
-    for (who, read) in [("client", client as Read), ("server", server as Read)] {
+    for (who, read) in [("client", client as Read), ("server", server as Read), ("nearby", nearby as Read)] {
         for (name, msg) in all(who) {
             assert_eq!(same(&read(&msg).unwrap_or_else(|e| panic!("{name}: {e}"))), same(&msg), "{name}");
             let mut places = vec![];

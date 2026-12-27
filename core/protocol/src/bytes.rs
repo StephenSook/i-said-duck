@@ -1,4 +1,4 @@
-use crate::{Draft, Goal, Seat};
+use crate::{Draft, Goal, Places, Round, Seat};
 
 /// Each part has its length in front, as four bytes, biggest first. So no two different lists give the same bytes.
 fn join_parts(parts: &[&[u8]]) -> Vec<u8> {
@@ -72,6 +72,34 @@ pub fn commit_bytes(room: &str, round: &str, wording: &str, seat: Seat, key: &st
         if draft.hold { &[1] } else { &[] },
         secret.as_bytes(),
     ])
+}
+
+/// What a phone fingerprints before it shows its key. It holds for one room and one seat, so nobody can use a copy of it.
+/// Here and below, `key` is the text on the line, and a seat is its number as text.
+pub fn key_bytes(room: &str, seat: Seat, key: &str) -> Vec<u8> {
+    join_parts(&[b"duck-key-1", room.as_bytes(), u8::from(seat).to_string().as_bytes(), key.as_bytes()])
+}
+
+/// What the six digits are made from: the coach's key and all five places. An empty seat is an empty part.
+pub fn code_bytes(room_key: &str, phone_keys: &Places) -> Vec<u8> {
+    let mut parts = vec![&b"duck-code-1"[..], room_key.as_bytes()];
+    parts.extend(phone_keys.iter().map(|k| k.as_deref().unwrap_or("").as_bytes()));
+    join_parts(&parts)
+}
+
+/// What a phone signs when the round is closed. It covers the room, the coach's key, the five phone keys, everything in the round
+/// (so the words, the map and the coach's seal) and the five places. If any of it differs between two phones, their signatures do not fit.
+/// The round is written by this code on every phone, so its text is the same everywhere.
+pub fn list_bytes(room: &str, room_key: &str, phone_keys: &Places, round: &Round, hashes: &Places) -> Vec<u8> {
+    let round = serde_json::to_vec(round).expect("a round is always JSON");
+    let mut parts = vec![&b"duck-list-1"[..], room.as_bytes(), room_key.as_bytes(), &round];
+    parts.extend(phone_keys.iter().chain(hashes).map(|p| p.as_deref().unwrap_or("").as_bytes()));
+    join_parts(&parts)
+}
+
+/// What a device signs around each message. `from` is `coach`, or the number of the seat.
+pub fn message_bytes(room: &str, from: &str, json: &str) -> Vec<u8> {
+    join_parts(&[b"duck-message-1", room.as_bytes(), from.as_bytes(), json.as_bytes()])
 }
 
 fn number(n: f64) -> [u8; 8] {
