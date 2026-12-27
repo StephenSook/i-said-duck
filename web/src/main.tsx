@@ -34,11 +34,18 @@ function RouteScroll() {
     const moved = at.current !== pathname
     at.current = pathname
     const top = action === 'POP' ? positions.get(key) : moved ? 0 : undefined
-    if (top !== undefined && !hash) scrollTo({ top, behavior: 'instant' })
-    const remember = () => positions.set(key, scrollY)
-    remember()
+    const back = () => { if (top !== undefined && !hash) scrollTo({ top, behavior: 'instant' }) }
+    back()
+    // A page that still loads its counts is too short for the old place. Try again as it grows, until the reader moves.
+    let trying = !!top && !hash && scrollY < Math.floor(top)
+    const remember = () => { if (!trying) positions.set(key, scrollY) }
+    const grown = new ResizeObserver(() => { if (!trying) return; back(); if (scrollY >= Math.floor(top!)) stop() })
+    const moves = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+    const stop = () => { trying = false; grown.disconnect(); clearTimeout(late); for (const m of moves) removeEventListener(m, stop); remember() }
+    const late = setTimeout(stop, 8000)
+    if (trying) { grown.observe(document.body); for (const m of moves) addEventListener(m, stop, { passive: true }) } else stop()
     addEventListener('scroll', remember, { passive: true })
-    return () => removeEventListener('scroll', remember)
+    return () => { if (trying) positions.set(key, top!); trying = false; grown.disconnect(); clearTimeout(late); for (const m of moves) removeEventListener(m, stop); removeEventListener('scroll', remember) }
   }, [key, action, hash, pathname])
   return null
 }

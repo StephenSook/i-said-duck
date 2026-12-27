@@ -5,7 +5,8 @@ import { expect, it } from 'vitest'
 import { digest, directory, files, seal, tuning } from '../../scripts/seal_marks.ts'
 import { fresh, parse, prompts, record, type Row } from './format.ts'
 
-import { compareMarks, markedReaderResult } from './score.ts'
+import { readArrows } from '@duck/reader'
+import { asDrawn, compareMarks, markedReaderResult } from './score.ts'
 
 function verify(dir: string) {
   const stamp = JSON.parse(readFileSync(join(dir, files[2]), 'utf8'))
@@ -16,6 +17,16 @@ const first: Record<string, Partial<Row['mark']>> = JSON.parse(readFileSync(join
 function compare(dir: string, small: boolean, before: typeof first = {}) {
   return compareMarks(readFileSync(join(dir, files[small ? 0 : 1]), 'utf8'), small, before).agreed
 }
+it('two players who both stay are one plan, also after the marking file dropped the word for it', () => {
+  const { scene, spot, entryAt } = record(0)
+  const stay = [1, 2].map((seat) => {
+    const { x, y } = scene.players.find((p) => p.seat === seat)!
+    return { seat, roundId: scene.id, path: [{ x, y }], stamp: null, leaveAt: 0, endLevel: 0 }
+  }) as Row['answers']
+  expect(readArrows(stay, spot, [], entryAt).groups).toHaveLength(2)
+  expect(readArrows(asDrawn(stay), spot, [], entryAt).groups).toHaveLength(1)
+})
+
 it('checks fake marks, exclusive writes and a changed seal', () => {
   const fake = fresh()
   expect(new Set(prompts).size).toBe(40)

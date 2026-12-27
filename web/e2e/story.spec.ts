@@ -273,6 +273,21 @@ test('its scripts stay under the limit, and the first page asks for none of its 
   expect(first.filter((n) => /\/Story-/.test(n))).toEqual([])
 })
 
+test('Back finds the old place on a page that loads its counts first', async ({ page }) => {
+  await page.route('**/*.json', async (route) => { await new Promise((go) => setTimeout(go, 600)); await route.continue() })
+  await page.goto('/habits')
+  await page.getByRole('button', { name: 'Show as a table' }).first().scrollIntoViewIfNeeded()
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+  await page.waitForTimeout(100)
+  const old = await page.evaluate(() => scrollY)
+  expect(old).toBeGreaterThan(300)
+  await page.evaluate(() => (document.querySelector('a[href="/how"]') as HTMLElement).click())
+  await expect(page.locator('h1')).toHaveAccessibleName('How it works')
+  await page.goBack()
+  await expect(page.getByRole('button', { name: 'Show as a table' }).first()).toBeAttached()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(old)
+})
+
 test('a new view of the same page keeps the place', async ({ page }) => {
   await page.goto('/habits')
   const table = page.getByRole('button', { name: 'Show as a table' }).first()
