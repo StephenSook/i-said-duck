@@ -41,10 +41,6 @@
       "reason": "Ink you can see through, behind an open sheet, so the page under it stays in sight"
     },
     {
-      "issue": "web/src/art/kit.ts colour #8a2413, use #c2321a",
-      "reason": "Skin in the drawings, one step darker than deep coral. Never used on a page"
-    },
-    {
       "issue": "web/src/map/MapView.tsx colour #d8cfae, use #fff1bf",
       "reason": "Walls on the flat map. A wall must stand out from paper, and must not look like an arrow, an enemy or a spot"
     },

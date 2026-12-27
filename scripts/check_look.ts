@@ -5,7 +5,10 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const book = readFileSync(new URL('../docs/DESIGN.md', import.meta.url), 'utf8')
-const colours = [...new Set(book.match(/#[\da-f]{6}/gi))]
+// Skin and hair have tones of their own. They are for the printed drawings, and a page may not use them.
+const toneLine = book.match(/^- Skin, hair and cloth tones only .+$/m)![0]
+const tones = [...new Set(toneLine.match(/#[\da-f]{6}/gi))]
+const colours = [...new Set(book.replace(toneLine, '').match(/#[\da-f]{6}/gi))]
 const tokens = new Map(
   [...book.matchAll(/^\| ([^|]+) \| .(#[a-f0-9]{6}). \|/gm)].map((m) => [
     m[1]!.split(',')[0]!.toLowerCase().replaceAll(' ', '-'),
@@ -202,6 +205,18 @@ export function unexpected(actual: string[], known: Known[]) {
   }
   return left
 }
+/** A printed drawing is shapes only. `pnpm check:art` proves it matches its source, so here only its colours are checked. */
+export function drawing(path: string, source: string, looked: Looked = { colours: 0, sizes: 0, times: 0 }) {
+  const allowed = new Set([...colours, ...tones])
+  return source.split('\n').flatMap((line, i) => [
+    ...[...line.matchAll(/#[\da-f]{3,8}\b/gi)].flatMap(([raw]) => {
+      looked.colours++
+      return allowed.has(hex(raw)) ? [] : [`${path}:${i + 1} colour ${raw}, use a colour or tone from docs/DESIGN.md`]
+    }),
+    ...[...line.matchAll(/<(linearGradient|radialGradient|filter)\b/g)].map((m) => `${path}:${i + 1} drawing ${m[1]}, use a flat shape`),
+  ])
+}
+const printed = (path: string) => /^web\/src\/art\/(drawn\/.+\.ts|scenes\/.+\.svg)$/.test(path)
 /** A check that looked at nothing says "no faults" in the same words as one that looked at everything. */
 export function blind(looked: Looked) {
   return (Object.keys(looked) as (keyof Looked)[]).filter((kind) => !looked[kind]).map((kind) => 'looked at no ' + kind)
@@ -211,9 +226,9 @@ if (resolve(process.argv[1] ?? '') === import.meta.filename) {
   const looked = { colours: 0, sizes: 0, times: 0 }
   // Tests are not part of the site.
   const files = readdirSync('web/src', { recursive: true, encoding: 'utf8' })
-    .filter((p) => /\.(css|tsx?)$/.test(p) && !/\.test\.tsx?$/.test(p))
+    .filter((p) => /\.(css|tsx?|svg)$/.test(p) && !/\.test\.tsx?$/.test(p))
     .map((p) => 'web/src/' + p.replaceAll('\\', '/'))
-  const issues = files.flatMap((p) => inspect(p, readFileSync(p, 'utf8'), looked))
+  const issues = files.flatMap((p) => (printed(p) ? drawing : inspect)(p, readFileSync(p, 'utf8'), looked))
   const styles = files
     .filter((p) => p.endsWith('.css'))
     .map((p) => readFileSync(p, 'utf8'))

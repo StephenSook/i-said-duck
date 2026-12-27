@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { blind, inspect, unexpected } from './check_look.ts'
+import { blind, drawing, inspect, unexpected } from './check_look.ts'
 import { budgets, excess, laptopLimit, measure, phoneLimit } from './check_size.ts'
 
 const plants = [
@@ -110,4 +110,11 @@ it('fails when a font could hold the words or the button back', () => {
   expect(built({ ...FILES, 'b.css': FACE.replace('swap', 'block') }).faults).toEqual([expect.stringContaining('hides its words')])
   const early = '<link rel="preload" as="font" href="/font.woff2" crossorigin>'
   expect(built({ ...FILES, 'index.html': early + FILES['index.html'] }).faults).toEqual([expect.stringContaining('asked for before the button')])
+})
+
+it('lets a drawing use skin tones and keeps a page from them', () => {
+  expect(drawing('art/drawn/one.ts', "fill='#d08a55' stroke='#fff'")).toEqual([])
+  expect(inspect('page.css', 'a { color: #d08a55 }').join()).toContain('colour #d08a55')
+  expect(drawing('art/drawn/one.ts', "fill='#d08a56'").join()).toContain('colour #d08a56')
+  expect(drawing('art/scenes/one.svg', '<radialGradient id="a"/>').join()).toContain('drawing radialGradient')
 })
