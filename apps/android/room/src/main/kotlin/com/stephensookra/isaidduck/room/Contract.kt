@@ -25,9 +25,11 @@ data class Point(val x: Double, val y: Double)
 @Serializable
 data class Stamp(val ability: String, val at: Double)
 
-/** `leaveAt` is in seconds after the freeze. */
+/** `leaveAt` is in seconds after the freeze. `hold` means this player stays on their dot: one point, `leaveAt` 0. */
 @Serializable
-data class Draft(val path: List<Point>, val leaveAt: Double = 0.0, val stamp: Stamp? = null)
+data class Draft(val path: List<Point>, val leaveAt: Double = 0.0, val stamp: Stamp? = null, val hold: Boolean = false)
+
+fun stayOn(dot: Point, ability: String? = null) = Draft(listOf(dot), stamp = ability?.let { Stamp(it, 0.0) }, hold = true)
 
 @Serializable
 data class Answer(val seat: Seat, val draft: Draft)

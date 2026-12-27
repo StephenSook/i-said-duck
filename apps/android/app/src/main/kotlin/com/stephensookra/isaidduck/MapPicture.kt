@@ -42,10 +42,11 @@ import com.stephensookra.isaidduck.room.whole
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 
-/** One arrow on the map. `second` is shown beside the arrowhead after the reveal. */
-data class MapArrow(val seat: Seat, val path: List<Point>, val stamp: Stamp?, val second: Double? = null)
+/** One arrow on the map. `second` is shown beside the arrowhead after the reveal. Somebody who stays (`hold`) gets a ring, not an arrow. */
+data class MapArrow(val seat: Seat, val path: List<Point>, val stamp: Stamp?, val second: Double? = null, val hold: Boolean = false)
 
 /**
  * The made-up map, drawn from the shared file. `drawn` runs every arrow from 0 to 1 at the same time.
@@ -109,10 +110,19 @@ private class Board(
     private fun Offset.flat() = Point((x / dp).toDouble(), (y / dp).toDouble())
     private fun Rect.flat() = Box((left / dp).toDouble(), (top / dp).toDouble(), (right / dp).toDouble(), (bottom / dp).toDouble())
     private fun Box.px() = Rect((left * dp).toFloat(), (top * dp).toFloat(), (right * dp).toFloat(), (bottom * dp).toFloat())
-    private fun trails(arrows: List<MapArrow>) = arrows.flatMap { arrow -> (0..40).map { arrow.path.at(it / 40.0).px().flat() } }
+    private fun trails(arrows: List<MapArrow>) = arrows.filter { !it.hold }.flatMap { arrow -> (0..40).map { arrow.path.at(it / 40.0).px().flat() } }
     private fun tile(at: Offset) = Rect(at, text * dp * 0.75f)
-    private fun heads(arrows: List<MapArrow>) = arrows.map { Rect(it.path.last().px(), wide(it) * 2.4f) }
-    private fun tiles(arrows: List<MapArrow>) = arrows.mapNotNull { arrow -> arrow.stamp?.let { tile(arrow.path.at(it.at).px()) } }
+    private fun heads(arrows: List<MapArrow>) = arrows.map { if (it.hold) ring(it) else Rect(it.path.last().px(), wide(it) * 2.4f) }
+    private fun tiles(arrows: List<MapArrow>) = arrows.mapNotNull { arrow -> arrow.stamp?.let { tile(usedAt(arrow, it)) } }
+
+    /** Around the dot of somebody who stays. It stays whole at the edge of the map. */
+    private fun ring(arrow: MapArrow) = dots[scene.players.indexOfFirst { it.seat == arrow.seat }].box.inflate(4 * dp).intersect(frame.deflate(2 * dp))
+
+    /** On the path. For somebody who stays it sits on the ring, so the seat number can still be read. */
+    private fun usedAt(arrow: MapArrow, stamp: Stamp) = if (arrow.hold) {
+        val (side, half) = ring(arrow) to (text * 0.75f + 2) * dp
+        Offset(min(side.right, size.width - half), max(side.top, half))
+    } else arrow.path.at(stamp.at).px()
 
     private fun List<Point>.shape() = map { it.px() }.closed()
     private fun List<Offset>.closed() = Path().also { path ->
@@ -143,15 +153,15 @@ private class Board(
 
     /** Each label holds the seat and its second, so five arrows to one place can still be told apart. */
     fun secondLabels(arrows: List<MapArrow>): List<SecondLabel> {
-        val timed = arrows.filter { it.second != null }
+        val timed = arrows.filter { it.second != null && !it.hold }
         if (timed.isEmpty()) return emptyList()
         val seconds = timed.map { measure("${it.second!!.whole} s", Paint.ink) }
         val high = text * 1.6
         val wide = high + seconds.maxOf { it.size.width } / dp + text * 0.9
         val boxes = placeLabels(
             timed.map { it.path.last().px().flat() }, wide, high, frame.flat().grow(-3.0),
-            avoiding = (dots.map { it.box } + word.box + ring.getBounds() + heads(timed) + tiles(timed)).map { it.flat() },
-            trails = trails(timed),
+            avoiding = (dots.map { it.box } + word.box + ring.getBounds() + heads(arrows) + tiles(arrows)).map { it.flat() },
+            trails = trails(arrows),
         )
         return timed.mapIndexed { i, arrow ->
             SecondLabel(boxes[i].px(), white("${arrow.seat.number}"), seconds[i])
@@ -167,12 +177,15 @@ private class Board(
         drawPath(ring, Paint.ink, style = Stroke(max(2 * dp, unit * 0.5f), join = StrokeJoin.Round))
         if (me != null) pill(word, Paint.ink)
         // Heads go on last, so nothing hides where an arrow ends.
-        val walked = arrows.map { it to it.path.upTo(drawn.toDouble()) }.filter { (_, path) -> drawn > 0 && path.size > 1 }
+        val (staying, walking) = arrows.partition { it.hold }
+        val walked = walking.map { it to it.path.upTo(drawn.toDouble()) }.filter { (_, path) -> drawn > 0 && path.size > 1 }
         walked.forEach { (arrow, path) -> line(arrow, path) }
         walked.forEach { (arrow) -> arrow.stamp?.let { if (drawn >= it.at) bolt(arrow.path.at(it.at).px()) } }
         walked.forEach { (arrow, path) -> head(arrow, path) }
         if (me == null) pill(word, Paint.ink)
+        staying.forEach { stay(it, drawn) }
         scene.players.forEachIndexed { i, player -> person(player, dots[i]) }
+        if (drawn > 0) staying.forEach { arrow -> arrow.stamp?.let { bolt(usedAt(arrow, it)) } }
         if (drawn >= 1) labels.forEach { second(it) }
     }
 
@@ -197,6 +210,13 @@ private class Board(
 
     private fun wide(arrow: MapArrow) = max((if (arrow.seat == me) 5f else 3.5f) * dp, unit * (if (arrow.seat == me) 0.9f else 0.6f))
     private fun colour(arrow: MapArrow) = if (arrow.seat == me) Paint.ink else Paint.deepSky
+
+    private fun DrawScope.stay(arrow: MapArrow, drawn: Float) {
+        val ring = ring(arrow)
+        val round = CornerRadius(ring.height / 2)
+        drawRoundRect(Paint.paper, ring.topLeft, ring.size, round, Stroke(7 * dp), drawn)
+        drawRoundRect(colour(arrow), ring.topLeft, ring.size, round, Stroke(3 * dp), drawn)
+    }
 
     /** A paper gap keeps each arrow readable where lines cross. */
     private fun DrawScope.line(arrow: MapArrow, walked: List<Point>) {

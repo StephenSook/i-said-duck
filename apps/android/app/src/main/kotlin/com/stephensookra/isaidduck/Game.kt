@@ -9,6 +9,7 @@ import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.Draft
 import com.stephensookra.isaidduck.room.Goal
 import com.stephensookra.isaidduck.room.LastLine
+import com.stephensookra.isaidduck.room.Point
 import com.stephensookra.isaidduck.room.Role
 import com.stephensookra.isaidduck.room.Room
 import com.stephensookra.isaidduck.room.Seat
@@ -16,13 +17,18 @@ import com.stephensookra.isaidduck.room.Stamp
 import com.stephensookra.isaidduck.room.Step
 import com.stephensookra.isaidduck.room.Stroke
 import com.stephensookra.isaidduck.room.View
+import com.stephensookra.isaidduck.room.stayOn
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /** The arrow a player is drawing now. It is not in the room until it is locked. */
 @Serializable
-data class Sketch(val stroke: Stroke? = null, val place: String? = null, val leaveAt: Int = 0, val ability: String? = null, val useAt: Double = 0.8) {
-    fun draft() = Draft(stroke?.path.orEmpty(), leaveAt.toDouble(), ability?.let { Stamp(it, useAt) })
+data class Sketch(val stroke: Stroke? = null, val place: String? = null, val leaveAt: Int = 0, val ability: String? = null, val useAt: Double = 0.8, val hold: Boolean = false) {
+    fun draft(dot: Point) = if (hold) stayOn(dot, ability) else Draft(stroke?.path.orEmpty(), leaveAt.toDouble(), ability?.let { Stamp(it, useAt) })
+
+    /** Staying and walking are two answers, so one takes the place of the other. The ability is kept. */
+    fun stay(on: Boolean) = Sketch(ability = ability, useAt = useAt, hold = on)
+    fun walk(line: Stroke, to: String? = null) = copy(stroke = line, place = to, hold = false)
 }
 
 /** Everything a person has started on this page. It is thrown away when the page is done. */

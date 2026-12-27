@@ -28,6 +28,14 @@ class WordsTest {
         assertTrue(now.spoken.endsWith("No answer from seat 3, seat 4, seat 5."))
     }
 
+    @Test fun `somebody who stays is not said to leave`() {
+        val room = Room(madeUp).sealed()
+        val dot = room.drawing.scene.dot(seat(1))
+        fun said(ability: String?) = room.after(Role.Player(seat(1)), ClientMsg.Lock(room.roundId, stayOn(dot, ability))).shown().revealed.now.arrows.single().spoken
+        assertEquals("Seat 1 stays put.", said(null))
+        assertEquals("Seat 1 stays put, with a smoke.", said("Smoke"))
+    }
+
     @Test fun `new words are the ones that were not there`() {
         assertEquals(listOf("Seat", "2", "clears"), newWords("Seat 2 clears the box.", since = "Somebody clear the box."))
         assertEquals(emptyList(), newWords("somebody CLEAR the box", since = "Somebody clear the box."))
@@ -56,8 +64,18 @@ class WordsTest {
         assertContains(page, "'${Sentences.FIRST}'")
         for ((say, text) in Sentences.rewords) assertContains(page, "say: '$say', text: '$text'")
         assertContains(repo.resolve("web/src/ground.ts").readText(), "ABILITIES = [${Sentences.abilities.joinToString { "'$it'" }}]")
+        val pad = repo.resolve("web/src/draw/DrawPad.tsx").readText()
+        for (said in listOf(Sentences.behindAWall.toList().joinToString(" "), Sentences.STAY, Sentences.STAYING)) assertContains(pad, "'$said'")
+        assertContains(repo.resolve("web/src/table/TableView.tsx").readText(), ">${Sentences.STAYS}<")
         val words = repo.resolve("web/src/ui/words.ts").readText()
         for (goal in Goal.entries) assertContains(words, "say: '${goal.say}'")
+    }
+
+    /** Every reason a drawing is refused, read out of the website's file. A new or changed one there fails here. */
+    @Test fun `a refused drawing says what the website says`() {
+        val line = Regex("^ *'?([a-z-]+)'?: \\['(.+)', '(.+)'],$", RegexOption.MULTILINE)
+        val website = line.findAll(repo.resolve("web/src/draw/faults.ts").readText()).associate { it.destructured.let { (name, why, fix) -> name to "$why $fix" } }
+        assertEquals(website, DrawingFault.entries.associate { it.name.replace(Regex("(?<=.)[A-Z]"), "-$0").lowercase() to "${it.why} ${it.fix}" })
     }
 
     /** The repo's own word check does not read Kotlin, so this one does. */

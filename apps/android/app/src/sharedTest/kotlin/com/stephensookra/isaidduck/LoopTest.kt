@@ -2,6 +2,7 @@ package com.stephensookra.isaidduck
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -9,10 +10,14 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -171,8 +176,76 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         start()
         press("Draw what you would do")
         press("Lock my arrow")
-        sees("There is no path yet. Drag from your dot to where you would go, or choose a place.")
+        sees("There is no path yet. Drag from your dot to where you would go.")
         sees("Seat 1 of 5")
+    }
+
+    private fun stay(on: Boolean) = page.onNode(hasText("Stay here") and hasClickAction()).performScrollTo().assert(if (on) isOn() else isOff())
+
+    @Test
+    fun aPlayerCanStayOnTheirDot() {
+        start()
+        press("Draw what you would do")
+        pick("Go to", "The corner")
+        pick("Leave", "After 2 seconds")
+        pick("Ability", "Smoke")
+        stay(on = false)
+        press("Stay here")
+        stay(on = true)
+        sees("You stay on your dot.")
+        sees("Go to, Choose a place")
+        doesNotSee("You leave at")
+        doesNotSee("Leave, ")
+        doesNotSee("Use it, ")
+        checkButtons()
+
+        // A place, a drag and a second press each end the stay. The time starts again at 0.
+        pick("Go to", "Garden")
+        stay(on = false)
+        sees("You leave at 0 s")
+        press("Stay here")
+        drag()
+        stay(on = false)
+        sees("You leave at 0 s")
+        press("Stay here")
+        press("Stay here")
+        stay(on = false)
+        press("Lock my arrow")
+        sees("There is no path yet.")
+
+        press("Stay here")
+        doesNotSee("There is no path yet.")
+        press("Lock my arrow")
+        sees("Seat 2 of 5")
+        press("Show it now, with 1 of 5")
+        sees("1 arrow. Seat 1 stays put, with a smoke.")
+        doesNotSee("Seat 1 leaves")
+    }
+
+    @Test
+    fun aRingGoesAroundTheDotOfSomebodyWhoStays() {
+        start()
+        press("Draw what you would do")
+        fun map() = page.onNodeWithTag("map").performScrollTo().captureToImage().toPixelMap()
+        val before = map()
+        press("Stay here")
+        val after = map()
+        val changed = (0 until after.height).flatMap { y -> (0 until after.width).filter { x -> before[x, y] != after[x, y] }.map { x -> Offset(x.toFloat(), y.toFloat()) } }
+        assertTrue("Nothing changed on the map", changed.isNotEmpty())
+        val dot = Offset(6f / 76 * after.width, 6f / 52 * after.height)
+        assertTrue("The map changed away from the dot", changed.all { (it - dot).getDistance() < 40 * page.density.density })
+    }
+
+    @Test
+    fun aPlayerCanStayAtDoubleTextSize() {
+        start(2f)
+        press("Draw what you would do")
+        press("Stay here")
+        sees("You stay on your dot.")
+        checkButtons()
+        press("Lock my arrow")
+        press("Show it now, with 1 of 5")
+        sees("Seat 1 stays put.")
     }
 
     @Test
@@ -220,6 +293,17 @@ class KeepTest : Hands<MainActivity>(MainActivity::class.java) {
         page.waitForIdle()
         assertEquals(before, drawnLine)
         sees("Ability, Smoke")
+        press("Lock my arrow")
+        sees("Seat 2 of 5")
+    }
+
+    @Test
+    fun aStayIsKept() {
+        press("Draw what you would do")
+        press("Stay here")
+        page.activityRule.scenario.recreate()
+        page.waitForIdle()
+        sees("You stay on your dot.")
         press("Lock my arrow")
         sees("Seat 2 of 5")
     }

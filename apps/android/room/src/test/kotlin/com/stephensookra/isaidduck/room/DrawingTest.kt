@@ -55,7 +55,8 @@ class DrawingTest {
     @Test fun `the drawing checks agree with the website at each edge`() {
         fun check(vararg path: Point, leaveAt: Double = 0.0) = faultIn(Draft(path.toList(), leaveAt), limits)
         val a = Point(0.0, 0.0)
-        assertEquals(DrawingFault.Empty, check(a))
+        assertEquals(DrawingFault.Empty, check())
+        assertEquals(DrawingFault.TooShort, check(a))
         assertEquals(DrawingFault.TooShort, check(a, Point(0.99, 0.0)))
         assertEquals(null, check(a, Point(1.0, 0.0)))
         // Nobody can run further than 6.75 metres a second for the time that is left.
@@ -68,5 +69,18 @@ class DrawingTest {
         val circle = (0..72).map { Point(kotlin.math.cos(it * 0.3) * 2, kotlin.math.sin(it * 0.3) * 2) }
         assertEquals(DrawingFault.Scribble, check(*circle.toTypedArray()))
         assertEquals(null, check(*circle.take(20).toTypedArray()))
+    }
+
+    /** The hold cases of reader/ts/read.test.ts. */
+    @Test fun `staying is always allowed, and it is one dot at second 0`() {
+        val stay = stayOn(dot, "Smoke")
+        assertEquals(Draft(listOf(dot), leaveAt = 0.0, stamp = Stamp("Smoke", 0.0), hold = true), stay)
+        assertEquals(null, stayOn(dot).stamp)
+        assertEquals(null, faultIn(stay, limits))
+        assertEquals(null, faultIn(stay, limits.copy(roundEndsAt = 0.0)))
+        assertEquals(DrawingFault.Empty, faultIn(stay.copy(leaveAt = 1.0), limits))
+        assertEquals(DrawingFault.Empty, faultIn(stay.copy(path = listOf(dot, Point(5.0, 10.0))), limits))
+        assertEquals(DrawingFault.Empty, faultIn(stay.copy(path = emptyList()), limits))
+        assertEquals(DrawingFault.TooShort, faultIn(stay.copy(hold = false), limits))
     }
 }
