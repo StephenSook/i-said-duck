@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { files, habit } from '../src/habits/testing.ts'
+import { enter } from './help.ts'
 
 test('keyboard, shared links and Back keep the team and the match in sync', async ({ page }) => {
   await page.goto('/habits?habit=mugs-rooftops-defence-spycam')
@@ -46,7 +47,7 @@ test('a keyboard choice stays in the link across habits, periods and views', asy
   const own = page.locator('.hb-own')
   await expect(own.getByRole('link')).toHaveAttribute('href', '/?habit=geese-pondside-alarm')
   await own.getByRole('button', { name: /Turret, Pondside/ }).press('Enter')
-  await own.getByRole('button', { name: /^Later/ }).press('Enter')
+  await enter(own.getByRole('button', { name: /^Later/ }))
   await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '4')
   expect(new URL(page.url()).searchParams.get('own')).toBe('The Geese')
   await page.reload()
