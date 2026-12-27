@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { step, stopped, type Issue, type Run } from './live_alarm.ts'
 
-const now = Date.parse('2000-01-02T00:00:00Z')
+const now = 1000 * 3_600_000
 const ago = (hours: number) => new Date(now - hours * 3_600_000).toISOString()
 const issue = (hours: number): Issue => ({ number: 1, title: 'made up', updated_at: ago(hours) })
 const run = (id: number, hours: number): Run => ({ id, updated_at: ago(hours) })
