@@ -42,7 +42,8 @@ describe('a curved arrow says the same as the path', () => {
     expect(bent.length).toBeGreaterThan(20)
     expect(curved / bent.length).toBeGreaterThan(0.8)
   })
-  it('for paths drawn by a shaky hand anywhere on the map', async () => {
+  // In parts, so a busy machine cannot time one long test out.
+  it.each([0, 1, 2, 3, 4])('for paths drawn by a shaky hand anywhere on the map, part %i', async (part) => {
     const { spot } = madeUp.scenes[0]!
     const step = fc.record({ turn: fc.double({ min: -1, max: 1, noNaN: true }), long: fc.double({ min: 0.6, max: 3, noNaN: true }) })
     await fc.assert(fc.property(fc.integer({ min: 2, max: 74 }), fc.integer({ min: 2, max: 50 }), fc.double({ min: 0, max: 6.28, noNaN: true }), fc.constantFrom(0.25, 0.9), fc.array(step, { minLength: 5, maxLength: 60 }), (x, y, first, wild, steps) => {
@@ -56,14 +57,14 @@ describe('a curved arrow says the same as the path', () => {
       }
       if (path.length < 2) return
       expect(promises(path, spot)).toEqual([])
-    }), { numRuns: 1500, seed: constants.seed })
+    }), { numRuns: 300, seed: constants.seed + part })
   })
-  it('and a calm hand mostly gets a curve, with every promise kept', () => {
+  it.each([7, 11, 13, 17])('and a calm hand mostly gets a curve, with every promise kept, seed %i', (start) => {
     const { spot } = madeUp.scenes[0]!
-    let seed = 7
+    let seed = start
     const any = () => (seed = (seed * 16807) % 2147483647) / 2147483647
     let [paths, curved] = [0, 0]
-    for (let n = 0; n < 1000; n++) {
+    for (let n = 0; n < 250; n++) {
       const path: Point[] = [{ x: 2 + any() * 70, y: 2 + any() * 48 }]
       if (hitsWall(path[0]!, path[0]!, world.walls)) continue
       let [way, turn] = [any() * Math.PI * 2, 0]
@@ -76,7 +77,7 @@ describe('a curved arrow says the same as the path', () => {
       if (curveOf(path, world, spot).points !== path) curved++
       expect(promises(path, spot)).toEqual([])
     }
-    expect(paths).toBeGreaterThan(500)
+    expect(paths).toBeGreaterThan(125)
     expect(curved / paths).toBeGreaterThan(0.6)
   })
 })
