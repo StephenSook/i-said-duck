@@ -33,5 +33,5 @@ it('both workflows run every hour, and the address only comes from the secret', 
   expect(files[0]).toContain('LIVE_URL: ${{ secrets.LIVE_URL }}')
   // The second alarm looks for these two names.
   expect(files[0]).toMatch(/^ {2}alarm:$/m)
-  expect(files[1]).toContain('ROBOT: live-robot.yml')
+  expect(files[1]).toMatch(/ROBOT: live-robot\.yml$/m)
 })
