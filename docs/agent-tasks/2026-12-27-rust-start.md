@@ -12,8 +12,10 @@ Checked: seven faults planted in Rust and two on the TypeScript side were each c
 
 Failed on the way: a test keeps its own list of jobs, and it did not know the Rust job. It is added there.
 
+Found in review: Greptile saw that Rust took an empty ability name, which TypeScript refuses. Four examples were added and failed first, then it was fixed.
+
 Not done: the messages of a nearby room, `read_arrows`, `check_draft`, `reach_ring`, `Nearby.tla` and the phone bridges. The sealed drawings were not opened. Nothing was built for a phone or the web yet.
 
 A person changed or refused: nothing yet. No person has reviewed it.
 
-Commits: 136a207, 7073e49
+Commits: a58bdb0, 136a207, 7073e49
