@@ -1,4 +1,4 @@
-import type { ServerMsg } from '@duck/contracts'
+import type { ClientMsg, ServerMsg } from '@duck/contracts'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { connect, type RoomLink } from '../local/link.ts'
 import { ANSWER_MS, PING_MS, TRIES, dialRoom } from './dial.ts'
@@ -124,4 +124,18 @@ it('a page with no code and no key waits for one', () => {
   last().open()
   vi.advanceTimersByTime(10 * 60_000)
   expect([Line.all.length, link.get().at]).toEqual([1, 'refused'])
+})
+
+const LOCK: ClientMsg = { type: 'lock', roundId: 'round-1', draft: { path: [{ x: 1, y: 1 }], leaveAt: 0, stamp: null, endLevel: 0, hold: true } }
+it('a lock sent while the line is closing goes out exactly once, on the next line', () => {
+  join()
+  last().letIn()
+  last().readyState = 2 // closing, and this page has not been told yet
+  link.send(LOCK)
+  expect(link.get()).toMatchObject({ held: true, waiting: false })
+  last().drop()
+  vi.advanceTimersByTime(1000)
+  last().letIn()
+  expect(Line.all.flatMap((l) => l.said).filter((s) => s.includes('"lock"'))).toEqual([JSON.stringify(LOCK)])
+  expect(link.get().held).toBe(false)
 })

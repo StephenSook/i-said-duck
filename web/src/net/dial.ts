@@ -24,11 +24,13 @@ export const dialRoom: Dial = (roomId, heard) => {
 
   const answered = () => { clearTimeout(silence); silence = undefined }
   const expectAnswer = () => { silence ??= setTimeout(() => lost(), ANSWER_MS) }
-  const say = (text: string) => {
-    if (ws?.readyState !== WebSocket.OPEN) return
+  /** False when nothing went out, so the page can keep it for the next line. */
+  const say = (text: string): boolean => {
+    if (ws?.readyState !== WebSocket.OPEN) return false
     ws.send(text)
     said = true
     expectAnswer()
+    return true
   }
   // Only once we are in: the answer to a ping must never pass for the answer to a join.
   const ping = setInterval(() => { if (welcomed) say('ping') }, PING_MS)
