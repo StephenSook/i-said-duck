@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync, readdirSync } from 'node:fs'
+import { sayIt } from './help.ts'
 import type { Documents } from '../src/source/fields.ts'
 
 test.use({ trace: 'off' })
@@ -185,26 +186,36 @@ test('retry reads a fresh complete set at the same address', async ({ page }) =>
 
 test('a different season stops a seat and big screen before either joins', async ({ page, context }) => {
   const host = await serve(page)
+  const original = host.files.world.places[0]!.name
+  host.files.world.places[0]!.name = 'Test gate'
+  for (const walks of Object.values(host.files.places.places)) walks.find(p => p.name === original)!.name = 'Test gate'
   await page.goto('/coach')
+  const tabs: Page[] = []
   const mismatch = 'This room uses a different season.'
   for (const role of ['play', 'screen']) {
     const tab = await context.newPage()
     const source = await serve(tab)
+    tabs.push(tab)
     source.address = '/solo/v2/'
     const href = await page.locator('a[href*="/' + role + '#"]').first().getAttribute('href')
     await tab.goto(href!)
     await expect(tab.getByText(mismatch)).toBeVisible()
     await expect(page.locator('.door-taken')).toHaveCount(role === 'play' ? 0 : 1)
+    source.files = host.files
     await tab.getByRole('button', { name: 'Use the room season' }).click()
     await expect(tab).toHaveURL(/\?room=/)
     await expect(page.locator('.door-taken')).toHaveCount(1)
     expect(source.requests).toContain('/solo/v1/world.json')
   }
+  await sayIt(page, 'Watch the gate.')
+  await expect(tabs[0]!.getByLabel(/No drawing/)).toContainText('Test gate')
+  await expect(tabs[1]!.getByRole('heading')).toContainText('Watch the gate.')
   host.address = '/solo/v2/'
   await page.reload()
   await expect(page.getByText(mismatch)).toBeVisible()
   await page.getByRole('button', { name: 'Use the room season' }).click()
-  await expect(page.locator('.door-taken')).toHaveCount(1)
+  await expect(page.getByText('0 of 5 locked')).toBeVisible()
+  await expect(tabs[0]!.getByLabel(/No drawing/)).toContainText('Test gate')
 })
 
 test('words written without storage reach the round', async ({ page }) => {
@@ -223,4 +234,41 @@ test('words written without storage reach the round', async ({ page }) => {
   await expect(page.locator('.note')).toBeVisible()
   await expect(page.getByLabel('Your sentence')).toHaveValue('Watch the gate.')
   await expect(page.getByRole('checkbox').nth(1)).toBeChecked()
+})
+
+test('a typed code can switch back to the bundled season and resume by key', async ({ page, context }) => {
+  await page.goto('/coach')
+  const code = await page.locator('.door-code').first().innerText()
+  const tab = await context.newPage()
+  const source = await serve(tab)
+  await tab.goto('/play')
+  await tab.getByRole('textbox').fill(code)
+  await tab.getByRole('button', { name: 'Take my seat' }).click()
+  for (let visit = 0; visit < 2; visit++) {
+    if (visit) await tab.reload()
+    await tab.getByRole('button', { name: 'Use the room season' }).click()
+    await expect(tab.getByText("Waiting for the coach's words.")).toBeVisible()
+    await expect(tab.locator('footer')).toContainText('made-up')
+    await expect(tab).toHaveURL(/\?room=\w+$/)
+  }
+  expect(source.requests).toHaveLength(18)
+})
+
+test('a retired version never retries with a different map', async ({ page, context }) => {
+  await serve(page)
+  await page.goto('/coach')
+  const href = await page.locator('a[href*="/play#"]').first().getAttribute('href')
+  const tab = await context.newPage()
+  const source = await serve(tab)
+  source.address = '/solo/v2/'
+  await tab.goto(href!)
+  await expect(tab.getByText('This room uses a different season.')).toBeVisible()
+  source.fault = 'missing'
+  await tab.getByRole('button', { name: 'Use the room season' }).click()
+  await expect(tab.getByRole('alert')).toContainText("could not load this room's season")
+  await expect(tab.getByRole('button', { name: sample })).toHaveCount(0)
+  await expect(page.locator('.door-taken')).toHaveCount(0)
+  source.fault = ''
+  await tab.getByRole('button', { name: 'Try again' }).click()
+  await expect(tab).toHaveURL(/\?room=/)
 })

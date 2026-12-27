@@ -1,3 +1,4 @@
+import { seasonId } from '../source/index.ts'
 // How a player's page or the big screen reaches a room held by another tab. No rules and no rounds live here,
 // so a player's page never downloads them.
 import type { ServerMsg } from '@duck/contracts'
@@ -18,7 +19,7 @@ export const dialTab: Dial = (roomId, heard) => {
   // The door is open only for the moment of knocking, so this tab never sees who else comes in.
   const knock = () => {
     const door = new BroadcastChannel(channel(roomId, 'door'))
-    door.postMessage(me)
+    door.postMessage({ client: me, season: seasonId })
     door.close()
     clearTimeout(timer)
     timer = window.setTimeout(async () => {
@@ -32,6 +33,10 @@ export const dialTab: Dial = (roomId, heard) => {
   const watch = (mine: number) => navigator.locks.request(channel(roomId, 'host'), { mode: 'shared', signal: stop.signal }, () => {})
     .then(() => { if (mine === turn) heard.lost('left') }, () => {})
   mail.onmessage = ({ data }) => {
+    if (typeof data?.season === 'string') {
+      clearTimeout(timer)
+      return heard.mismatch(data.season)
+    }
     if (data !== 'ready') return heard.message(data as ServerMsg)
     clearTimeout(timer)
     ever = true

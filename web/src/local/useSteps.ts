@@ -31,9 +31,6 @@ export function readLink(hash: string): StepLink | null {
   return round && words ? { round, words, step: p.get('step') ?? 'draw' } : null
 }
 
-// Chromium can copy history state when someone enters the same address again.
-// Only a reload or a history traversal should resume that first form.
-const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
 declare global {
   interface Window { duckDraft?: { id: string; text: string; picked: number[] } }
 }
@@ -43,6 +40,9 @@ const draft = typeof window === 'undefined' ? undefined : window.duckDraft
 if (draft) {
   keep(`duck-words-${draft.id}-start`, { text: draft.text, picked: draft.picked })
 }
+// Chromium can copy history state when someone enters the same address again.
+// Only a reload or a history traversal should resume that first form.
+const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
 const copiedStep = draft || (navigation?.type === 'navigate' && location.pathname === '/' && !location.hash)
   ? (history.state as { usr?: { step?: string } } | null)?.usr?.step : undefined
 
@@ -53,7 +53,8 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
   const id = entry === copiedStep ? undefined : entry
   const [opening] = useState(() => window.duckDraft ? { id: window.duckDraft.id, key: location.key } : null)
   const steps = useRef(new Map<string, Step>())
-  const link = useMemo(() => (id ? null : readLink(location.hash)), [id, location.hash])
+  const writing = opening?.key === location.key
+  const link = useMemo(() => (id || writing ? null : readLink(location.hash)), [id, writing, location.hash])
   // The habit page links here with the habit to practise.
   const habitId = useMemo(() => (id ? null : new URLSearchParams(location.search).get('habit')), [id, location.search])
   const step = useMemo<Step>(() => {
@@ -64,7 +65,7 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
       if (old?.room?.id && old.room.id !== 'practice' && Array.isArray(old.room.shown) && old.room.now) return { room: unpackRoom(old.room, content), side: old.side }
     }
     const room = first(link, habitId)
-    if (opening?.key === location.key) room.id = opening.id
+    if (writing) room.id = opening.id
     return { room, side: '' }
     // A new entry in the browser's history is a new step.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,3 +1,4 @@
+import { bundled, pin } from './pin.ts'
 import type { Season } from './season.ts'
 
 declare global {
@@ -5,19 +6,19 @@ declare global {
 }
 
 const snapshot = typeof window === 'undefined' ? undefined : window.duckSeason
+export const seasonId = snapshot ? pin(snapshot.address, snapshot.season.data.madeUp) : bundled
 export const selected = snapshot?.season
 
 if (typeof window !== 'undefined') {
   // A saved step or reveal contains scenes. Never restore one against a different set.
   const key = 'duck-source'
-  const current = snapshot ? JSON.stringify([snapshot.address, snapshot.season.data.madeUp]) : ''
+  const current = seasonId
   try {
     if ((sessionStorage.getItem(key) ?? '') !== current) {
       for (const slot of Object.keys(sessionStorage)) {
-        if (/^duck-(steps?$|step-|room-|seen-|coach-|key-|code-)/.test(slot)) sessionStorage.removeItem(slot)
+        if (/^duck-(steps?$|step-)/.test(slot)) sessionStorage.removeItem(slot)
       }
-      if (current) sessionStorage.setItem(key, current)
-      else sessionStorage.removeItem(key)
+      sessionStorage.setItem(key, current)
     }
   } catch { /* no session storage, so there is no saved room to restore */ }
   // Back from another site can bring an old page to life with files that were switched off since.

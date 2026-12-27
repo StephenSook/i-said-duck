@@ -1,8 +1,9 @@
+import { seasonId } from '../source/index.ts'
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { keep } from './keep.ts'
 import { connect, useLink } from './link.ts'
-import { readInvite } from './ticket.ts'
+import { inviteLink, readInvite } from './ticket.ts'
 import { dialTab } from './wire.ts'
 
 type Seat = { roomId: string; seatCode?: string }
@@ -28,11 +29,12 @@ export function useSeat(page: 'play' | 'screen') {
   // Once the page has its own key the code leaves the link, so nobody can copy it from there.
   useEffect(() => { if (joined) void navigate(`/${page}?room=${joined}`, { replace: true }) }, [joined, navigate, page])
   return {
+    invite: seat?.seatCode ? inviteLink(page, seat.roomId, seat.seatCode) : undefined,
     link, roomId: seat?.roomId ?? null,
     join(text: string) {
       const invite = readInvite(text)
       if (!invite) return false
-      keep(`duck-key-${invite.roomId}`, null)
+      keep(`duck-key-${invite.roomId}-${seasonId}`, null)
       setSeat(invite)
       return true
     },

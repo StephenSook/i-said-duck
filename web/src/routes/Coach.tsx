@@ -1,3 +1,5 @@
+import { seasonId } from '../source/index.ts'
+import { SeasonChange } from './SeasonChange.tsx'
 import type { HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -26,15 +28,21 @@ import type { ScreenProps } from './Play.tsx'
 export function Coach() {
   const [params, setParams] = useSearchParams()
   const roomId = params.get('room')
+  const savedTicket = roomId ? kept<RoomCreated & { season: string }>(`duck-coach-${roomId}`) : null
+  const mismatch = savedTicket?.season && savedTicket.season !== seasonId ? savedTicket.season : null
   const [ticket, setTicket] = useState<RoomCreated | null>(null)
   const [room, setRoom] = useState<OpenRoom | 'elsewhere' | null>(null)
   const [saved, setSaved] = useState(true)
   const fresh = useCallback(() => {
     const made = openTicket()
-    setSaved(keep(`duck-coach-${made.roomId}`, made))
+    setSaved(keep(`duck-coach-${made.roomId}`, { ...made, season: seasonId }))
     setParams({ room: made.roomId }, { replace: true })
   }, [setParams])
-  useEffect(() => { if (roomId) setTicket(kept<RoomCreated>(`duck-coach-${roomId}`)); else fresh() }, [roomId, fresh])
+  useEffect(() => {
+    if (!roomId) return fresh()
+    const old = kept<RoomCreated & { season: string }>(`duck-coach-${roomId}`)
+    setTicket(old?.season === seasonId ? old : null)
+  }, [roomId, fresh])
   useEffect(() => {
     if (!ticket) return
     let open: OpenRoom | null = null
@@ -44,7 +52,7 @@ export function Coach() {
   }, [ticket])
   const make = useCallback(() => connect({ roomId: ticket!.roomId, token: ticket!.coachToken, dial: (room as OpenRoom).dial, remember: false }), [ticket, room])
   const link = useLink(ticket && room && room !== 'elsewhere' ? make : null)
-  const lost = roomId !== null && ticket === null && kept(`duck-coach-${roomId}`) === null
+  const lost = roomId !== null && !savedTicket?.season
   const { view } = link
   // The answer is on night. The pages beside it, where the coach writes, are on sky.
   const [aside, setAside] = useState(false)
@@ -52,7 +60,7 @@ export function Coach() {
   return (
     <Shell tone={view?.phase === 'finished' || view?.phase === 'revealed' && !aside ? 'night' : 'sky'} title="Coach" loops={view?.phase !== 'coach-waiting'}>
       {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. Keep this page open, or the room is gone.</p>}
-      {lost || room === 'elsewhere' ? (
+      {mismatch ? <SeasonChange wanted={mismatch} /> : lost || room === 'elsewhere' ? (
         <Poster coach="listens" title={<Title lines={lost ? ['That room', 'is not here'] : ['Open in', 'another tab']} size="xl" stack />}><div className="grid gap-4">
           <p className="m-0">{lost ? 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>

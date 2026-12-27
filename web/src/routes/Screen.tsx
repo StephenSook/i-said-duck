@@ -1,3 +1,4 @@
+import { SeasonChange } from './SeasonChange.tsx'
 import type { View } from '@duck/contracts'
 import { Crowd, Five } from '../art/Figures.tsx'
 import { Quiet } from '../art/Quiet.tsx'
@@ -14,11 +15,11 @@ import { readable } from '../ui/words.ts'
 
 /** The screen everybody in the room looks at. It never shows the good answers, a later count, or how many have locked. */
 export function Screen() {
-  const { link, roomId, join } = useSeat('screen')
+  const { link, roomId, join, invite } = useSeat('screen')
   const { view, role } = link
   return (
     <Shell tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
-      {view && role === 'screen'
+      {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && role === 'screen'
         ? <><LineNote link={link} /><BigScreen view={view} slot={`${roomId}`} /></>
         : <Outside at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'That code is for a player, not for the big screen.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>

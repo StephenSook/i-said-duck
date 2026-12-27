@@ -1,3 +1,5 @@
+import { seasonId } from '../source/index.ts'
+import { SeasonChange } from './SeasonChange.tsx'
 import type { Draft, Seat, View } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DrawPad } from '../draw/DrawPad.tsx'
@@ -19,13 +21,13 @@ import { readable } from '../ui/words.ts'
 
 /** A player's page. It never loads the rounds, only what the room sends to this seat. */
 export function Play() {
-  const { link, roomId, join } = useSeat('play')
+  const { link, roomId, join, invite } = useSeat('play')
   const { view, role } = link
   const [open, setOpen] = useState(false)
   const drawing = (view?.phase === 'drawing' && !view.mine) || (view?.phase === 'guessing' && !view.myGuess)
   return (
     <Shell loops={!drawing} tone={view?.phase === 'finished' || (view?.phase === 'revealed' && open) ? 'night' : 'sun'} title={typeof role === 'number' ? `Seat ${role}` : 'Take your seat'} bare>
-      {view && typeof role === 'number'
+      {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && typeof role === 'number'
         ? <><LineNote link={link} /><PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={`${roomId}`} onOpen={setOpen} /></>
         : <Outside at={link.at} fault={role === 'screen' || role === 'coach' ? 'That code is not for a player.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
@@ -37,7 +39,7 @@ export type ScreenProps = { view: View; send: Send; fault: string | null; busy: 
 export function PlayScreen({ view, seat, send, fault, busy, slot, small = false, handoff = false, onOpen }: ScreenProps & { seat: Seat; small?: boolean; handoff?: boolean; onOpen?: (open: boolean) => void }) {
   const [guess, setGuess] = useState<{ round: string; seat: Seat; draft: Draft } | null>(null)
   const seen = useSeen(view, `duck-seen-${slot}-${seat}`)
-  const pad = 'round' in view ? `duck-draft-${slot}-${view.round.id}-${seat}` : null
+  const pad = 'round' in view ? `duck-draft-${slot}-${view.round.id}-${seat}-${seasonId}` : null
   const locked = view.phase === 'guessing' || (view.phase === 'drawing' && view.mine !== null)
   // Once the room has the arrow, the copy in this tab goes.
   useEffect(() => { if (pad && locked) keep(pad, null) }, [pad, locked])
