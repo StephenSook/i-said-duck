@@ -70,7 +70,7 @@ private struct ArrowTable: View {
                 let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
                 layout {
                     Text("Seat \(arrow.seat.rawValue)").font(.strong)
-                    Text("near \(arrow.endsNear)\(arrow.stamp.map { ", with a \($0.ability.lowercased())" } ?? "")")
+                    Text("near \(arrow.endsNear)\(arrow.stamp.map { ", \($0.ability.lowercased())" } ?? "")")
                     if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Text("at \(arrow.thereAt.whole) s").font(.strong).monospacedDigit()
                 }
