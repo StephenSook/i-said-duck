@@ -79,6 +79,7 @@ export function CardView({ world, roomId, line, card, shown, alone = false, reco
         <button type="button" className="toggle" onClick={save}>Save as picture</button>
         <span role="status">{told}</span>
       </div>
-    </div><Sentences /></Poster>
+    </div>
+    <div className="mt-3 print:hidden"><Sentences /></div></Poster>
   )
 }
