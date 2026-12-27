@@ -18,6 +18,7 @@ export const dialRoom: Dial = (roomId, heard) => {
   let tries = 0
   let beenIn = false
   let welcomed = false // on this line
+  let done = false
   let said = false
   let silence: ReturnType<typeof setTimeout> | undefined
   let later: ReturnType<typeof setTimeout> | undefined
@@ -41,7 +42,7 @@ export const dialRoom: Dial = (roomId, heard) => {
     ws = null // from here on, nothing the old line says counts
     old?.close()
   }
-  function stop() { clearInterval(ping); clearTimeout(later); hangUp() }
+  function stop() { done = true; clearInterval(ping); clearTimeout(later); hangUp() }
   function giveUp(why: string, fix: string) {
     stop()
     heard.lost('left')
@@ -54,7 +55,7 @@ export const dialRoom: Dial = (roomId, heard) => {
     tries++
     if (!beenIn && tries >= TRIES) return giveUp('The room did not answer.', 'Check the connection, then reload this page.')
     heard.lost('left')
-    later = setTimeout(open, waitAfter(tries))
+    if (!done) later = setTimeout(open, waitAfter(tries)) // the page may have closed when it was told
   }
 
   function open() {

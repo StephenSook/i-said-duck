@@ -139,3 +139,13 @@ it('a lock sent while the line is closing goes out exactly once, on the next lin
   expect(Line.all.flatMap((l) => l.said).filter((s) => s.includes('"lock"'))).toEqual([JSON.stringify(LOCK)])
   expect(link.get().held).toBe(false)
 })
+
+it.each([['drops', () => last().drop()], ['goes silent', () => { vi.advanceTimersByTime(PING_MS + ANSWER_MS) }], ['never opens', () => { vi.advanceTimersByTime(ANSWER_MS) }]])(
+  'a page that closes the moment its line %s gets no new tries', (how, end) => {
+    const wire = dialRoom('room', { mismatch() {}, open: () => { wire.send(LOCK) }, message() {}, lost: () => wire.close() })
+    if (how !== 'never opens') last().letIn()
+    end()
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(Line.all.length).toBe(1)
+    expect(wire.send(LOCK)).toBe(false)
+  })
