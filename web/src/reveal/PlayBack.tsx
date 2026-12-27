@@ -20,6 +20,7 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
   const [at, setAt] = useState(0)
   const [sound, setSound] = useState(false)
   const now = useRef(0)
+  const before = useRef({ at: 0, playing: false })
   const go = (to: number) => { now.current = Math.max(0, Math.min(end, to)); setAt(now.current) }
   const reached = (seat: number) => shown.reading.arrivals.find((a) => a.seat === seat)?.at ?? null
 
@@ -63,7 +64,9 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
       <label className="grid" htmlFor={id}>
         <span>Second <b>{second}</b>. The first attacker goes in at second <b>{shown.entryAt}</b>.</span>
         <input id={id} className="slider touch-pan-y touch-pinch-zoom [&::-webkit-slider-thumb]:touch-none [&::-moz-range-thumb]:touch-none" type="range" min={0} max={end} step={0.1} value={at} aria-valuetext={`Second ${+at.toFixed(1)}. ${status}.`}
-          onPointerDown={() => setPlaying(false)}
+          onPointerDown={() => { before.current = { at: now.current, playing }; setPlaying(false) }}
+          // The browser took the swipe to scroll the page, so it was never meant for the clock.
+          onPointerCancel={() => { go(before.current.at); setPlaying(before.current.playing) }}
           onChange={(e) => { setPlaying(false); go(Number(e.target.value)) }}
           onKeyDown={(e) => { const by = KEYS[e.key]; if (by) { e.preventDefault(); setPlaying(false); go(now.current + by) } }} />
       </label>
