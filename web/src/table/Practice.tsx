@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { madeUp } from '../content.ts'
 import { SEATS } from '../local/room.ts'
 import { MapView, Spot } from '../map/MapView.tsx'
-import { Duck } from '../ui/Shell.tsx'
+import { Shell } from '../ui/Shell.tsx'
+import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
 import { practice, places, record } from './practice.ts'
 import { TableView } from './TableView.tsx'
@@ -13,13 +14,13 @@ export default function Practice() {
   const [holding, setHolding] = useState<Record<number, boolean>>({})
   const [at, setAt] = useState(0)
   const still = useStill()
-  return <main className="min-h-screen bg-pale-sky px-4 py-4 md:px-12 md:py-8">
-    <div className="mx-auto max-w-5xl">
-      <header className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="title title-lg max-md:mb-3">Table view</h1>
-        <div className="flex items-center gap-2 font-black"><Duck className="w-10" />Made-up round. All five are you.</div>
-      </header>
-      <form hidden={!!shown} onSubmit={e => {
+  return <Shell tone="sky" title="Table view">
+    <div className="mx-auto w-full max-w-5xl">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <Title lines={['Table view']} size="md" />
+        <p className="tag m-0">Made-up round. All five are you.</p>
+      </div>
+      <form className={shown ? 'hidden' : 'card'} onSubmit={e => {
         e.preventDefault()
         const round = practice(new FormData(e.currentTarget))
         setAt(round.entryAt + round.reading.uncoveredFor / 2)
@@ -57,5 +58,5 @@ export default function Practice() {
         <TableView world={madeUp.world} shown={shown} at={at} onAt={setAt} still={still} mine={1} />
       </>}
     </div>
-  </main>
+  </Shell>
 }

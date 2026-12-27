@@ -1,15 +1,25 @@
+import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
+import { Duck } from '../art/Duck.tsx'
+import { Standing, type Doing } from '../art/Figures.tsx'
 import { Shell } from '../ui/Shell.tsx'
+import { Title } from '../ui/Title.tsx'
+
+const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
+  { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'Each arrow has a path and a leave time. We turn the path into seconds at a normal running speed, then check who stands in the spot before the entry comes. We shake every arrow by a finger\'s width 1,000 times. If that changes the answer, we say "Too close to call".' },
+  { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'In this browser, one function decides what each screen may see. Tests read every screen before the reveal and look for another player\'s arrow, the coach\'s good answers and the later count.' },
+  { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count one team, on one map, on one side, in every round where they could have done it. Then we count again in later matches. This copy uses made-up counts to show how that works.' },
+  { seat: 4, doing: 'waits', ground: 'bg-sun', ask: 'What we do not claim', say: 'Arrows show what a player would do, not what a player understood. We test the words, not the movement. Nobody has answered these rounds yet except you.' },
+]
 
 export function How() {
   return (
-    <Shell tone="paper" title="How it works">
-      <h1 className="title title-lg">How it works</h1>
-      <div className="grid max-w-[65ch] gap-6">
-        <section><h2 className="mb-1 text-2xl font-black">Who reaches the spot?</h2><p className="m-0">Each arrow has a path and a leave time. We turn the path into seconds at a normal running speed, then check who stands in the spot before the entry comes. We shake every arrow by a finger's width 1,000 times. If that changes the answer, we say "Too close to call".</p></section>
-        <section><h2 className="mb-1 text-2xl font-black">Can anyone peek early?</h2><p className="m-0">In this browser, one function decides what each screen may see. Tests read every screen before the reveal and look for another player's arrow, the coach's good answers and the later count.</p></section>
-        <section><h2 className="mb-1 text-2xl font-black">Is this habit real?</h2><p className="m-0">We count one team, on one map, on one side, in every round where they could have done it. Then we count again in later matches. This copy uses made-up counts to show how that works.</p></section>
-        <section><h2 className="mb-1 text-2xl font-black">What we do not claim</h2><p className="m-0">Arrows show what a player would do, not what a player understood. We test the words, not the movement. Nobody has answered these rounds yet except you.</p></section>
+    <Shell tone="paper" title="How it works" loops>
+      <Title lines={['How it works']} size="xl" />
+      <div className="how">
+        {ANSWERS.map(({ seat, doing, ground, ask, say }) => (
+          <section key={ask}><div className={`how-art ${ground}`} aria-hidden="true"><Standing seat={seat} doing={doing} /></div><div><h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{ask}</h2><p className="m-0">{say}</p></div></section>
+        ))}
       </div>
     </Shell>
   )
@@ -18,8 +28,10 @@ export function How() {
 export function NotFound() {
   return (
     <Shell tone="mint" title="Page not found">
-      <h1 className="title title-xl" style={{ '--lines': 2 } as React.CSSProperties}>Nobody went here</h1>
-      <Link to="/" className="button">Back to the first page</Link>
+      <div className="lost">
+        <div className="grid gap-6"><Title lines={['Nobody', 'went here']} size="xl" stack /><Link to="/" className="button justify-self-start">Back to the first page</Link></div>
+        <svg viewBox="-150 -125 320 150" aria-hidden="true"><path d="M-150 14C-120 -30 -90 30 -66 8" fill="none" stroke="#0a1a33" strokeWidth="6" strokeLinecap="round" /><path d="M-72 -3h18v22h-18z M-54 1h12v4h-12z M-54 11h12v4h-12z" fill="#ff5a36" /><Duck /></svg>
+      </div>
     </Shell>
   )
 }
