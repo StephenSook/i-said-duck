@@ -95,10 +95,10 @@ function arrivalOf(a: Answer, spot: Point[], deadline: number, spotLevel: number
 }
 
 /** The second an ability was used within reach of the spot, or Infinity. */
-function usedAtSpot(a: Answer, spot: Point[], spotLevel: number): number {
+function usedAtSpot(a: Answer, spot: Point[], spotLevel: number, grow = 0): number {
   if (!a.stamp || a.endLevel !== spotLevel) return Infinity
   const share = Math.max(0, Math.min(1, a.stamp.at))
-  if (!inSpot(pointAlong(a.path, share), spot, C.abilityReach)) return Infinity
+  if (!inSpot(pointAlong(a.path, share), spot, C.abilityReach + grow)) return Infinity
   return a.leaveAt + (share * pathLength(a.path)) / C.runSpeed
 }
 
@@ -138,27 +138,51 @@ function shaken(a: Answer, next: () => number): Answer {
   return { ...a, path: a.path.map((p, i) => ({ x: p.x + (Math.cos(angle) * far * i) / last, y: p.y + (Math.sin(angle) * far * i) / last })) }
 }
 
-function isSure(answers: Answer[], spot: Point[], deadline: number, spotLevel: number): boolean {
+/** Which of the answers she marked did this plan meet? No arrows at all meets none. Staying put on purpose is an answer. */
+function meets(answers: Answer[], spot: Point[], goals: Goal[], deadline: number, spotLevel: number, grow = 0): boolean[] {
+  const answered = answers.some((a) => a.hold || pathLength(a.path) >= C.minPath)
+  const used = answers.map((a) => usedAtSpot(a, spot, spotLevel, grow))
+  const spent = used.some((at) => at < Infinity)
+  const cleared = used.filter((at) => at <= deadline).length
+  const walkedIn = answers.some((a) => arrivalOf(a, spot, deadline, spotLevel, grow).at !== null)
+  return goals.map((g) => {
+    if (g.how === 'ignore') return answered && !spent
+    if (g.how === 'go-around') return answered && !walkedIn && !spent
+    return g.who === 'one' ? cleared === 1 : cleared > 0
+  })
+}
+
+/** False when a spot 1 metre bigger or smaller, or a finger's width of shake, would change what the page says. */
+function isSure(answers: Answer[], spot: Point[], goals: Goal[], deadline: number, spotLevel: number): boolean {
   const owner = (list: Answer[], grow = 0) =>
     ownerOf(inTime(list.map((a) => arrivalOf(a, spot, deadline, spotLevel, grow)), deadline).length)
+  const said = (grow: number) => [owner(answers, grow), ...meets(answers, spot, goals, deadline, spotLevel, grow)].join()
   const plain = owner(answers)
-  if (owner(answers, C.spotSlack) !== plain || owner(answers, -C.spotSlack) !== plain) return false
+  if (said(C.spotSlack) !== said(0) || said(-C.spotSlack) !== said(0)) return false
   const next = random(C.seed)
   let changed = 0
   for (let i = 0; i < C.shakes; i++) if (owner(answers.map((a) => shaken(a, next))) !== plain) changed++
   return changed / C.shakes <= C.unsureAbove
 }
 
-/** Same plan: end in the same place, at about the same time, with the same choice about the ability at the spot. */
+/** Where this path is a few metres before its end. The way in matters: the same place from the other side is another plan. */
+const WAY_IN = 10
+const wayIn = (path: Point[]) => {
+  const length = pathLength(path)
+  return pointAlong(path, length > WAY_IN ? (length - WAY_IN) / length : 0)
+}
+
+/** Same plan: the same way in to the same place, at about the same time, with the same choice about the ability at the spot. */
 function groupPlans(answers: Answer[], spot: Point[], spotLevel: number): Seat[][] {
   const plans = answers.map((a) => ({
-    seat: a.seat, level: a.endLevel, end: a.path[a.path.length - 1],
+    seat: a.seat, level: a.endLevel, end: a.path[a.path.length - 1], from: wayIn(a.path), hold: !!a.hold,
     done: a.leaveAt + pathLength(a.path) / C.runSpeed, used: usedAtSpot(a, spot, spotLevel) < Infinity,
   }))
   const groups: (typeof plans)[] = []
   for (const p of plans) {
-    const home = groups.find((g) => g.every((o) => o.end && p.end && o.level === p.level && o.used === p.used
-      && gap(o.end, p.end) <= C.samePlan.metres && Math.abs(o.done - p.done) <= C.samePlan.seconds))
+    const home = groups.find((g) => g.every((o) => o.hold === p.hold && o.used === p.used && (p.hold || (
+      o.end && p.end && o.level === p.level && gap(o.end, p.end) <= C.samePlan.metres
+      && gap(o.from, p.from) <= C.samePlan.metres * 2 && Math.abs(o.done - p.done) <= C.samePlan.seconds))))
     if (home) home.push(p)
     else groups.push([p])
   }
@@ -172,8 +196,6 @@ export function readArrows(given: Answer[], spot: Point[], goals: Goal[], deadli
   const seats = inTime(arrivals, deadline).map((a) => a.seat)
   const usedAbility = answers.filter((a) => usedAtSpot(a, spot, spotLevel) < Infinity).map((a) => a.seat)
   const cleared = arrivals.filter((a) => a.cleared).length
-  const walkedIn = arrivals.some((a) => a.at !== null)
-  const moved = answers.some((a) => pathLength(a.path) >= C.minPath)
 
   // Open time starts when the entry comes and ends when somebody stands there or has already cleared it.
   const stays = answers.filter((a) => a.path.length > 0 && a.endLevel === spotLevel && inSpot(a.path[a.path.length - 1]!, spot))
@@ -181,17 +203,12 @@ export function readArrows(given: Answer[], spot: Point[], goals: Goal[], deadli
   const passing = arrivals.filter((a) => a.at !== null && a.at > deadline).map((a) => a.at!)
   const covered = cleared > 0 ? deadline : Math.min(...stood, ...passing, deadline + C.openWindow)
 
-  const met = (g: Goal) => {
-    if (g.how === 'ignore') return moved && usedAbility.length === 0
-    if (g.how === 'go-around') return moved && !walkedIn && usedAbility.length === 0
-    return g.who === 'one' ? cleared === 1 : cleared > 0
-  }
   return {
     owner: ownerOf(seats.length), seats, usedAbility, arrivals,
     groups: groupPlans(answers, spot, spotLevel),
     uncoveredFor: Math.max(0, covered - deadline),
-    goalsMet: goals.map(met),
-    sure: isSure(answers, spot, deadline, spotLevel),
+    goalsMet: meets(answers, spot, goals, deadline, spotLevel),
+    sure: isSure(answers, spot, goals, deadline, spotLevel),
   }
 }
 
@@ -213,9 +230,10 @@ const between = (n: number, low: number, high: number) => Number.isFinite(n) && 
 
 /** 'empty' also covers anything that is not a real drawing: bad numbers, impossible times, or a flood of points. */
 export function isUsable(d: Draft, limits: Limits): Usable {
-  if (!between(d.path.length, 2, C.maxPoints) || !between(d.leaveAt, 0, limits.roundEndsAt)) return 'empty'
+  if (!between(d.path.length, 1, C.maxPoints) || !between(d.leaveAt, 0, limits.roundEndsAt)) return 'empty'
   if (d.stamp && !between(d.stamp.at, 0, 1)) return 'empty'
   if (d.path.some((p) => !between(p.x, -C.maxCoordinate, C.maxCoordinate) || !between(p.y, -C.maxCoordinate, C.maxCoordinate))) return 'empty'
+  if (d.hold) return d.path.length === 1 && d.leaveAt === 0 ? 'ok' : 'empty'
   const length = pathLength(d.path)
   if (length < C.minPath) return 'too-short'
   if (isScribble(d.path, length)) return 'scribble'
