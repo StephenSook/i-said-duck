@@ -221,6 +221,67 @@ class LiveSeatTest {
         assertNotNull(seat.state.fault)
     }
 
+    private fun dropAndReturn() {
+        line.events.lost()
+        advance(1000)
+        line.welcome()
+        assertFalse(lock.text() in line.sent)
+        line.page()
+    }
+
+    @Test fun newerOfflineLockWins() {
+        seat.start()
+        line.welcome()
+        line.page()
+        seat.submit(lock)
+        line.events.lost()
+        val newer = Json.decodeFromString<ClientMsg>(fixture("lock-hold", "client"))
+        seat.submit(newer)
+        advance(1000)
+        line.welcome()
+        line.page()
+        assertEquals(listOf(newer.text()), line.sent.drop(2))
+    }
+
+    @Test fun aDifferentWelcomeCannotClaimTheLock() {
+        seat.start()
+        line.welcome()
+        line.page()
+        seat.submit(lock)
+        line.events.lost()
+        advance(1000)
+        line.events.open()
+        line.events.message(Json.encodeToString<ServerMsg>(ServerMsg.Welcome(Seat(4), "made-up-4")))
+        line.page()
+        assertFalse(lock.text() in line.sent)
+        assertEquals(Seat(3), seat.state.seat)
+    }
+
+    @Test fun sentLockOnlyRetriesOnce() {
+        seat.start()
+        line.welcome()
+        line.page()
+        seat.submit(lock)
+        dropAndReturn()
+        assertEquals(1, line.sent.count { it == lock.text() })
+        dropAndReturn()
+        assertFalse(lock.text() in line.sent)
+        assertNull(seat.state.pending)
+    }
+
+    @Test fun aReplyOrRefusalCancelsTheRetry() {
+        seat.start()
+        line.welcome()
+        line.page()
+        for (reply in listOf("refused", "view-drawing")) {
+            seat.submit(lock)
+            assertEquals(lock.text(), line.sent.last())
+            line.events.message(fixture(reply))
+            dropAndReturn()
+            assertFalse(lock.text() in line.sent)
+        }
+    }
+
     @Test fun aLockAlreadyTakenWhileDisconnectedDoesNotGoOutAgain() {
         seat.start()
         line.welcome()

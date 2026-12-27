@@ -3,6 +3,8 @@
 import { ourTurret } from '../us.ts'
 import { isUsable, readArrows } from '@duck/reader'
 import constants from '@duck/contracts/constants.json'
+import { MAX } from '@duck/contracts/parse'
+import { reasonParts as split } from '@duck/contracts/words'
 import type {
   Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, HabitEarly, Notes, Reason, Role, Round, SceneRecord, Seat, Shown, View,
 } from '@duck/contracts'
@@ -10,7 +12,7 @@ import type { Content } from '../content.ts'
 import { hitsWall } from '../map/route.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
 import { assignedSeat, goalResult, lastLine, playerLine } from './lines.ts'
-import { reasonParts, sameWords, words } from './words.ts'
+import { reasonParts, sameWords } from './words.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
 export const REVEAL_AFTER = 30_000
@@ -44,7 +46,16 @@ export function newRoom(content: Content, options: { id?: string; habitId?: stri
 
 export const recordOf = (room: Room): SceneRecord => room.content.scenes.find((s) => s.scene.id === room.now.sceneId)!
 const habitOf = (room: Room): Habit => room.content.habits.find((h) => h.id === room.habitId)!
-const refuse = (field: string, why: string, fix: string): Step => ({ refused: { field, why, fix } })
+const refuse = (field: string, why: string, fix: string) => ({ refused: { field, why, fix } })
+
+export function checkWording(text: string) {
+  const parts = split(text)
+  if (text.length > MAX.wording || !parts.some(p => p.key)) {
+    return refuse('wording', 'Write one sentence first.', 'Say who, when, and what to do if it changes.')
+  }
+  if (parts.some(p => p.key && p.key.length <= MAX.short)) return null
+  return refuse('wording', 'One word is longer than 140 characters.', 'Shorten it or split it into smaller words.')
+}
 
 // Which round is this one compared with? Always the latest round that brought its own words.
 const baseline = (shown: Shown[]): Shown | null => shown.findLast((s) => s.kind !== 'same-words') ?? null
@@ -87,8 +98,8 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
     case 'seal': {
       if (phase !== 'writing') return refuse('phase', phase === 'lobby' ? 'Pick a habit first.' : 'The words are already locked.', phase === 'lobby' ? 'Then write your sentence.' : 'Reveal this round first.')
       const wording = msg.wording.trim()
-      if (!words(wording).length || wording.length > 200) return refuse('wording', 'Write one sentence first.', 'Say who, when, and what to do if it changes.')
-      if (reasonParts(wording).some(part => part.key.length > 140)) return refuse('wording', 'One word is longer than 140 characters.', 'Shorten it or split it into smaller words.')
+      const problem = checkWording(wording)
+      if (problem) return problem
       if (!msg.goals.length) return refuse('goals', 'Mark at least one answer you would be happy with.', 'Tick one below the sentence.')
       return update({
         wording, goals: msg.goals, kind: kindOf(room.shown, wording), sealHash: tools.hash ?? '', salt: tools.salt ?? '',
@@ -116,7 +127,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
     case 'reason':
       if (phase !== 'drawing') return refuse('phase', 'The arrows are already showing.', 'Tap your word before the reveal next time.')
       if (!locked) return refuse('role', 'Lock your arrow first.', 'Then tap a word.')
-      if (!reasonParts(now.wording).some(part => part.key === msg.reason.word.toLowerCase())) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
+      if (!reasonParts(now.wording).some(part => part.key && part.key === msg.reason.word.toLowerCase())) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
       return update({ reasons: [...now.reasons.filter((r) => r.seat !== seat), { seat, reason: msg.reason }].sort((a, b) => a.seat - b.seat) })
 
     case 'guess': case 'skip-guess': {

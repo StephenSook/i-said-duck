@@ -1,5 +1,6 @@
-import { reasonParts, words } from '@duck/contracts/words'
-export { reasonParts, sameWords, words } from '@duck/contracts/words'
+import { MAX } from '@duck/contracts/parse'
+import { reasonParts as split, words } from '@duck/contracts/words'
+export { sameWords, words } from '@duck/contracts/words'
 
 /** The recorded sentence that shares the most words with what somebody typed, if any comes close. */
 export function closest<T extends { wording: string }>(typed: string, recorded: T[]): T | null {
@@ -13,5 +14,7 @@ export function closest<T extends { wording: string }>(typed: string, recorded: 
   return best && score(best) >= 0.4 ? best : null
 }
 
-/** The room takes every word the practice pages offer, so a live page offers the same ones. */
+/** Keep every label for the reveal, even when the key cannot be sent. */
+export const reasonParts = (text: string) => split(text).map(part =>
+  part.key.length > MAX.short ? { ...part, key: '' } : part)
 export const liveParts = reasonParts

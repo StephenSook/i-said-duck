@@ -5,6 +5,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.json.*
+import java.text.BreakIterator
+import java.util.Locale
 
 @Serializable
 data class Reason(val word: String, val basis: String) {
@@ -93,11 +95,32 @@ private fun PublicScene.checkSeats() {
     require(players.mapNotNull { it.seat }.sortedBy { it.number } == Seat.all)
 }
 
+private val spaces = Regex("[\\u0009-\\u000D\\p{Z}\\uFEFF]+")
+private val dictionary = Regex("[\\p{sc=Han}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}]")
+private val edges = Regex("^[^\\p{L}\\p{N}']+|[^\\p{L}\\p{N}\\p{M}']+$")
+
+private fun pieces(part: String): List<String> {
+    if (!dictionary.containsMatchIn(part)) return listOf(part)
+    val locale = if (part.any { it in '\u0E00'..'\u0E7F' }) Locale.forLanguageTag("th") else Locale.getDefault()
+    val breaks = BreakIterator.getWordInstance(locale)
+    breaks.setText(part)
+    return buildList {
+        var start = breaks.first()
+        var end = breaks.next()
+        while (end != BreakIterator.DONE) {
+            add(part.substring(start, end))
+            start = end
+            end = breaks.next()
+        }
+    }
+}
+
 @Serializable
 data class LiveRound(val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String, val roundEndsAt: Double) {
     init { scene.checkSeats(); require(roundEndsAt >= 0) }
     fun page() = Round(id, scene, Notes(readable(notes.text), notes.early.share, notes.early.dates, notes.spot), readable(wording), roundEndsAt)
-    val choices get() = words(wording).distinct()
+    val choices get() = wording.split(spaces).flatMap(::pieces)
+        .map { it.lowercase().replace(edges, "") }.filter { it.length in 1..140 }.distinct()
 }
 
 @Serializable

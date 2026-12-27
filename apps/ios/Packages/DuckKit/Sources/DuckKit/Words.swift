@@ -37,7 +37,8 @@ func words(_ sentence: String) -> [String] {
     sentence.lowercased().unicodeScalars.split { scalar in
         switch scalar.properties.generalCategory {
         case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
-             .decimalNumber, .letterNumber, .otherNumber: false
+             .decimalNumber, .letterNumber, .otherNumber,
+             .nonspacingMark, .spacingMark, .enclosingMark: false
         default: scalar != "'"
         }
     }.map(String.init)

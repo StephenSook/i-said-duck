@@ -2,6 +2,8 @@ package com.stephensookra.isaidduck.room.live
 
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.repo
+import com.stephensookra.isaidduck.room.shared
+import com.stephensookra.isaidduck.room.words
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
@@ -14,6 +16,26 @@ fun fixture(name: String, side: String = "server"): String {
 
 class MessagesTest {
     private fun view(phase: String) = assertIs<ServerMsg.Page>(serverMsg(fixture("view-$phase"))).view
+
+    @Test fun liveWordButtons() {
+        val round = assertIs<View.Drawing>(view("drawing")).round
+        val samples = Json.parseToJsonElement(shared("reason-words.json")).jsonObject
+        assertTrue(samples.getValue("madeUp").jsonPrimitive.boolean)
+        val cases = samples.getValue("cases").jsonArray
+        assertTrue(cases.isNotEmpty())
+        for (item in cases) {
+            val row = item.jsonObject
+            val sentence = row.getValue("sentence").jsonPrimitive.content
+            val keys = round.copy(wording = sentence).choices
+            assertEquals(row.getValue("words").jsonArray.map { it.jsonPrimitive.content }, words(sentence))
+            if (row.getValue("flexible").jsonPrimitive.boolean) {
+                assertTrue(keys.isNotEmpty() && keys == keys.distinct())
+                assertTrue(keys.all { it.isNotEmpty() && it in sentence })
+            } else {
+                assertEquals(row.getValue("keys").jsonArray.map { it.jsonPrimitive.content }, keys, sentence)
+            }
+        }
+    }
 
     @Test fun everyPlayerPage() {
         assertEquals(Seat(3), assertIs<ServerMsg.Welcome>(serverMsg(fixture("welcome"))).role)

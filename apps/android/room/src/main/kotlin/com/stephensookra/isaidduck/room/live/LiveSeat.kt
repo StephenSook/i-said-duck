@@ -43,6 +43,7 @@ class LiveSeat(
             changed(value)
         }
     private var tries = 0
+    private var lockSends = if (initial.pending is ClientMsg.Lock) 1 else 0
     private var current: Attempt? = null
     private var retry: Cancel? = null
 
@@ -64,9 +65,11 @@ class LiveSeat(
 
     // Each player step needs the previous answer first. Keep one action until the room confirms it.
     fun submit(action: ClientMsg) {
-        if (state.pending != null || !action.fits(state.view)) return
+        val replace = state.held && state.pending is ClientMsg.Lock && action is ClientMsg.Lock
+        if ((state.pending != null && !replace) || !action.fits(state.view)) return
+        lockSends = 0
         state = state.copy(pending = action, fault = null)
-        if (state.status == Status.Online) current?.say(action.text())
+        if (state.status == Status.Online) current?.send(action)
     }
 
     private fun ClientMsg.fits(view: View?) = when (this) {
@@ -103,8 +106,17 @@ class LiveSeat(
             silence = null
         }
 
-        fun say(text: String) {
-            if (line.send(text)) expectAnswer() else lost()
+        fun say(text: String): Boolean {
+            if (!line.send(text)) {
+                lost()
+                return false
+            }
+            expectAnswer()
+            return true
+        }
+
+        fun send(action: ClientMsg) {
+            if (say(action.text()) && action is ClientMsg.Lock) lockSends++
         }
 
         private fun pingLater() {
@@ -161,7 +173,7 @@ class LiveSeat(
                     answered()
                     val greeting = state.status != Status.Online
                     val action = state.pending
-                    val pending = action?.takeIf { it.fits(page) }
+                    val pending = action?.takeIf { it.fits(page) && (it !is ClientMsg.Lock || (greeting && lockSends < 2)) }
                     val fault = when {
                         page is View.Drawing && (action is ClientMsg.Lock && action.roundId != page.round.id ||
                             action is ClientMsg.Say && action.roundId != page.round.id) ->
@@ -181,7 +193,7 @@ class LiveSeat(
                     }
                     state = state.copy(view = page, status = Status.Online, pending = pending, fault = fault, guess = guess)
                     if (page is View.Finished) return end(Status.Finished)
-                    if (greeting && pending != null) say(pending.text())
+                    if (greeting && pending != null) send(pending)
                 }
             }
         }

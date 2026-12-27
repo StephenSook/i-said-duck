@@ -74,7 +74,31 @@ private func invalid(_ decoder: Decoder) -> DecodingError {
 public struct LiveRound: Decodable, Sendable {
     public let round: Round
     public let roundEndsAt: Double
-    public var choices: [String] { words(round.wording) }
+    public var choices: [String] {
+        var keys: [String] = []
+        func add(_ piece: String) {
+            let key = piece.lowercased().replacingOccurrences(
+                of: #"^[^\p{L}\p{N}']+|[^\p{L}\p{N}\p{M}']+$"#, with: "", options: .regularExpression)
+            if !key.isEmpty, key.utf16.count <= 140, !keys.contains(key) { keys.append(key) }
+        }
+        // Only these scripts use dictionary boundaries. Keep links like "go-around" intact elsewhere.
+        let dictionary = #"[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Thai}]"#
+        // Match JavaScript whitespace. Foundation also splits on a zero-width space.
+        let parts = round.wording.unicodeScalars.split {
+            $0 == "\u{feff}" || ($0.properties.isWhitespace && $0 != "\u{85}")
+        }
+        for piece in parts {
+            let part = String(piece)
+            if part.range(of: dictionary, options: .regularExpression) == nil {
+                add(part)
+            } else {
+                part.enumerateSubstrings(in: part.startIndex..., options: .byWords) { piece, _, _, _ in
+                    if let piece { add(piece) }
+                }
+            }
+        }
+        return keys
+    }
 
     public init(from decoder: Decoder) throws {
         struct Limits: Decodable { let roundEndsAt: Double }
