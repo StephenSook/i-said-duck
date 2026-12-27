@@ -3,7 +3,7 @@ import { readArrows } from '@duck/reader'
 import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { lastLine } from '../local/lines.ts'
-import { cardText, countPlans, firstLine, goalLine, groupLine, openLine, spentLine, spotLine, ticks, whenLine, worstFirst } from './say.ts'
+import { cardText, countPlans, firstLine, goalLine, groupLine, headAt, isLate, openLine, spentLine, spotLine, ticks, whenLine, whoIsTogether, worstFirst } from './say.ts'
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
 const go = (seat: Seat, x: number, y: number, leaveAt = 0): Answer => ({ seat, roundId: 'r', path: [{ x: 2, y: 3 }, { x, y }], leaveAt, stamp: null, endLevel: 0 })
@@ -78,4 +78,22 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
     'Before: 24 of 50 rounds, Jan 10, 2030 to Apr 10, 2030', 'After: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030',
     'Other teams: 20 of 400 rounds, Jan 10, 2030 to Jun 10, 2030', 'Made-up teams on a made-up map.',
   ])
+})
+
+it('names the seats with the same plan, and says so when no two are alike', () => {
+  const twins = read([go(1, 23, 3), { ...go(3, 23, 3) }, go(2, 2, 40), go(4, 40, 40)], 10)
+  expect(whoIsTogether(twins.reading)).toBe('Same plan: Seats 1 and 3.')
+  expect(whoIsTogether(read([go(1, 23, 3), go(2, 2, 40)], 10).reading)).toBe('No two people made the same plan.')
+})
+it('late means the right place after the entry, and never when somebody was there in time or it is too close to call', () => {
+  expect(isLate(read([go(1, 23, 3, 9)], 5))).toBe(true)
+  expect(isLate(read([go(1, 23, 3)], 10))).toBe(false)
+  expect(isLate(read([go(1, 2, 40)], 5))).toBe(false)
+})
+it('the time beside an arrowhead is when they get there, and for an arrow that only runs through the spot, when it stops', () => {
+  const [ends, through] = [go(1, 23, 3), go(2, 60, 3)]
+  const s = { ...read([ends, through], 10), notes: { spot } as never }
+  const reached = (seat: number) => s.reading.arrivals.find((a) => a.seat === seat)!.at!
+  expect(headAt(s, ends)).toBe(reached(1))
+  expect(headAt(s, through)).toBeGreaterThan(reached(2) + 3)
 })
