@@ -16,7 +16,13 @@
     "test": "vitest run",
     "e2e": "playwright test -c web/playwright.config.ts",
     "words": "tsx scripts/check_words.ts",
-    "check": "pnpm typecheck && pnpm lint && pnpm words && pnpm test && pnpm build",
+    "check": "pnpm run --aggregate-output \"/^check:/\"",
+    "check:types": "pnpm typecheck",
+    "check:lint": "pnpm lint",
+    "check:words": "pnpm words",
+    "check:test": "pnpm test",
+    "check:site": "pnpm build && pnpm leaks",
+    "leaks": "tsx scripts/leak_scan.ts --repo web/dist",
     "routes": "tsx scripts/routes.ts"
   },
   "devDependencies": {
