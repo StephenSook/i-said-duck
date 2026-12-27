@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -262,6 +263,17 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, colour: Color = Pai
             .defaultMinSize(48.dp, 48.dp),
         Alignment.Center,
     ) { Text(text, Modifier.clearAndSetSemantics {}, color = colour, style = Type.button, textDecoration = TextDecoration.Underline) }
+}
+
+/** A button that stays on until it is pressed again. */
+@Composable
+fun Toggle(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        Modifier.fillMaxWidth().clip(shape).background(if (on) Paint.ink else Color.White).border(2.dp, Paint.ink, shape)
+            .toggleable(on, role = Role.Button, onValueChange = onChange).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        Alignment.Center,
+    ) { Text(text, color = if (on) Color.White else Paint.ink, style = Type.strong) }
 }
 
 /** What went wrong and what to do. It keeps the person's work on screen. */

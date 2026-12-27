@@ -15,6 +15,11 @@ export default ts.config(
       'no-restricted-imports': ['error', { patterns: [{ group: ['**/server/**', 'server', 'server/*'], message: 'The web build may not import the room code or its rounds.' }] }],
     },
   },
+  // fast-check 5 answers with a promise. Nobody waits for it here, and a failing test still shows a tick.
+  {
+    files: ['**/*.test.{ts,tsx}'],
+    rules: { 'no-restricted-syntax': ['error', { selector: "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']", message: 'Return or await fc.assert, or a failing test looks green.' }] },
+  },
   // Logs hold no paths and no wording, so the room writes no logs at all.
   { files: ['server/src/**/*.ts'], rules: { 'no-console': 'error' } },
 )

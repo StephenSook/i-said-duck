@@ -1,9 +1,21 @@
 import type { Answer } from '@duck/contracts'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { runTime, shareAt, stopsAt } from './replay.ts'
+import { clockEnd, runTime, shareAt, stopsAt } from './replay.ts'
 
 const answer = (more: Partial<Answer> = {}): Answer => ({ seat: 1, roundId: 'r', path: [{ x: 0, y: 0 }, { x: 27, y: 0 }, { x: 54, y: 0 }], leaveAt: 2, stamp: null, endLevel: 0, ...more })
+
+describe('clockEnd', () => {
+  const round = { entryAt: 8, roundEndsAt: 19 }
+  it('runs to the end of the round', () => expect(clockEnd({ ...round, answers: [answer()] })).toBe(19))
+  it('keeps the whole time the spot can stay open', () => expect(clockEnd({ entryAt: 8, roundEndsAt: 17, answers: [] })).toBe(18))
+  it('waits for somebody who leaves late, so the last arrow is drawn to its end', () => {
+    const late = answer({ leaveAt: 13 })
+    const end = clockEnd({ ...round, answers: [answer(), late] })
+    expect(end).toBeCloseTo(23)
+    expect(shareAt(late, null, end)).toBe(1)
+  })
+})
 
 describe('shareAt', () => {
   it('walks at one speed when nothing is known about the finger', () => {
@@ -23,7 +35,7 @@ describe('shareAt', () => {
   })
   it('somebody who stays put never moves', () => expect(shareAt(answer({ path: [{ x: 3, y: 3 }], leaveAt: 0, hold: true }), 0, 5)).toBe(0))
   it('for any drawing: never backwards, and leaving, reaching the spot and stopping keep the seconds of the reading', () => {
-    fc.assert(fc.property(
+    return fc.assert(fc.property(
       fc.array(fc.tuple(fc.integer({ min: 0, max: 70 }), fc.integer({ min: 0, max: 50 }), fc.integer({ min: 0, max: 4000 })), { minLength: 2, maxLength: 20 }),
       fc.integer({ min: 0, max: 12 }), fc.double({ min: 0.05, max: 0.95, noNaN: true }),
       (points, leaveAt, part) => {

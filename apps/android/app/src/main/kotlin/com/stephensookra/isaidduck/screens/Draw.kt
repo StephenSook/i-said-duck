@@ -61,6 +61,7 @@ import com.stephensookra.isaidduck.Paint
 import com.stephensookra.isaidduck.QuietButton
 import com.stephensookra.isaidduck.R
 import com.stephensookra.isaidduck.Title
+import com.stephensookra.isaidduck.Toggle
 import com.stephensookra.isaidduck.Type
 import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.fieldShape
@@ -101,7 +102,7 @@ fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int) {
         "Seat ${seat.number} of 5", Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) picture else null,
         footer = {
             MainButton("Lock my arrow") {
-                val taken = game.send(Player(seat)) { ClientMsg.Lock(it, sketch.draft()) }
+                val taken = game.send(Player(seat)) { ClientMsg.Lock(it, sketch.draft(dot)) }
                 haptics.performHapticFeedback(if (taken) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
             }
         },
@@ -115,11 +116,12 @@ fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val places = game.content.places.getValue(round.scene.id)
             Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }) { i ->
-                game.sketch { copy(stroke = Stroke(places[i].routeFrom.getValue(seat)), place = places[i].name) }
+                game.sketch { walk(Stroke(places[i].routeFrom.getValue(seat)), places[i].name) }
             }
-            Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt() + 1)) { game.sketch { copy(leaveAt = it) } }
+            Toggle(Sentences.STAY, sketch.hold) { game.sketch { stay(it) } }
+            if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt() + 1)) { game.sketch { copy(leaveAt = it) } }
             Pick("Ability", sketch.ability ?: "None", listOf("None") + Sentences.abilities) { game.sketch { copy(ability = Sentences.abilities.getOrNull(it - 1)) } }
-            if (sketch.ability != null) Pick("Use it", uses.first { it.second == sketch.useAt }.first, uses.map { it.first }) { game.sketch { copy(useAt = uses[it].second) } }
+            if (sketch.ability != null && !sketch.hold) Pick("Use it", uses.first { it.second == sketch.useAt }.first, uses.map { it.first }) { game.sketch { copy(useAt = uses[it].second) } }
         }
         // With very large text the map is far above the button, so the reason is said beside the button.
         if (bigText()) Fault(game.refusal)
@@ -146,7 +148,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, modifier: 
     // A finger can move many times before the next picture, so this always reads the newest line.
     fun line() = game.desk.sketch.stroke ?: Stroke(listOf(dot))
     val reach = with(LocalDensity.current) { 56.dp.toPx() }
-    fun put(line: Stroke) = game.sketch { copy(stroke = line, place = null) }
+    fun put(line: Stroke) = game.sketch { walk(line) }
 
     MapPicture(
         world, round.scene, round.notes.spot, "They set up here",
@@ -178,7 +180,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, modifier: 
                 }
             }
         },
-        me = seat, arrows = listOf(MapArrow(seat, line().path, sketch.draft().stamp)), names = true,
+        me = seat, arrows = sketch.draft(dot).let { listOf(MapArrow(seat, line().path, it.stamp, hold = it.hold)) }, names = true,
     )
 }
 
@@ -190,12 +192,13 @@ private fun Offset.onMap(size: IntSize, world: World) = Point(x / size.width * w
 private fun Status(game: Game, dot: Point) {
     val sketch = game.desk.sketch
     val refusal = game.refusal.takeIf { !bigText() }
-    val there = sketch.draft().thereAt(game.content.constants.runSpeed)
+    val there = sketch.draft(dot).thereAt(game.content.constants.runSpeed)
     val room = with(LocalDensity.current) { (Type.strong.fontSize * 2.8f).toDp() } + 24.dp
     Box(Modifier.fillMaxWidth().heightIn(min = room).semantics { liveRegion = LiveRegionMode.Polite }, Alignment.CenterStart) {
         when {
             refusal != null -> Fault(refusal)
-            sketch.stroke?.touchedWall == true -> Fault("A wall is in the way.", "Drag from your dot and go around it.")
+            sketch.stroke?.touchedWall == true -> Sentences.behindAWall.let { (why, fix) -> Fault(why, fix) }
+            sketch.hold -> Text(Sentences.STAYING, style = Type.strong)
             (sketch.stroke?.path ?: listOf(dot)).size > 1 -> Text("You leave at ${sketch.leaveAt} s and get there at ${there.whole} s.", style = Type.strong)
             else -> Text("Drag from your dot, or choose a place.", style = Type.strong)
         }

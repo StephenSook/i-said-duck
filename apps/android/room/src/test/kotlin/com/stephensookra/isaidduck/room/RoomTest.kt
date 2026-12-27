@@ -112,15 +112,30 @@ class RoomTest {
             assertEquals("path", field)
             "$why $fix"
         }
-        val empty = "There is no path yet. Drag from your dot to where you would go, or choose a place."
+        val empty = "There is no path yet. Drag from your dot to where you would go."
         assertEquals(empty, why())
-        assertEquals(empty, why(dot))
-        assertEquals("That path is too short to read. Drag a little further.", why(dot, Point(dot.x + 0.5, dot.y)))
+        val short = "That path is too short to read. Drag a little further."
+        assertEquals(short, why(dot))
+        assertEquals(short, why(dot, Point(dot.x + 0.5, dot.y)))
         assertEquals("The path must start at your dot. Drag from your dot.", why(Point(40.0, 20.0), Point(45.0, 20.0)))
-        assertEquals("Nobody runs that far in this time. Leave earlier or go somewhere closer.", why(dot, Point(dot.x, dot.y + 20), leaveAt = 17.0))
+        assertEquals("No recorded player got here this fast. Leave earlier or go somewhere closer.", why(dot, Point(dot.x, dot.y + 20), leaveAt = 17.0))
         val loops = (0..80).map { Point(dot.x + if (it % 2 == 0) 0.0 else 3.0, dot.y + (it % 4) * 0.5) }
         assertEquals("That path loops too much to read. Draw one line to where you would go.", why(*loops.toTypedArray()))
         assertEquals(0, assertIs<View.CoachWaiting>(room.viewFor(coach)).lockedCount)
+    }
+
+    @Test fun `a player who stays is taken, and stands on their dot after the reveal`() {
+        val room = Room(madeUp).sealed()
+        for (seat in Seat.all) {
+            val dot = room.drawing.scene.dot(seat)
+            val shown = room.after(Role.Player(seat), ClientMsg.Lock(room.roundId, stayOn(dot, "Drone"))).shown()
+            val arrow = Room.open(madeUp, shown.save()).revealed.now.arrows.single()
+            assertEquals(stayOn(dot, "Drone"), arrow.draft)
+            assertEquals(0.0, arrow.thereAt)
+            assertEquals(dot, arrow.draft.path.at(arrow.draft.stamp!!.at))
+        }
+        val elsewhere = room.refusal(players[0], ClientMsg.Lock(room.roundId, stayOn(room.drawing.scene.dot(seat(2)))))
+        assertEquals("The path must start at your dot.", elsewhere.why)
     }
 
     @Test fun `an empty or very long sentence is refused, and so is one with no goal`() {

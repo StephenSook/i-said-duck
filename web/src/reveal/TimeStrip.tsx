@@ -1,5 +1,5 @@
-import constants from '@duck/contracts/constants.json'
 import type { Shown } from '@duck/contracts'
+import { clockEnd } from './replay.ts'
 import { firstLine, ticks, whenLine } from './say.ts'
 
 const LEAST_GAP = 9 // percent of the strip, so two ticks never sit on each other even on a small phone
@@ -7,7 +7,7 @@ const LEAST_GAP = 9 // percent of the strip, so two ticks never sit on each othe
 /** One clock for all five: when each one reaches the spot, or stops somewhere else, and when the entry comes. */
 export function TimeStrip({ shown, at }: { shown: Shown; at?: number }) {
   const all = ticks(shown)
-  const end = Math.max(shown.entryAt + constants.openWindow, ...all.map((t) => t.at)) + 0.5
+  const end = clockEnd(shown) + 0.5
   const left = (second: number) => (Math.min(second, end) / end) * 90 + 5
   const rows: number[] = []
   const placed = all.map((t) => {

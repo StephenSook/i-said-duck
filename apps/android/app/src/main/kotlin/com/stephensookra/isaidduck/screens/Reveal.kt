@@ -116,7 +116,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
 @Composable
 private fun ShownMap(game: Game, shown: Shown, modifier: Modifier = Modifier, drawn: () -> Float = { 1f }) = MapPicture(
     game.content.world, shown.scene, shown.notes.spot, "They set up here", modifier.picture(shown.spoken),
-    arrows = shown.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.thereAt) }, missing = shown.missing.toSet(), drawn = drawn,
+    arrows = shown.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.thereAt, it.draft.hold) }, missing = shown.missing.toSet(), drawn = drawn,
 )
 
 /** The same facts as the picture, for large text and for the screen reader. */
@@ -136,12 +136,16 @@ private fun ArrowTable(shown: Shown) {
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("Seat ${arrow.seat.number}") }
-                        append("  ${arrow.endsNear}$tool")
+                        append(if (arrow.draft.hold) tool else "  ${arrow.endsNear}$tool")
                     },
                     Modifier.weight(1f),
                 )
-                Text("${arrow.draft.leaveAt.whole} s", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.End)
-                Text("${arrow.thereAt.whole} s", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.End, style = Type.strong)
+                if (arrow.draft.hold) {
+                    Text(Sentences.STAYS, Modifier.widthIn(min = 120.dp), textAlign = TextAlign.End)
+                } else {
+                    Text("${arrow.draft.leaveAt.whole} s", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.End)
+                    Text("${arrow.thereAt.whole} s", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.End, style = Type.strong)
+                }
             }
         }
         shown.missingLine?.let { Text(it) }
