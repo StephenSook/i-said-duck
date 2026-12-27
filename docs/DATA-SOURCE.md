@@ -1,0 +1,57 @@
+# Serving the practice season
+
+The website needs one public read-only directory for one version of the solo files. Only publish material cleared for the public solo path. The browser can read every byte. Keep room rounds, recordings, raw rows, personal names, private identifiers and exact times out of this directory. A browser check comes too late to protect a private field.
+
+## One setting, one build
+
+Use the team's `DATA_MODE` setting at the host. For an absent setting, `made-up`, or no address, serve the built HTML unchanged. No configuration request is needed. The habit map still opens its existing five built assets on demand. Refuse requests for match files when switched off, including requests for older versions.
+
+For `match`, resolve the published version to one base address, for example `/solo/v1/`. Use a root-relative path or an absolute HTTPS address ending in `/solo/<version>/`. The version has 1 to 64 ASCII letters, digits, underscores or hyphens. Keep credentials, query and fragment out of the address. Never take the setting from a visitor's link.
+
+For every HTML route, replace the one application module tag in the response. Keep the stylesheet and the root element. This is the shape of the replacement, with example file names.
+
+```html
+<script type="module" src="/assets/season-start-HASH.js" data-source="/solo/v1/" data-app="/assets/index-HASH.js"></script>
+```
+
+Use the single `assets/season-start-*.js` from the same clean build and the original module's exact src as `data-app`. Escape attribute values. Do not also include the original script. Vite bundles this entry separately. It runs in the page, opens the sentence editor and the sample choice immediately, and starts the application module once after selection. An empty or whitespace-only address also starts the sample directly. Keep the HTML response and all season responses out of browser and shared caches with `Cache-Control: no-store`. Hashed site assets can keep their normal caching.
+
+Publish the whole directory before changing the active version. Change the version for every replacement. Never reuse a version or serve one version's bytes with another version's headers. Each document pins one set through the practice. A new load reads the setting again, including after restoration from the browser's back and forward cache. A change of address, version or sample flag invalidates the old tab's saved steps, rooms, access codes and reveals. No background polling interrupts a drawing.
+
+## The nine GETs
+
+Each path below is relative to that base. Objects have exactly the fields in the indicated types. See `contracts/src/types.ts`, `web/src/map/route.ts`, `web/src/habits/join.ts` and the executable checks in `web/src/source/fields.ts` and `season.ts`. A flag is a JSON boolean. All flags, including each map and each scene, must agree. Both values work over HTTP.
+
+| Path | JSON body |
+| --- | --- |
+| `world.json` | One World for practice |
+| `places.json` | Object with madeUp and places. The latter is the scene id to Place array dictionary from the built sample. Wrap that dictionary at publication time so the walks carry their own flag. |
+| `scenes.json` | Array of SceneRecord, each with scene.madeUp and use set to solo |
+| `habits.json` | Object with madeUp and habits, an array of Habit for the practice map |
+| `season/habits.json` | Object with madeUp and habits, the additional Habit array |
+| `maps.json` | Object with madeUp and maps, the additional World array. Optional note string. |
+| `answers.json` | Object with madeUp and answers, an array of HabitAnswer. These are aggregate uses of abilities. There are no player drawings. |
+| `weapons.json` | Object with madeUp, weapons (WeaponView array) and mainPlayer. Key each MainPlayer by team/map/side/lowercase weapon. |
+| `tried.json` | Object with madeUp, abilities (AbilityInfo array), tried (Tried array) and oldNotes (OldNote array) |
+
+A World can also include starts with attack and defence points. Map dimensions are integers from 1 to 1000 metres. Every point is in bounds. Place names are unique on a map. Include every scene's walks, one from each of the five seats to each named place. Scenes form distinct reciprocal pairs for one habit on the opposite side. Use the same spot and level. Entry is after the freeze and before the end, within 300 seconds. Known positions are at most two seconds old.
+
+Use real calendar days in YYYY-MM-DD form, including a date on every round box. A match label is M followed by a positive integer. Numbered rounds are unique within a match for each habit. Hits and series cannot exceed rounds. Both periods contain rounds and the boxes must reproduce their counts and dates. Early timing counts, weapon totals, map names, scene ids, ability and agent pairs, habit ids and note references must agree. Keep all names and copy trimmed and at most 256 characters. Use plain text.
+
+## Transport and failure
+
+The browser requests all nine files in parallel with `Accept: application/json`, omitted credentials, no referrer, no cache and no redirects. Return HTTP 200 with these headers for the example version.
+
+```http
+Content-Type: application/json; charset=utf-8
+Cache-Control: no-store
+X-Season-Version: v1
+```
+
+Plain `application/json` is also accepted. For a separate origin allow the site origin in `Access-Control-Allow-Origin`, send `Vary: Origin`, expose `X-Season-Version` in `Access-Control-Expose-Headers` and allow the origin in the site's connect policy. Content-Length is optional. Neither it nor the decoded body may exceed 2,000,000 bytes per file. Use UTF-8. The entire set has eight seconds.
+
+Return 404 for disabled, missing, retired or unlisted paths, 405 with `Allow: GET` for other methods and 503 for temporary storage failure. Use no-store and an empty body. Do not redirect or return the site HTML. Any non-200 response, wrong version, timeout, malformed response, inconsistent flag or invalid field rejects the entire set and cancels outstanding requests. The screen offers retry and an explicit made-up season for this document. Nothing silently substitutes a file.
+
+## Check without match files
+
+Run `pnpm build` and `pnpm e2e source.spec.ts`. Playwright rewrites the built HTML in memory, serves changed copies of the sample, holds requests open, breaks each file and switches versions and modes in one tab. No private bucket is required.
