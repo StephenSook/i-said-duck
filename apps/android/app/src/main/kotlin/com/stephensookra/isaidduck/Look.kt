@@ -84,6 +84,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -155,7 +156,7 @@ private val LocalAwake = staticCompositionLocalOf { { true } }
 @Composable
 fun Page(
     name: String, tone: Color, onAbout: (() -> Unit)?, beside: (@Composable ColumnScope.() -> Unit)? = null,
-    share: Float = 0.58f, footer: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit,
+    widest: Dp = if (beside == null) 760.dp else 1240.dp, footer: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit,
 ) {
     val dark = tone == Paint.night
     val activity = LocalActivity.current as? ComponentActivity
@@ -177,16 +178,16 @@ fun Page(
             // The keyboard leaves no room for the button on a phone lying down.
             val sticky = !bigText() && !(WindowInsets.isImeVisible && maxHeight < 320.dp)
             Row(
-                Modifier.fillMaxSize().widthIn(max = if (beside == null) 760.dp else 1240.dp)
+                Modifier.fillMaxSize().widthIn(max = widest)
                     .graphicsLayer {
                         alpha = arrive.value
                         translationY = (1 - arrive.value) * 12.dp.toPx()
                     },
             ) {
                 if (beside != null) {
-                    Column(Modifier.weight(share).fillMaxHeight().padding(start = 16.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), content = beside)
+                    Column(Modifier.weight(0.58f).fillMaxHeight().padding(start = 16.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp), content = beside)
                 }
-                Column(Modifier.weight(if (beside == null) 1f else 1 - share).fillMaxHeight()) {
+                Column(Modifier.weight(if (beside == null) 1f else 0.42f).fillMaxHeight()) {
                     // The space at the sides is inside the scrolling part, so a thumb at the edge scrolls too.
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(16.dp)) {
                         Header(dark, onAbout)

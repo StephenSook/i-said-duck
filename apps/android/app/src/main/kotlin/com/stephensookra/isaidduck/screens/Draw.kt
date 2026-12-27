@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -48,7 +50,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.stephensookra.isaidduck.Extra
 import com.stephensookra.isaidduck.Fault
 import com.stephensookra.isaidduck.Game
@@ -128,9 +129,13 @@ fun Draw(game: Game, seat: Seat, page: View.Drawing, locked: Int) {
 /** After the first lock she may stop early. The empty seats then say that nobody answered. */
 @Composable
 private fun SeatTitle(seat: Seat, locked: Int, onShow: () -> Unit) {
-    val title = @Composable { Title("Seat ${seat.number} of 5", 40.sp) }
-    val stop = @Composable { if (locked > 0) QuietButton("Show it now", colour = Paint.ink, spoken = "Show it now, with $locked of 5", onClick = onShow) }
-    if (bigText()) Column { title(); stop() } else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) { title(); stop() }
+    FlowRow(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(16.dp, Alignment.Start), itemVerticalAlignment = Alignment.CenterVertically) {
+        Title("Seat ${seat.number} of 5")
+        if (locked > 0) {
+            Spacer(Modifier.weight(1f))
+            QuietButton("Show it now", colour = Paint.ink, spoken = "Show it now, with $locked of 5", onClick = onShow)
+        }
+    }
 }
 
 @Composable

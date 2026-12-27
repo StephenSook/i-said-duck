@@ -5,6 +5,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -188,26 +189,25 @@ fun ChangeWords(game: Game, before: Shown) {
 @Composable
 fun Compare(game: Game, before: Shown, now: Shown) {
     val wide = twoColumns()
-    val button = @Composable { MainButton("Write the last line") { game.open(Extra.LastLine) } }
-    val words = @Composable {
-        Text("Two similar rounds, not the same one. All ${before.arrows.size + now.arrows.size} arrows were you. This shows how the test works. It does not show that new words help.")
-    }
-    if (wide) return Page(
-        "Side by side", Paint.paleSky, onAbout = { game.open(Extra.About) }, footer = button, share = 0.5f,
-        beside = { Card { Side(game, before, Modifier.mapIn(this, true)) } },
+    Page(
+        "Side by side", Paint.paleSky, onAbout = { game.open(Extra.About) }, widest = 1240.dp,
+        footer = { MainButton("Write the last line") { game.open(Extra.LastLine) } },
     ) {
-        Card { Side(game, now) }
-        words()
-    }
-    Page("Side by side", Paint.paleSky, onAbout = { game.open(Extra.About) }, footer = button) {
-        Card { Side(game, before) }
-        Card { Side(game, now) }
-        words()
+        if (wide) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.weight(1f)) { Card { Side(game, before) } }
+                Box(Modifier.weight(1f)) { Card { Side(game, now) } }
+            }
+        } else {
+            Card { Side(game, before) }
+            Card { Side(game, now) }
+        }
+        Text("Two similar rounds, not the same one. All ${before.arrows.size + now.arrows.size} arrows were you. This shows how the test works. It does not show that new words help.")
     }
 }
 
 @Composable
-private fun Side(game: Game, shown: Shown, modifier: Modifier = Modifier) {
+private fun Side(game: Game, shown: Shown) {
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.Black)) { append("${shown.kind.say}.") }
@@ -215,6 +215,6 @@ private fun Side(game: Game, shown: Shown, modifier: Modifier = Modifier) {
         },
         Modifier.semantics { heading() },
     )
-    ShownMap(game, shown, modifier)
+    ShownMap(game, shown)
     shown.missingLine?.let { Text(it) }
 }

@@ -35,6 +35,7 @@ import com.stephensookra.isaidduck.room.Stamp
 import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.at
 import com.stephensookra.isaidduck.room.metres
+import com.stephensookra.isaidduck.room.middle
 import com.stephensookra.isaidduck.room.placeLabels
 import com.stephensookra.isaidduck.room.upTo
 import com.stephensookra.isaidduck.room.whole
@@ -70,7 +71,10 @@ fun MapPicture(
 private class Label(val words: TextLayoutResult, val box: Rect)
 private class SecondLabel(val box: Rect, val seat: TextLayoutResult, val second: TextLayoutResult)
 
-/** Where everything sits, in pixels. Text never goes under 14 dp, however small the map is. */
+/**
+ * Where everything sits, in pixels. Text is never under 14 dp. It grows with the person's text size as far as the map has room.
+ * Past that, the list under the map says the same in full size.
+ */
 private class Board(
     density: Density, private val measurer: TextMeasurer, private val size: Size, private val world: World,
     private val scene: PublicScene, spot: List<Point>, spotWord: String, private val me: Seat?, private val missing: Set<Seat>, inTheWay: List<MapArrow>,
@@ -78,7 +82,7 @@ private class Board(
     private val dp = density.density
     private val flat = Density(dp, 1f)
     private val unit = (size.width / world.size.w).toFloat()
-    private val text = max(14f, unit / dp * 1.7f) * density.fontScale.coerceIn(1f, 1.5f)
+    private val text = max(14f, unit / dp * 1.7f).let { it * density.fontScale.coerceIn(1f, max(1f, size.width / dp / 18 / it)) }
     private val frame = Rect(Offset.Zero, size)
 
     private fun Point.px() = Offset((x * unit).toFloat(), (y * unit).toFloat())
@@ -90,29 +94,24 @@ private class Board(
     private val ring = spot.shape()
     private val dots = scene.players.map(::dot)
 
-    /** The word sits under the ring, or on another side when an arrow ends there. It stays on the map near an edge. */
+    private val spotAt = spot.middle.px()
+
+    /** The word sits under the ring. When arrows are in the way it goes to the closest free place, and a line ties it to the ring. */
     private val word = white(spotWord).let { words ->
-        val width = words.size.width + text * dp * 1.4f
-        val height = words.size.height + 4 * dp
-        val around = ring.getBounds().inflate(4 * dp)
-        val sides = listOf(
-            Offset(around.center.x - width / 2, around.bottom), Offset(around.center.x - width / 2, around.top - height),
-            Offset(around.right, around.center.y - height / 2), Offset(around.left - width, around.center.y - height / 2),
-        ).map {
-            val left = it.x.coerceIn(4 * dp, max(4 * dp, size.width - width - 4 * dp))
-            val top = it.y.coerceIn(4 * dp, size.height - height - 4 * dp)
-            Rect(left, top, left + width, top + height)
-        }
-        val near = text * dp * 0.8f
-        Label(words, sides.minBy { side ->
-            val space = side.inflate(near)
-            dots.count { it.box.overlaps(side) } * 20 + (if (side.overlaps(ring.getBounds())) 40 else 0) +
-                inTheWay.sumOf { arrow ->
-                    val tool = arrow.stamp?.let { if (arrow.path.at(it.at).px() in space) 20 else 0 } ?: 0
-                    tool + (if (arrow.path.last().px() in space) 20 else 0) + (0..40).count { arrow.path.at(it / 40.0).px() in side }
-                }
-        })
+        val busy = dots.map { it.box } + inTheWay.map { Rect(it.path.last().px(), 9 * dp) } + tiles(inTheWay)
+        val box = placeLabels(
+            listOf(spotAt.flat()), words.size.width / dp + text * 1.4, words.size.height / dp + 4.0, frame.flat().grow(-4.0),
+            avoiding = (busy + ring.getBounds()).map { it.flat() }, trails = trails(inTheWay), gap = ring.getBounds().height / dp / 2 + 4.0,
+        ).single()
+        Label(words, box.px())
     }
+
+    private fun Offset.flat() = Point((x / dp).toDouble(), (y / dp).toDouble())
+    private fun Rect.flat() = Box((left / dp).toDouble(), (top / dp).toDouble(), (right / dp).toDouble(), (bottom / dp).toDouble())
+    private fun Box.px() = Rect((left * dp).toFloat(), (top * dp).toFloat(), (right * dp).toFloat(), (bottom * dp).toFloat())
+    private fun trails(arrows: List<MapArrow>) = arrows.flatMap { arrow -> (0..40).map { arrow.path.at(it / 40.0).px().flat() } }
+    private fun tile(at: Offset) = Rect(at, text * dp * 0.75f)
+    private fun tiles(arrows: List<MapArrow>) = arrows.mapNotNull { arrow -> arrow.stamp?.let { tile(arrow.path.at(it.at).px()) } }
 
     private fun List<Point>.shape() = map { it.px() }.closed()
     private fun List<Offset>.closed() = Path().also { path ->
@@ -147,22 +146,21 @@ private class Board(
         val seconds = timed.map { measure("${it.second!!.whole} s", Paint.ink) }
         val high = text * 1.6
         val wide = high + seconds.maxOf { it.size.width } / dp + text * 0.9
-        fun Offset.flat() = Point((x / dp).toDouble(), (y / dp).toDouble())
-        fun Rect.flat() = Box((left / dp).toDouble(), (top / dp).toDouble(), (right / dp).toDouble(), (bottom / dp).toDouble())
         val boxes = placeLabels(
             timed.map { it.path.last().px().flat() }, wide, high, frame.flat().grow(-3.0),
-            avoiding = (dots.map { it.box } + word.box + ring.getBounds() + timed.mapNotNull { it.stamp?.let { stamp -> tile(it.path.at(stamp.at).px()) } }).map { it.flat() },
-            trails = timed.flatMap { arrow -> (0..40).map { arrow.path.at(it / 40.0).px().flat() } },
+            avoiding = (dots.map { it.box } + word.box + ring.getBounds() + tiles(timed)).map { it.flat() },
+            trails = trails(timed),
         )
         return timed.mapIndexed { i, arrow ->
-            val box = boxes[i].run { Rect((left * dp).toFloat(), (top * dp).toFloat(), (right * dp).toFloat(), (bottom * dp).toFloat()) }
-            SecondLabel(box, white("${arrow.seat.number}"), seconds[i])
+            SecondLabel(boxes[i].px(), white("${arrow.seat.number}"), seconds[i])
         }
     }
 
     fun DrawScope.draw(arrows: List<MapArrow>, names: List<Label>, labels: List<SecondLabel>, drawn: Float) {
         walls.forEach { drawPath(it, Paint.wall) }
         names.forEach { drawText(it.words, topLeft = it.box.topLeft) }
+        drawLine(Paint.ink, spotAt, word.box.center, max(2 * dp, unit * 0.5f))
+        drawPath(ring, Paint.paper)
         drawPath(ring, Color.White, alpha = 0.7f)
         drawPath(ring, Paint.ink, style = Stroke(max(2 * dp, unit * 0.5f), join = StrokeJoin.Round))
         if (me != null) pill(word, Paint.ink)
@@ -220,8 +218,6 @@ private class Board(
 
         if (arrow.stamp != null && drawn >= arrow.stamp.at) bolt(arrow.path.at(arrow.stamp.at).px())
     }
-
-    private fun tile(at: Offset) = Rect(at, text * dp * 0.75f)
 
     /** Where an ability is used: a small yellow tile with a bolt. */
     private fun DrawScope.bolt(at: Offset) {
