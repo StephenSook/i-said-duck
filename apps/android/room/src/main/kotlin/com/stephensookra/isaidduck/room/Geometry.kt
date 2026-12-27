@@ -1,6 +1,8 @@
 package com.stephensookra.isaidduck.room
 
+import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.min
 
 fun metres(a: Point, b: Point) = hypot(b.x - a.x, b.y - a.y)
 
@@ -64,4 +66,36 @@ private fun inside(p: Point, wall: List<Point>) = wall.sides().count { (a, b) ->
 private fun cross(a: Point, b: Point, c: Point, d: Point): Boolean {
     fun side(p: Point, q: Point, r: Point) = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) > 0
     return side(a, b, c) != side(a, b, d) && side(c, d, a) != side(c, d, b)
+}
+
+/** How a move is shown when its head would lie under the name on the start. `mark` is the head on top of the dot, or a tick when the end lies on the dot itself. */
+data class ShortMove(val number: Point, val mark: List<Point>, val tick: Boolean)
+
+/**
+ * Null when there is room for the name. Everything is in one unit: `head` has the tip first, `text` is the size of the number, `name` is the size of the name.
+ * The dot stays on the start and the tip on the true end. Only the number moves a little inside the dot, to the side the tick leaves free.
+ */
+fun shortMove(start: Point, head: List<Point>, text: Double, name: Point): ShortMove? {
+    val (tip, left, right) = head
+    val neck = Point((left.x + right.x) / 2, (left.y + right.y) / 2)
+    val long = metres(neck, tip).takeIf { it > 0 } ?: return null
+    val half = metres(left, right) / 2
+    val (x, y) = Point((tip.x - neck.x) / long, (tip.y - neck.y) / long)
+    fun place(ahead: Double, side: Double) = Point(tip.x + ahead * x - side * y, tip.y + ahead * y + side * x)
+    val gap = text * 0.15
+    val under = listOf(0.0 to 0.0, -long to 0.0, -long to half, -long to -half, -long / 2 to half / 2, -long / 2 to -half / 2).any { (a, b) ->
+        val p = place(a, b)
+        abs(p.x - start.x) < name.x / 2 + gap && abs(p.y - start.y) < name.y / 2 + gap
+    }
+    if (!under) return null
+    val away = metres(start, tip)
+    if (away >= text) {
+        val fits = min(long, away - text * 0.38 - gap)
+        return ShortMove(start, listOf(tip, place(-fits, half * fits / long), place(-fits, -half * fits / long)), false)
+    }
+    val tick = (tip.x - start.x) * x + (tip.y - start.y) * y - text * 0.22
+    val back = (if (tick < 0) -tick - text * 0.55 else text * 0.55 - tick).coerceIn(-text * 0.35, text * 0.35)
+    val (arm, side, thick) = Triple(text * 0.28, text * 0.5, text * 0.17)
+    val mark = listOf(place(0.0, 0.0), place(-arm, side), place(-arm - thick, side), place(-thick, 0.0), place(-arm - thick, -side), place(-arm, -side))
+    return ShortMove(Point(start.x - x * back, start.y - y * back), mark, true)
 }
