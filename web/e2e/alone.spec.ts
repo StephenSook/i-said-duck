@@ -490,6 +490,7 @@ test('the card prints on one page, copies as text and saves as a picture', async
     : await page.evaluate(() => (window as Window & { copied?: string }).copied)
   expect(text).toMatch(/\d+ of \d+ rounds/)
   expect(text).toMatch(/[Mm]ade-up/)
+  expect(text).toContain('All five are you')
   expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/)
   const [file] = await Promise.all([page.waitForEvent('download'), press(page, 'Save as picture')])
   expect(file.suggestedFilename()).toBe('last-line.png')

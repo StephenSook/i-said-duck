@@ -90,7 +90,7 @@ export function Steps({ room, side, seat, coach, fault, saved, tell, show, resta
     const other = madeUp.scenes.find((s) => s.habitId !== shown.habit.id)?.habitId
     return (
       <Shell tone="night" title="The answer" loops>
-        <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown}>
+        <CardView world={world} roomId={room.id} line={shown.answers.length === 5 ? `${coach.line} All five are you.` : coach.line} card={coach.card} shown={shown}>
           <button type="button" className="button" onClick={() => restart(other)}>{shown.habit.state === 'dead' ? 'Back to the first team' : 'Try another team'}</button>
         </CardView>
       </Shell>
