@@ -1,7 +1,9 @@
 // Ask Vite for a standalone entry with its own dependencies. Only configured HTML runs it.
 import entryUrl from '../source/season-start.tsx?worker&url'
 import { world } from '../ground.ts'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { useLocation, useNavigationType } from 'react-router'
+import { introduce } from './focus.ts'
 import { Bar } from './Bar.tsx'
 import { usePaused } from './loops.ts'
 import { useOnline } from './motion.ts'
@@ -17,14 +19,21 @@ function Offline() {
 }
 
 /** The loud frame round every page: the ground, the bar on top and the small print below. The first screen is always one full screen. `above` stands over the small print. */
-export function Shell({ tone, title, bare = false, loops = false, className = '', above, children }: { tone: Tone; title: string; bare?: boolean; loops?: boolean; className?: string; above?: ReactNode; children: ReactNode }) {
+export function Shell({ context, tone, title, bare = false, loops = false, className = '', above, children }: { context?: string; tone: Tone; title: string; bare?: boolean; loops?: boolean; className?: string; above?: ReactNode; children: ReactNode }) {
+  const { key, hash } = useLocation()
+  const again = useNavigationType() === 'POP' || hash !== ''
+  const initial = useRef({ moved: key !== 'default', again })
+  useEffect(() => {
+    // Where the page stands is up to RouteScroll. After Back, or to a part of a page, the focus moves and the page does not.
+    if (initial.current.moved && document.activeElement === document.body) introduce(document.querySelector('main')!, 'h1', initial.current.again)
+  }, [])
   const paused = usePaused()
   useEffect(() => { document.title = title === 'I Said Duck' ? title : `${title} | I Said Duck` }, [title])
   return (
     <div className={`page ${TONES[tone]} ${className}`} data-loops={loops || undefined} data-paused={paused || undefined}>
       <div className="page-first">
         <Bar bare={bare} loops={loops} />
-        <main><Offline />{children}</main>
+        <main><Offline />{context && <p className="mt-0 mb-3 text-lg font-bold print:hidden">{context}</p>}{children}</main>
       </div>
       <footer className="foot" data-source-entry={entryUrl}>
         {above}

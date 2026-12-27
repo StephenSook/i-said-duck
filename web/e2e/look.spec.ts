@@ -1,6 +1,6 @@
 // The look of the whole product: people, titles and motion, and that none of them ever gets in the way of the words.
 import { expect, test, type Page } from '@playwright/test'
-import { answerAllFive, finish, openTabs, pick, press, watch } from './help.ts'
+import { TAB, answerAllFive, finish, openTabs, pick, press, watch } from './help.ts'
 
 let faults: string[]
 test.beforeEach(({ page }) => { faults = watch(page) })
@@ -149,7 +149,7 @@ test('the keyboard alone can start, answer and lock', async ({ page }) => {
   await expect(button(page, START)).toBeVisible()
   const reach = async (name: string) => {
     for (let i = 0; i < 20; i++) {
-      await page.keyboard.press('Tab')
+      await page.keyboard.press(TAB)
       const at = await page.evaluate(() => {
         const e = document.activeElement as HTMLElement
         const s = getComputedStyle(e)
@@ -209,9 +209,9 @@ test.describe('with less motion', () => {
   })
 })
 
-test('the links sit in the bar on a laptop, and in a menu that gives focus back on a phone', async ({ page }, info) => {
+test('the links sit in the bar on a laptop, and in a menu that gives focus back on a phone', async ({ page }) => {
   await page.goto('/')
-  if (info.project.name === 'laptop') {
+  if (page.viewportSize()!.width >= 768) {
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['The story', 'Habit map', 'Together', 'How it works'])
     await expect(button(page, 'Menu')).toBeHidden()
     return

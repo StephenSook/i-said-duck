@@ -23,6 +23,7 @@
   :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; border-radius: 12px; }
   .on-night :focus-visible { outline-color: var(--color-sun); }
   .card :focus-visible { outline-color: var(--color-deep-sky); }
+  fieldset { min-width: 0; }
   button, select, input, textarea { font: inherit; color: inherit; }
 }
 
@@ -49,7 +50,7 @@
   .source-tag { display: inline-flex; align-items: center; gap: 4px; justify-self: start; font-size: 0.875rem; line-height: 1.4; font-weight: 700; }
   .source-tag::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--color-sky); }
   /* Words somebody typed. One very long word breaks instead of making the page wider. */
-  .typed, .big-words, .compare-words, .round-row, .choice span { overflow-wrap: anywhere; }
+  .typed, .big-words, .compare-words, .round-row, .choice span { overflow-wrap: anywhere; word-break: break-word; }
   .word { max-width: 100%; overflow-wrap: anywhere; min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--color-paper); font-weight: 800; cursor: pointer; }
   .word[aria-pressed="true"] { background: var(--color-ink); color: #fff; }
   .fault { border-radius: 12px; padding: 12px 16px; background: #fbe3dd; color: var(--color-ink); font-weight: 800; }
@@ -70,7 +71,7 @@
   .big-words { margin: 0; font-size: clamp(1.75rem, 1.2rem + 2.4vw, 3.25rem); line-height: 1.12; font-weight: 900; }
   .sealed { display: flex; gap: 12px; align-items: flex-start; border-radius: 12px; padding: 12px 16px; background: var(--color-pale-sky); }
 
-  .seats { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .seats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .seats li { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 999px; font-size: 0.9375rem; font-weight: 900; }
   .seats [data-seat="locked"] { background: var(--color-deep-sky); color: #fff; }
   .seats [data-seat="empty"] { background: var(--color-paper); }
@@ -127,20 +128,20 @@
 }
 
 /* Narrow box: words, map, controls, in that order. Wide box: words and controls beside the map, all on one screen. */
-.drawpad-wide { display: grid; gap: 12px; }
+.drawpad-wide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .pad-box { container-type: inline-size; }
 @container (min-width: 860px) {
   .drawpad-wide { grid-template-columns: minmax(300px, 1fr) minmax(0, 2.200fr); grid-template-rows: auto 1fr; column-gap: 24px; }
   .drawpad-wide .pad { grid-column: 2; grid-row: 1 / 3; }
-  .drawpad-wide .pad .map { max-height: calc(100vh - 150px); }
+  .drawpad-wide .pad .map { max-height: calc(100svh - 150px); }
 }
 
 .map { display: block; width: 100%; height: auto; border-radius: 12px; background: var(--color-paper); user-select: none; -webkit-user-select: none; }
 .map text { font-family: var(--font-body); font-weight: 900; }
-.map.drawing { touch-action: none; cursor: crosshair; }
+.map.drawing { touch-action: none; -webkit-touch-callout: none; cursor: crosshair; }
 
 /* On a phone the lock button stays in reach of the thumb while the controls scroll. Its white band hides what passes under it. */
-@media (max-width: 1023px) { .drawpad-wide .lock-bar[data-follow="true"] { position: sticky; bottom: 0; z-index: 5; margin: -12px 0; padding: 12px 0; background: #fff; } }
+@media (max-width: 1023px) { .drawpad-wide .lock-bar[data-follow="true"] { position: sticky; bottom: 0; z-index: 5; margin: -12px 0; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #fff; } }
 
 .big-draw { position: relative; display: grid; gap: 16px; margin-top: 96px; }
 @media (min-width: 1024px) { .big-draw { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 32px; } }
@@ -156,4 +157,49 @@
   main { max-width: none !important; padding: 0 !important; }
   .print { max-width: none; padding: 0; gap: 10pt; break-inside: avoid; }
   .print .big-title { --cap: 32pt; }
+}
+
+/* Space for a keyboard ring even on a very short screen. */
+:focus-visible { scroll-margin-block: 8px; }
+html[data-keyboard] .drawpad-wide .lock-bar[data-follow] { position: static; }
+.page { overflow-wrap: anywhere; }
+/* In the base layer, so a control that names its own least width keeps it. */
+@layer base { :where(.page) :where(button, .field, .pick, fieldset, .grid, .pad, .intro, .controls) { min-width: 0; } }
+.page :is(.toggle, .button) { max-width: 100%; }
+.destination-labels { display: contents; }
+.seats [data-seat="locked"] { border: 3px solid var(--color-ink); }
+button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underline-offset: 3px; }
+.strip-tick[data-there="true"] { border-radius: 0; }
+@media (max-width: 480px) {
+  .practice .destinations { grid-template-columns: auto minmax(0, 1fr); }
+  .practice .destination-labels { display: flex; gap: 8px; flex-wrap: wrap; }
+  .practice .destination-labels b + b::before { content: "/ "; }
+  .practice form .grid > .contents { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: 8px; }
+  .practice .contents > :last-child { grid-column: 2; }
+  .practice .contents > b { grid-row: span 2; }
+  .practice label { flex-wrap: wrap; }
+  .practice table { table-layout: fixed; }
+  .practice th button { min-width: 0; }
+}
+@media (max-width: 370px) {
+  .controls .grid-cols-2 { grid-template-columns: 1fr; }
+  .seat-head .head { width: 48px; height: 48px; }
+  .page .big-title { --cap: 32px; }
+  .page .button { padding-inline: 12px; }
+  .page .how section { grid-template-columns: 1fr; row-gap: 48px; }
+  .how-art { max-width: 96px; }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid Highlight !important; }
+  .page :is(button, .button, .toggle, .pick, .field, .hb-pick select) { border: 3px solid ButtonText; }
+  .page select { appearance: auto; background-image: none; }
+  .map, .qr, .strip, .practice canvas, .practice canvas + svg { forced-color-adjust: none; }
+  .strip { color: var(--color-ink); background: white; }
+  .page button:disabled { border-color: GrayText; }
+}
+/* The solo step owns focus. Its visible name is the seat heading. */
+.solo[role=group]:focus-visible { outline: none !important; }
+.solo[role=group]:focus-visible .seat-head h1 { outline: 3px solid var(--color-deep-sky); outline-offset: 4px; }
+@media (max-width: 1023px) {
+  .title-row:has(+ div .look-over) { margin-bottom: min(96px, 26vw); }
 }

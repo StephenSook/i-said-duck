@@ -50,11 +50,13 @@ import com.stephensookra.isaidduck.room.dates
 import com.stephensookra.isaidduck.room.riotNotice
 import com.stephensookra.isaidduck.room.share
 import com.stephensookra.isaidduck.room.shareText
+import com.stephensookra.isaidduck.room.Table
 import com.stephensookra.isaidduck.room.stillTrue
 import com.stephensookra.isaidduck.shared
 
 @Composable
 fun WriteLastLine(game: Game) {
+    val met = Table(game.content, (game.coach as View.Revealed).now).met
     val line = game.desk.line
     fun put(new: LastLine) {
         game.desk = game.desk.copy(line = new)
@@ -64,14 +66,14 @@ fun WriteLastLine(game: Game) {
         footer = { MainButton("Make the card") { game.send(Coach) { ClientMsg.Finish(it, line) } } },
     ) {
         CoachCard(listOf("The last", "line")) {
-            Text("One line for the day before. It is yours: this version does not check it against the arrows.")
+            Text(if (met) "Write the job in one line." else "The words left this open. Leave it open on purpose or change the words.")
             if (!line.leftOpen) {
                 SentenceField("Who checks it?", line.who) { put(line.copy(who = it)) }
                 SentenceField("With what?", line.withWhat) { put(line.copy(withWhat = it)) }
                 SentenceField("When?", line.`when`) { put(line.copy(`when` = it)) }
                 SentenceField("Skip it if", line.skipIf) { put(line.copy(skipIf = it)) }
             }
-            Row(
+            if (!met) Row(
                 Modifier.fillMaxWidth().toggleable(line.leftOpen, role = Role.Switch) { put(line.copy(leftOpen = it)) }.heightIn(min = 48.dp),
                 Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
             ) {

@@ -34,8 +34,9 @@ test('the time sheet agrees with flat playback and the reader', async ({ page })
     return { seat, path, roundId: scene.id, stamp: null, endLevel: 0, leaveAt: leaves[i]! }
   })
   const reading = readArrows(answers, spot, [], entryAt)
-  await expect(page.locator('[data-open]')).toHaveAttribute('data-open', String(reading.uncoveredFor))
-  await expect(page.getByRole('table')).toContainText('3.4 s')
+  // Engines differ in the last bits of floating point path lengths.
+  expect(Number(await page.locator('[data-open]').getAttribute('data-open'))).toBeCloseTo(reading.uncoveredFor, 12)
+  await expect(page.getByRole('table')).toContainText('0.59 s')
   await expect(page.getByRole('table')).toContainText('Stays put')
   await expect(page.locator('section svg text').filter({ hasText: 'x2' })).toBeVisible()
   await expect(page.getByRole('table')).toContainText('11.4 s')
@@ -73,7 +74,7 @@ test('flat playback survives missing WebGL', async ({ page }) => {
   })
   await choose(page)
   await expect(page.getByText(/3D is unavailable/)).toBeVisible()
-  await expect(page.getByText(/spot stays open for 3.4 s/)).toBeVisible()
+  await expect(page.getByText(/spot stays open for 0.59 s/)).toBeVisible()
   await expect(page.locator('section [data-spot]')).toHaveAttribute('data-spot', 'open')
   await page.getByRole('slider').fill('15')
   await expect(page.locator('section [data-spot]')).toHaveAttribute('data-spot', 'shut')
@@ -87,7 +88,7 @@ test('turn, follow and recover from context loss', async ({ page }, info) => {
   const canvas = (await page.locator('canvas').boundingBox())!
   const x = canvas.x + 50
   const y = canvas.y + 64
-  if (info.project.use.hasTouch) {
+  if (info.project.use.hasTouch && info.project.use.browserName === 'chromium') {
     const session = await page.context().newCDPSession(page)
     for (const type of ['touchStart', 'touchMove', 'touchEnd'] as const) {
       await session.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: type === 'touchStart' ? x : x + 65, y }] })
@@ -100,7 +101,8 @@ test('turn, follow and recover from context loss', async ({ page }, info) => {
     await page.mouse.move(x + 65, y)
     await page.mouse.up()
     const post = await marker.boundingBox()
-    await page.mouse.click(post!.x + post!.width / 2, post!.y - 28)
+    const pointer = info.project.use.hasTouch ? page.touchscreen.tap.bind(page.touchscreen) : page.mouse.click.bind(page.mouse)
+    await pointer(post!.x + post!.width / 2, post!.y - 28)
   }
   expect(await marker.boundingBox()).not.toEqual(before)
   await expect(page.getByRole('button', { name: '5', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -109,7 +111,8 @@ test('turn, follow and recover from context loss', async ({ page }, info) => {
   await expect(page.getByRole('table')).toContainText('11.4 s')
 })
 
-test('idle frames stop and twenty closes release contexts and heap', async ({ page }) => {
+test('idle frames stop and twenty closes release contexts and heap', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Forced garbage collection and heap sampling require CDP.')
   test.setTimeout(120_000)
   const session = await page.context().newCDPSession(page)
   await page.addInitScript(() => {

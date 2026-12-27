@@ -5,7 +5,7 @@ import { test, expect, type Browser, type BrowserContext, type Locator, type Pag
 import { readFileSync } from 'node:fs'
 import { unexpected, type Known } from '../../scripts/check_look.ts'
 import { add, budgets, excess, laptopLimit, measure, phoneLimit } from '../../scripts/check_size.ts'
-import { openTabs, watch } from './help.ts'
+import { TAB, openTabs, watch } from './help.ts'
 
 // Tracing injects scripts and takes snapshots under CPU throttling. The walk
 // already captures two full-page bitmaps per state to measure glyph contrast.
@@ -156,8 +156,9 @@ test('the first button is on the screen at every size, before and after the font
   const look = async (when: string) => {
     for (const [width, height] of SCREENS) {
       await page.setViewportSize({ width, height })
-      const out = await button(page, START).evaluate(async (b) => {
-        await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))
+      // At some sizes the button stands after the map, as another element. Let the page settle before asking for it.
+      await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      const out = await button(page, START).evaluate((b) => {
         const r = b.getBoundingClientRect()
         const on = r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
         return on ? '' : `its lower edge is at ${Math.round(r.bottom)}`
@@ -224,7 +225,7 @@ async function audit(page: Page, { first = false, zoom = false } = {}) {
     style:
       '* ,*::placeholder {-webkit-text-fill-color:transparent!important} svg text,svg tspan{fill-opacity:0!important}',
   })
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(TAB)
   await page.evaluate(() => scrollTo(0, 0))
   const seen = await page.evaluate(
     async ({ normal, blank, controls, first, changed }) => {

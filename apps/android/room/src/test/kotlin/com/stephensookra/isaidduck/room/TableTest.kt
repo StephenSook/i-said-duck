@@ -59,7 +59,7 @@ class TableTest {
 
     @Test fun webPracticeChoicesGiveTheSameWindowAndPost() {
         // web/e2e/table.spec.ts choices, evaluated with reader/ts/read.ts on each scene.
-        val open = listOf(3.4030630065334115, 3.7682900555374914, 10.0, 10.0)
+        val open = listOf(0.5932423151819926, 3.7682900555374914, 10.0, 10.0)
         for ((i, record) in madeUp.scenes.withIndex()) {
             val scene = record.scene
             val table = table(record, listOf(

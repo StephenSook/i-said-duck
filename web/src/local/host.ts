@@ -17,6 +17,11 @@ export function createHost({ ticket, content, lobby = true, revealAfter, saved, 
   tell: (client: string, msg: ServerMsg) => void; save?: (room: SavedRoom) => void
   view?: typeof viewFor; clock?: () => number   // tests plant a leak in `view` to prove they would catch one
 }): Host {
+  if (saved && (saved.room?.id !== ticket.roomId || typeof saved.keys?.screen !== 'string' ||
+    !Array.isArray(saved.keys.seats) || saved.keys.seats.length !== SEATS.length ||
+    saved.keys.seats.some(k => typeof k.proven !== 'boolean' || (k.token !== null && typeof k.token !== 'string')))) {
+    throw Error('Invalid saved room')
+  }
   let room = saved ? unpackRoom(saved.room, content) : newRoom(content, { id: ticket.roomId, ...(lobby ? { codes: ticket.seatCodes } : {}), ...(revealAfter === undefined ? {} : { revealAfter }) })
   // A reload gets a new time origin. Keep any elapsed wall time, but never add
   // time to the original wait when the device clock has gone backwards.

@@ -52,7 +52,7 @@ class RoomTest {
         assertContains(sealed.viewFor(coach).toString(), "OneClears")
         assertContains(sealed.viewFor(coach).toString(), "lockedCount=0")
         assertContains(sealed.lock(1).shown().viewFor(players[2]).toString(), "OneClears")
-        assertContains(sealed.lock(1).shown().after(coach, ClientMsg.Finish("round-1", line)).viewFor(players[2]).toString(), later.toString())
+        assertContains(sealed.lock(1).shown().after(coach, ClientMsg.Finish("round-1", line.copy(leftOpen = true))).viewFor(players[2]).toString(), later.toString())
     }
 
     @Test fun `the coach does not get the later count before the last line either`() {
@@ -177,13 +177,13 @@ class RoomTest {
     }
 
     @Test fun `the last line needs all four parts, or a tick to leave it open`() {
-        val shown = Room(madeUp).sealed().allLocked().shown()
+        val shown = Room(madeUp).sealed().lock(1, "The corner", stamp = Stamp("Drone", 1.0)).shown()
         val missing = shown.refusal(coach, ClientMsg.Finish(shown.roundId, line.copy(withWhat = " ")))
         assertEquals("The line needs who, with what, when, and when to skip it. Fill in all four.", "${missing.why} ${missing.fix}")
 
         val done = assertIs<View.Finished>(shown.after(coach, ClientMsg.Finish(shown.roundId, line)).viewFor(coach))
         assertEquals("Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is not there.", done.line.text)
-        val open = shown.after(coach, ClientMsg.Finish(shown.roundId, LastLine(leftOpen = true))).viewFor(coach)
+        val open = Room(madeUp).sealed().allLocked().shown().after(coach, ClientMsg.Finish(shown.roundId, LastLine(leftOpen = true))).viewFor(coach)
         assertEquals("Still open: nobody has this job.", assertIs<View.Finished>(open).line.text)
     }
 
@@ -192,7 +192,7 @@ class RoomTest {
         val drawing = start.sealed().lock(1, leaveAt = 2.0, stamp = Stamp("Drone", 0.8))
         val shown = drawing.lock(2).shown()
         val second = shown.after(coach, ClientMsg.Next(shown.roundId)).sealed("Seat 2 clears it.").allLocked().shown()
-        val finished = second.after(coach, ClientMsg.Finish(second.roundId, line))
+        val finished = second.after(coach, ClientMsg.Finish(second.roundId, line.copy(leftOpen = true)))
         for (room in listOf(start, drawing, shown, second, finished)) {
             val back = Room.open(madeUp, room.save())
             for (role in players + coach) assertEquals(room.viewFor(role), back.viewFor(role))

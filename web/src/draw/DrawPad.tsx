@@ -1,7 +1,11 @@
+import { describe } from '../map/describe.ts'
+import { ourTurret } from '../us.ts'
 import constants from '@duck/contracts/constants.json'
 import type { Draft, Place, Point, Round, Seat } from '@duck/contracts'
 import { isUsable, pathLength, pointAlong, reachRadius } from '@duck/reader'
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { landmark } from '../local/lines.ts'
+import { coordinates, RouteEditor } from './RouteEditor.tsx'
 import { keep, kept } from '../local/keep.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { hitsWall, inWorld, type World } from '../map/route.ts'
@@ -10,7 +14,7 @@ import { ghostEnd } from './ghost.ts'
 import { useHints } from './hints.ts'
 
 const MIN_STEP = 0.6
-const MOST_POINTS = constants.maxPoints - 10
+const MOST_POINTS = constants.maxPoints
 
 /** What is on the pad. Kept in this tab as it changes, so a locked phone or a reload loses nothing. */
 type Pad = { path: Point[]; strokes: number[]; hold: boolean; place: string; leaveAt: number; ability: string; at: number; level: number }
@@ -36,6 +40,16 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const [hints, did] = useHints()
   const step = guess ? 'done' : hints
   const drawing = useRef<number | null>(null)
+  useEffect(() => {
+    // Keep the unfinished path but never join a new touch to an interrupted stroke.
+    const stop = () => { drawing.current = null }
+    window.addEventListener('blur', stop)
+    document.addEventListener('visibilitychange', stop)
+    return () => {
+      window.removeEventListener('blur', stop)
+      document.removeEventListener('visibilitychange', stop)
+    }
+  }, [])
   const began = useRef(0)
   const touched = useRef(false)
   const change = (more: Partial<Pad>) => { touched.current = true; setHint(''); setPad((old) => ({ ...old, ...more })) }
@@ -88,7 +102,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const ready = hold || path.length > 1
   const ghost = step === 'drag' && !ready ? ghostEnd(start, round.notes.spot, world, round.scene.players) : null
   const levels = [...new Set(world.places.map((p) => p.level))].sort((a, b) => a - b)
-  const guide = hint || tooFar || (step === 'drag' && !ready ? 'Drag where you go.' : step === 'when' && !hold ? 'Set when you leave.' : '')
+  const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || (step === 'drag' && !ready ? 'Drag where you go.' : step === 'when' && !hold ? 'Set when you leave.' : '')
 
   return (
     <div className="pad-box"><div className={children ? 'drawpad-wide' : 'grid gap-4'}>
@@ -96,14 +110,15 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       <div className="pad grid content-start gap-2">
         <MapView
           world={world} scene={round.scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
-          label={`Map of ${world.name}. ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below.`}
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
+          label={`Map of ${world.name}. ${round.notes.habitId === ourTurret ? 'Attack our turret near Bakery door. ' : ''}${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below. Start near ${landmark(start, world.places)}, ${coordinates(start)}. ${describe(world, round.scene, round.notes.spot)}`}
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+          onLostPointerCapture={(e) => { if (e.target === e.currentTarget) up(e) }}
         >
           {/* Normal running reaches the inner edge. Nobody in the data got past the outer one. */}
           {!hold && [0, 0.25, 0.5, 0.75, 1].map((share) => (
             <circle key={share} cx={start.x} cy={start.y} r={usual + (reach - usual) * share} fill="none" stroke="#0a1a33" strokeOpacity={0.34 * (1 - share) + 0.06} strokeWidth={0.5} />
           ))}
-          <Spot points={round.notes.spot} word={SET_UP} />
+          <Spot points={round.notes.spot} word={round.notes.habitId === ourTurret ? 'Our turret' : SET_UP} />
           <Arrow path={hold ? [start] : path} hold={hold} seat={seat} mine label={false} guess={guess} />
           {ghost && (
             <g className="ghost" style={{ '--gx': `${ghost.x - start.x}px`, '--gy': `${ghost.y - start.y}px` } as React.CSSProperties} aria-hidden="true">
@@ -141,12 +156,12 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           {ability && !hold && (
             <label className="grid" htmlFor={`${id}-s`}>
               <span>Where on your path? <b>{at === 1 ? 'At the end' : at === 0 ? 'At the start' : `${Math.round(at * 100)}% of the way`}</b></span>
-              <input id={`${id}-s`} className="slider" type="range" min={0} max={1} step={0.05} value={at} onChange={(e) => change({ at: Number(e.target.value) })} />
+              <input id={`${id}-s`} className="slider" type="range" min={0} max={1} aria-valuetext={`${Math.round(at * 100)}% of the way`} step={0.05} value={at} onChange={(e) => change({ at: Number(e.target.value) })} />
             </label>
           )}
           <label className="grid gap-1" htmlFor={`${id}-p`}>
             <span>No drawing? Choose a place</span>
-            <select id={`${id}-p`} className="pick" value={pad.place} onChange={(e) => {
+            <select id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={(e) => {
               const chosen = places.find((p) => p.name === e.target.value)
               if (chosen) { change({ place: chosen.name, path: chosen.routeFrom[seat], strokes: [], hold: false, level: chosen.level }); did('drag') }
             }}>
@@ -154,6 +169,11 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
               {places.map((p) => <option key={p.name}>{p.name}</option>)}
             </select>
           </label>
+          <span id={`${id}-route`} className="sr-only">Choose a stored route or edit its points. Stay here keeps the start and uses any ability there.</span>
+          <RouteEditor start={start} world={world} spot={round.notes.spot} limit={MOST_POINTS} path={path} warn={setHint}
+            onChange={points => { change({ path: points, strokes: [], place: '', hold: false }); did('drag') }} />
+          <span role="status" className="sr-only">{ready && !hold && !pad.strokes.length && !tooFar
+            ? `Your route ends at ${coordinates(path.at(-1)!)}. There at ${seconds!.toFixed(1)} seconds.` : ''}</span>
           {levels.length > 1 && !hold && (
             <label className="grid gap-1" htmlFor={`${id}-l`}>
               <span>You end on level</span>

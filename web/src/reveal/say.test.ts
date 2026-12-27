@@ -73,7 +73,7 @@ it('lists the widest split first, and does not change the list it was given', ()
 it('nobody answered is said as it is', () => expect(countPlans(read([], 10).reading)).toBe('Nobody answered.'))
 it('the text for a team chat keeps every date, says it is made up, and is not for the match', () => {
   const card = { who: 'Seat 2', withWhat: 'a drone', when: 'first', skipIf: 'you see it is gone', leftOpen: false, early: gone.early, later: gone.later, others: gone.others }
-  const text = cardText(lastLine(card, gone), card, { habit: gone, scene: madeUp.scenes[0]!.scene })
+  const text = cardText(lastLine(card, gone, read([], 10).reading), card, { habit: gone, scene: madeUp.scenes[0]!.scene })
   expect(text.split('\n')).toEqual([
     'The Swans on Pondside, defence. For the day before, not for the match.',
     'Counted in made-up rounds',
@@ -88,7 +88,7 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
 it('the text for a team chat tags a line the coach wrote as answered, and counts from matches as that', () => {
   const card = { who: 'Seat 2', withWhat: 'a drone', when: 'first', skipIf: 'you see it is gone', leftOpen: false, early: gone.early, later: gone.later, others: gone.others }
   const alive = { ...gone, state: 'alive' as const }
-  const text = cardText(lastLine(card, alive), card, { habit: alive, scene: { ...madeUp.scenes[0]!.scene, madeUp: false } }, true).split('\n')
+  const text = cardText(lastLine(card, alive, read([], 10).reading), card, { habit: alive, scene: { ...madeUp.scenes[0]!.scene, madeUp: false } }, true).split('\n')
   expect(text.slice(1, 4)).toEqual(['Answered by you', 'Seat 2 checks it with a drone, first. Skip it if you see it is gone.', 'Counted in matches'])
   expect(text.join('\n')).not.toMatch(/[Mm]ade-up/)
 })

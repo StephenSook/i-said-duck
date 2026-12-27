@@ -1,6 +1,11 @@
 // Shared by the browser tests: what every screen must pass, and how a room of seven tabs is opened.
 import { expect, type BrowserContext, type Page } from '@playwright/test'
 
+/** Safari's own Tab key passes over links and buttons. With Option it stops at all of them, as Tab does everywhere else. */
+const option = process.env.E2E_ENGINE === 'webkit' && process.platform === 'darwin' ? 'Alt+' : ''
+export const TAB = option + 'Tab'
+export const BACK_TAB = option + 'Shift+Tab'
+
 /** Everything a page complained about. Look at it at the end. */
 export function watch(page: Page, faults: string[] = []) {
   page.on('console', (m) => { if (m.type() === 'error') faults.push(m.text()) })

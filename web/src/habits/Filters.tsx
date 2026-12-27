@@ -8,7 +8,11 @@ export function Choose({ name, value, onPick, children, off = false }: { name: s
   return (
     <div className="hb-pick">
       <label htmlFor={id}>{name}</label>
-      <select id={id} value={value} disabled={off} onChange={(e) => onPick(e.target.value)}>{children}</select>
+      <span className="hb-value" aria-hidden="true" />
+      <select ref={node => {
+        // A native select cannot wrap its value. Keep the native control above a wrapping copy.
+        if (node) node.previousElementSibling!.textContent = node.selectedOptions[0]?.text ?? ''
+      }} id={id} value={value} disabled={off} onChange={(e) => onPick(e.target.value)}>{children}</select>
     </div>
   )
 }
@@ -40,7 +44,12 @@ export function Filters({ look, data, open, onOpen, go }: { look: Look; data: Ha
     </Choose>
   )
   return (
-    <form className="hb-filters" aria-label="Filters" onSubmit={(e) => e.preventDefault()}>
+    <form className="hb-filters" aria-label="Filters" onSubmit={(e) => e.preventDefault()} onKeyDown={e => {
+      if (open && e.key === 'Escape') {
+        e.currentTarget.querySelector('button')?.focus()
+        onOpen()
+      }
+    }}>
       <Choose name="Opponent" value={look.team} onPick={set('team')}><Lost value={look.team} list={list.team} />{list.team.map((t) => <option key={t} value={t}>{t}</option>)}</Choose>
       <Choose name="Map" value={look.map} onPick={set('map')}><Lost value={look.map} list={list.map} />{list.map.map((m) => <option key={m} value={m}>{nice(m)}</option>)}</Choose>
       <Choose name="Side" value={look.side} onPick={set('side')}>{list.side.map((s) => <option key={s} value={s}>{nice(s)}</option>)}</Choose>

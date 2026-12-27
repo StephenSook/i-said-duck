@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
-import { fits, watch, whole } from './help.ts'
+import { TAB, fits, watch, whole } from './help.ts'
 import { print, settings, walk, type Shots } from './shots.ts'
 
 const SIZES = [[320, 640], [390, 844], [768, 1024], [1366, 768], [1440, 900], [2560, 1440], [683, 384]] as const // the last one is a laptop at 200% zoom
@@ -190,7 +190,7 @@ test('with a keyboard every stop is on the screen, marked, and in front', async 
   const want = await page.locator('.tale :is(a[href], button, [tabindex="0"])').evaluateAll((all) => all.filter((e) => e.checkVisibility()).length)
   const seen: string[] = []
   for (let i = 0; i < want; i++) {
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(TAB)
     await page.waitForTimeout(60)
     const at = await page.evaluate(() => {
       const e = document.activeElement!
@@ -326,6 +326,7 @@ test('a mouse wheel ends where it should, and a key takes over', async ({ page }
 })
 
 test('the three pictures still show what the site shows', async ({ browser, baseURL }, info) => {
+  test.skip(!!process.env.E2E_ENGINE && process.env.E2E_ENGINE !== 'chromium', 'The pictures were taken with Chromium, and every browser draws letters a little differently.')
   laptop(info.project.name)
   test.setTimeout(90_000)
   const { shots } = JSON.parse(readFileSync(new URL('../src/story/shots/shots.json', import.meta.url), 'utf8')) as Shots
@@ -365,6 +366,7 @@ test('review: no hidden loops', async ({ page }, info) => {
 })
 
 test('review: wire work on a slow phone', async ({ browser, baseURL }, info) => {
+  test.skip(!!process.env.E2E_ENGINE && process.env.E2E_ENGINE !== 'chromium', 'Only Chromium can slow the computer down.')
   test.skip(info.project.name !== 'phone')
   for (let load = 0; load < 2; load++) {
     const page = await browser.newPage({ baseURL: baseURL!, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
@@ -399,6 +401,7 @@ test('review: wire work on a slow phone', async ({ browser, baseURL }, info) => 
 })
 
 test('review: pinch over every scene', async ({ page }, info) => {
+  test.skip(!!process.env.E2E_ENGINE && process.env.E2E_ENGINE !== 'chromium', 'Only Chromium lets a test use two fingers.')
   test.skip(info.project.name !== 'phone')
   const session = await page.context().newCDPSession(page)
   for (const selector of ['.open', '.knot-art', '.port']) {
@@ -447,7 +450,7 @@ test.describe('review: short screens', () => {
   test('Next tabs to a visible link', async ({ page }) => {
     await open(page)
     await button(page, 'Next').focus()
-    await page.keyboard.press('Tab')
+    await page.keyboard.press(TAB)
     const skip = page.getByText('Skip cards')
     await expect(skip).toBeFocused()
     await expect(skip).toBeInViewport({ ratio: 1, timeout: 1500 })
@@ -458,7 +461,7 @@ test.describe('review: short screens', () => {
     await button(page, 'Menu').press('Enter')
     const menu = page.getByRole('dialog')
     for (const link of await menu.getByRole('link').all()) {
-      await page.keyboard.press('Tab')
+      await page.keyboard.press(TAB)
       await expect(link).toBeFocused()
       await expect(link).toBeInViewport({ ratio: 1, timeout: 1200 })
       await link.click({ trial: true })
@@ -501,7 +504,11 @@ test.describe('review: short screens', () => {
     await expect(page.locator('.crop-description')).toHaveCount(3)
     await page.unroute('**/*.webp')
     await context.setOffline(false)
-    await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).naturalWidth).length)).toBe(3)
+    // A browser may wait until a picture is near the screen, so go and look at each.
+    for (const picture of await pictures.all()) {
+      await picture.scrollIntoViewIfNeeded()
+      await expect.poll(() => picture.evaluate(e => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    }
     await pictures.evaluateAll(all => Promise.all(all.map(e => (e as HTMLImageElement).decode())))
   })
 

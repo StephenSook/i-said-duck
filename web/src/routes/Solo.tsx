@@ -1,27 +1,45 @@
 import type { Goal } from '@duck/contracts'
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { madeUp } from '../content.ts'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
+import { madeUp, type Content } from '../content.ts'
+import { ourTurret } from '../us.ts'
 import { SEATS, apply, newRoom, viewFor } from '../local/room.ts'
 import { sealHash, secret } from '../local/seal.ts'
-import { useSteps, type Side, type StepLink } from '../local/useSteps.ts'
+import { readLink, useSteps, type Side, type StepLink } from '../local/useSteps.ts'
 import { later } from '../ui/later.tsx'
 import { GOALS } from '../ui/words.ts'
+import { introduce } from '../ui/focus.ts'
 import { Start } from './Start.tsx'
 
-// The first page needs none of this. It comes down right after, long before anybody has drawn, so the page still works offline.
+// Fetch the next step as soon as the first page has loaded, while the browser draws it.
 const Steps = later(() => import('./Steps.tsx').then((m) => m.Steps))
 
-/** A habit with no round, or one we do not know, opens the first round as usual. */
-const start = (link: StepLink | null, habitId?: string | null) => newRoom(madeUp, {
-  revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && madeUp.scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
-})
+// Fetch as soon as the opening bundle is ready, in parallel with drawing the first page.
+export function warmSteps() {
+  void Steps.first().catch(() => { /* the step asks again when it opens */ })
+}
+
+// Keep the season off the critical path of the ordinary first page.
+const Courtyard = later(() => import('../local/courtyard.ts').then(({ practice }) =>
+  function Attack() { return <Practice choose={practice} /> },
+))
+
+export function Solo() {
+  const { search, hash } = useLocation()
+  const link = readLink(hash)
+  const us = link ? link.round.startsWith('court-') : new URLSearchParams(search).get('habit') === ourTurret
+  return us ? <Courtyard.Page /> : <Practice choose={() => madeUp} />
+}
 
 /** Which step of the browser's history we are on. */
 const entry = () => `${location.href} ${(history.state as { key?: string } | null)?.key ?? ''}`
 
-/** One person plays the coach and all five seats. Everything stays in this tab. */
-export function Solo() {
-  const { step, link, go } = useSteps(madeUp, start)
+/** One device holds the coach and all five seats. Everything stays in this tab. */
+function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: string) => Content }) {
+  const start = (link: StepLink | null, habitId?: string | null) => newRoom(choose(habitId, link?.round), {
+    revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && choose(habitId, link.round).scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
+  })
+  const { step, link, go } = useSteps(choose, start)
   const { room, side } = step
   const [fault, setFault] = useState<string | null>(null)
   const [saved, setSaved] = useState(true)
@@ -32,7 +50,17 @@ export function Solo() {
   const seat = SEATS.find((s) => !room.now.answers.some((a) => a.seat === s)) ?? null
   const roundId = room.now.id
   const where = `${coach.phase}-${seat}-${room.shown.length}-${side}`
-  useEffect(() => { scrollTo({ top: 0 }); top.current?.focus({ preventScroll: true }); setFault(null) }, [where])
+  const drawing = coach.phase === 'coach-waiting' && seat !== null
+  const previous = useRef(where)
+  useLayoutEffect(() => {
+    if (top.current && previous.current !== where) {
+      window.scrollTo(0, 0)
+      if (drawing) top.current.focus({ preventScroll: true })
+      else introduce(top.current)
+    }
+    previous.current = where
+    setFault(null)
+  }, [where, drawing])
 
   const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
     if (busy.current) return
@@ -72,12 +100,12 @@ export function Solo() {
     void tell('coach', { type: 'seal', roundId, wording: link.words, goals: [GOALS[0]!.goal] })
   }, [link, tell, roundId])
 
-  useEffect(() => { Steps.first().catch(() => { /* the step asks again when it opens */ }) }, [])
+  useEffect(() => { if (!Steps.here()) warmSteps() }, [])
   const restart = (habitId?: string | null) => go({ room: start(null, habitId), side: '' })
   return (
-    <div ref={top} tabIndex={-1} className="outline-none">
+    <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={drawing ? `Seat ${seat} of 5` : undefined}>
       {coach.phase === 'writing' && !room.shown.length
-        ? <Start key={room.id} slot={`duck-words-${room.id}-start`} view={coach} fault={fault} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
+        ? <Start key={room.id} world={room.content.world} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
         : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
     </div>
   )

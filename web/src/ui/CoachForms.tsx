@@ -1,12 +1,16 @@
 // The coach writes here: the first sentence, the new sentence, and the last line. The same forms serve one person alone and a full room.
+import { ourTurret } from '../us.ts'
 import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { assignedSeat, goalResult } from '../local/lines.ts'
+import { SEATS } from '../local/room.ts'
 import { keep, kept } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
+import { Paths } from '../reveal/Paths.tsx'
 import { Picture } from '../reveal/Picture.tsx'
 import { Reworded, RoundsSoFar } from '../reveal/Compare.tsx'
 import { changeLine, changes, diffWords } from '../reveal/diff.ts'
-import { countPlans, spotLine } from '../reveal/say.ts'
+import { summary } from '../reveal/say.ts'
 import { Poster } from './Poster.tsx'
 import { FIRST_WORDS, PickGoals, useKept, useSentence } from './Sentence.tsx'
 import { Title } from './Title.tsx'
@@ -25,7 +29,7 @@ export function FirstWords({ slot, first, fault, busy, onGo }: { slot: string; f
       <label className="grid gap-1" htmlFor={id}><b>One sentence for tomorrow</b>
         <textarea id={id} className="field" rows={2} maxLength={200} value={text} placeholder={HINT} onChange={(e) => setText(e.target.value)} />
       </label>
-      {!text && <button type="button" className="toggle justify-self-start" onClick={() => setText(FIRST_WORDS)}>Use an example</button>}
+      {!text && <button type="button" className="toggle justify-self-start" onClick={() => { setText(FIRST_WORDS); document.getElementById(id)?.focus() }}>Use an example</button>}
       <PickGoals picked={picked} onChange={setPicked} />
       <Fault why={fault} /><NotSaved saved={saved} />
       <button className="button justify-self-start" disabled={busy}>Lock the words and send them</button>
@@ -51,8 +55,8 @@ function Beside({ last, children }: { last: ReactNode; children: ReactNode }) {
 const Last = ({ world, shown }: { world: World; shown: Shown }) => (
   <>
     <p className="typed m-0 text-xl font-extrabold">"{shown.wording}"</p>
-    <Picture world={world} shown={shown} />
-    <p className="m-0"><b>{countPlans(shown.reading)}</b> {spotLine(shown)}</p>
+    <div aria-hidden="true"><Picture world={world} shown={shown} /></div>
+    <p className="m-0">{summary(shown)}</p>
   </>
 )
 
@@ -65,14 +69,15 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
   world: World; slot: string; old: Shown; rounds: Shown[]; fault: string | null; busy: boolean; onGo: (wording: string) => void; children?: ReactNode
 }) {
   const id = useId()
-  const ready = old.wording === FIRST_WORDS ? REWORDS : []
+  const ready = old.habit.id !== ourTurret && old.wording === FIRST_WORDS ? REWORDS : []
   const [text, setText, saved] = useKept(slot, ready[0]?.text ?? old.wording)
   const pieces = diffWords(old.wording, text)
   const submit = (e: FormEvent) => { e.preventDefault(); onGo(text) }
   return (
     <form className="contents" onSubmit={submit}><Poster form coach="rewrites" title={<Title lines={['Change', 'the words']} />} below={rounds.length > 1 && <RoundsSoFar rounds={rounds} />}>
       <Beside last={<Last world={world} shown={old} />}>
-        <p className="only-narrow m-0"><b>{countPlans(old.reading)}</b> {spotLine(old)}</p>
+        <Paths world={world} shown={old} />
+        <p className="only-narrow m-0">{summary(old)}</p>
         <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">{ready.length ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
           {[...ready, { say: 'Same words again', text: old.wording }].map((r) => (
             <label key={r.say} className="choice"><input type="radio" name={id} checked={text === r.text} onChange={() => setText(r.text)} /><span><b>{r.say}.</b> "{r.text}"</span></label>
@@ -81,7 +86,7 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
         <label className="grid gap-1" htmlFor={`${id}-w`}><b>New sentence</b>
           <textarea id={`${id}-w`} className="field" rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
-        <div className="grid gap-1" role="status">
+        <div className="grid gap-1">
           <p className="typed m-0">{changes(pieces) > 0 && <><Reworded pieces={pieces} />{' '}</>}<b>{changeLine(pieces)}</b></p>
         </div>
         {children}
@@ -97,30 +102,60 @@ export type Line = Pick<Card, 'who' | 'withWhat' | 'when' | 'skipIf' | 'leftOpen
 
 export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
   const id = useId()
-  const met = shown.reading.goalsMet.some(Boolean)
+  const result = goalResult(shown.reading)
+  const uncertain = result === 'uncertain'
   const [line, setLine] = useState<Line>(() => {
     const old = kept<Line>(slot)
+    if (shown.habit.id === ourTurret) return {
+      who: '', withWhat: typeof old?.withWhat === 'string' ? old.withWhat.slice(0, 120) : '', when: '', skipIf: '', leftOpen: false,
+    }
     if (old && [old.who, old.withWhat, old.when, old.skipIf].every(s => typeof s === 'string' && s.length <= 60)) {
-      return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: !met && old.leftOpen === true }
+      return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: result !== 'met' && old.leftOpen === true }
     }
     return {
-      who: shown.reading.owner === 'one' ? `Seat ${shown.reading.seats[0]}` : 'Seat 2', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
+      who: uncertain ? '' : shown.reading.owner === 'one' ? `Seat ${shown.reading.seats[0]}` : 'Seat 2', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
     }
   })
   const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(slot, next) }
+  const seat = assignedSeat(line.who)
+  const chooseSeat = (
+    <label key="who" className="grid gap-1"><b>Which seat?</b>
+      <select className="pick" required disabled={line.leftOpen} value={seat ? `Seat ${seat}` : ''} onChange={(e) => change({ who: e.target.value })}>
+        <option value="" disabled>Choose one seat</option>
+        {SEATS.map(n => <option key={n}>Seat {n}</option>)}
+      </select>
+    </label>
+  )
+  if (shown.habit.id === ourTurret) return (
+    <form className="contents" onSubmit={e => { e.preventDefault(); onGo(line) }}>
+      <Poster form coach="listens" title={<Title lines={['Back on', 'defence']} />}>
+        <Beside last={<Last world={world} shown={shown} />}>
+          <label className="grid gap-2"><b>What will we change on defence?</b>
+            <textarea className="field" rows={3} required maxLength={120} value={line.withWhat}
+              placeholder="Try a different spot or time for our turret." onChange={e => change({ withWhat: e.target.value })} />
+          </label>
+          <Fault why={fault} />
+          <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
+        </Beside>
+      </Poster>
+    </form>
+  )
   const fields = [['who', 'Who checks it?'], ['withWhat', 'With what?'], ['when', 'When?'], ['skipIf', 'Skip it if']] as const
   return (
     <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
+        <Paths world={world} shown={shown} />
         <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>
+        {uncertain && <p className="m-0"><b>Too close to call.</b> Choose who has the job or leave it open.</p>}
         <div className="grid gap-4 sm:grid-cols-2">
-          {fields.map(([key, name]) => (
+          {fields.map(([key, name]) => key === 'who' && uncertain ? chooseSeat : (
             <label key={key} className="grid gap-1" htmlFor={`${id}-${key}`}><b>{name}</b>
               <input id={`${id}-${key}`} className="field" maxLength={60} value={line[key]} onChange={(e) => change({ [key]: e.target.value })} />
             </label>
           ))}
         </div>
-        {!met && <label className="choice"><input type="checkbox" checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />These arrows do not match an answer you marked. Leave this open on purpose.</label>}
+        {!uncertain && !line.leftOpen && !seat && chooseSeat}
+        {result !== 'met' && <label className="choice"><input type="checkbox" checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />{!uncertain && 'The words left this open. '}Leave this open on purpose.</label>}
         <Fault why={fault} />
         <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
       </Beside>

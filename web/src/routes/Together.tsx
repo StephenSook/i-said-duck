@@ -1,5 +1,5 @@
 import type { RoomCreated, Seat } from '@duck/contracts'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { madeUp } from '../content.ts'
 import { connect, useLink, type LinkState, type Send } from '../local/link.ts'
@@ -51,6 +51,13 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
   const [turn, setTurn] = useState<{ round: string; seat: Seat; done: Seat[] }>({ round: '', seat: 1, done: [] })
   const round = view.phase === 'coach-waiting' ? view.round.id : ''
   const { seat, done } = turn.round === round ? turn : { seat: 1 as const, done: [] as Seat[] }
+  // Each seat has its own phone, so the button that was pressed goes away. The same button on the next phone takes the focus.
+  const views = useRef<HTMLDivElement>(null)
+  const passed = useRef(false)
+  useLayoutEffect(() => {
+    if (passed.current) views.current?.querySelector<HTMLElement>('[data-viewer="phone"] button[aria-pressed="true"]')?.focus({ preventScroll: true })
+    passed.current = false
+  }, [seat])
   const passing = !demo && view.phase === 'coach-waiting'
   useEffect(() => { if (!demo) scrollTo({ top: 0 }) }, [demo, view.phase, seat])
   const choosing = view.phase === 'writing' && !view.before
@@ -66,8 +73,11 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
         <Link className="toggle" to="/coach">Open them in their own tabs</Link>
       </div>}
       {demo && <p className="print:hidden">All five are you. This demonstration shows the coach's answers and each phone.</p>}
-      <div className={`grid items-start gap-4 print:block ${layout}`}>
-        {!passing && <section className="card tile grid gap-4" aria-label="Coach screen">
+      <div ref={views} className={`grid items-start gap-4 print:block ${layout}`} onFocus={e => {
+        e.currentTarget.querySelector('[data-active]')?.removeAttribute('data-active')
+        e.target.closest('[data-viewer]')?.setAttribute('data-active', '')
+      }}>
+        {!passing && <section className="card tile grid gap-4" data-viewer="coach" aria-label="Coach screen">
           <h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
           <CoachScreen {...coach} slot={slot} ticket={null} small onNew={again} />
         </section>}
@@ -76,9 +86,10 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
           const instruction = done.length === 4 ? 'Pass back to the coach' : 'Pass to the next seat'
           const pass = (next: Seat) => {
             if (next === seat) return
+            passed.current = true
             setTurn({ round, seat: next, done: demo ? [] : [...done, seat] })
           }
-          return <section className="card tile grid gap-4 print:hidden" aria-label={`Phone, seat ${seat}`}>
+          return <section className="card tile grid gap-4 print:hidden" data-viewer="phone" aria-label={`Phone, seat ${seat}`}>
             <div className="flex flex-wrap items-center gap-2">
               <b className="w-full sm:w-auto">{demo ? 'Phone' : locked ? instruction : 'Pass the laptop'}</b>
               {SEATS.map(n => <button key={n} className="word min-w-12 disabled:cursor-default data-[done=true]:line-through" aria-label={`Seat ${n}`} aria-pressed={n === seat} data-done={done.includes(n)}
@@ -92,7 +103,7 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
           {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}
         </button>}
         <On room={room} roomId={slot} seatCode={ticket.screenCode} show={demo || view.phase === 'revealed'}>{link =>
-          <section className="grid gap-4 print:hidden lg:col-span-full" aria-label="Big screen">
+          <section className="grid gap-4 print:hidden lg:col-span-full" data-viewer="screen" aria-label="Big screen">
             <h2 className="m-0 text-2xl font-black">Big screen</h2>
             <BigScreen view={link.view} slot={slot} />
           </section>}

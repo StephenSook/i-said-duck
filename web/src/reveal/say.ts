@@ -1,7 +1,8 @@
 // Every sentence the reveal can say. Each one comes from the reading, never from a guess.
+import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, Count, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
-import { finalLine } from '../local/lines.ts'
+import { finalLine, goalResult } from '../local/lines.ts'
 import { sourceWords } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
@@ -27,8 +28,9 @@ export function spotLine({ reading: r, entryAt }: Pick<Shown, 'reading' | 'entry
 }
 
 export function goalLine({ reading: r, goals }: Pick<Shown, 'reading' | 'goals'>): string {
-  if (!r.sure) return 'A small wobble in one arrow would change this, so we do not score it.'
-  return r.goalsMet.some(Boolean) ? 'This matches an answer the coach marked.' : `This does not match ${goals.length === 1 ? 'the answer' : 'any answer'} the coach marked. The words left this open.`
+  const result = goalResult(r)
+  if (result === 'uncertain') return 'A small wobble in one arrow would change this, so we do not score it.'
+  return result === 'met' ? 'This matches an answer the coach marked.' : `This does not match ${goals.length === 1 ? 'the answer' : 'any answer'} the coach marked. The words left this open.`
 }
 
 export const openLine = (r: Reading) => (r.uncoveredFor > 0 ? `The spot stays open for ${r.uncoveredFor.toFixed(0)} s after the entry comes.` : 'The spot is covered when the entry comes.')
@@ -67,9 +69,9 @@ export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'>): st
 
 const WHEN = { buy: 'before the round started', s0to20: 'in the first 20 seconds', s20to40: 'between second 20 and second 40', after: 'after second 40' } as const
 /** When they set it in the early rounds. Always with the count and the dates. */
-export function whenLine({ timing, early, ability }: Pick<HabitEarly, 'timing' | 'early' | 'ability'>): string {
+export function whenLine({ timing, early, ability, id }: Pick<HabitEarly, 'timing' | 'early' | 'ability'> & { id?: string }): string {
   const [when, hits] = (Object.keys(WHEN) as (keyof typeof WHEN)[]).map((k) => [k, timing[k]] as const).reduce((best, x) => (x[1] > best[1] ? x : best))
-  return `They set the ${ability.toLowerCase()} ${WHEN[when]} in ${hits} of ${early.rounds} rounds, ${dates(early)}.`
+  return `${id === ourTurret ? 'We' : 'They'} set the ${ability.toLowerCase()} ${WHEN[when]} in ${hits} of ${early.rounds} rounds, ${dates(early)}.`
 }
 
 /** How many people, how many rounds, live or recorded, and if they saw this round before. */
@@ -90,9 +92,16 @@ export function cardText(line: string, card: Card, s: Pick<Shown, 'habit' | 'sce
   const counted = sourceWords({ from: 'counted', madeUp: s.scene.madeUp })
   const answered = sourceWords({ from: 'answered', by: alone ? 'you' : 'team' })
   return [
+    ...(habit.id === ourTurret ? [perspective(alone), 'Our change near Bakery door'] : []),
     `${habit.team} on ${habit.map}, ${habit.side}. For the day before, not for the match.`,
     gone ? counted : answered, line, ...(gone && !card.leftOpen ? [answered, `Our plan was: ${finalLine(card)}`] : []),
     counted, count('Before', card.early), count('After', card.later), count('Other teams', card.others),
     ...(s.scene.madeUp ? ['Made-up teams on a made-up map.'] : []),
   ].join('\n')
+}
+
+/** In the other team's seats, count drawings even when one person fills every seat. */
+export function summary(s: Shown) {
+  const text = countPlans(s.reading) + ' ' + spotLine(s)
+  return s.habit.id === ourTurret ? inArrows(text) : text
 }

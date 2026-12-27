@@ -256,9 +256,10 @@ import Testing
         for words in [TableWords.left, TableWords.right, TableWords.missing, Sentences.stays] { #expect(view.contains(">\(words)<"), "\(words)") }
         #expect(view.contains(">Time {seconds(at)}<"))
         #expect(TableWords.time(9.7) == "Time 9.7 s")
-        let status = "at < start ? 'Before entry' : at >= limit ? 'After the check' : at < covered ? 'Open' : 'Covered'"
-        #expect(view.contains(status))
-        for said in [TableModel.Status.before, .open, .covered, .after] { #expect(status.contains("'\(said.rawValue)'")) }
+        let rule = try page("model.ts")
+        for (when, said) in [("if (at < start) return ", TableModel.Status.before), ("if (at >= limit) return ", .after), ("return at < covered ? ", .open), (" : ", .covered)] {
+            #expect(rule.contains("\(when)'\(said.rawValue)'"), "\(said)")
+        }
 
         // Put the website's own numbers back into our sentence, and it is the website's line.
         func line(_ table: TableModel) -> String {

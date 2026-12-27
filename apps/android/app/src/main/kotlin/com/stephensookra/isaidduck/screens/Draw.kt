@@ -206,6 +206,7 @@ private fun Status(game: Game, dot: Point) {
     Box(Modifier.fillMaxWidth().heightIn(min = room).semantics { liveRegion = LiveRegionMode.Polite }, Alignment.CenterStart) {
         when {
             refusal != null -> Fault(refusal)
+            sketch.stroke?.path?.size == game.content.constants.maxPoints -> Text("Point limit reached. Start a shorter line.", style = Type.strong)
             sketch.stroke?.touchedWall == true -> Sentences.behindAWall.let { (why, fix) -> Fault(why, fix) }
             sketch.hold -> Text(Sentences.STAYING, style = Type.strong)
             (sketch.stroke?.path ?: listOf(dot)).size > 1 -> Text("You leave at ${sketch.leaveAt} s and get there at ${there.whole} s.", style = Type.strong)

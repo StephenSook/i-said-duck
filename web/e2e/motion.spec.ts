@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { TAB } from './help.ts'
 
 const path = '/look/kit'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -24,7 +25,7 @@ test('modal focus, scoped keys, scene status, history and skip', async ({ page }
   await page.keyboard.press('ArrowLeft')
   await expect(status).toHaveText('4. Fix it')
   await expect(page.locator('.scene[inert]')).toHaveCount(3)
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(TAB)
   await expect(button(page, 'Back')).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect(status).toHaveText('1. Say it')
@@ -102,6 +103,7 @@ test('drawing, pause and visibility stop the footer loop', async ({ page }) => {
 
 test('4x CPU frame intervals and layout shifts', async ({ page }, info) => {
   test.skip(info.project.name !== 'laptop')
+  test.skip(info.project.use.browserName !== 'chromium', 'CPU throttling and layout shift tracing require CDP.')
   const client = await page.context().newCDPSession(page)
   await client.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   await page.goto(path)

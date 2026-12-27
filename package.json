@@ -18,6 +18,7 @@
     "look": "tsx scripts/check_look.ts",
     "look:pages": "playwright test -c web/playwright.look.config.ts",
     "size": "tsx scripts/check_size.ts",
+    "e2e:all": "pnpm build && pnpm e2e && E2E_ENGINE=webkit pnpm e2e && E2E_ENGINE=firefox pnpm e2e",
     "robot": "node --experimental-strip-types web/e2e/robot/run.ts",
     "habits:count": "node --experimental-strip-types scripts/count_habits.ts",
     "reader:count": "node --import tsx scripts/count_reader.ts",

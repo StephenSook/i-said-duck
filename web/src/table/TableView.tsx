@@ -1,9 +1,10 @@
+import { Paths } from '../reveal/Paths.tsx'
 import type { Seat, Shown } from '@duck/contracts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SEATS } from '../local/room.ts'
 import { Arrow, Dot, line, MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
-import { finish, position, timeline } from './model.ts'
+import { coverageAt, finish, position, timeline } from './model.ts'
 import type { buildScene, Projection } from './scene.ts'
 
 type Props = {
@@ -14,7 +15,8 @@ type Props = {
   still: boolean
   mine?: Seat
 }
-const seconds = (value: number) => Number(value.toFixed(2)) + ' s'
+const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, useGrouping: false })
+export const seconds = (value: number) => decimal.format(value) + ' s'
 
 function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; shown: Shown }) {
   const { paths, gap, width, size } = picture
@@ -90,7 +92,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; angle: number; seat?: Seat } | null>(null)
   const [model, setModel] = useState<ReturnType<typeof buildScene>>()
-  const { start, covered, limit, end } = useMemo(() => timeline(shown), [shown])
+  const { start, end } = useMemo(() => timeline(shown), [shown])
   const open = shown.reading.uncoveredFor
   const follow = (n: Seat) => select(old => old === n ? undefined : n)
   useEffect(() => {
@@ -146,7 +148,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [shown, flat])
-  const status = at < start ? 'Before entry' : at >= limit ? 'After the check' : at < covered ? 'Open' : 'Covered'
+  const status = coverageAt(shown, at)
   return <section className="grid gap-4">
     {flat ? <>
       <p>3D is unavailable. Follow the dots on the flat map.</p>
@@ -184,10 +186,12 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
         <input className="slider min-w-0" type="range" aria-valuetext={seconds(at)} min="0" max={end} step="0.01" value={at} onChange={e => onAt(e.target.valueAsNumber)} />
       </label>
       <b aria-live="polite">{status}</b>
+      <span role="status" className="sr-only">{seat ? `Following seat ${seat}.` : 'Showing all paths.'}</span>
     </div>
     <p className="text-xl font-extrabold">{!shown.reading.sure && 'Too close to call. '}{open > 0
       ? `The spot stays open for ${seconds(open)} after entry at ${seconds(start)}.`
       : `The spot is covered at entry (${seconds(start)}).`}</p>
+    <Paths shown={shown} world={world} />
     <table className="w-full text-left text-base [&_td]:px-1 [&_th]:px-1 [&_tbody_th]:py-1">
       <caption className="pb-2 text-left">Tap a path or press 1 to 5 to follow a seat.</caption>
       <thead><tr><th>Seat</th><th>Leaves</th><th>Ends path</th><th>At spot</th></tr></thead>

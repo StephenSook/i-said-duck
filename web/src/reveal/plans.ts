@@ -10,7 +10,7 @@ const OPEN_GROUND = 'Open ground'
 const gap = (p: World['places'][number], end: Point) => Math.hypot(p.at.x - end.x, p.at.y - end.y)
 
 /** The name of the place where one line stops, as it would be if it were the only one. */
-function nameAt(end: Point, places: World['places']): string {
+export function nameAt(end: Point, places: World['places']): string {
   const { name, far } = places.reduce((best, p) => { const far = gap(p, end); return far < best.far ? { name: p.name, far } : best }, { name: '', far: Infinity })
   return far < AT ? name : far < NEAR ? `Near ${name}` : OPEN_GROUND
 }

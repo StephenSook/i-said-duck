@@ -1,5 +1,5 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
-import type { Card, Habit, Point, Seat, Shown } from '@duck/contracts'
+import type { Card, Habit, Point, Reading, Seat, Shown } from '@duck/contracts'
 import { dates, share } from '../ui/words.ts'
 
 type Spot = { name: string; at: Point }
@@ -20,10 +20,22 @@ export const finalLine = (card: Card): string =>
 export const goneLine = (later: Habit['later']): string =>
   `We rarely saw it set from this spot: ${share(later)}, ${dates(later)}. Skip this check unless you see it.`
 
-/** When the habit has gone, the line about it comes first, whatever plan she made. */
-export const lastLine = (card: Card, habit: Pick<Habit, 'state' | 'later'>): string => (habit.state === 'dead' ? goneLine(habit.later) : finalLine(card))
+export const goalResult = (reading: Reading) =>
+  !reading.sure ? 'uncertain' : reading.goalsMet.some(Boolean) ? 'met' : 'missed'
 
-const seatsNamed = (who: string) => (who.match(/(?<!\d)[1-5](?!\d)/g) ?? []).map(Number)
+/** The shared line goes to the card, print, picture, team chat and every phone. */
+export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, reading: Reading): string {
+  const line = habit.state === 'dead' ? goneLine(habit.later) : finalLine(card)
+  if (goalResult(reading) !== 'uncertain') return line
+  const choice = card.leftOpen ? 'The coach left the job open.' : `The coach chose ${card.who}.`
+  return `${choice} The drawing did not settle it. ${line}`
+}
+
+// Only a seat label assigns the job. A number in a sentence might be a time or a cue.
+export function assignedSeat(who: string): Seat | undefined {
+  const match = /^seat ([1-5])$/i.exec(who.trim())
+  return match ? Number(match[1]) as Seat : undefined
+}
 
 /** One player's own line. It names a place they know, so nobody has to count seconds. */
 export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[]): string {
@@ -34,9 +46,9 @@ export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[])
   if (shown.habit.state === 'dead') return there ? `You drew ${spot}. Skip that check unless you see it.` : `Skip the check at ${spot} unless you see it. ${go}`
   if (card.leftOpen) return `Nobody has the job at ${spot} yet. ${go}`
   const job = `Check ${spot} with ${card.withWhat}, ${card.when}. Skip it if ${card.skipIf}.`
-  const named = seatsNamed(card.who)
-  if (named.includes(seat)) return `This is your job. ${job}`
-  if (!named.length) return `If you are "${card.who}", this is your job. ${job}`
+  const named = assignedSeat(card.who)
+  if (named === seat) return `This is your job. ${job}`
+  if (!named) return `Ask the coach who checks ${spot}.`
   if (there) return `You drew ${spot} too. Leave it to ${card.who}.`
   return `No change for you. ${go} ${card.who} checks ${spot}.`
 }

@@ -1,13 +1,15 @@
 // A practice room that lives in one browser. It follows the same contract and the same rules as the live room,
 // so the screens cannot tell them apart. Nothing here changes the room it is given. It returns a new one.
+import { ourTurret } from '../us.ts'
 import { isUsable, readArrows } from '@duck/reader'
 import constants from '@duck/contracts/constants.json'
 import type {
   Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, HabitEarly, Notes, Reason, Role, Round, SceneRecord, Seat, Shown, View,
 } from '@duck/contracts'
 import type { Content } from '../content.ts'
+import { hitsWall } from '../map/route.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
-import { lastLine, playerLine } from './lines.ts'
+import { assignedSeat, goalResult, lastLine, playerLine } from './lines.ts'
 import { reasonParts, sameWords, words } from './words.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
@@ -20,7 +22,7 @@ type Live = {
   guesses: { seat: Seat; draft: Draft | null }[]      // null = this player skipped. Kept here only until the reveal
 }
 export type Room = {
-  id: string; content: Content; habitId: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'
+  passing?: boolean; id: string; content: Content; habitId: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'
   seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null; revealAfter: number
 }
 export type Tools = { now: number; salt?: string; hash?: string }
@@ -104,6 +106,9 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       const fault = isUsable(msg.draft, { topSpeed: constants.topSpeed, roundEndsAt })
       if (fault !== 'ok') return refuse('path', ...DRAWING_FAULTS[fault])
       if (!start || Math.hypot(start.x - me.x, start.y - me.y) > constants.tolerance) return refuse('path', 'The path must start at your dot.', 'Drag from your dot.')
+      if (msg.draft.path.some((p, i, path) => i > 0 && hitsWall(path[i - 1]!, p, room.content.world.walls))) {
+        return refuse('path', 'That is behind a wall.', 'Drag from your dot and go around it.')
+      }
       if (msg.draft.hold && msg.draft.endLevel !== me.level) return refuse('endLevel', 'Staying put means staying on your level.', 'Draw a path to change level.')
       return update({ answers: [...now.answers, { ...msg.draft, seat, roundId: now.id }].sort((a, b) => a.seat - b.seat) })
     }
@@ -139,9 +144,17 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
     case 'finish': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then write the last line.')
       const last = room.shown.at(-1)!
-      const met = last.reading.goalsMet.some(Boolean)
-      const leftOpen = !met && msg.leftOpen
-      if (!leftOpen && !met) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      // An adjustment to our defence is independent of the attacking coach's goals.
+      if (room.habitId === ourTurret) {
+        const change = msg.withWhat.trim()
+        if (!change || change.length > 120) return refuse('withWhat', 'Write one change for our defence.', 'Use up to 120 characters.')
+        const { early, later, others } = last.habit
+        return { room: { ...room, phase: 'finished', card: { who: '', withWhat: change, when: '', skipIf: '', leftOpen: false, early, later, others } } }
+      }
+      const result = goalResult(last.reading)
+      const leftOpen = result !== 'met' && msg.leftOpen
+      if (!leftOpen && result === 'missed') return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      if (!leftOpen && !assignedSeat(msg.who)) return refuse('who', 'One person needs the job.', 'Choose one seat.')
       if (!leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
       const { early, later, others } = last.habit
       const { who, withWhat, when, skipIf } = msg
@@ -161,7 +174,7 @@ function roundOf(room: Room): Round {
   const { now } = room
   const { team, ability, early } = habitOf(room)
   const { scene, spot, spotLevel, roundEndsAt } = recordOf(room)
-  const text = `${team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds, ${early.from} to ${early.to}.`
+  const text = `${room.habitId === ourTurret ? 'We' : team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds, ${early.from} to ${early.to}.`
   const notes: Notes = { habitId: room.habitId, text, early, spot, spotLevel }
   return { id: now.id, scene, roundEndsAt, notes, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
 }
@@ -190,8 +203,12 @@ export function viewFor(role: Role, room: Room): View {
   }
   if (phase === 'finished') {
     const shown = room.shown.at(-1)!
+    if (room.habitId === ourTurret) {
+      const line = room.card!.withWhat
+      return { phase, line, card: room.card!, mine: typeof role === 'number' ? line : null }
+    }
     const mine = typeof role === 'number' ? playerLine(role, room.card!, shown, room.content.world.places) : null
-    return { phase, line: lastLine(room.card!, shown.habit), card: room.card!, mine }
+    return { phase, line: lastLine(room.card!, shown.habit, shown.reading), card: room.card!, mine }
   }
   if (phase === 'revealed') return { phase, ...compared(room.shown) }
   if (phase === 'writing') {

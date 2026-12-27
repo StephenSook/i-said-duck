@@ -20,6 +20,7 @@ data class Stroke(val path: List<Point>, /** True while the finger is behind a w
     }
 
     fun move(to: Point, world: World): Stroke = when {
+        path.size >= world.maxPoints -> this
         to !in world || metres(path.last(), to) < MIN_STEP -> this
         world.blocks(path.last(), to) -> copy(touchedWall = true)
         else -> Stroke(path + to)
@@ -49,7 +50,7 @@ fun faultIn(draft: Draft, limits: Limits): DrawingFault? {
     return when {
         !real -> DrawingFault.Empty
         draft.hold -> if (path.size == 1 && draft.leaveAt == 0.0) null else DrawingFault.Empty
-        length < c.minPath -> DrawingFault.TooShort
+        length < c.minPath - 1e-9 -> DrawingFault.TooShort
         isScribble(path, length, c.scribble) -> DrawingFault.Scribble
         length > c.topSpeed * (limits.roundEndsAt - draft.leaveAt) -> DrawingFault.TooFar
         else -> null
