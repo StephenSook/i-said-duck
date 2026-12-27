@@ -20,11 +20,12 @@ parameters {
   real<lower=0> s_case;
   vector[A] z_ability;
   vector[T] z_team;
-  vector[C] logit_mu;
+  vector[C] z_case;
   real log_phi;
 }
 transformed parameters {
-  vector<lower=0, upper=1>[C] mu = inv_logit(logit_mu);
+  vector<lower=0, upper=1>[C] mu = inv_logit(alpha + beta * x + s_ability * z_ability[ability]
+                                             + s_team * z_team[team] + s_case * z_case);
   real<lower=0> phi = exp(log_phi);
 }
 model {
@@ -35,7 +36,7 @@ model {
   s_case ~ normal(0, 1);
   z_ability ~ std_normal();
   z_team ~ std_normal();
+  z_case ~ std_normal();
   log_phi ~ normal(log(10), 1);
-  logit_mu ~ normal(alpha + beta * x + s_ability * z_ability[ability] + s_team * z_team[team], s_case);
   hits ~ beta_binomial(rounds, mu[which] * phi, (1 - mu[which]) * phi);
 }

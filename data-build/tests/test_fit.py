@@ -1,7 +1,9 @@
 """The habit model and how it is scored. Every row here is made up."""
 
 import copy
+import json
 import os
+from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
@@ -114,6 +116,70 @@ def test_it_ships_only_when_every_part_of_the_rule_holds():
             spot = spot[step]
         spot[path[-1]] = bad
         assert not fit.ships(other), path
+
+
+def drawn(rng, cases=300, matches=6, phi=4.0):
+    """Cases whose matches differ a lot, so a method that treats rounds as separate is too sure of itself."""
+    out, mu = [], rng.uniform(0.1, 0.8, cases)
+    for i, m in enumerate(mu):
+        n = [12] * (matches + 3)
+        hits = rng.binomial(n, rng.beta(m * phi, (1 - m) * phi, matches + 3)).tolist()
+        out.append(case(key=(i,), team=f"team {i % 30}", habit=i % 3 == 0, early_hits=hits[:matches],
+                        early_rounds=n[:matches], later_hits=sum(hits[matches:]), later_rounds=n[matches:],
+                        other_hits=[20, 60, 100, 5], other_rounds=[150] * 4))  # fmt: skip
+    return fit.Data(out), mu
+
+
+def test_the_score_rewards_the_truth_and_punishes_a_wrong_model():
+    d, mu = drawn(np.random.default_rng(3))
+    good = fit.score(d, np.tile(mu, (50, 1)), np.full(50, 4.0))
+    assert (good["all"]["cases"], good["habits"]["cases"], good["all"]["teams"]) == (300, 100, 30)
+    assert good["all"]["raw"]["interval"][0] > 0
+    assert good["all"]["simple"]["interval"][0] > 0
+    assert good["all"]["model"]["inside its 90% range"] >= 0.88 > good["all"]["raw"]["inside its 90% range"]
+    assert good["all"]["raw"]["gap"] == pytest.approx(
+        good["all"]["model"]["score"] - good["all"]["raw"]["score"]
+    )
+    assert fit.ships(good | {"health": {"passed": True}})
+    bad = fit.score(d, np.tile(1 - mu, (50, 1)), np.full(50, 4.0))
+    assert not fit.ships(bad | {"health": {"passed": True}})
+    assert bad["all"]["raw"]["score"] == good["all"]["raw"]["score"]
+
+
+def test_a_simple_range_that_leaves_out_its_own_rate_is_counted():
+    odd = case(early_hits=[20, 20], early_rounds=[30, 30], other_hits=[10] * 9, other_rounds=[100] * 9)
+    fine = case(early_hits=[3, 3], early_rounds=[30, 30], other_hits=[10] * 9, other_rounds=[100] * 9)
+    got = fit.left_out(fit.Data([odd, fine, case(habit=False)]))
+    assert got == {"habits": 2, "range sits below": 1, "range sits above": 0}
+
+
+def test_the_plan_is_checked_and_the_score_happens_once(tmp_path, monkeypatch):
+    monkeypatch.setenv("DUCK_OUT", str(tmp_path))
+    d, mu = drawn(np.random.default_rng(3), cases=60)
+    monkeypatch.setattr(fit.load, "load", lambda: (None, None, None))
+    monkeypatch.setattr(fit, "gather", lambda *_: d)
+    (tmp_path / "plans").mkdir()
+    plan = tmp_path / "plans" / "model-plan.md"
+    plan.write_text("what we will do")
+    seal = plan.with_suffix(".sha256.json")
+    seal.write_text(json.dumps({"sha256": sha256(b"something else").hexdigest()}))
+    with pytest.raises(ValueError, match="plan changed"):
+        fit.main(["score"])
+    seal.write_text(json.dumps({"sha256": sha256(plan.read_bytes()).hexdigest()}))
+    folder = tmp_path / "model"
+    folder.mkdir()
+    np.savez(folder / "draws.npz", mu=np.tile(mu, (50, 1)), phi=np.full(50, 4.0))
+    early = {"model": "another model", "health": {"passed": True}}
+    (folder / "early.json").write_text(json.dumps(early))
+    with pytest.raises(ValueError, match="model changed"):
+        fit.main(["score"])
+    early["model"] = sha256(fit.MODEL.read_bytes()).hexdigest()
+    (folder / "early.json").write_text(json.dumps(early))
+    assert fit.main(["score"]) == 0
+    assert json.loads((folder / "score.json").read_text())["ships"] in (True, False)
+    with pytest.raises(ValueError, match="scored already"):
+        fit.main(["score"])
+    assert fit.main([]) == 1
 
 
 # From here on the tests need the Stan toolchain. See docs/METHOD.md for how to install it.
