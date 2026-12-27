@@ -29,6 +29,7 @@
     "spec": "tsx spec/run.ts",
     "doorways": "tsx scripts/doorways.ts",
     "routes": "tsx scripts/routes.ts",
+    "scenes": "tsx scripts/scenes.ts",
     "map:svg": "tsx scripts/map_svg.ts",
     "map:card": "tsx scripts/map_card.ts"
   },
