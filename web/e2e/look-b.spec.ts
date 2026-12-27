@@ -193,7 +193,7 @@ test('no drawing covers a word or a control, and nothing runs off the side', asy
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const [width, height] of sizes as [number, number][]) {
     await page.setViewportSize({ width, height })
-    for (const path of ['/look/b', REVEAL]) {
+    for (const path of ['/look/b', REVEAL, '/look/b?step=people']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
@@ -219,7 +219,7 @@ test('no drawing covers a word or a control, and nothing runs off the side', asy
         return { words: words.length, art: art.length, over, off }
       })
       expect(wrong.words, 'the check must find words').toBeGreaterThan(5)
-      expect(wrong.art, 'the check must find drawings').toBeGreaterThan(4)
+      if (!path.endsWith('people')) expect(wrong.art, 'the check must find drawings').toBeGreaterThan(4)
       expect([...wrong.over, ...wrong.off], `${path} at ${width} by ${height}`).toEqual([])
     }
   }
