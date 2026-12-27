@@ -313,14 +313,12 @@ export function OwnPage({ data }: { data: HabitData }) {
         {!few && <p className="m-0 text-xl font-bold">{ourNow(h)}</p>}
         {few && <p className="m-0">{sentence(h, data)} First: {rate(h.early)}, {when(h.early)}. Later: {rate(h.later)}, {when(h.later)}.</p>}
       </div>
-      {seen.kind === 'habit' && <>
-        <HabitFloor look={look} seen={seen} data={data} go={next => setQuery({ view: 'us', habit: h.id, on: next.on })} />
-        <div className="hb-comparison">
-          <p className="m-0" role="status"><b>Our team:</b> {rate(seen[look.on])}, {when(seen[look.on])}.</p>
-          <Facts look={look} seen={seen} />
-          <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>
-        </div>
-      </>}
+      {seen.kind === 'habit' && <HabitFloor look={look} seen={seen} data={data} go={next => setQuery({ view: 'us', habit: h.id, on: next.on })} />}
+      <div className="hb-comparison">
+        <p className="m-0"><b>Our team, first matches:</b> {rate(h.early)}, {when(h.early)}.</p>
+        {seen.kind === 'habit' ? <Facts look={look} seen={seen} /> : <p className="m-0"><b>Other teams:</b> {rate(h.others)}, {when(h.others)}.</p>}
+        <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>
+      </div>
       {list.length > 1 && <nav aria-label="More of our habits" className="flex flex-wrap gap-2">
         {list.filter(item => item !== h).map(item => (
           <button key={item.id} type="button" className="button hb-soft" onClick={() => {

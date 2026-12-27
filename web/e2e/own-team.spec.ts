@@ -11,7 +11,8 @@ test('keyboard, shared links and Back keep the team and the match in sync', asyn
   await expect(own).toContainText('Made-up season')
   await expect(own.getByRole('heading')).toHaveText('Easiest to read: we set the turret near Bakery door in 30 of 48 rounds.')
   await expect(own).toContainText('We still do: 8 of 12 rounds, Mar 5, 2031.')
-  await expect(own.getByRole('status')).toContainText('30 of 48 rounds, Mar 1 to Mar 4, 2031, 4 matches')
+  const first = 'Our team, first matches: 30 of 48 rounds, Mar 1 to Mar 4, 2031, 4 matches.'
+  await expect(own).toContainText(first)
   await expect(own).toContainText('Other teams: 11 of 240 rounds')
   await expect(own).toContainText('No practice round shows this spot from the other side.')
   await expect(page.getByText('Practise this')).toHaveCount(0)
@@ -19,7 +20,8 @@ test('keyboard, shared links and Back keep the team and the match in sync', asyn
   await own.getByRole('button', { name: 'Later match' }).press('Enter')
   await page.reload()
   await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '8')
-  await expect(own.getByRole('status')).toContainText('8 of 12 rounds, Mar 5, 2031')
+  await expect(own).toContainText('We still do: 8 of 12 rounds, Mar 5, 2031.')
+  await expect(own).toContainText(first)
   for (const group of await page.locator('.hb-swap').all()) {
     const [a, b] = await group.getByRole('button').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()))
     for (const rect of [a,b]) expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(48)
@@ -40,6 +42,17 @@ test('small samples give both counts without a verdict', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Too few rounds to say.' })).toBeVisible()
   await expect(page.locator('.hb-own')).toContainText('2 of 3 rounds')
   await expect(page.locator('.hb-own')).toContainText('1 of 2 rounds')
+})
+
+test('a small sample that never did it still shows the other teams', async ({ page }) => {
+  await page.route('**/assets/habits-*.json', route => route.fulfill({ json: {
+    madeUp: true, habits: [habit([[0, 3]], [[1, 2]])],
+  } }))
+  await page.goto('/habits?view=us')
+  const own = page.locator('.hb-own')
+  await expect(own).toContainText('0 of 3 rounds')
+  await expect(own).toContainText('1 of 2 rounds')
+  await expect(own).toContainText(/Other teams: \d+ of \d+ rounds, .*20\d\d/)
 })
 
 test('only our four surest habits are reachable, each in one press', async ({ page }) => {
