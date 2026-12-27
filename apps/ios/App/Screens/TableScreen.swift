@@ -7,15 +7,18 @@ struct TableScreen: View {
     @State private var turn = -0.55
     @State private var second: Double
     @State private var following: Seat?
-    @Environment(Game.self) private var game
+    private let solo: Bool
+    private let back: () -> Void
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.windowWidth) private var width
     @Environment(\.windowHeight) private var height
 
     /// It opens in the middle of the open time, where there is the most to see.
-    init(content: Content, shown: Shown) {
-        table = TableModel(content: content, shown: shown)
+    init(table: TableModel, solo: Bool, back: @escaping () -> Void) {
+        self.table = table
+        self.solo = solo
+        self.back = back
         _second = State(initialValue: (table.start + table.covered) / 2)
     }
 
@@ -35,7 +38,11 @@ struct TableScreen: View {
             Page(tone: Look.paleSky) {
                 VStack(alignment: .leading, spacing: 4) {
                     Title(text: TableWords.title)
-                    Text("\(table.ribbons.count == 5 ? TableWords.all : "You drew every answer.") \(TableWords.guide)")
+                    if solo {
+                        Text("\(table.ribbons.count == 5 ? TableWords.all : "You drew every answer.") \(TableWords.guide)")
+                    } else {
+                        Text(table.ribbons.isEmpty ? "Nobody answered" : TableWords.guide)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     // As wide as the screen, and low enough that the slider is under it.
@@ -46,7 +53,7 @@ struct TableScreen: View {
                 }
                 seats
             } footer: {
-                Button("Back to the arrows") { game.open(.arrows) }.buttonStyle(.main)
+                Button("Back to the arrows", action: back).buttonStyle(.main)
             }
         }
         .background(Look.paleSky.ignoresSafeArea())
@@ -96,7 +103,7 @@ struct TableScreen: View {
             // Always one line here, so nothing jumps when a seat is chosen.
             if let ribbon = table.ribbon(of: following) {
                 Text("Following seat \(ribbon.id.rawValue). \(TableWords.position(of: ribbon, at: second, in: table.world))").font(.strong)
-            } else {
+            } else if !table.ribbons.isEmpty {
                 Text(TableWords.follow).font(.strong)
             }
         }

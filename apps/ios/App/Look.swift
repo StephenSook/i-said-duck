@@ -63,6 +63,7 @@ struct Page<Main: View, Footer: View>: View {
     @State private var awake = false
     @State private var place = ScrollPosition()
     @Environment(Game.self) private var game
+    @Environment(RoomLine.self) private var live: RoomLine?
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.windowWidth) private var window
     @Environment(\.windowHeight) private var windowHeight
@@ -72,6 +73,10 @@ struct Page<Main: View, Footer: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                // At large sizes the room controls scroll with the page, like the main button.
+                if textSize.isAccessibilitySize, let live {
+                    LiveBar(line: live).foregroundStyle(tone == Look.night ? .white : Look.ink)
+                }
                 header
                 main
                 if textSize.isAccessibilitySize { bottom }

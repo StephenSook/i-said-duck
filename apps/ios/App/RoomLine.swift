@@ -60,7 +60,18 @@ private struct Locked {
     let walks = RoomWalks()
     private(set) var player: LiveSeat
     private(set) var keyNotice: String?
+    private let saved: SavedPlay
     private let key: SeatKey
+    var invite: Invite { key.invite }
+    private var left = false
+    var drawingID: DrawingID? { left ? nil : player.drawingID(in: key.invite) }
+
+    func leave() {
+        left = true
+        handle(.pause)
+        saved.leave(key.invite)
+    }
+
     private let link: String
     private var session: URLSession?
     private var socket: URLSessionWebSocketTask?
@@ -72,8 +83,9 @@ private struct Locked {
     }
 
     /// Throws an `Invite.Fault` when the link is not for one of our rooms.
-    init(_ link: String, site: String, local: Bool) throws(Invite.Fault) {
-        let invite = try Invite(link, site: site, local: local)
+    init(_ link: String, site: RoomSite, saved: SavedPlay) throws(Invite.Fault) {
+        self.saved = saved
+        let invite = try Invite(link, site: site.origin, local: site.local)
         let key = SeatKey(invite: invite)
         self.link = link
         self.key = key
@@ -83,7 +95,19 @@ private struct Locked {
 
     func handle(_ event: LiveSeat.Event) {
         timer?.cancel()
-        for effect in player.step(event, at: now) {
+        #if DEBUG
+        if case .start = event, let json = ProcessInfo.processInfo.environment["DUCK_TEST_VIEW"],
+           let view = try? JSONDecoder().decode(ServerMsg.View.self, from: Data(json.utf8)) {
+            _ = player.step(.start, at: now)
+            _ = player.step(.message(.welcome(.one, "made-up")), at: now)
+            _ = player.step(.message(.view(view)), at: now)
+            saved.sync(player, in: key.invite)
+            return
+        }
+        #endif
+        let effects = player.step(event, at: now)
+        if case .message(.view) = event { saved.sync(player, in: key.invite) }
+        for effect in effects {
             switch effect {
             case .connect:
                 let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: .main)
@@ -102,6 +126,7 @@ private struct Locked {
                 if saved { LastRoom.save(link) }
                 keyNotice = saved ? nil : "Could not save your seat. Keep the app open."
             case .forget:
+                saved.leave(key.invite)
                 LastRoom.forget(link)
                 keyNotice = key.forget() ? nil : "Could not remove the old seat key."
             case .ping: send("ping")

@@ -91,12 +91,23 @@ import Testing
             let reading: [String: Any] = ["seats": solo.reading.owners.map(\.rawValue), "goalsMet": solo.reading.goalsMet,
                                           "sure": sure, "groups": [], "uncoveredFor": content.constants.openWindow,
                                           "arrivals": answers.isEmpty ? [] : arrivals]
-            let json: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt,
+            let json: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt, "entryAt": 7,
                                        "notes": ["early": early, "text": notes.text, "spot": spot],
                                        "wording": solo.round.wording, "answers": answers, "reading": reading, "reasons": [],
                                        "goals": [["who": "one", "how": "clear-with-ability", "grade": "best"]]]
             let data = try JSONSerialization.data(withJSONObject: json)
-            return try JSONDecoder().decode(LiveShown.self, from: data).reveal(in: content)
+            let shown = try JSONDecoder().decode(LiveShown.self, from: data)
+            let table = TableModel(content: content, live: shown)
+            #expect(table.start == 7 && table.covered == table.limit)
+            #expect(table.result == shown.reveal(in: content).result)
+            #expect(table.ribbons.map(\.id) == shown.answers.map(\.seat).sorted())
+            for second in stride(from: 0, through: table.end, by: 0.25) {
+                for seat in shown.missing {
+                    #expect(table.ribbon(of: seat) == nil)
+                    #expect(!TableWords.spoken(table, at: second, following: nil).contains("Seat \(seat.rawValue)."))
+                }
+            }
+            return shown.reveal(in: content)
         }
         let shown = try live(answers)
         #expect(shown == solo.reveal)

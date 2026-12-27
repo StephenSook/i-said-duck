@@ -129,12 +129,14 @@ public struct LiveShown: Decodable, Sendable {
         public let sure: Bool
         public let groups: [[Seat]]
         public let uncoveredFor: Double
-        struct Arrival: Decodable, Sendable { let at: Double? }
+        struct Arrival: Decodable, Sendable { let seat: Seat; let at: Double? }
         let seats: [Seat]
         let arrivals: [Arrival]
     }
     public struct Why: Decodable, Sendable { public let seat: Seat; public let reason: Reason }
     public let round: Round
+    let entryAt: Double
+    let spotLevel: Int
     public let answers: [LiveAnswer]
     public let reading: Reading
     public let reasons: [Why]
@@ -143,7 +145,15 @@ public struct LiveShown: Decodable, Sendable {
     public var missing: [Seat] { Seat.allCases.filter { !answers.map(\.seat).contains($0) } }
 
     public init(from decoder: Decoder) throws {
-        struct Result: Decodable { let answers: [LiveAnswer]; let reading: Reading; let reasons: [Why]; let goals: [Mark] }
+        struct Result: Decodable {
+            struct Notes: Decodable { let spotLevel: Int? }
+            let entryAt: Double
+            let notes: Notes
+            let answers: [LiveAnswer]
+            let reading: Reading
+            let reasons: [Why]
+            let goals: [Mark]
+        }
         struct Mark: Decodable { let how: How }
         enum How: String, Decodable {
             case clear = "clear-with-ability", around = "go-around", ignore
@@ -151,6 +161,8 @@ public struct LiveShown: Decodable, Sendable {
         }
         round = try LiveRound(from: decoder).round
         let result = try Result(from: decoder)
+        entryAt = result.entryAt
+        spotLevel = result.notes.spotLevel ?? 0
         answers = result.answers
         reading = result.reading
         reasons = result.reasons

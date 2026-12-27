@@ -9,14 +9,19 @@ struct SpotReading: Sendable {
         let clears: Bool
 
         init(_ draft: Draft, record: SceneRecord, constants: Constants, grow: Double) {
-            arrival = draft.arrival(in: record, running: constants.runSpeed, grow: grow)
+            self.init(draft, arrival: draft.arrival(in: record, running: constants.runSpeed, grow: grow),
+                      spot: record.spot, level: record.spotLevel, entry: record.entryAt, constants: constants, grow: grow)
+        }
+
+        init(_ draft: Draft, arrival: Double?, spot: [Point], level: Int, entry: Double, constants: Constants, grow: Double = 0) {
+            self.arrival = arrival
             used = draft.stamp.map { draft.leaveAt + $0.at * draft.path.metres / constants.runSpeed }
-            if draft.endLevel == record.spotLevel, let stamp = draft.stamp, let place = draft.path.point(at: stamp.at) {
-                reaches = record.spot.containsSpotPoint(place, grow: constants.abilityReach + grow)
+            if draft.endLevel == level, let stamp = draft.stamp, let place = draft.path.point(at: stamp.at) {
+                reaches = spot.containsSpotPoint(place, grow: constants.abilityReach + grow)
             } else {
                 reaches = false
             }
-            clears = reaches && (used ?? .infinity) <= record.entryAt
+            clears = reaches && (used ?? .infinity) <= entry
         }
     }
 
