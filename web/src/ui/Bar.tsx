@@ -13,7 +13,7 @@ export function Bar({ bare, loops }: { bare: boolean; loops: boolean }) {
   const still = useStill()
   return (
     <header className="bar">
-      <Link to="/" className="logo" aria-label="I Said Duck, first page">
+      <Link to="/" state={{ fresh: true }} className="logo" aria-label="I Said Duck, first page">
         <svg viewBox="-64 -122 140 140" aria-hidden="true"><Duck logo /></svg>I Said Duck
       </Link>
       <div className="bar-end">

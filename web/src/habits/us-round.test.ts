@@ -2,13 +2,14 @@ import { readArrows } from '@duck/reader'
 import { ourTurret } from '../us.ts'
 import { apply, newRoom, viewFor } from '../local/room.ts'
 import { cardText } from '../reveal/say.ts'
+import { CardView } from '../reveal/CardView.tsx'
 import { plansOf } from '../reveal/plans.ts'
 import { practice } from '../local/courtyard.ts'
 import { expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders the page for this test
 import { MemoryRouter } from 'react-router'
-import type { Place, SceneRecord } from '@duck/contracts'
+import type { Draft, Place, SceneRecord } from '@duck/contracts'
 import { readFileSync } from 'node:fs'
 import { hitsWall, inWorld, insideWall, route } from '../map/route.ts'
 import { files, habit, shipped } from './testing.ts'
@@ -115,25 +116,41 @@ it('two attackers arriving at our turret are named together, without assigning e
   expect(plansOf({ answers, reading }, content.world)).toMatchObject([{ place: 'Our turret', seats: [1, 2] }])
 })
 
-it('the defenders keep one change even when no attacker came, including on each seat and in chat', () => {
+it.each([false, true])('the defence change belongs to the coach, with an attacker present: %s', (answered) => {
   const room = newRoom(practice(ourTurret), { revealAfter: 0 })
   const roundId = room.now.id
   const sealed = apply(room, 'coach', { type: 'seal', roundId, wording: 'Clear the turret.', goals: [{ grade: 'best', who: 'one', how: 'clear-with-ability' }] }, { now: 0 })
   if (!('room' in sealed)) throw Error('seal')
-  const result = apply(sealed.room, 'coach', { type: 'reveal', roundId }, { now: 1 })
+  let drawing = sealed.room
+  if (answered) {
+    const { x, y } = room.content.scenes[0]!.scene.players.find(p => p.seat === 1)!
+    const draft: Draft = { path: [{ x, y }], hold: true, leaveAt: 0, endLevel: 0, stamp: null }
+    const locked = apply(drawing, 1, { type: 'lock', roundId, draft }, { now: 1 })
+    if (!('room' in locked)) throw Error('lock')
+    drawing = locked.room
+  }
+  const result = apply(drawing, 'coach', { type: 'reveal', roundId }, { now: 1 })
   if (!('room' in result)) throw Error('reveal')
   const shown = result.room.shown[0]!
-  expect(shown.answers).toEqual([])
+  expect(shown.answers).toHaveLength(answered ? 1 : 0)
   const finish = (withWhat: string) => apply(result.room, 'coach', { type: 'finish', roundId, who: '', when: '', withWhat, skipIf: '', leftOpen: false }, { now: 2 })
   expect(finish(' ')).toHaveProperty('refused')
   const line = 'Move our turret.'
   const done = finish(line)
   if (!('room' in done)) throw Error('finish')
   expect(viewFor(2, done.room)).toMatchObject({ line, mine: line })
-  const chat = cardText(line, done.room.card!, shown, true)
+  const card = done.room.card!
+  const shared = cardText(line, card, shown)
+  const tag = answered ? 'Written by the coach' : 'Nobody answered'
+  expect(shared).toContain(tag + '\n' + line)
+  expect(shared).not.toContain('Answers from seats')
+  const page = renderToStaticMarkup(createElement(CardView, { world: room.content.world, roomId: room.id, line, card, shown }))
+  expect(page).toContain(`<span class="source-tag">${tag}</span>`)
+  const chat = cardText(line, card, shown, true)
   expect(chat).toContain('Attackers against our turret.')
-  expect(chat).toContain('Nobody answered')
-  expect(chat).not.toMatch(/All five are you|Answered by you|Answers from seats/)
+  expect(chat).toContain(answered ? 'Answered by you' : 'Nobody answered')
+  expect(chat).not.toMatch(/All five are you|Answers from seats/)
+  if (!answered) expect(chat).not.toContain('Answered by you')
   expect(chat).toContain(line)
   expect(chat).not.toMatch(/checks it|job/)
 })

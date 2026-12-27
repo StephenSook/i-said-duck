@@ -13,6 +13,10 @@ export type Step = { room: Room; side: Side; restarted?: boolean }
 export type StepLink = { round: string; words: string; step: string }
 const MOST = 30
 const slot = (id: string) => `duck-step-${id}`
+function savedSteps(): string[] {
+  const names = kept<unknown>('duck-steps')
+  return Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : []
+}
 
 export function stepName({ room, side }: Step): string {
   if (side) return side
@@ -50,10 +54,17 @@ const copiedStep = draft || (navigation?.type === 'navigate' && location.pathnam
 export function useSteps(content: (habit: string) => Content, first: (link: StepLink | null, habitId: string | null) => Room) {
   const location = useLocation()
   const navigate = useNavigate()
-  const entry = (location.state as { step?: string } | null)?.step
+  const { step: entry, fresh } = (location.state as { step?: string; fresh?: boolean } | null) ?? {}
   const id = entry === copiedStep ? undefined : entry
   const [opening] = useState(() => window.duckDraft ? { id: window.duckDraft.id, key: location.key } : null)
   const steps = useRef(new Map<string, Step>())
+  // The logo hands this tab to a new person. Back inside a practice keeps both copies.
+  useLayoutEffect(() => {
+    if (!fresh) return
+    steps.current.clear()
+    for (const name of savedSteps()) keep(slot(name), null)
+    keep('duck-steps', null)
+  }, [fresh, location.key])
   const writing = opening?.key === location.key
   const link = useMemo(() => (id || writing ? null : readLink(location.hash)), [id, writing, location.hash])
   // The habit page links here with the habit to practise.
@@ -84,8 +95,7 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
     // The step this one replaces has left the history, so it must not push out one that Back can still reach.
     const gone = how === 'replace' ? id : undefined
     if (gone) keep(slot(gone), null)
-    const prior = kept<unknown>('duck-steps')
-    const list = [...(Array.isArray(prior) ? prior.filter((s): s is string => typeof s === 'string' && s !== gone) : []), name]
+    const list = [...savedSteps().filter(s => s !== gone), name]
     for (const old of list.slice(0, -MOST)) keep(slot(old), null)
     keep('duck-steps', list.slice(-MOST))
     const saved = keep(slot(name), { room: packRoom(next.room), side: next.side })

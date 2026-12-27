@@ -4,12 +4,7 @@ import SwiftUI
 struct WriteLastLine: View {
     let shown: Shown
     @Environment(Game.self) private var game
-    @State private var line: LastLine
-
-    init(shown: Shown) {
-        self.shown = shown
-        _line = State(initialValue: shown.suggestedLine)
-    }
+    @Binding var line: LastLine
 
     var body: some View {
         Page(tone: Look.paleSky, maxWidth: 760) {

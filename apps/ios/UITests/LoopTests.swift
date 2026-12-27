@@ -61,6 +61,35 @@ import XCTest
         XCTAssert(app.staticTexts["Still open: nobody has this job."].exists)
     }
 
+    func testLastLineEditStaysOnlyForThisRound() throws {
+        app.launch()
+        press(app.buttons["Draw what you would do"])
+        press(app.switches["Stay here"].firstMatch)
+        lock()
+        press(app.buttons["Show it now, with 1 of 5"])
+        press(app.buttons["Finish with these words"])
+        let field = app.textFields["With what?"]
+        let original = try XCTUnwrap(field.value as? String)
+        reach(field).tap()
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(" now\n")
+        wait()
+        let edited = try XCTUnwrap(field.value as? String)
+        XCTAssertNotEqual(edited, original)
+        press(app.buttons["Back to the arrows"])
+        press(app.buttons["Finish with these words"])
+        XCTAssertEqual(field.value as? String, edited)
+        press(app.buttons["Back to the arrows"])
+        press(app.buttons["Change the words"])
+        press(app.buttons["Try it on a similar round"])
+        press(app.switches["Stay here"].firstMatch)
+        lock()
+        press(app.buttons["Show it now, with 1 of 5"])
+        press(app.buttons["Put both side by side"])
+        press(app.buttons["Write the last line"])
+        XCTAssertEqual(field.value as? String, original)
+    }
+
     func testTheNextRoundKeepsTheCoachChoices() {
         app.launch()
         XCTAssertFalse(app.staticTexts["Answers you would be happy with"].exists)

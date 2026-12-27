@@ -27,6 +27,7 @@ export function Together() {
   return (
     <Shell tone="sky" title="Together">
       <Title lines={['Try it together']} className="print:hidden" />
+      <p className="m-0 font-bold print:hidden">Reloading starts over and clears all arrows.</p>
       {room && <On key={slot} room={room} roomId={slot} token={ticket.coachToken}>
         {(coach) => <Screens coach={coach} room={room} ticket={ticket} again={again} />}
       </On>}
@@ -98,10 +99,14 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
             <PlayScreen {...link} slot={slot} seat={s} small handoff={!demo} />
           </section>
         }}</On>)}
-        {passing && view.lockedCount > 0 && <button className="toggle justify-self-start" disabled={coach.busy}
-          onClick={() => coach.send({ type: 'reveal', roundId: view.round.id })}>
-          {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}
-        </button>}
+        {/* Every previous seat locked before passing. Only the current seat can add another lock. */}
+        {passing && view.lockedCount > done.length && <section className="card tile grid gap-4 print:hidden" data-viewer="coach" aria-label="Coach screen">
+          <h2 className="m-0 text-2xl font-black">Coach</h2>
+          <button className="toggle justify-self-start" disabled={coach.busy}
+            onClick={() => coach.send({ type: 'reveal', roundId: view.round.id })}>
+            {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}
+          </button>
+        </section>}
         <On room={room} roomId={slot} seatCode={ticket.screenCode} show={demo || view.phase === 'revealed'}>{link =>
           <section className="grid gap-4 print:hidden lg:col-span-full" data-viewer="screen" aria-label="Big screen">
             <h2 className="m-0 text-2xl font-black">Big screen</h2>
