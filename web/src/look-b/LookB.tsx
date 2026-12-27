@@ -1,5 +1,5 @@
 import type { Seat, View } from '@duck/contracts'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
@@ -7,14 +7,18 @@ import { SEATS, roundEnds } from '../local/room.ts'
 import { useRoom } from '../local/useRoom.ts'
 import { ABILITIES } from '../routes/Solo.tsx'
 import { GOALS } from '../ui/words.ts'
-import { Answer } from './Answer.tsx'
 import { Bar } from './Bar.tsx'
 import { Foot } from './Foot.tsx'
-import { People } from './People.tsx'
 import { Title } from './Title.tsx'
 import { Words } from './Words.tsx'
 import { FIRST_WORDS, madeUpReveal } from './example.ts'
 import './look-b.css'
+
+// The reveal comes down as soon as the first screen is up, so it is ready long before anybody has drawn.
+const getAnswer = () => import('./Answer.tsx')
+const Answer = lazy(() => getAnswer().then((m) => ({ default: m.Answer })))
+// Nobody needs the contact sheet to play, so it stays out of the first download.
+const People = lazy(() => import('./People.tsx').then((m) => ({ default: m.People })))
 
 type Drawing = Extract<View, { phase: 'drawing' }>
 type Writing = Extract<View, { phase: 'writing' }>
@@ -29,6 +33,7 @@ export function LookB() {
   const [fault, setFault] = useState<string | null>(null)
   const example = useMemo(madeUpReveal, [])
   const top = useRef<HTMLDivElement>(null)
+  useEffect(() => { getAnswer().catch(() => { /* the reveal asks again when it opens */ }) }, [])
 
   const coach = view('coach')
   const roundId = room.now.id
