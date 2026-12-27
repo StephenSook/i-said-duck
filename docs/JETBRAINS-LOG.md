@@ -40,3 +40,4 @@ One line per code task: which tool, which agent, what we asked, what a person ch
 | 2026-12-27 | Switch the website season at load time | Outside Air | Codex | Written task, done in the cloud. Record: docs/agent-tasks/2026-12-27-season-source.md | branch codex/season-source |
 | 2026-12-27 | Our own habits on the habit map | Outside Air | Codex | Written task, done in the cloud | branch codex/own-team |
 | 2026-12-27 | Eight practice fixes and their browser tests | Outside Air | Codex | Written task, done in the cloud. Record: docs/agent-tasks/2026-12-27-fix-practice.md | branch codex/fix-practice |
+| 2026-12-27 | Room seasons, loading drafts and name checks | Outside Air | Codex | Written task, done in the cloud. Record: docs/agent-tasks/2026-12-27-fix-source.md | branch codex/fix-source |
