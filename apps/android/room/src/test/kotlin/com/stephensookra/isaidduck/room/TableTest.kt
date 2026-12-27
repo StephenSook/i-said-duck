@@ -46,6 +46,11 @@ class TableTest {
                 walk(scene, seat(3), "Low road", 2.0), walk(scene, seat(4), "Middle gap", 4.0), stayOn(scene.dot(seat(5))),
             ))
             assertEquals(open[i], table.covered - table.start, 1e-8)
+            val view = TableProjection(table, 328.0, 264.0, -0.55, (table.start + table.covered) / 2)
+            for (dot in view.dots) {
+                val radius = if (view.dots.count { metres(it, dot) < 12 } > 1) 20.0 else 8.0
+                assertTrue(view.labels.none { it.grow(radius).holds(dot) }, "A number covers a time marker")
+            }
             assertEquals("Before entry", table.status(0.0))
             assertEquals("Open", table.status(table.start))
             assertEquals(if (table.covered == table.limit) "After the check" else "Covered", table.status(table.covered))

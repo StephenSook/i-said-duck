@@ -5,7 +5,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Orthographic view in dp. Rotate the floor about its centre, then tilt toward the viewer. */
-class TableProjection(val table: Table, val width: Double, val height: Double, turn: Double) {
+class TableProjection(val table: Table, val width: Double, val height: Double, turn: Double, second: Double = 0.0) {
     private val size = table.world.size
     private val c = cos(turn)
     private val s = sin(turn)
@@ -31,9 +31,24 @@ class TableProjection(val table: Table, val width: Double, val height: Double, t
     fun sheet(second: Double) = corners.map { project(it, second) }
 
     val paths = table.ribbons.map { ribbon -> ribbon.vertices.map(::project) }
+    val dots = table.ribbons.map { project(it.at(second)) }
+    private val markers = dots.map { dot ->
+        val radius = if (dots.count { metres(it, dot) < 12 } > 1) 20.0 else 8.0
+        Box(dot.x - radius, dot.y - radius, dot.x + radius, dot.y + radius)
+    }
+    private val column = table.spot.flatMap { listOf(project(it), project(it, table.limit)) }
+    private val columnBounds = Box(column.minOf { it.x }, column.minOf { it.y }, column.maxOf { it.x }, column.maxOf { it.y })
+
+    // Keep numbers off the ring and the vertical line the dot follows after stopping.
     val labels = placeLabels(
         paths.map { it.last() }, 28.0, 28.0, Box(0.0, 0.0, width.coerceAtLeast(28.0), height.coerceAtLeast(28.0)),
-        trails = paths.flatMap { path -> (0..12).map { path[it * path.lastIndex / 12] } }, gap = 6.0,
+        avoiding = markers + columnBounds + table.ribbons.map {
+            val stop = it.vertices.last().point
+            val top = project(stop, table.end)
+            Box(top.x - 6, top.y - 6, top.x + 6, project(it.vertices.last()).y + 6)
+        },
+        trails = table.ribbons.flatMap { ribbon -> (0..20).map { project(ribbon.at(it * table.end / 20)) } },
+        gap = 8.0,
     )
 
     fun hit(tap: Point): Seat? {
