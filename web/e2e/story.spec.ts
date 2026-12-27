@@ -443,12 +443,15 @@ test.describe('review: short screens', () => {
 
   test('pictures recover online', async ({ page, context }) => {
     await page.setViewportSize(landscape)
+    // A quick computer fetches a picture before the line goes down, so none may come until the line is back.
+    await page.route('**/*.webp', (route) => route.abort())
     await open(page)
     const pictures = page.locator('.screens img')
     await context.setOffline(true)
     await jump(page, '.screens')
     await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).complete && !(e as HTMLImageElement).naturalWidth).length)).toBe(3)
     await expect(page.locator('.crop-description')).toHaveCount(3)
+    await page.unroute('**/*.webp')
     await context.setOffline(false)
     await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).naturalWidth).length)).toBe(3)
     await pictures.evaluateAll(all => Promise.all(all.map(e => (e as HTMLImageElement).decode())))
