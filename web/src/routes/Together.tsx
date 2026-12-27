@@ -62,20 +62,21 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
         <Link className="toggle" to="/coach">Open them in their own tabs</Link>
       </div>}
       {demo && <p>All five are you. This demonstration shows the coach's answers and each phone.</p>}
-      <div className={`grid items-start gap-4 print:block ${demo ? 'lg:grid-cols-2 lg:gap-6' : choosing ? 'handoff-form' : 'mx-auto w-full max-w-3xl'}`}>
+      <div className={`grid items-start gap-4 print:block ${demo ? 'lg:grid-cols-2 lg:gap-6' : choosing ? 'handoff-form' : passing ? 'mt-4' : 'mx-auto mt-4 w-full max-w-3xl'}`}>
         {!passing && <section className="card tile grid gap-4" aria-label="Coach screen">
           <h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
           <CoachScreen {...coach} slot={slot} ticket={null} small onNew={again} />
         </section>}
         {SEATS.map(s => <On key={s} room={room} roomId={slot} seatCode={ticket.seatCodes[s - 1]!} show={(demo || passing) && seat === s}>{link => {
           const locked = link.view.phase === 'guessing' || (link.view.phase === 'drawing' && !!link.view.mine)
+          const instruction = done.length === 4 ? 'Pass back to the coach' : 'Pass to the next seat'
           const pass = (next: Seat) => {
             if (next === seat) return
             setTurn({ round, seat: next, done: demo ? [] : [...done, seat] })
           }
           return <section className="card tile grid gap-4 print:hidden" aria-label={`Phone, seat ${seat}`}>
             <div className="flex flex-wrap items-center gap-2">
-              <b className="w-full">{demo ? 'Phone' : locked ? done.length === 4 ? 'Pass back to the coach' : 'Pass to the next seat' : 'Pass the laptop'}</b>
+              <b className="w-full">{demo ? 'Phone' : locked ? instruction : 'Pass the laptop'}</b>
               {SEATS.map(n => <button key={n} className="word min-w-12 disabled:cursor-default data-[done=true]:line-through" aria-label={`Seat ${n}`} aria-pressed={n === seat} data-done={done.includes(n)}
                 disabled={!demo && n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
             </div>

@@ -44,7 +44,7 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false,
   if (view.phase === 'guessing' && view.myGuess && guess?.round !== view.round.id) setGuess({ round: view.round.id, seat: view.aboutSeat, draft: view.myGuess })
 
   const step = `${view.phase}-${locked}-${view.phase === 'drawing' && view.myReason !== null}`
-  useEffect(() => { if (!small) scrollTo({ top: 0 }) }, [step, small])
+  useEffect(() => { if (!small || handoff) scrollTo({ top: 0 }) }, [step, small, handoff])
 
   switch (view.phase) {
     case 'drawing': case 'guessing': {
