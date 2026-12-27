@@ -67,6 +67,15 @@ def test_a_round_with_a_broken_side_order_is_dropped():
     assert n["uses in a dropped round"] == 1
 
 
+def test_a_team_round_with_no_line_up_is_dropped():
+    s = one_match()
+    gone = s.rows["player_round"][0]
+    same = ("series_id", "session", "game_id", "round_number", "team_id")
+    s.rows["player_round"] = [r for r in s.rows["player_round"] if any(r[k] != gone[k] for k in same)]
+    _, rounds, n = dropped(s)
+    assert (rounds.height, n["team rounds with no line-up"]) == (47, 1)  # 24 rounds, two teams
+
+
 @pytest.mark.parametrize(
     ("change", "kind", "left"),
     [

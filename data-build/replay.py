@@ -137,8 +137,19 @@ def main() -> int:
     uses.write_parquet(out / "raw_uses.parquet")
     print(f"read {len(jobs)} files, {len(boxes)} maps, {changes.height} deaths and revives that stand")
     print(f"taken back by the feed: {seen['undone']}")
+    stand = dict(changes.group_by("kind").len().sort("kind").rows())
+    _note(
+        "events", {"files": len(jobs), "taken back": seen["undone"], "deaths and revives that stand": stand}
+    )
     print(changes.group_by("kind").len().sort("kind").rows())
     return 0
+
+
+def _note(name: str, value: dict) -> None:
+    """Keep the totals in the private folder, for METHOD.md when the entry opens."""
+    path = load.out_dir() / "replay.json"
+    kept = json.loads(path.read_text()) if path.exists() else {}
+    path.write_text(json.dumps(kept | {name: value}, indent=1))
 
 
 def build_alive() -> None:
@@ -154,7 +165,8 @@ def build_alive() -> None:
     old = pl.read_parquet(load.data_dir() / "positions_alive.parquet")
     keys = [*load.ROUND, "player_id", "second"]
     print("all positions", pos.height, "ours", alive.height, "older table", old.height)
-    print("ours only", alive.join(old, on=keys, how="anti").height)
+    ours_only = alive.join(old, on=keys, how="anti").height
+    print("ours only", ours_only)
     extra = old.join(alive, on=keys, how="anti").rename({"occurred_at": "at"})
     died = changes.filter(~pl.col("lives")).select(*load.GAME, "player_id", "at").unique()
     same = extra.join(died, on=[*load.GAME, "player_id", "at"], how="semi").height
@@ -168,6 +180,21 @@ def build_alive() -> None:
     bad = both.filter(pl.col("len") != pl.col("uses").fill_null(-1)).height
     print("ability uses in the feed that stand:", both["uses"].sum(), "in the tables:", both["len"].sum())
     print("games where the two differ:", bad, "of", both.height)
+    _note(
+        "alive",
+        {
+            "all positions": pos.height,
+            "ours": alive.height,
+            "older table": old.height,
+            "ours only": ours_only,
+            "older only": extra.height,
+            "older only, at the instant of a death": same,
+            "uses in the feed that stand": both["uses"].sum(),
+            "uses in the tables": both["len"].sum(),
+            "games where the uses differ": bad,
+            "games": both.height,
+        },
+    )
 
 
 if __name__ == "__main__":
