@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 76 52" data-made-up="true">
+<title>Pondside, a made-up map</title>
+<desc>1 unit is 1 metre. Written by scripts/map_svg.ts. Do not edit by hand.</desc>
+<rect id="floor" width="76" height="52" fill="#f4f1e6"/>
+<g id="walls">
+<path d="M25.00 0.00L32.00 0.00L32.00 15.00L25.00 15.00Z" fill="#d9d3bd"/>
+<path d="M25.00 23.60L32.00 23.60L32.00 40.60L25.00 40.60Z" fill="#d9d3bd"/>
+<path d="M32.00 23.60L47.00 23.60L47.00 28.00L32.00 28.00Z" fill="#d9d3bd"/>
+<path d="M56.00 23.60L76.00 23.60L76.00 28.00L56.00 28.00Z" fill="#d9d3bd"/>
+<path d="M0.00 40.60L32.00 40.60L32.00 44.60L0.00 44.60Z" fill="#d9d3bd"/>
+<path d="M56.00 9.20L64.60 9.20L64.60 16.20L56.00 16.20Z" fill="#d9d3bd"/>
+<path d="M9.20 9.60L16.80 9.60L16.80 15.60L9.20 15.60Z" fill="#d9d3bd"/>
+<path d="M56.00 38.60L65.60 38.60L65.60 44.40L56.00 44.40Z" fill="#d9d3bd"/>
+</g>
+<g id="names" font-family="Nunito, system-ui, sans-serif" font-weight="900" font-size="1.8" text-anchor="middle" fill="#6a6751">
+<text x="28.5" y="19.9">Long gate</text>
+<text x="39.8" y="19.9">The corner</text>
+<text x="40" y="6.6">Back yard</text>
+<text x="68" y="6.6">Far shed</text>
+<text x="70" y="19.6">Top stairs</text>
+<text x="51.5" y="26.6">Middle gap</text>
+<text x="44" y="36.6">Low road</text>
+<text x="68" y="34.6">Garden</text>
+<text x="40" y="47.6">Low corner</text>
+<text x="12" y="33.6">Home wall</text>
+</g>
+</svg>
