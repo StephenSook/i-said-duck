@@ -7,5 +7,5 @@ const at = {
   plug: new URL('./scenes/loose-plug.svg', import.meta.url).href,
 }
 
-/** A quiet state: nobody here yet, no connection, no such page. The words beside it already say it, so a screen reader skips the drawing. */
-export const Quiet = ({ what }: { what: keyof typeof at }) => <img className="quiet-art" src={at[what]} alt="" />
+/** A quiet state: nobody here yet, no connection, no such page. The words beside it already say it, so a screen reader skips the drawing, and nothing is missing when it does not come. */
+export const Quiet = ({ what }: { what: keyof typeof at }) => <img className="quiet-art" src={at[what]} alt="" onError={(e) => { e.currentTarget.hidden = true }} />

@@ -10,13 +10,37 @@ public enum Sentences {
         (say: "Say when", text: "Somebody clear the alarm box in the first five seconds."),
     ]
     public static let abilities = ["Drone", "Flash", "Smoke"]
+    public static let goals = "Answers you would be happy with"
+    public static let pointLimit = "Point limit reached. Start a shorter line."
+    public static let wobble = "A small wobble in one arrow would change this, so we do not score it."
+    public static let chooseJob = "Choose who has the job or leave it open."
+    public static let whichSeat = "Which seat?"
+    public static let chooseSeat = "Choose one seat"
+    public static let matches = "This matches an answer the coach marked."
+    public static let leftOpen = "The words left this open."
+    public static let leaveOpen = "Leave this open on purpose."
+    public static let cardGuide = "One line for the day before. Players may not bring it into an official match."
+    public static let newSentence = "New sentence"
+    public static let again = "Change the words again"
+    public static let lastLine = "Write the last line"
+    public static let lastRound = "That was the last round."
+    public static let sameMap = "The first and last maps show the same round again."
+    public static let similarMaps = "Two similar rounds, not the same one."
+    public static let practice = "This shows how the test works."
+    public static let noClaim = "It does not show that new words help."
     public static let stay = "Stay here"
     public static let staying = "You stay on your dot."
     public static let stays = "Stays put"
 }
 
 func words(_ sentence: String) -> [String] {
-    sentence.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "'") }.map(String.init)
+    sentence.lowercased().unicodeScalars.split { scalar in
+        switch scalar.properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+             .decimalNumber, .letterNumber, .otherNumber: false
+        default: scalar != "'"
+        }
+    }.map(String.init)
 }
 
 /// The words in the new sentence that were not in the old one, as she typed them.
@@ -76,7 +100,19 @@ extension Shown.Arrow {
     }
 }
 
+extension GoalResult {
+    func goalLine(count: Int) -> String {
+        switch self {
+        case .uncertain: Sentences.wobble
+        case .met: Sentences.matches
+        case .missed: "This does not match \(count == 1 ? "the answer" : "any answer") the coach marked. \(Sentences.leftOpen)"
+        }
+    }
+}
+
 extension Shown {
+    public var goalLine: String { result.goalLine(count: goals.count) }
+
     public var missingLine: String? {
         missing.isEmpty ? nil : "No answer from \(missing.map { "seat \($0.rawValue)" }.joined(separator: ", "))."
     }
@@ -88,7 +124,16 @@ extension Shown {
 }
 
 extension Card {
+    public var text: String {
+        let body = habit.state == .dead
+            ? "We rarely saw it set from this spot: \(habit.later.share), \(habit.later.dates). Skip this check unless you see it."
+            : line.text
+        guard result == .uncertain else { return body }
+        let choice = line.leftOpen ? "The coach left the job open." : "The coach chose \(line.who)."
+        return "\(choice) The drawing did not settle it. \(body)"
+    }
+
     public var shareText: String {
-        "\(line.text) \(habit.team): \(habit.early.share), \(habit.early.dates). Then \(habit.later.share), \(habit.later.dates). This is a practice round. The team and the counts are made up."
+        "\(text) \(habit.team): \(habit.early.share), \(habit.early.dates). Then \(habit.later.share), \(habit.later.dates). This is a practice round. The team and the counts are made up."
     }
 }

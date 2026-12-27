@@ -27,7 +27,7 @@ data class Stamp(val ability: String, val at: Double)
 
 /** `leaveAt` is in seconds after the freeze. `hold` means this player stays on their dot: one point, `leaveAt` 0. */
 @Serializable
-data class Draft(val path: List<Point>, val leaveAt: Double = 0.0, val stamp: Stamp? = null, val hold: Boolean = false)
+data class Draft(val path: List<Point>, val leaveAt: Double = 0.0, val stamp: Stamp? = null, val hold: Boolean = false, val endLevel: Int = 0)
 
 fun stayOn(dot: Point, ability: String? = null) = Draft(listOf(dot), stamp = ability?.let { Stamp(it, 0.0) }, hold = true)
 
@@ -71,7 +71,7 @@ data class PublicScene(val id: String, val madeUp: Boolean = false, val players:
 }
 
 @Serializable
-data class SceneRecord(val scene: PublicScene, val habitId: String, val spot: List<Point>, val similarId: String, val entryAt: Double, val roundEndsAt: Double)
+data class SceneRecord(val scene: PublicScene, val habitId: String, val spot: List<Point>, val similarId: String, val entryAt: Double, val roundEndsAt: Double, val spotLevel: Int)
 
 @Serializable
 data class World(val madeUp: Boolean = false, val name: String, val size: Size, val walls: List<List<Point>>, val places: List<Place>, val maxPoints: Int = 600) {
@@ -82,6 +82,8 @@ data class World(val madeUp: Boolean = false, val name: String, val size: Size, 
 @Serializable
 data class Constants(
     val runSpeed: Double, val topSpeed: Double, val tolerance: Double, val openWindow: Double,
+    val abilityReach: Double, val spotSlack: Double, val fingerWidth: Double,
+    val shakes: Int, val seed: Int, val unsureAbove: Double,
     val minPath: Double, val maxPoints: Int, val maxCoordinate: Double, val scribble: Scribble,
 ) {
     @Serializable

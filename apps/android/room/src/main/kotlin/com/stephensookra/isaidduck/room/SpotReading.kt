@@ -1,0 +1,104 @@
+package com.stephensookra.isaidduck.room
+
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+enum class GoalResult { Uncertain, Met, Missed }
+
+data class Visit(val arrival: Double?, val usedAt: Double?, val reaches: Boolean, val clears: Boolean)
+data class SpotReading(val visits: List<Visit>, val owner: Seat?, val result: GoalResult)
+
+private fun Draft.arrival(record: SceneRecord, speed: Double, grow: Double, route: List<Point> = path): Double? =
+    if (endLevel != record.spotLevel) null else route.distanceToRing(record.spot, grow)?.let { leaveAt + it / speed }
+
+internal fun Draft.visit(record: SceneRecord, c: Constants, grow: Double = 0.0): Visit {
+    val used = stamp?.let { leaveAt + it.at * path.metres / c.runSpeed }
+    val reaches = endLevel == record.spotLevel && stamp != null && path.at(stamp.at).insideRing(record.spot, c.abilityReach + grow)
+    return Visit(arrival(record, c.runSpeed, grow), used, reaches, reaches && used != null && used <= record.entryAt)
+}
+
+/** As in reader/ts/read.ts, compare each mark separately and count owners as nobody, one or many. */
+internal fun readSpot(record: SceneRecord, c: Constants, arrows: List<Shown.Arrow>, goals: List<Goal>): SpotReading {
+    val deadline = record.entryAt + 1e-9
+    val answered = arrows.any { it.draft.hold || it.draft.path.metres >= c.minimumWalk }
+    fun marks(visits: List<Visit>): List<Boolean> {
+        val unspent = answered && visits.none { it.reaches }
+        return goals.map {
+            when (it) {
+                Goal.OneClears -> visits.count { v -> v.clears } == 1
+                Goal.Ignore -> unspent
+                Goal.GoAround -> unspent && visits.none { v -> v.arrival != null }
+            }
+        }
+    }
+    fun owners(visits: List<Visit>) = visits.indices.filter { (visits[it].arrival ?: Double.POSITIVE_INFINITY) <= deadline }
+    val visits = arrows.map { it.draft.visit(record, c) }
+    val seats = owners(visits)
+    val plain = minOf(2, seats.size)
+    val met = marks(visits)
+    fun reading(result: GoalResult) = SpotReading(visits, seats.singleOrNull()?.let { arrows[it].seat }, result)
+
+    for (grow in listOf(c.spotSlack, -c.spotSlack)) {
+        val other = arrows.map { it.draft.visit(record, c, grow) }
+        if (minOf(2, owners(other).size) != plain || marks(other) != met) return reading(GoalResult.Uncertain)
+    }
+    val shake = Shake(c.seed)
+    var changed = 0
+    repeat(c.shakes) {
+        val count = arrows.count { arrow ->
+            val path = shake.path(arrow.draft.path, c.fingerWidth)
+            (arrow.draft.arrival(record, c.runSpeed, 0.0, path) ?: Double.POSITIVE_INFINITY) <= deadline
+        }
+        if (minOf(2, count) != plain) changed++
+    }
+    return reading(when {
+        changed.toDouble() / c.shakes > c.unsureAbove -> GoalResult.Uncertain
+        met.any { it } -> GoalResult.Met
+        else -> GoalResult.Missed
+    })
+}
+
+/** xoshiro128** seeded by splitmix32. Consume two draws even for a stay. */
+internal class Shake(seed: Int) {
+    private var state = seed
+    private fun split(): Int {
+        state += 0x9e3779b9.toInt()
+        var z = state
+        z = (z xor (z ushr 16)) * 0x21f0aaad
+        z = (z xor (z ushr 15)) * 0x735a2d97
+        return z xor (z ushr 15)
+    }
+    private var a = split()
+    private var b = split()
+    private var c = split()
+    private var d = split()
+
+    private fun next(): Double {
+        val out = (b * 5).rotateLeft(7) * 9
+        val t = b shl 9
+        c = c xor a
+        d = d xor b
+        b = b xor c
+        a = a xor d
+        c = c xor t
+        d = d.rotateLeft(11)
+        return out.toUInt().toDouble() / 4294967296.0
+    }
+
+    fun path(points: List<Point>, width: Double): List<Point> {
+        val angle = next() * 2 * PI
+        val far = sqrt(next()) * width / 2
+        val length = points.metres
+        if (length == 0.0) return points
+        val x = cos(angle)
+        val y = sin(angle)
+        var walked = 0.0
+        return points.mapIndexed { i, p ->
+            if (i > 0) walked += metres(points[i - 1], p)
+            val shift = far * walked / length
+            Point(p.x + x * shift, p.y + y * shift)
+        }
+    }
+}

@@ -1,4 +1,5 @@
 """Shared paper shapes. Every shape is typed by hand as numbers here, then printed as plain SVG. The six people are in people.py."""
+from html import escape
 import math,re
 C=dict(sun='#ffc93c',sky='#00aeef',deep='#0067b8',coral='#ff5a36',dcoral='#c2321a',night='#2b2a7c',mint='#2fc48d',ink='#0a1a33',paper='#f4f1e6',white='#fff')
 # The only list of skin and hair tones. skin: (light, shade, blush).
@@ -271,4 +272,4 @@ def svg(vb,title,*k):
         if n<2: continue
         i=new_id();first,rest=s.split(m,1);s=first+m.replace('<path ',f'<path id="{i}" ',1)+rest.replace(m,f'<use href="#{i}"/>')
     return s
-def _svg(vb,title,*k): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}" role="img" aria-label="{title}">\n'+'\n'.join(x for x in k if x)+'\n</svg>\n'
+def _svg(vb,title,*k): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}" role="img" aria-label="{escape(title)}">\n'+'\n'.join(x for x in k if x)+'\n</svg>\n'

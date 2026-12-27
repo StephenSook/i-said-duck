@@ -296,8 +296,10 @@ test('no drawing covers a word or a control, in a room and on the other pages', 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const path of ['/how', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await clear(page, path, sizes, { art: path === '/nowhere' ? 0 : 2, words: 4 }) } // one file there, not many shapes
   await page.goto('/nowhere'); await expect(page.locator('.quiet-art')).toBeInViewport({ ratio: 0.9 })
+  await page.locator('.quiet-art').evaluate((e) => (e as HTMLImageElement).decode())
   const empty = await openTabs(context, { seats: 0 })
   await expect(empty.big!.locator('.quiet-art')).toBeInViewport({ ratio: 0.9 })
+  await empty.big!.locator('.quiet-art').evaluate((e) => (e as HTMLImageElement).decode())
   await clear(empty.big!, 'nobody is here yet', sizes, { art: 0, words: 1 })
   await empty.coach.close(); await empty.big!.close()
   const { coach, players, big } = await openTabs(context, { seats: 1 })
@@ -312,6 +314,18 @@ test('no drawing covers a word or a control, in a room and on the other pages', 
   await pick(seat, 'Back yard'); await press(seat, 'Lock my arrow')
   await expect(seat.getByRole('heading', { name: /Which word/ })).toBeVisible()
   await clear(seat, 'why', sizes)
+})
+
+test('a picture that does not come leaves no hole behind', async ({ page }) => {
+  await page.route('**/*unplugged*.svg', (r) => r.abort())
+  const stopped = page.waitForEvent('requestfailed', (r) => r.url().includes('unplugged'))
+  await page.goto('/play?room=missing')
+  await stopped
+  await expect(page.getByRole('link', { name: 'Open a room' })).toBeVisible()
+  await expect(page.locator('.quiet-art')).toBeHidden()
+  await expect(page.locator('.player')).toBeHidden()
+  // The picture was stopped on purpose, and each browser says that in its own words or not at all. Any other message still fails the test.
+  expect(faults.splice(0).filter((f) => !/unplugged|^Failed to load resource: net::ERR_FAILED$/.test(f))).toEqual([])
 })
 
 test('text is large and strong enough, and buttons are easy to hit', async ({ page }) => {

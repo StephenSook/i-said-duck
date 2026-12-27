@@ -13,7 +13,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +57,11 @@ fun Context.bundled() = Content.read(::shared)
 @Composable
 fun App(content: Content) {
     val game = rememberSaveable(saver = Game.saver(content)) { Game(content) }
+    if (game.busy) {
+        LaunchedEffect(game) { game.readPending() }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Paint.ink) }
+        return
+    }
     val back = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 

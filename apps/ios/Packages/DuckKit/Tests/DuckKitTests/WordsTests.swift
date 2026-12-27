@@ -74,6 +74,24 @@ import DuckKit
         #expect(ground.contains("ABILITIES = [\(Sentences.abilities.map { "'\($0)'" }.joined(separator: ", "))]"))
     }
 
+    @Test func theCoachAndDrawingUseTheWebsitesWords() throws {
+        func page(_ path: String) throws -> String {
+            try String(contentsOf: repo.appending(path: "web/src/" + path), encoding: .utf8)
+        }
+        let choices = try page("ui/words.ts")
+        for goal in Goal.allCases { #expect(choices.contains("say: '\(goal.rawValue)'")) }
+        #expect(try page("ui/Sentence.tsx").contains(">\(Sentences.goals)<"))
+        #expect(try page("draw/DrawPad.tsx").contains("'\(Sentences.pointLimit)'"))
+        let say = try page("reveal/say.ts")
+        for text in [Sentences.matches, Sentences.leftOpen] { #expect(say.contains(text)) }
+        let form = try page("ui/CoachForms.tsx")
+        for text in [Sentences.leaveOpen, Sentences.cardGuide, Sentences.newSentence] { #expect(form.contains(text)) }
+        let steps = try page("routes/Steps.tsx")
+        for text in [Sentences.again, Sentences.lastLine, Sentences.lastRound] { #expect(steps.contains(">\(text)<")) }
+        let compare = try page("reveal/Compare.tsx")
+        for text in [Sentences.sameMap, Sentences.similarMaps, Sentences.practice, Sentences.noClaim] { #expect(compare.contains(text)) }
+    }
+
     /// The repo's own word check does not read Swift, so this one does.
     @Test func noBannedDashQuoteOrClaimInOurSwift() throws {
         let app = repo.appending(path: "apps/ios")

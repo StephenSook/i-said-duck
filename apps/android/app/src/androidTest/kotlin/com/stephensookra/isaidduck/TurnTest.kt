@@ -14,7 +14,7 @@ class TurnTest : Hands<MainActivity>(MainActivity::class.java) {
     private fun turn(to: Int, expected: Int) {
         page.activityRule.scenario.onActivity { it.requestedOrientation = to }
         page.waitUntil(10_000) { page.activity.resources.configuration.orientation == expected }
-        page.waitForIdle()
+        page.waitUntil { drawnLine != null }
     }
 
     @Test

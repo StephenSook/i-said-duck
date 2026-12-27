@@ -35,7 +35,10 @@ class SameAnswersTest {
     @Test fun splits() {
         val random = Random(772)
         fun point() = Point(random.nextDouble(60.0), random.nextDouble(40.0))
-        fun ribbon(path: List<Point>) = Ribbon(Shown.Arrow(seat(2), Draft(path, 4.0), 32.0, ""), 5.4, 32.0, record.spot)
+        fun ribbon(path: List<Point>): Ribbon {
+            val draft = Draft(path, 4.0)
+            return Ribbon(Shown.Arrow(seat(2), draft, 32.0, ""), 5.4, 32.0, draft.visit(record, madeUp.constants))
+        }
         fun blocked(path: List<Point>) = path.zipWithNext(madeUp.world::blocks).any { it }
         repeat(3000) {
             val a = point()
@@ -45,10 +48,16 @@ class SameAnswersTest {
             val path = listOf(a, b, c)
             val split = listOf(a, Point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t), b, c)
             assertEquals(blocked(path), blocked(split))
+            for (grow in listOf(-madeUp.constants.spotSlack, madeUp.constants.spotSlack)) {
+                assertEquals(path.distanceToRing(record.spot, grow) ?: -1.0, split.distanceToRing(record.spot, grow) ?: -1.0, 1e-8)
+            }
+            val shaken = Shake(it).path(path, madeUp.constants.fingerWidth)
+            val extra = Shake(it).path(split, madeUp.constants.fingerWidth)
+            assertTrue(metres(shaken[1], extra[2]) < 1e-8)
             val u = ribbon(path)
             val v = ribbon(split)
             if (u.arrival == null) assertNull(v.arrival) else assertEquals(u.arrival, v.arrival!!, 1e-8)
-            fun open(r: Ribbon) = minOf(18.0, r.cover(8.0, 5.4, record.spot) ?: 18.0) - 8
+            fun open(r: Ribbon) = minOf(18.0, r.cover(8.0, record.spot) ?: 18.0) - 8
             assertEquals(open(u), open(v), 1e-8)
             for (second in 0..32) assertTrue(metres(u.at(second.toDouble()).point, v.at(second.toDouble()).point) < 1e-8)
         }
@@ -63,7 +72,7 @@ class SameAnswersTest {
         val ability = cases.getValue("ability")
         val stamp = Stamp(ability["ability"].text, ability["at"].number)
         val table = Table(madeUp, room.lock(1, ability["place"].text, stamp = stamp).shown().revealed.now)
-        assertEquals(ability["cleared"].jsonPrimitive.boolean, table.met)
+        assertEquals(ability["cleared"].jsonPrimitive.boolean, table.result == GoalResult.Met)
         for (row in cases.getValue("moves").jsonArray) {
             val (x, y, u, v, ok) = row.jsonArray
             val draft = Draft(listOf(Point(x.number, y.number), Point(u.number, v.number)))

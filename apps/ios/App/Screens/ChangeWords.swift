@@ -5,25 +5,34 @@ struct ChangeWords: View {
     let before: Shown
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize
-    @State private var sentence = Sentences.rewords[0].text
+    @State private var sentence: String
+    @State private var goals: [Goal]
+
+    init(before: Shown, goals: [Goal]) {
+        self.before = before
+        _goals = State(initialValue: goals)
+        let old = before.round.wording
+        _sentence = State(initialValue: old == Sentences.first ? Sentences.rewords[0].text : old)
+    }
 
     var body: some View {
         Page(tone: Look.paleSky, maxWidth: 760) {
             CoachTitle(lines: ["Change", "the words"]) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("You said: \"\(before.round.wording)\"")
-                    ForEach(Sentences.rewords + [(say: "Same words again", text: before.round.wording)], id: \.say) { option in
+                    let examples = before.round.wording == Sentences.first ? Sentences.rewords : []
+                    ForEach(examples + [(say: "Same words again", text: before.round.wording)], id: \.say) { option in
                         choice(option.say, option.text)
                     }
-                    SentenceField(name: "Or write your own", text: $sentence)
+                    SentenceField(name: Sentences.newSentence, text: $sentence)
                     Text(whatChanged(in: sentence, since: before.round.wording)).font(.small)
                     Text("Say who. Say when. Say what to do if it changes.").font(.small)
-                    if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
+                    GoalChoices(goals: $goals, sentence: sentence)
                 }
                 .card()
             }
         } footer: {
-            Button("Try it on a similar round") { game.act { room throws(Refusal) in try room.send(sentence) } }.buttonStyle(.main)
+            Button("Try it on a similar round") { game.act { room throws(Refusal) in try room.send(sentence, goals: goals) } }.buttonStyle(.main)
         }
     }
 

@@ -2,25 +2,44 @@ import DuckKit
 import SwiftUI
 
 struct WriteLastLine: View {
+    let shown: Shown
     @Environment(Game.self) private var game
-    @State private var line = LastLine(who: "Seat 2", withWhat: "a drone", when: "before anyone goes in", skipIf: "you see it is not there")
+    @State private var line: LastLine
+
+    init(shown: Shown) {
+        self.shown = shown
+        _line = State(initialValue: shown.suggestedLine)
+    }
 
     var body: some View {
         Page(tone: Look.paleSky, maxWidth: 760) {
             CoachTitle(lines: ["The last", "line"]) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("One line for the day before. It is yours: this version does not check it against the arrows.")
-                    if !line.leftOpen {
+                    Text(Sentences.cardGuide)
+                    if shown.result == .uncertain {
+                        Text("\(TableWords.unsure) \(Sentences.chooseJob)").font(.strong)
+                    } else {
                         SentenceField(name: "Who checks it?", text: $line.who)
-                        SentenceField(name: "With what?", text: $line.withWhat)
-                        SentenceField(name: "When?", text: $line.when)
-                        SentenceField(name: "Skip it if", text: $line.skipIf)
                     }
-                    Toggle("Leave this open on purpose", isOn: $line.leftOpen).font(.strong).tint(Look.deepSky).frame(minHeight: 48)
+                    if !line.leftOpen && (shown.result == .uncertain || line.assignedSeat == nil) {
+                        Choice(name: Sentences.whichSeat, value: line.assignedSeat.map { "Seat \($0.rawValue)" } ?? Sentences.chooseSeat) {
+                            ForEach(Seat.allCases, id: \.self) { seat in
+                                Button("Seat \(seat.rawValue)") { line.who = "Seat \(seat.rawValue)" }
+                            }
+                        }
+                    }
+                    SentenceField(name: "With what?", text: $line.withWhat)
+                    SentenceField(name: "When?", text: $line.when)
+                    SentenceField(name: "Skip it if", text: $line.skipIf)
+                    if shown.result != .met {
+                        if shown.result == .missed { Text(Sentences.leftOpen).font(.strong) }
+                        Toggle(Sentences.leaveOpen, isOn: $line.leftOpen).toggleStyle(CheckStyle())
+                    }
                     if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
                 }
                 .card()
             }
+            .onChange(of: line) { game.forgetRefusal() }
             Button("Back to the arrows") { game.open(.arrows) }.buttonStyle(.quiet)
         } footer: {
             Button("Make the card") { game.act { room throws(Refusal) in try room.finish(line) } }.buttonStyle(.main)
@@ -37,7 +56,7 @@ struct CardPage: View {
         Page(tone: Look.night, maxWidth: 760) {
             VStack(alignment: .leading, spacing: 16) {
                 Title(text: card.line.leftOpen ? "Still open" : "One job, one person", size: 48)
-                Text(card.line.text).font(.quote)
+                Text(card.text).font(.quote)
                 Text(card.habit.stillTrue)
                 VStack(alignment: .leading, spacing: 8) {
                     row("Early matches", card.habit.early)
@@ -48,8 +67,7 @@ struct CardPage: View {
                 ShareLink("Share this card", item: card.shareText).buttonStyle(.quiet).foregroundStyle(Look.deepSky)
             }
             .card()
-            // Only a card that says "Seat 2", as the first one does, names one of the five.
-            .lookedOver(by: Seat.allCases.first { !card.line.leftOpen && card.line.who.trimmingCharacters(in: .whitespaces).lowercased() == "seat \($0.rawValue)" })
+            .lookedOver(by: card.line.assignedSeat)
         } footer: {
             Button("Start again") { game.startAgain() }.buttonStyle(.mainOnNight)
         }

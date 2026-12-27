@@ -1,18 +1,18 @@
 package com.stephensookra.isaidduck.room
 
 import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.sqrt
 
 data class Moment(val point: Point, val second: Double)
 
 /** A ribbon starts on the floor, waits until leaveAt, then follows the original vertices. */
-class Ribbon internal constructor(val arrow: Shown.Arrow, speed: Double, end: Double, spot: List<Point>) {
+class Ribbon internal constructor(val arrow: Shown.Arrow, speed: Double, end: Double, visit: Visit) {
     private val draft = arrow.draft
     private val path = draft.path
-    val arrival = path.distanceToRing(spot)?.let { draft.leaveAt + it / speed }
-
-    /** When the ability is used, and whether it reaches the spot from there. */
-    val usedAt = draft.stamp?.let { draft.leaveAt + it.at * path.metres / speed }
-    val reaches = draft.stamp?.let { path.at(it.at).insideRing(spot, abilityReach) } ?: false
+    val arrival = visit.arrival
+    val usedAt = visit.usedAt
+    val clears = visit.clears
     val vertices = buildList {
         add(Moment(path.first(), 0.0))
         if (path.metres == 0.0) {
@@ -40,14 +40,11 @@ class Ribbon internal constructor(val arrow: Shown.Arrow, speed: Double, end: Do
     }
 
     // Only the time window in reader/ts/read.ts. A pass before entry does not close it.
-    internal fun cover(start: Double, speed: Double, spot: List<Point>): Double? {
-        if (usedAt != null && usedAt <= start && reaches) return start
+    internal fun cover(start: Double, spot: List<Point>): Double? {
+        if (clears) return start
         return arrival?.takeIf { it > start || path.last().insideRing(spot) }?.coerceAtLeast(start)
     }
 }
-
-// The mobile Constants type omits this field. TableTest checks it against the shared file.
-internal const val abilityReach = 3.0
 
 class Table(content: Content, shown: Shown) {
     val world = content.world
@@ -55,17 +52,9 @@ class Table(content: Content, shown: Shown) {
     val start = content.record(shown.scene.id).entryAt
     val limit = start + content.constants.openWindow
     val end = maxOf(limit, shown.arrows.maxOfOrNull { it.thereAt } ?: limit)
-    private val speed = content.constants.runSpeed
-    val ribbons = shown.arrows.filter { it.draft.path.isNotEmpty() }.map { Ribbon(it, speed, end, spot) }
-    val covered = ribbons.mapNotNull { it.cover(start, speed, spot) }.fold(limit, ::minOf)
-
-    val met = shown.goals.any { goal ->
-        when (goal) {
-            Goal.OneClears -> ribbons.count { it.reaches && (it.usedAt ?: Double.POSITIVE_INFINITY) <= start } == 1
-            Goal.Ignore -> ribbons.isNotEmpty() && ribbons.none { it.reaches }
-            Goal.GoAround -> ribbons.isNotEmpty() && ribbons.none { it.reaches || it.arrival != null }
-        }
-    }
+    val result = shown.result
+    val ribbons = shown.arrows.zip(shown.reading.visits) { arrow, visit -> Ribbon(arrow, content.constants.runSpeed, end, visit) }
+    val covered = ribbons.mapNotNull { it.cover(start, spot) }.fold(limit, ::minOf)
 
     fun status(second: Double) = when {
         second < start -> "Before entry"
@@ -85,34 +74,46 @@ internal fun distanceToSegment(p: Point, a: Point, b: Point): Double {
     return metres(p, between(a, b, t.coerceIn(0.0, 1.0)))
 }
 
-private fun Point.insideRing(spot: List<Point>, reach: Double = 0.0): Boolean {
+internal fun Point.insideRing(spot: List<Point>, grow: Double = 0.0): Boolean {
+    var edge = Double.POSITIVE_INFINITY
     var inside = false
     var a = spot.last()
     for (b in spot) {
-        val gap = distanceToSegment(this, a, b)
-        if (gap < 1e-9 || gap <= reach) return true
+        edge = minOf(edge, distanceToSegment(this, a, b))
         if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside
         a = b
     }
-    return inside
+    if (edge < 1e-9) return grow >= 0
+    return if (inside) edge >= -grow else edge <= grow
 }
 
 /** Earliest contact with any edge, including a single vertex or collinear overlap. */
-private fun List<Point>.distanceToRing(spot: List<Point>): Double? {
-    if (first().insideRing(spot)) return 0.0
+internal fun List<Point>.distanceToRing(spot: List<Point>, grow: Double = 0.0): Double? {
+    if (isEmpty()) return null
+    if (first().insideRing(spot, grow)) return 0.0
+    val margin = maxOf(0.0, grow) + 1e-6
+    val left = spot.minOf { it.x } - margin
+    val right = spot.maxOf { it.x } + margin
+    val top = spot.minOf { it.y } - margin
+    val bottom = spot.maxOf { it.y } + margin
     var walked = 0.0
     for (i in 1..lastIndex) {
         val a = this[i - 1]
         val b = this[i]
         val length = metres(a, b)
         if (length == 0.0) continue
+        if (maxOf(a.x, b.x) < left || minOf(a.x, b.x) > right || maxOf(a.y, b.y) < top || minOf(a.y, b.y) > bottom) {
+            walked += length
+            continue
+        }
         val dx = b.x - a.x
         val dy = b.y - a.y
         var first = Double.POSITIVE_INFINITY
         fun consider(t: Double) {
             if (t !in -1e-12..1.000000000001 || t >= first) return
             val share = t.coerceIn(0.0, 1.0)
-            if (between(a, b, share).insideRing(spot)) first = share
+            val slack = if (grow == 0.0) 0.0 else 1e-9
+            if (between(a, b, share).insideRing(spot, grow + slack)) first = share
         }
         for (k in spot.indices) {
             val c = spot[k]
@@ -122,8 +123,26 @@ private fun List<Point>.distanceToRing(spot: List<Point>): Double? {
             val x = c.x - a.x
             val y = c.y - a.y
             val det = dx * ey - dy * ex
-            if (det != 0.0) consider((x * ey - y * ex) / det)
-            if (abs(x * dy - y * dx) <= 1e-9 * length) consider((x * dx + y * dy) / (length * length))
+            val cross = x * ey - y * ex
+            val mid = (x * dx + y * dy) / (length * length)
+            if (grow == 0.0) {
+                if (det != 0.0) consider(cross / det)
+                if (abs(x * dy - y * dx) <= 1e-9 * length) consider(mid)
+            } else {
+                // Both offset edges and the round parts at the corners.
+                val offset = grow * hypot(ex, ey)
+                if (det != 0.0) {
+                    consider((cross - offset) / det)
+                    consider((cross + offset) / det)
+                }
+                val gap = (x * dy - y * dx) / length
+                val square = grow * grow - gap * gap
+                if (square >= -1e-12) {
+                    val half = sqrt(maxOf(0.0, square)) / length
+                    consider(mid - half)
+                    consider(mid + half)
+                }
+            }
         }
         consider(1.0)
         if (first.isFinite()) return walked + first * length

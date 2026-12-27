@@ -14,9 +14,11 @@ public enum TableWords {
     public static let follow = "Tap a path or a seat to follow it."
 
     public static func seconds(_ value: Double) -> String {
-        var text = String(format: "%.2f", value)
-        while text.hasSuffix("0") { text.removeLast() }
-        return (text.hasSuffix(".") ? String(text.dropLast()) : text) + " s"
+        // Round the shortest decimal spelling before binary floating point can break a tie.
+        guard var decimal = Decimal(string: String(value), locale: Locale(identifier: "en_US_POSIX")) else { return "" }
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &decimal, 2, .plain)
+        return rounded.description + " s"
     }
 
     public static func time(_ second: Double) -> String { "Time \(seconds(second))" }
@@ -27,7 +29,7 @@ public enum TableWords {
         let said = table.covered > table.start
             ? "The spot stays open for \(seconds(table.covered - table.start)) after entry at \(start)."
             : "The spot is covered at entry (\(start))."
-        return table.sure ? said : "\(unsure) \(said)"
+        return table.result != .uncertain ? said : "\(unsure) \(said)"
     }
 
     /// What the ring looks like, in words.

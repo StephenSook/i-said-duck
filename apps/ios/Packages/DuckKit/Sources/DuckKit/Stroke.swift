@@ -5,6 +5,7 @@ public struct Stroke: Sendable {
     public private(set) var touchedWall = false
     private let world: World
     private let most: Int
+    public var atLimit: Bool { path.count >= most }
 
     /// `most` is how many points the contract allows. The line stops growing there.
     public init(start: Point, world: World, most: Int) {
@@ -22,7 +23,7 @@ public struct Stroke: Sendable {
 
     public mutating func move(to p: Point) {
         let last = path[path.count - 1]
-        guard world.contains(p), metres(last, p) >= 0.6, path.count < most else { return }
+        guard world.contains(p), metres(last, p) >= 0.6, !atLimit else { return }
         touchedWall = world.blocks(from: last, to: p)
         if !touchedWall { path.append(p) }
     }

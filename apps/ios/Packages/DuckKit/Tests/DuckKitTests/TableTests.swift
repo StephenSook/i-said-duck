@@ -11,7 +11,7 @@ import Testing
     private func shown(_ record: SceneRecord, _ drafts: [Draft]) -> Shown {
         let round = Round(id: "test", scene: record.scene, notes: Notes(habit: content.habit(record.habitId), spot: record.spot), wording: "Cover the corner.")
         let answers = zip(Seat.allCases, drafts).map { Answer(seat: $0, draft: $1) }
-        return Shown(round: round, kind: .first, answers: answers, world: content.world, runSpeed: content.constants.runSpeed)
+        return Shown(round: round, kind: .first, answers: answers, goals: [.oneClears], content: content)
     }
     private func table(_ record: SceneRecord, _ drafts: [Draft]) -> TableModel { TableModel(content: content, shown: shown(record, drafts)) }
 
@@ -88,20 +88,22 @@ import Testing
 
     /// What reader/ts/read.ts says about the same arrows. It was run once for these numbers.
     @Test func theSpotIsOpenAsLongAsTheReaderSays() throws {
-        let open = [3.4030630065334115, 3.7682900555374914, 10, 10]
+        let open = [0.5932423151819926, 3.7682900540328603, 10, 10]
         let sure = [true, false, true, true]
         for (i, record) in content.scenes.enumerated() {
             let table = try practice(record)
             #expect(abs(table.covered - table.start - open[i]) < 1e-9)
-            #expect(table.sure == sure[i], "\(record.scene.id)")
+            #expect((table.result != .uncertain) == sure[i], "\(record.scene.id)")
             #expect(table.status(at: 0) == .before)
             #expect(table.status(at: table.start) == .open)
             #expect(table.status(at: table.covered) == (open[i] == 10 ? .after : .covered))
             #expect(table.status(at: table.limit) == .after)
         }
         let first = try practice(content.scenes[0]).ribbons.map(\.atSpot)
-        #expect(first[0] == nil && first[2...] == [nil, nil, nil])
-        #expect(abs(try #require(first[1]) - 11.403063006533412) < 1e-9)
+        #expect(first[0] == nil && first[4] == nil)
+        #expect(abs(try #require(first[1]) - 11.403063005237598) < 1e-9)
+        #expect(abs(try #require(first[2]) - 8.593242315181993) < 1e-9)
+        #expect(abs(try #require(first[3]) - 8.61891400439462) < 1e-9)
     }
 
     @Test func somebodyWhoOnlyPassedByDoesNotCoverIt() {

@@ -59,7 +59,8 @@ import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Shown
-import com.stephensookra.isaidduck.room.Table
+import com.stephensookra.isaidduck.room.GoalResult
+import com.stephensookra.isaidduck.room.goalLine
 import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.whatChanged
 import com.stephensookra.isaidduck.room.spoken
@@ -70,7 +71,7 @@ import com.stephensookra.isaidduck.twoColumns
 @Composable
 fun AllLocked(game: Game) = Page(
     "Five arrows locked", Paint.sun, onAbout = { game.open(Extra.About) },
-    five = true, footer = { MainButton("Show all five") { game.send(Coach) { ClientMsg.Reveal(it) } } },
+    five = true, footer = { MainButton("Show all five", onClick = game::reveal) },
 ) {
     Title("Five arrows locked", 48.sp)
     Text("Same sentence, five seats. Now see them together.", style = Type.quote)
@@ -110,8 +111,8 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         if (!wide) CrowdCard { map() }
         Card {
             Tag(if (count == 1) "This one was you" else if (count == 5) "All five are you" else "All $count were you")
-            val met = remember(now) { Table(game.content, now).met }
-            Text(if (met) "This plan matches an answer you marked." else "The words left this open.")
+            if (now.result == GoalResult.Uncertain) Text(TableWords.UNSURE, style = Type.strong)
+            Text(now.goalLine)
             ArrowTable(now)
             Text("The coach hoped for: ${now.goals.joinToString(", or ") { it.say.replaceFirstChar(Char::lowercase) }}.", style = Type.small)
         }
@@ -223,5 +224,6 @@ private fun Side(game: Game, shown: Shown) {
         Modifier.semantics { heading() },
     )
     ShownMap(game, shown)
+    Text(shown.goalLine, style = Type.strong)
     shown.missingLine?.let { Text(it) }
 }

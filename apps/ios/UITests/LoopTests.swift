@@ -29,6 +29,91 @@ import XCTest
         try play(named: "largest", audit: false)
     }
 
+    func testTheSixthRevealEndsWithAnExplicitOpenCard() throws {
+        struct Shared: Decodable {
+            struct Rounds: Decodable { let max: Int }
+            let rounds: Rounds
+        }
+        let file = try XCTUnwrap(Bundle(for: LoopTests.self).url(forResource: "round", withExtension: "json"))
+        let last = try JSONDecoder().decode(Shared.self, from: Data(contentsOf: file)).rounds.max
+        app.launch()
+        press(app.buttons["Draw what you would do"])
+        for round in 1...last {
+            press(app.switches["Stay here"].firstMatch)
+            lock()
+            press(app.buttons["Show it now, with 1 of 5"])
+            XCTAssert(app.staticTexts["This does not match the answer the coach marked. The words left this open."].exists)
+            XCTAssertFalse(app.staticTexts["All five are you."].exists)
+            if round < last {
+                press(app.buttons[round == 1 ? "Change the words" : "Change the words again"])
+                press(app.buttons["Try it on a similar round"])
+            }
+        }
+        XCTAssertFalse(app.buttons["Change the words"].exists)
+        XCTAssertFalse(app.buttons["Change the words again"].exists)
+        press(app.buttons["Write the last line"])
+        let open = app.switches["Leave this open on purpose."].firstMatch
+        XCTAssertEqual(open.value as? String, "0")
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'This plan does not match'")).exists)
+        press(open)
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts["Still open: nobody has this job."].exists)
+    }
+
+    func testTheNextRoundKeepsTheCoachChoices() {
+        app.launch()
+        XCTAssertFalse(app.staticTexts["Answers you would be happy with"].exists)
+        press(app.buttons["Use my words"])
+        XCTAssert(app.staticTexts["Answers you would be happy with"].exists)
+        let around = app.switches["Everyone goes around it"].firstMatch
+        press(around)
+        XCTAssertEqual(around.value as? String, "1")
+        press(app.buttons["Draw what you would do"])
+        press(app.switches["Stay here"].firstMatch)
+        lock()
+        press(app.buttons["Show it now, with 1 of 5"])
+        XCTAssert(app.staticTexts["This matches an answer the coach marked."].exists)
+        press(app.buttons["Change the words"])
+        XCTAssertEqual(around.value as? String, "1")
+    }
+
+    func testCloseCallAtLargestTextSize() {
+        app.launchArguments = Self.veryLargeText
+        app.launch()
+        press(app.buttons["Draw what you would do"])
+        press(app.switches["Stay here"].firstMatch)
+        lock()
+        press(app.buttons["Show it now, with 1 of 5"])
+        press(app.buttons["Change the words"])
+        press(app.buttons["Try it on a similar round"])
+        tableWalks()
+        lock()
+        press(app.buttons["Show all five"])
+        XCTAssert(app.staticTexts["Too close to call."].exists)
+        XCTAssert(app.staticTexts["A small wobble in one arrow would change this, so we do not score it."].exists)
+        press(app.buttons["Open table"])
+        XCTAssert(app.staticTexts["Too close to call. The spot stays open for 3.77 s after entry at 8 s."].exists)
+        press(app.buttons["Back to the arrows"])
+        press(app.buttons["Put both side by side"])
+        press(app.buttons["Write the last line"])
+        let seat = app.buttons["Which seat?"]
+        XCTAssertEqual(seat.value as? String, "Choose one seat")
+        XCTAssertEqual(app.switches["Leave this open on purpose."].firstMatch.value as? String, "0")
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts["One person needs the job. Choose one seat."].exists)
+        reach(seat, up: false).tap()
+        let three = app.buttons["Seat 3"].firstMatch
+        XCTAssert(three.waitForExistence(timeout: 3))
+        three.tap()
+        wait()
+        XCTAssertEqual(seat.value as? String, "Seat 3")
+        press(app.buttons["Make the card"])
+        // A name longer than 128 letters cannot be looked up by itself.
+        let card = "The coach chose Seat 3. The drawing did not settle it. Seat 3 checks it with a drone, before anyone goes in. Skip it if you see it is not there."
+        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label == %@", card)).exists)
+    }
+
     func testADotAndAWallAreRefusedAndALockedSeatIsNotShown() {
         app.launch()
         app.buttons["Draw what you would do"].tap()
@@ -171,7 +256,9 @@ import XCTest
         type(in: "Your sentence", main: "Draw what you would do")
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
         wait()
-        choose("Go to", "Garden")
+        choose("Go to", "The corner")
+        choose("Ability", "Drone")
+        XCTAssertEqual(app.buttons["Use it"].value as? String, "At the end")
         lock()
         reach(app.buttons["Show it now, with 1 of 5"], up: false).tap()
         wait()
@@ -182,7 +269,7 @@ import XCTest
         wait()
         reach(app.buttons["Change the words"]).tap()
         wait()
-        type(in: "Or write your own", main: "Try it on a similar round")
+        type(in: "New sentence", main: "Try it on a similar round")
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
     }
 
@@ -204,6 +291,8 @@ import XCTest
 
     /// The page goes on behind the main button. Something there counts as hittable, but the tap goes to the button.
     private func underTheMainButton(_ element: XCUIElement) -> Bool {
+        let write = app.buttons["Write the last line"]
+        if write.exists { return element.label != write.label && element.frame.maxY > write.frame.minY }
         let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Start again"]
         let main = app.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
         return !names.contains(element.label) && main.exists && element.frame.maxY > main.frame.minY
@@ -212,7 +301,8 @@ import XCTest
     /// Scrolls until this can be pressed.
     @discardableResult private func reach(_ element: XCUIElement, up: Bool = true, along x: Double = 0.03) -> XCUIElement {
         let keyboard = app.keyboards.firstMatch
-        for _ in 0..<12 where !element.isHittable || underTheMainButton(element) || (keyboard.exists && element.frame.maxY > keyboard.frame.minY) {
+        // The first page with its choices open is more than 12 of these small drags at the largest text size.
+        for _ in 0..<30 where !element.isHittable || underTheMainButton(element) || (keyboard.exists && element.frame.maxY > keyboard.frame.minY) {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.4 : 0.2))
             from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.2 : 0.4)), withVelocity: .slow, thenHoldForDuration: 0.05)
         }
@@ -235,7 +325,10 @@ import XCTest
     func testAFieldShrinksAgainAfterVeryLargeText() throws {
         app.launch()
         app.buttons["Draw what you would do"].tap()
-        lockFromTheList(["Garden"])
+        wait()
+        choose("Go to", "The corner")
+        choose("Ability", "Drone")
+        lock()
         app.buttons["Show it now, with 1 of 5"].tap()
         wait()
         reach(app.buttons["Finish with these words"]).tap()
@@ -246,6 +339,23 @@ import XCTest
         wait()
         shoot("fields after very large text")
         XCTAssertEqual(gap(), before, accuracy: 1)
+    }
+
+    /// The measure above must still see text that is too faint.
+    func testTheContrastMeasureSeesFaintText() {
+        func words(_ ink: UIColor, on page: UIColor) -> UIImage {
+            UIGraphicsImageRenderer(size: CGSize(width: 390, height: 24)).image { context in
+                page.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 390, height: 24))
+                ("The spot stays open for 0.59 s after entry." as NSString).draw(at: .zero, withAttributes: [.font: UIFont.systemFont(ofSize: 17), .foregroundColor: ink])
+            }
+        }
+        let ink = UIColor(red: 10 / 255, green: 26 / 255, blue: 51 / 255, alpha: 1)
+        let sun = UIColor(red: 1, green: 201 / 255, blue: 60 / 255, alpha: 1)
+        XCTAssertEqual(contrast(in: words(ink, on: sun)), 11.3, accuracy: 0.6)
+        XCTAssertLessThan(contrast(in: words(UIColor(white: 0.6, alpha: 1), on: .white)), 4.5)
+        XCTAssertLessThan(contrast(in: words(.white, on: sun)), 4.5)
+        XCTAssertLessThan(contrast(in: words(sun, on: sun)), 4.5)
     }
 
     // MARK: the table
@@ -264,6 +374,16 @@ import XCTest
         try table(named: "table on its side, very large text", audit: false, sideways: true)
     }
 
+    private func tableWalks() {
+        for (place, second) in [("Back yard", 0), ("The corner", 6), ("Low road", 2), ("Middle gap", 4)] {
+            XCTAssertFalse(app.buttons["Open table"].exists)
+            choose("Go to", place)
+            if second > 0 { choose("Leave", "After \(second) seconds") }
+            lock()
+        }
+        press(app.switches["Stay here"].firstMatch)
+    }
+
     /// The same choices as web/e2e/table.spec.ts, so the same numbers.
     private func table(named name: String, audit: Bool, sideways: Bool = false) throws {
         prefix = name
@@ -273,13 +393,7 @@ import XCTest
         XCTAssertFalse(open.exists)
         app.buttons["Draw what you would do"].tap()
         wait()
-        for (place, second) in [("Back yard", 0), ("The corner", 6), ("Low road", 2), ("Middle gap", 4)] {
-            XCTAssertFalse(open.exists)
-            choose("Go to", place)
-            if second > 0 { choose("Leave", "After \(second) seconds") }
-            lock()
-        }
-        press(app.switches["Stay here"].firstMatch)
+        tableWalks()
         choose("Ability", "Drone")
         lock()
         XCTAssert(app.buttons["Show all five"].waitForExistence(timeout: 3))
@@ -297,15 +411,15 @@ import XCTest
         XCTAssertEqual(app.frame.width > app.frame.height, sideways, "\(app.frame)")
 
         let picture = app.images["table"]
-        XCTAssertEqual(picture.label, "Table view. The spot stays open for 3.4 s after entry at 8 s.")
+        XCTAssertEqual(picture.label, "Table view. The spot stays open for 0.59 s after entry at 8 s.")
         // With very large text the words above the picture fill the first screen.
         if audit { XCTAssert(app.frame.contains(picture.frame), "\(picture.frame)") }
         try look("open", audit)
         clear(picture)
         shoot("the picture")
-        XCTAssert(app.staticTexts["Time 9.7 s"].exists)
+        XCTAssert(app.staticTexts["Time 8.3 s"].exists)
         let slider = app.sliders["Time"]
-        XCTAssertEqual(slider.value as? String, "9.7 s, Open. Seat 1. Stopped near Back yard. Seat 2. Moving near Long gate. Seat 3. Moving near Middle gap. Seat 4. Moving near Middle gap. Seat 5. Stays put near Home wall")
+        XCTAssertEqual(slider.value as? String, "8.3 s, Open. Seat 1. Stopped near Back yard. Seat 2. Moving near Long gate. Seat 3. Moving near The corner. Seat 4. Moving near The corner. Seat 5. Stays put near Home wall")
 
         // A tap on a path follows its seat, and the same tap lets go. The paths stand left of the middle.
         let said = app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'Following seat '"))
@@ -322,7 +436,7 @@ import XCTest
 
         // Move the time to the very start.
         clear(slider)
-        let knob = slider.coordinate(withNormalizedOffset: CGVector(dx: 9.7 / 18, dy: 0.5))
+        let knob = slider.coordinate(withNormalizedOffset: CGVector(dx: 8.3 / 18, dy: 0.5))
         knob.press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: -0.1, dy: 0.5)))
         wait()
         XCTAssert(app.staticTexts["Time 0 s"].exists, app.debugDescription)
@@ -422,6 +536,8 @@ import XCTest
         app.buttons["Show all five"].tap()
         XCTAssert(app.staticTexts["All five arrows"].waitForExistence(timeout: 3))
         wait()
+        XCTAssert(app.staticTexts["All five are you."].exists)
+        XCTAssert(app.staticTexts["This does not match the answer the coach marked. The words left this open."].exists)
         try look("arrows", audit)
         lookFurther("arrows")
 
@@ -429,6 +545,10 @@ import XCTest
         XCTAssert(app.buttons["Try it on a similar round"].waitForExistence(timeout: 3))
         try look("change the words", audit)
         lookFurther("change the words")
+        let another = app.switches["Nobody spends anything on it"].firstMatch
+        XCTAssertEqual(another.value as? String, "0")
+        press(another)
+        XCTAssertEqual(another.value as? String, "1")
         app.buttons["Try it on a similar round"].tap()
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
         wait()
@@ -437,6 +557,7 @@ import XCTest
         app.buttons["Show all five"].tap()
         XCTAssert(app.buttons["Put both side by side"].waitForExistence(timeout: 3))
         wait()
+        XCTAssert(app.staticTexts["This matches an answer the coach marked."].exists)
         try look("new arrows", audit)
         app.buttons["Put both side by side"].tap()
         XCTAssert(app.buttons["Write the last line"].waitForExistence(timeout: 3))
@@ -450,6 +571,7 @@ import XCTest
         app.buttons["Write the last line"].tap()
         XCTAssert(app.buttons["Make the card"].waitForExistence(timeout: 3))
         wait()
+        XCTAssertFalse(app.switches["Leave this open on purpose."].exists)
         try look("last line", audit)
         lookFurther("last line")
         app.buttons["Make the card"].tap()
@@ -533,6 +655,9 @@ import XCTest
             if issue.auditType == .contrast, frame.maxY > self.app.frame.maxY { return true }
             // Text that is scrolled away under the clock and the battery is not on the page. On a real phone it is measured against the battery.
             if issue.auditType == .contrast, frame.minY < self.app.statusStrip { return true }
+            // The audit is sometimes wrong about ink on a plain page, and wrong again on a second try. So its word is measured.
+            // Only plain text, because the dark border of a button would hide a faint label.
+            if issue.auditType == .contrast, let text = issue.element, text.elementType == .staticText, contrast(in: text.screenshot().image) >= 4.5 { return true }
             self.faults.append("\(name): \(issue.compactDescription) \(issue.element?.label ?? "no element") \(frame)")
             return true
         }
@@ -563,4 +688,28 @@ import XCTest
 private extension XCUIApplication {
     /// Where a page starts at rest is always lower than this, on an iPhone with a camera cut-out and on an iPad.
     var statusStrip: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 20 : 50 }
+}
+
+/// The page is the colour most dots have. The ink is the next one that a person can tell from it. 1 when there is no ink.
+private func contrast(in image: UIImage) -> Double {
+    guard let picture = image.cgImage else { return 1 }
+    let (width, height) = (picture.width, picture.height)
+    var dots = [UInt8](repeating: 0, count: width * height * 4)
+    guard let context = CGContext(
+        data: &dots, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ) else { return 1 }
+    context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+    var counts: [[UInt8]: Int] = [:]
+    for i in stride(from: 0, to: dots.count, by: 4) { counts[[dots[i], dots[i + 1], dots[i + 2]], default: 0] += 1 }
+    func light(_ colour: [UInt8]) -> Double {
+        let parts = colour.map { part -> Double in
+            let x = Double(part) / 255
+            return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+    }
+    let common = counts.sorted { $0.value > $1.value }.map { light($0.key) }
+    guard let page = common.first else { return 1 }
+    return common.lazy.map { (max($0, page) + 0.05) / (min($0, page) + 0.05) }.first { $0 >= 1.3 } ?? 1
 }

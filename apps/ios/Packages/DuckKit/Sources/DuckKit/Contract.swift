@@ -17,7 +17,8 @@ public struct Point: Codable, Hashable, Sendable {
 public struct Stamp: Codable, Hashable, Sendable {
     public var ability: String
     public var at: Double
-    public init(ability: String, at: Double) { self.ability = ability; self.at = at }
+    public static let destination = 1.0
+    public init(ability: String, at: Double = Stamp.destination) { self.ability = ability; self.at = at }
 }
 
 public struct Draft: Hashable, Sendable {
@@ -36,6 +37,12 @@ public struct Draft: Hashable, Sendable {
         draft.hold = true
         return draft
     }
+}
+
+public enum Goal: String, CaseIterable, Sendable {
+    case oneClears = "One person clears it with an ability"
+    case goAround = "Everyone goes around it"
+    case ignore = "Nobody spends anything on it"
 }
 
 public struct Answer: Hashable, Sendable {
@@ -89,6 +96,7 @@ public struct SceneRecord: Codable, Hashable, Sendable {
     public let scene: PublicScene
     public let habitId: String
     public let spot: [Point]
+    public let spotLevel: Int
     public let similarId: String
     /// The second the entry comes. The spot has to be covered from here.
     public let entryAt: Double
