@@ -20,4 +20,4 @@ Codex worked in the supplied checkout. The task came through this session, with 
 
 Claude Code ran the whole Python suite and `pnpm check`. Both passed. The tool has not been used on real counts yet, and no real map has been drawn. No person has reviewed it.
 
-Commits: 0985032
+Commits: 0985032b0110
