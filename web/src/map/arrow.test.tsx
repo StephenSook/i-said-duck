@@ -97,8 +97,8 @@ describe('a short move', () => {
   const ways = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4)
   const moves = scene.players.filter((p) => p.seat).flatMap((p) => ways.flatMap((way) => [1, 2.5, 4, 6, 9].map((long) => ({ seat: p.seat!, from: { x: p.x, y: p.y }, to: { x: p.x + Math.cos(way) * long, y: p.y + Math.sin(way) * long } }))))
     .filter(({ to }) => to.x > 1 && to.y > 1)
-  const drawn = ({ seat, from, to }: (typeof moves)[number]) => {
-    const svg = renderToStaticMarkup(<MapView world={world} scene={scene} me={seat} label="" showNames={false} under={[from, to]}><Arrow path={[from, to]} seat={seat} mine label={false} /></MapView>)
+  const drawn = ({ seat, from, to, via = [] }: (typeof moves)[number] & { via?: Point[] }) => {
+    const svg = renderToStaticMarkup(<MapView world={world} scene={scene} me={seat} label="" showNames={false} under={[from, ...via, to]}><Arrow path={[from, ...via, to]} seat={seat} mine label={false} /></MapView>)
     const mark = svg.match(/<g data-dot="You".*?<\/g>/)![0]
     const quiet = mark.includes('data-quiet')
     const over = mark.match(/data-over="".*? transform="translate\((\S+) (\S+)\)/)
@@ -123,6 +123,17 @@ describe('a short move', () => {
       if (far(m.from, m.to) < 3) expect(quiet).toBe(true)
       expect(far(number, m.from)).toBeLessThan(size * 0.36)
       expect(far(number, tip)).toBeGreaterThan(size * 0.6)
+    }
+  })
+  it('after a turn back towards the start, the number and the tick are still apart', () => {
+    for (const p of scene.players.filter((q) => q.seat)) for (const way of ways) for (const long of [0.4, 1, 1.6, 2.2]) {
+      const on = (far: number) => ({ x: p.x + Math.cos(way) * far, y: p.y + Math.sin(way) * far })
+      const { over, number, size, tip } = drawn({ seat: p.seat!, from: { x: p.x, y: p.y }, via: [on(7)], to: on(long) })
+      if (!over) continue
+      // The tick lies behind its tip, seen the way it points: here that is away from the start.
+      const tick = { x: tip.x + Math.cos(way) * size * 0.22, y: tip.y + Math.sin(way) * size * 0.22 }
+      expect(far(number, tick), `${p.seat} ${way} ${long}`).toBeGreaterThan(size * 0.5)
+      expect(far(number, p)).toBeLessThan(size * 0.36)
     }
   })
   it('a longer arrow has the whole name and a full head', () => {

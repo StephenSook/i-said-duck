@@ -88,7 +88,9 @@ function ShortStart({ at, path, seat, mine, lit, size }: { at: Point; path: Poin
   const away = Math.hypot(tip.x - at.x, tip.y - at.y)
   const ahead = (tip.x - at.x) * Math.cos(turn) + (tip.y - at.y) * Math.sin(turn)
   const inside = away < size
-  const back = inside ? Math.max(0, Math.min(size * 0.35, size * 0.62 - ahead)) : 0
+  // The number goes to the side of the dot that the tick leaves free. After a turn back that is the side in front of the tick.
+  const tick = ahead - size * 0.22
+  const back = inside ? Math.max(-size * 0.35, Math.min(size * 0.35, tick < 0 ? -tick - size * 0.55 : size * 0.55 - tick)) : 0
   const fits = Math.min(long, away - size * 0.38 - 0.4)
   const [arm, side, thick] = [size * 0.28, size * 0.5, size * 0.17]
   return (

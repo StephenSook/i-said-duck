@@ -330,6 +330,28 @@ test('somebody who left the first page while it waited is not pulled back', asyn
   await expect(page).toHaveURL(/\/how$/)
 })
 
+test('a page that is still loading is not lost when the next step arrives first', async ({ page }) => {
+  let [send, open] = [() => {}, () => {}]
+  const [held, shut] = [new Promise<void>((done) => { send = done }), new Promise<void>((done) => { open = done })]
+  await page.route(steps, async (r) => { await held; await r.continue() })
+  await page.route(/assets\/More-/, async (r) => { await shut; await r.continue() })
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
+  const menu = page.getByRole('button', { name: 'Menu' })
+  if (await menu.isVisible()) await menu.click()
+  await page.getByRole('link', { name: 'How it works' }).first().click()
+  await expect(page).toHaveURL(/\/how$/)
+  const came = page.waitForResponse(steps)
+  send()
+  await came
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/\/how$/)
+  open()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page).toHaveURL(/\/how$/)
+})
+
 /** Drags on the pad between two places on the map. */
 const drag = async (page: Page, from: number[], to: number[]) => {
   const map = page.locator('svg.map.drawing')

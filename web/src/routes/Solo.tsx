@@ -16,6 +16,9 @@ const start = (link: StepLink | null, habitId?: string | null) => newRoom(madeUp
   revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && madeUp.scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
 })
 
+/** Which step of the browser's history we are on. */
+const entry = () => `${location.href} ${(history.state as { key?: string } | null)?.key ?? ''}`
+
 /** One person plays the coach and all five seats. Everything stays in this tab. */
 export function Solo() {
   const { step, link, go } = useSteps(madeUp, start)
@@ -47,12 +50,14 @@ export function Solo() {
   useEffect(() => { now.current = room; return () => { now.current = null } }, [room])
   const begin = async (wording: string, goals: Goal[]) => {
     if (!Steps.here()) {
+      const from = entry()
       setWaiting(true)
       setFault(null)
       const came = await Steps.first().then(() => true, () => false)
       setWaiting(false)
       // Somebody who left for another page or went Back while waiting is not pulled forward again.
-      if (now.current !== room) return
+      // The address changes at once, but this page stays on the screen until the other one is loaded. So the address is asked too.
+      if (now.current !== room || entry() !== from) return
       if (!came) return setFault('The next page did not load. Check your connection and press again, or reload. Your sentence is kept.')
     }
     await tell('coach', { type: 'seal', roundId, wording, goals })
