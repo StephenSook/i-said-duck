@@ -35,13 +35,16 @@ function Sheet({ menu, label, children }: { menu?: boolean; label: string; child
     }), () => {
       if (!open) {
         node.close()
-        trigger.current?.focus()
+        trigger.current?.focus({ preventScroll: true })
       }
     })
   }
   return <>
-    <BounceButton ref={trigger} aria-controls={id} aria-haspopup="dialog" className={menu ? 'milk' : ''} onClick={() => show(true)}>{label}</BounceButton>
+    <BounceButton ref={trigger} aria-label={label} aria-controls={id} aria-haspopup="dialog" className={menu ? 'milk' : ''} onClick={() => show(true)}>{label}</BounceButton>
     <dialog id={id} ref={dialog} aria-label={label} className={'tilt-sheet ' + (menu ? 'menu-sheet' : '')}
+      onClick={e => {
+        if (e.target instanceof Element && e.target.closest('a')) show(false)
+      }}
       onCancel={e => { e.preventDefault(); show(false) }}>
       <BounceButton onClick={() => show(false)}>Close</BounceButton>
       {children}
@@ -71,7 +74,7 @@ export function Curtain() {
   }, { dependencies: [key, still], revertOnUpdate: true })
   // Hand-cut scallops and two drops on a single moving plane.
   return <svg ref={paint} className="paint" aria-hidden="true" viewBox="0 0 140 100" preserveAspectRatio="none">
-    <path fill="#00aeef" d="M8 0H124Q142 5 122 18Q150 24 124 45Q146 49 120 72Q150 86 126 100H6Q0 86 17 71Q-5 68 14 41Q-6 31 15 18Z"/>
-    <g fill="#00aeef"><circle cx="136" cy="14" r="3"/><circle cx="4" cy="78" r="2"/></g>
+    <path data-layer="paint" fill="#00aeef" d="M8 0H124Q142 5 122 18Q150 24 124 45Q146 49 120 72Q150 86 126 100H6Q0 86 17 71Q-5 68 14 41Q-6 31 15 18Z"/>
+    <g data-layer="drops" fill="#00aeef"><circle cx="136" cy="14" r="3"/><circle cx="4" cy="78" r="2"/></g>
   </svg>
 }

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
+import './motion.css'
 import { useStill } from '../ui/motion.ts'
 
 gsap.registerPlugin(useGSAP)
@@ -9,7 +10,8 @@ gsap.config({ autoSleep: 1 })
 // Each provider owns its animations, including those inside modal dialogs.
 class Director {
   keyboard = false
-  slow = false
+  slow: boolean
+  constructor(slow: boolean) { this.slow = slow }
   still = false
   active = new Set<gsap.core.Animation>()
   loops = new Set<gsap.core.Animation>()
@@ -38,16 +40,16 @@ export function useMotion() {
 export function MotionProvider({ drawing = false, paused = false, slow = false, children }: {
   drawing?: boolean; paused?: boolean; slow?: boolean; children: ReactNode
 }) {
-  const [director] = useState(() => new Director())
+  const [director] = useState(() => new Director(slow))
   const reduced = useStill()
   const [hidden, setHidden] = useState(document.hidden)
-  const still = reduced || drawing || hidden
+  const still = reduced || drawing
   useGSAP(() => {
-    director.still = still
+    director.still = still || hidden
     director.slow = slow
-    if (still) director.finish()
+    if (director.still) director.finish()
     for (const loop of director.loops) loop.timeScale(slow ? 0.25 : 1)
-  }, [still, slow])
+  }, [still, slow, hidden])
   useGSAP(() => {
     const controller = new AbortController()
     const options = { capture: true, signal: controller.signal }
@@ -58,7 +60,7 @@ export function MotionProvider({ drawing = false, paused = false, slow = false, 
     window.addEventListener('click', e => { director.keyboard = !e.detail; director.finish() }, options)
     return () => controller.abort()
   })
-  return <Motion value={{ director, still, idle: !still && !paused }}>{children}</Motion>
+  return <Motion value={{ director, still, idle: !still && !paused && !hidden }}>{children}</Motion>
 }
 
 export function watch(node: Element, change: (visible: boolean) => void) {

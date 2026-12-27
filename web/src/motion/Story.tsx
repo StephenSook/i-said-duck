@@ -76,7 +76,7 @@ export function DoubleFrame({ children }: { children: ReactNode }) {
 // Scrub a paused timeline directly. No polling or pin spacers, even between scroll events.
 function useScroll(kind: 'stack' | 'split' | 'drift') {
   const ref = useRef<HTMLDivElement>(null)
-  const { still, director } = useMotion()
+  const { still } = useMotion()
   useGSAP(() => {
     if (still) return
     const node = ref.current!
@@ -87,25 +87,37 @@ function useScroll(kind: 'stack' | 'split' | 'drift') {
         track.to(card, { xPercent: i % 2 ? -170 : 170, yPercent: -95, rotation: i % 2 ? -35 : 35, opacity: 0, duration: 1 })
       })
     } else if (kind === 'split') {
-      track.to(node.querySelectorAll('.glyph'), { yPercent: 140, rotation: (i) => i % 2 ? -24 : 27, stagger: .12, duration: .4 })
+      track.to(node.querySelectorAll('.glyph'), {
+        yPercent: i => [100, 52, 118, 35, 92][i]!,
+        rotation: i => [-15, 8, -8, 6, 17][i]!,
+        stagger: .12, duration: .4,
+      })
     } else {
       track.fromTo(node.children, { yPercent: -45 }, { yPercent: 45 })
     }
     const update = () => {
       const { top, height } = node.getBoundingClientRect()
+      // On a tall phone the footer can stop the scroll before the word reaches the top.
+      const bottomLimit = top + scrollY + innerHeight - document.documentElement.scrollHeight
+      const end = Math.max(innerHeight * .1, bottomLimit)
+      const start = Math.max(innerHeight * .65, end + innerHeight * .35)
       const fraction = kind === 'stack' ? -top / Math.max(1, height - innerHeight)
-        : kind === 'split' ? (.65 * innerHeight - top) / (.55 * innerHeight)
+        : kind === 'split' ? (start - top) / (start - end)
         : (innerHeight - top) / (innerHeight + height)
       track.progress(gsap.utils.clamp(0, 1, fraction))
     }
-    update()
-    window.addEventListener('scroll', update, { passive: true })
+    const disconnect = watch(node, visible => {
+      update()
+      if (visible) window.addEventListener('scroll', update, { passive: true })
+      else window.removeEventListener('scroll', update)
+    })
     window.addEventListener('resize', update)
     return () => {
+      disconnect()
       window.removeEventListener('scroll', update)
       window.removeEventListener('resize', update)
     }
-  }, { dependencies: [still, director, kind], revertOnUpdate: true })
+  }, { dependencies: [still, kind], revertOnUpdate: true })
   return { ref, still }
 }
 
