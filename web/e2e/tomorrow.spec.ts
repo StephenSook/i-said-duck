@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import habits from '../../content/made-up/habits.json' with { type: 'json' }
-import { fits, lock, pick, press, tab, watch } from './help.ts'
+import { enter, fits, lock, pick, press, tab, watch } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -86,16 +86,17 @@ test('the logo and Start over clear only the sentences the coach did not keep', 
   await title.press('Enter')
   await expect(rows).toHaveCount(1)
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Wait by the gate.')
-  await logo.press('Enter')
+  await enter(logo)
   await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
   await first(page, 'Watch the gate.')
   await title.press('Enter')
   await expect(rows).toHaveCount(1)
   await expect(rows).toContainText('Watch the gate.')
   await expect(box).not.toBeChecked()
+  await page.keyboard.press('Shift')
   await box.press('Space')
   expect(await page.evaluate(() => localStorage.getItem('duck-sentences'))).toContain('Watch the gate.')
-  await logo.press('Enter')
+  await enter(logo)
   await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
   await first(page, 'Hold here.')
   await title.press('Enter')

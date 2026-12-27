@@ -14,7 +14,8 @@
   .tale .bar-end > button:focus-visible, .tale .pill-wide a:focus-visible { scroll-margin-top: 0; }
 }
 @media (min-width: 1024px) { .tale .page-first { --edge: 12px; } }
-.tale .logo { --inset: 8px; padding: 0 20px 0 var(--inset); border-radius: 999px; background: #ffffff; }
+/* Above the big title: after a jump to the top the small duck stands there for one frame. */
+.tale .logo { --inset: 8px; position: relative; z-index: 19; padding: 0 20px 0 var(--inset); border-radius: 999px; background: #ffffff; }
 .tale .logo svg { width: 36px; height: 36px; }
 @media (max-width: 359px) { .tale .logo { --inset: 4px; padding-right: 12px; } }
 
