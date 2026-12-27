@@ -98,7 +98,7 @@ private class Board(
 
     /** The word sits under the ring. When arrows are in the way it goes to the closest free place, and a line ties it to the ring. */
     private val word = white(spotWord).let { words ->
-        val busy = dots.map { it.box } + inTheWay.map { Rect(it.path.last().px(), 9 * dp) } + tiles(inTheWay)
+        val busy = dots.map { it.box } + heads(inTheWay) + tiles(inTheWay)
         val box = placeLabels(
             listOf(spotAt.flat()), words.size.width / dp + text * 1.4, words.size.height / dp + 4.0, frame.flat().grow(-4.0),
             avoiding = (busy + ring.getBounds()).map { it.flat() }, trails = trails(inTheWay), gap = ring.getBounds().height / dp / 2 + 4.0,
@@ -111,6 +111,7 @@ private class Board(
     private fun Box.px() = Rect((left * dp).toFloat(), (top * dp).toFloat(), (right * dp).toFloat(), (bottom * dp).toFloat())
     private fun trails(arrows: List<MapArrow>) = arrows.flatMap { arrow -> (0..40).map { arrow.path.at(it / 40.0).px().flat() } }
     private fun tile(at: Offset) = Rect(at, text * dp * 0.75f)
+    private fun heads(arrows: List<MapArrow>) = arrows.map { Rect(it.path.last().px(), wide(it) * 2.4f) }
     private fun tiles(arrows: List<MapArrow>) = arrows.mapNotNull { arrow -> arrow.stamp?.let { tile(arrow.path.at(it.at).px()) } }
 
     private fun List<Point>.shape() = map { it.px() }.closed()
@@ -149,7 +150,7 @@ private class Board(
         val wide = high + seconds.maxOf { it.size.width } / dp + text * 0.9
         val boxes = placeLabels(
             timed.map { it.path.last().px().flat() }, wide, high, frame.flat().grow(-3.0),
-            avoiding = (dots.map { it.box } + word.box + ring.getBounds() + tiles(timed)).map { it.flat() },
+            avoiding = (dots.map { it.box } + word.box + ring.getBounds() + heads(timed) + tiles(timed)).map { it.flat() },
             trails = trails(timed),
         )
         return timed.mapIndexed { i, arrow ->
