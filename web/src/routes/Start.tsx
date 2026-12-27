@@ -5,21 +5,20 @@ import { madeUp } from '../content.ts'
 import { closest } from '../local/words.ts'
 import { Opening } from '../reveal/Opening.tsx'
 import { Poster } from '../ui/Poster.tsx'
-import { FIRST_WORDS, PickGoals, useKept } from '../ui/Sentence.tsx'
+import { FIRST_WORDS, PickGoals, useSentence } from '../ui/Sentence.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { firstTime } from '../ui/loops.ts'
 import { GOALS, readable } from '../ui/words.ts'
 
 /** The first page: the coach, her sentence, and the map she means. */
-export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
+export function Start({ slot, view, onHabit, onGo, fault, waiting }: { slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
   const [opens] = useState(() => firstTime('duck-opened'))
   const ready = madeUp.habits.filter((h) => madeUp.scenes.some((s) => s.habitId === h.id))
-  const [text, setText, saved] = useKept('duck-words-start', FIRST_WORDS)
-  const [edit, setEdit] = useState(text !== FIRST_WORDS)
-  const [picked, setPicked] = useState([0])
+  const { text, setText, picked, setPicked, saved } = useSentence(slot, FIRST_WORDS)
+  const [edit, setEdit] = useState(text !== FIRST_WORDS || picked.length !== 1 || picked[0] !== 0)
   const { habit, notes } = view
   const near = edit && text !== FIRST_WORDS ? closest(text, madeUp.recorded) : null
   // The first press or key ends the opening, so it never makes anybody wait.

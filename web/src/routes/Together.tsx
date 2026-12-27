@@ -16,7 +16,6 @@ import { BigScreen } from './Screen.tsx'
 export function Together() {
   const [ticket, setTicket] = useState<RoomCreated>(openTicket)
   const [room, setRoom] = useState<OpenRoom | null>(null)
-  const [seat, setSeat] = useState<Seat>(1)
   useEffect(() => {
     let open: OpenRoom | null = null
     let on = true
@@ -24,27 +23,13 @@ export function Together() {
     return () => { on = false; open?.close(); setRoom(null) }
   }, [ticket])
   const slot = ticket.roomId
-  const again = () => { setSeat(1); setTicket(openTicket()) }
+  const again = () => { setRoom(null); setTicket(openTicket()) }
   return (
     <Shell tone="sky" title="Together">
       <Title lines={['Try it together']} className="print:hidden" />
-      <p className="mt-3 mb-4 max-w-[65ch] print:hidden">Coach, phones and big screen on one page. Pass the laptop round, or fill every seat yourself. <Link className="font-black text-deep-sky" to="/coach">Open them in their own tabs</Link></p>
-      {room && (
-        <div key={slot} className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6 print:block">
-          <section className="card tile grid gap-4" aria-label="Coach screen"><h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
-            <On room={room} roomId={slot} token={ticket.coachToken}>{(link) => <CoachScreen {...link} slot={slot} ticket={null} small onNew={again} />}</On>
-          </section>
-          <section className="card tile grid gap-4 print:hidden" aria-label={`Phone, seat ${seat}`}>
-            <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 mr-2 text-2xl font-black max-sm:w-full">Phone</h2>
-              {SEATS.map((s) => <button key={s} type="button" className="word min-w-12" aria-pressed={s === seat} aria-label={`Seat ${s}`} onClick={() => setSeat(s)}>{s}</button>)}
-            </div>
-            {SEATS.map((s) => <On key={s} room={room} roomId={slot} seatCode={ticket.seatCodes[s - 1]!} show={s === seat}>{(link) => <PlayScreen {...link} slot={slot} seat={s} small />}</On>)}
-          </section>
-          <section className="card tile grid gap-4 lg:col-span-2 print:hidden" aria-label="Big screen"><h2 className="m-0 text-2xl font-black">Big screen</h2>
-            <On room={room} roomId={slot} seatCode={ticket.screenCode}>{(link) => <BigScreen view={link.view} slot={slot} />}</On>
-          </section>
-        </div>
-      )}
+      {room && <On key={slot} room={room} roomId={slot} token={ticket.coachToken}>
+        {(coach) => <Screens coach={coach} room={room} ticket={ticket} again={again} />}
+      </On>}
       <button type="button" className="toggle mt-4 self-start print:hidden" onClick={again}>Start over</button>
     </Shell>
   )
@@ -57,4 +42,62 @@ function On({ room, roomId, token, seatCode, show = true, children }: { room: Op
   const make = useCallback(() => connect({ roomId, token, seatCode, dial: room.dial, remember: false }), [room, roomId, token, seatCode])
   const { view, send, fault, waiting } = useLink(make)
   return show && view ? children({ view, send, fault, busy: waiting }) : null
+}
+
+function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom; ticket: RoomCreated; again: () => void }) {
+  const [demo, setDemo] = useState(false)
+  const slot = ticket.roomId
+  const { view } = coach
+  const [turn, setTurn] = useState<{ round: string; seat: Seat; done: Seat[] }>({ round: '', seat: 1, done: [] })
+  const round = view.phase === 'coach-waiting' ? view.round.id : ''
+  const { seat, done } = turn.round === round ? turn : { seat: 1 as const, done: [] as Seat[] }
+  const passing = !demo && view.phase === 'coach-waiting'
+  useEffect(() => { if (!demo) scrollTo({ top: 0 }) }, [demo, view.phase, seat])
+  const choosing = view.phase === 'writing' && !view.before
+  const layout = demo ? 'lg:grid-cols-2 lg:gap-6'
+    : choosing ? 'handoff-form'
+    : passing ? 'mx-auto mt-4 w-full max-w-6xl'
+    : 'mx-auto mt-4 w-full max-w-3xl'
+  return (
+    <>
+      {choosing && <div className="my-4 flex flex-wrap items-center gap-2 print:hidden">
+        <button className="word" aria-pressed={!demo} disabled={coach.busy} onClick={() => setDemo(false)}>Pass the laptop</button>
+        <button className="word" aria-pressed={demo} disabled={coach.busy} onClick={() => setDemo(true)}>Show all screens side by side</button>
+        <Link className="toggle" to="/coach">Open them in their own tabs</Link>
+      </div>}
+      {demo && <p className="print:hidden">All five are you. This demonstration shows the coach's answers and each phone.</p>}
+      <div className={`grid items-start gap-4 print:block ${layout}`}>
+        {!passing && <section className="card tile grid gap-4" aria-label="Coach screen">
+          <h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
+          <CoachScreen {...coach} slot={slot} ticket={null} small onNew={again} />
+        </section>}
+        {SEATS.map(s => <On key={s} room={room} roomId={slot} seatCode={ticket.seatCodes[s - 1]!} show={(demo || passing) && seat === s}>{link => {
+          const locked = link.view.phase === 'guessing' || (link.view.phase === 'drawing' && !!link.view.mine && !!link.view.myReason)
+          const instruction = done.length === 4 ? 'Pass back to the coach' : 'Pass to the next seat'
+          const pass = (next: Seat) => {
+            if (next === seat) return
+            setTurn({ round, seat: next, done: demo ? [] : [...done, seat] })
+          }
+          return <section className="card tile grid gap-4 print:hidden" aria-label={`Phone, seat ${seat}`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="w-full sm:w-auto">{demo ? 'Phone' : locked ? instruction : 'Pass the laptop'}</b>
+              {SEATS.map(n => <button key={n} className="word min-w-12 disabled:cursor-default data-[done=true]:line-through" aria-label={`Seat ${n}`} aria-pressed={n === seat} data-done={done.includes(n)}
+                disabled={!demo && n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
+            </div>
+            <PlayScreen {...link} slot={slot} seat={s} small handoff={!demo} />
+          </section>
+        }}</On>)}
+        {passing && view.lockedCount > 0 && <button className="toggle justify-self-start" disabled={coach.busy}
+          onClick={() => coach.send({ type: 'reveal', roundId: view.round.id })}>
+          {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}
+        </button>}
+        <On room={room} roomId={slot} seatCode={ticket.screenCode} show={demo || view.phase === 'revealed'}>{link =>
+          <section className="grid gap-4 print:hidden lg:col-span-full" aria-label="Big screen">
+            <h2 className="m-0 text-2xl font-black">Big screen</h2>
+            <BigScreen view={link.view} slot={slot} />
+          </section>}
+        </On>
+      </div>
+    </>
+  )
 }

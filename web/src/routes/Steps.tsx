@@ -28,7 +28,7 @@ export function Steps({ room, side, seat, coach, fault, saved, tell, show, resta
 
   if (coach.phase === 'writing' && shown) return (
     <Shell tone="sky" title="Change the words" loops>
-      <NewWords world={world} slot={`duck-words-${room.id}-${roundId}`} old={shown} rounds={room.shown} fault={fault} busy={false} onGo={(wording) => tell('coach', { type: 'seal', roundId, wording, goals: shown.goals })} />
+      <NewWords world={world} slot={`duck-words-${room.id}-${shown.sealHash}`} old={shown} rounds={room.shown} fault={fault} busy={false} onGo={(wording) => tell('coach', { type: 'seal', roundId, wording, goals: shown.goals })} />
     </Shell>
   )
   if (coach.phase === 'coach-waiting') {
@@ -62,7 +62,7 @@ export function Steps({ room, side, seat, coach, fault, saved, tell, show, resta
   if (coach.phase === 'revealed') {
     const { now, before, control } = coach
     const next = () => tell('coach', { type: 'next', roundId })
-    if (side === 'last') return <Shell tone="sky" title="The last line" loops><LastLine world={world} slot={`duck-line-${room.id}-${now.id}-${now.scene.id}`} shown={now} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
+    if (side === 'last') return <Shell tone="sky" title="The last line" loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
     if (side === 'compare' && before) return (
       <Shell tone="sky" title="Side by side" loops>
         <Compare world={world} now={now} before={before} control={control} alone>

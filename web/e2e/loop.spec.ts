@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { draw, finish, fits, lock, watch } from './help.ts'
+import { sayWhy, draw, finish, fits, lock, watch } from './help.ts'
 
 let faults: string[]
 test.beforeEach(({ page }) => { faults = watch(page) })
@@ -84,6 +84,7 @@ test('one phone cannot see another arrow in the shared room', async ({ page }) =
   await lock(page).click()
   await expect(page.getByText('Which word did you act on?')).toBeVisible()
   await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(0)
+  await sayWhy(page, 'clears')
   await page.getByRole('button', { name: 'Seat 2' }).click()
   await expect(page.locator('[data-arrow]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Show it with 1 of 5' }).click()
