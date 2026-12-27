@@ -140,3 +140,28 @@ test('lifting another finger leaves the drawing finger in control', async ({ pag
   expect(control).toBeGreaterThan(12)
   expect(await stroke(true)).toBeCloseTo(control)
 })
+
+test('the side by side demonstration is an explicit choice', async ({ page }) => {
+  await page.goto('/together')
+  await press(page, 'Show all screens side by side')
+  await press(page, /Lock the words/)
+  await expect(page.getByText(/All five are you/)).toBeVisible()
+  await expect(page.locator('.sealed')).toContainText('One person clears')
+  await expect(lock(page)).toBeVisible()
+  await expect(page.getByLabel('Big screen')).toBeVisible()
+})
+
+test('solo reload restores marks even with the example words, a fresh visit clears them', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Use my words')
+  await page.getByLabel('One person clears').uncheck()
+  await page.getByLabel('Everyone goes').check()
+  await page.reload()
+  await expect(page.getByLabel('Everyone goes')).toBeChecked()
+  await page.getByLabel('Your sentence').fill('Old words')
+  await page.goto('/')
+  await press(page, 'Use my words')
+  await expect(page.getByLabel('Your sentence')).not.toHaveValue('Old words')
+  await expect(page.getByLabel('One person clears')).toBeChecked()
+  await expect(page.getByLabel('Everyone goes')).not.toBeChecked()
+})

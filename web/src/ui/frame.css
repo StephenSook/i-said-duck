@@ -48,7 +48,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .big-title[data-stack="true"] .line { flex-basis: 100%; }
 .big-title[data-stack="narrow"] .line:first-child { flex-basis: 100%; }
 /* A face looks over the card at the right, so the words keep to the left. */
-@media (max-width: 1023px) { .big-title[data-stack="narrow"] .line, .poster > .big-title .line { flex-basis: 100%; } .page:not(.tile) .poster[data-plain]:has(.look-over) { padding-top: 88px; } }
+@media (max-width: 1023px) { .big-title[data-stack="narrow"] .line, .poster > .big-title .line { flex-basis: 100%; } .page .poster[data-plain]:has(.look-over):not(:where(.tile *)) { padding-top: 88px; } }
 .big-title-md { --cap: 32px; }
 .big-title-xl { --cap: 48px; }
 @media (max-width: 389px) { .big-title-lg { --cap: 34px; } }
@@ -103,6 +103,9 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 
 /* Several screens on one page. Each is small, so it holds only its own words and map. */
 .tile :is(.coach, .look-over, .player, .crowd, .five, .head) { display: none; }
+@media (min-width: 1024px) {
+  .handoff-form .poster-card > .grid { grid-template-columns: 1fr 1fr; gap: 32px; }
+}
 .tile .poster-card { grid-column: 1 / -1; padding: 0; }
 .tile .poster, .tile .reveal { padding: 0; margin: 0; }
 .tile .reveal-card { padding: 0; }
