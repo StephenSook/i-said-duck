@@ -20,8 +20,8 @@
 .logo { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: inherit; font-size: 1.25rem; font-weight: 900; text-decoration: none; white-space: nowrap; }
 .logo svg { width: 40px; height: 40px; overflow: visible; }
 .bar-end { display: flex; align-items: center; gap: 8px; }
-.pill { display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; border: 0; border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 800; }
-.pill a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px; color: inherit; font-size: 1rem; text-decoration: none; text-underline-offset: 4px; text-decoration-thickness: 3px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 800; }
+.pill a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; color: inherit; font-size: 1rem; text-decoration: none; text-underline-offset: 4px; text-decoration-thickness: 3px; }
 button.pill { padding: 0 20px; cursor: pointer; transition: scale 120ms var(--ease-pop); }
 button.pill:active { scale: 0.97; }
 button.pill-round { justify-content: center; width: 48px; padding: 0; }
