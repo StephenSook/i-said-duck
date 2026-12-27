@@ -211,7 +211,8 @@ def load() -> tuple[pl.DataFrame, pl.DataFrame, Counter]:
     t = tables()
     rounds, a = team_rounds(t)
     casts, b = good_casts(t, rounds, read_bounds())
-    return casts, rounds, a + b
+    # Not a + b, which forgets every filter that dropped nothing.
+    return casts, rounds, Counter({**a, **b})
 
 
 def positions() -> pl.LazyFrame:

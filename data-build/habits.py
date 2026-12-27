@@ -63,6 +63,10 @@ class Case:
         return self.team_id, self.map, self.side, self.ability
 
     @property
+    def habit_id(self) -> str:
+        return _slug(self.team, self.map, self.side, self.ability)
+
+    @property
     def is_habit(self) -> bool:
         return _enough(self.early, self.later) and self._strong(self.early)
 
@@ -321,7 +325,7 @@ def _to_habit(t: Table, case: Case, floors: levels.Floors) -> dict:
     their_rounds = [int((teams == team).sum()) for team in sorted(set(teams))]
     early = t.rounds[base["early"].tolist()]
     return {
-        "id": _slug(case.team, case.map, case.side, case.ability),
+        "id": case.habit_id,
         "team": case.team, "map": case.map, "side": case.side, "agent": case.agent, "ability": case.ability,
         "patch": _patches(early["patch"]),
         "early": case.early.out(), "later": case.later.out(),
@@ -345,6 +349,11 @@ def find_habits(
     if len({h["id"] for h in out}) != len(out):
         raise ValueError("Two habits share an id")
     return out
+
+
+def owners(casts: pl.DataFrame, rounds: pl.DataFrame, side: str = "defence") -> dict[str, str]:
+    """The team id behind each habit. A name can change or be shared, so nothing is looked up by name."""
+    return {c.habit_id: c.team_id for c in count_cases(casts, rounds, side) if c.is_habit}
 
 
 def early_only(habit: dict) -> dict:

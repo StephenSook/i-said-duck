@@ -1,74 +1,139 @@
 """Which enemies a team could really know about in a frozen round. A person decides, one round at a time.
 
-`python scenes.py` draws each candidate round in the private folder with the enemies numbered 1 to 5.
-Then `python mark_known.py round-id 2 5` says that enemies 2 and 5 are known. With no numbers after the
-id, nobody is. The marks stay in the private folder. An enemy without a mark never leaves this Mac.
+`python scenes.py` writes `candidates/review.html` in the private folder. Open it, tick the enemies, and it
+gives you the commands to run. By hand they look like this:
+
+    python mark_known.py round-id 2 5         enemies 2 and 5 are known in this round
+    python mark_known.py round-id             nobody is
+    python scenes.py                          rebuild, so the pair carries the marks
+    python mark_known.py use habit-id round-id twin seen
+                                              a person approves this pair for this habit
+
+The marks stay in the private folder. An enemy without a mark never leaves this Mac. Nothing but the last
+command can approve a pair. `seen` is the print of what the page showed, so nobody approves a round they did
+not look at. It refuses a pair with an unmarked round, and a list that was built before the marks. An
+approval covers everything we would publish. If one word or place of it changes, it no longer counts.
 """
 
 import json
 import sys
+from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 
 FILE = "known.json"
+APPROVED = "approved.json"
 
 
-def read(folder: Path) -> dict[str, list[str]]:
-    path = folder / FILE
+def read(folder: Path, name: str = FILE) -> dict:
+    path = folder / name
     return json.loads(path.read_text()) if path.exists() else {}
 
 
-def save(folder: Path, scene_id: str, ten: list[dict], numbers: list[int]) -> None:
-    enemies = [p["player_id"] for p in ten if not p["ours"]]
+def _write(folder: Path, name: str, value: dict) -> None:
+    (folder / name).write_text(json.dumps(value, indent=1))
+
+
+def save(folder: Path, scene_id: str, enemies: list[str], numbers: list[int]) -> None:
     if any(not 1 <= n <= len(enemies) for n in numbers):
-        raise ValueError("Enemy numbers go from 1 to 5.")
-    marks = read(folder) | {scene_id: [enemies[n - 1] for n in sorted(set(numbers))]}
-    (folder / FILE).write_text(json.dumps(marks, indent=1))
+        raise ValueError(f"Enemy numbers go from 1 to {len(enemies)}.")
+    _write(folder, FILE, read(folder) | {scene_id: [enemies[n - 1] for n in sorted(set(numbers))]})
 
 
-def draw(scenes, key, spot: list[dict], folder: Path) -> Path:
-    """A private picture with all ten players, so a person can judge who was known."""
-    ten = scenes.ten(key)
-    map_name = scenes.sides[(*key, "attack")][0]
-    floor = folder.parent / "floors" / f"{map_name}.svg"
-    parts = []
-    size = 'viewBox="0 0 150 150"'
-    if floor.exists():
-        text = floor.read_text()
-        size = text[text.index("viewBox") : text.index(">")]
-        parts.append(text[text.index("<path") : text.rindex("</svg>")].replace("currentColor", "#d8d8d8"))
-    ring = " ".join(f"{p['x']},{p['y']}" for p in spot)
-    parts.append(f'<polygon points="{ring}" fill="none" stroke="#0a1a33" stroke-width="0.6"/>')
-    count = {True: 0, False: 0}
-    for p in ten:
-        count[p["ours"]] += 1
-        fill = "#0067b8" if p["ours"] else "#c2321a"
-        at = f'x="{p["x"]:.1f}" y="{p["y"] + 0.9:.1f}"'
-        parts.append(f'<circle cx="{p["x"]:.1f}" cy="{p["y"]:.1f}" r="1.6" fill="{fill}"/>')
-        parts.append(f'<text {at} font-size="2.4" text-anchor="middle" fill="#fff">{count[p["ours"]]}</text>')
-        parts.append(f'<text x="{p["x"] + 2:.1f}" y="{p["y"]:.1f}" font-size="1.8">{p["agent"]}</text>')
-    path = folder / f"{scenes.scene_id(key)}.svg"
-    path.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" {size}>{"".join(parts)}</svg>')
-    return path
+def pairs(folder: Path) -> list[dict]:
+    files = sorted((folder / "candidates").glob("*-*.json"))
+    return [pair for path in files for pair in json.loads(path.read_text())]
+
+
+def _ids(pair: dict) -> list[str]:
+    return [r["record"]["scene"]["id"] for r in pair["rounds"]]
+
+
+def _name(pair: dict) -> str:
+    return " ".join([pair["rounds"][0]["record"]["habitId"], *_ids(pair)])
+
+
+def _hash(value) -> str:
+    return sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def seen_print(pair: dict) -> str:
+    """What a person looked at on the page, all of it, before any mark or approval."""
+    rounds = []
+    for r in pair["rounds"]:
+        record = {k: v for k, v in r["record"].items() if k not in ("approvedBy", "approvedAt")}
+        ours = [p for p in record["scene"]["players"] if p["ours"]]
+        private = {k: v for k, v in r["private"].items() if k != "marked"}
+        rounds.append([record | {"scene": record["scene"] | {"players": ours}}, private])
+    return _hash([{k: v for k, v in pair.items() if k not in ("status", "rounds", "print")}, rounds])[:16]
+
+
+def _published_print(pair: dict, known: dict) -> str:
+    """Everything we would publish, known enemies too, and the marks. Only the approval itself is left out."""
+    records = [{k: v for k, v in r["record"].items() if k not in ("approvedBy", "approvedAt")}
+               for r in pair["rounds"]]  # fmt: skip
+    return _hash([records, [sorted(known.get(i, ["no mark"])) for i in _ids(pair)]])
+
+
+def _built_with(pair: dict, known: dict) -> bool:
+    """Was this list built after the marks we have now?"""
+    for i, r in zip(_ids(pair), pair["rounds"], strict=True):
+        marked, enemies = r["private"]["marked"], r["private"]["enemies"]
+        if marked is None or sorted(enemies[n - 1]["player"] for n in marked) != sorted(known[i]):
+            return False
+    return True
+
+
+def approve(folder: Path, pair: dict, seen: str, by: str = "us") -> None:
+    known = read(folder)
+    if by not in ("us", "coach"):
+        raise ValueError("A pair is approved by us or by coach.")
+    if any(i not in known for i in _ids(pair)):
+        raise ValueError("Mark both rounds first. If nobody is known, run the command with no numbers.")
+    if not _built_with(pair, known):
+        raise ValueError("This list was built before the marks. Run scenes.py, then approve.")
+    if seen != seen_print(pair):
+        raise ValueError("This pair changed after you looked at it. Open the page again.")
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    line = {"by": by, "at": now, "print": _published_print(pair, known)}
+    _write(folder, APPROVED, read(folder, APPROVED) | {_name(pair): line})
+
+
+def with_approvals(found: list[dict], folder: Path) -> list[dict]:
+    """The same pairs, with what a person already approved filled in."""
+    known, approved = read(folder), read(folder, APPROVED)
+    for pair in found:
+        pair["print"] = seen_print(pair)
+        line = approved.get(_name(pair))
+        if line and line["print"] == _published_print(pair, known):
+            pair["status"] = "APPROVED BY A PERSON"
+            for r in pair["rounds"]:
+                r["record"] |= {"approvedBy": line["by"], "approvedAt": line["at"]}
+    return found
 
 
 def main(words: list[str]) -> int:
     import load
-    import scenes
 
     if not words:
         print(__doc__)
         return 1
-    scene_id, numbers = words[0], [int(w) for w in words[1:]]
     folder = load.out_dir()
-    for path in sorted((folder / "candidates").glob("example-*.json")):
-        for pair in json.loads(path.read_text()):
+    if words[0] == "use":
+        pair = next((p for p in pairs(folder) if _name(p).split() == words[1:4]), None)
+        if pair and len(words) in (5, 6):
+            approve(folder, pair, *words[4:])
+            print("Approved. Run scenes.py again to rebuild.")
+            return 0
+    else:
+        for pair in pairs(folder):
             for r in pair["rounds"]:
-                if r["record"]["scene"]["id"] == scene_id:
-                    ten = scenes.everything()[0].ten(tuple(r["private"]["round"]))
-                    save(folder, scene_id, ten, numbers)
+                if r["record"]["scene"]["id"] == words[0]:
+                    numbers = [int(w) for w in words[1:]]
+                    save(folder, words[0], [e["player"] for e in r["private"]["enemies"]], numbers)
                     print(f"{len(set(numbers))} enemies marked as known. Run scenes.py again to rebuild.")
                     return 0
-    print("No candidate has that id.")
+    print("No candidate matches that.")
     return 1
 
 
