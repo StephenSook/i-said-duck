@@ -96,7 +96,6 @@
   .hb-main { margin-top: 0; }
   .hb-words { gap: 8px; }
   .hb-words > .grid { gap: 0; }
-  .hb-words .source-tag { padding-block: 0; }
 }
 
 @media (min-width: 768px) {

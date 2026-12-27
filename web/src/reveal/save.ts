@@ -8,7 +8,7 @@ import { dates, share } from '../ui/words.ts'
 
 const WIDE = 1200
 const EDGE = 72
-const [INK, PAPER, TEAM, PALE_SUN] = ['#0a1a33', '#f4f1e6', '#0067b8', '#fff1bf']
+const [INK, PAPER, TEAM, SKY] = ['#0a1a33', '#f4f1e6', '#0067b8', '#00aeef']
 const TAG = 52 // the height a source tag takes, with the room under it
 
 export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown, alone = false): Promise<HTMLCanvasElement> {
@@ -31,17 +31,16 @@ export async function drawCard(world: World, title: string, line: string, card: 
     return rows
   }, [''])
   const tag = (source: Source, top: number) => {
-    font(26, 900)
-    const text = sourceWords(source)
-    g.fillStyle = PALE_SUN
-    g.beginPath(); g.roundRect(EDGE, top, wide(text) + 32, 40, 20); g.fill()
+    font(26, 700)
+    g.fillStyle = SKY
+    g.beginPath(); g.arc(EDGE + 8, top + 20, 8, 0, Math.PI * 2); g.fill()
     g.fillStyle = INK
-    g.fillText(text, EDGE + 16, top + 29)
+    g.fillText(sourceWords(source), EDGE + 28, top + 29)
   }
   font(44, 900)
   const said = wrap(line, WIDE - EDGE * 2)
   const scale = (WIDE - EDGE * 2) / world.size.w
-  const mapTop = 190 + said.length * 56 + TAG * 2
+  const mapTop = 190 + said.length * 56 + TAG
   const mapTall = world.size.h * scale
   canvas.width = WIDE
   canvas.height = Math.round(mapTop + mapTall + 260 + TAG)
@@ -55,7 +54,6 @@ export async function drawCard(world: World, title: string, line: string, card: 
   tag(shown.habit.state === 'dead' ? counted : { from: 'answered', by: alone ? 'you' : 'team' }, 148)
   font(44, 900)
   said.forEach((row, i) => g.fillText(row, EDGE, 196 + TAG + i * 56))
-  tag({ from: 'drawn' }, mapTop - TAG)
 
   g.save()
   g.translate(EDGE, mapTop)

@@ -501,7 +501,7 @@ test('the reveal, the compare page and the share card say where each fact came f
   await answerAllFive(page, FIVE.map(() => 'stay'))
   await press(page, 'Show all five')
   await press(page, 'Put both side by side')
-  await expect(page.locator('main .source-tag')).toHaveText(['Drawn by us', 'Answered by you', 'Drawn by us', 'Answered by you'])
+  await expect(page.locator('main .source-tag')).toHaveText(['Answered by you', 'Answered by you'])
   await press(page, 'Write the last line')
   await finish(page)
   await expect(page.locator('.print .source-tag')).toHaveText(['Answered by you', 'Counted in made-up rounds', 'Answered by you'])

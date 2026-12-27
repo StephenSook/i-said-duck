@@ -41,10 +41,7 @@ export function Compare({ world, now, before, control, alone, children }: {
             {i === list.length - 1 && <Peek stay="wide" />}
             <h2 className="m-0 text-2xl font-black">{s === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[s.kind]}</h2>
             <p className="compare-words m-0">"{s === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
-            <div className="grid gap-1">
-              <SourceTag from="drawn" />
-              <Picture world={world} shown={s} />
-            </div>
+            <Picture world={world} shown={s} />
             <div className="grid gap-1">
               {s.answers.length > 0 && <SourceTag from="answered" by={alone ? 'you' : 'team'} />}
               <p className="m-0 text-xl leading-snug font-extrabold">{countPlans(s.reading)} {spotLine(s)}</p>

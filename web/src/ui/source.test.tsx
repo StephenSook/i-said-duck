@@ -19,5 +19,5 @@ it.each(UNKNOWN)('throws and never guesses for %o', (source) => {
   expect(() => renderToStaticMarkup(<SourceTag {...source} />)).toThrow('This fact has no known source.')
 })
 it.each(TAGS)('shows the tag for %o as text that a screen reader reads', (source, words) => {
-  expect(renderToStaticMarkup(<SourceTag {...source} />)).toBe(`<span class="tag source-tag">${words}</span>`)
+  expect(renderToStaticMarkup(<SourceTag {...source} />)).toBe(`<span class="source-tag">${words}</span>`)
 })
