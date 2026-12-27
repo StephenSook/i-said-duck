@@ -120,7 +120,8 @@ def iphone(box,dp,S):
     return f'<!-- {NOTE} -->\n<svg xmlns="http://www.w3.org/2000/svg" width="{dp}" height="{num(dp*h/w)}" viewBox="0 0 {w} {h}">\n'+''.join(o)+'</svg>\n'
 # ---- what the apps show. Each one is: frame (x, y, wide, tall), width in points, drawing, who takes it.
 def five():
-    """Everybody who has just locked an arrow, in one row. Their jumpers go on far below the frame of the website, behind the button."""
+    """Everybody who has just locked an arrow, in one row. Their jumpers go on far below the frame of the website, behind the button.
+    A phone is 1316 wide and cuts the outer arms off. A larger screen shows them."""
     o=''
     for i,w in enumerate(F.WHO):
         who,y,z,_=F.WHO[w];o+=g(F.person(who,w,dict(F.poses(w)['draws'],hem=860),t=f'translate(230 {y}) scale({z})'),t=f'translate({round(263.2*(i+.5)-230)} 0)')
@@ -128,10 +129,12 @@ def five():
 badge=lambda:f'<circle cx="6" cy="-52" r="70" fill="{C["ink"]}"/>'+duck(edge=0)
 def drawings():
     both=('android','iphone');edge=(-130,-36,650,250);over=(-130,-36,650,294);lean=(-60,-8,580,438);hold=(-60,-8,580,508)
-    d=dict(duck=((-64,-122,140,140),40,badge(),both),five=((0,-50,1316,1080),200,five(),both),
+    d=dict(duck=((-64,-122,140,140),40,badge(),both),five=((-112,-50,1540,1080),200,five(),both),
       coach_peek=(edge,200,F.peek(F.COACH,'peeps'),both),coach_wire=(edge,200,F.peek_wire(),both),coach_hand=(over,200,F.peek_hand(),both),
       loose_plug=((40,90,950,410),200,re.sub(r'^<svg[^>]*>|</svg>\s*$','',states.loose()),('iphone',)))
     for n,w in enumerate(F.WHO,1): d|={f'head_{n}':((0,0,300,300),48,F.round_head(w),both),f'lean_{n}':(lean,100,F.leaning(w),both),f'hold_{n}':(hold,100,F.over_edge(w),both)}
+    # Seat 3 wears a jumper in the colour of the last page, so there it is blue, as on the website.
+    d['lean_3_night']=(lean,100,F.leaning('tall').replace(C['night'],C['deep']),both)
     return d
 def files():
     out={f'{IPHONE}/Contents.json':json.dumps({'info':{'author':'xcode','version':1}})+'\n'}
