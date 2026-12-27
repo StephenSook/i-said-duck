@@ -53,6 +53,30 @@ class MessagesTest {
         assertTrue(assertIs<View.Finished>(view("finished")).line.isNotBlank())
     }
 
+    @Test fun onlyAnExplicitMadeUpFlagAllowsTheWholePage() {
+        for (phase in listOf("drawing", "guessing", "revealed", "revealed-compare")) {
+            val page = fixture("view-$phase")
+            assertIs<ServerMsg.Page>(serverMsg(page))
+            val raw = Json.parseToJsonElement(page).jsonObject
+            val view = raw.getValue("view").jsonObject
+            val fields = if (phase.startsWith("revealed")) listOf("now", "before", "control") else listOf("round")
+            var checked = 0
+            for (field in fields) {
+                val round = view[field] as? JsonObject ?: continue
+                val scene = round.getValue("scene").jsonObject
+                assertEquals(JsonPrimitive(true), scene["madeUp"])
+                for (flag in listOf(null, JsonPrimitive(false), JsonPrimitive("true"))) {
+                    val bad = if (flag == null) scene - "madeUp" else scene + ("madeUp" to flag)
+                    val changed = JsonObject(round + ("scene" to JsonObject(bad)))
+                    val message = JsonObject(raw + ("view" to JsonObject(view + (field to changed))))
+                    assertIs<ServerMsg.Refused>(serverMsg(message.toString()), "$phase.$field")
+                }
+                checked++
+            }
+            assertTrue(checked >= if (phase == "revealed-compare") 2 else 1)
+        }
+    }
+
     @Test fun unknownOrPrivatePagesAreIgnored() {
         for (name in listOf("lobby-coach", "writing", "writing-again", "coach-waiting")) {
             assertNull(serverMsg(fixture("view-$name")))

@@ -18,10 +18,12 @@ async function toReveal(page: Page, { held = false, places = FIVE } = {}) {
   if (held) await page.clock.install({ time: 0 })
   await page.goto('/')
   await press(page, START)
-  await answerAllFive(page, places)
-  await expect(button(page, 'Show all five')).toBeVisible()
-  if (held) await page.clock.pauseAt(100_000)
-  await press(page, 'Show all five')
+  await answerAllFive(page, places, async control => {
+    if (held && await page.getByRole('heading', { name: 'Seat 5 of 5' }).isVisible() && await control.evaluate(el => el.classList.contains('lock'))) {
+      await page.clock.pauseAt(100_000)
+    }
+    await control.click()
+  })
   if (held) await expect(async () => { await page.clock.runFor(5); expect(await page.locator('.reveal').count()).toBe(1) }).toPass({ intervals: [10], timeout: 15_000 })
 }
 /** How far each word of the title is turned right now. */
@@ -128,7 +130,6 @@ test('a curved arrow starts and ends where the drawn one does', async ({ page })
     raw.push((await read())[0]!)
     await press(page, 'Lock my arrow')
   }
-  await press(page, 'Show all five')
   await expect(page.locator('[data-spot="open"]')).toBeVisible()
   const drawn = await read()
   drawn.forEach((points, i) => expect([points[0], points.at(-1)], `seat ${i + 1}`).toEqual([raw[i]![0], raw[i]!.at(-1)]))
@@ -140,7 +141,8 @@ test('the answer and the next step fit one screen', async ({ page }, info) => {
   // Five plans need the most rows.
   await toReveal(page, { places: ['Back yard', 'Far shed', 'Home wall', 'stay', 'Middle gap'] })
   const parts = [page.locator('.reveal svg.map'), page.locator('.reveal h1'), ...(info.project.name === 'laptop' ? [page.locator('.plans'), button(page, 'Change the words')] : [])]
-  await expect(page.locator('.plans tbody tr')).toHaveCount(5)
+  await expect(page.locator('.plans tbody tr')).toHaveCount(3)
+  await expect(page.getByText('2 more plans')).toBeVisible()
   if (info.project.name !== 'small-phone') for (const part of parts) await expect(part).toBeInViewport({ ratio: 1 })
 })
 
@@ -193,7 +195,7 @@ test('one button stops every small loop, and nothing moves by itself while someb
 test.describe('with less motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
   test('every page starts as the finished picture', async ({ page }) => {
-    for (const path of ['/', '/how', '/coach', '/screen', '/nowhere']) {
+    for (const path of ['/', '/how', '/privacy', '/coach', '/screen', '/nowhere']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       expect(await page.evaluate(() => document.getAnimations().length), path).toBe(0)
@@ -280,8 +282,7 @@ test('no drawing covers a word or a control, on every step alone', async ({ page
   await clear(page, 'change the words', sizes)
   await press(page, 'Try it on a similar round')
   await answerAllFive(page, FIVE)
-  await clear(page, 'five locked', sizes)
-  await press(page, 'Show all five')
+  await clear(page, 'second reveal', sizes)
   await press(page, 'Put both side by side')
   await clear(page, 'side by side', sizes)
   await press(page, 'Write the last line')
@@ -294,7 +295,7 @@ test('no drawing covers a word or a control, in a room and on the other pages', 
   test.slow()
   const sizes = sizesOf(info.project.name)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const path of ['/how', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await clear(page, path, sizes, { art: path === '/nowhere' ? 0 : 2, words: 4 }) } // one file there, not many shapes
+  for (const path of ['/how', '/privacy', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await clear(page, path, sizes, { art: path === '/nowhere' ? 0 : 2, words: 4 }) } // one file there, not many shapes
   await page.goto('/nowhere'); await expect(page.locator('.quiet-art')).toBeInViewport({ ratio: 0.9 })
   await page.locator('.quiet-art').evaluate((e) => (e as HTMLImageElement).decode())
   const empty = await openTabs(context, { seats: 0 })
@@ -358,7 +359,7 @@ test('text is large and strong enough, and buttons are easy to hit', async ({ pa
     expect(read.checked, 'the check must read text').toBeGreaterThan(4)
     expect(read.bad, where).toEqual([])
   }
-  for (const path of ['/', '/how', '/nowhere', '/play', '/screen', '/coach']) { await page.goto(path); await read(path) }
+  for (const path of ['/', '/how', '/privacy', '/nowhere', '/play', '/screen', '/coach']) { await page.goto(path); await read(path) }
   await toReveal(page)
   await read('reveal')
   await press(page, 'Finish with these words')

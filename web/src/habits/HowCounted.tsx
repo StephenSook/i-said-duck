@@ -12,7 +12,9 @@ export function HowCounted() {
       <dialog ref={sheet} className="hb-sheet" aria-labelledby="hb-how" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
         <div>
           <header><h2 id="hb-how">How this was counted</h2><button type="button" className="button" onClick={() => sheet.current?.close()}>Close</button></header>
-          <p>We take every round where the team had this agent, on this map and side. A round counts even if they never used the ability.</p>
+          <p>A match has many rounds. Each player picks a character called an agent. An ability is something that character can do, like set a trap.</p>
+          <p>We count every round on this map and side with that agent, even if the team never used the ability.</p>
+          <p>A patch is a version of the game. The line-up lists the characters on the team.</p>
           <p>We put their matches in order. The newest third is "later". The rest is "first".</p>
           <p>In the first matches we find their busiest spot. A round is a yes if they used it within {rule.METRES} metres of there. The spot never moves after that.</p>
           <h3>It is a habit when</h3>
@@ -31,7 +33,7 @@ export function HowCounted() {
           <h3>What attackers did about it</h3>
           <p>An ability used from up to {rule.ANSWER_METRES} metres away and aimed at the spot, in {rule.ANSWER_ROUNDS} rounds of {rule.ANSWER_MATCHES} matches or more. We do not know if it worked.</p>
           <h3>Operator and Odin</h3>
-          <p>Where the player stood in the first {rule.WEAPON_SECONDS} seconds. Moved means more than {rule.MOVED} metres.</p>
+          <p>These are weapons. We count where the player stood in the first {rule.WEAPON_SECONDS} seconds. Moved means more than {rule.MOVED} metres.</p>
           <h3>What we cannot say</h3>
           <p>We see where the player stood, not where a throw came down. A habit says what they did. It does not say what they will do next.</p>
         </div>

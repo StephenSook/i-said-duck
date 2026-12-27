@@ -1,3 +1,4 @@
+import './result.css'
 import { Paths } from './Paths.tsx'
 import { ourTurret, attack } from '../us.ts'
 import { TableView } from '../table/TableView.tsx'
@@ -16,7 +17,7 @@ import { dates, share } from '../ui/words.ts'
 import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
-import { plansOf } from './plans.ts'
+import { plansOf, type Plan } from './plans.ts'
 import { and, countPlans, goalLine, groupLine, openLine, seatsSay, spentLine, spotLine } from './say.ts'
 
 export { Picture } from './Picture.tsx'
@@ -63,6 +64,8 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   const spent = spentLine(shown)
   const said = t >= AT.words
   const plans = plansOf(shown, world)
+  const who = (p: Plan) => and(p.seats.map(s => s === mine ? `${s} (you)` : String(s)))
+  const more = plans.slice(3)
   const after = (on: boolean) => ({ className: 'reveal-part', 'data-on': on, inert: !on })
 
   useLayoutEffect(() => {
@@ -76,9 +79,9 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
         setSide('')
       }
     }} className="reveal" data-side={side || 'arrows'} style={{ '--rows': Math.max(1, plans.length) } as CSSProperties}>
-      <Crowd up={skipped ? 'still' : t >= AT.spot} />
+      {shown.answers.length === 5 && <Crowd up={skipped ? 'still' : t >= AT.spot} />}
       <div className="card reveal-card" ref={map}>
-        <div className="reveal-map">
+        <div className="reveal-map result-options">
           {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} />
             : <div aria-hidden="true"><Picture world={world} shown={shown} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>}
           {side === 'stood' && <p className="m-0" data-stood-note="">{us ? 'Our defender' : 'The player'} stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
@@ -93,21 +96,26 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
                 </div>
                 <Title lines={countPlans(shown.reading).split(/(?<=,) /)} stack />
               </div>
-              <p className="big-line">{spotLine(shown)}</p>
+              {shown.answers.length > 0 && <p className="big-line">{spotLine(shown)}</p>}
               {plans.length > 0 && (
                 <table className="plans">
                   <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There by</th></tr></thead>
-                  <tbody>{plans.map((p) => <tr key={p.seats.join()}><th scope="row">{and(p.seats.map(s => s === mine ? `${s} (you)` : String(s)))}</th><td>{p.place}</td><td className="num">{Math.round(p.second)} s</td></tr>)}</tbody>
+                  <tbody>{plans.slice(0, 3).map((p) => <tr key={p.seats.join()}><th scope="row"><span className="seat-label">{p.seats.length === 1 ? 'Seat ' : 'Seats '}</span>{who(p)}</th><td>{p.place}</td><td className="num">{Math.round(p.second)} s</td></tr>)}</tbody>
                 </table>
               )}
+              {more.length > 0 && <details>
+                <summary className="min-h-12 cursor-pointer py-3 font-bold text-deep-sky">{more.length} more {more.length === 1 ? 'plan' : 'plans'}</summary>
+                {more.map(p => <p key={p.seats.join()} className="m-0"><b>{who(p)}</b> · {p.place} · {Math.round(p.second)} s</p>)}
+              </details>}
               <Paths world={world} shown={shown} />
               {missing.length > 0 && <p className="m-0"><b>{seatsSay(missing)}:</b> no answer.</p>}
+              <p className="m-0 text-base">{groupLine(shown, alone, sawBefore)}</p>
             </div>
           </div>
           {action && <div {...after(!moving)}><div className="grid gap-3">{action}</div></div>}
         </div>
       </div>
-      <div className="reveal-more">
+      <div className="reveal-more result-options">
         <div className="card">
           <div {...after(said)}>
             {us && <>
@@ -116,7 +124,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
             </>}
             {side !== 'replay' && <TimeStrip shown={shown} alone={alone} />}
             <div ref={controls} className={`flex flex-wrap gap-2 ${side === 'replay' ? '' : 'mt-3'}`} inert={moving}>
-              <button type="button" className="toggle" aria-pressed={side === 'replay'} onClick={() => look(side === 'replay' ? '' : 'replay')}>{side === 'replay' ? 'Show all arrows' : 'Play it back'}</button>
+              <button type="button" className={action ? 'toggle' : 'button'} aria-pressed={side === 'replay'} onClick={() => look(side === 'replay' ? '' : 'replay')}>{side === 'replay' ? 'Show all arrows' : 'Play it back'}</button>
               <button type="button" className="toggle" aria-pressed={side === 'stood'} onClick={() => look(side === 'stood' ? '' : 'stood')}>{us ? 'Where our defender stood' : 'Where the player stood'}</button>
             </div>
           </div>
@@ -124,12 +132,11 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
         <div className="card">
           <div {...after(said)}>
             <div className="grid gap-3">
-              {!big && <p className="m-0">{goalLine(shown)}</p>}
+              {!big && shown.answers.length > 0 && <p className="m-0">{goalLine(shown)}</p>}
               {shown.reading.sure && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
               {spent && !big && <p className="m-0">{spent}</p>}
               <PlayersSaid shown={shown} />
               {guess && <p className="m-0 text-base">The dashed line is your guess for seat {guess.seat}. It is never scored or saved.</p>}
-              <p className="m-0 text-base">{groupLine(shown, alone, sawBefore)}</p>
             </div>
           </div>
           {children && <div {...after(!moving)}><div className="mt-3 grid gap-3">{children}</div></div>}
@@ -141,13 +148,13 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
 
 /** The words players tapped stay dark and underlined. The rest goes grey. Without any taps, the plain sentence. */
 export function PlayersSaid({ shown }: { shown: Shown }) {
-  const parts = useContext(InLiveRoom) ? liveParts : reasonParts
-  if (!shown.reasons.length) return <p className="typed m-0">"{shown.wording}"</p>
-  const said = new Set(shown.reasons.map((r) => r.reason.word.toLowerCase()))
+  const parts = (useContext(InLiveRoom) ? liveParts : reasonParts)(shown.wording)
+  const said = new Set(shown.reasons.filter(r => shown.answers.some(a => a.seat === r.seat)).map(r => r.reason.word.toLowerCase()))
+  if (!parts.some(p => p.key && said.has(p.key))) return <p className="typed m-0">"{shown.wording}"</p>
   return (
-    <p className="typed m-0" data-said=""><b>Words they used: </b>
-      {parts(shown.wording).map(({ label: w, key }, i) => {
-        const hit = said.has(key)
+    <p className="typed m-0" data-said=""><b className="block">Players said</b>
+      {parts.map(({ label: w, key }, i) => {
+        const hit = key && said.has(key)
         return hit ? <u key={i} className="font-black decoration-4 underline-offset-4">{w}</u> : <span key={i} className="unsaid">{w}</span>
       })}
     </p>

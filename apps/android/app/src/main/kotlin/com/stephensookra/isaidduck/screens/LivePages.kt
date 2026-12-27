@@ -10,13 +10,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -27,6 +26,8 @@ import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.Place
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Sentences
+import com.stephensookra.isaidduck.room.Table
+import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.View.Drawing
 import com.stephensookra.isaidduck.room.live.*
 import com.stephensookra.isaidduck.room.readable
@@ -41,9 +42,35 @@ internal fun LivePages(content: Content, back: () -> Unit) {
         room.leave()
         back()
     }
-    BackHandler { leave() }
-    if (session == null) return Join(room, content, store, ::leave)
+    if (session == null) {
+        BackHandler { leave() }
+        return Join(room, content, store, ::leave)
+    }
     val state = session.state
+    val drawing = state.view as? View.Drawing
+    val sketch = session.pad.desk.sketch
+    val unfinished = drawing != null && drawing.mine == null && state.pending == null && (sketch.stroke != null || sketch.hold)
+    var asking by rememberSaveable(drawing?.round?.id, unfinished) { mutableStateOf(false) }
+    fun requestBack() {
+        if (unfinished) asking = true else leave()
+    }
+    BackHandler { requestBack() }
+    if (asking && unfinished) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("Leave the room?", style = Type.quote) },
+            text = { Text("Your drawing is kept on this phone.", style = Type.body) },
+            confirmButton = { QuietButton("Leave", onClick = ::leave) },
+            dismissButton = { QuietButton("Stay") { asking = false } },
+        )
+    }
+    Column(Modifier.fillMaxSize().background(Paint.sun).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+        LiveView(session, ::requestBack)
+    }
+}
+
+@Composable
+internal fun LiveBar(state: SeatState, back: () -> Unit) {
     val status = when (state.status) {
         Status.Joining -> "Joining"
         Status.Online -> if (state.pending != null) "Sending" else "Connected"
@@ -53,18 +80,16 @@ internal fun LivePages(content: Content, back: () -> Unit) {
         Status.Failed -> "Could not join"
         Status.Finished -> "Finished"
     }
-    Column(Modifier.fillMaxSize().background(Paint.sun).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            val number = state.seat?.let { " / Seat ${it.number}" }.orEmpty()
-            val minimum = with(LocalDensity.current) { 14.dp.toSp() }
-            Text(
-                "Live room / $status$number", Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                style = Type.strong, maxLines = 2,
-                autoSize = if (minimum < Type.strong.fontSize) TextAutoSize.StepBased(minimum, Type.strong.fontSize) else null,
-            )
-            QuietButton("Back", colour = Paint.ink, onClick = ::leave)
+    val seat = state.seat?.let { "Seat ${it.number}" }
+    val announce = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+    val large = bigText()
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (large) Text(seat ?: "Live room", Modifier.weight(1f), style = Type.strong)
+            else Text(listOfNotNull("Live room", status, seat).joinToString(" / "), announce.weight(1f), style = Type.strong)
+            QuietButton("Back", colour = Paint.ink, onClick = back)
         }
-        LiveView(session)
+        if (large) Text(status, announce.fillMaxWidth(), style = Type.strong)
     }
 }
 
@@ -107,10 +132,18 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
 }
 
 @Composable
-internal fun LiveView(session: Session) {
+internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
     val state = session.state
     val seat = state.seat
     val view = state.view
+    val shown = (view as? View.Revealed)?.now
+    var tableOpen by rememberSaveable(shown?.id) { mutableStateOf(false) }
+    if (shown != null && tableOpen) {
+        BackHandler { tableOpen = false }
+        val table = remember(shown) { Table(session.pad.content, shown) }
+        return TableScreen(table, solo = false) { tableOpen = false }
+    }
+    if (back != null) LiveBar(state, back)
     val send = session.player::submit
     val round = when (view) {
         is View.Drawing -> view.round.takeIf { view.mine == null }
@@ -165,7 +198,7 @@ internal fun LiveView(session: Session) {
                     Text("\"${readable(view.round.wording)}\"", style = Type.quote)
                     Text(if (view.myGuess != null) "Your guess is kept on this page. Waiting for the others." else "Waiting for the room to confirm.")
                 }
-                is View.Revealed -> LiveReveal(session.pad.content, view.now, seat, state.guess)
+                is View.Revealed -> LiveReveal(session.pad.content, view.now, seat, state.guess) { tableOpen = true }
                 is View.Finished -> JobCard(seat) {
                     Title("Your last line")
                     Text(readable(view.mine ?: view.line), style = Type.quote)
@@ -191,7 +224,7 @@ private fun OneWord(round: LiveRound, send: (ClientMsg) -> Unit) {
 }
 
 @Composable
-private fun LiveReveal(content: Content, now: LiveShown, seat: Seat?, guess: ClientMsg.Guess?) {
+private fun LiveReveal(content: Content, now: LiveShown, seat: Seat?, guess: ClientMsg.Guess?, openTable: () -> Unit) {
     val details = remember(now, content) { now.details(content) }
     Title(details.title)
     Card {
@@ -199,7 +232,10 @@ private fun LiveReveal(content: Content, now: LiveShown, seat: Seat?, guess: Cli
         val dashed = guess?.let { MapArrow(it.aboutSeat, it.draft.path, null, hold = it.draft.hold, guess = true) }
         ShownMap(content.world, now.scene, now.notes.spot, details, me = seat, guess = dashed)
         if (dashed != null) Text("The dashed line is your guess for seat ${dashed.seat.number}. It is never scored or saved.", style = Type.small)
+        QuietButton(TableWords.OPEN, onClick = openTable)
+        Text(details.groupLine(alone = false), style = Type.small)
         Results(details)
+        if (now.reasons.isNotEmpty()) Text(Sentences.PLAYERS_SAID, style = Type.strong)
         for ((who, why) in now.reasons) {
             val basis = if (why.basis == "chose-it") "I chose this" else "I took it this way"
             Text("Seat ${who.number}: \"${readable(why.word)}\". $basis.", style = Type.small)

@@ -32,6 +32,16 @@ The browser tests run the whole loop at three screen sizes:
     pnpm exec playwright install chromium
     pnpm build && pnpm e2e
 
+## Where the arrow reader fell short
+
+The same AI agent drew and marked the made-up cases. No person has checked the marks. The cases were drawn, marked and scored on Dec 26, 2026.
+
+We compared the reader with those marks. **It agreed in 24 of 30. Our bar was 26, so it missed.**
+
+Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
+
+    pnpm -s reader:count
+
 ## What is here
 
 | Folder | What it holds |

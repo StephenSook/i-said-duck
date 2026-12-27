@@ -1,0 +1,299 @@
+import { createElement, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders test pages in memory
+import { MemoryRouter } from 'react-router'
+import { Start } from '../routes/Start.tsx'
+import { drawCard } from '../reveal/save.ts'
+import { cardText } from '../reveal/say.ts'
+import { Steps } from '../routes/Steps.tsx'
+import { CoachScreen } from '../routes/Coach.tsx'
+import type { Draft, Seat, Shown } from '@duck/contracts'
+import { expect, it, vi } from 'vitest'
+import { madeUp, type Recording } from '../content.ts'
+import { ABILITIES } from '../ground.ts'
+import { FIRST_WORDS } from '../ui/Sentence.tsx'
+import { GOALS } from '../ui/words.ts'
+import { apply, newRoom, SEATS, viewFor, type Room } from './room.ts'
+import { afterLock, countLine, idlePlayback, preview, recordingFor, recordedRoom, validDates } from './recorded.ts'
+import { keep } from './keep.ts'
+import rows from '../source/recorded-answers.json' with { type: 'json' }
+import { packRoom, unpackRoom } from './pack.ts'
+
+const scene = madeUp.scenes[0]!.scene
+const date = '2030-01-02'
+const draft = (seat: Seat, place = 'The corner'): Draft => ({
+  path: madeUp.places[scene.id]!.find(p => p.name === place)!.routeFrom[seat], stamp: null, leaveAt: 0, endLevel: 0,
+})
+const run: Recording = {
+  madeUp: true, id: 'test', sceneId: scene.id, wording: FIRST_WORDS, people: 5,
+  recordedOn: date, consent: date, kind: 'first', sawRoundBefore: false, reasons: [],
+  answers: SEATS.map(seat => ({ ...draft(seat, seat <= 3 ? 'The corner' : 'Back yard'), seat, roundId: 'test' })),
+}
+function drawing(recorded: Recording[] = []) {
+  const room = newRoom({ ...madeUp, recorded }, { revealAfter: 0 })
+  const step = apply(room, 'coach', { type: 'seal', wording: FIRST_WORDS, roundId: room.now.id, goals: [GOALS[0]!.goal] }, { now: 1, salt: 'salt', hash: 'hash' })
+  if ('refused' in step) throw Error(step.refused.why)
+  return step.room
+}
+function lock(room: Room, seat: Seat) {
+  const step = apply(room, seat, { type: 'lock', draft: draft(seat), roundId: room.now.id }, { now: 2 })
+  if ('refused' in step) throw Error(step.refused.why)
+  return afterLock(step.room)
+}
+
+it('reveals on lock five only when alone and keeps the first lock', () => {
+  const four = SEATS.slice(0, 4).reduce(lock, drawing())
+  expect(four.phase).toBe('drawing')
+  expect(apply(four, 'coach', { type: 'reveal', roundId: four.now.id }, { now: 2 })).toMatchObject({ room: { phase: 'revealed' } })
+  expect(lock({ ...four, passing: true }, 5).phase).toBe('drawing')
+  const last = lock(four, 5)
+  expect(last.phase).toBe('revealed')
+  expect(lock(last, 5).shown).toHaveLength(1)
+  expect(unpackRoom(packRoom(last), madeUp).shown).toEqual(last.shown)
+})
+
+it('requires consent and a real calendar day for every recording in the page data', () => {
+  expect(validDates(run)).toBe(true)
+  for (const bad of [{ consent: undefined }, { consent: '' }, { recordedOn: undefined }, { recordedOn: '2030-02-30' }]) {
+    expect(validDates({ ...run, ...bad })).toBe(false)
+  }
+  for (const item of madeUp.recorded) expect(validDates(item)).toBe(true)
+  expect(rows).toHaveLength(madeUp.recorded.length)
+  expect(madeUp.recorded).not.toContain(run)
+})
+
+it('previews the current opening sentence without leaving the first page', async () => {
+  const room = newRoom({ ...madeUp, recorded: [run] }, { revealAfter: 0 })
+  const slot = `duck-words-${room.id}-start`
+  expect((await preview(room))?.shown[0]?.answers).toHaveLength(5)
+  expect(room.phase).toBe('writing')
+  const other = { ...room.content, habits: room.content.habits.map(h => ({ ...h, ability: 'Trapwire' })) }
+  expect(await preview({ ...room, content: other })).toBeUndefined()
+  expect(await preview({ ...room, passing: true })).toBeUndefined()
+  expect(await preview({ ...room, content: { ...madeUp, recorded: [] } })).toBeUndefined()
+  keep(slot, { text: 'A different sentence.', picked: [1] })
+  try { expect(await preview(room)).toBeUndefined() } finally { keep(slot, null) }
+})
+
+it('matches only this scene and sentence, never while passing or after a solo lock', () => {
+  const room = drawing([run])
+  expect(recordingFor(room)).toBe(run)
+  expect(recordingFor(drawing())).toBeUndefined()
+  expect(recordingFor({ ...room, passing: true })).toBeUndefined()
+  expect(recordingFor(lock(room, 1))).toBeUndefined()
+  for (const change of [{ sceneId: 'other' }, { wording: FIRST_WORDS + ' Go!' }, { consent: '' }]) {
+    expect(recordingFor(drawing([{ ...run, ...change }]))).toBeUndefined()
+  }
+})
+
+it('draw and skip leave exactly the same five recorded seats, reading and seal', async () => {
+  const room = drawing([run])
+  const copy = structuredClone(room)
+  const result = await recordedRoom(room, run)
+  expect(room).toEqual(copy)
+  expect(result.now.answers).toHaveLength(5)
+  const shown = result.shown[0]!
+  expect(shown.seats.every(s => s.state === 'answered')).toBe(true)
+  expect(shown.sealHash).toBe(room.now.sealHash)
+  expect(countLine(shown, draft(1))).toBe('Three of the five went this way too.')
+  expect(countLine(shown, null)).toBe('You skipped this one.')
+  expect(unpackRoom(packRoom(result), room.content).shown).toEqual(result.shown)
+  expect(result.shown).toEqual((await recordedRoom(room, run)).shown)
+  const partial = { ...run, answers: run.answers.slice(1) }
+  await expect(recordedRoom(drawing([partial]), partial)).rejects.toThrow()
+})
+
+it('counts zero through five from the plans without changing their groups', async () => {
+  const shown = (await recordedRoom(drawing([run]), run)).shown[0]!
+  for (const [n, word] of ['None', 'One', 'Two', 'Three', 'Four', 'Five'].entries()) {
+    const answers = SEATS.map(seat => ({ ...draft(seat, seat <= n ? 'The corner' : 'Back yard'), seat, roundId: shown.id }))
+    const groups = [SEATS.slice(0, n), SEATS.slice(n)].filter(g => g.length)
+    const sample: Shown = { ...shown, answers, reading: { ...shown.reading, groups } }
+    const before = structuredClone(sample)
+    expect(countLine(sample, draft(1))).toMatch(new RegExp('^' + word + ' '))
+    expect(sample).toEqual(before)
+  }
+})
+
+it('never calls another way in or another ability choice the same plan', async () => {
+  const shown = (await recordedRoom(drawing([run]), run)).shown[0]!
+  const { spot } = shown.notes
+  const middle = { x: spot.reduce((n, p) => n + p.x, 0) / spot.length, y: spot.reduce((n, p) => n + p.y, 0) / spot.length }
+  const from = (dx: number): Draft => ({ path: [{ x: middle.x + dx, y: middle.y }, middle], stamp: null, leaveAt: 0, endLevel: shown.notes.spotLevel })
+  const answers = SEATS.map(seat => ({ ...from(20), seat, roundId: shown.id }))
+  const sample: Shown = { ...shown, answers, reading: { ...shown.reading, groups: [SEATS] } }
+  expect(countLine(sample, from(20))).toMatch(/^Five /)
+  expect(countLine(sample, from(-20))).toMatch(/^None /)
+  expect(countLine(sample, { ...from(20), stamp: { ability: ABILITIES[0]!, at: 1 } })).toMatch(/^None /)
+})
+
+it('cancels idle playback on input and unmount', () => {
+  vi.useFakeTimers()
+  try {
+    const target = new EventTarget()
+    const play = vi.fn()
+    const stop = idlePlayback(target, play)
+    for (const event of ['pointerdown', 'touchstart', 'keydown', 'scroll', 'wheel']) {
+      vi.advanceTimersByTime(19_000)
+      target.dispatchEvent(new Event(event))
+      expect(play).not.toHaveBeenCalledWith(true)
+    }
+    vi.advanceTimersByTime(20_000)
+    expect(play).toHaveBeenLastCalledWith(true)
+    target.dispatchEvent(new Event('keydown'))
+    expect(play).toHaveBeenLastCalledWith(false)
+    stop()
+    play.mockClear()
+    vi.advanceTimersByTime(30_000)
+    expect(play).not.toHaveBeenCalled()
+  } finally { vi.useRealTimers() }
+})
+
+vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
+vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
+const inRouter = (node: ReactNode) => renderToStaticMarkup(createElement(MemoryRouter, null, node))
+const page = (room: Room, mine: Draft | null = null) => inRouter(createElement(Steps, {
+  room, side: '', seat: room.phase === 'drawing' ? 1 : null, coach: viewFor('coach', room), saved: true,
+  fault: null, tell: vi.fn(), show: vi.fn(), restart: vi.fn(), mine,
+}))
+
+it('shows the option to skip only with a recording', () => {
+  expect(page(drawing()).includes('All five are you.')).toBe(true)
+  expect(page(drawing()).includes('Skip drawing')).toBe(false)
+  const html = page(drawing([run]))
+  expect(html.includes('Skip drawing')).toBe(true)
+  expect(html.includes('All five are you')).toBe(false)
+  expect(html.includes('data-arrow=')).toBe(false)
+})
+
+it('labels both maps and never presents a recording as live', async () => {
+  const room = await recordedRoom(drawing([run]), run)
+  const html = page(room, draft(1))
+  expect(html.match(/data-arrow=/g)).toHaveLength(6)
+  for (const text of ['Recorded run', '5 people', 'Jan 2, 2030', 'You', 'Three of the five went this way too.']) expect(html.replace(/<[^>]+>/g, '').includes(text), text).toBe(true)
+  expect(html.includes('played live')).toBe(false)
+  expect(page(room).replace(/<[^>]+>/g, '').includes('You skipped this one.')).toBe(true)
+  expect(page(room).match(/data-arrow=/g)).toHaveLength(5)
+})
+
+it('both reword forms start from the answers used before', () => {
+  const room = drawing()
+  room.now.goals = [GOALS[1]!.goal, GOALS[2]!.goal]
+  const first = SEATS.reduce(lock, room)
+  const next = apply(first, 'coach', { type: 'next', roundId: first.now.id }, { now: 2 })
+  if ('refused' in next) throw Error(next.refused.why)
+  const coach = inRouter(createElement(CoachScreen, {
+    view: viewFor('coach', next.room), slot: 'test', ticket: null, busy: false, send: vi.fn(), fault: null, onNew: vi.fn(),
+  }))
+  for (const html of [page(next.room), coach]) {
+    expect(html.match(/type="checkbox"/g)).toHaveLength(3)
+    expect(html.match(/type="checkbox" checked=""/g)).toHaveLength(2)
+  }
+})
+
+it('offers both rewordings for the ability in the round', () => {
+  const room = drawing()
+  room.content.habits = room.content.habits.map(h => ({ ...h, ability: 'Trapwire' }))
+  room.now.wording = 'Somebody clear the trapwire before we go in.'
+  const first = SEATS.reduce(lock, room)
+  const next = apply(first, 'coach', { type: 'next', roundId: first.now.id }, { now: 2 })
+  if ('refused' in next) throw Error(next.refused.why)
+  const html = page(next.room)
+  expect(html).toContain('Seat 2, clear the trapwire before we go in.')
+  expect(html).toContain('Somebody clear the trapwire in the first five seconds.')
+  expect(html).not.toContain('alarm box')
+})
+
+it('keeps two plans for the same place apart by arrival time and level', async () => {
+  const split = { ...run, answers: SEATS.map(seat => ({ ...draft(seat), seat, leaveAt: seat <= 2 ? 0 : 8, roundId: 'test' })) }
+  const shown = (await recordedRoom(drawing([split]), split)).shown[0]!
+  expect(shown.reading.groups).toEqual([[3, 4, 5], [1, 2]])
+  expect(countLine(shown, draft(1))).toMatch(/^Two /)
+  expect(countLine(shown, { ...draft(1), leaveAt: 8 })).toMatch(/^Three /)
+  expect(countLine(shown, { ...draft(1), endLevel: 1 })).toMatch(/^None /)
+})
+
+it('does not arm the timer with reduced motion', () => {
+  vi.useFakeTimers()
+  try {
+    const play = vi.fn()
+    const stop = idlePlayback(new EventTarget(), play, true)
+    vi.advanceTimersByTime(60_000)
+    stop()
+    expect(play).not.toHaveBeenCalled()
+  } finally { vi.useRealTimers() }
+})
+
+it('loads an indexed file only when asked for the five', async () => {
+  const { answers, reasons, ...header } = run
+  const load = vi.fn(() => ({ default: [{ madeUp: true, answers: answers.map(({ roundId: _, ...a }) => a), reasons }] }))
+  vi.doMock('../source/recorded-answers.json', load)
+  try {
+    const listing = { ...header, index: 0 }
+    const room = drawing()
+    room.content.recorded = [listing]
+    expect(recordingFor(room)).toBe(listing)
+    expect(load).not.toHaveBeenCalled()
+    const shown = await recordedRoom(room, listing)
+    expect(load).toHaveBeenCalledOnce()
+    expect(shown.shown).toEqual((await recordedRoom(drawing([run]), run)).shown)
+  } finally { vi.doUnmock('../source/recorded-answers.json') }
+})
+
+it('offers only playable recordings for the current scene, with exact words first', () => {
+  const slot = 'test-editor'
+  const view = viewFor('coach', newRoom(madeUp))
+  if (view.phase !== 'writing') throw Error('Expected the opening form')
+  const edit = (text: string, recorded: Recording[]) => {
+    keep(slot, { text, picked: [1] })
+    try {
+      return renderToStaticMarkup(createElement(Start, {
+        slot, content: { ...madeUp, recorded }, view, passing: false, onPass: vi.fn(), onHabit: vi.fn(), onGo: vi.fn(), waiting: false, fault: null,
+      }))
+    } finally { keep(slot, null) }
+  }
+  const other = { ...run, sceneId: 'other' }
+  const invalid = { ...run, consent: '' }
+  const changed = { ...run, wording: 'Wait by the wall.' }
+  for (const text of [FIRST_WORDS, ' Wait by the wall. ']) {
+    const html = edit(text, [other, invalid, run, changed])
+    expect(html.includes('Recorded run, 5 people, Jan 2, 2030.')).toBe(true)
+    expect(html).not.toMatch(/Nobody has answered|Yes, use it|You draw all five/)
+  }
+  expect(edit('Wait by the wall', [changed])).toContain('Yes, use it')
+  expect(edit('Wait by the wall.', [{ ...changed, wording: 'Wait by the wall!' }, changed])).not.toContain('Yes, use it')
+  expect(edit('Wait by the wall', [{ ...changed, sceneId: 'other' }])).not.toContain('Yes, use it')
+  expect(edit(FIRST_WORDS, [other, invalid])).toContain('Nobody has answered this yet.')
+})
+
+it.each([true, false])('the printable card separates the recorded answers from the visitor, drew = %s', async drew => {
+  const room = await recordedRoom(drawing([run]), run)
+  const card = { ...room.shown[0]!.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  const html = page({ ...room, phase: 'finished', card }, drew ? draft(1) : null)
+  const printed = html.slice(html.indexOf('print result-card'), html.indexOf('result-options'))
+  for (const words of ['Recorded run, 5 people, Jan 2, 2030.', FIRST_WORDS, drew ? 'You\nThree of the five went this way too.' : 'You skipped this one.']) {
+    expect(printed.includes(words), words).toBe(true)
+  }
+  expect(printed).not.toMatch(/before anyone drew|live round|All five are you|do not know how many/)
+})
+
+it('puts the same sources on the picture and in chat', async () => {
+  const shown = (await recordedRoom(drawing([run]), run)).shown[0]!
+  const card = { ...shown.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  const recording = { ...run, comparison: countLine(shown, draft(1)) }
+  const lines: string[] = []
+  const g = new Proxy({
+    measureText: (text: string) => ({ width: text.length * 15 }),
+    fillText: (text: string) => lines.push(text),
+  }, { get: (target, key) => Reflect.get(target, key) ?? vi.fn() })
+  vi.stubGlobal('document', { fonts: { ready: Promise.resolve() }, createElement: () => ({ getContext: () => g }) })
+  try {
+    await drawCard(madeUp.world, 'Still open', 'Still open.', card, shown, false, false, recording)
+    expect(lines).toContain('You')
+    for (const copy of [lines.join(' '), cardText('Still open.', card, shown, false, false, recording)]) {
+      expect(copy).toContain('Recorded run, 5 people, Jan 2, 2030.')
+      expect(copy).toContain(FIRST_WORDS)
+      expect(copy).toMatch(/You\s+Three of the five went this way too\./)
+      expect(copy).not.toMatch(/live round|All five are you/)
+    }
+  } finally { vi.unstubAllGlobals() }
+})

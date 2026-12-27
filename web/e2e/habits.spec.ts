@@ -23,7 +23,7 @@ function expected(view: string) {
   }
   const first = count('early')
   const last = count('later')
-  const mapped = later && (!first.rounds || on === 'later') ? 'later' : 'early'
+  const mapped = later && last.rounds && (!first.rounds || on === 'later') ? 'later' : 'early'
   function result() {
     if (source) {
       if (first.hits || (last.rounds && (later || !first.rounds))) return 'habit'
@@ -202,7 +202,7 @@ test('two picks before the page can draw again are both kept', async ({ page }) 
   await open(page, '?team=Teapots&map=courtyard&side=defence&ability=turret')
   await page.getByRole('button', { name: 'More filters' }).click()
   await page.getByRole('form', { name: 'Filters' }).evaluate((form) => {
-    for (const [name, value] of [['Patch', '0.2'], ['Round time', 'buy']]) {
+    for (const [name, value] of [['Patch (game version)', '0.2'], ['Round time', 'buy']]) {
       const label = [...form.querySelectorAll('label')].find((l) => l.textContent === name)!
       const select = document.getElementById(label.htmlFor) as HTMLSelectElement
       select.value = value!
@@ -242,6 +242,29 @@ test('still there, not clear and mostly gone each have their own words', async (
     await expect(page.locator('[data-early] s')).toHaveCount(struck)
   }
   expect(said.size).toBe(3)
+})
+
+test('dates and patches stay beside each count when the later matches drop out', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page, ALIVE)
+  await page.locator('.hb-words button').press('Enter')
+  const early = page.locator('[data-early]')
+  const later = page.locator('[data-later]')
+  await expect(later).toBeFocused()
+  await expect(early).toContainText('2 patches, 0.1 to 0.2')
+  await expect(later).toContainText('May 10 to Jun 10, 2030, 2 matches. Made-up Cup. Patch 0.2')
+  await page.getByRole('button', { name: 'Later 2 matches' }).press('Space')
+  await page.getByRole('button', { name: 'More filters' }).press('Enter')
+  await page.getByRole('combobox', { name: 'Patch (game version)' }).selectOption('0.1')
+  await expect(early).toContainText('Jan 10 to Feb 10, 2030, 2 matches. Made-up Cup. Patch 0.1')
+  await expect(later).toHaveText('No later rounds fit these filters.')
+  await expect(page.locator('.hb-side [data-ring]')).toHaveAttribute('data-ring', '14')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    expect(await tooWide(page)).toEqual([])
+    expect(await page.locator('[data-seen] button').evaluateAll(nodes =>
+      nodes.filter(n => n.getClientRects().length).every(n => n.getBoundingClientRect().height >= 48))).toBe(true)
+  }
 })
 
 test('with extra filters on, nothing is struck out', async ({ page }) => {
@@ -307,7 +330,8 @@ test('the table holds the same rounds as the boxes', async ({ page }) => {
   await page.getByRole('button', { name: 'Show as a table' }).click()
   await expect(page.locator('tbody tr')).toHaveCount(all)
   await expect(page.locator('tbody tr', { has: page.locator('b', { hasText: 'Yes' }) })).toHaveCount(yes)
-  await expect(page.locator('caption')).toContainText('First matches: 29 of 48 rounds. Later matches: 0 of 12 rounds.')
+  await expect(page.locator('caption')).toContainText('First matches: 29 of 48 rounds. Mar 1 to Mar 4, 2031, 4 matches. Made-up Cup. 2 patches, 0.1 to 0.2.')
+  await expect(page.locator('caption')).toContainText('Later matches: 0 of 12 rounds. Mar 5, 2031, 1 match. Made-up Cup. Patch 0.2.')
 })
 
 test('the Operator and the Odin say how often, how kept and who, without a name', async ({ page }) => {
@@ -361,7 +385,7 @@ test("a team's own old note is a finished sentence, marked made up", async ({ pa
   await open(page)
   const slot = page.getByRole('region', { name: 'For Teapots' })
   await expect(slot).toContainText('Your notes on Lanterns are out of date: 29 of 48 rounds, then 0 of 12.')
-  await expect(slot).toContainText('Mar 1 to Mar 4, 2031, 4 matches, then Mar 5, 2031, 1 match.')
+  await expect(slot).toContainText('Mar 1 to Mar 4, 2031, 4 matches. Made-up Cup. 2 patches, 0.1 to 0.2. Then Mar 5, 2031, 1 match. Made-up Cup. Patch 0.2.')
   await expect(slot).toContainText('Made up')
   await slot.getByRole('button', { name: 'Show it on the map' }).click()
   await expect(page.locator('[data-early] s')).toHaveText('29 of 48')
@@ -575,7 +599,7 @@ test('see it yourself opens a round by keyboard and returns to its line', async 
 test('same-count: answers label the full first matches beside a filtered map', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: 'More filters' }).press('Enter')
-  await page.getByLabel('Patch').selectOption('0.1')
+  await page.getByRole('combobox', { name: 'Patch (game version)' }).selectOption('0.1')
   await expect(card(page).locator('[data-ring="14"]')).toBeVisible()
   await expect(card(page).locator('[data-early]')).toHaveAttribute('data-early', '14/25')
   const answers = page.getByRole('region', { name: 'What attackers did about it' })

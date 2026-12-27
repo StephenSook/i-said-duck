@@ -3,12 +3,12 @@ import SwiftUI
 
 @main struct DuckApp: App {
     @UIApplicationDelegateAdaptor(Sides.self) private var sides
-    private let content = Result { try Content.bundled() }
+    private let game = Result { Game(content: try Content.bundled()) }
 
     var body: some Scene {
         WindowGroup {
-            switch content {
-            case .success(let content): Loop(game: Game(content: content))
+            switch game {
+            case .success(let game): Loop(game: game)
             case .failure(let fault):
                 VStack(spacing: 24) {
                     Text("The practice round could not be read. Please install the app again. (\(String(describing: fault)))")
@@ -31,8 +31,9 @@ extension Content {
 }
 
 @MainActor @Observable final class Game {
-    /// Which page of a finished round is open.
-    enum Page { case arrows, table, compare, lastLine }
+    typealias Page = SavedPlay.Page
+    let saved: SavedPlay
+    let site: RoomSite
 
     let content: Content
     private(set) var room: Room
@@ -42,7 +43,28 @@ extension Content {
 
     init(content: Content) {
         self.content = content
-        room = Room(content: content)
+        var folder = URL.applicationSupportDirectory.appending(path: "Play")
+        let address = Bundle.main.object(forInfoDictionaryKey: "DuckSite") as? String ?? ""
+        #if DEBUG
+        let env = ProcessInfo.processInfo.environment
+        if env["DUCK_FRESH"] != nil { folder = URL.applicationSupportDirectory.appending(path: "TestPlay") }
+        site = RoomSite(env["DUCK_TEST_SITE"] ?? address, debug: env["DUCK_TEST_SITE"] == nil)
+        #else
+        site = RoomSite(address, debug: false)
+        #endif
+        let files = PlayFiles(folder: folder)
+        let saved = SavedPlay(store: files)
+        self.saved = saved
+        #if DEBUG
+        if env["DUCK_FRESH"] == "1" {
+            saved.clearSolo()
+            files[.liveDrawing] = nil
+        }
+        #endif
+        let restored = saved.solo(content)
+        room = restored?.room ?? Room(content: content)
+        page = restored?.page ?? .arrows
+        lastLine = restored?.line ?? LastLine()
     }
 
     /// Every button goes through here. A refused action leaves the room as it was and says why.
@@ -54,8 +76,7 @@ extension Content {
             } else {
                 lastLine = LastLine()
             }
-            refusal = nil
-            page = .arrows
+            open(.arrows)
         } catch {
             refusal = error
             AccessibilityNotification.Announcement("\(error.why) \(error.fix)").post()
@@ -65,6 +86,7 @@ extension Content {
     func open(_ page: Page) {
         self.page = page
         refusal = nil
+        saved.saveSolo(room, page: page, line: lastLine)
     }
 
     func forgetRefusal() { refusal = nil }
@@ -72,7 +94,9 @@ extension Content {
     func startAgain() {
         room = Room(content: content)
         lastLine = LastLine()
-        open(.arrows)
+        refusal = nil
+        page = .arrows
+        saved.clearSolo()
     }
 }
 
@@ -107,6 +131,9 @@ struct Loop: View {
         .foregroundStyle(Look.ink)
         .font(.body17)
         .tint(Look.ink)
+        .onChange(of: game.lastLine) {
+            if game.page == .lastLine { game.saved.saveSolo(game.room, page: game.page, line: game.lastLine) }
+        }
         .onChange(of: key) { AccessibilityNotification.ScreenChanged().post() }
         // Here and not on the drawing page, because that page is replaced at the moment of the lock.
         .sensoryFeedback(trigger: locked) { old, new in new > old ? .impact(weight: .light) : nil }
@@ -127,7 +154,7 @@ struct Loop: View {
         case .revealed(let now, let before):
             switch game.page {
             case .arrows: Reveal(now: now, before: before)
-            case .table: TableScreen(content: game.content, shown: now)
+            case .table: TableScreen(table: TableModel(content: game.content, shown: now), solo: true) { game.open(.arrows) }
             case .compare: Compare(before: before ?? now, now: now)
             case .lastLine: WriteLastLine(shown: now, line: $game.lastLine)
             }

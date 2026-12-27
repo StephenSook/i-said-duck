@@ -1,6 +1,8 @@
 package com.stephensookra.isaidduck.screens
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
+import com.stephensookra.isaidduck.BuildConfig
 import com.stephensookra.isaidduck.CoachCard
 import com.stephensookra.isaidduck.Extra
 import com.stephensookra.isaidduck.Fault
@@ -149,7 +153,19 @@ fun About(onClose: () -> Unit) {
         Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
         Section("Made-up rounds only", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
         Section("Play alone", "Draw for all five seats offline.")
-        Section("Live room", "Your arrow and word go to the room. Your key stays on this phone until the room ends.")
+        Section("Live room", "The room gets your seat number, arrow, times and the word you tap. Nobody types a name.")
+        Text("The room makes your key. This phone sends it back each time you rejoin.")
+        Text("The room empties after 24 hours. If the coach saves the session, a copy stays.")
+        if (BuildConfig.ROOM_SITE.isNotBlank()) {
+            QuietButton("Privacy policy") {
+                val url = "${BuildConfig.ROOM_SITE}/privacy"
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, "Open $url in a browser.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
         Section("Notice", notice)
         Licence("Google Sans Flex", "OFL-GoogleSansFlex.txt")
         Licence("Nunito", "OFL-Nunito.txt")

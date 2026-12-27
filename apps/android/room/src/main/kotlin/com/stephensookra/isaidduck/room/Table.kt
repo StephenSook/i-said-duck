@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck.room
 
+import com.stephensookra.isaidduck.room.live.LiveShown
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.sqrt
@@ -46,18 +47,27 @@ class Ribbon internal constructor(val arrow: Shown.Arrow, speed: Double, end: Do
     }
 }
 
-class Table(content: Content, shown: Shown) {
+class Table private constructor(
+    content: Content, val spot: List<Point>, val start: Double, details: RevealDetails, visits: List<Visit>,
+) {
+    constructor(content: Content, shown: Shown) : this(
+        content, shown.notes.spot, content.record(shown.scene.id).entryAt, shown.details, shown.reading.visits,
+    )
+
+    constructor(content: Content, shown: LiveShown, details: RevealDetails = shown.details(content)) : this(
+        content, shown.notes.spot, shown.entryAt, details,
+        details.arrows.map { it.draft.visit(shown.notes.spot, shown.notes.spotLevel, shown.entryAt, content.constants) },
+    )
+
     val world = content.world
-    val spot = shown.notes.spot
-    val start = content.record(shown.scene.id).entryAt
     val limit = start + content.constants.openWindow
-    val end = maxOf(limit, shown.arrows.maxOfOrNull { it.thereAt } ?: limit)
-    val result = shown.result
-    val ribbons = shown.arrows.zip(shown.reading.visits) { arrow, visit -> Ribbon(arrow, content.constants.runSpeed, end, visit) }
+    val end = maxOf(limit, details.arrows.maxOfOrNull { it.thereAt } ?: limit)
+    val result = details.result
+    val ribbons = details.arrows.zip(visits) { arrow, visit -> Ribbon(arrow, content.constants.runSpeed, end, visit) }
     val covered = ribbons.mapNotNull { it.cover(start, spot) }.fold(limit, ::minOf)
 
     fun status(second: Double) = when {
-        second < start -> "Before entry"
+        second < start -> "Before they go in"
         second >= limit -> "After the check"
         second < covered -> "Open"
         else -> "Covered"

@@ -72,7 +72,9 @@ We do not take an agent's word that the tests passed. We run them again.
 
 The part that reads the arrows says who gets to the spot in time, and how many plans there are. An agent drew 40 made-up cases and marked each one from the picture. Ten were for tuning. The other thirty were sealed.
 
-**It agreed in 24 of 30. Our bar was 26, so it missed.**
+**It agreed in 24 of 30. Our bar was 26, so it missed.** The cases were drawn, marked and scored on Dec 26, 2026.
+
+Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 
 The marker was an AI agent, not a person. That makes the test weaker, because the same agent drew the cases and marked them. No person has checked the marks. We did not change the reader between the drawing and the score. [All of it is written down](docs/METHOD.md), with the first answers too.
 
@@ -89,7 +91,7 @@ The next test needs new drawings, made and marked by people.
 
 This is still the thinnest part of our entry, so here it is without polish.
 
-**The log shows 10 tasks in JetBrains tools, all from Dec 27, 2026.** None of the 30 rows for Dec 26, 2026 is one.
+**The log shows 13 tasks in JetBrains tools, all from Dec 27, 2026.** None of the 30 rows for Dec 26, 2026 is one.
 
 Each row leads from what we asked to a test you can run. The commit is the agent's own version, before anybody changed it.
 
@@ -105,9 +107,12 @@ Each row leads from what we asked to a test you can run. The commit is the agent
 | One screen says one thing about a count, and a tie has no winner | JetBrains Air | [`04347901bac1`](https://github.com/StephenSook/i-said-duck/commit/04347901bac1) | `/habits`, "What attackers did about it", and the timeline | `web/src/reveal/say.ts` | `web/src/reveal/say.test.ts` |
 | The coach, the phones and the big screen join a live room | JetBrains Air | [`15ccccda2c0b`](https://github.com/StephenSook/i-said-duck/commit/15ccccda2c0b) | `/coach`, with the room server running | `web/src/local/liveTicket.ts` | `web/e2e/live.spec.ts` |
 | Save a finished round for someone new, who draws before they see any other arrow | JetBrains Air | [`4d877b4bffbc`](https://github.com/StephenSook/i-said-duck/commit/4d877b4bffbc) | `/saved`, from a link on the coach's last page | `web/src/routes/Saved.tsx` | `web/e2e/live.spec.ts` |
+| Beside our weakest result, what a plain guess would get | JetBrains Air | [`d1ece72a8066`](https://github.com/StephenSook/i-said-duck/commit/d1ece72a8066) | `/how`, "Who reaches the spot?" | `scripts/count_reader.ts` | `web/e2e/how.spec.ts` |
+| Say what the site keeps, and give shared links a picture | JetBrains Air | [`208bd6fedf8b`](https://github.com/StephenSook/i-said-duck/commit/208bd6fedf8b) | `/privacy` | `web/src/routes/Privacy.tsx` | `web/e2e/public-page.spec.ts` |
+| The Android app for somebody with no coach, no room and no help | JetBrains Air | [`b109478b8500`](https://github.com/StephenSook/i-said-duck/commit/b109478b8500) | In the app, About and the second try | `apps/android/app/src/main/kotlin/com/stephensookra/isaidduck/screens/LivePages.kt` | `apps/android/app/src/test/kotlin/com/stephensookra/isaidduck/JoinTest.kt` |
 
 - **Junie** told us itself what failed on the way. We changed how the words look and took them off one map.
-- **JetBrains Air**, started from the command line, ran Codex for 9 of them. In one it put the counts on "How it works", each with the command that repeats it. 2 of the 8 browser tests failed when we ran them. The tests were wrong and the page was right.
+- **JetBrains Air**, started from the command line, ran Codex for 12 of them. In one it put the counts on "How it works", each with the command that repeats it. 2 of the 8 browser tests failed when we ran them. The tests were wrong and the page was right.
 
 The rest was done in Claude Code and Codex, outside JetBrains Air. The reasons are in [the log](docs/JETBRAINS-LOG.md), one for each task. Most often the work needed a real browser open the whole time, or it opened match files, and those may not go through Air.
 

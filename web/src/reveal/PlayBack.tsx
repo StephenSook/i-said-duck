@@ -42,22 +42,23 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
   }, [playing, end, sound, shown])
 
   const lines = useMemo(() => new Map(shown.answers.map((a) => [a.seat, curveOf(a.path, world, shown.notes.spot)])), [shown, world])
+  const dots = shown.answers.map(a => ({ seat: a.seat, ...(a.hold ? a.path[0]! : pointOn(lines.get(a.seat)!, shareAt(a, reached(a.seat), at))) }))
   const second = Math.floor(at + 1e-6)
-  const status = coverageAt(shown, at)
+  const status = !shown.answers.length ? 'Nobody answered.' : !shown.reading.sure ? 'Too close to call' : coverageAt(shown, at)
   const open = status === 'Open'
   // The dots move, so the word keeps clear of every place they pass.
   const ways = useMemo(() => shown.answers.flatMap((a) => (a.hold ? [a.path[0]!] : Array.from({ length: STEPS + 1 }, (_, i) => pointOn(lines.get(a.seat)!, i / STEPS)))), [shown, lines])
   return (
     <div className="grid gap-3">
-      <MapView world={world} showNames={false} label={`${second} seconds after the freeze`}>
+      <MapView world={world} markers={dots} showNames={false} label={`${second} seconds after the freeze`}>
         <Spot part="ring" points={shown.notes.spot} word="" open={open} />
         {shown.answers.map((a) => <Arrow key={a.seat} path={a.path} curve={lines.get(a.seat)!} hold={a.hold} seat={a.seat} label={false} drawn={a.hold ? 1 : Math.max(0.001, shareAt(a, reached(a.seat), at))} />)}
         <Spot part="word" points={shown.notes.spot} word={status} room="After the check" open={open} avoid={ways} />
-        {shown.answers.map((a) => <Dot key={a.seat} at={a.hold ? a.path[0]! : pointOn(lines.get(a.seat)!, shareAt(a, reached(a.seat), at))} name={String(a.seat)} />)}
+        {dots.map(p => <Dot key={p.seat} at={p} seat={p.seat} name={String(p.seat)} />)}
       </MapView>
       <TimeStrip shown={shown} at={at} alone={alone} />
       <label className="grid" htmlFor={id}>
-        <span>Second <b>{second}</b>. The entry comes at second <b>{shown.entryAt}</b>.</span>
+        <span>Second <b>{second}</b>. The first attacker goes in at second <b>{shown.entryAt}</b>.</span>
         <input id={id} className="slider" type="range" min={0} max={end} step={0.1} value={at} aria-valuetext={`Second ${+at.toFixed(1)}. ${status}.`}
           onChange={(e) => { setPlaying(false); go(Number(e.target.value)) }}
           onKeyDown={(e) => { const by = KEYS[e.key]; if (by) { e.preventDefault(); setPlaying(false); go(now.current + by) } }} />

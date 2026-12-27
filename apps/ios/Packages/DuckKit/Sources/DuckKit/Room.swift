@@ -226,7 +226,7 @@ extension Content {
 }
 
 /// The coach's own last line.
-public struct LastLine: Hashable, Sendable {
+public struct LastLine: Codable, Hashable, Sendable {
     public var who = ""
     public var withWhat = ""
     public var when = ""
@@ -253,4 +253,54 @@ public struct Card: Sendable {
     public let line: LastLine
     public let habit: Habit
     public let result: GoalResult
+}
+
+extension Room {
+    /// Replay the player's choices through the normal checks. Never trust a saved verdict or scene.
+    struct Snapshot: Codable {
+        struct Turn: Codable {
+            let scene: String
+            let words: String
+            let goals: [String]
+            let answers: [Seat: Draft]
+
+            init(_ round: Round, _ goals: [Goal], _ answers: [Answer]) {
+                scene = round.scene.id
+                words = round.wording
+                self.goals = goals.map(\.rawValue)
+                self.answers = Dictionary(uniqueKeysWithValues: answers.map { ($0.seat, $0.draft) })
+            }
+        }
+
+        let revealed: [Turn]
+        let drawing: Turn?
+        let writing: Bool
+        let card: LastLine?
+
+        init(_ room: Room) {
+            revealed = room.shown.map { Turn($0.round, $0.goals, $0.answers) }
+            if case .drawing = room.phase { drawing = Turn(room.round, room.goals, room.answers) } else { drawing = nil }
+            if case .writing = room.phase { writing = true } else { writing = false }
+            if case .finished(let done) = room.phase { card = done.line } else { card = nil }
+        }
+
+        func restore(_ content: Content) throws -> Room {
+            var room = Room(content: content)
+            func play(_ turn: Turn) throws {
+                if case .revealed = room.phase { try room.next() }
+                let goals = turn.goals.compactMap(Goal.init(rawValue:))
+                guard turn.scene == room.scene.id, goals.count == turn.goals.count else { throw CocoaError(.fileReadCorruptFile) }
+                try room.send(turn.words, goals: goals)
+                for (seat, draft) in turn.answers { try room.lock(draft, seat: seat, round: room.roundID) }
+            }
+            for turn in revealed {
+                try play(turn)
+                try room.reveal()
+            }
+            if let drawing { try play(drawing) }
+            if writing, !revealed.isEmpty { try room.next() }
+            if let card { try room.finish(card) }
+            return room
+        }
+    }
 }

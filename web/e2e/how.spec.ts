@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 
 for (const { heading, text, command } of [
   {
@@ -9,7 +10,7 @@ for (const { heading, text, command } of [
   {
     heading: 'Is this habit real?',
     text: '1 of 3 made-up habits still held in later matches, May 10, 2030 to Jun 10, 2030.',
-    command: 'pnpm habits:count',
+    command: 'pnpm -s habits:count',
   },
   {
     heading: 'Can anyone peek early?',
@@ -27,6 +28,30 @@ for (const { heading, text, command } of [
     expect(await section.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   })
 }
+
+test('every result matches the command printed beside it at every width', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/how')
+  await expect(page.getByText('The same AI agent drew and marked the cases. No person has checked the marks.')).toBeVisible()
+  const commands = page.locator('main code').filter({ hasText: /^pnpm / })
+  await expect(commands).toHaveCount(3)
+  for (const command of await commands.all()) {
+    const name = await command.innerText()
+    expect(name).toMatch(/^pnpm -s (reader|habits|peek):count$/)
+    const lines = execFileSync(process.execPath, [process.env.npm_execpath!, ...name.split(' ').slice(1)], { encoding: 'utf8' }).trim().split(/\r?\n/)
+    expect(lines).toHaveLength(name.includes('reader') ? 2 : 1)
+    const block = command.locator('xpath=../..')
+    const results = block.locator('p:not(.note)')
+    await expect(results).toHaveText(lines)
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 768 })
+      await block.scrollIntoViewIfNeeded()
+      await expect(command).toBeInViewport({ ratio: 1 })
+      for (const result of await results.all()) await expect(result).toBeInViewport({ ratio: 1 })
+      expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+  }
+})
 
 test('the build line fits and any commit link works by keyboard', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })

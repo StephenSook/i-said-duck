@@ -168,7 +168,8 @@
 
 /* 8. The end: the name, as wide as the page. */
 .tale .foot { background: var(--color-coral); overflow-x: clip; }
-:where(.tale) .goodbye { --cap: calc((100vw - 2 * var(--side)) / 5.05); position: relative; display: block; height: var(--cap); margin: 16px 0 48px; font: 400 calc(var(--cap) / 0.972) / 0.72 var(--font-title); text-transform: uppercase; text-align: center; white-space: nowrap; }
+/* Its line is taller than its letters, so it would take the clicks meant for the link below. */
+:where(.tale) .goodbye { pointer-events: none; --cap: calc((100vw - 2 * var(--side)) / 5.05); position: relative; display: block; height: var(--cap); margin: 16px 0 48px; font: 400 calc(var(--cap) / 0.972) / 0.72 var(--font-title); text-transform: uppercase; text-align: center; white-space: nowrap; }
 :where(.tale) .goodbye span { display: inline-block; transform: scaleY(1.35); transform-origin: left top; }
 .tale .double-frame img:has(+ .crop-description) { opacity: 0; }
 :where(.tale) .crop-description { position: absolute; inset: 0; display: grid; align-content: center; padding: 16px; font-weight: 800; }

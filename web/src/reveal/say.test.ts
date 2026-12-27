@@ -11,9 +11,9 @@ const read = (list: Answer[], entryAt: number) => ({ reading: readArrows(list, s
 
 it('says who gets there, and why not', () => {
   expect(spotLine(read([go(1, 23, 3), go(2, 2, 30)], 10))).toBe('Only seat 1 gets there in time.')
-  expect(spotLine(read([go(1, 23, 3), go(2, 23, 3)], 10))).toBe('2 arrows go to the same spot.')
+  expect(spotLine(read([go(1, 23, 3), go(2, 23, 3)], 10))).toBe('Seats 1 and 2 reach the spot in time.')
   expect(spotLine(read([go(1, 2, 30)], 10))).toBe('Nobody goes to that spot.')
-  expect(spotLine(read([go(1, 23, 3, 9)], 10))).toBe('Right place, but the entry gets there first.')
+  expect(spotLine(read([go(1, 23, 3, 9)], 10))).toBe('Seat 1 reaches the spot after the first attacker goes in.')
   expect(spotLine(read([go(1, 20.1, 3)], 10))).toBe('Too close to call.')
 })
 it('counts plans with the right word', () => {
@@ -23,7 +23,7 @@ it('counts plans with the right word', () => {
 it('never blames a player', () => {
   const r = read([go(1, 2, 30)], 10)
   expect(goalLine({ ...r, goals: [{ who: 'one', how: 'clear-with-ability', grade: 'best' }] })).toContain('The words left this open.')
-  expect(openLine(r.reading)).toBe('The spot stays open for 10 s after the entry comes.')
+  expect(openLine(r.reading)).toBe('The spot stays open for 10 s after the first attacker goes in.')
 })
 
 const shown = (list: Answer[], entryAt = 10) => ({ ...read(list, entryAt), answers: list })
@@ -35,13 +35,13 @@ const gone = { ...madeUp.habits.find((h) => h.state === 'dead')!, ...counts }
 
 it('three marked cases of arriving late give the exact words', () => {
   // Marked by hand: 18 m at 5.4 m a second is 3.3 s of running. The entry comes at second 10.
-  expect(spotLine(read([go(1, 23, 3, 8)], 10))).toBe('Right place, but the entry gets there first.') // there at 11.3
+  expect(spotLine(read([go(1, 23, 3, 8)], 10))).toBe('Seat 1 reaches the spot after the first attacker goes in.') // there at 11.3
   expect(spotLine(read([go(1, 23, 3, 5)], 10))).toBe('Only seat 1 gets there in time.') // there at 8.3
   expect(spotLine(read([go(1, 14, 3, 0)], 10))).toBe('Nobody goes to that spot.') // stops 6 m short
 })
 it('says who is there first, and the gaps', () => {
-  expect(firstLine(shown([go(1, 23, 3), go(2, 23, 3, 2), go(3, 2, 30)]))).toBe('Seat 1 is there first, at 3 s, 7 s before the entry. Seat 2 comes 2 s later.')
-  expect(firstLine(shown([go(1, 23, 3, 9)]))).toBe('Seat 1 is there first, at 12 s, 2 s after the entry.')
+  expect(firstLine(shown([go(1, 23, 3), go(2, 23, 3, 2), go(3, 2, 30)]))).toBe('Seat 1 is there first, at 3 s, 7 s before the first attacker goes in. Seat 2 comes 2 s later.')
+  expect(firstLine(shown([go(1, 23, 3, 9)]))).toBe('Seat 1 is there first, at 12 s, 2 s after the first attacker goes in.')
   expect(firstLine(shown([go(1, 23, 3), go(2, 23, 4)]))).toContain('Seats 1 and 2 reach the spot together')
   expect(firstLine(shown([go(3, 2, 30)]))).toBe('Nobody reaches the spot.')
 })
@@ -59,12 +59,15 @@ it('an ability used where the habit has gone is spent, in those words', () => {
   expect(spentLine({ ...read([used], 10), habit })).toBeNull()
   expect(spentLine({ ...read([go(1, 23, 3)], 10), habit: gone })).toBeNull()
 })
-it('says how many seats and rounds, that it was live, and if they saw it before', () => {
-  expect(groupLine({ answers: [] }, false, false)).toBe('Nobody answered. 1 round, played live, not a recording.')
-  expect(groupLine({ answers: [go(1, 23, 3)] }, true, true)).toBe('1 seat answered. 1 round, played live, not a recording. You saw this round before.')
-  expect(groupLine({ answers: [go(1, 23, 3)] }, false, false)).toBe('1 seat answered. 1 round, played live, not a recording.')
-  expect(groupLine({ answers: [go(1, 23, 3)] }, false, true)).toBe('1 seat answered. 1 round, played live, not a recording. This browser has shown this round before.')
-  expect(groupLine({ answers: [go(1, 23, 3), go(2, 23, 3), go(3, 23, 3), go(4, 23, 3), go(5, 23, 3)] }, true, true)).toBe('All five are you. 1 round, played live, not a recording. You saw this round before.')
+it('counts seats without guessing who shared them or who saw the round', () => {
+  const three = { answers: [go(1, 23, 3), go(3, 23, 3), go(5, 23, 3)] }
+  expect(groupLine({ answers: [] }, false, false)).toBe('Nobody answered. 1 live round.')
+  expect(groupLine({ answers: [] }, true, true)).toBe('Nobody answered. 1 round alone. You saw this round before.')
+  expect(groupLine({ answers: [] }, false, true)).toContain('This browser has shown this round before.')
+  expect(groupLine(three, false, false)).toBe('3 seats answered. 1 live round. We do not know how many people played or who saw it before.')
+  expect(groupLine(three, false, true)).toContain('This browser has shown this round before.')
+  expect(groupLine(three, true, false)).toBe('1 person alone. 3 seats answered. 1 round. Your first look in this session.')
+  expect(groupLine({ answers: [...three.answers, go(2, 23, 3), go(4, 23, 3)] }, true, true)).toBe('1 person alone. All five are you. 1 round. You saw this round before.')
 })
 it('lists the widest split first, and does not change the list it was given', () => {
   const one = read([go(1, 23, 3), go(2, 23, 3)], 10)
@@ -81,6 +84,7 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
     'The Swans on Pondside, defence. For the day before, not for the match.',
     'Counted in made-up rounds',
     'We rarely saw it set from this spot: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.',
+    '1 seat answered. 1 live round. We do not know how many people played or who saw it before.',
     'Answers from seats',
     'Our plan was: Seat 2 checks it with a drone, first. Skip it if you see it is gone.',
     'Counted in made-up rounds',
@@ -92,13 +96,15 @@ it('the text for a team chat tags a line the coach wrote as answered, and counts
   const card = { who: 'Seat 2', withWhat: 'a drone', when: 'first', skipIf: 'you see it is gone', leftOpen: false, early: gone.early, later: gone.later, others: gone.others }
   const alive = { ...gone, state: 'alive' as const }
   const text = cardText(lastLine(card, alive, read([], 10).reading), card, { habit: alive, answers: [go(2, 23, 3)], scene: { ...madeUp.scenes[0]!.scene, madeUp: false } }, true).split('\n')
-  expect(text.slice(1, 4)).toEqual(['Answered by you', 'Seat 2 checks it with a drone, first. Skip it if you see it is gone.', 'Counted in matches'])
+  expect(text.slice(1, 3)).toEqual(['Answered by you', 'Seat 2 checks it with a drone, first. Skip it if you see it is gone.'])
+  expect(text[3]).toContain('1 person alone. 1 seat answered. 1 round.')
+  expect(text[4]).toBe('Counted in matches')
   expect(text.join('\n')).not.toMatch(/[Mm]ade-up/)
 })
 
 it('a screen reader hears arrows, because one person may have drawn them all', () => {
   const r = read([go(1, 23, 3), go(2, 23, 3), go(3, 2, 40)], 10)
-  expect(`${countPlans(r.reading)} ${spotLine(r)}`).toBe('3 arrows, 2 plans. 2 arrows go to the same spot.')
+  expect(`${countPlans(r.reading)} ${spotLine(r)}`).toBe('3 arrows, 2 plans. Seats 1 and 2 reach the spot in time.')
   const one = read([go(1, 2, 40)], 10)
   expect(`${countPlans(one.reading)} ${spotLine(one)}`).toBe('1 arrow, 1 plan. Nobody goes to that spot.')
 })
@@ -117,12 +123,12 @@ it('the time beside an arrowhead is when they get there, and for an arrow that o
 
 it('names all seats tied for first without picking a winner', () => {
   expect(firstLine(shown([go(3, 23, 3), go(1, 23, 3), go(2, 23, 3, 2)]))).toBe(
-    'Seats 1 and 3 reach the spot together, at 3 s, 7 s before the entry. Seat 2 comes 2 s later.',
+    'Seats 1 and 3 reach the spot together, at 3 s, 7 s before the first attacker goes in. Seat 2 comes 2 s later.',
   )
 })
 
 it('uses the real gap when close arrivals round to different seconds', () => {
   expect(firstLine(shown([go(1, 23, 3), go(2, 23, 3, 0.3)], 3.6))).toBe(
-    'Seat 1 is there first, at 3 s, less than 1 s before the entry. Seat 2 comes less than 1 s later.',
+    'Seat 1 is there first, at 3 s, less than 1 s before the first attacker goes in. Seat 2 comes less than 1 s later.',
   )
 })

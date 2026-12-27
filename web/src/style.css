@@ -84,11 +84,12 @@
   .round-row span { font-size: 1rem; }
 
   /* One clock for all five. Ticks that would touch go to the next row. */
-  .strip { position: relative; height: calc(var(--rows) * 30px + 34px); border-bottom: 3px solid var(--color-ink); }
-  .strip-tick { position: absolute; bottom: calc(var(--row) * 30px + 6px); display: grid; place-items: center; width: 26px; height: 26px; translate: -50% 0; border-radius: 999px; border: 3px solid var(--color-deep-sky); background: #fff; color: var(--color-ink); font-size: 0.875rem; line-height: 1; font-weight: 900; }
+  .strip { position: relative; padding-bottom: calc(var(--rows) * 32px + 8px); border-bottom: 3px solid var(--color-ink); }
+  .strip-tick { position: absolute; bottom: calc(var(--row) * 32px + 6px); display: grid; place-items: center; width: 26px; height: 26px; translate: -50% 0; border-radius: 999px; border: 3px solid var(--color-deep-sky); background: #fff; color: var(--color-ink); font-size: 0.875rem; line-height: 1; font-weight: 900; }
   .strip-tick[data-there="true"] { background: var(--color-deep-sky); color: #fff; }
-  .strip-entry { position: absolute; top: 0; bottom: 0; border-left: 3px solid var(--color-deep-coral); }
-  .strip-entry b { position: absolute; white-space: nowrap; top: 0; left: 0; padding: 0 8px; border-radius: 0 999px 999px 0; background: var(--color-deep-coral); color: #fff; font-size: 0.875rem; line-height: 24px; }
+  .strip-entry { display: block; }
+  .strip-entry::before { content: ''; position: absolute; left: var(--entry); top: 0; bottom: 0; border-left: 3px solid var(--color-deep-coral); }
+  .strip-entry b { display: block; position: relative; left: var(--entry); translate: calc(-1 * var(--entry)) 0; width: max-content; max-width: 100%; text-align: center; padding: 0 8px; border-radius: 0 999px 999px 0; background: var(--color-deep-coral); color: #fff; font-size: 0.875rem; line-height: 24px; }
   .strip-now { position: absolute; top: 0; bottom: 0; border-left: 3px dotted var(--color-ink); }
 
   /* Everything keeps its place from the first frame. It only fades in. */

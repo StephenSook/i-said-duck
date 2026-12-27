@@ -11,6 +11,8 @@
 .page-first { position: relative; display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; overflow: clip; }
 .page main { position: relative; display: flex; flex: 1; flex-direction: column; width: 100%; padding: 4px var(--side) 32px; }
 .foot { position: relative; z-index: 4; padding: 16px var(--side) 24px; background: inherit; font-size: 0.875rem; }
+/* Two links can share a line or take two. A finger needs room between them both ways. */
+.foot > a { margin: 0 24px 8px 0; }
 .foot p { max-width: 80ch; margin: 0; }
 .foot p + p { margin-top: 8px; }
 

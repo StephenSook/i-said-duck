@@ -1,26 +1,9 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
-import { BACK_TAB, TAB } from './help.ts'
+import { expect, test, type Page } from '@playwright/test'
+import { pick, tab, TAB } from './help.ts'
 import { files, habit } from '../src/habits/testing.ts'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
-// Only the keyboard moves focus. Check the actual focus target, including intermediate stops.
-async function tab(p: Page, target: Locator, backwards = false) {
-  await expect(target).toBeVisible()
-  for (let i = 0; i < 55; i++) {
-    if (await target.evaluateAll(es => es.some(e => e === document.activeElement))) return
-    await p.keyboard.press(backwards ? BACK_TAB : TAB)
-    const problem = await p.evaluate(() => {
-      const e = document.activeElement!
-      const r = e.getClientRects()[0]!
-      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-      if (e === document.body || !e.contains(hit) || parseFloat(getComputedStyle(e).outlineWidth) < 3)
-        return e.outerHTML.slice(0, 110)
-    })
-    expect.soft(problem).toBeUndefined()
-  }
-  throw Error('Cannot reach ' + String(target))
-}
 /** The first, last or next choice. A closed list in a browser on a Mac does not know these keys, so there the choice is made for it. */
 async function jump(p: Page, key: string) {
   const list = p.locator('select:focus')
@@ -108,8 +91,7 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
       if (n === 2) await shot(p, 'seat')
       await press(p, 'Lock my arrow')
     }
-    await story(p, 'ready ' + round)
-    await press(p, 'Show all five')
+    await expect(p.locator('.reveal')).toBeVisible()
     await heading(p)
     const result = await story(p, 'answer ' + round)
     expect.soft(result).toContain('Goes to')
@@ -242,7 +224,7 @@ test('spacing and contrast at desktop and zoom widths', async ({ page: p }, info
   // Each project takes a different size. The narrow sizes match 1280 at 200% and 400%.
   const [width, height] = info.project.name === 'laptop' ? [1440, 900] : info.project.name === 'phone' ? [640, 400] : [320, 200]
   await p.setViewportSize({ width, height })
-  for (const path of ['/', '/habits', '/together', '/table', '/coach', '/play', '/screen', '/how', '/saved', '/lost']) {
+  for (const path of ['/', '/habits', '/together', '/table', '/coach', '/play', '/screen', '/how', '/privacy', '/saved', '/lost']) {
     await p.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'none' })
     await p.goto(path)
     await expect(p.locator('h1').first()).toBeVisible()
@@ -661,4 +643,19 @@ test('shorter phone layouts put the draw button before the opponent', async ({ p
     const tree = await story(p, 'order at ' + width)
     expect.soft(tree.indexOf('Draw what you would do')).toBeLessThan(tree.indexOf('Opponent'))
   }
+})
+
+test('a tap right after a key press is not lost when the lock bar moves', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await button(page, 'Draw what you would do').click()
+  await pick(page, { index: 1 })
+  await page.getByLabel(/Leave at/).press('Home')
+  const stay = button(page, 'Stay here')
+  const box = (await stay.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  expect((await stay.boundingBox())!.y, 'the page moved under the finger').toBeCloseTo(box.y, 0)
+  await page.mouse.up()
+  await expect(stay).toHaveAttribute('aria-pressed', 'true')
 })

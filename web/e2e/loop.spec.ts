@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { sayWhy, draw, finish, fits, lock, watch } from './help.ts'
+import { solo } from './walk.ts'
+import { sayWhy, draw, fits, lock, watch } from './help.ts'
 
 let faults: string[]
 test.beforeEach(({ page }) => { faults = watch(page) })
@@ -16,24 +17,10 @@ async function answerAllFive(page: Page, place: string) {
     if (seat === 2) await page.getByLabel(/Use an ability/).selectOption('Drone')
     await lock(page).click()
   }
-  await page.getByRole('button', { name: 'Show all five' }).click()
 }
 
 test('one person can finish the whole loop alone', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeInViewport()
-  await page.getByRole('button', { name: 'Draw what you would do' }).click()
-  await answerAllFive(page, 'The corner')
-  await expect(page.getByRole('heading', { name: /5 arrows, \d plans?\./ })).toBeVisible()
-  await page.getByRole('button', { name: 'Change the words' }).click()
-  await page.getByRole('button', { name: 'Try it on a similar round' }).click()
-  await answerAllFive(page, 'The corner')
-  await page.getByRole('button', { name: 'Put both side by side' }).click()
-  await expect(page.getByRole('heading', { name: 'First words' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'New words' })).toBeVisible()
-  await page.getByRole('button', { name: 'Write the last line' }).click()
-  await finish(page)
-  await expect(page.getByRole('listitem').filter({ hasText: /^After\d+ of \d+ rounds/ })).toBeVisible()
+  await solo(page, control => control.click(), () => answerAllFive(page, 'The corner'))
 })
 
 test('the words come before the map, and the map before the lock button', async ({ page }, info) => {
@@ -168,7 +155,7 @@ test('the loop works by keyboard alone', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Seat 2 of 5' })).toBeVisible()
 })
 
-for (const path of ['/how', '/nowhere']) test(`${path} opens`, async ({ page }) => {
+for (const path of ['/how', '/privacy', '/nowhere']) test(`${path} opens`, async ({ page }) => {
   await page.goto(path)
   await expect(page.locator('h1')).toBeVisible()
 })

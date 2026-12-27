@@ -536,7 +536,7 @@ function coverage(opened: Set<string>) {
   const missed = pages().filter((path) => !opened.has(path))
   if (missed.length) throw Error('unvisited route ' + missed.join(', '))
 }
-const WALKED = { alone: ['/'], room: ['/coach', '/play', '/screen', '/together'], rest: ['/habits', '/story', '/table', '/look/kit', '/how', '/saved', '*'] }
+const WALKED = { alone: ['/'], room: ['/coach', '/play', '/screen', '/together'], rest: ['/habits', '/story', '/table', '/look/kit', '/how', '/privacy', '/saved', '*'] }
 test('every page belongs to a walk', () => coverage(new Set(Object.values(WALKED).flat())))
 
 test.describe('with reduced motion', () => {
@@ -585,8 +585,6 @@ test.describe('with reduced motion', () => {
         if (look) await w.see(page, 'arrow ' + seat, page.locator('button:enabled', { hasText: 'Lock my arrow' }))
         await press(page, 'Lock my arrow')
       }
-      if (round === 1) await w.see(page, 'locked', 'Five arrows locked')
-      await press(page, 'Show all five')
       await w.see(page, 'reveal ' + round, button(page, round === 1 ? 'Change the words' : 'Put both side by side'))
       if (round === 2) break
       await press(page, 'Play it back')
@@ -662,11 +660,13 @@ test.describe('with reduced motion', () => {
       await w.see(page, name + ', draws', page.getByLabel(/No drawing/))
       await choose(page, 1)
       await press(page, 'Lock my arrow')
-      await press(page, 'Clear')
-      await w.see(page, name + ', picked word', page.locator('[aria-pressed=true]', { hasText: 'Clear' }))
-      await press(page, 'I chose this')
-      await w.see(page, name + ', waits', demo ? '1 of 5 locked' : button(page, 'Show it with 1 of 5'))
-      await press(page, 'Show it with 1 of 5')
+      if (!demo) {
+        await press(page, 'Clear')
+        await w.see(page, name + ', picked word', page.locator('[aria-pressed=true]', { hasText: 'Clear' }))
+        await press(page, 'I chose this')
+        await w.see(page, name + ', waits', button(page, 'Show it with 1 of 5'))
+        await press(page, 'Show it with 1 of 5')
+      }
       await w.see(page, name + ', reveal', '1 arrow, 1 plan.')
     }
     w.done([...errors, ...faults])
@@ -701,6 +701,7 @@ test.describe('with reduced motion', () => {
     await w.see(page, 'table open', page.locator('[data-open]'))
     await open('/look/kit', 'Motion kit')
     await open('/how', 'How it works')
+    await open('/privacy', page.locator('h1'))
     await open('/saved', 'This session is missing or was deleted.')
     await open('/story', page.locator('h1').first())
     for (const [i, part] of (await page.locator('main section').all()).entries()) {

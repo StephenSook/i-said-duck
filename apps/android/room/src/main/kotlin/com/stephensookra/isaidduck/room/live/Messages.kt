@@ -87,11 +87,12 @@ sealed interface View {
 }
 
 @Serializable
-data class LiveNotes(val text: String, val early: Count, val spot: List<Point>) {
+data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0) {
     init { require(spot.size >= 3) }
 }
 
 private fun PublicScene.checkSeats() {
+    require(madeUp)
     require(players.mapNotNull { it.seat }.sortedBy { it.number } == Seat.all)
 }
 
@@ -144,8 +145,9 @@ data class LiveShown(
     }
     @Serializable data class Reading(
         val seats: List<Seat>, val arrivals: List<Arrival>, val sure: Boolean, val goalsMet: List<Boolean>,
+        val usedAbility: List<Seat> = emptyList(),
     )
-    @Serializable data class Arrival(val at: Double?)
+    @Serializable data class Arrival(val at: Double?, val seat: Seat, val cleared: Boolean = false)
     @Serializable data class Mark(val how: String) {
         @Transient val goal = when (how) {
             "clear-with-ability" -> Goal.OneClears
@@ -164,8 +166,10 @@ data class LiveShown(
         }
         return RevealDetails(
             answers.sortedBy { it.seat.number }.map { content.arrow(it.seat, it.draft) },
-            goals.map { it.goal }, result, reading.seats,
-            late = reading.seats.isEmpty() && reading.arrivals.any { it.at != null && it.at > entryAt },
+            goals.map { it.goal }, result, reading.seats.sortedBy { it.number },
+            late = reading.arrivals.filter { it.at != null && it.at > entryAt }.map { it.seat }.sortedBy { it.number },
+            clears = reading.arrivals.filter { it.cleared }.map { it.seat }.sortedBy { it.number },
+            used = reading.usedAbility.sortedBy { it.number },
         )
     }
 }
@@ -175,6 +179,16 @@ private val wire = Json { ignoreUnknownKeys = true }
 
 fun serverMsg(text: String): ServerMsg? = runCatching {
     val raw = Json.parseToJsonElement(text).jsonObject
+    if (raw["type"] == JsonPrimitive("view")) {
+        val view = raw.getValue("view").jsonObject
+        for (field in listOf("round", "now", "before", "control")) {
+            val record = view[field] as? JsonObject ?: continue
+            val scene = record["scene"] as? JsonObject ?: continue
+            if (scene["madeUp"] != JsonPrimitive(true)) {
+                return ServerMsg.Refused("scene.madeUp", "This round is not marked as made up.", "Ask the coach for another round.")
+            }
+        }
+    }
     val msg = wire.decodeFromJsonElement<ServerMsg>(raw)
     if (msg is ServerMsg.Page) {
         val fields = when (msg.view) {

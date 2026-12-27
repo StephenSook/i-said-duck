@@ -1,10 +1,28 @@
 // Shared by the browser tests: what every screen must pass, and how a room of seven tabs is opened.
-import { expect, type BrowserContext, type Page } from '@playwright/test'
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test'
 
 /** Safari's own Tab key passes over links and buttons. With Option it stops at all of them, as Tab does everywhere else. */
 const option = process.env.E2E_ENGINE === 'webkit' && process.platform === 'darwin' ? 'Alt+' : ''
 export const TAB = option + 'Tab'
 export const BACK_TAB = option + 'Shift+Tab'
+
+// Only the keyboard moves focus. Check the actual focus target, including intermediate stops.
+export async function tab(p: Page, target: Locator, backwards = false) {
+  await expect(target).toBeVisible()
+  for (let i = 0; i < 55; i++) {
+    if (await target.evaluateAll(es => es.some(e => e === document.activeElement))) return
+    await p.keyboard.press(backwards ? BACK_TAB : TAB)
+    const problem = await p.evaluate(() => {
+      const e = document.activeElement!
+      const r = e.getClientRects()[0]!
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      if (e === document.body || !e.contains(hit) || parseFloat(getComputedStyle(e).outlineWidth) < 3)
+        return e.outerHTML.slice(0, 110)
+    })
+    expect.soft(problem).toBeUndefined()
+  }
+  throw Error('Cannot reach ' + String(target))
+}
 
 /** Everything a page complained about. Look at it at the end. */
 export function watch(page: Page, faults: string[] = []) {
@@ -47,7 +65,7 @@ export async function draw(page: Page, dx: number, dy: number) {
   await map.scrollIntoViewIfNeeded()
   const box = (await map.boundingBox())!
   const wide = await map.evaluate((e) => (e as unknown as SVGSVGElement).viewBox.baseVal.width)
-  const dot = (await map.locator('[data-dot="You"] > :is(rect, circle)').boundingBox())!
+  const dot = (await map.locator('[data-dot="You"] > :is(rect, circle)').first().boundingBox())!
   const [x, y] = [dot.x + dot.width / 2, dot.y + dot.height / 2]
   await page.mouse.move(x, y)
   await page.mouse.down()
@@ -55,22 +73,25 @@ export async function draw(page: Page, dx: number, dy: number) {
   await page.mouse.up()
 }
 
-/** One person, seat after seat, up to the button that shows them all. */
-export async function answerAllFive(page: Page, places: string[]) {
+type Activate = (control: Locator) => Promise<void>
+const click: Activate = control => control.click()
+
+/** One person, seat after seat. The last lock shows all five. */
+export async function answerAllFive(page: Page, places: string[], activate = click) {
   for (const [i, place] of places.entries()) {
     await expect(page.getByRole('heading', { name: `Seat ${i + 1} of 5` })).toBeVisible()
-    if (place === 'stay') await press(page, 'Stay here')
+    if (place === 'stay') await activate(page.getByRole('button', { name: 'Stay here' }))
     else await pick(page, place)
-    await lock(page).click()
+    await activate(lock(page))
   }
 }
 
 /** Writes the last line. Leaves the job open when nobody covered it. */
-export async function finish(page: Page) {
+export async function finish(page: Page, activate = click) {
   await expect(page.getByRole('heading', { name: 'The last line' })).toBeVisible()
   const open = page.getByLabel(/Leave this open/)
-  if (await open.count()) await open.check()
-  await press(page, 'Make the card')
+  if (await open.count() && !await open.isChecked()) await activate(open)
+  await activate(page.getByRole('button', { name: 'Make the card' }))
 }
 
 export type Tabs = { coach: Page; players: Page[]; big: Page; faults: string[]; all: Page[] }

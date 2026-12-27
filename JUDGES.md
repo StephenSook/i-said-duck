@@ -11,7 +11,7 @@ A coach finds out what her players would really do with her words, and fixes the
 - **Match data on a screen**. Every team, map and round you can see is made up, so there is no insight for Cloud9 yet.
 - **Sessions with people**. No coach and no team has used it.
 - **Live rooms on several devices**. The pages join the room server, tested with separate browsers on a single computer. A script also played a seat on a real iPhone over home Wi-Fi, in Safari and in our app. The Android app did it on an emulator. No person has played a live round on phones yet, and it is not online.
-- **Most of the work in JetBrains tools**. The log shows 10 tasks so far.
+- **Most of the work in JetBrains tools**. The log shows 13 tasks so far.
 <!-- not-there-yet:end -->
 
 Saved sessions work on a local server only. A coach can save a finished live room for someone new to try.
@@ -58,7 +58,7 @@ The questions come from the [rules](https://cloud9.devpost.com/rules).
 
 | Criterion | Screen | File | Test |
 |---|---|---|---|
-| "How thoroughly and skillfully does the project use JetBrains tools?" | "How it works", `/how`, and the small words that say where a fact came from | `web/src/ui/SourceTag.tsx` and [the log](docs/JETBRAINS-LOG.md), which shows 10 such tasks | `web/e2e/how.spec.ts` |
+| "How thoroughly and skillfully does the project use JetBrains tools?" | "How it works", `/how`, and the small words that say where a fact came from | `web/src/ui/SourceTag.tsx` and [the log](docs/JETBRAINS-LOG.md), which shows 13 such tasks | `web/e2e/how.spec.ts` |
 | "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | The first page, `/` | `web/src/routes/Solo.tsx` | `web/e2e/loop.spec.ts` |
 | "solving a real problem for a real audience" | Coach page and five seats, `/coach` | `web/src/routes/Coach.tsx` | `web/e2e/room.spec.ts` |
 | "How creative and novel is the concept and does the project differ from existing concepts?" | The reveal, after the last arrow | `reader/ts/read.ts` | `web/e2e/look.spec.ts` |
@@ -84,6 +84,6 @@ Want to check the counting? A second program was written from our description, b
 - We do not know if a player understood the words. We see what they drew.
 - We do not say that changing the words wins rounds. Nobody has tested that.
 - We do not say where a thrown ability lands. The data has the place of the player, not of the landing.
-- The part that reads the arrows missed its own bar. It agreed with the marker in 24 of 30 cases, and we wanted 26. The marker was an AI agent, not a person. The cases were drawn, marked and scored on Dec 26, 2026.
+- The part that reads the arrows missed its own bar. It agreed with the marker in 24 of 30 cases, and we wanted 26. The marker was an AI agent, not a person. The made-up cases were drawn, marked and scored on Dec 26, 2026. Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 - No person has checked the pairs of similar rounds, the marks or the floors of the maps.
 - The iPhone app has not run on a real iPad. Nobody has listened to either app with a screen reader.

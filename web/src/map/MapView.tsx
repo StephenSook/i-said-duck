@@ -1,9 +1,9 @@
 import type { Cell, Point, PublicScene, Seat } from '@duck/contracts'
 import { pathLength, pointAlong } from '@duck/reader'
-import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type SVGProps } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type SVGProps } from 'react'
 import { asDrawn, cutBack, endOf, pointOn, upTo, type Drawn } from './curve.ts'
-import { bestPlace, gather, overlap, type Box } from './place.ts'
-import type { World } from './route.ts'
+import { bestPlace, gather, overlap, seatLabels, type Box } from './place.ts'
+import { touchesWall, type World } from './route.ts'
 
 const INK = '#0a1a33'
 const TEAM = '#0067b8'
@@ -19,7 +19,7 @@ const middle = (points: Point[]) => ({
 })
 
 /** How big one map unit is on the glass, in px, the size of the map, and who stands on it. */
-const Glass = createContext<{ px: number; w: number; h: number; players: Point[] }>({ px: 10, w: 76, h: 52, players: [] })
+const Glass = createContext<{ px: number; w: number; h: number; players: Point[]; labels: Map<number, Box>; walls: Point[][] }>({ px: 10, w: 76, h: 52, players: [], labels: new Map(), walls: [] })
 const LEAST_PX = 14
 const NO_ONE: Point[] = []
 /** What the ring says before anybody has answered. */
@@ -62,12 +62,15 @@ function headOf(path: Point[], drawn: number, long: number) {
   return { turn: Math.atan2(ahead.y - before.y, ahead.x - before.x), straight: straight * drawn, run }
 }
 /** One arrow in map units: the line under the head, and the head. The page and the saved picture both draw this. */
-export function arrowShape(path: Point[], way: Drawn = asDrawn(path), drawn = 1, head: { long: number; half: number } = HEAD.other) {
+export function arrowShape(path: Point[], way: Drawn = asDrawn(path), drawn = 1, head: { long: number; half: number } = HEAD.other, walls: Point[][] = []) {
   const { turn, straight, run } = headOf(path, drawn, head.long)
   const tip = pointOn(way, drawn)
   // Never longer than the way gone so far, so its back corners do not stick out behind the start.
   const long = Math.min(head.long, Math.hypot(tip.x - path[0]!.x, tip.y - path[0]!.y) + 0.8)
-  return { tip, turn, long, half: (head.half * long) / head.long, under: run ? cutBack([...upTo(way, straight), tip], run * 0.7) : way.points.slice(0, 1) }
+  const before = upTo(way, straight)
+  // Trimming the last finger wobble can cut a corner even on a checked curve.
+  const line = touchesWall(before.at(-1)!, tip, walls) ? upTo(way, drawn) : [...before, tip]
+  return { tip, turn, long, half: (head.half * long) / head.long, under: run ? cutBack(line, run * 0.7) : way.points.slice(0, 1) }
 }
 const dotSize = (name: string, size: number) => ({ w: name.length > 1 ? size * 0.6 * name.length + size * 0.9 : size * 1.7, h: size * 1.7 })
 /**
@@ -130,7 +133,7 @@ function ShortStart({ at, path, seat, mine, lit, size }: { at: Point; path: Poin
 export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true, hold = false, guess = false }: {
   path: Point[]; curve?: Drawn; seat: Seat; mine?: boolean; drawn?: number; label?: boolean; hold?: boolean | undefined; guess?: boolean
 }) {
-  const { px, w, h } = useContext(Glass)
+  const { px, w, h, walls } = useContext(Glass)
   if (!path.length || drawn <= 0) return null
   const wide = mine ? 1.7 : 0.85
   const colour = mine ? INK : TEAM
@@ -142,8 +145,8 @@ export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true
     return <g data-arrow={guess ? undefined : seat} data-hold=""><circle {...round} stroke={PAPER} strokeWidth={1.6} /><circle {...round} stroke={colour} strokeWidth={mine ? 1.1 : 0.85} /></g>
   }
   if (path.length < 2) return null
-  const { tip, turn, long, half, under } = arrowShape(path, curve, drawn, mine ? HEAD.mine : HEAD.other)
-  const shape = { d: line(under), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+  const { tip, turn, long, half, under } = arrowShape(path, curve, drawn, mine ? HEAD.mine : HEAD.other, walls)
+  const shape = { d: under.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(''), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
   return (
     <g data-arrow={guess ? undefined : seat} data-guess={guess ? seat : undefined}>
       <path {...shape} stroke={PAPER} strokeWidth={wide + 0.7} />
@@ -161,6 +164,7 @@ export function Seconds({ ends, spot, word, dots, lines }: { ends: End[]; spot: 
   const { size, w, h, px } = letters
   if (px < 6) return null
   const head = (e: End) => e.path.at(-1)!
+  dots = [...dots, ...letters.labels.values()]
   const heads = ends.map(head)
   const [xs, ys] = [spot.map((p) => p.x), spot.map((p) => p.y)]
   const ring = { ...middle(spot), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
@@ -193,14 +197,19 @@ export function Seconds({ ends, spot, word, dots, lines }: { ends: End[]; spot: 
 
 /** `lit` puts a sun ring round it: this player reached the spot in time. `goes` is the path that begins here. With a short one only the number of the `seat` fits. */
 /** `empty` is a seat that gave no answer: only its edge, so it can be read and still never looks like an answer. */
-export function Dot({ at, name, mine = false, lit = false, empty = false, seat, goes }: { at: Point; name: string; mine?: boolean; lit?: boolean; empty?: boolean; seat?: Seat | undefined; goes?: Point[] | undefined }) {
+export function Dot({ at: start, name, mine = false, lit = false, empty = false, seat, goes }: { at: Point; name: string; mine?: boolean; lit?: boolean; empty?: boolean; seat?: Seat | undefined; goes?: Point[] | undefined }) {
   const colour = mine ? INK : TEAM
-  const { size } = useLetters(2.1)
-  if (goes && isShort(goes, name, mine, size)) return <g data-dot={name} data-quiet=""><ShortStart at={at} path={goes} seat={String(seat ?? name)} mine={mine} lit={lit} size={size} /></g>
+  const { size, labels } = useLetters(2.1)
+  const at = (seat && labels.get(seat)) || start
+  if (at === start && goes && isShort(goes, name, mine, size)) return <g data-dot={name} data-quiet=""><ShortStart at={at} path={goes} seat={String(seat ?? name)} mine={mine} lit={lit} size={size} /></g>
   const { w: wide, h: tall } = dotSize(name, size)
   const box = (more: number) => ({ x: at.x - wide / 2 - more, y: at.y - tall / 2 - more, width: wide + more * 2, height: tall + more * 2, rx: tall / 2 + more })
   return (
     <g data-dot={name}>
+      {at !== start && <>
+        <line x1={start.x} y1={start.y} x2={at.x} y2={at.y} stroke={colour} strokeWidth={size * 0.1} />
+        <circle cx={start.x} cy={start.y} r={size * 0.16} fill={colour} />
+      </>}
       {lit && <rect {...box(0.9)} fill={SUN} stroke={INK} strokeWidth={0.4} />}
       <rect {...box(0)} fill={empty ? '#fff' : colour} stroke={empty ? colour : '#fff'} strokeWidth={empty ? 0.5 : 0.4} strokeDasharray={empty ? '1.1 0.8' : undefined} />
       <text x={at.x} y={at.y + size * 0.36} textAnchor="middle" fontSize={size} fill={empty ? colour : '#fff'}>{name}</text>
@@ -217,7 +226,7 @@ export function Spot({ points, word, open = false, bare = false, part, avoid, li
 }) {
   const letters = useLetters(2.1)
   const { size, wide: widthOf } = letters
-  const box = wordBox(points, room.length > word.length ? room : word, avoid ?? letters.players, lines, letters)
+  const box = wordBox(points, room.length > word.length ? room : word, [...(avoid ?? letters.players), ...letters.labels.values()], lines, letters)
   const wide = widthOf(word)
   return (
     <g {...(part === 'ring' ? { 'data-ring': '' } : { 'data-spot': open ? 'open' : 'shut' })}>
@@ -236,7 +245,7 @@ export function Spot({ points, word, open = false, bare = false, part, avoid, li
 function Names({ world, scene, clear, under }: { world: World; scene: PublicScene | undefined; clear: Point[] | undefined; under: Point[] }) {
   const { size, w } = useLetters(1.8)
   const letters = useLetters(2.1)
-  const players = scene?.players ?? []
+  const players = [...(scene?.players ?? []), ...letters.labels.values()]
   const taken: Box[] = players.map((p) => ({ x: p.x, y: p.y, w: size * 3.2, h: size * 2 }))
   if (clear) taken.push({ ...middle(clear), w: 9, h: 9 }, wordBox(clear, SET_UP, players, [], letters))
   const steps = under.length > 1 ? Math.ceil(pathLength(under)) : 0
@@ -274,12 +283,33 @@ export function Stood({ cells }: { cells: Cell[] }) {
   ))
 }
 
-export function MapView({ world, scene, label, children, me, mover = me, showNames = true, clear, under = NO_ONE, svgRef, className = '', ...rest }: {
-  world: World; scene?: PublicScene; label: string; children?: ReactNode; me?: Seat; mover?: Seat | undefined; showNames?: boolean; clear?: Point[]; under?: Point[]; svgRef?: Ref<SVGSVGElement>
+function enclosed({ walls, size: { w, h } }: World) {
+  const covered = (axis: 'x' | 'y', edge: number, length: number) => {
+    const along = axis === 'x' ? 'y' : 'x'
+    const spans: [number, number][] = []
+    for (const wall of walls) wall.forEach((a, i) => {
+      const b = wall[(i + 1) % wall.length]!
+      if (a[axis] === edge && b[axis] === edge) spans.push([Math.min(a[along], b[along]), Math.max(a[along], b[along])])
+    })
+    let end = 0, walled = 0
+    for (const [a, b] of spans.sort((a, b) => a[0] - b[0])) {
+      walled += Math.max(0, b - Math.max(a, end))
+      end = Math.max(end, b)
+    }
+    // The floor of a real map touches the edge in a place or two. What lies past it is still not floor.
+    return walled >= length * 0.75
+  }
+  return covered('x', 0, h) && covered('x', w, h) && covered('y', 0, w) && covered('y', h, w)
+}
+
+export function MapView({ world, scene, markers = scene?.players, label, children, me, mover = me, showNames = true, clear, under = NO_ONE, svgRef, className = '', ...rest }: {
+  world: World; scene?: PublicScene; markers?: (Point & { seat: Seat | null })[]; label: string; children?: ReactNode; me?: Seat | undefined; mover?: Seat | undefined; showNames?: boolean; clear?: Point[]; under?: Point[]; svgRef?: Ref<SVGSVGElement>
 } & Omit<SVGProps<SVGSVGElement>, 'ref'>) {
   const { w, h } = world.size
   const own = useRef<SVGSVGElement>(null)
   const [px, setPx] = useState(10)
+  const closed = useMemo(() => enclosed(world), [world])
+  const labels = useMemo(() => seatLabels(markers ?? [], Math.max(2.1, LEAST_PX / px), world.size, me), [markers, me, px, world])
   useLayoutEffect(() => {
     const el = own.current!
     const measure = () => { const { width, height } = el.getBoundingClientRect(); if (width) setPx(Math.min(width / w, height / h)) }
@@ -294,13 +324,14 @@ export function MapView({ world, scene, label, children, me, mover = me, showNam
     else if (svgRef) svgRef.current = el
   }, [svgRef])
   return (
-    <svg ref={both} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} className={`map ${className}`} {...rest}>
+    <svg ref={both} style={closed ? { background: WALL } : undefined} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label} className={`map ${className}`} {...rest}>
       <defs>
         <pattern id="stripes" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <rect width="2" height="2" fill="#fff" /><rect width="1.1" height="2" fill={OPEN} />
         </pattern>
       </defs>
-      <Glass value={{ px, w, h, players: scene?.players ?? NO_ONE }}>
+      <Glass value={{ px, w, h, labels, walls: world.walls, players: scene?.players ?? NO_ONE }}>
+        {closed && <rect width={w} height={h} fill={PAPER} />}
         {world.walls.map((wall, i) => <path key={i} d={line(wall) + 'Z'} fill={WALL} stroke={WALL} strokeWidth={0.8} strokeLinejoin="round" />)}
         {showNames && <Names world={world} scene={scene} clear={clear} under={under} />}
         {children}

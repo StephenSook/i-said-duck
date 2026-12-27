@@ -1,6 +1,7 @@
 """The filters and the map units. One made-up row for each kind we drop, and one we keep."""
 
 import numpy as np
+import polars as pl
 import pytest
 
 import load
@@ -45,6 +46,26 @@ def one_match(**more):
     s = Season()
     s.match("Teapots", "Lanterns", 0, uses={("Teapots", "turret"): always(30, 40)}, **more)
     return s
+
+
+def test_a_space_at_the_end_of_a_team_name_goes():
+    t = one_match().tables()
+    t["maps"] = t["maps"].with_columns(pl.col("team1_name", "team2_name") + " ")
+    rounds, _ = load.team_rounds(t)
+    assert set(rounds["team"]) | set(rounds["opponent"]) == {"Teapots", "Lanterns"}
+
+
+def test_a_team_that_changes_its_name_has_one_name_everywhere():
+    s = Season()
+    for day in (0, 1):
+        s.match("Teapots", "Lanterns", day, uses={("Teapots", "turret"): always(30, 40)})
+    t = s.tables()
+    first = t["maps"]["series_id"].min()
+    old = pl.when(pl.col("series_id") == first).then(pl.lit("Old Pots")).otherwise(pl.col("team1_name"))
+    t["maps"] = t["maps"].with_columns(old.alias("team1_name"))
+    rounds, _ = load.team_rounds(t)
+    assert set(rounds["team"]) == set(rounds["opponent"]) == {"Teapots", "Lanterns"}
+    assert set(rounds["team_then"]) == {"Old Pots", "Teapots", "Lanterns"}
 
 
 def dropped(s):

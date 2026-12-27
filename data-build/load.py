@@ -161,7 +161,10 @@ def team_rounds(t: dict[str, pl.DataFrame]) -> tuple[pl.DataFrame, Counter]:
         )
     )  # fmt: skip
     name = {
-        i: pl.when(pl.col("team1_id") == pl.col(i)).then(pl.col("team1_name")).otherwise(pl.col("team2_name"))
+        i: pl.when(pl.col("team1_id") == pl.col(i))
+        .then(pl.col("team1_name"))
+        .otherwise(pl.col("team2_name"))
+        .str.strip_chars()  # some names in the feed end in a space
         for i in ("attacker_id", "defender_id")
     }
     sides = []
@@ -177,7 +180,18 @@ def team_rounds(t: dict[str, pl.DataFrame]) -> tuple[pl.DataFrame, Counter]:
                 (pl.col("winner_id") == pl.col(f"{mine}_id")).alias("won"),
             )
         )  # fmt: skip
-    out = pl.concat(sides).join(five, on=[*ROUND, "team_id"], how="inner", validate="1:1")
+    every = pl.concat(sides).sort("match_start", *ROUND, "side")
+    # A team can change its name in the season. It keeps one id, so every file gets its newest name.
+    newest = every.group_by("team_id").agg(pl.col("team").last().alias("newest"))
+    every = (
+        every.rename({"team": "team_then"})
+        .join(newest.rename({"newest": "team"}), on="team_id", validate="m:1")
+        .drop("opponent")
+        .join(
+            newest.rename({"team_id": "opponent_id", "newest": "opponent"}), on="opponent_id", validate="m:1"
+        )
+    )
+    out = every.join(five, on=[*ROUND, "team_id"], how="inner", validate="1:1")
     dropped["team rounds with no line-up"] = 2 * good.height - out.height
     return out.sort("match_start", *ROUND, "side"), dropped
 

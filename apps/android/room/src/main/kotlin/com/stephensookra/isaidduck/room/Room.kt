@@ -53,9 +53,13 @@ data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val not
     /** `thereAt` is the second the run ends. It says nothing about who covers the spot. */
     data class Arrow(val seat: Seat, val draft: Draft, val thereAt: Double, val endsNear: String)
 
+    private fun seatsWhere(matches: (Visit) -> Boolean) =
+        arrows.zip(reading.visits).filter { matches(it.second) }.map { it.first.seat }
+
     val details = RevealDetails(
         arrows, goals, result, reading.owners,
-        late = reading.owners.isEmpty() && reading.visits.any { it.arrival != null },
+        late = seatsWhere { it.arrival != null } - reading.owners.toSet(),
+        clears = seatsWhere { it.clears }, used = seatsWhere { it.reaches },
     )
     val missing get() = details.missing
 }

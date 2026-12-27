@@ -1,0 +1,471 @@
+"""Turn one counted season into the nine solo files. See docs/SEASON-PAGE.md."""
+
+import argparse
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+from collections import Counter
+from datetime import datetime
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import answers
+import build_all
+import load
+import mark_known
+import scenes
+
+ROOT = Path(__file__).resolve().parents[1]
+WEAPONS = {
+    "classic", "shorty", "frenzy", "ghost", "bandit", "sheriff", "stinger", "spectre", "bucky", "judge",
+    "bulldog", "guardian", "phantom", "vandal", "marshal", "outlaw", "operator", "ares", "odin", "melee",
+    "knife",
+}  # fmt: skip
+
+
+class Stop(ValueError):
+    """A message safe to print even when the input is private."""
+
+
+def need(ok, message):
+    if not ok:
+        raise Stop(message)
+
+
+def unique(items):
+    obj = dict(items)
+    need(len(obj) == len(items), "Remove a repeated JSON key.")
+    return obj
+
+
+def read(path, label, digest=None, sample=False):
+    need(path.is_file(), f"Missing {label}.")
+    data = path.read_bytes()
+    if digest is not None:
+        need(sha256(bytes([sample]) + data).hexdigest() == digest, f"Rebuild the changed {label}.")
+    try:
+        return json.loads(data, object_pairs_hook=unique)
+    except ValueError:
+        raise Stop(f"Check the JSON in {label}.") from None
+
+
+def counts(folder, sample):
+    receipt = read(folder / "page-inputs.json", "page-inputs.json")
+    need(
+        set(receipt) == {"madeUp", "files"} and set(receipt["files"]) == set(build_all.PAGE_FILES),
+        "Rebuild page-inputs.json.",
+    )
+    need(receipt["madeUp"] is sample, "The made-up option must match the counted season.")
+    result = {}
+    for key, digest in receipt["files"].items():
+        need(isinstance(digest, str), "Check the file list in page-inputs.json.")
+        name = key + ".json"
+        result[key] = read(folder / name, name, digest, sample)
+    return result
+
+
+def settings(path, data):
+    rules = {
+        "maps": {},
+        "teams": [],
+        "events": [],
+        "ownTeam": None,
+        "dates": False,
+        "opponents": False,
+        "habitsPerTeam": 0,
+        "boxesPerHabit": 0,
+    }
+    given = read(path, "settings file")
+    need(isinstance(given, dict) and given.keys() <= rules.keys(), "Check the setting names.")
+    rules.update(given)
+    for key in ("dates", "opponents"):
+        need(type(rules[key]) is bool, f"Set {key} to true or false.")
+    for key in ("habitsPerTeam", "boxesPerHabit"):
+        need(type(rules[key]) is int and rules[key] >= 0, f"Set {key} to a whole number of zero or more.")
+    teams = {r["team"] for r in data["tried"]["tried"] + data["weapons"]}
+    allowed = rules["teams"]
+    need(isinstance(allowed, list) and set(allowed) <= teams, "Check the list of teams against the counts.")
+    events = {b["event"] for h in data["habits-defence"] + data["habits-attack"] for b in h["boxes"]}
+    need(
+        isinstance(rules["events"], list) and set(rules["events"]) <= events,
+        "Check the event names against the counts.",
+    )
+    need(rules["ownTeam"] is None or rules["ownTeam"] in teams, "Check ownTeam against the counts.")
+    need(
+        isinstance(rules["maps"], dict) and rules["maps"].keys() <= data["bounds"].keys(),
+        "Check the maps against bounds.json.",
+    )
+    return rules
+
+
+def template(folder, bounds, name, sample):
+    need(name in bounds and re.fullmatch(r"[\w -]+", name), "Missing map in bounds.json.")
+    b = load.Bounds(**bounds[name])
+    w, h = math.ceil(b.width), math.ceil(b.height)
+    need(1 <= w <= 1000 and 1 <= h <= 1000, "Check the map size in bounds.json.")
+    picture = folder / "floors" / (name + ".svg")
+    need(picture.is_file(), "Missing floor SVG for a selected map.")
+    svg = picture.read_bytes()
+    need(
+        re.fullmatch(
+            rf'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">'
+            r'<path fill="currentColor" fill-rule="evenodd" d="M[MLZ0-9 ]+Z"/></svg>',
+            svg.decode(),
+        ),
+        "Rebuild the floor SVG to match bounds.json.",
+    )
+    corners = [(b.max_x, b.min_y), (b.max_x, b.max_y), (b.min_x, b.min_y)]
+    return {
+        "madeUp": sample,
+        "name": name,
+        "size": {"w": w, "h": h},
+        "floor": sha256(svg).hexdigest(),
+        "bounds": bounds[name],
+        "corners": [dict(zip("xy", load.to_map(x, y, b), strict=True)) for x, y in corners],
+        "starts": {"attack": None, "defence": None},
+        "walls": [],
+        "doorways": [],
+        "places": [],
+    }
+
+
+def drawing(path, base, permitted):
+    art = read(path, "drawing for a selected map")
+    for field in ("walls", "doorways", "places", "starts"):
+        need(art.get(field), f"Add the missing {field} to the drawing.")
+    need(all(art["starts"].get(s) for s in ("attack", "defence")), "Draw both starts.")
+    need(art.keys() == base.keys(), "Check the fields in the drawing.")
+    need(
+        all(art[k] == base[k] for k in ("name", "size", "floor", "bounds", "corners", "madeUp")),
+        "Match the drawing to the original floor and its three corners.",
+    )
+    places = art["places"] + art["doorways"]
+    need(
+        isinstance(permitted, list) and sorted(p["name"] for p in places) == sorted(permitted),
+        "Match each place and doorway name to the settings.",
+    )
+    for p in [*art["starts"].values(), *(v["at"] for v in places), *(p for w in art["walls"] for p in w)]:
+        need(
+            0 <= p["x"] <= base["size"]["w"] and 0 <= p["y"] <= base["size"]["h"],
+            "A wall, start, place or doorway is outside the map.",
+        )
+    return {k: art[k] for k in ("name", "madeUp", "size", "walls", "starts")} | {"places": places}
+
+
+def our_counts(team, found, tried):
+    ours = [h for h in found if h["team"] == team]
+    states = Counter(h["state"] for h in ours)
+    short = tried["short"].get(team, 0)
+    return {
+        "pass": len(ours),
+        "alive": states["alive"],
+        "unclear": states["unclear"],
+        "gone": states["dead"],
+        "short": short,
+        "answered": sum(h["id"] in tried["answeredByOthers"] for h in ours),
+    }
+
+
+def select(data, rules, left):
+    def allowed(row):
+        for key, names in (("map", rules["maps"]), ("team", rules["teams"])):
+            if row[key] not in names:
+                left[key] += 1
+                return False
+        if not rules["dates"]:
+            left["dates"] += 1
+            return False
+        return True
+
+    found = data["habits-defence"] + data["habits-attack"]
+    kept, hidden, per_team = [], set(), Counter()
+    for h in sorted(found, key=lambda h: (-h["range"][0], -h["early"]["rounds"], h["id"])):
+        if not allowed(h):
+            continue
+        if any(b["event"] not in rules["events"] for b in h["boxes"]):
+            left["events"] += 1
+        elif len(h["boxes"]) > rules["boxesPerHabit"]:
+            left["boxesPerHabit"] += 1
+            left["boxes"] += len(h["boxes"])
+        elif per_team[h["team"]] >= rules["habitsPerTeam"]:
+            left["habitsPerTeam"] += 1
+        else:
+            per_team[h["team"]] += 1
+            for box in h["boxes"]:
+                need(
+                    set(box["comp"]) <= scenes.ROLE_OF.keys()
+                    and (box["weapon"] is None or box["weapon"] in WEAPONS)
+                    and re.fullmatch(r"\d+(?:\.\d+)*", box["patch"]),
+                    "Check the lineup, weapon or patch.",
+                )
+                if box["opponent"] and (not rules["opponents"] or box["opponent"] not in rules["teams"]):
+                    left["opponents"] += 1
+                    box["opponent"] = None
+            kept.append(h)
+            continue
+        hidden.add(tuple(h[k] for k in ("team", "map", "side", "ability")))
+
+    tried = []
+    for t in data["tried"]["tried"]:
+        if allowed(t):
+            # A hidden habit must not turn into a claim that the team had no habit.
+            if tuple(t[k] for k in ("team", "map", "side", "ability")) in hidden:
+                left["linked"] += 1
+            else:
+                tried.append(t)
+    views, main = [], {}
+    for view, extra in zip(data["weapons"], data["weapons-main-player"], strict=True):
+        if allowed(view):
+            need(all(p["agent"] in scenes.ROLE_OF for p in view["agents"]), "Check weapon agents.")
+            key = "/".join([view["team"], view["map"], view["side"], view["weapon"].lower()])
+            need(key not in main, "Two weapon rows share one public name.")
+            main[key] = {k: extra[k] for k in ("mainPlayerRounds", "someoneElseRounds")}
+            views.append(view)
+    ids = {h["id"] for h in kept}
+    replies = [a for a in data["answers"] if a["habitId"] in ids]
+    left["linked"] += len(data["answers"]) - len(replies)
+    agents = {t["agent"] for t in tried + replies}
+    info = [a for a in data["tried"]["abilities"] if a["agent"] in agents]
+    need(
+        all(a["agent"] in scenes.ROLE_OF and a["ability"] in answers.KIND_OF for a in info),
+        "Check the agents and abilities in tried.json.",
+    )
+    return (
+        kept,
+        {"tried": tried, "abilities": info, "oldNotes": []},
+        replies,
+        {"weapons": views, "mainPlayer": main},
+    )
+
+
+def check_players(half, known):
+    scene, private = half["record"]["scene"], half["private"]
+    players = scene["players"]
+    need(
+        all(
+            p["agent"] in scenes.ROLE_OF
+            and 0 <= p["ageSeconds"] <= scenes.SEEN_WITHIN
+            and all(type(p[c]) is int for c in "xy")
+            for p in players
+        ),
+        "Check agents, whole metres and the two second limit in the candidates.",
+    )
+    marked = private["marked"]
+    enemies = private["enemies"]
+    ids = known.get(scene["id"])
+    need(scene["id"] not in known or isinstance(ids, list), "Check the lists in known.json.")
+    need(
+        marked == ([i for i, p in enumerate(enemies, 1) if p["player"] in ids] if ids is not None else None)
+        and (ids is None or len(set(ids)) == len(ids) == len(marked)),
+        "Rebuild the candidates with the marks in known.json.",
+    )
+    shown = [p for p in players if not p["ours"]]
+    need(len(shown) == len(marked or []), "Check the known enemy count.")
+    for p, i in zip(shown, marked or [], strict=True):
+        enemy = enemies[i - 1]
+        need(
+            p["agent"] == enemy["agent"]
+            and p["level"] == enemy["level"]
+            and all(abs(p[c] - enemy[c]) <= 0.51 for c in "xy"),
+            "Check the known enemy dots.",
+        )
+
+
+def approved(folder, practice, sample, left):
+    known = read(folder / "known.json", "known.json")
+    approvals = read(folder / "approved.json", "approved.json")
+    paths = sorted((folder / "candidates").glob("*-*.json"))
+    need(paths, "Missing candidate pair files.")
+    pairs = [p for path in paths for p in read(path, "candidate pair file")]
+    ids, keys, used, records = set(), set(), set(), []
+    for pair in pairs:
+        halves = pair["rounds"]
+        need(
+            len(halves) == 2
+            and all(set(h) == {"private", "record"} for h in halves)
+            and pair["status"] in ("NOT APPROVED", *mark_known.WHO.values())
+            and pair["print"] == mark_known.seen_print(pair),
+            "Rebuild the changed candidate pair.",
+        )
+        a, b = (r["record"] for r in halves)
+        one, two = a["scene"]["id"], b["scene"]["id"]
+        need(
+            one != two and a["similarId"] == two and b["similarId"] == one and a["habitId"] == b["habitId"],
+            "Check both halves of a candidate pair.",
+        )
+        ids.update((one, two))
+        key = mark_known._name(pair)
+        keys.add(key)
+        for half in halves:
+            check_players(half, known)
+        if key not in approvals:
+            left["unapproved"] += 2
+            continue
+        line = approvals[key]
+        need(
+            set(line) == {"by", "at", "print"}
+            and line["by"] in mark_known.WHO
+            and one in known
+            and two in known
+            and line["print"] == mark_known._published_print(pair, known),
+            "Approve both halves again after checking known.json.",
+        )
+        if a["habitId"] not in practice or used.intersection((one, two)):
+            left["otherPairs"] += 2
+            continue
+        used.update((one, two))
+        start = len(records) + 1
+        for i, r in enumerate((a, b)):
+            scene = r["scene"] | {"madeUp": sample, "id": f"solo-{start + i}"}
+            records.append(
+                r
+                | {
+                    "scene": scene,
+                    "use": "solo",
+                    "similarId": f"solo-{start + 1 - i}",
+                    "approvedBy": "coach" if line["by"] == "coach" else "us",
+                    "approvedAt": datetime.fromisoformat(line["at"]).date().isoformat(),
+                }
+            )
+    need(known.keys() <= ids and approvals.keys() <= keys, "Check unmatched marks or approvals.")
+    return records
+
+
+def prepare(folder, drawn, rules, data, sample):
+    left = Counter(
+        dict.fromkeys(
+            (
+                "map",
+                "team",
+                "events",
+                "dates",
+                "habitsPerTeam",
+                "boxesPerHabit",
+                "boxes",
+                "opponents",
+                "linked",
+                "unapproved",
+                "otherPairs",
+            ),
+            0,
+        )
+    )
+    kept, tried, replies, weapons = select(data, rules, left)
+    worlds = []
+    for name, places in rules["maps"].items():
+        base = template(folder, data["bounds"], name, sample)
+        worlds.append(drawing(drawn / (name + ".json"), base, places))
+    first = next(iter(rules["maps"]), None)
+    practice = [h for h in kept if h["map"] == first]
+    records = approved(folder, {h["id"] for h in practice}, sample, left)
+    own = rules["ownTeam"]
+    totals = {"files": 0, "maps": 0, "habits": 0, "scenes": 0, "leftOut": dict(left)}
+    if own:
+        totals["own"] = our_counts(own, data["habits-defence"] + data["habits-attack"], data["tried"])
+    if not records:
+        print(json.dumps(totals))
+        need(worlds, "Name a practice map in the settings.")
+        need(rules["dates"], "The reader requires dates on counts, boxes and approvals.")
+        need(practice, "The reader needs one practice habit with all its boxes under the limits.")
+        raise Stop("The first map needs a complete approved pair for a selected habit.")
+    season = {"habits": [h for h in kept if h["map"] != first]}
+    if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
+        season["ownTeam"] = own
+    docs = {
+        "places": {"places": {}},
+        "habits": {"habits": practice},
+        "season": season,
+        "tried": tried,
+        "answers": {"answers": replies},
+        "weapons": weapons,
+        "maps": {"maps": worlds[1:]},
+    }
+    for doc in docs.values():
+        doc["madeUp"] = sample
+    docs.update(world=worlds[0], scenes=records)
+    result = subprocess.run(
+        ["node", "--experimental-strip-types", "scripts/season_walks.ts"],
+        cwd=ROOT,
+        input=json.dumps(docs, allow_nan=False),
+        capture_output=True,
+        text=True,
+    )
+    need(result.returncode == 0 and result.stdout, "Check the Node installation for the walk builder.")
+    files = json.loads(result.stdout)
+    if isinstance(files, str):
+        raise Stop(files)
+    need(len(files) == 9, "The reader needs nine files.")
+    totals.update(files=len(files), maps=len(worlds), habits=len(kept), scenes=len(records))
+    return files, totals
+
+
+def destination(to):
+    need(to is not None, "Give a new output folder with --to.")
+    need(to.parent.is_dir(), "Missing parent of the output folder.")
+    parent = to.parent.resolve(strict=True)
+    inside = load.REPO in (parent, *parent.parents)
+    if load.REPO.exists():
+        inside = inside or any(p.samefile(load.REPO) for p in (parent, *parent.parents))
+    need(not inside, "Choose an output folder outside the repo.")
+    need(not to.exists() and not to.is_symlink(), "Choose an output folder that does not exist.")
+    return parent / to.name
+
+
+def run(args):
+    folder = args.source
+    need(folder and folder.is_dir(), "Missing counted folder for --from or DUCK_OUT.")
+    need(args.drawn and args.drawn.is_dir(), "Missing folder for --drawn.")
+    target = None if args.init or args.check else destination(args.to)
+    if args.init:
+        bounds = (
+            counts(folder, True)["bounds"] if args.made_up else read(folder / "bounds.json", "bounds.json")
+        )
+        base = template(folder, bounds, args.init, args.made_up)
+        path = args.drawn / (args.init + ".json")
+        need(not path.exists(), "The drawing already exists.")
+        destination(path)
+        with path.open("x") as f:
+            json.dump(base, f, indent=2)
+        print(json.dumps({"files": 1}))
+        return
+    need(args.settings, "Missing --settings file.")
+    data = counts(folder, args.made_up)
+    rules = settings(args.settings, data)
+    files, totals = prepare(folder, args.drawn, rules, data, args.made_up)
+    if target:
+        with TemporaryDirectory(dir=target.parent) as tmp:
+            stage = Path(tmp)
+            (stage / "season").mkdir()
+            for name, body in files.items():
+                (stage / name).write_bytes(body.encode())
+            destination(target)
+            stage.rename(target)
+    print(json.dumps(totals))
+
+
+def main(words=None):
+    parser = argparse.ArgumentParser(allow_abbrev=False, exit_on_error=False)
+    parser.add_argument("--from", dest="source", type=Path, default=os.getenv("DUCK_OUT"))
+    parser.add_argument("--drawn", type=Path)
+    parser.add_argument("--settings", type=Path)
+    parser.add_argument("--made-up", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--to", type=Path)
+    mode.add_argument("--init")
+    mode.add_argument("--check", action="store_true")
+    try:
+        run(parser.parse_args(words))
+        return 0
+    except Stop as error:
+        print(error, file=sys.stderr)
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError, OSError, argparse.ArgumentError):
+        print("Check the input fields and folder permissions.", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

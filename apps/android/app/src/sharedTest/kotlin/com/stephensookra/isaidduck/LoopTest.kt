@@ -162,6 +162,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("First words.")
         sees("New words.")
         sees("Two similar rounds, not the same one. All 10 arrows were you.")
+        sees("You can see if the plans changed. We cannot tell if the new words helped.")
         checkButtons()
         press("Write the last line")
         sees("Too close to call. Choose who has the job or leave it open.")
@@ -267,6 +268,36 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     @Test
+    fun secondRoundStartsWithMyChoicesAndSealsTheNewOnes() {
+        start()
+        press("Use my words")
+        val first = "One person clears it with an ability"
+        val second = "Everyone goes around it"
+        press(second)
+        press(first)
+        press("Draw what you would do")
+        fun revealOne() {
+            press("Stay here")
+            press("Lock my arrow")
+            press("Show it now, with 1 of 5")
+        }
+        revealOne()
+        sees("The coach hoped for: everyone goes around it.")
+        press("Change the words")
+        page.onNode(hasText(second) and hasClickAction()).assert(isOn())
+        page.onNode(hasText(first) and hasClickAction()).assert(isOff())
+        press(second)
+        press("Try it on a similar round")
+        sees("Mark at least one answer")
+        press(first)
+        press("Try it on a similar round")
+        doesNotSee("The coach hoped for")
+        revealOne()
+        sees("The coach hoped for: one person clears it with an ability.")
+        doesNotSee("The coach hoped for: everyone goes around it.")
+    }
+
+    @Test
     fun backClosesThePageOnTop() {
         start()
         press("About")
@@ -286,7 +317,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         press("Lock my arrow")
         press("Show it now, with 1 of 5")
         sees("One arrow")
-        sees("This one was you")
+        sees("1 person alone. 1 seat answered. 1 round.")
         sees("No answer from seat 2, seat 3, seat 4, seat 5.")
         press("Finish with these words")
         press("Make the card")
