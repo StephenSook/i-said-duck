@@ -165,3 +165,43 @@ test('solo reload restores marks even with the example words, a fresh visit clea
   await expect(page.getByLabel('One person clears')).toBeChecked()
   await expect(page.getByLabel('Everyone goes')).not.toBeChecked()
 })
+
+test('a legacy sentence loads safely and invalid saved selections cannot break the form', async ({ page }) => {
+  await write(page, 'Draft')
+  const restore = async (draft: unknown) => {
+    await page.evaluate(value => {
+      const slot = Object.keys(sessionStorage).find(k => k.startsWith('duck-words-'))!
+      sessionStorage.setItem(slot, JSON.stringify(value))
+    }, draft)
+    await page.reload()
+  }
+  await restore('Wait here')
+  await expect(page.getByLabel('Your sentence')).toHaveValue('Wait here')
+  await restore({ text: 'Wait again', picked: [99, null] })
+  await expect(page.getByLabel('One person clears')).toBeChecked()
+  await press(page, 'Draw what you would do')
+  await press(page, 'Stay here')
+  await expect(lock(page)).toBeEnabled()
+  await page.evaluate(() => {
+    const slot = Object.keys(sessionStorage).find(k => k.startsWith('duck-draft-alone'))!
+    sessionStorage.setItem(slot, JSON.stringify({ path: [null] }))
+  })
+  await page.reload()
+  await expect(lock(page)).toBeDisabled()
+  await expect(page.getByText('"Wait again"')).toBeVisible()
+})
+
+test('solo and rewrite both stop overlong words and keep the form editable', async ({ page }) => {
+  await write(page, 'a'.repeat(141))
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('alert')).toContainText('140')
+  await page.getByLabel('Your sentence').fill('Wait here')
+  await one(page)
+  await press(page, 'Change the words')
+  await page.getByLabel('New sentence').fill('b'.repeat(141))
+  await press(page, 'Try it on a similar round')
+  await expect(page.getByRole('alert')).toContainText('140')
+  await page.getByLabel('New sentence').fill('先等一下'.repeat(50))
+  await press(page, 'Try it on a similar round')
+  await expect(lock(page)).toBeVisible()
+})
