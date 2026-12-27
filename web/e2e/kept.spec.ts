@@ -40,9 +40,23 @@ test('after three rounds and a reload, Back still finds the first five arrows', 
   }
   await page.reload()
   for (let i = 0; i < steps; i++) await page.goBack()
-  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
   await expect(page.getByText('"Somebody clear the alarm box before we go in."').first()).toBeVisible()
   await expect(page.locator('[data-arrow]')).toHaveCount(5)
+})
+
+test('a round begun from the logo keeps its own Back and Forward', async ({ page }) => {
+  await page.goto('/how')
+  await page.getByRole('link', { name: 'I Said Duck, first page' }).press('Enter')
+  await press(page, 'Draw what you would do')
+  await seat(page, 1)
+  await pick(page, 'The corner')
+  await lock(page).click()
+  await seat(page, 2)
+  await page.goBack()
+  await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
+  await page.goForward()
+  await seat(page, 2)
 })
 
 test('a new room starts with no old words', async ({ context }) => {

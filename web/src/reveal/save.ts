@@ -4,8 +4,9 @@ import type { Card, Shown } from '@duck/contracts'
 import { arrowShape, isShort, shortShape, WALL } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
-import { sourceWords, type Source } from '../ui/source.ts'
+import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
+import { lineSource } from './say.ts'
 
 const WIDE = 1200
 const EDGE = 72
@@ -42,9 +43,10 @@ export async function drawCard(world: World, title: string, line: string, card: 
   font(44, 900)
   const width = WIDE - EDGE * 2
   const said = wrap(line, width)
-  if (shown.habit.id === ourTurret) said.push(...wrap(perspective(alone) + ' Courtyard, near Bakery door.', width))
+  if (shown.habit.id === ourTurret) said.push(...wrap(perspective(alone, shown.answers.length) + ' Courtyard, near Bakery door.', width))
   const scale = (WIDE - EDGE * 2) / world.size.w
-  const mapTop = 190 + said.length * 56 + TAG
+  const gone = shown.habit.state === 'dead'
+  const mapTop = 190 + said.length * 56 + TAG + (gone ? TAG : 0)
   const mapTall = world.size.h * scale
   canvas.width = WIDE
   canvas.height = Math.round(mapTop + mapTall + 260 + TAG)
@@ -55,9 +57,11 @@ export async function drawCard(world: World, title: string, line: string, card: 
   g.font = '64px Title, Impact, sans-serif'
   g.fillText(title.toUpperCase(), EDGE, 120, WIDE - EDGE * 2)
   const counted: Source = { from: 'counted', madeUp: shown.scene.madeUp }
-  tag(shown.habit.state === 'dead' ? counted : { from: 'answered', by: alone ? 'you' : 'team' }, 148)
+  tag(lineSource(shown, alone), 148)
   font(44, 900)
   said.forEach((row, i) => g.fillText(row, EDGE, 196 + TAG + i * 56))
+
+  if (gone) tag(answerSource(alone, shown.answers.length), mapTop - TAG)
 
   g.save()
   g.translate(EDGE, mapTop)

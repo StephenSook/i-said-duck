@@ -27,8 +27,8 @@ const Courtyard = later(() => import('../local/courtyard.ts').then(({ practice }
 export function Solo() {
   const { search, hash } = useLocation()
   const link = readLink(hash)
-  const us = link ? link.round.startsWith('court-') : new URLSearchParams(search).get('habit') === ourTurret
-  return us ? <Courtyard.Page /> : <Practice choose={() => madeUp} />
+  const courtyard = ourTurret && (link ? link.round.startsWith('court-') : new URLSearchParams(search).get('habit') === ourTurret)
+  return courtyard ? <Courtyard.Page /> : <Practice choose={() => madeUp} />
 }
 
 /** Which step of the browser's history we are on. */

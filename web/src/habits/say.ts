@@ -74,12 +74,34 @@ export function empty(seen: { why: Why; count: Count | null; habit?: Habit }, lo
   return { say: 'No one spot stands out.', more: count ? `${used}, but not often enough from one place. ${dated}` : '' }
 }
 
+export function roundExamples(boxes: Box[]) {
+  const newest = boxes
+    .filter((b) => b.hit && b.date && b.opponent?.trim() && b.roundNumber !== null)
+    .sort((a, b) => b.date!.localeCompare(a.date!) || b.roundNumber! - a.roundNumber! || a.match.localeCompare(b.match))
+  const matches = new Set<string>()
+  const first: Box[] = []
+  const repeats: Box[] = []
+  for (const box of newest) {
+    if (matches.has(box.match)) repeats.push(box)
+    else {
+      first.push(box)
+      matches.add(box.match)
+    }
+  }
+  return [...first, ...repeats].slice(0, 3)
+}
+
+export const exampleLine = (b: Box, map: string) =>
+  `${day(b.date!)}, ${b.opponent}, ${nice(map)}, Round ${b.roundNumber}`
+
 /** A box opens to this. What the data does not say is not mentioned. */
 export function boxLine(b: Box, map: string, data: HabitData | null): { title: string; more: string[] } {
   const title = [b.roundNumber !== null && `Round ${b.roundNumber}`, nice(map), b.opponent && `against ${b.opponent}`, b.date && day(b.date)].filter(Boolean).join(', ')
   const at = b.stood && data ? near(b.stood, map, data) : ''
   const time = b.window ? `, ${WINDOW[b.window]}` : ''
-  const did = b.there ? `They did it here${time}.` : b.stood ? `They did it somewhere else${at && `, near ${at}`}${time}.` : 'They did not do it here.'
+  const here = b.hit ? 'They did it here' : 'They did it here at another time'
+  const did = b.there ? `${here}${time}.`
+    : b.stood ? `They did it somewhere else${at && `, near ${at}`}${time}.` : 'They did not do it here.'
   const more = [
     did, [b.event, b.patch && `patch ${b.patch}`, b.weapon && `${plain(b.weapon)} in hand`].filter(Boolean).join(', '),
     b.comp.length ? `Line-up: ${b.comp.map(nice).join(', ')}` : '',

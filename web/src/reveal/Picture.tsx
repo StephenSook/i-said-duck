@@ -4,12 +4,12 @@ import type { Cell, Draft, Seat, Shown } from '@duck/contracts'
 import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
-import { countPlans, headAt, inArrows, isLate, spotLine } from './say.ts'
+import { arrowCount, headAt, isLate, summary } from './say.ts'
 
 export const isOpen = (s: Shown) => s.reading.sure && s.reading.uncoveredFor > 0
 const nobody = (s: Shown) => s.reading.sure && s.reading.owner === 'nobody' && !isLate(s)
-export const spotWord = (s: Shown) =>
-  !s.reading.sure ? 'Too close to call' : isLate(s) ? 'Entry comes first' : nobody(s) ? 'Nobody took this job.' : s.reading.owner === 'one' ? `Seat ${s.reading.seats[0]}` : `${s.reading.seats.length} people`
+const spotWord = (s: Shown) =>
+  !s.reading.sure ? 'Too close to call' : isLate(s) ? 'Entry comes first' : nobody(s) ? 'Nobody took this job.' : s.reading.owner === 'one' ? `Seat ${s.reading.seats[0]}` : arrowCount(s.reading.seats.length)
 
 export type Extra = { mine?: Seat | undefined; stood?: Cell[] | undefined; guess?: { seat: Seat; draft: Draft } | undefined }
 
@@ -19,7 +19,7 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
   const spot = shown.notes.spot
   const us = shown.habit.id === ourTurret
   const setup = us ? 'Our turret' : SET_UP
-  const word = us ? (nobody(shown) ? 'No seat here' : inArrows(spotWord(shown))) : spotWord(shown)
+  const word = us && nobody(shown) ? 'No seat here' : spotWord(shown)
   const room = word.length > SET_UP.length ? word : SET_UP
   const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: headAt(shown, a) }))
   // Worked out once for these answers, not again for every frame of the reveal.
@@ -27,7 +27,7 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
   const lines = useMemo(() => answers.filter((a) => !a.hold).flatMap((a) => stepsOf(curves.get(a.seat)!.points)), [answers, curves])
   const dots = shown.scene.players.filter((p) => p.seat)
   return (
-    <MapView world={world} label={(us ? 'Attackers against our turret. ' : '') + (settled ? inArrows(`${countPlans(reading)} ${spotLine(shown)}`) : 'Five arrows are coming in.')} showNames={false}>
+    <MapView world={world} label={(us ? 'Attackers against our turret. ' : '') + (settled ? summary(shown) : answers.length ? `${arrowCount(answers.length)} coming in.` : 'Nobody answered.')} showNames={false}>
       <Spot part="ring" points={spot} word={word} open={settled && isOpen(shown)} />
       {settled && nobody(shown) && <EmptyUniform shown={shown} />}
       {guess && <Arrow path={guess.draft.path} curve={curveOf(guess.draft.path, world, spot)} seat={guess.seat} label={false} guess />}

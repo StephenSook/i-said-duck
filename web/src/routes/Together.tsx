@@ -1,5 +1,6 @@
 import type { RoomCreated, Seat } from '@duck/contracts'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Link } from 'react-router'
 import { madeUp } from '../content.ts'
 import { connect, useLink, type LinkState, type Send } from '../local/link.ts'
@@ -27,6 +28,7 @@ export function Together() {
   return (
     <Shell tone="sky" title="Together">
       <Title lines={['Try it together']} className="print:hidden" />
+      <p className="m-0 font-bold print:hidden">Reloading starts over and clears all arrows.</p>
       {room && <On key={slot} room={room} roomId={slot} token={ticket.coachToken}>
         {(coach) => <Screens coach={coach} room={room} ticket={ticket} again={again} />}
       </On>}
@@ -59,6 +61,15 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
     passed.current = false
   }, [seat])
   const passing = !demo && view.phase === 'coach-waiting'
+  // Somebody who cannot answer gives the laptop to the coach. Until then their screen has no button that shows the arrows.
+  const [given, setGiven] = useState('')
+  const here = `${round} ${seat}`
+  const withCoach = passing && given === here
+  const give = (to: string) => {
+    flushSync(() => setGiven(to))
+    views.current?.querySelector<HTMLElement>(to ? '[data-viewer="coach"] h2' : '[data-viewer="phone"] button[aria-pressed="true"]')?.focus({ preventScroll: true })
+    scrollTo({ top: 0 })
+  }
   useEffect(() => { if (!demo) scrollTo({ top: 0 }) }, [demo, view.phase, seat])
   const choosing = view.phase === 'writing' && !view.before
   const layout = demo ? 'lg:grid-cols-2 lg:gap-6'
@@ -72,7 +83,7 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
         <button className="word" aria-pressed={demo} disabled={coach.busy} onClick={() => setDemo(true)}>Show all screens side by side</button>
         <Link className="toggle" to="/coach">Open them in their own tabs</Link>
       </div>}
-      {demo && <p className="print:hidden">All five are you. This demonstration shows the coach's answers and each phone.</p>}
+      {demo && <p className="print:hidden">Try all five seats. This demonstration shows the coach's answers and each phone.</p>}
       <div ref={views} className={`grid items-start gap-4 print:block ${layout}`} onFocus={e => {
         e.currentTarget.querySelector('[data-active]')?.removeAttribute('data-active')
         e.target.closest('[data-viewer]')?.setAttribute('data-active', '')
@@ -81,7 +92,7 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
           <h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
           <CoachScreen {...coach} slot={slot} ticket={null} small onNew={again} />
         </section>}
-        {SEATS.map(s => <On key={s} room={room} roomId={slot} seatCode={ticket.seatCodes[s - 1]!} show={(demo || passing) && seat === s}>{link => {
+        {SEATS.map(s => <On key={s} room={room} roomId={slot} seatCode={ticket.seatCodes[s - 1]!} show={(demo || passing) && !withCoach && seat === s}>{link => {
           const locked = link.view.phase === 'guessing' || (link.view.phase === 'drawing' && !!link.view.mine && !!link.view.myReason)
           const instruction = done.length === 4 ? 'Pass back to the coach' : 'Pass to the next seat'
           const pass = (next: Seat) => {
@@ -96,12 +107,18 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
                 disabled={!demo && n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
             </div>
             <PlayScreen {...link} slot={slot} seat={s} small handoff={!demo} />
+            {passing && done.length > 0 && view.lockedCount === done.length && <button type="button" className="toggle justify-self-start" onClick={() => give(here)}>Give it to the coach</button>}
           </section>
         }}</On>)}
-        {passing && view.lockedCount > 0 && <button className="toggle justify-self-start" disabled={coach.busy}
-          onClick={() => coach.send({ type: 'reveal', roundId: view.round.id })}>
-          {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}
-        </button>}
+        {/* Every previous seat locked before passing. Only the current seat can add another lock. */}
+        {passing && (withCoach || view.lockedCount > done.length) && <section className="card tile grid gap-4 print:hidden" data-viewer="coach" aria-label="Coach screen">
+          <h2 tabIndex={-1} className="m-0 text-2xl font-black">Coach</h2>
+          <button className="toggle justify-self-start" disabled={coach.busy}
+            onClick={() => coach.send({ type: 'reveal', roundId: view.round.id })}>
+            {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}
+          </button>
+          {withCoach && <button type="button" className="toggle justify-self-start" onClick={() => give('')}>Back to seat {seat}</button>}
+        </section>}
         <On room={room} roomId={slot} seatCode={ticket.screenCode} show={demo || view.phase === 'revealed'}>{link =>
           <section className="grid gap-4 print:hidden lg:col-span-full" data-viewer="screen" aria-label="Big screen">
             <h2 className="m-0 text-2xl font-black">Big screen</h2>

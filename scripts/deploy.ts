@@ -14,6 +14,7 @@ const dry = process.argv.includes('--dry-run')
 if (git('status', '--porcelain')) { console.log('stopped: commit your changes first, so the live build has a real id'); process.exit(1) }
 const build = git('rev-parse', '--short=12', 'HEAD')
 
+process.env.BUILD_ID = build
 run('pnpm check')
 copyFileSync('server/_headers', 'web/dist/_headers')
 const said = run(`pnpm --filter server exec wrangler deploy --var BUILD_ID:${build}${dry ? ' --dry-run' : ''}`)

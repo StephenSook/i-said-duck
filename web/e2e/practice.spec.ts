@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { draw, lock, openTabs, press, sayIt } from './help.ts'
+import { draw, finish, fits, lock, openTabs, press, sayIt } from './help.ts'
 
 async function one(page: Page) {
   await press(page, 'Draw what you would do')
@@ -13,6 +13,25 @@ async function write(page: Page, text: string) {
   await press(page, 'Use my words')
   await page.getByLabel('Your sentence').fill(text)
 }
+
+test('the logo leaves no answers for the next person on Back', async ({ page }) => {
+  await write(page, 'Wait by the door.')
+  await one(page)
+  await expect(page.locator('[data-arrow]')).toHaveCount(1)
+  await press(page, 'Finish with these words')
+  await finish(page)
+  await expect(page.locator('.print')).toBeVisible()
+  await page.getByRole('link', { name: 'I Said Duck, first page' }).press('Enter')
+  const start = page.getByRole('button', { name: 'Draw what you would do' })
+  await expect(start).toBeVisible()
+  for (let i = 0; i < 3; i++) {
+    await page.goBack()
+    await expect(start).toBeVisible()
+    await expect(page.locator('.print, [data-arrow]')).toHaveCount(0)
+    await expect(page.locator('main')).not.toContainText('Wait by the door.')
+    if (i === 0) await page.reload()
+  }
+})
 
 test('a matching practice assigns the job after an open one', async ({ page }) => {
   await page.goto('/')
@@ -143,7 +162,7 @@ test('a wall clock rollback cannot extend the reveal delay', async ({ context })
   await coach.clock.fastForward(31_000)
   await expect(coach.getByRole('button', { name: 'Show it with 1 of 5' })).toBeEnabled()
   await press(coach, 'Show it with 1 of 5')
-  await expect(coach.getByText(/1 person, 1 plan/).first()).toBeVisible()
+  await expect(coach.getByText(/1 arrow, 1 plan/).first()).toBeVisible()
 })
 
 test('lifting another finger leaves the drawing finger in control', async ({ page }, info) => {
@@ -178,7 +197,7 @@ test('the side by side demonstration is an explicit choice', async ({ page }) =>
   await page.goto('/together')
   await press(page, 'Show all screens side by side')
   await press(page, /Lock the words/)
-  await expect(page.getByText(/All five are you/)).toBeVisible()
+  await expect(page.getByText(/Try all five seats/)).toBeVisible()
   await expect(page.locator('.sealed')).toContainText('One person clears')
   await expect(lock(page)).toBeVisible()
   await expect(page.getByLabel('Big screen')).toBeVisible()
@@ -237,4 +256,41 @@ test('solo and rewrite both stop overlong words and keep the form editable', asy
   await page.getByLabel('New sentence').fill('先等一下'.repeat(50))
   await press(page, 'Try it on a similar round')
   await expect(lock(page)).toBeVisible()
+})
+
+test('who answered in a shared browser with empty seats, in copy, print and the picture', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await reason(page)
+  await press(page, 'Show it with 1 of 5')
+  const screen = page.getByLabel('Big screen')
+  await expect(screen.locator('.reveal-said .source-tag')).toHaveText('Answers from seats')
+  await expect(screen.locator('[data-strip] .source-tag').first()).toHaveText('Answers from seats')
+  await expect(screen.locator('[data-arrow]')).toHaveCount(1)
+  await expect(screen.locator('.reveal-said')).toContainText('Seats 2, 3, 4 and 5: no answer.')
+  await expect(screen).toContainText('1 seat answered.')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 })
+    await fits(page)
+  }
+  await press(page, 'Write the last line')
+  await finish(page)
+  const card = page.locator('.print')
+  await page.emulateMedia({ media: 'print' })
+  await expect(card.locator('.source-tag').first()).toHaveText('Answers from seats')
+  await expect(card).toBeVisible()
+  await page.emulateMedia({ media: 'screen' })
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => { document.body.dataset.copied = text } } })
+    const fill = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      document.body.dataset.picture = (document.body.dataset.picture ?? '') + ' ' + text
+      fill.call(this, text, ...args)
+    }
+  })
+  await page.getByRole('button', { name: /Copy/ }).press('Enter')
+  await expect(page.locator('body')).toHaveAttribute('data-copied', /Answers from seats/)
+  const download = page.waitForEvent('download')
+  await press(page, 'Save as picture')
+  expect((await download).suggestedFilename()).toMatch(/\.png$/)
+  await expect(page.locator('body')).toHaveAttribute('data-picture', /Answers from seats/)
 })

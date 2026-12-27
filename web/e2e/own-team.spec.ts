@@ -34,19 +34,57 @@ test('keyboard, shared links and Back keep the team and the match in sync', asyn
   await expect(page.locator('.hb-who')).toContainText('Mugs')
 })
 
+test('a keyboard choice stays in the link across habits, periods and views', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits?view=us')
+  const pick = page.getByRole('combobox', { name: 'Our team' })
+  await expect(pick).toHaveValue('Teapots')
+  await pick.focus()
+  await page.keyboard.type('Th')   // on a Mac the down arrow opens the list
+  await expect(pick).toHaveValue('The Geese')
+  await expect(pick).toBeFocused()
+  const own = page.locator('.hb-own')
+  await expect(own.getByRole('link')).toHaveAttribute('href', '/?habit=geese-pondside-alarm')
+  await own.getByRole('button', { name: /Turret, Pondside/ }).press('Enter')
+  await own.getByRole('button', { name: /^Later/ }).press('Enter')
+  await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '4')
+  expect(new URL(page.url()).searchParams.get('own')).toBe('The Geese')
+  await page.reload()
+  await expect(pick).toHaveValue('The Geese')
+  await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '4')
+  await expect(own.getByRole('link')).toHaveCount(0)
+  await expect(own).toContainText('No practice round')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+  }
+  await page.getByRole('button', { name: 'Them', exact: true }).click()
+  await page.getByRole('form', { name: 'Filters' }).getByLabel('Opponent').selectOption('Mugs')
+  await page.getByRole('button', { name: 'Us', exact: true }).click()
+  await expect(pick).toHaveValue('The Geese')
+  await pick.selectOption('Mugs')
+  await expect(own).toContainText('25 of 44 rounds')
+  await expect(own.getByRole('link')).toHaveCount(0)
+  await page.goBack()
+  await expect(pick).toHaveValue('The Geese')
+})
+
 test('small samples give both counts without a verdict', async ({ page }) => {
   await page.route('**/assets/habits-*.json', route => route.fulfill({ json: {
-    madeUp: true, habits: [habit([[2, 3]], [[1, 2]])],
+    madeUp: true, ownTeam: 'Thimbles', habits: [habit([[2, 3]], [[1, 2]], { team: 'Thimbles', id: 'small' })],
   } }))
   await page.goto('/habits?view=us')
   await expect(page.getByRole('heading', { name: 'Too few rounds to say.' })).toBeVisible()
   await expect(page.locator('.hb-own')).toContainText('2 of 3 rounds')
   await expect(page.locator('.hb-own')).toContainText('1 of 2 rounds')
+  await expect(page.locator('.hb-own')).not.toContainText(/Easiest to read|We still do/)
+  await expect(page.locator('.hb-own a')).toHaveCount(0)
 })
 
 test('a small sample that never did it still shows the other teams', async ({ page }) => {
   await page.route('**/assets/habits-*.json', route => route.fulfill({ json: {
-    madeUp: true, habits: [habit([[0, 3]], [[1, 2]])],
+    madeUp: true, ownTeam: 'Teapots', habits: [habit([[0, 3]], [[1, 2]])],
   } }))
   await page.goto('/habits?view=us')
   const own = page.locator('.hb-own')

@@ -19,7 +19,9 @@ function documents(madeUp = false, team = 'Team Test A'): Documents {
     if (path === 'places') return [path, { madeUp, places: JSON.parse(body) }]
     return [path === 'season/habits' ? 'season' : path, JSON.parse(body)]
   })
-  return Object.fromEntries(files)
+  const result: Documents = Object.fromEntries(files)
+  delete result.season.ownTeam
+  return result
 }
 
 async function serve(page: Page) {
@@ -84,6 +86,48 @@ test('the files decide the label even with a configured address', async ({ page 
   expect(source.requests.sort()).toEqual(paths.map(p => '/solo/v1/' + p + '.json').sort())
 })
 
+test('a served season names our team and opens its own attacking round', async ({ page }) => {
+  const source = await serve(page)
+  source.files = documents(true)
+  source.files.season.ownTeam = 'The Swans'
+  await page.goto('/habits?view=us&habit=geese-pondside-alarm')
+  const pick = page.getByRole('combobox', { name: 'Our team' })
+  await expect(pick).toHaveValue('The Swans')
+  const own = page.locator('.hb-own')
+  await expect(own).toContainText('24 of 50 rounds')
+  await expect(own).toContainText('We rarely do now: 1 of 20 rounds, May 10 to Jun 10, 2030.')
+  await own.getByRole('link', { name: 'Play as the attackers' }).press('Enter')
+  await expect(page.locator('.note')).toContainText('The Swans')
+  await page.goBack()
+  await pick.selectOption('Teapots')
+  await expect(own).toContainText('No practice round')
+  await expect(own.getByRole('link')).toHaveCount(0)
+})
+
+test('a shared round with a sample id stays in the served season', async ({ page }) => {
+  const source = await serve(page)
+  source.files = JSON.parse(JSON.stringify(documents(true)).replaceAll('pond-3', 'court-1'))
+  await page.goto('/#round=court-1&step=draw&words=Watch+the+gate.')
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  await expect(page.locator('main')).toContainText('The Swans')
+})
+
+test('without a team neither a habit nor an opponent chooses for us', async ({ page }) => {
+  const source = await serve(page)
+  source.files = documents(true)
+  await page.goto('/habits?view=us&team=The+Geese&habit=geese-pondside-alarm')
+  await expect(page.getByRole('status')).toContainText('Choose')
+  const pick = page.getByRole('combobox', { name: 'Our team' })
+  await expect(pick).toHaveValue('')
+  await pick.selectOption('Mugs')
+  await page.reload()
+  await expect(pick).toHaveValue('Mugs')
+  await expect(page.locator('.hb-own')).toContainText('25 of 44 rounds')
+  await page.goto('/habits?view=us&own=Missing')
+  await expect(pick).toHaveValue('')
+  await expect(page.locator('.hb-own [data-ring]')).toHaveCount(0)
+})
+
 test('counted pages agree on names, visible labels, accessible labels and a single credit', async ({ page }) => {
   await serve(page)
   test.setTimeout(90_000)
@@ -96,7 +140,11 @@ test('counted pages agree on names, visible labels, accessible labels and a sing
       for (const place of ['.hb-words', '.hb-facts']) await expect(page.locator(`${place} .source-tag`)).toHaveText('Counted in matches')
     }
     if (path === '/' || path === '/habits') await expect(page.locator('main')).toContainText('Team Test A')
-    if (path === '/habits?view=us') await expect(page.getByRole('status')).toContainText('These counts do not say which team is ours.')
+    if (path === '/habits?view=us') {
+      await expect(page.getByRole('status')).toContainText('Choose')
+      await page.getByLabel('Our team', { exact: true }).selectOption('Team Test B')
+      await expect(page.locator('.hb-own')).toContainText('We rarely do now')
+    }
     if (path === '/table') await expect(page.locator('main')).toContainText('All five are you')
     if (path === '/how') {
       // Our own reader test ran on made-up drawings, whatever season is loaded. That line stays, and it is the only one.
@@ -137,6 +185,7 @@ const invalid: Record<string, (set: Documents) => void> = {
   scenes: d => { d.scenes[0]!.similarId = 'absent' },
   habits: d => { d.habits.habits[0]!.range = [1, 0] },
   season: d => { d.season.habits[0]!.early.hits++ },
+  ownTeam: d => { d.season.ownTeam = 'Absent' },
   pairing: d => { d.answers.answers[0]!.agent = 'Fixer' },
   composition: d => { d.habits.habits[0]!.boxes[0]!.comp = ['Scout'] },
   keeper: d => { d.tried.oldNotes[0]!.keptBy = 'Absent' },

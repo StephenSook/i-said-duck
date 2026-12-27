@@ -2,14 +2,67 @@ import { readArrows } from '@duck/reader'
 import { ourTurret } from '../us.ts'
 import { apply, newRoom, viewFor } from '../local/room.ts'
 import { cardText } from '../reveal/say.ts'
+import { CardView } from '../reveal/CardView.tsx'
 import { plansOf } from '../reveal/plans.ts'
 import { practice } from '../local/courtyard.ts'
 import { expect, it } from 'vitest'
-import type { Place, SceneRecord } from '@duck/contracts'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders the page for this test
+import { MemoryRouter } from 'react-router'
+import type { Draft, Place, SceneRecord } from '@duck/contracts'
 import { readFileSync } from 'node:fs'
 import { hitsWall, inWorld, insideWall, route } from '../map/route.ts'
-import { shipped } from './testing.ts'
-import { ourHabits } from './own.ts'
+import { files, habit, shipped } from './testing.ts'
+import { join } from './join.ts'
+import { ourHabits, smallSample } from './own.ts'
+import { OwnPage } from './Page.tsx'
+
+it('shows only the attacking practice for the exact habit on the link', () => {
+  const raw = files()
+  raw.season.habits.push(habit([[2, 3]], [[1, 2]], { team: 'Thimbles', id: 'small' }))
+  const data = join(raw)
+  data.ready.push('small')
+  const page = (query: string) => renderToStaticMarkup(createElement(MemoryRouter,
+    { initialEntries: ['/habits?view=us' + query] }, createElement(OwnPage, { data })))
+  expect(page('')).toContain('teapots-courtyard-defence-turret')
+  const swans = page('&own=The+Swans')
+  expect(swans).toContain('href="/?habit=swans-pondside-alarm"')
+  expect(swans).toContain('We rarely do now: 1 of 20 rounds, May 10 to Jun 10, 2030.')
+  expect(page('&own=Mugs')).toContain('No practice round')
+  expect(page('&own=Acorns')).toContain('No habits for this team yet.')
+  expect(page('&own=Missing')).toContain('Choose your team')
+  expect(page('&own=The+Geese&habit=geese-pondside-turret&on=later')).toContain('data-ring="4"')
+  expect(page('&own=The+Geese&habit=geese-pondside-turret')).not.toContain('Play as the attackers')
+  const small = page('&own=Thimbles')
+  expect(small).toContain('Too few rounds to say.')
+  expect(small).toContain('2 of 3 rounds, Mar 1, 2031')
+  expect(small).toContain('1 of 2 rounds, Mar 2, 2031')
+  expect(small).not.toMatch(/Play as the attackers|We still do/)
+  delete data.ownTeam
+  expect(page('&habit=swans-pondside-alarm')).toContain('Choose your team')
+})
+
+it('only an explicit team selects habits, even when the season includes Teapots', () => {
+  const raw = files()
+  delete raw.season.ownTeam
+  expect(ourHabits(join(raw)).map(h => h.id)).toEqual([])
+  raw.season.ownTeam = 'The Swans'
+  const data = join(raw)
+  expect(ourHabits(data).map(h => h.id)).toEqual(['swans-pondside-alarm'])
+  expect(ourHabits(data, 'Mugs').map(h => h.team)).toEqual(['Mugs'])
+  expect(ourHabits(data, 'Missing')).toEqual([])
+})
+
+it('keeps small samples only when our team has no larger one', () => {
+  const team = 'Thimbles'
+  const few = habit([[20, 30]], [[5, 10]], { team, id: 'one-match' })
+  const short = habit([[9, 15], [8, 15]], [[5, 9]], { team, id: 'short' })
+  const enough = habit([[9, 15], [8, 15]], [[5, 10]], { team, id: 'enough' })
+  const data = { ...shipped(), ownTeam: team, habits: [few, short] }
+  expect(ourHabits(data)).toHaveLength(2)
+  expect(ourHabits(data).every(smallSample)).toBe(true)
+  expect(ourHabits({ ...data, habits: [...data.habits, enough] })).toEqual([enough])
+})
 
 it('two close attacking starts, with a known defender and every walk on the Courtyard floor', () => {
   const data = shipped()
@@ -63,23 +116,41 @@ it('two attackers arriving at our turret are named together, without assigning e
   expect(plansOf({ answers, reading }, content.world)).toMatchObject([{ place: 'Our turret', seats: [1, 2] }])
 })
 
-it('the defenders keep one change even when no attacker came, including on each seat and in chat', () => {
+it.each([false, true])('the defence change belongs to the coach, with an attacker present: %s', (answered) => {
   const room = newRoom(practice(ourTurret), { revealAfter: 0 })
   const roundId = room.now.id
   const sealed = apply(room, 'coach', { type: 'seal', roundId, wording: 'Clear the turret.', goals: [{ grade: 'best', who: 'one', how: 'clear-with-ability' }] }, { now: 0 })
   if (!('room' in sealed)) throw Error('seal')
-  const result = apply(sealed.room, 'coach', { type: 'reveal', roundId }, { now: 1 })
+  let drawing = sealed.room
+  if (answered) {
+    const { x, y } = room.content.scenes[0]!.scene.players.find(p => p.seat === 1)!
+    const draft: Draft = { path: [{ x, y }], hold: true, leaveAt: 0, endLevel: 0, stamp: null }
+    const locked = apply(drawing, 1, { type: 'lock', roundId, draft }, { now: 1 })
+    if (!('room' in locked)) throw Error('lock')
+    drawing = locked.room
+  }
+  const result = apply(drawing, 'coach', { type: 'reveal', roundId }, { now: 1 })
   if (!('room' in result)) throw Error('reveal')
   const shown = result.room.shown[0]!
-  expect(shown.answers).toEqual([])
+  expect(shown.answers).toHaveLength(answered ? 1 : 0)
   const finish = (withWhat: string) => apply(result.room, 'coach', { type: 'finish', roundId, who: '', when: '', withWhat, skipIf: '', leftOpen: false }, { now: 2 })
   expect(finish(' ')).toHaveProperty('refused')
   const line = 'Move our turret.'
   const done = finish(line)
   if (!('room' in done)) throw Error('finish')
   expect(viewFor(2, done.room)).toMatchObject({ line, mine: line })
-  const chat = cardText(line, done.room.card!, shown, true)
-  expect(chat).toContain('Attackers against our turret. All five are you.')
+  const card = done.room.card!
+  const shared = cardText(line, card, shown)
+  const tag = answered ? 'Written by the coach' : 'Nobody answered'
+  expect(shared).toContain(tag + '\n' + line)
+  expect(shared).not.toContain('Answers from seats')
+  const page = renderToStaticMarkup(createElement(CardView, { world: room.content.world, roomId: room.id, line, card, shown }))
+  expect(page).toContain(`<span class="source-tag">${tag}</span>`)
+  const chat = cardText(line, card, shown, true)
+  expect(chat).toContain('Attackers against our turret.')
+  expect(chat).toContain(answered ? 'Answered by you' : 'Nobody answered')
+  expect(chat).not.toMatch(/All five are you|Answers from seats/)
+  if (!answered) expect(chat).not.toContain('Answered by you')
   expect(chat).toContain(line)
   expect(chat).not.toMatch(/checks it|job/)
 })

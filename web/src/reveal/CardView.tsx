@@ -6,10 +6,11 @@ import { assignedSeat, finalLine, playerLine } from '../local/lines.ts'
 import { sealHolds } from '../local/seal.ts'
 import type { World } from '../map/route.ts'
 import { Poster } from '../ui/Poster.tsx'
+import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { clock, dates, share } from '../ui/words.ts'
-import { cardText } from './say.ts'
+import { cardText, lineSource } from './say.ts'
 import { pictureName, savePicture } from './save.ts'
 
 const SEATS = [1, 2, 3, 4, 5] as const
@@ -18,7 +19,7 @@ const SEATS = [1, 2, 3, 4, 5] as const
 export function CardView({ world, roomId, line, card, shown, alone = false, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; children?: ReactNode }) {
   const { habit } = shown
   const gone = habit.state === 'dead'
-  const by = alone ? 'you' : 'team'
+  const answered = answerSource(alone, shown.answers.length)
   const { madeUp } = shown.scene
   const us = habit.id === ourTurret
   const words = us ? ['Our change', 'on defence'] : gone ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : ['One job.', 'One person.']
@@ -40,13 +41,12 @@ export function CardView({ world, roomId, line, card, shown, alone = false, chil
   return (
     <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })}><div className="print grid gap-4 md:p-4">
       <Title lines={words} size="xl" />
-      {us && <p className="m-0 font-bold">{perspective(alone)} Courtyard, near Bakery door.</p>}
+      {us && <p className="m-0 font-bold">{perspective(alone, shown.answers.length)} Courtyard, near Bakery door.</p>}
       <div className="grid gap-1">
-        {/* When the habit has gone, the line is made from the later count, not from what the coach wrote. */}
-        <SourceTag {...(gone ? { from: 'counted', madeUp } : { from: 'answered', by })} />
+        <SourceTag {...lineSource(shown, alone)} />
         <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
       </div>
-      {gone && !card.leftOpen && <div className="grid gap-1"><SourceTag from="answered" by={by} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
+      {gone && !card.leftOpen && <div className="grid gap-1"><SourceTag {...answered} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
       <div className="grid gap-1">
         <SourceTag from="counted" madeUp={madeUp} />
         <ul className="counts">
@@ -57,7 +57,7 @@ export function CardView({ world, roomId, line, card, shown, alone = false, chil
       </div>
       {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
       {!us && <section className="grid gap-1">
-        <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">What each player takes away</h2><SourceTag from="answered" by={by} /></div>
+        <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">What each player takes away</h2><SourceTag {...answered} /></div>
         <ul className="typed m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
       </section>}
       <p className="m-0 text-base">

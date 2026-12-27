@@ -3,6 +3,7 @@ import type { Shown } from '@duck/contracts'
 import { Fragment, type ReactNode } from 'react'
 import type { World } from '../map/route.ts'
 import { Peek } from '../ui/Poster.tsx'
+import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
@@ -36,7 +37,7 @@ export function Compare({ world, now, before, control, alone, children }: {
     : now.scene.id === control?.scene.id
       ? 'The last two maps show the same round again.'
       : 'Two similar rounds, not the same one.'
-  const who = alone ? 'All five are you. This shows how the test works. ' : ''
+  const who = alone && list.every(s => s.answers.length === 5) ? 'All five are you. This shows how the test works. ' : ''
   return (
     <>
       <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
@@ -51,7 +52,7 @@ export function Compare({ world, now, before, control, alone, children }: {
             <Paths world={world} shown={s} />
             <p className="sr-only">{s.reading.sure && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, no answer. `)}</p>
             <div className="grid gap-1">
-              {s.answers.length > 0 && <SourceTag from="answered" by={alone ? 'you' : 'team'} />}
+              {s.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
               <p className="m-0 text-xl leading-snug font-extrabold">{summary(s)}</p>
             </div>
           </section>

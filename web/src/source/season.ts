@@ -51,6 +51,7 @@ function checkHabits(data: HabitData) {
   for (const t of tried) check(Object.hasOwn(worlds, t.map) && known.has(JSON.stringify([t.agent, t.ability])))
   const uses = new Set(tried.map(t => JSON.stringify([t.team, t.map, t.side, t.agent, t.ability])))
   const teams = new Set([...tried, ...weapons].map(row => row.team))
+  if (data.ownTeam !== undefined) check(teams.has(data.ownTeam))
   for (const h of habits) {
     const world = worlds[h.map]
     check(world && uses.has(JSON.stringify([h.team, h.map, h.side, h.agent, h.ability])))
