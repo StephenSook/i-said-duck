@@ -56,19 +56,18 @@ test('a broken pad affects only that seat', async ({ page }) => {
 test('a damaged coach room offers a working fresh start', async ({ page }) => {
   const errors = watch(page)
   await page.goto('/coach')
-  for (const kind of ['missing', 'answer', 'scene']) {
+  for (const damage of cases.restore.rooms) {
     await expect(page.locator('.doors a')).toHaveCount(6)
     const other = await page.context().newPage()
     await other.goto(await page.locator('.doors a').first().evaluate(a => (a as HTMLAnchorElement).href))
     await expect(other.getByRole('heading', { name: 'You are seat 1' })).toBeVisible()
     await other.close()
-    await page.evaluate(({ kind, empty }) => {
+    await page.evaluate(damage => {
       const key = 'duck-room-' + new URL(location.href).searchParams.get('room')
       const saved = JSON.parse(sessionStorage[key])
-      if (kind === 'answer') saved.room.now.answers = [{}]
-      if (kind === 'scene') saved.room.now.sceneId = 'missing'
-      sessionStorage.setItem(key, JSON.stringify(kind === 'missing' ? empty : saved))
-    }, { kind, empty: cases.restore.rooms[0] })
+      if (damage.now) Object.assign(saved.room.now, damage.now)
+      sessionStorage.setItem(key, JSON.stringify(damage.room ? damage : saved))
+    }, damage)
     await page.reload()
     await expect(page.getByText(/saved room could not be read/)).toBeVisible()
     await press(page, 'Open a new room')

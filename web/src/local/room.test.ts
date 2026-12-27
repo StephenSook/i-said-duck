@@ -1,5 +1,6 @@
 import cases from '../../../reader/cases/shared/round.json'
 import { isUsable } from '@duck/reader'
+import { finish } from '../table/model.ts'
 import { seconds } from '../table/TableView.tsx'
 import type { ClientMsg, Draft, Goal, Role, Seat, Shown, View } from '@duck/contracts'
 import { parseServerMsg } from '@duck/contracts/parse'
@@ -225,6 +226,8 @@ it('uses the shared drawing and time boundaries', () => {
     expect(isUsable(draft(path), limits)).toBe(expected)
   }
   for (const [time, expected] of cases.seconds as [number, string][]) expect(seconds(time)).toBe(expected)
+  const horizontal = draft(cases.secondsWalk.map(p => ({ x: p[0]!, y: p[1]! })))
+  expect(seconds(finish({ ...horizontal, seat: 1, roundId: 'round-1' }))).toBe(cases.seconds[0]![1])
   const room = seal(newRoom(madeUp))
   const path = cases.wall.path.map(p => ({ x: p[0]!, y: p[1]! }))
   expect(refusal(room, 1, { type: 'lock', roundId: room.now.id, draft: draft(path) })).toBe(cases.wall.refusal)
@@ -234,7 +237,7 @@ it('uses the shared drawing and time boundaries', () => {
   const locked = step(room, 1, { type: 'lock', roundId: room.now.id, draft: { ...draft(route), stamp: { ability: a.ability, at: a.at } } })
   const reading = step(locked, 'coach', { type: 'reveal', roundId: room.now.id }, 31000).shown[0]!.reading
   expect(reading.arrivals[0]!.cleared).toBe(a.cleared)
-  expect(reading.goalsMet).toEqual([a.cleared])
+  expect(reading.goalsMet).toEqual(a.goalsMet)
 })
 
 it('agrees on sentence length, comparisons, the last round and leaving a job open', () => {

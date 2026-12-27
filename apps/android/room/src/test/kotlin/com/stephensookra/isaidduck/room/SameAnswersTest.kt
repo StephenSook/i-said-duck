@@ -84,6 +84,8 @@ class SameAnswersTest {
             assertEquals(size.jsonPrimitive.int, sentence.text.length)
             assertEquals(ok.jsonPrimitive.boolean, Room(madeUp).apply(coach, ClientMsg.Seal("round-1", sentence.text, goals)) is Step.Done)
         }
+        val horizontal = Draft(cases.getValue("secondsWalk").path)
+        assertEquals(cases.getValue("seconds").jsonArray.first().jsonArray[1].text, TableWords.seconds(horizontal.thereAt(madeUp.constants.runSpeed)))
         for (row in cases.getValue("seconds").jsonArray) {
             val (value, expected) = row.jsonArray
             assertEquals(expected.text, TableWords.seconds(value.number))

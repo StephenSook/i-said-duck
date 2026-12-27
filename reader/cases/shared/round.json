@@ -1,15 +1,124 @@
 {
   "madeUp": true,
   "scene": "pond-1",
-  "crossing": {"seat": 2, "path": [[7, 21], [36.11, 18.2], [36.11, 20.2]], "insert": [36.11, 19.3], "leaveAt": 4, "arrival": 9.60993, "open": 1.60993},
-  "ability": {"seat": 1, "place": "The corner", "ability": "Drone", "at": 1, "cleared": true},
-  "wall": {"path": [[6, 6], [26, 6]], "refusal": "path", "count": 0},
-  "moves": [[7, 21, 7.999999999999999, 21.0, true], [7, 21, 8.000000000000002, 21.0, true], [7, 21, 7.707106781186547, 21.707106781186546, true], [7, 21, 7.707106781186549, 21.707106781186546, true], [7, 21, 6.999999999999999, 22.0, true], [7, 21, 7.000000000000001, 22.0, true], [7, 21, 6.292893218813451, 21.707106781186546, true], [7, 21, 6.292893218813453, 21.707106781186546, true], [7, 21, 5.999999999999999, 21.0, true], [7, 21, 6.000000000000001, 21.0, true], [7, 21, 6.292893218813451, 20.292893218813454, true], [7, 21, 6.292893218813453, 20.292893218813454, true], [7, 21, 6.999999999999999, 20.0, true], [7, 21, 7.000000000000001, 20.0, true], [7, 21, 7.707106781186546, 20.292893218813454, true], [7, 21, 7.707106781186548, 20.292893218813454, true], [6, 6, 6.999999999999999, 6.0, true], [6, 6, 7.000000000000001, 6.0, true], [6, 6, 6.707106781186547, 6.707106781186548, true], [6, 6, 6.707106781186549, 6.707106781186548, true], [6, 6, 5.999999999999999, 7.0, true], [6, 6, 6.000000000000001, 7.0, true], [6, 6, 5.292893218813451, 6.707106781186548, true], [6, 6, 5.292893218813453, 6.707106781186548, true], [6, 6, 4.999999999999999, 6.0, true], [6, 6, 5.000000000000001, 6.0, true], [6, 6, 5.292893218813451, 5.292893218813452, true], [6, 6, 5.292893218813453, 5.292893218813452, true], [6, 6, 5.999999999999999, 5.0, true], [6, 6, 6.000000000000001, 5.0, true], [6, 6, 6.707106781186546, 5.292893218813452, true], [6, 6, 6.707106781186548, 5.292893218813452, true], [80, 75, 80.99999999999999, 75.0, true], [80, 75, 81.00000000000001, 75.0, true], [80, 75, 80.70710678118654, 75.70710678118655, true], [80, 75, 80.70710678118657, 75.70710678118655, true], [80, 75, 79.99999999999999, 76.0, true], [80, 75, 80.00000000000001, 76.0, true], [80, 75, 79.29289321881343, 75.70710678118655, true], [80, 75, 79.29289321881346, 75.70710678118655, true], [80, 75, 78.99999999999999, 75.0, true], [80, 75, 79.00000000000001, 75.0, true], [80, 75, 79.29289321881343, 74.29289321881345, true], [80, 75, 79.29289321881346, 74.29289321881345, true], [80, 75, 79.99999999999999, 74.0, true], [80, 75, 80.00000000000001, 74.0, true], [80, 75, 80.70710678118654, 74.29289321881345, true], [80, 75, 80.70710678118657, 74.29289321881345, true], [7, 21, 6.095605093008948, 21.426696440351506, true], [6, 6, 6.999999, 6, false]],
-  "finish": {"stay": 1, "fields": ["Seat 2", "Drone", "Now", "Later"], "refusal": "leftOpen", "allowOpen": true},
-  "series": [{"words": ["Go", "Stay", "Stay", "Go"], "kinds": ["first", "new-words", "same-words", "new-words"], "before": [0, 1, 2, 2]}, {"words": ["Go", "Go", "Stay", "Stay"], "kinds": ["first", "same-words", "new-words", "same-words"], "before": [0, 1, 1, 3]}],
-  "restore": {"pads": [{}, {"path": []}, {"path": null}, {"path": [null]}], "rooms": [{"room": {}}], "android": ["{", "{\"phase\":\"Writing\",\"plays\":[]}", "{\"phase\":\"Writing\",\"plays\":[{\"id\":\"round-1\",\"sceneId\":\"missing\"}]}"], "expected": "fresh"},
-  "rounds": {"max": 6, "refusal": "phase"},
-  "points": [[589, 589, "scribble"], [590, 590, "scribble"], [599, 599, "scribble"], [600, 600, "scribble"], [601, 600, "empty"]],
-  "sentences": [["Go e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 xxxx", 199, true], ["Go e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 xxxxx", 200, true], ["Go e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 xxxxxx", 201, false], ["Go\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86", 202, false]],
-  "seconds": [[1.005, "1.01 s"], [2.675, "2.68 s"], [1.0049, "1 s"]]
+  "crossing": {
+    "seat": 2,
+    "path": [[7, 21], [36.11, 18.2], [36.11, 20.2]],
+    "insert": [36.11, 19.3],
+    "leaveAt": 4,
+    "arrival": 9.60993,
+    "open": 1.60993
+  },
+  "ability": {
+    "seat": 1,
+    "place": "The corner",
+    "ability": "Drone",
+    "at": 1,
+    "cleared": true,
+    "leaveAt": 0,
+    "goalsMet": [true]
+  },
+  "wall": {
+    "path": [[6, 6], [26, 6]],
+    "refusal": "path",
+    "count": 0,
+    "seat": 1
+  },
+  "moves": [
+    [7, 21, 7.999999999999999, 21.0, true],
+    [7, 21, 8.000000000000002, 21.0, true],
+    [7, 21, 7.707106781186547, 21.707106781186546, true],
+    [7, 21, 7.707106781186549, 21.707106781186546, true],
+    [7, 21, 6.999999999999999, 22.0, true],
+    [7, 21, 7.000000000000001, 22.0, true],
+    [7, 21, 6.292893218813451, 21.707106781186546, true],
+    [7, 21, 6.292893218813453, 21.707106781186546, true],
+    [7, 21, 5.999999999999999, 21.0, true],
+    [7, 21, 6.000000000000001, 21.0, true],
+    [7, 21, 6.292893218813451, 20.292893218813454, true],
+    [7, 21, 6.292893218813453, 20.292893218813454, true],
+    [7, 21, 6.999999999999999, 20.0, true],
+    [7, 21, 7.000000000000001, 20.0, true],
+    [7, 21, 7.707106781186546, 20.292893218813454, true],
+    [7, 21, 7.707106781186548, 20.292893218813454, true],
+    [6, 6, 6.999999999999999, 6.0, true],
+    [6, 6, 7.000000000000001, 6.0, true],
+    [6, 6, 6.707106781186547, 6.707106781186548, true],
+    [6, 6, 6.707106781186549, 6.707106781186548, true],
+    [6, 6, 5.999999999999999, 7.0, true],
+    [6, 6, 6.000000000000001, 7.0, true],
+    [6, 6, 5.292893218813451, 6.707106781186548, true],
+    [6, 6, 5.292893218813453, 6.707106781186548, true],
+    [6, 6, 4.999999999999999, 6.0, true],
+    [6, 6, 5.000000000000001, 6.0, true],
+    [6, 6, 5.292893218813451, 5.292893218813452, true],
+    [6, 6, 5.292893218813453, 5.292893218813452, true],
+    [6, 6, 5.999999999999999, 5.0, true],
+    [6, 6, 6.000000000000001, 5.0, true],
+    [6, 6, 6.707106781186546, 5.292893218813452, true],
+    [6, 6, 6.707106781186548, 5.292893218813452, true],
+    [80, 75, 80.99999999999999, 75.0, true],
+    [80, 75, 81.00000000000001, 75.0, true],
+    [80, 75, 80.70710678118654, 75.70710678118655, true],
+    [80, 75, 80.70710678118657, 75.70710678118655, true],
+    [80, 75, 79.99999999999999, 76.0, true],
+    [80, 75, 80.00000000000001, 76.0, true],
+    [80, 75, 79.29289321881343, 75.70710678118655, true],
+    [80, 75, 79.29289321881346, 75.70710678118655, true],
+    [80, 75, 78.99999999999999, 75.0, true],
+    [80, 75, 79.00000000000001, 75.0, true],
+    [80, 75, 79.29289321881343, 74.29289321881345, true],
+    [80, 75, 79.29289321881346, 74.29289321881345, true],
+    [80, 75, 79.99999999999999, 74.0, true],
+    [80, 75, 80.00000000000001, 74.0, true],
+    [80, 75, 80.70710678118654, 74.29289321881345, true],
+    [80, 75, 80.70710678118657, 74.29289321881345, true],
+    [7, 21, 6.095605093008948, 21.426696440351506, true],
+    [6, 6, 6.999999, 6, false]
+  ],
+  "finish": {
+    "stay": 1,
+    "fields": ["Seat 2", "Drone", "Now", "Later"],
+    "refusal": "leftOpen",
+    "allowOpen": true
+  },
+  "series": [
+    {"words": ["Go", "Stay", "Stay", "Go"], "kinds": ["first", "new-words", "same-words", "new-words"], "before": [0, 1, 2, 2]},
+    {"words": ["Go", "Go", "Stay", "Stay"], "kinds": ["first", "same-words", "new-words", "same-words"], "before": [0, 1, 1, 3]}
+  ],
+  "restore": {
+    "pads": [
+      {},
+      {"path": [{"x": 7, "y": 21}, {"x": 8, "y": 21}], "hold": false, "place": "", "ability": "", "at": 1, "level": 0, "leaveAt": 0},
+      {"path": null, "hold": false, "place": "", "ability": "", "at": 1, "level": 0, "leaveAt": 0, "strokes": []},
+      {"path": [null], "hold": false, "place": "", "ability": "", "at": 1, "level": 0, "leaveAt": 0, "strokes": []},
+      {"path": [{"x": 7, "y": "21"}], "hold": false, "place": "", "ability": "", "at": 1, "level": 0, "leaveAt": 0, "strokes": []}
+    ],
+    "rooms": [{"room": {}}, {"now": {"answers": [{}]}}, {"now": {"sceneId": "missing"}}],
+    "android": [
+      "{",
+      "{\"phase\":\"Writing\",\"plays\":[]}",
+      "{\"phase\":\"Writing\",\"plays\":[{\"id\":\"round-1\",\"sceneId\":\"missing\"}]}"
+    ],
+    "expected": "fresh"
+  },
+  "rounds": {
+    "max": 6,
+    "refusal": "phase"
+  },
+  "points": [
+    [589, 589, "scribble"],
+    [590, 590, "scribble"],
+    [599, 599, "scribble"],
+    [600, 600, "scribble"],
+    [601, 600, "empty"]
+  ],
+  "sentences": [
+    ["Go e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 xxxx", 199, true],
+    ["Go e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 xxxxx", 200, true],
+    ["Go e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 e\u0301 \ud83e\udd86 xxxxxx", 201, false],
+    ["Go\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86\ud83e\udd86", 202, false]
+  ],
+  "seconds": [[1.005, "1.01 s"], [2.675, "2.68 s"], [1.0049, "1 s"]],
+  "secondsWalk": [[6, 6], [11.427, 6]]
 }
