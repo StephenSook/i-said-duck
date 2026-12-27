@@ -263,6 +263,7 @@ test('no drawing covers a word or a control, on every step alone', async ({ page
   const sizes = sizesOf(info.project.name)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
+  await expect(button(page, START)).toBeVisible()
   await clear(page, 'first page', sizes)
   await press(page, 'Use my words')
   await clear(page, 'your own words', sizes)
