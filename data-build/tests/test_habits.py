@@ -1,7 +1,10 @@
 """The frozen counting rule. Every team, map and match is made up."""
 
+import random
+
 import pytest
 
+import check_counts
 import habits
 from made_up import AGENTS, Season, always, first
 
@@ -171,6 +174,33 @@ def test_changing_only_later_matches_never_moves_an_early_number():
     c = only(habits.find_habits(casts, rounds))
     assert {k: a[k] for k in early_keys} == {k: b[k] for k in early_keys} == {k: c[k] for k in early_keys}
     assert a["later"] != b["later"]
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_no_later_match_can_move_an_early_count_in_python_or_sql(seed):
+    """The later matches are filled with other uses, places and seconds each time. Early must not notice."""
+
+    def build(rng):
+        s = Season()
+        for day in range(9):
+            late = day >= 6
+            s.match(T, L, day, uses={
+                (team, "turret"): (lambda n, t=team: (30 + rng.uniform(-9, 9), 40 + rng.uniform(-9, 9),
+                                                      rng.uniform(-9, 70)) if rng.random() < 0.7 else None)
+                if late else first(8 if team == T else 5, *where)
+                for team, where in ((T, SPOT), (L, (32.0, 41.0)))
+            })  # fmt: skip
+        return s
+
+    a, b = build(random.Random(seed)), build(random.Random(seed + 1000))
+    one, two = (habits.count_cases(*s.loaded()) for s in (a, b))
+    look = lambda c: (c.key, c.x, c.y, c.early, c.others, c.late_second)  # noqa: E731
+    assert [look(c) for c in one] == [look(c) for c in two]
+    assert len(one) == 2
+    assert [c.later for c in one] != [c.later for c in two]
+    first_sql, second_sql = (check_counts.sql_counts(s.tables()) for s in (a, b))
+    assert {k: (*v[:2], *v[4:6]) for k, v in first_sql.items()} == {
+        k: (*v[:2], *v[4:6]) for k, v in second_sql.items()}  # fmt: skip
 
 
 def test_others_are_counted_only_before_the_cut():

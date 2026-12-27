@@ -20,6 +20,8 @@ const PAGES = {
   '/play': page(() => import('./routes/Play.tsx').then((m) => m.Play)),
   '/screen': page(() => import('./routes/Screen.tsx').then((m) => m.Screen)),
   '/habits': page(() => import('./routes/Habits.tsx').then((m) => m.Habits)),
+  '/table': page(() => import('./table/Practice.tsx').then((m) => m.default)),
+  '/look/kit': page(() => import('./motion/Kit.tsx').then((m) => m.default)),
   '/together': page(() => import('./routes/Together.tsx').then((m) => m.Together)),
   '/how': page(() => import('./routes/More.tsx').then((m) => m.How)),
   '*': page(() => import('./routes/More.tsx').then((m) => m.NotFound)),

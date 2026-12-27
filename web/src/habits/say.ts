@@ -1,0 +1,126 @@
+// Every sentence on the habit map. One place, so the tests can read them all.
+import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/contracts'
+import { distance, middle } from './cluster.ts'
+import { WINDOWS, type Box, type Look, type Why } from './count.ts'
+import type { HabitData, Kind } from './join.ts'
+
+export const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`
+/** "recon-bolt" becomes "Recon bolt". Names people gave stay as they are. */
+export const nice = (name: string) => (name && name === name.toLowerCase() ? name[0]!.toUpperCase() + name.slice(1).replaceAll('-', ' ') : name)
+export const plain = (name: string) => nice(name).toLowerCase()
+
+export const rate = (c: Count) => `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`
+const day = (iso: string, year = true) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year && { year: 'numeric' }) })
+const span = (c: Count) => (!c.from ? '' : c.from === c.to ? day(c.to) : `${day(c.from, c.from.slice(0, 4) !== c.to.slice(0, 4))} to ${day(c.to)}`)
+export const when = (c: Count) => (!c.series ? 'no matches' : [span(c), many(c.series, 'match', 'matches')].filter(Boolean).join(', '))
+export const patches = (patch: string) => (patch.includes(' to ') ? `Patches ${patch}` : `Patch ${patch}`)
+
+export const WINDOW: Record<(typeof WINDOWS)[number], string> = {
+  buy: 'before the round starts', s0to20: '0 to 20 seconds in', s20to40: '20 to 40 seconds in', after: 'after 40 seconds',
+}
+/** Short enough for a filter on a phone. */
+export const WINDOW_PICK: typeof WINDOW = { buy: 'Buy phase', s0to20: '0 to 20 s', s20to40: '20 to 40 s', after: 'After 40 s' }
+export const KIND: Record<Kind | 'weapon', string> = {
+  device: 'Devices', recon: 'Recon', smoke: 'Smokes', stall: 'Stall', flash: 'Flashes', weapon: 'Big weapons',
+}
+
+export function near(at: { x: number; y: number }, map: string, data: HabitData): string {
+  const places = data.worlds[map]?.places ?? []
+  return places.length ? places.reduce((a, b) => (distance(b.at, at) < distance(a.at, at) ? b : a)).name : ''
+}
+const place = (name: string, word: string) => (name ? ` ${word}near ${name}` : '')
+const floor = (level: number) => (level ? `, floor ${level + 1}` : '')
+
+/** Who and where. Something put down close by is "set". For the rest we only know where the player stood. */
+export function sentence(h: Habit, data: HabitData): string {
+  const put = data.abilities.find((a) => a.ability === h.ability)?.placed
+  return `${h.team} ${put ? 'set' : 'used'} the ${plain(h.ability)}${place(near(middle(h.spot), h.map, data), put ? '' : 'from ')}${floor(h.spotLevel)}.`
+}
+
+export function holds(h: Pick<Habit, 'state' | 'early' | 'later'>): { word: string; more: string } {
+  if (h.state === 'alive') return { word: 'Still there.', more: 'They still do it often, and more than other teams.' }
+  if (h.state === 'dead') return { word: 'Mostly gone.', more: 'The old number no longer holds.' }
+  const less = h.later.hits * h.early.rounds < h.early.hits * h.later.rounds
+  return { word: 'Not clear.', more: less ? 'Less often than before, but not gone.' : 'Other teams do it almost as often.' }
+}
+
+export function empty(seen: { why: Why; count: Count | null; habit?: Habit }, look: Pick<Look, 'team' | 'map' | 'side' | 'ability'>, data: HabitData): { say: string; more: string } {
+  const { why, count, habit } = seen
+  const thing = plain(look.ability)
+  const where = `${nice(look.map)}, ${look.side}`
+  const dated = count ? `${when(count)}.` : ''
+  // With extra filters we count one spot, not the whole ability, and the words say so.
+  const here = habit && `${look.team}, ${thing}${place(near(middle(habit.spot), habit.map, data), '')}, with these filters`
+  const agent = data.abilities.find((a) => a.ability === look.ability)?.agent
+  if (why === 'never') return { say: `They never did this in ${many(count?.rounds ?? 0, 'round')}.`, more: here ? `${here}. ${dated}` : `${look.team} on ${where}, ${thing}. ${dated}` }
+  if (why === 'few') return {
+    say: 'Too few rounds to say.',
+    more: count && here ? `${here}: ${rate(count)}. ${dated}` : count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}. ${dated}` : `${look.team} on ${where} hardly ever had the ${look.ability}.`,
+  }
+  if (why === 'none') return { say: 'No matches in the data.', more: `We have no rounds of ${look.team}${!habit && agent ? ` with ${nice(agent)}` : ''} on ${where}${habit ? ' that fit these filters' : ''}.` }
+  if (why === 'unrecorded') return { say: 'The match data does not record this ability.', more: `That does not mean ${look.team} never use it. We cannot see it.` }
+  return { say: 'No one spot stands out.', more: count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}, but not often enough from one place. ${dated}` : '' }
+}
+
+/** A box opens to this. What the data does not say is not mentioned. */
+export function boxLine(b: Box, map: string, data: HabitData | null): { title: string; more: string[] } {
+  const title = [b.roundNumber !== null && `Round ${b.roundNumber}`, nice(map), b.opponent && `against ${b.opponent}`, b.date && day(b.date)].filter(Boolean).join(', ')
+  const at = b.stood && data ? near(b.stood, map, data) : ''
+  const time = b.window ? `, ${WINDOW[b.window]}` : ''
+  const did = b.there ? `They did it here${time}.` : b.stood ? `They did it somewhere else${at && `, near ${at}`}${time}.` : 'They did not do it here.'
+  const more = [
+    did, [b.event, b.patch && `patch ${b.patch}`, b.weapon && `${plain(b.weapon)} in hand`].filter(Boolean).join(', '),
+    b.comp.length ? `Line-up: ${b.comp.map(nice).join(', ')}` : '',
+  ].filter(Boolean)
+  return { title, more: more.map((line) => (line.endsWith('.') ? line : `${line}.`)) }
+}
+
+export const often = (quality: Habit['quality']) => (quality === '5hz' ? 'Positions were read about five times a second.' : 'Positions were read only about once a second.')
+
+export function sure(h: Habit): string[] {
+  const rounds = many(h.early.rounds + h.later.rounds, 'round')
+  const { watched, confirmed } = h.byEye
+  return [
+    `The true rate is likely ${Math.round(h.range[0] * 100)}% to ${Math.round(h.range[1] * 100)}%. ${rate(h.early)}, ${when(h.early)}.`,
+    h.thin ? 'Thin: one match holds this up. Without it, this is no habit.' : 'It holds without its biggest match.',
+    often(h.quality),
+    `${watched.toLocaleString('en-US')} of ${rounds} watched by eye.${watched ? ` ${confirmed.toLocaleString('en-US')} agreed with our count.` : ''}`,
+    { 'same-five': 'The same five players before and after.', changed: 'The five players changed in between.', unknown: 'We do not know if the five players stayed the same.' }[h.roster],
+  ]
+}
+
+export function answerLine(a: HabitAnswer, h: Pick<Habit, 'map'>, data: HabitData): { what: string; where: string; often: string } {
+  const at = near(a.from, h.map, data)
+  return {
+    what: `${nice(a.ability)}, ${nice(a.agent)}`,
+    where: `Used from here${at && `, near ${at}`}${a.window ? `, ${WINDOW[a.window as NonNullable<RoundBox['window']>]}` : ''}.`,
+    often: `${rate(a.count)} with ${nice(a.agent)}. Used by ${many(a.teams, 'team')}. ${when(a.count)}.`,
+  }
+}
+
+const mainKey = (w: WeaponView) => [w.team, w.map, w.side, w.weapon.toLowerCase()].join('/')
+export function held(w: WeaponView, data: HabitData): string | null {
+  const main = data.mainPlayer[mainKey(w)]
+  if (!main) return null
+  const other = main.someoneElseRounds ? `Somebody else held ${main.someoneElseRounds}.` : 'Nobody else held one.'
+  return `Their main ${w.weapon} player held ${main.mainPlayerRounds} of these ${many(w.held.hits, 'round')}. ${other}`
+}
+export const kept = (w: WeaponView) => `Kept from the round before in ${w.kept}. Bought or handed over in ${w.bought}.`
+export function moves(w: WeaponView): string {
+  if (!w.moved) return `Stayed put in all ${many(w.held.hits, 'round')}.`
+  const ways = [w.forward && `forward in ${w.forward}`, w.back && `back in ${w.back}`].filter(Boolean).join(', ')
+  const times = [w.early && `${w.early} in seconds 0 to 20`, w.late && `${w.late} in seconds 20 to 40`].filter(Boolean).join(', ')
+  return `Moved in ${w.moved} of ${many(w.held.hits, 'round')}.${ways && ` Went ${ways}.`}${times && ` When: ${times}.`}`
+}
+
+/** One finished sentence for a team about its own old notes. */
+export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, habitId }) => {
+  const h = data.habits.find((x) => x.id === habitId)
+  if (!h) return []
+  const tail = { dead: 'are out of date', unclear: 'may be out of date', alive: 'still hold' }[h.state]
+  return [{
+    keptBy, habit: h, madeUp: data.madeUp,
+    say: `Your notes on ${h.team} ${tail}: ${rate(h.early)}, then ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}.`,
+    more: `${nice(h.ability)}, ${nice(h.map)}, ${h.side}. ${when(h.early)}, then ${when(h.later)}. ${often(h.quality)}`,
+  }]
+})

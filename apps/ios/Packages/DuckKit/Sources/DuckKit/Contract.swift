@@ -1,0 +1,113 @@
+import Foundation
+
+// The part of contracts/src/types.ts that one practice round needs. 1 unit is 1 metre. x goes right, y goes down.
+
+public enum Seat: Int, Codable, CaseIterable, Comparable, Sendable, CodingKeyRepresentable {
+    case one = 1, two, three, four, five
+    public static func < (a: Seat, b: Seat) -> Bool { a.rawValue < b.rawValue }
+}
+
+public struct Point: Codable, Hashable, Sendable {
+    public var x: Double
+    public var y: Double
+    public init(x: Double, y: Double) { self.x = x; self.y = y }
+}
+
+/// Where on the path an ability is used, 0 to 1.
+public struct Stamp: Codable, Hashable, Sendable {
+    public var ability: String
+    public var at: Double
+    public init(ability: String, at: Double) { self.ability = ability; self.at = at }
+}
+
+public struct Draft: Codable, Hashable, Sendable {
+    public var path: [Point]
+    /// Seconds after the freeze.
+    public var leaveAt: Double
+    public var stamp: Stamp?
+    public var endLevel = 0
+    public init(path: [Point], leaveAt: Double = 0, stamp: Stamp? = nil) { self.path = path; self.leaveAt = leaveAt; self.stamp = stamp }
+}
+
+public struct Answer: Hashable, Sendable {
+    public let seat: Seat
+    public let draft: Draft
+}
+
+public struct Count: Codable, Hashable, Sendable {
+    public let hits: Int
+    public let rounds: Int
+    public let from: String
+    public let to: String
+    public init(hits: Int, rounds: Int, from: String, to: String) { self.hits = hits; self.rounds = rounds; self.from = from; self.to = to }
+}
+
+public struct Habit: Codable, Hashable, Sendable {
+    public enum State: String, Codable, Sendable { case alive, unclear, dead }
+    public let id: String
+    public let team: String
+    public let ability: String
+    public let early: Count
+    public let later: Count
+    public let others: Count
+    public let state: State
+}
+
+public struct Place: Codable, Hashable, Sendable {
+    public let name: String
+    public let at: Point
+    public let routeFrom: [Seat: [Point]]
+}
+
+public struct PublicScene: Codable, Hashable, Sendable {
+    public struct Player: Codable, Hashable, Sendable {
+        /// Nobody's seat for an enemy.
+        public let seat: Seat?
+        public let ours: Bool
+        public let x: Double
+        public let y: Double
+        public var at: Point { Point(x: x, y: y) }
+    }
+    public let id: String
+    public let madeUp: Bool
+    public let players: [Player]
+
+    /// Every scene is checked for five seats when it is read, so a dot is always there.
+    public func start(of seat: Seat) -> Point { players.first { $0.seat == seat }!.at }
+}
+
+public struct SceneRecord: Codable, Hashable, Sendable {
+    public let scene: PublicScene
+    public let habitId: String
+    public let spot: [Point]
+    public let similarId: String
+    public let entryAt: Double
+}
+
+public struct World: Codable, Hashable, Sendable {
+    public struct Size: Codable, Hashable, Sendable {
+        public let w: Double
+        public let h: Double
+        public init(w: Double, h: Double) { self.w = w; self.h = h }
+    }
+    public struct Name: Codable, Hashable, Sendable {
+        public let name: String
+        public let at: Point
+    }
+    public let madeUp: Bool
+    public let name: String
+    public let size: Size
+    public let walls: [[Point]]
+    public let places: [Name]
+    public init(madeUp: Bool, name: String, size: Size, walls: [[Point]], places: [Name]) {
+        self.madeUp = madeUp; self.name = name; self.size = size; self.walls = walls; self.places = places
+    }
+}
+
+public struct Constants: Codable, Hashable, Sendable {
+    public let runSpeed: Double
+    public let tolerance: Double
+    public let openWindow: Double
+    public let minPath: Double
+    public let maxPoints: Int
+}

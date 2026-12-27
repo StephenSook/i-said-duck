@@ -1,0 +1,188 @@
+import DuckKit
+import SwiftUI
+
+/// One arrow on the map. A paper gap keeps it readable where lines cross.
+struct MapArrow {
+    let seat: Seat
+    let path: [Point]
+    var stamp: Stamp?
+    /// Shown beside the arrowhead after the reveal.
+    var second: Double?
+    var mine = false
+}
+
+/// The made-up map, drawn from the shared file. `drawn` runs every arrow from 0 to 1 at the same time.
+struct MapPicture: View, Animatable {
+    let world: World
+    let scene: PublicScene
+    let spot: [Point]
+    let spotWord: String
+    var me: Seat?
+    var arrows: [MapArrow] = []
+    var names = false
+    /// Seats that gave no answer stay on the map, but faint.
+    var missing: [Seat] = []
+    var drawn: Double = 1
+    @ScaledMetric(relativeTo: .caption) private var textScale = 1.0
+
+    nonisolated var animatableData: Double {
+        get { drawn }
+        set { drawn = newValue }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            Drawing(map: self, size: size, textScale: min(textScale, 1.5)).draw(in: &context)
+        }
+        .aspectRatio(world.size.w / world.size.h, contentMode: .fit)
+        .background(Look.paper)
+        .clipShape(.rect(cornerRadius: 12))
+    }
+}
+
+/// Everything here is in points on the screen. Text never goes under 12 points, however small the map is.
+@MainActor private struct Drawing {
+    let map: MapPicture
+    let unit: CGFloat
+    let text: CGFloat
+    let frame: CGRect
+
+    init(map: MapPicture, size: CGSize, textScale: CGFloat) {
+        self.map = map
+        unit = size.width / map.world.size.w
+        text = max(12, unit * 1.7) * textScale
+        frame = CGRect(origin: .zero, size: size)
+    }
+
+    func at(_ p: Point) -> CGPoint { CGPoint(x: p.x * unit, y: p.y * unit) }
+    func line(_ points: [Point]) -> Path { Path { $0.addLines(points.map(at)) } }
+    func shape(_ corners: [CGPoint]) -> Path {
+        var path = Path()
+        path.addLines(corners)
+        path.closeSubpath()
+        return path
+    }
+
+    func draw(in context: inout GraphicsContext) {
+        for wall in map.world.walls { context.fill(line(wall), with: .color(Look.wall)) }
+
+        var ring = line(map.spot)
+        ring.closeSubpath()
+        let word = pillFrame(context.resolve(label(map.spotWord, .white)).measure(in: frame.size), under: ring.boundingRect)
+        let dots = map.scene.players.map { dot(for: $0) }
+        if map.names { drawNames(in: context, avoiding: dots + [ring.boundingRect, word]) }
+
+        context.fill(ring, with: .color(.white.opacity(0.7)))
+        context.stroke(ring, with: .color(Look.ink), style: StrokeStyle(lineWidth: max(2, unit * 0.5), lineJoin: .round))
+        for arrow in map.arrows { draw(arrow, in: context) }
+        context.fill(Path(roundedRect: word, cornerRadius: word.height / 2), with: .color(Look.ink))
+        context.draw(label(map.spotWord, .white), at: CGPoint(x: word.midX, y: word.midY))
+        for (player, box) in zip(map.scene.players, dots) { draw(player, box, in: context) }
+        if map.drawn >= 1 { drawSeconds(in: context, avoiding: dots + [word, ring.boundingRect]) }
+    }
+
+    private func label(_ words: String, _ colour: Color) -> Text {
+        Text(words).font(.custom("Nunito-Black", fixedSize: text)).foregroundStyle(colour)
+    }
+
+    /// The word sits under the ring, and stays on the map near an edge.
+    private func pillFrame(_ size: CGSize, under ring: CGRect) -> CGRect {
+        let box = CGSize(width: size.width + text * 1.4, height: size.height + 4)
+        let x = min(max(ring.midX - box.width / 2, 4), frame.width - box.width - 4)
+        return CGRect(origin: CGPoint(x: x, y: min(ring.maxY + 4, frame.height - box.height - 4)), size: box)
+    }
+
+    private func drawNames(in context: GraphicsContext, avoiding taken: [CGRect]) {
+        var taken = taken
+        for place in map.world.places {
+            let name = context.resolve(Text(place.name).font(.custom("Nunito-ExtraBold", fixedSize: text)).foregroundStyle(Look.quietText))
+            let size = name.measure(in: frame.size)
+            let middle = at(place.at)
+            let box = CGRect(x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height)
+            // A name that would sit under something else is left out. The list always has all of them.
+            guard frame.insetBy(dx: 2, dy: 2).contains(box), !taken.contains(where: { $0.intersects(box) }) else { continue }
+            context.draw(name, at: middle)
+            taken.append(box)
+        }
+    }
+
+    // MARK: people
+
+    private func dot(for player: PublicScene.Player) -> CGRect {
+        let high = text * 1.75
+        let wide = player.seat != nil && player.seat == map.me ? text * 2.8 : high
+        let middle = at(player.at)
+        return CGRect(x: middle.x - wide / 2, y: middle.y - high / 2, width: wide, height: high)
+    }
+
+    private func draw(_ player: PublicScene.Player, _ box: CGRect, in context: GraphicsContext) {
+        let middle = CGPoint(x: box.midX, y: box.midY)
+        guard let seat = player.seat else {
+            let far = box.height * 0.62
+            let diamond = shape([CGPoint(x: middle.x, y: middle.y - far), CGPoint(x: middle.x + far, y: middle.y), CGPoint(x: middle.x, y: middle.y + far), CGPoint(x: middle.x - far, y: middle.y)])
+            context.fill(diamond, with: .color(Look.deepCoral))
+            context.stroke(diamond, with: .color(.white), lineWidth: 2)
+            context.draw(label("E", .white), at: middle)
+            return
+        }
+        var context = context
+        if map.missing.contains(seat) { context.opacity = 0.4 }
+        let pill = Path(roundedRect: box, cornerRadius: box.height / 2)
+        context.fill(pill, with: .color(seat == map.me ? Look.ink : Look.deepSky))
+        context.stroke(pill, with: .color(.white), lineWidth: 2)
+        context.draw(label(seat == map.me ? "You" : "\(seat.rawValue)", .white), at: middle)
+    }
+
+    // MARK: arrows
+
+    private func draw(_ arrow: MapArrow, in context: GraphicsContext) {
+        let walked = arrow.path.first(share: map.drawn)
+        guard walked.count > 1, map.drawn > 0, let end = walked.last else { return }
+        let wide = max(arrow.mine ? 5 : 3.5, unit * (arrow.mine ? 0.9 : 0.6))
+        let colour = arrow.mine ? Look.ink : Look.deepSky
+        let trail = line(walked)
+        context.stroke(trail, with: .color(Look.paper), style: StrokeStyle(lineWidth: wide + 4, lineCap: .round, lineJoin: .round))
+        context.stroke(trail, with: .color(colour), style: StrokeStyle(lineWidth: wide, lineCap: .round, lineJoin: .round))
+
+        // The head points along the last stretch, not along the last tiny step of a finger.
+        let back = walked.last { hypot($0.x - end.x, $0.y - end.y) > 2 } ?? walked[0]
+        let turn = atan2(end.y - back.y, end.x - back.x)
+        let long = wide * 2.2
+        let tip = at(end)
+        let head = shape([CGPoint(x: long, y: 0), CGPoint(x: -long * 0.8, y: long), CGPoint(x: -long * 0.8, y: -long)].map {
+            CGPoint(x: tip.x + $0.x * cos(turn) - $0.y * sin(turn), y: tip.y + $0.x * sin(turn) + $0.y * cos(turn))
+        })
+        context.stroke(head, with: .color(Look.paper), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+        context.fill(head, with: .color(colour))
+
+        if let stamp = arrow.stamp, map.drawn >= stamp.at, let used = arrow.path.point(at: stamp.at) {
+            let side = text * 1.5
+            let box = CGRect(x: at(used).x - side / 2, y: at(used).y - side / 2, width: side, height: side)
+            let tile = Path(roundedRect: box, cornerRadius: 5)
+            context.fill(tile, with: .color(Look.sun))
+            context.stroke(tile, with: .color(Look.ink), lineWidth: 2)
+            var bolt = context.resolve(Image(systemName: "bolt.fill"))
+            bolt.shading = .color(Look.ink)
+            context.draw(bolt, in: box.insetBy(dx: side * 0.26, dy: side * 0.16))
+        }
+    }
+
+    /// Each label holds the seat and its second, so five arrows to one place can still be told apart.
+    private func drawSeconds(in context: GraphicsContext, avoiding taken: [CGRect]) {
+        let timed = map.arrows.filter { $0.second != nil }
+        guard !timed.isEmpty else { return }
+        let high = text * 1.6
+        let widest = timed.map { context.resolve(label("\($0.second!.whole) s", Look.ink)).measure(in: frame.size).width }.max()!
+        let size = CGSize(width: high + widest + text * 0.9, height: high)
+        let trails = timed.flatMap { arrow in (0...40).compactMap { arrow.path.point(at: Double($0) / 40).map(at) } }
+        let boxes = placeLabels(at: timed.map { at($0.path[$0.path.count - 1]) }, size: size, in: frame.insetBy(dx: 3, dy: 3), avoiding: taken, trails: trails)
+        for (arrow, box) in zip(timed, boxes) {
+            context.fill(Path(roundedRect: box, cornerRadius: high / 2), with: .color(.white))
+            context.stroke(Path(roundedRect: box, cornerRadius: high / 2), with: .color(Look.deepSky), lineWidth: 1.5)
+            let seat = CGRect(x: box.minX, y: box.minY, width: high, height: high)
+            context.fill(Path(ellipseIn: seat), with: .color(Look.deepSky))
+            context.draw(label("\(arrow.seat.rawValue)", .white), at: CGPoint(x: seat.midX, y: seat.midY))
+            context.draw(label("\(arrow.second!.whole) s", Look.ink), at: CGPoint(x: (seat.maxX + box.maxX) / 2 - 1, y: box.midY))
+        }
+    }
+}

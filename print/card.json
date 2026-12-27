@@ -1,0 +1,24 @@
+{
+  "madeUp": true,
+  "map": "Pondside",
+  "widthMm": 250,
+  "heightMm": 184,
+  "mmPerMetre": 2.5,
+  "mapLeftMm": 30,
+  "mapTopMm": 27,
+  "mapWidthMm": 190,
+  "mapHeightMm": 130,
+  "pixelsPerMm": 6,
+  "picture": "card.png",
+  "papers": [
+    {
+      "file": "map-card.pdf",
+      "name": "US Letter"
+    },
+    {
+      "file": "map-card-a4.pdf",
+      "name": "A4"
+    }
+  ],
+  "drawnFrom": "2f5904cb95ebf49ac71ae13f3f05f8454a0676bdad811cf0964da44f82299e7e"
+}

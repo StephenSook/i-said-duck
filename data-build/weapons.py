@@ -72,9 +72,10 @@ def _far(a: str, b: str) -> pl.Expr:
 
 def find_views(
     player_round: pl.DataFrame, rounds: pl.DataFrame, positions: pl.DataFrame,
-    ground: levels.Ground | None = None, extras: dict | None = None,
+    ground: levels.Ground | None = None, extras: list | None = None,
 ) -> list[dict]:  # fmt: skip
-    """Every view, in the shape of `WeaponView`. `extras` collects the main-player counts by key."""
+    """Every view, in the shape of `WeaponView`. `extras` collects the main-player
+    counts, one line for each view in the same order. Two teams can share a name, so a name is no key."""
     held = _holders(player_round, rounds)
     who = [*load.ROUND, "player_id"]
     starts = (
@@ -131,7 +132,6 @@ def find_views(
                       for x, y, n in cells.rows()],
         })  # fmt: skip
         if extras is not None:
-            extras["/".join((out[-1]["team"], map_name, side, weapon))] = main_player(
-                g["player_id"].to_list()
-            )
+            label = {k: out[-1][k] for k in ("team", "map", "side", "weapon")}
+            extras.append(label | main_player(g["player_id"].to_list()))
     return out

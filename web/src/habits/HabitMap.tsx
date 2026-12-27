@@ -1,0 +1,91 @@
+import type { Point } from '@duck/contracts'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { MapView } from '../map/MapView.tsx'
+import type { World } from '../map/route.ts'
+import { apart, clear, distance, middle, squares, type Box2 } from './cluster.ts'
+
+const INK = '#0a1a33'
+/** One hue, light to dark. Ink on the first two and white on the last two all pass 4.5. */
+const HEAT = [['#6fb2de', INK], ['#3a8fce', INK], ['#0067b8', '#fff'], ['#003f78', '#fff']] as const
+export const heat = (count: number, most: number) => HEAT[Math.min(3, Math.max(0, Math.ceil((4 * count) / (most || 1)) - 1))]!
+
+export type Mark = Point & { count: number }
+export type Ring = { spot: Point[]; word: string; count: number }
+export type Letter = Point & { letter: string }
+export type Door = { id: string; at: Point; say: string; go: () => void }   // another habit to open from an empty map
+
+/** The floor with numbers on it. Letters and numbers keep their size in px, however big the map is. */
+export function HabitMap({ world, marks = [], ring, letters = [], doors = [], merge = 'sum', label }: {
+  world: World; marks?: Mark[]; ring?: Ring; letters?: Letter[]; doors?: Door[]; merge?: 'sum' | 'max'; label: string
+}) {
+  const frame = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0)
+  useLayoutEffect(() => {
+    const el = frame.current!
+    const measure = () => setScale(Math.min(el.clientWidth / world.size.w, el.clientHeight / world.size.h))
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [world])
+
+  const px = 1 / (scale || 1)
+  const at = ring && middle(ring.spot)
+  const r = ring && at ? Math.max(ring.spot.reduce((s, p) => s + distance(p, at), 0) / ring.spot.length, (ring.count > 999 ? 26 : 17) * px) : 0
+  const word = ring && at && pill(ring.word, at, r, world, px)
+  const around = { world: world.size, ring: at && { ...at, r: r + 6 * px }, avoid: word ? [word] : [] }
+  const cells = scale ? squares(marks, { scale, merge, ...around }) : []
+  const dots = apart(letters, { size: 32 * px, ...around })
+  const most = Math.max(ring?.count ?? 0, ...cells.map((c) => c.count))
+  const taken: Box2[] = [
+    ...cells, ...(word ? [word] : []), ...(at ? [{ ...at, w: 2 * r, h: 2 * r }] : []),
+    ...dots.map((l) => ({ x: l.x, y: l.y, w: 32 * px, h: 32 * px })), ...doors.map((d) => ({ ...d.at, w: 150 * px, h: 52 * px })),
+  ]
+  const names = scale ? clear(world.places, { scale, world: world.size, from: at ?? middle(world.places.map((p) => p.at)), boxes: taken }) : []
+  const [dark, light] = ring ? heat(ring.count, most) : HEAT[0]
+  // The floor is centred in the frame, so the doors above it need the same offset.
+  const spare = { x: ((frame.current?.clientWidth ?? 0) - world.size.w * scale) / 2, y: ((frame.current?.clientHeight ?? 0) - world.size.h * scale) / 2 }
+
+  return (
+    <div ref={frame} className="hb-map">
+      <MapView world={world} showNames={false} label={label}>
+        {names.map((n) => <text key={n.name} x={n.x} y={n.y + 5 * px} textAnchor="middle" fontSize={14 * px} fill="#4f4c39">{n.name}</text>)}
+        {cells.map((c) => {
+          const [fill, text] = heat(c.count, most)
+          return (
+            <g key={`${c.x} ${c.y}`} data-count={c.count}>
+              <rect x={c.x - c.w / 2} y={c.y - c.h / 2} width={c.w} height={c.h} rx={5 * px} fill={fill} stroke="#fff" strokeWidth={2 * px} />
+              <text x={c.x} y={c.y + 5 * px} textAnchor="middle" fontSize={15 * px} fill={text}>{c.count.toLocaleString('en-US')}{c.more && '+'}</text>
+            </g>
+          )
+        })}
+        {ring && at && word && (
+          <g data-ring={ring.count}>
+            <circle cx={at.x} cy={at.y} r={r} fill={dark} stroke="#fff" strokeWidth={9 * px} />
+            <circle cx={at.x} cy={at.y} r={r} fill={dark} stroke={INK} strokeWidth={5 * px} />
+            <text x={at.x} y={at.y + 5.5 * px} textAnchor="middle" fontSize={(ring.count > 999 ? 14 : 17) * px} fill={light}>{ring.count.toLocaleString('en-US')}</text>
+            <rect x={word.x - word.w / 2} y={word.y - word.h / 2} width={word.w} height={word.h} rx={word.h / 2} fill={INK} />
+            <text x={word.x} y={word.y + 5 * px} textAnchor="middle" fontSize={15 * px} fill="#fff">{ring.word}</text>
+          </g>
+        )}
+        {dots.map((l) => (
+          <g key={l.letter}>
+            <circle cx={l.x} cy={l.y} r={14 * px} fill={INK} stroke="#fff" strokeWidth={2 * px} />
+            <text x={l.x} y={l.y + 5.5 * px} textAnchor="middle" fontSize={16 * px} fill="#fff">{l.letter}</text>
+          </g>
+        ))}
+      </MapView>
+      {scale > 0 && doors.map((d) => (
+        <button key={d.id} type="button" className="hb-door" style={{ left: spare.x + d.at.x * scale, top: spare.y + d.at.y * scale }} onClick={d.go}>{d.say}</button>
+      ))}
+    </div>
+  )
+}
+
+/** The word goes under the ring, or over it when there is no room. */
+function pill(text: string, at: Point, r: number, world: World, px: number): Box2 {
+  const w = (text.length * 8.6 + 24) * px
+  const h = 26 * px
+  const low = at.y + r + 6 * px + h / 2
+  return { x: Math.min(Math.max(at.x, w / 2), world.size.w - w / 2), y: low + h / 2 > world.size.h ? at.y - r - 6 * px - h / 2 : low, w, h }
+}

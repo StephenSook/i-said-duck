@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test -c web/playwright.config.ts",
+    "robot": "node --experimental-strip-types web/e2e/robot/run.ts",
     "words": "tsx scripts/check_words.ts",
     "check": "pnpm run --aggregate-output \"/^check:/\"",
     "check:types": "pnpm typecheck",
@@ -26,6 +27,7 @@
     "deploy": "node scripts/deploy.ts",
     "leaks": "tsx scripts/leak_scan.ts --repo web/dist",
     "spec": "tsx spec/run.ts",
+    "doorways": "tsx scripts/doorways.ts",
     "routes": "tsx scripts/routes.ts"
   },
   "devDependencies": {

@@ -96,5 +96,27 @@ def test_the_main_player_is_a_count_and_never_a_name():
     assert weapons.main_player([WHO, WHO, WHO, "x"]) == {"mainPlayerRounds": 3, "someoneElseRounds": 1}
 
 
+def test_two_teams_with_one_name_keep_their_own_main_player():
+    s = Season()
+    for day in range(2):
+        s.match(T, L, day, defence_rounds=5)
+        s.match("Impostors", L, day + 2, defence_rounds=5, names={"Impostors": T})
+    for p in s.rows["player_round"]:
+        if p["side"] == "defender" and p["player_id"] in (f"{T} 5", "Impostors 5", "Impostors 4"):
+            if p["player_id"] != "Impostors 4" or p["round_number"] == 1:
+                p["weapon"] = "operator"
+            if p["player_id"] == "Impostors 5" and p["round_number"] == 1:
+                p["weapon"] = "vandal"
+    _, rounds = s.loaded()
+    nowhere = pl.DataFrame(schema={
+        "series_id": pl.String, "session": pl.Int32, "game_id": pl.String, "round_number": pl.Int32,
+        "player_id": pl.String, "second": pl.Int64, "map": pl.String, "x": pl.Float64, "y": pl.Float64,
+    })  # fmt: skip
+    extras = []
+    views = weapons.find_views(s.tables()["player_round"], rounds, nowhere, extras=extras)
+    assert [v["team"] for v in views] == [e["team"] for e in extras] == [T, T]
+    assert sorted(e["mainPlayerRounds"] for e in extras) == [8, 10]
+
+
 def test_one_match_is_too_few():
     assert build(lambda n: [WHO], STILL, matches=1) == []
