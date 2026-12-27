@@ -2,6 +2,7 @@
 import { ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { arrowShape, isShort, shortShape, WALL } from '../map/MapView.tsx'
+import { seatLabels } from '../map/place.ts'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
@@ -82,16 +83,27 @@ export async function drawCard(world: World, title: string, line: string, card: 
   g.strokeStyle = TEAM
   g.lineWidth = 0.9
   g.lineCap = 'butt' // a round end would reach past the point where the player stops
-  const arrows = shown.answers.filter((a) => !a.hold && a.path.length > 1).map((a) => ({ ...arrowShape(a.path, curveOf(a.path, world, shown.notes.spot)), short: isShort(a.path, String(a.seat), false, LETTER) ? shortShape(a.path[0]!, a.path, LETTER) : null, seat: a.seat }))
+  const labels = seatLabels(shown.scene.players, LETTER, world.size)
+  const arrows = shown.answers.filter((a) => !a.hold && a.path.length > 1).map((a) => ({ ...arrowShape(a.path, curveOf(a.path, world, shown.notes.spot), 1, undefined, world.walls), short: !labels.has(a.seat) && isShort(a.path, String(a.seat), false, LETTER) ? shortShape(a.path[0]!, a.path, LETTER) : null, seat: a.seat }))
   for (const a of arrows) { trace(a.under); g.stroke() }
   // Somebody who stays put gets a ring, as on the page.
   for (const a of shown.answers) if (a.hold && a.path[0]) { g.beginPath(); g.arc(a.path[0].x, a.path[0].y, 3, 0, Math.PI * 2); g.stroke() }
+  g.lineWidth = 0.25
+  for (const start of shown.scene.players) {
+    const label = start.seat && labels.get(start.seat)
+    if (label) {
+      trace([start, label]); g.stroke()
+      g.fillStyle = TEAM
+      g.beginPath(); g.arc(start.x, start.y, 0.35, 0, Math.PI * 2); g.fill()
+    }
+  }
   g.textAlign = 'center'
   g.font = `900 ${LETTER}px Nunito, system-ui, sans-serif`
   for (const p of shown.scene.players) if (p.seat) {
     const answered = shown.answers.some(a => a.seat === p.seat)
     g.fillStyle = answered ? TEAM : '#fff'
-    g.beginPath(); g.arc(p.x, p.y, 1.9, 0, Math.PI * 2); g.fill()
+    const at = labels.get(p.seat) ?? p
+    g.beginPath(); g.arc(at.x, at.y, 1.9, 0, Math.PI * 2); g.fill()
     if (!answered) {
       g.save()
       g.setLineDash([1.1, 0.8])
@@ -100,7 +112,7 @@ export async function drawCard(world: World, title: string, line: string, card: 
       g.restore()
     }
     g.fillStyle = answered ? '#fff' : TEAM
-    const { x, y } = arrows.find((a) => a.seat === p.seat)?.short?.number ?? { x: p.x, y: p.y + 0.8 }
+    const { x, y } = arrows.find((a) => a.seat === p.seat)?.short?.number ?? { x: at.x, y: at.y + 0.8 }
     g.fillText(String(p.seat), x, y)
   }
   // Heads go on last. A stop inside the dot is a white tick, and the number has moved aside for it, as on the page.

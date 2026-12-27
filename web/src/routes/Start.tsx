@@ -1,4 +1,3 @@
-import { nice } from '../habits/say.ts'
 import { describe } from '../map/describe.ts'
 import { instruction, ourTurret, perspective } from '../us.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
@@ -9,11 +8,11 @@ import { recordingsForScene, runLabel } from '../local/recorded.ts'
 import { closest } from '../local/words.ts'
 import { Opening } from '../reveal/Opening.tsx'
 import { Poster } from '../ui/Poster.tsx'
-import { FIRST_WORDS, PickGoals, useSentence } from '../ui/Sentence.tsx'
+import { firstWords, PickGoals, useSentence } from '../ui/Sentence.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { firstTime } from '../ui/loops.ts'
-import { GOALS, readable } from '../ui/words.ts'
+import { GOALS, nice, readable } from '../ui/words.ts'
 
 // Match the displayed order when the phone puts the main action below the map.
 const tall = () => matchMedia([
@@ -49,7 +48,7 @@ export function RoundFilters({ habit, onHabit, waiting }: {
         <b>{label}</b>
         <select className={fixed ? 'min-h-12 appearance-none rounded-xl bg-paper px-2 font-extrabold text-ink opacity-100' : 'pick min-w-0 flex-auto'}
           value={habit.id} disabled={waiting || fixed} onChange={e => onHabit(e.target.value)}>
-          {[...choices].map(([name, id]) => <option key={id} value={id}>{nice(name)}</option>)}
+          {[...choices].map(([name, id]) => <option key={id} value={id}>{field === 'team' ? name : nice(name)}</option>)}
         </select>
       </label>
     })}
@@ -65,8 +64,9 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   const box = useRef<HTMLDivElement>(null)
   const [opens] = useState(() => firstTime('duck-opened'))
   const us = view.habit.id === ourTurret
-  const { text, setText, picked, setPicked, saved } = useSentence(slot, us ? instruction : FIRST_WORDS)
-  const [edit, setEdit] = useState(us || text !== FIRST_WORDS || picked.length !== 1 || picked[0] !== 0)
+  const first = us ? instruction : firstWords(view.habit)
+  const { text, setText, picked, setPicked, saved } = useSentence(slot, first)
+  const [edit, setEdit] = useState(us || text !== first || picked.length !== 1 || picked[0] !== 0)
   // The pressed button goes away with its view, so the next key must already belong to what took its place.
   const turned = useRef(false)
   const turn = (to: boolean) => { turned.current = true; setEdit(to) }

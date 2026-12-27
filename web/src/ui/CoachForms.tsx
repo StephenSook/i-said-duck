@@ -12,7 +12,7 @@ import { Reworded, RoundsSoFar } from '../reveal/Compare.tsx'
 import { changeLine, changes, diffWords } from '../reveal/diff.ts'
 import { summary } from '../reveal/say.ts'
 import { Poster } from './Poster.tsx'
-import { FIRST_WORDS, PickGoals, useKept, useSentence } from './Sentence.tsx'
+import { firstWords, PickGoals, useKept, useSentence } from './Sentence.tsx'
 import { Title } from './Title.tsx'
 import { GOALS } from './words.ts'
 
@@ -21,15 +21,15 @@ const Fault = ({ why }: { why: string | null }) => why && <p className="fault m-
 
 const NotSaved = ({ saved }: { saved: boolean }) => !saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your sentence is gone.</p>
 
-export function FirstWords({ slot, first, fault, busy, onGo }: { slot: string; first: string; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
+export function FirstWords({ slot, example, filled, fault, busy, onGo }: { slot: string; example: string; filled: boolean; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
   const id = useId()
-  const { text, setText, picked, setPicked, saved } = useSentence(slot, first)
+  const { text, setText, picked, setPicked, saved } = useSentence(slot, filled ? example : '')
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
       <label className="grid gap-1" htmlFor={id}><b>One sentence for tomorrow</b>
         <textarea id={id} className="field" rows={2} maxLength={200} value={text} placeholder={HINT} onChange={(e) => setText(e.target.value)} />
       </label>
-      {!text && <button type="button" className="toggle justify-self-start" onClick={() => { setText(FIRST_WORDS); document.getElementById(id)?.focus() }}>Use an example</button>}
+      {!text && <button type="button" className="toggle justify-self-start" onClick={() => { setText(example); document.getElementById(id)?.focus() }}>Use an example</button>}
       <PickGoals picked={picked} onChange={setPicked} />
       <Fault why={fault} /><NotSaved saved={saved} />
       <button className="button justify-self-start" disabled={busy}>Lock the words and send them</button>
@@ -60,16 +60,16 @@ const Last = ({ world, shown }: { world: World; shown: Shown }) => (
   </>
 )
 
-const REWORDS = [
-  { say: 'Say who', text: 'Seat 2, clear the alarm box before we go in.' },
-  { say: 'Say when', text: 'Somebody clear the alarm box in the first five seconds.' },
+const rewords = (thing: string) => [
+  { say: 'Say who', text: `Seat 2, clear the ${thing} before we go in.` },
+  { say: 'Say when', text: `Somebody clear the ${thing} in the first five seconds.` },
 ]
 
 export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children }: {
   world: World; slot: string; old: Shown; rounds: Shown[]; fault: string | null; busy: boolean; onGo: (wording: string) => void; children?: ReactNode
 }) {
   const id = useId()
-  const ready = old.habit.id !== ourTurret && old.wording === FIRST_WORDS ? REWORDS : []
+  const ready = old.habit.id !== ourTurret && old.wording === firstWords(old.habit) ? rewords(old.habit.ability.toLowerCase()) : []
   const [text, setText, saved] = useKept(slot, ready[0]?.text ?? old.wording)
   const pieces = diffWords(old.wording, text)
   const submit = (e: FormEvent) => { e.preventDefault(); onGo(text) }

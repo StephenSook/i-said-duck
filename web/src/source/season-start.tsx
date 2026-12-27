@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Duck } from '../art/Duck.tsx'
 import { Poster } from '../ui/Poster.tsx'
-import { FIRST_WORDS, PickGoals, useSentence } from '../ui/Sentence.tsx'
+import { firstWords, PickGoals, useSentence } from '../ui/Sentence.tsx'
 import { Title } from '../ui/Title.tsx'
 import type { Season } from './season.ts'
 
@@ -17,13 +17,15 @@ function Gate({ address, choose, wanted }: Props) {
   const [attempt, retry] = useState(0)
   const [editing, edit] = useState(false)
   const [id] = useState(() => crypto.randomUUID())
-  const { text, setText, picked, setPicked, saved } = useSentence(`duck-words-${id}-start`, FIRST_WORDS)
+  const content = typeof result === 'object' ? result?.content : null
+  const habit = content?.habits.find(h => h.id === content.scenes[0]?.habitId)
+  const { text, typed, setText, picked, setPicked, saved } = useSentence(`duck-words-${id}-start`, habit ? firstWords(habit) : '')
   function tryAgain() {
     setResult(null)
     retry(attempt + 1)
   }
   function finish(season: Choice) {
-    if (editing) window.duckDraft = { id, text, picked }
+    if (editing) window.duckDraft = { id, ...(typed ? { text } : {}), picked }
     choose(season)
   }
   useEffect(() => {

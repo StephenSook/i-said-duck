@@ -148,16 +148,19 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   }, [shown, flat])
+  const dots = flat ? shown.answers.map(a => ({ ...position(a, at), seat: a.seat })) : []
   const status = coverageAt(shown, at)
   return <section className="grid gap-4">
     {flat ? <>
       <p>3D is unavailable. Follow the dots on the flat map.</p>
       <div aria-hidden="true">
-        <MapView world={world} label="" showNames={false}>
+        <MapView world={world} markers={dots} me={mine} label="" showNames={false}>
           <Spot points={shown.notes.spot} word={status} open={status === 'Open'} />
           {shown.answers.map(a => <g key={a.seat} opacity={seat && seat !== a.seat ? 0.25 : 1} onClick={() => follow(a.seat)}>
             <Arrow path={a.path} seat={a.seat} mine={a.seat === mine} label={false} />
-            <Dot at={position(a, at)} name={mine === a.seat ? 'You' : String(a.seat)} mine={mine === a.seat} />
+          </g>)}
+          {dots.map(p => <g key={p.seat} opacity={seat && seat !== p.seat ? 0.25 : 1} onClick={() => follow(p.seat)}>
+            <Dot at={p} seat={p.seat} name={mine === p.seat ? 'You' : String(p.seat)} mine={mine === p.seat} />
           </g>)}
         </MapView>
       </div>

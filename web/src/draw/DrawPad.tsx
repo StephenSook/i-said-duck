@@ -8,12 +8,13 @@ import { landmark } from '../local/lines.ts'
 import { coordinates, RouteEditor } from './RouteEditor.tsx'
 import { keep, kept } from '../local/keep.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
-import { hitsWall, inWorld, type World } from '../map/route.ts'
+import { nice } from '../ui/words.ts'
+import { follow } from '../map/follow.ts'
+import { inWorld, type World } from '../map/route.ts'
 import { DRAWING_FAULTS } from './faults.ts'
 import { ghostEnd } from './ghost.ts'
 import { useHints } from './hints.ts'
 
-const MIN_STEP = 0.6
 /** How close to the dot a finger or pen must start to draw, in screen pixels. Both phone apps use the same. */
 const REACH = 56
 const BEHIND = 'That is behind a wall. Drag from your dot and go around it.'
@@ -63,13 +64,14 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     : { path, leaveAt, stamp: ability ? { ability, at } : null, endLevel: level, ...(pad.strokes.length === path.length ? { strokeMs: pad.strokes } : {}) }
   const tooFar = !hold && path.length > 1 && isUsable(draft, limits) === 'too-far' ? DRAWING_FAULTS['too-far'].join(' ') : ''
 
-  const place = (e: PointerEvent): Point => {
-    const box = svg.current!.getBoundingClientRect()
-    return { x: ((e.clientX - box.left) / box.width) * world.size.w, y: ((e.clientY - box.top) / box.height) * world.size.h }
+  const place = (clientX: number, clientY: number) => {
+    const matrix = svg.current!.getScreenCTM()!.inverse()
+    const { x, y } = matrix.transformPoint({ x: clientX, y: clientY })
+    return { point: { x, y }, scale: Math.hypot(matrix.a, matrix.b) }
   }
   const near = (x: number, y: number) => {
-    const box = svg.current!.getBoundingClientRect()
-    return Math.hypot(x - box.left - (start.x / world.size.w) * box.width, y - box.top - (start.y / world.size.h) * box.height) <= REACH
+    const { point, scale } = place(x, y)
+    return Math.hypot(point.x - start.x, point.y - start.y) <= REACH * scale
   }
   // A finger or pen draws only when it starts near the dot. Anywhere else it scrolls the page, so a swipe never changes an arrow. A tap still walks there.
   const tap = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -91,33 +93,32 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
     e.currentTarget.setPointerCapture(e.pointerId)
     drawing.current = e.pointerId
     began.current = e.timeStamp
-    begin(place(e))
+    begin(e, false)
   }
-  /** A tap away from the dot draws a straight walk there, so tapping works as well as dragging. */
-  const begin = (p: Point) => {
-    const straight = Math.hypot(p.x - start.x, p.y - start.y) > 4
-    const wall = straight && hitsWall(start, p, world.walls)
-    change({ hold: false, place: '', strokes: straight && !wall ? [0, 0] : [0], path: straight && !wall ? [start, p] : [start], level: me.level })
-    if (wall) setHint(BEHIND)
+  const begin = (e: PointerEvent, tapOnly: boolean) => {
+    const { point } = place(e.clientX, e.clientY)
+    const ownLabel = (e.target as Element).closest('[data-dot]')?.getAttribute('data-dot') === (guess ? String(seat) : 'You')
+    const away = !ownLabel && Math.hypot(point.x - start.x, point.y - start.y) > 4
+    const initial = { path: [start], strokes: [0] }
+    // Taps need a floor destination. Only a moving finger can slide along a wall.
+    const next = away ? follow(initial, point, 0, world, 0) : initial
+    const blocked = away && next === initial
+    if (blocked && tapOnly) return setHint(BEHIND)
+    change({ hold: false, place: '', ...next, level: me.level })
+    if (blocked) setHint(BEHIND)
   }
   const move = (e: PointerEvent<SVGSVGElement>) => {
     if (drawing.current !== e.pointerId) return
-    const p = place(e)
+    const { point, scale } = place(e.clientX, e.clientY)
     const now = Math.round(e.timeStamp - began.current)
-    setPad((old) => {
-      const last = old.path.at(-1) ?? start
-      if (old.path.length >= MOST_POINTS || !inWorld(p, world) || Math.hypot(p.x - last.x, p.y - last.y) < MIN_STEP || hitsWall(last, p, world.walls)) return old
-      return { ...old, path: [...old.path, p], strokes: [...old.strokes, now] }
-    })
+    setPad(old => follow(old, point, scale, world, now))
   }
   const up = (e: PointerEvent) => {
     const from = tap.current
     if (from?.id === e.pointerId) {
       tap.current = null
       if (busy || e.type !== 'pointerup' || Math.hypot(e.clientX - from.x, e.clientY - from.y) >= 10) return
-      const p = place(e)
-      if (hitsWall(start, p, world.walls)) return setHint(BEHIND) // an arrow that is already there stays
-      begin(p)
+      begin(e, true)
       return
     }
     if (drawing.current !== e.pointerId) return
@@ -140,7 +141,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       <div className="pad grid content-start gap-2">
         <MapView
           world={world} scene={round.scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
-          label={`Map of ${world.name}. ${round.notes.habitId === ourTurret ? 'Attack our turret near Bakery door. ' : ''}${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below. Start near ${landmark(start, world.places)}, ${coordinates(start)}. ${describe(world, round.scene, round.notes.spot)}`}
+          label={`Map of ${nice(world.name)}. ${round.notes.habitId === ourTurret ? 'Attack our turret near Bakery door. ' : ''}${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below. Start near ${landmark(start, world.places)}, ${coordinates(start)}. ${describe(world, round.scene, round.notes.spot)}`}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
           onLostPointerCapture={(e) => { if (e.target === e.currentTarget) up(e) }}
         >

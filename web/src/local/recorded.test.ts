@@ -65,6 +65,8 @@ it('previews the current opening sentence without leaving the first page', async
   const slot = `duck-words-${room.id}-start`
   expect((await preview(room))?.shown[0]?.answers).toHaveLength(5)
   expect(room.phase).toBe('writing')
+  const other = { ...room.content, habits: room.content.habits.map(h => ({ ...h, ability: 'Trapwire' })) }
+  expect(await preview({ ...room, content: other })).toBeUndefined()
   expect(await preview({ ...room, passing: true })).toBeUndefined()
   expect(await preview({ ...room, content: { ...madeUp, recorded: [] } })).toBeUndefined()
   keep(slot, { text: 'A different sentence.', picked: [1] })
@@ -173,6 +175,19 @@ it('both reword forms start from the answers used before', () => {
     expect(html.match(/type="checkbox"/g)).toHaveLength(3)
     expect(html.match(/type="checkbox" checked=""/g)).toHaveLength(2)
   }
+})
+
+it('offers both rewordings for the ability in the round', () => {
+  const room = drawing()
+  room.content.habits = room.content.habits.map(h => ({ ...h, ability: 'Trapwire' }))
+  room.now.wording = 'Somebody clear the trapwire before we go in.'
+  const first = SEATS.reduce(lock, room)
+  const next = apply(first, 'coach', { type: 'next', roundId: first.now.id }, { now: 2 })
+  if ('refused' in next) throw Error(next.refused.why)
+  const html = page(next.room)
+  expect(html).toContain('Seat 2, clear the trapwire before we go in.')
+  expect(html).toContain('Somebody clear the trapwire in the first five seconds.')
+  expect(html).not.toContain('alarm box')
 })
 
 it('keeps two plans for the same place apart by arrival time and level', async () => {

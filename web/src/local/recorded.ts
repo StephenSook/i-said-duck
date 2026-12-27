@@ -4,7 +4,7 @@ import type { World } from '../map/route.ts'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import { plansOf } from '../reveal/plans.ts'
 import { stopsAt } from '../reveal/replay.ts'
-import { FIRST_WORDS } from '../ui/Sentence.tsx'
+import { firstWords } from '../ui/Sentence.tsx'
 import { day, GOALS } from '../ui/words.ts'
 import { kept } from './keep.ts'
 import { apply, SEATS, type Room } from './room.ts'
@@ -32,7 +32,7 @@ export function recordingFor(room: Room) {
 export async function preview(room: Room) {
   if (room.phase === 'writing' && !room.shown.length) {
     const form = kept<string | { text: string; picked: number[] }>(`duck-words-${room.id}-start`)
-    const wording = typeof form === 'string' ? form : form?.text ?? FIRST_WORDS
+    const wording = typeof form === 'string' ? form : form?.text ?? firstWords(room.content.habits.find(h => h.id === room.habitId)!)
     const picked = typeof form === 'string' ? [0] : form?.picked ?? [0]
     const goals = picked.map(i => GOALS[i]!.goal)
     const step = apply(room, 'coach', { type: 'seal', roundId: room.now.id, wording, goals }, { now: Date.now() })
