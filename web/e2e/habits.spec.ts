@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { TAB } from './help.ts'
 import { everyView } from '../src/habits/count.ts'
 import type { Files } from '../src/habits/join.ts'
 import { files, habit, shipped } from '../src/habits/testing.ts'
@@ -566,6 +567,6 @@ test('see it yourself opens a round by keyboard and returns to its line', async 
   await page.keyboard.press('Escape')
   await expect(examples.locator('.hb-open')).toHaveCount(0)
   await expect(first).toBeFocused()
-  await page.keyboard.press('Tab')
+  await page.keyboard.press(TAB)
   await expect(lines.nth(1)).toBeFocused()
 })

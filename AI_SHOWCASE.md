@@ -100,7 +100,7 @@ Each row leads from what we asked to a test you can run. The commit is the agent
 | How often the reader agreed, and how many screens we check for early peeks | JetBrains Air | [`7ea6d35`](https://github.com/StephenSook/i-said-duck/commit/7ea6d35) | `/how`, the other counts | `web/src/routes/More.tsx` | `web/src/local/peek-screens.test.ts` |
 | Example rounds, so a coach can see where a habit happened | JetBrains Air | [`764a4858613d`](https://github.com/StephenSook/i-said-duck/commit/764a4858613d) | `/habits`, "See it yourself" | `web/src/habits/say.ts` | `web/src/habits/examples.test.ts` |
 | Count arrows, not people, because one person may have drawn them all | JetBrains Air | [`0cd8b03197e1`](https://github.com/StephenSook/i-said-duck/commit/0cd8b03197e1) | The reveal, the timeline and the printed card | `web/src/reveal/say.ts` | `web/src/reveal/say.test.ts` |
-| The page says which code it was built from, and WebStorm gets run buttons | JetBrains Air | [`da8bb51d0bac`](https://github.com/StephenSook/i-said-duck/commit/da8bb51d0bac) | `/how`, the last line | `web/build-id.ts` | `web/build-id.test.ts` |
+| The page says which code it was built from, and the editor gets run buttons | JetBrains Air | [`da8bb51d0bac`](https://github.com/StephenSook/i-said-duck/commit/da8bb51d0bac) | `/how`, the last line | `web/build-id.ts` | `web/build-id.test.ts` |
 | One command that checks a season of matches and packs it for the site | JetBrains Air | [`78c4722b3fc2`](https://github.com/StephenSook/i-said-duck/commit/78c4722b3fc2) | In a terminal, `pnpm season:pack` | `scripts/pack_season.ts` | `scripts/pack_season.test.ts` |
 
 - **Junie** told us itself what failed on the way. We changed how the words look and took them off one map.
