@@ -5,6 +5,8 @@ import { Standing, type Doing } from '../art/Figures.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 
+declare const __MADE_UP_HABIT_RESULT__: string
+
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
   { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'Each arrow has a path and a leave time. We turn the path into seconds at a normal running speed, then check who stands in the spot before the entry comes. We shake every arrow by a finger\'s width 1,000 times. If that changes the answer, we say "Too close to call".' },
   { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'In this browser, one function decides what each screen may see. Tests read every screen before the reveal and look for another player\'s arrow, the coach\'s good answers and the later count.' },
@@ -18,7 +20,19 @@ export function How() {
       <Title lines={['How it works']} size="xl" />
       <div className="how">
         {ANSWERS.map(({ seat, doing, ground, ask, say }) => (
-          <section key={ask}><div className={`how-art ${ground}`} aria-hidden="true"><Standing seat={seat} doing={doing} /></div><div><h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{ask}</h2><p className="m-0">{say}</p></div></section>
+          <section key={ask}>
+            <div className={`how-art ${ground}`} aria-hidden="true"><Standing seat={seat} doing={doing} /></div>
+            <div>
+              <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{ask}</h2>
+              <p className="m-0">{say}</p>
+              {seat === 3 && (
+                <div className="mt-2">
+                  <p className="m-0 font-bold">{__MADE_UP_HABIT_RESULT__}</p>
+                  <p className="note"><code>pnpm habits:count</code></p>
+                </div>
+              )}
+            </div>
+          </section>
         ))}
       </div>
     </Shell>
