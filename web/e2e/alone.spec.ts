@@ -290,6 +290,46 @@ test('a link that opens on a step says so too when the step cannot load, and tri
   heldBack()
 })
 
+test('while the first page waits it is locked, so what it shows is what is sealed', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>((done) => { send = done })
+  await page.route(steps, async (r) => { await held; await r.continue() })
+  await page.goto('/')
+  await press(page, 'Use my words')
+  const [words, team] = [page.getByLabel('Your sentence'), page.getByLabel('Opponent')]
+  await words.fill('Two of us take the pond.')
+  const first = await team.inputValue()
+  const other = (await team.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value))).find((v) => v !== first)!
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
+  // Whatever still can be changed now, is changed.
+  if (await words.isEditable()) await words.fill('Nobody goes near the pond.')
+  if (await team.isEnabled()) await team.selectOption(other)
+  for (const box of await page.getByRole('checkbox').all()) await expect(box).toBeDisabled()
+  const [said, against] = [await words.inputValue(), await team.inputValue()]
+  send()
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  await expect(page.getByText(said)).toBeVisible()
+  const round = new URLSearchParams(new URL(page.url()).hash.slice(1)).get('round')
+  expect(madeUp.scenes.find((s) => s.scene.id === round)!.habitId).toBe(against)
+})
+test('somebody who left the first page while it waited is not pulled back', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>((done) => { send = done })
+  await page.route(steps, async (r) => { await held; await r.continue() })
+  await page.goto('/how')
+  await page.evaluate(() => { history.pushState(null, '', '/'); dispatchEvent(new PopStateEvent('popstate')) })
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/how$/)
+  const came = page.waitForResponse(steps)
+  send()
+  await came
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/\/how$/)
+})
+
 /** Drags on the pad between two places on the map. */
 const drag = async (page: Page, from: number[], to: number[]) => {
   const map = page.locator('svg.map.drawing')

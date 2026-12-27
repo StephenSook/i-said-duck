@@ -12,9 +12,9 @@ export function useKept(slot: string, first: string) {
   return [text, (next: string) => { setText(next); setSaved(keep(slot, next)) }, saved] as const
 }
 
-export function PickGoals({ picked, onChange }: { picked: number[]; onChange: (picked: number[]) => void }) {
+export function PickGoals({ picked, onChange, disabled }: { picked: number[]; disabled?: boolean; onChange: (picked: number[]) => void }) {
   return (
-    <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">Answers you would be happy with</legend>
+    <fieldset disabled={disabled} className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">Answers you would be happy with</legend>
       {GOALS.map((g, i) => (
         <label key={g.say} className="choice"><input type="checkbox" checked={picked.includes(i)} onChange={() => onChange(picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i].sort((a, b) => a - b))} />{g.say}</label>
       ))}

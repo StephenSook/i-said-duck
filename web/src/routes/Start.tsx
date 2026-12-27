@@ -38,12 +38,12 @@ export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<V
               {edit ? (
                 <>
                   <label className="grid gap-1" htmlFor={`${id}-w`}><b>Your sentence</b>
-                    <textarea id={`${id}-w`} className="field" rows={3} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
+                    <textarea id={`${id}-w`} className="field" rows={3} maxLength={200} disabled={waiting} value={text} onChange={(e) => setText(e.target.value)} />
                   </label>
                   {near && near.wording !== text
-                    ? <p className="typed m-0" role="status">Is this what you mean? "{near.wording}" <button type="button" className="toggle" onClick={() => setText(near.wording)}>Yes, use it</button></p>
+                    ? <p className="typed m-0" role="status">Is this what you mean? "{near.wording}" <button type="button" className="toggle" disabled={waiting} onClick={() => setText(near.wording)}>Yes, use it</button></p>
                     : <p className="m-0 text-base" role="status">Nobody has answered this yet, so you draw all five.</p>}
-                  <PickGoals picked={picked} onChange={setPicked} />
+                  <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed"><small>The coach says</small>"{text}"</p>}
               <p className="note">{readable(notes.text)}</p>
@@ -55,11 +55,11 @@ export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<V
               <Opening world={madeUp.world} scene={view.scene} habit={habit} spot={notes.spot} label={readable(notes.text)} />
               <div className="start-picks">
                 <label htmlFor={`${id}-h`}><b>Opponent</b>
-                  <select id={`${id}-h`} className="pick" value={habit.id} onChange={(e) => onHabit(e.target.value)}>
+                  <select id={`${id}-h`} className="pick" disabled={waiting} value={habit.id} onChange={(e) => onHabit(e.target.value)}>
                     {ready.map((h) => <option key={h.id} value={h.id}>{h.team}, {h.map}</option>)}
                   </select>
                 </label>
-                {!edit && <button type="button" className="toggle" onClick={() => setEdit(true)}>Use my words</button>}
+                {!edit && <button type="button" className="toggle" disabled={waiting} onClick={() => setEdit(true)}>Use my words</button>}
               </div>
             </div>
           </form>

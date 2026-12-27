@@ -42,13 +42,17 @@ export function Solo() {
     // One arrow after another is one step, so Back leaves the drawing instead of undoing it seat by seat.
     setSaved(go({ room: next.room, side: '' }, msg.type === 'lock' ? 'replace' : 'push'))
   }, [room, roundId, go])
-  /** Leaves the first page only when the next step is here. Without a connection the form stays, with the sentence in it. */
+  /** Leaves the first page only when the next step is here. The form is locked until then, so what it shows is what is sealed. Without a connection the form stays, with the sentence in it. */
+  const now = useRef<typeof room | null>(room)
+  useEffect(() => { now.current = room; return () => { now.current = null } }, [room])
   const begin = async (wording: string, goals: Goal[]) => {
     if (!Steps.here()) {
       setWaiting(true)
       setFault(null)
       const came = await Steps.first().then(() => true, () => false)
       setWaiting(false)
+      // Somebody who left for another page or went Back while waiting is not pulled forward again.
+      if (now.current !== room) return
       if (!came) return setFault('The next page did not load. Check your connection and press again, or reload. Your sentence is kept.')
     }
     await tell('coach', { type: 'seal', roundId, wording, goals })
