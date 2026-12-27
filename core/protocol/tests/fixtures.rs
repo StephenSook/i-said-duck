@@ -1,0 +1,150 @@
+//! The same files contracts/src/parse.test.ts reads.
+use protocol::{ClientMsg, Draft, Goal, Seat, commit_bytes, encode_client_msg, parse_server_msg, seal_bytes};
+use serde_json::{Value, json};
+use std::{fs, path::Path};
+
+fn read(name: &str) -> Value {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts/fixtures").join(name);
+    let file: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    assert_eq!(file["madeUp"], true, "{name} must say it is made up");
+    file
+}
+fn all(who: &str) -> Vec<(String, Value)> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts/fixtures").join(who);
+    let names = fs::read_dir(dir).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap());
+    let files: Vec<_> = names.map(|n| (n.clone(), read(&format!("{who}/{n}"))["msg"].take())).collect();
+    assert!(files.len() > 10);
+    files
+}
+/// JavaScript has one kind of number, so 5 and 5.0 are the same.
+fn same(v: &Value) -> Value {
+    match v {
+        Value::Number(n) => json!(n.as_f64()),
+        Value::Array(list) => list.iter().map(same).collect(),
+        Value::Object(o) => o.iter().map(|(k, v)| (k.clone(), same(v))).collect::<serde_json::Map<_, _>>().into(),
+        other => other.clone(),
+    }
+}
+/// The path to every object inside a message.
+fn objects(v: &Value, at: String, out: &mut Vec<String>) {
+    match v {
+        Value::Object(o) => {
+            out.push(at.clone());
+            o.iter().for_each(|(k, v)| objects(v, format!("{at}/{k}"), out));
+        }
+        Value::Array(list) => list.iter().enumerate().for_each(|(i, v)| objects(v, format!("{at}/{i}"), out)),
+        _ => {}
+    }
+}
+fn server(msg: &Value) -> Result<Value, String> {
+    parse_server_msg(&msg.to_string()).map(|m| serde_json::to_value(m).unwrap())
+}
+fn client(msg: &Value) -> Result<Value, String> {
+    let read: ClientMsg = serde_json::from_value(msg.clone()).map_err(|e| e.to_string())?;
+    Ok(serde_json::from_str(&encode_client_msg(&read)).unwrap())
+}
+fn changed(msg: &Value, at: &str, change: impl Fn(&mut serde_json::Map<String, Value>)) -> Value {
+    let mut copy = msg.clone();
+    change(copy.pointer_mut(at).unwrap().as_object_mut().unwrap());
+    copy
+}
+
+#[test]
+fn every_example_reads_back_the_same_and_an_extra_or_missing_field_is_refused() {
+    type Read = fn(&Value) -> Result<Value, String>;
+    for (who, read) in [("client", client as Read), ("server", server as Read)] {
+        for (name, msg) in all(who) {
+            assert_eq!(same(&read(&msg).unwrap_or_else(|e| panic!("{name}: {e}"))), same(&msg), "{name}");
+            let mut places = vec![];
+            objects(&msg, String::new(), &mut places);
+            for at in places {
+                assert!(read(&changed(&msg, &at, |o| drop(o.insert("isCoach".into(), true.into())))).is_err(), "{name} {at} took an extra field");
+                for key in msg.pointer(&at).unwrap().as_object().unwrap().keys().filter(|k| !["strokeMs", "hold"].contains(&k.as_str())) {
+                    assert!(read(&changed(&msg, &at, |o| drop(o.remove(key)))).is_err(), "{name} {at} did without {key}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn values_out_of_range_are_refused() {
+    let drawing = &read("server/view-drawing-locked.json")["msg"];
+    let revealed = &read("server/view-revealed.json")["msg"];
+    let coach = &read("server/view-coach-waiting.json")["msg"];
+    for (msg, at, key, bad) in [
+        (drawing, "/view/mine", "seat", json!(6)),
+        (drawing, "/view/mine", "leaveAt", json!(-1)),
+        (drawing, "/view/mine", "leaveAt", json!(601)),
+        (drawing, "/view/mine", "endLevel", json!(10)),
+        (drawing, "/view/mine", "hold", json!(false)),
+        (drawing, "/view/mine", "hold", json!(true)),
+        (drawing, "/view/mine", "strokeMs", json!([-1])),
+        (drawing, "/view/mine", "path", json!(vec![json!({"x": 0, "y": 0}); 601])),
+        (drawing, "/view/mine/path/0", "x", json!(1e9)),
+        (drawing, "/view/round/scene", "schema", json!(2)),
+        (revealed, "/view/now", "seats", json!([])),
+        (revealed, "/view/now/reading", "seats", json!([1, 2, 3, 4, 5, 1])),
+        (revealed, "/view/now/habit", "range", json!([0, 2])),
+        (coach, "/view", "lockedCount", json!(6)),
+        (coach, "/view/habit/boxes/0", "part", json!("later")),
+    ] {
+        assert!(server(msg).is_ok());
+        assert!(server(&changed(msg, at, |o| drop(o.insert(key.into(), bad.clone())))).is_err(), "{at}/{key} = {bad}");
+    }
+}
+
+fn text<'a>(v: &'a Value, key: &str) -> &'a str {
+    v[key].as_str().unwrap()
+}
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+#[test]
+fn seal_bytes_match_the_shared_file() {
+    let file = read("seal.json");
+    for c in file["cases"].as_array().unwrap() {
+        let goals: Vec<Goal> = serde_json::from_value(c["goals"].clone()).unwrap();
+        assert_eq!(hex(&seal_bytes(text(c, "room"), text(c, "round"), text(c, "wording"), &goals, text(c, "salt"))), text(c, "hex"), "{}", c["about"]);
+    }
+}
+
+fn commit(c: &Value) -> String {
+    let draft: Draft = serde_json::from_str(&c["draft"].to_string()).unwrap();
+    let seat: Seat = serde_json::from_value(c["seat"].clone()).unwrap();
+    hex(&commit_bytes(text(c, "room"), text(c, "round"), text(c, "wording"), seat, text(c, "key"), &draft, text(c, "secret")))
+}
+
+#[test]
+fn commit_bytes_match_the_shared_file() {
+    for c in read("commit.json")["cases"].as_array().unwrap() {
+        assert_eq!(commit(c), text(c, "hex"), "{}", c["about"]);
+    }
+}
+
+#[test]
+fn every_part_changes_the_commit() {
+    let first = &read("commit.json")["cases"][0];
+    let mut seen = vec![commit(first)];
+    for (at, key, other) in [
+        ("", "room", json!("room-")),
+        ("", "round", json!("1round-1")),
+        ("", "wording", json!("Other words.")),
+        ("", "seat", json!(2)),
+        ("", "key", json!("other")),
+        ("", "secret", json!("other")),
+        ("/draft", "path", json!([{"x": 1, "y": 2}])),
+        ("/draft", "leaveAt", json!(1.0000000000000002)),
+        ("/draft", "stamp", json!({"ability": "smoke", "at": 0})),
+        ("/draft", "stamp", json!({"ability": "smoke", "at": 1})),
+        ("/draft", "endLevel", json!(-1)),
+        ("/draft", "strokeMs", json!([])),
+        ("/draft", "strokeMs", json!([0])),
+        ("/draft", "hold", json!(true)),
+    ] {
+        let bytes = commit(&changed(first, at, |o| drop(o.insert(key.into(), other.clone()))));
+        assert!(!seen.contains(&bytes), "{at}/{key} = {other} did not change the bytes");
+        seen.push(bytes);
+    }
+}

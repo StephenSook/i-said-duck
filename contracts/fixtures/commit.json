@@ -1,0 +1,86 @@
+{
+ "madeUp": true,
+ "about": "A player's fingerprint before SHA-256. The rules are beside commit_bytes in core/protocol/src/bytes.rs. Rust, Swift and Kotlin must all give these bytes.",
+ "cases": [
+  {
+   "about": "The plainest draft.",
+   "room": "room-1",
+   "round": "round-1",
+   "wording": "Somebody clear the kettle first.",
+   "seat": 1,
+   "key": "key-1",
+   "draft": {
+    "path": [
+     {
+      "x": 0,
+      "y": 0
+     },
+     {
+      "x": 1,
+      "y": 2
+     }
+    ],
+    "leaveAt": 1,
+    "stamp": null,
+    "endLevel": 0
+   },
+   "secret": "secret-1",
+   "hex": "00000006726f6f6d2d3100000007726f756e642d3100000020536f6d65626f647920636c65617220746865206b6574746c652066697273742e000000083ff0000000000000000000056b65792d3100000020000000000000000000000000000000003ff00000000000004000000000000000000000083ff000000000000000000000000000000000000800000000000000000000000000000000000000087365637265742d31"
+  },
+  {
+   "about": "Every field, letters longer than one byte, a level below zero, and numbers with no exact short form.",
+   "room": "room-1",
+   "round": "round-1",
+   "wording": "Clear the café 🦆 first.",
+   "seat": 5,
+   "key": "key-5",
+   "draft": {
+    "path": [
+     {
+      "x": -0.1,
+      "y": 0.30000000000000004
+     },
+     {
+      "x": 51.248178375505404,
+      "y": -93.31137037688033
+     }
+    ],
+    "leaveAt": 2.675,
+    "stamp": {
+     "ability": "smoke",
+     "at": 0.1
+    },
+    "endLevel": -1,
+    "strokeMs": [
+     0,
+     16.7
+    ]
+   },
+   "secret": "secret-5",
+   "hex": "00000006726f6f6d2d3100000007726f756e642d310000001b436c6561722074686520636166c3a920f09fa6862066697273742e000000084014000000000000000000056b65792d3500000020bfb999999999999a3fd333333333333440499fc44f1b2f60c05753ed7e04693b00000008400566666666666600000005736d6f6b65000000083fb999999999999a00000008bff0000000000000000000110100000000000000004030b3333333333300000000000000087365637265742d35"
+  },
+  {
+   "about": "Staying put, with an empty list of times and a minus zero, which counts as zero.",
+   "room": "room-1",
+   "round": "round-1",
+   "wording": "Hold.",
+   "seat": 3,
+   "key": "key-3",
+   "draft": {
+    "path": [
+     {
+      "x": -0.0,
+      "y": 4
+     }
+    ],
+    "leaveAt": 0,
+    "stamp": null,
+    "endLevel": 0,
+    "strokeMs": [],
+    "hold": true
+   },
+   "secret": "secret-3",
+   "hex": "00000006726f6f6d2d3100000007726f756e642d3100000005486f6c642e000000084008000000000000000000056b65792d330000001000000000000000004010000000000000000000080000000000000000000000000000000000000008000000000000000000000001010000000101000000087365637265742d33"
+  }
+ ]
+}
