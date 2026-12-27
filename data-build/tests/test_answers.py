@@ -6,6 +6,7 @@ import pytest
 import answers
 import habits
 from made_up import AGENTS, Season, first
+from second.count import NOT_AIMED
 
 T, L, K, M = "Teapots", "Lanterns", "Kettles", "Mugs"
 SPOT = (60.0, 40.0)
@@ -77,3 +78,10 @@ def test_an_answer_seen_in_one_match_only_is_left_out():
     few = casts.filter((pl.col("ability") == "turret") | (pl.col("series_id") == one))
     assert answers.find_answers(found, few, rounds, NO_PLANTS) == []
     assert AGENTS[2] == "sova"
+
+
+def test_every_ability_is_either_counted_or_left_out_in_writing():
+    assert not NOT_AIMED & set(answers.KIND_OF)
+    assert {"blast-pack", "relay-bolt", "meddle", "dark-cover"} <= set(answers.KIND_OF)
+    assert {"seekers", "m-pulse", "lockdown", "sky-smoke"} <= NOT_AIMED
+    assert sum(map(len, answers.KINDS.values())) == len(answers.KIND_OF)

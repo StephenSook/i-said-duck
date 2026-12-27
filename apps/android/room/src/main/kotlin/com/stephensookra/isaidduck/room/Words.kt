@@ -8,8 +8,8 @@ import kotlin.math.roundToInt
 object Sentences {
     const val FIRST = "Somebody clear the alarm box before we go in."
     val rewords = listOf(
-        "Say who" to "Seat 2 clears the alarm box with a drone. Everyone else waits for it.",
-        "Say when" to "Clear the alarm box in the first five seconds, then we all go in.",
+        "Say who" to "Seat 2, clear the alarm box before we go in.",
+        "Say when" to "Somebody clear the alarm box in the first five seconds.",
     )
     val abilities = listOf("Drone", "Flash", "Smoke")
 }

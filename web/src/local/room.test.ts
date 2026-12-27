@@ -1,25 +1,30 @@
-import type { ClientMsg, Draft, Goal, Role, Seat, View } from '@duck/contracts'
-import { expect, it } from 'vitest'
-import { apply, newRoom, viewFor, type Room } from './room.ts'
+import type { ClientMsg, Draft, Goal, Role, Seat, Shown, View } from '@duck/contracts'
+import { parseServerMsg } from '@duck/contracts/parse'
+import { describe, expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
+import { SEATS, apply, guessAbout, newRoom, viewFor, type Room } from './room.ts'
 
 const goals: Goal[] = [{ who: 'one', how: 'clear-with-ability', grade: 'best' }]
 const step = (room: Room, role: Role, msg: ClientMsg, now = 0) => {
-  const next = apply(room, role, msg, now, 'hash')
+  const next = apply(room, role, msg, { now, hash: 'hash', salt: 'salt' })
   if ('refused' in next) throw new Error(next.refused.why)
   return next.room
 }
 const refusal = (room: Room, role: Role, msg: ClientMsg, now = 0) => {
-  const next = apply(room, role, msg, now, 'hash')
+  const next = apply(room, role, msg, { now })
   return 'refused' in next ? next.refused.field : null
 }
 const seal = (room: Room, wording = 'Somebody clear it.') => step(room, 'coach', { type: 'seal', roundId: room.now.id, wording, goals })
+const sceneNow = (room: Room) => room.content.scenes.find((s) => s.scene.id === room.now.sceneId)!.scene
 const draftFor = (room: Room, seat: Seat): Draft => {
-  const me = room.now.record.scene.players.find((p) => p.seat === seat)!
+  const me = sceneNow(room).players.find((p) => p.seat === seat)!
   return { path: [{ x: me.x, y: me.y }, { x: me.x + 3, y: me.y }], leaveAt: seat, stamp: null, endLevel: 0 }
 }
 const lock = (room: Room, seat: Seat) => step(room, seat, { type: 'lock', roundId: room.now.id, draft: draftFor(room, seat) })
-const allLocked = (room: Room) => ([1, 2, 3, 4, 5] as Seat[]).reduce(lock, room)
+const allLocked = (room: Room) => SEATS.reduce(lock, room)
+const reveal = (room: Room) => step(room, 'coach', { type: 'reveal', roundId: room.now.id })
+const next = (room: Room) => step(room, 'coach', { type: 'next', roundId: room.now.id })
+type Of<P extends View['phase']> = Extract<View, { phase: P }>
 
 it('before the reveal, no screen gets another arrow, and only the coach gets goals and the count', () => {
   const room = lock(lock(seal(newRoom(madeUp)), 1), 2)
@@ -47,8 +52,9 @@ it('no arrow is taken before the seal, and a second lock changes nothing', () =>
 it('late_arrow_is_refused', () => {
   const first = allLocked(seal(newRoom(madeUp)))
   const old = first.now.id
-  const second = step(step(first, 'coach', { type: 'reveal', roundId: old }), 'coach', { type: 'next', roundId: old })
-  expect(refusal(seal(second), 1, { type: 'lock', roundId: old, draft: draftFor(second, 1) })).toBe('roundId')
+  const second = seal(next(reveal(first)))
+  expect(refusal(second, 1, { type: 'lock', roundId: old, draft: draftFor(second, 1) })).toBe('roundId')
+  expect(viewFor('coach', second)).toMatchObject({ lockedCount: 0 })
 })
 
 it('player_cannot_act_as_coach', () => {
@@ -75,17 +81,120 @@ it('a path that does not start at the player, or is not a real drawing, is refus
   expect(send({ ...draftFor(room, 1), path: [{ x: 40, y: 20 }, { x: 45, y: 20 }] })).toBe('path')
 })
 
-it('the second round is a different round, and the same words are marked as the same words', () => {
-  const play = (words: string) => {
-    const first = step(allLocked(seal(newRoom(madeUp))), 'coach', { type: 'reveal', roundId: 'round-1' })
-    const second = seal(step(first, 'coach', { type: 'next', roundId: 'round-1' }), words)
-    const view = viewFor('coach', step(allLocked(second), 'coach', { type: 'reveal', roundId: 'round-2' }))
-    return view as Extract<View, { phase: 'revealed' }>
+it('empty_is_refused, in the exact words the page shows', () => {
+  const room = seal(newRoom(madeUp))
+  const why = (draft: Partial<Draft>) => {
+    const out = apply(room, 1, { type: 'lock', roundId: room.now.id, draft: { ...draftFor(room, 1), ...draft } }, { now: 0 })
+    return 'refused' in out ? `${out.refused.why} ${out.refused.fix}` : 'taken'
   }
-  const changed = play('Seat 2 clears it, then we go.')
-  expect(changed.now.scene.id).not.toBe(changed.before!.scene.id)
-  expect(changed.now.kind).toBe('new-words')
-  expect(play(' somebody clear it. ').now.kind).toBe('same-words')
+  const [dot] = draftFor(room, 1).path as [{ x: number; y: number }]
+  const loops = Array.from({ length: 120 }, (_, i) => ({ x: dot.x + Math.sin(i / 3), y: dot.y + 1 - Math.cos(i / 3) }))
+  expect(why({ path: [] })).toBe('There is no path yet. Drag from your dot to where you would go.')
+  expect(why({ path: [dot] })).toBe('That path is too short to read. Drag a little further.')
+  expect(why({ path: loops })).toBe('That path loops too much to read. Draw one line to where you would go.')
+  expect(why({ path: [dot, { x: dot.x + 60, y: dot.y }], leaveAt: 12 })).toBe('No recorded player got here this fast. Leave earlier or go somewhere closer.')
+  expect(why({ path: [dot], leaveAt: 0, hold: true })).toBe('taken')
+  expect(room.now.answers).toEqual([])
+})
+
+describe('which round is compared with which', () => {
+  /** Plays one round per sentence and returns what the reveal of each showed. */
+  const play = (...sentences: string[]) => {
+    const seen: Of<'revealed'>[] = []
+    let room = newRoom(madeUp)
+    sentences.forEach((wording, i) => {
+      if (i) room = next(room)
+      room = reveal(allLocked(seal(room, wording)))
+      seen.push(viewFor('coach', room) as Of<'revealed'>)
+    })
+    const n = (s: Shown | null) => (s ? Number(s.id.slice(6)) : null)
+    return seen.map((v) => [v.now.kind, n(v.before), n(v.control)])
+  }
+  const [A, B] = ['Somebody clear it.', 'Seat 2 clears it, then we go.']
+  it('A A B B', () => expect(play(A, A, B, B)).toEqual([['first', null, null], ['same-words', 1, null], ['new-words', 1, 2], ['same-words', 3, null]]))
+  it('A B A', () => expect(play(A, B, A)).toEqual([['first', null, null], ['new-words', 1, null], ['new-words', 2, null]]))
+  it('A A A B', () => expect(play(A, A, A, B)).toEqual([['first', null, null], ['same-words', 1, null], ['same-words', 1, null], ['new-words', 1, 3]]))
+  it('small changes in spacing, capitals and full stops are still the same words', () => {
+    expect(play(A, ' somebody  clear it ')[1]![0]).toBe('same-words')
+  })
+  it('the round after is a different round', () => {
+    const room = reveal(allLocked(seal(next(reveal(allLocked(seal(newRoom(madeUp))))), B)))
+    const { now, before } = viewFor('coach', room) as Of<'revealed'>
+    expect(now.scene.id).not.toBe(before!.scene.id)
+  })
+})
+
+describe('the optional guess', () => {
+  const ready = () => {
+    const room = allLocked(seal(newRoom(madeUp)))
+    return step(room, 1, { type: 'reason', roundId: room.now.id, reason: { word: 'clear', basis: 'chose-it' } })
+  }
+  const guess = (room: Room) => step(room, 1, { type: 'guess', roundId: room.now.id, aboutSeat: guessAbout(1), draft: { ...draftFor(room, guessAbout(1)), leaveAt: 9.25 } })
+  it('opens after the lock and the word, and can be skipped', () => {
+    const room = ready()
+    expect(viewFor(1, room)).toMatchObject({ phase: 'guessing', aboutSeat: 2, myGuess: null })
+    expect(viewFor(2, room).phase).toBe('drawing')
+    expect(viewFor(1, step(room, 1, { type: 'skip-guess', roundId: room.now.id }))).toMatchObject({ phase: 'drawing', mine: { seat: 1 } })
+    expect(viewFor(1, guess(room))).toMatchObject({ phase: 'guessing', myGuess: { leaveAt: 9.25 } })
+  })
+  it('guess_never_changes_reading, and nobody else ever sees it', () => {
+    const plain = ready()
+    const guessed = guess(plain)
+    for (const role of ['coach', 'screen', 2, 3, 4, 5] as Role[]) expect(viewFor(role, guessed)).toEqual(viewFor(role, plain))
+    expect(reveal(guessed).shown).toEqual(reveal(plain).shown)
+    expect(JSON.stringify(reveal(guessed).shown)).not.toContain('9.25')
+    expect(JSON.stringify(reveal(guessed).now)).not.toContain('9.25')
+  })
+  it('is refused before the lock, for the wrong seat, or from the wrong dot', () => {
+    const early = seal(newRoom(madeUp))
+    const about = (room: Room, aboutSeat: Seat, from: Seat) => ({ type: 'guess', roundId: room.now.id, aboutSeat, draft: draftFor(room, from) }) as ClientMsg
+    expect(refusal(early, 1, about(early, 2, 2))).toBe('role')
+    expect(refusal(ready(), 1, about(ready(), 3, 3))).toBe('aboutSeat')
+    expect(refusal(ready(), 1, about(ready(), 2, 1))).toBe('path')
+  })
+})
+
+describe('the lobby', () => {
+  const codes = ['a1', 'b2', 'c3', 'd4', 'e5']
+  it('only the coach gets the codes and the habits, and a used code goes away', () => {
+    const room = newRoom(madeUp, { codes })
+    const joined = { ...room, seats: room.seats.map((s) => (s.seat === 2 ? { ...s, joined: true } : s)) }
+    const coach = viewFor('coach', joined) as Of<'lobby'>
+    expect(coach.seats.map((s) => s.code)).toEqual(['a1', null, 'c3', 'd4', 'e5'])
+    expect(coach.habits!.length).toBeGreaterThan(1)
+    expect(JSON.stringify(coach)).not.toMatch(/"later"|"state"/)
+    for (const role of [1, 'screen'] as Role[]) {
+      expect(viewFor(role, joined)).toEqual({ phase: 'lobby', habits: null, seats: SEATS.map((seat) => ({ seat, joined: seat === 2, code: null })) })
+    }
+  })
+  it('the coach picks a habit first, then writes', () => {
+    const room = newRoom(madeUp, { codes })
+    expect(refusal(room, 'coach', { type: 'seal', roundId: 'round-1', wording: 'x', goals })).toBe('phase')
+    expect(viewFor('coach', step(room, 'coach', { type: 'pick', habitId: madeUp.habits[1]!.id }))).toMatchObject({ phase: 'writing', habit: { id: madeUp.habits[1]!.id } })
+  })
+})
+
+it('every view is one the contract allows, with no extra field', () => {
+  const lobby = newRoom(madeUp, { codes: ['a', 'b', 'c', 'd', 'e'] })
+  const writing = step(lobby, 'coach', { type: 'pick', habitId: madeUp.habits[0]!.id })
+  const drawing = seal(writing)
+  const why = step(allLocked(drawing), 1, { type: 'reason', roundId: 'round-1', reason: { word: 'clear', basis: 'chose-it' } })
+  const shown = reveal(why)
+  const again = reveal(allLocked(seal(next(shown), 'Seat 2 clears it.')))
+  const done = step(again, 'coach', { type: 'finish', roundId: 'round-2', who: 'Seat 2', withWhat: 'a drone', when: 'first', skipIf: 'it is gone', leftOpen: true })
+  let seen = 0
+  for (const room of [lobby, writing, drawing, why, shown, again, done]) for (const role of ['coach', 'screen', ...SEATS] as Role[]) {
+    const msg = JSON.parse(JSON.stringify({ type: 'view', view: viewFor(role, room) }))
+    expect(parseServerMsg(msg)).toEqual(msg)
+    seen++
+  }
+  expect(seen).toBe(49)
+})
+
+it('a room stops after six rounds', () => {
+  let room = reveal(allLocked(seal(newRoom(madeUp))))
+  for (let i = 1; i < 6; i++) room = reveal(allLocked(seal(next(room), `Try number ${i}`)))
+  expect(refusal(room, 'coach', { type: 'next', roundId: room.now.id })).toBe('phase')
 })
 
 it('a reason must be a word from the sentence, and is hidden until the reveal', () => {

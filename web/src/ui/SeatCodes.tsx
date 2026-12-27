@@ -1,0 +1,44 @@
+import type { RoomCreated, Seat } from '@duck/contracts'
+import qrcode from 'qrcode-generator'
+import { inviteLink } from '../local/ticket.ts'
+
+/** A QR code as one path. Dark on white, with the quiet edge that cameras need. */
+function Qr({ text, label }: { text: string; label: string }) {
+  const code = qrcode(0, 'M')
+  code.addData(text)
+  code.make()
+  const n = code.getModuleCount()
+  let d = ''
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (code.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`
+  return <svg viewBox={`0 0 ${n + 8} ${n + 8}`} role="img" aria-label={label} className="qr" shapeRendering="crispEdges"><rect width="100%" height="100%" fill="#fff" /><path d={d} fill="#0a1a33" /></svg>
+}
+
+/** One place per screen: scan it, open it in a new tab, or read the code out loud. A used code is gone. */
+export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Seat[] | null }) {
+  const doors = [
+    ...ticket.seatCodes.map((code, i) => ({ page: 'play' as const, name: `Seat ${i + 1}`, code, taken: joined?.includes((i + 1) as Seat) ?? false })),
+    { page: 'screen' as const, name: 'Big screen', code: ticket.screenCode, taken: false },
+  ]
+  return (
+    <div className="grid gap-3">
+      <ul className="doors">
+        {doors.map(({ page, name, code, taken }) => {
+          const link = inviteLink(page, ticket.roomId, code)
+          return (
+            <li key={name}>
+              <b>{name}</b>
+              {taken ? <span className="door-taken" role="status">Joined</span> : (
+                <>
+                  <Qr text={link} label={`Code for ${name}`} />
+                  <span className="door-code">{ticket.roomId}-{code}</span>
+                  <a className="toggle w-full" href={link} target="_blank" rel="noopener" aria-label={`Open ${name.toLowerCase()} in a new tab`}>Open</a>
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="m-0 text-base">This practice room lives in this browser, so open each seat here in a new tab. A phone's camera cannot join it yet.</p>
+    </div>
+  )
+}

@@ -101,7 +101,18 @@ For each habit we look at rounds where any team had the same device in the same 
 
 We need 3 rounds in 2 matches. The rounds we divide by are those where the attacking team had that agent.
 
-The data says where a player stood and aimed. It does not say where a throw came down. So the page says "used from here", never "landed here". It says "used by so many teams", never "this wins". Smokes that are placed on the map screen are left out, because the aim says nothing.
+The data says where a player stood and aimed. It does not say where a throw came down. So the page says "used from here", never "landed here". It says "used by so many teams", never "this wins".
+
+We count an ability only when a player sends it out or places it where they look. We leave out:
+
+- anything placed on the map screen, such as Sky Smoke and Guided Salvo
+- moves of the player's own, such as Tailwind and Gatecrash
+- heals, revives, boosts and weapons
+- areas around the player, such as Lockdown and NULL/cmd
+- Seekers, because they chase the closest enemies by themselves
+- M-pulse, because the data does not say if it was the healing or the stunning kind
+
+Some Blast Packs are thrown only to jump. The data does not tell those apart, so they are counted.
 
 ## Operator and Odin
 

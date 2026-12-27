@@ -9,22 +9,15 @@ const resume = {
     if (!id.endsWith('/web/src/draw/DrawPad.tsx')) return
     const edits = [
       ['const id = useId()', 'const {initial,save} = useContext(PadContext); const id = useId()'],
-      ['useState<Point[]>([])', 'useState<Point[]>(initial?.path ?? [])'],
-      ['setLeaveAt] = useState(0)', 'setLeaveAt] = useState(initial?.leaveAt ?? 0)'],
-      ["setAbility] = useState('')", "setAbility] = useState(initial?.stamp?.ability ?? '')"],
-      ['setAt] = useState(0.8)', 'setAt] = useState(initial?.stamp?.at ?? 0.8)'],
-      ['const strokes = useRef<number[]>([])', 'const strokes = useRef<number[]>(initial?.strokeMs ?? [])'],
-      [
-        'const ready =',
-        'useLayoutEffect(()=>save(strokes.current.length && strokes.current.length === draft.path.length ? {...draft, strokeMs:strokes.current.slice()} : draft),[path,leaveAt,ability,at]); const ready =',
-      ],
+      ['(slot ? kept<Pad>(slot) : null)', 'padOf(initial)'],
+      ['const ready =', 'useLayoutEffect(() => save(draft), [pad]); const ready ='],
     ] as const
     for (const [before, after] of edits) {
       if (!code.includes(before)) throw Error('Update the marks adapter for DrawPad')
       code = code.replace(before, after)
     }
     return (
-      "import {useContext,useLayoutEffect} from 'react'; import {PadContext} from '../../../tools/marks/context.ts';\n" +
+      "import {useContext,useLayoutEffect} from 'react'; import {PadContext, padOf} from '../../../tools/marks/context.ts';\n" +
       code
     )
   },
