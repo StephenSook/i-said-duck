@@ -12,6 +12,7 @@ import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -307,6 +308,36 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }
         page.waitForIdle()
         sees("Same words. Five ways.")
+    }
+
+    @Test
+    fun lastLineFocusesTheFirstFieldToFix() {
+        start()
+        press("Draw what you would do")
+        pick("Go to", "The corner")
+        pick("Ability", "Drone")
+        press("Lock my arrow")
+        press("Show it now, with 1 of 5")
+        press("Finish with these words")
+        val what = page.onNode(hasContentDescription("With what?"))
+        val time = page.onNode(hasContentDescription("When?"))
+        val skip = page.onNode(hasContentDescription("Skip it if"))
+        what.performTextReplacement("")
+        time.performTextReplacement(" ")
+        skip.performTextReplacement("we leave")
+        press("Make the card")
+        what.assertIsFocused()
+        what.performTextReplacement("a drone")
+        press("Make the card")
+        time.assertIsFocused()
+        time.performTextReplacement("now")
+        press("Make the card")
+        skip.assertIsFocused()
+        sees("""For "Skip it if", name one thing you can see about the other team. Try "their alarm box is gone".""")
+        skip.performTextReplacement("I hear their drone")
+        doesNotSee("name one thing")
+        press("Make the card")
+        sees("Skip it if I hear their drone.")
     }
 
     @Test

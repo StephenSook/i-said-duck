@@ -253,6 +253,10 @@ private func point(_ xy: [Double]) -> Point { Point(x: xy[0], y: xy[1]) }
         draft.stamp = Stamp(ability: a.ability)
         _ = try reveal(&room, draft, a.seat)
         var line = LastLine(who: f.fields[0], withWhat: f.fields[1], when: f.fields[2], skipIf: f.fields[3], leftOpen: true)
+        // The shared miss can stay open. A match still needs a cue even with the tick.
+        do { try room.finish(line); Issue.record("Expected a skip cue") }
+        catch { #expect(error.field == "skipIf") }
+        line.skipIf = "their alarm box is gone"
         for field in [\LastLine.who, \.withWhat, \.when, \.skipIf] {
             var partial = line
             partial[keyPath: field] = "  "

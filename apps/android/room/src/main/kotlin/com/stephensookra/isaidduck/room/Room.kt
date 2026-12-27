@@ -43,11 +43,13 @@ data class Round(val id: String, val scene: PublicScene, val notes: Notes, val w
 enum class Kind(val say: String) { First("First words"), NewWords("New words"), SameWords("Same words again") }
 
 /** A round after the reveal. */
-data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String, val goals: List<Goal>, val arrows: List<Arrow>, val reading: SpotReading) {
+data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String, val goals: List<Goal>, val arrows: List<Arrow>, val reading: SpotReading, private val ability: String) {
     val result get() = reading.result
     val suggestedLine: LastLine get() {
         val who = if (result == GoalResult.Uncertain) "" else "Seat ${reading.owners.singleOrNull()?.number ?: 2}"
-        return LastLine(who, "a drone", "before anyone goes in", "you see it is not there")
+        val cue = "you see it is not there"
+        val skip = if (words(wording) == words(cue)) skipExample(ability) else cue
+        return LastLine(who, "a drone", "before anyone goes in", skip)
     }
 
     /** `thereAt` is the second the run ends. It says nothing about who covers the spot. */
@@ -79,11 +81,39 @@ fun Content.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused
     return null
 }
 
+private fun skipExample(ability: String) = "their ${ability.lowercase()} is gone"
+
+// Match JavaScript trim and its ASCII word boundaries, including next to accents and apostrophes.
+private fun String.trimPlan() = trim { Character.isSpaceChar(it) || it in '\t'..'\r' || it == '\uFEFF' }
+private val skipCue = Regex("(?<![a-z0-9_])(they|their|theirs|them|enemy|enemies|opponents?|defenders?|attackers?|other team|alarm|box|trap|turret|wire|device|it is)(?![a-z0-9_])")
+
 /** The coach's own last line. */
 @Serializable
 data class LastLine(val who: String = "", val withWhat: String = "", val `when`: String = "", val skipIf: String = "", val leftOpen: Boolean = false) {
-    val assignedSeat get() = if (leftOpen) null else Seat.all.firstOrNull { who.trim().lowercase() == "seat ${it.number}" }
-    internal val isComplete get() = leftOpen || listOf(withWhat, `when`, skipIf).all { it.isNotBlank() }
+    val assignedSeat get() = if (leftOpen) null else Seat.all.firstOrNull { who.trimPlan().lowercase() == "seat ${it.number}" }
+
+    // The website reports "who" for all three. The form focuses the first one to fix.
+    val missingField: String? get() = when {
+        assignedSeat == null -> "who"
+        withWhat.trimPlan().isEmpty() -> "withWhat"
+        `when`.trimPlan().isEmpty() -> "when"
+        else -> null
+    }
+
+    internal fun planFault(wording: String, habit: Habit): Step.Refused? {
+        missingField?.let {
+            if (it == "who") return Step.Refused("who", "One person needs the job.", "Choose one seat.")
+            return Step.Refused("who", "The line needs who, with what, when, and when to skip it.", "Fill in all four.")
+        }
+        val parts = words(skipIf)
+        val cue = parts.joinToString(" ")
+        val copied = listOf(who, withWhat, `when`, wording).any { words(it) == parts }
+        val named = listOf(habit.ability, habit.team).any { " ${words(it).joinToString(" ")} " in " $cue " }
+        if (cue.isNotEmpty() && !copied && (named || skipCue.containsMatchIn(cue))) return null
+        return Step.Refused("skipIf", "For \"Skip it if\", name one thing you can see about the other team.",
+            "Try \"${skipExample(habit.ability)}\".")
+    }
+
     val text get() = if (leftOpen) "Still open: nobody has this job." else "$who checks it with $withWhat, ${`when`}. Skip it if $skipIf."
 }
 
@@ -153,14 +183,13 @@ class Room private constructor(private val content: Content, private val state: 
     }
 
     private fun finish(line: LastLine): Step {
-        if (state.phase != Phase.Revealed) return Step.Refused("phase", "Show this round first.", "Then write the last line.")
+        if (state.phase != Phase.Revealed) return Step.Refused("phase", "Reveal this round first.", "Then write the last line.")
         val result = shown.last().result
         val card = line.copy(leftOpen = result != GoalResult.Met && line.leftOpen)
         if (!card.leftOpen && result == GoalResult.Missed) {
             return Step.Refused("leftOpen", "This plan does not match an answer you marked.", "Change the words, or tick \"leave this open on purpose\".")
         }
-        if (!card.leftOpen && card.assignedSeat == null) return Step.Refused("who", "One person needs the job.", "Choose one seat.")
-        if (!card.isComplete) return Step.Refused("who", "The line needs who, with what, when, and when to skip it.", "Fill in all four.")
+        if (!card.leftOpen) card.planFault(now.wording, habit)?.let { return it }
         return with(Phase.Finished, line = card)
     }
 
@@ -183,7 +212,7 @@ class Room private constructor(private val content: Content, private val state: 
         val base = before
         val kind = if (base == null) Kind.First else if (words(play.wording) == words(base.wording)) Kind.SameWords else Kind.NewWords
         val arrows = play.answers.map { content.arrow(it.seat, it.draft) }
-        return Shown(play.id, kind, record.scene, notes(record), play.wording, play.goals, arrows, readSpot(record, content.constants, arrows, play.goals))
+        return Shown(play.id, kind, record.scene, notes(record), play.wording, play.goals, arrows, readSpot(record, content.constants, arrows, play.goals), content.habit(record.habitId).ability)
     }
 
     /** The only code that decides what a screen may see. */

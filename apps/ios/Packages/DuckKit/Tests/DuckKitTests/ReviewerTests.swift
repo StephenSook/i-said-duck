@@ -46,7 +46,7 @@ private final class MemoryStore: PlayStore {
         #expect(drawing.round.id == room.roundID && drawing.round.wording == "Try again.")
         #expect(saved.drawing(second, scene: resumed.scene, endsAt: resumed.endsAt, content: content) == walk)
         try resumed.reveal()
-        let line = LastLine(who: "Seat 1", withWhat: "Smoke", when: "Now", skipIf: "Clear")
+        let line = LastLine(who: "Seat 1", withWhat: "Smoke", when: "Now", skipIf: "their alarm is gone")
         saved.saveSolo(resumed, page: .lastLine, line: line)
         #expect(store[.soloDrawing] == nil)
         let last = try #require(saved.solo(content))

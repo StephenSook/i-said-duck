@@ -57,6 +57,7 @@ struct Page<Main: View, Footer: View>: View {
     var maxWidth = pageWidth
     /// Everybody stands behind the button, when that leaves enough room for the words.
     var five = false
+    var refusalTarget: String? = nil
     @ViewBuilder let main: Main
     @ViewBuilder let footer: Footer
     @State private var about = false
@@ -89,8 +90,9 @@ struct Page<Main: View, Footer: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollPosition($place)
         .onChange(of: game.refusal) { _, refusal in
-            // The reason is the last thing above the button. With very large text it could be half off the screen.
-            if refusal != nil, textSize.isAccessibilitySize { place.scrollTo(edge: .bottom) }
+            guard refusal != nil else { return }
+            if let refusalTarget { place.scrollTo(id: refusalTarget, anchor: .center) }
+            else if textSize.isAccessibilitySize { place.scrollTo(edge: .bottom) }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             // A plain strip behind the clock, so text that scrolls up does not run into it.

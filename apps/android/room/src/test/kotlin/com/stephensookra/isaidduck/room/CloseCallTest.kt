@@ -39,7 +39,7 @@ class CloseCallTest {
         assertTrue(TableWords.window(Table(madeUp, now)).startsWith("Too close to call. "))
         assertEquals(seatFault, room.refusal(coach, ClientMsg.Finish(room.roundId, LastLine())))
         assertEquals(seatFault, room.refusal(coach, ClientMsg.Finish(room.roundId, line.copy(who = "After 3 seconds"))))
-        assertEquals("who", room.refusal(coach, ClientMsg.Finish(room.roundId, line.copy(skipIf = " "))).field)
+        assertEquals("skipIf", room.refusal(coach, ClientMsg.Finish(room.roundId, line.copy(skipIf = " "))).field)
         val open = room.finish(LastLine(leftOpen = true))
         assertTrue(open.shareText.startsWith("The coach left the job open. The drawing did not settle it. Still open: nobody has this job."))
         val chosen = room.finish(line)
