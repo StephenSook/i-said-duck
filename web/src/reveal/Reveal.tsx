@@ -1,8 +1,10 @@
+import { Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Crowd } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
+import { introduce } from '../ui/focus.ts'
 import { Title } from '../ui/Title.tsx'
 import { useClock, useStill } from '../ui/motion.ts'
 import { reasonParts } from '../local/words.ts'
@@ -11,7 +13,7 @@ import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
 import { plansOf } from './plans.ts'
-import { and, countPlans, goalLine, groupLine, inArrows, openLine, seatsSay, spentLine, spotLine } from './say.ts'
+import { and, countPlans, goalLine, groupLine, openLine, seatsSay, spentLine, spotLine } from './say.ts'
 
 export { Picture } from './Picture.tsx'
 
@@ -27,7 +29,8 @@ const between = (t: number, from: number, to: number) => Math.max(0, Math.min(1,
 export function Reveal({ world, shown, action, children, mine, guess, alone = false, big = false, sawBefore = false }: {
   world: World; shown: Shown; action?: ReactNode; children?: ReactNode; alone?: boolean; big?: boolean; sawBefore?: boolean
 } & Omit<Extra, 'stood'>) {
-  const still = useStill()
+  const [keyboard] = useState(() => document.documentElement.hasAttribute('data-keyboard'))
+  const still = useStill() || keyboard
   const [t, finish] = useClock(true, AT.next, still)
   const [skipped, setSkipped] = useState(false)
   const moving = t < AT.next
@@ -40,8 +43,14 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   })
   const [side, setSide] = useState<'' | 'replay' | 'stood'>('')
   const map = useRef<HTMLDivElement>(null)
+  const controls = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (side && map.current && document.documentElement.hasAttribute('data-keyboard')) {
+      introduce(map.current, side === 'replay' ? 'input' : '[data-stood-note]')
+    }
+  }, [side])
   // The buttons sit below the map, so bring the map back into view.
-  const look = (to: typeof side) => { setSide(to); map.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }) }
+  const look = (to: typeof side) => { setSide(to); if (!document.documentElement.hasAttribute('data-keyboard')) map.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }) }
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
   const missing = shown.seats.filter((s) => s.state !== 'answered').map((s) => s.seat)
   const spent = spentLine(shown)
@@ -49,17 +58,24 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   const plans = plansOf(shown, world)
   const after = (on: boolean) => ({ className: 'reveal-part', 'data-on': on, inert: !on })
 
+  useLayoutEffect(() => {
+    if (said && map.current && !map.current.closest('.tile') && document.activeElement === document.body) introduce(map.current)
+  }, [said])
   return (
-    <div className="reveal" data-side={side || 'arrows'} style={{ '--rows': Math.max(1, plans.length) } as CSSProperties}>
+    <div onKeyDown={e => {
+      if (side && e.key === 'Escape') {
+        controls.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
+        setSide('')
+      }
+    }} className="reveal" data-side={side || 'arrows'} style={{ '--rows': Math.max(1, plans.length) } as CSSProperties}>
       <Crowd up={skipped ? 'still' : t >= AT.spot} />
       <div className="card reveal-card" ref={map}>
         <div className="reveal-map">
           {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} />
-            : <Picture world={world} shown={shown} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} />}
-          {side === 'stood' && <p className="m-0" role="status">The player stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
+            : <div aria-hidden="true"><Picture world={world} shown={shown} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>}
+          {side === 'stood' && <p className="m-0" data-stood-note="">The player stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
         </div>
         <div className="reveal-facts">
-          <p className="sr-only" role="status">{said ? inArrows(`${countPlans(shown.reading)} ${spotLine(shown)}`) : ''}</p>
           <div {...after(said)}>
             <div className="reveal-said">
               <div className="grid gap-1">
@@ -76,6 +92,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
                   <tbody>{plans.map((p) => <tr key={p.seats.join()}><th scope="row">{and(p.seats)}</th><td>{p.place}</td><td className="num">{Math.round(p.second)} s</td></tr>)}</tbody>
                 </table>
               )}
+              <Paths world={world} shown={shown} />
               {missing.length > 0 && <p className="m-0"><b>{seatsSay(missing)}:</b> no answer.</p>}
             </div>
           </div>
@@ -86,7 +103,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
         <div className="card">
           <div {...after(said)}>
             {side !== 'replay' && <TimeStrip shown={shown} alone={alone} />}
-            <div className={`flex flex-wrap gap-2 ${side === 'replay' ? '' : 'mt-3'}`} inert={moving}>
+            <div ref={controls} className={`flex flex-wrap gap-2 ${side === 'replay' ? '' : 'mt-3'}`} inert={moving}>
               <button type="button" className="toggle" aria-pressed={side === 'replay'} onClick={() => look(side === 'replay' ? '' : 'replay')}>{side === 'replay' ? 'Show all arrows' : 'Play it back'}</button>
               <button type="button" className="toggle" aria-pressed={side === 'stood'} onClick={() => look(side === 'stood' ? '' : 'stood')}>Where the player stood</button>
             </div>

@@ -1,5 +1,6 @@
 import { seasonId } from '../source/index.ts'
 import { SeasonChange } from './SeasonChange.tsx'
+import { describe } from '../map/describe.ts'
 import type { HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -20,6 +21,7 @@ import { FirstWords, LastLine, NewWords } from '../ui/CoachForms.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { SeatCodes } from '../ui/SeatCodes.tsx'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
+import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -85,9 +87,14 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
   const aside = view.phase === 'revealed' && side.round === view.now.id && side.page !== ''
   useEffect(() => onAside?.(aside), [aside, onAside])
   const step = `${view.phase}-${'roundId' in view ? view.roundId : ''}`
-  useEffect(() => { if (!small) scrollTo({ top: 0 }) }, [step, small])
+  useRoomFocus(step + side.page, small ? 'coach' : undefined)
   const why = fault && <p className="fault m-0" role="alert">{fault}</p>
-  const codes = ticket && <details className="card codes"><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={joined} /></details>
+  const codes = ticket && <details className="card codes" onKeyDown={e => {
+    if (e.key === 'Escape') {
+      e.currentTarget.open = false
+      e.currentTarget.querySelector('summary')?.focus()
+    }
+  }}><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={joined} /></details>
   const wide = small ? '' : 'lg:grid-cols-2 lg:gap-6'
 
   switch (view.phase) {
@@ -104,7 +111,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
       return (
         <Poster form coach="rewrites" title={!small && <Title lines={['Say it in', 'one sentence']} />} below={!small && codes}><div className={`grid items-start gap-4 ${wide}`}>
           <div className="grid gap-3">
-            <MapView world={madeUp.world} scene={view.scene} label={readable(view.notes.text)} showNames={false}><Spot points={view.notes.spot} word={SET_UP} /></MapView>
+            <MapView world={madeUp.world} scene={view.scene} label={describe(madeUp.world, view.scene, view.notes.spot)} showNames={false}><Spot points={view.notes.spot} word={SET_UP} /></MapView>
             <p className="m-0">{readable(view.notes.text)}</p>
           </div>
           <div className="grid gap-4">

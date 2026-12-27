@@ -1,11 +1,12 @@
 import type { Goal } from '@duck/contracts'
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { madeUp } from '../content.ts'
 import { SEATS, apply, newRoom, viewFor } from '../local/room.ts'
 import { sealHash, secret } from '../local/seal.ts'
 import { useSteps, type Side, type StepLink } from '../local/useSteps.ts'
 import { later } from '../ui/later.tsx'
 import { GOALS } from '../ui/words.ts'
+import { introduce } from '../ui/focus.ts'
 import { Start } from './Start.tsx'
 
 // The first page needs none of this. It comes down right after, long before anybody has drawn, so the page still works offline.
@@ -32,7 +33,17 @@ export function Solo() {
   const seat = SEATS.find((s) => !room.now.answers.some((a) => a.seat === s)) ?? null
   const roundId = room.now.id
   const where = `${coach.phase}-${seat}-${room.shown.length}-${side}`
-  useEffect(() => { scrollTo({ top: 0 }); top.current?.focus({ preventScroll: true }); setFault(null) }, [where])
+  const drawing = coach.phase === 'coach-waiting' && seat !== null
+  const previous = useRef(where)
+  useLayoutEffect(() => {
+    if (top.current && previous.current !== where) {
+      window.scrollTo(0, 0)
+      if (drawing) top.current.focus({ preventScroll: true })
+      else introduce(top.current)
+    }
+    previous.current = where
+    setFault(null)
+  }, [where, drawing])
 
   const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
     if (busy.current) return
@@ -75,7 +86,7 @@ export function Solo() {
   useEffect(() => { Steps.first().catch(() => { /* the step asks again when it opens */ }) }, [])
   const restart = (habitId?: string | null) => go({ room: start(null, habitId), side: '' })
   return (
-    <div ref={top} tabIndex={-1} className="outline-none">
+    <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={drawing ? `Seat ${seat} of 5` : undefined}>
       {coach.phase === 'writing' && !room.shown.length
         ? <Start key={room.id} slot={`duck-words-${room.id}-start`} view={coach} fault={fault} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
         : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}

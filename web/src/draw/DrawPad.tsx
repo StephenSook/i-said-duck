@@ -1,7 +1,10 @@
+import { describe } from '../map/describe.ts'
 import constants from '@duck/contracts/constants.json'
 import type { Draft, Place, Point, Round, Seat } from '@duck/contracts'
 import { isUsable, pathLength, pointAlong, reachRadius } from '@duck/reader'
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { landmark } from '../local/lines.ts'
+import { coordinates, RouteEditor } from './RouteEditor.tsx'
 import { keep, kept } from '../local/keep.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { hitsWall, inWorld, type World } from '../map/route.ts'
@@ -106,7 +109,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       <div className="pad grid content-start gap-2">
         <MapView
           world={world} scene={round.scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
-          label={`Map of ${world.name}. ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below.`}
+          label={`Map of ${world.name}. ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below. Start near ${landmark(start, world.places)}, ${coordinates(start)}. ${describe(world, round.scene, round.notes.spot)}`}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
           onLostPointerCapture={(e) => { if (e.target === e.currentTarget) up(e) }}
         >
@@ -152,12 +155,12 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           {ability && !hold && (
             <label className="grid" htmlFor={`${id}-s`}>
               <span>Where on your path? <b>{at === 1 ? 'At the end' : at === 0 ? 'At the start' : `${Math.round(at * 100)}% of the way`}</b></span>
-              <input id={`${id}-s`} className="slider" type="range" min={0} max={1} step={0.05} value={at} onChange={(e) => change({ at: Number(e.target.value) })} />
+              <input id={`${id}-s`} className="slider" type="range" min={0} max={1} aria-valuetext={`${Math.round(at * 100)}% of the way`} step={0.05} value={at} onChange={(e) => change({ at: Number(e.target.value) })} />
             </label>
           )}
           <label className="grid gap-1" htmlFor={`${id}-p`}>
             <span>No drawing? Choose a place</span>
-            <select id={`${id}-p`} className="pick" value={pad.place} onChange={(e) => {
+            <select id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={(e) => {
               const chosen = places.find((p) => p.name === e.target.value)
               if (chosen) { change({ place: chosen.name, path: chosen.routeFrom[seat], strokes: [], hold: false, level: chosen.level }); did('drag') }
             }}>
@@ -165,6 +168,11 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
               {places.map((p) => <option key={p.name}>{p.name}</option>)}
             </select>
           </label>
+          <span id={`${id}-route`} className="sr-only">Choose a stored route or edit its points. Stay here keeps the start and uses any ability there.</span>
+          <RouteEditor start={start} world={world} spot={round.notes.spot} limit={MOST_POINTS} path={path} warn={setHint}
+            onChange={points => { change({ path: points, strokes: [], place: '', hold: false }); did('drag') }} />
+          <span role="status" className="sr-only">{ready && !hold && !pad.strokes.length && !tooFar
+            ? `Your route ends at ${coordinates(path.at(-1)!)}. There at ${seconds!.toFixed(1)} seconds.` : ''}</span>
           {levels.length > 1 && !hold && (
             <label className="grid gap-1" htmlFor={`${id}-l`}>
               <span>You end on level</span>

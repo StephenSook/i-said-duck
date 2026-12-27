@@ -3,6 +3,7 @@ import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { keep, kept } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
+import { Paths } from '../reveal/Paths.tsx'
 import { Picture } from '../reveal/Picture.tsx'
 import { Reworded, RoundsSoFar } from '../reveal/Compare.tsx'
 import { changeLine, changes, diffWords } from '../reveal/diff.ts'
@@ -25,7 +26,7 @@ export function FirstWords({ slot, first, fault, busy, onGo }: { slot: string; f
       <label className="grid gap-1" htmlFor={id}><b>One sentence for tomorrow</b>
         <textarea id={id} className="field" rows={2} maxLength={200} value={text} placeholder={HINT} onChange={(e) => setText(e.target.value)} />
       </label>
-      {!text && <button type="button" className="toggle justify-self-start" onClick={() => setText(FIRST_WORDS)}>Use an example</button>}
+      {!text && <button type="button" className="toggle justify-self-start" onClick={() => { setText(FIRST_WORDS); document.getElementById(id)?.focus() }}>Use an example</button>}
       <PickGoals picked={picked} onChange={setPicked} />
       <Fault why={fault} /><NotSaved saved={saved} />
       <button className="button justify-self-start" disabled={busy}>Lock the words and send them</button>
@@ -51,7 +52,7 @@ function Beside({ last, children }: { last: ReactNode; children: ReactNode }) {
 const Last = ({ world, shown }: { world: World; shown: Shown }) => (
   <>
     <p className="typed m-0 text-xl font-extrabold">"{shown.wording}"</p>
-    <Picture world={world} shown={shown} />
+    <div aria-hidden="true"><Picture world={world} shown={shown} /></div>
     <p className="m-0"><b>{countPlans(shown.reading)}</b> {spotLine(shown)}</p>
   </>
 )
@@ -72,6 +73,7 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
   return (
     <form className="contents" onSubmit={submit}><Poster form coach="rewrites" title={<Title lines={['Change', 'the words']} />} below={rounds.length > 1 && <RoundsSoFar rounds={rounds} />}>
       <Beside last={<Last world={world} shown={old} />}>
+        <Paths world={world} shown={old} />
         <p className="only-narrow m-0"><b>{countPlans(old.reading)}</b> {spotLine(old)}</p>
         <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">{ready.length ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
           {[...ready, { say: 'Same words again', text: old.wording }].map((r) => (
@@ -81,7 +83,7 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
         <label className="grid gap-1" htmlFor={`${id}-w`}><b>New sentence</b>
           <textarea id={`${id}-w`} className="field" rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
-        <div className="grid gap-1" role="status">
+        <div className="grid gap-1">
           <p className="typed m-0">{changes(pieces) > 0 && <><Reworded pieces={pieces} />{' '}</>}<b>{changeLine(pieces)}</b></p>
         </div>
         {children}
@@ -112,6 +114,7 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
   return (
     <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
+        <Paths world={world} shown={shown} />
         <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {fields.map(([key, name]) => (
