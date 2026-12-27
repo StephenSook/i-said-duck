@@ -1,7 +1,8 @@
 import { runDurableObjectAlarm } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import type { SessionClosed, SessionCreated, SessionOpened } from '@duck/contracts'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import worker from '../src/index.ts'
 import { MADE_UP } from '../src/rounds.ts'
 import { MAX_VISITORS } from '../src/sessions.ts'
 import { Phone, SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, web } from './help.ts'
@@ -13,6 +14,7 @@ const ask = (method: string, path: string, key?: string, body?: unknown) =>
 const at = (id: string) => `/api/sessions/${id}`
 const save = (t: Table, key = t.room.coachToken) => ask('POST', '/api/sessions', key, { roomId: t.room.roomId })
 const mine = arrow(3, { leaveAt: 4 })
+afterEach(() => { vi.restoreAllMocks() })
 
 async function finished(): Promise<Table> {
   const t = await sitDown()
@@ -31,7 +33,7 @@ async function savedOne() {
 }
 const rowsLeft = async (id: string) => {
   const count = async (table: string, column: string) => (await env.DB.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${column} = ?`).bind(id).first<{ n: number }>())!.n
-  return [await count('sessions', 'id'), await count('session_rounds', 'session'), await count('session_visitors', 'session')]
+  return [await count('sessions', 'id'), await count('session_rounds', 'session'), await count('session_visitors', 'session'), await count('deleting', 'id')]
 }
 
 /** Everything in a first reply that a visitor should not have yet. */
@@ -82,7 +84,7 @@ describe('before a visitor locks', () => {
       expect([400, 422]).toContain(reply.status)
       expect(leaks(await reply.text(), t, made)).toEqual([])
     }
-    expect(await rowsLeft(made.id)).toEqual([1, 1, 0])
+    expect(await rowsLeft(made.id)).toEqual([1, 1, 0, 0])
   })
 })
 
@@ -162,7 +164,7 @@ describe('saving', () => {
     await runDurableObjectAlarm(t.stub)
     expect((await web(at(made.id))).status).toBe(200)
     expect((await ask('DELETE', at(made.id), made.deleteKey)).status).toBe(204)
-    expect(await rowsLeft(made.id)).toEqual([0, 0, 0])
+    expect(await rowsLeft(made.id)).toEqual([0, 0, 0, 0])
   })
 })
 
@@ -172,13 +174,13 @@ describe('deleting', () => {
     const { visitorToken } = await (await ask('POST', `${at(made.id)}/lock`, undefined, { draft: mine })).json() as SessionOpened
     const other = await savedOne()
     for (const key of [undefined, visitorToken, made.id, t.players[0]!.token, t.screen.token, other.made.deleteKey]) expect((await ask('DELETE', at(made.id), key)).status).toBe(403)
-    expect(await rowsLeft(made.id)).toEqual([1, 1, 1])
+    expect(await rowsLeft(made.id)).toEqual([1, 1, 1, 0])
   })
   it('empties the database and the room, and nothing reads back', async () => {
     const { t, made } = await savedOne()
     const { visitorToken } = await (await ask('POST', `${at(made.id)}/lock`, undefined, { draft: mine })).json() as SessionOpened
     expect((await ask('DELETE', at(made.id), made.deleteKey)).status).toBe(204)
-    expect(await rowsLeft(made.id)).toEqual([0, 0, 0])
+    expect(await rowsLeft(made.id)).toEqual([0, 0, 0, 0])
     expect(await inside(t, (room, ctx) => [room.saved, [...ctx.storage.kv.list()].length])).toEqual([null, 0])
     const after = [
       await web(at(made.id)), await ask('GET', at(made.id), visitorToken), await ask('POST', `${at(made.id)}/lock`, undefined, { draft: mine }),
@@ -199,22 +201,93 @@ describe('deleting', () => {
     const saving = save(t)
     await scheduler.wait(50)
     expect((await ask('DELETE', at(made.id), made.deleteKey)).status).toBe(204)
-    expect((await saving).status).toBe(201)
-    expect(await rowsLeft(made.id)).toEqual([0, 0, 0])
+    expect((await saving).status).toBe(410)
+    expect(await rowsLeft(made.id)).toEqual([0, 0, 0, 0])
   })
   it('leaves another session alone', async () => {
     const [one, two] = [await savedOne(), await savedOne()]
     await ask('DELETE', at(one.made.id), one.made.deleteKey)
-    expect(await rowsLeft(two.made.id)).toEqual([1, 1, 0])
+    expect(await rowsLeft(two.made.id)).toEqual([1, 1, 0, 0])
     expect((await two.t.screen.now()).phase).toBe('finished')
   })
+})
+
+/** A database that breaks at the first request that matches, with an error that quotes what it was given. */
+const broken = (at: RegExp, says = 'D1_ERROR: no such table: x: SQLITE_ERROR') => ({
+  prepare(sql: string) { if (at.test(sql)) throw new Error(says); return env.DB.prepare(sql) }, batch: (all: D1PreparedStatement[]) => env.DB.batch(all),
+}) as unknown as D1Database
+const withEnv = (change: Partial<typeof env>, method: string, path: string, key?: string, body?: unknown) =>
+  worker.fetch(new Request(`https://duck.test${path}`, { method, headers: key ? { authorization: `Bearer ${key}` } : {}, ...(body !== undefined && { body: JSON.stringify(body) }) }) as never, { ...env, ...change })
+
+describe('a delete that breaks half way', () => {
+  const halfway = { ...env.DB, prepare: (sql: string) => env.DB.prepare(sql), batch: (all: D1PreparedStatement[]) => env.DB.batch([...all, env.DB.prepare('SELECT * FROM nothing_here')]) } as unknown as D1Database
+  const lost = { getByName: () => ({ forgetSession: () => Promise.reject(new Error('the room did not answer')) }) } as unknown as typeof env.ROOMS
+  const kept = [1, 1, 1, 0], closed = [0, 0, 0, 1]
+  it.each([
+    ['delete, find the session', { DB: broken(/UNION ALL/) }, kept, 200, 201],
+    ['delete, close the link', { DB: halfway }, kept, 200, 201],
+    ['delete, empty the room', { ROOMS: lost }, closed, 404, 410],
+    ['delete, clear the note', { DB: broken(/^DELETE FROM deleting/) }, closed, 404, 404],
+  ])('at "%s" can be done again with the same key, and nothing comes back', async (step, change, rows, link, saveAgain) => {
+    const { t, made } = await savedOne()
+    const { visitorToken } = await (await ask('POST', `${at(made.id)}/lock`, undefined, { draft: mine })).json() as SessionOpened
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect((await withEnv(change, 'DELETE', at(made.id), made.deleteKey)).status).toBe(503)
+    expect(log.mock.calls.flat().join()).toContain(`failed: ${step} | Error`)
+    expect(await rowsLeft(made.id)).toEqual(rows)
+    for (const key of [undefined, visitorToken]) expect((await ask('GET', at(made.id), key)).status).toBe(link)
+    expect((await save(t)).status).toBe(saveAgain)
+    expect(await rowsLeft(made.id)).toEqual(rows)
+    expect((await ask('DELETE', at(made.id), visitorToken)).status).toBe(403)
+    expect((await ask('DELETE', at(made.id), made.deleteKey)).status).toBe(204)
+    expect(await rowsLeft(made.id)).toEqual([0, 0, 0, 0])
+    expect((await save(t)).status).toBe(404)
+    expect((await web(at(made.id))).status).toBe(404)
+  })
+  it('a room that cannot empty itself stays whole, so the next try really empties it', async () => {
+    const { t, made } = await savedOne()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    // The storage itself refuses once.
+    await inside(t, (_, ctx) => { ctx.storage.deleteAll = () => { delete (ctx.storage as Partial<DurableObjectStorage>).deleteAll; return Promise.reject(new Error('storage')) } })
+    expect((await ask('DELETE', at(made.id), made.deleteKey)).status).toBe(503)
+    expect((await web(at(made.id))).status).toBe(404)
+    expect(await inside(t, (room, ctx) => [room.saved?.state.phase, [...ctx.storage.kv.list()].length])).toEqual(['finished', 1])
+    expect((await save(t)).status).toBe(410)
+    expect((await ask('DELETE', at(made.id), made.deleteKey)).status).toBe(204)
+    expect(await inside(t, (room, ctx) => [room.saved, [...ctx.storage.kv.list()].length])).toEqual([null, 0])
+    expect(await rowsLeft(made.id)).toEqual([0, 0, 0, 0])
+  })
+})
+
+it('a 503 logs the step and the kind of error, and never a key, a sentence or a drawing', async () => {
+  const { t, made } = await savedOne()
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const wording = (await (await web(at(made.id))).json() as SessionClosed).round.wording
+  const says = `D1_ERROR: near "${wording}" ${JSON.stringify(mine)} ${made.deleteKey} ${t.room.coachToken}: SQLITE_ERROR`
+  const asked: [string, RegExp, string, string, string?, unknown?][] = [
+    ['read, find the round', /^SELECT round/, 'GET', at(made.id)],
+    ['read, find the visitor', /^SELECT draft/, 'GET', at(made.id), 'a'.repeat(22)],
+    ['lock, find the round', /^SELECT round/, 'POST', `${at(made.id)}/lock`, undefined, { draft: mine }],
+    ['lock, keep the answer', /^INSERT INTO session_visitors/, 'POST', `${at(made.id)}/lock`, undefined, { draft: mine }],
+    ['open, read the rounds', /^SELECT card/, 'POST', `${at(made.id)}/lock`, undefined, { draft: mine }],
+  ]
+  for (const [step, sql, method, path, key, body] of asked) {
+    log.mockClear()
+    expect((await withEnv({ DB: broken(sql, says) }, method, path, key, body)).status).toBe(503)
+    expect(log.mock.calls).toEqual([[`failed: ${step} | Error D1_ERROR SQLITE_ERROR`]])
+  }
+  const other = await finished()
+  await inside(other, (room) => { room.env = { ...(room.env as object), DB: broken(/^INSERT/, says) } })
+  log.mockClear()
+  expect((await save(other)).status).toBe(503)
+  expect(log.mock.calls).toEqual([['failed: save, write the rows | Error D1_ERROR SQLITE_ERROR']])
 })
 
 it('one link cannot fill the database', async () => {
   const { made } = await savedOne()
   let last = ''
   for (let i = 0; i < MAX_VISITORS + 3; i++) last = (await (await ask('POST', `${at(made.id)}/lock`, undefined, { draft: mine })).json() as SessionOpened).visitorToken
-  expect(await rowsLeft(made.id)).toEqual([1, 1, MAX_VISITORS])
+  expect(await rowsLeft(made.id)).toEqual([1, 1, MAX_VISITORS, 0])
   expect(await (await ask('GET', at(made.id), last)).json()).toHaveProperty('session')
 })
 
@@ -225,7 +298,7 @@ it('sessions are never listed, and other methods and sites are refused', async (
   expect((await ask('PUT', at(made.id), made.deleteKey)).status).toBe(405)
   expect((await web(`${at(made.id)}/lock`)).status).toBe(405)
   expect((await web(at(made.id), { method: 'DELETE', headers: { origin: 'https://other.example', authorization: `Bearer ${made.deleteKey}` } })).status).toBe(403)
-  expect(await rowsLeft(made.id)).toEqual([1, 1, 0])
+  expect(await rowsLeft(made.id)).toEqual([1, 1, 0, 0])
 })
 
 it('when the database is down, the room keeps the session and says so', async () => {
