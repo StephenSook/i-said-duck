@@ -24,13 +24,13 @@ export function Screen() {
   return (
     <Shell tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && role === 'screen'
-        ? <InLiveRoom value={live}><LineNote link={link} live={live} /><BigScreen view={view} slot={`${roomId}`} /></InLiveRoom>
-        : <Outside live={live} at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'That code is for a player, not for the big screen.' : link.fault} started={roomId !== null} onJoin={join} />}
+        ? <InLiveRoom value={live}><LineNote link={link} live={live} retry="/screen" /><BigScreen view={view} slot={`${roomId}`} /></InLiveRoom>
+        : <Outside live={live} at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'Ask the coach for the big screen code.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )
 }
 
-export function BigScreen({ view, slot }: { view: View; slot: string }) {
+export function BigScreen({ view, slot, demo = false }: { view: View; slot: string; demo?: boolean }) {
   const seen = useSeen(view, `duck-seen-${slot}-screen`)
   switch (view.phase) {
     case 'lobby': {
@@ -44,7 +44,7 @@ export function BigScreen({ view, slot }: { view: View; slot: string }) {
         <div className="grid content-start gap-4">
           <h1 className="big-words">"{view.round.wording}"</h1>
           <p className="m-0 text-lg">{readable(view.round.notes.text)}</p>
-          <p className="m-0 text-xl font-black" role="status">Waiting for the others.</p>
+          <p className="m-0 text-xl font-black" role="status">{demo ? 'Waiting for one arrow.' : 'Getting the five answers. Waiting for the others.'}</p>
         </div>
       </div>
     )

@@ -30,7 +30,10 @@ export function Play() {
   return (
     <Shell loops={!drawing} tone={view?.phase === 'finished' || (view?.phase === 'revealed' && open) ? 'night' : 'sun'} title={typeof role === 'number' ? `Seat ${role}` : 'Take your seat'} bare>
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && typeof role === 'number'
-        ? <InLiveRoom value={live}><LineNote link={link} live={live} /><PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={`${roomId}`} onOpen={setOpen} /></InLiveRoom>
+        ? <InLiveRoom value={live}>
+          <LineNote link={link} live={live} retry="/play" />
+          <PlayScreen view={view} seat={role} send={link.send} fault={link.fault} busy={link.waiting || link.held || link.at === 'no-room' || link.at === 'refused'} slot={`${roomId}`} onOpen={setOpen} />
+        </InLiveRoom>
         : <Outside live={live} at={link.at} fault={role === 'screen' || role === 'coach' ? 'That code is not for a player.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )
@@ -78,7 +81,8 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false,
       )
       const mine = view.phase === 'drawing' ? view.mine : null
       return (
-        <Waiting seat={seat} doing="draws" title={['Locked in']} line={guess?.round === round.id ? 'Your guess is kept on this page. Waiting for the others.' : 'Waiting for the others.'}>
+        <Waiting seat={seat} doing="draws" title={['Locked in']} line="Getting the five answers. Waiting for the others.">
+          {guess?.round === round.id && <p className="m-0">Your guess is kept on this page.</p>}
           {!handoff && mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} curve={curveOf(mine.path, world, round.notes.spot)} hold={mine.hold} seat={seat} mine /></MapView>}
           <p className="typed m-0">"{round.wording}"</p>
         </Waiting>
@@ -122,7 +126,7 @@ function Shown({ view, seat, guess, again, onOpen }: { view: Extract<View, { pha
   const [here, setHere] = useState(false)
   useEffect(() => { onOpen?.(here); return () => onOpen?.(false) }, [here, onOpen])
   if (!here) return (
-    <Waiting seat={seat} doing="sees" title={['Look up']} line="Look at the big screen.">
+    <Waiting seat={seat} doing="sees" title={['Look up']} line="Look at the big screen if you have one.">
       <button type="button" className="toggle justify-self-start" onClick={() => setHere(true)}>Show it on this phone</button>
     </Waiting>
   )

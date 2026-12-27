@@ -114,19 +114,44 @@ export function inspect(path: string, source: string, looked: Looked = { colours
     } else if (/radius|rounded/i.test(prop)) check(pos, 'radius', n, radii)
     else check(pos, 'spacing', n, spaces)
   }
-  // In a style sheet a value runs to the semicolon, commas included: clamp(8px, 2vw, 13px). In a script it ends at the comma.
+  function lengths(pos: number, prop: string, value: string) {
+    const before = errors.length
+    for (const d of value.matchAll(/([\d.]+)(px|rem|em)\b/g)) {
+      dimension(pos, prop, Number(d[1]) * (d[2] === 'px' ? 1 : 16))
+    }
+    // In a clamp with a bad endpoint, report the endpoint first.
+    if (before !== errors.length || /font|radius/i.test(prop)) return
+    for (const [unit] of value.matchAll(/[\d.]+(?:[sld]?v(?:w|h|min|max)|cq[whib]|%|ch)/g)) {
+      looked.sizes++
+      report(pos, 'spacing', unit, 'a spacing step')
+    }
+  }
+  // A quoted inline style can contain commas. A bare number in React is in pixels.
   const sized = css
     ? /\b((?:padding|margin|gap|row-gap|column-gap|border[\w-]*radius|font-size|font\b)[\w-]*)\s*:\s*([^;}]+)/gi
-    : /\b((?:padding|margin|gap|rowGap|columnGap|border[\w-]*radius|font-?size|font\b)[\w-]*)\s*:\s*([^;},]+)/gi
+    : /\b((?:padding|margin|gap|rowGap|columnGap|border[\w-]*radius|font-?size|font\b)[\w-]*)['"]?\s*:\s*("[^"]*"|'[^']*'|`[^`]*`|[^;},]+)/gi
+  const gutters = new Set<string>()
   for (const m of clean.matchAll(sized)) {
     const value = m[2]!
-    for (const d of value.matchAll(/([\d.]+)(px|rem)\b/g))
-      dimension(m.index, m[1]!, Number(d[1]) * (d[2] === 'rem' ? 16 : 1))
+    lengths(m.index, m[1]!, value)
     if (/font/i.test(m[1]!)) {
-      for (const d of value.matchAll(/([\d.]+)(em\b|%)/g))
-        dimension(m.index, m[1]!, Number(d[1]) * (d[2] === 'em' ? 16 : 0.16))
+      for (const d of value.matchAll(/([\d.]+)%/g)) dimension(m.index, m[1]!, Number(d[1]) * 0.16)
+    } else if (css && !/radius/i.test(m[1]!)) {
+      for (const [, name] of value.matchAll(/var\(\s*(--[\w-]+)/g)) {
+        if (value.includes('calc(') && /^--(disc|figure|fig|xl)$/.test(name!)) continue // Centre the drawing by a fraction of its size.
+        gutters.add(name!)
+      }
     }
-    if (!css && /^\s*\d+(\.\d+)?\s*$/.test(value)) dimension(m.index, m[1]!, Number(value))
+    if (!css && /^\s*-?[\d.]+\s*$/.test(value)) dimension(m.index, m[1]!, Math.abs(Number(value)))
+  }
+  for (const m of clean.matchAll(/(--[\w-]+)\s*:\s*([^;}]+)/g))
+    if (gutters.has(m[1]!)) lengths(m.index, 'spacing', m[2]!)
+  // Tailwind also accepts negative margins and several values inside one pair of brackets.
+  for (const m of clean.matchAll(
+    /(?<![\w-])-?(?:[mp][trblxyse]?|gap(?:-[xy])?|space-[xy])-(?:([\d.]+)|\[([^\]]+)\]|(px))(?=[^\w.]|$)/g,
+  )) {
+    if (m[2]) lengths(m.index, 'spacing', m[2].replaceAll('_', ' '))
+    else dimension(m.index, 'spacing', m[3] ? 1 : Number(m[1]) * 4)
   }
   if (!css) {
     for (const m of clean.matchAll(/\bduration\s*:\s*([\d.]+)\b(?!ms|s)/gi)) {
@@ -136,10 +161,6 @@ export function inspect(path: string, source: string, looked: Looked = { colours
     for (const m of clean.matchAll(/(?<!EventListener\(')\b(?:shadow|blur|rounded)(?=[\s"']|$)/g))
       if (m[0] === 'rounded') dimension(m.index, 'radius', 4)
       else report(m.index, m[0], m[0], 'none')
-    for (const m of clean.matchAll(
-      /(?<![\w-])(?:[mp][trblxyse]?|gap(?:-[xy])?|space-[xy])-(?:([\d.]+)|\[(\d+(?:\.\d+)?)(px|rem)\]|(px))(?=[^\w.]|$)/g,
-    ))
-      dimension(m.index, 'spacing', m[3] ? Number(m[2]) * (m[3] === 'rem' ? 16 : 1) : m[4] ? 1 : Number(m[1]) * 4)
     for (const m of clean.matchAll(/\brounded(?:-(?:[trbl]|tl|br|bl|tr))?-(\w+|\[[\d.]+px\])/g)) {
       const scale: Record<string, number> = {
         none: 0,

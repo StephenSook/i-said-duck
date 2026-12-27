@@ -10,6 +10,7 @@ import { demoReveal, firstTurn, prepareTogether, readTogether, saveTogether, typ
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
+import { RoomWait } from '../ui/Join.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { CoachScreen } from './Coach.tsx'
@@ -31,7 +32,7 @@ export function Together() {
 function Table({ start, again }: { start: ReturnType<typeof readTogether>; again: () => void }) {
   const slot = start.room.id
   const [ticket] = useState(() => ({ ...openTicket(), roomId: slot }))
-  const [room, setRoom] = useState<OpenRoom | null>(null)
+  const [room, setRoom] = useState<OpenRoom | 'failed' | null>(null)
   const [saved, setSaved] = useState(true)
   const [step, setStep] = useState({ room: start.room, turn: start.turn })
   // Host messages and seat changes can arrive before the next render.
@@ -53,8 +54,8 @@ function Table({ start, again }: { start: ReturnType<typeof readTogether>; again
       move(changed ? { ...firstTurn, demo, seat: demo ? seat : firstTurn.seat } : {}, next)
     }
     void openRoom({ ticket, content: madeUp, tabs: false, local: { room: start.room, save } }).then((r) => {
-      if (on) { open = r; setRoom(r) } else r?.close()
-    })
+      if (on) { open = r; setRoom(r ?? 'failed') } else r?.close()
+    }).catch(() => { if (on) setRoom('failed') })
     return () => { on = false; open?.close() }
   }, [ticket, start, move])
   const [ask, setAsk] = useState(start.resumed && start.room.phase === 'drawing' && !start.turn.demo)
@@ -69,18 +70,19 @@ function Table({ start, again }: { start: ReturnType<typeof readTogether>; again
       <Title lines={['Try it together']} className="print:hidden" />
       {start.notice && step.room.phase === 'writing' && !step.room.shown.length && <p role="status" className="m-0 font-bold print:hidden">{start.notice}</p>}
       {!saved && <p role="status" className="m-0 font-bold print:hidden">Reloading starts over and clears all arrows.</p>}
-      {ask ? <div className="card mt-4 grid gap-4 justify-items-start">
+      {room === 'failed' ? <p role="alert" className="fault">The room did not open. Start over to try again.</p>
+        : ask ? <div className="card mt-4 grid gap-4 justify-items-start">
         {passed && answered.length < SEATS.length ? <>
           <b>Pass to the next seat</b>
           <div className="flex flex-wrap gap-2">{SEATS.map(n => <button key={n} className="word min-w-12" aria-label={`Seat ${n}`}
             disabled={answered.includes(n)} onClick={() => resume({ seat: n })}>{n}</button>)}</div>
         </> : <b>Pass the laptop to {who}.</b>}
         <button className="button" onClick={() => resume({ withCoach: withCoach || passed })}>I'm {who}</button>
-      </div> : room && <On room={room} roomId={slot} token={ticket.coachToken}>
+      </div> : !room ? <RoomWait /> : <On room={room} roomId={slot} token={ticket.coachToken}>
         {(coach) => <Screens coach={coach} room={room} ticket={ticket} again={again} turn={turn} move={move}
           done={demo ? [] : answered.filter(n => n !== seat)} />}
       </On>}
-      <button type="button" className="toggle mt-4 self-start print:hidden" onClick={again}>Start over</button>
+      {room && <button type="button" className="toggle mt-4 self-start print:hidden" onClick={again}>Start over</button>}
     </Shell>
   )
 }
@@ -91,7 +93,9 @@ type Ready = { view: NonNullable<LinkState['view']>; send: Send; fault: string |
 function On({ room, roomId, token, seatCode, show = true, children }: { room: OpenRoom; roomId: string; token?: string; seatCode?: string; show?: boolean; children: (link: Ready) => ReactNode }) {
   const make = useCallback(() => connect({ roomId, token, seatCode, dial: room.dial, remember: false }), [room, roomId, token, seatCode])
   const { view, send, fault, waiting } = useLink(make)
-  return show && view ? children({ view, send, fault, busy: waiting }) : null
+  if (!show) return null
+  if (!view) return fault ? <p role="alert" className="fault">{fault} Start over to try again.</p> : <RoomWait joining />
+  return children({ view, send, fault, busy: waiting })
 }
 
 function DemoAnswer({ shown, seat }: { shown: Shown; seat: Seat }) {
@@ -174,7 +178,7 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
                 disabled={!demo && n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
             </div>
             {demo && link.view.phase === 'revealed' ? <DemoAnswer shown={link.view.now} seat={s} />
-              : demo && link.view.phase === 'drawing' && link.view.mine ? <p role="status">Showing your arrow.</p>
+              : demo && link.view.phase === 'drawing' && link.view.mine ? <p role="status">Getting your answer.</p>
               : <PlayScreen {...link} slot={slot} seat={s} small handoff={!demo} />}
             {passing && done.length > 0 && view.lockedCount === done.length && <button type="button" className="toggle justify-self-start" onClick={() => give(true)}>Give it to the coach</button>}
           </section>
@@ -182,6 +186,8 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
         {/* Every previous seat locked before passing. Only the current seat can add another lock. */}
         {passing && (withCoach || view.lockedCount > done.length) && <section ref={arrived} className="card tile grid gap-4 print:hidden" data-viewer="coach" aria-label="Coach screen">
           <h2 tabIndex={-1} className="m-0 text-2xl font-black">Coach</h2>
+          {coach.fault && <p role="alert" className="fault m-0">{coach.fault}</p>}
+          {coach.busy && <p role="status" className="m-0">Getting the five answers</p>}
           <button className="toggle justify-self-start" disabled={coach.busy}
             onClick={() => coach.send({ type: 'reveal', roundId: view.round.id })}>
             {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}
@@ -191,7 +197,7 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
         <On room={room} roomId={slot} seatCode={ticket.screenCode} show={demo || view.phase === 'revealed'}>{link =>
           <section className="grid gap-4 print:hidden lg:col-span-full" data-viewer="screen" aria-label="Big screen">
             <h2 className="m-0 text-2xl font-black">Big screen</h2>
-            <BigScreen view={link.view} slot={slot} />
+            <BigScreen view={link.view} slot={slot} demo={demo} />
           </section>}
         </On>
       </div>

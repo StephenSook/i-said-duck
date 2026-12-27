@@ -5,9 +5,15 @@ import type { LinkState } from '../local/link.ts'
 import { Poster } from './Poster.tsx'
 import { Title } from './Title.tsx'
 
+export function RoomWait({ joining = false }: { joining?: boolean }) {
+  return <div className="card quiet-wait" role="status" aria-busy="true">
+    <p className="m-0 text-2xl font-black">{joining ? 'Joining the room.' : 'Opening the room.'}</p>
+  </div>
+}
+
 /** Everything a page can say before it is in a room, or after the room went away. */
 export function Outside({ at, fault, started, onJoin, live }: { at: LinkState['at']; fault: string | null; started: boolean; live: boolean; onJoin: (text: string) => boolean }) {
-  if (started && at === 'joining') return <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Joining the room.</p></div>
+  if (started && at === 'joining') return <RoomWait joining />
   if (live && at !== 'open' && at !== 'joining') return (
     <Card title={['Join the room']} unplugged>
       <LineNote link={{ at, held: false, saved: true }} live />
@@ -66,7 +72,12 @@ export function lineWords({ at, held, saved, waiting }: Status, live: boolean) {
 }
 
 /** A strip at the top of a page that is in a room, when something about the line is worth saying. */
-export function LineNote({ link, live }: { link: Status; live: boolean }) {
+export function LineNote({ link, live, retry }: { link: Status; live: boolean; retry?: '/play' | '/screen' }) {
   const words = lineWords(link, live)
-  return words ? <p className="fault mt-0 mb-3" role="status">{words}</p> : null
+  if (!words) return null
+  return <div className="fault mb-3 flex flex-wrap items-center gap-3">
+    <p className="m-0" role="status">{words}</p>
+    {retry && (link.at === 'no-room' || link.at === 'refused') &&
+      <a className="toggle" href={retry} target="_blank" rel="noopener">Try another code in a new tab</a>}
+  </div>
 }
