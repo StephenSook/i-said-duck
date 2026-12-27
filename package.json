@@ -44,6 +44,7 @@
     "backup:build": "node scripts/backup.ts",
     "leaks": "tsx scripts/leak_scan.ts --repo web/dist",
     "spec": "tsx spec/run.ts",
+    "core:agree": "node --import tsx core/wasm/run-agree.ts",
     "doorways": "tsx scripts/doorways.ts",
     "routes": "tsx scripts/routes.ts",
     "check:scenes": "tsx scripts/scenes.ts --check",

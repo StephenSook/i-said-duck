@@ -16,7 +16,8 @@
   "openWindow": 10,
   "samePlan": {
     "metres": 5,
-    "seconds": 3
+    "seconds": 3,
+    "wayIn": 10
   },
   "minPath": 1,
   "scribble": {
@@ -24,5 +25,6 @@
     "ratio": 4
   },
   "maxPoints": 600,
-  "maxCoordinate": 1000
+  "maxCoordinate": 1000,
+  "ringPoints": 64
 }
