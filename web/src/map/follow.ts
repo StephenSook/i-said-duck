@@ -1,6 +1,6 @@
 import type { Point } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
-import { inWorld, straighten, touchesEdge, touchesWall, type World } from './route.ts'
+import { hitsWall, inWorld, straighten, touchesEdge, touchesWall, type World } from './route.ts'
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 const MIN_STEP = 0.6
@@ -114,21 +114,24 @@ export function follow<T extends Stroke>(stroke: T, finger: Point, metresPerPixe
   const { path, strokes } = stroke
   const last = path.at(-1)
   if (!last || path.length >= constants.maxPoints || !inWorld(finger, world) || distance(last, finger) < MIN_STEP) return stroke
+  // A player can stand right on a wall's face. Start just clear of it, or every way out would count as blocked.
+  const here = touchesWall(last, last, world.walls) ? beside(last, world, 0.5)[0] ?? last : last
   let added = [finger]
-  if (touchesWall(last, finger, world.walls)) {
+  if (touchesWall(here, finger, world.walls)) {
     const radius = Math.min(5, 14 * metresPerPixel)
     const targets = touchesWall(finger, finger, world.walls) ? beside(finger, world, radius) : [finger]
     added = []
     for (const to of targets) {
-      const step = distance(last, to)
+      const step = distance(here, to)
       if (step < MIN_STEP) return stroke
       // On an ongoing drag a wobble can span an aisle. Allow at most one finger width more.
       const slack = path.length > 1 && to === finger ? Math.min(step, radius) : 0
-      added = to !== finger && !touchesWall(last, to, world.walls) ? [to] : detour(last, to, world, 2 * step + 6 + slack)
+      added = to !== finger && !touchesWall(here, to, world.walls) ? [to] : detour(here, to, world, 2 * step + 6 + slack)
       if (added.length) break
     }
   }
   if (!added.length) return stroke
+  if (here !== last && hitsWall(last, added[0]!, world.walls)) added.unshift(here)
   const end = Math.max(ms, strokes.at(-1) ?? 0)
   const keep = added.slice(0, constants.maxPoints - path.length)
   return { ...stroke, path: [...path, ...keep], strokes: [...strokes, ...keep.map(() => end)] }
