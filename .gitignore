@@ -46,3 +46,4 @@ CLAUDE.local.md
 spec/.tools/
 web/backup/
 .vercel/
+web/.live-build/
