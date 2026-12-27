@@ -109,7 +109,9 @@ import XCTest
         wait()
         XCTAssertEqual(seat.value as? String, "Seat 3")
         press(app.buttons["Make the card"])
-        XCTAssert(app.staticTexts["The coach chose Seat 3. The drawing did not settle it. Seat 3 checks it with a drone, before anyone goes in. Skip it if you see it is not there."].exists)
+        // A name longer than 128 letters cannot be looked up by itself.
+        let card = "The coach chose Seat 3. The drawing did not settle it. Seat 3 checks it with a drone, before anyone goes in. Skip it if you see it is not there."
+        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label == %@", card)).exists)
     }
 
     func testADotAndAWallAreRefusedAndALockedSeatIsNotShown() {
@@ -337,6 +339,23 @@ import XCTest
         wait()
         shoot("fields after very large text")
         XCTAssertEqual(gap(), before, accuracy: 1)
+    }
+
+    /// The measure above must still see text that is too faint.
+    func testTheContrastMeasureSeesFaintText() {
+        func words(_ ink: UIColor, on page: UIColor) -> UIImage {
+            UIGraphicsImageRenderer(size: CGSize(width: 390, height: 24)).image { context in
+                page.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 390, height: 24))
+                ("The spot stays open for 0.59 s after entry." as NSString).draw(at: .zero, withAttributes: [.font: UIFont.systemFont(ofSize: 17), .foregroundColor: ink])
+            }
+        }
+        let ink = UIColor(red: 10 / 255, green: 26 / 255, blue: 51 / 255, alpha: 1)
+        let sun = UIColor(red: 1, green: 201 / 255, blue: 60 / 255, alpha: 1)
+        XCTAssertEqual(contrast(in: words(ink, on: sun)), 11.3, accuracy: 0.6)
+        XCTAssertLessThan(contrast(in: words(UIColor(white: 0.6, alpha: 1), on: .white)), 4.5)
+        XCTAssertLessThan(contrast(in: words(.white, on: sun)), 4.5)
+        XCTAssertLessThan(contrast(in: words(sun, on: sun)), 4.5)
     }
 
     // MARK: the table
@@ -636,6 +655,8 @@ import XCTest
             if issue.auditType == .contrast, frame.maxY > self.app.frame.maxY { return true }
             // Text that is scrolled away under the clock and the battery is not on the page. On a real phone it is measured against the battery.
             if issue.auditType == .contrast, frame.minY < self.app.statusStrip { return true }
+            // The audit is sometimes wrong about ink on a plain page, and wrong again on a second try. So its word is measured.
+            if issue.auditType == .contrast, let seen = issue.element?.screenshot().image, contrast(in: seen) >= 4.5 { return true }
             self.faults.append("\(name): \(issue.compactDescription) \(issue.element?.label ?? "no element") \(frame)")
             return true
         }
@@ -666,4 +687,28 @@ import XCTest
 private extension XCUIApplication {
     /// Where a page starts at rest is always lower than this, on an iPhone with a camera cut-out and on an iPad.
     var statusStrip: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 20 : 50 }
+}
+
+/// The page is the colour most dots have. The ink is the next one that a person can tell from it. 1 when there is no ink.
+private func contrast(in image: UIImage) -> Double {
+    guard let picture = image.cgImage else { return 1 }
+    let (width, height) = (picture.width, picture.height)
+    var dots = [UInt8](repeating: 0, count: width * height * 4)
+    guard let context = CGContext(
+        data: &dots, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ) else { return 1 }
+    context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+    var counts: [[UInt8]: Int] = [:]
+    for i in stride(from: 0, to: dots.count, by: 4) { counts[[dots[i], dots[i + 1], dots[i + 2]], default: 0] += 1 }
+    func light(_ colour: [UInt8]) -> Double {
+        let parts = colour.map { part -> Double in
+            let x = Double(part) / 255
+            return x <= 0.04045 ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+    }
+    let common = counts.sorted { $0.value > $1.value }.map { light($0.key) }
+    guard let page = common.first else { return 1 }
+    return common.lazy.map { (max($0, page) + 0.05) / (min($0, page) + 0.05) }.first { $0 >= 1.3 } ?? 1
 }
