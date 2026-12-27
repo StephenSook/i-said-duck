@@ -2,17 +2,19 @@
 // It may be put to sleep between any two messages, so nothing that matters lives only in memory.
 import { DurableObject } from 'cloudflare:workers'
 import { createHash, randomBytes } from 'node:crypto'
-import type { ClientMsg, Fault, Role, RoomCreated, Seat, ServerMsg } from '@duck/contracts'
+import type { ClientMsg, Fault, Role, RoomCreated, Seat, ServerMsg, SessionCreated } from '@duck/contracts'
 import { MAX, ParseError, parseClientMsg } from '@duck/contracts/parse'
 import { sealBytes } from '@duck/contracts/seal'
 import type { Env } from './index.ts'
 import { MADE_UP, type Rounds } from './rounds.ts'
 import { SEATS, apply, newRoom, type RoomState, type Tools } from './rules.ts'
+import { keep, type Saving } from './sessions.ts'
 import { viewFor } from './view.ts'
 
 /** `proven` means the phone has used its private key, so its one-use code is spent for good. */
 type Keys = { coach: string; screen: string; screenCode: string; seats: Record<Seat, { token: string | null; proven: boolean }> }
-type Saved = { state: RoomState; keys: Keys; expires: number }
+/** `session` is set once this room has been saved, so saving again gives the same link and the same key. */
+type Saved = { state: RoomState; keys: Keys; expires: number; session?: SessionCreated }
 type Badge = { role: Role | null; since: number }
 
 const secret = () => randomBytes(16).toString('base64url')
@@ -60,14 +62,35 @@ export class Room extends DurableObject<Env> {
   /** Runs when the 30 seconds are up, and when the room is a day old. Running it twice changes nothing. */
   override async alarm() {
     if (!this.saved) return
-    if (Date.now() >= this.saved.expires) {
-      for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'This room has closed.')
-      this.saved = null
-      await this.ctx.storage.deleteAll()
-      return
-    }
+    if (Date.now() >= this.saved.expires) return this.empty()
     this.show(['coach'])
     this.save(this.saved)
+  }
+
+  private async empty() {
+    for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'This room has closed.')
+    this.saved = null
+    await this.ctx.storage.deleteAll()
+  }
+
+  /** Copies this finished room into the database. The arrows come from here and nowhere else. */
+  saveSession(key: string): Promise<Saving> {
+    // One at a time, so a save can never finish after the delete that should have removed it.
+    return this.ctx.blockConcurrencyWhile(async (): Promise<Saving> => {
+      const no = (status: number, field: string, why: string, fix: string) => ({ status, fault: { field, why, fix } })
+      if (!this.saved) return no(404, 'roomId', 'This room does not exist.', 'Open a new room.')
+      if (key !== this.saved.keys.coach) return no(403, 'authorization', 'Only the coach can save this session.', "Use the coach's own page.")
+      if (this.saved.state.phase !== 'finished') return no(409, 'phase', 'This session is not finished.', 'Write the last line first.')
+      const made = this.saved.session ?? { id: secret(), deleteKey: secret() }
+      if (!this.saved.session) this.save({ ...this.saved, session: made })
+      try { await keep(this.env.DB, this.saved.state, made) } catch { return no(503, 'session', 'The session was not saved.', 'Wait a minute and press save again.') }
+      return { made }
+    })
+  }
+
+  /** The coach deleted the session, so the room it came from goes too. */
+  forgetSession(id: string): Promise<void> {
+    return this.ctx.blockConcurrencyWhile(async () => { if (this.saved?.session?.id === id) await this.empty() })
   }
 
   override async fetch(): Promise<Response> {

@@ -1,23 +1,16 @@
 import { randomBytes } from 'node:crypto'
-import type { Fault } from '@duck/contracts'
+import { json, refuse } from './reply.ts'
 import type { Room } from './room.ts'
+import { sessions } from './sessions.ts'
 
 export { Room } from './room.ts'
 
 export interface Env {
   ASSETS: Fetcher
   BUILD_ID: string
+  DB: D1Database
   ROOMS: DurableObjectNamespace<Room>
 }
-
-const HEADERS = {
-  'cache-control': 'no-store',
-  'referrer-policy': 'no-referrer',
-  'x-content-type-options': 'nosniff',
-  'x-robots-tag': 'noindex, nofollow',
-}
-export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: HEADERS })
-const refuse = (status: number, field: string, why: string, fix: string) => json({ field, why, fix } satisfies Fault, status)
 
 /** Phone apps send no Origin. A web page always does, and only our own may talk to a room. */
 const ours = (request: Request) => {
@@ -42,6 +35,7 @@ export default {
       if (request.headers.get('upgrade') !== 'websocket') return refuse(426, 'upgrade', 'This address is for the live room.', 'Open the room page.')
       return env.ROOMS.getByName(room).fetch(request)
     }
+    if (pathname === '/api/sessions' || pathname.startsWith('/api/sessions/')) return sessions(request, env, pathname)
     return refuse(404, 'address', 'There is nothing at this address.', 'Check the link.')
   },
 } satisfies ExportedHandler<Env>
