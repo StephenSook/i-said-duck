@@ -134,13 +134,13 @@
   background: #d3f1ff;
 }
 .look .map:not(.drawing) > path {
-  fill: #85c7eb;
+  fill: #6fb2de;
 }
 .look .practice {
   overflow-wrap: anywhere;
 }
 .look .practice h1,
-.sheet h1 {
+.look .sheet h1 {
   font-size: 48px;
 }
 .look .practice > p {
@@ -241,14 +241,16 @@
     width: min(32vw, 135px);
     left: auto;
     right: 0;
-    bottom: auto;
-    top: calc(32px + min(21.56vw, 140.8px) + 24px - 96px);
+    bottom: 100%;
     overflow: hidden;
   }
   .look .coach svg {
     height: auto;
     position: absolute;
     top: 0;
+  }
+  .look .opening {
+    position: relative;
   }
   .look .opening,
   .look .answer {
@@ -294,9 +296,7 @@
   .look h1 span {
     display: block;
   }
-  .look .coach {
-    top: calc(32px + clamp(118.8px, 40.59vw, 158.4px) + 24px - 96px);
-  }
+
   .look .opening,
   .look .answer {
     padding: 16px;
@@ -319,9 +319,7 @@
     padding-top: 16px;
     gap: 16px;
   }
-  .look .coach {
-    top: calc(clamp(118.8px, 40.59vw, 158.4px) - 64px);
-  }
+
   .look .opening {
     gap: 12px;
   }
@@ -353,7 +351,8 @@
       scale: 1.06;
     }
   }
-  .look button:active {
+  .look button.button:active,
+  .look header button:active {
     scale: 0.97;
     transition-duration: 0.12s;
   }
@@ -368,9 +367,7 @@
   width: 90%;
   margin: auto;
 }
-.look .team svg:nth-child(2) {
-  transform: scaleX(-1);
-}
+.look .team svg:nth-child(2),
 .look .team svg:nth-child(4) {
   transform: scaleX(-1);
 }

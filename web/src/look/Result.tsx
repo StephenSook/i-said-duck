@@ -11,6 +11,7 @@ import { countPlans, spotLine } from '../reveal/say.ts'
 import Person from './people/Person.tsx'
 
 const record = madeUp.scenes[0]!
+// A diagram only. These paths never enter the practice room or the reader.
 const example = {
   madeUp: true,
   routes: [
@@ -25,26 +26,28 @@ const example = {
       [29, 21],
     ],
     [[21, 37]],
-  ],
+  ] as const,
   plans: ['Hold the top lane', 'Move to the gate', 'Stay back'],
   groups: [[1], [2, 4], [3, 5]],
 }
 const arrows = SEATS.map((seat, i) => ({
   seat,
   leaveAt: 0,
-  path: [record.scene.players.find((p) => p.seat === seat)!, ...example.routes[i]!.map(([x, y]) => ({ x: x!, y: y! }))],
+  path: [record.scene.players.find((p) => p.seat === seat)!, ...example.routes[i]!.map(([x, y]) => ({ x, y }))],
 }))
 
 export default function Result({
+  instant,
   shown,
   change,
   paused,
 }: {
+  instant: boolean
   paused: boolean
   shown: Shown | undefined
   change: () => void
 }) {
-  const still = useStill()
+  const still = useStill() || instant
   const [clock, time] = useState(2.4)
 
   useLayoutEffect(() => {
@@ -74,7 +77,11 @@ export default function Result({
           <small>{shown ? 'Made-up round. All five are you' : 'Made-up example, not real people'}</small>
           <MapView
             world={madeUp.world}
-            viewBox={shown ? undefined : '0 0 54 42'}
+            scene={{
+              ...(shown?.scene ?? record.scene),
+              players: (shown?.scene ?? record.scene).players.filter((p) => !p.ours),
+            }}
+            viewBox={shown ? '0 0 76 52' : '0 0 54 42'}
             showNames={false}
             label="Five paths on the made-up map"
           >

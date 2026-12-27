@@ -30,6 +30,7 @@ function Proposal({ step }: { step: string }) {
   const [words, setWords] = useState(sentence)
   const [fault, setFault] = useState<string | null>(null)
   const [paused, pause] = useState(false)
+  const [instant, setInstant] = useState(false)
   const [menu, toggle] = useState(false)
   const still = useStill()
   const root = useRef<HTMLElement>(null)
@@ -52,13 +53,13 @@ function Proposal({ step }: { step: string }) {
   }
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
-    root.current?.querySelector('main')?.focus({ preventScroll: true })
-  }, [reveal, drawing, seat])
+    if (drawing || editing || result) root.current?.querySelector('main')?.focus({ preventScroll: true })
+  }, [reveal, drawing, seat, editing, result])
   useLayoutEffect(() => {
     if (!start || still || editing) return
     const intro = gsap.from(root.current!.querySelectorAll('h1 span'), {
       scaleY: 0.2,
-      transformOrigin: 'left bottom',
+      transformOrigin: 'left center',
       duration: 0.9,
       ease: 'power4.out',
     })
@@ -108,11 +109,6 @@ function Proposal({ step }: { step: string }) {
             <h1>
               <span>SAME</span> <span>WORDS.</span> <span>FIVE WAYS.</span>
             </h1>
-            <div className="coach">
-              <Suspense>
-                <Person id={0} animate={!editing && !still} paused={paused} />
-              </Suspense>
-            </div>
             <form
               className="card opening"
               onSubmit={(e) => {
@@ -125,6 +121,11 @@ function Proposal({ step }: { step: string }) {
                 })
               }}
             >
+              <div className="coach">
+                <Suspense>
+                  <Person id={0} animate={!editing && !still} paused={paused} />
+                </Suspense>
+              </div>
               <div className="copy">
                 <small>Made-up round</small>
                 {editing ? (
@@ -177,7 +178,13 @@ function Proposal({ step }: { step: string }) {
                 <blockquote>"{words}"</blockquote>
               </DrawPad>
             ) : (
-              <button className="button" onClick={() => play('coach', { type: 'reveal', roundId })}>
+              <button
+                className="button"
+                onClick={(e) => {
+                  setInstant(e.detail === 0)
+                  void play('coach', { type: 'reveal', roundId })
+                }}
+              >
                 Show all five
               </button>
             )}
@@ -186,6 +193,7 @@ function Proposal({ step }: { step: string }) {
         {reveal && (
           <Suspense fallback={<div className="card answer">Getting the five answers</div>}>
             <Result
+              instant={instant}
               paused={paused}
               shown={result}
               change={() => {
