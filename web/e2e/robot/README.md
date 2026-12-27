@@ -2,7 +2,9 @@
 
 Run `pnpm robot` for all three sizes and 300 actions. Use `pnpm robot --short` for the 360 by 640 smoke test and 12 actions. Both build temporary copies of the site, plant faults, test drawing and print a seed. To repeat a walk, use the same command with the printed seed, for example `SEED=123 pnpm robot`.
 
-The five required destinations mirror the four literal routes and the wildcard in web/src/main.tsx. Update the list and the journeys when adding a route. The crawler tries each option, not the Cartesian product of every filter. It sweeps each distinct slider range. The shorter run skips the full journeys and slider sweeps.
+Both walks read the routes from PAGES in web/src/main.tsx. The wildcard opens /missing. Each route must render a main area and the robot checks the addresses it reached. It follows local links, including menu entries and room invitations. It checks the format of external links without leaving the site.
+
+The full walk tries each option, including filters that change with the map or habit. It also opens every filter combination from `everyView` and waits for the page to show it. It opens both sets of practice rounds and turns both scene wheels. The short walk skips the full journeys and slider sweeps.
 
 Each random walk starts at / in a clean touch context. The pick number indexes the current controls or supplies input, gesture or size parameters in monkey.ts. On failure the robot tries every subsequence of the failing walk in increasing length. If the error cannot be repeated, it prints the original prefix.
 
