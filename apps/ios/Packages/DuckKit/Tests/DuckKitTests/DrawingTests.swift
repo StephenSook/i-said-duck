@@ -1,5 +1,6 @@
+import Foundation
 import Testing
-import DuckKit
+@testable import DuckKit
 
 @Suite("Walls and drawing") struct DrawingTests {
     // A 20 by 20 room with one wall in the middle, from x 8 to 12, top to y 15.
@@ -15,7 +16,7 @@ import DuckKit
     }
 
     @Test func aDragIntoAWallStopsAtItAndGoesOnOnceTheWayIsClear() {
-        var stroke = Stroke(start: Point(x: 2, y: 10), world: room)
+        var stroke = Stroke(start: Point(x: 2, y: 10), world: room, most: 600)
         stroke.begin(at: Point(x: 2, y: 10))
         for x in stride(from: 3.0, through: 18, by: 1) { stroke.move(to: Point(x: x, y: 10)) }
         #expect(stroke.path.last == Point(x: 7, y: 10))
@@ -27,7 +28,7 @@ import DuckKit
     }
 
     @Test func aTapWalksStraightThereUnlessAWallIsInTheWay() {
-        var stroke = Stroke(start: Point(x: 2, y: 10), world: room)
+        var stroke = Stroke(start: Point(x: 2, y: 10), world: room, most: 600)
         stroke.begin(at: Point(x: 3, y: 18))
         #expect(stroke.path == [Point(x: 2, y: 10), Point(x: 3, y: 18)])
         stroke.begin(at: Point(x: 18, y: 10))
@@ -36,7 +37,7 @@ import DuckKit
     }
 
     @Test func aNewDragStartsAgainFromTheDot() {
-        var stroke = Stroke(start: Point(x: 2, y: 10), world: room)
+        var stroke = Stroke(start: Point(x: 2, y: 10), world: room, most: 600)
         stroke.begin(at: Point(x: 2, y: 10))
         stroke.move(to: Point(x: 5, y: 10))
         stroke.begin(at: Point(x: 2.5, y: 10))
@@ -44,10 +45,20 @@ import DuckKit
     }
 
     @Test func aLineNeverLeavesTheMap() {
-        var stroke = Stroke(start: Point(x: 2, y: 10), world: room)
+        var stroke = Stroke(start: Point(x: 2, y: 10), world: room, most: 600)
         stroke.begin(at: Point(x: 2, y: 10))
         stroke.move(to: Point(x: -5, y: 10))
         #expect(stroke.path == [Point(x: 2, y: 10)])
+    }
+
+    /// A child may draw circles for a minute. What they are told must fit a long line, not a missing one.
+    @Test func aLineNeverHoldsMorePointsThanTheContractAllows() throws {
+        let content = try madeUp()
+        var stroke = Stroke(start: Point(x: 2, y: 10), world: room, most: content.constants.maxPoints)
+        stroke.begin(at: Point(x: 2, y: 10))
+        for step in 1...2000 { stroke.move(to: Point(x: 4 + 2 * cos(Double(step) / 3), y: 10 + 2 * sin(Double(step) / 3))) }
+        #expect(stroke.path.count == 600)
+        #expect(content.constants.fault(in: Draft(path: stroke.path), roundEndsAt: 18) == .loops)
     }
 
     @Test func lengthAndPointsAlongAPath() {

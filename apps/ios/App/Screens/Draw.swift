@@ -97,9 +97,11 @@ struct Draw: View {
         Point(x: spot.x / size.width * world.size.w, y: spot.y / size.height * world.size.h)
     }
 
+    private var newLine: Stroke { Stroke(start: scene.start(of: seat), world: world, most: game.content.constants.maxPoints) }
+
     /// A new line forgets the old one, and a stored walk from the list.
     private func begin(at point: Point) {
-        var line = Stroke(start: scene.start(of: seat), world: world)
+        var line = newLine
         line.begin(at: point)
         stroke = line
         place = nil
@@ -148,7 +150,7 @@ struct Draw: View {
 
     private func choose(_ name: String?) {
         guard let name, let walk = game.content.places[scene.id]?.first(where: { $0.name == name })?.routeFrom[seat] else { return }
-        var line = Stroke(start: scene.start(of: seat), world: world)
+        var line = newLine
         line.take(walk)
         stroke = line
         place = name
