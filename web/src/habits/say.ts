@@ -12,7 +12,7 @@ export const plain = (name: string) => nice(name).toLowerCase()
 
 export const rate = (c: Count) => `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`
 const day = (iso: string, year = true) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year && { year: 'numeric' }) })
-const span = (c: Count) => (!c.from ? '' : c.from === c.to ? day(c.to) : `${day(c.from, c.from.slice(0, 4) !== c.to.slice(0, 4))} to ${day(c.to)}`)
+export const span = (c: Count) => (!c.from ? '' : c.from === c.to ? day(c.to) : `${day(c.from, c.from.slice(0, 4) !== c.to.slice(0, 4))} to ${day(c.to)}`)
 export const when = (c: Count) => (!c.series ? 'no matches' : [span(c), many(c.series, 'match', 'matches')].filter(Boolean).join(', '))
 export const patches = (patch: string) => (patch.includes(' to ') ? `Patches ${patch}` : `Patch ${patch}`)
 
@@ -35,8 +35,12 @@ const floor = (level: number) => (level ? `, floor ${level + 1}` : '')
 
 /** Who and where. Something put down close by is "set". For the rest we only know where the player stood. */
 export function sentence(h: Habit, data: HabitData): string {
+  return `${h.team} ${action(h, data)}.`
+}
+
+export function action(h: Habit, data: HabitData): string {
   const put = data.abilities.find((a) => a.ability === h.ability)?.placed
-  return `${h.team} ${put ? 'set' : 'used'} the ${plain(h.ability)}${place(near(middle(h.spot), h.map, data), put ? '' : 'from ')}${floor(h.spotLevel)}.`
+  return `${put ? 'set' : 'used'} the ${plain(h.ability)}${place(near(middle(h.spot), h.map, data), put ? '' : 'from ')}${floor(h.spotLevel)}`
 }
 
 export function holds(h: Pick<Habit, 'state' | 'early' | 'later'>): { word: string; more: string } {

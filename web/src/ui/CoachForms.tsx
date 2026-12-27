@@ -8,7 +8,7 @@ import { Reworded, RoundsSoFar } from '../reveal/Compare.tsx'
 import { changeLine, changes, diffWords } from '../reveal/diff.ts'
 import { countPlans, spotLine } from '../reveal/say.ts'
 import { Poster } from './Poster.tsx'
-import { FIRST_WORDS, PickGoals, useKept } from './Sentence.tsx'
+import { FIRST_WORDS, PickGoals, useKept, useSentence } from './Sentence.tsx'
 import { Title } from './Title.tsx'
 import { GOALS } from './words.ts'
 
@@ -19,8 +19,7 @@ const NotSaved = ({ saved }: { saved: boolean }) => !saved && <p className="faul
 
 export function FirstWords({ slot, first, fault, busy, onGo }: { slot: string; first: string; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
   const id = useId()
-  const [text, setText, saved] = useKept(slot, first)
-  const [picked, setPicked] = useState([0])
+  const { text, setText, picked, setPicked, saved } = useSentence(slot, first)
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
       <label className="grid gap-1" htmlFor={id}><b>One sentence for tomorrow</b>
@@ -98,11 +97,17 @@ export type Line = Pick<Card, 'who' | 'withWhat' | 'when' | 'skipIf' | 'leftOpen
 
 export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
   const id = useId()
-  const [line, setLine] = useState<Line>(() => kept<Line>(slot) ?? {
-    who: shown.reading.owner === 'one' ? `Seat ${shown.reading.seats[0]}` : 'Seat 2', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
+  const met = shown.reading.goalsMet.some(Boolean)
+  const [line, setLine] = useState<Line>(() => {
+    const old = kept<Line>(slot)
+    if (old && [old.who, old.withWhat, old.when, old.skipIf].every(s => typeof s === 'string' && s.length <= 60)) {
+      return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: !met && old.leftOpen === true }
+    }
+    return {
+      who: shown.reading.owner === 'one' ? `Seat ${shown.reading.seats[0]}` : 'Seat 2', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
+    }
   })
   const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(slot, next) }
-  const met = shown.reading.goalsMet.some(Boolean)
   const fields = [['who', 'Who checks it?'], ['withWhat', 'With what?'], ['when', 'When?'], ['skipIf', 'Skip it if']] as const
   return (
     <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>

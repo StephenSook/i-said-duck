@@ -2,6 +2,7 @@
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, Count, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { finalLine } from '../local/lines.ts'
+import { sourceWords } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
 
@@ -83,12 +84,15 @@ export const worstFirst = <T extends Pick<Shown, 'reading'>>(rounds: T[]): T[] =
 
 const count = (name: string, c: Count) => `${name}: ${share(c)}, ${dates(c)}`
 /** The card as plain text for a team chat. Every count keeps its dates. */
-export function cardText(line: string, card: Card, s: Pick<Shown, 'habit' | 'scene'>): string {
+export function cardText(line: string, card: Card, s: Pick<Shown, 'habit' | 'scene'>, alone = false): string {
   const { habit } = s
+  const gone = habit.state === 'dead'
+  const counted = sourceWords({ from: 'counted', madeUp: s.scene.madeUp })
+  const answered = sourceWords({ from: 'answered', by: alone ? 'you' : 'team' })
   return [
     `${habit.team} on ${habit.map}, ${habit.side}. For the day before, not for the match.`,
-    line, ...(habit.state === 'dead' && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
-    count('Before', card.early), count('After', card.later), count('Other teams', card.others),
+    gone ? counted : answered, line, ...(gone && !card.leftOpen ? [answered, `Our plan was: ${finalLine(card)}`] : []),
+    counted, count('Before', card.early), count('After', card.later), count('Other teams', card.others),
     ...(s.scene.madeUp ? ['Made-up teams on a made-up map.'] : []),
   ].join('\n')
 }

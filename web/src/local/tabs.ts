@@ -1,3 +1,4 @@
+import { seasonId } from '../source/index.ts'
 // Carries a practice room between tabs of one browser. The coach's tab holds the room.
 // Every other tab has a channel of its own, so one tab never even receives what was meant for another.
 import type { RoomCreated, ServerMsg } from '@duck/contracts'
@@ -16,7 +17,7 @@ export async function openRoom({ ticket, content, revealAfter, tabs, onSave }: {
   ticket: RoomCreated; content: Content; revealAfter?: number; tabs: boolean; onSave?: (saved: boolean) => void
 }): Promise<OpenRoom | null> {
   const { roomId } = ticket
-  const slot = `duck-room-${roomId}`
+  const slot = `duck-room-${roomId}-${seasonId}`
   let letGo = () => {}
   if (tabs) {
     const got = await new Promise<boolean>((answer) => {
@@ -37,9 +38,15 @@ export async function openRoom({ ticket, content, revealAfter, tabs, onSave }: {
   })
   const door = tabs ? new BroadcastChannel(channel(roomId, 'door')) : null
   if (door) {
-    door.onmessage = ({ data: client }) => {
+    door.onmessage = ({ data }) => {
+      const client = data?.client
       if (typeof client !== 'string' || mails.has(client)) return
       const mail = new BroadcastChannel(channel(roomId, client))
+      if (data.season !== seasonId) {
+        mail.postMessage({ season: seasonId })
+        mail.close()
+        return
+      }
       mails.set(client, mail)
       mail.onmessage = ({ data }) => {
         if (data !== 'bye') return void host.hear(client, data)

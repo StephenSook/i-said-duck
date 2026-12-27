@@ -2,24 +2,46 @@
 
 A coach finds out what her players would really do with her words, and fixes them before the match.
 
-She writes one sentence. Five players each draw where they would go. All five arrows appear at once.
+She writes one sentence. Five players each draw where they would go. All five arrows appear at once. If they show different plans, she changes the words and tries again.
 
-**Work in progress.** The plan is in [TEAM.PLAN.md](TEAM.PLAN.md).
+![The first page. The coach says: Somebody clear the alarm box before we go in. Beside it is a map with five players and one enemy.](docs/pictures/first-screen.png)
+
+The team, the map and the rounds in the picture are made up. So is everything else in a clean copy of this repo.
+
+**[For the judges](JUDGES.md)** says what works, what does not, and how to check it. **[How we built it with AI agents](AI_SHOWCASE.md)** says who did what, and what broke.
 
 ## Run it
 
 You need Node 22.19 or newer and pnpm 10.
 
-    pnpm install && pnpm check
+    pnpm install
     pnpm dev
+
+Open the address it prints. You can play a whole round alone.
+
+## Check it
+
+    pnpm check
 
 The browser tests run the whole loop at three screen sizes:
 
     pnpm exec playwright install chromium
     pnpm build && pnpm e2e
 
-A clean clone runs on a made-up map with made-up rounds, labelled that way on screen.
+## What is here
+
+| Folder | What it holds |
+|---|---|
+| `web` | The site: the round, the habit map and the coach's room |
+| `server` | The live room. The site does not use it yet |
+| `reader` | Turns five arrows into plans, and says who gets there in time |
+| `contracts` | What the parts send each other |
+| `data-build` | Counts habits. [How we count](docs/METHOD.md) |
+| `spec` | The rules of the room in TLA+ |
+| `apps` | An Android app and an iPhone and iPad app. Each plays a round alone |
+
+This is work in progress. The plan is in [TEAM.PLAN.md](TEAM.PLAN.md).
 
 ## Licence
 
-[MIT](LICENSE) for our code and drawings. [NOTICE.md](NOTICE.md) lists what it does not cover: match data, the two fonts and Riot Games property.
+[MIT](LICENSE) for our code and drawings. [NOTICE.md](NOTICE.md) lists what it does not cover: match data, the fonts and Riot Games property.

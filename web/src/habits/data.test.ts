@@ -33,8 +33,19 @@ test('a weapon view whose parts do not add up stops everything', () => {
   expect(() => join(raw)).toThrow(/do not match/)
 })
 
-test('a file that is not marked made up is never called made up', () => {
+test('a single counted file in the made-up set stops the whole season', () => {
   const raw = files()
   raw.season.madeUp = false
-  expect(join(raw).madeUp).toBe(false)
+  expect(() => join(raw)).toThrow(/do not match/)
+})
+
+test('made-up files are never mixed with others, whichever file differs', () => {
+  for (const name of ['season', 'answers', 'weapons', 'tried', 'maps'] as const) {
+    const raw = files()
+    raw[name].madeUp = false
+    expect(() => join(raw), name).toThrow('The season files do not match.')
+  }
+  const { habitMadeUp } = join(files())
+  expect(Object.values(habitMadeUp).length).toBeGreaterThan(0)
+  expect(Object.values(habitMadeUp).every((v) => v === true)).toBe(true)
 })

@@ -9,7 +9,7 @@ const resume = {
     if (!id.endsWith('/web/src/draw/DrawPad.tsx')) return
     const edits = [
       ['const id = useId()', 'const {initial,save} = useContext(PadContext); const id = useId()'],
-      ['(slot ? kept<Pad>(slot) : null)', 'padOf(initial)'],
+      ['slot ? kept<Pad>(slot) : null', 'padOf(initial)'],
       ['const ready =', 'useLayoutEffect(() => save(draft), [pad]); const ready ='],
     ] as const
     for (const [before, after] of edits) {

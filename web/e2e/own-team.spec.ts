@@ -1,0 +1,69 @@
+import { expect, test } from '@playwright/test'
+import { files, habit } from '../src/habits/testing.ts'
+
+test('keyboard, shared links and Back keep the team and the match in sync', async ({ page }) => {
+  await page.goto('/habits?habit=mugs-rooftops-defence-spycam')
+  const us = page.getByRole('button', { name: 'Us', exact: true })
+  await us.focus()
+  await page.keyboard.press('Space')
+  await expect(us).toHaveAttribute('aria-pressed', 'true')
+  const own = page.getByRole('region', { name: 'Our own habits' })
+  await expect(own).toContainText('Made-up season')
+  await expect(own.getByRole('heading')).toHaveText('Easiest to read: we set the turret near Bakery door in 30 of 48 rounds.')
+  await expect(own).toContainText('We still do: 8 of 12 rounds, Mar 5, 2031.')
+  const first = 'Our team, first matches: 30 of 48 rounds, Mar 1 to Mar 4, 2031, 4 matches.'
+  await expect(own).toContainText(first)
+  await expect(own).toContainText('Other teams: 11 of 240 rounds')
+  await expect(own).toContainText('No practice round shows this spot from the other side.')
+  await expect(page.getByText('Practise this')).toHaveCount(0)
+  await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '30')
+  await own.getByRole('button', { name: 'Later match' }).press('Enter')
+  await page.reload()
+  await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '8')
+  await expect(own).toContainText('We still do: 8 of 12 rounds, Mar 5, 2031.')
+  await expect(own).toContainText(first)
+  for (const group of await page.locator('.hb-swap').all()) {
+    const [a, b] = await group.getByRole('button').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().toJSON()))
+    for (const rect of [a,b]) expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(48)
+    expect(Math.max(b.left - a.right, b.top - a.bottom)).toBeGreaterThanOrEqual(8)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+  await page.goBack()
+  await expect(own.locator('[data-ring]')).toHaveAttribute('data-ring', '30')
+  await page.goBack()
+  await expect(page.locator('.hb-who')).toContainText('Mugs')
+})
+
+test('small samples give both counts without a verdict', async ({ page }) => {
+  await page.route('**/assets/habits-*.json', route => route.fulfill({ json: {
+    madeUp: true, habits: [habit([[2, 3]], [[1, 2]])],
+  } }))
+  await page.goto('/habits?view=us')
+  await expect(page.getByRole('heading', { name: 'Too few rounds to say.' })).toBeVisible()
+  await expect(page.locator('.hb-own')).toContainText('2 of 3 rounds')
+  await expect(page.locator('.hb-own')).toContainText('1 of 2 rounds')
+})
+
+test('a small sample that never did it still shows the other teams', async ({ page }) => {
+  await page.route('**/assets/habits-*.json', route => route.fulfill({ json: {
+    madeUp: true, habits: [habit([[0, 3]], [[1, 2]])],
+  } }))
+  await page.goto('/habits?view=us')
+  const own = page.locator('.hb-own')
+  await expect(own).toContainText('0 of 3 rounds')
+  await expect(own).toContainText('1 of 2 rounds')
+  await expect(own).toContainText(/Other teams: \d+ of \d+ rounds, .*20\d\d/)
+})
+
+test('only our four surest habits are reachable, each in one press', async ({ page }) => {
+  const season = files().season
+  const habits = season.habits.map(h => ({ ...h, team: 'Teapots' }))
+  await page.route('**/assets/habits-*.json', route => route.fulfill({ json: { ...season, habits } }))
+  await page.goto('/habits?view=us')
+  const other = page.getByRole('navigation', { name: 'More of our habits' }).getByRole('button')
+  await expect(other).toHaveText(['Turret, Courtyard, defence', 'Spycam, Rooftops, defence', 'Alarmbot, Rooftops, defence'])
+  await other.last().press('Enter')
+  await expect(page.locator('.hb-own')).toContainText('It is unclear if we still do:')
+  await page.goBack()
+  await expect(page.locator('.hb-own')).toContainText('We rarely do now:')
+})

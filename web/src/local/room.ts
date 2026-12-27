@@ -8,7 +8,7 @@ import type {
 import type { Content } from '../content.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
 import { lastLine, playerLine } from './lines.ts'
-import { sameWords, words } from './words.ts'
+import { reasonParts, sameWords, words } from './words.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
 export const REVEAL_AFTER = 30_000
@@ -32,7 +32,7 @@ const fresh = (n: number, sceneId: string): Live => ({
 
 /** With codes the room opens in its lobby. Without them it opens on the coach's page, for one person alone. */
 export function newRoom(content: Content, options: { id?: string; habitId?: string; sceneId?: string; codes?: string[]; revealAfter?: number } = {}): Room {
-  const { id = 'practice', habitId, sceneId, codes, revealAfter = REVEAL_AFTER } = options
+  const { id = crypto.randomUUID(), habitId, sceneId, codes, revealAfter = REVEAL_AFTER } = options
   const record = content.scenes.find((s) => (sceneId ? s.scene.id === sceneId : s.habitId === habitId)) ?? content.scenes[0]!
   return {
     id, content, habitId: record.habitId, phase: codes ? 'lobby' : 'writing', now: fresh(1, record.scene.id), shown: [], card: null, revealAfter,
@@ -86,6 +86,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       if (phase !== 'writing') return refuse('phase', phase === 'lobby' ? 'Pick a habit first.' : 'The words are already locked.', phase === 'lobby' ? 'Then write your sentence.' : 'Reveal this round first.')
       const wording = msg.wording.trim()
       if (!words(wording).length || wording.length > 200) return refuse('wording', 'Write one sentence first.', 'Say who, when, and what to do if it changes.')
+      if (reasonParts(wording).some(part => part.key.length > 140)) return refuse('wording', 'One word is longer than 140 characters.', 'Shorten it or split it into smaller words.')
       if (!msg.goals.length) return refuse('goals', 'Mark at least one answer you would be happy with.', 'Tick one below the sentence.')
       return update({
         wording, goals: msg.goals, kind: kindOf(room.shown, wording), sealHash: tools.hash ?? '', salt: tools.salt ?? '',
@@ -110,7 +111,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
     case 'reason':
       if (phase !== 'drawing') return refuse('phase', 'The arrows are already showing.', 'Tap your word before the reveal next time.')
       if (!locked) return refuse('role', 'Lock your arrow first.', 'Then tap a word.')
-      if (!words(now.wording).includes(msg.reason.word.toLowerCase())) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
+      if (!reasonParts(now.wording).some(part => part.key === msg.reason.word.toLowerCase())) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
       return update({ reasons: [...now.reasons.filter((r) => r.seat !== seat), { seat, reason: msg.reason }].sort((a, b) => a.seat - b.seat) })
 
     case 'guess': case 'skip-guess': {
@@ -138,10 +139,12 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
     case 'finish': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then write the last line.')
       const last = room.shown.at(-1)!
-      if (!msg.leftOpen && !last.reading.goalsMet.some(Boolean)) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
-      if (!msg.leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
+      const met = last.reading.goalsMet.some(Boolean)
+      const leftOpen = !met && msg.leftOpen
+      if (!leftOpen && !met) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      if (!leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
       const { early, later, others } = last.habit
-      const { who, withWhat, when, skipIf, leftOpen } = msg
+      const { who, withWhat, when, skipIf } = msg
       return { room: { ...room, phase: 'finished', card: { who, withWhat, when, skipIf, leftOpen, early, later, others } } }
     }
 

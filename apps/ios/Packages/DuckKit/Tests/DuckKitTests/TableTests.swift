@@ -250,7 +250,7 @@ import Testing
         #expect(practicePage.contains("title=\"\(TableWords.title)\""))
         #expect(practicePage.contains(">\(TableWords.open)<"))
         #expect(practicePage.contains(">\(TableWords.guide)<"))
-        #expect(practicePage.contains(" \(TableWords.all)<"))
+        #expect(practicePage.contains(" \(TableWords.all)'"))
 
         let view = try page("TableView.tsx")
         for words in [TableWords.left, TableWords.right, TableWords.missing, Sentences.stays] { #expect(view.contains(">\(words)<"), "\(words)") }

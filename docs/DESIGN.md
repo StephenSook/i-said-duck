@@ -16,6 +16,8 @@ Colour says where you are.
 | Paper | `#f4f1e6` | This is the proof |
 | Pale mint | `#d3f5e6` | You are lost (404) |
 
+The story page is the one exception. It goes through sun, coral, paper and mint in big slanted blocks, because it tells one story from top to bottom.
+
 | Name | Hex | Used for |
 |---|---|---|
 | Ink | `#0a1a33` | All text, your own arrow, main buttons |
@@ -108,7 +110,7 @@ She stands beside the card on a wide screen and looks over its top edge on a nar
 4. Pages start still. Motion turns on only if the device allows it. With reduced motion you get the finished picture at once.
 5. Anything started from the keyboard changes at once.
 6. One button pauses all loops. Nothing moves by itself while somebody draws.
-7. Product pages move with plain CSS, off the main thread. The motion library loads only on the kit page.
+7. Product pages move with plain CSS, off the main thread. The motion library loads only on the story page and the kit page.
 8. The reveal: dots at 0.30 s, all arrows from 0.45 to 1.05 s, still until 1.65 s, then the spot, the sentence at 2.10 s and the button at 2.40 s. Any click jumps to the end.
 
 ## Drawings
@@ -119,6 +121,9 @@ She stands beside the card on a wide screen and looks over its top edge on a nar
 - One wire leaves the coach and splits into five.
 - In the phone apps the people stand where the phone website has them. With very large text, or on a phone that lies down, they leave first. A screen reader never hears about them.
 - Every drawing is an SVG in this repo, on named layers, with a note on how it was made.
+- The big scenes are files in `web/src/art/scenes`. They come from the same kit as the people, so run `pnpm art` after a change. No code changes. The tests say what a file must be.
+- The three screens on the story page are pictures of the running site. When a test says they are old, run `pnpm build && pnpm shots`.
+- Skin, hair and cloth tones only drawings may use: #d08a55 #ab6638 #e0663f #7d4630 #5b2e1f #a8432c #f6c7a0 #dd9a70 #f28a66 #a8683f #844a2a #c9502f #e8ae72 #c78547 #ee7d50 #c98f5e #a56d42 #d9683f #d9dce3 #4a2a20 #4a1220 #1f9f71 #167a56. A page never uses them.
 - The people come from one kit in `tools/art`. Change a drawing there and run `pnpm art`. It prints the files for the website, the Android app and the iPhone app. A check fails when a printed file does not match.
 
 ## Words
@@ -135,10 +140,12 @@ Loading keeps its final size. Empty shows the button that fills it. An error say
 
 | Check | Limit |
 |---|---|
-| Sent before the first button works | 150 KB |
+| Sent before the first button works: page, styles and scripts | 150 KB |
+| Fonts, counted on their own | 80 KB |
 | All scripts on first load | 250 KB |
-| Fonts | 80 KB |
 | Everything on first load | 900 KB |
 | First button, slow phone | 2.5 s |
 | First button, laptop | 1.0 s |
 | Tracking and cookie boxes | None |
+
+Sizes are compressed. Fonts have their own row because the button does not wait for them: the words show in a font of the device until ours arrive. A test holds the fonts back and presses the button.

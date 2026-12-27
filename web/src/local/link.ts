@@ -1,3 +1,4 @@
+import { seasonId } from '../source/index.ts'
 // One screen's end of a room. A screen only ever takes `view` and `send`, so it cannot tell where the room lives.
 // `Dial` is the only part that knows: tabs of one browser today, a socket when the live room is wired in.
 import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
@@ -5,10 +6,11 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { keep, kept } from './keep.ts'
 
 export type Wire = { send: (msg: ClientMsg) => void; close: () => void }
-export type Heard = { open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room') => void }
+export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room') => void }
 export type Dial = (roomId: string, heard: Heard) => Wire
 
 export type LinkState = {
+  mismatch: string | null
   at: 'joining' | 'open' | 'left' | 'no-room' | 'refused'
   role: Role | null
   view: View | null
@@ -20,14 +22,14 @@ export type LinkState = {
 export type Send = (msg: ClientMsg) => void
 export type RoomLink = { get: () => LinkState; subscribe: (tell: () => void) => () => void; send: Send; close: () => void }
 
-const JOINING: LinkState = { at: 'joining', role: null, view: null, fault: null, waiting: false, held: false, saved: true }
+const JOINING: LinkState = { mismatch: null, at: 'joining', role: null, view: null, fault: null, waiting: false, held: false, saved: true }
 const pageOf = (v: View | null) => (v ? `${v.phase}-${'round' in v ? v.round.id : 'now' in v ? v.now.id : ''}` : '')
 
 export function connect({ roomId, seatCode, token, dial, remember = true }: {
   roomId: string; seatCode?: string | undefined; token?: string | undefined; dial: Dial; remember?: boolean
 }): RoomLink {
-  const slot = `duck-key-${roomId}`
-  const codeSlot = `duck-code-${roomId}`
+  const slot = `duck-key-${roomId}-${seasonId}`
+  const codeSlot = `duck-code-${roomId}-${seasonId}`
   const listeners = new Set<() => void>()
   let state = JOINING
   // The kept key is for one seat. A code for another seat asks for that seat, so it wins over the key.
@@ -39,7 +41,9 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
   const set = (change: Partial<LinkState>) => { state = { ...state, ...change }; for (const tell of listeners) tell() }
 
   const wire = dial(roomId, {
+    mismatch(season) { set({ ...JOINING, at: 'refused', mismatch: season }) },
     open() {
+      if (state.mismatch) set(JOINING)
       if (key) wire.send({ type: 'hello', token: key })
       else if (seatCode) wire.send({ type: 'hello', seatCode })
       else set({ at: 'refused', fault: 'This page has no seat yet. Type your seat code.' })
