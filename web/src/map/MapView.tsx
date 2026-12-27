@@ -1,6 +1,7 @@
 import type { Cell, Point, PublicScene, Seat } from '@duck/contracts'
 import { pathLength, pointAlong } from '@duck/reader'
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type SVGProps } from 'react'
+import { asDrawn, pointOn, upTo, type Drawn } from './curve.ts'
 import { bestPlace, gather, overlap, type Box } from './place.ts'
 import type { World } from './route.ts'
 
@@ -9,6 +10,7 @@ const TEAM = '#0067b8'
 const OPEN = '#c2321a'
 const PAPER = '#f4f1e6'
 const SUN = '#ffc93c'
+export const WALL = '#d8cfae'
 
 export const line = (path: Point[]) => path.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join('')
 const middle = (points: Point[]) => ({
@@ -46,9 +48,12 @@ function wordBox(points: Point[], word: string, avoid: Point[], { size, w, h, wi
   ], [{ x, y, w: right - left, h: low - top }, ...avoid.map((p) => dotBox(p, size))], { w, h })
 }
 
-/** One arrow. A paper gap keeps it readable where lines cross. `drawn` is 0 to 1. Somebody who stays put gets a ring, not an arrow. */
-export function Arrow({ path, seat, mine = false, drawn = 1, label = true, hold = false, guess = false }: {
-  path: Point[]; seat: Seat; mine?: boolean; drawn?: number; label?: boolean; hold?: boolean | undefined; guess?: boolean
+/**
+ * One arrow. A paper gap keeps it readable where lines cross. `drawn` is 0 to 1. Somebody who stays put gets a ring, not an arrow.
+ * `curve` is a smooth drawing of the same path. Without it the line is the path itself, point by point.
+ */
+export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true, hold = false, guess = false }: {
+  path: Point[]; curve?: Drawn; seat: Seat; mine?: boolean; drawn?: number; label?: boolean; hold?: boolean | undefined; guess?: boolean
 }) {
   const { px, w, h } = useContext(Glass)
   if (!path.length || drawn <= 0) return null
@@ -62,15 +67,15 @@ export function Arrow({ path, seat, mine = false, drawn = 1, label = true, hold 
     return <g data-arrow={guess ? undefined : seat} data-hold=""><circle {...round} stroke={PAPER} strokeWidth={1.6} /><circle {...round} stroke={colour} strokeWidth={mine ? 1.1 : 0.85} /></g>
   }
   if (path.length < 2) return null
-  const end = pointAlong(path, drawn)
-  const before = pointAlong(path, Math.max(0, drawn - 0.04))
+  const way = curve ?? asDrawn(path)
+  const end = pointOn(way, drawn)
+  const before = pointOn(way, Math.max(0, drawn - 0.04))
   const angle = (Math.atan2(end.y - before.y, end.x - before.x) * 180) / Math.PI
-  const shape = { d: line(path), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-  const grow = guess ? { strokeDasharray: '1.6 1.8' } : { pathLength: 1, strokeDasharray: `${drawn} 2` }
+  const shape = { d: line(upTo(way, drawn)), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
   return (
     <g data-arrow={guess ? undefined : seat} data-guess={guess ? seat : undefined}>
-      <path {...shape} pathLength={1} strokeDasharray={`${drawn} 2`} stroke={PAPER} strokeWidth={wide + 0.7} />
-      <path {...shape} {...grow} stroke={colour} strokeWidth={wide} />
+      <path {...shape} stroke={PAPER} strokeWidth={wide + 0.7} />
+      <path {...shape} strokeDasharray={guess ? '1.6 1.8' : undefined} stroke={colour} strokeWidth={wide} />
       <path d={mine ? 'M-1.6 -1.9L1.7 0L-1.6 1.9z' : 'M-1.2 -1.5L1.4 0L-1.2 1.5z'} fill={colour} stroke={PAPER} strokeWidth={0.35} transform={`translate(${end.x} ${end.y}) rotate(${angle})`} />
       {label && <Dot at={path[0]!} name={mine ? 'You' : String(seat)} mine={mine} />}
     </g>
@@ -85,7 +90,9 @@ export function Seconds({ ends, spot, word, dots }: { ends: End[]; spot: Point[]
   if (px < 6) return null
   const head = (e: End) => e.path.at(-1)!
   const heads = ends.map(head)
-  const taken = [...dots.map((p) => dotBox(p, size)), ...heads.map((p) => ({ x: p.x, y: p.y, w: 3, h: 3 })), wordBox(spot, word, [...dots, ...heads], letters)]
+  const [xs, ys] = [spot.map((p) => p.x), spot.map((p) => p.y)]
+  const ring = { ...middle(spot), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }
+  const taken = [ring, ...dots.map((p) => dotBox(p, size)), ...heads.map((p) => ({ x: p.x, y: p.y, w: 3, h: 3 })), wordBox(spot, word, [...dots, ...heads], letters)]
   const groups: End[][] = []
   for (const e of ends.toSorted((a, b) => a.second - b.second)) {
     const near = groups.find((g) => Math.hypot(head(g[0]!).x - head(e).x, head(g[0]!).y - head(e).y) < 4)
@@ -220,7 +227,7 @@ export function MapView({ world, scene, label, children, me, showNames = true, c
         </pattern>
       </defs>
       <Glass value={{ px, w, h, players: scene?.players ?? NO_ONE }}>
-        {world.walls.map((wall, i) => <path key={i} d={line(wall) + 'Z'} fill="#d9d3bd" />)}
+        {world.walls.map((wall, i) => <path key={i} d={line(wall) + 'Z'} fill={WALL} stroke={WALL} strokeWidth={0.8} strokeLinejoin="round" />)}
         {showNames && <Names world={world} scene={scene} clear={clear} under={under} />}
         {children}
         {scene?.players.map((p, i) => (p.ours ? <Dot key={i} at={p} name={p.seat === me ? 'You' : String(p.seat)} mine={p.seat === me} /> : <Enemy key={i} at={p} />))}
