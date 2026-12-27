@@ -22,7 +22,8 @@ it('two close attacking starts, with a known defender and every walk on the Cour
     expect(r.scene.id).not.toBe(other.id)
     expect(r.scene.players.map(p => p.seat)).toEqual([1,2,3,4,5,null])
     const places = walks[r.scene.id]!
-    expect(places.map(({ name, at, level }) => ({ name, at, level }))).toEqual(world.places)
+    expect(places.some(p => p.name === 'Our turret')).toBe(true)
+    expect(places.map(({ name, at, level }) => ({ name, at, level }))).toEqual([...world.places, { name: 'Our turret', at: { x: 30, y: 25 }, level: 0 }])
     for (const [j,p] of r.scene.players.entries()) {
       expect(p.ours).toBe(!!p.seat)
       expect(p.ageSeconds).toBeLessThanOrEqual(2)
@@ -41,4 +42,20 @@ it('two close attacking starts, with a known defender and every walk on the Cour
       }
     }
   }
+})
+
+it('two attackers arriving at our turret are named together, without assigning either the job', async () => {
+  const { practice } = await import('../local/courtyard.ts')
+  const { plansOf } = await import('../reveal/plans.ts')
+  const { readArrows } = await import('@duck/reader')
+  const { ourTurret } = await import('../us.ts')
+  const content = practice(ourTurret)
+  const record = content.scenes[0]!
+  const turret = content.places[record.scene.id]!.find(p => p.name === 'Our turret')!
+  const answers = ([1, 2] as const).map(seat => ({
+    seat, roundId: 'first', path: turret.routeFrom[seat], leaveAt: 0, stamp: null, endLevel: 0,
+  }))
+  const reading = readArrows(answers, record.spot, [], record.entryAt, { spotLevel: 0 })
+  expect(reading.seats).toEqual([1, 2])
+  expect(plansOf({ answers, reading }, content.world)).toMatchObject([{ place: 'Our turret', seats: [1, 2] }])
 })
