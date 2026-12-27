@@ -7,7 +7,7 @@ A coach finds out what her players would really do with her words, and fixes the
 She writes one sentence. Five players each draw where they would go. All five arrows appear at once. Then she changes the words and tests again on a similar round.
 
 - **Stephen** builds the front end, both phone apps, the art, the match-data work, the film and the entry.
-- **Pravin** builds the live rooms, saved sessions, secrecy, hosting, uptime, the room proofs and the shared Rust core. His full list is in [PRAVIN_TASKS.md](PRAVIN_TASKS.md).
+- **Pravin** builds the live rooms, saved sessions, secrecy, hosting, uptime, the room proofs and the shared Rust core. The full list is in [PRAVIN_TASKS.md](PRAVIN_TASKS.md).
 - The contract between the two halves is [contracts/src/types.ts](contracts/src/types.ts). We both approve it, then it is frozen.
 
 ## Dates (latest-by, US Eastern)

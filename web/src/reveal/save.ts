@@ -3,13 +3,15 @@ import type { Card, Shown } from '@duck/contracts'
 import { WALL } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
+import { sourceWords, type Source } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
 
 const WIDE = 1200
 const EDGE = 72
-const [INK, PAPER, TEAM] = ['#0a1a33', '#f4f1e6', '#0067b8']
+const [INK, PAPER, TEAM, SKY] = ['#0a1a33', '#f4f1e6', '#0067b8', '#00aeef']
+const TAG = 52 // the height a source tag takes, with the room under it
 
-export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown): Promise<HTMLCanvasElement> {
+export async function drawCard(world: World, title: string, line: string, card: Card, shown: Shown, alone = false): Promise<HTMLCanvasElement> {
   await document.fonts.ready
   const canvas = document.createElement('canvas')
   const g = canvas.getContext('2d')!
@@ -28,21 +30,30 @@ export async function drawCard(world: World, title: string, line: string, card: 
     else rows[rows.length - 1] = last ? `${last} ${word}` : word
     return rows
   }, [''])
+  const tag = (source: Source, top: number) => {
+    font(26, 700)
+    g.fillStyle = SKY
+    g.beginPath(); g.arc(EDGE + 8, top + 20, 8, 0, Math.PI * 2); g.fill()
+    g.fillStyle = INK
+    g.fillText(sourceWords(source), EDGE + 28, top + 29)
+  }
   font(44, 900)
   const said = wrap(line, WIDE - EDGE * 2)
   const scale = (WIDE - EDGE * 2) / world.size.w
-  const mapTop = 190 + said.length * 56
+  const mapTop = 190 + said.length * 56 + TAG
   const mapTall = world.size.h * scale
   canvas.width = WIDE
-  canvas.height = Math.round(mapTop + mapTall + 260)
+  canvas.height = Math.round(mapTop + mapTall + 260 + TAG)
 
   g.fillStyle = '#fff'
   g.fillRect(0, 0, canvas.width, canvas.height)
   g.fillStyle = INK
   g.font = '64px Title, Impact, sans-serif'
   g.fillText(title.toUpperCase(), EDGE, 120, WIDE - EDGE * 2)
+  const counted: Source = { from: 'counted', madeUp: shown.scene.madeUp }
+  tag(shown.habit.state === 'dead' ? counted : { from: 'answered', by: alone ? 'you' : 'team' }, 148)
   font(44, 900)
-  said.forEach((row, i) => g.fillText(row, EDGE, 196 + i * 56))
+  said.forEach((row, i) => g.fillText(row, EDGE, 196 + TAG + i * 56))
 
   g.save()
   g.translate(EDGE, mapTop)
@@ -70,13 +81,13 @@ export async function drawCard(world: World, title: string, line: string, card: 
   }
   g.restore()
 
-  g.fillStyle = INK
+  tag(counted, mapTop + mapTall + 16)
   font(30)
   ;([['Before', card.early], ['After', card.later], ['Other teams', card.others]] as const).forEach(([name, c], i) => {
-    g.fillText(`${name}: ${share(c)}, ${dates(c)}`, EDGE, mapTop + mapTall + 60 + i * 46)
+    g.fillText(`${name}: ${share(c)}, ${dates(c)}`, EDGE, mapTop + mapTall + TAG + 60 + i * 46)
   })
   font(26, 700)
-  g.fillText(`${shown.scene.madeUp ? 'Made-up teams on a made-up map. ' : ''}For the day before, not for the match.`, EDGE, mapTop + mapTall + 214)
+  g.fillText(`${shown.scene.madeUp ? 'Made-up teams on a made-up map. ' : ''}For the day before, not for the match.`, EDGE, mapTop + mapTall + TAG + 214)
   return canvas
 }
 

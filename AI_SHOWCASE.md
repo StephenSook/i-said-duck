@@ -33,6 +33,8 @@ What they also show: 20 of the 24 records from Dec 26, 2026 hold the line "No pe
 | Agent | How it worked | What it was given |
 |---|---|---|
 | Claude Code | On our own computers, often in its own copy of the repo | The website, the live room, the counting, both phone apps, the room rules |
+| Junie | From the command line, in its own copy of the repo | The small words that say where a fact came from |
+| Codex in JetBrains Air | From the command line, in a sandbox | The counts on "How it works" |
 | Codex Cloud | On its own computer, from a written task, with made-up data only | The second counter, the marking page, the robot, the 3D table, the moving parts, the doorway test |
 
 The log has 30 rows for Dec 26, 2026. 24 rows name Claude Code and 6 rows name Codex. A row is one task, not a measure of size.
@@ -82,15 +84,16 @@ The next test needs new drawings, made and marked by people.
 - Four of the marker's answers. We had added words to two questions that the page does not have, so we asked again. The old answers are still in the repo.
 - A line in the Android app that said a player stays near a named place. The nearest place can be far away.
 
-## Not done in JetBrains tools
+## What we did in JetBrains tools
 
-This is the weakest part of our entry, so here it is without polish.
+This is still the thinnest part of our entry, so here it is without polish.
 
-**None of the 30 rows for Dec 26, 2026 is work in a JetBrains tool.** That work was done in Claude Code and Codex, outside JetBrains Air. There is no Junie task and no WebStorm session in the log.
+**The log shows 3 tasks in JetBrains tools, all from Dec 27, 2026.** None of the 30 rows for Dec 26, 2026 is one.
 
-The reasons in the log are plain ones. WebStorm and Air were not installed on one of our computers yet. The other side started before the first Air session. And work that opens match files may not go through Air.
+- **Junie** made the small words that say if a fact was counted, drawn or answered. Its raw version is `6eca7d7`. It told us itself what failed on the way. We changed how the words look and took them off one map.
+- **JetBrains Air**, started from the command line, ran Codex for 2 of them. It put the counts on "How it works", each with the command that repeats it. Its raw first version is `4e118dd`.
 
-We will not dress this up. When we do work in these tools, each task gets a row in [the log](docs/JETBRAINS-LOG.md) and this part changes.
+The rest was done in Claude Code and Codex, outside JetBrains Air. The reasons are in [the log](docs/JETBRAINS-LOG.md), one for each task. Most often the work needed a real browser open the whole time, or it opened match files, and those may not go through Air.
 
 ## What we learned
 
@@ -101,4 +104,8 @@ We will not dress this up. When we do work in these tools, each task gets a row 
 
 ## Feedback for JetBrains
 
-We have none yet. The log shows no task in your tools, and feedback without use would be made up. This part gets written from the log after the first real tasks.
+It comes from those tasks and nothing else.
+
+- **Air's sandbox stops local servers.** The agent could write a browser test but not run it. It said so honestly, and another agent had to run the tests afterwards. A switch that allows this computer only would keep the whole job in one place.
+- **An agent does not know that Air started it.** It wrote "Outside Air" in our log about its own work in Air. We had to correct the row.
+- **Junie says what went wrong.** It reported its own failed tests and unsaved edits before we asked. Please keep that.

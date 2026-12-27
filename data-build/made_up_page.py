@@ -12,6 +12,7 @@ import sys
 import polars as pl
 
 import answers
+import build_all
 import habits
 import load
 import made_up
@@ -192,7 +193,18 @@ def page_files() -> dict[str, str]:
     }  # fmt: skip
 
 
+RECOUNTS = made_up.CONTENT.parents[1] / "web/src/habits/recounts.json"
+
+
+def recounts() -> str:
+    casts, rounds = made_up.read_season().loaded()
+    rows = build_all.checks(casts, rounds, "defence", habits.find_habits(casts, rounds))
+    earlier = {r["habitId"]: r["again"]["cut one match earlier"]["state"] for r in rows}
+    return _saved(earlier=earlier)
+
+
 def write_page() -> None:
+    RECOUNTS.write_text(recounts())
     for name, text in page_files().items():
         (made_up.CONTENT / name).write_text(text)
 

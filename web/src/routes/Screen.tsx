@@ -1,5 +1,6 @@
 import type { View } from '@duck/contracts'
 import { Crowd, Five } from '../art/Figures.tsx'
+import { Quiet } from '../art/Quiet.tsx'
 import { world } from '../ground.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
@@ -29,7 +30,7 @@ export function BigScreen({ view, slot }: { view: View; slot: string }) {
   switch (view.phase) {
     case 'lobby': {
       const here = view.seats.filter((s) => s.joined).map((s) => s.seat)
-      return <div className="ready"><Title lines={['Take', 'your seats']} size="xl" stack /><p className="big-line" role="status">{here.length} of 5 are here.</p><Five doing="waits" here={here} /></div>
+      return <div className="ready"><Title lines={['Take', 'your seats']} size="xl" stack /><p className="big-line" role="status">{here.length} of 5 are here.</p>{here.length ? <Five doing="waits" here={here} /> : <Quiet what="seats" />}</div>
     }
     case 'drawing': return (
       <div className="card big-draw">
@@ -43,7 +44,7 @@ export function BigScreen({ view, slot }: { view: View; slot: string }) {
       </div>
     )
     case 'revealed': return <Reveal key={view.now.id} world={world} shown={view.now} big sawBefore={sawBefore(view.now, seen)} />
-    case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-10"><Title lines={['The last line']} size="xl" /><p className="big-words">{view.line}</p><p className="m-0">For the day before. Players may not bring it into an official match.</p></div></div>
+    case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-8"><Title lines={['The last line']} size="xl" /><p className="big-words">{view.line}</p><p className="m-0">For the day before. Players may not bring it into an official match.</p></div></div>
     default: return <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach="rewrites"><p className="big-words" role="status">Waiting for the coach's words.</p></Poster>
   }
 }

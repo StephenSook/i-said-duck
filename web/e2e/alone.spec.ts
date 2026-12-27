@@ -491,6 +491,27 @@ test('the card prints on one page, copies as text and saves as a picture', async
   }
 })
 
+test('the reveal, the compare page and the share card say where each fact came from', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await reveal(page)
+  await expect(page.locator('.reveal-said .source-tag')).toHaveText('Answered by you')
+  await expect(page.locator('[data-strip] .source-tag')).toHaveText(['Answered by you', 'Counted in made-up rounds'])
+  await press(page, 'Change the words')
+  await press(page, 'Try it on a similar round')
+  await answerAllFive(page, FIVE.map(() => 'stay'))
+  await press(page, 'Show all five')
+  await press(page, 'Put both side by side')
+  await expect(page.locator('main .source-tag')).toHaveText(['Answered by you', 'Answered by you'])
+  await press(page, 'Write the last line')
+  await finish(page)
+  await expect(page.locator('.print .source-tag')).toHaveText(['Answered by you', 'Counted in made-up rounds', 'Answered by you'])
+  await press(page, 'Copy for team chat')
+  await expect(page.getByText('Copied.')).toBeVisible()
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  expect(text).toContain('Answered by you')
+  expect(text).toContain('Counted in made-up rounds')
+})
+
 test('with reduced motion nothing on the first pages moves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
@@ -540,7 +561,7 @@ for (const width of [320, 360, 380]) test(`the menu fits a screen of ${width} px
     await inside(page.getByRole('banner').locator('a, button').filter({ visible: true }))
     await press(page, 'Menu')
     const links = page.getByRole('dialog', { name: 'Menu' }).getByRole('link')
-    await expect(links).toHaveCount(3)
+    await expect(links).toHaveCount(4)
     // The sheet swings in, so wait until it hangs still.
     await expect.poll(() => page.locator('dialog.menu').evaluate((e) => e.getAnimations().length)).toBe(0)
     await inside(links)
@@ -550,7 +571,7 @@ for (const width of [320, 360, 380]) test(`the menu fits a screen of ${width} px
 })
 
 test('200 letters without one space never make a page wider than the screen', async ({ page, context }) => {
-  const long = 'x'.repeat(200)
+  const long = '待機'.repeat(100)
   await page.goto('/')
   await press(page, 'Use my words')
   await page.getByLabel('Your sentence').fill(long)
@@ -603,5 +624,27 @@ test('with reduced motion a button stays still when pressed', async ({ page }) =
     expect(await page.getByRole('button', { name }).boundingBox()).toEqual(box)
     await page.mouse.move(2, 400)
     await page.mouse.up()
+  }
+})
+test('the whole name of every opponent can be read, also on the widths between', async ({ page }, info) => {
+  await page.goto('/')
+  const cut = () => page.getByLabel('Opponent').evaluate((field: HTMLSelectElement) => {
+    const css = getComputedStyle(field)
+    const room = field.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
+    return [...field.options].filter((o) => {
+      const words = document.createElement('span')
+      Object.assign(words.style, { position: 'absolute', whiteSpace: 'nowrap', fontFamily: css.fontFamily, fontSize: css.fontSize, fontWeight: css.fontWeight })
+      words.textContent = o.text
+      document.body.append(words)
+      const wide = words.getBoundingClientRect().width
+      words.remove()
+      return wide < 20 || wide > room
+    }).map((o) => o.text)
+  })
+  expect(await cut()).toEqual([])
+  if (info.project.name !== 'laptop') return
+  for (const width of [320, 768, 1024]) {
+    await page.setViewportSize({ width, height: 768 })
+    expect(await cut(), `${width}`).toEqual([])
   }
 })

@@ -50,14 +50,15 @@ function App() {
   const { index, rows } = data
   const r = rows[index]!
   const { seat, answers, mark: m } = r
-  const { scene, entryAt, spot, habitId } = record(index)
+  const { scene, entryAt, spot, spotLevel, habitId } = record(index)
   const wording = prompts[index]!
   const total = rows.filter((x) => x.done).length
   const round = {
+    roundEndsAt: entryAt + constants.openWindow,
     id: scene.id,
     scene,
     wording,
-    notes: { habitId, spot, text: wording, early: madeUp.habits.find((h) => h.id === habitId)!.early },
+    notes: { habitId, spot, spotLevel, text: wording, early: madeUp.habits.find((h) => h.id === habitId)!.early },
     sealHash: '',
     sealedAt: '',
   }
@@ -96,7 +97,8 @@ function App() {
       tell('Try a shorter route, or draw a clear line from your dot.')
       return
     }
-    const list = [...answers.filter((a) => a.seat !== seat), { ...d, seat, roundId: scene.id }].sort(
+    const { hold: _, ...drawing } = d
+    const list = [...answers.filter((a) => a.seat !== seat), { ...drawing, seat, roundId: scene.id }].sort(
       (a, b) => a.seat - b.seat,
     )
     patch({ answers: list, review: true, draft: null, mark: blank() })
@@ -205,7 +207,7 @@ function App() {
                       {
                         seat: s,
                         review: false,
-                        draft: a ? { path: a.path, stamp: a.stamp, leaveAt: a.leaveAt, endLevel: 0 } : null,
+                        draft: a ? { ...(a.path.length === 1 && { hold: true as const }), path: a.path, stamp: a.stamp, leaveAt: a.leaveAt, endLevel: 0 } : null,
                       },
                       true,
                       true,
@@ -240,7 +242,7 @@ function App() {
                   round={round}
                   seat={seat}
                   places={madeUp.places[scene.id]!}
-                  roundEndsAt={entryAt + constants.openWindow}
+                  roundEndsAt={round.roundEndsAt}
                   abilities={abilities}
                   onLock={lock}
                   fault={fault || null}

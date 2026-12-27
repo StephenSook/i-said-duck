@@ -5,7 +5,7 @@ import * as fc from 'fast-check'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- this is React's own writer, not our room code
 import { describe, expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
-import { Arrow, MapView } from './MapView.tsx'
+import { Arrow, MapView, Dot } from './MapView.tsx'
 import { asDrawn, curveOf, pointOn, type Drawn } from './curve.ts'
 
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -139,4 +139,11 @@ describe('a short move', () => {
   it('a longer arrow has the whole name and a full head', () => {
     expect(drawn({ seat: 2, from: { x: 7, y: 21 }, to: { x: 25, y: 21 } })).toMatchObject({ quiet: false, over: false, says: 'You' })
   })
+})
+
+it('a seat that gave no answer is only an edge, never filled like an answer', () => {
+  const dot = (empty: boolean) => renderToStaticMarkup(<Dot at={{ x: 10, y: 10 }} name="2" seat={2} empty={empty} />)
+  expect(dot(false)).toMatch(/<rect[^>]*fill="#0067b8"/)
+  expect(dot(true)).toMatch(/<rect[^>]*fill="#fff"[^>]*stroke="#0067b8"[^>]*stroke-dasharray/)
+  expect(dot(true)).toMatch(/<text[^>]*fill="#0067b8"/)
 })

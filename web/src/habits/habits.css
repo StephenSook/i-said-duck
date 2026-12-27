@@ -1,5 +1,5 @@
 /* The habit map. A big clear page a coach reads from across a table: the map and the counts never move. */
-.hb-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; min-height: 48px; }
+.hb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 8px; min-height: 48px; }
 .hb-head .title { margin: 0 0 12px; }
 .hb-head > .button { margin-left: auto; padding-inline: 0; }
 .hb-wide { display: none; }
@@ -8,7 +8,7 @@
 .hb-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .hb-pick { position: relative; min-width: 0; height: 56px; border-radius: 12px; background: var(--color-pale-sky); }
 .hb-pick label { position: absolute; left: 12px; top: 6px; font-size: 0.875rem; line-height: 1.2; font-weight: 700; pointer-events: none; }
-.hb-pick select { width: 100%; height: 100%; padding: 22px 32px 4px 12px; border: 0; border-radius: 12px; appearance: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.500-4.500' fill='none' stroke='%230a1a33' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 8px; font-size: 1.0625rem; line-height: 1.3; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.hb-pick select { width: 100%; height: 100%; padding: 24px 32px 4px 12px; border: 0; border-radius: 12px; appearance: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.500-4.500' fill='none' stroke='%230a1a33' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 8px; font-size: 1.0625rem; line-height: 1.3; font-weight: 900; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; cursor: pointer; }
 .hb-pick select:disabled { color: #46506a; opacity: 1; cursor: not-allowed; }
 .hb-filters .hb-more { justify-self: start; padding-inline: 0; min-height: 48px; white-space: nowrap; }
 .hb-extra { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -21,11 +21,12 @@
 .hb-map { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; background: var(--color-paper); overflow: hidden; }
 .hb-map .map { height: 100%; }
 .hb-map.hb-blank { background: #e9eef5; }
-.hb-foot { min-height: 56px; padding-top: 8px; }
-.hb-legend { margin: 0; font-size: 1rem; line-height: 1.4; }
+/* The source tag shares the row under the map, so the foot keeps its height when the switch comes in. */
+.hb-foot { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 4px 12px; min-height: 56px; padding-top: 8px; }
+.hb-legend { flex: 1 1 14rem; margin: 0; font-size: 1rem; line-height: 1.4; }
 .hb-door { position: absolute; translate: -50% -50%; min-height: 48px; max-width: 60%; padding: 4px 16px; border: 0; border-radius: 999px; background: var(--color-ink); color: #fff; font-size: 1rem; line-height: 1.2; font-weight: 900; cursor: pointer; }
-.hb-swap { display: inline-flex; padding: 0; border-radius: 999px; background: var(--color-pale-sky); }
-.hb-swap button { min-height: 48px; padding: 0 clamp(8px, 2.5vw, 16px); font-size: 1rem; white-space: nowrap; border: 0; border-radius: 999px; background: transparent; font-weight: 900; cursor: pointer; }
+.hb-swap { display: inline-flex; gap: 8px; flex-wrap: wrap; padding: 0; border-radius: 999px; background: var(--color-pale-sky); }
+.hb-swap button { min-width: 48px; min-height: 48px; padding: 0 clamp(8px, 2.5vw, 16px); font-size: 1rem; white-space: nowrap; border: 0; border-radius: 999px; background: transparent; font-weight: 900; cursor: pointer; }
 .hb-swap button[aria-pressed="true"] { background: var(--color-ink); color: #fff; }
 
 .hb-words { display: grid; align-content: start; gap: 12px; min-width: 0; container-type: inline-size; }
@@ -38,9 +39,10 @@
 .hb-big { margin: 0; font-size: min(3.5rem, calc(100cqi / (var(--n) * 0.56))); line-height: 1; font-weight: 1000; letter-spacing: -0.02em; white-space: nowrap; }
 .hb-big small { display: block; margin-top: 4px; font-size: 1.0625rem; font-weight: 900; letter-spacing: 0; }
 .hb-gone { position: relative; text-decoration: none; }
-.hb-gone::after { content: ""; position: absolute; left: -2%; right: -2%; top: 50%; height: 0.11em; border-radius: 99px; background: var(--color-deep-coral); transform-origin: left; animation: hb-strike 300ms var(--ease-pop) 200ms backwards; }
+.hb-gone::after { content: ""; position: absolute; left: -2%; right: -2%; top: 50%; height: 0.11em; border-radius: 999px; background: var(--color-deep-coral); transform-origin: left; animation: hb-strike 400ms var(--ease-pop) 200ms backwards; }
 @keyframes hb-strike { from { transform: scaleX(0); } }
 .hb-state p { margin: 0; line-height: 1.35; }
+.hb-state p + p { margin-top: 8px; font-weight: 800; text-wrap: pretty; }
 .hb-state b { font-size: 1.25rem; font-weight: 900; }
 .hb-facts { display: grid; align-content: start; gap: 8px; font-size: 1rem; line-height: 1.4; }
 .hb-facts p { margin: 0; text-wrap: pretty; }
@@ -51,7 +53,7 @@
 .hb-title { margin: 0; font-size: 1.75rem; line-height: 1.1; font-weight: 900; text-wrap: balance; }
 .hb-part { margin: 8px 0 0; font-size: 1.25rem; font-weight: 900; }
 .hb-boxes { display: flex; flex-wrap: wrap; }
-.hb-box { width: 48px; height: 48px; padding: 3px; border: 0; background: transparent; cursor: pointer; }
+.hb-box { width: 48px; height: 48px; padding: 4px; border: 0; background: transparent; cursor: pointer; }
 .hb-box span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 8px; background: #fff; font-size: 1rem; font-weight: 900; }
 .hb-box[data-hit="true"] span { background: var(--color-deep-sky); color: #fff; }
 .hb-box[aria-expanded="true"] span { box-shadow: 0 0 0 3px var(--color-ink); }
@@ -69,7 +71,7 @@
 .hb-two td { white-space: normal; }
 .hb-table tbody tr:nth-child(even) { background: #eef7fd; }
 .hb-answers { display: grid; gap: 24px; }
-.hb-letter { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; background: var(--color-ink); color: #fff; font-weight: 900; }
+.hb-letter { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: var(--color-ink); color: #fff; font-weight: 900; }
 .hb-note { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .hb-note .hb-pick { background: #fff; }
 .hb-note > :last-child { grid-column: 1 / -1; }
@@ -89,6 +91,13 @@
 .hb-sheet p, .hb-sheet ul { margin: 0; line-height: 1.45; }
 .hb-sheet ul { padding-left: 20px; list-style: disc; display: grid; gap: 4px; }
 .hb-sheet header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: -24px -24px 0; padding: 16px 24px; background: #fff; }
+
+/* A short phone: the room round the words gives up the height of the source tag, never the button. */
+@media (max-width: 1023px) and (max-height: 700px) {
+  .hb-main { margin-top: 0; }
+  .hb-words { gap: 8px; }
+  .hb-words > .grid { gap: 0; }
+}
 
 @media (min-width: 768px) {
   .hb-filters { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
@@ -118,4 +127,23 @@
 @media (prefers-reduced-motion: reduce) {
   .hb-gone::after { animation: none; }
   .hb-sheet, .hb-sheet[open] { transition: none; }
+}
+
+.hb-view { background: white; margin-left: auto; }
+.hb-own { display: grid; gap: 16px; align-content: start; }
+.hb-own .hb-who { line-height: 1.25; text-wrap: pretty; }
+@media (min-width: 1024px) {
+  .hb-own { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 32px; }
+  .hb-own .hb-side { grid-row: 1 / 4; }
+  .hb-own .hb-who { font-size: clamp(1.5rem, 2.25vw, 2.25rem); }
+}
+.hb-comparison { display: grid; gap: 12px 20px; line-height: 1.4; }
+.hb-comparison .hb-facts { grid-column: auto; font-size: inherit; }
+@media (min-width: 520px) {
+  .hb-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .hb-head .big-title { --cap: min(32px, 7.5vw); }
+  .hb-own .hb-who { font-size: 1.25rem; }
+  .hb-own { gap: 12px; }
 }

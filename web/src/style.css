@@ -3,6 +3,8 @@
 
 @font-face { font-family: Title; src: url(/fonts/title.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Nunito; src: url(/fonts/nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
+/* Shown until Nunito is here. It is as wide as Nunito, so no line breaks elsewhere and the first button stays on the screen. */
+@font-face { font-family: "Near Nunito"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"), local("LiberationSans-Bold"), local("Roboto Bold"), local("Roboto-Bold"), local("Roboto"); font-weight: 200 1000; font-display: swap; size-adjust: 90%; }
 
 @theme {
   --color-ink: #0a1a33; --color-paper: #f4f1e6; --color-sun: #ffc93c; --color-pale-sun: #fff1bf;
@@ -10,7 +12,7 @@
   --color-coral: #ff5a36; --color-deep-coral: #c2321a;
   --color-night: #2b2a7c; --color-pale-night: #e2e0fa;
   --color-mint: #2fc48d; --color-pale-mint: #d3f5e6; --color-deep-mint: #0b6b4c;
-  --font-body: Nunito, system-ui, sans-serif; --font-title: Title, Impact, sans-serif;
+  --font-body: Nunito, "Near Nunito", system-ui, sans-serif; --font-title: Title, Impact, sans-serif;
   --ease-pop: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
@@ -38,11 +40,14 @@
   .on-night .button.light { background: var(--color-sun); color: var(--color-ink); }
   @media (hover: hover) and (pointer: fine) { .button:not(:disabled):hover { scale: 1.04; } .button.quiet:hover { scale: 1; } }
 
-  .pick { appearance: none; min-height: 48px; border: 2px solid var(--color-ink); border-radius: 12px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.500-4.500' fill='none' stroke='%230a1a33' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center / 12px 8px; padding: 0 38px 0 12px; font-weight: 800; max-width: 100%; }
+  .pick { appearance: none; min-height: 48px; border: 2px solid var(--color-ink); border-radius: 12px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6l4.500-4.500' fill='none' stroke='%230a1a33' stroke-width='2.500' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center / 12px 8px; padding: 0 32px 0 12px; font-weight: 800; max-width: 100%; }
   .choice { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 8px 16px; border-radius: 12px; background: var(--color-paper); cursor: pointer; font-weight: 700; }
   .choice:has(:checked) { background: var(--color-pale-sun); box-shadow: inset 0 0 0 3px var(--color-ink); }
   .choice input { width: 20px; height: 20px; accent-color: var(--color-ink); flex: none; }
   .tag { display: inline-block; border-radius: 999px; padding: 4px 12px; font-size: 0.875rem; font-weight: 900; background: var(--color-pale-sun); }
+  /* Where a fact came from. Quiet words with a dot, so nobody takes it for a button. */
+  .source-tag { display: inline-flex; align-items: center; gap: 4px; justify-self: start; font-size: 0.875rem; line-height: 1.4; font-weight: 700; }
+  .source-tag::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--color-sky); }
   /* Words somebody typed. One very long word breaks instead of making the page wider. */
   .typed, .big-words, .compare-words, .round-row, .choice span { overflow-wrap: anywhere; }
   .word { max-width: 100%; overflow-wrap: anywhere; min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--color-paper); font-weight: 800; cursor: pointer; }
@@ -53,7 +58,7 @@
   .slider { width: 100%; height: 48px; accent-color: var(--color-ink); }
 
   /* The second kind of button: a paper pill with an ink edge. Pressed in is ink. */
-  .toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 18px; border: 2px solid var(--color-ink); border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 900; text-align: center; text-decoration: none; cursor: pointer; transition: scale 120ms var(--ease-pop); }
+  .toggle { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border: 2px solid var(--color-ink); border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 900; text-align: center; text-decoration: none; cursor: pointer; transition: scale 120ms var(--ease-pop); }
   .toggle:active { scale: 0.97; }
   .toggle[aria-pressed="true"] { background: var(--color-ink); color: #fff; }
   .toggle:disabled { border-color: #46506a; color: #46506a; cursor: not-allowed; }
@@ -65,8 +70,8 @@
   .big-words { margin: 0; font-size: clamp(1.75rem, 1.2rem + 2.4vw, 3.25rem); line-height: 1.12; font-weight: 900; }
   .sealed { display: flex; gap: 12px; align-items: flex-start; border-radius: 12px; padding: 12px 16px; background: var(--color-pale-sky); }
 
-  .seats { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
-  .seats li { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 6px; border-radius: 999px; font-size: 0.9375rem; font-weight: 900; }
+  .seats { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .seats li { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 999px; font-size: 0.9375rem; font-weight: 900; }
   .seats [data-seat="locked"] { background: var(--color-deep-sky); color: #fff; }
   .seats [data-seat="empty"] { background: var(--color-paper); }
   .seats [data-seat="you"] { padding: 0 12px; background: var(--color-sun); outline: 3px dashed var(--color-ink); outline-offset: 1px; }
@@ -74,19 +79,19 @@
   del { text-decoration-thickness: 3px; color: #46506a; }
   ins { text-decoration: none; border-radius: 6px; padding: 0 4px; background: var(--color-sun); font-weight: 900; }
   .unsaid { color: #5d6472; }
-  .round-row { display: grid; gap: 2px; border-radius: 12px; padding: 10px 14px; background: var(--color-paper); }
+  .round-row { display: grid; gap: 4px; border-radius: 12px; padding: 8px 12px; background: var(--color-paper); }
   .round-row span { font-size: 1rem; }
 
   /* One clock for all five. Ticks that would touch go to the next row. */
   .strip { position: relative; height: calc(var(--rows) * 30px + 34px); border-bottom: 3px solid var(--color-ink); }
-  .strip-tick { position: absolute; bottom: calc(var(--row) * 30px + 6px); display: grid; place-items: center; width: 26px; height: 26px; margin-left: -13px; border-radius: 999px; border: 3px solid var(--color-deep-sky); background: #fff; color: var(--color-ink); font-size: 0.875rem; line-height: 1; font-weight: 900; }
+  .strip-tick { position: absolute; bottom: calc(var(--row) * 30px + 6px); display: grid; place-items: center; width: 26px; height: 26px; translate: -50% 0; border-radius: 999px; border: 3px solid var(--color-deep-sky); background: #fff; color: var(--color-ink); font-size: 0.875rem; line-height: 1; font-weight: 900; }
   .strip-tick[data-there="true"] { background: var(--color-deep-sky); color: #fff; }
   .strip-entry { position: absolute; top: 0; bottom: 0; border-left: 3px solid var(--color-deep-coral); }
   .strip-entry b { position: absolute; white-space: nowrap; top: 0; left: 0; padding: 0 8px; border-radius: 0 999px 999px 0; background: var(--color-deep-coral); color: #fff; font-size: 0.875rem; line-height: 24px; }
   .strip-now { position: absolute; top: 0; bottom: 0; border-left: 3px dotted var(--color-ink); }
 
   /* Everything keeps its place from the first frame. It only fades in. */
-  .reveal-part { opacity: 0; transition: opacity 180ms linear; }
+  .reveal-part { opacity: 0; transition: opacity 200ms linear; }
   .reveal-part[data-on="true"] { opacity: 1; }
 
   /* A form with its picture. The picture leaves on a narrow page, where the form needs the room. */
@@ -100,7 +105,7 @@
   @media (min-width: 768px) { .counts li { grid-template-columns: 9rem 11rem 1fr; align-items: baseline; } .counts span:last-child { grid-column: 3; } }
 
   .doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-  .doors li { display: grid; gap: 6px; justify-items: center; align-content: start; }
+  .doors li { display: grid; gap: 8px; justify-items: center; align-content: start; }
   .qr { display: block; width: 100%; max-width: 148px; height: auto; border: 2px solid var(--color-ink); border-radius: 12px; }
   .door-code { font-weight: 900; font-size: 1rem; }
   .door-taken { display: grid; place-items: center; width: 100%; max-width: 148px; aspect-ratio: 1; border-radius: 12px; background: var(--color-pale-mint); font-weight: 900; }
@@ -137,7 +142,7 @@
 /* On a phone the lock button stays in reach of the thumb while the controls scroll. Its white band hides what passes under it. */
 @media (max-width: 1023px) { .drawpad-wide .lock-bar[data-follow="true"] { position: sticky; bottom: 0; z-index: 5; margin: -12px 0; padding: 12px 0; background: #fff; } }
 
-.big-draw { position: relative; display: grid; gap: 16px; margin-top: 92px; }
+.big-draw { position: relative; display: grid; gap: 16px; margin-top: 96px; }
 @media (min-width: 1024px) { .big-draw { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 32px; } }
 
 /* The card alone, on one page. Everything else is taken out, so no second page is left over. */

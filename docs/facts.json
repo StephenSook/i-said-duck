@@ -35,7 +35,6 @@
     {"id": "rows", "kind": "number", "say": "30 rows for Dec 26, 2026", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-26 |", "lines": "^\\| 2026-12-26 ", "is": 30}]},
     {"id": "rows-claude", "kind": "number", "say": "24 rows name Claude Code", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| 2026-12-26 .*\\| Outside Air \\| Claude Code ", "is": 24}]},
     {"id": "rows-codex", "kind": "number", "say": "6 rows name Codex", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| 2026-12-26 .*\\| Outside Air \\| Codex ", "is": 6}]},
-    {"id": "no-jetbrains", "kind": "promise", "say": "There is no Junie task and no WebStorm session in the log", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-(?!.*\\| Outside Air \\|)", "is": 0}]},
     {"id": "table-3d", "kind": "number", "say": "the 3D table", "proof": [{"file": "docs/agent-tasks/2026-12-26-table-view.md", "find": "show the finished round in 3D"}]},
     {"id": "match-files", "kind": "promise", "say": "Match files stay on Stephen's computer", "proof": [{"file": "TEAM.PLAN.md", "find": "goes only to Claude Code on Stephen's Mac and the sealed local Codex. Never to Codex Cloud"}]},
     {"id": "seven-faults", "kind": "number", "say": "seven planted faults", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "Seven planted faults were each caught by the test meant for it"}]},
@@ -84,16 +83,22 @@
     {"id": "official-15", "kind": "quote", "say": "solving a real problem for a real audience", "proof": [{"url": "https://cloud9.devpost.com/rules", "read": "2026-12-25"}]},
     {"id": "official-16", "kind": "quote", "say": "How creative and novel is the concept and does the project differ from existing concepts?", "proof": [{"url": "https://cloud9.devpost.com/rules", "read": "2026-12-25"}]},
     {"id": "official-17", "kind": "quote", "say": "Does the video clearly demonstrate the project working end-to-end?", "proof": [{"url": "https://cloud9.devpost.com/rules", "read": "2026-12-25"}]},
-    {"id": "tool-jetbrains-air", "kind": "tool", "say": "JetBrains Air", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "WebStorm and Air are not installed on this computer yet"}]},
-    {"id": "tool-air", "kind": "tool", "say": "Air", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "WebStorm and Air are not installed on this computer yet"}]},
-    {"id": "tool-junie", "kind": "tool", "say": "Junie", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "\\| Junie ", "is": 0}]},
-    {"id": "tool-webstorm", "kind": "tool", "say": "WebStorm", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "WebStorm and Air are not installed on this computer yet"}]},
+    {"id": "tool-jetbrains-air", "kind": "tool", "say": "JetBrains Air", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "| Air, from the command line | Codex |"}]},
+    {"id": "tool-air", "kind": "tool", "say": "Air", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "| Air, from the command line | Codex |"}]},
+    {"id": "tool-junie", "kind": "tool", "say": "Junie", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "| Junie | Junie |"}]},
     {"id": "tool-claude-code", "kind": "tool", "say": "Claude Code", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "Outside Air | Claude Code"}]},
     {"id": "tool-codex-cloud", "kind": "tool", "say": "Codex Cloud", "proof": [{"file": "docs/agent-tasks/2026-12-26-second-counter.md", "find": "Tool: Codex Cloud, outside Air"}]},
     {"id": "tool-codex", "kind": "tool", "say": "Codex", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "Outside Air | Codex"}]},
     {"id": "tool-tla", "kind": "tool", "say": "TLA+", "proof": [{"file": "spec/run.ts", "find": "tla2tools"}]},
     {"id": "tool-vitest", "kind": "tool", "say": "Vitest", "proof": [{"file": "package.json", "find": "\"vitest\""}]},
-    {"id": "tool-sql", "kind": "tool", "say": "SQL", "proof": [{"file": "data-build/checks.sql", "find": "<="}]}
+    {"id": "tool-sql", "kind": "tool", "say": "SQL", "proof": [{"file": "data-build/checks.sql", "find": "<="}]},
+    {"id": "jetbrains-judges", "kind": "number", "say": "The log shows 3 tasks so far", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-(?!.*\\| Outside Air \\|)", "is": 3}]},
+    {"id": "jetbrains-row", "kind": "number", "say": "which shows 3 such tasks", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-(?!.*\\| Outside Air \\|)", "is": 3}]},
+    {"id": "jetbrains-ai", "kind": "number", "say": "3 tasks in JetBrains tools, all from Dec 27, 2026", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| 2026-12-27(?!.*\\| Outside Air \\|)", "is": 3}, {"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-27 |"}]},
+    {"id": "air-twice", "kind": "number", "say": "ran Codex for 2 of them", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| .*\\| Air, from the command line \\| Codex \\|", "is": 2}]},
+    {"id": "air-sandbox", "kind": "promise", "say": "Air's sandbox stops local servers", "proof": [{"file": "docs/agent-tasks/2026-12-27-how-number.md", "find": "the agent's sandbox blocked local servers"}]},
+    {"id": "air-unaware", "kind": "promise", "say": "An agent does not know that Air started it", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "the agent did not know Air had started it"}]},
+    {"id": "junie-honest", "kind": "promise", "say": "It reported its own failed tests and unsaved edits", "proof": [{"file": "docs/agent-tasks/2026-12-27-fact-tags.md", "find": "Failed on the way, all told by Junie itself: two edits had not been saved"}]}
   ],
   "missing": [
     {"id": "site", "say": "The public site"},
@@ -102,6 +107,6 @@
     {"id": "real-data", "say": "Match data on a screen"},
     {"id": "people", "say": "Sessions with people"},
     {"id": "live-rooms", "say": "Live rooms on several devices"},
-    {"id": "jetbrains", "say": "Work in JetBrains tools"}
+    {"id": "jetbrains", "say": "Most of the work in JetBrains tools"}
   ]
 }

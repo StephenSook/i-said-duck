@@ -11,7 +11,7 @@ A coach finds out what her players would really do with her words, and fixes the
 - **Match data on a screen**. Every team, map and round you can see is made up, so there is no insight for Cloud9 yet.
 - **Sessions with people**. No coach and no team has used it.
 - **Live rooms on several devices**. The room server is built and tested, but the pages do not use it yet.
-- **Work in JetBrains tools**. The log of this repo shows none yet.
+- **Most of the work in JetBrains tools**. The log shows 3 tasks so far.
 <!-- not-there-yet:end -->
 
 ## Start here
@@ -24,7 +24,7 @@ A coach finds out what her players would really do with her words, and fixes the
 
 ## A walk through it
 
-Start the site and open the first page.
+Start the site and open the first page. "The story" in the menu explains the idea first, if you like.
 
 - Read the coach's sentence. Press "Draw what you would do" and answer for all five seats.
 - Look at all the arrows together. The page says how many plans it sees, and if anybody covers the spot.
@@ -46,7 +46,7 @@ The words in quotes come from the [category page](https://cloud9.devpost.com/det
 | "heatmaps that utilize color gradients" | Habit map | Works. Light to dark, with the number of rounds printed on it |
 | "Surface sample size, number of rounds/matches analyzed, event frequency, or other supporting evidence" | Habit map, "Every round" and "How sure is this" | Works. Each count opens into its rounds, dates and matches |
 | "suggest data-backed ways Cloud9 could respond" | Habit map, "What attackers did about it", then "Practise this" | Works on made-up rounds. It shows what teams tried. It never says that an answer wins |
-| "identify our own recurring or potentially predictable tendencies" | Habit map, with your own team as the opponent | Partly. Any team can be picked. There is no view made for Cloud9 |
+| "identify our own recurring or potentially predictable tendencies" | Habit map, the switch from "Them" to "Us" | Works on made-up rounds. It says what the next opponent can read in our rounds, and if we still do it. Nothing in it is about Cloud9 yet |
 | "at least one useful, data-backed tactical insight for Cloud9 and show supporting evidence" | None yet | Not done. We show made-up data only |
 | "Instead of a chat-bot prompt format" | All of them | Works. There is no chat box. Everything is a map, a filter or a button |
 
@@ -56,7 +56,7 @@ The questions come from the [rules](https://cloud9.devpost.com/rules).
 
 | Criterion | Screen | File | Test |
 |---|---|---|---|
-| "How thoroughly and skillfully does the project use JetBrains tools?" | None | [The log](docs/JETBRAINS-LOG.md), which shows no such work yet | None |
+| "How thoroughly and skillfully does the project use JetBrains tools?" | "How it works", `/how`, and the small words that say where a fact came from | `web/src/ui/SourceTag.tsx` and [the log](docs/JETBRAINS-LOG.md), which shows 3 such tasks | `web/e2e/how.spec.ts` |
 | "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | The first page, `/` | `web/src/routes/Solo.tsx` | `web/e2e/loop.spec.ts` |
 | "solving a real problem for a real audience" | Coach page and five seats, `/coach` | `web/src/routes/Coach.tsx` | `web/e2e/room.spec.ts` |
 | "How creative and novel is the concept and does the project differ from existing concepts?" | The reveal, after the last arrow | `reader/ts/read.ts` | `web/e2e/look.spec.ts` |

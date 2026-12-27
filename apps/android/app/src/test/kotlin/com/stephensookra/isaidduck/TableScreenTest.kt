@@ -1,0 +1,149 @@
+package com.stephensookra.isaidduck
+
+import android.graphics.Bitmap
+import android.provider.Settings
+import androidx.compose.ui.geometry.Offset
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stephensookra.isaidduck.room.*
+import com.stephensookra.isaidduck.screens.TableScreen
+import java.io.File
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
+    @Test fun onlyRevealedAnswersCanOpenTheTable() {
+        val content = page.activity.bundled()
+        page.setContent { Look { App(content) } }
+        fun closed() {
+            doesNotSee("Open table")
+            page.onNodeWithTag("table").assertDoesNotExist()
+        }
+        closed()
+        press("Draw what you would do")
+        repeat(5) {
+            closed()
+            press("Stay here")
+            press("Lock my arrow")
+        }
+        closed()
+        press("Show all five")
+        press("Open table")
+        sees("All five are you")
+        sees("Seat 5. Stays put")
+        press("Turn left")
+        press("Turn right")
+        page.onNodeWithTag("table").performScrollTo().performTouchInput { swipeLeft() }
+        page.onNode(hasContentDescription("Time")).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(0f)) }
+        sees("Before entry")
+        val spoken = page.onNode(hasContentDescription("Time")).fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription]
+        for (seat in Seat.all) assertTrue(spoken.contains("Seat ${seat.number}. Stays put near"))
+        val seat = page.onNode(hasText("Seat 2.", substring = true))
+        seat.performScrollTo().performClick().assertIsOn()
+        seat.performClick().assertIsOff()
+        press("Back to arrows")
+        sees("All five arrows")
+        press("Change the words")
+        closed()
+    }
+
+    @Test fun earlyRevealLeavesMissingSeatsEmpty() {
+        val content = page.activity.bundled()
+        page.setContent { Look { App(content) } }
+        press("Draw what you would do")
+        press("Stay here")
+        press("Lock my arrow")
+        doesNotSee("Open table")
+        press("Show it now, with 1 of 5")
+        press("Open table")
+        doesNotSee("All five are you")
+        sees("Seat 1. Stays put")
+        for (seat in 2..5) sees("Seat $seat. No answer")
+    }
+
+    private fun picture(name: String, scale: Float = 1f) {
+        Settings.Global.putFloat(page.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        val content = page.activity.bundled()
+        var room = Room(content)
+        fun send(role: Role, msg: ClientMsg) {
+            room = (room.apply(role, msg) as Step.Done).room
+        }
+        send(Role.Coach, ClientMsg.Seal(room.roundId, "Cover the corner.", listOf(Goal.OneClears)))
+        val scene = content.scenes.first().scene
+        val places = content.places.getValue(scene.id)
+        for ((i, seat) in Seat.all.withIndex()) {
+            val draft = if (i == 4) stayOn(scene.dot(seat)) else {
+                val nameOfPlace = listOf("Back yard", "The corner", "Low road", "Middle gap")[i]
+                Draft(places.first { it.name == nameOfPlace }.routeFrom.getValue(seat), listOf(0.0, 6.0, 2.0, 4.0)[i])
+            }
+            send(Role.Player(seat), ClientMsg.Lock(room.roundId, draft))
+        }
+        send(Role.Coach, ClientMsg.Reveal(room.roundId))
+        val shown = (room.viewFor(Role.Coach) as View.Revealed).now
+        page.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(scale)) {
+                Look { TableScreen(content, shown) {} }
+            }
+        }
+        page.mainClock.advanceTimeBy(600)
+        sees("The spot stays open for 3.4 s after entry at 8 s.")
+        sees("Seat 5. Stays put")
+        checkButtons()
+        val bitmap = page.onRoot().captureToImage().asAndroidBitmap()
+        val file = File("build/reports/table/$name.png")
+        file.parentFile!!.mkdirs()
+        file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        val canvas = page.onNodeWithTag("table")
+        if (bitmap.width < bitmap.height) canvas.performScrollTo()
+        val before = canvas.captureToImage().asAndroidBitmap()
+        page.mainClock.advanceTimeBy(2000)
+        assertTrue("The table moved on its own", before.sameAs(canvas.captureToImage().asAndroidBitmap()))
+        val model = Table(content, shown)
+        val dp = page.density.density.toDouble()
+        canvas.performTouchInput {
+            val projection = TableProjection(model, width / dp, height / dp, -0.55)
+            val post = projection.project(scene.dot(Seat(5)), 2.0)
+            click(Offset((post.x * dp).toFloat(), (post.y * dp).toFloat()))
+        }
+        sees("Following seat 5")
+        val following = canvas.captureToImage().asAndroidBitmap()
+        assertTrue("Following did not highlight the post", !before.sameAs(following))
+        press("Turn right")
+        assertTrue("Turning did not move the table", !following.sameAs(canvas.captureToImage().asAndroidBitmap()))
+        press("Back to arrows")
+    }
+
+    @Test @Config(sdk = [36], qualifiers = "w360dp-h640dp-mdpi")
+    fun smallPhone() = picture("small")
+
+    @Test @Config(sdk = [36], qualifiers = "w390dp-h844dp-mdpi")
+    fun phone() = picture("phone")
+
+    @Test @Config(sdk = [36], qualifiers = "w844dp-h390dp-land-mdpi")
+    fun landscape() = picture("landscape")
+
+    @Test @Config(sdk = [36], qualifiers = "w1366dp-h768dp-land-mdpi")
+    fun wide() = picture("wide")
+
+    @Test @Config(sdk = [36], qualifiers = "w1440dp-h900dp-land-mdpi")
+    fun tablet() = picture("tablet")
+
+    @Test @Config(sdk = [36], qualifiers = "w844dp-h390dp-land-mdpi")
+    fun largeLandscape() = picture("large-landscape", 2f)
+
+    @Test @Config(sdk = [36], qualifiers = "w1366dp-h768dp-land-mdpi")
+    fun largeTablet() = picture("large-tablet", 2f)
+
+    @Test @Config(sdk = [36], qualifiers = "w900dp-h1440dp-mdpi")
+    fun tallTablet() = picture("tall", 2f)
+
+    @Test @Config(sdk = [36], qualifiers = "w360dp-h640dp-mdpi")
+    fun largeText() = picture("large", 2f)
+}
