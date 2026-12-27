@@ -1,3 +1,4 @@
+import type { Goal } from '@duck/contracts'
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { madeUp } from '../content.ts'
 import { SEATS, apply, newRoom, viewFor } from '../local/room.ts'
@@ -21,6 +22,7 @@ export function Solo() {
   const { room, side } = step
   const [fault, setFault] = useState<string | null>(null)
   const [saved, setSaved] = useState(true)
+  const [waiting, setWaiting] = useState(false)
   const busy = useRef(false)
   const top = useRef<HTMLDivElement>(null)
   const coach = viewFor('coach', room)
@@ -40,6 +42,17 @@ export function Solo() {
     // One arrow after another is one step, so Back leaves the drawing instead of undoing it seat by seat.
     setSaved(go({ room: next.room, side: '' }, msg.type === 'lock' ? 'replace' : 'push'))
   }, [room, roundId, go])
+  /** Leaves the first page only when the next step is here. Without a connection the form stays, with the sentence in it. */
+  const begin = async (wording: string, goals: Goal[]) => {
+    if (!Steps.here()) {
+      setWaiting(true)
+      setFault(null)
+      const came = await Steps.first().then(() => true, () => false)
+      setWaiting(false)
+      if (!came) return setFault('The next page did not load. Check your connection and press the button again. If that does not help, load this page again. Your sentence is kept.')
+    }
+    await tell('coach', { type: 'seal', roundId, wording, goals })
+  }
   const show = (page: Side) => go({ room, side: page })
 
   // A link with words in it opens on the drawing. Arrows never travel in a link.
@@ -55,7 +68,7 @@ export function Solo() {
   return (
     <div ref={top} tabIndex={-1} className="outline-none">
       {coach.phase === 'writing' && !room.shown.length
-        ? <Start key={coach.habit.id} view={coach} fault={fault} onHabit={(id) => go({ room: start(null, id), side: '' }, 'replace')} onGo={(wording, goals) => tell('coach', { type: 'seal', roundId, wording, goals })} />
+        ? <Start key={coach.habit.id} view={coach} fault={fault} onHabit={(id) => go({ room: start(null, id), side: '' }, 'replace')} onGo={begin} waiting={waiting} />
         : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page room={room} side={side} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
     </div>
   )

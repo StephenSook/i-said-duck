@@ -250,6 +250,66 @@ test('the whole loop works with no connection', async ({ page, context }) => {
   await expect(page.getByText(/offline|No connection/i)).toHaveCount(0)
 })
 
+// The next step comes down in its own file, right after the first page. When it cannot, nobody may end on an empty page.
+const steps = '**/assets/Steps-*.js'
+/** The browser itself writes down the file we held back. Everything else still counts as a fault. */
+const heldBack = () => { const known = /^Failed to load resource: net::ERR_FAILED/; expect(faults.some((f) => known.test(f))).toBe(true); faults = faults.filter((f) => !known.test(f)) }
+test('with the next step not here yet, the first page stays and says so, and the button works once it can load', async ({ page }) => {
+  await page.route(steps, (r) => r.abort())
+  await page.goto('/')
+  await press(page, 'Use my words')
+  await page.getByLabel('Your sentence').fill('Two of us take the pond.')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('alert')).toContainText('The next page did not load.')
+  await expect(page.getByLabel('Your sentence')).toHaveValue('Two of us take the pond.')
+  await page.unroute(steps)
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  await expect(page.getByText('Two of us take the pond.')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  heldBack()
+})
+test('while the next step is still on its way, the first page waits for it, and one press is enough', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>((done) => { send = done })
+  await page.route(steps, async (r) => { await held; await r.continue() })
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
+  send()
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+})
+test('a link that opens on a step says so too when the step cannot load, and tries again in place', async ({ page }) => {
+  await page.route(steps, (r) => r.abort())
+  await page.goto('/#round=pond-1&step=draw&words=Two+of+us+take+the+pond.')
+  await expect(page.getByRole('alert')).toContainText('Check your connection.')
+  await page.unroute(steps)
+  await press(page, 'Try again')
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  await expect(page.getByText('Two of us take the pond.')).toBeVisible()
+  heldBack()
+})
+
+test('a very short move still shows its arrowhead', async ({ page }) => {
+  await begin(page)
+  const map = (await page.locator('svg.map').boundingBox())!
+  const one = map.width / 76
+  const [x, y] = [map.x + 6 * one, map.y + 6 * one]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 1.2 * one, y)
+  await page.mouse.move(x + 2.5 * one, y)
+  await page.mouse.up()
+  const head = page.locator('svg.map [data-head]')
+  await expect(head).toHaveCount(1)
+  const covered = await head.evaluate((el) => {
+    const [h, d] = [el.getBoundingClientRect(), document.querySelector('[data-dot="You"] rect')!.getBoundingClientRect()]
+    return Math.max(0, Math.min(h.right, d.right) - Math.max(h.left, d.left)) * Math.max(0, Math.min(h.bottom, d.bottom) - Math.max(h.top, d.top)) / (h.width * h.height)
+  })
+  expect(covered).toBeLessThan(0.15)
+  await expect(lock(page)).toBeEnabled()
+})
+
 test('the replay runs on one clock, stops on a key press, and makes no sound until asked', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { notes: number }

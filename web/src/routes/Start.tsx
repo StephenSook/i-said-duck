@@ -11,7 +11,7 @@ import { firstTime } from '../ui/loops.ts'
 import { GOALS, readable } from '../ui/words.ts'
 
 /** The first page: the coach, her sentence, and the map she means. */
-export function Start({ view, onHabit, onGo, fault }: { view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null }) {
+export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
   const id = useId()
   const box = useRef<HTMLDivElement>(null)
   const [opens] = useState(() => firstTime('duck-opened'))
@@ -33,7 +33,7 @@ export function Start({ view, onHabit, onGo, fault }: { view: Extract<View, { ph
     <Shell tone="sun" title="I Said Duck" loops>
       <div ref={box} className={`start ${opens ? 'opens' : ''}`}>
         <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach={edit ? 'rewrites' : 'says'}>
-          <form className="start-in" data-edit={edit} onSubmit={(e) => { e.preventDefault(); onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
+          <form className="start-in" data-edit={edit} onSubmit={(e) => { e.preventDefault(); if (!waiting) onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
             <div className="start-say">
               {edit ? (
                 <>
@@ -49,7 +49,7 @@ export function Start({ view, onHabit, onGo, fault }: { view: Extract<View, { ph
               <p className="note">{readable(notes.text)}</p>
               {fault && <p className="fault m-0" role="alert">{fault}</p>}
               {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
-              <button className="button main-button">Draw what you would do</button>
+              <button className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
             </div>
             <div className="start-side">
               <Opening world={madeUp.world} scene={view.scene} habit={habit} spot={notes.spot} label={readable(notes.text)} />
