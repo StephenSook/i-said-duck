@@ -79,10 +79,13 @@ struct MapPicture: View, Animatable {
 
         context.fill(ring, with: .color(.white.opacity(0.7)))
         context.stroke(ring, with: .color(Look.ink), style: StrokeStyle(lineWidth: max(2, unit * 0.5), lineJoin: .round))
-        for arrow in map.arrows where !arrow.hold { draw(arrow, in: context) }
+        let short = shortMoves(dots)
+        for arrow in map.arrows where !arrow.hold { draw(arrow, withHead: short[arrow.seat] == nil, in: context) }
         context.fill(Path(roundedRect: word, cornerRadius: word.height / 2), with: .color(Look.ink))
         context.draw(label(map.spotWord, .white), at: CGPoint(x: word.midX, y: word.midY))
-        for (player, box) in zip(map.scene.players, dots) { draw(player, box, in: context) }
+        for (player, box) in zip(map.scene.players, dots) {
+            if let seat = player.seat, let move = short[seat] { draw(move, of: seat, at: at(player.at), in: context) } else { draw(player, box, in: context) }
+        }
         for (arrow, box) in rings { stay(arrow, box, in: context) }
         if map.drawn >= 1 { drawSeconds(in: context, avoiding: dots + rings.map(\.1) + [word, ring.boundingRect]) }
     }
@@ -139,6 +142,30 @@ struct MapPicture: View, Animatable {
         context.draw(label(seat == map.me ? "You" : "\(seat.rawValue)", .white), at: middle)
     }
 
+    /// Arrows too short for the name on their start. Asked of the whole path, so nothing changes while an arrow runs.
+    private func shortMoves(_ dots: [CGRect]) -> [Seat: ShortMove] {
+        var moves: [Seat: ShortMove] = [:]
+        for arrow in map.arrows where !arrow.hold && arrow.path.count > 1 {
+            guard let (player, box) = zip(map.scene.players, dots).first(where: { $0.0.seat == arrow.seat }) else { continue }
+            moves[arrow.seat] = ShortMove(from: at(player.at), head: shape(of: arrow, along: arrow.path).head, text: text, name: box.size)
+        }
+        return moves
+    }
+
+    /// The start of a short arrow: the number of the seat, with the head on top once the arrow is there.
+    private func draw(_ move: ShortMove, of seat: Seat, at start: CGPoint, in context: GraphicsContext) {
+        let colour = seat == map.me || map.arrows.contains { $0.seat == seat && $0.mine } ? Look.ink : Look.deepSky
+        let round = text * 0.875
+        let dot = Path(ellipseIn: CGRect(x: start.x - round, y: start.y - round, width: round * 2, height: round * 2))
+        context.fill(dot, with: .color(colour))
+        context.stroke(dot, with: .color(.white), lineWidth: 2)
+        context.draw(label("\(seat.rawValue)", .white), at: move.number)
+        guard map.drawn >= 1 else { return }
+        let mark = shape(move.mark)
+        context.stroke(mark, with: .color(move.isTick ? colour : Look.paper), style: StrokeStyle(lineWidth: move.isTick ? text * 0.12 : 3, lineJoin: .round))
+        context.fill(mark, with: .color(move.isTick ? .white : colour))
+    }
+
     /// How far the ring of somebody who stays is from their dot.
     private var ringGap: CGFloat { text * 0.45 }
 
@@ -155,19 +182,24 @@ struct MapPicture: View, Animatable {
 
     // MARK: arrows
 
-    private func draw(_ arrow: MapArrow, in context: GraphicsContext) {
+    private func wide(_ arrow: MapArrow) -> CGFloat { max(arrow.mine ? 5 : 3.5, unit * (arrow.mine ? 0.9 : 0.6)) }
+    private func shape(of arrow: MapArrow, along path: [Point]) -> ArrowShape { ArrowShape(along: path.map(at), wide: wide(arrow), straight: unit * 2) }
+
+    private func draw(_ arrow: MapArrow, withHead: Bool, in context: GraphicsContext) {
         let walked = arrow.path.first(share: map.drawn)
         guard walked.count > 1, map.drawn > 0 else { return }
-        let wide = max(arrow.mine ? 5 : 3.5, unit * (arrow.mine ? 0.9 : 0.6))
+        let wide = wide(arrow)
         let colour = arrow.mine ? Look.ink : Look.deepSky
-        let arrowShape = ArrowShape(along: walked.map(at), wide: wide, straight: unit * 2)
+        let arrowShape = shape(of: arrow, along: walked)
         let trail = Path { $0.addLines(arrowShape.line) }
         context.stroke(trail, with: .color(Look.paper), style: StrokeStyle(lineWidth: wide + 4, lineCap: .round, lineJoin: .round))
         context.stroke(trail, with: .color(colour), style: StrokeStyle(lineWidth: wide, lineCap: .round, lineJoin: .round))
 
-        let head = shape(arrowShape.head)
-        context.stroke(head, with: .color(Look.paper), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
-        context.fill(head, with: .color(colour))
+        if withHead {
+            let head = shape(arrowShape.head)
+            context.stroke(head, with: .color(Look.paper), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+            context.fill(head, with: .color(colour))
+        }
 
         if let stamp = arrow.stamp, map.drawn >= stamp.at, let used = arrow.path.point(at: stamp.at) {
             bolt(at: at(used), in: context)

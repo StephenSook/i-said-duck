@@ -31,6 +31,7 @@ import com.stephensookra.isaidduck.room.Box
 import com.stephensookra.isaidduck.room.Point
 import com.stephensookra.isaidduck.room.PublicScene
 import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.ShortMove
 import com.stephensookra.isaidduck.room.Stamp
 import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.arrowhead
@@ -38,6 +39,7 @@ import com.stephensookra.isaidduck.room.at
 import com.stephensookra.isaidduck.room.middle
 import com.stephensookra.isaidduck.room.placeLabels
 import com.stephensookra.isaidduck.room.shortBy
+import com.stephensookra.isaidduck.room.shortMove
 import com.stephensookra.isaidduck.room.upTo
 import com.stephensookra.isaidduck.room.whole
 import kotlin.math.max
@@ -166,7 +168,18 @@ private class Board(
         }
     }
 
+    /** An arrow too short for the name on its start. Asked of the whole path, so nothing changes while the arrow runs. */
+    private fun shortOf(arrow: MapArrow): ShortMove? {
+        val i = scene.players.indexOfFirst { it.seat == arrow.seat }
+        if (arrow.hold || i < 0 || arrow.path.size < 2) return null
+        val head = arrow.path.arrowhead(long(arrow)).map { it.whole() }
+        return shortMove(scene.players[i].at.whole(), head, (text * dp).toDouble(), Point(dots[i].box.width.toDouble(), dots[i].box.height.toDouble()))
+    }
+    private fun Point.whole() = Point(x * unit, y * unit)
+    private fun Point.offset() = Offset(x.toFloat(), y.toFloat())
+
     fun DrawScope.draw(arrows: List<MapArrow>, names: List<Label>, labels: List<SecondLabel>, drawn: Float) {
+        val short = arrows.mapNotNull { arrow -> shortOf(arrow)?.let { arrow to it } }
         walls.forEach { drawPath(it, Paint.wall) }
         names.forEach { drawText(it.words, topLeft = it.box.topLeft) }
         drawLine(Paint.ink, spotAt, word.box.center, max(2 * dp, unit * 0.5f))
@@ -179,10 +192,13 @@ private class Board(
         val walked = walking.map { it to it.path.upTo(drawn.toDouble()) }.filter { (_, path) -> drawn > 0 && path.size > 1 }
         walked.forEach { (arrow, path) -> line(arrow, path) }
         walked.forEach { (arrow) -> arrow.stamp?.let { if (drawn >= it.at) bolt(arrow.path.at(it.at).px()) } }
-        walked.forEach { (arrow, path) -> head(arrow, path) }
+        walked.forEach { (arrow, path) -> if (short.none { it.first == arrow }) head(arrow, path) }
         if (me == null) pill(word, Paint.ink)
         staying.forEach { stay(it, drawn) }
-        scene.players.forEachIndexed { i, player -> person(player, dots[i]) }
+        scene.players.forEachIndexed { i, player ->
+            val move = short.firstOrNull { it.first.seat == player.seat }
+            if (move == null) person(player, dots[i]) else shortStart(player, move.first, move.second, drawn >= 1)
+        }
         if (drawn > 0) staying.forEach { arrow -> arrow.stamp?.let { bolt(usedAt(arrow, it)) } }
         if (drawn >= 1) labels.forEach { second(it) }
     }
@@ -204,6 +220,18 @@ private class Board(
         drawPath(diamond, Paint.deepCoral)
         drawPath(diamond, Color.White, style = Stroke(2 * dp, join = StrokeJoin.Round))
         write(dot.words, dot.box.center)
+    }
+
+    /** The start of a short arrow: the number of the seat, with the head on top once the arrow is there. */
+    private fun DrawScope.shortStart(player: PublicScene.Player, arrow: MapArrow, move: ShortMove, there: Boolean) {
+        val round = text * dp * 0.875f
+        drawCircle(colour(arrow), round, player.at.px())
+        drawCircle(Color.White, round, player.at.px(), style = Stroke(2 * dp))
+        write(white("${arrow.seat.number}"), move.number.offset())
+        if (!there) return
+        val mark = move.mark.map { it.offset() }.closed()
+        drawPath(mark, if (move.tick) colour(arrow) else Paint.paper, style = Stroke(if (move.tick) text * dp * 0.12f else 3 * dp, join = StrokeJoin.Round))
+        drawPath(mark, if (move.tick) Color.White else colour(arrow))
     }
 
     private fun wide(arrow: MapArrow) = max((if (arrow.seat == me) 5f else 3.5f) * dp, unit * (if (arrow.seat == me) 0.9f else 0.6f))

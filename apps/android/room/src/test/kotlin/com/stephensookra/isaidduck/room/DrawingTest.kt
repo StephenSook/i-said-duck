@@ -93,4 +93,24 @@ class DrawingTest {
         assertEquals(1, path.shortBy(50.0).size)
         assertEquals(setOf(Point(3.0, 3.0)), listOf(Point(3.0, 3.0)).arrowhead(1.5).toSet())
     }
+
+    @Test fun `a short move keeps its start and its end, and shows both the number and the way`() {
+        val start = Point(100.0, 100.0)
+        var (ticks, heads) = 0 to 0
+        // 4.3 dp is one metre, the shortest path the app takes, on a map 326 dp wide.
+        for (k in 0..15) for (far in listOf(4.3, 8.0, 13.0, 15.0, 20.0, 24.0)) for (turn in listOf(false, true)) {
+            val (x, y) = Point(kotlin.math.cos(k * Math.PI / 8), kotlin.math.sin(k * Math.PI / 8))
+            fun on(d: Double) = Point(100 + x * d, 100 + y * d)
+            // Straight there, or out and back to the same place.
+            val path = if (turn) listOf(start, on(70.0), on(far)) else listOf(start, on(far))
+            val move = shortMove(start, path.arrowhead(5.0), 14.0, Point(39.0, 24.5)) ?: continue
+            assertEquals(on(far), move.mark[0])
+            assertTrue(metres(move.number, start) <= 14 * 0.35 + 1e-9)
+            val middle = if (move.tick) move.mark.let { Point((it[0].x + it[1].x + it[5].x) / 3, (it[0].y + it[1].y + it[5].y) / 3) } else move.mark[0]
+            assertTrue(metres(move.number, middle) > 14 * 0.45, "$k $far $turn")
+            if (move.tick) ticks++ else heads++
+        }
+        assertTrue(ticks > 50 && heads > 20)
+        assertEquals(null, shortMove(start, listOf(start, Point(180.0, 100.0)).arrowhead(5.0), 14.0, Point(39.0, 24.5)))
+    }
 }

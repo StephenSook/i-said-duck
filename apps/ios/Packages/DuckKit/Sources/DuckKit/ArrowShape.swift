@@ -19,3 +19,39 @@ public struct ArrowShape {
         line = path.lastIndex { far($0) > long }.map { path[...$0] + [place(-long, 0)] } ?? []
     }
 }
+
+/// How a move is shown when its head would lie under the name on the start.
+/// The dot stays on the start and the tip on the true end. Only the number moves a little inside the dot, to the side the tick leaves free.
+public struct ShortMove {
+    public let number: CGPoint
+    /// The head on top of the dot, or a tick when the end lies on the dot itself. The tip comes first.
+    public let mark: [CGPoint]
+    public let isTick: Bool
+
+    /// Nil when there is room for the name. `text` is the size of the number, `name` the size of the name.
+    public init?(from start: CGPoint, head: [CGPoint], text: CGFloat, name: CGSize) {
+        let (tip, left, right) = (head[0], head[1], head[2])
+        let neck = CGPoint(x: (left.x + right.x) / 2, y: (left.y + right.y) / 2)
+        let long = hypot(tip.x - neck.x, tip.y - neck.y)
+        guard long > 0 else { return nil }
+        let half = hypot(left.x - right.x, left.y - right.y) / 2
+        let (x, y) = ((tip.x - neck.x) / long, (tip.y - neck.y) / long)
+        func place(_ ahead: CGFloat, _ side: CGFloat) -> CGPoint { CGPoint(x: tip.x + ahead * x - side * y, y: tip.y + ahead * y + side * x) }
+        let gap = text * 0.15
+        let parts = [place(0, 0), place(-long, 0), place(-long, half), place(-long, -half), place(-long / 2, half / 2), place(-long / 2, -half / 2)]
+        guard parts.contains(where: { abs($0.x - start.x) < name.width / 2 + gap && abs($0.y - start.y) < name.height / 2 + gap }) else { return nil }
+        let away = hypot(tip.x - start.x, tip.y - start.y)
+        isTick = away < text
+        if away >= text {
+            let fits = min(long, away - text * 0.38 - gap)
+            number = start
+            mark = [tip, place(-fits, half * fits / long), place(-fits, -half * fits / long)]
+        } else {
+            let tick = (tip.x - start.x) * x + (tip.y - start.y) * y - text * 0.22
+            let back = min(max(tick < 0 ? -tick - text * 0.55 : text * 0.55 - tick, -text * 0.35), text * 0.35)
+            let (arm, side, thick) = (text * 0.28, text * 0.5, text * 0.17)
+            number = CGPoint(x: start.x - x * back, y: start.y - y * back)
+            mark = [place(0, 0), place(-arm, side), place(-arm - thick, side), place(-thick, 0), place(-arm - thick, -side), place(-arm, -side)]
+        }
+    }
+}
