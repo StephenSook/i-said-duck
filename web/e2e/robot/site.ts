@@ -3,6 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import source from '../../../content/made-up/habits.json' with { type: 'json' }
+import type { RoundBox } from '@duck/contracts'
+import { countOf } from '../../src/habits/count.ts'
 
 export const names = ['Jo', 'Aleksandra Wisniewska-Kowalczyk', '김하늘']
 export const counts = [0, 1, 1284]
@@ -10,17 +12,17 @@ export const counts = [0, 1, 1284]
 function fixture() {
   const habits = counts.map((rounds, i) => {
     const h = structuredClone(source.habits[i] ?? source.habits[0]!)
-    const hits = Math.min(1, rounds)
+    const boxes = Array.from({ length: rounds }, (_, k) => ({ ...h.boxes[0], part: 'early', hit: k === 0, roundNumber: k + 1 })) as RoundBox[]
     return {
       ...h,
       id: 'example' + i,
       team: names[i],
-      early: { ...h.early, hits, rounds, series: hits },
-      later: { ...h.later, hits: 0, rounds: 0, series: 0 },
+      early: countOf(boxes, 'early'),
+      later: countOf(boxes, 'later'),
       cells: [],
       state: 'unclear',
       range: [0, 1],
-      boxes: Array.from({ length: rounds }, (_, k) => ({ ...h.boxes[0], hit: k === 0 })),
+      boxes,
     }
   })
   return JSON.stringify({ madeUp: true, habits })
