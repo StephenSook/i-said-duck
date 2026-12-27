@@ -1,7 +1,7 @@
 import type { Documents } from './fields.ts'
 import { seasonOf } from './season.ts'
 
-const names: Record<keyof Documents, string> = {
+export const names: Record<keyof Documents, string> = {
   world: 'world', scenes: 'scenes', places: 'places', habits: 'habits', season: 'season/habits',
   answers: 'answers', weapons: 'weapons', tried: 'tried', maps: 'maps',
 }

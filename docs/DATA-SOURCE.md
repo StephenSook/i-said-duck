@@ -54,6 +54,13 @@ Use real calendar days in YYYY-MM-DD form, including a date on every round box. 
 
 Ability names are unique and separate from the weapon choices. Every tried row and every answer must pair the ability with its listed agent. A habit must match a tried row for that team, map, side and pair. A nonempty lineup includes the habit agent and the opponent cannot be the habit team. A weapon breakdown lists each agent once. A note keeper must be a team in tried or weapons. The ability list does not name every agent who can hold a weapon or appear in a scene.
 
+## Pack a season
+
+Run `pnpm season:pack --from FOLDER --to FOLDER` with the nine JSON files above.
+Use a new output folder named for the version, such as `v1`, under an existing parent.
+The site reader checks all nine files before the command puts the folder in place.
+Only a made-up season can go inside this repo. The command writes files locally.
+
 ## Transport and failure
 
 The browser requests all nine files in parallel with `Accept: application/json`, omitted credentials, no referrer, no cache and no redirects. Return HTTP 200 with these headers for the example version.
