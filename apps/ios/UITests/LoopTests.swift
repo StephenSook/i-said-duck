@@ -42,7 +42,7 @@ import XCTest
             press(app.switches["Stay here"].firstMatch)
             lock()
             press(app.buttons["Show it now, with 1 of 5"])
-            XCTAssert(app.staticTexts["The words left this open."].exists)
+            XCTAssert(app.staticTexts["This does not match the answer the coach marked. The words left this open."].exists)
             XCTAssertFalse(app.staticTexts["All five are you."].exists)
             if round < last {
                 press(app.buttons[round == 1 ? "Change the words" : "Change the words again"])
@@ -63,6 +63,9 @@ import XCTest
 
     func testTheNextRoundKeepsTheCoachChoices() {
         app.launch()
+        XCTAssertFalse(app.staticTexts["Answers you would be happy with"].exists)
+        press(app.buttons["Use my words"])
+        XCTAssert(app.staticTexts["Answers you would be happy with"].exists)
         let around = app.switches["Everyone goes around it"].firstMatch
         press(around)
         XCTAssertEqual(around.value as? String, "1")
@@ -73,6 +76,40 @@ import XCTest
         XCTAssert(app.staticTexts["This matches an answer the coach marked."].exists)
         press(app.buttons["Change the words"])
         XCTAssertEqual(around.value as? String, "1")
+    }
+
+    func testCloseCallAtLargestTextSize() {
+        app.launchArguments = Self.veryLargeText
+        app.launch()
+        press(app.buttons["Draw what you would do"])
+        press(app.switches["Stay here"].firstMatch)
+        lock()
+        press(app.buttons["Show it now, with 1 of 5"])
+        press(app.buttons["Change the words"])
+        press(app.buttons["Try it on a similar round"])
+        tableWalks()
+        lock()
+        press(app.buttons["Show all five"])
+        XCTAssert(app.staticTexts["Too close to call."].exists)
+        XCTAssert(app.staticTexts["A small wobble in one arrow would change this, so we do not score it."].exists)
+        press(app.buttons["Open table"])
+        XCTAssert(app.staticTexts["Too close to call. The spot stays open for 3.77 s after entry at 8 s."].exists)
+        press(app.buttons["Back to the arrows"])
+        press(app.buttons["Put both side by side"])
+        press(app.buttons["Write the last line"])
+        let seat = app.buttons["Which seat?"]
+        XCTAssertEqual(seat.value as? String, "Choose one seat")
+        XCTAssertEqual(app.switches["Leave this open on purpose."].firstMatch.value as? String, "0")
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts["One person needs the job. Choose one seat."].exists)
+        reach(seat, up: false).tap()
+        let three = app.buttons["Seat 3"].firstMatch
+        XCTAssert(three.waitForExistence(timeout: 3))
+        three.tap()
+        wait()
+        XCTAssertEqual(seat.value as? String, "Seat 3")
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts["The coach chose Seat 3. The drawing did not settle it. Seat 3 checks it with a drone, before anyone goes in. Skip it if you see it is not there."].exists)
     }
 
     func testADotAndAWallAreRefusedAndALockedSeatIsNotShown() {
@@ -317,6 +354,16 @@ import XCTest
         try table(named: "table on its side, very large text", audit: false, sideways: true)
     }
 
+    private func tableWalks() {
+        for (place, second) in [("Back yard", 0), ("The corner", 6), ("Low road", 2), ("Middle gap", 4)] {
+            XCTAssertFalse(app.buttons["Open table"].exists)
+            choose("Go to", place)
+            if second > 0 { choose("Leave", "After \(second) seconds") }
+            lock()
+        }
+        press(app.switches["Stay here"].firstMatch)
+    }
+
     /// The same choices as web/e2e/table.spec.ts, so the same numbers.
     private func table(named name: String, audit: Bool, sideways: Bool = false) throws {
         prefix = name
@@ -326,13 +373,7 @@ import XCTest
         XCTAssertFalse(open.exists)
         app.buttons["Draw what you would do"].tap()
         wait()
-        for (place, second) in [("Back yard", 0), ("The corner", 6), ("Low road", 2), ("Middle gap", 4)] {
-            XCTAssertFalse(open.exists)
-            choose("Go to", place)
-            if second > 0 { choose("Leave", "After \(second) seconds") }
-            lock()
-        }
-        press(app.switches["Stay here"].firstMatch)
+        tableWalks()
         choose("Ability", "Drone")
         lock()
         XCTAssert(app.buttons["Show all five"].waitForExistence(timeout: 3))
@@ -476,7 +517,7 @@ import XCTest
         XCTAssert(app.staticTexts["All five arrows"].waitForExistence(timeout: 3))
         wait()
         XCTAssert(app.staticTexts["All five are you."].exists)
-        XCTAssert(app.staticTexts["The words left this open."].exists)
+        XCTAssert(app.staticTexts["This does not match the answer the coach marked. The words left this open."].exists)
         try look("arrows", audit)
         lookFurther("arrows")
 
