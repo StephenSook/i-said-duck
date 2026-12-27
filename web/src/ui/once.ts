@@ -3,14 +3,17 @@ const SAME_PLACE = 16
 const SAME_PRESS = 400
 
 export function pressOnce(root: Document = document) {
-  let last = { x: 0, y: 0, at: -Infinity }
-  const button = (e: Event) => (e.target as Element | null)?.closest?.('button, a, [type=submit]')
+  let last: { button: Element | null; x: number; y: number; at: number } = { button: null, x: 0, y: 0, at: -Infinity }
+  const button = (e: Event) => (e.target as Element | null)?.closest?.('button, a, [type=submit]') ?? null
   root.addEventListener('click', (e) => {
-    if (!button(e)) return
-    const near = Math.hypot(e.clientX - last.x, e.clientY - last.y) < SAME_PLACE && e.timeStamp - last.at < SAME_PRESS
-    // A browser counts quick mouse clicks for us. For fingers we count them here.
-    const second = e.detail > 1 || ((e as PointerEvent).pointerType === 'touch' && near)
-    if (second) { e.preventDefault(); e.stopPropagation() } else last = { x: e.clientX, y: e.clientY, at: e.timeStamp }
+    const on = button(e)
+    if (!on) return
+    const soon = e.timeStamp - last.at < SAME_PRESS
+    // A browser counts quick mouse clicks for us, even when the first one put another button under the pointer.
+    // Fingers we count by place. A key, a switch or a script has no place, so there it is the same button again.
+    const second = e.detail > 1 || (soon && (e.detail === 0 ? on === last.button
+      : (e as PointerEvent).pointerType === 'touch' && Math.hypot(e.clientX - last.x, e.clientY - last.y) < SAME_PLACE))
+    if (second) { e.preventDefault(); e.stopPropagation() } else last = { button: on, x: e.clientX, y: e.clientY, at: e.timeStamp }
   }, { capture: true })
   // Holding Enter down sends the press again and again.
   root.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ') && button(e)) e.preventDefault() }, { capture: true })
