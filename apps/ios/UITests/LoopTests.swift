@@ -99,6 +99,59 @@ import XCTest
         XCTAssert(app.staticTexts["Seat 2 of 5"].waitForExistence(timeout: 3))
     }
 
+    func testStayingOnTheDotIsAnAnswer() { stay(named: "stay here") }
+
+    func testStayingOnTheDotIsAnAnswerWithVeryLargeText() {
+        app.launchArguments = Self.veryLargeText
+        stay(named: "stay here, very large text")
+    }
+
+    /// Everything here is found by what the screen reader is told.
+    private func stay(named name: String) {
+        prefix = name
+        let button = app.switches["Stay here"].firstMatch
+        let status = app.staticTexts["You stay on your dot."].firstMatch
+        app.launch()
+        app.buttons["Draw what you would do"].tap()
+        wait()
+        XCTAssertEqual(button.value as? String, "0")
+        // Staying forgets the walk, and a new walk forgets staying.
+        choose("Go to", "Garden")
+        choose("Ability", "Drone")
+        XCTAssert(app.buttons["Use it"].exists)
+        press(button)
+        XCTAssert(status.exists)
+        XCTAssertEqual(button.value as? String, "1")
+        XCTAssertEqual(app.buttons["Go to"].value as? String, "Choose a place")
+        XCTAssertFalse(app.buttons["Leave"].exists)
+        XCTAssertFalse(app.buttons["Use it"].exists)
+        shoot("on")
+        choose("Go to", "Garden")
+        XCTAssertFalse(status.exists)
+        XCTAssertEqual(button.value as? String, "0")
+        XCTAssert(app.buttons["Leave"].exists)
+        press(button)
+        lock()
+        XCTAssert(app.staticTexts["Seat 2 of 5"].waitForExistence(timeout: 3))
+        XCTAssertEqual(button.value as? String, "0")
+        choose("Go to", "Garden")
+        lock()
+        reach(app.buttons["Show it now, with 2 of 5"], up: false).tap()
+        wait()
+        shoot("the arrows")
+        let map = app.images.element(matching: NSPredicate(format: "label BEGINSWITH '2 arrows. Seat 1 stays put near Long gate, with a drone. Seat 2 leaves at 0 seconds'"))
+        XCTAssert(map.exists, app.debugDescription)
+        let row = app.descendants(matching: .any)["Seat 1 stays put near Long gate, with a drone."].firstMatch
+        reach(row)
+        XCTAssert(row.exists)
+        shoot("the list")
+    }
+
+    private func press(_ button: XCUIElement) {
+        reach(button).tap()
+        wait()
+    }
+
     func testTheMainButtonStaysWithTheKeyboardOpen() { typeOnEveryPage(named: "typing") }
 
     func testTheMainButtonStaysWithTheKeyboardOpenAndVeryLargeText() {
