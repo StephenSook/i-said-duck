@@ -32,24 +32,29 @@ function disagree(a: Answer, spot: Point[]) {
 const answer = (path: Point[], strokeMs: number[], leaveAt = 0): Answer => ({ seat: 2, roundId: 'r', path, strokeMs, leaveAt, stamp: null, endLevel: 0 })
 
 describe('the dot of the replay is in the spot exactly when the real path is', () => {
-  it.each(madeUp.scenes)('for a player who waits just outside the spot, $scene.id', ({ scene, spot }) => {
+  describe.each(madeUp.scenes)('for a player who waits just outside the spot, $scene.id', ({ scene, spot }) => {
     let [seen, curved] = [0, 0]
-    for (const place of madeUp.places[scene.id]!) for (const path of Object.values(place.routeFrom) as Point[][]) {
-      if (path.length < 3) continue
-      const reached = readArrows([answer(path, [])], spot, [], 8).arrivals[0]!.at
-      if (reached === null || reached === 0) continue
-      seen++
-      if (curveOf(path, world, spot).points !== path) curved++
-      // The finger stops 1% of the way before the edge, and stays there for most of the time.
-      const stop = Math.max(0, (reached * constants.runSpeed) / pathLength(path) - 0.01)
-      const raw = asDrawn(path)
-      const after = raw.shares.findIndex((s) => s > stop)
-      const waits = [...path.slice(0, after), pointOn(raw, stop), pointOn(raw, stop), ...path.slice(after)]
-      const ms = waits.map((_, i) => (i <= after ? i * 100 : 9000 + i * 100))
-      expect(disagree(answer(waits, ms, 3), spot), scene.id).toEqual([])
-    }
-    expect(seen).toBeGreaterThan(2)
-    expect(curved).toBeGreaterThan(0)
+    // One place at a time, so a busy machine cannot time one long test out.
+    it.each(madeUp.places[scene.id]!)('on the way to $name', (place) => {
+      for (const path of Object.values(place.routeFrom) as Point[][]) {
+        if (path.length < 3) continue
+        const reached = readArrows([answer(path, [])], spot, [], 8).arrivals[0]!.at
+        if (reached === null || reached === 0) continue
+        seen++
+        if (curveOf(path, world, spot).points !== path) curved++
+        // The finger stops 1% of the way before the edge, and stays there for most of the time.
+        const stop = Math.max(0, (reached * constants.runSpeed) / pathLength(path) - 0.01)
+        const raw = asDrawn(path)
+        const after = raw.shares.findIndex((s) => s > stop)
+        const waits = [...path.slice(0, after), pointOn(raw, stop), pointOn(raw, stop), ...path.slice(after)]
+        const ms = waits.map((_, i) => (i <= after ? i * 100 : 9000 + i * 100))
+        expect(disagree(answer(waits, ms, 3), spot), scene.id).toEqual([])
+      }
+    })
+    it('saw enough ways, and some as curves', () => {
+      expect(seen).toBeGreaterThan(2)
+      expect(curved).toBeGreaterThan(0)
+    })
   })
   // In parts, so a busy machine cannot time one long test out.
   it.each([0, 1, 2, 3, 4, 5])('for any drawing near the spot, with pauses, part %i', (part) => {
