@@ -74,7 +74,7 @@ export function timeFile(take: Take) {
   let longestGapMs = 0, longestMovingGapMs = 0
   for (const [i, at] of frames.entries()) {
     const next = frames[i + 1] ?? end
-    assert(Number.isFinite(at) && Number.isFinite(next) && next >= at, 'Bad frame timestamp')
+    assert(Number.isFinite(at) && Number.isFinite(next) && next >= at, `Bad frame timestamp ${i} of ${frames.length}: ${next - at} ms`)
     if (i + 1 < frames.length) longestGapMs = Math.max(longestGapMs, next - at)
     // Chromium can send nothing for a still page. Count only the moving part of a gap.
     if (next - at > longestMovingGapMs) for (const [from, to] of motion)

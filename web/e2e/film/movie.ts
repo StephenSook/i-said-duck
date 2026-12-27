@@ -34,6 +34,19 @@ function encode(dir: string, size: Size, frameCount: number) {
   verifyMovie(JSON.parse(report).streams[0], size.viewport, frameCount)
 }
 
+// Chromium's capture follows the largest thing that moves. When that stops, it drops smaller movement for a quarter of a second.
+// This cover never stops and fills the picture, so nothing else is dropped. It is too faint to change any pixel.
+async function steady(page: Page) {
+  await page.evaluate(() => {
+    const cover = document.createElement('div')
+    cover.id = 'film-steady'
+    cover.setAttribute('aria-hidden', 'true')
+    cover.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:#000;z-index:2147483647'
+    document.documentElement.append(cover)
+    cover.animate({ opacity: [0.0002, 0.0008] }, { duration: 1000, iterations: Infinity, direction: 'alternate' })
+  })
+}
+
 // Include site animations and text changes that happen between presses.
 async function observe(page: Page) {
   return page.evaluateHandle(() => {
@@ -61,7 +74,7 @@ async function observe(page: Page) {
       for (const a of document.getAnimations()) {
         if (a.playState !== 'running' || !(a.effect instanceof KeyframeEffect)) continue
         const target = a.effect.target
-        if (!target) continue
+        if (!target || target.id === 'film-steady') continue
         const r = target.getBoundingClientRect()
         if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth || !r.width) continue
         const style = getComputedStyle(target)
@@ -80,6 +93,7 @@ async function record(h: Hand, part: Part, size: Size, dir: string, faults: stri
   const { page, cdp } = h
   const frames: number[] = [], steps: Cue[] = [], motion: number[][] = []
   const writes: Promise<void>[] = []
+  await steady(page)
   const observer = await observe(page)
   let ready: () => void
   const first = new Promise<void>(resolve => { ready = resolve })
@@ -122,7 +136,8 @@ async function record(h: Hand, part: Part, size: Size, dir: string, faults: stri
     await cdp.send('Page.stopScreencast')
     await Promise.all(writes)
   }
-  const end = Date.now()
+  // A picture is stamped with the moment it reaches the screen, which can be a few ms ahead.
+  const end = Math.max(Date.now(), frames.at(-1)!)
   const seen = await observer.evaluate(f => f())
   if (seen.bad) faults.push(seen.bad)
   const build = await page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="build"]')?.content)
