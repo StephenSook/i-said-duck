@@ -127,7 +127,8 @@ public struct Room: Sendable {
             throw Refusal(field: "leftOpen", why: "This plan does not match an answer you marked.", fix: #"Change the words, or tick "leave this open on purpose"."#)
         }
         if !line.leftOpen, let fault = line.planFault(wording: last.round.wording, habit: habit) { throw fault }
-        phase = .finished(Card(line: line, habit: habit, result: last.result))
+        let repeatScene = shown.dropLast().contains { $0.round.scene.id == last.round.scene.id }
+        phase = .finished(Card(line: line, habit: habit, result: last.result, shown: last, seenBefore: repeatScene))
     }
 
     private var isRevealed: Bool {
@@ -283,6 +284,8 @@ public struct Card: Sendable {
     public let line: LastLine
     public let habit: Habit
     public let result: GoalResult
+    public internal(set) var shown: Shown?
+    public internal(set) var seenBefore = false
 }
 
 extension Room {

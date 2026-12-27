@@ -2,9 +2,13 @@ package com.stephensookra.isaidduck.screens
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.print.PrintManager
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -37,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.stephensookra.isaidduck.BuildConfig
+import com.stephensookra.isaidduck.CardPrintAdapter
 import com.stephensookra.isaidduck.CoachCard
 import com.stephensookra.isaidduck.Extra
 import com.stephensookra.isaidduck.Fault
@@ -153,9 +158,19 @@ fun CardPage(game: Game, page: View.Finished) {
             CountRow("Later matches", habit.later)
             CountRow("Other teams", habit.others)
             Text("Made up, like every team and count in this copy.", style = Type.small)
-            QuietButton("Share this card") {
-                val card = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, page.shareText)
-                context.startActivity(Intent.createChooser(card, null))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                QuietButton("Share this card") {
+                    val card = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, page.shareText)
+                    context.startActivity(Intent.createChooser(card, null))
+                }
+                val activity = LocalActivity.current
+                if (page.shown != null && activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PRINTING) == true) {
+                    activity.getSystemService(PrintManager::class.java)?.let { printer ->
+                        QuietButton("Print") {
+                            printer.print("I Said Duck", CardPrintAdapter(page, game.content.world), null)
+                        }
+                    }
+                }
             }
         }
     }

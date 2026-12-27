@@ -1,0 +1,98 @@
+import PDFKit
+import Testing
+@testable import DuckKit
+
+@Suite struct PrintCardTests {
+    private let content: Content
+    init() throws { content = try madeUp() }
+    private let letter = CGRect(x: 0, y: 0, width: 612, height: 792)
+    private let a4 = CGRect(x: 0, y: 0, width: 595, height: 842)
+
+    private func printPage(_ card: Card, on paper: CGRect) throws -> String {
+        var box = paper
+        let data = NSMutableData()
+        let consumer = try #require(CGDataConsumer(data: data))
+        let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+        context.beginPDFPage(nil)
+        context.translateBy(x: 0, y: paper.height)
+        context.scaleBy(x: 1, y: -1)
+        drawCard(card, world: content.world, in: context, paper: paper, printable: paper)
+        context.endPDFPage()
+        context.closePDF()
+        let pdf = try #require(PDFDocument(data: data as Data))
+        #expect(pdf.pageCount == 1)
+        let page = try #require(pdf.page(at: 0))
+        #expect(page.bounds(for: .mediaBox) == paper)
+        let words = try #require(page.string)
+        // Only the map puts a digit on a line by itself.
+        let labels = words.components(separatedBy: .newlines).compactMap(Int.init).sorted()
+        #expect(labels == card.shown?.arrows.map { $0.seat.rawValue })
+        for i in 0..<page.numberOfCharacters {
+            let bounds = page.characterBounds(at: i)
+            if !bounds.isEmpty { #expect(paper.insetBy(dx: 28, dy: 28).contains(bounds)) }
+        }
+        return words.filter { !$0.isWhitespace }
+    }
+
+    @Test func allFiveAndLongestWords() throws {
+        let sentence = String(repeating: "M", count: 200)
+        let tool = String(repeating: "W", count: 140)
+        let time = String(repeating: "N", count: 140)
+        let skip = "their " + String(repeating: "X", count: 134)
+        var room = Room(content: content)
+        try room.send(sentence, goals: [.ignore])
+        for seat in Seat.allCases {
+            try room.lock(content.walk(seat, to: "Long gate", in: room.scene.id), seat: seat, round: room.roundID)
+        }
+        try room.reveal()
+        try room.finish(LastLine(who: "Seat 2", withWhat: tool, when: time, skipIf: skip))
+        guard case .finished(let card) = room.view else { Issue.record("Expected card"); return }
+        #expect(card.shown?.arrows.count == 5)
+        for paper in [letter, a4] {
+            let words = try printPage(card, on: paper)
+            let h = card.habit
+            for fact in [card.text, sentence, h.stillTrue, "Made-up", "All five are you.", "Long gate",
+                         "Before", "After", "Other teams", "official match"] + Seat.allCases.map({ "Seat \($0.rawValue)." }) {
+                #expect(words.contains(fact.filter { !$0.isWhitespace }))
+            }
+            for count in [h.early, h.later, h.others] {
+                #expect(words.contains("\(count.share), \(count.dates)".filter { !$0.isWhitespace }))
+            }
+            #expect(!words.contains("Noanswer"))
+            #expect(words.contains("1personalone.Allfiveareyou.1round."))
+
+            // Test the renderer beyond the form, which accepts only seat labels for "who".
+            var longest = card.line
+            longest.who = String(repeating: "W", count: 140)
+            let stress = Card(line: longest, habit: h, result: .met, shown: card.shown)
+            let full = try printPage(stress, on: paper)
+            #expect(full.contains(longest.text.filter { !$0.isWhitespace }))
+            #expect(full.contains(sentence))
+        }
+    }
+
+    @Test func heldMissingAndLeftOpen() throws {
+        var room = Room(content: content)
+        try room.send("Keep watch.")
+        try room.lock(.staying(at: room.scene.start(of: .one)), seat: .one, round: room.roundID)
+        try room.reveal()
+        try room.finish(LastLine(who: "Seat 4", withWhat: "unused", leftOpen: true))
+        guard case .finished(let card) = room.view else { Issue.record("Expected card"); return }
+        #expect(card.shown?.arrows.map(\.hold) == [true])
+        let words = try printPage(card, on: letter)
+        #expect(words.contains("Stillopen:nobodyhasthisjob."))
+        #expect(words.contains("Seat1.Stay"))
+        for n in 2...5 { #expect(words.contains("Seat\(n).Noanswer.")) }
+        #expect(!words.contains("unused"))
+        let close = Card(line: card.line, habit: card.habit, result: .uncertain, shown: card.shown)
+        let closeWords = try printPage(close, on: a4)
+        #expect(closeWords.contains("Tooclosetocall."))
+        #expect(closeWords.contains("Thecoachleftthejobopen."))
+        let gone = try #require(content.habits.first { $0.state == .dead })
+        let old = Card(line: card.line, habit: gone, result: .missed, shown: card.shown, seenBefore: true)
+        let oldWords = try printPage(old, on: letter)
+        #expect(oldWords.contains("Stillopen:nobodyhasthisjob."))
+        #expect(oldWords.contains("Skipthischeckunlessyouseeit."))
+        #expect(oldWords.contains("Yousawthisroundbefore."))
+    }
+}

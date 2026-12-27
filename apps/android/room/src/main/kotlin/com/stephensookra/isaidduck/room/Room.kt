@@ -27,7 +27,10 @@ sealed interface View {
     data class Drawing(val round: Round, val mine: Draft?) : View
     data class CoachWaiting(val round: Round, val lockedCount: Int, val goals: List<Goal>) : View
     data class Revealed(val now: Shown, val before: Shown?) : View
-    data class Finished(val line: LastLine, val habit: Habit, val result: GoalResult) : View
+    data class Finished(
+        val line: LastLine, val habit: Habit, val result: GoalResult,
+        val shown: Shown? = null, val seenBefore: Boolean = false,
+    ) : View
 }
 
 sealed interface Step {
@@ -223,7 +226,10 @@ class Room private constructor(private val content: Content, private val state: 
             is Role.Player -> View.Drawing(round(), now.answers.find { it.seat == role.seat }?.draft)
         }
         Phase.Revealed -> View.Revealed(shown.last(), before)
-        Phase.Finished -> View.Finished(state.line!!, habit, shown.last().result)
+        Phase.Finished -> shown.last().let { last ->
+            val seenBefore = shown.dropLast(1).any { it.scene.id == last.scene.id }
+            View.Finished(state.line!!, habit, last.result, last, seenBefore)
+        }
     }
 
     companion object {

@@ -1,5 +1,6 @@
 import DuckKit
 import SwiftUI
+import UIKit
 
 struct WriteLastLine: View {
     let shown: Shown
@@ -93,12 +94,24 @@ struct CardPage: View {
                     row("Other teams", card.habit.others)
                 }
                 Text("Made up, like every team and count in this copy.").font(.small)
-                ShareLink("Share this card", item: card.shareText).buttonStyle(.quiet).foregroundStyle(Look.deepSky)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { actions }
+                    VStack(alignment: .leading, spacing: 4) { actions }
+                }
+                .buttonStyle(.quiet)
+                .foregroundStyle(Look.deepSky)
             }
             .card()
             .lookedOver(by: card.line.assignedSeat)
         } footer: {
             Button("Start again") { game.startAgain() }.buttonStyle(.mainOnNight)
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        ShareLink("Share this card", item: card.shareText)
+        if card.shown != nil && UIPrintInteractionController.isPrintingAvailable {
+            PrintCardButton(card: card, world: game.content.world)
         }
     }
 
