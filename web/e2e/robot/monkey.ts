@@ -17,13 +17,34 @@ export async function drawing(page: Page) {
   return { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
 }
 
+/** The old page stays up for a moment after a press. Wait until nothing is loading and no part comes or goes for a tenth of a second. */
+async function settle(page: Page) {
+  await page.waitForLoadState('networkidle')
+  await page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const quiet = () => {
+          seen.disconnect()
+          done()
+        }
+        let timer = setTimeout(quiet, 100)
+        const seen = new MutationObserver(() => {
+          clearTimeout(timer)
+          timer = setTimeout(quiet, 100)
+        })
+        seen.observe(document.body, { childList: true, subtree: true })
+        setTimeout(quiet, 2000)
+      }),
+  )
+}
+
 async function act(page: Page, { action, pick }: Step) {
   const context = page.context()
+  await settle(page)
   switch (action) {
     case 'click':
     case 'tap': {
-      // Only what a person can see, on a page that has finished loading.
-      await page.waitForLoadState('networkidle')
+      // Only what a person can see.
       const items = page.locator('button:enabled,a,input[type=radio],summary').filter({ visible: true })
       const item = items.nth(pick % (await items.count()))
       if (action === 'tap') await item.tap()
