@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { Quiet } from '../art/Quiet.tsx'
 import type { LinkState } from '../local/link.ts'
 import { Poster } from './Poster.tsx'
 import { Title } from './Title.tsx'
@@ -8,20 +9,20 @@ import { Title } from './Title.tsx'
 export function Outside({ at, fault, started, onJoin }: { at: LinkState['at']; fault: string | null; started: boolean; onJoin: (text: string) => boolean }) {
   if (started && at === 'joining') return <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Joining the room.</p></div>
   if (at === 'left') return (
-    <Card title={['The coach', 'left']}>
+    <Card title={['The coach', 'left']} unplugged>
       <p className="m-0">This page joins again by itself if the coach comes back.</p><Ways />
     </Card>
   )
   if (at === 'no-room') return (
-    <Card title={['No room is', 'open here']}>
+    <Card title={['No room is', 'open here']} unplugged>
       <p className="m-0">This practice room lives in the coach's own browser. Open the link in the same browser as the coach's page, while that page is open.</p><Ways />
     </Card>
   )
   return <Card title={['Take', 'your seat']}><SeatCode fault={fault} onJoin={onJoin} /></Card>
 }
 
-const Card = ({ title, children }: { title: readonly string[]; children: React.ReactNode }) => (
-  <Poster title={<Title lines={title} size="xl" />} coach="listens"><div className="grid gap-4">{children}</div></Poster>
+const Card = ({ title, unplugged = false, children }: { title: readonly string[]; unplugged?: boolean; children: React.ReactNode }) => (
+  <Poster title={<Title lines={title} size="xl" />} {...(unplugged ? { player: <Quiet what="unplugged" /> } : { coach: 'listens' })}><div className="grid gap-4">{children}</div></Poster>
 )
 const Ways = () => (
   <div className="flex flex-wrap gap-2"><Link className="button" to="/coach">Open a room</Link><Link className="toggle" to="/">Play it alone</Link></div>

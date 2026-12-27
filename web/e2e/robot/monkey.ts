@@ -17,7 +17,7 @@ export async function drawing(page: Page) {
   return { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
 }
 
-/** The old page stays up for a moment after a press. Wait until nothing is loading and no part comes or goes for a tenth of a second. */
+/** The old page stays up for a moment after a press. Wait until nothing is loading, no part comes or goes for a tenth of a second, and nothing is still moving, such as a menu that swings shut. Small moves that loop for ever do not count. */
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle')
   await page.evaluate(
@@ -36,6 +36,10 @@ async function settle(page: Page) {
         setTimeout(quiet, 2000)
       }),
   )
+  await page.evaluate(() => {
+    const moving = document.getAnimations().filter((move) => move.playState === 'running' && Number.isFinite(Number(move.effect?.getComputedTiming().endTime)))
+    return Promise.race([Promise.allSettled(moving.map((move) => move.finished)).then(() => {}), new Promise<void>((done) => setTimeout(done, 2000))])
+  })
 }
 
 async function act(page: Page, { action, pick }: Step) {

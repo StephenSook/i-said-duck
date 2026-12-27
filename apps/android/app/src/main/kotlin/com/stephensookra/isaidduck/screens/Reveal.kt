@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -19,6 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -58,6 +61,7 @@ import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Shown
+import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.whatChanged
 import com.stephensookra.isaidduck.room.spoken
 import com.stephensookra.isaidduck.room.missingLine
@@ -80,6 +84,11 @@ fun AllLocked(game: Game) = Page(
 /** All arrows at the same moment, with the second each one arrives. No verdict: that needs the shared reader. */
 @Composable
 fun Reveal(game: Game, now: Shown, first: Boolean) {
+    val table = rememberSaveable(now.id) { mutableStateOf(false) }
+    if (table.value) {
+        BackHandler { table.value = false }
+        return TableScreen(game.content, now) { table.value = false }
+    }
     val haptics = LocalHapticFeedback.current
     val drawn = remember { Animatable(if (game.desk.seen) 1f else 0f) }
     LaunchedEffect(Unit) {
@@ -94,6 +103,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
     val map: @Composable ColumnScope.() -> Unit = {
         ShownMap(game, now, Modifier.mapIn(this, wide)) { drawn.value }
         Text("\"${now.wording}\"", style = Type.strong)
+        QuietButton(TableWords.OPEN) { table.value = true }
     }
     Page(
         title, Paint.paleSky, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
