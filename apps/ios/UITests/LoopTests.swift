@@ -29,6 +29,52 @@ import XCTest
         try play(named: "largest", audit: false)
     }
 
+    func testTheSixthRevealEndsWithAnExplicitOpenCard() throws {
+        struct Shared: Decodable {
+            struct Rounds: Decodable { let max: Int }
+            let rounds: Rounds
+        }
+        let file = try XCTUnwrap(Bundle(for: LoopTests.self).url(forResource: "round", withExtension: "json"))
+        let last = try JSONDecoder().decode(Shared.self, from: Data(contentsOf: file)).rounds.max
+        app.launch()
+        press(app.buttons["Draw what you would do"])
+        for round in 1...last {
+            press(app.switches["Stay here"].firstMatch)
+            lock()
+            press(app.buttons["Show it now, with 1 of 5"])
+            XCTAssert(app.staticTexts["The words left this open."].exists)
+            XCTAssertFalse(app.staticTexts["All five are you."].exists)
+            if round < last {
+                press(app.buttons[round == 1 ? "Change the words" : "Change the words again"])
+                press(app.buttons["Try it on a similar round"])
+            }
+        }
+        XCTAssertFalse(app.buttons["Change the words"].exists)
+        XCTAssertFalse(app.buttons["Change the words again"].exists)
+        press(app.buttons["Write the last line"])
+        let open = app.switches["Leave this open on purpose."].firstMatch
+        XCTAssertEqual(open.value as? String, "0")
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'This plan does not match'")).exists)
+        press(open)
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts["Still open: nobody has this job."].exists)
+    }
+
+    func testTheNextRoundKeepsTheCoachChoices() {
+        app.launch()
+        let around = app.switches["Everyone goes around it"].firstMatch
+        press(around)
+        XCTAssertEqual(around.value as? String, "1")
+        press(app.buttons["Draw what you would do"])
+        press(app.switches["Stay here"].firstMatch)
+        lock()
+        press(app.buttons["Show it now, with 1 of 5"])
+        XCTAssert(app.staticTexts["This matches an answer the coach marked."].exists)
+        press(app.buttons["Change the words"])
+        XCTAssertEqual(around.value as? String, "1")
+    }
+
     func testADotAndAWallAreRefusedAndALockedSeatIsNotShown() {
         app.launch()
         app.buttons["Draw what you would do"].tap()
@@ -171,7 +217,9 @@ import XCTest
         type(in: "Your sentence", main: "Draw what you would do")
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
         wait()
-        choose("Go to", "Garden")
+        choose("Go to", "The corner")
+        choose("Ability", "Drone")
+        XCTAssertEqual(app.buttons["Use it"].value as? String, "At the end")
         lock()
         reach(app.buttons["Show it now, with 1 of 5"], up: false).tap()
         wait()
@@ -182,7 +230,7 @@ import XCTest
         wait()
         reach(app.buttons["Change the words"]).tap()
         wait()
-        type(in: "Or write your own", main: "Try it on a similar round")
+        type(in: "New sentence", main: "Try it on a similar round")
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
     }
 
@@ -204,6 +252,8 @@ import XCTest
 
     /// The page goes on behind the main button. Something there counts as hittable, but the tap goes to the button.
     private func underTheMainButton(_ element: XCUIElement) -> Bool {
+        let write = app.buttons["Write the last line"]
+        if write.exists { return element.label != write.label && element.frame.maxY > write.frame.minY }
         let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Start again"]
         let main = app.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
         return !names.contains(element.label) && main.exists && element.frame.maxY > main.frame.minY
@@ -235,7 +285,10 @@ import XCTest
     func testAFieldShrinksAgainAfterVeryLargeText() throws {
         app.launch()
         app.buttons["Draw what you would do"].tap()
-        lockFromTheList(["Garden"])
+        wait()
+        choose("Go to", "The corner")
+        choose("Ability", "Drone")
+        lock()
         app.buttons["Show it now, with 1 of 5"].tap()
         wait()
         reach(app.buttons["Finish with these words"]).tap()
@@ -297,15 +350,15 @@ import XCTest
         XCTAssertEqual(app.frame.width > app.frame.height, sideways, "\(app.frame)")
 
         let picture = app.images["table"]
-        XCTAssertEqual(picture.label, "Table view. The spot stays open for 3.4 s after entry at 8 s.")
+        XCTAssertEqual(picture.label, "Table view. The spot stays open for 0.59 s after entry at 8 s.")
         // With very large text the words above the picture fill the first screen.
         if audit { XCTAssert(app.frame.contains(picture.frame), "\(picture.frame)") }
         try look("open", audit)
         clear(picture)
         shoot("the picture")
-        XCTAssert(app.staticTexts["Time 9.7 s"].exists)
+        XCTAssert(app.staticTexts["Time 8.3 s"].exists)
         let slider = app.sliders["Time"]
-        XCTAssertEqual(slider.value as? String, "9.7 s, Open. Seat 1. Stopped near Back yard. Seat 2. Moving near Long gate. Seat 3. Moving near Middle gap. Seat 4. Moving near Middle gap. Seat 5. Stays put near Home wall")
+        XCTAssertEqual(slider.value as? String, "8.3 s, Open. Seat 1. Stopped near Back yard. Seat 2. Moving near Long gate. Seat 3. Moving near The corner. Seat 4. Moving near The corner. Seat 5. Stays put near Home wall")
 
         // A tap on a path follows its seat, and the same tap lets go. The paths stand left of the middle.
         let said = app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'Following seat '"))
@@ -322,7 +375,7 @@ import XCTest
 
         // Move the time to the very start.
         clear(slider)
-        let knob = slider.coordinate(withNormalizedOffset: CGVector(dx: 9.7 / 18, dy: 0.5))
+        let knob = slider.coordinate(withNormalizedOffset: CGVector(dx: 8.3 / 18, dy: 0.5))
         knob.press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: -0.1, dy: 0.5)))
         wait()
         XCTAssert(app.staticTexts["Time 0 s"].exists, app.debugDescription)
@@ -422,6 +475,8 @@ import XCTest
         app.buttons["Show all five"].tap()
         XCTAssert(app.staticTexts["All five arrows"].waitForExistence(timeout: 3))
         wait()
+        XCTAssert(app.staticTexts["All five are you."].exists)
+        XCTAssert(app.staticTexts["The words left this open."].exists)
         try look("arrows", audit)
         lookFurther("arrows")
 
@@ -429,6 +484,10 @@ import XCTest
         XCTAssert(app.buttons["Try it on a similar round"].waitForExistence(timeout: 3))
         try look("change the words", audit)
         lookFurther("change the words")
+        let another = app.switches["Nobody spends anything on it"].firstMatch
+        XCTAssertEqual(another.value as? String, "0")
+        press(another)
+        XCTAssertEqual(another.value as? String, "1")
         app.buttons["Try it on a similar round"].tap()
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
         wait()
@@ -437,6 +496,7 @@ import XCTest
         app.buttons["Show all five"].tap()
         XCTAssert(app.buttons["Put both side by side"].waitForExistence(timeout: 3))
         wait()
+        XCTAssert(app.staticTexts["This matches an answer the coach marked."].exists)
         try look("new arrows", audit)
         app.buttons["Put both side by side"].tap()
         XCTAssert(app.buttons["Write the last line"].waitForExistence(timeout: 3))
@@ -450,6 +510,7 @@ import XCTest
         app.buttons["Write the last line"].tap()
         XCTAssert(app.buttons["Make the card"].waitForExistence(timeout: 3))
         wait()
+        XCTAssertFalse(app.switches["Leave this open on purpose."].exists)
         try look("last line", audit)
         lookFurther("last line")
         app.buttons["Make the card"].tap()
