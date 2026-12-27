@@ -8,7 +8,11 @@ let faults: string[]
 test.beforeEach(({ page }) => { faults = watch(page) })
 test.afterEach(async ({ page }) => { expect(faults).toEqual([]); await fits(page) })
 
-const begin = async (page: Page) => { await page.goto('/'); await press(page, 'Draw what you would do') }
+const begin = async (page: Page) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+}
 const reveal = async (page: Page, places = FIVE) => { await begin(page); await answerAllFive(page, places); await press(page, 'Show all five') }
 
 test('drawn_spot_is_scored_spot', async ({ page }) => {
@@ -17,7 +21,7 @@ test('drawn_spot_is_scored_spot', async ({ page }) => {
   expect(scene.players.length).toBeGreaterThan(5)
   const points: { x: number; y: number }[] = []
   for (let x = 0.25; x < madeUp.world.size.w; x += 0.5) for (let y = 0.25; y < madeUp.world.size.h; y += 0.5) points.push({ x, y })
-  const drawn = await page.locator('[data-spot] path').first().evaluate((e, all) => {
+  const drawn = await page.locator('[data-ring] path, [data-spot] path').first().evaluate((e, all) => {
     const path = e as unknown as SVGGeometryElement
     return all.map((p) => path.isPointInFill(new DOMPoint(p.x, p.y)))
   }, points)

@@ -135,7 +135,7 @@ export function Spot({ points, word, open = false, bare = false, part, avoid, ro
   const box = wordBox(points, room.length > word.length ? room : word, avoid ?? letters.players, letters)
   const wide = widthOf(word)
   return (
-    <g data-spot={open ? 'open' : 'shut'}>
+    <g {...(part === 'ring' ? { 'data-ring': '' } : { 'data-spot': open ? 'open' : 'shut' })}>
       {part !== 'word' && <path d={line(points) + 'Z'} fill={open ? 'url(#stripes)' : '#fff'} fillOpacity={open ? 1 : bare ? 0 : 0.7} stroke={INK} strokeWidth={0.6} />}
       {part !== 'ring' && (
         <>
