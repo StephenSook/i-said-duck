@@ -7,9 +7,29 @@ export const FIRST_WORDS = 'Somebody clear the alarm box before we go in.'
 
 /** A text that survives a reload of this tab. */
 export function useKept(slot: string, first: string) {
-  const [text, setText] = useState(() => kept<string>(slot) ?? first)
+  const [text, setText] = useState(() => {
+    const old = kept<unknown>(slot)
+    return typeof old === 'string' && old.length <= 200 ? old : first
+  })
   const [saved, setSaved] = useState(true)
   return [text, (next: string) => { setText(next); setSaved(keep(slot, next)) }, saved] as const
+}
+
+type Sentence = { text: string; picked: number[] }
+
+export function useSentence(slot: string, first: string) {
+  const [draft, setDraft] = useState<Sentence>(() => {
+    const old = kept<Sentence | string>(slot)
+    const text = typeof old === 'string' ? old : old?.text
+    const picked = typeof old === 'object' ? old?.picked : null
+    return {
+      text: typeof text === 'string' && text.length <= 200 ? text : first,
+      picked: Array.isArray(picked) && picked.every(i => Number.isInteger(i) && GOALS[i]) ? [...new Set(picked)] : [0],
+    }
+  })
+  const [saved, setSaved] = useState(true)
+  const change = (next: Sentence) => { setDraft(next); setSaved(keep(slot, next)) }
+  return { ...draft, saved, setText: (text: string) => change({ ...draft, text }), setPicked: (picked: number[]) => change({ ...draft, picked }) }
 }
 
 export function PickGoals({ picked, onChange, disabled }: { picked: number[]; disabled?: boolean; onChange: (picked: number[]) => void }) {

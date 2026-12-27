@@ -2,6 +2,7 @@ import type { HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
 import { useCallback, useEffect, useId, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
+import { pageTime } from '../local/clock.ts'
 import { keep, kept } from '../local/keep.ts'
 import { connect, useLink } from '../local/link.ts'
 import { openRoom, type OpenRoom } from '../local/tabs.ts'
@@ -149,11 +150,11 @@ function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; b
 
 /** Seconds left until a moment, counted on this device. */
 function useLeft(iso: string) {
-  const [now, setNow] = useState(Date.now)
+  const [now, setNow] = useState(pageTime)
   const left = Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000))
   useEffect(() => {
     if (!left) return
-    const timer = setInterval(() => setNow(Date.now()), 250)
+    const timer = setInterval(() => setNow(pageTime()), 250)
     return () => clearInterval(timer)
   }, [left])
   return left

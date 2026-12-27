@@ -31,10 +31,17 @@ export function readLink(hash: string): StepLink | null {
   return round && words ? { round, words, step: p.get('step') ?? 'draw' } : null
 }
 
+// Chromium can copy history state when someone enters the same address again.
+// Only a reload or a history traversal should resume that first form.
+const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+const copiedStep = navigation?.type === 'navigate' && location.pathname === '/' && !location.hash
+  ? (history.state as { usr?: { step?: string } } | null)?.usr?.step : undefined
+
 export function useSteps(content: Content, first: (link: StepLink | null, habitId: string | null) => Room) {
   const location = useLocation()
   const navigate = useNavigate()
-  const id = (location.state as { step?: string } | null)?.step
+  const entry = (location.state as { step?: string } | null)?.step
+  const id = entry === copiedStep ? undefined : entry
   const steps = useRef(new Map<string, Step>())
   const link = useMemo(() => (id ? null : readLink(location.hash)), [id, location.hash])
   // The habit page links here with the habit to practise.
@@ -44,7 +51,7 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
       const live = steps.current.get(id)
       if (live) return live
       const old = kept<{ room: PackedRoom; side: Side }>(slot(id))
-      if (old) return { room: unpackRoom(old.room, content), side: old.side }
+      if (old?.room?.id && old.room.id !== 'practice' && Array.isArray(old.room.shown) && old.room.now) return { room: unpackRoom(old.room, content), side: old.side }
     }
     return { room: first(link, habitId), side: '' }
     // A new entry in the browser's history is a new step.
@@ -56,14 +63,15 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
     // The step this one replaces has left the history, so it must not push out one that Back can still reach.
     const gone = how === 'replace' ? id : undefined
     if (gone) keep(slot(gone), null)
-    const list = [...(kept<string[]>('duck-steps') ?? []).filter((s) => s !== gone), name]
+    const prior = kept<unknown>('duck-steps')
+    const list = [...(Array.isArray(prior) ? prior.filter((s): s is string => typeof s === 'string' && s !== gone) : []), name]
     for (const old of list.slice(0, -MOST)) keep(slot(old), null)
     keep('duck-steps', list.slice(-MOST))
     const saved = keep(slot(name), { room: packRoom(next.room), side: next.side })
     void navigate({ pathname: '/', hash: linkOf(next) }, { state: { step: name }, replace: how === 'replace' })
     return saved
   }, [navigate, id])
-  // Once its round is open the habit leaves the address, so Back comes to this same page and not to a fresh one.
-  useEffect(() => { if (habitId !== null && !link) go(step, 'replace') }, [habitId, link, go, step])
+  // Give the initial form a history entry too, so Back and reload retain its draft.
+  useEffect(() => { if (!id && !link) go(step, 'replace') }, [id, link, go, step])
   return { step, link, go }
 }
