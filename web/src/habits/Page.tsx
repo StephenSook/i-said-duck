@@ -2,6 +2,7 @@ import { OUR_TEAM, ourHabits, ourLine, ourNow, smallSample } from './own.ts'
 import type { Count, Habit, WeaponView } from '@duck/contracts'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { SourceTag } from '../ui/SourceTag.tsx'
 import { middle } from './cluster.ts'
 import { find, isWeapon, read, strongest, write, type Look, type Part, type Seen } from './count.ts'
 import type { HabitData } from './join.ts'
@@ -37,11 +38,11 @@ export function Page({ data }: { data: HabitData }) {
         <div className="hb-main">
           <div className="hb-words">
             {seen.kind === 'habit' && <HabitWords look={look} seen={seen} data={data} go={go} />}
-            {seen.kind === 'weapon' && <WeaponWords view={seen.view} />}
+            {seen.kind === 'weapon' && <WeaponWords view={seen.view} data={data} />}
             {seen.kind === 'empty' && <EmptyWords look={look} seen={seen} data={data} go={visit} visit={(h) => visit(to(h))} />}
           </div>
           <Floor look={look} seen={seen} data={data} go={go} visit={(h) => visit(to(h))} />
-          {seen.kind === 'habit' && <Facts look={look} seen={seen} />}
+          {seen.kind === 'habit' && <Facts look={look} seen={seen} data={data} />}
           {seen.kind === 'weapon' && <WeaponFacts view={seen.view} data={data} />}
         </div>
       </section>
@@ -92,7 +93,7 @@ function Floor({ look, seen, data, go, visit }: { look: Look; seen: Seen; data: 
   if (seen.kind === 'weapon') return (
     <div className="hb-side">
       <HabitMap world={world} marks={seen.view.cells} merge="max" label={`${seen.view.team}, ${seen.view.weapon}. ${rate(seen.view.held)}.`} />
-      <div className="hb-foot"><p className="hb-legend">Each number: rounds they held it there. 8+ means 8 or more.</p></div>
+      <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">Each number: rounds they held it there. 8+ means 8 or more.</p></div>
     </div>
   )
   if (seen.kind === 'empty') {
@@ -100,7 +101,7 @@ function Floor({ look, seen, data, go, visit }: { look: Look; seen: Seen; data: 
     return (
       <div className="hb-side">
         <HabitMap world={world} label={`${known ? nice(look.map) : 'No map'}. Nothing is marked.`} doors={others.map((h) => ({ id: h.id, at: middle(h.spot), say: nice(h.ability), go: () => visit(h) }))} />
-        <div className="hb-foot"><p className="hb-legend">{others.length ? 'What this team does do here. Press one.' : 'Nothing is marked on this map.'}</p></div>
+        <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">{others.length ? 'What this team does do here. Press one.' : 'Nothing is marked on this map.'}</p></div>
       </div>
     )
   }
@@ -119,7 +120,7 @@ function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   return (
     <div className="hb-side">
       <HabitMap world={world} marks={[...marks, ...loose]} ring={{ spot: habit.spot, word: nice(habit.ability), count: count.hits }} label={`${sentence(habit, data)} ${rate(count)}, ${when(count)}.`} />
-      <div className="hb-foot">{look.later ? (
+      <div className="hb-foot"><SourceTag from="drawn" />{look.later ? (
         <div className="hb-swap" role="group" aria-label="What the map shows">
           {(['early', 'later'] as Part[]).map((p) => <button key={p} type="button" aria-pressed={look.on === p} onClick={() => go({ ...look, on: p })}>{partName(seen[p], p)}</button>)}
         </div>
@@ -154,7 +155,10 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const ready = data.ready.includes(habit.id)
   return (
     <>
-      <h2 className="hb-who">{sentence(habit, data)}</h2>
+      <div className="grid gap-1">
+        <SourceTag from="counted" madeUp={data.habitMadeUp[habit.id]!} />
+        <h2 className="hb-who">{sentence(habit, data)}</h2>
+      </div>
       <div className="hb-counts">
         <div data-early={`${early.hits}/${early.rounds}`}>
           <Big count={early} beside={later} gone={look.later && later.rounds > 0 && habit.state === 'dead' && !narrowed} />
@@ -179,7 +183,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
 }
 
 /** What stands beside the count: the other teams, the patch, the event, and what makes the count weak. */
-function Facts({ look, seen: { habit, boxes, narrowed } }: { look: Look; seen: Of<'habit'> }) {
+function Facts({ look, seen: { habit, boxes, narrowed }, data }: { look: Look; seen: Of<'habit'>; data: HabitData }) {
   const early = boxes.filter((b) => b.part === 'early')
   const all = (get: (b: (typeof early)[number]) => string) => [...new Set(early.map(get).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
   const patch = all((b) => b.patch)
@@ -187,6 +191,7 @@ function Facts({ look, seen: { habit, boxes, narrowed } }: { look: Look; seen: O
   const only = [look.patch && plain(patches(look.patch)), look.when && (WINDOW[look.when as keyof typeof WINDOW] ?? look.when), look.weapon && `${plain(look.weapon)} in hand`, look.comp && `line-up ${look.comp.split(',').map(nice).join(', ')}`].filter(Boolean)
   return (
     <div className="hb-facts">
+      <SourceTag from="counted" madeUp={data.habitMadeUp[habit.id]!} />
       <p><b>Other teams{narrowed && ', all rounds'}:</b> {rate(habit.others)}, {when(habit.others)}.</p>
       {narrowed && <p><b>Only {only.join(', ')}.</b> In all first rounds: {rate(habit.early)}, {when(habit.early)}.</p>}
       <p>{[events.length > 2 ? `${events.length} events` : events.join(', '), patch.length > 0 && patches(patch.length > 1 ? `${patch[0]} to ${patch.at(-1)}` : patch[0]!)].filter(Boolean).join('. ')}.</p>
@@ -201,10 +206,13 @@ function Facts({ look, seen: { habit, boxes, narrowed } }: { look: Look; seen: O
   )
 }
 
-function WeaponWords({ view }: { view: WeaponView }) {
+function WeaponWords({ view, data }: { view: WeaponView; data: HabitData }) {
   return (
     <>
-      <h2 className="hb-who">{view.team} held the {view.weapon} in {view.side} on {nice(view.map)}.</h2>
+      <div className="grid gap-1">
+        <SourceTag from="counted" madeUp={data.weaponsMadeUp} />
+        <h2 className="hb-who">{view.team} held the {view.weapon} in {view.side} on {nice(view.map)}.</h2>
+      </div>
       <div><Big count={view.held} /><p className="m-0 text-base">{when(view.held)}</p></div>
     </>
   )
@@ -213,12 +221,15 @@ function WeaponWords({ view }: { view: WeaponView }) {
 function WeaponFacts({ view, data }: { view: WeaponView; data: HabitData }) {
   const main = held(view, data)
   return (
-    <ul className="hb-facts hb-list">
-      {main && <li>{main}</li>}
-      <li>Played as {view.agents.map((a) => `${nice(a.agent)} in ${a.rounds}`).join(', ')}.</li>
-      <li>{kept(view)}</li>
-      <li>{moves(view)}</li>
-    </ul>
+    <div className="hb-facts">
+      <SourceTag from="counted" madeUp={data.weaponsMadeUp} />
+      <ul className="hb-list">
+        {main && <li>{main}</li>}
+        <li>Played as {view.agents.map((a) => `${nice(a.agent)} in ${a.rounds}`).join(', ')}.</li>
+        <li>{kept(view)}</li>
+        <li>{moves(view)}</li>
+      </ul>
+    </div>
   )
 }
 
@@ -229,7 +240,11 @@ function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'emp
   const theirs = best.find((h) => h.team === look.team)
   return (
     <>
-      <h2 className="hb-who" data-empty={seen.why}>{say}</h2>
+      <div className="grid gap-1">
+        {/* What the data does not record was not counted, so it gets no tag. */}
+        {seen.why !== 'unrecorded' && <SourceTag from="counted" madeUp={seen.habit ? data.habitMadeUp[seen.habit.id]! : data.triedMadeUp} />}
+        <h2 className="hb-who" data-empty={seen.why}>{say}</h2>
+      </div>
       <p className="m-0">{more}</p>
       {extra ? <button type="button" className="button justify-self-start" onClick={() => go({ ...look, patch: '', when: '', weapon: '', comp: '' })}>Clear the extra filters</button>
         : best[0] && <button type="button" className="button justify-self-start" onClick={() => visit(theirs ?? best[0]!)}>{theirs ? 'Show their strongest habit' : 'Show the strongest habit'}</button>}

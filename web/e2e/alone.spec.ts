@@ -491,6 +491,27 @@ test('the card prints on one page, copies as text and saves as a picture', async
   }
 })
 
+test('the reveal, the compare page and the share card say where each fact came from', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await reveal(page)
+  await expect(page.locator('.reveal-said .source-tag')).toHaveText('Answered by you')
+  await expect(page.locator('[data-strip] .source-tag')).toHaveText(['Answered by you', 'Counted in made-up rounds'])
+  await press(page, 'Change the words')
+  await press(page, 'Try it on a similar round')
+  await answerAllFive(page, FIVE.map(() => 'stay'))
+  await press(page, 'Show all five')
+  await press(page, 'Put both side by side')
+  await expect(page.locator('main .source-tag')).toHaveText(['Answered by you', 'Answered by you'])
+  await press(page, 'Write the last line')
+  await finish(page)
+  await expect(page.locator('.print .source-tag')).toHaveText(['Answered by you', 'Counted in made-up rounds', 'Answered by you'])
+  await press(page, 'Copy for team chat')
+  await expect(page.getByText('Copied.')).toBeVisible()
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  expect(text).toContain('Answered by you')
+  expect(text).toContain('Counted in made-up rounds')
+})
+
 test('with reduced motion nothing on the first pages moves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')

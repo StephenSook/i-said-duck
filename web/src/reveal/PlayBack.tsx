@@ -13,7 +13,7 @@ const NOT_YET = 'Entry not here yet'
 const KEYS: Record<string, number> = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5, PageUp: 3, PageDown: -3 }
 
 /** All five on one clock. The spot shows stripes and the word Open while nobody covers it. */
-export function PlayBack({ world, shown, still }: { world: World; shown: Shown; still: boolean }) {
+export function PlayBack({ world, shown, still, alone }: { world: World; shown: Shown; still: boolean; alone: boolean }) {
   const id = useId()
   const end = clockEnd(shown)
   const [playing, setPlaying] = useState(!still)
@@ -54,7 +54,7 @@ export function PlayBack({ world, shown, still }: { world: World; shown: Shown; 
         <Spot part="word" points={shown.notes.spot} word={open ? 'Open' : at >= shown.entryAt ? 'Covered' : NOT_YET} room={NOT_YET} open={open} avoid={ways} />
         {shown.answers.map((a) => <Dot key={a.seat} at={a.hold ? a.path[0]! : pointOn(lines.get(a.seat)!, shareAt(a, reached(a.seat), at))} name={String(a.seat)} />)}
       </MapView>
-      <TimeStrip shown={shown} at={at} />
+      <TimeStrip shown={shown} at={at} alone={alone} />
       <label className="grid" htmlFor={id}>
         <span>Second <b>{second}</b>. The entry comes at second <b>{shown.entryAt}</b>.</span>
         <input id={id} className="slider" type="range" min={0} max={end} step={0.1} value={at} aria-valuetext={`Second ${second}`}

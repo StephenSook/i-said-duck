@@ -38,3 +38,11 @@ test('a file that is not marked made up is never called made up', () => {
   raw.season.madeUp = false
   expect(join(raw).madeUp).toBe(false)
 })
+
+test('each habit keeps what its own file says about being made up', () => {
+  const raw = files()
+  raw.season.madeUp = false
+  const { habitMadeUp } = join(raw)
+  for (const h of raw.season.habits) expect(habitMadeUp[h.id], h.id).toBe(false)
+  for (const h of raw.pond.habits) expect(habitMadeUp[h.id], h.id).toBe(true)
+})

@@ -370,6 +370,18 @@ for (const [name, early, later, says] of [
   })
 }
 
+test('the habit card says its counts are counted and its map is drawn, and believes the file about made up', async ({ page }) => {
+  await open(page, FAKE)
+  await expect(page.locator('.hb-words .source-tag')).toHaveText('Counted in made-up rounds')
+  await expect(page.locator('.hb-facts .source-tag')).toHaveText('Counted in made-up rounds')
+  await expect(page.locator('.hb-side .source-tag')).toHaveText('Drawn by us')
+  await season(page, (s) => ({ ...s, madeUp: false }))
+  await page.reload()
+  await expect(card(page)).toBeVisible()
+  await expect(page.locator('.hb-words .source-tag')).toHaveText('Counted in matches')
+  await expect(page.locator('.hb-facts .source-tag')).toHaveText('Counted in matches')
+})
+
 test('many habits come in one list, the surest first', async ({ page }) => {
   await season(page, (s) => ({ ...s, habits: Array.from({ length: 40 }, (_, i) => habit([[8, 12]], [[6, 12]], { id: `h${i}`, team: `Team ${i}`, range: [i / 100, 0.9] })) }))
   await open(page)
