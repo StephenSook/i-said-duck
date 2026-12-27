@@ -133,7 +133,8 @@ export async function crawl(page: Page, report: Report, short: boolean) {
   await press('Use my words')
   await choices('input[type=checkbox]')
   await choices('input[type=checkbox]')
-  const teams = await page.locator('select option').count()
+  const opponent = page.getByLabel('Opponent')
+  const teams = await opponent.locator('option').count()
   async function round(all: number) {
     for (let i = 1; i <= all; i++) {
       await page.getByRole('heading', { name: 'Seat ' + i + ' of 5' }).waitFor()
@@ -146,7 +147,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await check('reveal', true)
   }
   for (let i = 0; i < teams; i++) {
-    await page.locator('select').selectOption({ index: i })
+    await opponent.selectOption({ index: i })
     await press(start)
     await round(short ? 1 : 5)
     await press('Play it back')

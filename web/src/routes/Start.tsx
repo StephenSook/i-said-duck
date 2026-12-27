@@ -1,7 +1,7 @@
 import { describe } from '../map/describe.ts'
 import { instruction, ourTurret, perspective } from '../us.ts'
 import type { World } from '../map/route.ts'
-import type { Goal, View } from '@duck/contracts'
+import type { Goal, HabitEarly, View } from '@duck/contracts'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { madeUp } from '../content.ts'
@@ -27,6 +27,34 @@ function watchSize(tell: () => void) {
   return () => size.removeEventListener('change', tell)
 }
 
+const filters = [
+  ['map', 'Map', 'max-[390px]:hidden'],
+  ['team', 'Opponent', 'max-[390px]:flex max-[390px]:items-center max-[390px]:gap-2'],
+  ['side', 'Side', '@max-[28rem]:hidden'],
+  ['ability', 'Ability', '@max-[28rem]:hidden'],
+] as const
+
+export function RoundFilters({ habit, onHabit, waiting }: {
+  habit: HabitEarly; onHabit: (id: string) => void; waiting: boolean
+}) {
+  const ready = madeUp.habits.filter(h => madeUp.scenes.some(s => s.habitId === h.id))
+  return <div role="group" aria-label="Round filters" className="@container order-2 flex gap-2 text-base lg:order-none">
+    {filters.map(([field, label, layout]) => {
+      // Each option opens a playable round. Keep the current round for shared values.
+      const choices = new Map(ready.map(h => [h[field], h.id]))
+      choices.set(habit[field], habit.id)
+      const fixed = choices.size === 1
+      return <label key={field} className={`grid min-w-0 flex-auto ${layout}`}>
+        <b>{label}</b>
+        <select className={fixed ? 'min-h-12 appearance-none rounded-xl bg-paper px-2 font-extrabold text-ink opacity-100' : 'pick min-w-0 flex-auto'}
+          value={habit.id} disabled={waiting || fixed} onChange={e => onHabit(e.target.value)}>
+          {[...choices].map(([name, id]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </label>
+    })}
+  </div>
+}
+
 /** The first page: the coach, her sentence, and the map she means. */
 export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault, waiting }: { world: World; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
   const id = useId()
@@ -35,7 +63,6 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
   const box = useRef<HTMLDivElement>(null)
   const [opens] = useState(() => firstTime('duck-opened'))
   const us = view.habit.id === ourTurret
-  const ready = madeUp.habits.filter((h) => madeUp.scenes.some((s) => s.habitId === h.id))
   const { text, setText, picked, setPicked, saved } = useSentence(slot, us ? instruction : FIRST_WORDS)
   const [edit, setEdit] = useState(us || text !== FIRST_WORDS || picked.length !== 1 || picked[0] !== 0)
   // The pressed button goes away with its view, so the next key must already belong to what took its place.
@@ -72,8 +99,9 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
   return (
     <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
       <div ref={box} className={`start ${opens ? 'opens' : ''}`}>
-        <Poster title={<Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow" />} coach={edit ? 'rewrites' : 'says'}>
-          <form className="start-in" onKeyDown={e => {
+        <Poster title={<Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow"
+          className="max-[390px]:[--cap:24px] min-[390px]:max-sm:[--cap:40px]" />} coach={edit ? 'rewrites' : 'says'}>
+          <form className="start-in max-lg:gap-2 max-[390px]:gap-1" onKeyDown={e => {
             if (e.key === 'Escape' && edit && !us && !waiting) {
               turn(false)
             }
@@ -89,25 +117,20 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
                     <label className="choice"><input type="checkbox" checked={passing} disabled={waiting} onChange={e => onPass(e.target.checked)} />Pass between five players</label>
                   </> : near && near.wording !== text
                     ? <p className="typed m-0">Is this what you mean? "{near.wording}" <button type="button" className="toggle" disabled={waiting} onClick={() => { setText(near.wording); editor.current?.focus() }}>Yes, use it</button></p>
-                    : <p className="m-0 text-base">Nobody has answered this yet, so you draw all five.</p>}
+                    : <p className="m-0 text-base">Nobody has answered this yet. You draw all five arrows.</p>}
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
-              ) : <p className="sentence typed"><small>The coach says</small>"{text}"</p>}
+              ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}
               <p className="note">{note}</p>
               {fault && <p className="fault m-0" role="alert">{fault}</p>}
               {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
               {!afterMap && draw}
             </div>
-            <div className="start-side">
+            <div className={edit ? 'start-side [&_[data-opening]]:order-2'
+              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(160px,26svh)] sm:[&_.map]:max-h-[max(220px,36svh)]'}>
+              {!us && <RoundFilters habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} label={describe(world, view.scene, notes.spot)} />
-              {!us && <div className="start-picks">
-                <label htmlFor={`${id}-h`}><b>Opponent</b>
-                  <select id={`${id}-h`} className="pick" disabled={waiting} value={habit.id} onChange={(e) => onHabit(e.target.value)}>
-                    {ready.map((h) => <option key={h.id} value={h.id}>{h.team}, {h.map}</option>)}
-                  </select>
-                </label>
-                {!edit && <button type="button" className="toggle" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>}
-              </div>}
+              {!edit && <button type="button" className="toggle order-3 self-start" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>}
             </div>
             {afterMap && draw}
           </form>

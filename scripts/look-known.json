@@ -117,8 +117,6 @@
         "laptop / room / handed round, reveal",
         "laptop / room / side by side",
         "laptop / room / side by side, draws",
-        "laptop / room / side by side, picked word",
-        "laptop / room / side by side, waits",
         "laptop / room / side by side, reveal",
         "phone / room / handed round, draws",
         "phone / room / handed round, picked word",
@@ -126,8 +124,6 @@
         "phone / room / handed round, reveal",
         "phone / room / side by side",
         "phone / room / side by side, draws",
-        "phone / room / side by side, picked word",
-        "phone / room / side by side, waits",
         "phone / room / side by side, reveal",
         "small-phone / room / handed round, draws",
         "small-phone / room / handed round, picked word",
@@ -135,8 +131,6 @@
         "small-phone / room / handed round, reveal",
         "small-phone / room / side by side",
         "small-phone / room / side by side, draws",
-        "small-phone / room / side by side, picked word",
-        "small-phone / room / side by side, waits",
         "small-phone / room / side by side, reveal"
       ]
     },

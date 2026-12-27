@@ -1,4 +1,4 @@
-import type { Seat } from '@duck/contracts'
+import type { Seat, View } from '@duck/contracts'
 import { parseClientMsg } from '@duck/contracts/parse'
 import { madeUp } from '../content.ts'
 import { seasonId } from '../source/index.ts'
@@ -11,6 +11,11 @@ const slot = 'duck-together'
 export type Turn = { seat: Seat; withCoach: boolean; demo: boolean; side: Side }
 export const firstTurn: Turn = { seat: 1, withCoach: false, demo: false, side: '' }
 type Saved = { season: string; room: PackedRoom; turn: Turn; pastGuess: Seat[] }
+
+/** Wait for the host to accept the arrow. A refused lock never opens the round. */
+export function demoReveal(demo: boolean, view: View) {
+  return demo && view.phase === 'coach-waiting' && view.lockedCount === 1 ? view.round.id : null
+}
 
 export function saveTogether(room: Room, turn: Turn) {
   // Keep the step after a guess, never the guess itself.
