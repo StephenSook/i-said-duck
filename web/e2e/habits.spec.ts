@@ -325,9 +325,11 @@ test('practise is there only when there is a round to practise', async ({ page }
   await open(page, DEAD)
   await expect(page.getByRole('link', { name: 'Practise this' })).toHaveCount(0)
   await open(page, ALIVE)
-  await page.getByRole('link', { name: 'Practise this' }).click()
-  await expect(page).toHaveURL(/\/\?habit=geese-pondside-alarm$/)
-  await expect(page.locator('h1')).toBeVisible()
+  const link = page.getByRole('link', { name: 'Practise this' })
+  await expect(link).toHaveAttribute('href', '/?habit=geese-pondside-alarm')
+  await link.click()
+  // The first page takes the habit out of the address at once, so look at what it opened.
+  await expect(page.locator('form.first-words').getByLabel('Opponent')).toHaveValue('geese-pondside-alarm')
 })
 
 test('how this was counted opens beside the page and closes again', async ({ page }) => {
