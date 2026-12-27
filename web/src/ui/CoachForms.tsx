@@ -1,6 +1,6 @@
 // The coach writes here: the first sentence, the new sentence, and the last line. The same forms serve one person alone and a full room.
 import type { Card, Goal, Shown } from '@duck/contracts'
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { keep, kept } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
 import { Picture } from '../reveal/Picture.tsx'
@@ -48,6 +48,20 @@ export function FirstWords({ slot, first, fault, busy, onGo }: { slot: string; f
   )
 }
 
+/** What you write, with the last round next to it where there is room. A small screen never draws that second map. */
+function Beside({ last, children }: { last: ReactNode; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [wide, setWide] = useState(false)
+  useLayoutEffect(() => {
+    const el = box.current!
+    const measure = () => setWide(el.clientWidth >= 56 * parseFloat(getComputedStyle(document.documentElement).fontSize))
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+  return <div ref={box} className="beside" data-wide={wide}><div className="card grid gap-4">{children}</div>{wide && <div className="card grid gap-3">{last}</div>}</div>
+}
 /** The round you are writing about, next to what you write. */
 const Last = ({ world, shown }: { world: World; shown: Shown }) => (
   <>
@@ -73,7 +87,7 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
   return (
     <form className="@container" onSubmit={submit}>
       <h1 className="title title-lg">Change the words</h1>
-      <div className="beside"><div className="card grid gap-4">
+      <Beside last={<Last world={world} shown={old} />}>
         <p className="m-0 @4xl:hidden"><b>{countPlans(old.reading)}</b> {spotLine(old)}</p>
         <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">{ready.length ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
           {[...ready, { say: 'Same words again', text: old.wording }].map((r) => (
@@ -91,9 +105,7 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
         <p className="m-0">{HINT}</p>
         <Fault why={fault} /><NotSaved saved={saved} />
         <button className="button justify-self-start" disabled={busy}>Try it on a similar round</button>
-      </div>
-      <div className="beside-picture card gap-3"><Last world={world} shown={old} /></div>
-      </div>
+      </Beside>
       {rounds.length > 1 && <div className="card mt-4 lg:mt-6"><RoundsSoFar rounds={rounds} /></div>}
     </form>
   )
@@ -112,7 +124,7 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
   return (
     <form className="@container" onSubmit={(e) => { e.preventDefault(); onGo(line) }}>
       <h1 className="title title-lg">The last line</h1>
-      <div className="beside"><div className="card grid gap-4">
+      <Beside last={<Last world={world} shown={shown} />}>
         <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {fields.map(([key, name]) => (
@@ -124,9 +136,7 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
         {!met && <label className="choice"><input type="checkbox" checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />These arrows do not match an answer you marked. Leave this open on purpose.</label>}
         <Fault why={fault} />
         <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
-      </div>
-      <div className="beside-picture card gap-3"><Last world={world} shown={shown} /></div>
-      </div>
+      </Beside>
     </form>
   )
 }

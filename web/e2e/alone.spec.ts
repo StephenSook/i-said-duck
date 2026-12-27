@@ -52,6 +52,13 @@ test('no arrow covers the word at the spot, and a screen reader hears arrows, no
   expect(top.arrows).toBeGreaterThanOrEqual(5)
 })
 
+test('the round you write about sits beside the form where there is room, and is not drawn where there is none', async ({ page }) => {
+  await reveal(page)
+  await press(page, 'Change the words')
+  await expect(page.getByRole('heading', { name: 'Change the words' })).toBeVisible()
+  await expect(page.locator('svg.map')).toHaveCount(page.viewportSize()!.width > 1000 ? 1 : 0)
+})
+
 test('any press during the reveal shows the finished picture', async ({ page }) => {
   await reveal(page)
   const next = page.getByRole('button', { name: 'Change the words' })

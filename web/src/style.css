@@ -101,8 +101,7 @@
 
   /* A form with its picture. The picture leaves on a narrow page, where the form needs the room. */
   .beside { display: grid; gap: 24px; align-items: start; }
-  .beside > .beside-picture { display: none; }
-  @container (min-width: 56rem) { .beside { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); } .beside > .beside-picture { display: grid; } }
+  .beside[data-wide="true"] { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 
   .counts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .counts li { display: grid; grid-template-columns: 7.5rem 1fr; column-gap: 12px; }
