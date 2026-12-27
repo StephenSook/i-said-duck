@@ -51,6 +51,7 @@ test('all parts are still under reduced motion', async ({ page }) => {
     await expect(page.locator('dialog[open]')).toHaveCount(0)
   }
   await button(page, 'Next').click()
+  await expect(page.getByText('Getting clouds')).toHaveCount(0)
   await expect(page.getByRole('status')).toHaveText('2. Draw it')
   await page.locator('footer').scrollIntoViewIfNeeded()
   const parts = '.glyph,.bounce,.paint,.disc,.scene,.plain-list li,.double-frame div,.drift div,.peek svg'
