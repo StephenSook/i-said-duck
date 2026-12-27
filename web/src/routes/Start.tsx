@@ -1,4 +1,6 @@
 import { describe } from '../map/describe.ts'
+import { instruction, ourTurret, perspective } from '../us.ts'
+import type { World } from '../map/route.ts'
 import type { Goal, View } from '@duck/contracts'
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
@@ -26,15 +28,16 @@ function watchSize(tell: () => void) {
 }
 
 /** The first page: the coach, her sentence, and the map she means. */
-export function Start({ slot, view, onHabit, onGo, fault, waiting }: { slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
+export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault, waiting }: { world: World; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
   const id = useId()
   const editor = useRef<HTMLTextAreaElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const [opens] = useState(() => firstTime('duck-opened'))
+  const us = view.habit.id === ourTurret
   const ready = madeUp.habits.filter((h) => madeUp.scenes.some((s) => s.habitId === h.id))
-  const { text, setText, picked, setPicked, saved } = useSentence(slot, FIRST_WORDS)
-  const [edit, setEdit] = useState(text !== FIRST_WORDS || picked.length !== 1 || picked[0] !== 0)
+  const { text, setText, picked, setPicked, saved } = useSentence(slot, us ? instruction : FIRST_WORDS)
+  const [edit, setEdit] = useState(us || text !== FIRST_WORDS || picked.length !== 1 || picked[0] !== 0)
   // The pressed button goes away with its view, so the next key must already belong to what took its place.
   const turned = useRef(false)
   const turn = (to: boolean) => { turned.current = true; setEdit(to) }
@@ -45,7 +48,8 @@ export function Start({ slot, view, onHabit, onGo, fault, waiting }: { slot: str
   const afterMap = useSyncExternalStore(watchSize, () => tall().matches) && !edit
   const draw = <button className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
   const { habit, notes } = view
-  const near = edit && text !== FIRST_WORDS ? closest(text, madeUp.recorded) : null
+  const note = readable(notes.text)
+  const near = !us && edit && text !== FIRST_WORDS ? closest(text, madeUp.recorded) : null
   // The first press or key ends the opening, so it never makes anybody wait.
   useEffect(() => {
     if (!opens) return
@@ -55,9 +59,9 @@ export function Start({ slot, view, onHabit, onGo, fault, waiting }: { slot: str
     return () => { removeEventListener('pointerdown', end, true); removeEventListener('keydown', end, true) }
   }, [opens])
   return (
-    <Shell tone="sun" title="I Said Duck" loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
+    <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
       <div ref={box} className={`start ${opens ? 'opens' : ''}`}>
-        <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach={edit ? 'rewrites' : 'says'}>
+        <Poster title={<Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow" />} coach={edit ? 'rewrites' : 'says'}>
           <form className="start-in" onKeyDown={e => {
             if (e.key === 'Escape' && edit && !waiting) {
               turn(false)
@@ -66,30 +70,33 @@ export function Start({ slot, view, onHabit, onGo, fault, waiting }: { slot: str
             <div className="start-say">
               {edit ? (
                 <>
-                  <label className="grid gap-1" htmlFor={`${id}-w`}><b>Your sentence</b>
-                    <textarea ref={editor} id={`${id}-w`} className="field" rows={3} maxLength={200} disabled={waiting} value={text} onChange={(e) => setText(e.target.value)} />
+                  <label className="grid gap-1" htmlFor={`${id}-w`}><b>{us ? 'What should the attackers do?' : 'Your sentence'}</b>
+                    <textarea ref={editor} id={`${id}-w`} className="field" rows={us ? 2 : 3} maxLength={200} disabled={waiting} value={text} onChange={(e) => setText(e.target.value)} />
                   </label>
-                  {near && near.wording !== text
+                  {us ? <>
+                    <p className="m-0 font-bold">{perspective(!passing)}</p>
+                    <label className="choice"><input type="checkbox" checked={passing} disabled={waiting} onChange={e => onPass(e.target.checked)} />Pass between five players</label>
+                  </> : near && near.wording !== text
                     ? <p className="typed m-0">Is this what you mean? "{near.wording}" <button type="button" className="toggle" disabled={waiting} onClick={() => { setText(near.wording); editor.current?.focus() }}>Yes, use it</button></p>
                     : <p className="m-0 text-base">Nobody has answered this yet, so you draw all five.</p>}
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed"><small>The coach says</small>"{text}"</p>}
-              <p className="note">{readable(notes.text)}</p>
+              <p className="note">{note}</p>
               {fault && <p className="fault m-0" role="alert">{fault}</p>}
               {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
               {!afterMap && draw}
             </div>
             <div className="start-side">
-              <Opening world={madeUp.world} scene={view.scene} habit={habit} spot={notes.spot} label={describe(madeUp.world, view.scene, notes.spot)} />
-              <div className="start-picks">
+              <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} label={describe(world, view.scene, notes.spot)} />
+              {!us && <div className="start-picks">
                 <label htmlFor={`${id}-h`}><b>Opponent</b>
                   <select id={`${id}-h`} className="pick" disabled={waiting} value={habit.id} onChange={(e) => onHabit(e.target.value)}>
                     {ready.map((h) => <option key={h.id} value={h.id}>{h.team}, {h.map}</option>)}
                   </select>
                 </label>
                 {!edit && <button type="button" className="toggle" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>}
-              </div>
+              </div>}
             </div>
             {afterMap && draw}
           </form>

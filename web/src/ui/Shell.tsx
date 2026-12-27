@@ -19,7 +19,7 @@ function Offline() {
 }
 
 /** The loud frame round every page: the ground, the bar on top and the small print below. The first screen is always one full screen. `above` stands over the small print. */
-export function Shell({ tone, title, bare = false, loops = false, className = '', above, children }: { tone: Tone; title: string; bare?: boolean; loops?: boolean; className?: string; above?: ReactNode; children: ReactNode }) {
+export function Shell({ context, tone, title, bare = false, loops = false, className = '', above, children }: { context?: string; tone: Tone; title: string; bare?: boolean; loops?: boolean; className?: string; above?: ReactNode; children: ReactNode }) {
   const { key, hash } = useLocation()
   const again = useNavigationType() === 'POP' || hash !== ''
   const initial = useRef({ moved: key !== 'default', again })
@@ -33,7 +33,7 @@ export function Shell({ tone, title, bare = false, loops = false, className = ''
     <div className={`page ${TONES[tone]} ${className}`} data-loops={loops || undefined} data-paused={paused || undefined}>
       <div className="page-first">
         <Bar bare={bare} loops={loops} />
-        <main><Offline />{children}</main>
+        <main><Offline />{context && <p className="mt-0 mb-3 text-lg font-bold print:hidden">{context}</p>}{children}</main>
       </div>
       <footer className="foot" data-source-entry={entryUrl}>
         {above}

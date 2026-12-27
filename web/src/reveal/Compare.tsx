@@ -7,7 +7,7 @@ import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
 import { Picture } from './Picture.tsx'
-import { KIND, countPlans, openLine, spotLine, worstFirst } from './say.ts'
+import { KIND, openLine, summary, worstFirst } from './say.ts'
 
 /** Old words struck out, new words marked. Never by colour alone. */
 export function Reworded({ pieces }: { pieces: Piece[] }) {
@@ -52,7 +52,7 @@ export function Compare({ world, now, before, control, alone, children }: {
             <p className="sr-only">{s.reading.sure && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, no answer. `)}</p>
             <div className="grid gap-1">
               {s.answers.length > 0 && <SourceTag from="answered" by={alone ? 'you' : 'team'} />}
-              <p className="m-0 text-xl leading-snug font-extrabold">{countPlans(s.reading)} {spotLine(s)}</p>
+              <p className="m-0 text-xl leading-snug font-extrabold">{summary(s)}</p>
             </div>
           </section>
         ))}
@@ -76,7 +76,7 @@ export function RoundsSoFar({ rounds }: { rounds: Shown[] }) {
       <h2 className="m-0 text-xl font-black">Rounds so far, widest split first</h2>
       <ol className="m-0 grid list-none gap-2 p-0">
         {worstFirst(rounds).map((s) => (
-          <li key={s.id} className="round-row"><b>{countPlans(s.reading)} {spotLine(s)}</b><span>Round {rounds.indexOf(s) + 1}. "{s.wording}"</span></li>
+          <li key={s.id} className="round-row"><b>{summary(s)}</b><span>Round {rounds.indexOf(s) + 1}. "{s.wording}"</span></li>
         ))}
       </ol>
     </section>

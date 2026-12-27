@@ -1,5 +1,6 @@
 // Back, Forward and reload bring back each step of a practice alone.
 // The link names the round, the words and the step. It never holds an arrow, a key or a guess.
+import { ourTurret } from '../us.ts'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Content } from '../content.ts'
@@ -46,7 +47,7 @@ const navigation = performance.getEntriesByType('navigation')[0] as PerformanceN
 const copiedStep = draft || (navigation?.type === 'navigate' && location.pathname === '/' && !location.hash)
   ? (history.state as { usr?: { step?: string } } | null)?.usr?.step : undefined
 
-export function useSteps(content: Content, first: (link: StepLink | null, habitId: string | null) => Room) {
+export function useSteps(content: (habit: string) => Content, first: (link: StepLink | null, habitId: string | null) => Room) {
   const location = useLocation()
   const navigate = useNavigate()
   const entry = (location.state as { step?: string } | null)?.step
@@ -63,7 +64,7 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
       if (live) return live
       const old = kept<{ room: PackedRoom; side: Side }>(slot(id))
       if (old?.room?.id && old.room.id !== 'practice') {
-        try { return { room: unpackRoom(old.room, content), side: old.side } }
+        try { return { room: unpackRoom(old.room, content(old.room.habitId)), side: old.side } }
         catch { /* Fall through to a fresh practice, just as for an expired entry. */ }
       }
     }
@@ -76,7 +77,7 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
   // On a slow phone the old page still takes a press while the next one is drawn. A page can be left only once.
   const left = useRef<{ saved: boolean } | null>(null)
   useLayoutEffect(() => { left.current = null }, [location.key])
-  const go = useCallback((next: Step, how: 'push' | 'replace' = 'push') => {
+  const go = useCallback((next: Step, how: 'push' | 'replace' | 'initial' = 'push') => {
     if (left.current) return left.current.saved
     const name = crypto.randomUUID()
     steps.current.set(name, next)
@@ -89,7 +90,14 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
     keep('duck-steps', list.slice(-MOST))
     const saved = keep(slot(name), { room: packRoom(next.room), side: next.side })
     if (how === 'push') left.current = { saved }
-    void navigate({ pathname: '/', hash: linkOf(next) }, { state: { step: name }, replace: how === 'replace' })
+    const search = next.room.habitId === ourTurret ? '?habit=' + ourTurret : ''
+    // Keep the existing router key and scroll position. Going to the same address
+    // again just to remember the draft makes the phone draw the opening twice.
+    if (how === 'initial' && window.location.pathname === '/' && window.location.search === search && !window.location.hash) {
+      history.replaceState({ ...history.state, usr: { step: name } }, '')
+    } else {
+      void navigate({ pathname: '/', search, hash: linkOf(next) }, { state: { step: name }, replace: how !== 'push' })
+    }
     return saved
   }, [navigate, id])
   // Give the initial form a history entry too, so Back and reload retain its draft.
@@ -97,7 +105,8 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
   useEffect(() => {
     const expired = id && step.restarted && !steps.current.has(id)
     if (!id && !link) delete window.duckDraft
-    if ((!id && !link) || expired) go(step, 'replace')
+    if (!id && !link) go(step, 'initial')
+    else if (expired) go(step, 'replace')
   }, [id, link, go, step])
   return { step, link, go }
 }

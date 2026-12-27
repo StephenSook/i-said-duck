@@ -7,7 +7,7 @@ import { pressOnce } from './ui/once.ts'
 import './style.css'
 
 const PAGES = {
-  '/': page(() => import('./routes/Solo.tsx').then((m) => m.Solo)),
+  '/': page(() => import('./routes/Solo.tsx').then((m) => { m.warmSteps(); return m.Solo })),
   '/coach': page(() => import('./routes/Coach.tsx').then((m) => m.Coach)),
   '/play': page(() => import('./routes/Play.tsx').then((m) => m.Play)),
   '/screen': page(() => import('./routes/Screen.tsx').then((m) => m.Screen)),
@@ -69,5 +69,5 @@ const here = PAGES[location.pathname as keyof typeof PAGES] ?? PAGES['*']
 // When the file does not load, the page itself shows that and offers to try again.
 void here.first().catch(() => undefined).then(() => {
   root.className = ''
-  createRoot(root).render(<StrictMode><BrowserRouter><Pages /></BrowserRouter></StrictMode>)
+  createRoot(root).render(<StrictMode><BrowserRouter useTransitions={false}><Pages /></BrowserRouter></StrictMode>)
 })

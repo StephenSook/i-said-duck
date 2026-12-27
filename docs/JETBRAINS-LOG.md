@@ -52,3 +52,4 @@ One line per code task: which tool, which agent, what we asked, what a person ch
 | 2026-12-27 | WebKit and Firefox on the web | Outside Air | Codex | Written task, done in the cloud | branch codex/browsers |
 | 2026-12-27 | Keyboard, screen reader text and zoom on the website | Outside Air | Codex | Reason: written task, done in the cloud. Record: docs/agent-tasks/2026-12-27-access.md | branch codex/access |
 | 2026-12-27 | Reveal, last line and saved practice | Outside Air | Codex | Written task, done in the cloud. Record in docs/agent-tasks/2026-12-27-fix-reveal.md | branch codex/fix-reveal |
+| 2026-12-27 | Practise against our own turret | Outside Air | Codex | Written task, done in the cloud | branch codex/us-round |

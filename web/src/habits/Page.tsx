@@ -1,3 +1,4 @@
+import { ourTurret } from '../us.ts'
 import recounts from './recounts.json' with { type: 'json' }
 import { OUR_TEAM, ourHabits, ourLine, ourNow, smallSample } from './own.ts'
 import type { Count, Habit, WeaponView } from '@duck/contracts'
@@ -352,7 +353,9 @@ export function OwnPage({ data }: { data: HabitData }) {
       <div className="hb-comparison">
         <p className="m-0"><b>Our team, first matches:</b> {rate(h.early)}, {when(h.early)}.</p>
         {seen.kind === 'habit' ? <Facts look={look} seen={seen} data={data} /> : <p className="m-0"><b>Other teams:</b> {rate(h.others)}, {when(h.others)}.</p>}
-        <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>
+        {!few && h.id === ourTurret
+          ? <Link className="button col-span-full justify-self-start" to={`/?habit=${h.id}`}>Play as the attackers</Link>
+          : <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>}
       </div>
       {list.length > 1 && <nav aria-label="More of our habits" className="flex flex-wrap gap-2">
         {list.filter(item => item !== h).map(item => (
