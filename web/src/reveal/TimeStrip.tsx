@@ -1,4 +1,5 @@
 import type { Shown } from '@duck/contracts'
+import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { clockEnd } from './replay.ts'
 import { firstLine, ticks, whenLine } from './say.ts'
@@ -26,7 +27,7 @@ export function TimeStrip({ shown, at, alone = false }: { shown: Shown; at?: num
         {placed.map((t) => <span key={t.seat} className="strip-tick" data-there={t.there} style={{ left: `${t.x}%`, '--row': t.row } as React.CSSProperties}>{t.seat}</span>)}
       </div>
       <figcaption className="grid gap-1 text-base">
-        {shown.answers.length > 0 && <SourceTag from="answered" by={alone ? 'you' : 'team'} />}
+        {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
         <span><b>{firstLine(shown)}</b>{all.some((t) => !t.there) && ' Hollow numbers stop somewhere else.'}</span>
         <SourceTag from="counted" madeUp={shown.scene.madeUp} />
         <span>{whenLine(shown.habit)}</span>

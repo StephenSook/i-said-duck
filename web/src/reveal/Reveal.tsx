@@ -5,6 +5,7 @@ import type { Shown } from '@duck/contracts'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Crowd } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
+import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { introduce } from '../ui/focus.ts'
 import { Title } from '../ui/Title.tsx'
@@ -15,7 +16,7 @@ import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
 import { plansOf } from './plans.ts'
-import { and, countPlans, goalLine, groupLine, inArrows, openLine, seatsSay, spentLine, spotLine } from './say.ts'
+import { and, countPlans, goalLine, groupLine, openLine, seatsSay, spentLine, spotLine } from './say.ts'
 
 export { Picture } from './Picture.tsx'
 
@@ -86,12 +87,12 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
             <div className="reveal-said">
               <div className="grid gap-1">
                 <div className="flex flex-wrap gap-1">
-                  {alone && !us && <p className="tag m-0 justify-self-start">All five are you</p>}
-                  {shown.answers.length > 0 && <SourceTag from="answered" by={alone ? 'you' : 'team'} />}
+                  {alone && shown.answers.length === 5 && !us && <p className="tag m-0 justify-self-start">All five are you</p>}
+                  {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
                 </div>
-                <Title lines={(us ? inArrows(countPlans(shown.reading)) : countPlans(shown.reading)).split(/(?<=,) /)} stack />
+                <Title lines={countPlans(shown.reading).split(/(?<=,) /)} stack />
               </div>
-              <p className="big-line">{us ? inArrows(spotLine(shown)) : spotLine(shown)}</p>
+              <p className="big-line">{spotLine(shown)}</p>
               {plans.length > 0 && (
                 <table className="plans">
                   <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There by</th></tr></thead>
@@ -142,7 +143,7 @@ export function PlayersSaid({ shown }: { shown: Shown }) {
   if (!shown.reasons.length) return <p className="typed m-0">"{shown.wording}"</p>
   const said = new Set(shown.reasons.map((r) => r.reason.word.toLowerCase()))
   return (
-    <p className="typed m-0" data-said=""><b>Players said: </b>
+    <p className="typed m-0" data-said=""><b>Words they used: </b>
       {reasonParts(shown.wording).map(({ label: w, key }, i) => {
         const hit = said.has(key)
         return hit ? <u key={i} className="font-black decoration-4 underline-offset-4">{w}</u> : <span key={i} className="unsaid">{w}</span>

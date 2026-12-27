@@ -615,7 +615,7 @@ test.describe('with reduced motion', () => {
     await choose(page, 1)
     await press(page, 'Lock my arrow')
     await press(page, 'Show it with 1 of 5')
-    await w.see(page, 'one of five', '1 person, 1 plan.')
+    await w.see(page, 'one of five', '1 arrow, 1 plan.')
     await press(page, 'Finish with these words')
     await leave.check()
     await press(page, 'Make the card')
@@ -667,7 +667,7 @@ test.describe('with reduced motion', () => {
       await press(page, 'I chose this')
       await w.see(page, name + ', waits', demo ? '1 of 5 locked' : button(page, 'Show it with 1 of 5'))
       await press(page, 'Show it with 1 of 5')
-      await w.see(page, name + ', reveal', '1 person, 1 plan.')
+      await w.see(page, name + ', reveal', '1 arrow, 1 plan.')
     }
     w.done([...errors, ...faults])
   })

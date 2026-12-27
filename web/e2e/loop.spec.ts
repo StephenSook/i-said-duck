@@ -24,7 +24,7 @@ test('one person can finish the whole loop alone', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeInViewport()
   await page.getByRole('button', { name: 'Draw what you would do' }).click()
   await answerAllFive(page, 'The corner')
-  await expect(page.getByRole('heading', { name: /5 people, \d plans?\./ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /5 arrows, \d plans?\./ })).toBeVisible()
   await page.getByRole('button', { name: 'Change the words' }).click()
   await page.getByRole('button', { name: 'Try it on a similar round' }).click()
   await answerAllFive(page, 'The corner')
@@ -89,7 +89,7 @@ test('one phone cannot see another arrow in the shared room', async ({ page }) =
   await expect(page.locator('[data-arrow]')).toHaveCount(0)
   await page.getByRole('button', { name: 'Show it with 1 of 5' }).click()
   await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(1)
-  await expect(page.getByLabel('Coach screen')).toContainText('1 person, 1 plan.')
+  await expect(page.getByLabel('Coach screen')).toContainText('1 arrow, 1 plan.')
 })
 
 test('with reduced motion the finished picture shows at once', async ({ page }) => {
@@ -97,7 +97,7 @@ test('with reduced motion the finished picture shows at once', async ({ page }) 
   await page.goto('/')
   await page.getByRole('button', { name: 'Draw what you would do' }).click()
   await answerAllFive(page, 'The corner')
-  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible({ timeout: 300 })
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible({ timeout: 300 })
 })
 
 test('the loop works by keyboard alone', async ({ page }) => {

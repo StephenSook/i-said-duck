@@ -92,7 +92,7 @@ function Page() {
         <h2><Title as="span" lines={['How a round goes']} size="lg" /></h2>
         <SceneWheel label="How a round goes" face={<Ground />} scenes={[
           { name: 'Say it', line: 'The coach writes one sentence.', art: <Scene name="hero-wire" /> },
-          { name: 'Draw it', line: 'Five players draw one arrow each.', art: <Scene name="doorway-tall" /> },
+          { name: 'Draw it', line: 'Draw one arrow for each seat.', art: <Scene name="doorway-tall" /> },
           { name: 'See it split', line: 'All five arrows show at once.', art: <Scene name={wide ? 'joke-wide' : 'joke-tall'} /> },
           { name: 'Fix it', line: 'New words, and a similar round.', art: <Scene name={wide ? 'straight-wires' : 'straight-wires-tall'} /> },
         ]} />

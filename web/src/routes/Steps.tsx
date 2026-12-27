@@ -26,7 +26,7 @@ export function Steps({ room, side, seat, coach, fault, saved, tell, show, resta
   const shown = room.shown.at(-1)
   const { world, places } = room.content
   const alone = !room.passing
-  const context = room.habitId === ourTurret ? perspective(alone) : ''
+  const context = room.habitId === ourTurret ? perspective(alone, coach.phase === 'revealed' ? coach.now.answers.length : undefined) : ''
   const reveal = () => tell('coach', { type: 'reveal', roundId })
 
   if (coach.phase === 'writing' && shown) return (
@@ -46,7 +46,7 @@ export function Steps({ room, side, seat, coach, fault, saved, tell, show, resta
               <div className="seat-head"><Head seat={seat!} /><Title lines={[`Seat ${seat} of 5`]} size="md" /></div>
               <Seats locked={room.now.answers.map((a) => a.seat)} you={seat} />
               <p className="typed m-0 text-2xl leading-tight font-black">"{me.round.wording}"</p>
-              <p className="m-0 text-base">{readable(me.round.notes.text)} {!context && <><b>All five are you</b>, because nobody has answered this yet.</>}</p>
+              <p className="m-0 text-base">{readable(me.round.notes.text)} {!context && alone && <b>All five are you.</b>}</p>
             </DrawPad>
             {alone && room.now.answers.length > 0 && <button type="button" className="toggle mt-3" onClick={reveal}>Show it with {room.now.answers.length} of 5</button>}
           </div>
@@ -77,7 +77,7 @@ export function Steps({ room, side, seat, coach, fault, saved, tell, show, resta
       </Shell>
     )
     return (
-      <Shell context={context} tone="night" title="All five arrows" loops>
+      <Shell context={context} tone="night" title="The arrows" loops>
         <Reveal key={now.sealHash} world={world} shown={now} alone={alone} sawBefore={room.shown.slice(0, -1).some((s) => s.scene.id === now.scene.id)}
           action={<>
             {fault && <p className="fault m-0" role="alert">{fault}</p>}

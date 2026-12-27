@@ -1,6 +1,7 @@
 export const ourTurret = 'teapots-courtyard-defence-turret'
 export const attack = 'Attackers against our turret'
 export const instruction = 'Clear the turret near Bakery door before going in.'
-export function perspective(alone: boolean) {
-  return attack + '. ' + (alone ? 'All five are you.' : 'Five players take turns.')
+export function perspective(alone: boolean, answers = 5) {
+  if (!alone) return attack + '. Take turns in five seats.'
+  return attack + (answers === 5 ? '. All five are you.' : '.')
 }
