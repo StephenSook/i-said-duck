@@ -27,3 +27,8 @@ it('a saved room comes back the same for every screen, is small, and never holds
   const back = unpackRoom(JSON.parse(text), madeUp)
   for (const role of ['coach', 'screen', 1, 2, 5] as const) expect(viewFor(role, back)).toEqual(viewFor(role, room))
 })
+
+it('does not resume a room from an incompatible save version', () => {
+  const saved = packRoom(newRoom(madeUp))
+  expect(() => unpackRoom({ ...saved, version: 0 }, madeUp)).toThrow()
+})

@@ -27,10 +27,10 @@ it('each player gets their own line, with a place in it', () => {
   expect(line(3)).toBe('No change for you. Stay where you start, as you chose. Seat 2 checks the corner.')
   expect(line(4)).toBe('No change for you. You did not draw this one. Seat 2 checks the corner.')
 })
-it('two names give two jobs, and a name with no seat asks each player if it is them', () => {
-  expect(line(1, { who: 'Seat 1 and seat 2' })).toMatch(/^This is your job\./)
-  expect(line(1, { who: 'Our opener' })).toMatch(/^If you are "Our opener", this is your job\./)
-  expect(line(1, { who: 'Seat 12' })).toMatch(/^If you are/)
+it('never assigns a job from prose or isolated digits', () => {
+  for (const who of ['Seat 1 after seat 2 calls', 'Our opener', 'Seat 12', 'after 3 seconds', '2']) {
+    for (const seat of [1, 2, 3, 4, 5] as const) expect(line(seat, { who })).not.toMatch(/this is your job/i)
+  }
 })
 it('a plan left open says so, and a habit that has gone prints its own line with the count and dates', () => {
   expect(finalLine({ ...card, leftOpen: true })).toBe('Still open: nobody has this job.')
