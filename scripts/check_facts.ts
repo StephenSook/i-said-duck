@@ -3,7 +3,8 @@
 // It cannot tell if a sentence is true, and it does not look at the word "one" or at figures inside a name.
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path/posix'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { readerReport } from './count_reader.ts'
 
 export type Proof = {
   /** The file that holds the proof. Every number we say must be in `find`, or be the count in `is`. */
@@ -39,6 +40,40 @@ const safe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const whole = (say: string) => new RegExp(`(?<![\\w])${safe(flat(say))}(?![\\w])`, 'g')
 const plain = (n: string) => { const at = WORDS.indexOf(n.toLowerCase()); return at < 0 ? n.toLowerCase().replaceAll(',', '') : String(at) }
 export const numbers = (text: string) => (text.match(NUMBER) ?? []).map(plain)
+
+/** Each page has to carry its own result. A match in another page or a proof is not enough. */
+export function readerFaults(read: Repo['read'], { text, guesses }: ReturnType<typeof readerReport>) {
+  const match = /agreed with (\d+) out of (\d+) made-up drawings marked by an AI agent on (.+?)\. We aimed for (\d+) and missed it\./.exec(text)
+  if (!match) return ['Check the score, date and target in pnpm reader:count']
+  const [, hits, total, date, target] = match
+  const score = `It agreed in ${hits} of ${total}. Our bar was ${target}, so it missed`
+  const judges = `It agreed with the marker in ${hits} of ${total} cases, and we wanted ${target}`
+  const method = `${hits} agree out of ${total}. We wanted ${target}, so the reader missed its bar`
+  const dated = `drawn, marked and scored on ${date}`
+  const methodDate = `Drawn, marked and scored on ${date}`
+  const faults: string[] = []
+  for (const file of [...PAGES, 'docs/METHOD.md']) {
+    const source = flat((read(file) ?? '').replace(/<!--[\s\S]*?-->/g, ''))
+    const result = file === 'docs/METHOD.md' ? method : file === 'JUDGES.md' ? judges : score
+    for (const line of [result, guesses, file === 'docs/METHOD.md' ? methodDate : dated]) {
+      if (!whole(line).test(source)) faults.push(`${file} does not match pnpm reader:count: ${line}`)
+    }
+    if (file === 'README.md' && !source.includes('The same AI agent drew and marked the made-up cases. No person has checked the marks.')) {
+      faults.push('README.md must say who drew and marked the cases')
+    }
+  }
+  const { facts } = JSON.parse(read('docs/facts.json') ?? '{"facts":[]}') as Facts
+  for (const [id, say, find] of [
+    ['score', score, method], ['score-judges', judges, method],
+    ['reader-guesses', guesses, guesses], ['scored-on', dated, methodDate],
+  ]) {
+    const fact = facts.find(f => f.id === id)
+    if (fact?.say !== say || !fact?.proof.some(p => p.file === 'docs/METHOD.md' && p.find === find)) {
+      faults.push(`docs/facts.json: ${id} does not match pnpm reader:count`)
+    }
+  }
+  return faults
+}
 
 function proofFaults(fact: Fact, repo: Repo, scripts: string[]): string[] {
   const faults: string[] = []
@@ -152,10 +187,17 @@ export const here: Repo = {
   list: (path) => existsSync(path) && statSync(path).isDirectory() ? readdirSync(path).filter((name) => statSync(join(path, name)).isFile()).sort() : [],
 }
 
+export function checkPublishedResults() {
+  const read = (file: string) => here.read(fileURLToPath(new URL('../' + file, import.meta.url)))
+  const faults = readerFaults(read, readerReport())
+  if (faults.length) throw Error(faults.join('\n'))
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const final = process.argv.includes('--final')
   const facts = JSON.parse(readFileSync('docs/facts.json', 'utf8')) as Facts
   const faults = check(facts, here, final)
+  faults.push(...readerFaults(here.read, readerReport()))
   if (facts.facts.length < 20) faults.push(`only ${facts.facts.length} facts on the list, so this check proves nothing`)
   const quotes = facts.facts.filter((f) => f.proof.some((p) => p.url)).length
   console.log(faults.length ? faults.join('\n') : `facts ok, ${facts.facts.length} on the list. ${quotes} rest on a web page, which only a person can compare. ${facts.missing.length} things are not there yet`)
