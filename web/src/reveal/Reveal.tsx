@@ -1,6 +1,6 @@
 import { Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Crowd } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
 import { introduce } from '../ui/focus.ts'
@@ -42,7 +42,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   const [side, setSide] = useState<'' | 'replay' | 'stood'>('')
   const map = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (side && map.current && document.documentElement.hasAttribute('data-keyboard')) {
       introduce(map.current, side === 'replay' ? 'input' : '[data-stood-note]')
     }
@@ -56,7 +56,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   const plans = plansOf(shown, world)
   const after = (on: boolean) => ({ className: 'reveal-part', 'data-on': on, inert: !on })
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (said && map.current && !map.current.closest('.tile') && document.activeElement === document.body) introduce(map.current)
   }, [said])
   return (

@@ -1,5 +1,5 @@
 import type { Goal } from '@duck/contracts'
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { madeUp } from '../content.ts'
 import { SEATS, apply, newRoom, viewFor } from '../local/room.ts'
 import { sealHash, secret } from '../local/seal.ts'
@@ -35,7 +35,7 @@ export function Solo() {
   const where = `${coach.phase}-${seat}-${room.shown.length}-${side}`
   const drawing = coach.phase === 'coach-waiting' && seat !== null
   const previous = useRef(where)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (top.current && previous.current !== where) {
       window.scrollTo(0, 0)
       if (drawing) top.current.focus({ preventScroll: true })
