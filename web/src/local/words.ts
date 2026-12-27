@@ -12,3 +12,13 @@ export function closest<T extends { wording: string }>(typed: string, recorded: 
   const best = recorded.reduce<T | null>((b, r) => (b && score(b) >= score(r) ? b : r), null)
   return best && score(best) >= 0.4 ? best : null
 }
+
+// Keep punctuation on the button and in the sentence. Both use the same key for a reason.
+export function reasonParts(text: string) {
+  return text.split(/(\s+)/).flatMap(part => {
+    const pieces = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(part)
+      ? Array.from(new Intl.Segmenter(undefined, { granularity: 'word' }).segment(part), s => s.segment)
+      : [part]
+    return pieces.map(label => ({ label, key: label.toLowerCase().replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}\p{M}']+$/gu, '') }))
+  })
+}

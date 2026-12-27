@@ -4,6 +4,7 @@ import { Crowd } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
 import { Title } from '../ui/Title.tsx'
 import { useClock, useStill } from '../ui/motion.ts'
+import { reasonParts } from '../local/words.ts'
 import { dates, share } from '../ui/words.ts'
 import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
@@ -109,8 +110,8 @@ export function PlayersSaid({ shown }: { shown: Shown }) {
   const said = new Set(shown.reasons.map((r) => r.reason.word.toLowerCase()))
   return (
     <p className="typed m-0" data-said=""><b>Players said: </b>
-      {shown.wording.split(/(\s+)/).map((w, i) => {
-        const hit = said.has(w.toLowerCase().replace(/[^\p{L}\p{N}']/gu, ''))
+      {reasonParts(shown.wording).map(({ label: w, key }, i) => {
+        const hit = said.has(key)
         return hit ? <u key={i} className="font-black decoration-4 underline-offset-4">{w}</u> : <span key={i} className="unsaid">{w}</span>
       })}
     </p>

@@ -8,7 +8,7 @@ import type {
 import type { Content } from '../content.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
 import { lastLine, playerLine } from './lines.ts'
-import { sameWords, words } from './words.ts'
+import { reasonParts, sameWords, words } from './words.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
 export const REVEAL_AFTER = 30_000
@@ -86,6 +86,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       if (phase !== 'writing') return refuse('phase', phase === 'lobby' ? 'Pick a habit first.' : 'The words are already locked.', phase === 'lobby' ? 'Then write your sentence.' : 'Reveal this round first.')
       const wording = msg.wording.trim()
       if (!words(wording).length || wording.length > 200) return refuse('wording', 'Write one sentence first.', 'Say who, when, and what to do if it changes.')
+      if (reasonParts(wording).some(part => part.key.length > 140)) return refuse('wording', 'One word is longer than 140 characters.', 'Shorten it or split it into smaller words.')
       if (!msg.goals.length) return refuse('goals', 'Mark at least one answer you would be happy with.', 'Tick one below the sentence.')
       return update({
         wording, goals: msg.goals, kind: kindOf(room.shown, wording), sealHash: tools.hash ?? '', salt: tools.salt ?? '',
@@ -110,7 +111,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
     case 'reason':
       if (phase !== 'drawing') return refuse('phase', 'The arrows are already showing.', 'Tap your word before the reveal next time.')
       if (!locked) return refuse('role', 'Lock your arrow first.', 'Then tap a word.')
-      if (!words(now.wording).includes(msg.reason.word.toLowerCase())) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
+      if (!reasonParts(now.wording).some(part => part.key === msg.reason.word.toLowerCase())) return refuse('word', 'That word is not in the sentence.', 'Tap a word in the sentence.')
       return update({ reasons: [...now.reasons.filter((r) => r.seat !== seat), { seat, reason: msg.reason }].sort((a, b) => a.seat - b.seat) })
 
     case 'guess': case 'skip-guess': {

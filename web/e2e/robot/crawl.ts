@@ -210,7 +210,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
   }
   for (const [label, value] of Object.entries({
     long: 'a '.repeat(99) + 'ab',
-    solid: 'x'.repeat(200),
+    solid: '待機'.repeat(100),
     rtl: 'انتظر هنا',
     symbol: 'Wait \u{1f986}',
   })) {
