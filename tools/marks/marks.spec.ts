@@ -12,7 +12,7 @@ test('fake keyboard drawing survives reload, skip, undo and transfer', async ({ 
   await expect(page.locator('[data-arrow]')).toHaveCount(1)
   await expect(page.getByLabel(/Leave at/)).toHaveValue('1')
   await page.getByText('Skip').click()
-  await page.getByText('Undo').click()
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(page.getByLabel('Use an ability?')).toHaveValue('Drone')
   await page.getByText('Lock my arrow').click()
   await page.locator('.tabs button').first().click()
