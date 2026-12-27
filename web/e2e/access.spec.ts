@@ -408,7 +408,7 @@ test('keyboard reveal, filter disclosure and round list', async ({ page: p }) =>
   await p.keyboard.press('Enter')
   await tab(p, p.locator('.hb-table'))
   await p.keyboard.press('Escape')
-  expect.soft(await button(p, 'Show as a table').isVisible()).toBe(true)
+  await expect(button(p, 'Show as a table')).toBeFocused()
   await tab(p, button(p, 'Check this note'))
   await p.keyboard.press('Enter')
   await story(p, 'note')
