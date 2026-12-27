@@ -1,3 +1,4 @@
+import { OUR_TEAM, ourHabits, ourLine, smallSample } from './own.ts'
 import type { Count, Habit, WeaponView } from '@duck/contracts'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -103,6 +104,11 @@ function Floor({ look, seen, data, go, visit }: { look: Look; seen: Seen; data: 
       </div>
     )
   }
+  return <HabitFloor look={look} seen={seen} data={data} go={go} />
+}
+
+function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; data: HabitData; go: (next: Look) => void }) {
+  const world = data.worlds[look.map] ?? Object.values(data.worlds)[0]!
   const { habit, boxes } = seen
   const count = seen[look.on]
   const mine = boxes.filter((b) => b.part === look.on && b.stood && !b.there && (!look.when || b.window === look.when))
@@ -282,6 +288,46 @@ function AllHabits({ data, now, visit }: { data: HabitData; now: string; visit: 
         ))}
       </ol>
       {list.length > FEW && !all && <button type="button" className="button justify-self-start" onClick={() => setAll(true)}>Show all {list.length} habits</button>}
+    </section>
+  )
+}
+
+export function OwnPage({ data }: { data: HabitData }) {
+  const [query, setQuery] = useSearchParams()
+  const list = ourHabits(data)
+  const h = list.find(item => item.id === query.get('habit')) ?? list[0]
+  const top = useRef<HTMLElement>(null)
+  if (!h) return <p className="card" role="status">No habits for our team in the made-up season.</p>
+
+  const params = new URLSearchParams({ habit: h.id, later: '1', on: query.get('on') ?? '' })
+  const look = read(params, data)
+  const seen = find(look, data)
+  const few = smallSample(h)
+  return (
+    <section className="card hb-own" ref={top} tabIndex={-1} aria-label="Our own habits">
+      <div className="hb-words">
+        <p className="m-0"><span className="tag">Made-up season</span> We are {OUR_TEAM}. {nice(h.map)}, {h.side}.</p>
+        <h2 className="hb-who" aria-live="polite" aria-atomic="true">
+          {few ? 'Too few rounds to say.' : ourLine(h, data, h === list[0])}
+        </h2>
+        {few && <p className="m-0">{sentence(h, data)} First: {rate(h.early)}, {when(h.early)}. Later: {rate(h.later)}, {when(h.later)}.</p>}
+      </div>
+      {seen.kind === 'habit' && <>
+        <HabitFloor look={look} seen={seen} data={data} go={next => setQuery({ view: 'us', habit: h.id, on: next.on })} />
+        <div className="hb-comparison">
+          <p className="m-0" role="status"><b>Our team:</b> {rate(seen[look.on])}, {when(seen[look.on])}.</p>
+          <Facts look={look} seen={seen} />
+          <p className="m-0 col-span-full">No practice round shows this spot from the other side.</p>
+        </div>
+      </>}
+      {list.length > 1 && <nav aria-label="More of our habits" className="flex flex-wrap gap-2">
+        {list.filter(item => item !== h).map(item => (
+          <button key={item.id} type="button" className="button hb-soft" onClick={() => {
+            setQuery({ view: 'us', habit: item.id })
+            top.current?.focus()
+          }}>{nice(item.ability)}, {nice(item.map)}, {item.side}</button>
+        ))}
+      </nav>}
     </section>
   )
 }

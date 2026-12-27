@@ -1,5 +1,5 @@
 /* The habit map. A big clear page a coach reads from across a table: the map and the counts never move. */
-.hb-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; min-height: 48px; }
+.hb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 8px; min-height: 48px; }
 .hb-head .title { margin: 0 0 12px; }
 .hb-head > .button { margin-left: auto; padding-inline: 0; }
 .hb-wide { display: none; }
@@ -24,8 +24,8 @@
 .hb-foot { min-height: 56px; padding-top: 8px; }
 .hb-legend { margin: 0; font-size: 1rem; line-height: 1.4; }
 .hb-door { position: absolute; translate: -50% -50%; min-height: 48px; max-width: 60%; padding: 4px 16px; border: 0; border-radius: 999px; background: var(--color-ink); color: #fff; font-size: 1rem; line-height: 1.2; font-weight: 900; cursor: pointer; }
-.hb-swap { display: inline-flex; padding: 0; border-radius: 999px; background: var(--color-pale-sky); }
-.hb-swap button { min-height: 48px; padding: 0 clamp(8px, 2.5vw, 16px); font-size: 1rem; white-space: nowrap; border: 0; border-radius: 999px; background: transparent; font-weight: 900; cursor: pointer; }
+.hb-swap { display: inline-flex; gap: 8px; flex-wrap: wrap; padding: 0; border-radius: 999px; background: var(--color-pale-sky); }
+.hb-swap button { min-width: 48px; min-height: 48px; padding: 0 clamp(8px, 2.5vw, 16px); font-size: 1rem; white-space: nowrap; border: 0; border-radius: 999px; background: transparent; font-weight: 900; cursor: pointer; }
 .hb-swap button[aria-pressed="true"] { background: var(--color-ink); color: #fff; }
 
 .hb-words { display: grid; align-content: start; gap: 12px; min-width: 0; container-type: inline-size; }
@@ -118,4 +118,23 @@
 @media (prefers-reduced-motion: reduce) {
   .hb-gone::after { animation: none; }
   .hb-sheet, .hb-sheet[open] { transition: none; }
+}
+
+.hb-view { background: white; margin-left: auto; }
+.hb-own { display: grid; gap: 16px; align-content: start; }
+.hb-own .hb-who { line-height: 1.25; text-wrap: pretty; }
+@media (min-width: 1024px) {
+  .hb-own { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 32px; }
+  .hb-own .hb-side { grid-row: 1 / 4; }
+  .hb-own .hb-who { font-size: clamp(1.5rem, 2.25vw, 2.25rem); }
+}
+.hb-comparison { display: grid; gap: 12px 20px; line-height: 1.4; }
+.hb-comparison .hb-facts { grid-column: auto; font-size: inherit; }
+@media (min-width: 520px) {
+  .hb-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .hb-head .big-title { --cap: min(32px, 7.5vw); }
+  .hb-own .hb-who { font-size: 1.25rem; }
+  .hb-own { gap: 12px; }
 }
