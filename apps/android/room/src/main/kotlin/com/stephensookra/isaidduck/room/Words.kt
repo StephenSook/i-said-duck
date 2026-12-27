@@ -104,6 +104,14 @@ data class RevealDetails(
     }
     val missing = Seat.all - arrows.map { it.seat }.toSet()
     val missingLine = missing.takeIf { it.isNotEmpty() }?.joinToString(prefix = "No answer from ", postfix = ".") { "seat ${it.number}" }
+    /** Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there. */
+    val spotLine = when {
+        result == GoalResult.Uncertain -> TableWords.UNSURE
+        owners.size == 1 -> "Only seat ${owners.single().number} gets there in time."
+        owners.size > 1 -> "${owners.size} arrows go to the same spot."
+        late -> "Right place, but the entry gets there first."
+        else -> "Nobody goes to that spot."
+    }
     val goalLine = result.goalLine(goals.size)
     val spoken get() = (listOf(if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") +
         arrows.map { it.spoken } + listOfNotNull(spotWord, missingLine)).joinToString(" ")

@@ -46,6 +46,8 @@ class LiveRoundTest {
             assertEquals(solo.details, details)
             assertEquals(solo.spoken, details.spoken)
             if (play == stayed) assertEquals("Nobody took this job.", details.spotWord)
+            if (play == stayed) assertEquals("Nobody goes to that spot.", details.spotLine)
+            if (play == late) assertEquals("Right place, but the entry gets there first.", details.spotLine)
             if (play == late) assertEquals("Entry comes first", details.spotWord)
         }
     }

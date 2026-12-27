@@ -63,7 +63,6 @@ import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Shown
-import com.stephensookra.isaidduck.room.GoalResult
 import com.stephensookra.isaidduck.room.goalLine
 import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.World
@@ -138,7 +137,7 @@ internal fun Results(details: RevealDetails) {
         details.missingLine?.let { Text(it) }
         return
     }
-    if (details.result == GoalResult.Uncertain) Text(TableWords.UNSURE, style = Type.strong)
+    Text(details.spotLine, style = Type.strong)
     Text(details.goalLine)
     ArrowTable(details.arrows, details.missingLine)
     Text("The coach hoped for: ${details.goals.joinToString(", or ") { it.say.replaceFirstChar(Char::lowercase) }}.", style = Type.small)
