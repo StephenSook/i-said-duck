@@ -11,11 +11,11 @@ I wrote the browser and iOS screen tests first. Neither screen suite could run h
 Four temporary Vitest tests failed on the old code. They used rendered components with stand-ins for browser state, links and canvas. All four passed after these fixes.
 
 - Seat 2 had the reveal button before drawing. It now appears in a separate Coach section only after the current seat locks. One laptop cannot check who holds it.
-- Together gave no warning. It now says reloading clears the arrows. This avoids saving and restoring every role and the current turn.
+- [Together now keeps the round](2026-12-27-together-reload.md) on reload in the same tab. It warns only when it cannot save.
 - Back after the logo returned a locked answer. The logo now clears practice steps in memory and tab storage. Back within practice still works. I left `kept.spec.ts` unchanged.
 - The card, chat and picture credited seats for the defence change. They now say "Written by the coach". Print uses the card. An extra test caught a missing "Nobody answered" on empty rounds. It passes now.
 
-Two more checks passed. Reopening the Together host lost its lock. In Steps, only solo play allowed early reveal. Passing already hid it.
+At the time of this check, reopening the Together host lost its lock. The reload task fixed that. In Steps, only solo play allowed early reveal. Passing already hid it.
 
 A temporary Swift check recreated the form using its state and game code without screen rendering or observation macros. It lost the edit before the fix. The game now keeps the edit across Back and clears it on another round or restart. Both checks passed.
 

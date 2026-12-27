@@ -50,7 +50,7 @@ data class Desk(
 @Serializable
 enum class Extra { Compare, LastLine, About }
 
-/** One practice round on this phone. A live room can take its place later, because the screens only send messages and read views. */
+/** The solo game. A live seat shares only the drawing desk. */
 class Game private constructor(val content: Content, private var pending: String?) {
     @Serializable
     private data class Saved(val room: String, val desk: Desk = Desk(), val open: List<Extra> = emptyList(), val revealing: Boolean = false)
@@ -108,10 +108,13 @@ class Game private constructor(val content: Content, private var pending: String
     fun back() = show(open.dropLast(1))
     fun backToArrows() = show(emptyList())
 
+    var onSketch: ((Sketch) -> Unit)? = null
+
     fun sketch(change: Sketch.() -> Sketch) {
         val old = desk.sketch
         val ready = if (old.stroke?.touchedWall == true) old.copy(stroke = old.stroke.copy(touchedWall = false)) else old
         desk = desk.copy(sketch = ready.change())
+        onSketch?.invoke(desk.sketch)
         refusal = null
     }
 

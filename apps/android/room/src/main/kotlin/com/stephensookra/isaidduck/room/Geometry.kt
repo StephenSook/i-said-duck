@@ -55,13 +55,16 @@ operator fun World.contains(p: Point) = p.x >= 0 && p.y >= 0 && p.x <= size.w &&
 fun World.nearestPlace(p: Point) = places.minByOrNull { metres(it.at, p) }?.name.orEmpty()
 
 /** True when a straight walk goes into a wall or through one. */
-fun World.blocks(a: Point, b: Point) = walls.any { wall -> inside(b, wall) || wall.sides().any { (c, d) -> cross(a, b, c, d) } }
-
-private fun List<Point>.sides() = indices.map { this[it] to this[(it + 1) % size] }
-
-private fun inside(p: Point, wall: List<Point>) = wall.sides().count { (a, b) ->
-    a.y > p.y != b.y > p.y && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x
-} % 2 == 1
+fun World.blocks(a: Point, b: Point) = walls.any { wall ->
+    var inside = false
+    for (i in wall.indices) {
+        val c = wall[i]
+        val d = wall[(i + 1) % wall.size]
+        if (cross(a, b, c, d)) return@any true
+        if (c.y > b.y != d.y > b.y && b.x < (d.x - c.x) * (b.y - c.y) / (d.y - c.y) + c.x) inside = !inside
+    }
+    inside
+}
 
 private fun cross(a: Point, b: Point, c: Point, d: Point): Boolean {
     fun side(p: Point, q: Point, r: Point) = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) > 0

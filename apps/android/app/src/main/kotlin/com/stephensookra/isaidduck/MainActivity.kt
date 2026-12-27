@@ -16,6 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -33,6 +36,7 @@ import com.stephensookra.isaidduck.screens.CardPage
 import com.stephensookra.isaidduck.screens.ChangeWords
 import com.stephensookra.isaidduck.screens.Compare
 import com.stephensookra.isaidduck.screens.Draw
+import com.stephensookra.isaidduck.screens.LivePages
 import com.stephensookra.isaidduck.screens.Reveal
 import com.stephensookra.isaidduck.screens.Start
 import com.stephensookra.isaidduck.screens.WriteLastLine
@@ -62,6 +66,8 @@ fun App(content: Content) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Paint.ink) }
         return
     }
+    var joining by rememberSaveable { mutableStateOf(false) }
+    if (joining) return LivePages(content) { joining = false }
     val back = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
@@ -81,7 +87,7 @@ fun App(content: Content) {
 
     Box(Modifier.fillMaxSize()) {
         // The page behind shows only while a finger is swiping back to it.
-        if (back.value > 0) Box(Modifier.clearAndSetSemantics {}) { Screen(game, game.open.dropLast(1)) }
+        if (back.value > 0) Box(Modifier.clearAndSetSemantics {}) { Screen(game, game.open.dropLast(1)) {} }
         Box(
             Modifier.graphicsLayer {
                 val away = back.value
@@ -91,13 +97,13 @@ fun App(content: Content) {
                 clip = away > 0
                 shape = RoundedCornerShape(32.dp)
             },
-        ) { Screen(game, game.open) }
+        ) { Screen(game, game.open) { joining = true } }
     }
 }
 
 /** One page at a time, in the order of the loop. */
 @Composable
-private fun Screen(game: Game, open: List<Extra>) {
+private fun Screen(game: Game, open: List<Extra>, join: () -> Unit) {
     val coach = game.coach
     val player = game.player
     when (open.lastOrNull()) {
@@ -107,7 +113,7 @@ private fun Screen(game: Game, open: List<Extra>) {
         null -> Unit
     }
     when (coach) {
-        is View.Writing -> key(coach.roundId) { coach.before.let { if (it == null) Start(game, coach) else ChangeWords(game, it) } }
+        is View.Writing -> key(coach.roundId) { coach.before.let { if (it == null) Start(game, coach, join) else ChangeWords(game, it) } }
         is View.CoachWaiting -> if (player == null) AllLocked(game) else key(coach.round.id, player.first) { Draw(game, player.first, player.second, coach.lockedCount) }
         is View.Revealed -> key(coach.now.id) { Reveal(game, coach.now, first = coach.before == null) }
         is View.Finished -> CardPage(game, coach)

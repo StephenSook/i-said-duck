@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -46,7 +47,10 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** One arrow on the map. `second` is shown beside the arrowhead after the reveal. Somebody who stays (`hold`) gets a ring, not an arrow. */
-data class MapArrow(val seat: Seat, val path: List<Point>, val stamp: Stamp?, val second: Double? = null, val hold: Boolean = false)
+data class MapArrow(
+    val seat: Seat, val path: List<Point>, val stamp: Stamp?, val second: Double? = null,
+    val hold: Boolean = false, val guess: Boolean = false,
+)
 
 /**
  * The made-up map, drawn from the shared file. `drawn` runs every arrow from 0 to 1 at the same time.
@@ -61,7 +65,7 @@ fun MapPicture(
     Spacer(
         modifier.aspectRatio((world.size.w / world.size.h).toFloat()).clip(RoundedCornerShape(12.dp)).background(Paint.paper).drawWithCache {
             // While someone draws, the word stays where it is and the arrow goes over it. After that it makes room for the arrows.
-            val board = Board(this, measurer, size, world, scene, spot, spotWord, me, missing, if (me == null) arrows else emptyList())
+            val board = Board(this, measurer, size, world, scene, spot, spotWord, me, missing, arrows.filter { it.second != null })
             val labels = board.secondLabels(arrows)
             val placeNames = if (names) board.placeNames() else emptyList()
             onDrawBehind { with(board) { draw(arrows, placeNames, labels, drawn()) } }
@@ -186,14 +190,15 @@ private class Board(
         drawPath(ring, Paint.paper)
         drawPath(ring, Color.White, alpha = 0.7f)
         drawPath(ring, Paint.ink, style = Stroke(max(2 * dp, unit * 0.5f), join = StrokeJoin.Round))
-        if (me != null) pill(word, Paint.ink)
+        val drawing = arrows.any { it.second == null && !it.guess }
+        if (drawing) pill(word, Paint.ink)
         // Heads go on last, so nothing hides where an arrow ends.
         val (staying, walking) = arrows.partition { it.hold }
         val walked = walking.map { it to it.path.upTo(drawn.toDouble()) }.filter { (_, path) -> drawn > 0 && path.size > 1 }
         walked.forEach { (arrow, path) -> line(arrow, path) }
         walked.forEach { (arrow) -> arrow.stamp?.let { if (drawn >= it.at) bolt(arrow.path.at(it.at).px()) } }
         walked.forEach { (arrow, path) -> if (short.none { it.first == arrow }) head(arrow, path) }
-        if (me == null) pill(word, Paint.ink)
+        if (!drawing) pill(word, Paint.ink)
         staying.forEach { stay(it, drawn) }
         scene.players.forEachIndexed { i, player ->
             val move = short.firstOrNull { it.first.seat == player.seat }
@@ -235,13 +240,22 @@ private class Board(
     }
 
     private fun wide(arrow: MapArrow) = max((if (arrow.seat == me) 5f else 3.5f) * dp, unit * (if (arrow.seat == me) 0.9f else 0.6f))
-    private fun colour(arrow: MapArrow) = if (arrow.seat == me) Paint.ink else Paint.deepSky
+    private fun colour(arrow: MapArrow) = when {
+        arrow.guess -> Paint.night
+        arrow.seat == me -> Paint.ink
+        else -> Paint.deepSky
+    }
+
+    // Leave gaps in the paper edge too, so an answer on the same path still shows.
+    private fun dash(arrow: MapArrow) =
+        if (arrow.guess) PathEffect.dashPathEffect(floatArrayOf(6 * dp, 8 * dp)) else null
 
     private fun DrawScope.stay(arrow: MapArrow, drawn: Float) {
         val ring = ring(arrow)
         val round = CornerRadius(ring.height / 2)
-        drawRoundRect(Paint.paper, ring.topLeft, ring.size, round, Stroke(7 * dp), drawn)
-        drawRoundRect(colour(arrow), ring.topLeft, ring.size, round, Stroke(3 * dp), drawn)
+        val effect = dash(arrow)
+        drawRoundRect(Paint.paper, ring.topLeft, ring.size, round, Stroke(7 * dp, pathEffect = effect), drawn)
+        drawRoundRect(colour(arrow), ring.topLeft, ring.size, round, Stroke(3 * dp, pathEffect = effect), drawn)
     }
 
     /** A paper gap keeps each arrow readable where lines cross. */
@@ -249,7 +263,8 @@ private class Board(
         val trail = Path().apply {
             walked.shortBy(long(arrow)).map { it.px() }.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
         }
-        fun line(width: Float) = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val effect = dash(arrow)
+        fun line(width: Float) = Stroke(width, cap = if (arrow.guess) StrokeCap.Butt else StrokeCap.Round, join = StrokeJoin.Round, pathEffect = effect)
         drawPath(trail, Paint.paper, style = line(wide(arrow) + 4 * dp))
         drawPath(trail, colour(arrow), style = line(wide(arrow)))
     }

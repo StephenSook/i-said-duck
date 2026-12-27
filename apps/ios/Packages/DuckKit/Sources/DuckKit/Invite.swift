@@ -1,0 +1,49 @@
+import Foundation
+
+public struct Invite: Sendable {
+    public enum Fault: String, Error {
+        case closed = "Rooms are not open yet."
+        case host = "That link goes to another site. Ask the coach for a player link."
+        case link = "Paste the whole player link from your coach."
+    }
+
+    public let socket: URL
+    public let code: String
+
+    public init(_ text: String, site: String, local: Bool) throws(Fault) {
+        guard local || !site.isEmpty else { throw .closed }
+        let link = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let parts = URLComponents(string: link), let scheme = parts.scheme?.lowercased(),
+              ["https", "http"].contains(scheme), let host = parts.host?.lowercased(), !host.isEmpty,
+              (1...65535).contains(parts.port ?? 443),
+              parts.user == nil, parts.password == nil, parts.query == nil, parts.percentEncodedPath == "/play",
+              let fragment = parts.percentEncodedFragment else { throw .link }
+        let pair = fragment.split(separator: ".", omittingEmptySubsequences: false)
+        guard pair.count == 2, pair.allSatisfy({ $0.count == 22 && $0.allSatisfy {
+            $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_")
+        } }) else { throw .link }
+
+        let origin = URLComponents(string: site)
+        let trusted = scheme == "https" && origin?.scheme == "https" &&
+            host == origin?.host?.lowercased() && (parts.port ?? 443) == (origin?.port ?? 443)
+        guard trusted || (local && Self.localHost(host)) else { throw .host }
+        // Build a fresh URL from the checked authority. The seat code travels only in hello.
+        var endpoint = URLComponents()
+        endpoint.scheme = scheme == "https" ? "wss" : "ws"
+        endpoint.host = host
+        endpoint.port = parts.port
+        endpoint.path = "/api/rooms/\(pair[0])/socket"
+        guard let url = endpoint.url else { throw .link }
+        socket = url
+        code = String(pair[1])
+    }
+
+    private static func localHost(_ host: String) -> Bool {
+        if ["localhost", "[::1]"].contains(host) { return true }
+        let parts = host.split(separator: ".", omittingEmptySubsequences: false)
+        let bytes = parts.compactMap { UInt8($0) }
+        guard parts.count == 4, bytes.count == 4, bytes.map(String.init).joined(separator: ".") == host else { return false }
+        return bytes[0] == 127 || bytes[0] == 10 || (bytes[0] == 192 && bytes[1] == 168)
+            || (bytes[0] == 172 && (16...31).contains(bytes[1]))
+    }
+}

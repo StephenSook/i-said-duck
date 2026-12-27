@@ -75,6 +75,11 @@ private func day(_ iso: String) -> String {
     return "\(months[parts[1] - 1]) \(parts[2]), \(parts[0])"
 }
 
+/// Change dates only for display. The room still needs the original words.
+public func readable(_ text: String) -> String {
+    text.replacing(/\b[0-9]{4}-[0-9]{2}-[0-9]{2}\b/) { day(String($0.output)) }
+}
+
 extension Count {
     public var share: String { "\(hits) of \(rounds) \(rounds == 1 ? "round" : "rounds")" }
     public var dates: String { "\(day(from)) to \(day(to))" }
@@ -111,7 +116,61 @@ extension GoalResult {
 }
 
 extension Shown {
+    public var reveal: RevealFacts {
+        RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
+                    owners: reading.owners, reached: reading.visits.contains { $0.arrival != nil })
+    }
+    public var goalLine: String { reveal.goalLine }
+    public var missingLine: String? { reveal.missingLine }
+    public var spoken: String { reveal.spoken }
+}
+
+extension LiveShown {
+    public func reveal(in content: Content) -> RevealFacts {
+        let arrows = answers.sorted { $0.seat < $1.seat }.compactMap { content.arrow(seat: $0.seat, draft: $0.draft) }
+        let result: GoalResult = !reading.sure ? .uncertain : reading.goalsMet.contains(true) ? .met : .missed
+        return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
+                           owners: reading.seats, reached: reading.arrivals.contains { $0.at != nil })
+    }
+}
+
+public struct RevealFacts: Equatable, Sendable {
+    public let round: Round
+    public let arrows: [Shown.Arrow]
+    public let missing: [Seat]
+    public let result: GoalResult
+    let goals: [Goal]
+    let owners: [Seat]
+    let reached: Bool
+
+    public var title: String {
+        switch arrows.count {
+        case 0: "Nobody answered"
+        case 1: "One arrow"
+        case 5: "All five arrows"
+        default: "\(arrows.count) arrows"
+        }
+    }
+
+    public var spotWord: String {
+        if arrows.isEmpty { return title }
+        if result == .uncertain { return TableWords.unsure }
+        if owners.isEmpty { return reached ? "Entry comes first" : "Nobody took this job." }
+        return owners.count == 1 ? "Seat \(owners[0].rawValue)" : "\(owners.count) arrows"
+    }
+
+    /// Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there.
+    public var spotLine: String {
+        if result == .uncertain { return TableWords.unsure }
+        if owners.isEmpty { return reached ? "Right place, but the entry gets there first." : "Nobody goes to that spot." }
+        return owners.count == 1 ? "Only seat \(owners[0].rawValue) gets there in time." : "\(owners.count) arrows go to the same spot."
+    }
+
     public var goalLine: String { result.goalLine(count: goals.count) }
+    /// What the coach marked, so a miss explains itself.
+    public var hopedLine: String {
+        "The coach hoped for: \(goals.map { $0.rawValue.prefix(1).lowercased() + $0.rawValue.dropFirst() }.joined(separator: ", or "))."
+    }
 
     public var missingLine: String? {
         missing.isEmpty ? nil : "No answer from \(missing.map { "seat \($0.rawValue)" }.joined(separator: ", "))."
@@ -119,7 +178,11 @@ extension Shown {
 
     /// The whole picture as one piece of speech.
     public var spoken: String {
-        ([arrows.count == 1 ? "1 arrow." : "\(arrows.count) arrows."] + arrows.map(\.spoken) + [missingLine].compactMap(\.self)).joined(separator: " ")
+        var lines = arrows.isEmpty ? [] : [arrows.count == 1 ? "1 arrow." : "\(arrows.count) arrows."]
+        lines += arrows.map(\.spoken)
+        lines.append(spotWord.hasSuffix(".") ? spotWord : spotWord + ".")
+        if let missingLine { lines.append(missingLine) }
+        return lines.joined(separator: " ")
     }
 }
 

@@ -133,7 +133,8 @@ test('a player who cannot answer gives the laptop to the coach', async ({ page }
   await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(1)
 })
 
-test('together warns before a reload clears locked arrows', async ({ page }) => {
+test('together warns before a reload clears locked arrows when storage is off', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'sessionStorage', { get() { throw Error('Storage off') } }))
   await page.goto('/together')
   const warning = page.getByText('Reloading starts over and clears all arrows.')
   await expect(page.getByLabel('One sentence for tomorrow')).toBeVisible()

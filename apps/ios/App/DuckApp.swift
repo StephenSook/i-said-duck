@@ -121,7 +121,9 @@ struct Loop: View {
         case .writing(let writing):
             if let before = writing.before { ChangeWords(before: before, goals: writing.goals) } else { Start(writing: writing) }
         case .drawing(let drawing):
-            if let seat = drawing.next { Draw(drawing: drawing, seat: seat) } else { AllLocked() }
+            if let seat = drawing.next {
+                Draw(round: drawing.round, seat: seat, locked: drawing.locked, endsAt: game.room.endsAt)
+            } else { AllLocked() }
         case .revealed(let now, let before):
             switch game.page {
             case .arrows: Reveal(now: now, before: before)

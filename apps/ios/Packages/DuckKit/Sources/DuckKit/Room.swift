@@ -1,7 +1,7 @@
 import Foundation
 
 /// Why an action was refused, and what to do next. Both are shown as they are.
-public struct Refusal: Error, Equatable, Sendable {
+public struct Refusal: Decodable, Error, Equatable, Sendable {
     public let field: String
     public let why: String
     public let fix: String
@@ -151,7 +151,7 @@ public struct Room: Sendable {
 }
 
 /// What a player may read before drawing. It holds the early count only. The later one waits for the card.
-public struct Notes: Hashable, Sendable {
+public struct Notes: Decodable, Hashable, Sendable {
     public let text: String
     public let early: Count
     public let spot: [Point]
@@ -163,7 +163,7 @@ public struct Notes: Hashable, Sendable {
     }
 }
 
-public struct Round: Hashable, Sendable {
+public struct Round: Decodable, Hashable, Sendable {
     public let id: String
     public let scene: PublicScene
     public let notes: Notes
@@ -175,7 +175,7 @@ public enum GoalResult: Sendable { case uncertain, met, missed }
 /// A round after the reveal.
 public struct Shown: Sendable, Identifiable {
     public enum Kind: String, Sendable { case first = "First words", newWords = "New words", sameWords = "Same words again" }
-    public struct Arrow: Sendable, Identifiable {
+    public struct Arrow: Sendable, Identifiable, Equatable {
         public let seat: Seat
         public let path: [Point]
         public let stamp: Stamp?
@@ -210,15 +210,18 @@ public struct Shown: Sendable, Identifiable {
         let owners = reading.owners
         let who = result == .uncertain ? "" : "Seat \(owners.count == 1 ? owners[0].rawValue : 2)"
         suggestedLine = LastLine(who: who, withWhat: "a drone", when: "before anyone goes in", skipIf: "you see it is not there")
-        arrows = answers.map { answer in
-            let draft = answer.draft
-            let end = draft.path[draft.path.count - 1]
-            return Arrow(
-                seat: answer.seat, path: draft.path, stamp: draft.stamp, leavesAt: draft.leaveAt,
-                thereAt: draft.thereAt(running: content.constants.runSpeed),
-                endsNear: content.world.nearestPlace(to: end), hold: draft.hold
-            )
-        }
+        arrows = answers.compactMap { content.arrow(seat: $0.seat, draft: $0.draft) }
+    }
+}
+
+extension Content {
+    public func arrow(seat: Seat, draft: Draft) -> Shown.Arrow? {
+        guard let end = draft.path.last else { return nil }
+        return Shown.Arrow(
+            seat: seat, path: draft.path, stamp: draft.stamp, leavesAt: draft.leaveAt,
+            thereAt: draft.thereAt(running: constants.runSpeed),
+            endsNear: world.nearestPlace(to: end), hold: draft.hold
+        )
     }
 }
 

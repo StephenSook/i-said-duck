@@ -1,36 +1,80 @@
 import type { RoomCreated, Seat } from '@duck/contracts'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { flushSync } from 'react-dom'
-import { Link } from 'react-router'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useNavigationType } from 'react-router'
 import { madeUp } from '../content.ts'
 import { connect, useLink, type LinkState, type Send } from '../local/link.ts'
-import { SEATS } from '../local/room.ts'
+import { SEATS, type Room } from '../local/room.ts'
 import { openRoom, type OpenRoom } from '../local/tabs.ts'
 import { openTicket } from '../local/ticket.ts'
+import { firstTurn, prepareTogether, readTogether, saveTogether, type Turn } from '../local/together.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { CoachScreen } from './Coach.tsx'
 import { PlayScreen } from './Play.tsx'
 import { BigScreen } from './Screen.tsx'
 
+let openedBefore = false // on this document, so Back inside the site is not taken for a typed address
+const typed = () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate'
+
 /** The coach, the phones and the big screen on one page, for somebody with one laptop. Each still gets only its own view, over the same kind of line. */
 export function Together() {
-  const [ticket, setTicket] = useState<RoomCreated>(openTicket)
+  const action = useNavigationType()
+  // A reload and the back button open the round this tab already has. A link or a typed address starts a new one.
+  const [start, setStart] = useState(() => readTogether(action === 'POP' && (openedBefore || !typed())))
+  useEffect(() => { openedBefore = true }, [])
+  return <Table key={start.room.id} start={start} again={() => setStart(readTogether(false))} />
+}
+
+function Table({ start, again }: { start: ReturnType<typeof readTogether>; again: () => void }) {
+  const slot = start.room.id
+  const [ticket] = useState(() => ({ ...openTicket(), roomId: slot }))
   const [room, setRoom] = useState<OpenRoom | null>(null)
+  const [saved, setSaved] = useState(true)
+  const [step, setStep] = useState({ room: start.room, turn: start.turn })
+  // Host messages and seat changes can arrive before the next render.
+  const latest = useRef(step)
+  const move = useCallback((change: Partial<Turn>, next: Room = latest.current.room) => {
+    const turn = { ...latest.current.turn, ...change }
+    latest.current = { room: next, turn }
+    setSaved(saveTogether(next, turn))
+    setStep(latest.current)
+  }, [])
   useEffect(() => {
     let open: OpenRoom | null = null
     let on = true
-    void openRoom({ ticket, content: madeUp, tabs: false, revealAfter: 0 }).then((r) => { if (on) { open = r; setRoom(r) } else r?.close() })
-    return () => { on = false; open?.close(); setRoom(null) }
-  }, [ticket])
-  const slot = ticket.roomId
-  const again = () => { setRoom(null); setTicket(openTicket()) }
+    setSaved(prepareTogether(start))
+    const save = (next: Room) => {
+      if (!on) return
+      const changed = next.phase !== latest.current.room.phase
+      move(changed ? { ...firstTurn, demo: latest.current.turn.demo } : {}, next)
+    }
+    void openRoom({ ticket, content: madeUp, tabs: false, local: { room: start.room, save } }).then((r) => {
+      if (on) { open = r; setRoom(r) } else r?.close()
+    })
+    return () => { on = false; open?.close() }
+  }, [ticket, start, move])
+  const [ask, setAsk] = useState(start.resumed && start.room.phase === 'drawing' && !start.turn.demo)
+  const { turn } = step
+  const { seat, withCoach, demo } = turn
+  const passed = !demo && !withCoach && step.room.now.guesses.some(g => g.seat === seat)
+  const answered = step.room.now.answers.map(a => a.seat)
+  const who = withCoach || passed ? 'the coach' : `seat ${seat}`
+  const resume = (change: Partial<Turn>) => { move(change); setAsk(false) }
   return (
     <Shell tone="sky" title="Together">
       <Title lines={['Try it together']} className="print:hidden" />
-      <p className="m-0 font-bold print:hidden">Reloading starts over and clears all arrows.</p>
-      {room && <On key={slot} room={room} roomId={slot} token={ticket.coachToken}>
-        {(coach) => <Screens coach={coach} room={room} ticket={ticket} again={again} />}
+      {start.notice && step.room.phase === 'writing' && !step.room.shown.length && <p role="status" className="m-0 font-bold print:hidden">{start.notice}</p>}
+      {!saved && <p role="status" className="m-0 font-bold print:hidden">Reloading starts over and clears all arrows.</p>}
+      {ask ? <div className="card mt-4 grid gap-4 justify-items-start">
+        {passed && answered.length < SEATS.length ? <>
+          <b>Pass to the next seat</b>
+          <div className="flex flex-wrap gap-2">{SEATS.map(n => <button key={n} className="word min-w-12" aria-label={`Seat ${n}`}
+            disabled={answered.includes(n)} onClick={() => resume({ seat: n })}>{n}</button>)}</div>
+        </> : <b>Pass the laptop to {who}.</b>}
+        <button className="button" onClick={() => resume({ withCoach: withCoach || passed })}>I'm {who}</button>
+      </div> : room && <On room={room} roomId={slot} token={ticket.coachToken}>
+        {(coach) => <Screens coach={coach} room={room} ticket={ticket} again={again} turn={turn} move={move}
+          done={demo ? [] : answered.filter(n => n !== seat)} />}
       </On>}
       <button type="button" className="toggle mt-4 self-start print:hidden" onClick={again}>Start over</button>
     </Shell>
@@ -46,28 +90,25 @@ function On({ room, roomId, token, seatCode, show = true, children }: { room: Op
   return show && view ? children({ view, send, fault, busy: waiting }) : null
 }
 
-function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom; ticket: RoomCreated; again: () => void }) {
-  const [demo, setDemo] = useState(false)
+function Screens({ coach, room, ticket, again, turn, move, done }: {
+  coach: Ready; room: OpenRoom; ticket: RoomCreated; again: () => void
+  turn: Turn; move: (change: Partial<Turn>) => void; done: Seat[]
+}) {
+  const { seat, demo, withCoach } = turn
   const slot = ticket.roomId
   const { view } = coach
-  const [turn, setTurn] = useState<{ round: string; seat: Seat; done: Seat[] }>({ round: '', seat: 1, done: [] })
-  const round = view.phase === 'coach-waiting' ? view.round.id : ''
-  const { seat, done } = turn.round === round ? turn : { seat: 1 as const, done: [] as Seat[] }
-  // Each seat has its own phone, so the button that was pressed goes away. The same button on the next phone takes the focus.
-  const views = useRef<HTMLDivElement>(null)
-  const passed = useRef(false)
-  useLayoutEffect(() => {
-    if (passed.current) views.current?.querySelector<HTMLElement>('[data-viewer="phone"] button[aria-pressed="true"]')?.focus({ preventScroll: true })
-    passed.current = false
-  }, [seat])
+  // On reload the phone can join after the coach. Focus it only when its section is ready.
+  const focus = useRef(view.phase === 'coach-waiting' ? withCoach ? 'coach' : 'phone' : '')
+  const arrived = useCallback((node: HTMLElement | null) => {
+    if (!node || node.dataset.viewer !== focus.current) return
+    node.querySelector<HTMLElement>(focus.current === 'coach' ? 'h2' : 'button[aria-pressed="true"]')?.focus({ preventScroll: true })
+    focus.current = ''
+  }, [])
   const passing = !demo && view.phase === 'coach-waiting'
   // Somebody who cannot answer gives the laptop to the coach. Until then their screen has no button that shows the arrows.
-  const [given, setGiven] = useState('')
-  const here = `${round} ${seat}`
-  const withCoach = passing && given === here
-  const give = (to: string) => {
-    flushSync(() => setGiven(to))
-    views.current?.querySelector<HTMLElement>(to ? '[data-viewer="coach"] h2' : '[data-viewer="phone"] button[aria-pressed="true"]')?.focus({ preventScroll: true })
+  const give = (to: boolean) => {
+    focus.current = to ? 'coach' : 'phone'
+    move({ withCoach: to })
     scrollTo({ top: 0 })
   }
   useEffect(() => { if (!demo) scrollTo({ top: 0 }) }, [demo, view.phase, seat])
@@ -79,45 +120,45 @@ function Screens({ coach, room, ticket, again }: { coach: Ready; room: OpenRoom;
   return (
     <>
       {choosing && <div className="my-4 flex flex-wrap items-center gap-2 print:hidden">
-        <button className="word" aria-pressed={!demo} disabled={coach.busy} onClick={() => setDemo(false)}>Pass the laptop</button>
-        <button className="word" aria-pressed={demo} disabled={coach.busy} onClick={() => setDemo(true)}>Show all screens side by side</button>
+        <button className="word" aria-pressed={!demo} disabled={coach.busy} onClick={() => move({ demo: false })}>Pass the laptop</button>
+        <button className="word" aria-pressed={demo} disabled={coach.busy} onClick={() => move({ demo: true })}>Show all screens side by side</button>
         <Link className="toggle" to="/coach">Open them in their own tabs</Link>
       </div>}
       {demo && <p className="print:hidden">Try all five seats. This demonstration shows the coach's answers and each phone.</p>}
-      <div ref={views} className={`grid items-start gap-4 print:block ${layout}`} onFocus={e => {
+      <div className={`grid items-start gap-4 print:block ${layout}`} onFocus={e => {
         e.currentTarget.querySelector('[data-active]')?.removeAttribute('data-active')
         e.target.closest('[data-viewer]')?.setAttribute('data-active', '')
       }}>
         {!passing && <section className="card tile grid gap-4" data-viewer="coach" aria-label="Coach screen">
           <h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
-          <CoachScreen {...coach} slot={slot} ticket={null} small onNew={again} />
+          <CoachScreen {...coach} slot={slot} ticket={null} small onNew={again} initialSide={turn.side} onSide={side => move({ side })} />
         </section>}
         {SEATS.map(s => <On key={s} room={room} roomId={slot} seatCode={ticket.seatCodes[s - 1]!} show={(demo || passing) && !withCoach && seat === s}>{link => {
           const locked = link.view.phase === 'guessing' || (link.view.phase === 'drawing' && !!link.view.mine && !!link.view.myReason)
           const instruction = done.length === 4 ? 'Pass back to the coach' : 'Pass to the next seat'
           const pass = (next: Seat) => {
             if (next === seat) return
-            passed.current = true
-            setTurn({ round, seat: next, done: demo ? [] : [...done, seat] })
+            focus.current = 'phone'
+            move({ seat: next })
           }
-          return <section className="card tile grid gap-4 print:hidden" data-viewer="phone" aria-label={`Phone, seat ${seat}`}>
+          return <section ref={arrived} className="card tile grid gap-4 print:hidden" data-viewer="phone" aria-label={`Phone, seat ${seat}`}>
             <div className="flex flex-wrap items-center gap-2">
               <b className="w-full sm:w-auto">{demo ? 'Phone' : locked ? instruction : 'Pass the laptop'}</b>
               {SEATS.map(n => <button key={n} className="word min-w-12 disabled:cursor-default data-[done=true]:line-through" aria-label={`Seat ${n}`} aria-pressed={n === seat} data-done={done.includes(n)}
                 disabled={!demo && n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
             </div>
             <PlayScreen {...link} slot={slot} seat={s} small handoff={!demo} />
-            {passing && done.length > 0 && view.lockedCount === done.length && <button type="button" className="toggle justify-self-start" onClick={() => give(here)}>Give it to the coach</button>}
+            {passing && done.length > 0 && view.lockedCount === done.length && <button type="button" className="toggle justify-self-start" onClick={() => give(true)}>Give it to the coach</button>}
           </section>
         }}</On>)}
         {/* Every previous seat locked before passing. Only the current seat can add another lock. */}
-        {passing && (withCoach || view.lockedCount > done.length) && <section className="card tile grid gap-4 print:hidden" data-viewer="coach" aria-label="Coach screen">
+        {passing && (withCoach || view.lockedCount > done.length) && <section ref={arrived} className="card tile grid gap-4 print:hidden" data-viewer="coach" aria-label="Coach screen">
           <h2 tabIndex={-1} className="m-0 text-2xl font-black">Coach</h2>
           <button className="toggle justify-self-start" disabled={coach.busy}
             onClick={() => coach.send({ type: 'reveal', roundId: view.round.id })}>
             {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}
           </button>
-          {withCoach && <button type="button" className="toggle justify-self-start" onClick={() => give('')}>Back to seat {seat}</button>}
+          {withCoach && <button type="button" className="toggle justify-self-start" onClick={() => give(false)}>Back to seat {seat}</button>}
         </section>}
         <On room={room} roomId={slot} seatCode={ticket.screenCode} show={demo || view.phase === 'revealed'}>{link =>
           <section className="grid gap-4 print:hidden lg:col-span-full" data-viewer="screen" aria-label="Big screen">

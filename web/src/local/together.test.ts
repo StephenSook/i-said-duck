@@ -1,0 +1,166 @@
+import type { ClientMsg, ServerMsg } from '@duck/contracts'
+import { createElement, type ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders the handoff for this test
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, it, vi } from 'vitest'
+import { madeUp } from '../content.ts'
+import { Together } from '../routes/Together.tsx'
+import { apply, newRoom, recordOf, viewFor, type Room } from './room.ts'
+import { openRoom } from './tabs.ts'
+import { openTicket } from './ticket.ts'
+import { readTogether, saveTogether, prepareTogether } from './together.ts'
+
+vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
+afterEach(() => vi.unstubAllGlobals())
+
+const wording = 'Stay here.'
+const seal = { type: 'seal', wording, roundId: 'round-1', goals: [{ who: 'one', how: 'clear-with-ability', grade: 'best' }] } satisfies ClientMsg
+
+it('the shared host saves before the coach sees a change and reopens a locked seat with fresh codes', async () => {
+  let room = newRoom(madeUp, { revealAfter: 0 })
+  const phases: string[] = []
+  async function open() {
+    const ticket = { ...openTicket(), roomId: room.id }
+    const table = await openRoom({ ticket, content: madeUp, tabs: false, local: {
+      room, save: (next: Room) => { room = next; phases.push('saved ' + room.phase) },
+    } })
+    const join = async (hello: ClientMsg) => {
+      const messages: ServerMsg[] = []
+      const wire = table!.dial(room.id, {
+        open() {}, lost() {}, mismatch() {},
+        message(msg) { messages.push(msg); if (msg.type === 'view') phases.push(msg.view.phase) },
+      })
+      const send = async (msg: ClientMsg) => {
+        messages.length = 0
+        wire.send(msg)
+        await expect.poll(() => messages.at(-1)?.type, { interval: 1 }).toBe('view')
+        return messages.splice(0).at(-1)
+      }
+      return { send, first: await send(hello) }
+    }
+    const coach = await join({ type: 'hello', token: ticket.coachToken })
+    const seat = await join({ type: 'hello', seatCode: ticket.seatCodes[0]! })
+    return { coach, seat, close: table!.close }
+  }
+
+  const first = await open()
+  phases.length = 0
+  await first.coach.send(seal)
+  expect(phases.slice(0, 2)).toEqual(['saved drawing', 'coach-waiting'])
+  const me = recordOf(room).scene.players.find(p => p.seat === 1)!
+  const draft = { path: [{ x: me.x, y: me.y }], hold: true as const, endLevel: me.level, stamp: null, leaveAt: 0 }
+  await first.seat.send({ type: 'lock', roundId: 'round-1', draft })
+  first.close()
+  const second = await open()
+  expect(second.coach.first).toMatchObject({ view: { phase: 'coach-waiting', lockedCount: 1 } })
+  expect(second.seat.first).toMatchObject({ view: { phase: 'drawing', round: { wording }, mine: draft } })
+  second.close()
+})
+
+function storage() {
+  const data: Record<string, string> = {}
+  vi.stubGlobal('sessionStorage', Object.defineProperties(data, {
+    setItem: { value: (key: string, text: string) => { data[key] = text } },
+    getItem: { value: (key: string) => data[key] ?? null },
+    removeItem: { value: (key: string) => { delete data[key] } },
+  }))
+  return data
+}
+
+function locked() {
+  let { room } = readTogether(false)
+  const step = (role: 1 | 'coach', msg: ClientMsg) => {
+    const next = apply(room, role, msg, { now: 1000, hash: 'hash', salt: 'salt' })
+    if ('refused' in next) throw Error(next.refused.why)
+    room = next.room
+  }
+  step('coach', seal)
+  const me = recordOf(room).scene.players.find(p => p.seat === 1)!
+  step(1, { type: 'lock', roundId: seal.roundId, draft: { path: [{ x: me.x, y: me.y }], hold: true, endLevel: me.level, stamp: null, leaveAt: 0 } })
+  step(1, { type: 'reason', roundId: seal.roundId, reason: { word: 'stay', basis: 'chose-it' } })
+  step(1, { type: 'skip-guess', roundId: seal.roundId })
+  return room
+}
+
+it('the first HTML asks for the next person without any private screen or drawing', () => {
+  storage()
+  vi.stubGlobal('performance', { getEntriesByType: () => [{ type: 'reload' }] })
+  const room = locked()
+  const { turn } = readTogether(false)
+  const html = () => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Together)))
+  for (const [seat, withCoach, ask] of [[1, false, 'Pass to the next seat'], [4, false, 'Pass the laptop to seat 4'], [4, true, 'Pass the laptop to the coach']] as const) {
+    saveTogether(room, { ...turn, seat, withCoach })
+    const page = html()
+    expect(page).toContain(ask)
+    expect(page).not.toContain(wording)
+    expect(page).not.toMatch(/data-viewer|data-arrow|data-guess|Show it with|path":/)
+  }
+})
+
+it('keeps the turn and completed step without restoring a draft or storing a guess', () => {
+  const data = storage()
+  const room = locked()
+  const turn = { seat: 4, withCoach: false, demo: false, side: '' } as const
+  expect(saveTogether(room, turn)).toBe(true)
+  data[`duck-draft-${room.id}-round-1-4-example`] = 'unfinished'
+  data['duck-draft-alone'] = 'other'
+  const back = readTogether(true)
+  prepareTogether(back)
+  expect(back.turn).toEqual(turn)
+  expect(back.room.now).toEqual(room.now)
+  expect(viewFor(1, back.room)).toMatchObject({ phase: 'drawing', myReason: { word: 'stay' } })
+  expect(viewFor(4, back.room)).toMatchObject({ phase: 'drawing', mine: null })
+  expect(JSON.stringify(data)).not.toContain('unfinished')
+  expect(data['duck-draft-alone']).toBe('other')
+  expect(JSON.parse(data['duck-together']!).room.now.guesses).toEqual([])
+  prepareTogether(readTogether(false))
+  expect(JSON.stringify(data)).not.toContain(wording)
+})
+
+it('restores the reveal, last line, finished card and a new round with empty seats', () => {
+  storage()
+  const { turn } = readTogether(false)
+  const coach = (room: Room, msg: ClientMsg) => {
+    const next = apply(room, 'coach', msg, { now: 2000 })
+    if ('refused' in next) throw Error(next.refused.why)
+    saveTogether(next.room, turn)
+    const back = readTogether(true)
+    expect(back.room).toEqual(next.room)
+    return back.room
+  }
+  const roundId = seal.roundId
+  const shown = coach(locked(), { type: 'reveal', roundId })
+  saveTogether(shown, { ...turn, side: 'last' })
+  expect(readTogether(true).turn.side).toBe('last')
+  coach(shown, { type: 'finish', roundId, who: 'Seat 1', withWhat: 'a drone', when: 'now', skipIf: 'it is gone', leftOpen: true })
+  const next = coach(shown, { type: 'next', roundId })
+  expect(next.now.answers).toEqual([])
+  expect(next.shown[0]!.answers).toHaveLength(1)
+})
+
+it.each(['json', 'season', 'turn', 'reason', 'room', 'path', 'kind'])('drops damaged %s before the room opens', damage => {
+  const data = storage()
+  saveTogether(locked(), readTogether(false).turn)
+  const old = JSON.parse(data['duck-together']!)
+  if (damage === 'turn') old.turn.seat = 8
+  if (damage === 'season') old.season = 'other'
+  if (damage === 'reason') old.room.now.reasons = [null]
+  if (damage === 'path') old.room.now.answers[0].path[0].x += 10
+  if (damage === 'kind') old.room.now.kind = 'gone'
+  if (damage === 'room') old.room.now.sceneId = 'gone'
+  data['duck-together'] = damage === 'json' ? '{' : JSON.stringify(old)
+  const fresh = readTogether(true)
+  expect(fresh.notice).toContain('We started a new round')
+  expect(fresh.room.phase).toBe('writing')
+  prepareTogether(fresh)
+  expect(readTogether(true).notice).toBe('')
+})
+
+it('reports a failed write and removes a stale round when the quota runs out', () => {
+  const data = storage()
+  const { room, turn } = readTogether(false)
+  expect(saveTogether(room, turn)).toBe(true)
+  vi.stubGlobal('sessionStorage', { setItem() { throw Error('full') }, removeItem(key: string) { delete data[key] } })
+  expect(saveTogether(locked(), turn)).toBe(false)
+  expect(data['duck-together']).toBeUndefined()
+})

@@ -1,4 +1,6 @@
 // Signing stays out of this public repo. To run on a real phone, make Config/Local.xcconfig with one line:
 // DEVELOPMENT_TEAM = your team id
 // Git ignores that file.
+// Set to the HTTPS origin when rooms open. Write the slash pair as /$()/ in xcconfig.
+DUCK_SITE =
 #include? "Local.xcconfig"

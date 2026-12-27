@@ -3,8 +3,15 @@ import SwiftUI
 
 /// One seat draws one arrow. The place and time lists do the whole job without drawing.
 struct Draw: View {
-    let drawing: Room.Drawing
+    let round: Round
     let seat: Seat
+    let locked: [Seat]
+    let endsAt: Double
+    var live: RoomLine?
+    var guessing = false
+    @State private var localFault: Refusal?
+    private var refusal: Refusal? { live == nil ? game.refusal : localFault }
+    private var busy: Bool { live?.player.held == true || live?.player.waiting == true }
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.windowWidth) private var window
@@ -13,16 +20,19 @@ struct Draw: View {
     /// Where the finger came down. The system can end a drag without saying so, so the next one is told apart by this.
     @State private var cameDown: CGPoint?
     @State private var place: String?
+    @State private var roomPlaces: [Place]?
     @State private var hold = false
     @State private var leaveAt = 0
     @State private var ability: String?
     @State private var useAt = Stamp.destination
 
     private var world: World { game.content.world }
-    private var scene: PublicScene { drawing.round.scene }
+    private var scene: PublicScene { round.scene }
     private var path: [Point] { stroke?.path ?? [scene.start(of: seat)] }
-    private var opponent: Point { scene.players.first { $0.seat == nil }?.at ?? drawing.round.notes.spot.middle }
-    private var tooFar: Bool { game.room.isTooFar(path, leavingAt: Double(leaveAt)) }
+    private var opponent: Point { scene.players.first { $0.seat == nil }?.at ?? round.notes.spot.middle }
+    private func tooFar(_ second: Int) -> Bool {
+        game.content.constants.isTooFar(path, leavingAt: Double(second), roundEndsAt: endsAt)
+    }
     private var draft: Draft {
         if hold { return .staying(at: scene.start(of: seat), using: ability) }
         return Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
@@ -33,8 +43,15 @@ struct Draw: View {
             SideBySide(share: 0.6) {
                 VStack(alignment: .leading, spacing: 8) {
                     titleRow
-                    Text("\"\(drawing.round.wording)\"").font(.quote)
-                    Text("All five are you. Nobody else has answered.")
+                    Text("\"\(live == nil ? round.wording : readable(round.wording))\"").font(.quote)
+                    if guessing {
+                        Text("Where will seat \(seat.rawValue) go? Only you see this guess.")
+                        Button("Skip") { live?.handle(.submit(.skipGuess(round.id))) }.buttonStyle(.quiet)
+                    } else if live != nil {
+                        Text(readable(round.notes.text))
+                    } else {
+                        Text("All five are you. Nobody else has answered.")
+                    }
                     map
                     When(twoColumns: false) { status }
                 }
@@ -43,14 +60,29 @@ struct Draw: View {
                 choices
             }
             // With very large text the map is far above the button, so the reason is said beside the button.
-            if textSize.isAccessibilitySize, let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
+            if textSize.isAccessibilitySize, let refusal { Fault(why: refusal.why, fix: refusal.fix) }
         } footer: {
-            Button("Lock my arrow") {
-                game.act { room throws(Refusal) in try room.lock(draft, seat: seat, round: drawing.round.id) }
+            Button(guessing ? "Keep my guess" : "Lock my arrow") {
+                if let live {
+                    localFault = game.content.constants.fault(in: draft, roundEndsAt: endsAt)
+                    if localFault == nil {
+                        live.handle(.submit(guessing ? .guess(round.id, seat, draft) : .lock(round.id, draft)))
+                    }
+                } else {
+                    let id = round.id
+                    game.act { room throws(Refusal) in try room.lock(draft, seat: seat, round: id) }
+                }
             }
             .buttonStyle(.main)
         }
-        .onChange(of: draft) { game.forgetRefusal() }
+        .disabled(busy)
+        .task(id: scene) {
+            guard let live, game.content.places[scene.id] == nil else { return }
+            roomPlaces = nil
+            let places = await live.walks.places(in: scene, world: world)
+            if !Task.isCancelled { roomPlaces = places }
+        }
+        .onChange(of: draft) { clearFault() }
         .onChange(of: ability) { stroke?.clearWall() }
         .onChange(of: useAt) { stroke?.clearWall() }
         .onChange(of: stroke?.atLimit) { _, full in
@@ -66,10 +98,10 @@ struct Draw: View {
             let face = !textSize.isAccessibilitySize && window - 32 >= faceRoom
             if face { Head(seat: seat) }
             Title(text: "Seat \(seat.rawValue) of 5", size: face ? 32 : 40)
-            if !drawing.locked.isEmpty {
+            if !locked.isEmpty {
                 if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
                 Button("Show it now") { game.act { room throws(Refusal) in try room.reveal() } }.buttonStyle(.quiet)
-                    .accessibilityLabel("Show it now, with \(drawing.locked.count) of 5")
+                    .accessibilityLabel("Show it now, with \(locked.count) of 5")
             }
         }
     }
@@ -78,7 +110,7 @@ struct Draw: View {
 
     private var map: some View {
         MapPicture(
-            world: world, scene: scene, spot: drawing.round.notes.spot, spotWord: "They set up here", me: seat,
+            world: world, scene: scene, spot: round.notes.spot, spotWord: "They set up here", me: seat,
             arrows: [MapArrow(seat: seat, path: path, stamp: draft.stamp, mine: true, hold: hold)], names: true
         )
         .overlay {
@@ -102,7 +134,7 @@ struct Draw: View {
         .accessibilityElement()
         .accessibilityLabel(
             "Map of \(world.name). You are seat \(seat.rawValue), near \(world.nearestPlace(to: scene.start(of: seat))). "
-                + "You know about one opponent, near \(world.nearestPlace(to: opponent)). They set up at \(world.nearestPlace(to: drawing.round.notes.spot.middle)). Use the lists below to choose a place and a time."
+                + "You know about one opponent, near \(world.nearestPlace(to: opponent)). They set up at \(world.nearestPlace(to: round.notes.spot.middle)). Use the lists below to choose a place and a time."
         )
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("map")
@@ -114,12 +146,17 @@ struct Draw: View {
 
     private var newLine: Stroke { Stroke(start: scene.start(of: seat), world: world, most: game.content.constants.maxPoints) }
 
+    private func clearFault() {
+        if live == nil { game.forgetRefusal() }
+        localFault = nil
+    }
+
     private func begin(at point: Point, tap: Bool = false) {
         var line = tap ? stroke ?? newLine : newLine
         line.begin(at: point)
         stroke = line
         if tap && line.touchedWall {
-            game.forgetRefusal()
+            clearFault()
             return
         }
         place = nil
@@ -143,26 +180,29 @@ struct Draw: View {
 
     /// What is wrong now. A wall or a late second is said before anyone tries to lock.
     private var fault: Refusal? {
-        if !textSize.isAccessibilitySize, let refusal = game.refusal { return refusal }
+        if !textSize.isAccessibilitySize, let refusal { return refusal }
         if stroke?.touchedWall == true { return .wall }
-        return tooFar ? .tooFar : nil
+        return tooFar(leaveAt) ? .tooFar : nil
     }
 
     // MARK: the lists
 
     private var choices: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Choice(name: "Go to", value: place ?? "Choose a place") {
+            let routes = places?.filter { $0.routeFrom[seat] != nil } ?? []
+            let prompt = places == nil ? "Finding walks" : routes.isEmpty ? "No walk found" : "Choose a place"
+            Choice(name: "Go to", value: place ?? prompt) {
                 Picker("Go to", selection: Binding(get: { place }, set: choose)) {
-                    ForEach(game.content.places[scene.id] ?? [], id: \.name) { Text($0.name).tag(Optional($0.name)) }
+                    ForEach(routes, id: \.name) { Text($0.name).tag(Optional($0.name)) }
                 }
             }
+            .disabled(routes.isEmpty)
             Toggle(Sentences.stay, isOn: Binding(get: { hold }, set: stay)).toggleStyle(CheckStyle())
             if !hold {
                 Choice(name: "Leave", value: Self.when(leaveAt)) {
                     // Rows and not a Picker, because a Picker in a menu does not show the heading.
-                    let seconds = Array(0...Int(game.room.endsAt))
-                    let late = seconds.filter { game.room.isTooFar(path, leavingAt: Double($0)) }
+                    let seconds = Array(0...Int(endsAt))
+                    let late = seconds.filter(tooFar)
                     ForEach(seconds.dropLast(late.count), id: \.self, content: leaveRow)
                     if !late.isEmpty { Section(Refusal.tooFar.why) { ForEach(late, id: \.self, content: leaveRow) } }
                 }
@@ -197,8 +237,10 @@ struct Draw: View {
         leaveAt = 0
     }
 
+    private var places: [Place]? { game.content.places[scene.id] ?? roomPlaces }
+
     private func choose(_ name: String?) {
-        guard let name, let walk = game.content.places[scene.id]?.first(where: { $0.name == name })?.routeFrom[seat] else { return }
+        guard let name, let walk = places?.first(where: { $0.name == name })?.routeFrom[seat] else { return }
         var line = newLine
         line.take(walk)
         stroke = line

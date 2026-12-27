@@ -1,0 +1,77 @@
+package com.stephensookra.isaidduck.room.live
+
+import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.repo
+import kotlinx.serialization.json.*
+import kotlin.test.*
+
+fun fixture(name: String, side: String = "server"): String {
+    val file = repo.resolve("contracts/fixtures/$side/$name.json")
+    val data = Json.parseToJsonElement(file.readText()).jsonObject
+    assertEquals(JsonPrimitive(true), data["madeUp"])
+    return data.getValue("msg").toString()
+}
+
+class MessagesTest {
+    private fun view(phase: String) = assertIs<ServerMsg.Page>(serverMsg(fixture("view-$phase"))).view
+
+    @Test fun everyPlayerPage() {
+        assertEquals(Seat(3), assertIs<ServerMsg.Welcome>(serverMsg(fixture("welcome"))).role)
+        assertEquals("roundId", assertIs<ServerMsg.Refused>(serverMsg(fixture("refused"))).field)
+        assertEquals(5, assertIs<View.Lobby>(view("lobby-player")).seats.size)
+        assertIs<View.Waiting>(view("waiting-for-coach"))
+        assertNull(assertIs<View.Drawing>(view("drawing")).mine)
+        val locked = assertIs<View.Drawing>(view("drawing-locked"))
+        assertEquals(Seat(3), locked.mine?.seat)
+        assertEquals("Someone", locked.myReason?.word)
+        assertEquals(Seat(2), assertIs<View.Guessing>(view("guessing")).aboutSeat)
+        val now = assertIs<View.Revealed>(view("revealed")).now
+        assertEquals(listOf(Seat(5)), Seat.all - now.answers.map { it.seat }.toSet())
+        assertEquals(now.id, assertIs<View.Revealed>(view("revealed-compare")).before?.id)
+        assertTrue(assertIs<View.Finished>(view("finished")).line.isNotBlank())
+    }
+
+    @Test fun unknownOrPrivatePagesAreIgnored() {
+        for (name in listOf("lobby-coach", "writing", "writing-again", "coach-waiting")) {
+            assertNull(serverMsg(fixture("view-$name")))
+        }
+        for (bad in listOf("{", "{}", """{"type":"view","view":{"phase":"future"}}""",
+            fixture("view-drawing").replace("\"mine\":", "\"answers\":[],\"mine\":"),
+            fixture("welcome").replace("\"role\":3", "\"role\":9"))) assertNull(serverMsg(bad))
+    }
+
+    // JSON numbers may be written as either 2 or 2.0.
+    private fun normalized(value: JsonElement): JsonElement = when (value) {
+        is JsonArray -> JsonArray(value.map(::normalized))
+        is JsonObject -> JsonObject(value.mapValues { normalized(it.value) })
+        is JsonPrimitive -> if (value.isString) value else value.doubleOrNull?.let { JsonPrimitive(it) } ?: value
+    }
+
+    @Test fun everyPlayerMessageGoesBackWithoutExtraFields() {
+        val names = listOf("hello-seat", "hello-token", "lock", "lock-hold", "reason", "guess", "skip-guess")
+        for (name in names) {
+            val raw = fixture(name, "client")
+            val msg = Json.decodeFromString<ClientMsg>(raw)
+            assertEquals(normalized(Json.parseToJsonElement(raw)), normalized(Json.parseToJsonElement(msg.text())), name)
+        }
+    }
+
+    @Test fun linksKeepCaseAndBindSecretsToOneOrigin() {
+        val site = "https://duck.example"
+        val id = "abCD_-".repeat(3) + "wxyz"
+        val end = "/play#$id.${"A".repeat(22)}"
+        fun read(origin: String, debug: Boolean = false) = invite(origin + end, site, debug)
+        assertEquals("wss://duck.example/api/rooms/$id/socket", read(site)?.socket)
+        assertNull(invite(site + end, "", false))
+        assertNull(invite(site + end.replace("play", "screen"), site, true))
+        assertNull(invite("$site/play#abcd2.1234", site, false))
+        for (origin in listOf("http://duck.example", "$site:444", "$site.evil", "$site@other.invalid", "http://10.0.0.1.evil",
+            "http://192.168.001.1", "http://172.32.0.1", "http://10.0.0.256", "http://192.168.1.5:99999", "http://127.1")) {
+            assertNull(read(origin, true), origin)
+        }
+        for (origin in listOf("http://10.0.2.2:8787", "http://localhost", "http://192.168.1.10", "http://172.31.0.2")) {
+            assertNull(read(origin))
+            assertNotNull(invite(origin + end, "", true))
+        }
+    }
+}

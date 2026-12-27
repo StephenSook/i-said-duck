@@ -3,7 +3,7 @@ import { seasonId } from '../source/index.ts'
 // Every other tab has a channel of its own, so one tab never even receives what was meant for another.
 import type { RoomCreated, ServerMsg } from '@duck/contracts'
 import type { Content } from '../content.ts'
-import { createHost, type SavedRoom } from './host.ts'
+import { createHost, type LocalRoom, type SavedRoom } from './host.ts'
 import { keep, kept } from './keep.ts'
 import type { Dial } from './link.ts'
 import { channel, dialTab } from './wire.ts'
@@ -13,8 +13,8 @@ export { dialTab }
 export type OpenRoom = { dial: Dial; close: () => void }
 
 /** Hold a room in this tab. `tabs` lets other tabs in, and starts in the lobby so they can. Resolves to null when another tab already holds this room. */
-export async function openRoom({ ticket, content, revealAfter, tabs, onSave }: {
-  ticket: RoomCreated; content: Content; revealAfter?: number; tabs: boolean; onSave?: (saved: boolean) => void
+export async function openRoom({ ticket, content, revealAfter, tabs, onSave, local }: {
+  ticket: RoomCreated; content: Content; revealAfter?: number; tabs: boolean; onSave?: (saved: boolean) => void; local?: LocalRoom
 }): Promise<OpenRoom | null> {
   const { roomId } = ticket
   const slot = `duck-room-${roomId}-${seasonId}`
@@ -37,7 +37,7 @@ export async function openRoom({ ticket, content, revealAfter, tabs, onSave }: {
     host = createHost({
       ticket, content, lobby: tabs, ...(revealAfter === undefined ? {} : { revealAfter }), saved,
       tell: (client, msg) => { mails.get(client)?.postMessage(msg); here.get(client)?.(structuredClone(msg)) },
-      ...(tabs ? { save: (room: SavedRoom) => onSave?.(keep(slot, room)) } : {}),
+      ...(tabs ? { save: (room: SavedRoom) => onSave?.(keep(slot, room)) } : local ? { local } : {}),
     })
   } catch (error) {
     letGo()
