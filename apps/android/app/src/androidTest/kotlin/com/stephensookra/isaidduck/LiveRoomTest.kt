@@ -45,6 +45,7 @@ class LiveRoomTest : Hands<MainActivity>(MainActivity::class.java) {
     @Test fun playsARoundThroughALostLine() {
         assumeTrue("Give wholeRound true when the other seats are ready.", InstrumentationRegistry.getArguments().getString("wholeRound") == "true")
         join()
+        val seat = Regex("Seat (\\d)").find(everythingSaid)!!.groupValues[1].toInt()
         tell("joined")
         waitFor("Lock my arrow", 30)
         checkButtons()
@@ -66,10 +67,11 @@ class LiveRoomTest : Hands<MainActivity>(MainActivity::class.java) {
         press("clear")
         press("I took it this way")
         waitFor("Waiting for the others.", 10)
-        doesNotSee("Seat 2 ")
+        // Nobody else's answer is here before the reveal.
+        (1..5).filter { it != seat }.forEach { doesNotSee("Seat $it") }
         tell("said why")
         waitFor("Open table", 60)
-        sees("Seat 1: \"clear\". I took it this way.")
+        (1..5).forEach { sees("Seat $it: \"clear\". I took it this way.") }
         checkButtons()
         tell("revealed")
         press("Open table")
