@@ -70,6 +70,23 @@ jobs:
           name: look-${{ matrix.size }}
           path: web/test-results
           retention-days: 7
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      SMOKE: 'only the drawing pointer|phone fields|one person can finish|card prints on one page|when the browser will not save|back, forward and reload|flat playback survives|filters go into the link|with reduced motion nothing'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps webkit firefox
+      - run: pnpm build
+      - run: E2E_ENGINE=webkit pnpm e2e --project=phone --grep "$SMOKE"
+      - run: E2E_ENGINE=firefox xvfb-run -a pnpm e2e --grep "$SMOKE"
   robot:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -168,7 +185,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm spec
   jobs:
-    needs: [check, browser, look, robot, history, python, spec, android, ios]
+    needs: [check, browser, browsers, look, robot, history, python, spec, android, ios]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3

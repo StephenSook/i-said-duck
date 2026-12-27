@@ -56,7 +56,7 @@ test('the round you write about sits beside the form where there is room, and is
   await reveal(page)
   await press(page, 'Change the words')
   await expect(page.getByRole('heading', { name: 'Change the words' })).toBeVisible()
-  await expect(page.locator('svg.map')).toHaveCount(page.viewportSize()!.width > 1000 ? 1 : 0)
+  await expect(page.locator('svg.map')).toHaveCount(await page.locator('.beside').evaluate((box) => box.clientWidth >= 44 * parseFloat(getComputedStyle(document.documentElement).fontSize) ? 1 : 0))
 })
 
 test('no place name peeks out from under an arrow, and the ring of somebody who stays is whole', async ({ page }) => {
@@ -287,9 +287,10 @@ test('the whole loop works with no connection', async ({ page, context }) => {
 
 // The next step comes down in its own file, right after the first page. When it cannot, nobody may end on an empty page.
 const steps = '**/assets/Steps-*.js'
-/** The browser itself writes down the file we held back. Everything else still counts as a fault. */
-const heldBack = () => { const known = /^Failed to load resource: net::ERR_FAILED/; expect(faults.some((f) => known.test(f))).toBe(true); faults = faults.filter((f) => !known.test(f)) }
+// Firefox does not log Chromium's ERR_FAILED. Observe the actual request in every engine.
+const heldBack = (page: Page) => page.waitForEvent('requestfailed', (request) => /\/assets\/Steps-.*\.js/.test(request.url()))
 test('with the next step not here yet, the first page stays and says so, and the button works once it can load', async ({ page }) => {
+  const failed = heldBack(page)
   await page.route(steps, (r) => r.abort())
   await page.goto('/')
   await press(page, 'Use my words')
@@ -302,7 +303,8 @@ test('with the next step not here yet, the first page stays and says so, and the
   await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
   await expect(page.getByText('Two of us take the pond.')).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
-  heldBack()
+  expect((await failed).failure()).toBeTruthy()
+  faults = faults.filter((f) => !/^Failed to load resource: (net::ERR_FAILED|WebKit encountered an internal error)/.test(f))
 })
 test('while the next step is still on its way, the first page waits for it, and one press is enough', async ({ page }) => {
   let send = () => {}
@@ -315,6 +317,7 @@ test('while the next step is still on its way, the first page waits for it, and 
   await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
 })
 test('a link that opens on a step says so too when the step cannot load, and tries again in place', async ({ page }) => {
+  const failed = heldBack(page)
   await page.route(steps, (r) => r.abort())
   await page.goto('/#round=pond-1&step=draw&words=Two+of+us+take+the+pond.')
   await expect(page.getByRole('alert')).toContainText('Check your connection.')
@@ -322,7 +325,8 @@ test('a link that opens on a step says so too when the step cannot load, and tri
   await press(page, 'Try again')
   await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
   await expect(page.getByText('Two of us take the pond.')).toBeVisible()
-  heldBack()
+  expect((await failed).failure()).toBeTruthy()
+  faults = faults.filter((f) => !/^Failed to load resource: (net::ERR_FAILED|WebKit encountered an internal error)/.test(f))
 })
 
 test('while the first page waits it is locked, so what it shows is what is sealed', async ({ page }) => {
@@ -395,7 +399,12 @@ const drag = async (page: Page, from: number[], to: number[]) => {
   const at = ([x, y]: number[]) => [box.x + (x! * box.width) / 76, box.y + (y! * box.width) / 76] as const
   await page.mouse.move(...at(from))
   await page.mouse.down()
-  await page.mouse.move(...at(to))
+  // Only Chromium delivers fractional mouse pixels. Pick a representable pixel on the
+  // far side of the target so rounding cannot shrink a one metre walk below the minimum.
+  const [x, y] = at(to)
+  const [sx, sy] = at(from)
+  const pixel = (v: number, start: number) => v > start ? Math.ceil(v) : v < start ? Math.floor(v) : Math.round(v)
+  await page.mouse.move(pixel(x, sx), pixel(y, sy))
   await page.mouse.up()
 }
 for (const wide of [0, 256, 326]) test(`short moves can be read and nothing moves, ${wide ? `map ${wide} px wide` : 'map as it is'}`, async ({ page }) => {
@@ -500,16 +509,23 @@ test('where the player stood is a button, with the count and the dates', async (
   await expect(page.getByText(/The player stood here in these rounds\. \d+ of \d+ rounds .*\w+ \d+, \d{4} to/)).toBeVisible()
 })
 
-test('the card prints on one page, copies as text and saves as a picture', async ({ page, context }, info) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test('the card prints on one page, copies as text and saves as a picture', async ({ page, context, browserName }, info) => {
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  else await page.addInitScript(() => {
+    // No permission to read the system clipboard. Capture the text only after the native write succeeds.
+    const write = navigator.clipboard.writeText.bind(navigator.clipboard)
+    navigator.clipboard.writeText = async (text) => { await write(text); Object.assign(window, { copied: text }) }
+  })
   await reveal(page)
   await press(page, 'Finish with these words')
   await finish(page)
   await press(page, 'Copy for team chat')
   await expect(page.getByText('Copied.')).toBeVisible()
-  const text = await page.evaluate(() => navigator.clipboard.readText())
+  const text = browserName === 'chromium' ? await page.evaluate(() => navigator.clipboard.readText())
+    : await page.evaluate(() => (window as Window & { copied?: string }).copied)
   expect(text).toMatch(/\d+ of \d+ rounds/)
   expect(text).toMatch(/[Mm]ade-up/)
+  expect(text).toContain('All five are you')
   expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/)
   const [file] = await Promise.all([page.waitForEvent('download'), press(page, 'Save as picture')])
   expect(file.suggestedFilename()).toMatch(/^last-line-[a-z0-9-]+-the-[a-z]+\.png$/)
@@ -520,7 +536,8 @@ test('the card prints on one page, copies as text and saves as a picture', async
   // Without the coach there is no room kept for the coach.
   await page.emulateMedia({ media: 'print' })
   expect(await page.locator('.poster').first().evaluate((e) => getComputedStyle(e).paddingTop)).toBe('0px')
-  if (info.project.name !== 'laptop') return
+  await expect(page.locator('.print')).toBeVisible()
+  if (browserName !== 'chromium' || info.project.name !== 'laptop') return // Only Chromium exposes PDF pagination.
   for (const format of ['A4', 'Letter'] as const) {
     const pdf = (await page.pdf({ format, printBackground: false })).toString('latin1')
     expect(pdf.match(/\/Type\s*\/Page[^s]/g), format).toHaveLength(1)
@@ -560,6 +577,8 @@ test('with reduced motion nothing on the first pages moves', async ({ page }) =>
 test('a link to one habit opens its round, and leaves the address so Back works', async ({ page }) => {
   const [, second] = madeUp.habits.filter((h) => madeUp.scenes.some((s) => s.habitId === h.id))
   await page.goto('/how')
+  await page.locator('h1').first().waitFor()
+  await page.evaluate(() => document.fonts.ready)
   await page.goto(`/?habit=${second!.id}`)
   const opponent = page.getByLabel('Opponent')
   await expect(opponent).toHaveValue(second!.id)

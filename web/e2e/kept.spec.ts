@@ -84,7 +84,7 @@ test('the page with every screen prints the card alone, on one page', async ({ p
   await expect(page.getByLabel('Coach screen').locator('.print')).toBeVisible()
   await expect(page.getByLabel(/^Phone, seat/)).toBeHidden()
   await expect(page.getByLabel('Big screen')).toBeHidden()
-  if (info.project.name !== 'laptop') return
+  if (info.project.name !== 'laptop' || info.project.use.browserName !== 'chromium') return // PDF generation requires Chromium.
   const pdf = (await page.pdf({ format: 'Letter' })).toString('latin1')
   expect(pdf.match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1)
 })

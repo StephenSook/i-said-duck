@@ -209,9 +209,9 @@ test.describe('with less motion', () => {
   })
 })
 
-test('the links sit in the bar on a laptop, and in a menu that gives focus back on a phone', async ({ page }, info) => {
+test('the links sit in the bar on a laptop, and in a menu that gives focus back on a phone', async ({ page }) => {
   await page.goto('/')
-  if (info.project.name === 'laptop') {
+  if (page.viewportSize()!.width >= 768) {
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['The story', 'Habit map', 'Together', 'How it works'])
     await expect(button(page, 'Menu')).toBeHidden()
     return

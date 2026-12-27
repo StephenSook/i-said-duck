@@ -26,7 +26,14 @@ export function CardView({ world, roomId, line, card, shown, alone = false, chil
   const [told, setTold] = useState('')
   const [holds, setHolds] = useState<boolean | null>(null)
   useEffect(() => { let on = true; void sealHolds(roomId, shown).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, shown])
-  const copy = () => navigator.clipboard.writeText(cardText(line, card, shown, alone)).then(() => setTold('Copied.'), () => setTold('Copy did not work. Select the line and copy it by hand.'))
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(cardText(line, card, shown, alone))
+      setTold('Copied.')
+    } catch {
+      setTold('Copy did not work. Select the line and copy it by hand.')
+    }
+  }
   const save = () => savePicture(world, title, line, card, shown, alone).then((ok) => setTold(ok ? `Saved as ${pictureName(world, habit.team)}.` : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
   return (
     <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })}><div className="print grid gap-4 md:p-4">

@@ -49,3 +49,4 @@ One line per code task: which tool, which agent, what we asked, what a person ch
 | 2026-12-27 | Room seasons, loading drafts and name checks | Outside Air | Codex | Written task, done in the cloud. Record: docs/agent-tasks/2026-12-27-fix-source.md | branch codex/fix-source |
 | 2026-12-27 | Habit counts, labels and checks | Outside Air | Codex | Written task, done in the cloud | branch codex/fix-counts |
 | 2026-12-27 | Same answers for a round | Outside Air | Codex | Written task, done in the cloud. Record: docs/agent-tasks/2026-12-27-same-answers.md | branch codex/same-answers |
+| 2026-12-27 | WebKit and Firefox on the web | Outside Air | Codex | Written task, done in the cloud | branch codex/browsers |

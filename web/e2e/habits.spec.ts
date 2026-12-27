@@ -93,7 +93,7 @@ test('there are views to open, and every kind of answer is among them', () => {
 })
 
 for (const team of new Set(views.map((v) => look(v).team))) {
-  test(`every filter combination of ${team} gives a full page`, async ({ page }) => {
+  test(`every filter combination of ${team} gives a full page`, async ({ page, browserName }) => {
     test.setTimeout(180_000)
     const mine = views.filter(v => look(v).team === team).flatMap(view => {
       const want = expected(view)
@@ -103,49 +103,55 @@ for (const team of new Set(views.map((v) => look(v).team))) {
       closed.delete('on')
       return [expected(String(closed)), want]
     })
-    await open(page)
-    const out = await page.evaluate(async ([list, junk, width]) => {
-      const wrong: string[] = []
-      let opened = 0
-      const all = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)]
-      for (const want of list) {
-        const say = (what: string) => { if (wrong.length < 20) wrong.push(`${want.view}: ${what}`) }
-        history.pushState(null, '', `/habits?${want.view}`)
-        dispatchEvent(new PopStateEvent('popstate'))
-        const until = performance.now() + 3000
-        const at = () => document.querySelector<HTMLElement>('[data-seen]')
-        while (at()?.dataset.view !== want.view && performance.now() < until) await new Promise((r) => setTimeout(r))
-        if (at()?.dataset.view !== want.view) { say('did not open'); continue }
-        opened++
-        const main = document.querySelector('main')!
-        if (want.note && !!main.querySelector(`section[aria-label="For ${want.note}"]`) !== want.laterOpen) say('old note shown at the wrong time')
-        if (new RegExp(junk).test(main.textContent)) say('shows junk')
-        if (at()!.dataset.seen !== want.kind) say(`shows ${at()!.dataset.seen}, not ${want.kind}`)
-        if (!document.querySelector('.hb-who')?.textContent.trim()) say('says nothing')
-        if (document.querySelector<HTMLElement>('[data-early]')?.dataset.early !== (want.early ?? undefined)) say('first count differs')
-        if (document.querySelector<HTMLElement>('[data-later]')?.dataset.later !== (want.later ?? undefined)) say('later count differs')
-        const floor = document.querySelector('.hb-side .hb-map')
-        const numbers = [...(floor?.querySelectorAll<SVGElement>('[data-count]') ?? [])].map((e) => Number(e.dataset.count))
-        const drawn = [...(floor?.querySelectorAll('text') ?? [])].filter((e) => e.textContent.trim())
-        if (!floor?.querySelector('svg') || !drawn.length || floor.clientHeight < 150) say('empty map')
-        if (want.kind === 'weapon' && !numbers.some((n) => n > 0)) say('no numbers on the map')
-        if (want.kind === 'habit') {
-          if (Number(floor?.querySelector<SVGElement>('[data-ring]')?.dataset.ring) !== want.ring) say('the ring has another number')
-          if (numbers.reduce((s, n) => s + n, 0) !== want.others) say(`the map adds up to ${numbers}, not ${want.others}`)
-          for (const [part, count] of [['early', want.early], ['later', want.later]] as const) {
-            const boxes = all(`[data-match^="${part}"] .hb-box`)
-            if (count && `${boxes.filter((b) => b.dataset.hit === 'true').length}/${boxes.length}` !== count) say(`${part} boxes differ from ${count}`)
+    // WebKit allows 100 history changes in ten seconds per document.
+    const batch = browserName === 'webkit' ? 90 : mine.length
+    let total = 0
+    for (let i = 0; i < mine.length; i += batch) {
+      await open(page)
+      const out = await page.evaluate(async ([list, junk, width]) => {
+        const wrong: string[] = []
+        let opened = 0
+        const all = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)]
+        for (const want of list) {
+          const say = (what: string) => { if (wrong.length < 20) wrong.push(`${want.view}: ${what}`) }
+          history.pushState(null, '', `/habits?${want.view}`)
+          dispatchEvent(new PopStateEvent('popstate'))
+          const until = performance.now() + 3000
+          const at = () => document.querySelector<HTMLElement>('[data-seen]')
+          while (at()?.dataset.view !== want.view && performance.now() < until) await new Promise((r) => setTimeout(r))
+          if (at()?.dataset.view !== want.view) { say('did not open'); continue }
+          opened++
+          const main = document.querySelector('main')!
+          if (want.note && !!main.querySelector(`section[aria-label="For ${want.note}"]`) !== want.laterOpen) say('old note shown at the wrong time')
+          if (new RegExp(junk).test(main.textContent)) say('shows junk')
+          if (at()!.dataset.seen !== want.kind) say(`shows ${at()!.dataset.seen}, not ${want.kind}`)
+          if (!document.querySelector('.hb-who')?.textContent.trim()) say('says nothing')
+          if (document.querySelector<HTMLElement>('[data-early]')?.dataset.early !== (want.early ?? undefined)) say('first count differs')
+          if (document.querySelector<HTMLElement>('[data-later]')?.dataset.later !== (want.later ?? undefined)) say('later count differs')
+          const floor = document.querySelector('.hb-side .hb-map')
+          const numbers = [...(floor?.querySelectorAll<SVGElement>('[data-count]') ?? [])].map((e) => Number(e.dataset.count))
+          const drawn = [...(floor?.querySelectorAll('text') ?? [])].filter((e) => e.textContent.trim())
+          if (!floor?.querySelector('svg') || !drawn.length || floor.clientHeight < 150) say('empty map')
+          if (want.kind === 'weapon' && !numbers.some((n) => n > 0)) say('no numbers on the map')
+          if (want.kind === 'habit') {
+            if (Number(floor?.querySelector<SVGElement>('[data-ring]')?.dataset.ring) !== want.ring) say('the ring has another number')
+            if (numbers.reduce((s, n) => s + n, 0) !== want.others) say(`the map adds up to ${numbers}, not ${want.others}`)
+            for (const [part, count] of [['early', want.early], ['later', want.later]] as const) {
+              const boxes = all(`[data-match^="${part}"] .hb-box`)
+              if (count && `${boxes.filter((b) => b.dataset.hit === 'true').length}/${boxes.length}` !== count) say(`${part} boxes differ from ${count}`)
+            }
+          }
+          for (const e of main.querySelectorAll('*')) {
+            if (e.getClientRects().length && !e.closest('.hb-table') && e.getBoundingClientRect().right > width + 0.5) { say(`${e.tagName} sticks out`); break }
           }
         }
-        for (const e of main.querySelectorAll('*')) {
-          if (e.getClientRects().length && !e.closest('.hb-table') && e.getBoundingClientRect().right > width + 0.5) { say(`${e.tagName} sticks out`); break }
-        }
-      }
-      return { opened, wrong }
-    }, [mine, JUNK.source, page.viewportSize()!.width] as const)
-    expect(out.wrong).toEqual([])
-    expect(out.opened).toBe(mine.length)
-    expect(out.opened).toBeGreaterThan(50)
+        return { opened, wrong }
+      }, [mine.slice(i, i + batch), JUNK.source, page.viewportSize()!.width] as const)
+      expect(out.wrong).toEqual([])
+      total += out.opened
+    }
+    expect(total).toBe(mine.length)
+    expect(total).toBeGreaterThan(50)
   })
 }
 
@@ -450,7 +456,7 @@ test('when the counts do not load, it says so and trying again works', async ({ 
 })
 
 test('offline it says so, and comes back by itself', async ({ page, context }) => {
-  allowed = /ERR_INTERNET_DISCONNECTED|ERR_FAILED/
+  allowed = /ERR_INTERNET_DISCONNECTED|ERR_FAILED|WebKit encountered an internal error|downloadable font: download failed .*status=2152398864/
   let cut = true
   await page.route('**/assets/habits-*.json', async (r) => { if (!cut) return r.continue(); await context.setOffline(true); await r.abort() })
   await page.goto('/habits')

@@ -36,6 +36,16 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const [hints, did] = useHints()
   const step = guess ? 'done' : hints
   const drawing = useRef<number | null>(null)
+  useEffect(() => {
+    // Keep the unfinished path but never join a new touch to an interrupted stroke.
+    const stop = () => { drawing.current = null }
+    window.addEventListener('blur', stop)
+    document.addEventListener('visibilitychange', stop)
+    return () => {
+      window.removeEventListener('blur', stop)
+      document.removeEventListener('visibilitychange', stop)
+    }
+  }, [])
   const began = useRef(0)
   const touched = useRef(false)
   const change = (more: Partial<Pad>) => { touched.current = true; setHint(''); setPad((old) => ({ ...old, ...more })) }
@@ -97,7 +107,8 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
         <MapView
           world={world} scene={round.scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
           label={`Map of ${world.name}. ${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below.`}
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+          onLostPointerCapture={(e) => { if (e.target === e.currentTarget) up(e) }}
         >
           {/* Normal running reaches the inner edge. Nobody in the data got past the outer one. */}
           {!hold && [0, 0.25, 0.5, 0.75, 1].map((share) => (
