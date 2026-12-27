@@ -32,9 +32,8 @@ class WordsTest {
         val room = Room(madeUp).sealed()
         val dot = room.drawing.scene.dot(seat(1))
         fun said(ability: String?) = room.after(Role.Player(seat(1)), ClientMsg.Lock(room.roundId, stayOn(dot, ability))).shown().revealed.now.arrows.single().spoken
-        val near = madeUp.world.nearestPlace(dot)
-        assertEquals("Seat 1 stays put near $near.", said(null))
-        assertEquals("Seat 1 stays put near $near, with a smoke.", said("Smoke"))
+        assertEquals("Seat 1 stays put.", said(null))
+        assertEquals("Seat 1 stays put, with a smoke.", said("Smoke"))
     }
 
     @Test fun `new words are the ones that were not there`() {

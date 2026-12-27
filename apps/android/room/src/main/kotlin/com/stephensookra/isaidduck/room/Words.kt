@@ -63,7 +63,7 @@ val Habit.stillTrue get() = when (state) {
 
 val Shown.Arrow.spoken: String get() {
     val tool = draft.stamp?.let { ", with a ${it.ability.lowercase()}" }.orEmpty()
-    if (draft.hold) return "Seat ${seat.number} ${Sentences.STAYS.lowercase()} near $endsNear$tool."
+    if (draft.hold) return "Seat ${seat.number} ${Sentences.STAYS.lowercase()}$tool."
     return "Seat ${seat.number} leaves at ${seconds(draft.leaveAt)} and ends near $endsNear at ${seconds(thereAt)}$tool."
 }
 
