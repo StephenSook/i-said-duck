@@ -37,7 +37,7 @@ function closed(data: unknown, id: string): SessionClosed {
   return { id, round: drawing.round }
 }
 
-function opened(data: unknown, id: string): SessionOpened {
+export function opened(data: unknown, id: string): SessionOpened {
   const { visitorToken, session, mine } = object(data, 'visitorToken', 'session', 'mine')
   const { id: found, rounds, card, line, savedAt } = object(session, 'id', 'rounds', 'card', 'line', 'savedAt')
   if (found !== id || !sessionId(visitorToken) || typeof savedAt !== 'string' ||

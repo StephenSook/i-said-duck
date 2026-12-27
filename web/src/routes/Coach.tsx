@@ -23,7 +23,8 @@ import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { countPlans, goalLine, spotLine } from '../reveal/say.ts'
-import { FirstWords, LastLine, NewWords } from '../ui/CoachForms.tsx'
+import { FirstWords, LastLine } from '../ui/CoachForms.tsx'
+import { Reword } from '../local/Reword.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { SaveSession } from '../ui/SaveSession.tsx'
 import { SeatCodes } from '../ui/SeatCodes.tsx'
@@ -144,7 +145,7 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
     )
     case 'writing': {
       const old = view.before
-      if (old) return <NewWords world={madeUp.world} key={view.roundId} slot={`duck-words-${slot}-${view.roundId}`} old={old} rounds={seen} fault={fault} busy={busy} onGo={(wording) => send({ type: 'seal', roundId: view.roundId, wording, goals: old.goals })} />
+      if (old) return <Reword world={madeUp.world} key={view.roundId} slot={`duck-words-${slot}-${view.roundId}`} old={old} rounds={seen} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
       return (
         <Poster form coach="rewrites" title={!small && <Title lines={['Say it in', 'one sentence']} />} below={!small && codes}><div className={`grid items-start gap-4 ${wide}`}>
           <div className="grid gap-3">

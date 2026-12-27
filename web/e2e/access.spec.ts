@@ -91,8 +91,7 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
       if (n === 2) await shot(p, 'seat')
       await press(p, 'Lock my arrow')
     }
-    await story(p, 'ready ' + round)
-    await press(p, 'Show all five')
+    await expect(p.locator('.reveal')).toBeVisible()
     await heading(p)
     const result = await story(p, 'answer ' + round)
     expect.soft(result).toContain('Goes to')

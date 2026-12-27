@@ -9,7 +9,7 @@ function sample() {
 }
 
 test('the shipped documents pass every check together', () => {
-  expect(seasonOf(sample()).content).toEqual(madeUp)
+  expect(seasonOf(sample()).content).toEqual({ ...madeUp, recorded: [] })
 })
 
 test('bad fields anywhere in a set refuse the whole season', () => {

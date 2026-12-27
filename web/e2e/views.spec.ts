@@ -20,7 +20,6 @@ if (folder) for (const [width, height] of [[1366, 768], [1440, 900], [683, 384],
       await draw(page, 6, 2)
       await capture('drawing')
       await answerAllFive(page, ['The corner', 'The corner', 'stay', 'Back yard', 'Low road'])
-      await press(page, 'Show all five')
       await expect(page.locator('.plans')).toBeVisible()
       await capture('answer')
       await press(page, 'Finish with these words')

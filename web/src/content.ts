@@ -4,12 +4,20 @@ import type { Habit, Place, RecordedRun, SceneRecord } from '@duck/contracts'
 import habits from '../../content/made-up/habits.json' with { type: 'json' }
 import places from '../../content/made-up/places.json' with { type: 'json' }
 import scenes from '../../content/made-up/scenes.json' with { type: 'json' }
+import index from './source/recordings.json' with { type: 'json' }
 import { world } from './ground.ts'
 import type { World } from './map/route.ts'
 
-export type Content = { madeUp: boolean; world: World; habits: Habit[]; scenes: SceneRecord[]; places: Record<string, Place[]>; recorded: RecordedRun[] }
+export type Recording = RecordedRun & { consent: string }
+export type Listing = Omit<Recording, 'answers' | 'reasons'> & { index: number }
+export type Header = Omit<Listing, 'id' | 'index' | 'sceneId'> & { scene: number }
+export type SavedArrows = { madeUp: true; answers: Omit<RecordedRun['answers'][number], 'roundId'>[]; reasons: RecordedRun['reasons'] }
+
+export type Content = { madeUp: boolean; world: World; habits: Habit[]; scenes: SceneRecord[]; places: Record<string, Place[]>; recorded: (Listing | Recording)[] }
 
 export const madeUp: Content = selected?.content ?? {
   madeUp: habits.madeUp, world, habits: habits.habits, scenes, places,
-  recorded: [], // nobody has answered these rounds yet
+  recorded: (index as unknown as Header[]).map(({ scene, ...info }, index) => ({
+    ...info, sceneId: scenes[scene]!.scene.id, id: String(index), index,
+  })),
 } as unknown as Content
