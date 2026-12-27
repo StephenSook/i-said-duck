@@ -33,17 +33,15 @@ import com.stephensookra.isaidduck.room.PublicScene
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Stamp
 import com.stephensookra.isaidduck.room.World
+import com.stephensookra.isaidduck.room.arrowhead
 import com.stephensookra.isaidduck.room.at
-import com.stephensookra.isaidduck.room.metres
 import com.stephensookra.isaidduck.room.middle
 import com.stephensookra.isaidduck.room.placeLabels
+import com.stephensookra.isaidduck.room.shortBy
 import com.stephensookra.isaidduck.room.upTo
 import com.stephensookra.isaidduck.room.whole
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 
 /** One arrow on the map. `second` is shown beside the arrowhead after the reveal. Somebody who stays (`hold`) gets a ring, not an arrow. */
 data class MapArrow(val seat: Seat, val path: List<Point>, val stamp: Stamp?, val second: Double? = null, val hold: Boolean = false)
@@ -221,25 +219,20 @@ private class Board(
     /** A paper gap keeps each arrow readable where lines cross. */
     private fun DrawScope.line(arrow: MapArrow, walked: List<Point>) {
         val trail = Path().apply {
-            walked.map { it.px() }.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+            walked.shortBy(long(arrow)).map { it.px() }.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
         }
         fun line(width: Float) = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
         drawPath(trail, Paint.paper, style = line(wide(arrow) + 4 * dp))
         drawPath(trail, colour(arrow), style = line(wide(arrow)))
     }
 
-    /** The head points along the last stretch, not along the last tiny step of a finger. */
     private fun DrawScope.head(arrow: MapArrow, walked: List<Point>) {
-        val end = walked.last()
-        val back = walked.last { metres(it, end) > 2 || it == walked[0] }
-        val turn = atan2(end.y - back.y, end.x - back.x).toFloat()
-        val long = wide(arrow) * 2.2f
-        val tip = end.px()
-        val head = listOf(Offset(long, 0f), Offset(-long * 0.8f, long), Offset(-long * 0.8f, -long))
-            .map { tip + Offset(it.x * cos(turn) - it.y * sin(turn), it.x * sin(turn) + it.y * cos(turn)) }.closed()
+        val head = walked.arrowhead(long(arrow)).map { it.px() }.closed()
         drawPath(head, Paint.paper, style = Stroke(3 * dp, join = StrokeJoin.Round))
         drawPath(head, colour(arrow))
     }
+
+    private fun long(arrow: MapArrow) = wide(arrow) * 2.2 / unit
 
     /** Where an ability is used: a small yellow tile with a bolt. */
     private fun DrawScope.bolt(at: Offset) {
