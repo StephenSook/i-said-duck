@@ -2,7 +2,8 @@
 // Nothing here changes the state it is given. It returns a new one, so the room can save first and show after.
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, Reason, Role, Round, SceneRecord, Seat, Shown } from '@duck/contracts'
-import { offers, sameWords, words } from '@duck/contracts/words'
+import { MAX } from '@duck/contracts/parse'
+import { offers, reasonParts, sameWords, words } from '@duck/contracts/words'
 import { isUsable, readArrows, type Usable } from '@duck/reader'
 import type { Rounds } from './rounds.ts'
 
@@ -73,6 +74,7 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       if (phase !== 'writing') return refuse('phase', phase === 'lobby' ? 'Pick a habit first.' : 'The words are already locked.', phase === 'lobby' ? 'Then write your sentence.' : 'Reveal this round first.')
       const wording = msg.wording.trim()
       if (!words(wording).length) return refuse('wording', 'Write one sentence first.', 'Say who, when, and what to do if it changes.')
+      if (reasonParts(wording).some((part) => part.key.length > MAX.short)) return refuse('wording', 'One word is longer than 140 characters.', 'Shorten it or split it into smaller words.')
       const before = lastNew(state.shown)
       const kind = !before ? 'first' : sameWords(before.wording, wording) ? 'same-words' : 'new-words'
       const salt = tools.salt()

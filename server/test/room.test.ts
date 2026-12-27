@@ -59,6 +59,13 @@ it('the words decide which rounds are repeats, and only the words', async () => 
   expect(await kinds(['Go-around, now!', 'go around now', 'Go-around later.'])).toEqual(['first', 'same-words', 'new-words'])
   expect(await kinds(['ここで待つ!', 'ここで待つ', 'ここで待て'])).toEqual(['first', 'same-words', 'new-words'])
 })
+it('a word too long for a player to send back is refused before anybody sees it', async () => {
+  const t = await sitDown()
+  await t.coach.ask({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+  const seal = (n: number) => t.coach.ask({ type: 'seal', roundId: 'round-1', wording: `Clear ${'go-'.repeat(60).slice(0, n)}x now`, goals: GOALS })
+  expect(await seal(140)).toMatchObject({ refused: 'wording', view: { phase: 'writing' } })
+  expect((await seal(139)).refused).toBeNull()
+})
 it('a player can tap any word the page offers, however their browser splits it', async () => {
   const t = await sitDown()
   await startRound(t, 'Go-around, now! ドローンで確認して')
