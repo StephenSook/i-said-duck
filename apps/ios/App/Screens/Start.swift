@@ -57,7 +57,8 @@ struct Start: View {
                 Text(writing.notes.text)
                 Text(writing.notes.early.dates).font(.small)
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement()
+            .accessibilityLabel("\(writing.notes.text) \(writing.notes.early.dates)")
         }
     }
 
