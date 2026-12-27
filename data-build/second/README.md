@@ -105,3 +105,10 @@ three corrected decisions. For habits also compare state, range, thin,
 roster change, all four recounts and answer counts by time window.
 The generator supplies zero special weapons. Separate tests exercise both
 weapons. A disagreement returns 1 and an execution failure returns 2.
+
+For a local cross-check run `uv run python -m second.compare --folder DIRECTORY`.
+Use the five named .parquet files or a made-up season.json. This reads the
+first program only in the comparison process. It checks the total number
+of weapon holders before display thresholds. Use the standalone counter
+for movement and cell totals. A folder with no testable cases fails the
+comparison even if it has rounds. See [the hand checks](FINDINGS.md).

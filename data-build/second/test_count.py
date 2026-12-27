@@ -176,3 +176,17 @@ def test_nonempty_weapon_comparison(weapon):
     assert {(c["x"], c["y"]): c["count"] for c in reference["cells"]} == {
         k: n for k, n in own.items() if isinstance(k, tuple)
     }
+
+
+def test_folder_comparison(tmp_path, capsys):
+    from .compare import main as verify
+
+    sample = made_up.Season()
+    for day in range(5):
+        sample.match("A", "B", day, uses={("A", "turret"): made_up.always(10, 10)})
+    for name, frame in sample.tables().items():
+        frame.write_parquet(tmp_path / (name + ".parquet"))
+    assert verify(["--folder", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == "{'cases': 1, 'equal': 1}\n"
+    assert verify(["--folder", str(tmp_path / "sensitive")]) == 2
+    assert capsys.readouterr().out == "{'completed': 0}\n"

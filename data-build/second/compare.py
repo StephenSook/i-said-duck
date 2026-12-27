@@ -1,32 +1,36 @@
-"""Compare made-up seasons only. No case values leave this process."""
+"""Compare seeded seasons or a local folder. No case values leave this process."""
 
 import sys
+import warnings
 from collections import Counter
+from pathlib import Path
 
 import polars as pl
 
 import answers
 import habits
+import load
 import made_up
 import stats
 import weapons
 
+from .__main__ import read
 from .count import Season
 
 
-def first(sample):
-    casts, rounds = sample.loaded()
-    empty = casts.head(0)
+def first(casts, rounds, plants):
     result = {}
     for side, role in (("defence", "defender"), ("attack", "attacker")):
         cases = habits.count_cases(casts, rounds, side)
         units = habits.luck_units(casts, rounds, side)
+        if not cases:
+            continue
         tests = {}
         for name in ("round", "team in each match", "match"):
             tests[name] = stats.beats_luck(stats.luck(*zip(*(u[name] for u in units), strict=True)))
         found = habits.find_habits(casts, rounds, side)
         steady = habits.steadiness(casts, rounds, side) if found else {}
-        responses = answers.find_answers(found, casts, rounds, empty)
+        responses = answers.find_answers(found, casts, rounds, plants)
         for j, c in enumerate(cases):
             item = {"center": (c.x, c.y), "habit": c.is_habit, "state": c.state if c.is_habit else None}
             for name in ("early", "later", "others"):
@@ -58,15 +62,21 @@ def first(sample):
                     if a["habitId"] == h["id"]
                 }
             result[c.team_id, c.map, role, c.ability] = item
-    positions = empty.with_columns(second=pl.lit(0)).head(0)
-    views = weapons.find_views(sample.tables()["player_round"], rounds, positions)
-    return result, sum(v["held"]["hits"] for v in views)
+    return result
 
 
 def compare(sample):
     own = Season(sample.rows)
+    casts, rounds = sample.loaded()
+    empty = casts.head(0)
+    reference = first(casts, rounds, empty)
+    positions = empty.with_columns(second=pl.lit(0)).head(0)
+    views = weapons.find_views(sample.tables()["player_round"], rounds, positions)
+    return differences(own, reference, sum(v["held"]["hits"] for v in views))
+
+
+def differences(own, ref, held):
     cases = own.cases()
-    ref, held = first(sample)
     diff = Counter()
     keys = cases.keys() | ref.keys()
     unequal = 0
@@ -111,9 +121,40 @@ def run(n):
     return int(bool(totals) or not all_cases)
 
 
-if __name__ == "__main__":
+def verify(folder):
+    if (folder / "season.json").is_file():
+        count, equal, diff = compare(made_up.read_season(folder))
+        print("madeUp: true")
+    else:
+        tables = read(folder)
+        own = Season(tables)
+        raw = load.tables(folder)
+        rounds, _ = load.team_rounds(raw)
+        bounds = {k: load.Bounds(**box) for k, box in tables.get("bounds", {}).items()}
+        if not bounds:
+            bounds = dict.fromkeys(raw["maps"]["map"].unique(), made_up.BOX)
+        casts, _ = load.good_casts(raw, rounds, bounds)
+        plants = pl.read_parquet(folder / "plants.parquet") if "plants" in tables else casts.head(0)
+        reference = first(casts, rounds, plants)
+        held = weapons._holders(raw["player_round"], rounds).height
+        count, equal, diff = differences(own, reference, held)
+    print({"cases": count, "equal": equal, **diff})
+    return int(bool(diff) or not count)
+
+
+def main(args):
     try:
-        sys.exit(run(int(sys.argv[1]) if sys.argv[1:] else 200))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            if len(args) == 2 and args[0] == "--folder":
+                return verify(Path(args[1]))
+            if len(args) > 1:
+                raise ValueError
+            return run(int(args[0]) if args else 200)
     except Exception:
         print({"completed": 0})
-        sys.exit(2)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
