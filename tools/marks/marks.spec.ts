@@ -4,9 +4,8 @@ import { readFileSync } from 'node:fs'
 
 test('fake keyboard drawing survives reload, skip, undo and transfer', async ({ page }) => {
   await page.goto('/')
-  const place = page.getByLabel(/No drawing/)
-  await place.focus()
-  await place.press('ArrowDown')
+  // On a Mac the down arrow opens the list instead of changing it, so pick the first place directly.
+  await page.getByLabel(/No drawing/).selectOption({ index: 1 })
   await page.getByLabel('Use an ability?').selectOption('Drone')
   await page.getByLabel(/Leave at/).press('ArrowRight')
   await page.reload()
