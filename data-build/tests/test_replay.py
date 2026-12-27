@@ -68,7 +68,7 @@ def write_feed(folder, *lines):
     """A made-up match file in the shape of the feed: one line for each moment, each with its events."""
     out = []
     for second, *events in lines:
-        out.append({"occurredAt": f"2020-01-01T00:00:{second:02}Z", "events": events})
+        out.append({"occurredAt": f"2000-01-01T00:00:{second:02}Z", "events": events})
     text = "\n".join(json.dumps(line) for line in out)
     (folder / "match.jsonl.zst").write_bytes(zstandard.compress(text.encode()))
     return ("s1", "match.jsonl.zst")

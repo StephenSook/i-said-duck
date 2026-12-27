@@ -117,7 +117,7 @@ export async function monkey(browser: Browser, url: string, short: boolean) {
   const seed = Number(process.env.SEED ?? Date.now()) >>> 0
   console.log('SEED=' + seed)
   let state = seed
-  const random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0)
+  const random = () => (state = (Math.imul(state, 1_664_525) + 1013904223) >>> 0)
   const count = short ? 12 : 300
   const bag: string[] = []
   for (let i = 0; i < count; i += 6) {
