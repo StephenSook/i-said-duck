@@ -2,16 +2,20 @@ import { parseClientMsg, parseServerMsg } from '@duck/contracts/parse'
 import type { Content } from '../content.ts'
 import { MAX_ROUNDS, SEATS, viewFor, type Room } from './room.ts'
 
+const VERSION = 1
+
 /** A room without the parts that ship with the page, and without any guess. */
-export type PackedRoom = Omit<Room, 'content' | 'shown'> & { shown: Omit<Room['shown'][number], 'habit'>[] }
+export type PackedRoom = Omit<Room, 'content' | 'shown'> & { version: number; shown: Omit<Room['shown'][number], 'habit'>[] }
 
 export function packRoom(room: Room): PackedRoom {
   const { content: _content, shown, now, ...rest } = room
-  return { ...rest, now: { ...now, guesses: [] }, shown: shown.map(({ habit: _habit, ...s }) => s) }
+  return { ...rest, version: VERSION, now: { ...now, guesses: [] }, shown: shown.map(({ habit: _habit, ...s }) => s) }
 }
 
 export function unpackRoom(room: PackedRoom, content: Content): Room {
-  const { now, phase, seats, shown } = room
+  const { version, ...saved } = room
+  const { now, phase, seats, shown } = saved
+  if (version !== VERSION || !content.habits.some(h => h.id === room.habitId)) throw Error('Incompatible saved practice')
   const record = content.scenes.find(r => r.scene.id === now.sceneId)
   const revealed = phase === 'revealed' || phase === 'finished'
   const number = shown.length + (revealed ? 0 : 1)
@@ -26,9 +30,9 @@ export function unpackRoom(room: PackedRoom, content: Content): Room {
     parseClientMsg({ type: 'lock', roundId, draft })
     answered.add(seat)
   }
-  const restored = { ...room, content, shown: shown.map((s, i) => {
+  const restored = { ...saved, content, shown: shown.map((s, i) => {
     const habit = content.habits.find(h => h.id === s.notes.habitId)
-    if (!habit || s.id !== `round-${i + 1}` || !content.scenes.some(r => r.scene.id === s.scene.id && r.habitId === habit.id)) throw Error('Invalid saved scene')
+    if (!habit || habit.id !== room.habitId || s.id !== `round-${i + 1}` || !content.scenes.some(r => r.scene.id === s.scene.id && r.habitId === habit.id)) throw Error('Invalid saved scene')
     const now = { ...s, habit }
     parseServerMsg({ type: 'view', view: { phase: 'revealed', now, before: null, control: null } })
     return now
