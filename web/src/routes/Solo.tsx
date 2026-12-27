@@ -49,7 +49,7 @@ export function Solo() {
       setFault(null)
       const came = await Steps.first().then(() => true, () => false)
       setWaiting(false)
-      if (!came) return setFault('The next page did not load. Check your connection and press the button again. If that does not help, load this page again. Your sentence is kept.')
+      if (!came) return setFault('The next page did not load. Check your connection and press again, or reload. Your sentence is kept.')
     }
     await tell('coach', { type: 'seal', roundId, wording, goals })
   }
