@@ -9,6 +9,7 @@ struct JoinRoom: View {
     @State private var fault: String?
     @State private var scanning = false
     @State private var line: RoomLine?
+    @State private var last = LastRoom.link
     private let site = Bundle.main.object(forInfoDictionaryKey: "DuckSite") as? String ?? ""
 
     #if DEBUG
@@ -29,6 +30,7 @@ struct JoinRoom: View {
             Page(tone: Look.sun, maxWidth: 640) {
                 Title(text: "Join a room")
                 if local || !site.isEmpty {
+                    if let last { Button("Return to room") { accept(last) }.buttonStyle(.quiet) }
                     VStack(alignment: .leading, spacing: 12) {
                         TextField("Paste the invite link", text: $link)
                             .autocorrectionDisabled().textInputAutocapitalization(.never)
@@ -74,7 +76,7 @@ struct JoinRoom: View {
     private func join() { accept(link) }
 
     private func accept(_ value: String) {
-        do { line = RoomLine(try Invite(value, site: site, local: local)) }
+        do { line = try RoomLine(value, site: site, local: local) }
         catch { fault = error.rawValue }
     }
 }

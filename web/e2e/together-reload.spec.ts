@@ -97,7 +97,7 @@ test('each turn comes back behind a handoff, including an unfinished drawing and
   await expect(page.getByLabel('Big screen').locator('[data-arrow="1"]')).toBeVisible()
   await expect(page.getByLabel('Big screen').locator('[data-arrow="4"][data-hold]')).toBeVisible()
   expect(await paths()).toEqual(revealed)
-  await press(page, 'Start again')
+  await press(page, 'Start over')
   await expect(words).toBeVisible()
   await expect(words).not.toHaveValue('Wait here.')
   await page.reload()
@@ -172,7 +172,7 @@ test('the side by side demonstration comes back at the same seat, with nobody to
   await expect(page.locator('[data-arrow]:not([data-arrow="3"])')).toHaveCount(0)
 })
 
-test('the back button opens the same round, and a link to the page starts a new one', async ({ page }) => {
+test('the back button opens the same round, and a link or a typed address starts a new one', async ({ page }) => {
   await page.goto('/together')
   await page.getByLabel('One sentence for tomorrow').fill('Wait here.')
   await press(page, /Lock the words/)
@@ -192,6 +192,10 @@ test('the back button opens the same round, and a link to the page starts a new 
   await go(page, 'Together')
   await expect(page.getByLabel('One sentence for tomorrow')).toBeVisible()
   await hidden(page)
+  await press(page, /Lock the words/)
+  await expect(lock(page)).toBeVisible()
+  await page.goto('/together')
+  await expect(page.getByLabel('One sentence for tomorrow')).toBeVisible()
 })
 
 for (const damage of ['bad JSON', 'another season', 'bad arrows']) {

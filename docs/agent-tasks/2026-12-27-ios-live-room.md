@@ -59,8 +59,10 @@ Claude Code committed each Codex version before changing it, then ran what the s
 
 - On a real iPhone: a script played seat 1 in the app twice, over home Wi-Fi, with four website players. A drag into a wall was refused with the reason. A drag past it drew an arrow. The first pictures showed a fault. The word at the spot hid the end of an arrow that stopped there, while drawing and after the reveal. The arrow now goes over the word while someone draws. After the reveal the word moves to the closest free place, with a line to its spot. The second round had the fix. Halfway through its drawing the script left the app for 12 seconds. The app joined again and the drawing was still there. DuckKit passed 105 tests.
 
+- An outside review found two faults. The app kept trying a room that was gone. And after the app closed, a player had to scan the code again. It now says the room has closed, and offers "Return to room". The link stays in the keychain. A simulator joined a room, closed the app, came back to the same drawing, and then tried a room that does not exist.
+
 The guess step is built but has never run in a live room, because the room server still refuses guesses.
 
 Not checked: a person playing, VoiceOver, a real iPad in a live room, or a server that is online. No person has reviewed the agent's code.
 
-Commits: 96aead7fdff1, e021899ddbe5, 9b2c5c7d7a3f, 74f00f098f98
+Commits: 96aead7fdff1, e021899ddbe5, 9b2c5c7d7a3f, 74f00f098f98, 091cc20ddc8c

@@ -6,24 +6,43 @@ import Security
 /// The account names the server and room. Keep the one-use code inside the protected value too.
 private struct SeatKey {
     let invite: Invite
-    private var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "com.stephensookra.isaidduck.room",
-         kSecAttrAccount as String: invite.socket.absoluteString]
-    }
+    private var item: Locked { Locked(name: invite.socket.absoluteString) }
 
     func load() -> String? {
-        var find = query
-        find[kSecReturnData as String] = true
-        var value: CFTypeRef?
-        guard SecItemCopyMatching(find as CFDictionary, &value) == errSecSuccess,
-              let data = value as? Data, let pair = try? JSONDecoder().decode([String].self, from: data),
-              pair.count == 2, pair[0] == invite.code else { return nil }
+        guard let pair = item.read(), pair.count == 2, pair[0] == invite.code else { return nil }
         return pair[1]
     }
 
-    func save(_ token: String) -> Bool {
-        guard let data = try? JSONEncoder().encode([invite.code, token]) else { return false }
+    func save(_ token: String) -> Bool { item.write([invite.code, token]) }
+    func forget() -> Bool { item.remove() }
+}
+
+/// The link of the last room with a seat on this phone. It holds a seat code, so it stays in the keychain too.
+enum LastRoom {
+    private static let item = Locked(name: "last room")
+    static var link: String? { item.read()?.first }
+    static func save(_ link: String) { _ = item.write([link]) }
+    static func forget(_ link: String) { if self.link == link { _ = item.remove() } }
+}
+
+private struct Locked {
+    let name: String
+    private var query: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "com.stephensookra.isaidduck.room",
+         kSecAttrAccount as String: name]
+    }
+
+    func read() -> [String]? {
+        var find = query
+        find[kSecReturnData as String] = true
+        var value: CFTypeRef?
+        guard SecItemCopyMatching(find as CFDictionary, &value) == errSecSuccess, let data = value as? Data else { return nil }
+        return try? JSONDecoder().decode([String].self, from: data)
+    }
+
+    func write(_ words: [String]) -> Bool {
+        guard let data = try? JSONEncoder().encode(words) else { return false }
         let values = [kSecValueData as String: data as Any,
                       kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
         let result = SecItemUpdate(query as CFDictionary, values as CFDictionary)
@@ -31,7 +50,7 @@ private struct SeatKey {
         return SecItemAdd(query.merging(values) { _, new in new } as CFDictionary, nil) == errSecSuccess
     }
 
-    func forget() -> Bool {
+    func remove() -> Bool {
         let result = SecItemDelete(query as CFDictionary)
         return result == errSecSuccess || result == errSecItemNotFound
     }
@@ -42,6 +61,7 @@ private struct SeatKey {
     private(set) var player: LiveSeat
     private(set) var keyNotice: String?
     private let key: SeatKey
+    private let link: String
     private var session: URLSession?
     private var socket: URLSessionWebSocketTask?
     private var timer: Task<Void, Never>?
@@ -51,8 +71,11 @@ private struct SeatKey {
         return Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
     }
 
-    init(_ invite: Invite) {
+    /// Throws an `Invite.Fault` when the link is not for one of our rooms.
+    init(_ link: String, site: String, local: Bool) throws(Invite.Fault) {
+        let invite = try Invite(link, site: site, local: local)
         let key = SeatKey(invite: invite)
+        self.link = link
         self.key = key
         player = LiveSeat(code: invite.code, token: key.load())
         super.init()
@@ -75,8 +98,11 @@ private struct SeatKey {
                 session?.invalidateAndCancel()
                 session = nil
             case .save(let token):
-                keyNotice = key.save(token) ? nil : "Could not save your seat. Keep the app open."
+                let saved = key.save(token)
+                if saved { LastRoom.save(link) }
+                keyNotice = saved ? nil : "Could not save your seat. Keep the app open."
             case .forget:
+                LastRoom.forget(link)
                 keyNotice = key.forget() ? nil : "Could not remove the old seat key."
             case .ping: send("ping")
             case .send(let message):
@@ -141,7 +167,9 @@ private struct SeatKey {
     }
 
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        let code = (task as? URLSessionWebSocketTask)?.closeCode.rawValue ?? 0
+        // A room that is gone may answer 404 instead of opening a line. No later try can help.
+        let gone = (task.response as? HTTPURLResponse)?.statusCode == 404
+        let code = gone ? 4004 : (task as? URLSessionWebSocketTask)?.closeCode.rawValue ?? 0
         Task { @MainActor in lost(task, code) }
     }
 }
