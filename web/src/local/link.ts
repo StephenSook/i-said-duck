@@ -4,6 +4,7 @@ import { seasonId } from '../source/index.ts'
 import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { keep, kept } from './keep.ts'
+import { checkWording } from './room.ts'
 
 export type Wire = { send: (msg: ClientMsg) => boolean | void; close: () => void }
 export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room') => void }
@@ -36,6 +37,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
   const mine = !seatCode || kept(codeSlot) === seatCode
   let key = token ?? (remember && mine ? kept<string>(slot) : null) ?? undefined
   let outbox: ClientMsg[] = []
+  let sentLock: Extract<ClientMsg, { type: 'lock' }> | null = null
   let welcomed = false      // the next view is the greeting, not an answer
   let justRefused = false   // the view after a refusal must not wipe the reason
   const set = (change: Partial<LinkState>) => { state = { ...state, ...change }; for (const tell of listeners) tell() }
@@ -50,11 +52,16 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
     },
     message(msg) {
       if (msg.type === 'welcome') {
+        if (state.role !== null && state.role !== msg.role) {
+          sentLock = null
+          outbox = outbox.filter(m => m.type !== 'lock')
+        }
         key = msg.token
         welcomed = true
         if (remember && seatCode) keep(codeSlot, seatCode)
         set({ role: msg.role, saved: !remember || keep(slot, msg.token) })
       } else if (msg.type === 'refused') {
+        sentLock = null
         justRefused = true
         set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false })
       } else if (msg.type === 'view') { // anything else is news this page does not know yet
@@ -62,8 +69,15 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         justRefused = false
         const greeting = welcomed
         welcomed = false
+        const lock = sentLock
+        sentLock = null
         set({ view: msg.view, waiting: false, fault: greeting || moved ? null : state.fault, ...(greeting ? { at: 'open' } : {}) })
         if (!greeting) return
+        // Only the greeting tells us whether the last send reached the room. Retry once.
+        if (lock && msg.view.phase === 'drawing' && msg.view.round.id === lock.roundId && !msg.view.mine) {
+          if (wire.send(lock) === false) sentLock = lock
+          else set({ waiting: true })
+        }
         const late = outbox
         outbox = []
         for (const pending of late) send(pending)
@@ -75,10 +89,16 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
 
   /** Anything sent while the room is away waits here, one of each kind, and goes out when the room is back. */
   function send(msg: ClientMsg) {
+    if (msg.type === 'seal') {
+      const fault = checkWording(msg.wording.trim())?.refused
+      if (fault) return set({ fault: `${fault.why} ${fault.fix}` })
+    }
+    if (msg.type === 'lock') sentLock = null
     if (state.at !== 'open' || wire.send(msg) === false) {
       outbox = [...outbox.filter((m) => m.type !== msg.type), msg]
       return set({ held: true, fault: null })
     }
+    if (msg.type === 'lock' && typeof state.role === 'number') sentLock = msg
     set({ waiting: true, fault: null })
   }
   return {

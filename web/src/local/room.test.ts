@@ -30,6 +30,20 @@ const reveal = (room: Room) => step(room, 'coach', { type: 'reveal', roundId: ro
 const next = (room: Room) => step(room, 'coach', { type: 'next', roundId: room.now.id })
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
 
+it('needs a word somebody can send back, and refuses one that is too long even beside a short one', () => {
+  const empty = newRoom(madeUp)
+  const linked = 'a'.repeat(139) + '-b'
+  const check = (wording: string) => refusal(empty, 'coach', { type: 'seal', roundId: empty.now.id, wording, goals })
+  expect.soft(check('\u0301')).toBe('wording')
+  expect(check(linked)).toBe('wording')
+  expect(check(linked + ' Go!')).toBe('wording')
+  const room = lock(seal(empty, 'Go!'), 1)
+  const reason = (word: string) => refusal(room, 1, { type: 'reason', roundId: room.now.id, reason: { word, basis: 'chose-it' } })
+  expect(reason('go')).toBeNull()
+  expect(reason(linked)).toBe('word')
+  expect(reason('')).toBe('word')
+})
+
 it('before the reveal, no screen gets another arrow, and only the coach gets goals and the count', () => {
   const room = lock(lock(seal(newRoom(madeUp)), 1), 2)
   const text = (role: Role) => JSON.stringify(viewFor(role, room))

@@ -1,0 +1,192 @@
+{
+  "madeUp": true,
+  "cases": [
+    {
+      "sentence": "Go-around, now!",
+      "flexible": false,
+      "words": [
+        "go",
+        "around",
+        "now"
+      ],
+      "keys": [
+        "go-around",
+        "now"
+      ]
+    },
+    {
+      "sentence": "Don't clear/peek it.",
+      "flexible": false,
+      "words": [
+        "don't",
+        "clear",
+        "peek",
+        "it"
+      ],
+      "keys": [
+        "don't",
+        "clear/peek",
+        "it"
+      ]
+    },
+    {
+      "sentence": "Wait (3s) then go.",
+      "flexible": false,
+      "words": [
+        "wait",
+        "3s",
+        "then",
+        "go"
+      ],
+      "keys": [
+        "wait",
+        "3s",
+        "then",
+        "go"
+      ]
+    },
+    {
+      "sentence": "...",
+      "flexible": false,
+      "words": [],
+      "keys": []
+    },
+    {
+      "sentence": "Café!",
+      "flexible": false,
+      "words": [
+        "café"
+      ],
+      "keys": [
+        "café"
+      ]
+    },
+    {
+      "sentence": "\"Wait\" \u201cGo\u201d \u2018Don\u2019t\u2019 'peek'",
+      "flexible": false,
+      "words": [
+        "wait",
+        "go",
+        "don",
+        "t",
+        "'peek'"
+      ],
+      "keys": [
+        "wait",
+        "go",
+        "don\u2019t",
+        "'peek'"
+      ]
+    },
+    {
+      "sentence": "Wait, WAIT! wait.",
+      "flexible": false,
+      "words": [
+        "wait",
+        "wait",
+        "wait"
+      ],
+      "keys": [
+        "wait"
+      ]
+    },
+    {
+      "sentence": "́",
+      "flexible": false,
+      "words": [
+        "́"
+      ],
+      "keys": []
+    },
+    {
+      "sentence": "Go\u200baround\u00a0then\ufeffwait.",
+      "flexible": false,
+      "words": [
+        "go",
+        "around",
+        "then",
+        "wait"
+      ],
+      "keys": [
+        "go\u200baround",
+        "then",
+        "wait"
+      ]
+    },
+    {
+      "sentence": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!",
+      "flexible": false,
+      "words": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "keys": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    },
+    {
+      "sentence": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-b",
+      "flexible": false,
+      "words": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "b"
+      ],
+      "keys": []
+    },
+    {
+      "sentence": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-b go!",
+      "flexible": false,
+      "words": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "b",
+        "go"
+      ],
+      "keys": [
+        "go"
+      ]
+    },
+    {
+      "sentence": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa𐐨",
+      "flexible": false,
+      "words": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa𐐨"
+      ],
+      "keys": []
+    },
+    {
+      "sentence": "ここで待つ!",
+      "flexible": true,
+      "words": [
+        "ここで待つ"
+      ],
+      "keys": [
+        "ここ",
+        "で",
+        "待つ"
+      ]
+    },
+    {
+      "sentence": "在这里等。",
+      "flexible": true,
+      "words": [
+        "在这里等"
+      ],
+      "keys": [
+        "在",
+        "这里",
+        "等"
+      ]
+    },
+    {
+      "sentence": "รอตรงนี้!",
+      "flexible": true,
+      "words": [
+        "รอตรงนี้"
+      ],
+      "keys": [
+        "รอ",
+        "ตรง",
+        "นี้"
+      ]
+    }
+  ]
+}

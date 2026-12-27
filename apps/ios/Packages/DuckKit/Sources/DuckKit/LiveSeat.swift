@@ -27,6 +27,7 @@ public struct LiveSeat: Sendable {
     private var retryAt: Double?
     // A player can do only one thing at a time. The next step needs the room's reply.
     private var pending: ClientMsg?
+    private var lockSends = 0
 
     public init(code: String, token: String? = nil) {
         self.code = code
@@ -60,10 +61,15 @@ public struct LiveSeat: Sendable {
             guard status == .joining || status == .online else { return [] }
             return lost(code, now)
         case .submit(let action):
-            guard pending == nil, seat != nil else { return [] }
+            guard seat != nil else { return [] }
+            if let pending {
+                guard held, case .lock(let old, _) = pending, case .lock(let new, _) = action, old == new else { return [] }
+            }
             fault = nil
             pending = action
+            lockSends = 0
             if status != .online { return [] }
+            if case .lock = action { lockSends = 1 }
             if deadline == nil { deadline = now + 5 }
             return [.send(action)]
         case .message(let message):
@@ -105,11 +111,15 @@ public struct LiveSeat: Sendable {
                 }
                 if greeting, let action {
                     // A drop can hide the reply to a successful lock or reason.
-                    if case .drawing(let current, let mine, let reason) = next {
-                        if case .lock(let id, _) = action, id == current.round.id, mine != nil { return [] }
-                        if case .reason(let id, _) = action, id == current.round.id, reason != nil { return [] }
+                    if case .lock(let id, _) = action {
+                        guard case .drawing(let current, nil, _) = next, id == current.round.id, lockSends < 2 else { return [] }
+                        lockSends += 1
                     }
-                    return step(.submit(action), at: now)
+                    if case .reason(let id, _) = action, case .drawing(let current, _, .some) = next,
+                       id == current.round.id { return [] }
+                    pending = action
+                    deadline = now + 5
+                    return [.send(action)]
                 }
             }
         }

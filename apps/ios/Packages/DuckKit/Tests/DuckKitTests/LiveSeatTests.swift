@@ -13,6 +13,36 @@ private func reply(_ name: String) throws -> ServerMsg {
     try JSONDecoder().decode(ServerMsg.self, from: fixture("server/\(name)"))
 }
 
+@Test func liveWordButtons() throws {
+    struct Samples: Decodable {
+        struct Row: Decodable {
+            let sentence: String
+            let flexible: Bool
+            let keys, words: [String]
+        }
+        let madeUp: Bool
+        let cases: [Row]
+    }
+    let data = try Data(contentsOf: madeUpFolder.appending(path: "reason-words.json"))
+    let samples = try JSONDecoder().decode(Samples.self, from: data)
+    try #require(samples.madeUp && !samples.cases.isEmpty)
+    let message = try JSONSerialization.jsonObject(with: fixture("server/view-drawing")) as? [String: Any]
+    let view = try #require(message?["view"] as? [String: Any])
+    var round = try #require(view["round"] as? [String: Any])
+    for row in samples.cases {
+        round["wording"] = row.sentence
+        let raw = try JSONSerialization.data(withJSONObject: round)
+        let keys = try JSONDecoder().decode(LiveRound.self, from: raw).choices
+        #expect(words(row.sentence) == row.words)
+        if row.flexible {
+            #expect(!keys.isEmpty && Set(keys).count == keys.count)
+            for key in keys { #expect(!key.isEmpty && row.sentence.contains(key)) }
+        } else {
+            #expect(keys == row.keys)
+        }
+    }
+}
+
 @Test func playerMessagesMatchTheWebsite() throws {
     let id = "made-up-round-1"
     let dot = Point(x: 2, y: 6)
@@ -171,6 +201,46 @@ private struct FakeLine {
         line.give(.message(try reply("welcome")))
         line.give(.message(try reply(received ? "view-drawing-locked" : "view-drawing")))
         #expect(line.effects == (received ? [] : [.send(lock)]))
+    }
+}
+
+@Test func newerOfflineLockWins() throws {
+    var line = FakeLine()
+    try line.join()
+    let dot = Point(x: 2, y: 6)
+    let newer = ClientMsg.lock("made-up-round-1", Draft(path: [dot, Point(x: 3, y: 6)]))
+    line.give(.submit(.lock("made-up-round-1", .staying(at: dot))))
+    line.give(.lost(1006))
+    line.give(.submit(newer))
+    line.advance(1)
+    line.give(.opened)
+    line.give(.message(try reply("welcome")))
+    line.give(.message(try reply("view-drawing")))
+    #expect(line.effects == [.send(newer)])
+}
+
+@Test func sentLockOnlyRetriesOnceOnTheSameDrawing() throws {
+    let lock = ClientMsg.lock("made-up-round-1", .staying(at: Point(x: 2, y: 6)))
+    let raw = String(decoding: try fixture("server/view-drawing"), as: UTF8.self)
+    let changed = raw.replacingOccurrences(of: "made-up-round-1", with: "made-up-round-2")
+    let other = try JSONDecoder().decode(ServerMsg.self, from: Data(changed.utf8))
+    for scenario in ["lost", "refused", "answered", "new round", "moved on", "other seat"] {
+        var line = FakeLine()
+        try line.join()
+        line.give(.submit(lock))
+        if scenario == "refused" { line.give(.message(try reply("refused"))) }
+        if scenario == "answered" { line.give(.message(try reply("view-drawing"))) }
+        for attempt in 1...2 {
+            line.give(.lost(1006))
+            line.advance(1)
+            line.give(.opened)
+            let welcome = try reply("welcome")
+            line.give(.message(scenario == "other seat" ? .welcome(.two, "made-up-2") : welcome))
+            #expect(!line.effects.contains(.send(lock)))
+            let page = try reply(scenario == "moved on" ? "view-waiting-for-coach" : "view-drawing")
+            line.give(.message(scenario == "new round" ? other : page))
+            #expect(line.effects.contains(.send(lock)) == (scenario == "lost" && attempt == 1), "\(scenario) \(attempt)")
+        }
     }
 }
 

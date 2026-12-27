@@ -30,7 +30,7 @@ object Sentences {
     val abilities = listOf("Drone", "Flash", "Smoke")
 }
 
-private val gaps = Regex("[^\\p{L}\\p{N}']+")
+private val gaps = Regex("[^\\p{L}\\p{N}\\p{M}']+")
 internal fun words(sentence: String) = sentence.lowercase().split(gaps).filter { it.isNotEmpty() }
 
 /** The words in the new sentence that were not in the old one, as she typed them. */
