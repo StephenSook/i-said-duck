@@ -45,7 +45,8 @@ export async function crawl(page: Page, report: Report, short: boolean) {
   }
   for (const path of routes) {
     await visit(path)
-    const shown = page.locator('a').filter({ visible: true })
+    // A seat link opens in its own tab, so this walk leaves it alone.
+    const shown = page.locator('a:not([target=_blank])').filter({ visible: true })
     const read = (nodes: Element[]) =>
       nodes.map((a) => [(a as HTMLAnchorElement).innerText, (a as HTMLAnchorElement).pathname] as const)
     const targets = await shown.evaluateAll(read)
@@ -199,7 +200,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await press(n === 5 ? 'Change the words' : 'Start over')
       if (n === 5) {
         await page.locator('textarea').fill('Wait here')
-        await press('Lock the words and send them')
+        await press('Try it on a similar round')
         await picks()
         await press('Lock my arrow')
         await press('Show it with 1 of 5')
@@ -214,7 +215,8 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     symbol: 'Wait \u{1f986}',
   })) {
     await visit('/')
-    await press('Use my words')
+    // The page keeps what you typed, so the field may already be open.
+    if (!(await page.locator('textarea').count())) await press('Use my words')
     await page.locator('textarea').fill(value)
     await page.getByRole('button', { name: start }).click()
     await page.locator('.drawing').waitFor()
