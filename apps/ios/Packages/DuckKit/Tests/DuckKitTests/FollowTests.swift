@@ -45,7 +45,7 @@ private let orchard: World = {
         let data = try Data(contentsOf: file)
         #expect(data == (try Data(contentsOf: madeUpFolder.appending(path: "follow-cases.json"))))
         let sample = try JSONDecoder().decode(Sample.self, from: data)
-        try #require(sample.madeUp && sample.cases.count >= 6)
+        try #require(sample.madeUp && sample.cases.count >= 8)
         let content = try madeUp()
         for row in sample.cases {
             let world = try #require([content.world, orchard].first { $0.name == row.map })
@@ -53,7 +53,8 @@ private let orchard: World = {
             for (i, finger) in row.fingers.enumerated() {
                 stroke.move(to: finger, metresPerPixel: row.metresPerPixel, ms: Double(i))
             }
-            #expect(!zip(stroke.path, stroke.path.dropFirst()).contains { stroke.floor.touches($0, $1) })
+            // A start on a wall's face touches it. That first step still may not go through.
+            #expect(!zip(stroke.path, stroke.path.dropFirst()).contains { stroke.floor.touches($0, $0) ? stroke.floor.world.blocks(from: $0, to: $1) : stroke.floor.touches($0, $1) })
             #expect(stroke.path == row.expected)
         }
     }

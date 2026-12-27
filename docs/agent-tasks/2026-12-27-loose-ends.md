@@ -79,3 +79,9 @@ The site can add a line about previous views. The apps do not infer browser hist
 - The sandbox blocked local listeners for `pnpm check:server` and Playwright. Approval requests for the blocked commands failed. After the build, Playwright listed 27 cases in one-arrow.spec.ts and table.spec.ts. None ran on port 4391.
 - I did not see the layouts at 320, 390, 768 or 1366 px, double text, keyboard use, reduced motion, reload, printed pages or picture pixels. Tests checked markup and canvas text with a made-up recording outside product content.
 - No Gradle, Xcode, simulator or device run. Swift parsing does not check app types. Android compilation and both native screens remain unchecked.
+
+## After the agent
+
+Claude Code ran what the sandbox could not. The Kotlin compiled on the first try: 83 room tests and 73 app tests passed. The iPhone package passed 108 tests. The browser tests ran after the branches were joined.
+
+Commits: ba9fcb711ae1

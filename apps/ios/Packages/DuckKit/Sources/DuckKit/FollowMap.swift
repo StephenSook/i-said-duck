@@ -42,19 +42,29 @@ struct FollowMap: Sendable {
         edges.contains { $0.touches(a, b) } || world.walls.contains { $0.containsSpotPoint(b) }
     }
 
-    mutating func follow(from start: Point, to p: Point, radius: Double, ongoing: Bool) -> [Point]? {
-        guard touches(start, p) else { return [p] }
-        let blocked = touches(p, p)
-        let targets = blocked ? edges.flatMap { $0.faces(near: p, radius: radius) }
+    /// Points just clear of the walls around `p`, nearest first.
+    private func beside(_ p: Point, radius: Double) -> [Point] {
+        edges.flatMap { $0.faces(near: p, radius: radius) }
             .filter { world.contains($0) && metres(p, $0) <= radius && !touches($0, $0) }
-            .sorted { metres($0, p) < metres($1, p) } : [p]
-        for target in targets {
+            .sorted { metres($0, p) < metres($1, p) }
+    }
+
+    /// The points to add, an empty list when a wall is in the way, or nil when the finger hardly moved.
+    mutating func follow(from last: Point, to p: Point, radius: Double, ongoing: Bool) -> [Point]? {
+        // A player can stand right on a wall's face. Start just clear of it, or every way out would count as blocked.
+        let start = touches(last, last) ? beside(last, radius: 0.5).first ?? last : last
+        func leave(_ walk: [Point]) -> [Point] {
+            start != last && world.blocks(from: last, to: walk[0]) ? [start] + walk : walk
+        }
+        guard touches(start, p) else { return leave([p]) }
+        let blocked = touches(p, p)
+        for target in blocked ? beside(p, radius: radius) : [p] {
             let step = metres(start, target)
             guard step >= 0.6 else { return nil }
-            if blocked && !touches(start, target) { return [target] }
+            if blocked && !touches(start, target) { return leave([target]) }
             let slack = ongoing && !blocked ? min(step, radius) : 0
             let path = detour(from: start, to: target, limit: 2 * step + 6 + slack)
-            if !path.isEmpty { return path }
+            if !path.isEmpty { return leave(path) }
         }
         return []
     }
