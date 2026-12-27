@@ -26,7 +26,7 @@ export function RouteEditor({ world, start, path, limit, spot, onChange, warn }:
         e.currentTarget.querySelector('summary')?.focus()
       }
     }}>
-      <summary className="cursor-pointer font-black">Edit the route</summary>
+      <summary className="min-h-12 cursor-pointer py-3 font-black">Edit the route</summary>
       <p>The list uses a stored route. Add or undo points for other turns. A drag also records pauses for replay.</p>
       <p>Metres from the top left. The map is {world.size.w} across and {world.size.h} down.</p>
       <p>The spot runs through {spot.map(coordinates).join('. ')}.</p>

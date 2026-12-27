@@ -378,6 +378,7 @@ test('a route can turn, undo and lock without dragging', async ({ page: p }) => 
   await p.goto('/')
   await press(p, 'Draw what you would do')
   await tab(p, p.getByText('Edit the route', { exact: true }))
+  expect((await p.locator('summary:focus').boundingBox())!.height).toBeGreaterThanOrEqual(48)
   await p.keyboard.press('Enter')
   await tab(p, p.getByRole('spinbutton', { name: 'Across' }))
   for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowUp')
