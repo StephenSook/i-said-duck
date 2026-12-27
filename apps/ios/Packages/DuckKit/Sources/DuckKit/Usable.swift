@@ -11,6 +11,8 @@ extension Refusal {
 }
 
 extension Constants {
+    var minimumWalk: Double { minPath - 1e-9 }
+
     /// Why nobody could read this drawing, or nil when it can be read. The same rule as isUsable in reader/ts/read.ts, in the same order.
     /// It never says if the answer is a good one.
     func fault(in draft: Draft, roundEndsAt end: Double) -> Refusal? {
@@ -21,7 +23,7 @@ extension Constants {
         let map = -maxCoordinate...maxCoordinate
         guard path.allSatisfy({ map.contains($0.x) && map.contains($0.y) }) else { return .noPath }
         if draft.hold { return path.count == 1 && draft.leaveAt == 0 ? nil : .noPath }
-        if path.metres < minPath { return .tooShort }
+        if path.metres < minimumWalk { return .tooShort }
         if isScribble(path) { return .loops }
         return isTooFar(path, leavingAt: draft.leaveAt, roundEndsAt: end) ? .tooFar : nil
     }

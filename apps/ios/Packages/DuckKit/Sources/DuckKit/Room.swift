@@ -2,13 +2,13 @@ import Foundation
 
 /// Why an action was refused, and what to do next. Both are shown as they are.
 public struct Refusal: Error, Equatable, Sendable {
+    public let field: String
     public let why: String
     public let fix: String
-    public init(why: String, fix: String) { self.why = why; self.fix = fix }
+    public init(field: String = "path", why: String, fix: String) { self.field = field; self.why = why; self.fix = fix }
 }
 
 /// A practice room that lives in one device. It follows the same rules as web/src/local/room.ts.
-/// It has no reading of who covers the spot. The shared Rust core brings that, and nobody writes a second one here.
 public struct Room: Sendable {
     /// What a screen may see. Before the reveal it says who has locked, and never what they drew.
     public enum View: Sendable {
@@ -20,7 +20,8 @@ public struct Room: Sendable {
     public struct Writing: Sendable {
         public let scene: PublicScene
         public let notes: Notes
-        /// The last round, when these are new words for a similar one.
+        public let goals: [Goal]
+        /// The newest round that introduced its own words.
         public let before: Shown?
     }
     public struct Drawing: Sendable {
@@ -35,12 +36,20 @@ public struct Room: Sendable {
     private var phase = Phase.writing
     private var record: SceneRecord
     private var wording = ""
+    private var goals: [Goal] = [.oneClears]
     private var answers: [Answer] = []
     private var shown: [Shown] = []
 
     public init(content: Content) {
         self.content = content
         record = content.scenes[0]
+    }
+
+    private var baseline: Shown? { shown.last { $0.kind != .sameWords } }
+
+    public var canChangeWords: Bool {
+        guard case .revealed = phase else { return false }
+        return shown.count < 6
     }
 
     public var roundID: String { "round-\(shown.count + (isRevealed ? 0 : 1))" }
@@ -54,24 +63,34 @@ public struct Room: Sendable {
 
     public var view: View {
         switch phase {
-        case .writing: .writing(Writing(scene: record.scene, notes: round.notes, before: shown.last))
+        case .writing: .writing(Writing(scene: record.scene, notes: round.notes, goals: goals, before: baseline))
         case .drawing: .drawing(Drawing(round: round, locked: answers.map(\.seat), next: Seat.allCases.first { seat in !answers.contains { $0.seat == seat } }))
-        case .revealed: .revealed(now: shown[shown.count - 1], before: shown.dropLast().last)
+        case .revealed: .revealed(now: shown[shown.count - 1], before: shown.dropLast().last { $0.kind != .sameWords })
         case .finished(let line): .finished(Card(line: line, habit: habit))
         }
     }
 
     public mutating func send(_ sentence: String) throws(Refusal) {
-        guard case .writing = phase else { throw Refusal(why: "The words are already locked.", fix: "Show this round first.") }
+        try send(sentence, goals: goals)
+    }
+
+    public mutating func send(_ sentence: String, goals: [Goal]) throws(Refusal) {
+        guard case .writing = phase else { throw Refusal(field: "phase", why: "The words are already locked.", fix: "Reveal this round first.") }
         let sentence = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words(sentence).isEmpty, sentence.count <= 200 else { throw Refusal(why: "Write one sentence first.", fix: "Keep it under 200 letters.") }
+        guard !words(sentence).isEmpty, sentence.utf16.count <= 200 else {
+            throw Refusal(field: "wording", why: "Write one sentence first.", fix: "Say who, when, and what to do if it changes.")
+        }
+        guard !goals.isEmpty else {
+            throw Refusal(field: "goals", why: "Mark at least one answer you would be happy with.", fix: "Tick one below the sentence.")
+        }
+        self.goals = goals
         wording = sentence
         phase = .drawing
     }
 
     public mutating func lock(_ draft: Draft, seat: Seat, round id: String) throws(Refusal) {
-        guard id == roundID else { throw Refusal(why: "The words changed while you were drawing.", fix: "Look at the new sentence and draw again.") }
-        guard case .drawing = phase else { throw Refusal(why: "The coach has not sent the words yet.", fix: "Wait for the sentence.") }
+        guard id == roundID else { throw Refusal(field: "roundId", why: "The words changed while you were drawing.", fix: "Look at the new sentence and draw again.") }
+        guard case .drawing = phase else { throw Refusal(field: "phase", why: "The coach has not sent the words yet.", fix: "Wait for the sentence.") }
         // The first lock stands. A second one changes nothing.
         guard !answers.contains(where: { $0.seat == seat }) else { return }
         try check(draft, start: record.scene.start(of: seat))
@@ -80,15 +99,18 @@ public struct Room: Sendable {
     }
 
     public mutating func reveal() throws(Refusal) {
-        guard case .drawing = phase else { throw Refusal(why: "There is nothing to show yet.", fix: "Send the words first.") }
-        guard !answers.isEmpty else { throw Refusal(why: "Nobody has drawn yet.", fix: "Lock one arrow first.") }
-        let kind: Shown.Kind = shown.first.map { words($0.round.wording) == words(wording) ? .sameWords : .newWords } ?? .first
-        shown.append(Shown(round: round, kind: kind, answers: answers, world: content.world, runSpeed: content.constants.runSpeed))
+        guard case .drawing = phase else { throw Refusal(field: "phase", why: "There is nothing to reveal yet.", fix: "Send the words first.") }
+        guard !answers.isEmpty else { throw Refusal(field: "time", why: "Nobody has drawn yet.", fix: "Lock one arrow first.") }
+        let kind: Shown.Kind = baseline.map { words($0.round.wording) == words(wording) ? .sameWords : .newWords } ?? .first
+        shown.append(Shown(round: round, kind: kind, answers: answers, goals: goals, content: content))
         phase = .revealed
     }
 
     public mutating func next() throws(Refusal) {
-        guard case .revealed = phase else { throw Refusal(why: "Show this round first.", fix: "Then change the words.") }
+        guard case .revealed = phase else { throw Refusal(field: "phase", why: "Reveal this round first.", fix: "Then change the words.") }
+        guard canChangeWords else {
+            throw Refusal(field: "phase", why: "This room has used all its rounds.", fix: "Write the last line, or open a new room.")
+        }
         record = content.record(record.similarId)
         wording = ""
         answers = []
@@ -96,8 +118,17 @@ public struct Room: Sendable {
     }
 
     public mutating func finish(_ line: LastLine) throws(Refusal) {
-        guard case .revealed = phase else { throw Refusal(why: "Show this round first.", fix: "Then write the last line.") }
-        guard line.isComplete else { throw Refusal(why: "The line needs who, with what, when, and when to skip it.", fix: "Fill in all four.") }
+        guard case .revealed = phase, let last = shown.last else {
+            throw Refusal(field: "phase", why: "Reveal this round first.", fix: "Then write the last line.")
+        }
+        var line = line
+        if last.met {
+            line.leftOpen = false
+        } else if !line.leftOpen {
+            let fix = canChangeWords ? #"Change the words, or tick "leave this open on purpose"."# : Sentences.leaveOpen
+            throw Refusal(field: "leftOpen", why: "This plan does not match an answer you marked.", fix: fix)
+        }
+        guard line.isComplete else { throw Refusal(field: "who", why: "The line needs who, with what, when, and when to skip it.", fix: "Fill in all four.") }
         phase = .finished(line)
     }
 
@@ -156,27 +187,32 @@ public struct Shown: Sendable, Identifiable {
     public let round: Round
     public let kind: Kind
     public let answers: [Answer]
+    public let goals: [Goal]
+    let reading: SpotReading
+    public var met: Bool { reading.goalsMet.contains(true) }
     public let arrows: [Arrow]
     public var id: String { round.id }
     public var missing: [Seat] { Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } } }
 
-    init(round: Round, kind: Kind, answers: [Answer], world: World, runSpeed: Double) {
+    init(round: Round, kind: Kind, answers: [Answer], goals: [Goal], content: Content) {
         self.round = round
         self.kind = kind
         self.answers = answers
+        self.goals = goals
+        reading = SpotReading(record: content.record(round.scene.id), constants: content.constants, answers: answers, goals: goals)
         arrows = answers.map { answer in
             let draft = answer.draft
             let end = draft.path[draft.path.count - 1]
             return Arrow(
                 seat: answer.seat, path: draft.path, stamp: draft.stamp, leavesAt: draft.leaveAt,
-                thereAt: draft.thereAt(running: runSpeed),
-                endsNear: world.nearestPlace(to: end), hold: draft.hold
+                thereAt: draft.thereAt(running: content.constants.runSpeed),
+                endsNear: content.world.nearestPlace(to: end), hold: draft.hold
             )
         }
     }
 }
 
-/// The coach's own last line. The app does not check it against the arrows yet.
+/// The coach's own last line.
 public struct LastLine: Hashable, Sendable {
     public var who = ""
     public var withWhat = ""

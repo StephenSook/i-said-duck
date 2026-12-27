@@ -2,25 +2,35 @@ import DuckKit
 import SwiftUI
 
 struct WriteLastLine: View {
+    let shown: Shown
     @Environment(Game.self) private var game
-    @State private var line = LastLine(who: "Seat 2", withWhat: "a drone", when: "before anyone goes in", skipIf: "you see it is not there")
+    @State private var line: LastLine
+
+    init(shown: Shown) {
+        self.shown = shown
+        let example = LastLine(who: "Seat 2", withWhat: "a drone", when: "before anyone goes in", skipIf: "you see it is not there")
+        _line = State(initialValue: shown.met ? example : LastLine())
+    }
 
     var body: some View {
         Page(tone: Look.paleSky, maxWidth: 760) {
             CoachTitle(lines: ["The last", "line"]) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("One line for the day before. It is yours: this version does not check it against the arrows.")
-                    if !line.leftOpen {
+                    if shown.met {
+                        Text(Sentences.cardGuide)
                         SentenceField(name: "Who checks it?", text: $line.who)
                         SentenceField(name: "With what?", text: $line.withWhat)
                         SentenceField(name: "When?", text: $line.when)
                         SentenceField(name: "Skip it if", text: $line.skipIf)
+                    } else {
+                        Text(shown.goalLine).font(.quote)
+                        Toggle(Sentences.leaveOpen, isOn: $line.leftOpen).toggleStyle(CheckStyle())
                     }
-                    Toggle("Leave this open on purpose", isOn: $line.leftOpen).font(.strong).tint(Look.deepSky).frame(minHeight: 48)
                     if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
                 }
                 .card()
             }
+            .onChange(of: line) { game.forgetRefusal() }
             Button("Back to the arrows") { game.open(.arrows) }.buttonStyle(.quiet)
         } footer: {
             Button("Make the card") { game.act { room throws(Refusal) in try room.finish(line) } }.buttonStyle(.main)

@@ -20,11 +20,13 @@ public struct Ribbon: Identifiable, Sendable {
     public var id: Seat { arrow.seat }
     public var end: Moment { moments[moments.count - 1] }
 
-    init(_ arrow: Shown.Arrow, from answer: Answer, reading: SpotReading, tableEnd: Double) {
+    private let speed: Double
+    init(_ arrow: Shown.Arrow, visit: SpotReading.Visit, speed: Double, tableEnd: Double) {
         self.arrow = arrow
-        atSpot = reading.arrival(of: answer)
-        used = reading.used(by: answer)
-        clears = reading.clears(answer)
+        self.speed = speed
+        atSpot = visit.arrival
+        used = visit.used
+        clears = visit.clears
         var moments = [Moment(point: arrow.path[0], second: 0)]
         if arrow.path.metres == 0 {
             moments.append(Moment(point: arrow.path[0], second: tableEnd))
@@ -33,7 +35,7 @@ public struct Ribbon: Identifiable, Sendable {
             var walked = 0.0
             for (a, b) in zip(arrow.path, arrow.path.dropFirst()) where a != b {
                 walked += metres(a, b)
-                moments.append(Moment(point: b, second: arrow.leavesAt + walked / reading.constants.runSpeed))
+                moments.append(Moment(point: b, second: arrow.leavesAt + walked / speed))
             }
         }
         self.moments = moments
@@ -41,10 +43,9 @@ public struct Ribbon: Identifiable, Sendable {
 
     /// Where they are at this second. After the run they stand at its end.
     public func at(_ second: Double) -> Moment {
-        guard let next = moments.firstIndex(where: { $0.second >= second }) else { return Moment(point: end.point, second: second) }
-        guard next > 0 else { return Moment(point: moments[0].point, second: second) }
-        let (a, b) = (moments[next - 1], moments[next])
-        return Moment(point: between(a.point, b.point, (second - a.second) / (b.second - a.second)), second: second)
+        let length = arrow.path.metres
+        let share = length == 0 ? 0 : (second - arrow.leavesAt) * speed / length
+        return Moment(point: arrow.path.point(at: share) ?? end.point, second: second)
     }
 
     /// The piece of the ribbon between two seconds. Empty when the run is over before it starts.
@@ -75,14 +76,16 @@ public struct TableModel: Sendable {
     public init(content: Content, shown: Shown) {
         world = content.world
         spot = shown.round.notes.spot
-        start = content.record(shown.round.scene.id).entryAt
+        let record = content.record(shown.round.scene.id)
+        start = record.entryAt
         limit = start + content.constants.openWindow
         let end = shown.arrows.reduce(limit) { max($0, $1.thereAt) }
         self.end = end
-        let reading = SpotReading(spot: spot, entryAt: start, constants: content.constants)
-        covered = reading.covered(by: shown.answers)
-        sure = reading.isSure(shown.answers)
-        ribbons = zip(shown.arrows, shown.answers).map { Ribbon($0, from: $1, reading: reading, tableEnd: end) }
+        covered = shown.reading.covered
+        sure = shown.reading.isSure(record: record, constants: content.constants, answers: shown.answers, goals: shown.goals)
+        ribbons = zip(shown.arrows, shown.reading.visits).map {
+            Ribbon($0, visit: $1, speed: content.constants.runSpeed, tableEnd: end)
+        }
     }
 
     public enum Status: String, Sendable { case before = "Before entry", open = "Open", covered = "Covered", after = "After the check" }

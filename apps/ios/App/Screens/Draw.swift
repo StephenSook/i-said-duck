@@ -16,7 +16,7 @@ struct Draw: View {
     @State private var hold = false
     @State private var leaveAt = 0
     @State private var ability: String?
-    @State private var useAt = 0.8
+    @State private var useAt = Stamp.destination
 
     private var world: World { game.content.world }
     private var scene: PublicScene { drawing.round.scene }
@@ -51,6 +51,9 @@ struct Draw: View {
             .buttonStyle(.main)
         }
         .onChange(of: draft) { game.forgetRefusal() }
+        .onChange(of: stroke?.atLimit) { _, full in
+            if full == true { AccessibilityNotification.Announcement(Sentences.pointLimit).post() }
+        }
     }
 
     /// After the first lock she may stop early. The empty seats then say that nobody answered.
@@ -120,7 +123,9 @@ struct Draw: View {
 
     /// One line that always says where things stand, so nothing jumps.
     @ViewBuilder private var status: some View {
-        if let fault {
+        if stroke?.atLimit == true {
+            Text(Sentences.pointLimit).font(.strong)
+        } else if let fault {
             Fault(why: fault.why, fix: fault.fix)
         } else if hold {
             Text(Sentences.staying).font(.strong)
@@ -147,7 +152,7 @@ struct Draw: View {
                     ForEach(game.content.places[scene.id] ?? [], id: \.name) { Text($0.name).tag(Optional($0.name)) }
                 }
             }
-            Toggle(Sentences.stay, isOn: Binding(get: { hold }, set: stay)).toggleStyle(StayStyle())
+            Toggle(Sentences.stay, isOn: Binding(get: { hold }, set: stay)).toggleStyle(CheckStyle())
             if !hold {
                 Choice(name: "Leave", value: Self.when(leaveAt)) {
                     // Rows and not a Picker, because a Picker in a menu does not show the heading.
@@ -194,29 +199,7 @@ struct Draw: View {
     }
 
     private static func when(_ second: Int) -> String { second == 0 ? "Right away" : second == 1 ? "After 1 second" : "After \(second) seconds" }
-    private static let uses = [(say: "At the start", at: 0.0), (say: "Halfway", at: 0.5), (say: "Near the end", at: 0.8), (say: "At the end", at: 1.0)]
-}
-
-/// The same field as the lists, filled when it is on.
-private struct StayStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: {
-            HStack(spacing: 8) {
-                Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
-                configuration.label
-                Spacer(minLength: 0)
-            }
-            .font(.strong)
-            .foregroundStyle(configuration.isOn ? .white : Look.ink)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .frame(minHeight: 48)
-            .background(configuration.isOn ? Look.ink : .white, in: .rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Look.ink, lineWidth: 2))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(.isToggle)
-    }
+    private static let uses = [(say: "At the start", at: 0.0), (say: "Halfway", at: 0.5), (say: "Near the end", at: 0.8), (say: "At the end", at: Stamp.destination)]
 }
 
 /// A name and a list that opens from the whole field.

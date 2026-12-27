@@ -112,7 +112,7 @@ struct Loop: View {
     @ViewBuilder private var page: some View {
         switch game.room.view {
         case .writing(let writing):
-            if let before = writing.before { ChangeWords(before: before) } else { Start(writing: writing) }
+            if let before = writing.before { ChangeWords(before: before, goals: writing.goals) } else { Start(writing: writing) }
         case .drawing(let drawing):
             if let seat = drawing.next { Draw(drawing: drawing, seat: seat) } else { AllLocked() }
         case .revealed(let now, let before):
@@ -120,7 +120,7 @@ struct Loop: View {
             case .arrows: Reveal(now: now, before: before)
             case .table: TableScreen(content: game.content, shown: now)
             case .compare: Compare(before: before ?? now, now: now)
-            case .lastLine: WriteLastLine()
+            case .lastLine: WriteLastLine(shown: now)
             }
         case .finished(let card): CardPage(card: card)
         }

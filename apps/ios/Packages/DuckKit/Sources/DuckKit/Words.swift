@@ -10,13 +10,33 @@ public enum Sentences {
         (say: "Say when", text: "Somebody clear the alarm box in the first five seconds."),
     ]
     public static let abilities = ["Drone", "Flash", "Smoke"]
+    public static let goals = "Answers you would be happy with"
+    public static let pointLimit = "Point limit reached. Start a shorter line."
+    public static let matches = "This matches an answer the coach marked."
+    public static let leftOpen = "The words left this open."
+    public static let leaveOpen = "Leave this open on purpose."
+    public static let cardGuide = "One line for the day before. Players may not bring it into an official match."
+    public static let newSentence = "New sentence"
+    public static let again = "Change the words again"
+    public static let lastLine = "Write the last line"
+    public static let lastRound = "That was the last round."
+    public static let sameMap = "The first and last maps show the same round again."
+    public static let similarMaps = "Two similar rounds, not the same one."
+    public static let practice = "This shows how the test works."
+    public static let noClaim = "It does not show that new words help."
     public static let stay = "Stay here"
     public static let staying = "You stay on your dot."
     public static let stays = "Stays put"
 }
 
 func words(_ sentence: String) -> [String] {
-    sentence.lowercased().split { !($0.isLetter || $0.isNumber || $0 == "'") }.map(String.init)
+    sentence.lowercased().unicodeScalars.split { scalar in
+        switch scalar.properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+             .decimalNumber, .letterNumber, .otherNumber: false
+        default: scalar != "'"
+        }
+    }.map(String.init)
 }
 
 /// The words in the new sentence that were not in the old one, as she typed them.
@@ -77,6 +97,8 @@ extension Shown.Arrow {
 }
 
 extension Shown {
+    public var goalLine: String { met ? Sentences.matches : Sentences.leftOpen }
+
     public var missingLine: String? {
         missing.isEmpty ? nil : "No answer from \(missing.map { "seat \($0.rawValue)" }.joined(separator: ", "))."
     }
