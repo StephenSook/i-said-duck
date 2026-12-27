@@ -114,8 +114,10 @@ describe('the job count', () => {
 
 it('the word check reads product pages on every computer', () => {
   mkdirSync(join(dir, 'web', 'src'), { recursive: true })
-  spawnSync('git', ['init', '-q'], { cwd: dir }) // the check reads git's own list of files
-  const run = () => spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), join(process.cwd(), 'scripts/check_words.ts')], { encoding: 'utf8', cwd: dir })
+  // A push hook sets GIT_DIR, and then `git init` here would change the settings of the real repo.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
+  spawnSync('git', ['init', '-q'], { cwd: dir, env }) // the check reads git's own list of files
+  const run = () => spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), join(process.cwd(), 'scripts/check_words.ts')], { encoding: 'utf8', cwd: dir, env })
   for (let i = 0; i < 10; i++) writeFileSync(join(dir, 'web', 'src', `${i}.ts`), 'export {}\n')
   expect(run().status).toBe(0)
   writeFileSync(join(dir, 'web', 'src', 'plant.ts'), `const a = 'it was ${'was' + 'ted'}'\n`)
