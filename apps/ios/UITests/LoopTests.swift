@@ -101,6 +101,66 @@ import XCTest
         XCTAssert(app.staticTexts["Seat 2 of 5"].waitForExistence(timeout: 3))
     }
 
+    func testTheMainButtonStaysWithTheKeyboardOpen() { typeOnEveryPage(named: "typing") }
+
+    func testTheMainButtonStaysWithTheKeyboardOpenAndVeryLargeText() {
+        app.launchArguments = Self.veryLargeText
+        typeOnEveryPage(named: "typing, very large text")
+    }
+
+    /// Held on its side, an iPad turns the page and an iPhone does not. The button must be in reach either way.
+    private func typeOnEveryPage(named name: String) {
+        prefix = name
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        app.launch()
+        wait()
+        XCTAssertEqual(app.frame.width > app.frame.height, UIDevice.current.userInterfaceIdiom == .pad, "\(app.frame)")
+        reach(app.buttons["Use my words"]).tap()
+        type(in: "Your sentence", main: "Draw what you would do")
+        XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
+        wait()
+        choose("Go to", "Garden")
+        lock()
+        reach(app.buttons["Show it now, with 1 of 5"], up: false).tap()
+        wait()
+        reach(app.buttons["Finish with these words"]).tap()
+        wait()
+        type(in: "Skip it if", main: nil)
+        reach(app.buttons["Back to the arrows"]).tap()
+        wait()
+        reach(app.buttons["Change the words"]).tap()
+        wait()
+        type(in: "Or write your own", main: "Try it on a similar round")
+        XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
+    }
+
+    /// Opens the keyboard, then finds the main button above it. `main` is pressed while the keyboard is open.
+    private func type(in field: String, main: String?) {
+        reach(app.textFields[field]).tap()
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5), "no keyboard")
+        wait()
+        app.typeText(" now")
+        let button = app.buttons[main ?? "Make the card"]
+        shoot("\(field), keyboard open")
+        if !app.launchArguments.isEmpty { reach(button) }
+        shoot("\(field), the button")
+        XCTAssert(app.keyboards.firstMatch.exists)
+        XCTAssert(button.isHittable, "\(button.frame)")
+        XCTAssertLessThanOrEqual(button.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
+        if main != nil { button.tap() } else { app.typeText("\n"); wait() }
+    }
+
+    /// Scrolls until this can be pressed.
+    @discardableResult private func reach(_ element: XCUIElement, up: Bool = true) -> XCUIElement {
+        let keyboard = app.keyboards.firstMatch
+        for _ in 0..<12 where !element.isHittable || (keyboard.exists && element.frame.maxY > keyboard.frame.minY) {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: up ? 0.4 : 0.2))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: up ? 0.2 : 0.4)), withVelocity: .slow, thenHoldForDuration: 0.05)
+        }
+        return element
+    }
+
     func testADoubleTapDoesNotSkipThePicture() {
         app.launch()
         app.buttons["Draw what you would do"].doubleTap()
@@ -246,7 +306,9 @@ import XCTest
         let row = app.buttons[item].firstMatch
         // With very large text only the rows on the screen exist, so a far one is scrolled to first.
         if !row.waitForExistence(timeout: 1) || !row.isHittable {
-            for _ in 0..<20 where !row.exists || !row.isHittable { app.swipeUp(velocity: .slow) }
+            // On an iPad the open list is small, and a swipe beside it would close it.
+            let open = app.collectionViews.firstMatch
+            for _ in 0..<20 where !row.exists || !row.isHittable { (open.exists ? open : app).swipeUp(velocity: .slow) }
         }
         XCTAssert(row.exists, "\(item) is not in \(list)")
         if let picture {
