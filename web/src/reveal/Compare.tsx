@@ -1,0 +1,67 @@
+import type { Shown } from '@duck/contracts'
+import { Fragment, type ReactNode } from 'react'
+import type { World } from '../map/route.ts'
+import { changeLine, diffWords, type Piece } from './diff.ts'
+import { Picture } from './Picture.tsx'
+import { KIND, countPlans, spotLine, worstFirst } from './say.ts'
+
+/** Old words struck out, new words marked. Never by colour alone. */
+export function Reworded({ pieces }: { pieces: Piece[] }) {
+  const runs: Piece[] = []
+  for (const p of pieces) {
+    const last = runs.at(-1)
+    if (last?.is === p.is) runs[runs.length - 1] = { is: p.is, text: `${last.text} ${p.text}` }
+    else runs.push(p)
+  }
+  return (
+    <span data-diff="">{runs.map((p, i) => (
+      <Fragment key={i}>{i > 0 && ' '}{p.is === 'gone' ? <del>{p.text}</del> : p.is === 'new' ? <ins>{p.text}</ins> : p.text}</Fragment>
+    ))}</span>
+  )
+}
+
+/** Old and new side by side, never as one map, because the rounds are different ones. A same-words round sits beside them at the same size. */
+export function Compare({ world, now, before, control, alone, children }: {
+  world: World; now: Shown; before: Shown; control: Shown | null; alone: boolean; children?: ReactNode
+}) {
+  const same = now.kind === 'same-words'
+  const pieces = diffWords(before.wording, now.wording)
+  const list = control ? [before, control, now] : [before, now]
+  const who = alone ? 'Every arrow was you, so this shows how the test works. ' : ''
+  return (
+    <>
+      <h1 className="title title-lg">{same ? 'Same words again' : 'Side by side'}</h1>
+      <div className={`grid gap-4 lg:gap-6 ${control ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
+        {list.map((s) => (
+          <section key={s.id} className="card grid content-start gap-3">
+            <h2 className="m-0 text-2xl font-black">{s === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[s.kind]}</h2>
+            <p className="compare-words m-0">"{s === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
+            <Picture world={world} shown={s} />
+            <p className="m-0 text-xl leading-snug font-extrabold">{countPlans(s.reading)} {spotLine(s)}</p>
+          </section>
+        ))}
+      </div>
+      <div className="card mt-4 grid gap-3 lg:mt-6 lg:flex lg:items-center lg:justify-between lg:gap-6">
+        <p className="m-0 max-w-[65ch]">
+          {same ? `The words did not change, so any change here is only the round and the day. ${who}` : `${changeLine(pieces)} Two similar rounds, not the same one. ${who}It does not show that new words help.`}
+        </p>
+        {children && <div className="flex shrink-0 flex-wrap gap-2">{children}</div>}
+      </div>
+    </>
+  )
+}
+
+/** Every round of this session, the widest split first. */
+export function RoundsSoFar({ rounds }: { rounds: Shown[] }) {
+  if (rounds.length < 2) return null
+  return (
+    <section className="grid gap-2">
+      <h2 className="m-0 text-xl font-black">Rounds so far, widest split first</h2>
+      <ol className="m-0 grid list-none gap-2 p-0">
+        {worstFirst(rounds).map((s) => (
+          <li key={s.id} className="round-row"><b>{countPlans(s.reading)} {spotLine(s)}</b><span>Round {rounds.indexOf(s) + 1}. "{s.wording}"</span></li>
+        ))}
+      </ol>
+    </section>
+  )
+}

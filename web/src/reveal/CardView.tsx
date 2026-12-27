@@ -1,0 +1,52 @@
+import type { Card, Shown } from '@duck/contracts'
+import { useEffect, useState, type ReactNode } from 'react'
+import { finalLine, playerLine } from '../local/lines.ts'
+import { sealHolds } from '../local/seal.ts'
+import type { World } from '../map/route.ts'
+import { clock, dates, share } from '../ui/words.ts'
+import { cardText } from './say.ts'
+import { savePicture } from './save.ts'
+
+const SEATS = [1, 2, 3, 4, 5] as const
+
+/** The one card. It prints on one page, with each player's own line under it. */
+export function CardView({ world, roomId, line, card, shown, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; children?: ReactNode }) {
+  const { habit } = shown
+  const gone = habit.state === 'dead'
+  const title = gone ? 'These notes are old' : card.leftOpen ? 'Still open' : 'One job. One person.'
+  const [told, setTold] = useState('')
+  const [holds, setHolds] = useState<boolean | null>(null)
+  useEffect(() => { let on = true; void sealHolds(roomId, shown).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, shown])
+  const copy = () => navigator.clipboard.writeText(cardText(line, card, shown)).then(() => setTold('Copied.'), () => setTold('Copy did not work. Select the line and copy it by hand.'))
+  const save = () => savePicture(world, title, line, card, shown).then((ok) => setTold(ok ? 'Saved as last-line.png.' : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
+  return (
+    <div className="card print mx-auto grid max-w-[60rem] gap-5 md:p-10">
+      <h1 className="title title-xl [--lines:2] md:[--lines:1]">{title}</h1>
+      <p className="m-0 text-2xl leading-snug font-extrabold">{line}</p>
+      {gone && !card.leftOpen && <p className="m-0">The plan was: {finalLine(card)}</p>}
+      <ul className="counts">
+        {([['Before', card.early], ['After', card.later], ['Other teams', card.others]] as const).map(([name, c]) => (
+          <li key={name}><b>{name}</b><span>{gone && name === 'Before' ? <s>{share(c)}</s> : share(c)}</span><span>{dates(c)}</span></li>
+        ))}
+      </ul>
+      {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
+      <section className="grid gap-1">
+        <h2 className="m-0 text-xl font-black">What each player takes away</h2>
+        <ul className="m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
+      </section>
+      <p className="m-0 text-base">
+        For the day before. Players may not bring it into an official match.
+        {holds && ` The good answers were locked at ${clock(shown.sealedAt)}, before anyone drew.`}
+        {holds === false && ' The seal on the good answers does not match, so do not trust this card.'}
+        {shown.scene.madeUp && ' Made-up teams on a made-up map.'}
+      </p>
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        {children}
+        <button type="button" className="toggle" onClick={() => print()}>Print it</button>
+        <button type="button" className="toggle" onClick={copy}>Copy for team chat</button>
+        <button type="button" className="toggle" onClick={save}>Save as picture</button>
+        <span role="status">{told}</span>
+      </div>
+    </div>
+  )
+}

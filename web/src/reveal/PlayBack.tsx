@@ -1,0 +1,66 @@
+import constants from '@duck/contracts/constants.json'
+import type { Shown } from '@duck/contracts'
+import { pointAlong } from '@duck/reader'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Arrow, Dot, MapView, Spot } from '../map/MapView.tsx'
+import type { World } from '../map/route.ts'
+import { shareAt } from './replay.ts'
+import { softNote, wakeSound } from './sound.ts'
+import { TimeStrip } from './TimeStrip.tsx'
+
+const FASTER = 2
+const NOT_YET = 'Entry not here yet'
+const KEYS: Record<string, number> = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5, PageUp: 3, PageDown: -3 }
+
+/** All five on one clock. The spot shows stripes and the word Open while nobody covers it. */
+export function PlayBack({ world, shown, still }: { world: World; shown: Shown; still: boolean }) {
+  const id = useId()
+  const end = shown.entryAt + constants.openWindow
+  const [playing, setPlaying] = useState(!still)
+  const [at, setAt] = useState(0)
+  const [sound, setSound] = useState(false)
+  const now = useRef(0)
+  const go = (to: number) => { now.current = Math.max(0, Math.min(end, to)); setAt(now.current) }
+  const reached = (seat: number) => shown.reading.arrivals.find((a) => a.seat === seat)?.at ?? null
+
+  useEffect(() => {
+    if (!playing) return
+    const beats = shown.reading.arrivals.map((a) => a.at).filter((t) => t !== null).sort((a, b) => a - b)
+    let frame = 0
+    let last = 0
+    const tick = (stamp: number) => {
+      const from = now.current
+      now.current = Math.min(end, from + (last ? (stamp - last) / 1000 : 0) * FASTER)
+      last = stamp
+      if (sound) beats.forEach((t, i) => { if ((t > from || (t === 0 && from === 0)) && t <= now.current) softNote(i) })
+      setAt(now.current)
+      if (now.current < end) frame = requestAnimationFrame(tick)
+      else setPlaying(false)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [playing, end, sound, shown])
+
+  const open = at >= shown.entryAt && at < shown.entryAt + shown.reading.uncoveredFor
+  return (
+    <div className="grid gap-3">
+      <MapView world={world} showNames={false} label={`${at.toFixed(0)} seconds after the freeze`}>
+        <Spot part="ring" points={shown.notes.spot} word="" open={open} />
+        {shown.answers.map((a) => <Arrow key={a.seat} path={a.path} hold={a.hold} seat={a.seat} label={false} drawn={a.hold ? 1 : Math.max(0.001, shareAt(a, reached(a.seat), at))} />)}
+        <Spot part="word" points={shown.notes.spot} word={open ? 'Open' : at >= shown.entryAt ? 'Covered' : NOT_YET} room={NOT_YET} open={open} avoid={shown.answers.flatMap((a) => [a.path[0]!, a.path.at(-1)!])} />
+        {shown.answers.map((a) => <Dot key={a.seat} at={a.hold ? a.path[0]! : pointAlong(a.path, shareAt(a, reached(a.seat), at))} name={String(a.seat)} />)}
+      </MapView>
+      <TimeStrip shown={shown} at={at} />
+      <label className="grid" htmlFor={id}>
+        <span>Second <b>{at.toFixed(0)}</b>. The entry comes at second <b>{shown.entryAt}</b>.</span>
+        <input id={id} className="slider" type="range" min={0} max={end} step={0.1} value={at} aria-valuetext={`Second ${at.toFixed(0)}`}
+          onChange={(e) => { setPlaying(false); go(Number(e.target.value)) }}
+          onKeyDown={(e) => { const by = KEYS[e.key]; if (by) { e.preventDefault(); setPlaying(false); go(now.current + by) } }} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="toggle" onClick={() => { if (at >= end) go(0); setPlaying(at >= end || !playing) }}>{at >= end ? 'Play again' : playing ? 'Pause' : 'Play'}</button>
+        <button type="button" className="toggle" aria-pressed={sound} onClick={() => { wakeSound(); setSound(!sound) }}>Sound</button>
+      </div>
+    </div>
+  )
+}

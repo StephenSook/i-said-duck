@@ -1,7 +1,9 @@
 import type { Answer, Point, Seat } from '@duck/contracts'
 import { readArrows } from '@duck/reader'
 import { expect, it } from 'vitest'
-import { countPlans, goalLine, openLine, spotLine } from './say.ts'
+import { madeUp } from '../content.ts'
+import { lastLine } from '../local/lines.ts'
+import { cardText, countPlans, firstLine, goalLine, groupLine, openLine, spentLine, spotLine, ticks, whenLine, worstFirst } from './say.ts'
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
 const go = (seat: Seat, x: number, y: number, leaveAt = 0): Answer => ({ seat, roundId: 'r', path: [{ x: 2, y: 3 }, { x, y }], leaveAt, stamp: null, endLevel: 0 })
@@ -22,4 +24,58 @@ it('never blames a player', () => {
   const r = read([go(1, 2, 30)], 10)
   expect(goalLine({ ...r, goals: [{ who: 'one', how: 'clear-with-ability', grade: 'best' }] })).toContain('The words left this open.')
   expect(openLine(r.reading)).toBe('The spot stays open for 10 s after the entry comes.')
+})
+
+const shown = (list: Answer[], entryAt = 10) => ({ ...read(list, entryAt), answers: list })
+const habit = madeUp.habits.find((h) => h.state === 'alive')!
+const gone = madeUp.habits.find((h) => h.state === 'dead')!
+
+it('three marked cases of arriving late give the exact words', () => {
+  // Marked by hand: 18 m at 5.4 m a second is 3.3 s of running. The entry comes at second 10.
+  expect(spotLine(read([go(1, 23, 3, 8)], 10))).toBe('Right place, but the entry gets there first.') // there at 11.3
+  expect(spotLine(read([go(1, 23, 3, 5)], 10))).toBe('Only seat 1 gets there in time.') // there at 8.3
+  expect(spotLine(read([go(1, 14, 3, 0)], 10))).toBe('Nobody goes to that spot.') // stops 6 m short
+})
+it('says who is there first, and the gaps', () => {
+  expect(firstLine(shown([go(1, 23, 3), go(2, 23, 3, 2), go(3, 2, 30)]))).toBe('Seat 1 is there first, at 3 s, 7 s before the entry. Seat 2 comes 2 s later.')
+  expect(firstLine(shown([go(1, 23, 3, 9)]))).toBe('Seat 1 is there first, at 12 s, 2 s after the entry.')
+  expect(firstLine(shown([go(1, 23, 3), go(2, 23, 4)]))).toContain('Seat 2 comes at the same time.')
+  expect(firstLine(shown([go(3, 2, 30)]))).toBe('Nobody reaches the spot.')
+})
+it('gives one tick for each answer, at the second they reach the spot or stop', () => {
+  expect(ticks(shown([go(1, 2, 30), go(2, 23, 3)])).map((t) => [t.seat, Math.round(t.at), t.there])).toEqual([[2, 3, true], [1, 5, false]])
+})
+it('says when they set it, with the count and the dates', () => {
+  expect(whenLine(habit)).toBe('They set the alarm box before the round started in 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030.')
+  expect(whenLine({ ...habit, timing: { buy: 1, s0to20: 2, s20to40: 9, after: 3 } })).toContain('between second 20 and second 40 in 9 of 50 rounds')
+})
+it('an ability used where the habit has gone is spent, in those words', () => {
+  const used = { ...go(2, 23, 3), stamp: { ability: 'Drone', at: 0.9 } }
+  expect(spentLine({ ...read([used], 10), habit: gone })).toBe('Seat 2 used an ability here. It was spent where this habit has stopped.')
+  expect(spentLine({ ...read([used, { ...used, seat: 3 }], 10), habit: gone })).toBe('Seats 2 and 3 used abilities here. They were spent where this habit has stopped.')
+  expect(spentLine({ ...read([used], 10), habit })).toBeNull()
+  expect(spentLine({ ...read([go(1, 23, 3)], 10), habit: gone })).toBeNull()
+})
+it('says how many people and rounds, that it was live, and if they saw it before', () => {
+  expect(groupLine({ answers: [go(1, 23, 3)] }, false, false)).toBe('1 person. 1 round, played live, not a recording. This group had not seen this round before.')
+  expect(groupLine({ answers: [] }, true, true)).toBe('All five are you. 1 round, played live, not a recording. You saw this round before.')
+})
+it('lists the widest split first, and does not change the list it was given', () => {
+  const one = read([go(1, 23, 3), go(2, 23, 3)], 10)
+  const three = read([go(1, 23, 3), go(2, 2, 30), go(3, 40, 3)], 10)
+  const list = [one, three]
+  expect(worstFirst(list)).toEqual([three, one])
+  expect(list).toEqual([one, three])
+})
+it('nobody answered is said as it is', () => expect(countPlans(read([], 10).reading)).toBe('Nobody answered.'))
+it('the text for a team chat keeps every date, says it is made up, and is not for the match', () => {
+  const card = { who: 'Seat 2', withWhat: 'a drone', when: 'first', skipIf: 'you see it is gone', leftOpen: false, early: gone.early, later: gone.later, others: gone.others }
+  const text = cardText(lastLine(card, gone), card, { habit: gone, scene: madeUp.scenes[0]!.scene })
+  expect(text.split('\n')).toEqual([
+    'The Swans on Pondside, defence. For the day before, not for the match.',
+    'We rarely saw it set from this spot: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.',
+    'Our plan was: Seat 2 checks it with a drone, first. Skip it if you see it is gone.',
+    'Before: 24 of 50 rounds, Jan 10, 2030 to Apr 10, 2030', 'After: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030',
+    'Other teams: 20 of 400 rounds, Jan 10, 2030 to Jun 10, 2030', 'Made-up teams on a made-up map.',
+  ])
 })

@@ -1,0 +1,51 @@
+import type { Cell, Draft, Seat, Shown } from '@duck/contracts'
+import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood } from '../map/MapView.tsx'
+import type { World } from '../map/route.ts'
+import { countPlans, headAt, isLate, spotLine } from './say.ts'
+
+export const isOpen = (s: Shown) => s.reading.sure && s.reading.uncoveredFor > 0
+const nobody = (s: Shown) => s.reading.sure && s.reading.owner === 'nobody' && !isLate(s)
+export const spotWord = (s: Shown) =>
+  !s.reading.sure ? 'Too close to call' : isLate(s) ? 'Entry comes first' : nobody(s) ? 'Nobody took this job.' : s.reading.owner === 'one' ? `Seat ${s.reading.seats[0]}` : `${s.reading.seats.length} people`
+
+export type Extra = { mine?: Seat | undefined; stood?: Cell[] | undefined; guess?: { seat: Seat; draft: Draft } | undefined }
+
+/** All arrows on one map. `seen` (the dots) and `drawn` go from 0 to 1 during the reveal. */
+export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, mine, stood, guess }: { world: World; shown: Shown; seen?: number; drawn?: number; settled?: boolean } & Extra) {
+  const { answers, reading } = shown
+  const spot = shown.notes.spot
+  const word = spotWord(shown)
+  const room = word.length > SET_UP.length ? word : SET_UP
+  const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: headAt(shown, a) }))
+  const dots = shown.scene.players.filter((p) => p.seat)
+  return (
+    <MapView world={world} label={settled ? `${countPlans(reading)} ${spotLine(shown)}` : 'Five arrows are coming in.'} showNames={false}>
+      <Spot part="ring" points={spot} word={word} open={settled && isOpen(shown)} />
+      {settled && nobody(shown) && <EmptyUniform shown={shown} />}
+      {guess && <Arrow path={guess.draft.path} seat={guess.seat} label={false} guess />}
+      {answers.map((a) => (
+        <Arrow key={a.seat} path={a.path} hold={a.hold} seat={a.seat} mine={a.seat === mine} label={false} drawn={drawn} />
+      ))}
+      {settled && <Seconds ends={ends} spot={spot} word={room} dots={dots} />}
+      <Spot part="word" points={spot} word={settled ? word : SET_UP} room={room} open={settled && isOpen(shown)} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} />
+      {dots.map((p) => {
+        const seat = p.seat!
+        const answered = answers.some((a) => a.seat === seat)
+        return <g key={seat} opacity={seen * (answered ? 1 : 0.55)}><Dot at={p} name={seat === mine ? 'You' : String(seat)} mine={seat === mine} lit={settled && reading.sure && reading.seats.includes(seat)} /></g>
+      })}
+      {stood?.map((c, i) => <Stood key={i} at={c} rounds={c.count} />)}
+    </MapView>
+  )
+}
+
+/** A dashed outline of a player where nobody took the job. */
+function EmptyUniform({ shown }: { shown: Shown }) {
+  const spot = shown.notes.spot
+  const x = spot.reduce((s, p) => s + p.x, 0) / spot.length
+  const y = spot.reduce((s, p) => s + p.y, 0) / spot.length
+  return (
+    <g transform={`translate(${x} ${y}) scale(1.25)`} fill="#fff" stroke="#0a1a33" strokeWidth={0.4} strokeDasharray="0.8 0.6" data-empty-uniform="">
+      <circle cy={-1.4} r={1.1} /><path d="M-1.9 2.4V1.1A1.6 1.6 0 0 1 -0.3 0H0.3A1.6 1.6 0 0 1 1.9 1.1V2.4z" />
+    </g>
+  )
+}
