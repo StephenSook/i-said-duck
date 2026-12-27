@@ -3,7 +3,7 @@ import { monkey } from './monkey.ts'
 import { chromium } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { site } from './site.ts'
-import { prove } from './audit.ts'
+import { prove, reconcile } from './audit.ts'
 import { crawl, data } from './crawl.ts'
 import known from './known.json' with { type: 'json' }
 
@@ -83,6 +83,5 @@ try {
   await browser.close()
 }
 console.log((Date.now() - start) / 1000, 'seconds')
-for (const key of Object.keys(known))
-  if ((!short || key.startsWith('360 ')) && !found.has(key)) throw Error('Stale fault ' + key)
-for (const key of found) if (!Object.hasOwn(known, key)) throw Error('Unexpected ' + key)
+const problems = reconcile(found, known, short)
+if (problems.length) throw Error(problems.join('\n'))

@@ -83,15 +83,25 @@ export async function twice(page: Page, name: string) {
       await new Promise((resolve) => setTimeout(resolve, 40))
       return state()
     }
+    const before = state()
     const once = await click()
     if (!el.isConnected) {
       // A removed target cannot receive a second user activation.
       ;(el as HTMLElement).click()
       return ''
     }
-    if (once !== (await click())) return 'duplicate'
+    const after = await click()
+    // A deferred router commit can appear only in the second snapshot.
+    // Count two transitions only when the first one was observed.
+    if (before !== once && once !== after) return 'duplicate'
     return ''
   })
+}
+
+export function reconcile(found: Set<string>, known: Record<string, string>, short: boolean) {
+  const stale = Object.keys(known).filter((key) => (!short || key.startsWith('360 ')) && !found.has(key))
+  const unexpected = [...found].filter((key) => !Object.hasOwn(known, key))
+  return [...stale.map((key) => 'Stale fault ' + key), ...unexpected.map((key) => 'Unexpected ' + key)]
 }
 
 export async function prove(page: Page) {
@@ -120,7 +130,9 @@ export async function prove(page: Page) {
   }
   if (!floor(new Set()).length) missed.push('zero visits')
   if (!floor(new Set(routes.slice(1))).length) missed.push('below floor')
-  const count = Object.keys(plants).length + 2
+  if (!reconcile(new Set(), { '360 old': 'fixed' }, true).length) missed.push('stale known fault')
+  if (!reconcile(new Set(['new']), {}, false).length) missed.push('unlisted fault')
+  const count = Object.keys(plants).length + 4
   console.log(count, 'planted,', count - missed.length, 'caught')
   assert.deepEqual(missed, [])
   await page.close()

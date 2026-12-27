@@ -27,7 +27,10 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     if (await twice(page, name)) {
       report('double ' + name)
       // Restore the intended state so later checks still run.
-      if (['Play it back', 'Play', 'Pause', 'Show all arrows'].includes(name) && await page.getByRole('button', { name, exact: true }).count())
+      if (
+        ['Play it back', 'Play', 'Pause', 'Show all arrows'].includes(name) &&
+        (await page.getByRole('button', { name, exact: true }).count())
+      )
         await page.getByRole('button', { name, exact: true }).evaluate((e) => (e as HTMLElement).click())
     }
     await check(name)
@@ -100,7 +103,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
           node.dispatchEvent(new Event('change', { bubbles: true }))
         }, v)
         if (stage === '/habits') {
-          await page.waitForURL(url => v ? [...url.searchParams.values()].includes(v) : !url.search)
+          await page.waitForURL((url) => (v ? [...url.searchParams.values()].includes(v) : !url.search))
         }
         await check('pick ' + v, true)
         if (v === 'Drone') await sweep()
@@ -114,6 +117,8 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await choices('summary')
     await visit('/habits?team=Nobody')
     await press('Clear the filters')
+    await page.waitForURL((url) => !url.search)
+    await check('cleared', true)
   }
   await visit('/')
   await picks()
