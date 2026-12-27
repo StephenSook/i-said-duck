@@ -181,7 +181,7 @@ button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underlin
   .seat-head .head { width: 48px; height: 48px; }
   .page .big-title { --cap: 32px; }
   .page .button { padding-inline: 12px; }
-  .page .how section { grid-template-columns: 1fr; }
+  .page .how section { grid-template-columns: 1fr; row-gap: 40px; }
   .how-art { max-width: 96px; }
 }
 @media (forced-colors: active) {
