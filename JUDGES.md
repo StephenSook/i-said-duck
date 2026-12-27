@@ -10,7 +10,7 @@ A coach finds out what her players would really do with her words, and fixes the
 - **The phone apps to install**. The code for both is here, with no download.
 - **Match data on a screen**. Every team, map and round you can see is made up, so there is no insight for Cloud9 yet.
 - **Sessions with people**. No coach and no team has used it.
-- **Live rooms on several devices**. The pages join the room server, tested with separate browsers on a single computer. Nobody has tried it on real phones, and it is not online.
+- **Live rooms on several devices**. The pages join the room server, tested with separate browsers on a single computer. A script also played a seat in Safari on a real iPhone, over home Wi-Fi. No person has played a live round on phones yet, and it is not online.
 - **Most of the work in JetBrains tools**. The log shows 9 tasks so far.
 <!-- not-there-yet:end -->
 
