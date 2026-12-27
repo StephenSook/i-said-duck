@@ -144,6 +144,41 @@ for (const how of ['mouse', 'keys', 'code'] as const) test(`every button that tu
   expect(await page.evaluate(() => (window as unknown as { did: string[] }).did)).toEqual(['print', 'copy'])
 })
 
+test('a double tap on a slow phone is one step, and Back undoes it once', async ({ page, browserName }, info) => {
+  await begin(page)
+  // Only Chromium can slow its processor down, and one size is enough.
+  if (browserName !== 'chromium' || info.project.name !== 'phone') return
+  for (let i = 1; i <= 5; i++) {
+    await expect(page.getByRole('heading', { name: `Seat ${i} of 5` })).toBeVisible()
+    await pick(page, { index: 1 })
+    await lock(page).click()
+  }
+  const slow = await page.context().newCDPSession(page)
+  const show = page.getByRole('button', { name: 'Show all five' })
+  let early = 0
+  // Measured: the old page still took a press 20 to 60 ms after the first one, and Back then needed two presses.
+  for (const wait of [15, 25, 35, 45, 60]) {
+    await expect(show).toBeVisible()
+    await slow.send('Emulation.setCPUThrottlingRate', { rate: 10 })
+    const [steps, again] = await show.evaluate(async (e, wait) => {
+      const idx = () => Number((history.state as { idx?: number } | null)?.idx)
+      const from = idx()
+      ;(e as HTMLElement).click()
+      await new Promise((go) => setTimeout(go, wait))
+      const again = e.isConnected
+      ;(e as HTMLElement).click()
+      await new Promise((go) => setTimeout(go, 1000))
+      return [idx() - from, again] as const
+    }, wait)
+    await slow.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    if (again) early++
+    expect(steps, `${wait} ms between the taps`).toBe(1)
+    await page.goBack()
+  }
+  // Without a second tap on the old page this test would prove nothing.
+  expect(early).toBeGreaterThan(0)
+})
+
 test('double presses all the way through never do a step twice', async ({ page }) => {
   const double = (name: string | RegExp) => page.getByRole('button', { name }).dblclick()
   await page.goto('/')
