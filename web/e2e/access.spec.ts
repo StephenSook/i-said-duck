@@ -596,3 +596,22 @@ test('closed opponent control has room for its full value', async ({ page: p }) 
     }
   }
 })
+
+test('contrast borders leave room around the counting help', async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 640 })
+  await p.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
+  await p.goto('/habits')
+  await spacing(p)
+  const help = button(p, 'How this was counted')
+  await tab(p, help)
+  await shot(p, 'counting-help')
+  for (const control of [help, button(p, 'More filters')]) {
+    expect.soft(await control.evaluate(e => {
+      const text = document.createRange()
+      text.selectNodeContents(e)
+      const r = e.getBoundingClientRect()
+      const t = text.getBoundingClientRect()
+      return Math.min(t.left - r.left, r.right - t.right)
+    })).toBeGreaterThanOrEqual(10)
+  }
+})
