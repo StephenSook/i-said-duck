@@ -2,6 +2,7 @@ import DuckKit
 import SwiftUI
 
 @main struct DuckApp: App {
+    @UIApplicationDelegateAdaptor(Sides.self) private var sides
     private let content = Result { try Content.bundled() }
 
     var body: some Scene {
@@ -26,7 +27,7 @@ extension Content {
 
 @MainActor @Observable final class Game {
     /// Which page of a finished round is open.
-    enum Page { case arrows, compare, lastLine }
+    enum Page { case arrows, table, compare, lastLine }
 
     let content: Content
     private(set) var room: Room
@@ -63,6 +64,22 @@ extension Content {
     }
 }
 
+/// An iPhone stays upright, because sideways the keyboard hides the main button. Only the table has no keyboard, and it is wide.
+final class Sides: NSObject, UIApplicationDelegate {
+    static var mayTurn = false {
+        didSet {
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                for window in scene.windows { window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            }
+        }
+    }
+
+    func application(_ app: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        if UIDevice.current.userInterfaceIdiom == .pad { return .all }
+        return Self.mayTurn ? .allButUpsideDown : .portrait
+    }
+}
+
 /// One page at a time, in the order of the loop.
 struct Loop: View {
     @State var game: Game
@@ -70,7 +87,7 @@ struct Loop: View {
 
     var body: some View {
         GeometryReader { window in
-            ZStack { page.id(key).transition(.opacity) }.environment(\.windowWidth, window.size.width)
+            ZStack { page.id(key).transition(.opacity) }.environment(\.windowWidth, window.size.width).environment(\.windowHeight, window.size.height)
         }
         .animation(still ? nil : .easeOut(duration: 0.15), value: key)
         .environment(game)
@@ -95,6 +112,7 @@ struct Loop: View {
         case .revealed(let now, let before):
             switch game.page {
             case .arrows: Reveal(now: now, before: before)
+            case .table: TableScreen(content: game.content, shown: now)
             case .compare: Compare(before: before ?? now, now: now)
             case .lastLine: WriteLastLine()
             }

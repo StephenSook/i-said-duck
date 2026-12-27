@@ -65,8 +65,11 @@ targets:
           UIColorName: Sun
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        # An iPhone turns only on the table view. See Sides in App/DuckApp.swift.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown

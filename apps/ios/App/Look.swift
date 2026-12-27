@@ -181,6 +181,7 @@ struct Fault: View {
 extension EnvironmentValues {
     /// The width of the window. It is read once at the top, so what is on a page can never change it.
     @Entry var windowWidth: CGFloat = 0
+    @Entry var windowHeight: CGFloat = 0
     /// Inside `SideBySide`: whether there are two columns.
     @Entry var twoColumns = false
 }

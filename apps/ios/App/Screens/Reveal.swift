@@ -7,6 +7,7 @@ struct Reveal: View {
     let before: Shown?
     @Environment(Game.self) private var game
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var drawn = 0.0
 
     var body: some View {
@@ -25,9 +26,12 @@ struct Reveal: View {
                     ArrowTable(shown: now)
                 }
                 .card()
-                if before == nil {
-                    Button("Finish with these words") { game.open(.lastLine) }.buttonStyle(.quiet)
+                let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 24))
+                side {
+                    Button(TableWords.open) { game.open(.table) }
+                    if before == nil { Button("Finish with these words") { game.open(.lastLine) } }
                 }
+                .buttonStyle(.quiet)
             }
         } footer: {
             if before == nil {
