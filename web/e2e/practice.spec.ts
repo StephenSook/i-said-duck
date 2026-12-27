@@ -197,7 +197,7 @@ test('the side by side demonstration is an explicit choice', async ({ page }) =>
   await page.goto('/together')
   await press(page, 'Show all screens side by side')
   await press(page, /Lock the words/)
-  await expect(page.getByText(/Try all five seats/)).toBeVisible()
+  await expect(page.getByText(/demonstration/i)).toContainText('one arrow')
   await expect(page.locator('.sealed')).toContainText('One person clears')
   await expect(lock(page)).toBeVisible()
   await expect(page.getByLabel('Big screen')).toBeVisible()

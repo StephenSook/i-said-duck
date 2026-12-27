@@ -40,8 +40,6 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   })
   const [saved, setSaved] = useState(true)
   const [hint, setHint] = useState('')
-  const [hints, did] = useHints()
-  const step = guess ? 'done' : hints
   const drawing = useRef<number | null>(null)
   useEffect(() => {
     // Keep the unfinished path but never join a new touch to an interrupted stroke.
@@ -120,12 +118,10 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
       const p = place(e)
       if (hitsWall(start, p, world.walls)) return setHint(BEHIND) // an arrow that is already there stays
       begin(p)
-      did('drag')
       return
     }
     if (drawing.current !== e.pointerId) return
     drawing.current = null
-    if (path.length > 1) did('drag')
   }
 
   const reach = reachRadius(leaveAt, limits)
@@ -133,9 +129,10 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const stampAt = !ability ? null : hold ? start : path.length > 1 ? pointAlong(path, at) : null
   const seconds = !hold && path.length > 1 ? leaveAt + pathLength(path) / constants.runSpeed : null
   const ready = hold || path.length > 1
-  const ghost = step === 'drag' && !ready ? ghostEnd(start, round.notes.spot, world, round.scene.players) : null
+  const hints = useHints(guess, ready, hold)
+  const ghost = hints.show ? ghostEnd(start, round.notes.spot, world, round.scene.players) : null
   const levels = [...new Set(world.places.map((p) => p.level))].sort((a, b) => a - b)
-  const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || (step === 'drag' && !ready ? 'Drag from your dot.' : step === 'when' && !hold ? 'Set when you leave.' : '')
+  const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || (ghost && !hints.still ? '' : hints.hint)
 
   return (
     <div className="pad-box"><div className={children ? 'drawpad-wide' : 'grid gap-4'}>
@@ -154,9 +151,19 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           <Spot points={round.notes.spot} word={round.notes.habitId === ourTurret ? 'Our turret' : SET_UP} />
           <Arrow path={hold ? [start] : path} hold={hold} seat={seat} mine label={false} guess={guess} />
           {ghost && (
-            <g className="ghost" style={{ '--gx': `${ghost.x - start.x}px`, '--gy': `${ghost.y - start.y}px` } as React.CSSProperties} aria-hidden="true">
-              <path d={`M${start.x} ${start.y}L${ghost.x} ${ghost.y}`} pathLength={1} stroke="#0a1a33" strokeWidth={0.8} strokeLinecap="round" fill="none" />
-              <circle cx={start.x} cy={start.y} r={2.2} fill="#ffc93c" stroke="#0a1a33" strokeWidth={0.5} />
+            <g pointerEvents="none" aria-hidden="true" stroke="#0a1a33" strokeLinecap="round">
+              <g className="ghost">
+                <path d={`M${start.x} ${start.y}L${ghost.x} ${ghost.y}`} pathLength={1} strokeWidth={0.8} fill="none"
+                  style={{ animationDuration: '1s', animationIterationCount: 1, animationFillMode: 'both' }} />
+              </g>
+              <g transform={`translate(${start.x} ${start.y})`} style={{ '--gx': `${ghost.x - start.x}px`, '--gy': `${ghost.y - start.y}px` } as React.CSSProperties}>
+                <g data-finger="" onAnimationEnd={hints.stop} style={hints.still
+                  ? { transform: 'translate(var(--gx), var(--gy))' }
+                  : { animation: 'ghost-go 1s var(--ease-pop) both' }}>
+                  <path fill="#ffc93c" strokeWidth={0.4} strokeLinejoin="round" transform={Math.max(start.y, ghost.y) > world.size.h - 9 ? 'rotate(180)' : undefined}
+                    d="M-.7 4V.7a.7.7 0 0 1 1.4 0v2a.65.65 0 0 1 1.3 0v.4a.65.65 0 0 1 1.3 0v.5a.6.6 0 0 1 1.2 0V5Q4.5 8 2 8H1Q0 8-1 6.5L-2.6 4a.7.7 0 0 1 1.1-.8Z" />
+                </g>
+              </g>
             </g>
           )}
           {stampAt && (
@@ -174,16 +181,18 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
           <label className="grid" htmlFor={`${id}-t`}>
             <span>{hold ? (guess ? 'They stay on their dot.' : 'You stay on your dot.') : <>Leave at <b>{leaveAt} s</b>{seconds !== null && <>, there at <b>{seconds.toFixed(0)} s</b></>}</>}</span>
             <input id={`${id}-t`} className="slider" type="range" min={0} max={roundEndsAt} step={1} value={hold ? 0 : leaveAt} disabled={hold} aria-valuetext={`${leaveAt} seconds`}
-              onChange={(e) => { change({ leaveAt: Number(e.target.value) }); did('when') }} />
+              onPointerUp={hints.setTime} onKeyDown={e => { if (e.key === 'Home' || e.key === 'End') hints.setTime() }}
+              onChange={(e) => { change({ leaveAt: Number(e.target.value) }); hints.setTime() }} />
           </label>
           <div className="grid grid-cols-2 items-end gap-3">
-            {!guess && <label className="grid gap-1" htmlFor={`${id}-a`}>
-              <span>Use an ability?</span>
-              <select id={`${id}-a`} className="pick" value={ability} onChange={(e) => change({ ability: e.target.value })}>
+            {!guess && <div className="grid gap-1">
+              <label htmlFor={`${id}-a`}>Use an ability?</label>
+              <span id={`${id}-tool`} className="text-sm">A tool like a drone</span>
+              <select id={`${id}-a`} aria-describedby={`${id}-tool`} className="pick" value={ability} onChange={(e) => change({ ability: e.target.value })}>
                 <option value="">No</option>
                 {abilities.map((a) => <option key={a}>{a}</option>)}
               </select>
-            </label>}
+            </div>}
             <button type="button" className="toggle" aria-pressed={hold} onClick={() => change(hold ? { hold: false } : { hold: true, path: [], strokes: [], place: '', leaveAt: 0 })}>{guess ? 'They stay' : 'Stay here'}</button>
           </div>
           {ability && !hold && (
@@ -196,27 +205,27 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
             <span>No drawing? Choose a place</span>
             <select id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={(e) => {
               const chosen = places.find((p) => p.name === e.target.value)
-              if (chosen) { change({ place: chosen.name, path: chosen.routeFrom[seat], strokes: [], hold: false, level: chosen.level }); did('drag') }
+              if (chosen) change({ place: chosen.name, path: chosen.routeFrom[seat], strokes: [], hold: false, level: chosen.level })
             }}>
-              <option value="" disabled>{guess ? 'Pick where they would go' : 'Pick where you would go'}</option>
+              <option value="" disabled>{guess ? 'Where will they go?' : 'Where will you go?'}</option>
               {places.map((p) => <option key={p.name}>{p.name}</option>)}
             </select>
           </label>
           <span id={`${id}-route`} className="sr-only">Choose a stored route or edit its points. Stay here keeps the start and uses any ability there.</span>
           <RouteEditor start={start} world={world} spot={round.notes.spot} limit={MOST_POINTS} path={path} warn={setHint}
-            onChange={points => { change({ path: points, strokes: [], place: '', hold: false }); did('drag') }} />
+            onChange={points => change({ path: points, strokes: [], place: '', hold: false })} />
           <span role="status" className="sr-only">{ready && !hold && !pad.strokes.length && !tooFar
             ? `Your route ends at ${coordinates(path.at(-1)!)}. There at ${seconds!.toFixed(1)} seconds.` : ''}</span>
           {levels.length > 1 && !hold && (
             <label className="grid gap-1" htmlFor={`${id}-l`}>
-              <span>You end on level</span>
+              <span>Which level do you finish on?</span>
               <select id={`${id}-l`} className="pick" value={level} onChange={(e) => change({ level: Number(e.target.value) })}>{levels.map((l) => <option key={l}>{l}</option>)}</select>
             </label>
           )}
         </div>
         {fault && <p className="fault m-0" role="alert">{fault}</p>}
         {!saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your drawing is gone.</p>}
-        <div className="lock-bar" data-follow={step === 'done' && ready}><button type="button" className="button lock w-full" disabled={!ready || busy} onClick={() => onLock(draft)}>{button}</button></div>
+        <div className="lock-bar" data-follow={!hints.hint && ready}><button type="button" className="button lock w-full" disabled={!ready || busy} onClick={() => onLock(draft)}>{button}</button></div>
       </div>
     </div></div>
   )

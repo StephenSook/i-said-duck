@@ -8,7 +8,7 @@ import { Together } from '../routes/Together.tsx'
 import { apply, newRoom, recordOf, viewFor, type Room } from './room.ts'
 import { openRoom } from './tabs.ts'
 import { openTicket } from './ticket.ts'
-import { readTogether, saveTogether, prepareTogether } from './together.ts'
+import { demoReveal, readTogether, saveTogether, prepareTogether } from './together.ts'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
 afterEach(() => vi.unstubAllGlobals())
@@ -81,6 +81,27 @@ function locked() {
   step(1, { type: 'skip-guess', roundId: seal.roundId })
   return room
 }
+
+it('only the demo coach reveals a single accepted arrow, with four unanswered seats', () => {
+  const room = locked()
+  room.now.reasons = []
+  room.now.guesses = []
+  const coach = viewFor('coach', room)
+  expect(demoReveal(false, coach)).toBeNull()
+  expect(demoReveal(true, viewFor(1, room))).toBeNull()
+  expect(demoReveal(true, viewFor('coach', { ...room, now: { ...room.now, answers: [] } }))).toBeNull()
+  const roundId = demoReveal(true, coach)
+  expect(roundId).toBe(room.now.id)
+  const result = apply(room, 'coach', { type: 'reveal', roundId: roundId! }, { now: room.now.sealedAt })
+  if ('refused' in result) throw Error(result.refused.why)
+  expect(demoReveal(true, viewFor('coach', result.room))).toBeNull()
+  for (const role of ['coach', 1, 'screen'] as const) {
+    const view = viewFor(role, result.room)
+    if (view.phase !== 'revealed') throw Error(view.phase)
+    expect(view.now.answers).toEqual(room.now.answers)
+    expect(view.now.seats.filter(s => s.state === 'no-answer').map(s => s.seat)).toEqual([2, 3, 4, 5])
+  }
+})
 
 it('the first HTML asks for the next person without any private screen or drawing', () => {
   storage()
