@@ -1,8 +1,8 @@
 """Real rounds, frozen at a fixed second, and pairs of rounds that look alike.
 
 A round is refused unless both teams have full money, nobody has died yet, and all ten players were seen
-in the last 2 seconds. Only our five attackers leave. An enemy leaves only if a person marked them as
-known in mark_known.py. No code here can approve a pair: a person does that.
+in the last 2 seconds. Only our five attackers leave. An enemy leaves only if somebody marked them as
+known in mark_known.py. The build never approves a pair by itself.
 
 The freeze is at second 8, 10 or 12, the same in both rounds of a pair. Those three were fixed before any
 pair was looked at. Players' answers never pick a round.
@@ -549,8 +549,9 @@ def main() -> int:
     groups.sort(key=_first_look)
     (folder / "why.json").write_text(json.dumps(why, indent=1))
     (folder / "review.html").write_text(review.page(groups, out / "floors"))
-    yes = sum(p["status"] != "NOT APPROVED" for g in groups for p in g["pairs"])
-    print(f"{sum(len(g['pairs']) for g in groups)} pairs in review.html, {yes} approved by a person")
+    status = [p["status"] for g in groups for p in g["pairs"]]
+    person, agent = (status.count(mark_known.WHO[by]) for by in ("us", "agent"))
+    print(f"{len(status)} pairs in review.html, {person} approved by a person, {agent} by an AI agent")
     return 0
 
 

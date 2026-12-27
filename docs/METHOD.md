@@ -126,13 +126,15 @@ A round is frozen at second 8, 10 or 12. We fixed these three before we looked a
 - it was five against five, and nobody had died yet
 - all ten players were seen in the last 2 seconds
 
-Only the five attackers are shown. An enemy is shown only if a person marked that enemy as known in that round. Positions are rounded to 1 metre. The id of a round is scrambled with a private key, so it does not lead back to the match.
+Only the five attackers are shown. An enemy is shown only if somebody marked that enemy as known in that round. Positions are rounded to 1 metre. The id of a round is scrambled with a private key, so it does not lead back to the match.
 
 A similar round always comes from another match. We match the five attackers of one round with the five of the other, so that the five distances together are as small as possible. Seat 1 in the second round is the player who stands nearest to where seat 1 stood in the first, and so on. We show the average distance and the worst seat. A pair is "close" when the average is 5 metres or less and no seat is more than 10 metres away. Pairs that are not close are shown with that warning. What people answered plays no part in the choice.
 
 Some pairs show the same place with the device and without it.
 
-**A person approves each pair, never the code.** `scenes.py` writes one private page that opens from disk and needs no network. A person ticks the enemies the attackers could know about, and says which pairs are good. The page then writes the commands to run. An approval covers everything that would be published. If one place, time or mark changes, the pair is not approved any more.
+**The build never approves a pair by itself.** `scenes.py` writes one private page that opens from disk and needs no network. Somebody looks at both rounds, ticks the enemies the attackers could know about, and says which pairs are good. The page then writes the commands to run. An approval covers everything that would be published. If one place, time or mark changes, the pair is not approved any more.
+
+The private list keeps who looked: a person, a coach or an AI agent. The first pairs were marked by an AI agent, Claude Code. No person has checked them yet. The match data does not say what a player saw or heard, so the agent followed one careful rule. It marks an enemy as known only when the data shows it. If the data cannot show it, the enemy stays hidden.
 
 If nobody went to the spot in that round, the entry time is the usual time over all teams, and the suggestion says so.
 

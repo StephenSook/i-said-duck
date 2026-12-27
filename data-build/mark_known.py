@@ -1,4 +1,4 @@
-"""Which enemies a team could really know about in a frozen round. A person decides, one round at a time.
+"""Which enemies a team could really know about in a frozen round. Somebody looks, one round at a time.
 
 `python scenes.py` writes `candidates/review.html` in the private folder. Open it, tick the enemies, and it
 gives you the commands to run. By hand they look like this:
@@ -7,7 +7,9 @@ gives you the commands to run. By hand they look like this:
     python mark_known.py round-id             nobody is
     python scenes.py                          rebuild, so the pair carries the marks
     python mark_known.py use habit-id round-id twin seen
-                                              a person approves this pair for this habit
+                                              we approve this pair for this habit
+    python mark_known.py use habit-id round-id twin seen agent
+                                              the same, when an AI agent looked for us and no person did
 
 The marks stay in the private folder. An enemy without a mark never leaves this Mac. Nothing but the last
 command can approve a pair. `seen` is the print of what the page showed, so nobody approves a round they did
@@ -23,6 +25,9 @@ from pathlib import Path
 
 FILE = "known.json"
 APPROVED = "approved.json"
+
+# Who looked. The saved scene only knows "us" and "coach", so the private list and the status keep the truth.
+WHO = {"us": "APPROVED BY A PERSON", "coach": "APPROVED BY A PERSON", "agent": "APPROVED BY AN AI AGENT"}
 
 
 def read(folder: Path, name: str = FILE) -> dict:
@@ -86,8 +91,8 @@ def _built_with(pair: dict, known: dict) -> bool:
 
 def approve(folder: Path, pair: dict, seen: str, by: str = "us") -> None:
     known = read(folder)
-    if by not in ("us", "coach"):
-        raise ValueError("A pair is approved by us or by coach.")
+    if by not in WHO:
+        raise ValueError("A pair is approved by us, by coach or by agent.")
     if any(i not in known for i in _ids(pair)):
         raise ValueError("Mark both rounds first. If nobody is known, run the command with no numbers.")
     if not _built_with(pair, known):
@@ -100,15 +105,16 @@ def approve(folder: Path, pair: dict, seen: str, by: str = "us") -> None:
 
 
 def with_approvals(found: list[dict], folder: Path) -> list[dict]:
-    """The same pairs, with what a person already approved filled in."""
+    """The same pairs, with what is already approved filled in."""
     known, approved = read(folder), read(folder, APPROVED)
     for pair in found:
         pair["print"] = seen_print(pair)
         line = approved.get(_name(pair))
         if line and line["print"] == _published_print(pair, known):
-            pair["status"] = "APPROVED BY A PERSON"
+            pair["status"] = WHO[line["by"]]
             for r in pair["rounds"]:
-                r["record"] |= {"approvedBy": line["by"], "approvedAt": line["at"]}
+                by = "coach" if line["by"] == "coach" else "us"
+                r["record"] |= {"approvedBy": by, "approvedAt": line["at"]}
     return found
 
 

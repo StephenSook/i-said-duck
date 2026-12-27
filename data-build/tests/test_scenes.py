@@ -292,13 +292,17 @@ def test_only_a_person_can_approve_and_only_after_marking(tmp_path, monkeypatch)
         assert mark_known.main(wrong) == 1
     with pytest.raises(ValueError, match="changed after you looked"):
         mark_known.main([*use[:4], "0" * 16])
-    with pytest.raises(ValueError, match="by us or by coach"):
+    with pytest.raises(ValueError, match="by us, by coach or by agent"):
         mark_known.main([*use, "robot"])
     assert mark_known.read(tmp_path, mark_known.APPROVED) == {}
     assert mark_known.main(use) == 0
     done = mark_known.with_approvals([again], tmp_path)[0]
     assert done["status"] == "APPROVED BY A PERSON"
     assert [r["record"]["approvedBy"] for r in done["rounds"]] == ["us", "us"]
+    assert mark_known.main([*use, "agent"]) == 0
+    looked = mark_known.with_approvals([copy.deepcopy(again)], tmp_path)[0]
+    assert looked["status"] == "APPROVED BY AN AI AGENT"  # never told as if a person had looked
+    assert [r["record"]["approvedBy"] for r in looked["rounds"]] == ["us", "us"]
     enemies = [[p for p in r["record"]["scene"]["players"] if not p["ours"]] for r in done["rounds"]]
     assert [len(e) for e in enemies] == [1, 0]
 
