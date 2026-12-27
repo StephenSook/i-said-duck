@@ -57,6 +57,10 @@ Claude Code committed each Codex version before changing it, then ran what the s
 - Second run: a large iPhone and a small one at the largest text size, both simulators. Both played the round. The bar above the page covered 40% of the small phone, so its text now stops growing at the first accessibility size. The result said "does not match" beside a map that showed seat 1 at the spot. The page now also says who gets there, and what the coach hoped for.
 - Third run: the same two rounds passed, and so did the whole solo loop on two iPhones and an iPad. All were simulators. DuckKit passed 104 tests.
 
-Not checked: a real iPhone in a live room, a person playing, VoiceOver, or a server that is online. No person has reviewed the agent's code.
+- On a real iPhone: a script played seat 1 in the app twice, over home Wi-Fi, with four website players. A drag into a wall was refused with the reason. A drag past it drew an arrow. The first pictures showed a fault. The word at the spot hid the end of an arrow that stopped there, while drawing and after the reveal. The arrow now goes over the word while someone draws. After the reveal the word moves to the closest free place, with a line to its spot. The second round had the fix. Halfway through its drawing the script left the app for 12 seconds. The app joined again and the drawing was still there. DuckKit passed 105 tests.
 
-Commits: 96aead7fdff1, e021899ddbe5, 9b2c5c7d7a3f
+The guess step is built but has never run in a live room, because the room server still refuses guesses.
+
+Not checked: a person playing, VoiceOver, a real iPad in a live room, or a server that is online. No person has reviewed the agent's code.
+
+Commits: 96aead7fdff1, e021899ddbe5, 9b2c5c7d7a3f, 74f00f098f98
