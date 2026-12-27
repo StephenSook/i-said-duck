@@ -1,0 +1,116 @@
+import Foundation
+import Testing
+@testable import DuckKit
+
+@Suite struct LiveRoundTests {
+    @Test func rebuildEveryStoredWalk() throws {
+        let content = try madeUp()
+        #expect(Set(content.places.keys) == Set(content.scenes.map(\.scene.id)))
+        for record in content.scenes {
+            let expected = try #require(content.places[record.scene.id])
+            let rebuilt = content.world.walks(in: record.scene)
+            #expect(rebuilt.map(\.name) == expected.map(\.name))
+            for (place, stored) in zip(rebuilt, expected) {
+                #expect(place.at == stored.at)
+                for seat in Seat.allCases {
+                    let path = try #require(stored.routeFrom[seat])
+                    #expect(place.routeFrom[seat] == path, "\(record.scene.id), \(seat), \(place.name)")
+                }
+            }
+        }
+    }
+
+    @Test func everyLiveSeatCanWalkToEveryPlace() async throws {
+        struct Rooms: Decodable { let madeUp: Bool; let scenes: [SceneRecord] }
+        let file = repo.appending(path: "server/rounds/made-up.json")
+        let rooms = try JSONDecoder().decode(Rooms.self, from: Data(contentsOf: file))
+        let content = try madeUp()
+        let world = content.world
+        let walks = RoomWalks()
+        try #require(rooms.madeUp && rooms.scenes.count == 2 && !world.places.isEmpty)
+        for record in rooms.scenes {
+            let scene = record.scene
+            try #require(scene.madeUp && content.places[scene.id] == nil)
+            let start = ContinuousClock.now
+            let places = await walks.places(in: scene, world: world)
+            print("\(scene.id) walks took \(start.duration(to: .now))")
+            #expect(await walks.places(in: scene, world: world) == places)
+            #expect(places.map(\.name) == world.places.map(\.name))
+            for place in places {
+                for seat in Seat.allCases {
+                    let walk = try #require(place.routeFrom[seat], "\(scene.id), \(seat), \(place.name)")
+                    #expect(walk.first == scene.start(of: seat))
+                    #expect(walk.last == place.at)
+                    #expect(content.constants.fault(in: Draft(path: walk), roundEndsAt: record.roundEndsAt) == nil)
+                    for (a, b) in zip(walk, walk.dropFirst()) {
+                        #expect(!world.blocks(from: a, to: b))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func readableDatesKeepTheRestOfTheSentence() {
+        #expect(readable("From 2030-01-10 to 2030-04-10.") == "From Jan 10, 2030 to Apr 10, 2030.")
+        #expect(readable("2030-02-01, 2030-02-01") == "Feb 1, 2030, Feb 1, 2030")
+        #expect(readable("x2030-01-10 2030-01-10x 2030-13-10") == "x2030-01-10 2030-01-10x 2030-13-10")
+    }
+
+    @Test(arguments: [nil, 0.0, 6.0])
+    func sameAnswersGiveTheSameReveal(leave: Double?) throws {
+        let content = try madeUp()
+        var room = Room(content: content)
+        try room.send(Sentences.first)
+        try room.lock(.staying(at: room.scene.start(of: .one)), seat: .one, round: room.roundID)
+        if let leave {
+            var walk = try content.walk(.two, to: "The corner", in: room.scene.id, leaveAt: leave)
+            walk.stamp = Stamp(ability: "Drone")
+            try room.lock(walk, seat: .two, round: room.roundID)
+            for seat in [Seat.three, .four, .five] {
+                try room.lock(.staying(at: room.scene.start(of: seat)), seat: seat, round: room.roundID)
+            }
+        }
+        try room.reveal()
+        guard case .revealed(let solo, _) = room.view else { Issue.record("Expected reveal"); return }
+
+        let scene = try JSONSerialization.jsonObject(with: JSONEncoder().encode(room.scene))
+        let notes = solo.round.notes
+        let early = try JSONSerialization.jsonObject(with: JSONEncoder().encode(notes.early))
+        let spot = try JSONSerialization.jsonObject(with: JSONEncoder().encode(notes.spot))
+        let answers = try solo.answers.reversed().map { answer in
+            let data = try JSONEncoder().encode(answer.draft)
+            var row = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            row["seat"] = answer.seat.rawValue
+            row["roundId"] = room.roundID
+            return row
+        }
+        func live(_ answers: [[String: Any]], sure: Bool = true) throws -> RevealFacts {
+            let arrivals = zip(solo.answers, solo.reading.visits).map { answer, visit in
+                ["seat": answer.seat.rawValue, "at": visit.arrival as Any] as [String: Any]
+            }
+            let reading: [String: Any] = ["seats": solo.reading.owners.map(\.rawValue), "goalsMet": solo.reading.goalsMet,
+                                          "sure": sure, "groups": [], "uncoveredFor": content.constants.openWindow,
+                                          "arrivals": answers.isEmpty ? [] : arrivals]
+            let json: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt,
+                                       "notes": ["early": early, "text": notes.text, "spot": spot],
+                                       "wording": solo.round.wording, "answers": answers, "reading": reading, "reasons": []]
+            let data = try JSONSerialization.data(withJSONObject: json)
+            return try JSONDecoder().decode(LiveShown.self, from: data).reveal(in: content)
+        }
+        let shown = try live(answers)
+        #expect(shown == solo.reveal)
+        #expect(shown.spotWord == (leave == nil ? "Nobody took this job." : leave == 0 ? "Seat 2" : "Entry comes first"))
+        #expect(shown.spoken.contains(shown.spotWord))
+        #expect(try live(answers, sure: false).spotWord == TableWords.unsure)
+        if leave != nil {
+            #expect(shown.title == "All five arrows")
+            #expect(shown.missingLine == nil)
+            return
+        }
+        let empty = try live([])
+        #expect(empty.title == "Nobody answered")
+        #expect(empty.spotWord == empty.title)
+        #expect(empty.missing == Seat.allCases)
+        #expect(empty.arrows.isEmpty)
+    }
+}

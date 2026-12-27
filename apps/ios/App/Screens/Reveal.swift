@@ -11,22 +11,7 @@ struct Reveal: View {
 
     var body: some View {
         Page(tone: Look.paleSky) {
-            Title(text: now.arrows.count == 5 ? "All five arrows" : now.arrows.count == 1 ? "One arrow" : "\(now.arrows.count) arrows")
-            SideBySide(share: 0.62) {
-                VStack(alignment: .leading, spacing: 12) {
-                    ShownMap(shown: now, drawn: drawn)
-                    Text("\"\(now.round.wording)\"").font(.strong)
-                }
-                .card()
-                .lookedOverByAll()
-            } right: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if now.missing.isEmpty { Tag(TableWords.all) }
-                    if now.result == .uncertain { Text(TableWords.unsure).font(.strong) }
-                    Text(now.goalLine).font(.quote)
-                    ArrowTable(arrows: now.arrows, missing: now.missingLine)
-                }
-                .card()
+            RevealBoard(now: now.reveal, drawn: drawn) {
                 let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 24))
                 side {
                     Button(TableWords.open) { game.open(.table) }
@@ -56,18 +41,56 @@ struct Reveal: View {
     }
 }
 
+struct RevealBoard<Actions: View>: View {
+    let now: RevealFacts
+    var drawn = 1.0
+    var me: Seat?
+    var reasons: [LiveShown.Why] = []
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        Title(text: now.title)
+        SideBySide(share: 0.62) {
+            VStack(alignment: .leading, spacing: 12) {
+                ShownMap(shown: now, me: me, drawn: drawn)
+                Text("\"\(me == nil ? now.round.wording : readable(now.round.wording))\"").font(.strong)
+            }
+            .card()
+            .lookedOverByAll()
+        } right: {
+            VStack(alignment: .leading, spacing: 8) {
+                if me == nil && now.missing.isEmpty { Tag(TableWords.all) }
+                if !now.arrows.isEmpty {
+                    if now.result == .uncertain { Text(TableWords.unsure).font(.strong) }
+                    Text(now.goalLine).font(.quote)
+                }
+                ArrowTable(arrows: now.arrows, missing: now.missingLine)
+                ForEach(reasons, id: \.seat) { choice in
+                    let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
+                    Text("Seat \(choice.seat.rawValue), \"\(readable(choice.reason.word))\". \(why).")
+                }
+            }.card()
+            actions
+        }
+    }
+}
+
 struct ShownMap: View {
-    let shown: Shown
+    let shown: RevealFacts
+    var me: Seat?
     var drawn = 1.0
     @Environment(Game.self) private var game
 
     var body: some View {
         MapPicture(
-            world: game.content.world, scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: "They set up here",
-            arrows: shown.arrows.map { MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.hold ? nil : $0.thereAt, hold: $0.hold) }, missing: shown.missing, drawn: drawn
+            world: game.content.world, scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: shown.spotWord,
+            me: me, arrows: shown.arrows.map {
+                MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.hold ? nil : $0.thereAt,
+                         mine: $0.seat == me, hold: $0.hold)
+            }, missing: shown.missing, drawn: drawn
         )
         .accessibilityElement()
-        .accessibilityLabel(shown.spoken)
+        .accessibilityLabel(readable(shown.spoken))
         .accessibilityAddTraits(.isImage)
     }
 }
@@ -84,12 +107,12 @@ struct ArrowTable: View {
                 let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
                 layout {
                     Text("Seat \(arrow.seat.rawValue)").font(.strong)
-                    Text("near \(arrow.endsNear)\(arrow.stamp.map { ", \($0.ability.lowercased())" } ?? "")")
+                    Text("near \(arrow.endsNear)\(arrow.stamp.map { ", \(readable($0.ability.lowercased()))" } ?? "")")
                     if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
                     Text(arrow.hold ? Sentences.stays : "at \(arrow.thereAt.whole) s").font(.strong).monospacedDigit()
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(arrow.spoken)
+                .accessibilityLabel(readable(arrow.spoken))
             }
             if let missing { Text(missing) }
         }

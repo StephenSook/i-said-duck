@@ -38,6 +38,7 @@ private struct SeatKey {
 }
 
 @MainActor @Observable final class RoomLine: NSObject, URLSessionWebSocketDelegate {
+    let walks = RoomWalks()
     private(set) var player: LiveSeat
     private(set) var keyNotice: String?
     private let key: SeatKey

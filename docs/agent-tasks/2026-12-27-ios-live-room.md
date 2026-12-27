@@ -24,3 +24,27 @@ Outside Air because this task was assigned directly to Codex in the repo copy.
 Xcode could not write its package caches or reach CoreSimulator. Escalation requests failed. No full app build, simulator, hardware or browser run. Layout sizes, keyboard, reduced motion, QR, Keychain, backgrounding and live traffic remain unverified on device.
 
 Set `DUCK_INVITE` in the Debug UI test runner to a fresh local player link. Run `LiveRoomTests/testJoinLiveRoom`. It passes the link through `-joinRoom` and skips with a reason without it.
+
+## Part 2. Fixes after the live round
+
+The request was to find walks around walls, show dates in words, match the solo reveal and check the waiting header.
+Outside Air because this follow-up came directly to Codex in the repo copy.
+
+- "Go to" uses stored walks first. For other scenes DuckKit runs the website's search and straightens each walk. A room keeps the results off the main thread and reuses them for guesses and reconnects. Only the test reads `server/rounds/made-up.json`.
+- Live text shows dates like "Jan 10, 2030 to Apr 10, 2030". The app sends the original word back.
+- Both reveals now use the same map, arrow times, missing seats, goal text and VoiceOver summary. The old iOS solo map kept its setup label. Both maps now say "Nobody took this job." when someone answered but nobody reached the spot. Late arrivals, close calls and no answers have separate labels. The live verdict comes from the server.
+- Kept the two header rows. Core Text measured the four labels at 338.5 points in the bundled fonts at normal size, before spacing or the duck. A 320-point screen leaves 288 points after padding. Larger text needs more room.
+
+### Checks for part 2
+
+- Test first. The new tests did not compile on the old code. With straight walks alone, 128 stored paths differed and seat 1 had no walk to Long gate in the first live round.
+- DuckKit passed all 104 tests in Debug and Release with `swift test --disable-sandbox --build-system native --no-parallel` and local caches. The default build system could not write release debug symbols here.
+- All 200 paths in the four stored rounds matched point for point. All 100 walks in the two live rounds reached the named place without crossing a wall and passed the draft checks. The fixtures say `madeUp: true`.
+- The last serial Mac Release run took 21.6 ms and 21.1 ms for the live walks. An earlier concurrent run reached 130 ms for one round.
+- The reveal test passed for staying put, arriving on time and arriving late. It feeds the same answers and reading through the live decoder. It also checks an uncertain verdict and an empty reveal.
+- Swift 6 type-checked both app configurations and Debug UI tests against the simulator SDK.
+- Node 24 `pnpm check` passed art, then the sandbox blocked the tsx pipe. Running the facts script directly found four count mismatches between `docs/facts.json` and `docs/JETBRAINS-LOG.md`, outside this task. Separate typecheck, lint, words, look and scenes checks passed. Vitest passed 696 tests and skipped one.
+
+### Not checked in part 2
+
+CoreSimulator was unavailable and requests for access failed. No full app build, simulator, hardware, live server replay or browser run. The four screen widths, largest text, keyboard, VoiceOver and reduced motion still need an on-screen check.

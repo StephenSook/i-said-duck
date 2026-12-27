@@ -105,10 +105,9 @@ public struct LiveShown: Decodable, Sendable {
         public let sure: Bool
         public let groups: [[Seat]]
         public let uncoveredFor: Double
-        public var goalLine: String {
-            let result: GoalResult = !sure ? .uncertain : goalsMet.contains(true) ? .met : .missed
-            return result.goalLine(count: goalsMet.count)
-        }
+        struct Arrival: Decodable, Sendable { let at: Double? }
+        let seats: [Seat]
+        let arrivals: [Arrival]
     }
     public struct Why: Decodable, Sendable { public let seat: Seat; public let reason: Reason }
     public let round: Round

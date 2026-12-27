@@ -20,6 +20,7 @@ struct Draw: View {
     /// Where the finger came down. The system can end a drag without saying so, so the next one is told apart by this.
     @State private var cameDown: CGPoint?
     @State private var place: String?
+    @State private var roomPlaces: [Place]?
     @State private var hold = false
     @State private var leaveAt = 0
     @State private var ability: String?
@@ -42,12 +43,12 @@ struct Draw: View {
             SideBySide(share: 0.6) {
                 VStack(alignment: .leading, spacing: 8) {
                     titleRow
-                    Text("\"\(round.wording)\"").font(.quote)
+                    Text("\"\(live == nil ? round.wording : readable(round.wording))\"").font(.quote)
                     if guessing {
                         Text("Where will seat \(seat.rawValue) go? Only you see this guess.")
                         Button("Skip") { live?.handle(.submit(.skipGuess(round.id))) }.buttonStyle(.quiet)
                     } else if live != nil {
-                        Text(round.notes.text)
+                        Text(readable(round.notes.text))
                     } else {
                         Text("All five are you. Nobody else has answered.")
                     }
@@ -75,6 +76,12 @@ struct Draw: View {
             .buttonStyle(.main)
         }
         .disabled(busy)
+        .task(id: scene) {
+            guard let live, game.content.places[scene.id] == nil else { return }
+            roomPlaces = nil
+            let places = await live.walks.places(in: scene, world: world)
+            if !Task.isCancelled { roomPlaces = places }
+        }
         .onChange(of: draft) { clearFault() }
         .onChange(of: ability) { stroke?.clearWall() }
         .onChange(of: useAt) { stroke?.clearWall() }
@@ -182,11 +189,14 @@ struct Draw: View {
 
     private var choices: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Choice(name: "Go to", value: place ?? "Choose a place") {
+            let routes = places?.filter { $0.routeFrom[seat] != nil } ?? []
+            let prompt = places == nil ? "Finding walks" : routes.isEmpty ? "No walk found" : "Choose a place"
+            Choice(name: "Go to", value: place ?? prompt) {
                 Picker("Go to", selection: Binding(get: { place }, set: choose)) {
                     ForEach(routes, id: \.name) { Text($0.name).tag(Optional($0.name)) }
                 }
             }
+            .disabled(routes.isEmpty)
             Toggle(Sentences.stay, isOn: Binding(get: { hold }, set: stay)).toggleStyle(CheckStyle())
             if !hold {
                 Choice(name: "Leave", value: Self.when(leaveAt)) {
@@ -227,21 +237,10 @@ struct Draw: View {
         leaveAt = 0
     }
 
-    private var routes: [(name: String, path: [Point])] {
-        if let stored = game.content.places[scene.id] {
-            return stored.compactMap { place in place.routeFrom[seat].map { (place.name, $0) } }
-        }
-        // Room scenes can have their own dots. Offer the same straight walks as a tap on the map.
-        let start = scene.start(of: seat)
-        return world.places.compactMap { place in
-            let walk = [start, place.at]
-            guard walk.metres >= game.content.constants.minPath, !world.blocks(from: start, to: place.at) else { return nil }
-            return (place.name, walk)
-        }
-    }
+    private var places: [Place]? { game.content.places[scene.id] ?? roomPlaces }
 
     private func choose(_ name: String?) {
-        guard let name, let walk = routes.first(where: { $0.name == name })?.path else { return }
+        guard let name, let walk = places?.first(where: { $0.name == name })?.routeFrom[seat] else { return }
         var line = newLine
         line.take(walk)
         stroke = line

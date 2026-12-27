@@ -21,11 +21,11 @@ struct LiveRoom: View {
             .frame(maxWidth: pageWidth).padding(.horizontal, 16)
             if let notice = line.keyNotice { Text(notice).font(.small) }
             if let fault = player.fault, player.status != .stopped {
-                Fault(why: fault.why, fix: fault.fix)
+                Fault(why: readable(fault.why), fix: readable(fault.fix))
             }
             if player.status == .stopped {
                 Page(tone: Look.sun) {
-                    if let fault = player.fault { Fault(why: fault.why, fix: fault.fix) }
+                    if let fault = player.fault { Fault(why: readable(fault.why), fix: readable(fault.fix)) }
                     Drawn("loose_plug").aspectRatio(950 / 410, contentMode: .fit).frame(maxWidth: 320)
                 } footer: { EmptyView() }
             } else if let seat = player.seat, let view = player.view {
@@ -83,13 +83,16 @@ struct LiveRoom: View {
                     .id(current.round.id)
             }
         case .revealed(let now, _, _):
-            LiveReveal(now: now, seat: seat).id(now.round.id)
+            Page(tone: Look.paleSky) {
+                RevealBoard(now: now.reveal(in: game.content), me: seat, reasons: now.reasons) { EmptyView() }
+            } footer: { EmptyView() }
+            .id(now.round.id)
         case .finished(let all, _, let mine):
             Page(tone: Look.night, maxWidth: 760) {
                 VStack(alignment: .leading, spacing: 12) {
                     Title(text: "Seat \(seat.rawValue), your line")
-                    Text(mine ?? all).font(.quote)
-                    if mine != nil { Text("For everyone: \(all)") }
+                    Text(readable(mine ?? all)).font(.quote)
+                    if mine != nil { Text("For everyone: \(readable(all))") }
                     Text("For the day before. Players may not bring it into an official match.").font(.small)
                 }.card().lookedOver(by: seat)
             } footer: { EmptyView() }
@@ -102,10 +105,11 @@ struct LiveRoom: View {
             Text("Waiting for the others.").font(.quote)
             if let mine {
                 MapPicture(world: game.content.world, scene: round.scene, spot: round.notes.spot, spotWord: "They set up here",
-                           me: mine.seat, arrows: [mine.mapArrow(me: mine.seat)])
+                           me: mine.seat, arrows: [MapArrow(seat: mine.seat, path: mine.draft.path,
+                                                          stamp: mine.draft.stamp, mine: true, hold: mine.draft.hold)])
                     .accessibilityElement().accessibilityLabel("Your own arrow")
             }
-            Text(round.wording)
+            Text(readable(round.wording))
         } footer: { EmptyView() }
     }
 }
@@ -119,10 +123,10 @@ private struct OneWord: View {
         Page(tone: Look.sun, maxWidth: 640) {
             Title(text: "Locked in")
             Text("Which word did you act on?").font(.quote)
-            Text(current.round.wording)
-            Choice(name: "Word", value: word ?? "Choose a word") {
+            Text(readable(current.round.wording))
+            Choice(name: "Word", value: word.map(readable) ?? "Choose a word") {
                 ForEach(Array(current.choices.enumerated()), id: \.offset) { _, choice in
-                    Button(choice) { word = choice }
+                    Button(readable(choice)) { word = choice }
                 }
             }
             VStack(spacing: 8) {
@@ -136,43 +140,5 @@ private struct OneWord: View {
 
     private func say(_ basis: Reason.Basis) {
         if let word { line.handle(.submit(.reason(current.round.id, Reason(word: word, basis: basis)))) }
-    }
-}
-
-private extension LiveAnswer {
-    func mapArrow(me: Seat) -> MapArrow {
-        MapArrow(seat: seat, path: draft.path, stamp: draft.stamp, mine: seat == me, hold: draft.hold)
-    }
-}
-
-private struct LiveReveal: View {
-    let now: LiveShown
-    let seat: Seat
-    @Environment(Game.self) private var game
-
-    var body: some View {
-        let missing = now.missing.map { "seat \($0.rawValue)" }.joined(separator: ", ")
-        let arrows = now.answers.compactMap { game.content.arrow(seat: $0.seat, draft: $0.draft) }
-        Page(tone: Look.paleSky) {
-            Title(text: arrows.isEmpty ? "Nobody answered" : arrows.count == 1 ? "One arrow" : "\(arrows.count) arrows")
-            SideBySide {
-                VStack(alignment: .leading, spacing: 12) {
-                    MapPicture(world: game.content.world, scene: now.round.scene, spot: now.round.notes.spot,
-                               spotWord: "They set up here", me: seat, arrows: now.answers.map { $0.mapArrow(me: seat) },
-                               missing: now.missing)
-                        .accessibilityHidden(true)
-                    Text(now.round.wording).font(.strong)
-                }.card()
-            } right: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if !arrows.isEmpty { Text(now.reading.goalLine).font(.quote) }
-                    ArrowTable(arrows: arrows, missing: missing.isEmpty ? nil : "No answer from \(missing).")
-                    ForEach(now.reasons, id: \.seat) { choice in
-                        let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
-                        Text("Seat \(choice.seat.rawValue), \"\(choice.reason.word)\". \(why).")
-                    }
-                }.card()
-            }
-        } footer: { EmptyView() }
     }
 }

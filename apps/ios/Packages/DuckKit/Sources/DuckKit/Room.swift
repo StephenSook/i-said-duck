@@ -175,7 +175,7 @@ public enum GoalResult: Sendable { case uncertain, met, missed }
 /// A round after the reveal.
 public struct Shown: Sendable, Identifiable {
     public enum Kind: String, Sendable { case first = "First words", newWords = "New words", sameWords = "Same words again" }
-    public struct Arrow: Sendable, Identifiable {
+    public struct Arrow: Sendable, Identifiable, Equatable {
         public let seat: Seat
         public let path: [Point]
         public let stamp: Stamp?
