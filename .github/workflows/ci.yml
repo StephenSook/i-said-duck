@@ -47,7 +47,7 @@ jobs:
           retention-days: 7
   robot:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -57,7 +57,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm robot --short
+      # The whole journey at three sizes and 300 random presses. It takes about 4 minutes on a laptop.
+      - run: pnpm robot
       - name: the page where a person marks the 40 test cases
         run: pnpm exec playwright test -c tools/marks/playwright.config.ts
   python:
