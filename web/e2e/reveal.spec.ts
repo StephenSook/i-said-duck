@@ -148,7 +148,6 @@ test('three answers stay one person on the reveal and card', async ({ page }) =>
 test('five plans keep every destination with large text and a keyboard', async ({ page }) => {
   await begin(page)
   await answerAllFive(page, ['Back yard', 'Far shed', 'Home wall', 'stay', 'Middle gap'])
-  await press(page, 'Show all five')
   await expect(page.locator('.plans tbody tr')).toHaveCount(3)
   const more = page.getByText('2 more plans')
   await more.focus()
