@@ -1,10 +1,12 @@
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import type { ServerResponse } from 'node:http'
+import { resolve } from 'node:path'
 import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
-import { markedReaderResult } from '../reader/cases/score.ts'
+import { readerReport } from '../scripts/count_reader.ts'
 import { buildId } from './build-id.ts'
 import { peekScreenResult } from './e2e/peek-screens.ts'
 import { madeUpHabitResult } from './src/habits/held.ts'
@@ -20,13 +22,26 @@ const noLiveRooms: Plugin = {
 export default defineConfig(({ command, isPreview }) => {
   const status = isPreview ? null : spawnSync('git', ['status', '--porcelain'], { encoding: 'utf8' })
   const id = buildId(command === 'build' ? process.env.BUILD_ID : undefined, status?.status === 0 ? status.stdout : null)
+  const { text, guesses } = readerReport()
+  const checkReader: Plugin = {
+    name: 'check-reader-count',
+    generateBundle(_, bundle) {
+      const found = Object.values(bundle).some((part) => part.type === 'chunk' && part.code.includes(text) && part.code.includes(guesses))
+      if (!found) throw Error('/how does not match pnpm reader:count')
+      for (const file of ['docs/METHOD.md', 'AI_SHOWCASE.md', 'JUDGES.md', 'docs/facts.json']) {
+        const source = readFileSync(resolve(import.meta.dirname, '..', file), 'utf8')
+        if (!source.includes(guesses)) throw Error(`${file} does not match pnpm reader:count: ${guesses}`)
+      }
+    },
+  }
 
   return {
-    plugins: [react(), tailwind(), noLiveRooms],
+    plugins: [react(), tailwind(), noLiveRooms, checkReader],
     define: {
       __BUILD_ID__: JSON.stringify(id),
       __MADE_UP_HABIT_RESULT__: JSON.stringify(madeUpHabitResult()),
-      __MARKED_READER_RESULT__: JSON.stringify(markedReaderResult()),
+      __MARKED_READER_RESULT__: JSON.stringify(text),
+      __READER_GUESSES__: JSON.stringify(guesses),
       __PEEK_SCREEN_RESULT__: JSON.stringify(peekScreenResult()),
     },
     build: {

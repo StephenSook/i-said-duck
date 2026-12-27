@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { check, here, numbers, type Facts, type Repo } from './check_facts.ts'
+import { guessLine } from './count_reader.ts'
 
 const long = 'Plain words that say nothing we would have to back up. '.repeat(5)
 const files = (): Record<string, string> => ({
@@ -30,6 +32,30 @@ const run = (change: (f: Record<string, string>, l: Facts) => void = () => {}, f
 }
 
 describe('the list of facts', () => {
+  it('matches both guesses in the reader count, facts and all three papers', () => {
+    const output = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/count_reader.ts'], { encoding: 'utf8' })
+    const [score, guesses] = output.trim().split('\n')
+    expect(score).toContain('24 out of 30')
+    expect(guesses).toBe('Repeat the most common tuning answer: 6 of 30. Pick a tuning answer at random: 2.1 of 30 on average.')
+    const { facts }: Facts = JSON.parse(readFileSync('docs/facts.json', 'utf8'))
+    const fact = facts.find((entry) => entry.id === 'reader-guesses')
+    expect(fact?.say).toBe(guesses)
+    expect(fact?.proof).toContainEqual(expect.objectContaining({ command: 'pnpm reader:count' }))
+    for (const paper of ['docs/METHOD.md', 'AI_SHOWCASE.md', 'JUDGES.md']) {
+      expect(here.read(paper), paper).toContain(guesses)
+    }
+  })
+
+  it('breaks a tuning tie with the lower score, not the sealed favourite', () => {
+    const sure = { seats: [], usedAbility: [], plans: 1, unsure: false }
+    const unsure = { ...sure, unsure: true }
+    const other = { ...sure, plans: 2 }
+    const line = guessLine([sure, unsure, sure, unsure, other], [other, other, other, sure, sure, unsure])
+    expect(line).toContain('1 of 6')
+    expect(line).toContain('1.8 of 6 on average')
+    expect(line).toContain('tie, so we used the lower score')
+  })
+
   it('is quiet when every claim has its proof', () => expect(run()).toBe(''))
 
   it.each([
