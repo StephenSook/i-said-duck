@@ -1,0 +1,142 @@
+import { expect, test, type Page } from '@playwright/test'
+import { draw, lock, openTabs, press, sayIt } from './help.ts'
+
+async function one(page: Page) {
+  await press(page, 'Draw what you would do')
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+}
+
+async function write(page: Page, text: string) {
+  await page.goto('/')
+  await press(page, 'Use my words')
+  await page.getByLabel('Your sentence').fill(text)
+}
+
+test('a matching practice assigns the job after an open one', async ({ page }) => {
+  await page.goto('/')
+  await one(page)
+  await press(page, 'Finish with these words')
+  await page.getByLabel(/Leave this open/).check()
+  await page.getByLabel('Who checks it?').fill('Seat 5')
+  await write(page, 'Wait here')
+  await page.getByLabel('One person clears').uncheck()
+  await page.getByLabel('Nobody spends').check()
+  await one(page)
+  await press(page, 'Finish with these words')
+  expect.soft(await page.getByLabel('Who checks it?').inputValue()).toBe('Seat 2')
+  await press(page, 'Make the card')
+  await expect(page.locator('.print')).toContainText('Seat 2 checks it')
+})
+
+test('rewriting starts from this practice', async ({ page }) => {
+  await page.goto('/')
+  await one(page)
+  await press(page, 'Change the words')
+  await page.getByLabel(/Same words again/).check()
+  await write(page, 'Completely new')
+  await one(page)
+  await press(page, 'Change the words')
+  await expect(page.getByLabel('New sentence')).toHaveValue('Completely new')
+})
+
+test('the coach reloads both the sentence and the marked answers', async ({ page }) => {
+  await page.goto('/coach')
+  await press(page, 'Write the sentence')
+  const field = page.getByLabel('One sentence for tomorrow')
+  await field.fill('a'.repeat(200))
+  await page.getByLabel('One person clears').uncheck()
+  await page.getByLabel('Everyone goes').check()
+  await page.reload()
+  await expect(field).toHaveValue('a'.repeat(200))
+  expect.soft(await page.getByLabel('Everyone goes').isChecked()).toBe(true)
+  await field.fill('Go around')
+  await press(page, /Lock the words/)
+  await expect(page.locator('.sealed')).toContainText('Everyone goes around it')
+  await expect(page.locator('.sealed')).not.toContainText('One person clears')
+})
+
+async function reason(page: Page) {
+  await page.goto('/together')
+  await page.getByLabel('One sentence for tomorrow').fill('Re-check now')
+  await press(page, /Lock the words/)
+  await draw(page, 5, 0)
+  await lock(page).click()
+  await press(page, 'Re-check')
+  await press(page, 'I chose this')
+  await press(page, 'Skip')
+  await expect(page.getByRole('heading', { name: 'Locked in' })).toBeVisible()
+}
+
+test('handoff hides marks and completed arrows', async ({ page }) => {
+  await reason(page)
+  await press(page, 'Seat 2')
+  await expect(lock(page)).toBeVisible()
+  expect.soft(await page.getByText(/One person clears/).count()).toBe(0)
+  const first = page.getByRole('button', { name: 'Seat 1' })
+  if (await first.isEnabled()) await first.click()
+  await expect(page.getByLabel('Your own arrow')).toHaveCount(0)
+})
+
+test('the selected hyphenated word is underlined', async ({ page }) => {
+  await reason(page)
+  await press(page, 'Show it with 1')
+  await expect(page.locator('[data-said]')).toContainText('Re-check now')
+  await expect(page.locator('[data-said] u')).toHaveText('Re-check')
+})
+
+test('the coach can fix a long word before anyone draws', async ({ page }) => {
+  await page.goto('/together')
+  const field = page.getByLabel('One sentence for tomorrow')
+  await field.fill('a'.repeat(141))
+  await press(page, /Lock the words/)
+  await expect(page.getByRole('alert')).toContainText('140')
+  await field.fill('ここで待つ'.repeat(35))
+  await press(page, /Lock the words/)
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await page.locator('button.word[aria-pressed]').filter({ hasText: /ここ/ }).first().click()
+  await press(page, 'I chose this')
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible()
+})
+
+test('a wall clock rollback cannot extend the reveal delay', async ({ context }) => {
+  const { coach, players } = await openTabs(context, { seats: 1, big: false })
+  await coach.clock.install()
+  await sayIt(coach, 'Wait here')
+  await press(players[0]!, 'Stay here')
+  await lock(players[0]!).click()
+  await expect(coach.getByText(/0 of 1 said why/)).toBeVisible()
+  await coach.clock.setFixedTime(new Date(Date.now() - 3600000))
+  await coach.clock.fastForward(31000)
+  await press(coach, 'Show it with 1 of 5')
+  await expect(coach.getByText(/1 person, 1 plan/).first()).toBeVisible()
+})
+
+test('lifting another finger leaves the drawing finger in control', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone')
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  const dot = page.locator('[data-dot="You"] > :is(rect, circle)').first()
+  await dot.scrollIntoViewIfNeeded()
+  const box = (await dot.boundingBox())!
+  const touch = await page.context().newCDPSession(page)
+  const point = (dx: number, dy = 0) => ({ x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy, id: dy ? 2 : 1 })
+  const stroke = async (extra: boolean) => {
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: ReturnType<typeof point>[]) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+    await send('touchStart', point(0))
+    await send('touchMove', point(15))
+    if (extra) {
+      await send('touchStart', point(15), point(0, 30))
+      await send('touchEnd', point(15))
+    }
+    await send('touchMove', point(30))
+    await send('touchEnd')
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    return page.evaluate(() => JSON.parse(sessionStorage[Object.keys(sessionStorage).find(k => k.startsWith('duck-draft-alone'))!]).path.at(-1).x as number)
+  }
+  const control = await stroke(false)
+  expect(control).toBeGreaterThan(12)
+  expect(await stroke(true)).toBeCloseTo(control)
+})
