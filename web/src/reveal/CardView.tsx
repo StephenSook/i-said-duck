@@ -9,7 +9,7 @@ import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { clock, dates, share } from '../ui/words.ts'
 import { cardText } from './say.ts'
-import { savePicture } from './save.ts'
+import { pictureName, savePicture } from './save.ts'
 
 const SEATS = [1, 2, 3, 4, 5] as const
 
@@ -27,7 +27,7 @@ export function CardView({ world, roomId, line, card, shown, alone = false, chil
   const [holds, setHolds] = useState<boolean | null>(null)
   useEffect(() => { let on = true; void sealHolds(roomId, shown).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, shown])
   const copy = () => navigator.clipboard.writeText(cardText(line, card, shown, alone)).then(() => setTold('Copied.'), () => setTold('Copy did not work. Select the line and copy it by hand.'))
-  const save = () => savePicture(world, title, line, card, shown, alone).then((ok) => setTold(ok ? 'Saved as last-line.png.' : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
+  const save = () => savePicture(world, title, line, card, shown, alone).then((ok) => setTold(ok ? `Saved as ${pictureName(world, habit.team)}.` : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
   return (
     <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })}><div className="print grid gap-4 md:p-4">
       <Title lines={words} size="xl" />

@@ -1,6 +1,6 @@
 // Draws the last line as a picture, in the browser, with nothing but a canvas.
 import type { Card, Shown } from '@duck/contracts'
-import { WALL } from '../map/MapView.tsx'
+import { arrowShape, WALL } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { sourceWords, type Source } from '../ui/source.ts'
@@ -70,7 +70,10 @@ export async function drawCard(world: World, title: string, line: string, card: 
   g.strokeStyle = TEAM
   g.lineWidth = 0.9
   g.lineCap = 'butt' // a round end would reach past the point where the player stops
-  for (const a of shown.answers) if (!a.hold) { trace(curveOf(a.path, world, shown.notes.spot).points); g.stroke() }
+  const arrows = shown.answers.filter((a) => !a.hold && a.path.length > 1).map((a) => arrowShape(a.path, curveOf(a.path, world, shown.notes.spot)))
+  for (const a of arrows) { trace(a.under); g.stroke() }
+  // Somebody who stays put gets a ring, as on the page.
+  for (const a of shown.answers) if (a.hold && a.path[0]) { g.beginPath(); g.arc(a.path[0].x, a.path[0].y, 3, 0, Math.PI * 2); g.stroke() }
   g.textAlign = 'center'
   g.font = '900 2.2px Nunito, system-ui, sans-serif'
   for (const p of shown.scene.players) if (p.seat) {
@@ -79,6 +82,22 @@ export async function drawCard(world: World, title: string, line: string, card: 
     g.fillStyle = '#fff'
     g.fillText(String(p.seat), p.x, p.y + 0.8)
   }
+  // Heads go on last. A head never covers the number its arrow starts from.
+  arrows.forEach(({ tip, turn, long, half, under }) => {
+    const room = Math.hypot(tip.x - under[0]!.x, tip.y - under[0]!.y) - 1.9
+    const size = Math.max(0.45, Math.min(1, room / long))
+    g.save()
+    g.translate(tip.x, tip.y)
+    g.rotate(turn)
+    trace([{ x: -long * size, y: -half * size }, { x: 0, y: 0 }, { x: -long * size, y: half * size }])
+    g.closePath()
+    g.strokeStyle = PAPER
+    g.lineWidth = 0.7
+    g.stroke()
+    g.fillStyle = TEAM
+    g.fill()
+    g.restore()
+  })
   g.restore()
 
   tag(counted, mapTop + mapTall + 16)
@@ -91,13 +110,19 @@ export async function drawCard(world: World, title: string, line: string, card: 
   return canvas
 }
 
+/** The map and the team are in the name, so two cards never look like the same file. */
+export function pictureName(world: Pick<World, 'name'>, team: string): string {
+  const words = `${world.name} ${team}`.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '')
+  return `last-line-${[...words].slice(0, 60).join('').replace(/-+$/, '') || 'card'}.png`
+}
+
 export async function savePicture(...args: Parameters<typeof drawCard>): Promise<boolean> {
   const canvas = await drawCard(...args)
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
   if (!blob) return false
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
-  link.download = 'last-line.png'
+  link.download = pictureName(args[0], args[4].habit.team)
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
   return true

@@ -61,6 +61,14 @@ function headOf(path: Point[], drawn: number, long: number) {
   const [before, ahead] = Math.hypot(tip.x - from.x, tip.y - from.y) > 0.01 ? [from, tip] : [tip, path.find((p) => Math.hypot(p.x - tip.x, p.y - tip.y) > 0.01) ?? tip]
   return { turn: Math.atan2(ahead.y - before.y, ahead.x - before.x), straight: straight * drawn, run }
 }
+/** One arrow in map units: the line under the head, and the head. The page and the saved picture both draw this. */
+export function arrowShape(path: Point[], way: Drawn = asDrawn(path), drawn = 1, head: { long: number; half: number } = HEAD.other) {
+  const { turn, straight, run } = headOf(path, drawn, head.long)
+  const tip = pointOn(way, drawn)
+  // Never longer than the way gone so far, so its back corners do not stick out behind the start.
+  const long = Math.min(head.long, Math.hypot(tip.x - path[0]!.x, tip.y - path[0]!.y) + 0.8)
+  return { tip, turn, long, half: (head.half * long) / head.long, under: run ? cutBack([...upTo(way, straight), tip], run * 0.7) : way.points.slice(0, 1) }
+}
 const dotSize = (name: string, size: number) => ({ w: name.length > 1 ? size * 0.6 * name.length + size * 0.9 : size * 1.7, h: size * 1.7 })
 /**
  * True when the name on the start would lie over the head of this path. Then the start is a plain dot with the number of the seat, and the head is painted on top of it.
@@ -125,19 +133,13 @@ export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true
     return <g data-arrow={guess ? undefined : seat} data-hold=""><circle {...round} stroke={PAPER} strokeWidth={1.6} /><circle {...round} stroke={colour} strokeWidth={mine ? 1.1 : 0.85} /></g>
   }
   if (path.length < 2) return null
-  const way = curve ?? asDrawn(path)
-  const head = mine ? HEAD.mine : HEAD.other
-  const { turn, straight, run } = headOf(path, drawn, head.long)
-  const tip = pointOn(way, drawn)
-  // Never longer than the way gone so far, so its back corners do not stick out behind the start.
-  const long = Math.min(head.long, Math.hypot(tip.x - path[0]!.x, tip.y - path[0]!.y) + 0.8)
-  const under = run ? cutBack([...upTo(way, straight), tip], run * 0.7) : way.points.slice(0, 1)
+  const { tip, turn, long, half, under } = arrowShape(path, curve, drawn, mine ? HEAD.mine : HEAD.other)
   const shape = { d: line(under), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
   return (
     <g data-arrow={guess ? undefined : seat} data-guess={guess ? seat : undefined}>
       <path {...shape} stroke={PAPER} strokeWidth={wide + 0.7} />
       <path {...shape} strokeDasharray={guess ? '1.6 1.8' : undefined} stroke={colour} strokeWidth={wide} />
-      <Head tip={tip} turn={turn} long={long} half={(head.half * long) / head.long} colour={colour} data-head="" />
+      <Head tip={tip} turn={turn} long={long} half={half} colour={colour} data-head="" />
       {label && <Dot at={path[0]!} name={mine && !guess ? 'You' : String(seat)} mine={mine} seat={seat} goes={path} />}
     </g>
   )
