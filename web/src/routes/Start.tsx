@@ -13,6 +13,8 @@ import { GOALS, readable } from '../ui/words.ts'
 /** The first page: the coach, her sentence, and the map she means. */
 export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
   const id = useId()
+  const editor = useRef<HTMLTextAreaElement>(null)
+  const editButton = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const [opens] = useState(() => firstTime('duck-opened'))
   const ready = madeUp.habits.filter((h) => madeUp.scenes.some((s) => s.habitId === h.id))
@@ -33,15 +35,20 @@ export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<V
     <Shell tone="sun" title="I Said Duck" loops>
       <div ref={box} className={`start ${opens ? 'opens' : ''}`}>
         <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach={edit ? 'rewrites' : 'says'}>
-          <form className="start-in" data-edit={edit} onSubmit={(e) => { e.preventDefault(); if (!waiting) onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
+          <form className="start-in" onKeyDown={e => {
+            if (e.key === 'Escape' && edit && !waiting) {
+              setEdit(false)
+              requestAnimationFrame(() => editButton.current?.focus())
+            }
+          }} data-edit={edit} onSubmit={(e) => { e.preventDefault(); if (!waiting) onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
             <div className="start-say">
               {edit ? (
                 <>
                   <label className="grid gap-1" htmlFor={`${id}-w`}><b>Your sentence</b>
-                    <textarea id={`${id}-w`} className="field" rows={3} maxLength={200} disabled={waiting} value={text} onChange={(e) => setText(e.target.value)} />
+                    <textarea ref={editor} id={`${id}-w`} className="field" rows={3} maxLength={200} disabled={waiting} value={text} onChange={(e) => setText(e.target.value)} />
                   </label>
                   {near && near.wording !== text
-                    ? <p className="typed m-0" role="status">Is this what you mean? "{near.wording}" <button type="button" className="toggle" disabled={waiting} onClick={() => setText(near.wording)}>Yes, use it</button></p>
+                    ? <p className="typed m-0" role="status">Is this what you mean? "{near.wording}" <button type="button" className="toggle" disabled={waiting} onClick={() => { setText(near.wording); editor.current?.focus() }}>Yes, use it</button></p>
                     : <p className="m-0 text-base" role="status">Nobody has answered this yet, so you draw all five.</p>}
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
@@ -59,7 +66,7 @@ export function Start({ view, onHabit, onGo, fault, waiting }: { view: Extract<V
                     {ready.map((h) => <option key={h.id} value={h.id}>{h.team}, {h.map}</option>)}
                   </select>
                 </label>
-                {!edit && <button type="button" className="toggle" disabled={waiting} onClick={() => setEdit(true)}>Use my words</button>}
+                {!edit && <button type="button" className="toggle" disabled={waiting} ref={editButton} onClick={() => { setEdit(true); requestAnimationFrame(() => editor.current?.focus()) }}>Use my words</button>}
               </div>
             </div>
           </form>

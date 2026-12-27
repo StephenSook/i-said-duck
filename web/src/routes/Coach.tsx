@@ -16,6 +16,7 @@ import { FirstWords, LastLine, NewWords } from '../ui/CoachForms.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { SeatCodes } from '../ui/SeatCodes.tsx'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
+import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { GOALS, clock, dates, habitLine, readable, share } from '../ui/words.ts'
@@ -74,9 +75,14 @@ export function CoachScreen({ view, send, fault, busy, slot, ticket, small = fal
   const aside = view.phase === 'revealed' && side.round === view.now.id && side.page !== ''
   useEffect(() => onAside?.(aside), [aside, onAside])
   const step = `${view.phase}-${'roundId' in view ? view.roundId : ''}`
-  useEffect(() => { if (!small) scrollTo({ top: 0 }) }, [step, small])
+  useRoomFocus(step + side.page, small ? 'coach' : undefined)
   const why = fault && <p className="fault m-0" role="alert">{fault}</p>
-  const codes = ticket && <details className="card codes"><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={joined} /></details>
+  const codes = ticket && <details className="card codes" onKeyDown={e => {
+    if (e.key === 'Escape') {
+      e.currentTarget.open = false
+      e.currentTarget.querySelector('summary')?.focus()
+    }
+  }}><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={joined} /></details>
   const wide = small ? '' : 'lg:grid-cols-2 lg:gap-6'
 
   switch (view.phase) {

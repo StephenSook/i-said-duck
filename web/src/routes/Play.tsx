@@ -13,6 +13,7 @@ import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { LineNote, Outside } from '../ui/Join.tsx'
 import { Poster } from '../ui/Poster.tsx'
+import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { readable } from '../ui/words.ts'
@@ -44,7 +45,7 @@ export function PlayScreen({ view, seat, send, fault, busy, slot, small = false,
   if (view.phase === 'guessing' && view.myGuess && guess?.round !== view.round.id) setGuess({ round: view.round.id, seat: view.aboutSeat, draft: view.myGuess })
 
   const step = `${view.phase}-${locked}-${view.phase === 'drawing' && view.myReason !== null}`
-  useEffect(() => { if (!small) scrollTo({ top: 0 }) }, [step, small])
+  useRoomFocus(step + (view.phase === 'guessing' && !!view.myGuess), small ? 'phone' : undefined)
 
   switch (view.phase) {
     case 'drawing': case 'guessing': {

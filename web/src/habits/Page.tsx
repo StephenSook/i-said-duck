@@ -137,7 +137,7 @@ function Big({ count, beside = count, gone = false }: { count: Count; beside?: C
 function useOpen<T extends HTMLElement>(look: Look, go: (next: Look, step?: boolean) => void) {
   const after = useRef<T>(null)
   const pressed = useRef(false)
-  useEffect(() => { if (look.later && pressed.current) after.current?.focus({ preventScroll: true }); pressed.current = false }, [look.later])
+  useEffect(() => { if (look.later && pressed.current) after.current?.focus(); pressed.current = false }, [look.later])
   return [after, () => { pressed.current = true; go({ ...look, later: true }, true) }] as const
 }
 

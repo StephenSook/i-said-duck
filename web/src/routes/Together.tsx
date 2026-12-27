@@ -30,11 +30,14 @@ export function Together() {
       <Title lines={['Try it together']} className="print:hidden" />
       <p className="mt-3 mb-4 max-w-[65ch] print:hidden">Coach, phones and big screen on one page. Pass the laptop round, or fill every seat yourself. <Link className="font-black text-deep-sky" to="/coach">Open them in their own tabs</Link></p>
       {room && (
-        <div key={slot} className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6 print:block">
-          <section className="card tile grid gap-4" aria-label="Coach screen"><h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
+        <div key={slot} className="grid items-start gap-4 lg:grid-cols-2 lg:gap-6 print:block" onFocus={e => {
+          e.currentTarget.querySelector('[data-active]')?.removeAttribute('data-active')
+          e.target.closest('[data-viewer]')?.setAttribute('data-active', '')
+        }}>
+          <section className="card tile grid gap-4" data-viewer="coach" aria-label="Coach screen"><h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
             <On room={room} roomId={slot} token={ticket.coachToken}>{(link) => <CoachScreen {...link} slot={slot} ticket={null} small onNew={again} />}</On>
           </section>
-          <section className="card tile grid gap-4 print:hidden" aria-label={`Phone, seat ${seat}`}>
+          <section className="card tile grid gap-4 print:hidden" data-viewer="phone" aria-label={`Phone, seat ${seat}`}>
             <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 mr-2 text-2xl font-black max-sm:w-full">Phone</h2>
               {SEATS.map((s) => <button key={s} type="button" className="word min-w-12" aria-pressed={s === seat} aria-label={`Seat ${s}`} onClick={() => setSeat(s)}>{s}</button>)}
             </div>

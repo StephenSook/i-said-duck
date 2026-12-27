@@ -26,7 +26,7 @@ export function FirstWords({ slot, first, fault, busy, onGo }: { slot: string; f
       <label className="grid gap-1" htmlFor={id}><b>One sentence for tomorrow</b>
         <textarea id={id} className="field" rows={2} maxLength={200} value={text} placeholder={HINT} onChange={(e) => setText(e.target.value)} />
       </label>
-      {!text && <button type="button" className="toggle justify-self-start" onClick={() => setText(FIRST_WORDS)}>Use an example</button>}
+      {!text && <button type="button" className="toggle justify-self-start" onClick={() => { setText(FIRST_WORDS); document.getElementById(id)?.focus() }}>Use an example</button>}
       <PickGoals picked={picked} onChange={setPicked} />
       <Fault why={fault} /><NotSaved saved={saved} />
       <button className="button justify-self-start" disabled={busy}>Lock the words and send them</button>
@@ -82,7 +82,7 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
         <label className="grid gap-1" htmlFor={`${id}-w`}><b>New sentence</b>
           <textarea id={`${id}-w`} className="field" rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
-        <div className="grid gap-1" role="status">
+        <div className="grid gap-1">
           <p className="typed m-0">{changes(pieces) > 0 && <><Reworded pieces={pieces} />{' '}</>}<b>{changeLine(pieces)}</b></p>
         </div>
         {children}

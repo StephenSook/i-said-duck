@@ -1,4 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
+import { introduce } from './focus.ts'
 import { Bar } from './Bar.tsx'
 import { usePaused } from './loops.ts'
 import { useOnline } from './motion.ts'
@@ -15,6 +17,13 @@ function Offline() {
 
 /** The loud frame round every page: the ground, the bar on top and the small print below. The first screen is always one full screen. */
 export function Shell({ tone, title, bare = false, loops = false, children }: { tone: Tone; title: string; bare?: boolean; loops?: boolean; children: ReactNode }) {
+  const initial = useRef(useLocation().key !== 'default')
+  useEffect(() => {
+    if (initial.current) {
+      window.scrollTo(0, 0)
+      introduce(document.querySelector('main')!)
+    }
+  }, [])
   const paused = usePaused()
   useEffect(() => { document.title = title === 'I Said Duck' ? title : `${title} | I Said Duck` }, [title])
   return (

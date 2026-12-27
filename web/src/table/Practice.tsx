@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { madeUp } from '../content.ts'
 import { SEATS } from '../local/room.ts'
 import { MapView, Spot } from '../map/MapView.tsx'
+import { introduce } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
@@ -14,8 +15,12 @@ export default function Practice() {
   const [holding, setHolding] = useState<Record<number, boolean>>({})
   const [at, setAt] = useState(0)
   const still = useStill()
+  const change = () => {
+    setShown(undefined)
+    introduce(document.querySelector('main')!)
+  }
   return <Shell tone="sky" title="Table view">
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="practice mx-auto w-full max-w-5xl" onKeyDown={e => { if (shown && e.key === 'Escape') change() }}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Title lines={['Table view']} size="md" />
         <p className="tag m-0">Made-up round. All five are you.</p>
@@ -25,6 +30,7 @@ export default function Practice() {
         const round = practice(new FormData(e.currentTarget))
         setAt(round.entryAt + round.reading.uncoveredFor / 2)
         setShown(round)
+        introduce(document.querySelector('main')!)
         window.scrollTo(0, 0)
       }}>
         <p className="mb-4 text-2xl font-black">Cover the corner before we go in at {record.entryAt} s.</p>
@@ -53,7 +59,7 @@ export default function Practice() {
       {shown && <>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-extrabold">Higher means later. Yellow dots show the same second.</p>
-          <button className="button quiet" onClick={() => setShown(undefined)}>Change paths</button>
+          <button className="button quiet" onClick={change}>Change paths</button>
         </div>
         <TableView world={madeUp.world} shown={shown} at={at} onAt={setAt} still={still} mine={1} />
       </>}

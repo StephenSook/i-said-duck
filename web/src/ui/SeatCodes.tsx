@@ -1,4 +1,5 @@
 import type { RoomCreated, Seat } from '@duck/contracts'
+import { useRef } from 'react'
 import qrcode from 'qrcode-generator'
 import { inviteLink } from '../local/ticket.ts'
 
@@ -15,6 +16,7 @@ function Qr({ text, label }: { text: string; label: string }) {
 
 /** One place per screen: scan it, open it in a new tab, or read the code out loud. A used code is gone. */
 export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Seat[] | null }) {
+  const active = useRef('')
   const doors = [
     ...ticket.seatCodes.map((code, i) => ({ page: 'play' as const, name: `Seat ${i + 1}`, code, taken: joined?.includes((i + 1) as Seat) ?? false })),
     { page: 'screen' as const, name: 'Big screen', code: ticket.screenCode, taken: false },
@@ -27,11 +29,16 @@ export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Sea
           return (
             <li key={name}>
               <b>{name}</b>
-              {taken ? <span className="door-taken" role="status">Joined</span> : (
+              {taken ? <span className="door-taken" tabIndex={-1} aria-label={name + ' joined'} ref={node => {
+                if (node && active.current === name && document.activeElement === document.body) {
+                  active.current = ''
+                  node.focus()
+                }
+              }}>Joined</span> : (
                 <>
                   <Qr text={link} label={`Code for ${name}`} />
                   <span className="door-code">{ticket.roomId}-{code}</span>
-                  <a className="toggle w-full" href={link} target="_blank" rel="noopener" aria-label={`Open ${name.toLowerCase()} in a new tab`}>Open</a>
+                  <a onFocus={() => { active.current = name }} className="toggle w-full"  href={link} target="_blank" rel="noopener" aria-label={`Open ${name.toLowerCase()} in a new tab`}>Open</a>
                 </>
               )}
             </li>

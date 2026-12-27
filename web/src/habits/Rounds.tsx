@@ -36,6 +36,10 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
   const title = [first.opponent && `Against ${first.opponent}`, first.date && when({ hits: 0, rounds: 0, series: 1, from: first.date, to: first.date }).replace(', 1 match', '')].filter(Boolean).join(', ')
   // One tab stop for each match. The arrow keys walk along its boxes.
   const walk = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      onOpen('')
+      return
+    }
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: -list.length, End: list.length }[e.key]
     if (!step) return
     e.preventDefault()

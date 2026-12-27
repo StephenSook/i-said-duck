@@ -8,6 +8,7 @@ import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { LineNote, Outside } from '../ui/Join.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
+import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { readable } from '../ui/words.ts'
@@ -16,6 +17,7 @@ import { readable } from '../ui/words.ts'
 export function Screen() {
   const { link, roomId, join } = useSeat('screen')
   const { view, role } = link
+  useRoomFocus(view?.phase ?? link.at)
   return (
     <Shell tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
       {view && role === 'screen'
