@@ -202,7 +202,7 @@ test('two picks before the page can draw again are both kept', async ({ page }) 
   await open(page, '?team=Teapots&map=courtyard&side=defence&ability=turret')
   await page.getByRole('button', { name: 'More filters' }).click()
   await page.getByRole('form', { name: 'Filters' }).evaluate((form) => {
-    for (const [name, value] of [['Patch', '0.2'], ['Round time', 'buy']]) {
+    for (const [name, value] of [['Patch (game version)', '0.2'], ['Round time', 'buy']]) {
       const label = [...form.querySelectorAll('label')].find((l) => l.textContent === name)!
       const select = document.getElementById(label.htmlFor) as HTMLSelectElement
       select.value = value!
@@ -255,7 +255,7 @@ test('dates and patches stay beside each count when the later matches drop out',
   await expect(later).toContainText('May 10 to Jun 10, 2030, 2 matches. Made-up Cup. Patch 0.2')
   await page.getByRole('button', { name: 'Later 2 matches' }).press('Space')
   await page.getByRole('button', { name: 'More filters' }).press('Enter')
-  await page.getByLabel('Patch').selectOption('0.1')
+  await page.getByRole('combobox', { name: 'Patch (game version)' }).selectOption('0.1')
   await expect(early).toContainText('Jan 10 to Feb 10, 2030, 2 matches. Made-up Cup. Patch 0.1')
   await expect(later).toHaveText('No later rounds fit these filters.')
   await expect(page.locator('.hb-side [data-ring]')).toHaveAttribute('data-ring', '14')
@@ -599,7 +599,7 @@ test('see it yourself opens a round by keyboard and returns to its line', async 
 test('same-count: answers label the full first matches beside a filtered map', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: 'More filters' }).press('Enter')
-  await page.getByLabel('Patch').selectOption('0.1')
+  await page.getByRole('combobox', { name: 'Patch (game version)' }).selectOption('0.1')
   await expect(card(page).locator('[data-ring="14"]')).toBeVisible()
   await expect(card(page).locator('[data-early]')).toHaveAttribute('data-early', '14/25')
   const answers = page.getByRole('region', { name: 'What attackers did about it' })
