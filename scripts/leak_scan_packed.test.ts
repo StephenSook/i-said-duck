@@ -176,9 +176,10 @@ describe('the leak scan opens packed files', () => {
     expect(found([{ name: 'assets/a.json', data: `{"n": ${known}}` }])).toEqual(['app.apk!assets/a.json:1 seven-digit id'])
   })
 
-  it('a font of this repo passes, and the same font with one more byte is read like any file', () => {
+  it('a font read by hand passes, and the same font with more bytes, or another font, is read like any file', () => {
     const font = readFileSync('apps/android/app/src/main/res/font/nunito.ttf')
     expect(found([{ name: 'res/a.ttf', data: font }])).toEqual([])
+    expect(found([{ name: 'res/a.ttf', data: readFileSync('apps/ios/App/Fonts/Nunito-Black.ttf') }])).not.toEqual([])
     expect(found([{ name: 'res/a.ttf', data: Buffer.concat([font, Buffer.from('\0by Quillfeather')]) }])).toContain('app.apk!res/a.ttf:0 real name')
   })
 

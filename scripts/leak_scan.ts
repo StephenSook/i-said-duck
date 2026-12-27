@@ -32,10 +32,13 @@ const MEMBER_LIMIT = 200 * 1024 * 1024
 const PROGRAMS = new Set(['.dex', '.so'])
 const PROGRAM_NUMBERS = new Set([2_097_150, 9_519_653, 9_352_603].map(String))
 const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
-/** Files read by hand once. A member passes unread only while it is byte for byte one of them: a list of web addresses inside okhttp, and the fonts in this repo. */
-export const PUBLIC_SUFFIXES = '9af43e9995ec749e7a30eec4e5a87770d7e2027847084a07cca82060eff0c791'
-let known: Set<string> | undefined
-const isKnown = (bytes: Buffer) => (known ??= new Set([PUBLIC_SUFFIXES, ...repoFiles().filter((f) => extname(f) === '.ttf').map((f) => sha256(readFileSync(f)))])).has(sha256(bytes))
+/** Files read by hand once. A member passes unread only while it is byte for byte one of them. A new font fails until somebody reads it and adds it here. */
+export const READ_BY_HAND: Record<string, string> = {
+  '9af43e9995ec749e7a30eec4e5a87770d7e2027847084a07cca82060eff0c791': 'the list of web addresses inside okhttp',
+  '6bc5276448e2f403daf408c5380d6824fc8d996d0c6c216916abc3710798bbe7': 'Nunito, on Android',
+  '142bb221bdd022048681867ada4c1a1520a30d03e2539cf3e82fb08cb11e6fcd': 'the title letters, on Android',
+}
+const isKnown = (bytes: Buffer) => Object.hasOwn(READ_BY_HAND, sha256(bytes))
 /** The starter that Gradle publishes, allowed only while it is byte for byte the file on services.gradle.org (9.9.1). */
 export const GRADLE = { file: 'apps/android/gradle/wrapper/gradle-wrapper.jar', sha256: '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8' }
 export const isGradle = (file: string, bytes: Buffer) => file === GRADLE.file && sha256(bytes) === GRADLE.sha256
