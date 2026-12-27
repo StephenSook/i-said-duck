@@ -1,0 +1,121 @@
+import AVFoundation
+import DuckKit
+import SwiftUI
+import VisionKit
+
+struct JoinRoom: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var link = ""
+    @State private var fault: String?
+    @State private var scanning = false
+    @State private var line: RoomLine?
+    private let site = Bundle.main.object(forInfoDictionaryKey: "DuckSite") as? String ?? ""
+
+    #if DEBUG
+    private let local = true
+    static var testLink: String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-joinRoom"), args.indices.contains(index + 1) else { return nil }
+        return args[index + 1]
+    }
+    #else
+    private let local = false
+    #endif
+
+    var body: some View {
+        if let line {
+            LiveRoom(line: line)
+        } else {
+            Page(tone: Look.sun, maxWidth: 640) {
+                Title(text: "Join a room")
+                if local || !site.isEmpty {
+                    VStack(alignment: .leading, spacing: 12) {
+                        TextField("Paste the invite link", text: $link)
+                            .autocorrectionDisabled().textInputAutocapitalization(.never)
+                            .keyboardType(.URL).submitLabel(.join).onSubmit(join)
+                            .onChange(of: link) { fault = nil }
+                            .padding(.horizontal, 12).frame(minHeight: 48)
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Look.ink, lineWidth: 2))
+                        if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
+                            Button("Scan QR code") {
+                                Task {
+                                    if await AVCaptureDevice.requestAccess(for: .video) { scanning = true }
+                                    else { cameraFailed() }
+                                }
+                            }.buttonStyle(.quiet)
+                        }
+                        if let fault { Text(fault).font(.strong) }
+                    }.card()
+                } else { Text(Invite.Fault.closed.rawValue).font(.quote) }
+                Button("Back") { dismiss() }.buttonStyle(.quiet)
+            } footer: {
+                if local || !site.isEmpty {
+                    Button("Join", action: join).buttonStyle(.main).disabled(link.isEmpty)
+                }
+            }
+            .sheet(isPresented: $scanning) {
+                VStack {
+                    Button("Cancel") { scanning = false }.buttonStyle(.quiet)
+                    Scanner { value in
+                        scanning = false
+                        guard let value else { cameraFailed(); return }
+                        accept(value)
+                    }
+                }
+            }
+            #if DEBUG
+            .onAppear { if let value = Self.testLink { accept(value) } }
+            #endif
+        }
+    }
+
+    private func cameraFailed() { fault = "The camera is off. Paste the link instead." }
+
+    private func join() { accept(link) }
+
+    private func accept(_ value: String) {
+        do { line = RoomLine(try Invite(value, site: site, local: local)) }
+        catch { fault = error.rawValue }
+    }
+}
+
+private struct Scanner: UIViewControllerRepresentable {
+    let finish: (String?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(finish) }
+
+    func makeUIViewController(context: Context) -> DataScannerViewController {
+        let scanner = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])])
+        scanner.delegate = context.coordinator
+        return scanner
+    }
+
+    func updateUIViewController(_ scanner: DataScannerViewController, context: Context) {
+        guard !scanner.isScanning else { return }
+        let coordinator = context.coordinator
+        Task { @MainActor in
+            do { try scanner.startScanning() } catch { coordinator.done(nil) }
+        }
+    }
+
+    static func dismantleUIViewController(_ scanner: DataScannerViewController, coordinator: Coordinator) {
+        scanner.stopScanning()
+    }
+
+    @MainActor final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        private var finish: ((String?) -> Void)?
+        init(_ finish: @escaping (String?) -> Void) { self.finish = finish }
+        func done(_ value: String?) {
+            finish?(value)
+            finish = nil
+        }
+        func dataScanner(_ scanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
+            for case .barcode(let code) in addedItems {
+                if let value = code.payloadStringValue { done(value); return }
+            }
+        }
+        func dataScanner(_ scanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
+            done(nil)
+        }
+    }
+}

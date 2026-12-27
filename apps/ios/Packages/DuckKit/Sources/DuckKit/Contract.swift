@@ -26,6 +26,7 @@ public struct Draft: Hashable, Sendable {
     /// Seconds after the freeze.
     public var leaveAt: Double
     public var stamp: Stamp?
+    public var strokeMs: [Double]?
     public var endLevel = 0
     /// They chose to stay on their dot. The path is then only the dot.
     public var hold = false

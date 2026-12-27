@@ -57,6 +57,11 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        DuckSite: $(DUCK_SITE)
+        NSCameraUsageDescription: Scan the code from your coach to join a room.
+        NSLocalNetworkUsageDescription: Join the coach's room on this Wi-Fi network.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         UIUserInterfaceStyle: Light
         UILaunchScreen:
           UIColorName: Sun

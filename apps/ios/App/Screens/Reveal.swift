@@ -24,7 +24,7 @@ struct Reveal: View {
                     if now.missing.isEmpty { Tag(TableWords.all) }
                     if now.result == .uncertain { Text(TableWords.unsure).font(.strong) }
                     Text(now.goalLine).font(.quote)
-                    ArrowTable(shown: now)
+                    ArrowTable(arrows: now.arrows, missing: now.missingLine)
                 }
                 .card()
                 let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 24))
@@ -73,13 +73,14 @@ struct ShownMap: View {
 }
 
 /// The same facts as the picture, for large text and for the screen reader.
-private struct ArrowTable: View {
-    let shown: Shown
+struct ArrowTable: View {
+    let arrows: [Shown.Arrow]
+    let missing: String?
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(shown.arrows) { arrow in
+            ForEach(arrows) { arrow in
                 let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
                 layout {
                     Text("Seat \(arrow.seat.rawValue)").font(.strong)
@@ -90,7 +91,7 @@ private struct ArrowTable: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(arrow.spoken)
             }
-            if let missing = shown.missingLine { Text(missing) }
+            if let missing { Text(missing) }
         }
     }
 }

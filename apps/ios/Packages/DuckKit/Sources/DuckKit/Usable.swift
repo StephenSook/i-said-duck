@@ -15,7 +15,7 @@ extension Constants {
 
     /// Why nobody could read this drawing, or nil when it can be read. The same rule as isUsable in reader/ts/read.ts, in the same order.
     /// It never says if the answer is a good one.
-    func fault(in draft: Draft, roundEndsAt end: Double) -> Refusal? {
+    public func fault(in draft: Draft, roundEndsAt end: Double) -> Refusal? {
         let path = draft.path
         // Also anything that is not a real drawing: bad numbers, impossible times, or a flood of points.
         guard path.count >= 1, path.count <= maxPoints, (0...end).contains(draft.leaveAt) else { return .noPath }
@@ -29,7 +29,7 @@ extension Constants {
     }
 
     /// True when nobody could run this path before the round ends. With no path yet, it is true when there is no time for any path.
-    func isTooFar(_ path: [Point], leavingAt second: Double, roundEndsAt end: Double) -> Bool {
+    public func isTooFar(_ path: [Point], leavingAt second: Double, roundEndsAt end: Double) -> Bool {
         max(path.metres, minPath) > topSpeed * max(0, end - max(0, second))
     }
 

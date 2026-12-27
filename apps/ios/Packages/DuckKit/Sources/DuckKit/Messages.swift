@@ -1,0 +1,196 @@
+import Foundation
+
+public struct Reason: Codable, Equatable, Sendable {
+    public enum Basis: String, Codable, Sendable { case took = "took-it-this-way", chose = "chose-it" }
+    public let word: String
+    public let basis: Basis
+    public init(word: String, basis: Basis) { self.word = word; self.basis = basis }
+}
+
+extension Draft: Codable {
+    private enum Key: CodingKey { case path, leaveAt, stamp, endLevel, strokeMs, hold }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        path = try c.decode([Point].self, forKey: .path)
+        leaveAt = try c.decode(Double.self, forKey: .leaveAt)
+        stamp = try c.decode(Stamp?.self, forKey: .stamp)
+        endLevel = try c.decode(Int.self, forKey: .endLevel)
+        strokeMs = try c.decodeIfPresent([Double].self, forKey: .strokeMs)
+        hold = try c.decodeIfPresent(Bool.self, forKey: .hold) ?? false
+        guard !path.isEmpty, !hold || (path.count == 1 && leaveAt == 0) else { throw invalid(decoder) }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(path, forKey: .path)
+        try c.encode(leaveAt, forKey: .leaveAt)
+        try c.encode(stamp, forKey: .stamp) // Required even when null.
+        try c.encode(endLevel, forKey: .endLevel)
+        try c.encodeIfPresent(strokeMs, forKey: .strokeMs)
+        if hold { try c.encode(true, forKey: .hold) }
+    }
+}
+
+public enum ClientMsg: Encodable, Equatable, Sendable {
+    case seat(String), key(String)
+    case lock(String, Draft), reason(String, Reason)
+    case guess(String, Seat, Draft), skipGuess(String)
+
+    private enum Key: CodingKey { case type, seatCode, token, roundId, draft, reason, aboutSeat }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        func header(_ type: String, _ round: String? = nil) throws {
+            try c.encode(type, forKey: .type)
+            try c.encodeIfPresent(round, forKey: .roundId)
+        }
+        switch self {
+        case .seat(let code):
+            try header("hello")
+            try c.encode(code, forKey: .seatCode)
+        case .key(let token):
+            try header("hello")
+            try c.encode(token, forKey: .token)
+        case .lock(let id, let draft):
+            try header("lock", id)
+            try c.encode(draft, forKey: .draft)
+        case .reason(let id, let reason):
+            try header("reason", id)
+            try c.encode(reason, forKey: .reason)
+        case .guess(let id, let seat, let draft):
+            try header("guess", id)
+            try c.encode(seat, forKey: .aboutSeat)
+            try c.encode(draft, forKey: .draft)
+        case .skipGuess(let id): try header("skip-guess", id)
+        }
+    }
+}
+
+private func invalid(_ decoder: Decoder) -> DecodingError {
+    .dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown player message"))
+}
+
+public struct LiveRound: Decodable, Sendable {
+    public let round: Round
+    public let roundEndsAt: Double
+    public var choices: [String] { words(round.wording) }
+
+    public init(from decoder: Decoder) throws {
+        struct Limits: Decodable { let roundEndsAt: Double }
+        round = try Round(from: decoder)
+        roundEndsAt = try Limits(from: decoder).roundEndsAt
+        guard round.scene.madeUp, round.scene.players.compactMap(\.seat).sorted() == Seat.allCases,
+              !round.notes.spot.isEmpty, (0...600).contains(roundEndsAt) else { throw invalid(decoder) }
+    }
+}
+
+public struct LiveAnswer: Decodable, Sendable {
+    public let seat: Seat
+    public let roundId: String
+    public let draft: Draft
+
+    public init(from decoder: Decoder) throws {
+        struct Tag: Decodable { let seat: Seat; let roundId: String }
+        let tag = try Tag(from: decoder)
+        seat = tag.seat
+        roundId = tag.roundId
+        draft = try Draft(from: decoder)
+    }
+}
+
+public struct LiveShown: Decodable, Sendable {
+    public struct Reading: Decodable, Sendable {
+        public let goalsMet: [Bool]
+        public let sure: Bool
+        public let groups: [[Seat]]
+        public let uncoveredFor: Double
+        public var goalLine: String {
+            let result: GoalResult = !sure ? .uncertain : goalsMet.contains(true) ? .met : .missed
+            return result.goalLine(count: goalsMet.count)
+        }
+    }
+    public struct Why: Decodable, Sendable { public let seat: Seat; public let reason: Reason }
+    public let round: Round
+    public let answers: [LiveAnswer]
+    public let reading: Reading
+    public let reasons: [Why]
+    public var missing: [Seat] { Seat.allCases.filter { !answers.map(\.seat).contains($0) } }
+
+    public init(from decoder: Decoder) throws {
+        struct Result: Decodable { let answers: [LiveAnswer]; let reading: Reading; let reasons: [Why] }
+        round = try LiveRound(from: decoder).round
+        let result = try Result(from: decoder)
+        answers = result.answers
+        reading = result.reading
+        reasons = result.reasons
+        let id = round.id
+        guard answers.allSatisfy({ $0.roundId == id }), Set(answers.map(\.seat)).count == answers.count else {
+            throw invalid(decoder)
+        }
+    }
+}
+
+public enum ServerMsg: Decodable, Sendable {
+    case welcome(Seat, String), otherRole, refused(Refusal), view(View)
+
+    private enum Key: CodingKey { case type, role, token, view }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        switch try c.decode(String.self, forKey: .type) {
+        case "welcome":
+            if let role = try? c.decode(String.self, forKey: .role), ["screen", "coach"].contains(role) {
+                self = .otherRole
+            } else {
+                self = .welcome(try c.decode(Seat.self, forKey: .role), try c.decode(String.self, forKey: .token))
+            }
+        case "refused": self = .refused(try Refusal(from: decoder))
+        case "view": self = .view(try c.decode(View.self, forKey: .view))
+        default: throw invalid(decoder)
+        }
+    }
+
+    public struct Place: Decodable, Sendable { public let seat: Seat; public let joined: Bool; let code: String? }
+    public struct LastCard: Decodable, Sendable {
+        public let who, withWhat, when, skipIf: String
+        public let leftOpen: Bool
+        public let early, later, others: Count
+    }
+
+    public enum View: Decodable, Sendable {
+        case lobby([Place]), waiting
+        case drawing(LiveRound, LiveAnswer?, Reason?)
+        case guessing(LiveRound, Seat, Draft?)
+        case revealed(LiveShown, LiveShown?, LiveShown?)
+        case finished(String, LastCard, String?)
+
+        private enum Key: CodingKey {
+            case phase, seats, habits, round, mine, myReason, aboutSeat, myGuess, now, before, control, line, card
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Key.self)
+            switch try c.decode(String.self, forKey: .phase) {
+            case "lobby":
+                let seats = try c.decode([Place].self, forKey: .seats)
+                guard try c.decodeNil(forKey: .habits), seats.allSatisfy({ $0.code == nil }) else { throw invalid(decoder) }
+                self = .lobby(seats)
+            case "waiting-for-coach": self = .waiting
+            case "drawing":
+                self = .drawing(try c.decode(LiveRound.self, forKey: .round), try c.decode(LiveAnswer?.self, forKey: .mine),
+                                try c.decode(Reason?.self, forKey: .myReason))
+            case "guessing":
+                self = .guessing(try c.decode(LiveRound.self, forKey: .round), try c.decode(Seat.self, forKey: .aboutSeat),
+                                 try c.decode(Draft?.self, forKey: .myGuess))
+            case "revealed":
+                self = .revealed(try c.decode(LiveShown.self, forKey: .now), try c.decode(LiveShown?.self, forKey: .before),
+                                 try c.decode(LiveShown?.self, forKey: .control))
+            case "finished":
+                self = .finished(try c.decode(String.self, forKey: .line), try c.decode(LastCard.self, forKey: .card),
+                                 try c.decode(String?.self, forKey: .mine))
+            default: throw invalid(decoder)
+            }
+        }
+    }
+}
