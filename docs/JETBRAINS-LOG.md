@@ -55,3 +55,5 @@ One line per code task: which tool, which agent, what we asked, what a person ch
 | 2026-12-27 | Keyboard, screen reader text and zoom on the website | Outside Air | Codex | Reason: written task, done in the cloud. Record: docs/agent-tasks/2026-12-27-access.md | branch codex/access |
 | 2026-12-27 | Reveal, last line and saved practice | Outside Air | Codex | Written task, done in the cloud. Record in docs/agent-tasks/2026-12-27-fix-reveal.md | branch codex/fix-reveal |
 | 2026-12-27 | Practise against our own turret | Outside Air | Codex | Written task, done in the cloud | branch codex/us-round |
+| 2026-12-27 | The same answers in the iPhone and iPad app | Outside Air | Codex | Written task on this Mac, because Swift needs it. It copied one rule the website had already replaced, found in review. Record: docs/agent-tasks/2026-12-27-ios-answers.md | branch app/ios-answers |
+| 2026-12-27 | Close calls and one real seat, both phones | Outside Air | Codex | Written task on this Mac. Record: docs/agent-tasks/2026-12-27-close-call.md | branch app/ios-answers |

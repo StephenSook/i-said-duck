@@ -17,4 +17,11 @@ Codex worked outside Air because Stephen assigned this change in the local iPhon
 - The sandbox blocked Gradle's distribution lock. Ran the room sources and tests directly with the cached Kotlin compiler and JUnit. All 54 tests passed. Compiled the Android app and test sources separately with cached libraries and the Android SDK.
 - No app builds or UI runs. Screen readers, large text, touch sizes, rotation and frame timing still need a device check.
 
-No commits. The website and shared cases stayed unchanged.
+The website and shared cases stayed unchanged.
+
+Commits: 3591745, 48ce81e, 11b2820, a26a5d8
+
+## Checked afterwards, by Claude Code
+
+- Read every change. The whole Android check passed outside the sandbox.
+- All 12 Android screen tests passed on a real Pixel 10.

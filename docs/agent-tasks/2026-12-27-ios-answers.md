@@ -8,7 +8,7 @@ The task was to follow [Same answers](../SAME-ANSWERS.md) through the last line.
 
 - The reveal, table and last line use one reading. It finds the first touch of the spot, even between the old samples. A missing seat stays empty.
 - The coach can mark more than one answer before drawing and when changing the words. The latest marks carry over. Comparisons use the last round that introduced different words.
-- The last line follows the written finish rule. A match needs all four fields. Otherwise the coach must choose to leave the job open. The table still shows uncertainty. The website has a separate uncertain finish choice.
+- The last line follows the written finish rule. A match needs all four fields. Otherwise the coach must choose to leave the job open. This followed a rule that the website had already replaced. The next task put it right, see [Close calls on both phones](2026-12-27-close-call.md).
 - After the sixth reveal the coach can compare the rounds or write the last line.
 
 ## Checks
@@ -21,4 +21,10 @@ I read the screen changes twice. The app and UI test sources passed Swift type c
 
 Run `xcodegen` in `apps/ios` before the screen tests. The UI test bundle now uses the round limit from `round.json`. The tests cover an open job, marking another answer and the sixth reveal.
 
-The changes are in the working tree on `app/ios-answers`. No commits were made.
+Commits: d651e9b, f433b18, f5c595b
+
+## Checked afterwards, by Claude Code
+
+- Read every change. That found the old rule for a close call, and the coach's choices on the first page where the website keeps them behind a button.
+- The app builds. All 87 tests passed again outside the sandbox.
+- One screen test failed at the largest text size. The page had become longer than the test could scroll, so the test now scrolls further (ac5efed). The button was in reach for a person.
