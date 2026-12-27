@@ -14,6 +14,25 @@ async function write(page: Page, text: string) {
   await page.getByLabel('Your sentence').fill(text)
 }
 
+test('the logo leaves no answers for the next person on Back', async ({ page }) => {
+  await write(page, 'Wait by the door.')
+  await one(page)
+  await expect(page.locator('[data-arrow]')).toHaveCount(1)
+  await press(page, 'Finish with these words')
+  await finish(page)
+  await expect(page.locator('.print')).toBeVisible()
+  await page.getByRole('link', { name: 'I Said Duck, first page' }).press('Enter')
+  const start = page.getByRole('button', { name: 'Draw what you would do' })
+  await expect(start).toBeVisible()
+  for (let i = 0; i < 3; i++) {
+    await page.goBack()
+    await expect(start).toBeVisible()
+    await expect(page.locator('.print, [data-arrow]')).toHaveCount(0)
+    await expect(page.locator('main')).not.toContainText('Wait by the door.')
+    if (i === 0) await page.reload()
+  }
+})
+
 test('a matching practice assigns the job after an open one', async ({ page }) => {
   await page.goto('/')
   await one(page)

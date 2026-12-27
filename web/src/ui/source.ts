@@ -2,13 +2,14 @@
 export type Source =
   | { from: 'counted'; madeUp: boolean }   // madeUp comes from the data the count was made from
   | { from: 'drawn' }                      // maps, walls, places and the routes we drew
-  | { from: 'answered'; by: 'you' | 'seats' | 'none' }   // you = one person fills every seat
+  | { from: 'answered'; by: 'you' | 'seats' | 'coach' | 'none' }   // you = one person fills every seat
 
 export function sourceWords(source: Source): string {
   if (source.from === 'counted' && typeof source.madeUp === 'boolean') return source.madeUp ? 'Counted in made-up rounds' : 'Counted in matches'
   if (source.from === 'drawn') return 'Drawn by us'
   if (source.from === 'answered' && source.by === 'you') return 'Answered by you'
   if (source.from === 'answered' && source.by === 'seats') return 'Answers from seats'
+  if (source.from === 'answered' && source.by === 'coach') return 'Written by the coach'
   if (source.from === 'answered' && source.by === 'none') return 'Nobody answered'
   throw new Error('This fact has no known source.')
 }

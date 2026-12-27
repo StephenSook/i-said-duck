@@ -3,7 +3,7 @@ import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, Count, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { finalLine, goalResult } from '../local/lines.ts'
-import { answerSource, sourceWords } from '../ui/source.ts'
+import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
 
@@ -88,9 +88,17 @@ export function groupLine(s: Pick<Shown, 'answers'>, alone: boolean, sawBefore: 
 export const worstFirst = <T extends Pick<Shown, 'reading'>>(rounds: T[]): T[] =>
   rounds.toSorted((a, b) => b.reading.groups.length - a.reading.groups.length || b.reading.uncoveredFor - a.reading.uncoveredFor)
 
+type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'>
+
+export function lineSource({ habit, scene, answers }: CardRound, alone: boolean): Source {
+  if (habit.id === ourTurret && !alone && answers.length > 0) return { from: 'answered', by: 'coach' }
+  if (habit.state === 'dead') return { from: 'counted', madeUp: scene.madeUp }
+  return answerSource(alone, answers.length)
+}
+
 const count = (name: string, c: Count) => `${name}: ${share(c)}, ${dates(c)}`
 /** The card as plain text for a team chat. Every count keeps its dates. */
-export function cardText(line: string, card: Card, s: Pick<Shown, 'habit' | 'scene' | 'answers'>, alone = false): string {
+export function cardText(line: string, card: Card, s: CardRound, alone = false): string {
   const { habit } = s
   const gone = habit.state === 'dead'
   const counted = sourceWords({ from: 'counted', madeUp: s.scene.madeUp })
@@ -98,7 +106,7 @@ export function cardText(line: string, card: Card, s: Pick<Shown, 'habit' | 'sce
   return [
     ...(habit.id === ourTurret ? [perspective(alone, s.answers.length), 'Our change near Bakery door'] : []),
     `${habit.team} on ${habit.map}, ${habit.side}. For the day before, not for the match.`,
-    gone ? counted : answered, line, ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
+    sourceWords(lineSource(s, alone)), line, ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
     counted, count('Before', card.early), count('After', card.later), count('Other teams', card.others),
     ...(s.scene.madeUp ? ['Made-up teams on a made-up map.'] : []),
   ].join('\n')

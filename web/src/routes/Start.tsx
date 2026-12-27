@@ -2,7 +2,7 @@ import { describe } from '../map/describe.ts'
 import { instruction, ourTurret, perspective } from '../us.ts'
 import type { World } from '../map/route.ts'
 import type { Goal, View } from '@duck/contracts'
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { madeUp } from '../content.ts'
 import { closest } from '../local/words.ts'
@@ -45,8 +45,19 @@ export function Start({ world, passing, onPass, slot, view, onHabit, onGo, fault
     if (turned.current) (edit ? editor.current : editButton.current)?.focus()
     turned.current = false
   }, [edit])
-  const afterMap = useSyncExternalStore(watchSize, () => tall().matches) && !edit
-  const draw = <button className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
+  // A new size can move the main button. If the keyboard was on it, the keyboard goes with it.
+  const main = useRef<HTMLButtonElement>(null)
+  const held = useRef(false)
+  const resized = useCallback((tell: () => void) => watchSize(() => {
+    held.current = !!main.current && document.activeElement === main.current
+    tell()
+  }), [])
+  const afterMap = useSyncExternalStore(resized, () => tall().matches) && !edit
+  useLayoutEffect(() => {
+    if (held.current) main.current?.focus({ preventScroll: true })
+    held.current = false
+  })
+  const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
   const { habit, notes } = view
   const note = readable(notes.text)
   const near = !us && edit && text !== FIRST_WORDS ? closest(text, madeUp.recorded) : null
