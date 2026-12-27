@@ -1,5 +1,5 @@
 // Merged is not live. This opens the served site and looks for the new build.
-//   node scripts/check_live.ts <address> [--build <id>] [--text "words that must be on the page"]
+//   node scripts/check_live.ts <address> [--build <id>] [--text "words that must be in the served page or its files"]
 export {} // makes this file a module
 
 const args = process.argv.slice(2)
@@ -23,7 +23,7 @@ try {
   need(files.length > 0, 'the page links no scripts')
   const parts = await Promise.all(files.map(get))
   parts.forEach((part, i) => need(part.status === 200 && !part.body.startsWith('<!doctype'), `${files[i]} is missing`))
-  if (text) need([page, ...parts].some((part) => part.body.includes(text)), `"${text}" is not on the served page`)
+  if (text) need([page, ...parts].some((part) => part.body.includes(text)), `"${text}" is not in the served page or its files`)
   const health = await get('/api/health')
   need(health.status === 200, `health answered ${health.status}`)
   const live = (JSON.parse(health.body) as { build?: string }).build
