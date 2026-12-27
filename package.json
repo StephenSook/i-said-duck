@@ -30,6 +30,7 @@
     "doorways": "tsx scripts/doorways.ts",
     "routes": "tsx scripts/routes.ts",
     "scenes": "tsx scripts/scenes.ts",
+    "shots": "pnpm --filter web exec tsx e2e/shots.ts",
     "map:svg": "tsx scripts/map_svg.ts",
     "map:card": "tsx scripts/map_card.ts"
   },

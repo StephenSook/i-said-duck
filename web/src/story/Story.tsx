@@ -1,0 +1,137 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useNavigationType } from 'react-router'
+import '../art/life.css'
+import { Duck } from '../art/Duck.tsx'
+import { Scene } from '../art/Scene.tsx'
+import { MotionProvider, useMotion } from '../motion/Motion.tsx'
+import { CardThrow, DoubleFrame, Drift, OpenTitle, SceneWheel } from '../motion/Story.tsx'
+import { usePaused } from '../ui/loops.ts'
+import { Shell } from '../ui/Shell.tsx'
+import { Title } from '../ui/Title.tsx'
+import { Hang } from './Hang.tsx'
+import { Untangle } from './Untangle.tsx'
+import { useWheel } from './useWheel.ts'
+import { useWide } from './wide.ts'
+import again from './shots/again.webp'
+import alone from './shots/alone.webp'
+import list from './shots/shots.json' with { type: 'json' }
+import together from './shots/together.webp'
+import './story.css'
+
+const SCREENS = [
+  { name: 'alone', src: alone, head: 'Drawn alone', line: 'Nobody sees another arrow yet.' },
+  { name: 'together', src: together, head: 'Shown together', line: 'Five arrows on one map, at the same time.' },
+  { name: 'again', src: again, head: 'Said again', line: 'New words, a similar round, five new arrows.' },
+]
+
+// Sentences we made up, with the question each one leaves open.
+const Card = ({ say, ask }: { say: string; ask: string }) => <><q>{say}</q><b>{ask}</b></>
+const CARDS: [ReactNode, ReactNode, ReactNode, ReactNode] = [
+  <Card say="Somebody watch the corner." ask="Who is somebody?" />,
+  <Card say="Go when it is safe." ask="Safe for who?" />,
+  <Card say="Go in soon." ask="How soon is soon?" />,
+  <><Card say="Duck!" ask="The bird?" /><svg viewBox="-60 -112 130 114" aria-hidden="true"><Duck /></svg></>,
+]
+
+const Cloud = () => <svg viewBox="0 0 180 76"><path fill="#ffffff" d="M25 75a24 24 0 1 1 8-46A40 40 0 0 1 109 35a28 28 0 0 1 49 6Q197 66 158 75Z" /></svg>
+
+/** What is painted on the big disc: a dotted arrow from each scene to the next, and a dark edge. It turns with the scenes. */
+const Ground = () => (
+  <svg className="ground" viewBox="-500 -500 1000 1000" aria-hidden="true">
+    <circle r="500" fill="#0a1a33" /><circle r="490" fill="#ffc93c" />
+    {[0, 90, 180, 270].map((turn) => (
+      <g key={turn} transform={`rotate(${turn + 45})`} >
+        <path d="M-105 -422A435 435 0 0 1 -38 -433" fill="none" stroke="#ff5a36" strokeWidth="14" strokeLinecap="round" strokeDasharray="2 32" />
+        <path d="M-38 -461L14 -434L-36 -405Z" fill="#ff5a36" stroke="#ff5a36" strokeWidth="10" strokeLinejoin="round" />
+      </g>
+    ))}
+  </svg>
+)
+
+function Page() {
+  const { still } = useMotion()
+  const wide = useWide()
+  useWheel(!still)
+  return (
+    <>
+      <section className="part open">
+        <Scene name="coach" className="shouter" />
+        <div className="open-say">
+          <OpenTitle className="shout">Duck!</OpenTitle>
+          <p className="lead">A coach says one sentence. Five players each draw what they would do. Then everybody sees how many plans it became.</p>
+          <Link to="/" className="button big">Play a round</Link>
+        </div>
+      </section>
+
+      <section className="part fall" data-slope="up">
+        <Hang />
+        <p className="lead">Everybody followed the words. The words left this open.</p>
+      </section>
+
+      <Untangle />
+
+      <section className="part turn" data-slope="down">
+        <h2><Title as="span" lines={['How a round goes']} size="lg" /></h2>
+        <SceneWheel label="How a round goes" face={<Ground />} scenes={[
+          { name: 'Say it', line: 'The coach writes one sentence.', art: <Scene name="hero-wire" /> },
+          { name: 'Draw it', line: 'Five players draw one arrow each.', art: <Scene name="doorway-tall" /> },
+          { name: 'See it split', line: 'All five arrows show at once.', art: <Scene name={wide ? 'joke-wide' : 'joke-tall'} /> },
+          { name: 'Fix it', line: 'New words, and a similar round.', art: <Scene name={wide ? 'straight-wires' : 'straight-wires-tall'} /> },
+        ]} />
+      </section>
+
+      <section className="part real" data-slope="up">
+        <Drift><Cloud /><Cloud /></Drift>
+        <h2><Title as="span" lines={['The real thing']} size="lg" /></h2>
+        <p className="lead">Three screens from this site. The round in them is made-up.</p>
+        <ul className="screens">
+          {SCREENS.map(({ name, src, head, line }) => {
+            const shot = list.shots.find((s) => s.name === name)!
+            return (
+              <li key={name}>
+                <DoubleFrame><img src={src} width={shot.width} height={shot.height} loading="lazy" decoding="async" alt={`The screen says: ${shot.says}`} /></DoubleFrame>
+                <h3>{head}</h3><p>{line}</p>
+              </li>
+            )
+          })}
+        </ul>
+        <Scene name="player" className="three" />
+      </section>
+
+      <section className="part throw" data-slope="down">
+        <div className="throw-in">
+          <div className="throw-head">
+            <h2><Title as="span" lines={['Sounds clear.', 'Is it?']} size="lg" stack /></h2>
+            <p className="lead">Four made-up sentences. Each one leaves something open.</p>
+          </div>
+          <div className="cards"><CardThrow cards={CARDS} /></div>
+        </div>
+      </section>
+
+      <section className="part next" data-slope="up">
+        <Drift><Cloud /><Cloud /></Drift>
+        <p className="lead">Next stop</p>
+        <h2><Title as="span" lines={['Your words,', 'your round']} size="xl" /></h2>
+        <Link to="/" className="button big">Play a round</Link>
+        <p>On your own, you play the coach and all five players.</p>
+        <Scene name="five-heads" className="peekers" />
+      </section>
+    </>
+  )
+}
+
+const Goodbye = () => <strong className="goodbye" aria-hidden="true"><span>I said duck</span></strong>
+
+/** The page that explains it to a stranger. It has its own file, so no other page gets heavier. */
+export default function Story() {
+  const paused = usePaused()
+  const how = useNavigationType()
+  // A link from the bottom of another page opens this one at its top. Going back returns to the same place.
+  const [fresh] = useState(how !== 'POP')
+  useEffect(() => { if (fresh) scrollTo({ top: 0, behavior: 'instant' }) }, [fresh])
+  return (
+    <MotionProvider paused={paused}>
+      <Shell tone="sun" title="The story" loops className="tale" above={<Goodbye />}><Page /></Shell>
+    </MotionProvider>
+  )
+}

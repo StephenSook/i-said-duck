@@ -1,0 +1,168 @@
+/* The story page. Everything hangs under .tale, so nothing here reaches another page. */
+.tale main { display: block; padding: 0; }
+.tale .page-first { overflow: visible; }
+.tale { scroll-padding-top: 96px; }
+
+/* The bar follows, as white pills, so the pause button is always in reach. */
+.tale .bar { position: sticky; top: 0; z-index: 20; pointer-events: none; }
+.tale .bar > *, .tale .bar-end > * { pointer-events: auto; }
+.tale .bar-end { pointer-events: none; }
+.tale .logo { padding: 0 20px 0 8px; border-radius: 999px; background: #ffffff; }
+.tale .logo svg { width: 36px; height: 36px; }
+@media (max-width: 359px) { .tale .logo { padding: 0 12px 0 4px; } }
+
+.tale .part { position: relative; padding: 96px var(--side); }
+.tale .part > h2, .tale .part > p { position: relative; z-index: 1; margin: 0; }
+.tale h2 { font-size: inherit; }
+.tale .part > h2 + .lead { margin-top: 24px; }
+.tale .lead { max-width: 34ch; font-size: clamp(1.25rem, 0.9rem + 1.1vw, 2.5rem); line-height: 1.3; font-weight: 800; text-wrap: balance; }
+.tale .button.big { min-height: 64px; padding: 0 32px; font-size: 1.375rem; }
+
+/* One block of colour cuts into the next at a slant. */
+.tale [data-slope]::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 6vw; background: inherit; }
+.tale [data-slope="up"]::before { clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+.tale [data-slope="down"]::before { clip-path: polygon(0 0, 100% 100%, 0 100%); }
+
+/* 1. The shout. She stands left and points at the word that comes out of her. */
+.tale .open { display: grid; padding: 16px var(--side) 0; }
+.open-say { display: grid; gap: 24px; justify-items: start; align-content: start; }
+/* The word is 2.64 times as wide as its capitals are tall. */
+.tale .shout { --cap: calc((100vw - 2 * var(--side)) / 2.7); display: block; height: var(--cap); max-width: none; margin: 0; font: 400 calc(var(--cap) / 0.972) / 0.72 var(--font-title); text-transform: uppercase; white-space: nowrap; transform: scaleY(1.35); transform-origin: left top; }
+.tale .shout .glyph { transform-origin: 0 100%; }
+.shouter { justify-self: center; align-self: end; width: 100%; max-width: 640px; margin-top: 24px; }
+@media (max-width: 1023px) { .open-say { order: -1; } }
+@media (min-width: 1024px) {
+  .tale .open { min-height: calc(100svh - 72px); padding-top: 0; }
+  .shouter { position: absolute; left: -2vw; bottom: 0; width: min(52vw, (100svh - 88px) * 1.16); max-width: none; margin: 0; }
+  .open-say { align-self: center; margin: 0 calc(48px - var(--side)) 0 calc(51vw - var(--side)); padding-bottom: 64px; }
+  .tale .shout { --cap: min(calc((49vw - 48px) / 2.7), 46svh); }
+}
+
+/* 2. Five letters on five wires. */
+.fall { background: var(--color-coral); overflow-x: clip; }
+.fall .lead { margin-top: 48px !important; max-width: none !important; }
+.hang { --drop: min(11vw, 13svh); --cap: min(34vw, 38svh); }
+.hang h2 { margin: 0; }
+.hang-row { position: relative; display: flex; justify-content: center; gap: 1.5vw; height: calc(var(--drop) * 2.75 + var(--cap) * 1.1); }
+.hang-row::before { content: ''; position: absolute; z-index: 1; top: -16px; left: 50%; width: min(96%, var(--cap) * 2.7); height: 32px; translate: -50% 0; border-radius: 999px; background: var(--color-ink); }
+.strand { position: relative; display: block; transform-origin: 50% 0; }
+.strand .line { position: absolute; top: 0; left: 50%; width: 24px; height: calc(var(--drop) + 24px); margin-left: -12px; border: solid var(--color-ink); border-width: 0 5px; background: var(--wire); transform-origin: 50% 0; }
+.strand .load { display: block; box-sizing: border-box; height: var(--drop); padding-top: var(--drop); }
+.strand b { display: block; height: var(--cap); font: 400 calc(var(--cap) / 0.972) / 0.72 var(--font-title); transform: scaleY(1.35); transform-origin: left top; }
+.strand:nth-child(1) { --wire: #ffffff; } .strand:nth-child(2) { --wire: var(--color-sun); } .strand:nth-child(3) { --wire: var(--color-sky); } .strand:nth-child(4) { --wire: var(--color-mint); } .strand:nth-child(5) { --wire: var(--color-night); }
+
+/* 3. The tangle comes straight. The block is three screens long, and its stage stays in place while they pass. */
+.tale .knot { height: 300svh; padding: 0; background: var(--color-paper); }
+.knot-stage { position: sticky; top: 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 16px; height: 100svh; padding: 96px var(--side) 0; overflow: clip; }
+/* The sun comes up behind them, from where the wire splits. */
+.sunrise { position: absolute; left: 50%; top: 24%; width: 40vmax; height: 40vmax; margin: -20vmax 0 0 -20vmax; border-radius: 999px; background: var(--color-sun); transform: scale(0); }
+.knot-head { position: relative; z-index: 2; display: grid; gap: 16px; justify-items: start; }
+.knot-titles { display: grid; }
+.knot-titles h2 { grid-area: 1 / 1; margin: 0; }
+.knot-stage:not([data-better]) h2:last-child, .knot-stage[data-better] h2:first-child { visibility: hidden; }
+:is(.knot-stage, .both) .big-title { --cap: clamp(40px, 13vw, 84px); }
+.knot-art { position: relative; display: grid; align-self: end; justify-self: center; width: min(100vw, (100svh - 96px - 48px - 32px - clamp(40px, 13vw, 84px) * 2.2) * 0.8); }
+.knot-art > * { grid-area: 1 / 1; }
+.tale .both { display: grid; padding: 0; background: var(--color-paper); }
+.both > div { display: grid; gap: 24px; align-content: space-between; padding: 64px var(--side) 0; }
+.both > div + div { background: var(--color-sun); }
+.both .joke-art { overflow: clip; width: calc(100% + 2 * var(--side)); max-width: 640px; margin: 0 calc(-1 * var(--side)); }
+@media (min-aspect-ratio: 1/1) {
+  :is(.knot-stage, .both) .big-title { --cap: clamp(32px, min(6vw, 11svh), 150px); }
+  .knot-head { grid-template-columns: auto auto; justify-content: space-between; align-items: center; }
+  .knot-art { width: min(100vw, (100svh - 96px - 16px - clamp(32px, min(6vw, 11svh), 150px)) * 1.778); }
+  .both .joke-art { max-width: 1400px; justify-self: center; }
+}
+
+/* 4. The disc. People come up behind its edge, the words lie still on it. */
+.tale .turn { --disc: clamp(720px, 96vw, 1800px); --figure: clamp(340px, min(44vw, 62svh), 860px); --sunk: clamp(24px, 3vw, 64px); --shown: calc(clamp(208px, 14vw, 280px) + 6vw); padding-bottom: 0; background: var(--color-paper); }
+.turn .big-title { justify-content: center; }
+.tale .wheel { position: relative; justify-self: stretch; width: auto; max-width: none; margin: 24px calc(-1 * var(--side)) 0; }
+.tale .port { position: relative; aspect-ratio: auto; height: calc(var(--figure) * 0.8 - var(--sunk) + var(--shown)); overflow: clip; touch-action: pan-y; }
+.tale .disc { position: absolute; top: calc(var(--figure) * 0.8 - var(--sunk)); left: 50%; width: var(--disc); height: var(--disc); margin-left: calc(var(--disc) / -2); overflow: visible; aspect-ratio: auto; border-radius: 0; background: none; }
+.tale .scene { position: absolute; inset: auto; top: calc(var(--sunk) - var(--figure) * 0.8); left: 50%; display: block; width: var(--figure); margin-left: calc(var(--figure) / -2); padding: 0; transform-origin: 50% calc(var(--figure) * 0.8 - var(--sunk) + var(--disc) / 2); }
+.tale .scene::before, .tale .scene::after { content: none; }
+.tale .scene svg { width: 100%; max-height: none; transform: none; }
+.tale .scene { height: calc(var(--figure) * 0.8); }
+/* The feet of every drawing stand on the edge, whatever shape the file has. A wide one goes deeper, because the edge falls away at its sides. */
+.tale .scene .scene-art { position: absolute; bottom: 0; left: 50%; width: min(100vw - 16px, var(--figure) * 0.8 * var(--ratio)); translate: -50% 0; }
+@media (min-aspect-ratio: 1/1) { .tale .scene .scene-art:is([data-scene="joke-wide"], [data-scene="straight-wires"]) { width: min(100vw - 16px, var(--figure) * 1.2); translate: -50% 6%; } }
+.tale .ground { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tale .wheel-nav { position: absolute; left: 50%; bottom: 0; display: grid; grid-template: "say say" auto "back next" auto / 1fr 1fr; gap: 16px 8px; width: min(100% - 2 * var(--side), 640px); height: calc(var(--shown) - 48px); margin: 0; translate: -50% 0; align-content: start; }
+.tale .wheel-nav [role="status"] { grid-area: say; display: grid; gap: 4px; min-height: 96px; align-content: start; text-align: center; font: 400 clamp(2.25rem, 1.6rem + 2vw, 4rem) / 1 var(--font-title); }
+.tale .wheel-nav .line { font: 800 clamp(1.125rem, 1rem + 0.6vw, 1.625rem) / 1.3 var(--font-body); }
+.tale .wheel-nav button { min-height: 56px; font-size: 1.125rem; }
+.tale .wheel-nav button:first-child { grid-area: back; justify-self: end; }
+.tale .wheel-nav button:last-child { grid-area: next; justify-self: start; }
+
+/* 5. Pictures of the site in two tilted frames each. */
+.tale .real { padding-bottom: 0; background: var(--color-mint); overflow-x: clip; }
+.screens { position: relative; z-index: 1; display: grid; gap: 64px 48px; max-width: 1680px; margin: 64px auto 0; padding: 0; list-style: none; }
+.screens li { display: grid; align-content: start; }
+.tale .double-frame { width: min(100%, 460px); margin: 0 auto 32px; }
+.tale .double-frame > div { border-radius: 24px; background: var(--color-coral); }
+.tale .double-frame > div + div { overflow: hidden; border: 12px solid #ffffff; background: #ffffff; }
+.tale .double-frame img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.screens li:nth-child(2) .double-frame > div { rotate: -7deg; background: var(--color-night); }
+.screens li:nth-child(2) .double-frame > div + div { rotate: 4deg; background: #ffffff; }
+.screens li:nth-child(3) .double-frame > div { background: var(--color-sun); }
+.screens li:nth-child(3) .double-frame > div + div { background: #ffffff; }
+.screens h3 { margin: 0; font-size: 1.75rem; line-height: 1.2; font-weight: 900; }
+.screens p { margin: 4px 0 0; font-size: 1.25rem; line-height: 1.4; }
+@media (min-width: 900px) { .screens { grid-template-columns: repeat(3, minmax(0, 1fr)); } .screens li:nth-child(2) { margin-top: 64px; } }
+
+/* 6. Cards that fly off. The question stays while they go. */
+.tale .throw { overflow-x: clip; padding-bottom: 0; background: var(--color-coral); }
+.throw-in { display: grid; }
+/* The cards pass under the question, so it can always be read. */
+.throw-head { position: sticky; z-index: 3; top: 0; display: grid; gap: 16px; align-self: start; margin: -64px calc(-1 * var(--side)) 0; padding: 64px var(--side) 8px; background: var(--color-coral); }
+.throw h2, .throw .lead { margin: 0; }
+.throw .big-title { --cap: clamp(40px, 12vw, 64px); }
+.cards { position: relative; z-index: 2; min-width: 0; }
+.tale .skip-stack { display: flex; align-items: center; min-height: 48px; margin: 0 0 24px; padding: 0; font-weight: 800; scroll-margin-top: calc(3 * 96px); }
+.tale .stack { height: 240vh; margin: 0 calc(-1 * var(--side)); }
+.tale .stack ol { position: sticky; top: max(296px, 50svh - 130px); }
+.tale .throw li { position: relative; display: grid; align-content: space-between; gap: 24px; width: min(82vw, 640px); min-height: 320px; padding: 32px; border-radius: 24px; background: #ffffff; rotate: -4deg; font: 400 clamp(2.5rem, 1.6rem + 3.4vw, 4.75rem) / 1 var(--font-title); }
+.tale .throw li:nth-child(even) { rotate: 5deg; background: var(--color-sun); }
+.tale .throw li:nth-child(3) { background: var(--color-pale-mint); }
+.tale .throw li:nth-child(4) { background: var(--color-sky); }
+.throw q { quotes: '"' '"'; }
+.tale .throw b { font: 900 clamp(1.5rem, 1.2rem + 1vw, 2.25rem)/1.2 var(--font-body); }
+.throw li svg { position: absolute; right: 24px; bottom: 16px; width: 46%; max-width: calc(100% - 184px); }
+.tale .plain-list { display: grid; gap: 24px; width: auto; margin: 32px 0; padding: 0; list-style: none; }
+.tale .plain-list li { rotate: none !important; min-height: 220px; }
+.three { width: calc(100% + 2 * var(--side)); max-width: 1280px; margin: 24px calc(-1 * var(--side)) 0; }
+@media (min-width: 1280px) { .three { margin-inline: auto; } }
+@media (min-width: 1024px) {
+  .throw-in { grid-template-columns: 5fr 7fr; }
+  .throw-head { grid-row: 1; }
+  .throw .big-title { --cap: clamp(64px, 7vw, 128px); }
+  .throw-head { top: 28svh; margin: 0; padding: 0; background: none; }
+  .tale .stack ol { top: calc(50svh - 172px); }
+  .tale .stack { margin-left: 0; }
+  .tale .throw li { width: min(46vw, 760px); min-height: 380px; }
+}
+@media (max-height: 599px) { .throw-head { position: static; } .tale .stack ol { top: 72px; } }
+
+/* 7. Next stop. Five people look over the edge of the last block. */
+.tale .next { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 24px; padding-bottom: 0; background: var(--color-mint); text-align: center; overflow-x: clip; }
+.next .big-title { --cap: clamp(48px, 10vw, 180px); justify-content: center; }
+.next .button { position: relative; z-index: 1; }
+.peekers { width: 100vw; max-width: 1800px; margin: 32px calc(-1 * var(--side)) 0; }
+@media (max-width: 699px) { .peekers { width: 112vw; } }
+
+/* The clouds drift with the page. */
+.tale .drift { position: absolute; inset: 34% 0; width: 100%; pointer-events: none; }
+.tale .drift div { display: block; height: 100%; }
+.tale .drift svg { position: absolute; width: clamp(120px, 17vw, 320px); }
+.tale .drift svg:first-child { top: 0; left: 4%; } .tale .drift svg:last-child { bottom: 0; right: 3%; }
+/* Here the empty place is beside the title. */
+.tale .real .drift { inset: 8% 0 auto; height: 160px; }
+.tale .real .drift svg:first-child { left: 52%; }
+/* On a phone the words need the width, so the clouds stay in the empty band above them. */
+@media (max-width: 899px) { .tale .drift, .tale .real .drift { inset: 0 0 auto; height: 64px; } .tale .real .drift svg:first-child { left: 4%; } .tale .drift svg { width: 104px; } .tale .drift svg:last-child { right: 8%; } }
+
+/* 8. The end: the name, as wide as the page. */
+.tale .foot { background: var(--color-coral); overflow-x: clip; }
+.goodbye { --cap: calc((100vw - 2 * var(--side)) / 5.05); position: relative; display: block; height: var(--cap); margin: 16px 0 48px; font: 400 calc(var(--cap) / 0.972) / 0.72 var(--font-title); text-transform: uppercase; text-align: center; white-space: nowrap; }
+.goodbye span { display: inline-block; transform: scaleY(1.35); transform-origin: left top; }
