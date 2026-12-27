@@ -2,7 +2,7 @@ import { seasonId } from '../source/index.ts'
 import { SeasonChange } from './SeasonChange.tsx'
 import { describe } from '../map/describe.ts'
 import type { HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
-import { useCallback, useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { MAX_ROUNDS } from '../local/room.ts'
@@ -10,6 +10,11 @@ import { pageTime } from '../local/clock.ts'
 import { keep, kept } from '../local/keep.ts'
 import { connect, useLink } from '../local/link.ts'
 import { openRoom, type OpenRoom } from '../local/tabs.ts'
+import { requestLiveTicket } from '../local/liveTicket.ts'
+import { roomKind } from '../local/roomKind.ts'
+import { InLiveRoom } from '../local/inLiveRoom.ts'
+import { dialLive, liveSeason } from '../local/liveRoom.ts'
+import { LineNote } from '../ui/Join.tsx'
 import { openTicket } from '../local/ticket.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
@@ -29,49 +34,71 @@ import { Title } from '../ui/Title.tsx'
 import { GOALS, clock, dates, habitLine, readable, share } from '../ui/words.ts'
 import type { ScreenProps } from './Play.tsx'
 
-/** The coach's page. It holds the room for as long as it is open. */
+/** Opens a live room if a server answers. A practice room lives in this tab. */
 export function Coach() {
   const [params, setParams] = useSearchParams()
   const roomId = params.get('room')
-  const savedTicket = roomId ? kept<RoomCreated & { season: string }>(`duck-coach-${roomId}`) : null
+  const savedTicket = useMemo(() => roomId ? kept<RoomCreated & { season: string }>(`duck-coach-${roomId}`) : null, [roomId])
   const mismatch = savedTicket?.season && savedTicket.season !== seasonId ? savedTicket.season : null
-  const [ticket, setTicket] = useState<RoomCreated | null>(null)
+  const [created, setCreated] = useState<RoomCreated | null>(null)
+  const ticket = created?.roomId === roomId ? created : savedTicket?.season === seasonId ? savedTicket : null
+  const live = roomKind(ticket?.roomId ?? roomId) === 'live'
   const [room, setRoom] = useState<OpenRoom | 'elsewhere' | 'broken' | null>(null)
   const [saved, setSaved] = useState(true)
+  const [opening, setOpening] = useState(false)
+  const attempt = useRef<AbortController | null>(null)
   const fresh = useCallback(() => {
-    const made = openTicket()
-    setSaved(keep(`duck-coach-${made.roomId}`, { ...made, season: seasonId }))
-    setParams({ room: made.roomId }, { replace: true })
+    if (attempt.current) return
+    const cancel = new AbortController()
+    attempt.current = cancel
+    setOpening(true)
+    void (liveSeason ? requestLiveTicket(cancel.signal) : Promise.resolve(null)).then((reply) => {
+      if (cancel.signal.aborted) return
+      const made = reply ?? openTicket()
+      setSaved(keep(`duck-coach-${made.roomId}`, { ...made, season: seasonId }))
+      setCreated(made)
+      setParams({ room: made.roomId }, { replace: true })
+      setOpening(false)
+      attempt.current = null
+    })
   }, [setParams])
   useEffect(() => {
-    if (!roomId) return fresh()
-    const old = kept<RoomCreated & { season: string }>(`duck-coach-${roomId}`)
-    setTicket(old?.season === seasonId ? old : null)
+    if (!roomId) {
+      let on = true
+      queueMicrotask(() => { if (on) fresh() })
+      return () => { on = false }
+    }
   }, [roomId, fresh])
+  useEffect(() => () => { attempt.current?.abort(); attempt.current = null }, [])
   useEffect(() => {
-    if (!ticket) return
+    if (!ticket || live) return
     let open: OpenRoom | null = null
     let on = true
     void openRoom({ ticket, content: madeUp, tabs: true, onSave: setSaved }).then((r) => { if (on) { open = r; setRoom(r ?? 'elsewhere') } else r?.close() }).catch(() => { if (on) setRoom('broken') })
     return () => { on = false; open?.close(); setRoom(null) }
-  }, [ticket])
-  const make = useCallback(() => connect({ roomId: ticket!.roomId, token: ticket!.coachToken, dial: (room as OpenRoom).dial, remember: false }), [ticket, room])
-  const link = useLink(ticket && room && room !== 'elsewhere' && room !== 'broken' ? make : null)
-  const lost = room === 'broken' || roomId !== null && !savedTicket?.season
+  }, [ticket, live])
+  const dial = live ? dialLive : room && room !== 'elsewhere' && room !== 'broken' ? room.dial : null
+  const make = useCallback(() => connect({ roomId: ticket!.roomId, token: ticket!.coachToken, dial: dial!, remember: false }), [ticket, dial])
+  const link = useLink(ticket && dial ? make : null)
+  const lost = room === 'broken' || roomId !== null && !ticket
+  const ended = live && (link.at === 'no-room' || link.at === 'refused')
   const { view } = link
   // The answer is on night. The pages beside it, where the coach writes, are on sky.
   const [aside, setAside] = useState(false)
 
   return (
     <Shell tone={view?.phase === 'finished' || view?.phase === 'revealed' && !aside ? 'night' : 'sky'} title="Coach" loops={view?.phase !== 'coach-waiting'}>
-      {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. Keep this page open, or the room is gone.</p>}
-      {mismatch ? <SeasonChange wanted={mismatch} /> : lost || room === 'elsewhere' ? (
+      {!opening && ticket && live && (view || link.at !== 'joining') && <LineNote link={link} live />}
+      {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. Keep this page open to keep your place.</p>}
+      {opening ? <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>
+        : ended ? <button type="button" className="button self-start" onClick={fresh}>Open a new room</button>
+        : mismatch ? <SeasonChange wanted={mismatch} /> : lost || room === 'elsewhere' ? (
         <Poster coach="listens" title={<Title lines={room === 'broken' ? ["Can't load", 'room'] : lost ? ['That room', 'is not here'] : ['Open in', 'another tab']} size="xl" stack />}><div className="grid gap-4">
-          <p className="m-0">{room === 'broken' ? 'The saved room could not be read. Open a new room to start again.' : lost ? 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
+          <p className="m-0">{room === 'broken' ? 'The saved room could not be read. Open a new room to start again.' : lost ? live ? 'Open the room in the browser that made it.' : 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
         </div></Poster>
-      ) : view && ticket ? <CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} />
-        : <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>}
+      ) : view && ticket ? <InLiveRoom value={live}><CoachScreen key={ticket.roomId} view={view} send={link.send} fault={link.fault} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} /></InLiveRoom>
+        : (link.at === 'joining' || !live) && <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Opening the room.</p></div>}
     </Shell>
   )
 }

@@ -37,7 +37,7 @@ The browser tests run the whole loop at three screen sizes:
 | Folder | What it holds |
 |---|---|
 | `web` | The site: the round, the habit map and the coach's room |
-| `server` | The live room. The site does not use it yet |
+| `server` | The live room. The site uses it when it is running, and it is not online yet |
 | `reader` | Turns five arrows into plans, and says who gets there in time |
 | `contracts` | What the parts send each other |
 | `data-build` | Counts habits. [How we count](docs/METHOD.md) |

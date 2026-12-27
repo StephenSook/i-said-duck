@@ -6,8 +6,14 @@ import { Poster } from './Poster.tsx'
 import { Title } from './Title.tsx'
 
 /** Everything a page can say before it is in a room, or after the room went away. */
-export function Outside({ at, fault, started, onJoin }: { at: LinkState['at']; fault: string | null; started: boolean; onJoin: (text: string) => boolean }) {
+export function Outside({ at, fault, started, onJoin, live }: { at: LinkState['at']; fault: string | null; started: boolean; live: boolean; onJoin: (text: string) => boolean }) {
   if (started && at === 'joining') return <div className="card quiet-wait" role="status"><p className="m-0 text-2xl font-black">Joining the room.</p></div>
+  if (live && at !== 'open' && at !== 'joining') return (
+    <Card title={['Join the room']} unplugged>
+      <LineNote link={{ at, held: false, saved: true }} live />
+      {at !== 'left' && <SeatCode fault={fault} onJoin={onJoin} />}
+    </Card>
+  )
   if (at === 'left') return (
     <Card title={['The coach', 'left']} unplugged>
       <p className="m-0">This page joins again by itself if the coach comes back.</p><Ways />
@@ -44,15 +50,23 @@ function SeatCode({ fault, onJoin }: { fault: string | null; onJoin: (text: stri
   )
 }
 
+type Status = Pick<LinkState, 'at' | 'held' | 'saved'> & { waiting?: boolean }
+
+export function lineWords({ at, held, saved, waiting }: Status, live: boolean) {
+  if (!live && at === 'left') return held
+    ? 'The coach left. Your arrow is kept here and goes in when the coach is back.'
+    : 'The coach left. What you have here is kept. This page joins again by itself.'
+  const status = at === 'left' ? 'Trying to join again.'
+    : at === 'no-room' ? 'This room has closed.'
+      : at === 'refused' ? 'Could not connect.'
+        : at === 'joining' ? 'Joining the room.'
+          : !saved ? 'Not saved. If this page closes, your seat is gone.'
+            : live && waiting && !held ? 'Waiting for the room to answer.' : ''
+  return [status, held ? 'Your last step has not been sent yet.' : ''].filter(Boolean).join(' ')
+}
+
 /** A strip at the top of a page that is in a room, when something about the line is worth saying. */
-export function LineNote({ link }: { link: Pick<LinkState, 'at' | 'held' | 'saved'> }) {
-  const online = link.at === 'open'
-  if (online && link.saved) return null
-  return (
-    <p className="fault mt-0 mb-3" role="status">
-      {online ? 'Not saved. If this page closes, your seat is gone.'
-        : link.held ? 'The coach left. Your arrow is kept here and goes in when the coach is back.'
-          : link.at === 'left' ? 'The coach left. What you have here is kept. This page joins again by itself.' : 'Joining again.'}
-    </p>
-  )
+export function LineNote({ link, live }: { link: Status; live: boolean }) {
+  const words = lineWords(link, live)
+  return words ? <p className="fault mt-0 mb-3" role="status">{words}</p> : null
 }

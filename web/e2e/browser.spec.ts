@@ -58,3 +58,45 @@ test('phone fields keep a readable size and the menu restores keyboard focus', a
     await whole(page)
   }
 })
+
+test('a swipe over the map scrolls the page and never changes the arrow', async ({ page, browserName }, info) => {
+  test.skip(!info.project.use.hasTouch || browserName !== 'chromium', 'Only Chromium lets a test move a finger. Safari was tried on a real iPhone.')
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  const map = page.locator('svg.drawing')
+  const spot = async () => {
+    const [dot, box] = await Promise.all([map.locator('[data-dot="You"] > :is(rect, circle)').first().boundingBox(), map.boundingBox()])
+    return { x: dot!.x + dot!.width / 2, y: dot!.y + dot!.height / 2, unit: box!.width / 76, box: box! }
+  }
+  const session = await page.context().newCDPSession(page)
+  const finger = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number }[]) => session.send('Input.dispatchTouchEvent', { type, touchPoints })
+    await touch('touchStart', [from])
+    for (let i = 1; i <= 12; i++) await touch('touchMove', [{ x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 }])
+    await touch('touchEnd', [])
+  }
+  const tip = map.locator('[data-head]')
+  await page.evaluate(() => scrollTo(0, 0))
+  let at = await spot()
+  const top = () => page.evaluate(() => scrollY)
+  // From the dot a finger draws, and the page stands still.
+  await finger(at, { x: at.x + 14 * at.unit, y: at.y + 1.5 * at.unit })
+  await expect(tip).toBeVisible()
+  expect(await top()).toBe(0)
+  const drawn = await tip.getAttribute('transform')
+  // Away from it a swipe moves the page and leaves the arrow alone.
+  const far = { x: at.box.x + at.box.width * 0.8, y: at.box.y + at.box.height * 0.7 }
+  await finger(far, { x: far.x, y: far.y - 160 })
+  await expect.poll(top).toBeGreaterThan(40)
+  await expect(tip).toHaveAttribute('transform', drawn!)
+  await finger({ x: far.x, y: 300 }, { x: far.x - 90, y: 300 })
+  await expect(tip).toHaveAttribute('transform', drawn!)
+  // A tap still walks there. Behind a wall it says why, and the arrow stays.
+  await page.evaluate(() => scrollTo(0, 0))
+  at = await spot()
+  await page.touchscreen.tap(at.x + 20 * at.unit, at.y + at.unit)
+  await expect(page.getByText('That is behind a wall.')).toBeVisible()
+  await expect(tip).toHaveAttribute('transform', drawn!)
+  await page.touchscreen.tap(at.x + 15 * at.unit, at.y + 3 * at.unit)
+  await expect(tip).not.toHaveAttribute('transform', drawn!)
+})

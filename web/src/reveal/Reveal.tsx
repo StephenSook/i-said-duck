@@ -2,7 +2,7 @@ import { Paths } from './Paths.tsx'
 import { ourTurret, attack } from '../us.ts'
 import { TableView } from '../table/TableView.tsx'
 import type { Shown } from '@duck/contracts'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Crowd } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
 import { answerSource } from '../ui/source.ts'
@@ -10,7 +10,8 @@ import { SourceTag } from '../ui/SourceTag.tsx'
 import { introduce } from '../ui/focus.ts'
 import { Title } from '../ui/Title.tsx'
 import { useClock, useStill } from '../ui/motion.ts'
-import { reasonParts } from '../local/words.ts'
+import { InLiveRoom } from '../local/inLiveRoom.ts'
+import { liveParts, reasonParts } from '../local/words.ts'
 import { dates, share } from '../ui/words.ts'
 import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
@@ -96,7 +97,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
               {plans.length > 0 && (
                 <table className="plans">
                   <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There by</th></tr></thead>
-                  <tbody>{plans.map((p) => <tr key={p.seats.join()}><th scope="row">{and(p.seats)}</th><td>{p.place}</td><td className="num">{Math.round(p.second)} s</td></tr>)}</tbody>
+                  <tbody>{plans.map((p) => <tr key={p.seats.join()}><th scope="row">{and(p.seats.map(s => s === mine ? `${s} (you)` : String(s)))}</th><td>{p.place}</td><td className="num">{Math.round(p.second)} s</td></tr>)}</tbody>
                 </table>
               )}
               <Paths world={world} shown={shown} />
@@ -140,11 +141,12 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
 
 /** The words players tapped stay dark and underlined. The rest goes grey. Without any taps, the plain sentence. */
 export function PlayersSaid({ shown }: { shown: Shown }) {
+  const parts = useContext(InLiveRoom) ? liveParts : reasonParts
   if (!shown.reasons.length) return <p className="typed m-0">"{shown.wording}"</p>
   const said = new Set(shown.reasons.map((r) => r.reason.word.toLowerCase()))
   return (
     <p className="typed m-0" data-said=""><b>Words they used: </b>
-      {reasonParts(shown.wording).map(({ label: w, key }, i) => {
+      {parts(shown.wording).map(({ label: w, key }, i) => {
         const hit = said.has(key)
         return hit ? <u key={i} className="font-black decoration-4 underline-offset-4">{w}</u> : <span key={i} className="unsaid">{w}</span>
       })}

@@ -104,6 +104,22 @@ test('a served season names our team and opens its own attacking round', async (
   await expect(own.getByRole('link')).toHaveCount(0)
 })
 
+test('a coach on a served season gets a practice room, never a live one', async ({ page }) => {
+  await serve(page)
+  const asked: string[] = []
+  page.on('request', r => { if (r.url().includes('/api/rooms')) asked.push(r.url()) })
+  await page.goto('/coach')
+  await expect(page.locator('.doors a').first()).toBeVisible()
+  expect(asked).toEqual([])
+})
+
+test('a live link on a served season asks to change seasons first', async ({ page }) => {
+  await serve(page)
+  await page.goto('/play#' + 'r'.repeat(22) + '.' + 's'.repeat(22))
+  await expect(page.getByRole('alert')).toContainText('This room uses a different season.')
+  await expect(page.getByRole('button', { name: 'Use the room season' })).toBeVisible()
+})
+
 test('a shared round with a sample id stays in the served season', async ({ page }) => {
   const source = await serve(page)
   source.files = JSON.parse(JSON.stringify(documents(true)).replaceAll('pond-3', 'court-1'))

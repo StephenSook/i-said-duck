@@ -4,6 +4,7 @@ import type { View } from '@duck/contracts'
 import { Crowd, Five } from '../art/Figures.tsx'
 import { Quiet } from '../art/Quiet.tsx'
 import { world } from '../ground.ts'
+import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
@@ -17,14 +18,14 @@ import { readable } from '../ui/words.ts'
 
 /** The screen everybody in the room looks at. It never shows the good answers, a later count, or how many have locked. */
 export function Screen() {
-  const { link, roomId, join, invite } = useSeat('screen')
+  const { link, roomId, join, invite, live } = useSeat('screen')
   const { view, role } = link
   useRoomFocus(view?.phase ?? link.at)
   return (
     <Shell tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && role === 'screen'
-        ? <><LineNote link={link} /><BigScreen view={view} slot={`${roomId}`} /></>
-        : <Outside at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'That code is for a player, not for the big screen.' : link.fault} started={roomId !== null} onJoin={join} />}
+        ? <InLiveRoom value={live}><LineNote link={link} live={live} /><BigScreen view={view} slot={`${roomId}`} /></InLiveRoom>
+        : <Outside live={live} at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'That code is for a player, not for the big screen.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )
 }

@@ -108,6 +108,9 @@
   .doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
   .doors li { display: grid; gap: 8px; justify-items: center; align-content: start; }
   .qr { display: block; width: 100%; max-width: 148px; height: auto; border: 2px solid var(--color-ink); border-radius: 12px; }
+  .doors[data-live="true"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+  .doors[data-live="true"] :is(.qr, .door-taken) { max-width: 220px; }
+  .doors[data-live="true"] .qr { border-radius: 0; }
   .door-code { font-weight: 900; font-size: 1rem; }
   .door-taken { display: grid; place-items: center; width: 100%; max-width: 148px; aspect-ratio: 1; border-radius: 12px; background: var(--color-pale-mint); font-weight: 900; }
   .codes summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 900; text-decoration: underline; text-underline-offset: 4px; }
@@ -138,7 +141,7 @@
 
 .map { display: block; width: 100%; height: auto; border-radius: 12px; background: var(--color-paper); user-select: none; -webkit-user-select: none; }
 .map text { font-family: var(--font-body); font-weight: 900; }
-.map.drawing { touch-action: none; -webkit-touch-callout: none; cursor: crosshair; }
+.map.drawing { touch-action: manipulation; -webkit-touch-callout: none; cursor: crosshair; }
 
 /* On a phone the lock button stays in reach of the thumb while the controls scroll. Its white band hides what passes under it. */
 @media (max-width: 1023px) { .drawpad-wide .lock-bar[data-follow="true"] { position: sticky; bottom: 0; z-index: 5; margin: -12px 0; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #fff; } }
@@ -155,6 +158,9 @@
   .crowd, .player, .coach, .look-over { display: none !important; }
   .page .poster { padding-top: 0 !important; }
   main { max-width: none !important; padding: 0 !important; }
+  .doors[data-live="true"] { grid-template-columns: repeat(auto-fill, minmax(50mm, 1fr)); }
+  .doors[data-live="true"] li { break-inside: avoid; }
+  .doors[data-live="true"] .qr { width: 50mm; height: 50mm; }
   .print { max-width: none; padding: 0; gap: 10pt; break-inside: avoid; }
   .print .big-title { --cap: 32pt; }
 }

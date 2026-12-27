@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from 'react-router'
 import { keep } from './keep.ts'
 import { connect, useLink } from './link.ts'
 import { inviteLink, readInvite } from './ticket.ts'
+import { dialLive } from './liveRoom.ts'
+import { roomKind } from './roomKind.ts'
 import { dialTab } from './wire.ts'
 
 type Seat = { roomId: string; seatCode?: string }
@@ -14,7 +16,8 @@ export function useSeat(page: 'play' | 'screen') {
   const navigate = useNavigate()
   const [seat, setSeat] = useState<Seat | null>(() => {
     const roomId = new URLSearchParams(location.search).get('room')
-    return readInvite(location.hash) ?? (roomId ? { roomId } : null)
+    // A broken room name is kept too, so the page can say that no room is open there.
+    return readInvite(location.hash) ?? (roomId ? { roomId: roomKind(roomId) === 'practice' ? roomId.toLowerCase() : roomId } : null)
   })
   // Another seat link opened in this same tab changes only the part after the #.
   const [opened, setOpened] = useState(location.hash)
@@ -23,14 +26,14 @@ export function useSeat(page: 'play' | 'screen') {
     const next = readInvite(location.hash)
     if (next) setSeat(next)
   }
-  const make = useCallback(() => connect({ ...seat!, dial: dialTab }), [seat])
+  const make = useCallback(() => connect({ ...seat!, dial: roomKind(seat!.roomId) === 'live' ? dialLive : dialTab }), [seat])
   const link = useLink(seat ? make : null)
   const joined = link.role === null ? null : seat!.roomId
   // Once the page has its own key the code leaves the link, so nobody can copy it from there.
   useEffect(() => { if (joined) void navigate(`/${page}?room=${joined}`, { replace: true }) }, [joined, navigate, page])
   return {
     invite: seat?.seatCode ? inviteLink(page, seat.roomId, seat.seatCode) : undefined,
-    link, roomId: seat?.roomId ?? null,
+    link, roomId: seat?.roomId ?? null, live: roomKind(seat?.roomId ?? null) === 'live',
     join(text: string) {
       const invite = readInvite(text)
       if (!invite) return false

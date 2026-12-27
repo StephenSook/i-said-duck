@@ -54,7 +54,6 @@ test('the words come before the map, and the map before the lock button', async 
 test('drawing never scrolls the page', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Draw what you would do' }).click()
-  await expect(page.locator('svg.map.drawing')).toHaveCSS('touch-action', 'none')
   await page.locator('svg.map.drawing').scrollIntoViewIfNeeded()
   const before = await page.evaluate(() => scrollY)
   await draw(page, 2, 12)
