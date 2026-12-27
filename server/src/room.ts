@@ -6,6 +6,7 @@ import type { ClientMsg, Fault, Role, RoomCreated, Seat, ServerMsg, SessionCreat
 import { MAX, ParseError, parseClientMsg } from '@duck/contracts/parse'
 import { sealBytes } from '@duck/contracts/seal'
 import type { Env } from './index.ts'
+import { logFailure } from './log.ts'
 import { MADE_UP, type Rounds } from './rounds.ts'
 import { SEATS, apply, newRoom, type RoomState, type Tools } from './rules.ts'
 import { keep, type Saving } from './sessions.ts'
@@ -68,9 +69,9 @@ export class Room extends DurableObject<Env> {
   }
 
   private async empty() {
-    for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'This room has closed.')
+    await this.ctx.storage.deleteAll() // first, so a failure here leaves the room as it was and it can be done again
     this.saved = null
-    await this.ctx.storage.deleteAll()
+    for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'This room has closed.')
   }
 
   /** Copies this finished room into the database. The arrows come from here and nowhere else. */
@@ -83,14 +84,24 @@ export class Room extends DurableObject<Env> {
       if (this.saved.state.phase !== 'finished') return no(409, 'phase', 'This session is not finished.', 'Write the last line first.')
       const made = this.saved.session ?? { id: secret(), deleteKey: secret() }
       if (!this.saved.session) this.save({ ...this.saved, session: made })
-      try { await keep(this.env.DB, this.saved.state, made) } catch { return no(503, 'session', 'The session was not saved.', 'Wait a minute and press save again.') }
+      try {
+        if (!(await keep(this.env.DB, this.saved.state, made))) return no(410, 'session', 'This session was deleted.', 'Open a new room.')
+      } catch (e) {
+        logFailure('save, write the rows', e)
+        return no(503, 'session', 'The session was not saved.', 'Wait a minute and press save again.')
+      }
       return { made }
     })
   }
 
   /** The coach deleted the session, so the room it came from goes too. */
-  forgetSession(id: string): Promise<void> {
-    return this.ctx.blockConcurrencyWhile(async () => { if (this.saved?.session?.id === id) await this.empty() })
+  async forgetSession(id: string): Promise<void> {
+    // An error that leaves this block would break the whole room, so it is carried out first.
+    const failed = await this.ctx.blockConcurrencyWhile(async () => {
+      try { if (this.saved?.session?.id === id) await this.empty() } catch (e) { return { e } }
+      return null
+    })
+    if (failed) throw failed.e
   }
 
   override async fetch(): Promise<Response> {
