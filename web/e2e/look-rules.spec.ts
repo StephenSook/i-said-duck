@@ -111,7 +111,7 @@ test('a cold laptop: the press works in time', async ({ browser }, info) => {
   test.setTimeout(90000)
   const tries = []
   // A home line: 40 ms there and back, 10 Mbit a second, and the processor as it is.
-  for (let i = 0; i < 5; i++) tries.push(await coldStart(browser, info, { latency: 40, bytes: 1250000, cpu: 1 }))
+  for (let i = 0; i < 5; i++) tries.push(await coldStart(browser, info, { latency: 40, bytes: 1250 * 1000, cpu: 1 }))
   console.log('Laptop in ms: button there', round(tries.map((t) => t.there)), '| button works', round(tries.map((t) => t.action)), '| seat 1 on the screen', round(tries.map((t) => t.seat)), '| limit', laptopLimit)
   timing(tries.map((t) => t.seat), laptopLimit, 'Laptop')
 })
