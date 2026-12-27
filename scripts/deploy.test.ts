@@ -55,7 +55,7 @@ it('stamps the same build in the head', () => {
 })
 it('only treats an explicit missing Worker reply as empty history', () => {
   const args = ['pnpm', '--filter', 'server', 'exec', 'wrangler', 'deployments', 'list', '--json']
-  const missing = { status: 1, stdout: noise, stderr: 'The requested Worker does not exist. ' + noise }
+  const missing = { status: 1, stdout: noise, stderr: 'This Worker does not exist on your account. [code: 10007] ' + noise } // Cloudflare's own words, read on Dec 27
   expect(commandOutput(args, missing)).toBe('[]')
   expect(() => commandOutput(args, { ...missing, stderr: noise })).toThrow(/^Command failed\.$/)
   expect(() => commandOutput(['pnpm', 'check'], missing)).toThrow(/^Command failed\.$/)

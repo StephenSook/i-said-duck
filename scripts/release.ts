@@ -12,10 +12,11 @@ const list = [...wrangler, 'deployments', 'list', '--json']
 const buildId = /^[a-f0-9]{12}$/
 const worker = /https:\/\/[\w-]+(?:\.[\w-]+)*\.workers\.dev\b/i
 
+/** Before the first deploy Cloudflare answers with an error, not with an empty list. Its code is 10007. */
 export function commandOutput(args: string[], result: { status: number | null, stdout: string, stderr: string }) {
   if (result.status === 0) return result.stdout
   if (result.status === 1 && args.join(' ') === list.join(' ') &&
-    /\bthe requested worker does not exist\b/i.test(result.stderr + '\n' + result.stdout)) return '[]'
+    /\[code: 10007\]/.test(result.stderr + '\n' + result.stdout)) return '[]'
   throw Error('Command failed.')
 }
 
