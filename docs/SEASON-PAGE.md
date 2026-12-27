@@ -1,0 +1,51 @@
+# Make the nine solo files
+
+Work in `data-build` with Node 22.19 or newer. Try the whole line on made-up data first.
+
+```sh
+uv run pytest tests/test_season_page.py
+```
+
+1. **Count again.** Use the private folders in [METHOD.md](METHOD.md). Keep all data outside the repo. After replay, run the commands below. The new build saves search counts and file checks. Before running `scenes.py`, put the defence habit IDs to review in `$DUCK_OUT/examples.json`. Use the form `[{"id":"teapots-courtyard-defence-turret","flip":false}]` with an ID from `habits-defence.json`.
+
+   ```sh
+   uv run python floor.py
+   uv run python build_all.py
+   uv run python scenes.py
+   ```
+
+2. **Pick a pair.** Open `candidates/review.html` under `DUCK_OUT`. Follow its commands to mark known enemies in both rounds. Mark an empty list if nobody was known. Run `uv run python scenes.py` again, then approve the pair from the new review page. Changed marks need a fresh review. Only approve pairs cleared for solo use.
+
+3. **Draw each map.** Make the folder once. Replace `courtyard` with a map key from `bounds.json`.
+
+   ```sh
+   mkdir -p "$DUCK_OUT/drawn"
+   uv run python season_page.py --drawn "$DUCK_OUT/drawn" --init courtyard
+   ```
+
+   Open `floors/courtyard.svg` beside `drawn/courtyard.json`. Keep the size, bounds, floor code and three corners. Start at the top left. Count metres right for x and down for y. A point looks like `{"x":16,"y":20}`.
+
+   - Fill both starts with points. Each wall is a list of at least three corners. Leave gaps for doors.
+   - Put a named point in each gap under `doorways`. Use the same form for `places`, such as `{"name":"Gate","at":{"x":16,"y":20},"level":0}`.
+   - Check the names and walls by eye. The program draws a walk from each seat to each place and doorway.
+
+4. **Set permissions.** Start with `{}` in `$DUCK_OUT/settings.json`. It allows nothing. Replace only what staff clear. This example is made up (`madeUp: true`).
+
+   ```json
+   {
+     "maps": {"courtyard": ["Gate", "Bench"]},
+     "teams": ["Teapots"], "events": ["Made-up Cup"], "ownTeam": "Teapots",
+     "habitsPerTeam": 2, "boxesPerHabit": 60, "dates": true, "opponents": false
+   }
+   ```
+
+   Put the practice map first. List every place and doorway. The reader needs one approved pair, dates and every box for each habit. An event outside the list or too many boxes drops the whole habit. The strongest habits come first across both sides and all maps. Hidden opponents are blank. Only listed teams can appear.
+
+5. **Check and write.** Use a new folder. Use `--from FOLDER` to read counts elsewhere. The last command checks again before writing. It uploads nothing.
+
+   ```sh
+   uv run python season_page.py --drawn "$DUCK_OUT/drawn" --settings "$DUCK_OUT/settings.json" --check
+   uv run python season_page.py --drawn "$DUCK_OUT/drawn" --settings "$DUCK_OUT/settings.json" --to "$DUCK_OUT/v1"
+   ```
+
+Keep the totals private. `own` covers the full season before display limits. `short` counts device uses grouped by map, side and ability with too few rounds or matches. `answered` counts habits with an answer another team used. Only the generator test uses `--made-up`. See [DATA-SOURCE.md](DATA-SOURCE.md) for packing.

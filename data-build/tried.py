@@ -29,14 +29,14 @@ def _abilities(casts: pl.DataFrame, played: dict[str, int]) -> list[dict]:
     } for ability, agent in order]  # fmt: skip
 
 
-def look(casts: pl.DataFrame, rounds: pl.DataFrame) -> tuple[list[dict], list[dict]]:
+def look(casts: pl.DataFrame, rounds: pl.DataFrame, *, short=None) -> tuple[list[dict], list[dict]]:
     """Every row of `Tried` and every `AbilityInfo`, in the shapes of web/src/habits/data.ts."""
     fielded = rounds.select(*load.ROUND, "team_id", "team", "map", "side", "match_start", agent="agents")
     fielded = fielded.explode("agent").unique(maintain_order=True)
     played = dict(fielded.group_by("agent").len().iter_rows())
     abilities = _abilities(casts, played)
     tested = {
-        (c.team_id, c.map, side, c.ability)
+        (c.team_id, c.map, side, c.ability): c
         for side in ("defence", "attack")
         for c in rule.count_cases(casts, rounds, side, no_others=[])
     }
@@ -50,14 +50,29 @@ def look(casts: pl.DataFrame, rounds: pl.DataFrame) -> tuple[list[dict], list[di
     groups = fielded.group_by("team_id", "map", "side", "agent")
     for (team_id, map_name, side, agent), g in sorted(groups, key=lambda kv: kv[0]):
         days = g["match_start"].dt.date()
+        team = g.sort("match_start")["team"][-1]
+        games = (
+            g.group_by(load.MATCH).agg(pl.len(), pl.col("match_start").min()).sort("match_start", *load.MATCH)
+        )
+        later = max(1, games.height // 3)
+        few = (
+            games.height < rule.MIN_MATCHES
+            or games["len"][:-later].sum() < rule.MIN_EARLY_ROUNDS
+            or games["len"][-later:].sum() < rule.MIN_LATER_ROUNDS
+        )
         for a in abilities:
             if a["agent"] != agent or not a["recorded"]:
                 continue
             key = (team_id, map_name, side, a["ability"])
-            count = {"hits": used.get(key, 0), "rounds": g.height, "series": g.unique(load.MATCH).height,
+            count = {"hits": used.get(key, 0), "rounds": g.height, "series": games.height,
                      "from": str(days.min()), "to": str(days.max())}  # fmt: skip
+            if short is not None and count["hits"] and a["ability"] in load.AGENT_OF:
+                # A late setup can lose more rounds after the initial split.
+                case = tested.get(key)
+                if few or (case and not rule._enough(case.early, case.later)):
+                    short[team] += 1
             out.append({
-                "team": g.sort("match_start")["team"][-1], "map": map_name, "side": side, "agent": agent,
+                "team": team, "map": map_name, "side": side, "agent": agent,
                 "ability": a["ability"], "used": count, "tested": key in tested,
             })  # fmt: skip
     return out, abilities

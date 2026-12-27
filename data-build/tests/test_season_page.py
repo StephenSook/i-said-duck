@@ -1,0 +1,487 @@
+"""Only the generator and its made-up rounds. Nothing here uses a private build."""
+
+import json
+import subprocess
+from collections import Counter
+from dataclasses import asdict
+from pathlib import Path
+from shutil import copytree
+
+import polars as pl
+import pytest
+
+import build_all
+import floor
+import load
+import made_up
+import mark_known
+import scenes
+import season_page as page
+import tried
+from second.count import Season
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def save(path, value):
+    path.write_text(json.dumps(value))
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+@pytest.fixture(scope="module")
+def sample(tmp_path_factory):
+    root = tmp_path_factory.mktemp("page")
+    data, out, drawn = (root / name for name in ("tables", "counts", "drawn"))
+    for folder in (data, out, drawn, out / "candidates"):
+        folder.mkdir()
+    made_up.write_season(root)
+    season = made_up.read_season(root)
+    tables = season.tables()
+    for name, frame in tables.items():
+        frame.write_parquet(data / f"{name}.parquet")
+    empty = tables["rounds"].select(load.ROUND).head(0).with_columns(round_seconds=pl.lit(0.0))
+    empty.write_parquet(data / "plants.parquet")
+    save(out / "bounds.json", dict.fromkeys(made_up.MAPS, asdict(made_up.BOX)))
+    positions = season.positions().with_columns(round_seconds=pl.col("second").cast(pl.Float64))
+    positions.write_parquet(out / "positions_map.parquet")
+    # Model two sibling folders even on a runner that keeps all scratch space in the checkout.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(load, "REPO", root / "repo")
+        patch.setenv("DUCK_DATA", str(data))
+        patch.setenv("DUCK_OUT", str(out))
+        assert build_all.main() == 0
+        # Add a little shared floor. Weapon tracks alone can leave no connected squares.
+        steps = pl.DataFrame(
+            [(m, p, x, y) for m in made_up.MAPS for p in "abc" for x in range(9, 12) for y in range(24, 31)],
+            schema=["map", "player_id", "x", "y"],
+            orient="row",
+        )
+        steps.write_parquet(out / "positions_map.parquet")
+        assert floor.main() == 0
+        positions.write_parquet(out / "positions_map.parquet")
+    casts, rounds = season.loaded()
+    habit = next(h for h in read(out / "habits-defence.json") if h["team"] == "Teapots")
+    # The generator only tracks weapon holders. Give ten dots to a few complete rounds for review.
+    keys = (
+        casts.filter(
+            (pl.col("team_id") == "Teapots")
+            & (pl.col("map") == "courtyard")
+            & (pl.col("round_seconds") < 0)
+            & (pl.col("ability") == "turret")
+            & (pl.col("x") - 30).abs().le(3)
+            & (pl.col("y") - 25).abs().le(3)
+        )
+        .unique(load.MATCH, maintain_order=True)
+        .select(load.ROUND)
+    )
+    rows = []
+    for r in rounds.join(keys, on=load.ROUND).iter_rows(named=True):
+        for i, player in enumerate(r["players"]):
+            for sec in (8, 16):
+                x = 10 if r["side"] == "attack" and sec == 8 else 30
+                rows.append([*(r[k] for k in load.ROUND), player, float(sec), x, 25 + i])
+    tracks = pl.DataFrame(rows, schema=[*load.ROUND, "player_id", "round_seconds", "x", "y"], orient="row")
+    known = {}
+    sc = scenes.Scenes(casts, rounds, tracks, empty, known, b"made up")
+    pairs = sc.candidates(habit, False, [10])
+    assert len(pairs) >= 2
+    for i, half in enumerate(pairs[0]["rounds"]):
+        key = half["record"]["scene"]["id"]
+        known[key] = [half["private"]["enemies"][0]["player"]] if not i else []
+    save(out / "known.json", known)
+    sc = scenes.Scenes(casts, rounds, tracks, empty, known, b"made up")
+    pairs = mark_known.with_approvals(sc.candidates(habit, False, [10]), out)
+    mark_known.approve(out, pairs[0], pairs[0]["print"])
+    save(out / "candidates/example-1.json", pairs)
+    settings = {
+        "maps": {name: ["Gate", "Bench"] for name in made_up.MAPS},
+        "teams": made_up.TEAMS,
+        "events": ["Made-up Cup"],
+        "ownTeam": "Teapots",
+        "dates": True,
+        "opponents": True,
+        "habitsPerTeam": 2,
+        "boxesPerHabit": 60,
+    }
+    save(root / "settings.json", settings)
+    for name in made_up.MAPS:
+        path = drawn / f"{name}.json"
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(load, "REPO", root / "repo")
+            assert page.main(["--from", str(out), "--drawn", str(drawn), "--init", name, "--made-up"]) == 0
+        drawing = read(path)
+        drawing.update(
+            starts=made_up.read_maps()[name]["starts"],
+            walls=[[{"x": 15, "y": 23}, {"x": 17, "y": 23}, {"x": 17, "y": 32}, {"x": 15, "y": 32}]],
+            doorways=[{"name": "Gate", "at": {"x": 16, "y": 20}, "level": 0}],
+            places=[{"name": "Bench", "at": {"x": 24, "y": 27}, "level": 0}],
+        )
+        save(path, drawing)
+    return root
+
+
+def args(root, to):
+    return [
+        "--from",
+        str(root / "counts"),
+        "--drawn",
+        str(root / "drawn"),
+        "--settings",
+        str(root / "settings.json"),
+        "--to",
+        str(to),
+        "--made-up",
+    ]
+
+
+def test_whole_line(sample, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(load, "REPO", sample / "repo")
+    out, packed = tmp_path / "site", tmp_path / "v1"
+    assert page.main(args(sample, out)) == 0
+    totals = json.loads(capsys.readouterr().out)
+    assert (totals["files"], totals["maps"], totals["habits"], totals["scenes"]) == (9, 2, 5, 2)
+    subprocess.run(
+        ["node", "--experimental-strip-types", "scripts/pack_season.ts", "--from", out, "--to", packed],
+        cwd=ROOT,
+        check=True,
+        timeout=30,
+    )
+    files = list(packed.rglob("*.json"))
+    assert len(files) == 9
+    for path in files:
+        assert path.read_bytes() == (out / path.relative_to(packed)).read_bytes()
+        if path.name != "scenes.json":
+            assert read(path)["madeUp"] is True
+    records = read(packed / "scenes.json")
+    assert len(records) == 2
+    assert all(r["scene"]["madeUp"] and r["use"] == "solo" for r in records)
+    assert [len(r["scene"]["players"]) for r in records] == [6, 5]
+    assert all(p["ageSeconds"] == 2 for r in records for p in r["scene"]["players"])
+    assert all(r["similarId"] == records[1 - i]["scene"]["id"] for i, r in enumerate(records))
+    assert read(packed / "season/habits.json")["ownTeam"] == "Teapots"
+    assert all(w["madeUp"] for w in read(packed / "maps.json")["maps"])
+    world = read(packed / "world.json")
+    assert world["size"] == {"w": 120, "h": 90}
+    assert "M9 24" in (sample / "counts/floors/courtyard.svg").read_text()
+    assert world["walls"][0][0] == {"x": 15, "y": 23}
+    assert world["starts"] == made_up.read_maps()["courtyard"]["starts"]
+    assert read(packed / "tried.json")["tried"] == read(sample / "counts/tried.json")["tried"]
+    assert world["places"][1]["at"] == {"x": 16, "y": 20}
+    walks = read(packed / "places.json")["places"]
+    for r in records:
+        path = walks[r["scene"]["id"]][0]["routeFrom"]["1"]
+        assert path[0] == {"x": 10, "y": 25}
+        assert path[-1] == {"x": 24, "y": 27}
+        assert len(path) > 2
+    counted = read(sample / "counts/habits-defence.json")
+    saved = read(packed / "habits.json")["habits"] + read(packed / "season/habits.json")["habits"]
+    assert sorted(saved, key=lambda h: h["id"]) == sorted(counted, key=lambda h: h["id"])
+    source = made_up.read_season(sample)
+    # When both teams hold weapons the generator also supplies an opposing start at second zero.
+    # Keep the first observation there. The independent reader otherwise overwrites it with the last.
+    positions = {}
+    for r in source.positions().iter_rows(named=True):
+        key = tuple(r[k] for k in (*load.ROUND, "player_id", "second"))
+        if key in positions:
+            assert r["second"] == 0
+        positions.setdefault(key, r | {"map_units": True})
+    other = Season(source.rows | {"positions": positions.values()})
+    cases = {k: v for k, v in other.cases().items() if v["habit"]}
+    assert len(cases) == len(saved) == 5
+    answers = read(packed / "answers.json")["answers"]
+    assert answers == read(sample / "counts/answers.json")
+    for h in saved:
+        c = cases.pop((h["team"], h["map"], "defender", h["ability"]))
+        for part in ("early", "later", "others"):
+            assert (h[part]["hits"], h[part]["rounds"]) == c[part]
+        assert h["state"] == c["state"]
+        assert {
+            (a["agent"], a["ability"], a["window"]): (a["count"]["hits"], a["count"]["rounds"], a["teams"])
+            for a in answers
+            if a["habitId"] == h["id"]
+        } == c["answers"]
+    views = read(packed / "weapons.json")["weapons"]
+    assert views == read(sample / "counts/weapons.json")
+    assert sum(v["held"]["hits"] for v in views) == sum(g["held"] for g in other.weapons.values())
+    sides = {"attack": "attacker", "defence": "defender"}
+    for v in views:
+        group = other.weapons[v["team"], v["map"], sides[v["side"]], v["weapon"].lower()]
+        assert v["held"]["hits"] == group["held"]
+        for key in ("bought", "kept", "early", "late", "moved"):
+            assert v[key] == group[key]
+    for row in read(packed / "tried.json")["tried"]:
+        board, side = row["map"], sides[row["side"]]
+        rounds = {i for i, team in other.roster[board, side, row["agent"]].items() if team == row["team"]}
+        hits = rounds.intersection(other.uses[board, side, row["ability"]])
+        assert row["used"]["hits"] == len(hits)
+        assert row["used"]["rounds"] == len(rounds)
+        assert row["used"]["series"] == len({i[:2] for i in rounds})
+
+
+@pytest.fixture
+def copy(sample, tmp_path, monkeypatch):
+    monkeypatch.setattr(load, "REPO", tmp_path / "repo")
+    for folder in ("counts", "drawn"):
+        copytree(sample / folder, tmp_path / folder)
+    save(tmp_path / "settings.json", read(sample / "settings.json"))
+    return tmp_path
+
+
+def call(root, capsys, *, success=False, **changes):
+    if changes:
+        path = root / "settings.json"
+        save(path, read(path) | changes)
+    to = root / "output"
+    assert page.main(args(root, to)) == (0 if success else 1)
+    out, err = capsys.readouterr()
+    assert to.exists() == success
+    assert len(err.splitlines()) == (0 if success else 1)
+    assert not any(s in out + err for s in [*made_up.TEAMS, "2031-", "made-up-", "round-", "PlantedName"])
+    return json.loads(out) if out else {}, err
+
+
+def test_private_totals_and_limits(copy, capsys):
+    totals, _ = call(
+        copy, capsys, success=True, maps={"courtyard": ["Gate", "Bench"]}, teams=["Teapots"], opponents=True
+    )
+    assert totals["own"]["pass"] == totals["own"]["alive"] == totals["own"]["answered"] == 1
+    assert totals["own"]["gone"] == totals["own"]["unclear"] == 0
+    assert totals["maps"] == totals["habits"] == 1
+    left = totals["leftOut"]
+    assert left["team"] > 0
+    assert left["map"] > 0
+    assert left["opponents"] == 60
+    assert left["unapproved"] == 2
+    site = copy / "output"
+    assert read(site / "maps.json")["maps"] == []
+    assert read(site / "season/habits.json")["habits"] == []
+    assert all(b["opponent"] is None for b in read(site / "habits.json")["habits"][0]["boxes"])
+    text = "".join(p.read_text() for p in site.rglob("*.json"))
+    for word in [*made_up.TEAMS[1:], "rooftops", "private", "made-up-", "round-", "player_id", "Teapots 1"]:
+        assert word not in text
+
+
+def test_hide_opponents_and_omit_own(copy, capsys):
+    totals, _ = call(copy, capsys, success=True, opponents=False, ownTeam=None)
+    assert "own" not in totals
+    assert "ownTeam" not in read(copy / "output/season/habits.json")
+    assert totals["leftOut"]["opponents"] == sum(
+        len(h["boxes"]) for h in read(copy / "counts/habits-defence.json")
+    )
+    for file in ("habits.json", "season/habits.json"):
+        for h in read(copy / "output" / file)["habits"]:
+            assert all(b["opponent"] is None for b in h["boxes"])
+
+
+@pytest.mark.parametrize(
+    ("key", "limit", "reason"),
+    [
+        ("dates", False, "requires dates"),
+        ("boxesPerHabit", 59, "all its boxes"),
+        ("habitsPerTeam", 0, "practice habit"),
+        ("teams", [], "practice habit"),
+        ("events", [], "practice habit"),
+    ],
+)
+def test_reader_never_gets_partial_counts(copy, capsys, key, limit, reason):
+    totals, err = call(copy, capsys, **{key: limit})
+    assert reason in err
+    assert totals["leftOut"]["team" if key == "teams" else key] > 0
+    if key == "boxesPerHabit":
+        assert totals["leftOut"]["boxes"] == 240
+
+
+def test_limit_is_for_the_whole_team(copy):
+    data = page.counts(copy / "counts", True)
+    rules = page.settings(copy / "settings.json", data)
+    original = data["habits-defence"][0]
+    data["habits-attack"].append(original | {"id": "another", "side": "attack", "range": [0, 1]})
+    left = Counter()
+    got, *_ = page.select(data, rules | {"habitsPerTeam": 1}, left)
+    assert len(got) == 5
+    assert left["habitsPerTeam"] == 1
+    assert not any(h["id"] == "another" for h in got)
+
+
+def test_defaults_and_flag_types(copy, capsys):
+    save(copy / "settings.json", {})
+    totals, err = call(copy, capsys)
+    assert totals["habits"] == 0
+    assert "map" in err
+    for key, wrong in (("dates", "false"), ("opponents", 1), ("boxesPerHabit", True), ("habitsPerTeam", -1)):
+        assert key in call(copy, capsys, **{key: wrong})[1]
+        save(copy / "settings.json", {})
+
+
+def test_refuse_destinations_and_wrong_season(copy, monkeypatch, capsys):
+    monkeypatch.setattr(load, "REPO", ROOT)
+    assert page.main(args(copy, ROOT / "no-export-here")) == 1
+    assert "outside" in capsys.readouterr().err
+    alias = copy / "alias"
+    alias.symlink_to(ROOT, target_is_directory=True)
+    assert page.main(args(copy, alias / "no-export-here")) == 1
+    alias.unlink()
+    assert "outside" in capsys.readouterr().err
+    monkeypatch.setattr(load, "REPO", copy / "repo")
+    assert page.main(args(copy, copy / "counts")) == 1
+    assert "exist" in capsys.readouterr().err
+    assert page.main(args(copy, copy / "site")[:-1]) == 1
+    assert "made-up" in capsys.readouterr().err
+    path = copy / "counts/page-inputs.json"
+    save(path, read(path) | {"madeUp": False})
+    assert "made-up" in call(copy, capsys)[1]
+    tables = made_up.read_season().tables()
+    assert build_all.is_sample(tables)
+    tables["maps"] = tables["maps"].head(1)
+    assert not build_all.is_sample(tables)
+
+
+def inputs(root):
+    counts = root / "counts"
+    return [
+        root / "settings.json",
+        *(counts / f"{k}.json" for k in build_all.PAGE_FILES),
+        counts / "page-inputs.json",
+        counts / "approved.json",
+        counts / "known.json",
+        *(counts / "candidates").glob("*-*.json"),
+        *(root / "counts").rglob("*.svg"),
+        *(root / "drawn").glob("*.json"),
+    ]
+
+
+@pytest.mark.parametrize("plant", ["PlantedName", "made-up-series-987654"])
+def test_planted_text_stops_every_input(copy, capsys, plant):
+    paths = inputs(copy)
+    assert len(paths) == 16
+    for path in paths:
+        original = path.read_bytes()
+        if path.suffix == ".svg":
+            path.write_bytes(original.replace(b"<path ", f'<path name="{plant}" '.encode()))
+        else:
+            doc = read(path)
+            if isinstance(doc, list):
+                doc.append({"name": plant})
+            else:
+                doc["name"] = plant
+            save(path, doc)
+        assert plant not in call(copy, capsys)[1]
+        path.write_bytes(original)
+    call(copy, capsys, success=True)
+
+
+def test_missing_inputs_leave_nothing(copy, capsys):
+    for path in inputs(copy):
+        hidden = path.with_suffix(".missing")
+        path.rename(hidden)
+        assert "Missing" in call(copy, capsys)[1]
+        hidden.rename(path)
+
+
+def test_unapproved_stale_and_old_pairs(copy, capsys):
+    path = copy / "counts/approved.json"
+    line = read(path)
+    stale = read(path)
+    next(iter(stale.values()))["print"] = "0" * 64
+    save(path, stale)
+    assert "Approve" in call(copy, capsys)[1]
+    save(path, {})
+    assert "approved pair" in call(copy, capsys)[1]
+    save(path, line)
+    marks = copy / "counts/known.json"
+    known = read(marks)
+    save(marks, dict.fromkeys(known, None))
+    call(copy, capsys)
+    save(marks, known)
+    candidates = copy / "counts/candidates/example-1.json"
+    pairs = read(candidates)
+    p = pairs[0]["rounds"][0]["record"]["scene"]["players"][-1]
+    p["ageSeconds"] = 3
+    save(candidates, pairs)
+    assert "two second" in call(copy, capsys)[1]
+    p["ageSeconds"] = 2
+    p["x"] += 1
+    save(candidates, pairs)
+    assert "enemy" in call(copy, capsys)[1]
+    p["x"] -= 1
+    pairs[0]["rounds"].pop()
+    save(candidates, pairs)
+    assert "pair" in call(copy, capsys)[1]
+
+
+def test_three_corners_and_drawn_parts(copy, capsys):
+    path = copy / "drawn/courtyard.json"
+    drawing = read(path)
+    assert drawing["corners"] == [{"x": 0, "y": 0}, {"x": 120, "y": 0}, {"x": 0, "y": 90}]
+    for move in (lambda x, y: (x + 1, y + 2), lambda x, y: (120 - x, y), lambda x, y: (90 - y, x)):
+        corners = [dict(zip("xy", move(p["x"], p["y"]), strict=True)) for p in drawing["corners"]]
+        save(path, drawing | {"corners": corners})
+        assert "corners" in call(copy, capsys)[1]
+    for field in ("places", "doorways", "walls", "starts"):
+        save(path, drawing | {field: []})
+        assert field in call(copy, capsys)[1]
+    drawing["starts"]["attack"]["y"] = 91
+    save(path, drawing)
+    assert "outside" in call(copy, capsys)[1]
+
+
+def test_short_later_period_despite_total():
+    s = made_up.Season()
+    for day, rounds in enumerate((12, 12, 12, 5)):
+        s.match(
+            "Teapots",
+            "Mugs",
+            day,
+            defence_rounds=rounds,
+            uses={("Teapots", "turret"): made_up.always(30, 25)},
+        )
+    short = Counter()
+    tried.look(*s.loaded(), short=short)
+    assert short == {"Teapots": 1}
+
+
+def test_check_only_and_known_fields(copy, capsys):
+    cmd = [*args(copy, copy / "site")[:6], "--made-up", "--check"]
+    assert page.main(cmd) == 0
+    assert not (copy / "site").exists()
+    capsys.readouterr()
+    path = copy / "drawn/courtyard.json"
+    original = read(path)
+    for plant in ("PlantedName", "made-up-series-987654"):
+        art = read(path)
+        art["places"][0]["name"] = plant
+        save(path, art)
+        assert "place" in call(copy, capsys)[1]
+        save(path, original)
+        pairs = copy / "counts/candidates/example-1.json"
+        before = read(pairs)
+        changed = read(pairs)
+        changed[0]["rounds"][0]["record"]["pickedBecause"] = plant
+        save(pairs, changed)
+        assert "pair" in call(copy, capsys)[1]
+        save(pairs, before)
+
+
+def test_normal_flags_in_memory_only(copy, capsys, monkeypatch):
+    # Exercise normal output on fictional values without ever saving a false-labelled export.
+    data = page.counts(copy / "counts", True)
+    rules = page.settings(copy / "settings.json", data)
+    read_art = page.read
+
+    def drawing_flag(path, *args):
+        doc = read_art(path, *args)
+        return doc | {"madeUp": False} if path.parent == copy / "drawn" else doc
+
+    monkeypatch.setattr(page, "read", drawing_flag)
+    files, totals = page.prepare(copy / "counts", copy / "drawn", rules, data, False)
+    assert totals["files"] == 9
+    for name, body in files.items():
+        doc = json.loads(body)
+        if name == "scenes.json":
+            assert all(r["scene"]["madeUp"] is False for r in doc)
+        else:
+            assert doc["madeUp"] is False
+    assert capsys.readouterr().err == ""
