@@ -114,7 +114,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         Title(title)
         if (!wide) Card { map() }
         Card {
-            Tag(if (count == 1) "This one was you" else "All ${if (count == 5) "five" else "$count"} were you")
+            Tag(if (count == 1) "This one was you" else if (count == 5) "All five are you" else "All $count were you")
             Text("This version does not say who owns the spot. It only shows the arrows.")
             ArrowTable(now)
             Text("The coach hoped for: ${now.goals.joinToString(", or ") { it.say.replaceFirstChar(Char::lowercase) }}.", style = Type.small)
