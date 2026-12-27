@@ -28,7 +28,7 @@ export function RoundExamples({ boxes, map, data }: { boxes: Box[]; map: string;
       <h2 id="hb-examples" className="hb-title">See it yourself</h2>
       {examples.map((box, i) => (
         <div key={`${box.part} ${box.match} ${box.roundNumber}`} className="min-w-0">
-          <button type="button" className="button hb-soft max-w-full wrap-anywhere text-left" aria-expanded={open === i}
+          <button type="button" className="button hb-soft max-w-full rounded-3xl px-5! py-3 wrap-anywhere text-left" aria-expanded={open === i}
             onClick={() => setOpen(open === i ? null : i)}
             onKeyDown={(e) => { if (e.key === 'Escape' && open === i) setOpen(null) }}>
             {exampleLine(box, map)}
