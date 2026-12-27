@@ -10,7 +10,7 @@ function letters(text: string) {
   </span></span>)
 }
 
-export function OpenTitle({ children }: { children: string }) {
+export function OpenTitle({ children, className = '' }: { children: string; className?: string }) {
   const title = useRef<HTMLHeadingElement>(null)
   const { director, still } = useMotion()
   useGSAP(() => {
@@ -18,14 +18,16 @@ export function OpenTitle({ children }: { children: string }) {
       rotation: -62, yPercent: -55, opacity: 0, duration: .55, stagger: { amount: .35 }, ease: 'back.out(1.6)',
     }))
   }, { scope: title })
-  return <h1 className="opening" ref={title} aria-label={children}>{letters(children)}</h1>
+  return <h1 className={`opening ${className}`} ref={title} aria-label={children}>{letters(children)}</h1>
 }
 
-type Scene = { name: string; art: ReactNode }
-export function SceneWheel({ scenes }: { scenes: [Scene, Scene, Scene, Scene] }) {
+/** `line` is one sentence under the name. `face` is what is painted on the disc and turns with it. */
+type Scene = { name: string; art: ReactNode; line?: string }
+export function SceneWheel({ scenes, face, label = 'Scenes' }: { scenes: [Scene, Scene, Scene, Scene]; face?: ReactNode; label?: string }) {
   const [step, setStep] = useState(0)
   const index = (step % 4 + 4) % 4
   const disc = useRef<HTMLDivElement>(null)
+  const from = useRef<number | null>(null)
   const { director, still } = useMotion()
   function turn(delta: number) {
     const next = step + delta
@@ -40,18 +42,22 @@ export function SceneWheel({ scenes }: { scenes: [Scene, Scene, Scene, Scene] })
     if (still) motion.totalProgress(1)
     else director.play(motion)
   }
-  return <section aria-label="Scenes" className="wheel" tabIndex={0} onKeyDown={e => {
+  return <section aria-label={label} className="wheel" tabIndex={0} onKeyDown={e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
     turn(e.key === 'ArrowRight' ? 1 : -1)
   }}>
-    <div className="port">
+    <div className="port" onPointerDown={e => { from.current = e.clientX }} onPointerUp={e => {
+      const way = e.clientX - (from.current ?? e.clientX)
+      from.current = null
+      if (Math.abs(way) > 48) turn(way < 0 ? 1 : -1)
+    }} onPointerCancel={() => { from.current = null }}>
       <div className="disc" ref={disc}>{scenes.map(({ name, art }, i) =>
-        <div className="scene" key={name} inert={i !== index} style={{ transform: 'rotate(' + i * 90 + 'deg)' }}>{art}</div>)}</div>
+        <div className="scene" key={name} inert={i !== index} style={{ transform: 'rotate(' + i * 90 + 'deg)' }}>{art}</div>)}{face}</div>
     </div>
     <div className="wheel-nav">
       <BounceButton onClick={() => turn(-1)}>Back</BounceButton>
-      <span role="status" aria-atomic="true">{index + 1}. {scenes[index]!.name}</span>
+      <span role="status" aria-atomic="true">{index + 1}. {scenes[index]!.name}{scenes[index]!.line && <span className="line"> {scenes[index]!.line}</span>}</span>
       <BounceButton onClick={() => turn(1)}>Next</BounceButton>
     </div>
   </section>
@@ -74,7 +80,7 @@ export function DoubleFrame({ children }: { children: ReactNode }) {
 }
 
 // Scrub a paused timeline directly. No polling or pin spacers, even between scroll events.
-function useScroll(kind: 'stack' | 'split' | 'drift') {
+export function useScroll(kind: 'stack' | 'split' | 'drift' | 'hang') {
   const ref = useRef<HTMLDivElement>(null)
   const { still } = useMotion()
   useGSAP(() => {
@@ -84,13 +90,22 @@ function useScroll(kind: 'stack' | 'split' | 'drift') {
     if (kind === 'stack') {
       const cards = Array.from(node.querySelectorAll('li'))
       cards.slice(0, -1).forEach((card, i) => {
-        track.to(card, { xPercent: i % 2 ? -170 : 170, yPercent: -95, rotation: i % 2 ? -35 : 35, opacity: 0, duration: 1 })
+        track.to(card, { xPercent: i % 2 ? -40 : 170, yPercent: i % 2 ? -330 : -95, rotation: i % 2 ? -35 : 35, duration: 1 })
       })
     } else if (kind === 'split') {
       track.to(node.querySelectorAll('.glyph'), {
         yPercent: i => [100, 52, 118, 35, 92][i]!,
         rotation: i => [-15, 8, -8, 6, 17][i]!,
         stagger: .12, duration: .4,
+      })
+    } else if (kind === 'hang') {
+      // Five things on five lines. Each line gets longer by its own amount, and they swing apart so no letter covers another.
+      node.querySelectorAll('.strand').forEach((strand, i) => {
+        const longer = [1.55, 2.3, 1.2, 2.75, 1.85][i]!
+        const at = [0.1, 0.35, 0, 0.5, 0.22][i]!
+        track.to(strand, { rotation: [7, 3.5, -1, -4, -8][i]!, duration: .5 }, at)
+          .to(strand.querySelector('.line'), { scaleY: longer, duration: .5 }, at)
+          .to(strand.querySelector('.load'), { yPercent: (longer - 1) * 100, duration: .5 }, at)
       })
     } else {
       track.fromTo(node.children, { yPercent: -45 }, { yPercent: 45 })
@@ -102,7 +117,7 @@ function useScroll(kind: 'stack' | 'split' | 'drift') {
       const end = Math.max(innerHeight * .1, bottomLimit)
       const start = Math.max(innerHeight * .65, end + innerHeight * .35)
       const fraction = kind === 'stack' ? -top / Math.max(1, height - innerHeight)
-        : kind === 'split' ? (start - top) / (start - end)
+        : kind === 'split' || kind === 'hang' ? (start - top) / (start - end)
         : (innerHeight - top) / (innerHeight + height)
       track.progress(gsap.utils.clamp(0, 1, fraction))
     }
@@ -121,13 +136,13 @@ function useScroll(kind: 'stack' | 'split' | 'drift') {
   return { ref, still }
 }
 
-export function CardThrow({ cards }: { cards: [string, string, string, string?] }) {
+export function CardThrow({ cards }: { cards: [ReactNode, ReactNode, ReactNode, ReactNode?] }) {
   const { ref, still } = useScroll('stack')
   const end = useId()
   return <>
     {!still && <a className="skip-stack" href={'#' + end}>Skip cards</a>}
     <div ref={ref} className={still ? 'plain-list' : 'stack'}>
-      <ol>{cards.map((card, i) => <li key={card} style={{ zIndex: 4 - i }}>{card}</li>)}</ol>
+      <ol>{cards.map((card, i) => <li key={i} style={{ zIndex: 4 - i }}>{card}</li>)}</ol>
     </div>
     <div id={end} tabIndex={-1}/>
   </>
