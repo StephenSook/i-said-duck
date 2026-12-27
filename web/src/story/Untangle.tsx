@@ -63,8 +63,10 @@ function Moving({ wide }: { wide: boolean }) {
     const settle = () => { if (enter.progress() < 1) enter.totalProgress(1); free() }
 
     // Keep the moved groups across development effect replays.
+    const start = performance.now()
     const pose = set.current ??= knot(art, straight.current!, wide)
     pose(0)
+    performance.measure('story-wire-setup', { start })
     let last = -1
     const update = () => {
       const { top, height } = box.getBoundingClientRect()

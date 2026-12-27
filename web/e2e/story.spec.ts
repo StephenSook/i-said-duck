@@ -342,7 +342,10 @@ test('review: wire work on a slow phone', async ({ browser, baseURL }, info) => 
       const { samples, tasks } = window as unknown as { samples: number[]; tasks: PerformanceEntry[] }
       return tasks.filter(t => samples.some(s => s >= t.startTime && s <= t.startTime + t.duration)).map(t => t.duration)
     })
-    expect.soft(Math.max(0, ...work)).toBeLessThanOrEqual(50)
+    const setup = await page.evaluate(() => performance.getEntriesByName('story-wire-setup').map(e => e.duration))
+    expect(setup).toHaveLength(1)
+    console.log('Wire setup in ms', setup[0])
+    expect.soft(Math.max(...setup, ...work)).toBeLessThanOrEqual(50)
     await page.close()
   }
 })
@@ -397,7 +400,9 @@ test.describe('review: short screens', () => {
     await open(page)
     await button(page, 'Next').focus()
     await page.keyboard.press('Tab')
-    await expect(page.locator(':focus')).toBeInViewport({ ratio: 1, timeout: 1500 })
+    const skip = page.getByText('Skip cards')
+    await expect(skip).toBeFocused()
+    await expect(skip).toBeInViewport({ ratio: 1, timeout: 1500 })
   })
 
   test('menu scrolls by key and wheel', async ({ page }) => {
@@ -443,6 +448,7 @@ test.describe('review: short screens', () => {
     await context.setOffline(true)
     await jump(page, '.screens')
     await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).complete && !(e as HTMLImageElement).naturalWidth).length)).toBe(3)
+    await expect(page.locator('.crop-description')).toHaveCount(3)
     await context.setOffline(false)
     await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).naturalWidth).length)).toBe(3)
     await pictures.evaluateAll(all => Promise.all(all.map(e => (e as HTMLImageElement).decode())))
