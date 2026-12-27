@@ -108,7 +108,7 @@ test('a wall clock rollback cannot extend the reveal delay', async ({ context })
   await press(players[0]!, 'Stay here')
   await lock(players[0]!).click()
   await expect(coach.getByText(/0 of 1 said why/)).toBeVisible()
-  await coach.clock.setFixedTime(new Date(Date.now() - 3600000))
+  await coach.clock.setFixedTime(new Date(Date.now() - 3_600_000))
   await coach.clock.fastForward(31000)
   await press(coach, 'Show it with 1 of 5')
   await expect(coach.getByText(/1 person, 1 plan/).first()).toBeVisible()
@@ -129,7 +129,7 @@ test('lifting another finger leaves the drawing finger in control', async ({ pag
     await send('touchMove', point(15))
     if (extra) {
       await send('touchStart', point(15), point(0, 30))
-      await send('touchEnd', point(15))
+      await send('touchEnd', point(0, 30))
     }
     await send('touchMove', point(30))
     await send('touchEnd')
