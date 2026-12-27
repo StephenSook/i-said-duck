@@ -1,6 +1,6 @@
 // Back, Forward and reload bring back each step of a practice alone.
 // The link names the round, the words and the step. It never holds an arrow, a key or a guess.
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Content } from '../content.ts'
 import { keep, kept } from './keep.ts'
@@ -34,7 +34,16 @@ export function readLink(hash: string): StepLink | null {
 // Chromium can copy history state when someone enters the same address again.
 // Only a reload or a history traversal should resume that first form.
 const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
-const copiedStep = navigation?.type === 'navigate' && location.pathname === '/' && !location.hash
+declare global {
+  interface Window { duckDraft?: { id: string; text: string; picked: number[] } }
+}
+
+// The loader and the app have separate module memory even in the same document.
+const draft = typeof window === 'undefined' ? undefined : window.duckDraft
+if (draft) {
+  keep(`duck-words-${draft.id}-start`, { text: draft.text, picked: draft.picked })
+}
+const copiedStep = draft || (navigation?.type === 'navigate' && location.pathname === '/' && !location.hash)
   ? (history.state as { usr?: { step?: string } } | null)?.usr?.step : undefined
 
 export function useSteps(content: Content, first: (link: StepLink | null, habitId: string | null) => Room) {
@@ -42,6 +51,7 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
   const navigate = useNavigate()
   const entry = (location.state as { step?: string } | null)?.step
   const id = entry === copiedStep ? undefined : entry
+  const [opening] = useState(() => window.duckDraft ? { id: window.duckDraft.id, key: location.key } : null)
   const steps = useRef(new Map<string, Step>())
   const link = useMemo(() => (id ? null : readLink(location.hash)), [id, location.hash])
   // The habit page links here with the habit to practise.
@@ -53,7 +63,9 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
       const old = kept<{ room: PackedRoom; side: Side }>(slot(id))
       if (old?.room?.id && old.room.id !== 'practice' && Array.isArray(old.room.shown) && old.room.now) return { room: unpackRoom(old.room, content), side: old.side }
     }
-    return { room: first(link, habitId), side: '' }
+    const room = first(link, habitId)
+    if (opening?.key === location.key) room.id = opening.id
+    return { room, side: '' }
     // A new entry in the browser's history is a new step.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key])
@@ -72,6 +84,6 @@ export function useSteps(content: Content, first: (link: StepLink | null, habitI
     return saved
   }, [navigate, id])
   // Give the initial form a history entry too, so Back and reload retain its draft.
-  useEffect(() => { if (!id && !link) go(step, 'replace') }, [id, link, go, step])
+  useEffect(() => { if (!id && !link) { delete window.duckDraft; go(step, 'replace') } }, [id, link, go, step])
   return { step, link, go }
 }

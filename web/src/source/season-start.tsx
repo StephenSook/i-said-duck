@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Duck } from '../art/Duck.tsx'
 import { Poster } from '../ui/Poster.tsx'
-import { FIRST_WORDS, useKept } from '../ui/Sentence.tsx'
+import { FIRST_WORDS, PickGoals, useSentence } from '../ui/Sentence.tsx'
 import { Title } from '../ui/Title.tsx'
 import type { Season } from './season.ts'
 
@@ -14,7 +14,12 @@ type Props = { address: string; choose: (value: Choice) => void }
 function Gate({ address, choose }: Props) {
   const [result, setResult] = useState<Season | 'failed' | 'slow' | null>(null)
   const [editing, edit] = useState(false)
-  const [words, change, saved] = useKept('duck-words-start', FIRST_WORDS)
+  const [id] = useState(() => crypto.randomUUID())
+  const { text, setText, picked, setPicked, saved } = useSentence(`duck-words-${id}-start`, FIRST_WORDS)
+  function finish(season: Choice) {
+    if (editing) window.duckDraft = { id, text, picked }
+    choose(season)
+  }
   useEffect(() => {
     const stop = new AbortController()
     let active = true
@@ -43,14 +48,14 @@ function Gate({ address, choose }: Props) {
               <h2 className="m-0 text-2xl font-black">Season unavailable</h2>
               <p className="mt-2 mb-0">{result === 'slow' ? 'The connection took too long.' : 'We could not load the match files.'} Try again or practise with made-up teams.</p>
             </div> : <p className="m-0 text-2xl font-black" role="status">{ready ? 'The round is ready.' : 'Getting the match files'}</p>}
-            {editing && <label className="grid gap-1"><b>Your sentence</b>
-              <textarea className="field" rows={3} maxLength={200} value={words} onChange={e => change(e.target.value)} />
-            </label>}
+            {editing && <><label className="grid gap-1"><b>Your sentence</b>
+              <textarea className="field" rows={3} maxLength={200} value={text} onChange={e => setText(e.target.value)} />
+            </label><PickGoals picked={picked} onChange={setPicked} /></>}
             {!saved && <p role="alert" className="fault m-0">Not saved. Keep this tab open.</p>}
             <div className="flex flex-wrap gap-2">
-              {ready ? <button className="button" onClick={() => choose(ready)}>See the round</button> : <>
+              {ready ? <button className="button" onClick={() => finish(ready)}>See the round</button> : <>
                 {!failed && !editing && location.pathname === '/' && <button className="button" onClick={() => edit(true)}>Use my words</button>}
-                <button className={failed ? 'button' : 'button quiet'} onClick={() => choose(null)}>Use the made-up season</button>
+                <button className={failed ? 'button' : 'button quiet'} onClick={() => finish(null)}>Use the made-up season</button>
                 {failed && <button className="button quiet" onClick={() => location.reload()}>Try again</button>}
               </>}
             </div>
