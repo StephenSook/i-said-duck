@@ -30,7 +30,7 @@ test('a public build shares the full address and picture', () => {
 
 test('bad site files stop the build with instructions', () => {
   for (const text of ['{', '{}', 'null', '[]', '{"address":null,"other":1}',
-    ...[false, 3, '', 'http://example.test', 'https://', 'https://example.test/', 'https://example.test?x',
+    ...[false, 3, '', 'http://example.test', 'https://', 'https://example.test/', 'https://example.test/duck', 'https://example.test?x',
       'https://me@example.test', 'https://example.test#x', 'https:///example.test', ' https://example.test'].map(address => JSON.stringify({ address }))]) {
     expect(() => siteTags(text), text).toThrow(/site.json.*null.*https/i)
   }
