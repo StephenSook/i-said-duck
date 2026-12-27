@@ -20,8 +20,8 @@
 .logo { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: inherit; font-size: 1.25rem; font-weight: 900; text-decoration: none; white-space: nowrap; }
 .logo svg { width: 40px; height: 40px; overflow: visible; }
 .bar-end { display: flex; align-items: center; gap: 8px; }
-.pill { display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; border: 0; border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 800; }
-.pill a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 12px; color: inherit; font-size: 1rem; text-decoration: none; text-underline-offset: 4px; text-decoration-thickness: 3px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 800; }
+.pill a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; color: inherit; font-size: 1rem; text-decoration: none; text-underline-offset: 4px; text-decoration-thickness: 3px; }
 button.pill { padding: 0 20px; cursor: pointer; transition: scale 120ms var(--ease-pop); }
 button.pill:active { scale: 0.97; }
 button.pill-round { justify-content: center; width: 48px; padding: 0; }
@@ -74,10 +74,10 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .look-over { z-index: 3; position: absolute; right: 4px; bottom: 100%; width: min(244px, calc(100vw - 162px)); aspect-ratio: 650 / 250; pointer-events: none; }
 .look-over svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 /* Her jacket is the colour of the night, so on a night page she wears the other blue. */
-.on-night :is(.coach, .look-over) [fill="#2b2a7c"] { fill: var(--color-deep-sky); }
+.on-night :is(.coach, .look-over, .player, .crowd) [fill="#2b2a7c"] { fill: var(--color-deep-sky); }
 .look-over .edge-body { clip-path: inset(-50% -50% 0 -50%); }
 .player { position: relative; flex: 1 1 260px; min-height: 260px; max-height: 460px; margin: auto 0 -32px; pointer-events: none; }
-.player svg { position: absolute; inset: 0; }
+.player :is(svg, img) { position: absolute; inset: 0; }
 @media (min-width: 1024px) {
   .poster { gap: 20px; }
   .poster:has(.coach) > .big-title { max-width: calc((100% + 24px) * 8 / 12 - 24px); }
@@ -121,8 +121,11 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 @media (min-width: 1024px) { .how { grid-template-columns: 1fr 1fr; gap: 48px; } .how section { grid-template-columns: 180px minmax(0, 1fr); gap: 24px; } }
 
 .lost { display: grid; flex: 1; gap: 24px; align-content: space-between; padding-top: 16px; }
-.lost > svg { width: 100%; max-height: 52svh; margin-bottom: -20px; overflow: visible; }
-@media (min-width: 1024px) { .lost { grid-template-columns: 5fr 7fr; align-content: stretch; } .lost > div { align-content: start; } .lost > svg { align-self: end; max-height: 64svh; } }
+/* A drawing of a quiet state stands on the bottom of its place. */
+.quiet-art { display: block; width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; pointer-events: none; }
+.lost > .quiet-art { height: auto; max-height: 52svh; align-self: end; }
+.ready > .quiet-art { flex: 1 1 200px; height: auto; min-height: 0; margin-bottom: -8px; }
+@media (min-width: 1024px) { .lost { grid-template-columns: 5fr 7fr; align-content: stretch; } .lost > div { align-content: start; } .lost > .quiet-art { max-height: 64svh; } }
 
 /* The first page */
 .start { flex: 1; }
@@ -148,7 +151,8 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
   .start-in[data-edit="false"] .fault { order: 5; }
   .start-in[data-edit="false"] .main-button { order: 6; }
 }
-@media (max-width: 1023px) and (max-height: 780px) { .start-in[data-edit="false"] .main-button { order: 1; } }
+/* The wider the screen, the higher the map, so the more height the first order needs. */
+@media (max-width: 1023px) and (max-height: 839px), (max-width: 389px) and (max-height: 899px), (min-width: 480px) and (max-width: 1023px) and (max-height: 969px), (min-width: 780px) and (max-width: 1023px) and (max-height: 1139px) { .start-in[data-edit="false"] .main-button { order: 1; } }
 @media (min-width: 1024px) {
   .start-in { grid-template-columns: minmax(232px, 11fr) minmax(0, 19fr); gap: 24px; }
   .start-say { justify-content: space-between; }

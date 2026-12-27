@@ -41,10 +41,6 @@
       "reason": "Ink you can see through, behind an open sheet, so the page under it stays in sight"
     },
     {
-      "issue": "web/src/art/kit.ts colour #8a2413, use #c2321a",
-      "reason": "Skin in the drawings, one step darker than deep coral. Never used on a page"
-    },
-    {
       "issue": "web/src/map/MapView.tsx colour #d8cfae, use #fff1bf",
       "reason": "Walls on the flat map. A wall must stand out from paper, and must not look like an arrow, an enemy or a spot"
     },
@@ -139,6 +135,30 @@
         "laptop / rest / /look/kit",
         "phone / rest / /look/kit",
         "small-phone / rest / /look/kit"
+      ]
+    },
+    {
+      "issue": "close 0px in hb-boxes",
+      "reason": "One small box for each round, drawn 40 px wide with 8 px between them. The place to press is 48 px and takes in the gap, so a finger between two boxes still opens one. A wrong box costs one more press",
+      "where": [
+        "laptop / rest / /habits",
+        "laptop / rest / more filters",
+        "laptop / rest / later matches",
+        "phone / rest / /habits",
+        "phone / rest / more filters",
+        "phone / rest / later matches",
+        "small-phone / rest / /habits",
+        "small-phone / rest / more filters",
+        "small-phone / rest / later matches"
+      ]
+    },
+    {
+      "issue": "close 0px in hb-swap",
+      "reason": "The two halves of one switch. They touch because only one of them is on at a time, and the other half undoes a wrong press",
+      "where": [
+        "laptop / rest / later matches",
+        "phone / rest / later matches",
+        "small-phone / rest / later matches"
       ]
     }
   ]
