@@ -6,13 +6,16 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-private const val MIN_STEP = 0.6
+internal const val MIN_STEP = 0.6
 private const val NEAR_THE_DOT = 4.0
 
 /** One finger line. It always starts at the player's dot, stops at walls and stays on the map. */
 @Serializable
-data class Stroke(val path: List<Point>, /** True while the finger is behind a wall, so the screen can say why the line stopped. */ val touchedWall: Boolean = false) {
-
+data class Stroke(
+    val path: List<Point>,
+    val touchedWall: Boolean = false,
+    val strokes: List<Long> = List(path.size) { 0L },
+) {
     /** A touch near the dot starts a drag. A touch further away walks straight there, so tapping works as well as dragging. */
     fun begin(at: Point, world: World): Stroke {
         val line = beginDrag(at, world)
@@ -24,11 +27,17 @@ data class Stroke(val path: List<Point>, /** True while the finger is behind a w
         return if (metres(path[0], at) > NEAR_THE_DOT) dot.move(at, world) else dot
     }
 
-    fun move(to: Point, world: World): Stroke = when {
+    fun move(to: Point, world: World, ms: Long = 0): Stroke = when {
+        path.isEmpty() -> this
         path.size >= world.maxPoints -> this
         to !in world || metres(path.last(), to) < MIN_STEP -> this
-        world.blocks(path.last(), to) -> copy(touchedWall = true)
-        else -> Stroke(path + to)
+        world.touchesWall(path.last(), to) -> copy(touchedWall = true)
+        else -> append(listOf(to), ms)
+    }
+
+    internal fun append(points: List<Point>, ms: Long): Stroke {
+        val end = maxOf(ms, strokes.lastOrNull() ?: 0L)
+        return Stroke(path + points, strokes = strokes + List(points.size) { end })
     }
 }
 

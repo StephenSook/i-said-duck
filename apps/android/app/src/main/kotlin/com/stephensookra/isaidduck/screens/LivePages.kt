@@ -55,7 +55,7 @@ internal fun LivePages(content: Content, back: () -> Unit) {
         if (unfinished) asking = true else leave()
     }
     BackHandler { requestBack() }
-    if (asking && unfinished) {
+    if (asking && unfinished && room.incoming == null && room.invalid == null) {
         AlertDialog(
             onDismissRequest = { asking = false },
             title = { Text("Leave the room?", style = Type.quote) },
@@ -101,14 +101,14 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
     var fault by remember { mutableStateOf<String?>(null) }
     fun connect(link: String, allowed: Boolean) {
         val ticket = invite(link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG) ?: return
-        if (allowed) room.session = Session(content, store, link, ticket)
+        if (allowed) room.connect(content, store, LiveRoom.Incoming(link, ticket))
         else fault = "Allow local network access to join."
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { connect(room.link, it) }
     fun join(link: String) {
         val ticket = invite(link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG)
         if (ticket == null) {
-            fault = if (link.contains("://")) "That link is for another site." else "Paste the whole player link."
+            fault = linkError(link, BuildConfig.ROOM_SITE)
             return
         }
         room.link = link
@@ -124,7 +124,7 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
         if (closed) Text("Rooms are not open yet.") else {
             if (saved != null) QuietButton("Return to room", colour = Paint.ink) { join(saved) }
             SentenceField("Invite link", room.link) { room.link = it; fault = null }
-            Text("Paste the link here, or scan the QR code with your camera to play in the browser.", style = Type.small)
+            Text("Paste the player link from your coach.", style = Type.small)
             fault?.let { Fault(it, "Ask the coach for the player link.") }
         }
         QuietButton("Back", colour = Paint.ink, onClick = back)
@@ -137,7 +137,8 @@ internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
     val seat = state.seat
     val view = state.view
     val shown = (view as? View.Revealed)?.now
-    var tableOpen by rememberSaveable(shown?.id) { mutableStateOf(false) }
+    val position = rememberSaveable(session, shown?.id) { mutableDoubleStateOf(-1.0) }
+    var tableOpen by rememberSaveable(session, shown?.id) { mutableStateOf(false) }
     if (shown != null && tableOpen) {
         BackHandler { tableOpen = false }
         val table = remember(shown) { Table(session.pad.content, shown) }
@@ -158,8 +159,9 @@ internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
             }
             val skip = if (view is View.Guessing) ({ send(ClientMsg.Skip(round.id)) }) else null
             Draw(session.pad, target, Drawing(round.page(), null), 0, places, skip) { draft ->
-                if (view is View.Guessing) send(ClientMsg.Guess(round.id, target, Move(draft)))
-                else send(ClientMsg.Lock(round.id, Move(draft)))
+                val move = session.pad.desk.sketch.liveMove(draft)
+                if (view is View.Guessing) send(ClientMsg.Guess(round.id, target, move))
+                else send(ClientMsg.Lock(round.id, move))
             }
         }
     }
@@ -198,7 +200,7 @@ internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
                     Text("\"${readable(view.round.wording)}\"", style = Type.quote)
                     Text(if (view.myGuess != null) "Your guess is kept on this page. Waiting for the others." else "Waiting for the room to confirm.")
                 }
-                is View.Revealed -> LiveReveal(session.pad.content, view.now, seat, state.guess) { tableOpen = true }
+                is View.Revealed -> LiveReveal(session.pad.content, view.now, seat, state.guess, position) { tableOpen = true }
                 is View.Finished -> JobCard(seat) {
                     Title("Your last line")
                     Text(readable(view.mine ?: view.line), style = Type.quote)
@@ -224,13 +226,15 @@ private fun OneWord(round: LiveRound, send: (ClientMsg) -> Unit) {
 }
 
 @Composable
-private fun LiveReveal(content: Content, now: LiveShown, seat: Seat?, guess: ClientMsg.Guess?, openTable: () -> Unit) {
+private fun LiveReveal(
+    content: Content, now: LiveShown, seat: Seat?, guess: ClientMsg.Guess?, position: MutableDoubleState, openTable: () -> Unit,
+) {
     val details = remember(now, content) { now.details(content) }
     Title(details.title)
     Card {
         Text("\"${readable(now.wording)}\"", style = Type.quote)
-        val dashed = guess?.let { MapArrow(it.aboutSeat, it.draft.path, null, hold = it.draft.hold, guess = true) }
-        ShownMap(content.world, now.scene, now.notes.spot, details, me = seat, guess = dashed)
+        val dashed = guess?.takeUnless { it.aboutSeat in details.missing }?.let { MapArrow(it.aboutSeat, it.draft.path, null, hold = it.draft.hold, guess = true) }
+        Replay(content, now, details, seat, dashed, position)
         if (dashed != null) Text("The dashed line is your guess for seat ${dashed.seat.number}. It is never scored or saved.", style = Type.small)
         QuietButton(TableWords.OPEN, onClick = openTable)
         Text(details.groupLine(alone = false), style = Type.small)

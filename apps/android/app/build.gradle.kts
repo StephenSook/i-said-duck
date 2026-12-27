@@ -2,6 +2,7 @@ import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import java.net.URI
 import java.util.zip.ZipFile
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -39,6 +40,15 @@ abstract class CopyShared : DefaultTask() {
 
 val roomSite = providers.gradleProperty("roomSite").getOrElse("").trim().trimEnd('/')
 
+val roomHost = roomSite.takeIf { it.isNotEmpty() }?.let {
+    val site = URI(it)
+    require(site.scheme == "https" && site.host != null && site.userInfo == null && site.rawPath.isEmpty() &&
+        site.rawQuery == null && site.rawFragment == null && (site.port == -1 || site.port in 1..65535)) {
+        "roomSite must be an HTTPS origin"
+    }
+    site.host
+}
+
 android {
     namespace = "com.stephensookra.isaidduck"
     compileSdk = 37
@@ -51,6 +61,7 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "ROOM_SITE", JsonOutput.toJson(roomSite))
+        manifestPlaceholders["roomHost"] = roomHost ?: "unused.invalid"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -82,7 +93,10 @@ android {
 
     // The same tests of the whole loop run on this computer and on a real phone.
     sourceSets {
-        if (roomSite.isEmpty()) named("release") { manifest.srcFile("src/solo/AndroidManifest.xml") }
+        if (roomSite.isEmpty()) {
+            named("release") { manifest.srcFile("src/solo/AndroidManifest.xml") }
+            named("debug") { manifest.srcFile("src/debugSolo/AndroidManifest.xml") }
+        }
         named("test") { kotlin.directories += "src/sharedTest/kotlin" }
         named("test") { resources.directories += rootDir.resolve("../../reader/cases/shared").path }
         named("test") { resources.directories += rootDir.resolve("../../contracts/fixtures").path }
@@ -118,11 +132,27 @@ androidComponents.onVariants { variant ->
         texts.from(repo.resolve("web/public/fonts/OFL-GoogleSansFlex.txt"), repo.resolve("web/public/fonts/OFL-Nunito.txt"))
     }
     variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyShared::assets)
+    val merged = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+    val host = roomHost
+    val links = tasks.register("check${variant.name.replaceFirstChar(Char::uppercase)}AppLinks") {
+        inputs.file(merged)
+        doLast {
+            val xml = inputs.files.singleFile.readText()
+            check("android.intent.action.MAIN" in xml)
+            if (host == null) {
+                check("InviteActivity" !in xml && "android.intent.category.BROWSABLE" !in xml)
+            } else {
+                check("InviteActivity" in xml && """android:autoVerify="true"""" in xml)
+                check("""android:host="$host"""" in xml && """android:path="/play"""" in xml && """android:scheme="https"""" in xml)
+            }
+        }
+    }
+    tasks.matching { it.name == "test${variant.name.replaceFirstChar(Char::uppercase)}UnitTest" || it.name == "check" }
+        .configureEach { dependsOn(links) }
     if (variant.buildType == "release") {
-        val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
         val live = roomSite.isNotEmpty()
         val verify = tasks.register("checkReleaseRoomNetwork") {
-            inputs.file(manifest)
+            inputs.file(merged)
             doLast {
                 val xml = inputs.files.singleFile.readText()
                 check(("android.permission.INTERNET" in xml) == live) { "Only a live release needs internet access" }

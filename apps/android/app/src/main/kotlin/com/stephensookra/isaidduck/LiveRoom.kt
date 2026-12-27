@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import com.stephensookra.isaidduck.room.Content
+import com.stephensookra.isaidduck.room.Draft
 import com.stephensookra.isaidduck.room.Place
 import com.stephensookra.isaidduck.room.PublicScene
 import com.stephensookra.isaidduck.room.Seat
@@ -32,6 +33,12 @@ private fun after(ms: Long, action: () -> Unit): Cancel {
     val task = Runnable(action)
     main.postDelayed(task, ms)
     return { main.removeCallbacks(task) }
+}
+
+internal fun Sketch.liveMove(draft: Draft): Move {
+    val line = stroke
+    if (line == null || place != null || draft.hold || draft.path != line.path) return Move(draft)
+    return Move(draft).copy(strokeMs = line.strokes.map { it.toDouble() })
 }
 
 internal fun roomRequest(invite: Invite) = Request.Builder().url(invite.socket).build()
@@ -71,12 +78,35 @@ internal class SeatStore(context: Context) {
     }
 }
 
+internal fun linkError(text: String, site: String) = when {
+    !text.contains("://") -> "Paste the whole player link."
+    text.startsWith("$site/") -> "That is not a player link."
+    else -> "That link is for another site."
+}
+
 /** Kept on rotation. Only the private save crosses a process restart. */
 internal class LiveRoom : ViewModel() {
     var session by mutableStateOf<Session?>(null)
     var link by mutableStateOf("")
 
+    var dial: (Invite, Events) -> Line = ::Socket
+    var incoming by mutableStateOf<Incoming?>(null)
+    var invalid by mutableStateOf<String?>(null)
+
+    class Incoming(val link: String, val ticket: Invite)
+
+    fun receive(text: String, site: String) {
+        incoming = appInvite(text, site)?.let { Incoming(text, it) }
+        invalid = if (incoming != null) null else linkError(text, site)
+    }
+
+    fun connect(content: Content, store: SeatStore, next: Incoming) {
+        leave()
+        session = Session(content, store, next.link, next.ticket) { dial(next.ticket, it) }
+    }
+
     fun leave() {
+        incoming = null
         session?.player?.close()
         session = null
         link = ""
@@ -89,6 +119,7 @@ internal class Session(
     content: Content, private val store: SeatStore, private val link: String, invite: Invite,
     dial: (Events) -> Line = { Socket(invite, it) },
 ) {
+    private val code = invite.code
     val pad = Game(content)
     private val walks = ConcurrentHashMap<Pair<PublicScene, Seat>, List<Place>>()
 
@@ -117,7 +148,11 @@ internal class Session(
     private fun update(next: SeatState) {
         val previous = state
         if (previous.view != next.view) pad.desk = Desk()
-        pad.refusal = next.fault?.let { Step.Refused(it.field, readable(it.why), readable(it.fix)) }
+        pad.refusal = next.fault?.let {
+            if (code in it.why || code in it.fix || code in it.field) {
+                Step.Refused("invite", "Could not join.", "Ask the coach for a player link.")
+            } else Step.Refused(it.field, readable(it.why), readable(it.fix))
+        }
         state = next
         // Save the key before acknowledging it. A bad new invite must not erase a different seat.
         if (next.token != null) keep(next.token != previous.token || next.pending != previous.pending)

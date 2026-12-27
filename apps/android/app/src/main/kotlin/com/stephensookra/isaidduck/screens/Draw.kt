@@ -71,6 +71,7 @@ import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Draft
+import com.stephensookra.isaidduck.room.Follow
 import com.stephensookra.isaidduck.room.Place
 import com.stephensookra.isaidduck.room.Point
 import com.stephensookra.isaidduck.room.Role.Player
@@ -174,6 +175,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
     }.orEmpty()
     // A finger can move many times before the next picture, so this always reads the newest line.
     fun line() = game.desk.sketch.stroke ?: Stroke(listOf(dot))
+    val follow = remember(world) { Follow(world) }
     val reach = with(LocalDensity.current) { 56.dp.toPx() }
     fun put(line: Stroke) = game.sketch { walk(line) }
     val who = if (guessing) "Guess for seat" else "You are seat"
@@ -191,16 +193,22 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
                 val down = awaitFirstDown()
                 val near = (down.position - dot.on(size, world)).getDistance() <= reach
                 if (!near) {
-                    // Away from the dot a drag scrolls the page, and a tap walks straight there.
-                    waitForUpOrCancellation()?.let { game.sketch { tap(line().begin(it.position.onMap(size, world), world)) } }
+                    // Away from the dot a drag scrolls the page, and a tap needs a clear destination.
+                    waitForUpOrCancellation()?.let { game.sketch { tap(follow.begin(line(), it.position.onMap(size, world))) } }
                     return@awaitEachGesture
                 }
                 down.consume()
-                put(line().beginDrag(down.position.onMap(size, world), world))
+                val metresPerPixel = world.size.w * density / size.width
+                put(follow.begin(Stroke(listOf(dot)), down.position.onMap(size, world)))
                 while (true) {
                     val touch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                    val steps = touch.historical.map { it.position } + touch.position
-                    val longer = steps.fold(line()) { line, at -> line.move(at.onMap(size, world), world) }
+                    var longer = line()
+                    for (sample in touch.historical) {
+                        longer = follow.move(longer, sample.position.onMap(size, world), metresPerPixel, sample.uptimeMillis - down.uptimeMillis)
+                    }
+                    if (touch.position != touch.previousPosition) {
+                        longer = follow.move(longer, touch.position.onMap(size, world), metresPerPixel, touch.uptimeMillis - down.uptimeMillis)
+                    }
                     if (longer !== line()) put(longer)
                     val up = touch.changedToUp()
                     touch.consume()

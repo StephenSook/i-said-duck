@@ -1,6 +1,8 @@
 package com.stephensookra.isaidduck
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -13,6 +15,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.lifecycle.ViewModelProvider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,9 +48,37 @@ import com.stephensookra.isaidduck.screens.WriteLastLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+// Android keeps the root intent in Recents even after setIntent. Give the link its own
+// short-lived task and pass only a clean launch intent to the game.
+class InviteActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pending = intent.dataString.takeIf { intent.action == Intent.ACTION_VIEW }.orEmpty()
+        setIntent(Intent())
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finishAndRemoveTask()
+    }
+
+    companion object {
+        private var pending: String? = null
+        internal fun take() = pending.also { pending = null }
+    }
+}
+
+class MainActivity : ComponentActivity() {
+    private fun receive() {
+        val room = ViewModelProvider(this)[LiveRoom::class.java]
+        InviteActivity.take()?.let { room.receive(it, BuildConfig.ROOM_SITE) }
+    }
+
+    public override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receive()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        receive()
         enableEdgeToEdge()
         val content = bundled()
         setContent { Look { App(content) } }
@@ -67,6 +100,33 @@ fun App(content: Content) {
         return
     }
     var joining by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalActivity.current as ComponentActivity
+    val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
+    val next = room.incoming
+    val problem = room.invalid
+    if (problem != null) {
+        AlertDialog(
+            onDismissRequest = { room.invalid = null },
+            title = { Text(problem) },
+            text = { Text("Ask the coach for a player link.") },
+            confirmButton = { QuietButton("OK") { room.invalid = null } },
+        )
+    } else if (next != null) {
+        fun join() {
+            room.connect(content, SeatStore(activity.applicationContext), next)
+            joining = true
+        }
+        val coach = game.coach
+        if (room.session != null || coach !is View.Writing || coach.before != null || game.desk.sentence != null) {
+            AlertDialog(
+                onDismissRequest = { room.incoming = null },
+                title = { Text("Open this invite?") },
+                text = { Text("You will leave this round.") },
+                confirmButton = { QuietButton("Open invite", onClick = ::join) },
+                dismissButton = { QuietButton("Stay") { room.incoming = null } },
+            )
+        } else LaunchedEffect(next) { join() }
+    }
     if (joining) return LivePages(content) { joining = false }
     val back = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -82,8 +142,7 @@ fun App(content: Content) {
         }
     }
     // Before Android 12, back on the first page would throw the round away. This keeps it, as newer phones do.
-    val activity = LocalActivity.current
-    BackHandler(enabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.S && game.open.isEmpty()) { activity?.moveTaskToBack(true) }
+    BackHandler(enabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.S && game.open.isEmpty()) { activity.moveTaskToBack(true) }
 
     Box(Modifier.fillMaxSize()) {
         // The page behind shows only while a finger is swiping back to it.
