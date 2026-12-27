@@ -16,6 +16,6 @@ Found in review: Greptile saw that Rust took an empty ability name, which TypeSc
 
 Not done: the messages of a nearby room, `read_arrows`, `check_draft`, `reach_ring`, `Nearby.tla` and the phone bridges. The sealed drawings were not opened. Nothing was built for a phone or the web yet.
 
-A person changed or refused: nothing yet. No person has reviewed it.
+A person changed or refused: Pravin asked for a fixed first part, `duck-commit-1`, a full example for the phones, a test that no broken number gets through, and a written rule for the secret. All four are in. The secret rule is only written down, and `core/nearby` must enforce it when it is built. No person has reviewed the code yet.
 
-Commits: a58bdb0, 136a207, 7073e49
+Commits: 58980c0, 6dcd173, 07c85b4, a58bdb0, 136a207, 7073e49
