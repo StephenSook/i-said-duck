@@ -165,7 +165,11 @@ private class Board(
         drawPath(ring, Color.White, alpha = 0.7f)
         drawPath(ring, Paint.ink, style = Stroke(max(2 * dp, unit * 0.5f), join = StrokeJoin.Round))
         if (me != null) pill(word, Paint.ink)
-        arrows.forEach { arrow(it, drawn.toDouble()) }
+        // Heads go on last, so nothing hides where an arrow ends.
+        val walked = arrows.map { it to it.path.upTo(drawn.toDouble()) }.filter { (_, path) -> drawn > 0 && path.size > 1 }
+        walked.forEach { (arrow, path) -> line(arrow, path) }
+        walked.forEach { (arrow) -> arrow.stamp?.let { if (drawn >= it.at) bolt(arrow.path.at(it.at).px()) } }
+        walked.forEach { (arrow, path) -> head(arrow, path) }
         if (me == null) pill(word, Paint.ink)
         scene.players.forEachIndexed { i, player -> person(player, dots[i]) }
         if (drawn >= 1) labels.forEach { second(it) }
@@ -190,34 +194,30 @@ private class Board(
         write(dot.words, dot.box.center)
     }
 
+    private fun wide(arrow: MapArrow) = max((if (arrow.seat == me) 5f else 3.5f) * dp, unit * (if (arrow.seat == me) 0.9f else 0.6f))
+    private fun colour(arrow: MapArrow) = if (arrow.seat == me) Paint.ink else Paint.deepSky
+
     /** A paper gap keeps each arrow readable where lines cross. */
-    private fun DrawScope.arrow(arrow: MapArrow, drawn: Double) {
-        val walked = arrow.path.upTo(drawn)
-        if (walked.size < 2 || drawn <= 0) return
-        val mine = arrow.seat == me
-        val wide = max((if (mine) 5f else 3.5f) * dp, unit * (if (mine) 0.9f else 0.6f))
-        val colour = if (mine) Paint.ink else Paint.deepSky
-        val points = walked.map { it.px() }
+    private fun DrawScope.line(arrow: MapArrow, walked: List<Point>) {
         val trail = Path().apply {
-            moveTo(points[0].x, points[0].y)
-            points.drop(1).forEach { lineTo(it.x, it.y) }
+            walked.map { it.px() }.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
         }
         fun line(width: Float) = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawPath(trail, Paint.paper, style = line(wide + 4 * dp))
-        drawPath(trail, colour, style = line(wide))
+        drawPath(trail, Paint.paper, style = line(wide(arrow) + 4 * dp))
+        drawPath(trail, colour(arrow), style = line(wide(arrow)))
+    }
 
-        // The head points along the last stretch, not along the last tiny step of a finger.
+    /** The head points along the last stretch, not along the last tiny step of a finger. */
+    private fun DrawScope.head(arrow: MapArrow, walked: List<Point>) {
         val end = walked.last()
         val back = walked.last { metres(it, end) > 2 || it == walked[0] }
         val turn = atan2(end.y - back.y, end.x - back.x).toFloat()
-        val long = wide * 2.2f
-        val tip = points.last()
+        val long = wide(arrow) * 2.2f
+        val tip = end.px()
         val head = listOf(Offset(long, 0f), Offset(-long * 0.8f, long), Offset(-long * 0.8f, -long))
             .map { tip + Offset(it.x * cos(turn) - it.y * sin(turn), it.x * sin(turn) + it.y * cos(turn)) }.closed()
         drawPath(head, Paint.paper, style = Stroke(3 * dp, join = StrokeJoin.Round))
-        drawPath(head, colour)
-
-        if (arrow.stamp != null && drawn >= arrow.stamp.at) bolt(arrow.path.at(arrow.stamp.at).px())
+        drawPath(head, colour(arrow))
     }
 
     /** Where an ability is used: a small yellow tile with a bolt. */
