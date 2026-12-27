@@ -17,6 +17,7 @@ export const dialRoom: Dial = (roomId, heard) => {
   let ws: WebSocket | null = null
   let tries = 0
   let beenIn = false
+  let welcomed = false // on this line
   let said = false
   let silence: ReturnType<typeof setTimeout> | undefined
   let later: ReturnType<typeof setTimeout> | undefined
@@ -29,7 +30,8 @@ export const dialRoom: Dial = (roomId, heard) => {
     said = true
     expectAnswer()
   }
-  const ping = setInterval(() => say('ping'), PING_MS)
+  // Only once we are in: the answer to a ping must never pass for the answer to a join.
+  const ping = setInterval(() => { if (welcomed) say('ping') }, PING_MS)
 
   function hangUp() {
     answered()
@@ -43,7 +45,7 @@ export const dialRoom: Dial = (roomId, heard) => {
     heard.lost('left')
     heard.message({ type: 'refused', field: 'room', why, fix })
   }
-  function lost(code?: number, welcomed = false) {
+  function lost(code?: number) {
     hangUp()
     if (code === 4004) { stop(); return heard.lost('no-room') }
     if (code === 4009 && welcomed) return giveUp('This seat is open on another page.', 'Go on there, or reload this page.')
@@ -55,7 +57,7 @@ export const dialRoom: Dial = (roomId, heard) => {
 
   function open() {
     const mine = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/rooms/${roomId}/socket`)
-    let welcomed = false
+    welcomed = false
     ws = mine
     expectAnswer()
     mine.onopen = () => {
@@ -64,7 +66,7 @@ export const dialRoom: Dial = (roomId, heard) => {
       heard.open()
       if (!said) stop() // this page has no code and no key, so there is nothing to wait for
     }
-    mine.onclose = ({ code }) => { if (ws === mine) lost(code, welcomed) }
+    mine.onclose = ({ code }) => { if (ws === mine) lost(code) }
     mine.onmessage = ({ data }) => {
       if (ws !== mine) return
       if (data === 'pong') return answered()

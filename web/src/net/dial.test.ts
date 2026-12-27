@@ -65,6 +65,19 @@ it('a line that never even opens is tried again too', () => {
   expect(Line.all.length).toBe(2)
 })
 
+it('a room that answers pings but never the join does not keep a phone waiting', () => {
+  join()
+  // Every line opens at once and answers each ping, and nothing else.
+  for (let ms = 0; ms < 60_000; ms += 100) {
+    const line = last()
+    if (line.readyState === 0) line.open()
+    if (line.said.at(-1) === 'ping') { line.said.push('answered'); line.hear('pong') }
+    vi.advanceTimersByTime(100)
+  }
+  expect(Line.all.length).toBe(TRIES)
+  expect(link.get().at).toBe('refused')
+})
+
 it('a dropped phone comes back with its key, never with its code, and never stops trying', () => {
   join()
   last().letIn()
