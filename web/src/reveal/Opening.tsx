@@ -39,13 +39,16 @@ export function Opening({ world, scene, habit, spot, label, play, rounds }: Prop
   const caption = `${which} ${scene.madeUp ? 'made-up ' : ''}${count === 1 ? 'round' : 'rounds'}`
   return (
     <div className="relative self-start" data-opening={moving ? 'moving' : 'still'}>
-      <MapView world={world} {...(markers ? { markers } : { scene })} label={label} showNames={false}>
-        <Spot points={spot} word={share(habit.early)} bare={!!frame || moving} part={moving ? 'ring' : undefined}
-          avoid={frame ? [...frame.players, ...(frame.device ? [frame.device] : [])] : scene.players} />
-        {cell && <Stood cells={[cell]} />}
-        {markers?.map(p => <Dot key={p.seat} seat={p.seat} at={p} name={String(p.seat)} />)}
-        {frame?.device && <Device at={frame.device} />}
-      </MapView>
+      {/* The dated note gives the count from the start. Only the picture changes. */}
+      <div role="img" aria-label={label}>
+        <MapView world={world} {...(markers ? { markers } : { scene })} label="" aria-hidden="true" showNames={false}>
+          <Spot points={spot} word={share(habit.early)} bare={!!frame || moving} part={moving ? 'ring' : undefined}
+            avoid={frame ? [...frame.players, ...(frame.device ? [frame.device] : [])] : scene.players} />
+          {cell && <Stood cells={[cell]} />}
+          {markers?.map(p => <Dot key={p.seat} seat={p.seat} at={p} name={String(p.seat)} />)}
+          {frame?.device && <Device at={frame.device} />}
+        </MapView>
+      </div>
       <span className="tag map-tag" aria-hidden="true">{caption}</span>
     </div>
   )

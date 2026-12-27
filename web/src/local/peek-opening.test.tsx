@@ -18,6 +18,16 @@ const rounds = [
   { players: madeUp.scenes[1]!.scene.players.filter(p => p.ours).map(({ x, y }) => ({ x, y })), device: { x: 40, y: 19 } },
 ]
 
+test('the map keeps its description and hides the drawn numbers from screen readers', () => {
+  for (const pictures of [rounds, []]) {
+    for (const play of [true, false]) {
+      const html = render(<Opening {...props} play={play} rounds={pictures} />)
+      expect(html).toMatch(/<svg[^>]*aria-hidden="true"/)
+      expect(html).toContain(`<div role="img" aria-label="${props.label}">`)
+    }
+  }
+})
+
 test('the first picture shows the miss, five seats and no running total', () => {
   expect(scene.madeUp).toBe(true)
   expect(habit.boxes[0]!.hit).toBe(false)

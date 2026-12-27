@@ -23,6 +23,12 @@ async function withPictures(page: Page) {
   return rounds
 }
 
+async function expectOneCount(page: Page) {
+  const tree = await page.locator('main').ariaSnapshot()
+  expect(tree).toContain(`${share(early)}, ${dates(early)}`)
+  expect(tree.split(share(early))).toHaveLength(2)
+}
+
 test('each picture shows the given positions in order, even when the device moved', async ({ page }) => {
   const rounds = await withPictures(page)
   await page.clock.install({ time: 0 })
@@ -31,7 +37,10 @@ test('each picture shows the given positions in order, even when the device move
   const opening = page.locator('[data-opening]')
   await expect(opening.locator('.map-tag')).toHaveText(`First ${rounds.length} made-up rounds`)
   const before = await opening.ariaSnapshot()
+  expect(before).toBe('- img "The spot is near the corner."')
   for (const { device, players } of rounds) {
+    await expectOneCount(page)
+    expect(await opening.ariaSnapshot()).toEqual(before)
     await expect(opening.locator('[data-device]')).toHaveAttribute('transform', `translate(${device.x} ${device.y})`)
     const dots = await opening.locator('[data-dot]').evaluateAll(nodes => nodes.map(node => {
       const center = node.querySelector('circle')
@@ -45,6 +54,7 @@ test('each picture shows the given positions in order, even when the device move
   }
   await expect(opening.locator('[data-spot] text')).toHaveText(share(early))
   expect(await opening.ariaSnapshot()).toEqual(before)
+  await expectOneCount(page)
   expect(before).not.toContain('First')
 })
 
@@ -56,7 +66,7 @@ test('the map and button stay put and a return visit starts still', async ({ pag
   const button = page.getByRole('button', { name: 'Draw what you would do' })
   await expect(opening).toHaveAttribute('data-opening', 'moving')
   await page.evaluate(() => document.fonts.ready)
-  const layout = () => Promise.all([map.boundingBox(), button.boundingBox()])
+  const layout = () => Promise.all([map.boundingBox(), opening.locator('svg.map').boundingBox(), button.boundingBox()])
   const before = await layout()
   await expect(opening).toHaveAttribute('data-opening', 'still', { timeout: 3900 })
   expect(await layout()).toEqual(before)
@@ -64,6 +74,7 @@ test('the map and button stay put and a return visit starts still', async ({ pag
   await page.reload()
   await expect(map).toBeVisible()
   expect(await opening.getAttribute('data-opening')).toBe('still')
+  await expectOneCount(page)
 })
 
 for (const event of ['key', 'scroll', 'press']) test(`one ${event} skips the pictures`, async ({ page }) => {
@@ -80,6 +91,7 @@ for (const event of ['key', 'scroll', 'press']) test(`one ${event} skips the pic
   else await page.evaluate(() => window.scrollBy(0, 100))
   await expect(opening).toHaveAttribute('data-opening', 'still', { timeout: 500 })
   await expect(opening.locator('[data-spot] text')).toHaveText(share(early))
+  await expectOneCount(page)
 })
 
 test('reduced motion starts on the full dated result at every width', async ({ page }) => {
@@ -94,6 +106,7 @@ test('reduced motion starts on the full dated result at every width', async ({ p
     await page.setViewportSize({ width, height: 844 })
     await expect(opening.locator('[data-spot] text')).toHaveText(share(early))
     await expect(page.locator('.note')).toContainText(`${share(early)}, ${dates(early)}`)
+    await expectOneCount(page)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
 })
