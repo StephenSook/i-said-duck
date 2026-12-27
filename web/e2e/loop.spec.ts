@@ -1,12 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { draw, finish, fits, lock, watch, whole } from './help.ts'
+import { draw, finish, fits, lock, watch } from './help.ts'
 
 let faults: string[]
 test.beforeEach(({ page }) => { faults = watch(page) })
 test.afterEach(async ({ page }) => {
   expect(faults).toEqual([])
-  // The habit map draws its own small counts, so only its width and words are checked here.
-  await (page.url().includes('/habits') ? whole : fits)(page)
+  await fits(page)
 })
 
 async function answerAllFive(page: Page, place: string) {
@@ -90,28 +89,6 @@ test('one phone cannot see another arrow in the shared room', async ({ page }) =
   await page.getByRole('button', { name: 'Show it with 1 of 5' }).click()
   await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(1)
   await expect(page.getByLabel('Coach screen')).toContainText('1 person, 1 plan.')
-})
-
-test('every habit filter gives counts with dates, or says there is nothing', async ({ page }) => {
-  await page.goto('/habits')
-  const filters = page.locator('main select')
-  await expect(filters).toHaveCount(6)
-  let seen = 0
-  for (let i = 0; i < 6; i++) {
-    const values = await filters.nth(i).locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value).filter(Boolean))
-    for (const value of values) {
-      await filters.nth(i).selectOption(value)
-      await expect(page.locator('main')).toContainText(/\d+ of \d+ rounds/)
-      await expect(page.locator('main')).toContainText(/\d{4} to \w+ \d+, \d{4}/)
-      seen++
-    }
-    await filters.nth(i).selectOption('')
-  }
-  expect(seen).toBeGreaterThan(6)
-  await page.goto('/habits?team=Nobody')
-  await expect(page.getByText('No matches in the data for these filters.')).toBeVisible()
-  await page.getByRole('button', { name: 'Clear the filters' }).click()
-  await expect(page.locator('main')).toContainText(/\d+ of \d+ rounds/)
 })
 
 test('with reduced motion the finished picture shows at once', async ({ page }) => {

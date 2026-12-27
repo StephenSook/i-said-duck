@@ -44,20 +44,67 @@ test('any press during the reveal shows the finished picture', async ({ page }) 
   await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
 })
 
+/** Two presses, 40 ms apart, on the button that is there now, whatever the first one changes. */
+const twice = (page: Page, name: string, how: 'mouse' | 'keys' | 'code') => {
+  const button = page.getByRole('button', { name, exact: true })
+  if (how === 'mouse') return button.dblclick()
+  if (how === 'keys') return button.focus().then(() => page.keyboard.press('Enter')).then(() => page.keyboard.press('Enter'))
+  return button.evaluate(async (e) => { (e as HTMLElement).click(); await new Promise((r) => setTimeout(r, 40)); if (e.isConnected) (e as HTMLElement).click() })
+}
+for (const how of ['mouse', 'keys', 'code'] as const) test(`every button that turns something on and off acts once when pressed twice, ${how}`, async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { did: string[] }
+    w.did = []
+    window.print = () => { w.did.push('print') }
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { w.did.push('copy') } } })
+  })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await begin(page)
+  await twice(page, 'Stay here', how)
+  await expect(button('Stay here')).toHaveAttribute('aria-pressed', 'true')
+  await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+  await expect(button('Play it back')).toBeEnabled()
+  await page.waitForTimeout(2600)
+  await twice(page, 'Where the player stood', how)
+  await expect(button('Where the player stood')).toHaveAttribute('aria-pressed', 'true')
+  await twice(page, 'Play it back', how)
+  await expect(button('Show all arrows')).toBeVisible()
+  await page.waitForTimeout(450)
+  await twice(page, 'Pause', how)
+  await expect(button('Play')).toBeVisible()
+  await page.waitForTimeout(450)
+  await twice(page, 'Play', how)
+  await expect(button('Pause')).toBeVisible()
+  const slider = page.getByLabel(/^Second/)
+  await slider.fill((await slider.getAttribute('max'))!)
+  await page.waitForTimeout(450)
+  await twice(page, 'Play again', how)
+  await expect(button('Pause')).toBeVisible()
+  await twice(page, 'Show all arrows', how)
+  await expect(button('Play it back')).toBeVisible()
+  await press(page, 'Finish with these words')
+  await finish(page)
+  await twice(page, 'Print it', how)
+  await twice(page, 'Copy for team chat', how)
+  await expect(page.getByText('Copied.')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { did: string[] }).did)).toEqual(['print', 'copy'])
+})
+
 test('double presses all the way through never do a step twice', async ({ page }) => {
-  const twice = (name: string | RegExp) => page.getByRole('button', { name }).dblclick()
+  const double = (name: string | RegExp) => page.getByRole('button', { name }).dblclick()
   await page.goto('/')
-  await twice('Draw what you would do')
+  await double('Draw what you would do')
   for (let seat = 1; seat <= 5; seat++) {
     await expect(page.getByRole('heading', { name: `Seat ${seat} of 5` })).toBeVisible()
     await pick(page, 'The corner')
     await lock(page).dblclick()
   }
-  await twice('Show all five')
+  await double('Show all five')
   await expect(page.getByRole('heading', { name: '5 people, 1 plan.' })).toBeVisible()
-  await twice('Change the words')
+  await double('Change the words')
   await expect(page.getByRole('heading', { name: 'Change the words' })).toBeVisible()
-  await twice('Try it on a similar round')
+  await double('Try it on a similar round')
   await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
 })
 
@@ -214,4 +261,98 @@ test('with reduced motion nothing on the first pages moves', async ({ page }) =>
   await press(page, 'Draw what you would do')
   await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
   expect(await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().duration) > 1).length)).toBe(0)
+})
+
+test('a link to one habit opens its round, and leaves the address so Back works', async ({ page }) => {
+  const [, second] = madeUp.habits.filter((h) => madeUp.scenes.some((s) => s.habitId === h.id))
+  await page.goto('/how')
+  await page.goto(`/?habit=${second!.id}`)
+  const opponent = page.getByLabel('Opponent')
+  await expect(opponent).toHaveValue(second!.id)
+  await expect.poll(() => page.evaluate(() => location.search)).toBe('')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  expect(page.url()).toContain(`round=${madeUp.scenes.find((s) => s.habitId === second!.id)!.scene.id}`)
+  await page.goBack()
+  await expect(opponent).toHaveValue(second!.id)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/how$/)
+})
+
+test('a link to a habit nobody knows opens the first page as usual', async ({ page }) => {
+  await page.goto('/?habit=no-such-habit')
+  await expect(page.getByRole('heading', { name: /Same words/ })).toBeVisible()
+  await expect(page.getByLabel('Opponent')).toHaveValue(madeUp.scenes[0]!.habitId)
+  await expect.poll(() => page.evaluate(() => location.search)).toBe('')
+})
+
+for (const width of [320, 360, 380]) test(`the menu fits a screen of ${width} px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 640 })
+  for (const path of ['/', '/together', '/how', '/coach', '/nowhere']) {
+    await page.goto(path)
+    await expect(page.locator('h1').first()).toBeVisible()
+    // Every word of the menu is on the screen, not only inside a page that grew.
+    for (const link of await page.locator('nav a').all()) {
+      const box = (await link.boundingBox())!
+      expect(box.x + box.width, `${path} ${await link.innerText()}`).toBeLessThanOrEqual(width)
+    }
+    await fits(page)
+  }
+})
+
+test('200 letters without one space never make a page wider than the screen', async ({ page, context }) => {
+  const long = 'x'.repeat(200)
+  await page.goto('/')
+  await press(page, 'Use my words')
+  await page.getByLabel('Your sentence').fill(long)
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  await fits(page)
+  await answerAllFive(page, FIVE)
+  await press(page, 'Show all five')
+  await expect(page.getByRole('heading', { name: /5 people/ })).toBeVisible()
+  await fits(page)
+  await press(page, 'Change the words')
+  await page.getByLabel('New sentence').fill(`${'y'.repeat(99)} ${'x'.repeat(100)}`)
+  await fits(page)
+  await press(page, 'Try it on a similar round')
+  await answerAllFive(page, FIVE)
+  await press(page, 'Show all five')
+  await press(page, 'Put both side by side')
+  await expect(page.getByRole('heading', { name: 'New words' })).toBeVisible()
+  await fits(page)
+  await press(page, 'Write the last line')
+  for (const name of ['Who checks it?', 'With what?', 'When?', 'Skip it if']) await page.getByLabel(name).fill('z'.repeat(60))
+  await finish(page)
+  await expect(page.getByRole('button', { name: 'Print it' })).toBeVisible()
+  await fits(page)
+  // The same words in a room: the coach, a player and the big screen.
+  const together = await context.newPage()
+  watch(together, faults)
+  await together.goto('/together')
+  await together.getByLabel('One sentence for tomorrow').fill(long)
+  await press(together, 'Lock the words and send them')
+  await expect(lock(together)).toBeVisible()
+  await fits(together)
+  await pick(together, 'The corner')
+  await lock(together).click()
+  await expect(together.getByText('Which word did you act on?')).toBeVisible()
+  await fits(together)
+  await press(together, 'Show it with 1 of 5')
+  await expect(together.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(1)
+  await fits(together)
+})
+
+test('with reduced motion a button stays still when pressed', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  for (const name of ['Draw what you would do', 'Use my words']) {
+    const box = (await page.getByRole('button', { name }).boundingBox())!
+    await page.mouse.move(box.x + 20, box.y + 20)
+    await page.mouse.down()
+    expect(await page.getByRole('button', { name }).evaluate((e) => getComputedStyle(e).scale), name).toBe('none')
+    expect(await page.getByRole('button', { name }).boundingBox()).toEqual(box)
+    await page.mouse.move(2, 400)
+    await page.mouse.up()
+  }
 })
