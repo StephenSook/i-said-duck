@@ -226,12 +226,9 @@ function groupPlans(answers: Answer[], spot: Point[], spotLevel: number): Seat[]
   return groups.map((g) => g.map((p) => p.seat)).sort((a, b) => b.length - a.length || a[0]! - b[0]!)
 }
 
-export function readArrows(given: Answer[], spot: Point[], goals: Goal[], deadline: number, options: ReadOptions = {}): Reading {
-  const spotLevel = options.spotLevel ?? 0
-  const answers = [...given].sort((a, b) => a.seat - b.seat)
+/** Timing alone, without the thousand confidence trials. */
+export function timing(answers: Answer[], spot: Point[], deadline: number, spotLevel = 0) {
   const arrivals = answers.map((a) => arrivalOf(a, spot, deadline, spotLevel))
-  const seats = inTime(arrivals, deadline).map((a) => a.seat)
-  const usedAbility = answers.filter((a) => usedAtSpot(a, spot, spotLevel) < Infinity).map((a) => a.seat)
   const cleared = arrivals.filter((a) => a.cleared).length
 
   // Open time starts when the entry comes and ends when somebody stands there or has already cleared it.
@@ -239,11 +236,19 @@ export function readArrows(given: Answer[], spot: Point[], goals: Goal[], deadli
   const stood = arrivals.filter((a) => a.at !== null && stays.some((s) => s.seat === a.seat)).map((a) => a.at!)
   const passing = arrivals.filter((a) => a.at !== null && a.at > deadline).map((a) => a.at!)
   const covered = cleared > 0 ? deadline : Math.min(...stood, ...passing, deadline + C.openWindow)
+  return { arrivals, uncoveredFor: Math.max(0, covered - deadline) }
+}
 
+export function readArrows(given: Answer[], spot: Point[], goals: Goal[], deadline: number, options: ReadOptions = {}): Reading {
+  const spotLevel = options.spotLevel ?? 0
+  const answers = [...given].sort((a, b) => a.seat - b.seat)
+  const { arrivals, uncoveredFor } = timing(answers, spot, deadline, spotLevel)
+  const seats = inTime(arrivals, deadline).map((a) => a.seat)
+  const usedAbility = answers.filter((a) => usedAtSpot(a, spot, spotLevel) < Infinity).map((a) => a.seat)
   return {
     owner: ownerOf(seats.length), seats, usedAbility, arrivals,
     groups: groupPlans(answers, spot, spotLevel),
-    uncoveredFor: Math.max(0, covered - deadline),
+    uncoveredFor,
     goalsMet: meets(answers, spot, goals, deadline, spotLevel),
     sure: isSure(answers, spot, goals, deadline, spotLevel),
   }

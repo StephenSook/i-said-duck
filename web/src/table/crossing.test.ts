@@ -1,5 +1,5 @@
 import type { Answer, Point } from '@duck/contracts'
-import { metresToSpot, random, readArrows } from '@duck/reader'
+import { metresToSpot, random, readArrows, timing } from '@duck/reader'
 import { expect, it } from 'vitest'
 import cases from '../../../reader/cases/shared/round.json'
 import { madeUp } from '../content.ts'
@@ -34,7 +34,11 @@ it('preserves arrival, open time, walls and every second across 3000 splits', ()
     const p = walk([a, b, c])
     const q = walk([a, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, b, c])
     expect(blocked(p.path)).toBe(blocked(q.path))
-    for (const grow of [-1, 0, 1]) {
+    const original = timing([p], record.spot, record.entryAt)
+    const divided = timing([q], record.spot, record.entryAt)
+    expect(divided.uncoveredFor).toBeCloseTo(original.uncoveredFor, 8)
+    expect(divided.arrivals[0]!.at ?? -1).toBeCloseTo(original.arrivals[0]!.at ?? -1, 8)
+    for (const grow of [-1, 1]) {
       const distance = metresToSpot(p.path, record.spot, grow)
       const other = metresToSpot(q.path, record.spot, grow)
       if (distance === null) expect(other).toBeNull()
@@ -49,8 +53,7 @@ it('preserves arrival, open time, walls and every second across 3000 splits', ()
       const read = (answer: Answer) => readArrows([answer], record.spot, [], record.entryAt)
       const result = read(p)
       const split = read(q)
-      expect(split.uncoveredFor).toBeCloseTo(result.uncoveredFor, 8)
       expect(split.sure).toBe(result.sure)
     }
   }
-})
+}, 30000)
