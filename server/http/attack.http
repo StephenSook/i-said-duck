@@ -44,6 +44,40 @@ GET {{site}}/api/health
   client.test('health holds no round', () => client.assert(response.status === 200 && !/round|scene|wording|answers/.test(JSON.stringify(response.body))))
 %}
 
+### List every saved session
+GET {{site}}/api/sessions
+
+> {%
+  client.test('saved sessions are never listed', () => client.assert(response.status === 405))
+%}
+
+### Guess a saved session
+GET {{site}}/api/sessions/aaaaaaaaaaaaaaaaaaaaaa
+
+> {%
+  client.test('a guessed session gives nothing', () => client.assert(response.status === 404))
+%}
+
+### Save a room without the coach's key
+POST {{site}}/api/sessions
+Content-Type: application/json
+
+{"roomId":"{{room}}"}
+
+> {%
+  client.test('only the coach can save', () => client.assert(response.status === 403))
+%}
+
+### Send in arrows as a finished session
+POST {{site}}/api/sessions
+Content-Type: application/json
+
+{"roomId":"{{room}}","rounds":[]}
+
+> {%
+  client.test('arrows from outside are refused', () => client.assert(response.status === 400 && response.body.field === 'rounds'))
+%}
+
 ### Come from another site
 POST {{site}}/api/rooms
 Origin: https://other.example
