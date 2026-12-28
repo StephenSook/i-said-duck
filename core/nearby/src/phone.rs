@@ -488,8 +488,8 @@ impl<T: Tools, C: Checks> Phone<T, C> {
             if place.as_ref().is_some_and(|c| c.fits) {
                 continue; // a right arrow is never replaced
             }
-            // The others were shown without it, whatever the coach's device says.
-            let late = late || (open.shown && place.is_none());
+            // The others were shown without it, whatever the coach's device says. A wrong one that came before changes nothing.
+            let late = late || open.shown;
             let mut came = Came::check(&self.tools, &self.invite.room, &open.round, keys, hashes, OpenedArrow { answer, secret, late });
             came.fits = C::arrow_fits(came.fits);
             *place = Some(came);

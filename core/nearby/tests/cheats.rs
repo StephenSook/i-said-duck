@@ -451,3 +451,39 @@ fn cheat_5_the_first_message_gives_the_key_away() {
     assert_eq!(key_known_before_the_list(), Some(Device::new(1).key()));
     assert_eq!(same_digits::<Real>(FAKES), (true, true), "the digits match, and arrow 1 is out");
 }
+
+/// Found by Stephen. The others are shown first, then a wrong arrow comes for seat 2, then the right one. The wrong one took the
+/// place, so the right one no longer looked late. Its close cousin: the wrong one comes together with the others.
+#[test]
+fn cheat_6_a_wrong_arrow_first_does_not_hide_that_the_right_one_was_late() {
+    for wrong_comes_with_the_others in [false, true] {
+        let mut right = None;
+        let mut l = passed_on::<Real>(|arrows| {
+            if wrong_comes_with_the_others {
+                arrows[1].answer.leave_at = 2.0;
+            } else {
+                arrows.remove(1);
+            }
+        });
+        let mut show = |change: fn(&mut OpenedArrow)| {
+            let d = draft(2);
+            let answer = Answer {
+                path: d.path,
+                leave_at: d.leave_at,
+                stamp: d.stamp,
+                end_level: d.end_level,
+                stroke_ms: d.stroke_ms,
+                hold: d.hold,
+                seat: seat(2),
+                round_id: "round-1".into(),
+            };
+            let mut arrow = OpenedArrow { answer, secret: secret(2), late: false }; // she says it was on time
+            change(&mut arrow);
+            l.tell(1, NearbyMsg::Opened { round_id: "round-1".into(), arrows: Five(vec![arrow]) }).seats.unwrap()[1]
+        };
+        assert_eq!(show(|a| a.answer.leave_at = 3.0), SeatState::DidNotMatch);
+        assert_eq!(*right.insert(show(|_| ())), SeatState::OpenedLate);
+        assert_eq!(show(|a| a.answer.leave_at = 3.0), SeatState::OpenedLate, "a right arrow is never replaced");
+        assert_eq!(show(|_| ()), right.unwrap(), "sent again, it stays late");
+    }
+}
