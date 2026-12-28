@@ -1,4 +1,5 @@
 import type { Shown } from '@duck/contracts'
+import { roomEnd } from '@duck/contracts/lines'
 import { expect, it } from 'vitest'
 import table from '../../../content/made-up/card-goals.json'
 import { madeUp } from '../content.ts'
@@ -8,14 +9,19 @@ import { cardJob, goalResult, planFault, playerLine, teamPlans } from './lines.t
 import { apply, newRoom, recordOf, SEATS } from './room.ts'
 import { roomLine } from './useSeen.ts'
 
-it.each(table.live)('replaces $raw even without the reveal', row => {
+it.each(table.live)('explains $raw only with the reveal and keeps the room correction once', row => {
   expect(table.madeUp).toBe(true)
   const shown = table.shown as unknown as Shown
   const { early, later, others } = shown.habit
   const card = { ...row.card, early, later, others }
   const view = { card, line: row.raw }
-  expect(roomLine(view)).toBe(row.line)
+  expect(roomLine(view)).toBe(row.raw)
   expect(roomLine(view, shown)).toBe(row.line)
+  const corrected = { ...shown, coachReading: [] }
+  const line = roomEnd(card, corrected)
+  expect(line).toContain('The coach read it this way. Nobody cleared it.')
+  expect(roomLine({ card, line })).toBe(line)
+  expect(roomLine({ card, line }, corrected)).toBe(line)
   expect(SEATS.map(s => playerLine(s, card, shown, madeUp.world.places))).toEqual(row.mine)
   const text = cardText(row.line, card, shown)
   expect(text).toContain(row.line)

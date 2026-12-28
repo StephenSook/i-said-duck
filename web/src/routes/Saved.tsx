@@ -31,7 +31,7 @@ import { Words } from './Play.tsx'
 
 const missing = new SessionError('missing').message
 const unsupported = 'This copy of the site cannot draw this round.'
-const savedWithoutKey = 'This tab cannot check your first arrow. Ask the coach for help.'
+const savedWithoutKey = 'We cannot tell if your arrow was saved. Ask the coach to show you the round.'
 const canDraw = (round: SessionClosed['round']) => liveSeason && placesFor(round.scene) !== null &&
   SEATS.every(seat => round.scene.players.some(p => p.seat === seat))
 const safeMessage = (e: unknown) => e instanceof SessionError ? e.message : 'Could not load this session.'
@@ -108,12 +108,12 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
       if (seat) keep(slot + '-draft-' + seat, null)
       setReply(result)
     } catch (e) {
-      if (e instanceof SessionError && e.kind === 'drawing') {
+      // Only a request we never sent or a rejected drawing is safe to repeat.
+      if (e instanceof SessionError && (e.kind === 'offline' || e.kind === 'drawing')) {
         keep(slot, null)
         setFault(e.message)
       } else {
-        setProblem(e instanceof SessionError && (e.kind === 'missing' || e.kind === 'server')
-          ? e.message : safeMessage(e) + ' ' + savedWithoutKey)
+        setProblem(e instanceof SessionError && e.kind === 'missing' ? missing : savedWithoutKey)
       }
     } finally {
       active.current = false

@@ -2,7 +2,7 @@
 if (process.env.VITEST) {
   const { it, expect } = await import('vitest')
   const { reading, timeFile, copies, verifyMovie, checkText } = await import('./timing.ts')
-  const { options, outside, runAll, sizes, withSite } = await import('./kit.ts')
+  const { options, outside, runAll, pixels, sizes, withSite } = await import('./kit.ts')
   const { parts } = await import('./parts.ts')
 
   it('reads only new words, including extra copies of old words', () => {
@@ -75,10 +75,11 @@ if (process.env.VITEST) {
     checkText('All five are you')
   })
   it('checks the encoded stream for duration, resolution, frame rate and truncation', () => {
-    const stream = { width: 1920, height: 1080, duration: '2', avg_frame_rate: '60/1', nb_read_frames: '120' }
-    verifyMovie(stream, sizes[0]!.viewport, 120)
+    const stream = { width: 2560, height: 1440, duration: '2', avg_frame_rate: '60/1', nb_read_frames: '120' }
+    const size = pixels(sizes[0])
+    verifyMovie(stream, size, 120)
     for (const patch of [{ duration: '0.9' }, { width: 800 }, { avg_frame_rate: '30/1' }, { nb_read_frames: '119' }])
-      expect(() => verifyMovie({ ...stream, ...patch }, sizes[0]!.viewport, 120)).toThrow()
+      expect(() => verifyMovie({ ...stream, ...patch }, size, 120)).toThrow()
   })
   it('sets the image clock to 60, drops sub-frame duplicates and holds the final picture', async () => {
     const { manifest } = await import('./movie.ts')
@@ -98,7 +99,7 @@ if (process.env.VITEST) {
     })
     expect(() => options(['--part', 'absent'])).toThrow()
     expect(sizes).toMatchObject([
-      { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 },
+      { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 },
       { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
     ])
   })
@@ -127,7 +128,7 @@ if (process.env.VITEST) {
   })
   it('totals the uncut seconds separately for each size', async () => {
     expect(await runAll(parts, async (_part, size) => size.viewport.width === 390 ? 18 : 25))
-      .toEqual({ 390: 180, 1920: 250 })
+      .toEqual({ 390: 180, 1280: 250 })
   })
   it('rejects the repo and its children before creating anything', () => {
     for (const dir of ['.', 'web/../takes', 'web/e2e/film/new/folder']) expect(() => outside(dir)).toThrow(/outside/)

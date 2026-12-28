@@ -5,13 +5,14 @@ import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { keep, kept } from './keep.ts'
 import { checkWording } from './room.ts'
-import { rememberSentence } from './library.ts'
+import { rememberSentence, reviseSentence } from './library.ts'
 import { needsOpen, planFault } from './lines.ts'
 import { ourTurret } from '../us.ts'
 
 export type Wire = { send: (msg: ClientMsg) => boolean | void; close: () => void }
 export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room') => void }
 export type Dial = (roomId: string, heard: Heard) => Wire
+export const LATE_LOCK = 'Your answer came too late. It is not in this round.'
 
 export type LinkState = {
   mismatch: string | null
@@ -41,6 +42,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
   let key = token ?? (remember && mine ? kept<string>(slot) : null) ?? undefined
   let outbox: ClientMsg[] = []
   let sentLock: Extract<ClientMsg, { type: 'lock' }> | null = null
+  let reading: Extract<ClientMsg, { type: 'coach-reading' }> | null = null
   let welcomed = false      // the next view is the greeting, not an answer
   let justRefused = false   // the view after a refusal must not wipe the reason
   const set = (change: Partial<LinkState>) => { state = { ...state, ...change }; for (const tell of listeners) tell() }
@@ -65,22 +67,50 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         set({ role: msg.role, saved: !remember || keep(slot, msg.token) })
       } else if (msg.type === 'refused') {
         sentLock = null
+        reading = null
         justRefused = true
         set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false })
       } else if (msg.type === 'view') { // anything else is news this page does not know yet
         const moved = !justRefused && pageOf(msg.view) !== pageOf(state.view)
         justRefused = false
         const greeting = welcomed
-        if (state.role === 'coach' && msg.view.phase === 'revealed' && moved) {
+        if (state.role === 'coach' && msg.view.phase === 'revealed' && (moved || reading || greeting)) {
           // Reopening an old reveal must not bring back a line the coach erased.
           const tried = 'duck-last-tried-' + roomId
           const shown = msg.view.now
-          if (kept(tried) !== shown.sealHash && rememberSentence(roomId, shown)) keep(tried, shown.sealHash)
+          if (kept(tried) === shown.sealHash) reviseSentence(shown)
+          else if (moved && rememberSentence(roomId, shown)) keep(tried, shown.sealHash)
         }
         welcomed = false
         const lock = sentLock
         sentLock = null
-        set({ view: msg.view, waiting: false, fault: greeting || moved ? null : state.fault, ...(greeting ? { at: 'open' } : {}) })
+        // Another screen joining can repeat the old view. After a drop, the greeting settles the question.
+        let fault = greeting || moved ? null : state.fault
+        if (typeof state.role === 'number') {
+          const slot = `duck-late-${roomId}-${seasonId}-${state.role}`
+          const { view } = msg
+          if (view.phase === 'revealed') {
+            // The reveal settles a pending lock. Never send it after the answers are public.
+            const pending = lock ?? outbox.find(m => m.type === 'lock')
+            outbox = outbox.filter(m => m.type !== 'lock')
+            if ((pending?.roundId === view.now.id || kept(slot) === view.now.id) &&
+                !view.now.answers.some(a => a.seat === state.role)) {
+              keep(slot, view.now.id)
+              fault = LATE_LOCK
+            }
+          } else if (view.phase === 'finished') {
+            if ('roundId' in view && view.roundId && kept(slot) === view.roundId) fault = LATE_LOCK
+          } else if (moved) keep(slot, null)
+        }
+        if (reading) {
+          const now = msg.view.phase === 'revealed' ? msg.view.now : null
+          if (now?.id !== reading.roundId || JSON.stringify(now.coachReading ?? null) === JSON.stringify(reading.coachReading)) reading = null
+          else if (greeting) {
+            reading = null
+            fault = 'The room did not save that change. Try again.'
+          }
+        }
+        set({ view: msg.view, waiting: !!reading, fault, ...(greeting ? { at: 'open' } : {}) })
         if (!greeting) return
         // Only the greeting tells us whether the last send reached the room. Retry once.
         if (lock && msg.view.phase === 'drawing' && msg.view.round.id === lock.roundId && !msg.view.mine) {
@@ -93,11 +123,19 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         set({ held: outbox.length > 0 })
       }
     },
-    lost(why) { welcomed = false; set({ at: why, waiting: false, fault: null }) },
+    lost(why) { welcomed = false; set({ at: why, waiting: !!reading && why === 'left', fault: state.fault === LATE_LOCK ? LATE_LOCK : null }) },
   })
 
-  /** Anything sent while the room is away waits here, one of each kind, and goes out when the room is back. */
+  /** The form keeps a correction for retry. Other messages wait in the outbox while the room is away. */
   function send(msg: ClientMsg) {
+    if (reading) return
+    if (msg.type === 'coach-reading') {
+      if (state.role !== 'coach' || state.view?.phase !== 'revealed' || state.view.now.id !== msg.roundId || state.waiting) return
+      if (Array.isArray(msg.coachReading)) msg = { ...msg, coachReading: msg.coachReading.toSorted() }
+      reading = msg
+      if (state.at !== 'open' || wire.send(msg) === false) return set({ waiting: true, fault: 'Waiting for the room to come back.' })
+      return set({ waiting: true, fault: null })
+    }
     if (msg.type === 'finish' && !msg.leftOpen && state.role === 'coach' && state.view?.phase === 'revealed' && state.view.now.habit.id !== ourTurret) {
       const reason = needsOpen(msg, state.view.now)
       if (reason) return set({ fault: reason })

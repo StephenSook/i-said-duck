@@ -6,7 +6,7 @@ import type { Browser, Page } from '@playwright/test'
 import { watch } from '../help.ts'
 import { prepare, type Part } from './parts.ts'
 import { snapshot, type Hand } from './hand.ts'
-import type { Size } from './kit.ts'
+import { pixels, type Size } from './kit.ts'
 import { copies, fps, reading, timeFile, verifyMovie, type Cue } from './timing.ts'
 
 export function manifest(counts: number[]) {
@@ -20,9 +20,11 @@ export function manifest(counts: number[]) {
 }
 
 function encode(dir: string, size: Size, frameCount: number) {
-  const { width, height } = size.viewport
+  const { width, height } = pixels(size)
   const cwd = dir
   const file = 'take.mp4'
+  const taken = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', '0.jpg'], { cwd, encoding: 'utf8' }).trim()
+  if (taken !== width + ',' + height) throw Error(`The browser took ${taken} pictures, not ${width},${height}`)
   execFileSync('ffmpeg', [
     '-nostdin', '-v', 'error', '-xerror', '-f', 'concat', '-safe', '0', '-i', 'frames.txt',
     '-vf', `fps=${fps},scale=${width}:${height}:flags=lanczos`, '-frames:v', String(frameCount),
@@ -31,7 +33,7 @@ function encode(dir: string, size: Size, frameCount: number) {
   const report = execFileSync('ffprobe', [
     '-v', 'error', '-select_streams', 'v:0', '-count_frames', '-show_streams', '-of', 'json', file,
   ], { cwd, encoding: 'utf8' })
-  verifyMovie(JSON.parse(report).streams[0], size.viewport, frameCount)
+  verifyMovie(JSON.parse(report).streams[0], pixels(size), frameCount)
 }
 
 // Chromium's capture follows the largest thing that moves. When that stops, it drops smaller movement for a quarter of a second.
@@ -105,10 +107,10 @@ async function record(h: Hand, part: Part, size: Size, dir: string, faults: stri
     writes.push(cdp.send('Page.screencastFrameAck', { sessionId }).then(() => {}, fault))
     ready()
   })
-  const { width, height } = size.viewport
+  const { width, height } = pixels(size)
   await cdp.send('Page.startScreencast', {
     format: 'jpeg', quality: 96, everyNthFrame: 1,
-    maxWidth: width * size.deviceScaleFactor, maxHeight: height * size.deviceScaleFactor,
+    maxWidth: width, maxHeight: height,
   })
   let madeUp = false, before = ''
   const hold = async (name: string, holdMs?: number, started?: number) => {

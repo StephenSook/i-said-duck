@@ -1,39 +1,53 @@
 import type { Seat } from '@duck/contracts'
-import { useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { LocalShown, ReadRound } from '../local/room.ts'
 import { resultTitle } from './say.ts'
 
 const choices = ['One seat', 'Two or more seats', 'Nobody', 'I cannot tell'] as const
 
-export function CoachRead({ shown, onRead }: { shown: LocalShown; onRead: ReadRound }) {
+export function CoachRead({ shown, onRead, busy = false, children }: { shown: LocalShown; onRead: ReadRound; busy?: boolean; children?: ReactNode }) {
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
+  const submit = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [choice, choose] = useState<typeof choices[number]>()
   const [seats, select] = useState<Seat[]>([])
   const one = choice === 'One seat'
   const many = choice === 'Two or more seats'
+  const submitted = useRef(false)
+  useLayoutEffect(() => {
+    if (!busy && submitted.current) {
+      submitted.current = false
+      const target = submit.current ?? button.current
+      target?.focus()
+    }
+  }, [busy, shown.coachReading])
+  if (open && shown.coachReading) setOpen(false)
   const close = () => {
     setOpen(false)
-    choose(undefined)
-    select([])
     button.current?.focus()
   }
   if (!shown.answers.length) return null
   return <div className="result-options grid justify-items-start gap-2 print:hidden">
     <span className="sr-only" role="status">{resultTitle(shown)}</span>
-    <button type="button" className="toggle" ref={button} aria-expanded={shown.coachReading ? undefined : open}
-      onClick={() => shown.coachReading ? onRead(shown.id, null) : open ? close() : setOpen(true)}>
+    {!open && children}
+    <button type="button" className="toggle" ref={button} disabled={busy} aria-expanded={shown.coachReading ? undefined : open}
+      onClick={() => {
+        if (shown.coachReading) { submitted.current = true; onRead(shown.id, null) }
+        else if (open) close()
+        else { choose(undefined); select([]); setOpen(true) }
+      }}>
       {shown.coachReading ? 'Use our reading' : 'I read it differently'}
     </button>
     {open && <form className="grid min-w-0 gap-3" onKeyDown={e => {
-      if (e.key === 'Escape') { e.stopPropagation(); close() }
+      if (!busy && e.key === 'Escape') { e.stopPropagation(); close() }
     }} onSubmit={e => {
       e.preventDefault()
+      if (busy) return
+      submitted.current = true
       onRead(shown.id, choice === 'I cannot tell' ? 'unsure' : seats)
-      close()
     }}>
-      <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0">
+      <fieldset disabled={busy} className="m-0 grid min-w-0 gap-2 border-0 p-0">
         <legend className="mb-2 font-black">Who clears the spot?</legend>
         {choices.map(label => <label className="choice" key={label}>
           <input type="radio" name={id} autoFocus={label === 'One seat'} checked={choice === label}
@@ -42,7 +56,7 @@ export function CoachRead({ shown, onRead }: { shown: LocalShown; onRead: ReadRo
           <span>{label}</span>
         </label>)}
       </fieldset>
-      {(one || many) && <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
+      {(one || many) && <fieldset disabled={busy} className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
         <legend className="mb-2 font-black">{one ? 'Which seat?' : 'Which seats?'}</legend>
         {shown.answers.map(({ seat }) => <label className="choice" key={seat}>
           <input type={one ? 'radio' : 'checkbox'} name={id + '-seat'} checked={seats.includes(seat)}
@@ -50,9 +64,10 @@ export function CoachRead({ shown, onRead }: { shown: LocalShown; onRead: ReadRo
           Seat {seat}
         </label>)}
       </fieldset>}
+      {children}
       <div className="flex flex-wrap gap-2">
-        <button className="button" disabled={!choice || (one && !seats.length) || (many && seats.length < 2)}>Use my reading</button>
-        <button type="button" className="toggle" onClick={close}>Cancel</button>
+        <button ref={submit} className="button" disabled={busy || !choice || (one && !seats.length) || (many && seats.length < 2)}>Use my reading</button>
+        <button type="button" className="toggle" disabled={busy} onClick={close}>Cancel</button>
       </div>
     </form>}
   </div>

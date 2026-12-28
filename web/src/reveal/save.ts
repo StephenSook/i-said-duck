@@ -1,6 +1,6 @@
 // Draws the last line as a picture, in the browser, with nothing but a canvas.
 import { ourTurret, perspective } from '../us.ts'
-import { newPlan } from '../local/lines.ts'
+import { finalLine, newPlan } from '../local/lines.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { arrowShape, isShort, shortShape, WALL } from '../map/MapView.tsx'
 import { seatLabels } from '../map/place.ts'
@@ -47,10 +47,12 @@ export async function drawCard(world: World, title: string, line: string, card: 
   const said = wrap(line, width)
   if (shown.habit.id === ourTurret) said.push(...wrap(perspective(alone, shown.answers.length) + ' Courtyard, near Bakery door.', width))
   font(26, 700)
-  const group = cardCaption(shown, alone, sawBefore, recording).split('\n').flatMap(row => wrap(row, width))
+  const group = cardCaption(shown, alone, sawBefore, recording, line).split('\n').flatMap(row => wrap(row, width))
   const scale = (WIDE - EDGE * 2) / world.size.w
   const gone = shown.habit.state === 'dead' && !newPlan(card)
-  const mapTop = 190 + said.length * 56 + group.length * 36 + TAG + (gone ? TAG : 0)
+  const plan = gone && !card.leftOpen ? wrap('The plan was: ' + finalLine(card), width) : []
+  const planTop = 190 + said.length * 56 + group.length * 36 + TAG
+  const mapTop = planTop + (gone ? TAG : 0) + plan.length * 36
   const mapTall = world.size.h * scale
   canvas.width = WIDE
   canvas.height = Math.round(mapTop + mapTall + 260 + TAG)
@@ -69,7 +71,8 @@ export async function drawCard(world: World, title: string, line: string, card: 
 
   font(26, 700)
   group.forEach((row, i) => g.fillText(row, EDGE, 180 + TAG + said.length * 56 + i * 36))
-  if (gone) tag(answerSource(alone, shown.answers.length), mapTop - TAG)
+  if (gone) tag(answerSource(alone, shown.answers.length), planTop)
+  plan.forEach((row, i) => g.fillText(row, EDGE, planTop + TAG + 18 + i * 36))
 
   g.save()
   g.translate(EDGE, mapTop)

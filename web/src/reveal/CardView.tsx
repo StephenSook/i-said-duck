@@ -52,7 +52,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
       <div className="grid gap-1">
         <SourceTag {...lineSource(shown, alone, card)} />
         <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
-        <p className="typed m-0 text-base whitespace-pre-line">{cardCaption(shown, alone, repeat, recording)}</p>
+        <p className="typed m-0 text-base whitespace-pre-line">{cardCaption(shown, alone, repeat, recording, line)}</p>
       </div>
       {gone && !card.leftOpen && !newPlan(card) && <div className="grid gap-1"><SourceTag {...answered} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
       <div className="grid gap-1">

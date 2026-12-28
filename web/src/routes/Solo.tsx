@@ -10,7 +10,6 @@ import { ourTurret } from '../us.ts'
 import { isOpening, restoreOpening } from '../local/snapshot.ts'
 import { readLink, stepId, storedStep, useSteps, type Side, type Step, type StepLink } from '../local/useSteps.ts'
 import { later } from '../ui/later.tsx'
-import { GOALS } from '../ui/words.ts'
 import { introduce } from '../ui/focus.ts'
 import { Start } from './Start.tsx'
 
@@ -160,7 +159,7 @@ function Session({ choose, together = false, steps, old }: SessionProps) {
   useEffect(() => {
     if (!link || opened.current === link || link.round !== room.now.sceneId) return
     opened.current = link
-    void tell('coach', { type: 'seal', roundId, wording: link.words, goals: [GOALS[0]!.goal] })
+    void tell('coach', { type: 'seal', roundId, wording: link.words, goals: link.goals })
   }, [link, tell, roundId, room.now.sceneId])
 
   // Start once the form works. Have the whole round here before seat one can go offline.

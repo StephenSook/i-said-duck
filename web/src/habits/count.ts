@@ -123,9 +123,10 @@ export function read(query: URLSearchParams, data: HabitData): Look {
   base ??= { team: '', map: Object.keys(data.worlds)[0] ?? '', side: 'defence', ability: data.abilities[0]?.ability ?? '', agent: '' }
   const pick = { team: base.team, map: base.map, side: base.side, ability: base.ability, ...said } as Pick<Look, Pick4>
   const later = text('later') === '1'
+  const extra = isWeapon(pick.ability) ? () => '' : text
   return {
     ...pick, agent: data.abilities.some((a) => a.ability === pick.ability && a.agent === agent) ? agent : '',
-    patch: text('patch'), when: text('when'), weapon: text('weapon'), comp: text('comp'),
+    patch: extra('patch'), when: extra('when'), weapon: extra('weapon'), comp: extra('comp'),
     later, on: later && text('on') === 'later' ? 'later' : 'early', table: text('table') === '1',
   }
 }

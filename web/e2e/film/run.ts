@@ -1,7 +1,7 @@
 import { access, mkdir, mkdtemp } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { chromium } from '@playwright/test'
-import { options, outside, runAll, withSite } from './kit.ts'
+import { options, outside, runAll, sizes, withSite } from './kit.ts'
 import { film } from './movie.ts'
 
 async function localSite() {
@@ -20,7 +20,8 @@ if (list) {
   const run = await mkdtemp(join(outside(folder), 'film-'))
   console.log('Takes in ' + run)
   await withSite(base, async url => {
-    const browser = await chromium.launch()
+    // Without this the browser records at the page's own size, and the picture is stretched afterwards.
+    const browser = await chromium.launch({ args: ['--force-device-scale-factor=' + sizes[0].deviceScaleFactor] })
     try {
       const totals = await runAll(selected, (part, size) => film(browser, url, run, part, size))
       for (const [width, seconds] of Object.entries(totals)) {

@@ -10,7 +10,7 @@
 2. **Change the words**. Name a seat. **Try it on a similar round**. Answer again. **Put both side by side**.
 3. **Write the last line** or **Finish with these words**. Check the job or leave it open if asked. **Make the card**, then **Copy for team chat**.
 
-After a local live round, choose **Save for someone new**. A substitute can try the same saved round later.
+For a live room, run `pnpm build && pnpm --filter server dev`, then open `/coach`. **Save for someone new** lets a substitute try it.
 
 ## The judging criteria
 
@@ -37,7 +37,7 @@ Check that nobody sees another player's arrow before the coach shows them all. T
 - **The phone apps to install**. Code only, no downloads.
 - **Match data on a screen**. Made-up teams, maps and rounds only. No Cloud9 insight.
 - **Sessions with people**. No coach or team yet.
-- **Live rooms on several devices**. The pages join the room server. We tested separate browsers on one computer. A script played a seat on a real iPhone over home Wi-Fi in Safari and our app. Two real Android phones shared one room in our app by cable and home Wi-Fi. No person has played live on phones. No online rooms for judges.
+- **Live rooms on several devices**. The pages join the room server. We tested separate browser sessions on one computer. A script played a seat on a real iPhone over home Wi-Fi in Safari and our app. Two real Android phones shared one room in our app by cable and home Wi-Fi. No person has played live on phones. No online rooms for judges.
 - **Most work ran outside JetBrains tools**.
 <!-- not-there-yet:end -->
 
@@ -54,22 +54,22 @@ Check that nobody sees another player's arrow before the coach shows them all. T
 Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 
 <details>
-<summary>VALORANT category on made-up data. 9 work, 2 partly work, 1 not done.</summary>
+<summary>VALORANT category on made-up data. 8 work, 3 partly work, 1 not done.</summary>
 
 [Category](https://cloud9.devpost.com/details/submission-specifics), read on Dec 25, 2026.
 
 Request | Habit map (`/habits`)
 ---|---
 "Analyze opponent data to visualize where specific abilities are used" | Works. Filter spots by team, map, side and ability.
-"followed by recon, smokes, reactive stall, and flashes" | Works. Devices come first under Ability.
-"how often a team buys or possesses the weapon" | Works. Operator and Odin show rounds held, kept or new. We cannot tell a buy from a pickup.
-"visually map where they set up on defense" | Works. One map shows where they stood early in the round. The table counts who moved, and when.
+"followed by recon, smokes, reactive stall, and flashes" | Partly. Repeated spots for devices only. Others show how often.
+"how often a team buys or possesses the weapon" | Works. Operator and Odin rounds: held, kept or new. A pickup looks like a buy.
+"visually map where they set up on defense" | Works. One map shows where they stood early. The table counts how many moved, and when.
 "whether Operator possession tends to shift between players or agents" | Partly. Counts main holder and agents, never names a player.
 "filter findings by opponent team, map, player, agent, composition, patch, side, weapon, or specific ability" | Partly. **More filters**. No player filter. We count teams.
 "heatmaps that utilize color gradients" | Works. Light to dark with round counts.
 "Surface sample size, number of rounds/matches analyzed, event frequency, or other supporting evidence" | Works. See **Every round** and **How sure is this**. Ability habits show their rounds, dates and matches. Operator and Odin show totals.
 "suggest data-backed ways Cloud9 could respond" | Works. **What attackers used nearby**, then **Practise this**. It never says that an answer wins.
-"identify our own recurring or potentially predictable tendencies" | Works. Switch from **Them** to **Us**. It shows how often the team used the same spot in each part.
+"identify our own recurring or potentially predictable tendencies" | Works. Switch from **Them** to **Us** for how often we used the same spot.
 "at least one useful, data-backed tactical insight for Cloud9 and show supporting evidence" | Not done. Made-up only.
 "Instead of a chat-bot prompt format" | Works. Maps, filters and buttons. No chat box.
 
