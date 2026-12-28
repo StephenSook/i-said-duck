@@ -164,9 +164,10 @@ test('the downloaded picture has the plan on the card', async ({ page }) => {
 
 test('the Operator totals do not show Odin as a filter', async ({ page }) => {
   await page.goto('/habits?team=The+Geese&map=Pondside&side=defence&ability=Operator&weapon=Odin')
-  await expect(page.getByLabel('Ability', { exact: true })).toHaveValue('Operator')
-  await expect(page.getByLabel('Starting weapon')).toHaveValue('')
-  await expect(page.getByLabel('Starting weapon')).toBeDisabled()
+  const filters = page.getByRole('form', { name: 'Filters' })
+  await expect(filters.getByLabel('Ability')).toHaveValue('Operator')
+  await expect(filters.getByLabel('Starting weapon')).toHaveValue('')
+  await expect(filters.getByLabel('Starting weapon')).toBeDisabled()
 })
 
 test('a seat taken after the words lock loses its code at once', async ({ context }) => {
