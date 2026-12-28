@@ -134,8 +134,7 @@ export function jobLine(s: LocalShown) {
   const used = reading.usedAbility
   if (!s.goals.some(g => g.how === 'clear-with-ability')) {
     if (used.length) return usedHere(used)
-    const went = reading.arrivals.filter(a => a.at !== null).map(a => a.seat)
-    return went.length ? `${seatsSay(went)} went in.` : 'Nobody went in.'
+    return `${seatsSay(reading.arrivals.filter(a => a.at !== null).map(a => a.seat))} went in.`
   }
   const title = clearTitle(s)
   if (title) return title
@@ -155,12 +154,10 @@ export function jobChange(before: LocalShown, after: LocalShown, control?: Local
   const last = clause(after)
   if (!control && first === last) {
     if (!before.answers.length) return 'Nobody answered either time.'
-    const same = before.goals.length === after.goals.length && before.goals.every((g, i) => {
-      const other = after.goals[i]!
-      return g.how === other.how && g.who === other.who && g.grade === other.grade
-    })
-    if (same && goalResult(before).status !== 'uncertain') return 'No change: ' + last
-    if (first === 'too close to call.' && same && before.goals.some(g => g.how === 'clear-with-ability')) return 'Neither round tells us who has the job.'
+    if (JSON.stringify(before.goals) === JSON.stringify(after.goals)) {
+      if (goalResult(before).status !== 'uncertain') return 'No change: ' + last
+      if (first === 'too close to call.' && before.goals.some(g => g.how === 'clear-with-ability')) return 'Neither round tells us who has the job.'
+    }
   }
   const past = first.replace(/ (has|have) the job\./, ' had the job.')
   const next = (line: string) => first.endsWith(' the job.') ? line.replace(' the job.', ' it.') : line
