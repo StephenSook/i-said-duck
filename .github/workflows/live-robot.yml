@@ -35,7 +35,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # No --with-deps: this system has what Chrome needs, and the package server was twice too slow for a job.
+      - run: pnpm exec playwright install chromium
       - name: finish the solo path, with one more try after 30 seconds
         run: node scripts/walk_live.ts --solo "$LIVE_URL" || { sleep 30; node scripts/walk_live.ts --solo "$LIVE_URL"; }
         env:
