@@ -65,6 +65,19 @@ const start = async (t: ReturnType<typeof table>, coach: RoomLink, wording = 'So
 const phase = (link: RoomLink) => link.get().view?.phase
 
 describe('joining', () => {
+  it('only the practice coach gets the new seat list after leaving the lobby', async () => {
+    const updates: [string, unknown][] = []
+    const host = createHost({ ticket, content: madeUp, tell(client, msg, local) {
+      if (msg.type === 'view') updates.push([client, local])
+    } })
+    await host.hear('coach', { type: 'hello', token: ticket.coachToken })
+    await host.hear('coach', { type: 'pick', habitId: madeUp.habits[0]!.id })
+    await host.hear('screen', { type: 'hello', seatCode: ticket.screenCode })
+    updates.length = 0
+    await host.hear('one', { type: 'hello', seatCode: ticket.seatCodes[0] })
+    expect(updates).toEqual([['one', undefined], ['coach', { joined: [1] }]])
+  })
+
   it('a seat code gives that seat once, and a wrong code gives nothing', async () => {
     const t = table()
     const { players } = await t.full()

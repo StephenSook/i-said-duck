@@ -3,6 +3,8 @@ import { expect, it } from 'vitest'
 import calls from '../../../content/made-up/called-seat.json' with { type: 'json' }
 import { madeUp } from '../content.ts'
 import { world } from '../ground.ts'
+import { route } from '../map/route.ts'
+import { nameAt } from '../reveal/plans.ts'
 import { calledSeat, finalLine, landmark, lastLine, playerLine } from './lines.ts'
 
 const count = { hits: 2, rounds: 22, series: 3, from: '2030-05-10', to: '2030-06-10' }
@@ -17,6 +19,20 @@ const shown = {
   ],
 } as unknown as Shown
 const line = (seat: Seat, more: Partial<Card> = {}, habit = alive) => playerLine(seat, { ...card, ...more }, { ...shown, habit }, world.places)
+
+it('the card respects the reveal distance for open ground and nearby places', () => {
+  const start = scene!.scene.players.find(p => p.seat === 1)!
+  const move = (y: number, label: string) => {
+    const path = route(start, { x: 12, y }, world)
+    expect(path.length).toBeGreaterThan(1)
+    expect(nameAt(path.at(-1)!, world.places)).toBe(label)
+    return playerLine(1, { ...card, leftOpen: true }, { ...shown, answers: [{ ...shown.answers[0]!, path }] }, world.places)
+  }
+  expect(move(51, 'Open ground')).toContain('open ground')
+  expect(move(24, 'Open ground')).toContain('open ground')
+  expect(move(29, 'Near Home wall')).toBe('Go near Home wall.')
+  expect(move(30, 'Home wall')).toBe('Go to Home wall.')
+})
 
 it('names the nearest place, worded to fit inside a sentence', () => {
   expect(landmark({ x: 40, y: 20 }, world.places)).toBe('the corner')

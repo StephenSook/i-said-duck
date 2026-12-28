@@ -12,6 +12,17 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+it('a known offline lock never starts a request, unlike a lost reply', async () => {
+  const send = vi.fn().mockRejectedValue(new Error('lost'))
+  vi.stubGlobal('fetch', send)
+  vi.stubGlobal('navigator', { onLine: false })
+  await expect(lock(id, draft)).rejects.toMatchObject({ kind: 'offline' })
+  expect(send).not.toHaveBeenCalled()
+  vi.stubGlobal('navigator', { onLine: true })
+  await expect(lock(id, draft)).rejects.toMatchObject({ kind: 'connection' })
+  expect(send).toHaveBeenCalledTimes(1)
+})
+
 it('sends keys only as bearer headers and sends only the draft to lock', async () => {
   const send = vi.fn()
     .mockResolvedValueOnce(Response.json({ id, deleteKey: key }, { status: 201 }))

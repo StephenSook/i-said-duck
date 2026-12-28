@@ -117,7 +117,7 @@ export function Coach() {
 export function CoachScreen({ alone = false, view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
   alone?: boolean; ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
   onRead?: ReadRound; onSave?: (saved: boolean) => void
-  view: View & { redo?: Card }; initialSide?: Side; onSide?: (side: Side) => void
+  view: View & { redo?: Card; joined?: Seat[] }; initialSide?: Side; onSide?: (side: Side) => void
 }) {
   const live = useContext(InLiveRoom)
   const seen = useSeen(view, `duck-seen-${slot}-coach`)
@@ -147,7 +147,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
       e.currentTarget.open = false
       e.currentTarget.querySelector('summary')?.focus()
     }
-  }}><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={joined} /></details>
+  }}><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={view.joined ?? joined} /></details>
   const wide = small ? '' : 'lg:grid-cols-2 lg:gap-6'
 
   switch (view.phase) {
