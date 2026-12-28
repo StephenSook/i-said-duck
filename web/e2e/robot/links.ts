@@ -26,7 +26,7 @@ export function navigation(page: Page, check: Check) {
       (!!habit || !url.search || here.search === url.search) && here.hash === url.hash)
     await page.locator('main').waitFor()
     if (url.hash) assert(await page.evaluate(hash => !!document.getElementById(hash.slice(1)), url.hash), target)
-    if (habit) {
+    if (habit && url.pathname === '/') {
       await page.locator('[data-opening]').waitFor()
       await expect.poll(() => page.evaluate(() => {
         const saved = sessionStorage.getItem('duck-step-' + history.state?.usr?.step)

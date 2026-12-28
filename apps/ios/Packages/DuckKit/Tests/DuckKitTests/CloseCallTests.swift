@@ -6,10 +6,12 @@ import Testing
     private let line = LastLine(who: "Seat 3", withWhat: "a drone", when: "now", skipIf: "it is gone")
     private let seatFault = Refusal(field: "who", why: "One person needs the job.", fix: "Choose one seat.")
 
-    private func stay(_ goal: Goal) throws -> Room {
+    private func stay(_ goal: Goal, count: Int = 1) throws -> Room {
         var room = Room(content: try madeUp())
         try room.send(Sentences.first, goals: [goal])
-        try room.lock(.staying(at: room.scene.start(of: .one)), seat: .one, round: room.roundID)
+        for seat in Seat.allCases.prefix(count) {
+            try room.lock(.staying(at: room.scene.start(of: seat)), seat: seat, round: room.roundID)
+        }
         try room.reveal()
         return room
     }
@@ -34,6 +36,10 @@ import Testing
         #expect(!now.suggestedLine.leftOpen)
         #expect(TableWords.window(TableModel(content: content, shown: now)).hasPrefix("Too close to call. "))
         #expect(now.goalLine == "A small wobble in one arrow would change this, so we do not score it.")
+        if goal == .oneClears {
+            #expect(throws: Refusal.self) { try room.finish(line) }
+            return
+        }
         #expect(throws: seatFault) { try room.finish(LastLine()) }
         var invalid = line
         invalid.who = "After 3 seconds"
@@ -48,6 +54,19 @@ import Testing
         try room.finish(line)
         guard case .finished(let chosen) = room.view else { Issue.record("Expected assigned card"); return }
         #expect(chosen.shareText.hasPrefix("The coach chose Seat 3. The drawing did not settle it. Seat 3 checks it with a drone, now. Skip it if it is gone."))
+    }
+
+    @Test func onlyTheClearerIsSuggested() throws {
+        var room = Room(content: try madeUp())
+        try room.send("Clear it.")
+        let path = [Point(x: 6, y: 6), Point(x: 21, y: 11), Point(x: 25, y: 15), Point(x: 34.8, y: 19.3)]
+        try room.lock(Draft(path: path, stamp: Stamp(ability: "Drone")), seat: .one, round: room.roundID)
+        try room.reveal()
+        guard case .revealed(let now, _) = room.view else { Issue.record("Expected reveal"); return }
+        #expect(now.reading.owners.isEmpty)
+        #expect(now.suggestedLine.who == "Seat 1")
+        guard case .revealed(let held, _) = try stay(.ignore, count: 5).view else { Issue.record("Expected reveal"); return }
+        #expect(held.suggestedLine.who.isEmpty)
     }
 
     @Test func matchesWebsite() throws {
@@ -88,7 +107,7 @@ import Testing
     }
 
     @Test func metAndMissed() throws {
-        var met = try stay(.ignore)
+        var met = try stay(.ignore, count: 5)
         for who in ["", "3", "Seat 2 or Seat 3", "Seat 6", "Seat  1", "at 3"] {
             var bad = line
             bad.who = who

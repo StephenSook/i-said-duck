@@ -10,7 +10,7 @@ class TableTest {
             Shown.Arrow(seat(i + 1), draft, draft.thereAt(madeUp.constants.runSpeed), madeUp.world.nearestPlace(draft.path.last()))
         }
         val notes = Notes("", "", "", record.spot)
-        return Table(madeUp, Shown("test", Kind.First, record.scene, notes, "", goals, arrows, readSpot(record, madeUp.constants, arrows, goals)))
+        return Table(madeUp, Shown("test", Kind.First, record.scene, notes, "", goals, arrows, readSpot(record, madeUp.constants, arrows, goals), madeUp))
     }
 
     @Test fun fiveSecondsOnEveryRouteAgreeWithTheFlatMap() {

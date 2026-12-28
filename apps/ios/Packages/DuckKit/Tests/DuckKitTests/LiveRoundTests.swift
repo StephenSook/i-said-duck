@@ -84,16 +84,17 @@ import Testing
             row["roundId"] = room.roundID
             return row
         }
-        func live(_ answers: [[String: Any]], sure: Bool = true) throws -> RevealFacts {
+        func live(_ answers: [[String: Any]], sure: Bool = true, special: Bool = false) throws -> RevealFacts {
             let arrivals = zip(solo.answers, solo.reading.visits).map { answer, visit in
                 ["seat": answer.seat.rawValue, "at": visit.arrival as Any, "cleared": visit.clears] as [String: Any]
             }
             let used = zip(solo.answers, solo.reading.visits).compactMap { $1.reaches ? $0.seat.rawValue : nil }
             let reading: [String: Any] = ["usedAbility": used, "seats": solo.reading.owners.map(\.rawValue), "goalsMet": solo.reading.goalsMet,
-                                          "sure": sure, "groups": [], "uncoveredFor": content.constants.openWindow,
+                                          "sure": sure, "groups": special ? [[1], [2], [5, 4, 3]] : [], "uncoveredFor": content.constants.openWindow,
                                           "arrivals": answers.isEmpty ? [] : arrivals]
             let json: [String: Any] = ["id": room.roundID, "scene": scene, "roundEndsAt": room.endsAt, "entryAt": 7,
                                        "notes": ["early": early, "text": notes.text, "spot": spot],
+                                       "seats": special ? [["seat": 1, "state": "opened-late"], ["seat": 5, "state": "refused"]] : [],
                                        "wording": solo.round.wording, "answers": answers, "reading": reading, "reasons": [],
                                        "goals": [["who": "one", "how": "clear-with-ability", "grade": "best"]]]
             let data = try JSONSerialization.data(withJSONObject: json)
@@ -112,7 +113,15 @@ import Testing
         }
         let shown = try live(answers)
         #expect(shown == solo.reveal)
-        #expect(shown.hopedLine == "The coach hoped for: one person clears it with an ability.")
+        #expect(shown.requestLine(alone: false).hasPrefix("The coach asked for one."))
+        let changed = try live(answers, special: true)
+        if leave == nil {
+            #expect(changed.missingLine?.contains("Seat 1: late arrow accepted.") == true)
+            #expect(changed.missingLine?.contains("Seat 5: arrow refused.") == true)
+        } else {
+            #expect(changed.title == "5 arrows, 3 plans.")
+            #expect(changed.plans.last?.seats == [.five, .four, .three])
+        }
         #expect(shown.spotWord == (leave == nil ? "Nobody took this job." : leave == 0 ? "Seat 2" : "Attackers go in first"))
         #expect(shown.spoken.contains(shown.spotWord))
         #expect(shown.spotLine == (leave == nil ? "Nobody goes to that spot." : leave == 0 ? "Only seat 2 gets there in time." : "Seat 2 reaches the spot after the first attacker goes in."))
@@ -131,12 +140,12 @@ import Testing
             #expect(result(clears: [.two], used: [.two]).spotLine == "Seat 2 covers the spot with an ability.")
             #expect(result(owners: [.one], clears: [.two]).spotLine == "Seats 1 and 2 cover the spot by moving there or using an ability.")
             #expect(result(used: [.two]).spotLine == "Seat 2 uses an ability after the first attacker goes in.")
-            #expect(shown.title == "All five arrows")
+            #expect(shown.title == "5 arrows, 2 plans.")
             #expect(shown.missingLine == nil)
             return
         }
         let empty = try live([])
-        #expect(empty.title == "Nobody answered")
+        #expect(empty.title == "Nobody answered.")
         #expect(empty.spotWord == empty.title)
         #expect(empty.missing == Seat.allCases)
         #expect(empty.arrows.isEmpty)

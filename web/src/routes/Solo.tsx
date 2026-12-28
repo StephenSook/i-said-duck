@@ -1,5 +1,5 @@
 import type { Goal } from '@duck/contracts'
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { madeUp, type Content } from '../content.ts'
 import { ourTurret } from '../us.ts'
@@ -16,7 +16,6 @@ import { Start } from './Start.tsx'
 
 // Fetch the next step as soon as the first page has loaded, while the browser draws it.
 const Steps = later(() => import('./Steps.tsx').then((m) => m.Steps))
-const IdleRun = lazy(() => import('../local/RecordedResult.tsx').then(m => ({ default: m.IdleRun })).catch(() => ({ default: () => null })))
 
 // Fetch as soon as the opening bundle is ready, in parallel with drawing the first page.
 export function warmSteps() {
@@ -137,10 +136,8 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
   useEffect(() => { if (!Steps.here()) warmSteps() }, [])
   const restart = (habitId?: string | null) => go({ room: start(null, habitId), side: '' })
   const opening = coach.phase === 'writing' && !room.shown.length
-  const canPreview = recording || (opening && !link && !room.passing && room.content.recorded.some(r => r.sceneId === room.now.sceneId))
   return (
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
-      {canPreview && !waiting && <Suspense fallback={null}><IdleRun room={room} /></Suspense>}
       {opening
         ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
         : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}

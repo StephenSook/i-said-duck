@@ -62,8 +62,43 @@ import XCTest
         XCTAssert(app.staticTexts["Still open: nobody has this job."].exists)
     }
 
+    func testSkipCueReturnsToTheField() throws {
+        app.launch()
+        press(app.buttons["Use my words"])
+        press(app.switches["Everyone goes around it"].firstMatch)
+        press(app.buttons["Draw what you would do"])
+        press(app.switches["Stay here"].firstMatch)
+        lock()
+        press(app.buttons["Show it now, with 1 of 5"])
+        press(app.buttons["Finish with these words"])
+        // One arrow is too few to name a seat, so the coach picks one first.
+        press(app.buttons["Which seat?"].firstMatch)
+        let seat = app.buttons["Seat 2"].firstMatch
+        XCTAssert(seat.waitForExistence(timeout: 3))
+        seat.tap()
+        wait()
+        let field = app.textFields["Skip it if"]
+        let original = try XCTUnwrap(field.value as? String)
+        // At its end, so deleting takes all of the old words.
+        reach(field).coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.9)).tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: original.count) + "we leave\n")
+        wait()
+        press(app.buttons["Make the card"])
+        let message = #"For "Skip it if", name one thing you can see about the other team. Try "their alarm box is gone"."#
+        XCTAssert(app.staticTexts[message].exists)
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(" before their drone\n")
+        wait()
+        XCTAssert((field.value as? String)?.contains("their drone") == true)
+        XCTAssertFalse(app.staticTexts[message].exists)
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts["One job, one person"].exists)
+    }
+
     func testLastLineEditStaysOnlyForThisRound() throws {
         app.launch()
+        press(app.buttons["Use my words"])
+        press(app.switches["Everyone goes around it"].firstMatch)
         press(app.buttons["Draw what you would do"])
         press(app.switches["Stay here"].firstMatch)
         lock()
@@ -103,7 +138,7 @@ import XCTest
         press(app.switches["Stay here"].firstMatch)
         lock()
         press(app.buttons["Show it now, with 1 of 5"])
-        XCTAssert(app.staticTexts["This matches an answer the coach marked."].exists)
+        XCTAssert(app.staticTexts["1 of 5 answered, too few to tell."].exists)
         press(app.buttons["Change the words"])
         XCTAssertEqual(around.value as? String, "1")
     }
@@ -127,21 +162,18 @@ import XCTest
         press(app.buttons["Back to the arrows"])
         press(app.buttons["Put both side by side"])
         press(app.buttons["Write the last line"])
-        let seat = app.buttons["Which seat?"]
-        XCTAssertEqual(seat.value as? String, "Choose one seat")
-        XCTAssertEqual(app.switches["Leave this open on purpose."].firstMatch.value as? String, "0")
+        // Nobody cleared the spot, so there is no seat to choose. The page gives the reason and the two ways on.
+        XCTAssert(app.staticTexts["Too close to call. Change the words or leave the job open."].exists)
+        XCTAssertFalse(app.buttons["Which seat?"].exists)
+        let open = app.switches["Leave this open on purpose."].firstMatch
+        XCTAssertEqual(open.value as? String, "0")
         press(app.buttons["Make the card"])
-        XCTAssert(app.staticTexts["One person needs the job. Choose one seat."].exists)
-        reach(seat, up: false).tap()
-        let three = app.buttons["Seat 3"].firstMatch
-        XCTAssert(three.waitForExistence(timeout: 3))
-        three.tap()
+        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'This plan does not match'")).exists)
+        reach(open, up: false).tap()
         wait()
-        XCTAssertEqual(seat.value as? String, "Seat 3")
+        XCTAssertEqual(open.value as? String, "1")
         press(app.buttons["Make the card"])
-        // A name longer than 128 letters cannot be looked up by itself.
-        let card = "The coach chose Seat 3. The drawing did not settle it. Seat 3 checks it with a drone, before anyone goes in. Skip it if you see it is not there."
-        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label == %@", card)).exists)
+        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label CONTAINS 'Still open: nobody has this job.'")).exists)
     }
 
     func testADotAndAWallAreRefusedAndALockedSeatIsNotShown() {
@@ -166,7 +198,7 @@ import XCTest
         XCTAssertFalse(map.label.contains("Garden"))
         wait()
         app.buttons["Show it now, with 1 of 5"].tap()
-        XCTAssert(app.staticTexts["No answer from seat 2, seat 3, seat 4, seat 5."].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["Seats 2, 3, 4 and 5: no answer."].waitForExistence(timeout: 3))
         shoot("one of five")
     }
 
@@ -324,6 +356,9 @@ import XCTest
     private func underTheMainButton(_ element: XCUIElement) -> Bool {
         let write = app.buttons["Write the last line"]
         if write.exists { return element.label != write.label && element.frame.maxY > write.frame.minY }
+        // The first page has a second button above the main one, and a small phone shows words behind both.
+        let join = app.buttons["Join a room"]
+        if join.exists, element.label != join.label, element.label != "Draw what you would do", element.frame.maxY > join.frame.minY { return true }
         let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Start again"]
         let main = app.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
         return !names.contains(element.label) && main.exists && element.frame.maxY > main.frame.minY
@@ -337,7 +372,34 @@ import XCTest
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.4 : 0.2))
             from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.2 : 0.4)), withVelocity: .slow, thenHoldForDuration: 0.05)
         }
+        // A tap while the page still glides only stops the page. Bounded, so a page that never rests fails at the tap.
+        var last = element.frame
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let now = element.frame
+            if now == last { break }
+            last = now
+        }
         return element
+    }
+
+    func testChooseAnotherAnsweringSeat() {
+        app.launch()
+        XCTAssertTrue(app.staticTexts["For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"].exists)
+        press(app.buttons["Draw what you would do"])
+        lockFromTheList(["The corner", "The corner"])
+        press(app.buttons["Show it now, with 2 of 5"])
+        XCTAssertTrue(app.staticTexts["You asked for one. Two went. Nobody used an ability there."].exists)
+        press(app.buttons["What counts as one plan?"])
+        XCTAssertTrue(app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'Same place and level'")).exists)
+        press(app.buttons["Change the words"])
+        let picker = app.buttons["Seat to name"]
+        XCTAssertEqual(picker.value as? String, "Seat 2")
+        press(picker)
+        app.buttons["Seat 1"].firstMatch.tap()
+        XCTAssertEqual(picker.value as? String, "Seat 1")
+        press(app.buttons["Try it on a similar round"])
+        XCTAssertTrue(app.staticTexts.element(matching: NSPredicate(format: "label CONTAINS 'Seat 1, clear the alarm box'")).exists)
     }
 
     func testADoubleTapDoesNotSkipThePicture() {
@@ -346,9 +408,9 @@ import XCTest
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
         lockFromTheList(["Garden", "Garden", "Garden", "Garden", "Garden"])
         app.buttons["Show all five"].doubleTap()
-        XCTAssert(app.staticTexts["All five arrows"].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["5 arrows, 1 plan."].waitForExistence(timeout: 3))
         wait()
-        XCTAssert(app.staticTexts["All five arrows"].exists)
+        XCTAssert(app.staticTexts["5 arrows, 1 plan."].exists)
         shoot("all in one place")
     }
 
@@ -510,7 +572,7 @@ import XCTest
         shoot("the rows")
 
         reach(app.buttons["Back to the arrows"], along: 0.97).tap()
-        XCTAssert(app.staticTexts["All five arrows"].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["5 arrows, 5 plans."].waitForExistence(timeout: 3))
         wait()
         if UIDevice.current.userInterfaceIdiom == .phone { XCTAssert(app.frame.width < app.frame.height, "the arrows are upright again") }
         XCTAssertEqual(faults, [], "\n" + faults.joined(separator: "\n"))
@@ -565,7 +627,7 @@ import XCTest
 
         try look("five locked", audit)
         app.buttons["Show all five"].tap()
-        XCTAssert(app.staticTexts["All five arrows"].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["5 arrows, 4 plans."].waitForExistence(timeout: 3))
         wait()
         XCTAssert(app.staticTexts["All five are you."].exists)
         XCTAssert(app.staticTexts["This does not match the answer the coach marked. The words left this open."].exists)
@@ -580,15 +642,15 @@ import XCTest
         XCTAssertEqual(another.value as? String, "0")
         press(another)
         XCTAssertEqual(another.value as? String, "1")
-        app.buttons["Try it on a similar round"].tap()
+        // Scrolled to first. A tap while the page still moves only stops the page.
+        press(app.buttons["Try it on a similar round"])
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
-        wait()
         try look("similar round", audit)
         lockFromTheList(["Long gate", "The corner", "Long gate", "Long gate", "Long gate"])
         app.buttons["Show all five"].tap()
         XCTAssert(app.buttons["Put both side by side"].waitForExistence(timeout: 3))
         wait()
-        XCTAssert(app.staticTexts["This matches an answer the coach marked."].exists)
+        XCTAssert(app.staticTexts["You asked for no abilities here. Nobody used one."].exists)
         try look("new arrows", audit)
         app.buttons["Put both side by side"].tap()
         XCTAssert(app.buttons["Write the last line"].waitForExistence(timeout: 3))
@@ -605,7 +667,13 @@ import XCTest
         XCTAssertFalse(app.switches["Leave this open on purpose."].exists)
         try look("last line", audit)
         lookFurther("last line")
-        app.buttons["Make the card"].tap()
+        // No seat cleared the spot alone, so the coach picks one.
+        reach(app.buttons["Which seat?"].firstMatch, up: false).tap()
+        let two = app.buttons["Seat 2"].firstMatch
+        XCTAssert(two.waitForExistence(timeout: 3))
+        two.tap()
+        wait()
+        press(app.buttons["Make the card"])
         XCTAssert(app.staticTexts["One job, one person"].waitForExistence(timeout: 3))
         wait()
         try look("card", audit)
@@ -679,8 +747,12 @@ import XCTest
             // The names inside the map picture are read out by the map's own label and by the list under it.
             // Behind the About sheet the page and its map are dimmed on an iPad, and not for reading.
             if name.contains("draw") || name == "similar round" || name.hasPrefix("about"), issue.element == nil, issue.auditType == .elementDetection { return true }
-            // Text that is half under the bottom button is measured against the button. It scrolls clear of it.
-            let bottom = self.app.buttons.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height >= 52 }?.frame.minY ?? .infinity
+            // The name above a box is hidden from VoiceOver, because the box says it.
+            if ["change the words", "last line"].contains(name), issue.element == nil, issue.auditType == .elementDetection { return true }
+            // Text that is half under the bottom buttons is measured against them. It scrolls clear of them.
+            let join = self.app.buttons["Join a room"]
+            let main = self.app.buttons.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height >= 52 }?.frame.minY ?? .infinity
+            let bottom = join.exists ? min(main, join.frame.minY) : main
             if issue.auditType == .contrast, frame.maxY > bottom - 8 { return true }
             // Text that the bottom of the screen cuts through is measured against what is not there. The next look has it whole.
             if issue.auditType == .contrast, frame.maxY > self.app.frame.maxY { return true }

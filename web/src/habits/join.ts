@@ -10,17 +10,21 @@ export type AbilityInfo = { ability: string; agent: string; kind: Kind; placed: 
 export type Tried = { team: string; map: string; side: Habit['side']; agent: string; ability: string; used: Count; tested: boolean }
 export type MainPlayer = { mainPlayerRounds: number; someoneElseRounds: number }
 export type OldNote = { keptBy: string; habitId: string }
+type Exclusions = Record<'early' | 'later', { noAgent: number; tooShort: number }> & { lateSecond: number | null; otherLast?: string | null }
+type AnswerGroup = Pick<HabitAnswer, 'habitId' | 'ability' | 'agent' | 'count'> & { window: string; last: string; teams: string[] }
 
 export type HabitData = {
+  recounts?: { madeUp: boolean; earlier: Record<string, string>; leftOut?: Record<string, Exclusions>; answerGroups?: AnswerGroup[] }
   ownTeam?: string
   madeUp: boolean; habits: Habit[]; answers: HabitAnswer[]; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer>
   habitMadeUp: Record<string, boolean>; weaponsMadeUp: boolean; triedMadeUp: boolean   // what each file says about itself, for the source tags
   worlds: Record<string, World>; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[]
   ready: string[]   // ids of habits that have a round to practise
+  estimated?: string[]
 }
 
 export type Files = {
-  pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: Pick<SceneRecord, 'habitId'>[] }
+  pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: (Pick<SceneRecord, 'habitId'> & { pickedBecause?: string })[] }
   season: { madeUp: boolean; habits: Habit[]; ownTeam?: string }
   answers: { madeUp: boolean; answers: HabitAnswer[] }
   weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }
@@ -28,10 +32,10 @@ export type Files = {
   maps: { madeUp: boolean; maps: World[] }
 }
 
-const same = (a: Count, b: Count) => a.hits === b.hits && a.rounds === b.rounds && a.series === b.series && a.from === b.from && a.to === b.to
+export const same = (a: Count, b: Count) => a.hits === b.hits && a.rounds === b.rounds && a.series === b.series && a.from === b.from && a.to === b.to
 
 /** Puts the files together. A number that differs from its own rounds stops the page, it is never shown. */
-export function join({ pond, season, answers, weapons, tried, maps }: Files): HabitData {
+export function join({ pond, season, answers, weapons, tried, maps }: Files, recounts?: HabitData['recounts']): HabitData {
   const madeUp = pond.world.madeUp
   if (typeof madeUp !== 'boolean' || [season, answers, weapons, tried, maps, ...maps.maps].some(f => f.madeUp !== madeUp)) throw new Error('The season files do not match.')
   const habits = [...pond.habits, ...season.habits]
@@ -43,12 +47,14 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files): Ha
     if (w.bought + w.kept !== held || w.agents.reduce((s, a) => s + a.rounds, 0) !== held) throw new Error(`The ${w.weapon} counts of ${w.team} do not match.`)
   }
   return {
-    madeUp, ownTeam: season.ownTeam,
+    madeUp, ownTeam: season.ownTeam, recounts: madeUp && recounts?.madeUp ? recounts : undefined,
     habits, answers: answers.answers, weapons: weapons.weapons, mainPlayer: weapons.mainPlayer,
     habitMadeUp: Object.fromEntries([pond, season].flatMap((f) => f.habits.map((h) => [h.id, f.madeUp]))),
     weaponsMadeUp: weapons.madeUp, triedMadeUp: tried.madeUp,
     worlds: Object.fromEntries([pond.world, ...maps.maps].map((w) => [w.name, w])),
     abilities: tried.abilities, tried: tried.tried, oldNotes: tried.oldNotes,
     ready: [...new Set(pond.scenes.map((s) => s.habitId))],
+    // Scenes have no estimate flag. The builder marks the reason on each estimated round.
+    estimated: pond.scenes.filter(s => s.pickedBecause?.endsWith('Entry time estimated.')).map(s => s.habitId),
   }
 }

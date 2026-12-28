@@ -1,9 +1,7 @@
 import type { Draft, Shown } from '@duck/contracts'
 import type { Content, SavedArrows } from '../content.ts'
 import { joinsPlan } from '@duck/reader'
-import { firstWords } from '../ui/Sentence.tsx'
-import { day, GOALS } from '../ui/words.ts'
-import { kept } from './keep.ts'
+import { day } from '../ui/words.ts'
 import { apply, SEATS, type Room } from './room.ts'
 
 type Run = Content['recorded'][number]
@@ -25,21 +23,6 @@ export function recordingFor(room: Room) {
   return recordingsForScene(room.content, room.now.sceneId).find(r => r.wording === room.now.wording)
 }
 
-// Read the latest form only when the timer fires. This copy never enters browser history.
-export async function preview(room: Room) {
-  if (room.phase === 'writing' && !room.shown.length) {
-    const form = kept<string | { text: string; picked: number[] }>(`duck-words-${room.id}-start`)
-    const wording = typeof form === 'string' ? form : form?.text ?? firstWords(room.content.habits.find(h => h.id === room.habitId)!)
-    const picked = typeof form === 'string' ? [0] : form?.picked ?? [0]
-    const goals = picked.map(i => GOALS[i]!.goal)
-    const step = apply(room, 'coach', { type: 'seal', roundId: room.now.id, wording, goals }, { now: Date.now() })
-    if ('refused' in step) return
-    room = step.room
-  }
-  const run = recordingFor(room)
-  if (run) return recordedRoom(room, run)
-}
-
 export function afterLock(room: Room) {
   if (room.passing || room.phase !== 'drawing' || room.now.answers.length !== SEATS.length) return room
   const result = apply(room, 'coach', { type: 'reveal', roundId: room.now.id }, { now: room.now.sealedAt })
@@ -47,7 +30,7 @@ export function afterLock(room: Room) {
   return result.room
 }
 
-// Load only after a lock, skip or idle timeout. The visitor never gets a seat in this room.
+// Load only after a lock or skip. The visitor never gets a seat in this room.
 export async function recordedRoom(room: Room, run: Run) {
   if (recordingFor(room) !== run) throw Error('This recording does not match.')
   const data = 'answers' in run ? run : ((await import('../source/recorded-answers.json', { with: { type: 'json' } })).default as unknown as SavedArrows[])[run.index]
@@ -79,21 +62,4 @@ export function countLine(shown: Shown, mine: Draft | null) {
   const count = match?.length ?? 0
   if (!count) return 'None of the five went this way.'
   return `${['', 'One', 'Two', 'Three', 'Four', 'Five'][count]} of the five went this way too.`
-}
-
-export function idlePlayback(target: EventTarget, play: (on: boolean) => void, still = false) {
-  if (still) return () => {}
-  const events = ['pointerdown', 'touchstart', 'touchmove', 'keydown', 'scroll', 'wheel']
-  const start = () => setTimeout(() => play(true), 20_000)
-  let timer = start()
-  const reset = () => {
-    clearTimeout(timer)
-    play(false)
-    timer = start()
-  }
-  for (const event of events) target.addEventListener(event, reset, { capture: true, passive: true })
-  return () => {
-    clearTimeout(timer)
-    for (const event of events) target.removeEventListener(event, reset, true)
-  }
 }

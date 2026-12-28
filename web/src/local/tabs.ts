@@ -36,7 +36,11 @@ export async function openRoom({ ticket, content, revealAfter, tabs, onSave, loc
   try {
     host = createHost({
       ticket, content, lobby: tabs, ...(revealAfter === undefined ? {} : { revealAfter }), saved,
-      tell: (client, msg) => { mails.get(client)?.postMessage(msg); here.get(client)?.(structuredClone(msg)) },
+      tell: (client, msg, localView) => {
+        const reply = localView && msg.type === 'view' ? { ...msg, view: { ...msg.view, ...localView } } : msg
+        mails.get(client)?.postMessage(reply)
+        here.get(client)?.(structuredClone(reply))
+      },
       ...(tabs ? { save: (room: SavedRoom) => onSave?.(keep(slot, room)) } : local ? { local } : {}),
     })
   } catch (error) {

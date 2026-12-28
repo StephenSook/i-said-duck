@@ -1,3 +1,4 @@
+import { goalResult } from '../local/lines.ts'
 import { Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
 import { Fragment, type ReactNode } from 'react'
@@ -11,7 +12,7 @@ import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
 import { Picture } from './Picture.tsx'
 import { seenEarlier } from './history.ts'
-import { KIND, groupLine, openLine, summary, worstFirst } from './say.ts'
+import { KIND, groupLine, openLine, seatState, summary, worstFirst } from './say.ts'
 
 /** Old words struck out, new words marked. Never by colour alone. */
 export function Reworded({ pieces }: { pieces: Piece[] }) {
@@ -52,7 +53,7 @@ export function Compare({ world, now, before, control, alone, recordings, childr
             <p className="compare-words m-0">"{s === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
             <div aria-hidden="true"><Picture world={world} shown={s} /></div>
             <Paths world={world} shown={s} />
-            <p className="sr-only">{s.reading.sure && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${a.state === 'refused' ? 'arrow refused' : 'no answer'}. `)}</p>
+            <p className="sr-only">{goalResult(s).status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
             <div className="grid gap-1">
               {s.answers.length > 0 && <SourceTag {...answerSource(alone && !recordings?.[s.id])} />}
               <p className="m-0 text-xl leading-snug font-extrabold">{summary(s)}</p>

@@ -22,12 +22,15 @@ sealed interface ClientMsg {
 /** What one screen may see. */
 sealed interface View {
     /** `before` is the last round, when these are new words for a similar one. */
-    data class Writing(val roundId: String, val scene: PublicScene, val notes: Notes, val before: Shown?) : View
+    data class Writing(val roundId: String, val scene: PublicScene, val notes: Notes, val before: Shown?, val firstWords: String, val estimate: String?) : View
     data object WaitingForCoach : View
     data class Drawing(val round: Round, val mine: Draft?) : View
     data class CoachWaiting(val round: Round, val lockedCount: Int, val goals: List<Goal>) : View
     data class Revealed(val now: Shown, val before: Shown?) : View
-    data class Finished(val line: LastLine, val habit: Habit, val result: GoalResult) : View
+    data class Finished(
+        val line: LastLine, val habit: Habit, val result: GoalResult,
+        val shown: Shown? = null, val seenBefore: Boolean = false, val reason: String? = null,
+    ) : View
 }
 
 sealed interface Step {
@@ -43,23 +46,37 @@ data class Round(val id: String, val scene: PublicScene, val notes: Notes, val w
 enum class Kind(val say: String) { First("First words"), NewWords("New words"), SameWords("Same words again") }
 
 /** A round after the reveal. */
-data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String, val goals: List<Goal>, val arrows: List<Arrow>, val reading: SpotReading) {
+data class Shown(
+    val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String,
+    val goals: List<Goal>, private val paths: List<Arrow>, val reading: SpotReading, private val content: Content,
+) {
+    private val habit = content.habit(content.record(scene.id).habitId)
+    val arrows = paths.zip(reading.visits) { arrow, visit -> arrow.timed(visit.arrival, notes.spot) }
+    val rewords: Rewords = rewords(wording, habit, arrows, reading.visits)
     val result get() = reading.result
     val suggestedLine: LastLine get() {
-        val who = if (result == GoalResult.Uncertain) "" else "Seat ${reading.owners.singleOrNull()?.number ?: 2}"
-        return LastLine(who, "a drone", "before anyone goes in", "you see it is not there")
+        val who = if (result == GoalResult.Uncertain) "" else seatsWhere { it.clears }.singleOrNull()?.let { "Seat ${it.number}" }.orEmpty()
+        val cue = "you see it is not there"
+        val skip = if (words(wording) == words(cue)) skipExample(habit.ability) else cue
+        return LastLine(who, "a drone", "before anyone goes in", skip)
     }
 
     /** `thereAt` is the second the run ends. It says nothing about who covers the spot. */
-    data class Arrow(val seat: Seat, val draft: Draft, val thereAt: Double, val endsNear: String)
+    data class Arrow(val seat: Seat, val draft: Draft, val thereAt: Double, val endsNear: String, val headAt: Double = thereAt) {
+        internal fun timed(arrival: Double?, spot: List<Point>) =
+            if (arrival != null && draft.path.last().insideRing(spot)) copy(headAt = arrival) else this
+    }
 
     private fun seatsWhere(matches: (Visit) -> Boolean) =
         arrows.zip(reading.visits).filter { matches(it.second) }.map { it.first.seat }
 
+    private val used = seatsWhere { it.reaches }
     val details = RevealDetails(
         arrows, goals, result, reading.owners,
+        arrivals = seatsWhere { it.arrival != null },
         late = seatsWhere { it.arrival != null } - reading.owners.toSet(),
-        clears = seatsWhere { it.clears }, used = seatsWhere { it.reaches },
+        clears = seatsWhere { it.clears }, used = used, reason = reading.reason,
+        goalsMet = reading.goalsMet, plans = content.plans(arrows, used),
     )
     val missing get() = details.missing
 }
@@ -79,16 +96,44 @@ fun Content.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused
     return null
 }
 
+private fun skipExample(ability: String) = "their ${ability.lowercase()} is gone"
+
+// Match JavaScript trim and its ASCII word boundaries, including next to accents and apostrophes.
+private fun String.trimPlan() = trim { Character.isSpaceChar(it) || it in '\t'..'\r' || it == '\uFEFF' }
+private val skipCue = Regex("(?<![a-z0-9_])(they|their|theirs|them|enemy|enemies|opponents?|defenders?|attackers?|other team|alarm|box|trap|turret|wire|device|it is)(?![a-z0-9_])")
+
 /** The coach's own last line. */
 @Serializable
 data class LastLine(val who: String = "", val withWhat: String = "", val `when`: String = "", val skipIf: String = "", val leftOpen: Boolean = false) {
-    val assignedSeat get() = if (leftOpen) null else Seat.all.firstOrNull { who.trim().lowercase() == "seat ${it.number}" }
-    internal val isComplete get() = leftOpen || listOf(withWhat, `when`, skipIf).all { it.isNotBlank() }
+    val assignedSeat get() = if (leftOpen) null else Seat.all.firstOrNull { who.trimPlan().lowercase() == "seat ${it.number}" }
+
+    // The website reports "who" for all three. The form focuses the first one to fix.
+    val missingField: String? get() = when {
+        assignedSeat == null -> "who"
+        withWhat.trimPlan().isEmpty() -> "withWhat"
+        `when`.trimPlan().isEmpty() -> "when"
+        else -> null
+    }
+
+    internal fun planFault(wording: String, habit: Habit): Step.Refused? {
+        missingField?.let {
+            if (it == "who") return Step.Refused("who", "One person needs the job.", "Choose one seat.")
+            return Step.Refused("who", "The line needs who, with what, when, and when to skip it.", "Fill in all four.")
+        }
+        val parts = words(skipIf)
+        val cue = parts.joinToString(" ")
+        val copied = listOf(who, withWhat, `when`, wording).any { words(it) == parts }
+        val named = listOf(habit.ability, habit.team).any { " ${words(it).joinToString(" ")} " in " $cue " }
+        if (cue.isNotEmpty() && !copied && (named || skipCue.containsMatchIn(cue))) return null
+        return Step.Refused("skipIf", "For \"Skip it if\", name one thing you can see about the other team.",
+            "Try \"${skipExample(habit.ability)}\".")
+    }
+
     val text get() = if (leftOpen) "Still open: nobody has this job." else "$who checks it with $withWhat, ${`when`}. Skip it if $skipIf."
 }
 
 /** Reveals are kept in memory. Opening a save rebuilds them from the locked answers. */
-class Room private constructor(private val content: Content, private val state: State, private val shown: List<Shown> = emptyList()) {
+class Room private constructor(private val content: Content, private val state: State, private val shown: List<Shown> = emptyList(), val redo: LastLine? = null) {
     @Serializable
     private enum class Phase { Writing, Drawing, Revealed, Finished }
 
@@ -153,14 +198,13 @@ class Room private constructor(private val content: Content, private val state: 
     }
 
     private fun finish(line: LastLine): Step {
-        if (state.phase != Phase.Revealed) return Step.Refused("phase", "Show this round first.", "Then write the last line.")
+        if (state.phase != Phase.Revealed) return Step.Refused("phase", "Reveal this round first.", "Then write the last line.")
         val result = shown.last().result
         val card = line.copy(leftOpen = result != GoalResult.Met && line.leftOpen)
-        if (!card.leftOpen && result == GoalResult.Missed) {
+        if (!card.leftOpen && !shown.last().reading.canAssign) {
             return Step.Refused("leftOpen", "This plan does not match an answer you marked.", "Change the words, or tick \"leave this open on purpose\".")
         }
-        if (!card.leftOpen && card.assignedSeat == null) return Step.Refused("who", "One person needs the job.", "Choose one seat.")
-        if (!card.isComplete) return Step.Refused("who", "The line needs who, with what, when, and when to skip it.", "Fill in all four.")
+        if (!card.leftOpen) card.planFault(now.wording, habit)?.let { return it }
         return with(Phase.Finished, line = card)
     }
 
@@ -183,18 +227,23 @@ class Room private constructor(private val content: Content, private val state: 
         val base = before
         val kind = if (base == null) Kind.First else if (words(play.wording) == words(base.wording)) Kind.SameWords else Kind.NewWords
         val arrows = play.answers.map { content.arrow(it.seat, it.draft) }
-        return Shown(play.id, kind, record.scene, notes(record), play.wording, play.goals, arrows, readSpot(record, content.constants, arrows, play.goals))
+        return Shown(play.id, kind, record.scene, notes(record), play.wording, play.goals, arrows, readSpot(record, content.constants, arrows, play.goals), content)
     }
 
     /** The only code that decides what a screen may see. */
     fun viewFor(role: Role): View = when (state.phase) {
-        Phase.Writing -> if (role == Role.Coach) round().run { View.Writing(id, scene, notes, before) } else View.WaitingForCoach
+        Phase.Writing -> if (role == Role.Coach) round().run {
+            View.Writing(id, scene, notes, before, Sentences.firstWords(habit.ability), habit.estimate)
+        } else View.WaitingForCoach
         Phase.Drawing -> when (role) {
             is Role.Coach -> View.CoachWaiting(round(), now.answers.size, now.goals)
             is Role.Player -> View.Drawing(round(), now.answers.find { it.seat == role.seat }?.draft)
         }
         Phase.Revealed -> View.Revealed(shown.last(), before)
-        Phase.Finished -> View.Finished(state.line!!, habit, shown.last().result)
+        Phase.Finished -> shown.last().let { last ->
+            val seenBefore = shown.dropLast(1).any { it.scene.id == last.scene.id }
+            View.Finished(state.line!!, habit, last.result, last, seenBefore, last.reading.reason)
+        }
     }
 
     companion object {
@@ -216,7 +265,13 @@ class Room private constructor(private val content: Content, private val state: 
                 for (answer in play.answers) send(ClientMsg.Lock(play.id, answer.draft), Role.Player(answer.seat))
                 if (!last || state.phase != Phase.Drawing) send(ClientMsg.Reveal(play.id))
             }
-            state.line?.let { send(ClientMsg.Finish(room.roundId, it)) }
+            state.line?.let { line ->
+                require(state.phase == Phase.Finished && room.state == state.copy(phase = Phase.Revealed, line = null))
+                when (val step = room.finish(line)) {
+                    is Step.Done -> room = step.room
+                    is Step.Refused -> return Room(content, room.state, room.shown, redo = line)
+                }
+            }
             require(room.state == state)
             return room
         }

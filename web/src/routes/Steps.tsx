@@ -73,7 +73,7 @@ export function Steps({ room, mine = null, waiting, side, seat, coach, fault, sa
     const { now, before, control } = coach
     const full = room.shown.length >= MAX_ROUNDS
     const next = () => tell('coach', { type: 'next', roundId })
-    if (side === 'last') return <Shell context={source ? runLabel(source) : context} tone="sky" title="The last line" loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
+    if (side === 'last') return <Shell context={source ? runLabel(source) : context} tone="sky" title="The last line" loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
     if (side === 'compare' && before) return (
       <Shell context={context} tone="sky" title="Side by side" loops>
         <Compare world={world} now={now} before={before} control={control} alone={!room.passing} recordings={room.recordings}>

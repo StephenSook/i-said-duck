@@ -1,7 +1,7 @@
 import { describe } from '../map/describe.ts'
 import { instruction, ourTurret, perspective } from '../us.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
-import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { madeUp, type Content } from '../content.ts'
 import { keep, kept } from '../local/keep.ts'
@@ -16,6 +16,8 @@ import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
 import { GOALS, nice, readable } from '../ui/words.ts'
+
+const IdleDemo = lazy(() => import('../reveal/IdleDemo.tsx').catch(() => ({ default: () => <></> })))
 
 // Match the displayed order when the phone puts the main action below the map.
 const tall = () => matchMedia([
@@ -68,7 +70,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   const [opens, setOpens] = useState(() => !still && !kept('duck-opened', true))
   const us = view.habit.id === ourTurret
   const first = us ? instruction : firstWords(view.habit)
-  const { text, setText, picked, setPicked, saved } = useSentence(slot, first)
+  const { text, typed, setText, picked, setPicked, saved } = useSentence(slot, first)
   const [edit, setEdit] = useState(us || text !== first || picked.length !== 1 || picked[0] !== 0)
   // The pressed button goes away with its view, so the next key must already belong to what took its place.
   const turned = useRef(false)
@@ -107,10 +109,14 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   }, [opens])
   return (
     <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
+      {!waiting && !passing && !edit && !typed && <Suspense fallback={null}><IdleDemo /></Suspense>}
       <div className={`start ${opens ? 'opens' : ''}`}>
-        <Poster title={<Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow"
-          className="max-[390px]:[--cap:24px] min-[390px]:max-sm:[--cap:40px]" />} coach={edit ? 'rewrites' : 'says'}>
-          <form className="start-in max-lg:gap-2 max-[390px]:gap-1" onKeyDown={e => {
+        <Poster title={<>
+          <Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow"
+            className="max-[390px]:[--cap:24px] min-[390px]:max-sm:[--cap:36px]" />
+          {!us && <p className="start-about">For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?</p>}
+        </>} coach={edit ? 'rewrites' : 'says'}>
+          <form className="start-in max-lg:gap-2 max-[480px]:gap-1" onKeyDown={e => {
             if (e.key === 'Escape' && edit && !us && !waiting) {
               turn(false)
             }
@@ -137,7 +143,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
               {!afterMap && draw}
             </div>
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
-              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,min(26svh,32svh-46px))] sm:[&_.map]:max-h-[max(220px,36svh)]'}>
+              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-528px)))]'}>
               {!us && <RoundFilters habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />

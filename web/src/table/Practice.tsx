@@ -1,17 +1,36 @@
 import { describe } from '../map/describe.ts'
-import type { Shown } from '@duck/contracts'
+import type { SceneRecord, Shown } from '@duck/contracts'
 import { useState } from 'react'
-import { madeUp } from '../content.ts'
+import { Link, useSearchParams } from 'react-router'
+import type { Content } from '../content.ts'
+import { practice as practiceContent } from '../local/courtyard.ts'
 import { SEATS } from '../local/room.ts'
 import { MapView, Spot } from '../map/MapView.tsx'
 import { introduce } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
-import { practice, places, record } from './practice.ts'
+import { nice } from '../ui/words.ts'
+import { practice } from './practice.ts'
 import { TableView } from './TableView.tsx'
 
 export default function Practice() {
+  const [query] = useSearchParams()
+  const id = query.get('habit')
+  const content = practiceContent(id)
+  const record = content.scenes.find(s => id === null || s.habitId === id)
+  if (!record) return <Shell tone="sky" title="Table view">
+    <Title lines={['Table view']} size="md" />
+    <p>No 3D round for this habit.</p>
+    <Link className="inline-flex min-h-12 items-center underline" to="/habits">Back to the habit map</Link>
+  </Shell>
+  return <PracticeRound key={record.scene.id} content={content} record={record} />
+}
+
+function PracticeRound({ content, record }: { content: Content; record: SceneRecord }) {
+  const { world } = content
+  const habit = content.habits.find(h => h.id === record.habitId)!
+  const places = content.places[record.scene.id]!
   const [shown, setShown] = useState<Shown>()
   const [holding, setHolding] = useState<Record<number, boolean>>({})
   const [at, setAt] = useState(0)
@@ -24,20 +43,21 @@ export default function Practice() {
     <div className="practice mx-auto w-full max-w-5xl" onKeyDown={e => { if (shown && e.key === 'Escape') change() }}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Title lines={['Table view']} size="md" />
-        <p className="tag m-0">{madeUp.world.madeUp ? 'Made-up round. All five are you.' : 'All five are you.'}</p>
+        <p className="tag m-0">{world.madeUp ? 'Made-up round. All five are you.' : 'All five are you.'}</p>
       </div>
+      <p className="mb-3 font-bold">{habit.team}, {nice(habit.map)}, {nice(habit.ability)}</p>
       <form className={shown ? 'hidden' : 'card'} onSubmit={e => {
         e.preventDefault()
-        const round = practice(new FormData(e.currentTarget))
+        const round = practice(new FormData(e.currentTarget), content, record)
         setAt(round.entryAt + round.reading.uncoveredFor / 2)
         setShown(round)
         introduce(document.querySelector('main')!)
         window.scrollTo(0, 0)
       }}>
-        <p className="mb-4 text-2xl font-black">Cover the corner before we go in at {record.entryAt} s.</p>
+        <p className="mb-4 text-2xl font-black">Cover the spot before we go in at {record.entryAt} s.</p>
         <div className="grid items-start gap-4 md:grid-cols-[1.4fr_1fr]">
-          <MapView world={madeUp.world} scene={record.scene} label={describe(madeUp.world, record.scene, record.spot)} clear={record.spot}>
-            <Spot points={record.spot} word="The corner" />
+          <MapView world={world} scene={record.scene} label={describe(world, record.scene, record.spot)} clear={record.spot}>
+            <Spot points={record.spot} word="The spot" />
           </MapView>
           <div className="destinations grid grid-cols-[auto_1fr_auto] items-center gap-2">
             <b>Seat</b><div className="destination-labels"><b>Destination</b><b>Leave at</b></div>
@@ -62,7 +82,7 @@ export default function Practice() {
           <p className="font-extrabold">Higher means later. Yellow dots show the same second.</p>
           <button className="button quiet" onClick={change}>Change paths</button>
         </div>
-        <TableView world={madeUp.world} shown={shown} at={at} onAt={setAt} still={still} mine={1} />
+        <TableView world={world} shown={shown} at={at} onAt={setAt} still={still} mine={1} />
       </>}
     </div>
   </Shell>

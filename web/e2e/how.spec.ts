@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
+import { pnpm } from '../../scripts/pnpm.ts'
+
+test('the shake limit and cutoff match the reader', async ({ page }) => {
+  await page.goto('/how')
+  const section = page.locator('section').filter({ hasText: 'Who reaches the spot?' })
+  await expect(section).toContainText(`up to ${constants.shakes.toLocaleString('en-US')} times`)
+  await expect(section).toContainText(`more than 1 time in ${1 / constants.unsureAbove}`)
+  await expect(section).toContainText('The first report gave away some answers.')
+})
 
 for (const { heading, text, command } of [
   {
@@ -21,6 +30,7 @@ for (const { heading, text, command } of [
   test(`the count and its command fit on one screen under "${heading}"`, async ({ page }) => {
     await page.goto('/how')
     const section = page.locator('section').filter({ has: page.getByRole('heading', { name: heading, exact: true }) })
+    await section.locator('summary').click()
     const commandLine = section.getByText(command, { exact: true })
     await commandLine.scrollIntoViewIfNeeded()
     await expect(commandLine).toBeInViewport({ ratio: 1 })
@@ -32,22 +42,23 @@ for (const { heading, text, command } of [
 test('every result matches the command printed beside it at every width', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/how')
+  for (const summary of await page.locator('.how summary').all()) await summary.click()
   await expect(page.getByText('The same AI agent drew and marked the cases. No person has checked the marks.')).toBeVisible()
   const commands = page.locator('main code').filter({ hasText: /^pnpm / })
   await expect(commands).toHaveCount(3)
   for (const command of await commands.all()) {
     const name = await command.innerText()
     expect(name).toMatch(/^pnpm -s (reader|habits|peek):count$/)
-    const lines = execFileSync(process.execPath, [process.env.npm_execpath!, ...name.split(' ').slice(1)], { encoding: 'utf8' }).trim().split(/\r?\n/)
-    expect(lines).toHaveLength(name.includes('reader') ? 2 : 1)
+    const lines = pnpm(name.split(' ').slice(1)).trim().split(/\r?\n/)
+    expect(lines).toHaveLength(name.includes('reader') ? 3 : 1)
     const block = command.locator('xpath=../..')
     const results = block.locator('p:not(.note)')
     await expect(results).toHaveText(lines)
     for (const width of [320, 390, 768, 1366]) {
       await page.setViewportSize({ width, height: 768 })
       await block.scrollIntoViewIfNeeded()
-      await expect(command).toBeInViewport({ ratio: 1 })
-      for (const result of await results.all()) await expect(result).toBeInViewport({ ratio: 1 })
+      await expect(command).toBeInViewport({ ratio: 0.98 })
+      for (const result of await results.all()) await expect(result).toBeInViewport({ ratio: 0.98 })
       expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     }
   }

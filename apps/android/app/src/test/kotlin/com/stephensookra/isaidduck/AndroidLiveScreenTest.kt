@@ -318,7 +318,7 @@ class AndroidLiveScreenTest : Hands<MainActivity>(MainActivity::class.java) {
             events.message(raw)
         }
         sees("Play it back")
-        sees("No answer from seat 5.")
+        sees("Seat 5: no answer.")
         val slider = page.onNodeWithContentDescription("Replay time")
         fun progress() = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
         assertEquals(table.end.toFloat(), progress(), 0.001f)
@@ -328,7 +328,7 @@ class AndroidLiveScreenTest : Hands<MainActivity>(MainActivity::class.java) {
             assertEquals(target, progress(), 0.01f)
             val words = slider.fetchSemanticsNode().config[SemanticsProperties.StateDescription]
             assertTrue("Seat 1." in words && "Seat 5." !in words)
-            sees("No answer from seat 5.")
+            sees("Seat 5: no answer.")
         }
         val before = progress()
         page.activityRule.scenario.recreate()

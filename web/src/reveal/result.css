@@ -12,9 +12,14 @@
 .reveal .strip { padding-bottom: calc(var(--rows) * max(32px, 1.5rem) + 12px); }
 .reveal .strip-tick { width: max(26px, 1.25rem); height: max(26px, 1.25rem); bottom: calc(var(--row) * max(32px, 1.5rem) + 6px); }
 .plans .seat-label { display: none; }
+.reveal > .five { height: var(--crowd); min-height: 0; margin: 0; }
+.plans td { overflow-wrap: anywhere; }
 @container (min-width: 56rem) {
   .reveal-facts, .reveal-said { gap: 8px; }
   .plans th, .plans td { padding-block: 4px; }
+}
+@media (min-width: 1024px) and (max-height: 840px) {
+  .reveal .reveal-facts .big-title { --cap: 48px; }
 }
 
 @container (width < 18rem) {

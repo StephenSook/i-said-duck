@@ -13,7 +13,8 @@ export function HowCounted() {
         <div>
           <header><h2 id="hb-how">How this was counted</h2><button type="button" className="button" onClick={() => sheet.current?.close()}>Close</button></header>
           <p>A match has many rounds. Each player picks a character called an agent. An ability is something that character can do, like set a trap.</p>
-          <p>We count every round on this map and side with that agent, even if the team never used the ability.</p>
+          <p>We count rounds on this map and side with that agent, even if the team never used the ability.</p>
+          <p>If they usually set it after 40 seconds, the round must last until that usual time.</p>
           <p>A patch is a version of the game. The line-up lists the characters on the team.</p>
           <p>We put their matches in order. The newest third is "later". The rest is "first".</p>
           <p>In the first matches we find their busiest spot. A round is a yes if they used it within {rule.METRES} metres of there. The spot never moves after that.</p>

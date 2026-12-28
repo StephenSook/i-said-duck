@@ -62,7 +62,7 @@ export function find(look: Look, data: HabitData): Seen {
     const narrowed = EXTRAS.some((k) => look[k])
     const boxes = slice(habit, look)
     const [early, later] = [countOf(boxes, 'early'), countOf(boxes, 'later')]
-    if (!early.rounds && !later.rounds) return { kind: 'empty', why: 'none', count: null, habit }
+    if (!early.rounds && (!look.later || !later.rounds)) return { kind: 'empty', why: 'none', count: null, habit }
     if (!early.hits && (!later.rounds || (!look.later && early.rounds))) return { kind: 'empty', why: early.rounds >= EARLY_ROUNDS ? 'never' : 'few', count: early, habit, boxes }
     return { kind: 'habit', habit, boxes, early, later, narrowed }
   }
@@ -94,7 +94,7 @@ export function menu(look: Pick<Look, 'map' | 'agent'>, data: HabitData) {
 
 /** Only what is in the rounds of this habit, so no choice leads nowhere by itself. */
 export function extras(look: Look, data: HabitData): Record<Extra, string[]> {
-  const boxes = data.habits.find((h) => fits(h, look))?.boxes ?? []
+  const boxes = data.habits.find((h) => fits(h, look))?.boxes.filter(b => look.later || b.part === 'early') ?? []
   const all = (get: (b: RoundBox) => string | null) => unique(boxes.flatMap((b) => get(b) || [])).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
   return { patch: all((b) => b.patch), when: boxes.length ? [...WINDOWS] : [], weapon: all((b) => b.weapon), comp: all((b) => compKey(b.comp)) }
 }
@@ -176,7 +176,7 @@ export function everyView(data: HabitData): string[] {
       const look: Look = { ...blank, team: t, map: m, side: s, ability }
       const add = (more: Partial<Look>) => out.push(String(write({ ...look, ...more })))
       add({})
-      const offered = extras(look, data)
+      const offered = extras({ ...look, later: true }, data)
       if (!offered.when.length) continue
       add({ agent })
       add({ later: true, on: 'later' })

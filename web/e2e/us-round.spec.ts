@@ -44,7 +44,7 @@ test('play both sides of the wording change and take one change home', async ({ 
   await press(page, 'Try it on a similar round')
   await expect(page).toHaveURL(/round=court-2/)
   await answerAllFive(page, Array(5).fill('stay'))
-  await expect(page.getByRole('heading', { name: /5 arrows/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nobody moved.' })).toBeVisible()
   await press(page, 'Put both side by side')
   await check()
   await press(page, 'Write the last line')

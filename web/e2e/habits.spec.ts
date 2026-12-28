@@ -223,7 +223,7 @@ test('the later matches stay shut until a press, then the old number is struck o
   await expect(page.locator('[data-later]')).toContainText('0 of 12')
   await expect(page.locator('[data-later]')).toBeFocused()
   await expect(page.locator('[data-state]')).toHaveText('Mostly gone. The old number no longer holds.')
-  if (info.project.name === 'laptop') expect((await card(page).boundingBox())!.height).toBe(before.height)
+  if (info.project.name === 'laptop') expect((await card(page).boundingBox())!.height - before.height, 'the card grows by one line at most').toBeLessThanOrEqual(25)
   // One map for each part, never both at once.
   await expect(page.locator('.hb-side [data-ring]')).toHaveAttribute('data-ring', '29')
   await page.getByRole('button', { name: 'Later match', exact: true }).click()
@@ -351,7 +351,7 @@ test('the Operator and the Odin say how often, how kept and who, without a name'
 test('answers say how many teams used them, and never that they win', async ({ page }) => {
   await open(page, DEAD)
   const part = page.getByRole('region', { name: 'What attackers did about it' })
-  await expect(part).toContainText(/\d+ of \d+ rounds with \w+\. Used by \d+ teams\. \w+ \d+ to \w+ \d+, 2031, \d+ matches\./)
+  await expect(part).toContainText(/All attacking teams facing this setup\. \d+ of \d+ rounds with \w+\.( \d+ teams counted\.)? Used by \d+ teams\. \w+ \d+ to \w+ \d+, 2031, \d+ matches\./)
   await expect(part).not.toContainText(/\bwins?\b|\bwon\b|\bbeats?\b/i)
   await open(page, '?habit=anchors-courtyard-defence-nanoswarm')
   await expect(part).toContainText('No ability was used against it often enough to count.')
@@ -386,7 +386,7 @@ test("a team's own old note is a finished sentence, marked made up", async ({ pa
   await open(page)
   const slot = page.getByRole('region', { name: 'For Teapots' })
   await expect(slot).toContainText('Your notes on Lanterns are out of date: 29 of 48 rounds, then 0 of 12.')
-  await expect(slot).toContainText('Mar 1 to Mar 4, 2031, 4 matches. Made-up Cup. 2 patches, 0.1 to 0.2. Then Mar 5, 2031, 1 match. Made-up Cup. Patch 0.2.')
+  await expect(slot).toContainText('Mar 1 to Mar 4, 2031, 4 matches. Made-up Cup. 2 patches, 0.1 to 0.2. Last seen Mar 4, 2031. Then Mar 5, 2031, 1 match. Made-up Cup. Patch 0.2. Not seen in later matches.')
   await expect(slot).toContainText('Made up')
   await slot.getByRole('button', { name: 'Show it on the map' }).click()
   await expect(page.locator('[data-early] s')).toHaveText('29 of 48')
@@ -462,6 +462,8 @@ test('many habits come in one list, the surest first', async ({ page }) => {
   expect(await list.count()).toBeGreaterThanOrEqual(40)
   const mine = (await list.locator('b').allTextContents()).filter((t) => t.startsWith('Team'))
   expect(mine).toEqual(Array.from({ length: 40 }, (_, i) => `Team ${39 - i}, turret`))
+  // The order is by the low end of the estimate, so each row shows it.
+  await expect(list.filter({ hasText: 'Team 39,' })).toContainText('Our estimate: 39% to 90% of rounds.')
 })
 
 test('a count that differs from its own rounds is never shown', async ({ page }) => {
@@ -551,7 +553,7 @@ test('only changed labels explain the recount', async ({ page }) => {
     await open(page, '?habit=' + h.id + '&later=1')
     const label = page.locator('[data-state]')
     await expect(label).toBeVisible()
-    const line = 'The answer changes if we start the later matches one match earlier.'
+    const line = 'The answer changes if "Later" starts one match earlier.'
     if (['Lanterns', 'Anchors', 'Kettles'].includes(h.team)) await expect(page.locator('[data-state] + p')).toHaveText(line)
     else await expect(card(page)).not.toContainText(line)
   }

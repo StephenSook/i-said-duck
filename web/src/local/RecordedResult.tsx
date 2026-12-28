@@ -1,5 +1,5 @@
 import type { Draft, Shown } from '@duck/contracts'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Arrow, Dot, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
@@ -9,9 +9,7 @@ import { PlayBack } from '../reveal/PlayBack.tsx'
 import { goalLine, summary } from '../reveal/say.ts'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
-import { day } from '../ui/words.ts'
-import { countLine, idlePlayback, preview, runLabel, type RunSource } from './recorded.ts'
-import type { Room } from './room.ts'
+import { countLine, runLabel, type RunSource } from './recorded.ts'
 
 export function RecordedResult({ world, shown, source, mine, children }: {
   world: World; shown: Shown; source: RunSource; mine: Draft | null; children: ReactNode
@@ -43,36 +41,6 @@ export function RecordedResult({ world, shown, source, mine, children }: {
           </>}
           {children}
         </div>
-      </div>
-    </div>
-  )
-}
-
-// Leave the pad mounted so interrupting the replay restores even an unfinished line.
-export function IdleRun({ room }: { room: Room }) {
-  const still = useStill()
-  const [replay, setReplay] = useState<Room | null>(null)
-  useEffect(() => {
-    let active = false
-    const stop = idlePlayback(window, on => {
-      active = on
-      if (!on) return setReplay(null)
-      void preview(room).then(result => {
-        if (active && result) setReplay(result)
-      }).catch(() => { /* Leave the drawing in place. */ })
-    }, still)
-    return () => { active = false; stop(); setReplay(null) }
-  }, [room, still])
-  const shown = replay?.shown.at(-1)
-  const run = replay?.recordings?.[room.now.id]
-  if (!shown || !run || still) return null
-  return (
-    <div className="fixed inset-0 z-50 overflow-auto bg-night p-3" role="status">
-      <div className="card mx-auto grid max-w-2xl gap-2">
-        <h2 className="m-0 text-xl font-black">Recorded run, not you</h2>
-        <p className="m-0">{run.people} people, {day(run.recordedOn)}. "{shown.wording}"</p>
-        <div inert><PlayBack world={room.content.world} shown={shown} still={false} alone={false} /></div>
-        <p className="m-0">{summary(shown)}</p>
       </div>
     </div>
   )

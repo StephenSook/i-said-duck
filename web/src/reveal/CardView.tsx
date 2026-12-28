@@ -2,7 +2,7 @@ import { ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
-import { assignedSeat, finalLine, playerLine } from '../local/lines.ts'
+import { assignedSeat, explainLine, finalLine, playerLine } from '../local/lines.ts'
 import { sealHolds } from '../local/seal.ts'
 import { Sentences } from '../local/Sentences.tsx'
 import type { World } from '../map/route.ts'
@@ -12,19 +12,22 @@ import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { clock, dates, share } from '../ui/words.ts'
 import { seenEarlier } from './history.ts'
-import { cardCaption, cardText, lineSource, type CardRecording } from './say.ts'
+import { cardCaption, cardText, habitCounts, lineSource, type CardRecording } from './say.ts'
 import { pictureName, savePicture } from './save.ts'
+
+export const downloadNotice = (name: string) => `Asked your browser to download ${name}.`
 
 const SEATS = [1, 2, 3, 4, 5] as const
 
 /** The one card. It prints on one page, with each player's own line under it. */
-export function CardView({ world, roomId, line, card, shown, alone = false, recording, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; recording?: CardRecording; below?: ReactNode; children?: ReactNode }) {
+export function CardView({ world, roomId, line: supplied, card, shown, alone = false, recording, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; recording?: CardRecording; below?: ReactNode; children?: ReactNode }) {
   const { habit } = shown
   const repeat = seenEarlier(shown, [], roomId)
   const gone = habit.state === 'dead'
   const answered = answerSource(alone, shown.answers.length)
   const { madeUp } = shown.scene
   const us = habit.id === ourTurret
+  const line = us ? supplied : explainLine(supplied, card, shown)
   const words = us ? ['Our change', 'on defence'] : gone && !(recording && card.leftOpen)
     ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : ['One job.', 'One person.']
   const title = words.join(' ')
@@ -41,7 +44,7 @@ export function CardView({ world, roomId, line, card, shown, alone = false, reco
       setTold('Copy did not work. Select the line and copy it by hand.')
     }
   }
-  const save = () => savePicture(world, title, line, card, shown, alone, repeat, recording).then((ok) => setTold(ok ? `Saved as ${pictureName(world, habit.team)}.` : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
+  const save = () => savePicture(world, title, line, card, shown, alone, repeat, recording).then((ok) => setTold(ok ? downloadNotice(pictureName(world, habit.team)) : 'Not saved. Print it instead.'), () => setTold('Not saved. Print it instead.'))
   return (
     <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })} below={below}><div className="print result-card grid gap-4 md:p-4">
       <Title lines={words} size="xl" />
@@ -55,8 +58,8 @@ export function CardView({ world, roomId, line, card, shown, alone = false, reco
       <div className="grid gap-1">
         <SourceTag from="counted" madeUp={madeUp} />
         <ul className="counts">
-          {([['Before', card.early], ['After', card.later], ['Other teams', card.others]] as const).map(([name, c]) => (
-            <li key={name}><b>{name}</b><span>{gone && name === 'Before' ? <s>{share(c)}</s> : share(c)}</span><span>{dates(c)}</span></li>
+          {habitCounts(habit, card).map(([name, what, c]) => (
+            <li key={name}><b>{name}</b><span>{what && what + ' in '}{gone && c === card.early ? <s>{share(c)}</s> : share(c)}</span><span>{dates(c)}</span></li>
           ))}
         </ul>
       </div>

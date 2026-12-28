@@ -1,3 +1,4 @@
+import { goalResult } from '../local/lines.ts'
 import type { Shown } from '@duck/contracts'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Arrow, Dot, MapView, Spot } from '../map/MapView.tsx'
@@ -48,7 +49,7 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
     return { seat: a.seat, share, ...(a.hold ? a.path[0]! : pointOn(lines.get(a.seat)!, share)) }
   })
   const second = Math.floor(at + 1e-6)
-  const status = !shown.answers.length ? 'Nobody answered.' : !shown.reading.sure ? 'Too close to call' : coverageAt(shown, at)
+  const status = !shown.answers.length ? 'Nobody answered.' : goalResult(shown).status === 'uncertain' ? 'Too close to call' : coverageAt(shown, at)
   const open = status === 'Open'
   // The dots move, so the word keeps clear of every place they pass.
   const ways = useMemo(() => shown.answers.flatMap((a) => (a.hold ? [a.path[0]!] : Array.from({ length: STEPS + 1 }, (_, i) => pointOn(lines.get(a.seat)!, i / STEPS)))), [shown, lines])

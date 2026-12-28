@@ -16,6 +16,30 @@ private final class MemoryStore: PlayStore {
     private let content: Content
     init() throws { content = try madeUp() }
 
+    @Test(arguments: [Goal.ignore, .goAround]) func oldCardKeepsAnswers(_ goal: Goal) throws {
+        var room = Room(content: content)
+        try room.send("Stay.", goals: [.ignore])
+        for seat in Seat.allCases {
+            try room.lock(.staying(at: room.scene.start(of: seat)), seat: seat, round: room.roundID)
+        }
+        try room.reveal()
+        var line = LastLine(who: "Seat 2", withWhat: "a drone", when: "now", skipIf: "their box is gone")
+        try room.finish(line)
+        saved.saveSolo(room, page: .arrows, line: LastLine())
+        let text = String(decoding: try #require(store[.solo]), as: UTF8.self)
+        if goal == .goAround {
+            store[.solo] = Data(text.replacing(Goal.ignore.rawValue, with: goal.rawValue).utf8)
+        } else {
+            store[.solo] = Data(text.replacing(line.skipIf, with: "we are late").utf8)
+            line.skipIf = "we are late"
+        }
+        let back = try #require(saved.solo(content))
+        #expect(back.room.needsNewCard)
+        #expect(back.page == .lastLine && back.line == line)
+        guard case .revealed(let now, _) = back.room.view else { Issue.record("Lost answers"); return }
+        #expect(now.answers.count == 5)
+    }
+
     @Test func soloKeepsThePageAndOnlyTheUnfinishedSeat() throws {
         var room = Room(content: content)
         try room.send("Cover the corner.", goals: [.goAround])
@@ -46,7 +70,7 @@ private final class MemoryStore: PlayStore {
         #expect(drawing.round.id == room.roundID && drawing.round.wording == "Try again.")
         #expect(saved.drawing(second, scene: resumed.scene, endsAt: resumed.endsAt, content: content) == walk)
         try resumed.reveal()
-        let line = LastLine(who: "Seat 1", withWhat: "Smoke", when: "Now", skipIf: "Clear")
+        let line = LastLine(who: "Seat 1", withWhat: "Smoke", when: "Now", skipIf: "their alarm is gone")
         saved.saveSolo(resumed, page: .lastLine, line: line)
         #expect(store[.soloDrawing] == nil)
         let last = try #require(saved.solo(content))

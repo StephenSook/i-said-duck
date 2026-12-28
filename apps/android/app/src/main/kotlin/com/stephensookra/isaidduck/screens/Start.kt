@@ -60,7 +60,7 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
     val world = game.content.world
     val notes = writing.notes
     val desk = game.desk
-    val wording = desk.sentence ?: Sentences.FIRST
+    val wording = desk.sentence ?: writing.firstWords
     val wide = twoColumns()
     val map: @Composable ColumnScope.() -> Unit = {
         MapPicture(
@@ -73,10 +73,12 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
         footer = { MainButton("Draw what you would do") { game.send(Coach) { ClientMsg.Seal(it, wording, desk.goals) } } },
     ) {
         CoachCard(listOf("Same words.", "Five", "ways."), 48.sp, wire = true) {
+            Text(Sentences.INTRO)
             if (!wide) map()
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Text(notes.text)
                 Text(notes.dates, style = Type.small)
+                writing.estimate?.let { Text(it, style = Type.small) }
             }
             if (desk.sentence == null) {
                 Text("The coach says: \"$wording\"", style = Type.quote)

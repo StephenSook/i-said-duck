@@ -1,5 +1,5 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
-import type { Card, ClientMsg, Habit, Point, Reading, Seat, Shown } from '@duck/contracts'
+import type { Card, ClientMsg, Habit, Point, Seat, Shown } from '@duck/contracts'
 import { sameWords, words } from '@duck/contracts/words'
 import { dates, share } from '../ui/words.ts'
 
@@ -21,15 +21,35 @@ export const finalLine = (card: Card): string =>
 export const goneLine = (later: Habit['later']): string =>
   `We rarely saw it set from this spot: ${share(later)}, ${dates(later)}. Skip this check unless you see it.`
 
-export const goalResult = (reading: Reading) =>
-  !reading.sure ? 'uncertain' : reading.goalsMet.some(Boolean) ? 'met' : 'missed'
+export type Evidence = Pick<Shown, 'reading' | 'goals'> & Partial<Pick<Shown, 'answers'>>
+type Verdict = { status: 'uncertain' | 'met' | 'missed'; canAssign: boolean; reason?: string }
+
+// A single clear can settle the round even when another marked answer needs all five.
+export function goalResult({ reading, goals, answers }: Evidence): Verdict {
+  const met = (i: number) => reading.goalsMet[i] === true
+  const clear = goals.some((g, i) => g.how === 'clear-with-ability' && met(i))
+  const n = answers?.length ?? reading.arrivals.length
+  if (!clear && n < 5 && goals.some(g => g.how !== 'clear-with-ability')) {
+    return { status: 'uncertain', canAssign: goals.some((_, i) => met(i)),
+      reason: n ? `${n} of 5 answered, too few to tell.` : 'Nobody answered, so there are too few to tell.' }
+  }
+  // The doorway report compares readings without the original paths.
+  const around = goals.some((g, i) => g.how === 'go-around' && met(i))
+  if (!answers && around && !goals.some((g, i) => g.how !== 'go-around' && met(i))) {
+    return { status: 'uncertain', canAssign: false, reason: 'We need the paths to tell who moved.' }
+  }
+  const stayed = n === 5 && answers?.every(a => a.hold)
+  const canAssign = goals.some((g, i) => met(i) && !(stayed && g.how === 'go-around'))
+  if (!canAssign && stayed && goals.some(g => g.how === 'go-around')) {
+    return { status: 'missed', canAssign, reason: 'All five stayed put, so nobody went around it.' }
+  }
+  return { status: !reading.sure ? 'uncertain' : canAssign ? 'met' : 'missed', canAssign }
+}
 
 type Plan = Extract<ClientMsg, { type: 'finish' }>
 
-export const matchesGoal = (shown: Shown) => shown.goals.some((_, i) => shown.reading.goalsMet[i])
-
 export function needsOpen(plan: Plan, shown: Shown) {
-  return !plan.leftOpen && !matchesGoal(shown)
+  return !plan.leftOpen && !goalResult(shown).canAssign
     ? 'This plan does not match an answer you marked. Change the words, or tick "leave this open on purpose".' : null
 }
 
@@ -47,10 +67,18 @@ export function planFault({ who, withWhat, when, skipIf }: Plan, shown: Shown) {
 }
 
 /** The shared line goes to the card, print, picture, team chat and every phone. */
-export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, reading: Reading): string {
+export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, shown: Evidence): string {
   const line = habit.state === 'dead' ? goneLine(habit.later) : finalLine(card)
-  if (goalResult(reading) !== 'uncertain') return line
+  return explainLine(line, card, shown)
+}
+
+// A saved or live line can arrive without the explanation, or already include it.
+export function explainLine(line: string, card: Card, shown?: Evidence): string {
+  if (!shown) return line
+  const { status, reason } = goalResult(shown)
   const choice = card.leftOpen ? 'The coach left the job open.' : `The coach chose ${card.who}.`
+  if (reason && !line.startsWith(reason)) return status === 'missed' ? `${reason} ${line}` : `${reason} ${choice} ${line}`
+  if (reason || status !== 'uncertain' || line.startsWith(choice)) return line
   return `${choice} The drawing did not settle it. ${line}`
 }
 

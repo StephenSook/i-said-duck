@@ -1,0 +1,49 @@
+import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React's test renderer
+import { MemoryRouter } from 'react-router'
+import { expect, it, vi } from 'vitest'
+import { judgeGuide, withTaskCounts } from '../../../scripts/judges.ts'
+
+vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
+
+const guide = judgeGuide()
+vi.stubGlobal('__BUILD_ID__', null)
+vi.stubGlobal('__JUDGE_GUIDE__', guide)
+const { Judges } = await import('./Judges.tsx')
+
+it('renders five destinations, all records and the unfinished list without opening a control', () => {
+  const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
+  expect([...html.matchAll(/href="(\/(?!#)[^"]*)"/g)].map(match => match[1])).toEqual(['/judges#built', '/', '/coach', '/table', '/story'])
+  expect(html.match(/\/blob\/main\/docs\/agent-tasks\//g)).toHaveLength(guide.tasks.length)
+  expect(html).toContain(`${guide.tasks.length} of ${guide.total} tasks`)
+  expect(html).not.toContain('<details')
+  const list = html.split('Not done yet</h2>')[1]
+  expect(list?.match(/<li>/g)).toHaveLength(guide.missing.length)
+})
+
+it('uses the build for records and code, falling back to main', () => {
+  for (const id of ['abcdef123456', 'dirty', null]) {
+    vi.stubGlobal('__BUILD_ID__', id)
+    const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
+    const ref = id && id !== 'dirty' ? id : 'main'
+    expect(html.split('/blob/' + ref + '/docs/agent-tasks/')).toHaveLength(guide.tasks.length + 1)
+    expect(html).toContain('/tree/' + ref + '"')
+  }
+})
+
+it('updates the unfinished item when another task is logged', async () => {
+  const { readFileSync } = await import('node:fs')
+  const log = readFileSync('docs/JETBRAINS-LOG.md', 'utf8')
+  const row = log.split('\n').find(line => /^\| \d{4}-/.test(line) && /\| (Air|Junie)\b/.test(line))!
+  const next = judgeGuide(log + '\n' + row)
+  expect(next.total).toBe(guide.total + 1)
+  expect(next.tasks).toHaveLength(guide.tasks.length + 1)
+  expect(next.missing.join(' ')).toContain(next.tasks.length + ' tasks so far')
+  const guideText = readFileSync('JUDGES.md', 'utf8')
+  expect(withTaskCounts(guideText, guide.tasks.length)).toBe(guideText)
+  expect(withTaskCounts(guideText, next.tasks.length)).toContain(next.tasks.length + ' such tasks')
+})
+
+it('uses a native link to the heading', () => {
+  const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
+  expect(html.includes('<a class="button" href="/judges#built">See the tasks</a>')).toBe(true)
+})

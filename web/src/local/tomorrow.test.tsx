@@ -4,15 +4,24 @@ import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disa
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { madeUp } from '../content.ts'
+import { CoachScreen } from '../routes/Coach.tsx'
+import { packRoom, unpackRoom } from './pack.ts'
+import { BigScreen } from '../routes/Screen.tsx'
+import { PlayScreen } from '../routes/Play.tsx'
+import { Reveal } from '../reveal/Reveal.tsx'
+import { seasonId } from '../source/index.ts'
+import { keep } from './keep.ts'
 import { Results } from '../routes/Saved.tsx'
 import { LastLine } from '../ui/CoachForms.tsx'
 import { GOALS } from '../ui/words.ts'
 import { apply, newRoom, viewFor, type Room } from './room.ts'
 import { connect, type Heard } from './link.ts'
 import { remove, save, watchCleanup } from './session.ts'
-import { endVisit, forgetSentence, keepSentences, rememberSentence, sentences } from './library.ts'
+import { endVisit, forgetSentence, keepingSentences, keepSentences, rememberSentence, sentences } from './library.ts'
 import { completedRetry, retryRoom, unusedRound } from './retry.ts'
 import { placesFor } from '../ground.ts'
+
+vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 
 const roomId = 'a'.repeat(22)
 const sessionId = 'b'.repeat(22)
@@ -134,12 +143,12 @@ it('keeps new wording in the tab and drops old history that had no consent', () 
   localStorage.setItem('duck-sentences', JSON.stringify([{ ...sentences()![0], id: 'legacy' }]))
   expect(sentences()?.map(row => row.id)).toEqual([shown.sealHash])
   expect(localStorage.getItem('duck-sentences')).toBeNull()
-  vi.mocked(sessionStorage.removeItem).mockImplementationOnce(() => {}).mockImplementationOnce(() => { throw Error('blocked') })
+  vi.mocked(sessionStorage.removeItem).mockImplementationOnce(() => { throw Error('blocked') })
   endVisit()
   expect(sentences()).toEqual([])
 })
 
-it('keeps only with a tick, resets consent at handoff and erases the lasting copy on untick', () => {
+it('keeps only with a tick, shows the tick at the next visit and erases the lasting copy on untick', () => {
   storage()
   const shown = played().shown[0]!
   rememberSentence(roomId, shown)
@@ -147,21 +156,24 @@ it('keeps only with a tick, resets consent at handoff and erases the lasting cop
   expect(keepSentences(true)).toBe(true)
   expect(localStorage.getItem('duck-sentences')).toContain(shown.wording)
   endVisit()
+  expect(keepingSentences()).toBe(true)
   rememberSentence('another', { ...shown, sealHash: 'next', wording: 'Hold here.' })
-  expect(localStorage.getItem('duck-sentences')).not.toContain('Hold here.')
+  expect(localStorage.getItem('duck-sentences')).toContain('Hold here.')
   expect(sentences()).toHaveLength(2)
   endVisit()
-  expect(sentences()?.map(r => r.wording)).toEqual([shown.wording])
+  expect(sentences()?.map(r => r.wording)).toEqual(['Hold here.', shown.wording])
   expect(keepSentences(true)).toBe(true)
   vi.mocked(localStorage.removeItem).mockImplementationOnce(() => { throw Error('blocked') })
   expect(keepSentences(false)).toBe(false)
   expect(localStorage.getItem('duck-sentences')).toContain(shown.wording)
   expect(keepSentences(false)).toBe(true)
   expect(localStorage.getItem('duck-sentences')).toBeNull()
-  expect(sentences()).toHaveLength(1)
+  expect(sentences()).toEqual([])
+  expect(keepingSentences()).toBe(false)
+  rememberSentence(roomId, shown)
   expect(keepSentences(true)).toBe(true)
-  vi.mocked(sessionStorage.setItem).mockImplementationOnce(() => { throw Error('full') })
-  expect(keepSentences(false)).toBe(false)
+  expect(forgetSentence()).toBe(true)
+  expect(keepingSentences()).toBe(false)
   expect(localStorage.getItem('duck-sentences')).toBeNull()
   endVisit()
   expect(sentences()).toEqual([])
@@ -195,7 +207,7 @@ it('clears the room and the saved id even if a write failed at save', async () =
   expect(sentences()?.some(r => r.room === roomId)).toBe(true)
   await remove(sessionId, key)
   expect(sentences()?.map(r => r.id)).toEqual(['other'])
-  expect(localStorage.getItem('duck-sentences')).toBeNull()
+  expect(localStorage.getItem('duck-sentences')).toContain('other')
   stop()
 })
 
@@ -331,4 +343,77 @@ it('a recorded miss stays open even when the old habit has gone', () => {
   expect(apply(room, 'coach', finish, { now: 2 })).toMatchObject({ refused: { field: 'leftOpen' } })
   const open = step(room, { ...finish, leftOpen: true, skipIf: '' })
   expect(viewFor('coach', open)).toMatchObject({ line: 'Still open: nobody has this job.' })
+})
+
+it('deleting the last sentence keeps permission to save the next one', () => {
+  storage()
+  const shown = played().shown[0]!
+  expect(keepSentences(true)).toBe(true)
+  rememberSentence(roomId, shown)
+  expect(sentences()).toHaveLength(1)
+  expect(forgetSentence(shown.sealHash)).toBe(true)
+  expect(sentences()).toEqual([])
+  expect(keepingSentences()).toBe(true)
+  rememberSentence(roomId, shown, 'next')
+  endVisit()
+  expect(sentences()?.map(s => s.id)).toEqual(['next'])
+  forgetSentence()
+  expect(keepingSentences()).toBe(false)
+})
+
+it('uses only the finished round to explain the line', () => {
+  storage()
+  const room = played()
+  const shown = room.shown[0]!
+  shown.goals = [GOALS[2]!.goal]
+  const card = step(room, { ...finish, leftOpen: true }).card!
+  for (const role of ['screen', 1]) {
+    keep('duck-seen-test-' + role + '-' + seasonId, [shown])
+    for (const roundId of [shown.id, 'round-2', undefined]) {
+      const view = { phase: 'finished' as const, roundId, line: 'Still open.', mine: null, card }
+      const html = render(<MemoryRouter>{role === 'screen' ? <BigScreen view={view} slot="test" />
+        : <PlayScreen view={view} seat={1} send={vi.fn()} slot="test" fault={null} busy={false} />}</MemoryRouter>)
+      expect.soft(html.includes('1 of 5 answered')).toBe(roundId === shown.id)
+    }
+  }
+})
+
+it('keeps a late arrow and a refusal distinct from empty seats', () => {
+  const reply = savedExample()
+  const shown = reply.session.rounds[0]!
+  const start = (seat: number) => {
+    const { x, y } = shown.scene.players.find(p => p.seat === seat)!
+    return { path: [{ x, y }], endLevel: 0, hold: true as const, stamp: null, leaveAt: 0 }
+  }
+  shown.answers.push({ ...start(2), seat: 2, roundId: shown.id })
+  shown.seats[1]!.state = 'opened-late'
+  shown.seats[4]!.state = 'refused'
+  reply.mine = start(5)
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  const screens = [<Results key="saved" reply={reply} fault={null} />, <Reveal key="show" shown={shown} world={madeUp.world} />]
+  for (const screen of screens) {
+    const text = render(<MemoryRouter>{screen}</MemoryRouter>).replace(/<[^>]*>/g, '')
+    expect.soft(text.includes('Seat 2: late arrow accepted.')).toBe(true)
+    expect.soft(text.includes('Seat 5: arrow refused.')).toBe(true)
+    expect.soft(text.includes('Seat 5 did not answer')).toBe(false)
+    expect.soft(text.includes('no answer')).toBe(true)
+  }
+})
+
+it('opens an old card on the last line and keeps its words until the coach fixes them', () => {
+  storage()
+  const saved = packRoom(step(played(), finish))
+  saved.card!.skipIf = 'we are late'
+  const room = unpackRoom(saved, madeUp)
+  const view = { ...viewFor('coach', room), redo: room.redo }
+  const html = render(<MemoryRouter><CoachScreen view={view} slot="test" ticket={null}
+    onNew={vi.fn()} send={vi.fn()} fault={null} busy={false} /></MemoryRouter>)
+  expect(html).toContain('The card rules changed.')
+  for (const value of [finish.who, finish.withWhat, finish.when, saved.card!.skipIf]) {
+    expect(html).toContain('value="' + value + '"')
+  }
+  expect(apply(room, 'coach', { ...finish, skipIf: saved.card!.skipIf }, { now: 2 })).toHaveProperty('refused.field', 'skipIf')
+  const fixed = step(room, finish)
+  expect(fixed.redo).toBeUndefined()
+  expect(unpackRoom(packRoom(fixed), madeUp).phase).toBe('finished')
 })

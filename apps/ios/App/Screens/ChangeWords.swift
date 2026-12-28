@@ -11,8 +11,7 @@ struct ChangeWords: View {
     init(before: Shown, goals: [Goal]) {
         self.before = before
         _goals = State(initialValue: goals)
-        let old = before.round.wording
-        _sentence = State(initialValue: old == Sentences.first ? Sentences.rewords[0].text : old)
+        _sentence = State(initialValue: before.rewords.initial)
     }
 
     var body: some View {
@@ -20,10 +19,18 @@ struct ChangeWords: View {
             CoachTitle(lines: ["Change", "the words"]) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("You said: \"\(before.round.wording)\"")
-                    let examples = before.round.wording == Sentences.first ? Sentences.rewords : []
-                    ForEach(examples + [(say: "Same words again", text: before.round.wording)], id: \.say) { option in
-                        choice(option.say, option.text)
+                    let examples = before.rewords
+                    if let first = examples.who.first {
+                        let selected = examples.who.first { $0.words == sentence }
+                        choice("Say who", selected?.words ?? first.words, showWords: false)
+                        Choice(name: "Seat to name", value: selected.map { "Seat \($0.seat.rawValue)" } ?? "Pick a seat") {
+                            ForEach(examples.who, id: \.seat) { option in
+                                Button("Seat \(option.seat.rawValue)") { sentence = option.words }
+                            }
+                        }
                     }
+                    if let when = examples.when { choice("Say when", when) }
+                    choice("Same words again", before.round.wording)
                     SentenceField(name: Sentences.newSentence, text: $sentence)
                     Text(whatChanged(in: sentence, since: before.round.wording)).font(.small)
                     Text("Say who. Say when. Say what to do if it changes.").font(.small)
@@ -36,7 +43,7 @@ struct ChangeWords: View {
         }
     }
 
-    private func choice(_ say: String, _ text: String) -> some View {
+    private func choice(_ say: String, _ text: String, showWords: Bool = true) -> some View {
         let picked = sentence == text
         let big = textSize.isAccessibilitySize
         let mark = Image(systemName: picked ? "largecircle.fill.circle" : "circle").font(.strong).accessibilityHidden(true)
@@ -47,7 +54,7 @@ struct ChangeWords: View {
                     // With very large text the mark goes above, so that no word has to be split.
                     if big { mark }
                     Text(say).font(.strong)
-                    Text("\"\(text)\"")
+                    if showWords { Text("\"\(text)\"") }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

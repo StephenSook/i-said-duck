@@ -40,8 +40,8 @@ async function heading(p: Page) {
   // The next step may still be on its way, so ask until it is here.
   await expect.poll(() => h.evaluate(e => {
     const step = e.closest('.solo[role=group]')
-    return step ? step === document.activeElement && step.getAttribute('aria-label') === e.textContent.trim() &&
-      getComputedStyle(e).outlineStyle === 'solid' : e === document.activeElement
+    // A heading takes the focus for screen readers, and shows no ring: nobody can press it.
+    return step ? step === document.activeElement && step.getAttribute('aria-label') === e.textContent.trim() : e === document.activeElement
   })).toBe(true)
 }
 async function spacing(p: Page) {

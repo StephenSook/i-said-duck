@@ -1,5 +1,8 @@
 package com.stephensookra.isaidduck.room
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -23,9 +26,9 @@ class WordsTest {
         assertEquals(listOf("The corner", "Long gate"), now.arrows.map { it.endsNear })
         val run = madeUp.places.getValue("pond-1").first { it.name == "Long gate" }.routeFrom.getValue(seat(2)).metres / 5.4
         assertEquals(2 + run, now.arrows[1].thereAt, 0.001)
-        assertEquals("Seat 1 leaves at 0 seconds and ends near The corner at ${now.arrows[0].thereAt.whole} seconds, with a drone.", now.arrows[0].spoken)
+        assertEquals("Seat 1 leaves at 0 seconds and ends near The corner at ${now.arrows[0].headAt.whole} seconds, with a drone.", now.arrows[0].spoken)
         assertTrue(now.spoken.startsWith("2 arrows. Seat 1 leaves"))
-        assertTrue(now.spoken.endsWith("No answer from seat 3, seat 4, seat 5."))
+        assertTrue(now.spoken.endsWith("Seats 3, 4 and 5: no answer."))
     }
 
     @Test fun `somebody who stays is not said to leave`() {
@@ -58,14 +61,64 @@ class WordsTest {
         assertNull(riotNotice("nothing here"))
     }
 
-    /** These sentences live in the website's code, not in a shared file. This catches a drift. */
-    @Test fun `our sentences match the website`() {
-        val page = repo.resolve("web/src/ui/CoachForms.tsx").readText()
-        // The website fills in the ability. Every round in the app is about the alarm box.
-        fun filled(text: String, name: String) = text.replace("alarm box", "\${$name}").also { assertTrue(it != text) }
-        assertContains(repo.resolve("web/src/ui/Sentence.tsx").readText(), "`${filled(Sentences.FIRST, "ability.toLowerCase()")}`")
-        for ((say, text) in Sentences.rewords) assertContains(page, "say: '$say', text: `${filled(text, "thing")}`")
-        assertContains(repo.resolve("web/src/ground.ts").readText(), "ABILITIES = [${Sentences.abilities.joinToString { "'$it'" }}]")
+    @Serializable private data class Examples(
+        val madeUp: Boolean, val first: String, val abilities: List<String>, val intro: String,
+        val rule: String, val header: String, val estimate: String, val counts: List<String>,
+        val states: Map<String, String>, val rounds: List<Case>,
+    )
+    @Serializable private data class Case(
+        val name: String, val moves: List<Move>, val goals: List<Int>, val wording: String? = null, val expected: Expected,
+    )
+    @Serializable private data class Move(
+        val seat: Seat, val place: String? = null, val path: List<Point>? = null,
+        val ability: String? = null, val leave: Double = 0.0, val level: Int = 0,
+    )
+    @Serializable private data class Expected(
+        val who: List<String>, val `when`: String?, val initial: String, val title: String,
+        val request: String, val live: String, val times: List<Int>, val plans: List<Row>,
+    )
+    @Serializable private data class Row(val seats: List<Seat>, val place: String, val time: String, val detail: String)
+
+    @Test fun ourSentencesMatchTheWebsite() {
+        val cases = Json.decodeFromString<Examples>(shared("phone-rounds.json"))
+        assertTrue(cases.madeUp && cases.rounds.isNotEmpty())
+        assertEquals(cases.first, Sentences.FIRST)
+        assertEquals(cases.abilities, Sentences.abilities)
+        val record = madeUp.scenes.first()
+        val habit = madeUp.habit(record.habitId)
+        val card = View.Finished(LastLine(leftOpen = true), habit, GoalResult.Missed)
+        for (count in cases.counts) assertContains(card.shareText, count)
+        assertEquals(cases.intro, Sentences.INTRO)
+        assertEquals(cases.rule, Sentences.RULE)
+        assertEquals(cases.header, Sentences.HEADER)
+        assertEquals(cases.states, Sentences.seatState)
+        assertEquals(cases.estimate, habit.estimate)
+        for (row in cases.rounds) {
+            val arrows = row.moves.map { m ->
+                val draft = when {
+                    m.path != null -> Draft(m.path)
+                    m.place == Sentences.STAY -> stayOn(record.scene.dot(m.seat))
+                    else -> walk(record.scene, m.seat, requireNotNull(m.place), m.leave, m.ability?.let { Stamp(it, 1.0) })
+                }
+                madeUp.arrow(m.seat, draft.copy(endLevel = m.level))
+            }
+            val goals = row.goals.map { Goal.entries[it] }
+            val shown = Shown(row.name, Kind.First, record.scene, Notes("", "", "", record.spot),
+                row.wording ?: cases.first, goals, arrows, readSpot(record, madeUp.constants, arrows, goals), madeUp)
+            val facts = shown.details
+            val want = row.expected
+            assertEquals(want.title, facts.title, row.name)
+            assertEquals(want.initial, shown.rewords.initial, row.name)
+            assertEquals(want.who, shown.rewords.who.map { it.words }, row.name)
+            assertEquals(want.`when`, shown.rewords.whenWords, row.name)
+            assertEquals(want.request, facts.requestLine(true), row.name)
+            assertEquals(want.live, facts.requestLine(false), row.name)
+            assertEquals(want.times, facts.arrows.map { it.headAt.roundToInt() }, row.name)
+            assertEquals(want.plans, facts.plans.map { Row(it.seats, it.place, it.time, it.detail) }, row.name)
+        }
+    }
+
+    @Test fun `drawing and goal labels match the website`() {
         val pad = repo.resolve("web/src/draw/DrawPad.tsx").readText()
         for (said in listOf(Sentences.behindAWall.toList().joinToString(" "), Sentences.STAY, Sentences.STAYING)) assertContains(pad, "'$said'")
         assertContains(repo.resolve("web/src/table/TableView.tsx").readText(), ">${Sentences.STAYS}<")

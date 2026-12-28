@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import DuckKit
+@testable import DuckKit
 
 @Suite("What a person reads") struct WordsTests {
     @Test func arrowsAreListedWithWhereTheyEndAndWhen() throws {
@@ -18,9 +18,9 @@ import DuckKit
         #expect(rows.map(\.endsNear) == ["The corner", "Long gate"])
         #expect(rows[1].leavesAt == 2)
         #expect(abs(rows[1].thereAt - (2 + ability2Metres(content, room) / 5.4)) < 0.001)
-        #expect(rows[0].spoken == "Seat 1 leaves at 0 seconds and ends near The corner at \(rows[0].thereAt.whole) seconds, with a drone.")
+        #expect(rows[0].spoken == "Seat 1 leaves at 0 seconds and ends near The corner at \(rows[0].headAt.whole) seconds, with a drone.")
         #expect(now.spoken.hasPrefix("2 arrows. Seat 1 leaves"))
-        #expect(now.spoken.hasSuffix("No answer from seat 3, seat 4, seat 5."))
+        #expect(now.spoken.hasSuffix("Seats 3, 4 and 5: no answer."))
     }
 
     private func ability2Metres(_ content: Content, _ room: Room) -> Double {
@@ -63,22 +63,80 @@ import DuckKit
         #expect(riotNotice(in: "nothing here") == nil)
     }
 
-    /// The first sentences and the ability names still live in the website's code, not in a shared file. This catches a drift.
-    @Test func ourSentencesMatchTheWebsite() throws {
-        let page = try String(contentsOf: repo.appending(path: "web/src/ui/CoachForms.tsx"), encoding: .utf8)
-        let ground = try String(contentsOf: repo.appending(path: "web/src/ground.ts"), encoding: .utf8)
-        let sentence = try String(contentsOf: repo.appending(path: "web/src/ui/Sentence.tsx"), encoding: .utf8)
-        let ability = try #require(madeUp().habits.first?.ability)
-        #expect(sentence.contains("FIRST_WORDS = firstWords({ ability: '\(ability)' })"))
-        let first = sentence.replacingOccurrences(of: "${ability.toLowerCase()}", with: ability.lowercased())
-        #expect(first.contains("=> `\(Sentences.first)`"))
-        #expect(page.contains("rewords(old.habit.ability.toLowerCase())"))
-        let examples = page.replacingOccurrences(of: "${thing}", with: ability.lowercased())
-        #expect(Sentences.rewords.count == 2)
-        for reword in Sentences.rewords {
-            #expect(examples.contains("say: '\(reword.say)', text: `\(reword.text)`"))
+    private struct Examples: Decodable {
+        let madeUp: Bool
+        let first, intro, rule, header, estimate: String
+        let abilities, counts: [String]
+        let states: [String: String]
+        let rounds: [Case]
+        struct Case: Decodable {
+            let name: String
+            let moves: [Move]
+            let goals: [Int]
+            let wording: String?
+            let expected: Expected
         }
-        #expect(ground.contains("ABILITIES = [\(Sentences.abilities.map { "'\($0)'" }.joined(separator: ", "))]"))
+        struct Move: Decodable {
+            let seat: Seat
+            let path: [Point]?
+            let place, ability: String?
+            let leave: Double?
+            let level: Int?
+        }
+        struct Expected: Decodable {
+            let initial, title, request, live: String
+            let who: [String]
+            let when: String?
+            let times: [Int]
+            let plans: [Row]
+        }
+        struct Row: Decodable, Equatable {
+            let seats: [Seat]
+            let place, time, detail: String
+        }
+    }
+
+    @Test func ourSentencesMatchTheWebsite() throws {
+        let file = madeUpFolder.appending(path: "phone-rounds.json")
+        let cases = try JSONDecoder().decode(Examples.self, from: Data(contentsOf: file))
+        try #require(cases.madeUp && !cases.rounds.isEmpty)
+        #expect(cases.first == Sentences.first)
+        #expect(cases.abilities == Sentences.abilities)
+        let content = try madeUp()
+        let record = content.scenes[0]
+        let habit = content.habit(record.habitId)
+        let notes = Notes(habit: habit, spot: record.spot)
+        let card = Card(line: LastLine(leftOpen: true), habit: habit, result: .missed)
+        for count in cases.counts { #expect(card.shareText.contains(count)) }
+        #expect(cases.intro == Sentences.intro)
+        #expect(cases.rule == Sentences.rule)
+        #expect(cases.header == Sentences.header)
+        #expect(cases.states == Sentences.seatState)
+        #expect(cases.estimate == habit.estimate)
+        for row in cases.rounds {
+            let round = Round(id: row.name, scene: record.scene, notes: notes, wording: row.wording ?? cases.first)
+            let answers = try row.moves.map { m -> Answer in
+                var d: Draft
+                if let path = m.path { d = Draft(path: path) }
+                else if m.place == Sentences.stay { d = .staying(at: record.scene.start(of: m.seat)) }
+                else { d = try content.walk(m.seat, to: #require(m.place), in: record.scene.id, leaveAt: m.leave ?? 0) }
+                d.stamp = m.ability.map { Stamp(ability: $0) }
+                d.endLevel = m.level ?? 0
+                return Answer(seat: m.seat, draft: d)
+            }
+            let shown = Shown(round: round, kind: .first, answers: answers, goals: row.goals.map { Goal.allCases[$0] }, content: content)
+            let facts = shown.reveal
+            let want = row.expected
+            #expect(facts.title == want.title, "\(row.name)")
+            #expect(shown.rewords.initial == want.initial)
+            #expect(shown.rewords.who.map(\.words) == want.who)
+            #expect(shown.rewords.when == want.when)
+            #expect(facts.requestLine(alone: true) == want.request)
+            #expect(facts.requestLine(alone: false) == want.live)
+            #expect(facts.arrows.map { Int($0.headAt.rounded()) } == want.times)
+            let rows = facts.plans.map { Examples.Row(seats: $0.seats, place: $0.place, time: $0.time, detail: $0.detail) }
+            #expect(rows == want.plans, "\(row.name)")
+        }
     }
 
     @Test func theCoachAndDrawingUseTheWebsitesWords() throws {

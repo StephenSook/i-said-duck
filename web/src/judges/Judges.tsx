@@ -1,0 +1,69 @@
+import { Link } from 'react-router'
+import { Head } from '../art/Figures.tsx'
+import { Shell } from '../ui/Shell.tsx'
+import { Title } from '../ui/Title.tsx'
+import './judges.css'
+
+// Read from the log, the records and JUDGES.md when the site is built.
+declare const __JUDGE_GUIDE__: ReturnType<typeof import('../../../scripts/judges.ts')['judgeGuide']>
+declare const __BUILD_ID__: string | null
+const guide = __JUDGE_GUIDE__
+const repo = 'https://github.com/StephenSook/i-said-duck'
+
+const points = [
+  [1, 'Use of JetBrains tools', `${guide.tasks.length} coding tasks ran in Air or Junie. Each one links to its record.`, '/judges#built', 'See the tasks'],
+  [2, 'Product experience', 'You can play a whole round alone.', '/', 'Play a round'],
+  [3, 'Real problem and audience', 'A coach can give five players one sentence to act on.', '/coach', 'Try coaching'],
+  [4, 'Creativity and originality', 'The table shows where each arrow goes as time passes.', '/table', 'Try the table'],
+  [5, 'Video demonstration', 'No film yet. The story shows the round in pictures.', '/story', 'See the story'],
+] as const
+
+const date = (day: string) => new Date(day).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
+
+export function Judges() {
+  const ref = __BUILD_ID__ && __BUILD_ID__ !== 'dirty' ? __BUILD_ID__ : 'main'
+  const { tasks, total, dates, missing } = guide
+  return (
+    <Shell tone="paper" title="For judges" className="judges">
+      <Title lines={['For judges']} size="xl" />
+      <p>I Said Duck lets a VALORANT coach and their five players test one sentence by drawing their moves.</p>
+      <ol className="card">
+        {points.map(([seat, title, claim, path, action]) => (
+          <li key={path}>
+            <Head seat={seat} />
+            <div>
+              <h2 className="m-0 text-2xl leading-tight font-black">{title}</h2>
+              <p className="m-0">{claim}</p>
+            </div>
+            {path.endsWith('#built') ? <a className="button" href={path}>{action}</a> : <Link className="button" to={path}>{action}</Link>}
+          </li>
+        ))}
+      </ol>
+      <section aria-labelledby="built">
+        <h2 id="built" tabIndex={-1} className="text-3xl font-black">Built with JetBrains tools</h2>
+        <p>Air or Junie ran {tasks.length} of {total} tasks logged from {date(dates[0]!)} to {date(dates.at(-1)!)}.</p>
+        <ul className="card">
+          {tasks.map(({ tool, ask, result, change, commit, record, date: day }) => (
+            <li key={commit}>
+              <div>
+                <h3 className="m-0 text-lg font-black">{tool} <span className="note">{date(day)}</span></h3>
+                <a className="inline-flex min-h-12 items-center underline" href={`${repo}/blob/${ref}/docs/agent-tasks/${record}`}
+                  aria-label={`Read the record for ${result}`}>Read record</a>
+              </div>
+              <div>
+                <p className="m-0"><b>Asked for </b>{ask}</p>
+                <p className="mt-2 mb-0"><b>Result </b>{result}</p>
+              </div>
+              <p className="m-0"><b>What changed </b>{change}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section aria-labelledby="missing">
+        <h2 id="missing" className="text-3xl font-black">Not done yet</h2>
+        <ul>{missing.map(item => <li key={item}>{item}</li>)}</ul>
+        <p><a className="inline-flex min-h-12 items-center underline" href={`${repo}/tree/${ref}`}>View code</a></p>
+      </section>
+    </Shell>
+  )
+}

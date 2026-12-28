@@ -241,11 +241,24 @@ def test_the_reason_players_read_gives_nothing_away():
         assert "turret" in p["why"]
 
 
+def test_only_prior_matches_before_the_later_cut_can_supply_a_missing_entry():
+    sc = make()
+    habit = habits.find_habits(sc.casts, sc.rounds)[0]
+    matches = sc.rounds.sort("match_start")["series_id"].unique(maintain_order=True).to_list()
+    # The first six matches are early. The seventh must never affect the eighth.
+    times = dict(zip(matches, [None, 9, None, None, None, None, 27, None], strict=True))
+    sc.entry = lambda key, spot, freeze: times[key[0]]
+    pool = sc.pool(habit, 10)["set"]
+    assert all(k[0] != matches[0] for k in pool)
+    assert {v for k, v in pool.items() if k[0] == matches[-1]} == {(9, "usual")}
+    assert {v for k, v in pool.items() if k[0] == matches[-2]} == {(27, "seen")}
+
+
 def test_when_nobody_went_there_the_usual_time_is_used_and_said():
     s = season()
     casts, rounds = s.loaded()
     habit = habits.find_habits(casts, rounds)[0]
-    quiet = set(rounds.select(KEYS).unique().sort(KEYS).rows()[: 24 * 4])
+    quiet = set(rounds.select(KEYS).unique().sort(KEYS).rows()[24:])
 
     def some_stay_back(r):
         p = walk(r)
@@ -258,6 +271,14 @@ def test_when_nobody_went_there_the_usual_time_is_used_and_said():
     for p, r in usual:
         assert r["record"]["entryAt"] == 24
         assert "nobody reached the spot" in p["why"]
+        assert "estimated" in p["why"]
+        assert "estimated" in r["record"]["pickedBecause"]
+
+
+def test_review_labels_estimates_next_to_the_time_only_for_missing_arrivals():
+    assert "24 s" in rules("entry", {"entry": "usual", "entryAt": 24})
+    assert "estimated" in rules("entry", {"entry": "usual", "entryAt": 24})
+    assert "estimated" not in rules("entry", {"entry": "seen", "entryAt": 24})
 
 
 def test_a_flip_pair_has_the_device_in_one_round_only():

@@ -144,4 +144,4 @@ it('the word check reads product pages on every computer', () => {
   expect(run().status).toBe(0)
   writeFileSync(join(dir, 'web', 'src', 'plant.ts'), `const a = 'it was ${'was' + 'ted'}'\n`)
   expect(run().stdout).toContain('web/src/plant.ts:1 claims too much')
-})
+}, 30_000) // it starts other programs

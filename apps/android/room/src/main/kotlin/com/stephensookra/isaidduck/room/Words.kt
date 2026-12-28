@@ -8,7 +8,6 @@ import kotlin.math.roundToInt
 
 // Every sentence that comes from numbers. A count never goes out without its dates.
 
-/** The website keeps these in web/src/routes/Solo.tsx. A test fails if the two stop matching. */
 object Sentences {
     const val WOBBLE = "A small wobble in one arrow would change this, so we do not score it."
     const val PLAYERS_SAID = "Players said"
@@ -19,18 +18,49 @@ object Sentences {
     const val CHOOSE_JOB = "Choose who has the job or leave it open."
     const val WHICH_SEAT = "Which seat?"
     const val CHOOSE_SEAT = "Choose one seat"
+    /** Why nobody can have the job yet, and what the coach can do. */
+    fun unassigned(result: GoalResult, reason: String?) =
+        "${reason ?: if (result == GoalResult.Uncertain) TableWords.UNSURE else LEFT_OPEN} Change the words or leave the job open."
     const val LEAVE_OPEN = "Leave this open on purpose."
     const val CARD_GUIDE = "One line for the day before. Players may not bring it into an official match."
-    const val FIRST = "Somebody clear the alarm box before we go in."
+    fun firstWords(ability: String) = "Somebody clear the ${ability.lowercase()} before we go in."
+    val FIRST = firstWords("Alarm box")
     val behindAWall = "That is behind a wall." to "Drag from your dot and go around it."
     const val STAY = "Stay here"
     const val STAYING = "You stay on your dot."
     const val STAYS = "Stays put"
-    val rewords = listOf(
-        "Say who" to "Seat 2, clear the alarm box before we go in.",
-        "Say when" to "Somebody clear the alarm box in the first five seconds.",
+    const val INTRO = "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"
+    const val RULE = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot."
+    const val HEADER = "There at"
+    val seatState = mapOf(
+        "answered" to "", "no-answer" to "no answer", "refused" to "arrow refused", "opened-late" to "late arrow accepted",
+        "locked-not-opened" to "arrow still locked", "did-not-match" to "arrow did not match the lock",
     )
     val abilities = listOf("Drone", "Flash", "Smoke")
+}
+
+data class NamedSeat(val seat: Seat, val words: String)
+data class Rewords(val who: List<NamedSeat>, val whenWords: String?, val initial: String)
+
+internal fun rewords(wording: String, habit: Habit, arrows: List<Shown.Arrow>, visits: List<Visit>): Rewords {
+    val thing = habit.ability.lowercase()
+    if (habit.id == "teapots-courtyard-defence-turret" || wording != Sentences.firstWords(thing)) {
+        return Rewords(emptyList(), null, wording)
+    }
+    val whenWords = "Somebody clear the $thing in the first five seconds."
+    val who = arrows.zip(visits).mapNotNull { (arrow, visit) ->
+        val rank = when {
+            visit.clears -> 0
+            visit.reaches -> 1
+            arrow.draft.stamp != null -> 2
+            visit.arrival != null -> 3
+            else -> return@mapNotNull null
+        }
+        Triple(rank, visit.arrival ?: Double.POSITIVE_INFINITY, arrow.seat)
+    }.sortedWith(compareBy({ it.first }, { it.second }, { it.third.number })).map { (_, _, seat) ->
+        NamedSeat(seat, "Seat ${seat.number}, clear the $thing before we go in.")
+    }
+    return Rewords(who, whenWords, who.firstOrNull()?.words ?: whenWords)
 }
 
 private val gaps = Regex("[^\\p{L}\\p{N}\\p{M}']+")
@@ -80,24 +110,69 @@ val Habit.stillTrue get() = when (state) {
     Habit.State.Unclear -> "Too few rounds to say if $team still do this."
 }
 
+val Habit.estimate get() = range?.takeIf { it.size == 2 }?.let {
+    "Our estimate: ${(it[0] * 100).whole}% to ${(it[1] * 100).whole}% of rounds."
+}
+
+data class HabitCount(val name: String, val words: String, val dates: String)
+val Habit.counts: List<HabitCount> get() {
+    val what = "$team set the ${ability.lowercase()} here in "
+    return listOf(HabitCount("Early", what + early.share, early.dates), HabitCount("Later", what + later.share, later.dates),
+        HabitCount("Other teams", others.share, others.dates))
+}
+val Habit.countLines get() = counts.map { "${it.name}: ${it.words}, ${it.dates}" }
+
 val Shown.Arrow.spoken: String get() {
     val tool = draft.stamp?.let { ", with a ${it.ability.lowercase()}" }.orEmpty()
     if (draft.hold) return "Seat ${seat.number} ${Sentences.STAYS.lowercase()}$tool."
-    return "Seat ${seat.number} leaves at ${seconds(draft.leaveAt)} and ends near $endsNear at ${seconds(thereAt)}$tool."
+    return "Seat ${seat.number} leaves at ${seconds(draft.leaveAt)} and ends near $endsNear at ${seconds(headAt)}$tool."
 }
 
 /** The room supplies its reading. Solo works it out on the phone. Both show the same facts. */
 data class RevealDetails(
     val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
-    private val owners: List<Seat>, private val late: List<Seat>,
-    private val clears: List<Seat>, private val used: List<Seat>,
+    private val owners: List<Seat>, private val late: List<Seat>, private val arrivals: List<Seat>,
+    private val clears: List<Seat>, private val used: List<Seat>, private val reason: String?,
+    val plans: List<Plan>, private val goalsMet: List<Boolean>, private val clearOne: List<Boolean> = goals.map { true },
+    private val states: Map<Seat, String> = emptyMap(),
 ) {
-    val title = when (arrows.size) {
-        0 -> "Nobody answered"
-        1 -> "One arrow"
-        5 -> "All five arrows"
-        else -> "${arrows.size} arrows"
+    val stayedPut = arrows.isNotEmpty() && arrows.all { it.draft.hold }
+    val title = when {
+        arrows.isEmpty() -> "Nobody answered."
+        stayedPut -> if (arrows.size == 5) "Nobody moved." else "${arrows.size} stayed put."
+        else -> "${arrows.size} ${if (arrows.size == 1) "arrow" else "arrows"}, ${plans.size} ${if (plans.size == 1) "plan" else "plans"}."
     }
+
+    fun requestLine(alone: Boolean): String {
+        if (reason != null) return reason
+        if (result == GoalResult.Uncertain || goals.isEmpty()) return ""
+        val asked = if (alone) "You asked for" else "The coach asked for"
+        val number = listOf("Nobody", "One", "Two", "Three", "Four", "Five")
+        val i = goals.indices.firstOrNull { goalsMet.getOrNull(it) == true && !(goals[it] == Goal.GoAround && stayedPut) } ?: 0
+        return when (goals[i]) {
+            Goal.Ignore -> "$asked no abilities here. ${number[used.size]} used one."
+            Goal.GoAround -> {
+                val what = when {
+                    result == GoalResult.Met -> "They kept clear."
+                    used.isEmpty() -> "Someone went in."
+                    else -> "An ability was used here."
+                }
+                "$asked a way around. $what"
+            }
+            Goal.OneClears -> {
+                val start = "$asked ${if (clearOne[i]) "one" else "a clear"}."
+                val others = arrivals.count { it !in clears }
+                if (clears.isNotEmpty()) {
+                    val extra = if (others == 0) "" else " ${number[others]} more went too."
+                    return "$start ${number[clears.size]} cleared it.$extra"
+                }
+                if (others == 0) return "$start Nobody went there."
+                val why = if (used.isEmpty()) "Nobody used an ability there." else "Nobody cleared it in time."
+                "$start ${number[others]} went. $why"
+            }
+        }
+    }
+
     fun groupLine(alone: Boolean): String {
         val n = arrows.size
         if (n == 0) return if (alone) "Nobody answered. 1 round alone." else "Nobody answered. 1 live round."
@@ -122,7 +197,11 @@ data class RevealDetails(
         else -> "Nobody took this job."
     }
     val missing = Seat.all - arrows.map { it.seat }.toSet()
-    val missingLine = missing.takeIf { it.isNotEmpty() }?.joinToString(prefix = "No answer from ", postfix = ".") { "seat ${it.number}" }
+    val missingLine = Seat.all.groupBy { states[it] ?: if (it in missing) "no-answer" else "answered" }
+        .mapNotNull { (state, seats) ->
+            Sentences.seatState[state]?.takeIf { it.isNotEmpty() }?.let { "${names(seats)}: $it." }
+        }.joinToString(" ").ifEmpty { null }
+
     /** Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there. */
     val spotLine = when {
         arrows.isEmpty() -> ""
@@ -137,7 +216,14 @@ data class RevealDetails(
         used.isNotEmpty() -> "${names(used)} ${if (used.size == 1) "uses an ability" else "use abilities"} after the first attacker goes in."
         else -> "Nobody goes to that spot."
     }
-    val goalLine = result.goalLine(goals.size)
+    val goalLine = when {
+        reason != null -> reason
+        arrows.isEmpty() -> ""
+        result == GoalResult.Met && goals.indices.any {
+            goals[it] == Goal.OneClears && goalsMet.getOrNull(it) == true && clearOne[it]
+        } && arrivals.any { it !in clears } -> requestLine(false)
+        else -> result.goalLine(goals.size)
+    }
     val spoken get() = (listOf(if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") +
         arrows.map { it.spoken } + listOfNotNull(spotWord, missingLine)).joinToString(" ")
 }
@@ -157,10 +243,12 @@ val View.Finished.text: String get() {
     val body = if (habit.state == Habit.State.Dead) {
         "We rarely saw it set from this spot: ${habit.later.share}, ${habit.later.dates}. Skip this check unless you see it."
     } else line.text
+    if (reason != null && result == GoalResult.Missed) return "$reason $body"
     if (result != GoalResult.Uncertain) return body
     val choice = if (line.leftOpen) "The coach left the job open." else "The coach chose ${line.who}."
+    if (reason != null) return "$reason $choice $body"
     return "$choice The drawing did not settle it. $body"
 }
 
 val View.Finished.shareText get() =
-    "$text ${habit.team}: ${habit.early.share}, ${habit.early.dates}. Then ${habit.later.share}, ${habit.later.dates}. This is a practice round. The team and the counts are made up."
+    (listOf(text) + habit.countLines + "This is a practice round. The team and the counts are made up.").joinToString("\n")

@@ -73,7 +73,7 @@
   .sealed { display: flex; gap: 12px; align-items: flex-start; border-radius: 12px; padding: 12px 16px; background: var(--color-pale-sky); }
 
   .seats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-  .seats li { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 999px; font-size: 0.9375rem; font-weight: 900; }
+  .seats li { display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 0 4px; border-radius: 999px; font-size: 0.9375rem; font-weight: 900; }
   .seats [data-seat="locked"] { background: var(--color-deep-sky); color: #fff; }
   .seats [data-seat="empty"] { background: var(--color-paper); }
   .seats [data-seat="you"] { padding: 0 12px; background: var(--color-sun); outline: 3px dashed var(--color-ink); outline-offset: 1px; }
@@ -118,6 +118,9 @@
   .door-taken { display: grid; place-items: center; width: 100%; max-width: 148px; aspect-ratio: 1; border-radius: 12px; background: var(--color-pale-mint); font-weight: 900; }
   .codes summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 900; text-decoration: underline; text-underline-offset: 4px; }
   .map-tag { position: absolute; left: 8px; bottom: 8px; }
+  /* On a small map, or with big letters, the tag would lie on the seats and the count. It goes under the map. */
+  [data-opening] { container-type: inline-size; }
+  @container (width < 20rem) { .map-tag { position: static; margin-top: 8px; border-radius: 24px; } }
   .compare-words { min-height: 3em; }
 }
 
@@ -147,7 +150,7 @@
 .map.drawing { touch-action: manipulation; -webkit-touch-callout: none; cursor: crosshair; }
 
 /* On a phone the lock button stays in reach of the thumb while the controls scroll. Its white band hides what passes under it. */
-@media (max-width: 1023px) { .drawpad-wide .lock-bar[data-follow="true"] { position: sticky; bottom: 0; z-index: 5; margin: -12px 0; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #fff; } }
+@media (max-width: 1023px) { .drawpad-wide .lock-bar[data-follow="true"] { position: sticky; bottom: min(0px, (100svh - 28rem) * 99); z-index: 5; margin: -12px 0; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #fff; } }
 
 .big-draw { position: relative; display: grid; gap: 16px; margin-top: 96px; }
 @media (min-width: 1024px) { .big-draw { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 32px; } }
@@ -170,25 +173,49 @@
 
 /* Space for a keyboard ring even on a very short screen. */
 :focus-visible { scroll-margin-block: 8px; }
-html[data-keyboard] .drawpad-wide .lock-bar[data-follow] { position: static; }
+html[data-keyboard] :is(.drawpad-wide .lock-bar[data-follow], .retry) { position: static; }
 .page { overflow-wrap: anywhere; }
 /* In the base layer, so a control that names its own least width keeps it. */
 @layer base { :where(.page) :where(button, .field, .pick, fieldset, .grid, .pad, .intro, .controls) { min-width: 0; } }
 .page :is(.toggle, .button) { max-width: 100%; }
+/* A button of one line keeps its round ends. With two lines they would cut the first and last letters. */
+@media (max-width: 480px) { .page :is(.toggle, .button):not(.big) { border-radius: 24px; } }
+/* Keep a visible edge without moving the words or changing the hit area. */
+.page :is(button.pill, .button.quiet, .button:disabled, .word, select:disabled, .result-options .toggle, th button),
+.kit .bounce { box-shadow: inset 0 0 0 2px var(--color-ink); }
+.page th button { border-radius: 12px; padding-inline: 8px; }
+.page.on-night .bar-end > button.pill { box-shadow: none; }
+.choice input { outline: 2px solid var(--color-ink); outline-offset: 0; }
+.choice input:focus-visible { outline: 3px solid var(--color-deep-sky); outline-offset: 3px; }
+.slider::-webkit-slider-runnable-track { background: var(--color-deep-sky); height: 8px; border-radius: 999px; }
+.slider::-webkit-slider-thumb { margin-top: -4px; }
+.slider::-moz-range-track { background: var(--color-deep-sky); height: 8px; border-radius: 999px; }
+.practice label { flex-wrap: wrap; min-width: min(12rem, 100%); }
+.practice label span { white-space: normal; }
+.practice form { container-type: inline-size; }
 .destination-labels { display: contents; }
 .seats [data-seat="locked"] { border: 3px solid var(--color-ink); }
 button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underline-offset: 3px; }
 .strip-tick[data-there="true"] { border-radius: 0; }
-@media (max-width: 480px) {
+@container (width < 54rem) {
+  .practice form > .grid { grid-template-columns: minmax(0, 1fr); }
+}
+@container (width < 28rem) {
   .practice .destinations { grid-template-columns: auto minmax(0, 1fr); }
   .practice .destination-labels { display: flex; gap: 8px; flex-wrap: wrap; }
   .practice .destination-labels b + b::before { content: "/ "; }
   .practice form .grid > .contents { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; row-gap: 8px; }
   .practice .contents > :last-child { grid-column: 2; }
   .practice .contents > b { grid-row: span 2; }
-  .practice label { flex-wrap: wrap; }
+}
+@container (width < 13rem) {
+  .practice .destinations { grid-template-columns: minmax(0, 1fr); }
+  .practice .contents > :last-child { grid-column: 1; }
+  .practice .contents > b { grid-row: auto; }
+}
+@media (max-width: 480px) {
   .practice table { table-layout: fixed; }
-  .practice th button { min-width: 0; }
+  .practice th button { min-width: min(48px, 100%); }
 }
 @media (max-width: 370px) {
   .controls .grid-cols-2 { grid-template-columns: 1fr; }
@@ -200,8 +227,10 @@ button[aria-pressed="true"], ins { text-decoration: underline 3px; text-underlin
 }
 @media (forced-colors: active) {
   :focus-visible { outline: 3px solid Highlight !important; }
-  .page :is(button, .button, .toggle, .pick, .field, .hb-pick select) { border: 3px solid ButtonText; }
+  .page :is(button, .button, .toggle, select, .field), .kit button { border: 3px solid ButtonText; }
   .page select { appearance: auto; background-image: none; }
+  .slider::-webkit-slider-runnable-track { forced-color-adjust: none; background: ButtonText; }
+  .slider::-moz-range-track { forced-color-adjust: none; background: ButtonText; }
   .map, .qr, .strip, .practice canvas, .practice canvas + svg { forced-color-adjust: none; }
   .strip { color: var(--color-ink); background: white; }
   .page button:disabled { border-color: GrayText; }

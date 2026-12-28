@@ -7,7 +7,7 @@ import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, share } from '../ui/words.ts'
-import { cardCaption, lineSource, type CardRecording } from './say.ts'
+import { cardCaption, habitCounts, lineSource, type CardRecording } from './say.ts'
 
 const WIDE = 1200
 const EDGE = 72
@@ -57,6 +57,8 @@ export async function drawCard(world: World, title: string, line: string, card: 
   g.fillStyle = '#fff'
   g.fillRect(0, 0, canvas.width, canvas.height)
   g.fillStyle = INK
+  font(26, 900)
+  g.fillText('I Said Duck', EDGE, 46)
   g.font = '64px Title, Impact, sans-serif'
   g.fillText(title.toUpperCase(), EDGE, 120, WIDE - EDGE * 2)
   const counted: Source = { from: 'counted', madeUp: shown.scene.madeUp }
@@ -133,9 +135,9 @@ export async function drawCard(world: World, title: string, line: string, card: 
   g.restore()
 
   tag(counted, mapTop + mapTall + 16)
-  font(30)
-  ;([['Before', card.early], ['After', card.later], ['Other teams', card.others]] as const).forEach(([name, c], i) => {
-    g.fillText(`${name}: ${share(c)}, ${dates(c)}`, EDGE, mapTop + mapTall + TAG + 60 + i * 46)
+  font(26)
+  habitCounts(shown.habit, card).forEach(([name, what, c], i) => {
+    g.fillText(`${name}: ${what && what + ' in '}${share(c)}, ${dates(c)}`, EDGE, mapTop + mapTall + TAG + 60 + i * 46, width)
   })
   font(26, 700)
   g.fillText(`${shown.scene.madeUp ? 'Made-up teams on a made-up map. ' : ''}For the day before, not for the match.`, EDGE, mapTop + mapTall + TAG + 214)

@@ -6,12 +6,21 @@ import { keep, kept } from './keep.ts'
 /** Every round this page has been shown, oldest first. The contract sends the newest one and the ones beside it, so the page remembers the rest. */
 export function useSeen(view: View | null, name: string): Shown[] {
   const slot = name + '-' + seasonId
+  const [previous, setPrevious] = useState(slot)
   const [seen, setSeen] = useState<Shown[]>(() => kept<Shown[]>(slot) ?? [])
-  if (view?.phase === 'revealed') {
+  if (previous !== slot) {
+    setPrevious(slot)
+    setSeen(kept<Shown[]>(slot) ?? [])
+  }
+  if (previous === slot && view?.phase === 'revealed') {
     const missing = [view.before, view.control, view.now].filter((s) => s !== null).filter((s) => !seen.some((x) => x.id === s.id))
     if (missing.length) setSeen([...seen, ...missing])
   }
   useEffect(() => { if (seen.length) keep(slot, seen) }, [seen, slot])
+  if (view?.phase === 'finished') {
+    // Older live rooms send only the line. Its round cannot be inferred from the cache.
+    return 'roundId' in view ? seen.filter(s => s.id === view.roundId) : []
+  }
   return seen
 }
 

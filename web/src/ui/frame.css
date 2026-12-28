@@ -30,8 +30,8 @@
 
 /* The bar */
 .bar { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 4px var(--side); }
-/* Only on the narrowest glass, or while the title font is on its way the menu would jump down and up again. */
-@media (max-width: 339px) { .bar { flex-wrap: wrap; } }
+.bar, .bar-end, .pill-wide { flex-wrap: wrap; }
+.bar-end { min-width: 0; max-width: 100%; }
 @media (min-width: 1024px) { .bar { min-height: 72px; padding-block: 12px; } }
 .logo { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: inherit; font-size: 1.25rem; font-weight: 900; text-decoration: none; white-space: nowrap; }
 .logo svg { width: 40px; height: 40px; overflow: visible; flex: none; border-radius: 999px; }
@@ -114,6 +114,8 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .coach { display: none; pointer-events: none; }
 .coach svg, .player svg { display: block; width: 100%; height: 100%; overflow: visible; }
 /* Two cards side by side share one face: over the last card, or over the first when they stand under each other. */
+/* With wide letters the words turn to a new line before her face. She fills the right 46% of the drawing. */
+@media (max-width: 1023px) { .poster:has(> .poster-grid > :first-child > .look-over) > .big-title .line { max-width: calc(100% - 4px - 0.46 * min(244px, 100vw - 162px)); } }
 @media (max-width: 1023px) { .look-over[data-stay="wide"] { display: none; } }
 @media (min-width: 1024px) { .look-over[data-stay="narrow"] { display: none; } }
 .look-over { z-index: 3; position: absolute; right: 4px; bottom: 100%; width: min(244px, calc(100vw - 162px)); aspect-ratio: 650 / 250; pointer-events: none; }
@@ -157,6 +159,27 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .tile .big-title { --cap: 34px; }
 
 .seat-head { display: flex; align-items: center; gap: 12px; }
+/* Screen readers start here. Only controls need a visible focus ring. */
+h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outline: none !important; }
+@media (max-width: 1023px) {
+  .solo .intro { gap: 4px !important; }
+  .solo .drawpad-wide .pad .map { max-height: max(40svh, 220px); }
+  /* The controls start below the drawing. Sticky stays inside that row.
+     In a window lower than 28 lines of text the bar would cover what you set, so there it scrolls with the page. */
+  .solo .drawpad-wide .lock-bar {
+    position: sticky; bottom: min(0px, (100svh - 28rem) * 99); z-index: 5; margin: -12px 0;
+    padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #fff;
+  }
+}
+@media (max-width: 479px) and (max-height: 700px) {
+  .solo .intro .typed { font-size: 1.125rem !important; }
+  .solo .intro p, .solo .guide { line-height: 1.25 !important; }
+}
+@media (min-width: 1024px) {
+  .retry { position: sticky; bottom: min(0px, (100svh - 28rem) * 99); padding-block: 12px; border-top: 2px solid var(--color-paper); background: #fff; }
+  .beside:has(.retry) .choice { font-size: 1rem; line-height: 1.25; }
+  .beside:has(.retry) :is(input, textarea, select) { scroll-margin-bottom: 96px !important; }
+}
 /* Words at the left, five people along the bottom. */
 .ready { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 16px; padding-top: 8px; }
 .ready > .seats { margin-top: 4px; }
@@ -180,6 +203,25 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 /* The first page */
 .start { flex: 1; }
 .start .poster { justify-content: safe center; padding-bottom: 0; }
+.start-about { margin: 0; max-width: 60%; line-height: 1.25; font-weight: 800; }
+@media (max-width: 1023px) {
+  .start .poster:has(.start-about) { gap: 8px; padding-top: 4px; }
+  /* "Same words." keeps its own row, above her. "Five" and "ways." share the next one. */
+  .start .poster:has(.start-about) .big-title .line:first-child { max-width: 100%; }
+  .start .poster:has(.start-about) .big-title .line:not(:first-child) { flex-basis: auto; }
+  .start .poster:has(.start-about) .look-over { width: min(34vw, 244px); }
+  .start-about { font-size: 1rem; }
+  .page main:has(.start-about) { padding-bottom: 8px; }
+}
+@media (max-width: 479px) {
+  .start-about { font-size: 0.9375rem; }
+  .start .sentence small { margin-bottom: 0; }
+}
+@media (min-width: 1024px) {
+  .start .poster:has(.start-about) { gap: 8px; }
+  /* Her wires start halfway across. */
+  .start-about { max-width: 46%; }
+}
 /* Four links reach over her wire on the smallest wide screen, so she stands a little lower there. */
 @media (min-width: 1024px) and (max-width: 1199px) { .start .coach { top: 8px; } }
 .start-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }

@@ -15,7 +15,9 @@ export async function tab(p: Page, target: Locator, backwards = false) {
     const problem = await p.evaluate(() => {
       const e = document.activeElement!
       const r = e.getClientRects()[0]!
-      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      // A long table is taller than the window, so look at the middle of the part that shows.
+      const middle = (from: number, to: number, end: number) => (Math.max(from, 0) + Math.min(to, end)) / 2
+      const hit = document.elementFromPoint(middle(r.left, r.right, innerWidth), middle(r.top, r.bottom, innerHeight))
       if (e === document.body || !e.contains(hit) || parseFloat(getComputedStyle(e).outlineWidth) < 3)
         return e.outerHTML.slice(0, 110)
     })

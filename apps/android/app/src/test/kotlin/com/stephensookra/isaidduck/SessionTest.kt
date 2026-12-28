@@ -77,7 +77,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Guess for seat 2")
         doesNotSee("You are seat 2")
         doesNotSee("Seat 2 leaves")
-        doesNotSee("The coach hoped for")
+        doesNotSee("The coach asked for")
         doesNotSee("Ability")
         checkButtons()
         press("Keep my guess")
@@ -101,12 +101,12 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Your guess is kept on this page. Waiting for the others.")
         doesNotSee("Seat 2 leaves")
         doesNotSee("The dashed line")
-        doesNotSee("The coach hoped for")
+        doesNotSee("The coach asked for")
         page.runOnIdle { events.message(message("view-revealed").toString()) }
         sees("Seat 2 leaves")
         sees("The dashed line is your guess for seat 2. It is never scored or saved.")
         sees("Your guess for seat 2 ends near The corner.")
-        sees("No answer from seat 5.")
+        sees("Seat 5: no answer.")
         page.runOnIdle { events.message(message("view-revealed-compare").toString()) }
         doesNotSee("Your guess for seat")
         doesNotSee("The dashed line")
@@ -272,7 +272,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             assertFalse("Seat 5." in positions)
         }
         back()
-        sees("No answer from seat 5.")
+        sees("Seat 5: no answer.")
         press("Open table")
         press("Back to arrows")
         press("Open table")
@@ -375,9 +375,9 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Waiting for the others.")
         doesNotSee("Seat 1 leaves")
         page.runOnIdle { events.message(message("view-revealed").toString()) }
-        sees("No answer from seat 5.")
-        sees("The coach hoped for: one person clears it with an ability, or everyone goes around it.")
-        sees("This matches an answer the coach marked.")
+        sees("Seat 5: no answer.")
+        sees("The coach asked for one.")
+        doesNotSee("This matches an answer the coach marked.")
         page.runOnIdle { events.message(message("view-finished").toString().replace("before the entry", "on 2030-01-10")) }
         sees("Your last line")
         sees("Jan 10, 2030")

@@ -1,6 +1,6 @@
 import { parseClientMsg, parseServerMsg } from '@duck/contracts/parse'
 import type { Content } from '../content.ts'
-import { MAX_ROUNDS, SEATS, viewFor, type Room } from './room.ts'
+import { apply, MAX_ROUNDS, SEATS, viewFor, type Room } from './room.ts'
 
 const VERSION = 1
 
@@ -38,5 +38,11 @@ export function unpackRoom(room: PackedRoom, content: Content): Room {
     return now
   }) }
   parseServerMsg({ type: 'view', view: viewFor('coach', restored) })
+  if (phase === 'finished' && saved.card) {
+    const revealed = { ...restored, phase: 'revealed' as const, card: null }
+    const finish = apply(revealed, 'coach', { ...saved.card, type: 'finish', roundId: now.id }, { now: now.sealedAt })
+    if ('refused' in finish) return { ...revealed, redo: saved.card }
+    return finish.room
+  }
   return restored
 }

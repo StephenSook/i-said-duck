@@ -13,6 +13,14 @@ const render = (query: string, source = data) => renderToStaticMarkup(
 )
 const geese = 'habit=geese-pondside-alarm'
 
+test('each column names its part of the season when both counts are open', () => {
+  expect(data.madeUp).toBe(true)
+  const counts = render(geese + '&later=1').split('class="hb-counts"')[1]!.split('class="hb-state"')[0]!
+  const [first, later] = counts.split('data-later')
+  expect(first).toContain('>First<')
+  expect(later).toContain('>Later<')
+})
+
 test('filters explain game terms and a zero count still names the rounds', () => {
   const page = render(geese + '&patch=0.1&when=after')
   expect(page).toContain('Before the start')
@@ -81,7 +89,8 @@ test('the judge guide describes the two kinds of evidence', () => {
 })
 
 test('the certainty note names its scope when the patch count changes', () => {
-  expect(render(geese + '&patch=0.1')).toContain('This uses all first and later matches.')
+  expect(render(geese + '&patch=0.1')).toContain('This uses all first matches.')
+  expect(render(geese + '&patch=0.1&later=1')).toContain('This uses all first and later matches.')
 })
 
 test('switching to the later map still identifies the first-match answer map', () => {

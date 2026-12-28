@@ -86,7 +86,7 @@ it('keeps the sentence plain until a word is tapped, then marks each copy', () =
 it('labels the saved group separately from the visitor', () => {
   const shown = show(go(1, 12), go(3, 12), go(5, 12))
   expect(render(<Paths shown={shown} world={world} />)).not.toContain('recorded round')
-  const group = savedResults([shown]).split('aria-label="First group"')
+  const group = savedResults([shown]).split('aria-label="Saved answers"')
   expect(group[0]).not.toContain('recorded round')
   expect(group[1]).toContain('3 seats answered. 1 recorded round.')
 })
@@ -169,11 +169,12 @@ function savedResults(rounds: Shown[]) {
 it('keeps the visitor out of the three saved seats, including on earlier rounds', () => {
   const shown = show(go(1, 12), go(3, 12), go(5, 12))
   const html = savedResults([show(), { ...shown, id: 'round-2' }])
-  expect(html).toContain('The first group')
+  expect(html).toContain('Saved answers')
+  expect(html).not.toMatch(/first group/i)
   expect(html).not.toMatch(/first five/i)
   expect(html.match(/3 seats answered. 1 recorded round\./g)).toHaveLength(1)
   expect(html).toContain('Nobody answered. 1 recorded round.')
-  expect(html).toContain('Their seat 2 did not answer.')
+  expect(html).toContain('Seat 2 did not answer.')
   expect(html.match(/data-arrow=/g)).toHaveLength(4)
 })
 
@@ -191,6 +192,24 @@ it('names the first attacker on both the clock and the late answer', () => {
   const shown = show(go(3, 23, 9))
   expect(summary(shown)).toContain('Seat 3 reaches the spot after the first attacker goes in.')
   expect(render(<TimeStrip shown={shown} />)).toContain('First attacker 10 s')
+})
+
+it('keeps the missing answer warning on the big screen, saved page and card', () => {
+  const shown = show(go(1, 12))
+  shown.goals = [{ who: 'any', how: 'ignore', grade: 'best' }]
+  shown.reading = readArrows(shown.answers, spot, shown.goals, 10)
+  const card = { ...habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  const warning = '1 of 5 answered, too few to tell.'
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  try {
+    const big = render(<MemoryRouter><Reveal shown={shown} world={world} big /></MemoryRouter>)
+    expect.soft(big).toContain(warning)
+    expect.soft(summary(shown)).toContain(warning)
+    expect.soft(big).not.toMatch(/Nobody goes to that spot|Nobody took this job|The spot stays open|Nobody reaches the spot/)
+    expect(big).not.toContain('coach marked')
+    expect.soft(savedResults([shown])).toContain(warning)
+    expect.soft(render(<CardView world={world} roomId="test" shown={shown} line="Still open." card={card} />)).toContain(warning)
+  } finally { vi.unstubAllGlobals() }
 })
 
 it('a refused arrow is never called no answer', () => {

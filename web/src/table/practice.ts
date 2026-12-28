@@ -1,18 +1,15 @@
 import type { Answer, Shown } from '@duck/contracts'
 import { readArrows } from '@duck/reader'
-import { madeUp } from '../content.ts'
+import type { Content } from '../content.ts'
 import { SEATS } from '../local/room.ts'
 
-export const record = madeUp.scenes[0]!
-export const places = madeUp.places[record.scene.id]!
-
-// This local exercise accepts only explicit choices. No stored or simulated replies.
-export function practice(data: FormData): Shown {
+// The table and the idle example both use five explicit choices and the same reader.
+export function practice(data: FormData, content: Content, record = content.scenes[0]!): Shown {
   const { scene, spot, spotLevel, entryAt, roundEndsAt, habitId } = record
-  const habit = madeUp.habits.find(h => h.id === habitId)!
+  const habit = content.habits.find(h => h.id === habitId)!
   const answers: Answer[] = SEATS.map(seat => {
     const choice = data.get('place' + seat)
-    const place = places.find(p => p.name === choice)
+    const place = content.places[scene.id]!.find(p => p.name === choice)
     const player = scene.players.find(p => p.seat === seat)!
     if (!place && choice !== 'Stay here') throw new Error('Choose a place for every seat.')
     return {
@@ -25,9 +22,9 @@ export function practice(data: FormData): Shown {
   return {
     id: scene.id, scene, roundEndsAt, habit, answers, entryAt, kind: 'first',
     notes: { habitId, text: '', early: habit.early, spot, spotLevel },
-    wording: 'Cover the corner before we go in.',
+    wording: 'Cover the spot before we go in.',
     sealHash: '', sealedAt: new Date().toISOString(), salt: '', goals: [], reasons: [],
     seats: SEATS.map(seat => ({ seat, state: 'answered' })),
-    reading: readArrows(answers, spot, [], entryAt, { spotLevel: record.spotLevel ?? habit.spotLevel }),
+    reading: readArrows(answers, spot, [], entryAt, { spotLevel: spotLevel ?? habit.spotLevel }),
   }
 }

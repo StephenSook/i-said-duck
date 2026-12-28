@@ -2,7 +2,7 @@
 import { ourTurret } from '../us.ts'
 import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { assignedSeat, goalResult, matchesGoal } from '../local/lines.ts'
+import { assignedSeat, goalResult } from '../local/lines.ts'
 import { SEATS } from '../local/room.ts'
 import { keep, kept } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
@@ -60,17 +60,24 @@ const Last = ({ world, shown }: { world: World; shown: Shown }) => (
   </>
 )
 
-const rewords = (thing: string) => [
-  { say: 'Say who', text: `Seat 2, clear the ${thing} before we go in.` },
-  { say: 'Say when', text: `Somebody clear the ${thing} in the first five seconds.` },
-]
+function rewords({ habit, reading, answers }: Shown) {
+  const thing = habit.ability.toLowerCase()
+  const rank = (a: Shown['reading']['arrivals'][number]) =>
+    a.cleared ? 0 : reading.usedAbility.includes(a.seat) ? 1 : answers.some(x => x.seat === a.seat && x.stamp) ? 2 : 3
+  const who = reading.arrivals.filter(a => a.at !== null || rank(a) < 3)
+    .sort((a, b) => rank(a) - rank(b) || (a.at ?? Infinity) - (b.at ?? Infinity) || a.seat - b.seat)
+    .map(({ seat }) => ({ seat, words: `Seat ${seat}, clear the ${thing} before we go in.` }))
+  return { who, when: `Somebody clear the ${thing} in the first five seconds.` }
+}
 
 export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children }: {
   world: World; slot: string; old: Shown; rounds: Shown[]; fault: string | null; busy: boolean; onGo: (wording: string) => void; children?: ReactNode
 }) {
   const id = useId()
-  const ready = old.habit.id !== ourTurret && old.wording === firstWords(old.habit) ? rewords(old.habit.ability.toLowerCase()) : []
-  const [text, setText, saved] = useKept(slot, ready[0]?.text ?? old.wording)
+  const ready = old.habit.id !== ourTurret && old.wording === firstWords(old.habit) ? rewords(old) : null
+  const [text, setText, saved] = useKept(slot, ready?.who[0]?.words ?? ready?.when ?? old.wording)
+  const selected = ready?.who.some(o => o.words === text)
+  const choices = ready ? [{ say: 'Say when', text: ready.when }] : []
   const pieces = diffWords(old.wording, text)
   const submit = (e: FormEvent) => { e.preventDefault(); onGo(text) }
   return (
@@ -78,8 +85,15 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
       <Beside last={<Last world={world} shown={old} />}>
         <Paths world={world} shown={old} />
         <p className="only-narrow m-0">{summary(old)}</p>
-        <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">{ready.length ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
-          {[...ready, { say: 'Same words again', text: old.wording }].map((r) => (
+        <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">{ready ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
+          {ready && ready.who.length > 0 && <div className="flex flex-wrap items-center gap-3">
+            <label className="choice"><input type="radio" name={id} checked={selected} onChange={() => setText(ready.who[0]!.words)} /><b>Say who</b></label>
+            <select className="pick" aria-label="Seat to name" value={selected ? text : ''} onChange={e => setText(e.target.value)}>
+              <option value="" disabled>Pick a seat</option>
+              {ready.who.map(o => <option key={o.seat} value={o.words}>Seat {o.seat}</option>)}
+            </select>
+          </div>}
+          {[...choices, { say: 'Same words again', text: old.wording }].map((r) => (
             <label key={r.say} className="choice"><input type="radio" name={id} checked={text === r.text} onChange={() => setText(r.text)} /><span><b>{r.say}.</b> "{r.text}"</span></label>
           ))}
         </fieldset>
@@ -92,7 +106,7 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
         {children}
         <p className="m-0">{HINT}</p>
         <Fault why={fault} /><NotSaved saved={saved} />
-        <button className="button justify-self-start" disabled={busy}>Try it on a similar round</button>
+        <div className="retry"><button className="button" disabled={busy}>Try it on a similar round</button></div>
       </Beside>
     </Poster></form>
   )
@@ -100,25 +114,27 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
 
 export type Line = Pick<Card, 'who' | 'withWhat' | 'when' | 'skipIf' | 'leftOpen'>
 
-export function LastLine({ world, slot, shown, recorded, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; recorded?: boolean; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
+export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; redo?: Line; recorded?: boolean; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
   const id = useId()
-  const result = goalResult(shown.reading)
+  const { status: result, reason, canAssign: allowed } = goalResult(shown)
   const uncertain = result === 'uncertain'
-  const canAssign = matchesGoal(shown) && !(recorded && uncertain)
+  const canAssign = allowed && !(recorded && uncertain)
+  const lineSlot = redo ? slot + '-redo' : slot
   const [line, setLine] = useState<Line>(() => {
-    const old = kept<Line>(slot)
+    const old = kept<Line>(lineSlot) ?? redo
     if (shown.habit.id === ourTurret) return {
       who: '', withWhat: typeof old?.withWhat === 'string' ? old.withWhat.slice(0, 120) : '', when: '', skipIf: '', leftOpen: false,
     }
-    if (!canAssign) return { who: '', withWhat: '', when: '', skipIf: '', leftOpen: old?.leftOpen === true }
+    if (!canAssign && !redo) return { who: '', withWhat: '', when: '', skipIf: '', leftOpen: old?.leftOpen === true }
     if (old && [old.who, old.withWhat, old.when, old.skipIf].every(s => typeof s === 'string' && s.length <= 60)) {
       return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: result !== 'met' && old.leftOpen === true }
     }
+    const clears = shown.reading.arrivals.filter(a => a.cleared)
     return {
-      who: uncertain ? '' : shown.reading.owner === 'one' ? `Seat ${shown.reading.seats[0]}` : 'Seat 2', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
+      who: !uncertain && clears.length === 1 ? `Seat ${clears[0]!.seat}` : '', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
     }
   })
-  const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(slot, next) }
+  const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(lineSlot, next) }
   const seat = assignedSeat(line.who)
   const chooseSeat = (
     <label key="who" className="grid gap-1"><b>Which seat?</b>
@@ -147,13 +163,14 @@ export function LastLine({ world, slot, shown, recorded, fault, busy, onGo, onBa
     <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
         <Paths world={world} shown={shown} />
-        <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>
-        {!canAssign ? <p className="m-0"><b>{uncertain ? 'Too close to call.' : 'The words left this open.'}</b> Change the words or leave the job open.</p>
-          : uncertain && <p className="m-0"><b>Too close to call.</b> Choose who has the job or leave it open.</p>}
-        {canAssign && <div className="grid gap-4 sm:grid-cols-2">
-          {fields.map(([key, name]) => key === 'who' && uncertain ? chooseSeat : (
+        {redo ? <p className="m-0 font-bold" role="status">The card rules changed. Make this card again.</p>
+          : <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>}
+        {!canAssign ? <p className="m-0"><b>{reason ?? (uncertain ? 'Too close to call.' : 'The words left this open.')}</b> Change the words or leave the job open.</p>
+          : uncertain && <p className="m-0"><b>{reason ?? 'Too close to call.'}</b> Choose who has the job or leave it open.</p>}
+        {(canAssign || redo) && <div className="grid gap-4 sm:grid-cols-2">
+          {fields.map(([key, name]) => key === 'who' && uncertain && canAssign ? chooseSeat : (
             <label key={key} className="grid gap-1" htmlFor={`${id}-${key}`}><b>{name}</b>
-              <input id={`${id}-${key}`} className="field" maxLength={60} value={line[key]} onChange={(e) => change({ [key]: e.target.value })} />
+              <input readOnly={!canAssign} id={`${id}-${key}`} className="field" maxLength={60} value={line[key]} onChange={(e) => change({ [key]: e.target.value })} />
             </label>
           ))}
         </div>}

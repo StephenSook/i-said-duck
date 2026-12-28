@@ -4,13 +4,14 @@ import SwiftUI
 struct Start: View {
     let writing: Room.Writing
     @Environment(Game.self) private var game
-    @State private var sentence = Sentences.first
+    @State private var sentence: String
     @State private var editing = false
     @State private var goals: [Goal]
     @Environment(\.horizontalSizeClass) private var width
 
     init(writing: Room.Writing) {
         self.writing = writing
+        _sentence = State(initialValue: writing.firstWords)
         _goals = State(initialValue: writing.goals)
     }
 
@@ -43,6 +44,7 @@ struct Start: View {
 
     private var habit: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Text(Sentences.intro)
             MapPicture(world: game.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: writing.notes.early.share)
                 .accessibilityElement()
                 .accessibilityLabel("Map of \(game.content.world.name). They set up at \(game.content.world.nearestPlace(to: writing.notes.middle)).")
@@ -50,9 +52,9 @@ struct Start: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(writing.notes.text)
                 Text(writing.notes.early.dates).font(.small)
+                if let estimate = writing.estimate { Text(estimate).font(.small) }
             }
-            .accessibilityElement()
-            .accessibilityLabel("\(writing.notes.text) \(writing.notes.early.dates)")
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -123,14 +125,17 @@ struct CheckStyle: ToggleStyle {
 struct SentenceField: View {
     let name: String
     @Binding var text: String
-    @FocusState private var typing: Bool
+    var field = ""
+    var focus: FocusState<String?>.Binding? = nil
+    @FocusState private var typing: String?
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(name).font(.strong).accessibilityHidden(true)
-            TextField(name, text: $text, axis: .vertical)
-                .focused($typing)
+            // The name stands above the box, so an empty box does not show it again in pale grey.
+            TextField("", text: $text, axis: .vertical)
+                .focused(focus ?? $typing, equals: field)
                 .submitLabel(.done)
                 .textFieldStyle(.plain)
                 .accessibilityLabel(name)
@@ -143,7 +148,7 @@ struct SentenceField: View {
                 .onChange(of: text) { _, new in
                     if new.contains(where: \.isNewline) {
                         text = new.filter { !$0.isNewline }
-                        typing = false
+                        (focus ?? $typing).wrappedValue = nil
                     }
                 }
         }

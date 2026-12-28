@@ -113,7 +113,7 @@ it('two attackers arriving at our turret are named together, without assigning e
   }))
   const reading = readArrows(answers, record.spot, [], record.entryAt, { spotLevel: 0 })
   expect(reading.seats).toEqual([1, 2])
-  expect(plansOf({ answers, reading }, content.world)).toMatchObject([{ place: 'Our turret', seats: [1, 2] }])
+  expect(plansOf({ answers, reading, notes: { spot: record.spot } as never }, content.world)).toMatchObject([{ place: 'Our turret', seats: [1, 2] }])
 })
 
 it.each([false, true])('the defence change belongs to the coach, with an attacker present: %s', (answered) => {

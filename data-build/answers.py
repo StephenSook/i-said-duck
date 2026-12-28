@@ -73,7 +73,7 @@ def _order(a: dict) -> tuple:
 def find_answers(
     found: list[dict], casts: pl.DataFrame, rounds: pl.DataFrame, plants: pl.DataFrame,
     floors: levels.Floors | None = None,
-    *, responders: dict[str, set] | None = None,
+    *, responders: dict[str, set] | None = None, groups: list[dict] | None = None,
 ) -> list[dict]:  # fmt: skip
     """Every answer, in the shape of `HabitAnswer`. Needs 3 rounds in 2 matches."""
     floors = floors or levels.Floors({})
@@ -85,7 +85,7 @@ def find_answers(
         .filter((pl.col("round_seconds") < pl.col("planted_at")).fill_null(True))
     )
     attack = rounds.filter(pl.col("side") == "attack").select(
-        *load.ROUND, "team_id", "agents", pl.col("match_start").dt.date().alias("day")
+        *load.ROUND, "team_id", "team", "agents", pl.col("match_start").dt.date().alias("day")
     )
     out = []
     for habit in found:
@@ -119,6 +119,11 @@ def find_answers(
             g = g.sort("occurred_at", "event_id")
             if responders is not None:
                 responders.setdefault(habit["id"], set()).update(g["team_id"].unique())
+            if groups is not None:
+                groups.append({
+                    "habitId": habit["id"], "ability": ability, "agent": agent, "window": window,
+                    "count": count, "teams": sorted(set(base["team"])), "last": str(hit["day"].max()),
+                })  # fmt: skip
             mine.append({
                 "habitId": habit["id"], "ability": ability, "agent": agent,
                 "from": _standing_place(g["x"].to_numpy(), g["y"].to_numpy()), "window": window,

@@ -46,7 +46,7 @@ enum class Goal(val say: String) {
 data class Count(val hits: Int, val rounds: Int, val from: String, val to: String)
 
 @Serializable
-data class Habit(val id: String, val team: String, val ability: String, val early: Count, val later: Count, val others: Count, val state: State) {
+data class Habit(val id: String, val team: String, val ability: String, val early: Count, val later: Count, val others: Count, val state: State, val range: List<Double>? = null) {
     @Serializable
     enum class State {
         @SerialName("alive") Alive,
@@ -84,8 +84,10 @@ data class Constants(
     val runSpeed: Double, val topSpeed: Double, val tolerance: Double, val openWindow: Double,
     val abilityReach: Double, val spotSlack: Double, val fingerWidth: Double,
     val shakes: Int, val seed: Int, val unsureAbove: Double,
-    val minPath: Double, val maxPoints: Int, val maxCoordinate: Double, val scribble: Scribble,
+    val minPath: Double, val maxPoints: Int, val maxCoordinate: Double, val scribble: Scribble, val samePlan: SamePlan,
 ) {
+    @Serializable
+    data class SamePlan(val metres: Double, val seconds: Double, val wayIn: Double)
     @Serializable
     data class Scribble(val turns: Double, val ratio: Double)
 }

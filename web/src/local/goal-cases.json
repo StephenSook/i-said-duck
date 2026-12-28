@@ -1,0 +1,17 @@
+{
+  "madeUp": true,
+  "cases": [
+    { "goals": ["clear-with-ability"], "count": 5, "first": "walk", "scene": "pond-2",
+      "walks": [{"place":"Back yard","leave":0},{"place":"The corner","leave":6},{"place":"Low road","leave":2},{"place":"Middle gap","leave":4}],
+      "result": "uncertain", "canAssign": false, "line": "A small wobble in one arrow would change this, so we do not score it." },
+    { "goals": ["go-around"], "count": 1, "first": "stay", "result": "uncertain", "line": "1 of 5 answered, too few to tell." },
+    { "goals": ["ignore"], "count": 1, "first": "stay", "result": "uncertain", "line": "1 of 5 answered, too few to tell." },
+    { "goals": ["ignore"], "count": 4, "first": "walk", "result": "uncertain", "line": "4 of 5 answered, too few to tell." },
+    { "goals": ["clear-with-ability", "go-around"], "count": 3, "first": "walk", "result": "uncertain", "line": "3 of 5 answered, too few to tell." },
+    { "goals": ["go-around"], "count": 5, "first": "stay", "result": "missed", "line": "All five stayed put, so nobody went around it." },
+    { "goals": ["go-around"], "count": 5, "first": "walk", "result": "met", "line": "This matches an answer the coach marked." },
+    { "goals": ["go-around", "ignore"], "count": 5, "first": "stay", "result": "met", "line": "This matches an answer the coach marked." },
+    { "goals": ["clear-with-ability", "ignore"], "count": 1, "first": "clear", "result": "met", "line": "This matches an answer the coach marked." },
+    { "goals": ["clear-with-ability"], "count": 1, "first": "stay", "result": "missed", "line": "This does not match the answer the coach marked. The words left this open." }
+  ]
+}

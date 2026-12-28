@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { draw, finish, fits, lock, openTabs, press, sayIt } from './help.ts'
+import { answerAllFive, draw, finish, fits, lock, openTabs, press, sayIt } from './help.ts'
 
 async function one(page: Page) {
   await press(page, 'Draw what you would do')
@@ -42,9 +42,12 @@ test('a matching practice assigns the job after an open one', async ({ page }) =
   await write(page, 'Wait here')
   await page.getByLabel('One person clears').uncheck()
   await page.getByLabel('Nobody spends').check()
-  await one(page)
+  await press(page, 'Draw what you would do')
+  await answerAllFive(page, Array(5).fill('stay'))
   await press(page, 'Finish with these words')
-  expect.soft(await page.getByLabel('Who checks it?').inputValue()).toBe('Seat 2')
+  // Nobody cleared it, so no seat is suggested. The coach picks one.
+  await expect(page.getByLabel('Who checks it?')).toHaveValue('')
+  await page.getByLabel('Who checks it?').fill('Seat 2')
   await press(page, 'Make the card')
   await expect(page.locator('.print')).toContainText('Seat 2 checks it')
 })
@@ -162,7 +165,7 @@ test('a wall clock rollback cannot extend the reveal delay', async ({ context })
   await coach.clock.fastForward(31_000)
   await expect(coach.getByRole('button', { name: 'Show it with 1 of 5' })).toBeEnabled()
   await press(coach, 'Show it with 1 of 5')
-  await expect(coach.getByText(/1 arrow, 1 plan/).first()).toBeVisible()
+  await expect(coach.getByText(/1 stayed put/).first()).toBeVisible()
 })
 
 test('lifting another finger leaves the drawing finger in control', async ({ page }, info) => {

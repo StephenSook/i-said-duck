@@ -1,0 +1,69 @@
+import { expect, test, type Response } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { enter } from './help.ts'
+
+const read = (path: string) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8')
+const rows = read('docs/JETBRAINS-LOG.md').split('\n').filter(line => /^\| \d{4}-/.test(line))
+const tools = rows.filter(line => /\| (Air\b|Junie\b)/.test(line))
+const missing = read('JUDGES.md').split('<!-- not-there-yet:start -->')[1]!.split('<!-- not-there-yet:end -->')[0]!
+  .split('\n').filter(line => line.startsWith('- ')).map(line => line.slice(2).replaceAll('**', ''))
+
+test('the footer opens the five judging points by keyboard and only then loads the guide', async ({ page }) => {
+  const scripts: Promise<string>[] = []
+  const capture = (response: Response) => {
+    if (response.request().resourceType() === 'script') scripts.push(response.text())
+  }
+  page.on('response', capture)
+  await page.goto('/')
+  const link = page.getByRole('contentinfo').getByRole('link', { name: 'For judges' })
+  await expect(link).toHaveAttribute('href', '/judges')
+  const loaded = async () => (await Promise.all(scripts)).join('\n')
+  expect(await loaded()).not.toContain('Built with JetBrains tools')
+  await link.press('Enter')
+  await expect(page.locator('main h1')).toHaveText(/for judges/i)
+  page.off('response', capture)
+  expect(await loaded()).toContain('Built with JetBrains tools')
+  await expect(page.locator('main p').first()).toContainText('a VALORANT coach and their five players')
+  const points = page.locator('main ol > li')
+  await expect(points.getByRole('heading')).toHaveText([
+    'Use of JetBrains tools', 'Product experience', 'Real problem and audience', 'Creativity and originality', 'Video demonstration',
+  ])
+  await expect(points.last()).toContainText('No film yet')
+  const destinations = [
+    ['/judges#built', 'For judges | I Said Duck'], ['/', 'I Said Duck'], ['/coach', 'Coach | I Said Duck'],
+    ['/table', 'Table view | I Said Duck'], ['/story', 'The story | I Said Duck'],
+  ] as const
+  for (const [index, [path, title]] of destinations.entries()) {
+    const action = points.nth(index).getByRole('link')
+    await expect(action).toHaveAttribute('href', path)
+    await enter(action)
+    await expect(page).toHaveURL(path)
+    await expect(page).toHaveTitle(title)
+    await page.goBack()
+    await expect(points).toHaveCount(5)
+  }
+})
+
+test('every record and open item stays visible from phone to desktop', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/judges')
+  const built = page.getByRole('region', { name: 'Built with JetBrains tools' })
+  await expect(built).toContainText(`${tools.length} of ${rows.length} tasks`)
+  const links = built.getByRole('link')
+  await expect(links).toHaveCount(tools.length)
+  for (const [i, row] of tools.entries()) {
+    const url = await links.nth(i).getAttribute('href')
+    expect(url).toMatch(/^https:\/\/github\.com\/StephenSook\/i-said-duck\/blob\/(?:main|[0-9a-f]{7,40})\/docs\/agent-tasks\/[\w-]+\.md$/)
+    expect(read(url!.replace(/^.*?\/blob\/[^/]+\//, ''))).toContain(row.split('|')[6]!.trim().split(' ')[0])
+  }
+  const open = page.getByRole('region', { name: 'Not done yet' }).getByRole('listitem')
+  await expect(open).toHaveText(missing)
+  for (const width of [320, 390, 768, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 768 })
+    expect(await page.locator('main a, main li, main h1, main h2, main p').evaluateAll(nodes =>
+      nodes.filter(node => {
+        const box = node.getBoundingClientRect()
+        return !box.height || box.left < 0 || box.right > innerWidth || (node.matches('a') && box.height < 48)
+      }).map(node => node.textContent))).toEqual([])
+  }
+})

@@ -21,6 +21,44 @@ function savedSteps(): string[] {
   return Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : []
 }
 
+// Back can point anywhere in the list. Never evict the current step to make room.
+export function saveStep(name: string, next: Step, current?: string, replace = false): boolean {
+  const ids = savedSteps()
+  const text = JSON.stringify({ room: packRoom(next.room), side: next.side, mine: next.mine })
+  const key = slot(name)
+  const save = (evicted?: string) => {
+    const list = ids.filter(id => id !== evicted && !(replace && id === current))
+    if (list.length >= MOST) list.splice(list.findIndex(id => id !== current), 1)
+    list.push(name)
+    sessionStorage.setItem(key, text)
+    sessionStorage.setItem('duck-steps', JSON.stringify(list))
+    for (const id of ids) if (!list.includes(id)) keep(slot(id), null)
+    return true
+  }
+  try {
+    return save()
+  } catch (error) {
+    keep(key, null)
+    if (!(error instanceof Error) || error.name !== 'QuotaExceededError') return false
+  }
+  // Either write can hit the quota. Keep a copy until both writes succeed.
+  const old = ids.find(id => id !== current)
+  let backup: string | null = null
+  try {
+    if (old) {
+      backup = sessionStorage.getItem(slot(old))
+      sessionStorage.removeItem(slot(old))
+    }
+    return save(old)
+  } catch {
+    keep(key, null)
+    if (old && backup !== null) {
+      try { sessionStorage.setItem(slot(old), backup) } catch { return false }
+    }
+    return false
+  }
+}
+
 export function stepName({ room, side }: Step): string {
   if (side) return side
   if (room.phase === 'writing') return room.shown.length ? 'reword' : ''
@@ -83,7 +121,7 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
           const room = unpackRoom(old.room, content(old.room.habitId))
           const mine = old.mine && parseDraft(old.mine, 'mine')
           if (mine && !mine.path.length) throw Error('Missing path')
-          return { room, side: old.side, mine }
+          return { room, side: room.redo && old.room.phase === 'finished' ? 'last' : old.side, mine }
         }
         catch { /* Fall through to a fresh practice, just as for an expired entry. */ }
       }
@@ -101,13 +139,7 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
     if (left.current) return left.current.saved
     const name = crypto.randomUUID()
     steps.current.set(name, next)
-    // The step this one replaces has left the history, so it must not push out one that Back can still reach.
-    const gone = how === 'replace' ? id : undefined
-    if (gone) keep(slot(gone), null)
-    const list = [...savedSteps().filter(s => s !== gone), name]
-    for (const old of list.slice(0, -MOST)) keep(slot(old), null)
-    keep('duck-steps', list.slice(-MOST))
-    const saved = keep(slot(name), { room: packRoom(next.room), side: next.side, mine: next.mine })
+    const saved = saveStep(name, next, id, how === 'replace')
     if (how === 'push') left.current = { saved }
     const search = next.room.habitId === ourTurret ? '?habit=' + ourTurret : ''
     // Keep the existing router key and scroll position. Going to the same address

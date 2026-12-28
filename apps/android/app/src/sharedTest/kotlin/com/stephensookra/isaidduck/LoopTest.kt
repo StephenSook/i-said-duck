@@ -12,6 +12,7 @@ import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -100,7 +101,7 @@ abstract class Hands<A : ComponentActivity>(kind: Class<A>) {
             // Before the reveal a page never says where another seat went, what the coach hoped for, or the later count.
             places.take(i).forEach { doesNotSee("ends near $it") }
             doesNotSee("hoped")
-            doesNotSee("Later matches")
+            doesNotSee("The Geese set the alarm box here in 12 of 20 rounds")
             press("Lock my arrow")
         }
     }
@@ -125,6 +126,9 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         start(textSize)
         sees("Same words. Five ways.")
         sees("30 of 50 rounds")
+        sees("For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?")
+        sees("Our estimate: 44% to 66% of rounds.")
+        sees("Jan 10, 2030 to Apr 10, 2030")
         checkButtons()
         doesNotSee("Answers you would be happy with")
         press("Use my words")
@@ -138,7 +142,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Five arrows locked")
         checkButtons()
         press("Show all five")
-        sees("All five arrows")
+        sees("5 arrows, 5 plans.")
         sees("All five are you")
         sees("Too close to call.")
         sees("A small wobble in one arrow would change this, so we do not score it.")
@@ -147,11 +151,13 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Too close to call. The spot")
         press("Back to arrows")
         sees("Seat 2 leaves at 2 seconds and ends near Long gate")
-        sees("The coach hoped for: one person clears it with an ability.")
+        sees("There at")
         checkButtons()
         press("Change the words")
         sees("You said: \"Go and look at the box.\"")
-        page.onNode(hasText("Say when", substring = true) and hasClickAction()).performScrollTo().performClick()
+        doesNotSee("in the first five seconds.")
+        doesNotSee("Seat to name")
+        page.onNode(hasContentDescription("New sentence")).performScrollTo().performTextReplacement("Somebody clear the alarm box in the first five seconds.")
         checkButtons()
         press("Try it on a similar round")
         sees("Somebody clear the alarm box in the first five seconds.")
@@ -177,7 +183,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         press("Make the card")
         sees("One job, one person")
         sees("The coach chose Seat 2. The drawing did not settle it. Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is not there.")
-        sees("Later matches")
+        sees("The Geese set the alarm box here in 12 of 20 rounds")
         sees("Made up, like every team and count in this copy.")
         checkButtons()
         press("Start again")
@@ -268,6 +274,27 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     @Test
+    fun chooseAnotherAnsweringSeat() {
+        start(2f)
+        press("Draw what you would do")
+        repeat(2) {
+            pick("Go to", "The corner")
+            press("Lock my arrow")
+        }
+        press("Show it now, with 2 of 5")
+        sees("You asked for one. Two went. Nobody used an ability there.")
+        press("What counts as one plan?")
+        sees("Same place and level")
+        press("Change the words")
+        sees("Seat to name, Seat 2")
+        pick("Seat to name", "Seat 1")
+        sees("Seat to name, Seat 1")
+        checkButtons()
+        press("Try it on a similar round")
+        sees("Seat 1, clear the alarm box before we go in.")
+    }
+
+    @Test
     fun secondRoundStartsWithMyChoicesAndSealsTheNewOnes() {
         start()
         press("Use my words")
@@ -282,7 +309,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             press("Show it now, with 1 of 5")
         }
         revealOne()
-        sees("The coach hoped for: everyone goes around it.")
+        sees("1 of 5 answered, too few to tell.")
         press("Change the words")
         page.onNode(hasText(second) and hasClickAction()).assert(isOn())
         page.onNode(hasText(first) and hasClickAction()).assert(isOff())
@@ -291,10 +318,10 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Mark at least one answer")
         press(first)
         press("Try it on a similar round")
-        doesNotSee("The coach hoped for")
+        doesNotSee("You asked for")
         revealOne()
-        sees("The coach hoped for: one person clears it with an ability.")
-        doesNotSee("The coach hoped for: everyone goes around it.")
+        sees("You asked for one. Nobody went there.")
+        doesNotSee("1 of 5 answered, too few to tell.")
     }
 
     @Test
@@ -310,15 +337,45 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     @Test
+    fun lastLineFocusesTheFirstFieldToFix() {
+        start()
+        press("Draw what you would do")
+        pick("Go to", "The corner")
+        pick("Ability", "Drone")
+        press("Lock my arrow")
+        press("Show it now, with 1 of 5")
+        press("Finish with these words")
+        val what = page.onNode(hasContentDescription("With what?"))
+        val time = page.onNode(hasContentDescription("When?"))
+        val skip = page.onNode(hasContentDescription("Skip it if"))
+        what.performTextReplacement("")
+        time.performTextReplacement(" ")
+        skip.performTextReplacement("we leave")
+        press("Make the card")
+        what.assertIsFocused()
+        what.performTextReplacement("a drone")
+        press("Make the card")
+        time.assertIsFocused()
+        time.performTextReplacement("now")
+        press("Make the card")
+        skip.assertIsFocused()
+        sees("""For "Skip it if", name one thing you can see about the other team. Try "their alarm box is gone".""")
+        skip.performTextReplacement("I hear their drone")
+        doesNotSee("name one thing")
+        press("Make the card")
+        sees("Skip it if I hear their drone.")
+    }
+
+    @Test
     fun oneArrowIsEnoughAndTheOtherSeatsSayNoAnswer() {
         start()
         press("Draw what you would do")
         pick("Go to", "The corner")
         press("Lock my arrow")
         press("Show it now, with 1 of 5")
-        sees("One arrow")
+        sees("1 arrow, 1 plan.")
         sees("1 person alone. 1 seat answered. 1 round.")
-        sees("No answer from seat 2, seat 3, seat 4, seat 5.")
+        sees("Seats 2, 3, 4 and 5: no answer.")
         press("Finish with these words")
         press("Make the card")
         sees("This plan does not match an answer you marked.")
@@ -337,7 +394,9 @@ class KeepTest : Hands<MainActivity>(MainActivity::class.java) {
         drawFive()
         press("Show all five")
         press("Finish with these words")
-        sees("Which seat?, Choose one seat")
+        // No answer the coach marked was met, so there is no seat to give the job to.
+        sees("Too close to call. Change the words or leave the job open.")
+        doesNotSee("Which seat?")
         press("Leave this open on purpose.")
         page.activityRule.scenario.recreate()
         page.waitUntil { "Make the card" in everythingSaid }

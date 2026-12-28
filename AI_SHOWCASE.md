@@ -91,7 +91,7 @@ The next test needs new drawings, made and marked by people.
 
 This is still the thinnest part of our entry, so here it is without polish.
 
-**The log shows 14 tasks in JetBrains tools, all from Dec 27, 2026.** None of the 30 rows for Dec 26, 2026 is one.
+**The log shows 15 tasks in JetBrains tools, all from Dec 27, 2026.** None of the 30 rows for Dec 26, 2026 is one.
 
 Each row leads from what we asked to a test you can run. The commit is the agent's own version, before anybody changed it.
 
@@ -111,6 +111,7 @@ Each row leads from what we asked to a test you can run. The commit is the agent
 | Say what the site keeps, and give shared links a picture | JetBrains Air | [`208bd6fedf8b`](https://github.com/StephenSook/i-said-duck/commit/208bd6fedf8b) | `/privacy` | `web/src/routes/Privacy.tsx` | `web/e2e/public-page.spec.ts` |
 | The Android app for somebody with no coach, no room and no help | JetBrains Air | [`b109478b8500`](https://github.com/StephenSook/i-said-duck/commit/b109478b8500) | In the app, About and the second try | `apps/android/app/src/main/kotlin/com/stephensookra/isaidduck/screens/LivePages.kt` | `apps/android/app/src/test/kotlin/com/stephensookra/isaidduck/JoinTest.kt` |
 | Look inside the packed phone apps for anything private before they are shared | Junie | [`0c00feec90df`](https://github.com/StephenSook/i-said-duck/commit/0c00feec90df) | In a terminal, before an app is shared | `scripts/leak_scan.ts` | `scripts/leak_scan_packed.test.ts` |
+| A test file that starts `pnpm` can also run by itself | Junie | [`1a5689cc0101`](https://github.com/StephenSook/i-said-duck/commit/1a5689cc0101) | In a terminal, when a developer runs one test file | `scripts/pnpm.ts` | `web/src/habits/how.test.tsx` |
 
 - **Junie** told us itself what failed on the way. We changed how the words look and took them off one map.
 - **JetBrains Air**, started from the command line, ran Codex for 12 of them. In one it put the counts on "How it works", each with the command that repeats it. 2 of the 8 browser tests failed when we ran them. The tests were wrong and the page was right.

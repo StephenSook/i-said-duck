@@ -165,13 +165,17 @@ def _saved(**lists) -> str:
     return '{"madeUp":true,\n' + ",\n".join(parts) + "}\n"
 
 
+def season_answers(found, casts, rounds, groups=None):
+    keys = {k: made_up.SCHEMA["rounds"][k] for k in load.ROUND}
+    no_plants = pl.DataFrame(schema={**keys, "round_seconds": pl.Float64})
+    return answers.find_answers(found, casts, rounds, no_plants, groups=groups)
+
+
 def page_files() -> dict[str, str]:
     """What the habit page reads. The season's numbers come out of the same code as the real ones."""
     s, pond = made_up.read_season(), pondside()
     casts, rounds = s.loaded()
     found = habits.find_habits(casts, rounds)
-    keys = {k: made_up.SCHEMA["rounds"][k] for k in load.ROUND}
-    no_plants = pl.DataFrame(schema={**keys, "round_seconds": pl.Float64})
     counted: list[dict] = []
     views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, counted)
     main_player = {
@@ -182,7 +186,7 @@ def page_files() -> dict[str, str]:
     # The page looks these up by name. Two made-up teams never share one.
     assert len(main_player) == len(counted) == len(views)
     looked, abilities = tried.look(casts, rounds)
-    tries = answers.find_answers(found, casts, rounds, no_plants)
+    tries = season_answers(found, casts, rounds)
     return {
         "habits.json": _saved(habits=pond["habits"]),
         "season/habits.json": _saved(ownTeam="Teapots", habits=found),
@@ -196,11 +200,48 @@ def page_files() -> dict[str, str]:
 RECOUNTS = made_up.CONTENT.parents[1] / "web/src/habits/recounts.json"
 
 
+def left_out(casts: pl.DataFrame, rounds: pl.DataFrame) -> dict:
+    # Every Pondside round in the plan has Fixer and all three setups are early.
+    out = {
+        p["id"]: {"lateSecond": None, "early": {"noAgent": 0, "tooShort": 0},
+                  "later": {"noAgent": 0, "tooShort": 0}}
+        for p in PONDSIDE
+    }  # fmt: skip
+    table = habits.Table(casts, rounds, "defence")
+    for case in habits.count_cases(casts, rounds):
+        if not case.is_habit:
+            continue
+        mine = case.rows["all"]
+        cut = habits.later_matches(sorted({(table.start[i], table.match[i]) for i in mine}))[0]
+        other_hits = case.rows["hits"]["others"]
+        totals = {
+            "lateSecond": case.late_second,
+            "otherLast": max((str(table.day[i]) for i in other_hits), default=None),
+        }
+        for part in ("early", "later"):
+            rows = [
+                i
+                for i in range(len(table.team))
+                if table.team[i] == case.team_id
+                and table.map[i] == case.map
+                and ((table.start[i], table.match[i]) >= cut) == (part == "later")
+            ]
+            missing = sum(case.agent not in table.agents[i] for i in rows)
+            short = len(rows) - missing - len(case.rows["base"][part])
+            totals[part] = {"noAgent": missing, "tooShort": short}
+        out[case.habit_id] = totals
+    return out
+
+
 def recounts() -> str:
     casts, rounds = made_up.read_season().loaded()
-    rows = build_all.checks(casts, rounds, "defence", habits.find_habits(casts, rounds))
+    found = habits.find_habits(casts, rounds)
+    rows = build_all.checks(casts, rounds, "defence", found)
     earlier = {r["habitId"]: r["again"]["cut one match earlier"]["state"] for r in rows}
-    return _saved(earlier=earlier)
+    groups = []
+    season_answers(found, casts, rounds, groups)
+    groups.sort(key=lambda g: (g["habitId"], g["ability"], g["agent"], g["window"]))
+    return _saved(earlier=earlier, leftOut=left_out(casts, rounds), answerGroups=groups)
 
 
 def write_page() -> None:
