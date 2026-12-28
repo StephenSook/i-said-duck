@@ -55,7 +55,7 @@ We do not take an agent's word that the tests passed. We run them again.
 - **Plant a fault first.** The live room got seven planted faults, and each one was caught by the test meant for it. On Android the agent planted 22 faults and one got through, so it wrote a test for that.
 - **Use an agent that has not seen the code.** That is how we found the lost edge.
 - **Write the rules as maths.** The room rules are in TLA+. A checker walks every order of events in a small model. We also break the rules on purpose, and the saved failures run again on the real room.
-- **Try double taps.** A robot follows links and checks what happens when it double taps a button or drags outside the map.
+- **Press at random.** A robot opens each page, follows the links, then does random things: presses, reloads, a lost signal, lines drawn outside the map.
 - **Count the checks.** A job on GitHub fails if another job did not run at all.
 
 ## What broke

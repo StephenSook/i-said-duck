@@ -23,7 +23,7 @@ It is a habit when all of these are true:
 
 A match starts when its series starts. A series can hold more than one map.
 
-**Made-up example.** From Jan 10 to Apr 10, 2030, the Teapots set a turret by the pond in 30 of 60 early rounds. Other teams did it in 20 of 400 rounds over the same dates. That is 50% against 5%.
+**Made-up example.** From Jan 10 to Apr 10, 2030, the Teapots set a turret by the pond in 30 of 60 early rounds. Other teams did it in 20 of 400 rounds over the same dates. That is 50% against 5%, so it is a habit.
 
 ## Does it still hold?
 

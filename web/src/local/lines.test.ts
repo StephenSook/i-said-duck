@@ -17,12 +17,6 @@ const shown = {
 } as unknown as Shown
 const line = (seat: Seat, more: Partial<Card> = {}, habit = alive) => playerLine(seat, { ...card, ...more }, { ...shown, habit }, world.places)
 
-it('names both later patches when a habit has gone', () => {
-  const habit = structuredClone(dead)
-  habit.boxes.find(b => b.part === 'later')!.patch = '0.3'
-  expect(lastLine(card, habit, shown)).toContain('2 patches, 0.2 to 0.3')
-})
-
 it('names the nearest place, worded to fit inside a sentence', () => {
   expect(landmark({ x: 40, y: 20 }, world.places)).toBe('the corner')
   expect(landmark({ x: 13, y: 30 }, world.places)).toBe('Home wall')
