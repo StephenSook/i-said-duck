@@ -78,20 +78,21 @@ import XCTest
     private func underTheMainButton(_ element: XCUIElement) -> Bool {
         for name in ["Lock my arrow", "Change the words", "Start the round"] where element.label != name {
             let main = app.buttons[name].firstMatch
-            if main.exists && element.frame.maxY > main.frame.minY { return true }
+            if main.exists && main.isHittable && element.frame.maxY > main.frame.minY { return true }
         }
         return false
     }
 
     private func tap(_ element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
-        for turn in 0..<18 {
+        for turn in 0..<40 {
             if element.isHittable && !underTheMainButton(element) { break }
-            // Scroll beside the map so a swipe cannot draw an arrow. A finger just beside the dot still takes the dot, so each try starts at another height.
-            let back = element.frame.midY < app.frame.midY
+            // Scroll at the very left edge. Near the map a finger still takes your dot, and at the right edge it takes the scroll bar.
+            // Far off the page an element has no frame yet. Then the only way is on.
+            let back = !element.frame.isEmpty && element.frame.midY < app.frame.minY + 120
             let from = [0.65, 0.45, 0.8][turn % 3]
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: back ? 0.35 : from))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: back ? 0.65 : from - 0.25))
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.008, dy: back ? 0.35 : from))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.008, dy: back ? 0.65 : from - 0.25))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.05)
         }
         // A tap while the page still glides only stops the page.
