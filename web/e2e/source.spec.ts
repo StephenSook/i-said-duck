@@ -80,19 +80,18 @@ test.describe('solo to the last card', () => {
     await enter(page.getByRole('button', { name: 'See the round' }))
   }
 
-  test('an online retry cannot reload away a draft before Solo loads', async ({ page }) => {
+  test('a page whose first script never comes says so and can be opened again', async ({ page }) => {
     const file = '**/assets/Solo-*.js'
     await page.route(file, route => route.abort())
-    await writeDuringLoad(page)
-    const retry = page.getByRole('button', { name: 'Try again' })
-    await expect(retry).toBeVisible()
-    const failure = page.waitForEvent('requestfailed', r => r.url().includes('/assets/Solo-'))
-    await enter(retry)
-    await failure
-    await expect(retry).toBeFocused()
+    await page.goto('/')
+    const slow = page.getByText('This page is slow to load.')
+    await expect(slow).toBeHidden()
+    await expect(slow).toBeVisible({ timeout: 12_000 })
+    await fits(page)
     await page.unroute(file)
-    await enter(retry)
-    await expect(page.getByLabel('Your sentence')).toHaveValue(words)
+    await enter(page.getByRole('link', { name: 'Try again' }))
+    await expect(page.getByRole('button', { name: draw })).toBeVisible()
+    await expect(slow).toBeHidden()
   })
 
   test('a season draft wins over a link and keeps keyboard focus on a failed retry', async ({ page }, info) => {
