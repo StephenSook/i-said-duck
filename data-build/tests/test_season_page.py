@@ -62,40 +62,7 @@ def sample(tmp_path_factory):
         steps.write_parquet(out / "positions_map.parquet")
         assert floor.main() == 0
         positions.write_parquet(out / "positions_map.parquet")
-    casts, rounds = season.loaded()
-    habit = next(h for h in read(out / "habits-defence.json") if h["team"] == "Teapots")
-    # The generator only tracks weapon holders. Give ten dots to a few complete rounds for review.
-    keys = (
-        casts.filter(
-            (pl.col("team_id") == "Teapots")
-            & (pl.col("map") == "courtyard")
-            & (pl.col("round_seconds") < 0)
-            & (pl.col("ability") == "turret")
-            & (pl.col("x") - 30).abs().le(3)
-            & (pl.col("y") - 25).abs().le(3)
-        )
-        .unique(load.MATCH, maintain_order=True)
-        .select(load.ROUND)
-    )
-    rows = []
-    for r in rounds.join(keys, on=load.ROUND).iter_rows(named=True):
-        for i, player in enumerate(r["players"]):
-            for sec in (8, 16):
-                x = 10 if r["side"] == "attack" and sec == 8 else 30
-                rows.append([*(r[k] for k in load.ROUND), player, float(sec), x, 25 + i])
-    tracks = pl.DataFrame(rows, schema=[*load.ROUND, "player_id", "round_seconds", "x", "y"], orient="row")
-    known = {}
-    sc = scenes.Scenes(casts, rounds, tracks, empty, known, b"made up")
-    pairs = sc.candidates(habit, False, [10])
-    assert len(pairs) >= 2
-    for i, half in enumerate(pairs[0]["rounds"]):
-        key = half["record"]["scene"]["id"]
-        known[key] = [half["private"]["enemies"][0]["player"]] if not i else []
-    save(out / "known.json", known)
-    sc = scenes.Scenes(casts, rounds, tracks, empty, known, b"made up")
-    pairs = mark_known.with_approvals(sc.candidates(habit, False, [10]), out)
-    mark_known.approve(out, pairs[0], pairs[0]["print"])
-    save(out / "candidates/example-1.json", pairs)
+    add_pair(out, season, empty, "Teapots")
     settings = {
         "maps": {name: ["Gate", "Bench"] for name in made_up.MAPS},
         "teams": made_up.TEAMS,
@@ -121,6 +88,67 @@ def sample(tmp_path_factory):
         )
         save(path, drawing)
     return root
+
+
+def add_pair(out, season, empty, team):
+    casts, rounds = season.loaded()
+    habit = next(h for h in read(out / "habits-defence.json") if h["team"] == team)
+    # The generator only tracks weapon holders. Give ten dots to a few complete rounds for review.
+    x0, y0 = map(round, scenes.middle(habit))
+    keys = (
+        casts.filter(
+            (pl.col("team_id") == team)
+            & (pl.col("map") == habit["map"])
+            & (pl.col("round_seconds") < 0)
+            & (pl.col("ability") == habit["ability"])
+            & (pl.col("x") - x0).abs().le(3)
+            & (pl.col("y") - y0).abs().le(3)
+        )
+        .unique(load.MATCH, maintain_order=True)
+        .select(load.ROUND)
+    )
+    rows = []
+    for r in rounds.join(keys, on=load.ROUND).iter_rows(named=True):
+        for i, player in enumerate(r["players"]):
+            for sec in (8, 16):
+                x = 10 if r["side"] == "attack" and sec == 8 else x0
+                rows.append([*(r[k] for k in load.ROUND), player, float(sec), x, y0 + i])
+    tracks = pl.DataFrame(rows, schema=[*load.ROUND, "player_id", "round_seconds", "x", "y"], orient="row")
+    known = mark_known.read(out)
+    sc = scenes.Scenes(casts, rounds, tracks, empty, known, b"made up")
+    pairs = sc.candidates(habit, False, [10])
+    assert len(pairs) >= 2
+    for i, half in enumerate(pairs[0]["rounds"]):
+        key = half["record"]["scene"]["id"]
+        known[key] = [half["private"]["enemies"][0]["player"]] if not i else []
+    save(out / "known.json", known)
+    sc = scenes.Scenes(casts, rounds, tracks, empty, known, b"made up")
+    pairs = mark_known.with_approvals(sc.candidates(habit, False, [10]), out)
+    mark_known.approve(out, pairs[0], pairs[0]["print"])
+    save(out / ("candidates/example-1.json" if team == "Teapots" else "candidates/example-2.json"), pairs)
+
+
+def test_second_approved_map(copy, sample, capsys):
+    season = made_up.read_season(sample)
+    empty = season.tables()["rounds"].select(load.ROUND).head(0).with_columns(round_seconds=pl.lit(0.0))
+    add_pair(copy / "counts", season, empty, "Kettles")
+    path = copy / "drawn/rooftops.json"
+    drawing = read(path)
+    drawing["places"][0]["at"] = {"x": 45, "y": 70}
+    save(path, drawing)
+    totals, _ = call(copy, capsys, success=True)
+    site = copy / "output"
+    assert totals["scenes"] == 4
+    records = read(site / "scenes.json")
+    assert len({r["scene"]["id"] for r in records}) == 4
+    assert {r["scene"]["map"] for r in records} == set(made_up.MAPS)
+    walks = read(site / "places.json")["places"]
+    for r in records:
+        scene = r["scene"]
+        assert scene["madeUp"] is True
+        end = {"x": 45, "y": 70} if scene["map"] == "rooftops" else {"x": 24, "y": 27}
+        assert walks[scene["id"]][0]["routeFrom"]["1"][-1] == end
+    assert {e["map"] for e in read(site / "maps.json")["examples"]} == set(made_up.MAPS)
 
 
 def args(root, to):

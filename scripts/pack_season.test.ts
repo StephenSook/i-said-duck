@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { readSeason } from '../web/src/source/read.ts'
+import type { Documents } from '../web/src/source/fields.ts'
+import { pushSeason } from './push_season.ts'
 
 const names = ['world.json', 'places.json', 'scenes.json', 'habits.json', 'season/habits.json',
   'answers.json', 'weapons.json', 'tried.json', 'maps.json']
@@ -52,6 +54,11 @@ test('packs the sample and serves its exact bytes to the site reader', async () 
 
 test.each([
   ['missing file', 'answers.json', () => rmSync(join(from, 'answers.json'))],
+  ['a hidden field under a repeated key', 'world.json', () => {
+    const file = join(from, 'world.json')
+    const text = JSON.stringify(JSON.parse(readFileSync(file, 'utf8')))
+    writeFileSync(file, text.replace('"size":', '"si\\u007ae":{"extra":true},"size":'))
+  }],
   ['mixed flags', 'maps.json', () => change('maps.json', data => ({ ...data, madeUp: false }))],
   ['impossible count', 'habits.json', () => change('habits.json', data => {
     const [first, ...rest] = data.habits as { early: { rounds: number; hits: number } }[]
@@ -84,4 +91,104 @@ test('preserves an existing output folder', () => {
   expect(result.status).toBe(1)
   expect(readdirSync(to)).toEqual(['old.txt'])
   expect(readFileSync(join(to, 'old.txt'), 'utf8')).toBe('madeUp: true')
+})
+
+test('data:push lists the nine files and their byte sizes only, without sending', () => {
+  change('maps.json', d => ({ ...d, note: 'Made up: "café"' }))
+  const command = JSON.parse(readFileSync('package.json', 'utf8')).scripts['data:push']
+  expect(command).toBe('node --import tsx scripts/push_season.ts')
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/push_season.ts',
+    '--dry-run', '--from', from, '--bucket', 'made-up'], { encoding: 'utf8' })
+  expect(result.status).toBe(0)
+  expect(result.stderr).toBe('')
+  expect(result.stdout.trim().split('\n').sort()).toEqual([
+    ...names.map(name => 'solo/input/' + name + ' ' + readFileSync(join(from, name)).length + ' bytes'),
+    'Dry run complete. Nothing was sent.',
+  ].sort())
+})
+
+test('only the checked bytes reach the sender, even if the files change', () => {
+  const args = ['--from', from, '--bucket', 'made-up']
+  const say = vi.fn()
+  const run = vi.fn()
+  expect(pushSeason([...args, '--dry-run'], { say, run })).toBe(0)
+  expect(run).not.toHaveBeenCalled()
+  const expected = new Map(names.map(name => ['made-up/solo/input/' + name, readFileSync(join(from, name))]))
+  run.mockImplementationOnce(() => {
+    for (const name of names) writeFileSync(join(from, name), '{}')
+  })
+  expect(pushSeason([...args, '--send'], { say, run })).toBe(0)
+  expect(run).toHaveBeenCalledTimes(names.length)
+  for (const [command, bytes] of run.mock.calls) {
+    expect(command).toContain('--pipe')
+    expect(command).toContain('--remote')
+    const key = command[command.indexOf('put') + 1]
+    expect(bytes.equals(expected.get(key))).toBe(true)
+    expected.delete(key)
+  }
+  expect(expected.size).toBe(0)
+})
+
+test.each([
+  ['top', () => change('maps.json', d => ({ ...d, extra: 'hidden-value' }))],
+  ['player', () => change('scenes.json', d => {
+    Object.assign((d[0] as Documents['scenes'][number]).scene.players[0]!, { extra: 'hidden-value' })
+    return d
+  })],
+  ['route point', () => change('places.json', d => {
+    Object.assign((d.places as Documents['places']['places'])['pond-1']![0]!.routeFrom[1][0]!, { extra: 'hidden-value' })
+    return d
+  })],
+  ['spare file', () => writeFileSync(join(from, 'season', 'hidden-value.json'), '{}')],
+  ['missing', () => rmSync(join(from, 'tried.json'))],
+  ['different team', () => change('season/habits.json', d => ({ ...d, ownTeam: 'hidden-value' }))],
+  ['leak in allowed text', () => change('maps.json', d => ({ ...d, note: 'hidden-value ' + String(2_700_001) }))],
+  ['escaped room round', () => {
+    const file = join(from, 'maps.json')
+    change('maps.json', d => ({ ...d, note: 'pond-room-1' }))
+    writeFileSync(file, readFileSync(file, 'utf8').replace('pond-room-1', 'pond-room-\\u0031'))
+  }],
+] as const)('both modes stop before the first send for %s', (_reason, fault) => {
+  const say = vi.fn()
+  const run = vi.fn()
+  const args = ['--from', from, '--bucket', 'made-up']
+  expect(pushSeason(['--dry-run', ...args], { say: vi.fn(), run })).toBe(0)
+  fault()
+  for (const mode of ['--dry-run', '--send']) {
+    expect(pushSeason([mode, ...args], { say, run })).toBe(1)
+  }
+  expect(run).not.toHaveBeenCalled()
+  expect(say).toHaveBeenCalledTimes(2)
+  expect(JSON.stringify(say.mock.calls)).not.toMatch(/hidden-value|pond-room|bytes|\d{7}/)
+})
+
+test('a missing or unclear destination or mode cannot send', () => {
+  const run = vi.fn()
+  for (const options of [[], ['--send'], ['--send', '--bucket', '../other'], ['--bucket', 'made-up'],
+    ['--send', '--dry-run', '--bucket', 'made-up']]) {
+    expect(pushSeason(['--from', from, ...options], { run, say: vi.fn() })).toBe(1)
+  }
+  expect(run).not.toHaveBeenCalled()
+})
+
+test.each(['Paper_Boats-v2', 'paper-boats', 'v_Paper_Boats', 'series_' + String(2_700_001)])('a version folder called %s is refused, because its name becomes the public address', version => {
+  const run = vi.fn()
+  const say = vi.fn()
+  const list = join(root, 'names.txt')
+  writeFileSync(list, 'Paper Boats\n')
+  const send = (folder: string) => pushSeason(['--from', folder, '--bucket', 'made-up', '--names', list, '--send'], { run, say })
+  expect(send(from)).toBe(0)
+  run.mockClear()
+  cpSync(from, join(root, version), { recursive: true })
+  expect(send(join(root, version))).toBe(1)
+  expect(run).not.toHaveBeenCalled()
+  expect(say).toHaveBeenLastCalledWith('Choose a neutral version name.')
+})
+
+test('a failed send stops the rest and keeps child output private', () => {
+  const run = vi.fn(() => { throw Error('private') })
+  const say = vi.fn()
+  expect(pushSeason(['--from', from, '--bucket', 'made-up', '--send'], { run, say })).toBe(1)
+  expect(run).toHaveBeenCalledTimes(1)
+  expect(JSON.stringify(say.mock.calls)).not.toContain('private')
 })

@@ -25,7 +25,7 @@ type Live = {
   sealHash: string; salt: string; sealedAt: number; revealFrom: number; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[]
   guesses: { seat: Seat; draft: Draft | null }[]      // null = this player skipped. Kept here only until the reveal
 }
-type RecordedSource = Pick<Recording, 'people' | 'recordedOn' | 'sawRoundBefore' | 'group'>
+type RecordedSource = Pick<Recording, 'people' | 'recordedOn' | 'sawRoundBefore' | 'group'> & { practiceGoal?: boolean }
 export type CoachReading = Seat[] | 'unsure'
 export type ReadRound = (roundId: string, choice: CoachReading | null) => void
 export type LocalShown = Shown & { coachReading?: CoachReading }

@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.text.TextLayoutResult
@@ -47,6 +48,7 @@ import com.stephensookra.isaidduck.room.placeLabels
 import com.stephensookra.isaidduck.room.seatLabels
 import com.stephensookra.isaidduck.room.shortBy
 import com.stephensookra.isaidduck.room.shortMove
+import com.stephensookra.isaidduck.room.spotLabel
 import com.stephensookra.isaidduck.room.upTo
 import com.stephensookra.isaidduck.room.whole
 import kotlin.math.max
@@ -94,11 +96,11 @@ fun MapPicture(
     )
 }
 
-private class Label(val words: TextLayoutResult, val box: Rect)
+private class Label(val words: TextLayoutResult, val box: Rect, val scale: Float = 1f)
 private class SecondLabel(val box: Rect, val seat: TextLayoutResult, val second: TextLayoutResult)
 
 /**
- * Where everything sits, in pixels. Text is never under 14 dp. It grows with the person's text size as far as the map has room.
+ * Where everything sits, in pixels. It grows with the person's text size as far as the map has room.
  * Past that, the list under the map says the same in full size.
  */
 private class Board(
@@ -135,12 +137,13 @@ private class Board(
 
     /** The word sits under the ring. When arrows are in the way it goes to the closest free place, and a line ties it to the ring. */
     private val word = white(spotWord).let { words ->
-        val busy = dots.map { it.box } + heads(inTheWay) + tiles(inTheWay)
-        val box = placeLabels(
-            listOf(spotAt.flat()), words.size.width / dp + text * 1.4, words.size.height / dp + 4.0, frame.flat().grow(-4.0),
-            avoiding = (busy + ring.getBounds()).map { it.flat() }, trails = trails(inTheWay), gap = ring.getBounds().height / dp / 2 + 4.0,
-        ).single()
-        Label(words, box.px())
+        val width = words.size.width / dp + text * 1.4
+        val box = spotLabel(
+            ring.getBounds().flat(), width, words.size.height / dp + 4.0, frame.flat().grow(-4.0),
+            people = (dots + starts).map { it.box.flat() },
+            avoiding = (heads(inTheWay) + tiles(inTheWay)).map { it.flat() }, trails = trails(inTheWay),
+        )
+        Label(words, box.px(), (box.width / width).toFloat())
     }
 
     private fun Offset.flat() = Point((x / dp).toDouble(), (y / dp).toDouble())
@@ -217,7 +220,7 @@ private class Board(
     private fun DrawScope.floor(names: List<Label>) {
         walls.forEach { drawPath(it, Paint.wall) }
         names.forEach { drawText(it.words, topLeft = it.box.topLeft) }
-        drawLine(Paint.ink, spotAt, word.box.center, max(2 * dp, unit * 0.5f))
+        if (word.scale > 0f) drawLine(Paint.ink, spotAt, word.box.center, max(2 * dp, unit * 0.5f))
         drawPath(ring, Paint.paper)
         drawPath(ring, Color.White, alpha = 0.7f)
         if (spotWord == "Open") clipPath(ring) {
@@ -310,7 +313,7 @@ private class Board(
         val round = CornerRadius(label.box.height / 2)
         drawRoundRect(fill, label.box.topLeft, label.box.size, round, alpha = alpha)
         if (line != null) drawRoundRect(line, label.box.topLeft, label.box.size, round, Stroke(2 * dp), alpha)
-        write(label.words, label.box.center, alpha)
+        scale(label.scale, pivot = label.box.center) { write(label.words, label.box.center, alpha) }
     }
 
     private fun DrawScope.person(player: PublicScene.Player, dot: Label) {

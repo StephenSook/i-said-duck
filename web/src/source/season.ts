@@ -1,22 +1,21 @@
 import type { Point, Seat } from '@duck/contracts'
 import type { Content } from '../content.ts'
 import { WINDOWS, isWeapon } from '../habits/count.ts'
-import { join, type HabitData } from '../habits/join.ts'
+import { join, same as sameCount, type HabitData } from '../habits/join.ts'
 import { readOpening, type OpeningData } from '../local/peek-opening.ts'
-import { inWorld } from '../map/route.ts'
-import { checkFields, requireValid as check, type Documents } from './fields.ts'
+import { hitsWall, inWorld } from '../map/route.ts'
+import { checkFields, requireValid as check } from './fields.ts'
 
-export type Season = { content: Content; data: HabitData; opening?: OpeningData }
+export type Season = { content: Content; examples: Content[]; data: HabitData; opening?: OpeningData }
 
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const distinct = (keys: string[]) => new Set(keys).size === keys.length
 
-function checkRounds({ scenes, world, places: { places }, habits }: Documents) {
+function checkRounds({ scenes, world, places, habits }: Content) {
   const records = new Map(scenes.map(r => [r.scene.id, r]))
-  check(records.size === scenes.length && Object.keys(places).length === records.size)
   for (const { scene, similarId, approvedBy, habitId, entryAt, roundEndsAt, spot, spotLevel } of scenes) {
     const pair = records.get(similarId)
-    const habit = habits.habits.find(h => h.id === habitId)
+    const habit = habits.find(h => h.id === habitId)
     check(habit && habit.map === world.name && scene.map === world.name && scene.side !== habit.side)
     check(pair && pair.approvedBy === approvedBy && pair.scene.id !== scene.id && pair.habitId === habitId && pair.similarId === scene.id)
     check(0 < entryAt && entryAt < roundEndsAt)
@@ -36,7 +35,8 @@ function checkRounds({ scenes, world, places: { places }, habits }: Documents) {
       check(onMap && same(place.at, onMap.at) && place.level === onMap.level)
       for (const [seat, start] of seats) {
         const path = place.routeFrom[seat]
-        check(same(path[0]!, start) && same(path.at(-1)!, place.at) && path.every(p => inWorld(p, world)))
+        check(same(path[0]!, start) && same(path.at(-1)!, place.at))
+        check(path.every((p, i) => inWorld(p, world) && (!i || !hitsWall(path[i - 1]!, p, world.walls))))
       }
     }
   }
@@ -97,10 +97,34 @@ export function seasonOf(input: unknown): Season {
     if (w.starts) check(inside(w.starts.attack) && inside(w.starts.defence))
   }
   check(places.madeUp === world.madeUp && habits.madeUp === world.madeUp && scenes.every(s => s.scene.madeUp === world.madeUp))
-  const content: Content = { madeUp: world.madeUp, world, habits: habits.habits, scenes, places: places.places, recorded: [] }
-  const data = join({ ...input, pond: content })
+  const data = join({ ...input, pond: { ...habits, world, scenes } })
   checkHabits(data)
-  checkRounds(input)
-  if (habits.opening) return { content, data, opening: readOpening(habits.opening, habits.habits, world) }
-  return { content, data }
+  check(habits.habits.every(h => h.map === world.name))
+  check(distinct(scenes.map(r => r.scene.id)) && Object.keys(places.places).length === scenes.length)
+  const playable = new Set(scenes.map(r => r.scene.map))
+  check(playable.has(world.name) && [...playable].every(name => Object.hasOwn(data.worlds, name)))
+  // Only an explicit index can promote a habit-map floor to a playable one.
+  const index = maps.examples
+  if (index) {
+    check(playable.size > 1 && index.length === data.ready.length && distinct(index.map(e => e.habitId)))
+    for (const e of index) {
+      const h = data.habits.find(h => h.id === e.habitId)
+      check(h && h.map === e.map && data.ready.includes(h.id))
+      check(sameCount(e.early, h.early) && sameCount(e.later, h.later) && sameCount(e.others, h.others))
+    }
+  } else check(playable.size === 1)
+
+  const examples = floors.filter(w => playable.has(w.name)).map((floor): Content => {
+    const rounds = scenes.filter(r => r.scene.map === floor.name)
+    const example: Content = {
+      madeUp: floor.madeUp, world: floor, scenes: rounds, recorded: [],
+      habits: floor === world ? habits.habits : data.habits.filter(h => h.map === floor.name && data.ready.includes(h.id)),
+      places: Object.fromEntries(rounds.map(({ scene }) => [scene.id, places.places[scene.id]!])),
+    }
+    checkRounds(example)
+    return example
+  })
+  const season = { content: examples[0]!, examples, data }
+  if (habits.opening) return { ...season, opening: readOpening(habits.opening, habits.habits, world) }
+  return season
 }

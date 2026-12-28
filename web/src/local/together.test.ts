@@ -96,7 +96,7 @@ function locked() {
   return room
 }
 
-it('only the demo coach reveals a single accepted arrow, with four unanswered seats', () => {
+it('the demo waits for all five unless the coach asks to see a partial round', () => {
   const room = locked()
   room.now.reasons = []
   room.now.guesses = []
@@ -104,8 +104,10 @@ it('only the demo coach reveals a single accepted arrow, with four unanswered se
   expect(demoReveal(false, coach)).toBeNull()
   expect(demoReveal(true, viewFor(1, room))).toBeNull()
   expect(demoReveal(true, viewFor('coach', { ...room, now: { ...room.now, answers: [] } }))).toBeNull()
-  const roundId = demoReveal(true, coach)
-  expect(roundId).toBe(room.now.id)
+  expect(demoReveal(true, coach)).toBeNull()
+  if (coach.phase !== 'coach-waiting') throw Error(coach.phase)
+  const roundId = room.now.id
+  expect(demoReveal(true, { ...coach, lockedCount: 5 })).toBe(roundId)
   const result = apply(room, 'coach', { type: 'reveal', roundId: roundId! }, { now: room.now.sealedAt })
   if ('refused' in result) throw Error(result.refused.why)
   expect(demoReveal(true, viewFor('coach', result.room))).toBeNull()

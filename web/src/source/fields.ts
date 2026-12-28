@@ -89,6 +89,8 @@ const note = fields<OldNote>({ keptBy: text, habitId: id })
 const holders = { mainPlayerRounds: n, someoneElseRounds: n }
 const main: Check = v => fields(holders)(v) || fields<MainPlayer>({ ...holders, missingMovement: n })(v)
 const maps = { madeUp: flag, maps: list(map) }
+type Example = Pick<Habit, 'map' | 'early' | 'later' | 'others'> & { habitId: string }
+const examples = list(fields<Example>({ map: text, habitId: id, early: count, later: count, others: count }), 2, 256)
 const season = { madeUp: flag, habits: list(habit) }
 const practice = { madeUp: flag, habits: list(habit, 1) }
 const metre = fields<Point>({ x: n, y: n })
@@ -104,7 +106,7 @@ export type Documents = Omit<Files, 'pond' | 'maps'> & {
   places: { madeUp: boolean; places: Record<string, Place[]> }
   scenes: PracticeRecord[]
   habits: Omit<Files['season'], 'ownTeam'> & { opening?: OpeningData }
-  maps: { madeUp: boolean; maps: Floor[]; note?: string }
+  maps: { madeUp: boolean; maps: Floor[]; note?: string; examples?: Example[] }
 }
 const parts = {
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 2, 512),
@@ -113,7 +115,8 @@ const parts = {
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
   tried: fields({ madeUp: flag, abilities: list(info, 1), tried: list(tried), oldNotes: list(note) }),
-  maps: (v: unknown) => fields(maps)(v) || fields({ ...maps, note: text })(v),
+  maps: (v: unknown) => fields(maps)(v) || fields({ ...maps, note: text })(v)
+    || fields({ ...maps, examples })(v) || fields({ ...maps, examples, note: text })(v),
 }
 const documents = fields<Documents>(parts)
 

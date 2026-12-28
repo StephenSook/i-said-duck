@@ -274,6 +274,24 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         press("Start again")
     }
 
+    @Test fun anotherTeam() {
+        start(2f)
+        for (place in listOf("Roof hatch", "The corner")) {
+            doesNotSee("Another team")
+            press("Draw what you would do")
+            press("Stay here")
+            press("Lock my arrow")
+            press("Show it now, with 1 of 5")
+            doesNotSee("Another team")
+            press("Finish with these words")
+            press("Leave this open on purpose.")
+            press("Make the card")
+            checkButtons()
+            press("Another team")
+            sees("They set up at $place.")
+        }
+    }
+
     @Test fun teamPlanAndSeatChoice() {
         start()
         press("Use my words")

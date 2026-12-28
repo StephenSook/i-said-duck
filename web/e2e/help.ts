@@ -59,10 +59,10 @@ export async function fits(page: Page) {
 
 export const lock = (page: Page) => page.getByRole('button', { name: 'Lock my arrow' })
 /** Enter on a button, the way a hand gets there: another key comes first. Without one, a second Enter so soon counts as the same press. */
-export async function enter(target: Locator) {
+export async function enter(target: Locator, key = 'Enter') {
   await target.focus()
   await target.page().keyboard.press('Shift')
-  await target.press('Enter')
+  await target.press(key)
 }
 export const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).click()
 export const pick = (page: Page, place: string | { index: number }) => page.getByLabel(/No drawing/).selectOption(place)

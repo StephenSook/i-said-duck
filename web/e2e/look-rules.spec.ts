@@ -352,6 +352,9 @@ async function audit(page: Page, { first = false, zoom = false } = {}) {
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const e = node.parentElement!
         if (!node.textContent?.trim() || e.closest('script,style,select,textarea,.sr-only') || !visible(e)) continue
+        // Column names that a phone keeps for screen readers only.
+        const head = e.closest('thead')
+        if (head && getComputedStyle(head).clipPath === 'inset(50%)') continue
         const range = document.createRange()
         range.selectNodeContents(node)
         for (const r of range.getClientRects()) read(e, r, node.textContent)
@@ -676,8 +679,8 @@ test.describe('with reduced motion', () => {
         await w.see(page, name + ', picked word', page.locator('[aria-pressed=true]', { hasText: 'Clear' }))
         await press(page, 'I chose this')
         await w.see(page, name + ', waits', button(page, 'Show it with 1 of 5'))
-        await press(page, 'Show it with 1 of 5')
       }
+      await press(page, 'Show it with 1 of 5')
       await w.see(page, name + ', reveal', '1 arrow, 1 plan.')
     }
     w.done([...errors, ...faults])

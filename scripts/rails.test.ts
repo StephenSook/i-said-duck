@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,6 +50,42 @@ describe('leak_scan_catches_plant', () => {
     expect(red.status).toBe(1)
     expect(red.stdout).toContain('seven-digit id')
     expect(red.stdout).not.toContain(ID)
+  })
+  it('the repo scan catches an untracked file beside a clean tracked file', () => {
+    const scan = () => spawnSync(process.execPath, [join(process.cwd(), 'scripts/leak_scan.ts'), '--repo'], { cwd: dir, encoding: 'utf8' })
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    expect(scan().status).toBe(1)
+    writeFileSync(join(dir, 'sample.json'), clean)
+    execFileSync('git', ['add', 'sample.json'], { cwd: dir })
+    const green = scan()
+    expect(green.status).toBe(0)
+    expect(green.stdout).toContain('repo: 1 files read')
+    writeFileSync(join(dir, 'extra.json'), JSON.stringify({ madeUp: true, value: ID }))
+    const red = scan()
+    expect(red.status).toBe(1)
+    expect(red.stdout).toContain('extra.json:1 seven-digit id')
+    expect(red.stdout).not.toContain(ID)
+  })
+  it('each saved reply folder needs data, even beside a clean site', () => {
+    const site = join(dir, 'site')
+    const replies = join(dir, 'replies')
+    mkdirSync(site)
+    mkdirSync(replies)
+    writeFileSync(join(site, 'index.html'), '<p>Made up</p>')
+    const scan = () => node('scripts/leak_scan.ts', [site, replies])
+    expect(scan().status).toBe(1)
+    const file = join(replies, 'revealed.json')
+    writeFileSync(file, clean)
+    const green = scan()
+    expect(green.status).toBe(0)
+    expect(green.stdout).toContain('replies: 1 files read')
+    writeFileSync(file, JSON.stringify({ madeUp: true, reply: { ...JSON.parse(clean), value: ID } }))
+    const red = scan()
+    expect(red.status).toBe(1)
+    expect(red.stdout).toContain('revealed.json:1 seven-digit id')
+    expect(red.stdout).not.toContain(ID)
+    writeFileSync(file, '')
+    expect(scan().status).toBe(1)
   })
   it('one packed file is allowed: the exact starter that Gradle publishes, in its own place', () => {
     const jar = readFileSync(GRADLE.file)
@@ -109,7 +145,10 @@ describe('the job count', () => {
     expect(faultsIn(fewer)).toEqual(['check did not run'])
     expect(faultsIn({})).toHaveLength(EXPECTED.length)
   })
-  const parts = ['browser (1)', 'browser (2)', 'browser (3)', 'browser (4)', 'look (laptop)', 'look (phone)', 'look (small-phone)']
+  // The parts come from the workflow itself, so a new split cannot go unwatched.
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8')
+  const split = ci.match(/part: \[([\d, ]+)\]/)![1]!.split(', ')
+  const parts = [...split.map(n => `browser (${n})`), 'look (laptop)', 'look (phone)', 'look (small-phone)']
   const names = ['check', 'browsers', 'robot', 'history', 'python', 'spec', 'android', 'ios', 'rust', 'bridges', ...parts]
   const jobs = (omit: string[] = [], failed = '', result = 'failure') =>
     joinParts(names.filter(n => !omit.includes(n)).map(n => [n, n === failed ? result : 'success']))
@@ -122,8 +161,13 @@ describe('the job count', () => {
   it.each(parts)('names missing %s even when its siblings passed', (part) => {
     expect(faultsIn(jobs([part]))).toEqual([part + ' did not run'])
   })
-  it('one success in each matrix leaves five parts missing', () => {
-    const missing = ['browser (2)', 'browser (3)', 'browser (4)', 'look (phone)', 'look (small-phone)']
+  it('the browser tests are cut in as many parts as there are jobs', () => {
+    expect(split.length).toBeGreaterThan(1)
+    expect(ci).toContain(`--shard=\${{ matrix.part }}/${split.length}`)
+    expect(ci).toContain(`if: matrix.part == ${split.length}`)
+  })
+  it('one success in each matrix leaves the other parts missing', () => {
+    const missing = parts.filter(part => part !== 'browser (1)' && part !== 'look (laptop)')
     expect(faultsIn(jobs(missing))).toEqual(missing.map(part => part + ' did not run'))
   })
   it('ci.yml waits for the same jobs', () => {

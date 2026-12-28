@@ -7,6 +7,7 @@ struct Start: View {
     private var sentence: String { game.sentence ?? writing.firstWords }
     @Environment(\.horizontalSizeClass) private var width
     @State private var playing = false
+    @State private var recordings: [Recording]? = []
     @State private var tryIt = false
     private enum Target { case play, draw }
     @AccessibilityFocusState private var spoken: Target?
@@ -31,6 +32,7 @@ struct Start: View {
                     .card()
                 }
             }
+            RecordingChoices(runs: recordings)
         } footer: {
             VStack(spacing: 0) {
                 // The example stands here, so somebody who opens the app sees it without scrolling.
@@ -42,6 +44,11 @@ struct Start: View {
                 Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence) } }.buttonStyle(.main)
                     .focused($focus, equals: .draw)
                     .accessibilityFocused($spoken, equals: .draw)
+            }
+        }
+        .task {
+            if game.room.content.world.name == game.content.world.name {
+                recordings = try? Recording.list(game.content, recordingFile("recordings"))
             }
         }
         .sheet(isPresented: $playing, onDismiss: {
@@ -68,9 +75,9 @@ struct Start: View {
     private var habit: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(Sentences.intro)
-            MapPicture(world: game.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: writing.notes.early.share)
+            MapPicture(world: game.room.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: writing.notes.early.share)
                 .accessibilityElement()
-                .accessibilityLabel("Map of \(game.content.world.name). They set up at \(game.content.world.nearestPlace(to: writing.notes.middle)).")
+                .accessibilityLabel("Map of \(game.room.content.world.name). They set up at \(game.room.content.world.nearestPlace(to: writing.notes.middle)).")
                 .accessibilityAddTraits(.isImage)
             VStack(alignment: .leading, spacing: 0) {
                 Text(writing.notes.text)

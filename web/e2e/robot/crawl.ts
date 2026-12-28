@@ -5,6 +5,7 @@ import { navigation, wheel } from './links.ts'
 import { habits } from './habits.ts'
 import pond from '../../../content/made-up/scenes.json' with { type: 'json' }
 import court from '../../../content/made-up/season/scenes.json' with { type: 'json' }
+import roof from '../../../content/made-up/season/rooftops.json' with { type: 'json' }
 import { names, counts } from './site.ts'
 
 export type Report = (key: string) => void
@@ -115,8 +116,8 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await page.getByRole('slider').press('End')
     await check('table end')
     await press('Change paths')
-    const scenes = [...pond, ...court]
-    assert(pond.length && court.length)
+    const scenes = [...pond, ...court, ...roof.scenes]
+    assert(pond.length && court.length && roof.scenes.length)
     for (const { scene } of scenes) {
       assert(scene.madeUp)
       await visit('/#' + new URLSearchParams({ round: scene.id, step: 'draw', words: 'Wait here ' + scene.id }))
@@ -196,7 +197,9 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await press('Print it')
     await press('Copy for team chat')
     if (short) break
-    await press(await page.getByRole('button', { name: /another team|first team/ }).innerText())
+    await press('Another team')
+    await expect(opponent).toHaveValue(roof.scenes[0]!.habitId)
+    if (i + 1 < teams) await visit('/')
   }
   if (!short) {
     for (let n = 1; n < 5; n++) {
@@ -210,6 +213,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await page.locator('.drawing').waitFor()
     await picks()
     await press('Lock my arrow')
+    await press('Show it with 1 of 5')
     await page.locator('[data-viewer=screen] [data-arrow]').first().waitFor()
     await check('demonstration', true)
     for (const n of [5, 1, 2, 3, 4]) {

@@ -1,8 +1,13 @@
 import type { Goal } from '@duck/contracts'
 import { expect, it } from 'vitest'
-import { madeUp } from '../content.ts'
+import { exampleFor, madeUp } from '../content.ts'
+import { soloFiles } from '../habits/testing.ts'
+import { seasonOf } from '../source/season.ts'
+import { practice } from './courtyard.ts'
 import { packRoom, unpackRoom } from './pack.ts'
+import { afterLock } from './recorded.ts'
 import { apply, newRoom, viewFor, type Room } from './room.ts'
+import { linkOf, readLink } from './useSteps.ts'
 
 const seal = { now: 1000, salt: 'salt', hash: 'hash' }
 const goals: Goal[] = [{ who: 'one', how: 'clear-with-ability', grade: 'best' }]
@@ -11,6 +16,37 @@ const step = (room: Room, ...[role, msg]: [Parameters<typeof apply>[1], Paramete
   if ('refused' in next) throw new Error(next.refused.why)
   return next.room
 }
+
+it('restores each solo step on both maps and shares the round without answers', () => {
+  const { examples } = seasonOf(soloFiles(true))
+  const reload = (r: Room) => unpackRoom(JSON.parse(JSON.stringify(packRoom(r))), exampleFor(examples, r.habitId))
+  for (const content of examples) {
+    let room = reload(newRoom(content, { revealAfter: 0 }))
+    for (const { scene } of content.scenes.slice(0, 2)) {
+      expect(room.now.sceneId).toBe(scene.id)
+      expect(room.now.answers).toEqual([])
+      const roundId = room.now.id
+      const wording = room.shown.length ? 'Wait for the drone.' : 'Stay here.'
+      room = reload(step(room, 'coach', { type: 'seal', roundId, wording, goals }))
+      for (const { seat, x, y, level } of scene.players) {
+        if (!seat) continue
+        const draft = { path: [{ x, y }], leaveAt: 0, endLevel: level, stamp: null, hold: true as const }
+        room = reload(afterLock(step(room, seat, { type: 'lock', roundId, draft })))
+      }
+      expect(room.phase).toBe('revealed')
+      const link = readLink(linkOf({ room, side: '' }))!
+      const shared = newRoom(practice(null, link.round), { sceneId: link.round })
+      expect(shared.content.world.name).toBe(content.world.name)
+      expect(shared.now).toMatchObject({ sceneId: scene.id, answers: [] })
+      expect(link.words).toBe(wording)
+      if (room.shown.length === 1) room = reload(step(room, 'coach', { type: 'next', roundId }))
+    }
+    room = reload(step(room, 'coach', { type: 'finish', roundId: room.now.id, who: '', when: '', withWhat: '', skipIf: '', leftOpen: true }))
+    expect(room.phase).toBe('finished')
+    expect(room.card?.early).toEqual(content.habits.find(h => h.id === room.habitId)!.early)
+    expect(() => unpackRoom(packRoom(room), examples.find(c => c !== content)!)).toThrow()
+  }
+})
 
 it('a saved room comes back the same for every screen, is small, and never holds a guess', () => {
   let room = newRoom(madeUp, { revealAfter: 0 })

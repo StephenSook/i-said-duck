@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { sample } from '../src/content.ts'
 import { FIRST_WORDS } from '../src/ui/Sentence.tsx'
 import { GOALS } from '../src/ui/words.ts'
-import { fits, tab, watch } from './help.ts'
+import { fits, pick, press, tab, watch } from './help.ts'
 
 const retry = 'Seat 3, clear the alarm box now.'
 const rounds = sample.scenes.slice(0, 2).map(({ scene }, i) => ({
@@ -15,12 +15,16 @@ const rounds = sample.scenes.slice(0, 2).map(({ scene }, i) => ({
 const run = { madeUp: true, id: 'test', group: 'Group 1', people: 5, consent: '2030-01-03', recordedOn: '2030-01-02',
   sceneId: sample.scenes[0]!.scene.id, wording: FIRST_WORDS, kind: 'first', sawRoundBefore: false, rounds }
 
+async function withRecording(page: Page, tries = rounds) {
+  await page.addInitScript(content => {
+    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true } } } })
+  }, { ...sample, recorded: [{ ...run, rounds: tries }] })
+}
+
 test('keyboard keeps your arrow beside the first five and shows a worse retry', async ({ page }) => {
   const faults = watch(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.addInitScript(content => {
-    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, data: { madeUp: true } } } })
-  }, { ...sample, recorded: [run] })
+  await withRecording(page)
   const press = async (name: string) => {
     await tab(page, page.getByRole('button', { name, exact: true }))
     await page.keyboard.press('Enter')
@@ -34,7 +38,8 @@ test('keyboard keeps your arrow beside the first five and shows a worse retry', 
     await page.keyboard.type('Back')
     await expect(page.getByLabel(/No drawing/)).toHaveValue('Back yard')
     await press('Lock my arrow')
-    await expect(page.getByRole('heading', { name: 'None of the five went this way.' })).toBeVisible()
+    await expect(page.locator('h1')).toHaveText('Nobody moved.')
+    await expect(page.getByText('None of the five went this way.')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'You', exact: true })).toBeVisible()
     // The big title keeps clear of the menu button above it.
     const top = (await page.locator('h1').boundingBox())!.y - (await page.locator('main').boundingBox())!.y
@@ -59,4 +64,116 @@ test('keyboard keeps your arrow beside the first five and shows a worse retry', 
     await tab(page, page.getByRole('button', { name: 'Finish with these words' }))
   }
   expect(faults).toEqual([])
+})
+
+test('side by side shows the same five after a lock or skip and keeps the link clean', async ({ page }) => {
+  const faults = watch(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await withRecording(page, [rounds[0]!, { ...rounds[1]!, wording: FIRST_WORDS, kind: 'same-words' },
+    { ...rounds[0]!, wording: retry, kind: 'new-words', sawRoundBefore: true }])
+  await page.goto('/together')
+  await press(page, 'Show all screens side by side')
+  await press(page, /Lock the words/)
+  await expect(page.getByLabel('Phone', { exact: true })).toContainText('Your arrow')
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  await pick(page, 'Back yard')
+  await press(page, 'Lock my arrow')
+  const coach = page.getByLabel('Coach screen')
+  await expect(coach.locator('[data-arrow]')).toHaveCount(5)
+  await expect(page.getByLabel('Phone', { exact: true }).locator('[data-dot="You"]')).toHaveCount(1)
+  await expect(page.getByText('None of the five went this way.')).toHaveCount(1)
+  await expect(coach).toContainText('3 rounds. Their first look.')
+  const link = new URL(page.url())
+  expect(link.pathname).toBe('/together')
+  expect(link.search).toBe('')
+  expect([...new URLSearchParams(link.hash.slice(1))]).toEqual([['round', run.sceneId], ['step', 'reveal'], ['words', FIRST_WORDS]])
+  const maps = page.getByLabel('They tried again').locator('svg.map')
+  await expect(maps).toHaveCount(3)
+  const sizes = await maps.evaluateAll(nodes => nodes.map(node => {
+    const rect = node.getBoundingClientRect()
+    return [Math.round(rect.width), Math.round(rect.height)]
+  }))
+  expect(sizes[0]![0]).toBeGreaterThan(0)
+  expect(sizes).toEqual([sizes[0], sizes[0], sizes[0]])
+  await fits(page)
+  await page.reload()
+  await expect(coach.locator('[data-arrow]')).toHaveCount(5)
+  await expect(page.locator('[data-dot="You"]')).toHaveCount(1)
+  await page.goBack()
+  await press(page, 'Skip drawing')
+  await expect(page.getByText('You skipped this one.')).toHaveCount(1)
+  await expect(page.locator('[data-dot="You"]')).toHaveCount(0)
+  await expect(coach.locator('[data-arrow]')).toHaveCount(5)
+  await expect(page.locator('h1')).toHaveText('Nobody moved.')
+  await press(page, 'Start over')
+  await expect(page.getByRole('button', { name: 'Show all screens side by side' })).toBeVisible()
+  expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe('/together')
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  expect(faults).toEqual([])
+})
+
+test('declining the closest words keeps the typed words and starts with empty seats', async ({ page }) => {
+  await withRecording(page)
+  await page.goto('/')
+  await press(page, 'Use my words')
+  const text = 'Somebody clear the alarm box first.'
+  await page.getByLabel('Your sentence').fill(text)
+  await expect(page.getByText(/Is this what you mean/)).toContainText(FIRST_WORDS)
+  await page.getByRole('button', { name: 'No', exact: true }).press('Enter')
+  await expect(page.getByText(/Nobody has answered this yet/)).toBeVisible()
+  await expect(page.getByLabel('Your sentence')).toHaveValue(text)
+  await press(page, 'Draw what you would do')
+  await expect(page.locator('main')).toContainText('All five are you.')
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  await expect(page.getByText(/Skip drawing/)).toHaveCount(0)
+})
+
+test('idle plays the whole recording, then a touch or key gives the same page back', async ({ page }, info) => {
+  await withRecording(page, [...rounds, { ...rounds[0]!, sawRoundBefore: true, wording: 'Last try.' }])
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(10_000)
+  await page.goto('/', { waitUntil: 'networkidle' })
+  const snapshot = () => page.evaluate(() => [location.href, history.state, { ...sessionStorage }, scrollY])
+  await page.clock.fastForward(3000)
+  await page.mouse.move(10, 10)
+  const before = await snapshot()
+  const demo = page.locator('[data-idle-demo]')
+  await page.clock.fastForward(20_000)
+  await expect(demo).toContainText('Recorded run, not you')
+  await expect(demo).toContainText(FIRST_WORDS)
+  await page.clock.runFor(8300)
+  await expect(demo).toContainText(retry)
+  await page.clock.runFor(14_000)
+  await expect(demo).toContainText('Last try.')
+  await expect(demo).toContainText('They saw this round before.')
+  await expect(demo.locator('[data-arrow]')).toHaveCount(5)
+  await expect(demo.locator('.card')).toBeInViewport({ ratio: 1 })
+  if (info.project.use.hasTouch) await page.touchscreen.tap(100, 100)
+  else await page.keyboard.press('Enter')
+  await expect(demo).toHaveCount(0)
+  expect(await snapshot()).toEqual(before)
+})
+
+test('without a recording one person can draw all five side by side', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/together')
+  await press(page, 'Show all screens side by side')
+  await press(page, /Lock the words/)
+  await expect(page.locator('main')).toContainText('All five are you.')
+  for (let seat = 1; seat <= 5; seat++) {
+    await expect(page.getByLabel('Phone, seat ' + seat)).toBeVisible()
+    await press(page, 'Stay here')
+    await press(page, 'Lock my arrow')
+  }
+  await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(5)
+  await expect(page.getByLabel('Coach screen')).toContainText('All five are you.')
+  await expect(page.getByLabel('Phone, seat 5').locator('[data-dot="You"]')).toHaveCount(1)
+  const link = page.url()
+  expect([...new URLSearchParams(new URL(link).hash.slice(1))]).toEqual([['round', run.sceneId], ['step', 'reveal'], ['words', FIRST_WORDS]])
+  const fresh = await page.context().newPage()
+  try {
+    await fresh.goto(link)
+    await expect(fresh.getByLabel('Phone', { exact: true })).toContainText('Seat 1 of 5')
+    await expect(fresh.locator('[data-arrow]')).toHaveCount(0)
+  } finally { await fresh.close() }
 })

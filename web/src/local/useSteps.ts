@@ -1,11 +1,10 @@
 // Back, Forward and reload bring back each step of a practice alone.
 // The link names the round, the words and the step. It never holds an arrow, a key or a guess.
-import { ourTurret } from '../us.ts'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Draft } from '@duck/contracts'
 import { parseDraft } from '@duck/contracts/parse'
-import type { Content } from '../content.ts'
+import { madeUp, type Content } from '../content.ts'
 import { keep, kept } from './keep.ts'
 import { endVisit } from './library.ts'
 import { packRoom, unpackRoom, type PackedRoom } from './pack.ts'
@@ -110,13 +109,15 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
   const writing = opening?.key === location.key
   const link = useMemo(() => (id || writing ? null : readLink(location.hash)), [id, writing, location.hash])
   // The habit page links here with the habit to practise.
-  const habitId = useMemo(() => (id ? null : new URLSearchParams(location.search).get('habit')), [id, location.search])
+  const habitId = new URLSearchParams(location.search).get('habit')
   const step = useMemo<Step>(() => {
     if (id) {
+      const round = readLink(location.hash)?.round
+      const matches = (room: PackedRoom | Room) => (!habitId || room.habitId === habitId) && (!round || room.now?.sceneId === round)
       const live = steps.current.get(id)
-      if (live) return live
+      if (live && matches(live.room)) return live
       const old = kept<{ room: PackedRoom; side: Side; mine?: Draft | null }>(slot(id))
-      if (old?.room?.id && old.room.id !== 'practice') {
+      if (old?.room?.id && old.room.id !== 'practice' && matches(old.room)) {
         try {
           const room = unpackRoom(old.room, content(old.room.habitId))
           const mine = old.mine && parseDraft(old.mine, 'mine')
@@ -141,16 +142,16 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
     steps.current.set(name, next)
     const saved = saveStep(name, next, id, how === 'replace')
     if (how === 'push') left.current = { saved }
-    const search = next.room.habitId === ourTurret ? '?habit=' + ourTurret : ''
+    const search = next.room.content.world.name === madeUp.world.name ? '' : '?habit=' + encodeURIComponent(next.room.habitId)
     // Keep the existing router key and scroll position. Going to the same address
     // again just to remember the draft makes the phone draw the opening twice.
     if (how === 'initial' && window.location.pathname === '/' && window.location.search === search && !window.location.hash) {
       history.replaceState({ ...history.state, usr: { step: name } }, '')
     } else {
-      void navigate({ pathname: '/', search, hash: linkOf(next) }, { state: { step: name }, replace: how !== 'push' })
+      void navigate({ pathname: location.pathname, search, hash: linkOf(next) }, { state: { step: name }, replace: how !== 'push' })
     }
     return saved
-  }, [navigate, id])
+  }, [navigate, id, location.pathname])
   // Give the initial form a history entry too, so Back and reload retain its draft.
   // Replace an expired entry once. Only the in-memory step carries the notice.
   useEffect(() => {

@@ -6,8 +6,8 @@ import { Link } from 'react-router'
 import { approval, madeUp, type Content } from '../content.ts'
 import { keep, kept } from '../local/keep.ts'
 import { spotName } from '../local/lines.ts'
-import { recordingsForScene, runLabel } from '../local/recorded.ts'
-import { closest } from '../local/words.ts'
+import { recordingsForScene } from '../local/recorded.ts'
+import { RecordingChoice } from '../local/RecordingChoice.tsx'
 import { Opening } from '../reveal/Opening.tsx'
 import { selected } from '../source/index.ts'
 import { Poster } from '../ui/Poster.tsx'
@@ -41,10 +41,11 @@ const filters = [
   ['ability', 'Ability', '@max-[28rem]:hidden'],
 ] as const
 
-export function RoundFilters({ habit, onHabit, waiting }: {
+export function RoundFilters({ content = madeUp, habit, onHabit, waiting }: {
+  content?: Content
   habit: HabitEarly; onHabit: (id: string) => void; waiting: boolean
 }) {
-  const ready = madeUp.habits.filter(h => madeUp.scenes.some(s => s.habitId === h.id))
+  const ready = content.habits.filter(h => content.scenes.some(s => s.habitId === h.id))
   return <div role="group" aria-label="Round filters" className="@container order-2 flex flex-wrap gap-2 text-base lg:order-none">
     {filters.map(([field, label, layout]) => {
       // Each option opens a playable round. Keep the current round for shared values.
@@ -96,15 +97,13 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
     held.current = false
   })
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
-  const canPlay = !waiting && !passing && !edit && !typed
+  const canPlay = world.name === madeUp.world.name && !waiting && !passing && !edit && !typed
   const play = canPlay && <button type="button" ref={trigger} className="toggle max-sm:px-3 max-sm:text-base" aria-haspopup="dialog"
     onClick={() => setExample(true)}>Play the example</button>
   const { habit, notes } = view
   const rounds = selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
   const note = readable(notes.text)
   const runs = edit && !us && !passing ? recordingsForScene(content, view.scene.id) : []
-  const exact = runs.find(r => r.wording === text.trim())
-  const near = !exact && closest(text, runs)
   // End the title and map together, leaving the event for the control that was pressed.
   useLayoutEffect(() => {
     keep('duck-opened', true)
@@ -116,7 +115,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   }, [opens])
   return (
     <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
-      {canPlay && <Suspense fallback={null}><IdleDemo open={example} onClose={tryIt => {
+      {canPlay && <Suspense fallback={null}><IdleDemo content={content} sceneId={view.scene.id} open={example} onClose={tryIt => {
         setExample(false)
         const target = tryIt ? main : trigger
         target.current?.focus()
@@ -141,10 +140,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
                   {us ? <>
                     <p className="m-0 font-bold">{perspective(!passing)}</p>
                     <label className="choice"><input type="checkbox" checked={passing} disabled={waiting} onChange={e => onPass(e.target.checked)} />Pass between five players</label>
-                  </> : exact ? <p className="m-0 text-base" role="status">{runLabel(exact)} Draw one arrow or skip.</p>
-                    : near
-                    ? <p className="typed m-0">Is this what you mean? "{near.wording}" <button type="button" className="toggle" disabled={waiting} onClick={() => { setText(near.wording); editor.current?.focus() }}>Yes, use it</button></p>
-                    : <p className="m-0 text-base">Nobody has answered this yet. You draw all five arrows.</p>}
+                  </> : <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={`${id}-w`} busy={waiting} />}
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}
@@ -156,7 +152,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
             </div>
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
               : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-528px)))]'}>
-              {!us && <RoundFilters habit={habit} onHabit={onHabit} waiting={waiting} />}
+              {!us && <RoundFilters content={content} habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />
               {!edit && <div className="order-3 flex flex-wrap items-center gap-2">

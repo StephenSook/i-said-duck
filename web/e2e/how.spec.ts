@@ -46,7 +46,7 @@ test('every result matches the command printed beside it at every width', async 
   await expect(page.locator('.how summary').first()).toBeVisible()
   for (const summary of await page.locator('.how summary').all()) await summary.click()
   await expect(page.getByText('The same AI agent drew and marked the cases. No person has checked the marks.')).toBeVisible()
-  const commands = page.locator('main code').filter({ hasText: /^pnpm / })
+  const commands = page.locator('.how code').filter({ hasText: /^pnpm / })
   await expect(commands).toHaveCount(3)
   for (const command of await commands.all()) {
     const name = await command.innerText()
@@ -62,6 +62,36 @@ test('every result matches the command printed beside it at every width', async 
       await expect(command).toBeInViewport({ ratio: 0.98 })
       for (const result of await results.all()) await expect(result).toBeInViewport({ ratio: 0.98 })
       expect(await block.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+  }
+})
+
+test('all six tests are readable without opening anything, with one block per phone row', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/how')
+  const table = page.getByRole('table', { name: 'What we tested' })
+  await expect(table).toBeVisible()
+  await expect(page.locator('details[open]')).toHaveCount(0)
+  const rows = table.locator('tbody tr')
+  await expect(rows).toHaveCount(6)
+  const text = pnpm(['-s', 'tests:count']).trimEnd()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    const lines = await table.locator('tr').evaluateAll(list => list.map(tr =>
+      [...tr.querySelectorAll('th, td')].map(cell => cell.textContent).join(' | ')))
+    expect(lines.join('\n').trimEnd()).toBe(text.replaceAll('\r\n', '\n'))
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    for (const row of await rows.all()) {
+      await expect(row).toBeVisible()
+      const cells = await row.locator('th, td').evaluateAll(list => list.map(cell => {
+        const { left, right, top, bottom } = cell.getBoundingClientRect()
+        return { left, right, top, bottom, fits: cell.scrollWidth <= cell.clientWidth }
+      }))
+      expect(cells).toHaveLength(4)
+      expect(cells.every(c => c.left >= 0 && c.right <= width && c.fits)).toBe(true)
+      if (width < 768) expect(cells[1]!.top).toBeGreaterThanOrEqual(cells[0]!.bottom)
+      if (width === 1366) expect(cells[1]!.left).toBeGreaterThanOrEqual(cells[0]!.right)
     }
   }
 })

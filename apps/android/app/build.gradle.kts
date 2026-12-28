@@ -19,6 +19,10 @@ abstract class CopyShared : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val texts: ConfigurableFileCollection
 
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val season: ConfigurableFileCollection
+
     @get:OutputDirectory
     abstract val assets: DirectoryProperty
 
@@ -28,13 +32,31 @@ abstract class CopyShared : DefaultTask() {
         fun check(name: String, thing: Any?) {
             if ((thing as Map<*, *>)["madeUp"] != true) throw GradleException("$name does not say \"madeUp\": true, so it may not go into the app")
         }
+        check("practices.json", json("practices.json"))
+        val maps = json("maps.json") as Map<*, *>
+        check("maps.json", maps)
+        (maps["maps"] as List<*>).forEach { check("maps.json", it) }
+        for (file in season) {
+            val data = JsonSlurper().parse(file) as Map<*, *>
+            check(file.name, data)
+            if (file.name == "rooftops.json") {
+                (data["scenes"] as List<*>).forEach { check(file.name, (it as Map<*, *>)["scene"]) }
+            }
+        }
         check("world.json", json("world.json"))
         check("habits.json", json("habits.json"))
         check("example.json", json("example.json"))
+        for (name in listOf("recordings.json", "recorded-answers.json")) {
+            for (run in json(name) as List<*>) {
+                check(name, run)
+                ((run as Map<*, *>)["rounds"] as? List<*>)?.forEach { check(name, it) }
+            }
+        }
         val rounds = json("scenes.json") as List<*>
         if (rounds.isEmpty()) throw GradleException("scenes.json has no round, so this check read nothing")
         rounds.map { (it as Map<*, *>)["scene"] }.forEach { check("scenes.json, round ${(it as Map<*, *>)["id"]}", it) }
 
+        season.forEach { it.copyTo(assets.file("season/${it.name}").get().asFile, overwrite = true) }
         texts.forEach { it.copyTo(assets.file(it.name).get().asFile, overwrite = true) }
     }
 }
@@ -128,8 +150,10 @@ androidComponents.beforeVariants(androidComponents.selector().withBuildType("rel
 
 androidComponents.onVariants { variant ->
     val copy = tasks.register<CopyShared>("copyShared${variant.name.replaceFirstChar(Char::uppercase)}") {
-        texts.from(listOf("world", "habits", "scenes", "places").map { repo.resolve("content/made-up/$it.json") })
+        season.from(listOf("habits", "rooftops").map { repo.resolve("content/made-up/season/$it.json") })
+        texts.from(listOf("world", "habits", "scenes", "places", "practices", "maps").map { repo.resolve("content/made-up/$it.json") })
         texts.from(repo.resolve("content/made-up/example.json"))
+        texts.from(repo.resolve("web/src/source/recordings.json"), repo.resolve("web/src/source/recorded-answers.json"))
         texts.from(repo.resolve("contracts/constants.json"), repo.resolve("NOTICE.md"))
         texts.from(repo.resolve("web/public/fonts/OFL-GoogleSansFlex.txt"), repo.resolve("web/public/fonts/OFL-Nunito.txt"))
     }
@@ -172,10 +196,12 @@ androidComponents.onVariants { variant ->
             doLast {
                 val apk = apks.get().asFile.listFiles().orEmpty().single { it.extension == "apk" }
                 ZipFile(apk).use { zip ->
-                    val files = assets.get().asFile.listFiles().orEmpty()
+                    val folder = assets.get().asFile
+                    val files = folder.walkTopDown().filter { it.isFile }.toList()
                     check(files.isNotEmpty())
                     for (file in files) {
-                        val entry = checkNotNull(zip.getEntry("assets/${file.name}")) { "Missing ${file.name} in release" }
+                        val path = file.relativeTo(folder).invariantSeparatorsPath
+                        val entry = checkNotNull(zip.getEntry("assets/$path")) { "Missing $path in release" }
                         val bytes = zip.getInputStream(entry).use { it.readBytes() }
                         check(bytes.isNotEmpty() && bytes.contentEquals(file.readBytes())) { "Changed ${file.name} in release" }
                     }

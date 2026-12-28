@@ -115,7 +115,8 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .coach svg, .player svg { display: block; width: 100%; height: 100%; overflow: visible; }
 /* Two cards side by side share one face: over the last card, or over the first when they stand under each other. */
 /* With wide letters the words turn to a new line before her face. She fills the right 46% of the drawing. */
-@media (max-width: 1023px) { .poster:has(> .poster-grid > :first-child > .look-over) > .big-title .line { max-width: calc(100% - 4px - 0.46 * min(244px, 100vw - 162px)); } }
+/* The first of three title lines stands above the coach's head. If it wrapped, it would lie on the next line. */
+@media (max-width: 1023px) { .poster:has(> .poster-grid > :first-child > .look-over) > .big-title .line:not([data-stack="narrow"] > :first-child) { max-width: calc(100% - 4px - 0.46 * min(244px, 100vw - 162px)); } }
 @media (max-width: 1023px) { .look-over[data-stay="wide"] { display: none; } }
 @media (min-width: 1024px) { .look-over[data-stay="narrow"] { display: none; } }
 .look-over { z-index: 3; position: absolute; right: 4px; bottom: 100%; width: min(244px, calc(100vw - 162px)); aspect-ratio: 650 / 250; pointer-events: none; }
@@ -189,6 +190,18 @@ h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outli
 .how section { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: start; }
 .how-art { overflow: hidden; border-radius: 24px; aspect-ratio: 3 / 4; }
 .how-art svg { display: block; width: 100%; height: 100%; }
+.how-tests { margin-block: 16px; width: 100%; text-align: left; line-height: 1.4; }
+.how-tests tr { border-bottom: 4px solid var(--color-paper); }
+.how-tests :is(th, td) { padding: 12px 8px; vertical-align: top; overflow-wrap: anywhere; }
+.how-tests th { text-align: left; font-weight: 900; }
+.how-tests thead { color: var(--color-deep-sky); }
+@media (max-width: 60rem) {
+  .how-tests { table-layout: fixed; }
+  .how-tests thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+  .how-tests tr { display: block; padding-block: 12px; }
+  .how-tests :is(th, td) { display: block; padding: 0; }
+  .how-tests td:first-of-type { margin-block: 4px; }
+}
 @media (min-width: 1024px) { .how { grid-template-columns: 1fr 1fr; gap: 48px; } .how section { grid-template-columns: 180px minmax(0, 1fr); gap: 24px; } }
 
 .lost { display: grid; flex: 1; gap: 24px; align-content: space-between; padding-top: 16px; }

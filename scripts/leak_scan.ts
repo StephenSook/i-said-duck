@@ -53,7 +53,7 @@ const libraryNumbers = () => new Set(LIBRARIES.map((f) => join('web/node_modules
   .flatMap((f) => readFileSync(f, 'utf8').match(/(?<!\d)\d{7}(?!\d)/g) ?? []))
 
 /** Live rooms use rounds that are not public, so their ids may not appear in anything we serve as a file. */
-const roomRounds = (): string[] => {
+export const roomRounds = (): string[] => {
   const { habits, scenes } = JSON.parse(readFileSync('server/rounds/made-up.json', 'utf8')) as { habits: { id: string }[]; scenes: { scene: { id: string } }[] }
   return [...habits.map((h) => h.id), ...scenes.map((s) => s.scene.id)]
 }
@@ -237,7 +237,7 @@ export function scanPacked(file: string, bytes: Buffer, names: string[] = [], ro
       if (binary) for (const rule of new Set(hits.map((f) => f.rule))) fault(place, rule)
       else for (const hit of hits) fault(place, hit.rule, hit.line)
       if (rounds.some((id) => blocks.some((text) => text.includes(id)))) fault(place, room)
-      read++
+      if (content.length) read++
     } catch {
       fault(place, 'member that cannot be read')
     }
@@ -255,19 +255,23 @@ function* walk(dir: string): Generator<string> {
 }
 const repoFiles = () => execFileSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { encoding: 'utf8' }).split('\0').filter((f) => f && existsSync(f))
 
+export function privateNames(list?: string): string[] | string {
+  if (!list || !existsSync(list)) return 'the names file is missing, so this check proves nothing'
+  const from = relative(realpathSync('.'), realpathSync(list))
+  if (from !== '..' && !from.startsWith(`..${sep}`) && !isAbsolute(from)) return 'the names file must stay outside this repo'
+  const names = readFileSync(list, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+  return names.length ? names : 'the names file is empty, so this check proves nothing'
+}
+
 function main(args: string[]): number {
   const say = (line: string) => console.log(line)
   const at = args.indexOf('--names')
   let names: string[] = []
   if (at >= 0) {
     const [, list] = args.splice(at, 2)
-    if (!list || !existsSync(list)) { say('the names file is missing, so this check proves nothing'); return 1 }
-    const from = relative(realpathSync('.'), realpathSync(list))
-    if (from !== '..' && !from.startsWith(`..${sep}`) && !isAbsolute(from)) {
-      say('the names file must stay outside this repo'); return 1
-    }
-    names = readFileSync(list, 'utf8').split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
-    if (!names.length) { say('the names file is empty, so this check proves nothing'); return 1 }
+    const result = privateNames(list)
+    if (typeof result === 'string') { say(result); return 1 }
+    names = result
   }
   if (!args.length) { say('say what to scan: --repo, or a folder'); return 1 }
 
@@ -291,8 +295,9 @@ function main(args: string[]): number {
       }
       if (PACKED.has(kind) && !isGradle(file, readFileSync(file))) faults.push({ file, line: 0, rule: 'packed file this scan cannot open' })
       if (PACKED.has(kind) || BINARY.has(kind) || SKIP.has(file)) continue
-      read++
       const text = readFileSync(file, 'utf8')
+      if (!text.trim()) continue
+      read++
       faults.push(...scanText(file, text, names, kind === '.js' ? allowed : undefined))
       if (secret.some((id) => text.includes(id))) faults.push({ file, line: 0, rule: 'a live room round in a public file' })
     }

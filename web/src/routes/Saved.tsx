@@ -1,7 +1,8 @@
 import type { Draft, SavedSession, Seat, SessionClosed, SessionOpened, Shown } from '@duck/contracts'
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Head } from '../art/Figures.tsx'
+import { Quiet } from '../art/Quiet.tsx'
 import { approval, type PracticeRecord } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES, placesFor, world } from '../ground.ts'
@@ -23,6 +24,7 @@ import { groupLine, seatState } from '../reveal/say.ts'
 import { useRoomFocus } from '../ui/focus.ts'
 import { SessionNotice } from '../local/SessionNotice.tsx'
 import { findSaved, MissingDelete, savedHere, SaveSession } from '../ui/SaveSession.tsx'
+import { Poster } from '../ui/Poster.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { Words } from './Play.tsx'
@@ -37,29 +39,40 @@ const safeMessage = (e: unknown) => e instanceof SessionError ? e.message : 'Cou
 export function Saved() {
   const id = useLocation().hash.slice(1)
   const [seen, setSeen] = useState('')
-  return <Shell title="Saved session" tone={seen === id ? 'night' : 'sun'} bare>
-    <div className="grid gap-4">
-      {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} /> : <Notice>{missing}</Notice>}
-      <Mine key={'mine-' + id} id={id} />
-    </div>
+  return <Shell title="Saved session" tone={seen && seen === id ? 'night' : 'sun'} bare>
+    {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} /> : <Notice>{missing}</Notice>}
+    <Mine key={'mine-' + id} id={id} />
   </Shell>
 }
 
 /** Keyed by the link, so the delete button always belongs to the session on this page. It stays after a delete, to say so. */
 function Mine({ id }: { id: string }) {
   const [{ room, unreadable }] = useState(() => findSaved(id))
-  if (unreadable) return <MissingDelete />
-  return room && <><SaveSession roomId={room} boxed /><SessionNotice roomId={room} /></>
+  if (!room && !unreadable) return null
+  return <div className="mt-4 grid gap-4">
+    {room ? <><SaveSession roomId={room} boxed /><SessionNotice roomId={room} /></> : <MissingDelete />}
+  </div>
 }
 
-function Notice({ children }: { children: string }) {
-  return <div className="card"><h1 className="m-0 text-2xl font-black">{children}</h1></div>
+function Notice({ children, again }: { children: string; again?: () => void }) {
+  const gone = children === missing
+  const lines = gone ? ['This session is', 'missing or', 'was deleted.'] : ['Cannot open', 'this session']
+  return <Poster title={<Title lines={lines} size="xl" stack />} player={<Quiet what="unplugged" />}>
+    <div className="grid gap-4">
+      <p className="m-0">{gone ? 'Ask the coach for a new link.' : children}</p>
+      <div className="flex flex-wrap gap-2">
+        {again && <button type="button" className="button" onClick={again}>Try again</button>}
+        <Link className={again ? 'toggle' : 'button'} to="/">First page</Link>
+      </div>
+    </div>
+  </Poster>
 }
 
 function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
   const slot = 'duck-visit-' + id
   const [reply, setReply] = useState<SessionClosed | SessionOpened | null>(null)
   const [problem, setProblem] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const [seat, setSeat] = useState<Seat | null>(null)
   const [busy, setBusy] = useState(false)
   const [fault, setFault] = useState<string | null>(null)
@@ -73,7 +86,7 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
       else setReply(result)
     }, e => { if (here) setProblem(safeMessage(e)) })
     return () => { here = false }
-  }, [id, slot])
+  }, [id, slot, attempt])
 
   const step = problem ? 'problem' : !reply ? 'loading' : 'session' in reply ? 'shown' : seat ? 'draw' : 'choose'
   useRoomFocus(step)
@@ -108,23 +121,25 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
     }
   }
 
-  if (problem) return <Notice>{problem === missing && savedHere(id) ? 'This link no longer works.' : problem}</Notice>
-  if (!reply) return <Notice>Opening the session.</Notice>
-  if ('session' in reply) {
+  if (problem === missing) return <Notice>{savedHere(id) ? 'This link no longer works.' : missing}</Notice>
+  if (problem && (reply || problem === savedWithoutKey)) return <Notice>{problem}</Notice>
+  if (problem) return <Notice again={() => { setProblem(''); setAttempt(n => n + 1) }}>{problem}</Notice>
+  if (reply && 'session' in reply) {
     return reply.session.rounds.every(canDraw) ? <Results reply={reply} fault={fault} /> : <Notice>{unsupported}</Notice>
   }
-  const { round } = reply
-  if (!canDraw(round)) return <Notice>{unsupported}</Notice>
+  if (reply && !canDraw(reply.round)) return <Notice>{unsupported}</Notice>
 
-  if (!seat) return <div className="grid gap-4">
-    <Title lines={['Take', 'any seat']} size="xl" stack />
-    <div className="card grid gap-4">
+  // Room focus reads the heading once. Keep the seat row's space until the reply arrives.
+  if (!reply || !seat) return <Poster player={<Quiet what="seats" />}
+    title={<Title key={step} lines={reply ? ['Take', 'any seat'] : ['Opening', 'the session.']} size="xl" stack />}>
+    <div className="grid gap-4" aria-busy={!reply}>
       <p className="m-0 text-xl font-extrabold">Draw what you would do. Then see the saved answers.</p>
-      <div className="flex flex-wrap gap-2">
-        {SEATS.map(s => <button className="toggle flex items-center gap-2" type="button" key={s} onClick={() => setSeat(s)}><Head seat={s} />Seat {s}</button>)}
+      <div className={`flex flex-wrap gap-2 ${reply ? '' : 'invisible'}`}>
+        {SEATS.map(s => <button className="toggle flex items-center gap-2" type="button" key={s} disabled={!reply} onClick={() => setSeat(s)}><Head seat={s} />Seat {s}</button>)}
       </div>
     </div>
-  </div>
+  </Poster>
+  const { round } = reply
   return <div className="card">
     { <DrawPad world={world} round={round} seat={seat} places={placesFor(round.scene)!} slot={slot + '-draft-' + seat}
       roundEndsAt={round.roundEndsAt} abilities={ABILITIES} busy={busy} fault={fault} onLock={draft => void send(draft)}>
@@ -231,19 +246,20 @@ export function Retry({ session, other, progress, back }: { session: SavedSessio
   }
 
   const close = <button className="toggle justify-self-start" type="button" onClick={() => back(room)}>Back to saved arrows</button>
-  if (room.phase === 'writing') return <section className="card grid gap-4">
-    <h1 className="m-0 text-2xl font-black">Try a similar round</h1>
-    {other.approvedAt && <p className="m-0 text-base">{approval(other)}</p>}
-    <label className="grid gap-1"><b>One sentence for tomorrow</b>
-      <textarea className="field" rows={2} maxLength={200} value={wording} onChange={e => setWording(e.target.value)} />
-    </label>
-    <p className="m-0">{other.scene.madeUp && 'Made-up round. '}Draw one or more seats. These arrows stay in this tab.</p>
-    {fault && <p className="fault m-0" role="alert">{fault}</p>}
-    <div className="flex flex-wrap gap-2">
-      <button className="button" type="button" onClick={() => play('coach', { type: 'seal', wording, goals: last.goals, roundId })}>Draw what you would do</button>
-      {close}
+  if (room.phase === 'writing') return <Poster form coach="rewrites" title={<Title lines={['Try a', 'similar', 'round']} size="xl" />}>
+    <div className="grid gap-4">
+      {other.approvedAt && <p className="m-0 text-base">{approval(other)}</p>}
+      <label className="grid gap-1"><b>One sentence for tomorrow</b>
+        <textarea className="field" rows={2} maxLength={200} value={wording} onChange={e => setWording(e.target.value)} />
+      </label>
+      <p className="m-0">{other.scene.madeUp && 'Made-up round. '}Draw one or more seats. These arrows stay in this tab.</p>
+      {fault && <p className="fault m-0" role="alert">{fault}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button className="button" type="button" onClick={() => play('coach', { type: 'seal', wording, goals: last.goals, roundId })}>Draw what you would do</button>
+        {close}
+      </div>
     </div>
-  </section>
+  </Poster>
   const view = seat && viewFor(seat, room)
   if (seat && view?.phase === 'drawing') {
     const { round } = view

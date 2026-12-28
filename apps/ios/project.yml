@@ -32,6 +32,20 @@ targets:
       - path: App
       # The website's own files, by reference. Nothing here is typed twice.
       # They are named one by one, so a new file in that folder never ends up in the app by accident.
+      - path: ../../content/made-up/practices.json
+        buildPhase: resources
+      - path: ../../content/made-up/maps.json
+        buildPhase: resources
+      - path: ../../content/made-up/season/habits.json
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: season
+      - path: ../../content/made-up/season/rooftops.json
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: season
       - path: ../../content/made-up/world.json
         buildPhase: resources
       - path: ../../content/made-up/scenes.json
@@ -41,6 +55,10 @@ targets:
       - path: ../../content/made-up/example.json
         buildPhase: resources
       - path: ../../content/made-up/habits.json
+        buildPhase: resources
+      - path: ../../web/src/source/recordings.json
+        buildPhase: resources
+      - path: ../../web/src/source/recorded-answers.json
         buildPhase: resources
       - path: ../../contracts/constants.json
         buildPhase: resources
@@ -90,6 +108,8 @@ targets:
     platform: iOS
     sources:
       - path: UITests
+      - path: ../../content/made-up/recorded-session.json
+        buildPhase: resources
       - path: ../../reader/cases/shared/round.json
         buildPhase: resources
     dependencies:

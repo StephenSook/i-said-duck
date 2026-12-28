@@ -1,15 +1,17 @@
 import type { RoomCreated, Seat, Shown } from '@duck/contracts'
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigationType } from 'react-router'
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router'
 import { madeUp } from '../content.ts'
 import { connect, useLink, type LinkState, type Send } from '../local/link.ts'
+import { recordingFor } from '../local/recorded.ts'
+import { linkOf, readLink, saveStep } from '../local/useSteps.ts'
+import { Practice } from './Solo.tsx'
 import { endVisit } from '../local/library.ts'
 import { SEATS, type Room } from '../local/room.ts'
 import { openRoom, type OpenRoom } from '../local/tabs.ts'
 import { openTicket } from '../local/ticket.ts'
 import { demoReveal, firstTurn, prepareTogether, readTogether, saveTogether, type Turn } from '../local/together.ts'
-import { curveOf } from '../map/curve.ts'
-import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
+import { YourArrow } from '../reveal/Picture.tsx'
 import { CoachRead } from '../reveal/CoachRead.tsx'
 import { Retrying } from '../ui/Broken.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
@@ -25,6 +27,15 @@ const typed = () => (performance.getEntriesByType('navigation')[0] as Performanc
 
 /** The coach, the phones and the big screen on one page, for somebody with one laptop. Each still gets only its own view, over the same kind of line. */
 export function Together() {
+  const { hash, state } = useLocation()
+  // A copied link opens an empty pad. Only this tab can resume its shared table.
+  if (readLink(hash) && !state?.table) {
+    return <Practice choose={() => madeUp} together />
+  }
+  return <SharedRoom />
+}
+
+function SharedRoom() {
   const action = useNavigationType()
   // Try again remounts this page without changing the original link's navigation type.
   const retry = useContext(Retrying)
@@ -34,6 +45,7 @@ export function Together() {
 }
 
 function Table({ start, again }: { start: ReturnType<typeof readTogether>; again: () => void }) {
+  const navigate = useNavigate()
   const slot = start.room.id
   const [ticket] = useState(() => ({ ...openTicket(), roomId: slot }))
   const [room, setRoom] = useState<OpenRoom | 'failed' | null>(null)
@@ -55,16 +67,30 @@ function Table({ start, again }: { start: ReturnType<typeof readTogether>; again
       if (!on) return
       const changed = next.phase !== latest.current.room.phase
       const { demo, seat } = latest.current.turn
-      move(changed ? { ...firstTurn, demo, seat: demo ? seat : firstTurn.seat } : {}, next)
+      if (demo && changed && recordingFor(next)) {
+        // Hand the sealed round to practice before a phone can take a seat.
+        const drawing = { room: next, side: '' as const }
+        const step = crypto.randomUUID()
+        const saved = saveStep(step, drawing)
+        void navigate({ hash: linkOf(drawing) }, { state: saved ? { step } : null })
+        return
+      }
+      const free = demo && next.phase === 'drawing' && next.now.answers.some(a => a.seat === seat)
+        ? SEATS.find(n => !next.now.answers.some(a => a.seat === n)) : null
+      move(changed ? { ...firstTurn, demo, seat: demo ? seat : firstTurn.seat } : free ? { seat: free } : {}, next)
     }
     void openRoom({ ticket, content: madeUp, tabs: false, local: { room: start.room, save } }).then((r) => {
       if (on) { open = r; setRoom(r ?? 'failed') } else r?.close()
     }).catch(() => { if (on) setRoom('failed') })
     return () => { on = false; open?.close() }
-  }, [ticket, start, move])
+  }, [ticket, start, move, navigate])
   const [ask, setAsk] = useState(start.resumed && start.room.phase === 'drawing' && !start.turn.demo)
   const { turn } = step
   const { seat, withCoach, demo } = turn
+  useEffect(() => {
+    const hash = demo ? linkOf({ room: step.room, side: turn.side }) : ''
+    if (location.hash !== hash) void navigate({ hash }, { replace: true, state: { table: true } })
+  }, [demo, step.room, turn.side, navigate])
   const passed = !demo && !withCoach && step.room.now.guesses.some(g => g.seat === seat)
   const answered = step.room.now.answers.map(a => a.seat)
   const who = withCoach || passed ? 'the coach' : `seat ${seat}`
@@ -84,7 +110,7 @@ function Table({ start, again }: { start: ReturnType<typeof readTogether>; again
         <button className="button" onClick={() => resume({ withCoach: withCoach || passed })}>I'm {who}</button>
       </div> : !room ? <RoomWait /> : <On room={room} roomId={slot} token={ticket.coachToken}>
         {(coach) => <Screens coach={coach} room={room} ticket={ticket} again={again} turn={turn} move={move}
-          done={demo ? [] : answered.filter(n => n !== seat)} />}
+          done={answered.filter(n => n !== seat)} />}
       </On>}
       {room && <button type="button" className="toggle mt-4 self-start print:hidden" onClick={again}>Start over</button>}
     </Shell>
@@ -108,10 +134,7 @@ function DemoAnswer({ shown, seat }: { shown: Shown; seat: Seat }) {
   if (!mine) return <p className="m-0">Seat {seat}. No answer.</p>
   return <>
     <p className="m-0 font-bold">Seat {seat}. {mine.hold ? 'You stayed here.' : `You left at ${mine.leaveAt} s.`}</p>
-    <MapView world={madeUp.world} label="Your own arrow" showNames={false}>
-      <Spot points={shown.notes.spot} word={SET_UP} />
-      <Arrow path={mine.path} curve={curveOf(mine.path, madeUp.world, shown.notes.spot)} hold={mine.hold} seat={seat} mine />
-    </MapView>
+    <YourArrow world={madeUp.world} shown={shown} mine={mine} seat={seat} />
   </>
 }
 
@@ -158,14 +181,14 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
       </div>}
       {demo && <p className="print:hidden">{view.phase === 'revealed' || view.phase === 'finished'
         ? 'Demonstration. Empty seats have no answer.'
-        : 'Demonstration. Lock one arrow to show it on all screens.'}</p>}
+        : view.phase === 'writing' ? 'Demonstration.' : 'Demonstration. Draw one arrow for each seat. All five are you.'}</p>}
       <div className={`grid items-start gap-4 print:block ${layout}`} onFocus={e => {
         e.currentTarget.querySelector('[data-active]')?.removeAttribute('data-active')
         e.target.closest('[data-viewer]')?.setAttribute('data-active', '')
       }}>
         {!passing && <section className="card tile grid gap-4" data-viewer="coach" aria-label="Coach screen">
           <h2 className="m-0 text-2xl font-black print:hidden">Coach</h2>
-          <CoachScreen {...coach} slot={slot} ticket={null} small onNew={again} initialSide={turn.side} onSide={side => move({ side })} />
+          <CoachScreen {...coach} alone={demo} slot={slot} ticket={null} small onNew={again} initialSide={turn.side} onSide={side => move({ side })} />
         </section>}
         {SEATS.map(s => <On key={s} room={room} roomId={slot} seatCode={ticket.seatCodes[s - 1]!} show={(demo || passing) && !withCoach && seat === s}>{link => {
           const locked = link.view.phase === 'guessing' || (link.view.phase === 'drawing' && !!link.view.mine && !!link.view.myReason)
@@ -178,8 +201,8 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
           return <section ref={arrived} className="card tile grid gap-4 print:hidden" data-viewer="phone" aria-label={`Phone, seat ${seat}`}>
             <div className="flex flex-wrap items-center gap-2">
               <b className="w-full sm:w-auto">{demo ? 'Phone' : locked ? instruction : 'Pass the laptop'}</b>
-              {SEATS.map(n => <button key={n} className="word min-w-12 disabled:cursor-default data-[done=true]:line-through" aria-label={`Seat ${n}`} aria-pressed={n === seat} data-done={done.includes(n)}
-                disabled={!demo && n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
+              {SEATS.map(n => <button key={n} className="word min-w-12 disabled:cursor-default data-[done=true]:line-through" aria-label={`Seat ${n}`} aria-pressed={n === seat} data-done={view.phase === 'coach-waiting' && done.includes(n)}
+                disabled={demo ? view.phase === 'coach-waiting' && (done.includes(n) || link.busy) : n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
             </div>
             {demo && link.view.phase === 'revealed' ? <DemoAnswer shown={link.view.now} seat={s} />
               : demo && link.view.phase === 'drawing' && link.view.mine ? <p role="status">Getting your answer.</p>

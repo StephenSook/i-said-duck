@@ -1,3 +1,4 @@
+import { runFacts, type RunSource } from '../local/recorded.ts'
 import type { LocalShown } from '../local/room.ts'
 import { goalResult } from '../local/lines.ts'
 import { ourTurret } from '../us.ts'
@@ -25,6 +26,22 @@ export function ResultSummary({ shown, verdict = false }: { shown: LocalShown; v
     <p className="m-0 text-xl leading-snug font-extrabold">{text}</p>
     {line && !text.endsWith(line) && <p className="m-0">{line}</p>}
   </>
+}
+
+export function RecordedSummary({ shown, source, rounds }: { shown: LocalShown; source: RunSource; rounds?: number }) {
+  return <>
+    <ResultSummary shown={shown} verdict />
+    <p className="m-0 text-base">{runFacts(source, rounds)}</p>
+  </>
+}
+
+export function YourArrow({ world, shown, mine, seat = 1 }: { world: World; shown: LocalShown; mine: Draft; seat?: Seat }) {
+  const { spot } = shown.notes
+  return <MapView world={world} label="Your arrow" showNames={false}>
+    <Spot points={spot} word={SET_UP} />
+    <Arrow path={mine.path} curve={curveOf(mine.path, world, spot)} hold={mine.hold} seat={seat} mine label={false} />
+    <Dot at={mine.path[0]!} name="You" mine goes={mine.path} />
+  </MapView>
 }
 
 export type Extra = { mine?: Seat | undefined; stood?: Cell[] | undefined; guess?: { seat: Seat; draft: Draft } | undefined }

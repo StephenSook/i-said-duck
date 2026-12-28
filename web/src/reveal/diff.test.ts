@@ -32,8 +32,10 @@ describe('diffWords', () => {
 describe('closest', () => {
   const recorded = [{ wording: OLD }, { wording: 'Seat 2 goes around it.' }]
   it('finds the recorded sentence that is nearly the same', () => expect(closest('Somebody clear the alarm box first.', recorded)?.wording).toBe(OLD))
-  it('says nothing when no sentence is close, or none is recorded', () => {
-    expect(closest('Smoke the long gate and wait.', recorded)).toBeNull()
+  it('offers the closest sentence even when few words match', () => {
+    expect(closest('Smoke the long gate and wait.', recorded)).toBe(recorded[0])
+    expect(closest('', recorded)).toBeNull()
+    expect(closest('Rush mid now', recorded)).toBeNull() // shares no word with either sentence
     expect(closest(OLD, [])).toBeNull()
   })
 })

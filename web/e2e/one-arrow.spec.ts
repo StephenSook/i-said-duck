@@ -87,12 +87,13 @@ test('the compact coach keeps the seat count and clock at every width', async ({
   await press(page, /Lock the words/)
   await press(page, 'Stay here')
   await lock(page).press('Enter')
+  await press(page, 'Show it with 1 of 5')
   const coach = page.getByLabel('Coach screen')
   const clock = page.getByLabel('Big screen').locator('.strip-entry b')
   await page.addStyleTag({ content: 'html { font-size: 200% }' })
   for (const width of [320, 390, 768, 1366]) {
     await page.setViewportSize({ width, height: 900 })
-    await expect(coach.getByText(/1 seat answered\. 1 live round\./)).toBeVisible()
+    await expect(coach.getByText(/1 person alone\. 1 seat answered\. 1 round\./)).toBeVisible()
     await expect(clock).toHaveText(/^First attacker \d+ s$/)
     await fits(page)
     expect(await clock.evaluate(label => {
@@ -145,7 +146,7 @@ test('an arrow that is too short stays on the pad, also when a recording is read
   }
   const content = { madeUp: true, world: orchard, habits: [habit], scenes: [{ ...scenes[0]!, habitId: habit.id, scene }], places: { [scene.id]: [] }, recorded: [recorded] }
   await page.addInitScript(data => {
-    Object.assign(window, { duckSeason: { address: '/solo/orchard/', season: { content: data, data: { madeUp: true } } } })
+    Object.assign(window, { duckSeason: { address: '/solo/orchard/', season: { content: data, examples: [data], data: { madeUp: true } } } })
   }, content)
   await page.goto('/')
   await press(page, 'Draw what you would do')
@@ -156,5 +157,6 @@ test('an arrow that is too short stays on the pad, also when a recording is read
   await expect(page.getByRole('heading', { name: 'Your arrow', exact: true })).toBeVisible()
   await press(page, 'Stay here')
   await lock(page).click()
-  await expect(page.getByRole('heading', { name: 'Five of the five went this way too.' })).toBeVisible()
+  await expect(page.locator('h1')).toHaveText('Nobody moved.')
+  await expect(page.getByText('Five of the five went this way too.')).toBeVisible()
 })

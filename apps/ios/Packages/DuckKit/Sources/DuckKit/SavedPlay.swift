@@ -33,6 +33,7 @@ public final class PlayFiles: PlayStore {
 }
 
 public struct DrawingID: Codable, Equatable {
+    fileprivate var map: String?
     fileprivate let room: URL?
     fileprivate let round: String
     fileprivate let seat: Seat
@@ -53,6 +54,7 @@ public struct DrawingID: Codable, Equatable {
 
     private struct Solo: Codable, Sendable {
         var version = 1
+        let map: String?
         let room: Room.Snapshot
         let page: Page
         let line: LastLine
@@ -175,7 +177,7 @@ public struct DrawingID: Codable, Equatable {
 
     @MainActor public func saveDraft(_ room: Room, sentence: String) {
         guard canReplace(.solo) else { return }
-        let save = Solo(room: Room.Snapshot(room), page: .arrows, line: LastLine(), sentence: sentence)
+        let save = Solo(map: room.content.world.name, room: Room.Snapshot(room), page: .arrows, line: LastLine(), sentence: sentence)
         draft += 1
         let number = draft
         // Say it once, not after every letter. Newer work gives its own answer.
@@ -199,7 +201,7 @@ public struct DrawingID: Codable, Equatable {
 
     public func saveSolo(_ room: Room, page: Page, line: LastLine) {
         endDrafts()
-        let save = Solo(room: Room.Snapshot(room), page: page, line: line, sentence: nil)
+        let save = Solo(map: room.content.world.name, room: Room.Snapshot(room), page: page, line: line, sentence: nil)
         if write(try JSONEncoder().encode(save), to: .solo) { keepOnly(room.drawingID) }
     }
 
@@ -210,7 +212,9 @@ public struct DrawingID: Codable, Equatable {
             return nil
         }
         guard let saved = try? JSONDecoder().decode(Solo.self, from: data),
-              saved.version == 1, let room = try? saved.room.restore(content) else {
+              saved.version == 1,
+              let example = content.examples.first(where: { $0.world.name == (saved.map ?? content.world.name) }),
+              let room = try? saved.room.restore(example) else {
             discard(.solo, after: Self.roundLost)
             discard(.soloDrawing, after: Self.roundLost)
             return nil
@@ -290,7 +294,10 @@ public struct DrawingID: Codable, Equatable {
 extension Room {
     public var drawingID: DrawingID? {
         guard case .drawing(let drawing) = view, let seat = drawing.next else { return nil }
-        return DrawingID(round: roundID, seat: seat)
+        var id = DrawingID(round: roundID, seat: seat)
+        // The original map keeps its legacy drawing key.
+        if content.isExtra { id.map = content.world.name }
+        return id
     }
 }
 

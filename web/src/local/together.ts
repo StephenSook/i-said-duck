@@ -14,7 +14,7 @@ type Saved = { season: string; room: PackedRoom; turn: Turn; pastGuess: Seat[] }
 
 /** Wait for the host to accept the arrow. A refused lock never opens the round. */
 export function demoReveal(demo: boolean, view: View) {
-  return demo && view.phase === 'coach-waiting' && view.lockedCount === 1 ? view.round.id : null
+  return demo && view.phase === 'coach-waiting' && view.lockedCount === SEATS.length ? view.round.id : null
 }
 
 export function saveTogether(room: Room, turn: Turn) {

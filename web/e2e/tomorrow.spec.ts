@@ -4,12 +4,67 @@ import { enter, fits, lock, openTabs, pick, press, sayIt, tab, watch } from './h
 
 test.use({ reducedMotion: 'reduce' })
 
-async function widths(page: Page) {
-  for (const width of [320, 390, 768, 1366]) {
-    await page.setViewportSize({ width, height: 844 })
-    await fits(page)
+async function widths(page: Page, large = false) {
+  for (const size of large ? ['100%', '200%'] : ['100%']) {
+    await page.evaluate(size => { document.documentElement.style.fontSize = size }, size)
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 844 })
+      await fits(page)
+    }
   }
+  await page.evaluate(() => { document.documentElement.style.fontSize = '' })
 }
+
+test('a saved link opens once, retries a failed read and offers home after deletion', async ({ page }) => {
+  const id = 'v'.repeat(22)
+  const reads: string[] = []
+  let release!: () => void
+  const wait = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/sessions/' + id, async route => {
+    reads.push(route.request().method())
+    await wait
+    await route.fulfill({ status: reads.length === 1 ? 500 : 404, json: { madeUp: true } })
+  })
+  const title = page.locator('.poster h1.big-title')
+  const card = page.locator('.poster-card')
+  const home = card.getByRole('link', { name: 'First page' })
+  await page.goto('/saved#' + id)
+  try {
+    await expect(title).toBeFocused()
+    await expect(title).toHaveAccessibleName('Opening the session.')
+    await expect(page.locator('main [aria-live], main [role=status]')).toHaveCount(0)
+    await expect(page.locator('.poster .quiet-art')).toBeVisible()
+    await widths(page, true)
+  } finally { release() }
+  await expect(card).toContainText('The room server could not')
+  await expect(home).toHaveAttribute('href', '/')
+  await widths(page, true)
+  const again = card.getByRole('button', { name: 'Try again' })
+  await tab(page, again)
+  await page.keyboard.press('Enter')
+  await expect(title).toHaveAccessibleName('This session is missing or was deleted.')
+  expect(reads).toEqual(['GET', 'GET'])
+  await expect(again).toHaveCount(0)
+  await widths(page, true)
+  await enter(home)
+  await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
+})
+
+test('the middle in Edit the route works as a typed point', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await pick(page, 'The corner')
+  await enter(page.getByText('Edit the route'))
+  await enter(page.getByRole('button', { name: 'Undo point' }))
+  await widths(page, true)
+  const help = await page.locator('details[open] p:not(.sr-only)').allTextContents()
+  const middle = /middle at ([\d.]+) across, ([\d.]+) down/.exec(help.join(' '))
+  expect(middle).toBeTruthy()
+  await page.getByLabel('Across', { exact: true }).fill(middle![1]!)
+  await page.getByLabel('Down', { exact: true }).fill(middle![2]!)
+  await enter(page.getByRole('button', { name: 'Add point' }))
+  await expect(page.getByRole('status').filter({ hasText: 'Your route' })).toContainText('39.8 across, 19.3 down')
+})
 
 async function first(page: Page, wording: string) {
   await page.goto('/')
@@ -40,13 +95,21 @@ test('the retry opens after the saved reveal and compares only the arrows drawn'
   const earlier = { ...last, id: 'earlier', wording: 'Wait at the gate.' }
   const session = { id, savedAt: sealedAt, rounds: [earlier, last], card, line: 'Seat 1 checks it with a drone, first. Skip it if their box is gone.' }
   const requests: string[] = []
-  await page.route('**/api/sessions/**', route => {
+  const panel = page.locator('.poster-card')
+  let opening
+  await page.route('**/api/sessions/**', async route => {
     const req = route.request()
     requests.push(req.method())
+    if (req.method() === 'GET') {
+      await page.evaluate(async () => { await document.fonts.ready })
+      opening = await panel.boundingBox()
+    }
     const json = req.method() === 'POST' ? { session, visitorToken: 't'.repeat(22), mine: req.postDataJSON().draft } : { id, round }
     return route.fulfill({ json })
   })
   await page.goto('/saved#' + id)
+  await expect(page.getByRole('button', { name: 'Seat 1' })).toBeVisible()
+  expect(await panel.boundingBox()).toEqual(opening)
   await press(page, 'Seat 1')
   const retry = page.getByRole('button', { name: 'Try a similar round' })
   await expect(retry).toHaveCount(0)
@@ -56,7 +119,8 @@ test('the retry opens after the saved reveal and compares only the arrows drawn'
   await page.keyboard.press('Enter')
   const text = page.getByLabel('One sentence for tomorrow')
   await expect(text).toHaveValue(wording)
-  await widths(page)
+  await expect(page.locator('.poster h1.big-title')).toHaveAccessibleName('Try a similar round')
+  await widths(page, true)
   await text.fill('Go to the shed.')
   await press(page, 'Draw what you would do')
   await expect(page.getByText('"Go to the shed."')).toBeVisible()

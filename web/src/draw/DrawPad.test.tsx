@@ -10,6 +10,18 @@ import { DrawPad } from './DrawPad.tsx'
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true }))
 afterEach(() => vi.unstubAllGlobals())
 
+it('gives the size, reach and middle of the spot without listing its corners', () => {
+  const view = viewFor(1, { ...newRoom(madeUp), phase: 'drawing' })
+  if (view.phase !== 'drawing') throw Error(view.phase)
+  const html = renderToStaticMarkup(<DrawPad world={madeUp.world} round={view.round} seat={1}
+    places={[]} roundEndsAt={view.round.roundEndsAt} abilities={ABILITIES} fault={null} onLock={vi.fn()} />)
+  const help = html.split('Edit the route</summary>')[1]!.split('class="sr-only"')[0]!
+  expect(help).toContain('76 metres across and 52 down')
+  expect(help).toContain('36.1 to 43.5 across and 15.6 to 23 down')
+  expect(help).toContain('39.8 across, 19.3 down')
+  expect(help).not.toContain('runs through')
+})
+
 it('the still drag starts at each player, with no answer, and never teaches a guess', () => {
   vi.stubGlobal('localStorage', { getItem: () => null })
   for (const content of [madeUp, practice(ourTurret)]) for (const { scene } of content.scenes) {

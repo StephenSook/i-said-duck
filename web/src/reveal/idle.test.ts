@@ -57,3 +57,38 @@ it('checks at the deadline and leaves twenty quiet seconds after a finish or a t
     expect(play).toHaveBeenCalledTimes(4)
   } finally { vi.useRealTimers() }
 })
+
+it('allows the answers to load before timing every recorded round', async () => {
+  vi.useFakeTimers()
+  try {
+    const target = new EventTarget()
+    const play = vi.fn()
+    let resolve!: (duration: number) => void
+    const load = new Promise<number>(done => { resolve = done })
+    const stop = idlePlayback(target, play, false, () => false, () => load)
+    await vi.advanceTimersByTimeAsync(37_000)
+    expect(play.mock.calls.flat()).toEqual([true])
+    resolve(24_000)
+    await vi.advanceTimersByTimeAsync(23_999)
+    expect(play.mock.calls.flat()).toEqual([true])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(play.mock.calls.flat()).toEqual([true, false])
+    stop()
+  } finally { vi.useRealTimers() }
+})
+
+it('cancels an unfinished load when a visitor comes back', async () => {
+  vi.useFakeTimers()
+  try {
+    const target = new EventTarget()
+    let signal: AbortSignal | undefined
+    const stop = idlePlayback(target, vi.fn(), true, () => false, async current => {
+      signal = current
+      return 8_000
+    })
+    vi.advanceTimersByTime(20_000)
+    target.dispatchEvent(new Event('keydown'))
+    expect(signal?.aborted).toBe(true)
+    stop()
+  } finally { vi.useRealTimers() }
+})

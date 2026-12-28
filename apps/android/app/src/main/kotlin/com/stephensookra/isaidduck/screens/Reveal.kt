@@ -89,10 +89,13 @@ fun AllLocked(game: Game) = Page(
 /** All arrows at the same moment, with the second each one arrives. The marked goals are checked only after reveal. */
 @Composable
 fun Reveal(game: Game, now: Shown, first: Boolean) {
-    val table = rememberSaveable(now.id) { mutableStateOf(false) }
-    if (table.value) {
-        BackHandler { table.value = false }
-        return TableScreen(game.content, now) { table.value = false }
+    fun table(open: Boolean) {
+        game.desk = game.desk.copy(table = open)
+        game.keep()
+    }
+    if (game.desk.table) {
+        BackHandler { table(false) }
+        return TableScreen(game.content, now) { table(false) }
     }
     val haptics = LocalHapticFeedback.current
     val drawn = remember { Animatable(if (game.desk.seen) 1f else 0f) }
@@ -107,7 +110,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
     val map: @Composable ColumnScope.() -> Unit = {
         ShownMap(game.content.world, now.scene, now.notes.spot, now.details, Modifier.mapIn(this, wide)) { drawn.value }
         Text("\"${now.wording}\"", style = Type.strong)
-        QuietButton(TableWords.OPEN) { table.value = true }
+        QuietButton(TableWords.OPEN) { table(true) }
     }
     Page(
         title, Paint.paleSky, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ CrowdCard { map() } }) else null,
@@ -265,7 +268,7 @@ fun ChangeWords(game: Game, before: Shown) {
     val sentence = game.desk.sentence ?: examples.initial
     val selected = examples.who.firstOrNull { it.words == sentence }
     fun put(words: String) {
-        game.desk = game.desk.copy(sentence = words)
+        game.editWords(words)
     }
     Page(
         "Change the words", Paint.paleSky, onAbout = { game.open(Extra.About) },

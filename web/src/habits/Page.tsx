@@ -56,11 +56,11 @@ export function Page({ data }: { data: HabitData }) {
       </section>
 
       <div className="hb-below">
-        <div className="grid content-start gap-12">
-          {seen.kind === 'habit' && (
-            <RoundExamples key={String(query)} boxes={seen.boxes.filter((box) => look.later || box.part === 'early')} map={seen.habit.map} data={data} />
-          )}
-          {seen.kind !== 'empty' && (
+        {seen.kind !== 'empty' && (
+          <div className="grid content-start gap-12">
+            {seen.kind === 'habit' && (
+              <RoundExamples key={String(query)} boxes={seen.boxes.filter((box) => look.later || box.part === 'early')} map={seen.habit.map} data={data} />
+            )}
             <section aria-labelledby="hb-rounds" className="grid gap-4" onKeyDown={e => {
               if (look.table && e.key === 'Escape') {
                 e.currentTarget.querySelector('button')?.focus()
@@ -76,12 +76,12 @@ export function Page({ data }: { data: HabitData }) {
                 <WeaponTable view={seen.view} data={data} />
               </> : <EveryRound look={look} seen={seen} data={data} go={go} />}
             </section>
-          )}
-          {seen.kind === 'habit' && seen.habit.side === 'defence' && <Answers habit={seen.habit} data={data} />}
-        </div>
-        <div className="grid content-start gap-12">
+            {seen.kind === 'habit' && seen.habit.side === 'defence' && <Answers habit={seen.habit} data={data} />}
+          </div>
+        )}
+        <div className={seen.kind === 'empty' ? 'contents' : 'grid content-start gap-12'}>
           {notes.map((n) => (
-            <section key={n.keptBy} className="grid gap-2" aria-label={`For ${n.keptBy}`}>
+            <section key={n.keptBy} className="grid content-start gap-2" aria-label={`For ${n.keptBy}`}>
               <p className="m-0"><b>For {n.keptBy}</b>{n.madeUp && <span className="tag ml-2">Made up</span>}</p>
               <p className="m-0 text-xl leading-snug font-black">{n.say}</p>
               <p className="m-0 text-base">{n.more}</p>

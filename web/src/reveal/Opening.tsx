@@ -36,6 +36,8 @@ export function Opening({ world, scene, habit, spot, label, play, rounds }: Prop
   const markers = frame?.players.map((point, i) => ({ ...point, seat: SEATS[i]! }))
   const count = frame ? rounds.length : habit.early.rounds
   const which = frame ? (count === 1 ? 'First' : `First ${count}`) : count
+  // The tag takes the half of the map without the spot.
+  const low = Math.max(...spot.map(p => p.y)) > world.size.h / 2
   const caption = `${which} ${scene.madeUp ? 'made-up ' : ''}${count === 1 ? 'round' : 'rounds'}`
   return (
     <div className="relative self-start" data-opening={moving ? 'moving' : 'still'}>
@@ -49,7 +51,7 @@ export function Opening({ world, scene, habit, spot, label, play, rounds }: Prop
           {frame?.device && <Device at={frame.device} />}
         </MapView>
       </div>
-      <span className="tag map-tag" aria-hidden="true">{caption}</span>
+      <span className="tag map-tag" data-top={low || undefined} aria-hidden="true">{caption}</span>
     </div>
   )
 }

@@ -25,14 +25,28 @@ test('each command prints exactly the result next to it on /how', async () => {
   const page = renderToStaticMarkup(<MemoryRouter><How /></MemoryRouter>)
   expect(page).toContain('On your own, you draw every seat.')
   expect(page).not.toContain('Nobody has answered these rounds yet except you.')
-  const commands = [...page.matchAll(/<code>pnpm ([^<]+)<\/code>/g)]
+  const commands = [...page.matchAll(/<details\b[^>]*>.*?<code>pnpm ([^<]+)<\/code>/g)]
   expect(commands).toHaveLength(3)
-  for (const [code, args] of commands) {
+  for (const [block, args] of commands) {
     expect(args).toMatch(/^-s (reader|habits|peek):count$/)
     const output = pnpm(args!.split(' ')).trim()
-    const block = page.split(code)[0]!.split('<div class="mt-2">').at(-1)!
     const lines = [...block.matchAll(/<p class="m-0[^"]*">([^<]+)<\/p>/g)].map(m => m[1])
     expect(lines.join('\n')).toBe(output.replaceAll('\r\n', '\n'))
   }
   expect(page).toContain('The same AI agent drew and marked the cases. No person has checked the marks.')
 }, 30_000) // it starts other programs
+
+test('the open table matches the printed table, including the missed AI check', async () => {
+  const { define } = await build()
+  for (const [name, value] of Object.entries(define!)) vi.stubGlobal(name, JSON.parse(value))
+  const { How } = await import('../routes/More.tsx')
+  const page = renderToStaticMarkup(<MemoryRouter><How /></MemoryRouter>)
+  const open = page.replace(/<details\b.*?<\/details>/gs, '')
+  const rows = [...open.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/gs)].map(([, row]) =>
+    [...row!.matchAll(/<t[hd]\b[^>]*>(.*?)<\/t[hd]>/gs)].map(([, cell]) => cell!))
+  expect(rows).toHaveLength(7)
+  expect(rows[1]?.join(' ')).toMatch(/1 of 3 made-up habits.*May 10, 2030 to Jun 10, 2030/)
+  expect(rows[5]?.join(' ')).toMatch(/Not tested yet.*AI.*missed.*24 of 30.*26.*Dec 26, 2026/)
+  expect(open).toContain('pnpm -s tests:count')
+  expect(rows.map(row => row.join(' | ')).join('\n').trim()).toBe(pnpm(['-s', 'tests:count']).trim().replaceAll('\r\n', '\n'))
+}, 30_000)

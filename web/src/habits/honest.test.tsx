@@ -17,6 +17,14 @@ const render = (query: string, data = shipped()) => renderToStaticMarkup(
 )
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
+test('the notes take the first column when there are no rounds to show', () => {
+  const page = render('team=Acorns&map=courtyard&side=defence&ability=trademark')
+  expect(page).toContain('data-seen="never"')
+  expect(page).toContain('Check an old note')
+  expect(page).toContain('class="hb-below"><div class="contents"><section')
+  expect(render(geese)).toContain('id="hb-rounds"')
+})
+
 test('the count explains the agent and the late cutoff, with exclusions split by period', () => {
   const first = render('habit=mugs-rooftops-defence-spycam')
   expect(text(first)).toContain('with Cypher lasting at least 55 seconds')

@@ -45,7 +45,7 @@ struct MapPicture: View, Animatable {
     }
 }
 
-/// Everything here is in points on the screen. Text never goes under 12 points, however small the map is.
+/// Everything here is in points on the screen.
 @MainActor struct MapDrawing {
     let map: MapPicture
     let unit: CGFloat
@@ -90,11 +90,14 @@ struct MapPicture: View, Animatable {
         let rings = map.arrows.filter(\.hold).compactMap { arrow in
             zip(map.scene.players, dots).first { $0.0.seat == arrow.seat }.map { (arrow, $0.1.insetBy(dx: -ringGap, dy: -ringGap)) }
         }
-        let wordSize = context.resolve(label(map.spotWord, .white)).measure(in: frame.size)
-        let word = map.revealed ? freeFrame(wordSize, by: ring.boundingRect, avoiding: dots + rings.map(\.1)) : pillFrame(wordSize, under: ring.boundingRect)
+        let wordSize = context.resolve(label(map.spotWord, .white)).measure(in: CGSize(width: .greatestFiniteMagnitude, height: frame.height))
+        let size = CGSize(width: wordSize.width + text * 1.4, height: wordSize.height + 4)
+        let people = dots + map.scene.players.map { dot(for: $0) }
+        let word = freeFrame(size, by: ring.boundingRect, avoiding: people + rings.map(\.1))
+        let scale = word.width / size.width
         if map.names { drawNames(in: context, avoiding: dots + rings.map(\.1) + [ring.boundingRect, word]) }
 
-        if map.revealed {
+        if !word.isEmpty {
             // Ties the word to the ring when it had to move away.
             let middle = CGPoint(x: ring.boundingRect.midX, y: ring.boundingRect.midY)
             context.stroke(Path { $0.addLines([middle, CGPoint(x: word.midX, y: word.midY)]) }, with: .color(Look.ink), lineWidth: max(2, unit * 0.5))
@@ -114,7 +117,7 @@ struct MapPicture: View, Animatable {
         }
         context.stroke(ring, with: .color(Look.ink), style: StrokeStyle(lineWidth: max(2, unit * 0.5), lineJoin: .round))
         let short = shortMoves(dots)
-        if !map.revealed { pill(word, in: context) }
+        if !map.revealed { pill(word, scale: scale, in: context) }
         for arrow in map.arrows where !arrow.hold { draw(arrow, withHead: short[arrow.seat] == nil, in: context) }
         for (player, box) in zip(map.scene.players, dots) where moved(player, box) {
             var leader = context
@@ -124,7 +127,7 @@ struct MapPicture: View, Animatable {
             leader.stroke(link, with: .color(Look.ink), lineWidth: 2)
             leader.fill(Path(ellipseIn: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6)), with: .color(Look.ink))
         }
-        if map.revealed { pill(word, in: context) }
+        if map.revealed { pill(word, scale: scale, in: context) }
         for (player, box) in zip(map.scene.players, dots) {
             if let seat = player.seat, let move = short[seat] { draw(move, of: seat, at: at(player.at), in: context) } else { draw(player, box, in: context) }
         }
@@ -136,28 +139,23 @@ struct MapPicture: View, Animatable {
         Text(words).font(.custom("Nunito-Black", fixedSize: text)).foregroundStyle(colour)
     }
 
-    /// The word sits under the ring, and stays on the map near an edge.
-    private func pillFrame(_ size: CGSize, under ring: CGRect) -> CGRect {
-        let box = CGSize(width: size.width + text * 1.4, height: size.height + 4)
-        let x = min(max(ring.midX - box.width / 2, 4), frame.width - box.width - 4)
-        return CGRect(origin: CGPoint(x: x, y: min(ring.maxY + 4, frame.height - box.height - 4)), size: box)
-    }
-
-    private func pill(_ box: CGRect, in context: GraphicsContext) {
+    private func pill(_ box: CGRect, scale: CGFloat, in context: GraphicsContext) {
+        guard !box.isEmpty else { return }
+        var context = context
         context.fill(Path(roundedRect: box, cornerRadius: box.height / 2), with: .color(Look.ink))
-        context.draw(label(map.spotWord, .white), at: CGPoint(x: box.midX, y: box.midY))
+        context.translateBy(x: box.midX, y: box.midY)
+        context.scaleBy(x: scale, y: scale)
+        context.draw(label(map.spotWord, .white), at: .zero)
     }
 
     /// Under the ring when that is free. When arrows are in the way, the closest free place. Asked of whole paths, so it stays still while they run.
     private func freeFrame(_ size: CGSize, by ring: CGRect, avoiding people: [CGRect]) -> CGRect {
-        let walks = map.arrows.filter { !$0.hold && $0.path.count > 1 }
+        let walks = map.arrows.filter { map.revealed && !$0.hold && $0.path.count > 1 }
         let heads = walks.map { shape(shape(of: $0, along: $0.path).head).boundingRect }
         let tiles = walks.compactMap { arrow in arrow.stamp.flatMap { arrow.path.point(at: $0.at) }.map { tile(at: at($0)) } }
         let trails = walks.flatMap { arrow in (0...40).compactMap { arrow.path.point(at: Double($0) / 40).map(at) } }
-        return placeLabels(
-            at: [CGPoint(x: ring.midX, y: ring.midY)], size: CGSize(width: size.width + text * 1.4, height: size.height + 4),
-            in: frame.insetBy(dx: 4, dy: 4), avoiding: people + heads + tiles + [ring], trails: trails, gap: ring.height / 2 + 4
-        )[0]
+        return spotLabel(by: ring, size: size, in: frame.insetBy(dx: 4, dy: 4), people: people,
+                         avoiding: heads + tiles, trails: trails)
     }
 
     private func drawNames(in context: GraphicsContext, avoiding taken: [CGRect]) {

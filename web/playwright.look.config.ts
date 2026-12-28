@@ -1,5 +1,10 @@
-// The look checks on their own. One worker, because a timing taken beside another browser says nothing.
 import { defineConfig } from '@playwright/test'
 import base from './playwright.config.ts'
 
-export default defineConfig({ ...base, testIgnore: [], testMatch: 'look-rules.spec.ts', fullyParallel: false, workers: 1 })
+// Keep timing checks on their own. Pictures can run at both widths together.
+export default defineConfig({
+  ...base, testIgnore: [], fullyParallel: false,
+  ...(process.env.PICTURES
+    ? { testMatch: ['**/pictures/run.ts', '**/pictures/rules.spec.ts'], outputDir: '../private/pictures', workers: 2 }
+    : { testMatch: 'look-rules.spec.ts', workers: 1 }),
+})

@@ -10,6 +10,7 @@ import { Title } from '../ui/Title.tsx'
 
 declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
+declare const __TEST_TABLE__: ReturnType<typeof import('../../../scripts/judges.ts')['publicTests']>
 
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
   { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'We use each path and start time to check who gets there in time.' },
@@ -39,6 +40,7 @@ function score(text: string) {
 }
 
 export function How() {
+  const { headings, rows } = __TEST_TABLE__
   return (
     <Shell tone="paper" title="How it works" loops>
       <Title lines={['How it works']} size="xl" />
@@ -70,6 +72,24 @@ export function How() {
           )
         })}
       </div>
+      <section className="card mt-12" aria-labelledby="tested">
+        <h2 id="tested" className="m-0 text-2xl font-black">What we tested</h2>
+        <p className="note">The numbers below come from made-up examples.</p>
+        <table className="how-tests" aria-labelledby="tested">
+          <thead><tr>{headings.map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(([question, answer, evidence, dates]) => (
+              <tr key={question}>
+                <th scope="row">{question}</th>
+                <td className="font-bold text-night">{answer}</td>
+                <td>{evidence}</td>
+                <td>{dates}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="note">Print the table with <code>pnpm -s tests:count</code></p>
+      </section>
       <div className="mt-16 pt-6">
         <p className="note">
           {__BUILD_ID__ === 'dirty' ? 'This build has uncommitted changes.' : __BUILD_ID__ === null ? 'This is a local build.' : (

@@ -98,13 +98,14 @@ private val uses = listOf("At the start" to 0.0, "Halfway" to 0.5, "Near the end
 @Composable
 fun Draw(
     game: Game, seat: Seat, page: View.Drawing, locked: Int,
-    places: List<Place> = game.content.places.getValue(page.round.scene.id), skipGuess: (() -> Unit)? = null, liveLock: ((Draft) -> Unit)? = null,
+    places: List<Place> = game.content.places.getValue(page.round.scene.id), skipGuess: (() -> Unit)? = null,
+    recorded: (@Composable () -> Unit)? = null, onLock: ((Draft) -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val round = page.round
     val dot = round.scene.dot(seat)
     val guessing = skipGuess != null
-    val title = if (guessing) "Where will seat ${seat.number} go? Only you see this guess." else "Seat ${seat.number} of 5"
+    val title = if (recorded != null) "Recorded run" else if (guessing) "Where will seat ${seat.number} go? Only you see this guess." else "Seat ${seat.number} of 5"
 
     val wide = twoColumns()
     val picture: @Composable ColumnScope.() -> Unit = {
@@ -112,13 +113,13 @@ fun Draw(
         Status(game, dot, guessing)
     }
     Page(
-        title, Paint.sun, onAbout = if (liveLock == null) ({ game.open(Extra.About) }) else null, beside = if (wide) picture else null,
+        title, Paint.sun, onAbout = if (onLock == null) ({ game.open(Extra.About) }) else null, beside = if (wide) picture else null,
         footer = {
             MainButton(if (guessing) "Keep my guess" else "Lock my arrow") {
                 val draft = game.desk.sketch.draft(dot)
-                if (liveLock != null) {
+                if (onLock != null) {
                     game.refusal = game.content.drawingFault(draft, dot, round.endsAt)
-                    if (game.refusal == null) liveLock(draft)
+                    if (game.refusal == null) onLock(draft)
                     return@MainButton
                 }
                 val taken = game.send(Player(seat)) { ClientMsg.Lock(it, draft) }
@@ -127,12 +128,13 @@ fun Draw(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!guessing) SeatTitle(seat, locked, game::reveal)
+            if (!guessing && recorded == null) SeatTitle(seat, locked, game::reveal)
             Text("\"${round.wording}\"", style = Type.quote)
-            if (skipGuess != null) {
+            if (recorded != null) recorded()
+            else if (skipGuess != null) {
                 Text(title, style = Type.strong)
                 QuietButton("Skip", colour = Paint.ink, onClick = skipGuess)
-            } else if (liveLock == null) Text("All five are you. Nobody else has answered.")
+            } else if (onLock == null) Text("All five are you. Nobody else has answered.")
             else {
                 Text(round.notes.text)
                 if (round.notes.dates !in round.notes.text) Text(round.notes.dates, style = Type.small)
@@ -182,7 +184,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
     fun line() = game.desk.sketch.stroke ?: Stroke(listOf(dot))
     val follow = remember(world) { Follow(world) }
     val reach = with(LocalDensity.current) { 56.dp.toPx() }
-    fun put(line: Stroke) = game.sketch { walk(line) }
+    fun put(line: Stroke) = game.sketch(dragging = true) { walk(line) }
     val who = if (guessing) "Guess for seat" else "You are seat"
 
     MapPicture(
@@ -219,6 +221,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
                     touch.consume()
                     if (up) break
                 }
+                game.keep()
             }
         },
         me = seat.takeUnless { guessing },

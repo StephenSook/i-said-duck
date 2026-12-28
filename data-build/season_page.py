@@ -363,12 +363,13 @@ def prepare(folder, drawn, rules, data, sample):
         worlds.append(drawing(drawn / (name + ".json"), base, places))
     first = next(iter(rules["maps"]), None)
     practice = [h for h in kept if h["map"] == first]
-    records = approved(folder, {h["id"] for h in practice}, sample, left)
+    records = approved(folder, {h["id"] for h in kept}, sample, left)
+    playable = {r["scene"]["map"] for r in records}
     own = rules["ownTeam"]
     totals = {"files": 0, "maps": 0, "habits": 0, "scenes": 0, "leftOut": dict(left)}
     if own:
         totals["own"] = our_counts(own, data["habits-defence"] + data["habits-attack"], data["tried"])
-    if not records:
+    if first not in playable:
         print(json.dumps(totals))
         need(worlds, "Name a practice map in the settings.")
         need(rules["dates"], "The reader requires dates on counts, boxes and approvals.")
@@ -386,6 +387,13 @@ def prepare(folder, drawn, rules, data, sample):
         "weapons": weapons,
         "maps": {"maps": worlds[1:]},
     }
+    if len(playable) > 1:
+        ready = {r["habitId"] for r in records}
+        docs["maps"]["examples"] = [
+            {"habitId": h["id"], **{k: h[k] for k in ("map", "early", "later", "others")}}
+            for h in kept
+            if h["id"] in ready
+        ]
     for doc in docs.values():
         doc["madeUp"] = sample
     docs.update(world=worlds[0], scenes=records)

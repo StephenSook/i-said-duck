@@ -1,0 +1,238 @@
+{
+  "madeUp": true,
+  "group": "Group 1",
+  "people": 5,
+  "consent": "2030-01-02",
+  "rounds": [
+    {
+      "madeUp": true,
+      "scene": 0,
+      "recordedOn": "2030-01-02",
+      "wording": "Somebody clear the alarm box before we go in.",
+      "kind": "first",
+      "goals": [
+        {
+          "who": "any",
+          "how": "ignore",
+          "grade": "best"
+        }
+      ],
+      "answers": [
+        {
+          "seat": 1,
+          "path": [
+            {
+              "x": 6,
+              "y": 6
+            },
+            {
+              "x": 21,
+              "y": 11
+            },
+            {
+              "x": 25,
+              "y": 15
+            },
+            {
+              "x": 39.8,
+              "y": 19.3
+            }
+          ],
+          "leaveAt": 0,
+          "endLevel": 0,
+          "stamp": null
+        },
+        {
+          "seat": 2,
+          "path": [
+            {
+              "x": 7,
+              "y": 21
+            },
+            {
+              "x": 39.8,
+              "y": 19.3
+            }
+          ],
+          "leaveAt": 0,
+          "endLevel": 0,
+          "stamp": null
+        },
+        {
+          "seat": 3,
+          "path": [
+            {
+              "x": 5,
+              "y": 29
+            },
+            {
+              "x": 39.8,
+              "y": 19.3
+            }
+          ],
+          "leaveAt": 0,
+          "endLevel": 0,
+          "stamp": null
+        },
+        {
+          "seat": 4,
+          "path": [
+            {
+              "x": 15,
+              "y": 25
+            },
+            {
+              "x": 32,
+              "y": 15
+            },
+            {
+              "x": 40,
+              "y": 6
+            }
+          ],
+          "leaveAt": 0,
+          "endLevel": 0,
+          "stamp": null
+        },
+        {
+          "seat": 5,
+          "path": [
+            {
+              "x": 19,
+              "y": 34
+            },
+            {
+              "x": 25,
+              "y": 23
+            },
+            {
+              "x": 40,
+              "y": 6
+            }
+          ],
+          "leaveAt": 0,
+          "endLevel": 0,
+          "stamp": null
+        }
+      ],
+      "reasons": [],
+      "sawRoundBefore": false
+    },
+    {
+      "madeUp": true,
+      "scene": 0,
+      "recordedOn": "2030-01-03",
+      "wording": "Clear the box now.",
+      "kind": "new-words",
+      "goals": [
+        {
+          "who": "one",
+          "how": "clear-with-ability",
+          "grade": "best"
+        }
+      ],
+      "answers": [
+        {
+          "seat": 1,
+          "path": [
+            {
+              "x": 6,
+              "y": 6
+            },
+            {
+              "x": 21,
+              "y": 11
+            },
+            {
+              "x": 25,
+              "y": 15
+            },
+            {
+              "x": 39.8,
+              "y": 19.3
+            }
+          ],
+          "leaveAt": 0,
+          "endLevel": 0,
+          "stamp": null
+        },
+        {
+          "seat": 2,
+          "path": [
+            {
+              "x": 7,
+              "y": 21
+            },
+            {
+              "x": 39.8,
+              "y": 19.3
+            }
+          ],
+          "leaveAt": 0,
+          "endLevel": 0,
+          "stamp": null
+        },
+        {
+          "seat": 3,
+          "path": [
+            {
+              "x": 5,
+              "y": 29
+            },
+            {
+              "x": 39.8,
+              "y": 19.3
+            }
+          ],
+          "leaveAt": 0,
+          "endLevel": 0,
+          "stamp": null
+        },
+        {
+          "seat": 4,
+          "path": [
+            {
+              "x": 15,
+              "y": 25
+            },
+            {
+              "x": 32,
+              "y": 15
+            },
+            {
+              "x": 40,
+              "y": 6
+            }
+          ],
+          "leaveAt": 0,
+          "endLevel": 0,
+          "stamp": null
+        },
+        {
+          "seat": 5,
+          "path": [
+            {
+              "x": 19,
+              "y": 34
+            },
+            {
+              "x": 25,
+              "y": 23
+            },
+            {
+              "x": 40,
+              "y": 6
+            }
+          ],
+          "leaveAt": 0,
+          "endLevel": 0,
+          "stamp": null
+        }
+      ],
+      "reasons": [
+        { "seat": 2, "reason": { "word": "now", "basis": "took-it-this-way" } }
+      ],
+      "sawRoundBefore": true
+    }
+  ]
+}
