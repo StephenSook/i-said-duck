@@ -45,6 +45,16 @@ it('updates the guide count when another task is logged', async () => {
   expect(withTaskCounts(guideText, next.tasks.length)).toContain(next.tasks.length + ' tasks so far')
 })
 
+it('gives the privacy check with the same command as JUDGES.md', async () => {
+  const { readFileSync } = await import('node:fs')
+  const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
+  const command = /<code>([^<]+)<\/code>/.exec(html)![1]!
+  expect(readFileSync('JUDGES.md', 'utf8')).toContain(command.split('\n').map(line => '    ' + line).join('\n'))
+  const test = html.match(/\/blob\/main\/(server\/[^"]+)"/)![1]!
+  expect(command).toContain(test.replace('server/', ''))
+  expect(readFileSync(test, 'utf8')).toContain('catches a planted leak first')
+})
+
 it('uses a native link to the heading', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   expect(html.includes('<a class="button" href="/judges#built">See the tasks</a>')).toBe(true)

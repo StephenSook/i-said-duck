@@ -1,20 +1,22 @@
 # How JetBrains Air connected the live room
 
+**Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
+
 **Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) covers Dec 26 to Dec 28, 2026. Air or Junie ran **19 of 164 tasks**, all since Dec 27, 2026. Tasks vary in size.
 
 None of the 30 rows for Dec 26, 2026 list Air or Junie. 24 rows name Claude Code and 6 rows name Codex.
 
 ## Could a phone reconnect and keep its seat?
 
-[Codex in JetBrains Air](docs/agent-tasks/2026-12-27-live-screens.md) connected the coach, all five seats and the big screen. Claude Code built the [server](docs/agent-tasks/2026-12-26-live-room.md) outside Air.
+[Codex in JetBrains Air](docs/agent-tasks/2026-12-27-live-screens.md) built the screens. Claude Code built the [server](docs/agent-tasks/2026-12-26-live-room.md) outside Air.
 
-In [`15ccccda2c0b`](https://github.com/StephenSook/i-said-duck/commit/15ccccda2c0b), Codex added `web/src/local/liveTicket.ts` to request rooms and check invites. It changed `web/src/local/useSeat.ts` so phones and the big screen could join.
+In [`15ccccda2c0b`](https://github.com/StephenSook/i-said-duck/commit/15ccccda2c0b), Codex added `web/src/local/liveTicket.ts` to request rooms and check invites, and changed `web/src/local/useSeat.ts` so phones could join.
 
-**Air's sandbox stops local servers.** Codex wrote [the test](web/e2e/live.spec.ts) and told us it could not run it. Claude Code ran it in separate browsers on one Mac. The test reloaded the coach's page and cut a simulated phone's connection. The phone kept its seat when it rejoined. Players saw only their own arrows until reveal. All 18 runs in three engines passed.
+**Air's sandbox stops local servers.** Codex wrote [the test](web/e2e/live.spec.ts) but could not run it. Claude Code ran it in separate browser sessions on one Mac. It also reloaded the coach. Players saw only their own arrows until reveal. All 18 runs in three engines passed.
 
 **What slipped through?** A bad room link stopped saying no room was open. Claude Code [fixed useSeat.ts](https://github.com/StephenSook/i-said-duck/commit/7f81292925d8). A script on a real iPhone found that swiping up to lock could redraw the arrow. [DrawPad.tsx](https://github.com/StephenSook/i-said-duck/commit/5207c4ab9a04) now requires a start near the player's dot.
 
-No person has reviewed this task or played live on phones. Run `pnpm build && pnpm e2e:live`.
+No person has reviewed this task or played live on phones.
 
 ## The arrow reader missed its goal
 
@@ -59,7 +61,7 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | Long words that shrink before splitting | Junie [`60a8a57f0024`](https://github.com/StephenSook/i-said-duck/commit/60a8a57f0024) | `web/src/ui/fit.ts` | `web/e2e/large-text.spec.ts` |
 | Results when another seat does the job | Junie [`c03854191ff9`](https://github.com/StephenSook/i-said-duck/commit/c03854191ff9) | `web/src/local/lines.ts` | `web/src/reveal/no-clash.test.tsx` |
 
-See **What attackers used nearby** at `/habits`. Pack seasons with `pnpm season:pack`.
+See **What attackers used nearby** at `/habits`. Pack seasons with `pnpm season:pack --from <private folder> --to <private folder>`.
 
 </details>
 
