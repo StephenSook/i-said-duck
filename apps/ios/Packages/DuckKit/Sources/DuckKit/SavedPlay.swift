@@ -68,6 +68,7 @@ public struct DrawingID: Codable, Equatable {
 
     private let store: any PlayStore
     private let drafts = DispatchQueue(label: "practice.drafts")
+    private var draft = 0
     private var pendingBackups: [SaveFile: (key: SaveFile, bytes: Data)] = [:]
     public init(store: any PlayStore) {
         self.store = store
@@ -116,6 +117,8 @@ public struct DrawingID: Codable, Equatable {
         tell(line)
         pendingBackups[file] = (backup.key, bytes)
         write(nil, to: file)
+        // Opening the app may warn. The first new work that is not saved warns again.
+        failed.remove(file)
     }
 
     private func canReplace(_ file: SaveFile) -> Bool {
@@ -123,10 +126,11 @@ public struct DrawingID: Codable, Equatable {
         do {
             try store.write(backup.bytes, to: backup.key)
             pendingBackups[file] = nil
+            failed.remove(file)
             if pendingBackups.isEmpty { notices.removeAll { $0 == Self.savingOff } }
             return true
         } catch {
-            if !notices.contains(Self.savingOff) { notices.insert(Self.savingOff, at: 0) }
+            if failed.insert(file).inserted && !notices.contains(Self.savingOff) { notices.insert(Self.savingOff, at: 0) }
             return false
         }
     }
@@ -172,18 +176,29 @@ public struct DrawingID: Codable, Equatable {
     @MainActor public func saveDraft(_ room: Room, sentence: String) {
         guard canReplace(.solo) else { return }
         let save = Solo(room: Room.Snapshot(room), page: .arrows, line: LastLine(), sentence: sentence)
-        let report: @MainActor @Sendable () -> Void = { self.tell(Self.saveFailed) }
+        draft += 1
+        let number = draft
+        // Say it once, not after every letter. Newer work gives its own answer.
+        let done: @MainActor @Sendable (Bool) -> Void = { kept in
+            guard number == self.draft else { return }
+            if kept { self.failed.remove(.solo) } else if self.failed.insert(.solo).inserted { self.tell(Self.saveFailed) }
+        }
         drafts.async { [store] in
-            do { try store.write(JSONEncoder().encode(save), to: .solo) }
-            catch { DispatchQueue.main.async(execute: report) }
+            let kept = (try? store.write(JSONEncoder().encode(save), to: .solo)) != nil
+            DispatchQueue.main.async { done(kept) }
         }
     }
 
     // A delayed keystroke must never replace a sent round or undo a reset.
     public func flushDrafts() { drafts.sync {} }
 
-    public func saveSolo(_ room: Room, page: Page, line: LastLine) {
+    private func endDrafts() {
         flushDrafts()
+        draft += 1
+    }
+
+    public func saveSolo(_ room: Room, page: Page, line: LastLine) {
+        endDrafts()
         let save = Solo(room: Room.Snapshot(room), page: page, line: line, sentence: nil)
         if write(try JSONEncoder().encode(save), to: .solo) { keepOnly(room.drawingID) }
     }
@@ -208,7 +223,7 @@ public struct DrawingID: Codable, Equatable {
     }
 
     public func clearSolo() {
-        flushDrafts()
+        endDrafts()
         write(nil, to: .solo)
         write(nil, to: .soloDrawing)
     }

@@ -31,3 +31,10 @@ I checked each finding before editing. All three were true. Tests use made-up ro
 - Gradle stopped before compiling `:app:testDebugUnitTest` and `:app:testReleaseUnitTest`. The sandbox blocked the wrapper cache lock and then the lock socket with a repo-local cache. Neither Android suite ran.
 - Playwright could not start the preview server on port 4391. No browser tests ran. The new practice test covers keyboard, reduced motion and widths 320, 390, 768 and 1366. Server tests did not run.
 - Sandbox approval requests failed. No phone or simulator ran. The iPhone relaunch test and Android behavior tests remain unverified. A sudden process kill can interrupt a queued write before the normal stop callback.
+
+## After the agent
+
+- Claude Code read the change and found one new fault. After OK on "Could not save your changes.", the next letter brought the message back. With full storage nobody could type. Both phones now say it once, and again only after saving has worked in between. A test for each phone failed without the fix.
+- One Android test the sandbox could not run waited for a message that the test itself was holding up. It now waits its turn. Then all Android tests ran on the debug and the release build.
+
+Commits: 687d76141149, fc3ed5f61ff8

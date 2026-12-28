@@ -10,6 +10,7 @@ import com.stephensookra.isaidduck.room.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
+import org.robolectric.Shadows.shadowOf
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -106,12 +107,24 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
                 }
             }
         }
-        val game = Game(page.activity.bundled(), WordStore(context))
-        page.runOnIdle { game.editWords("Wait here.") }
-        page.waitUntil { game.notices.line == SAVE_FAILED }
+        val words = WordStore(context)
+        val game = Game(page.activity.bundled(), words)
+        // Reading waits its turn behind the write. Then the main thread hears how the write went.
+        fun edit(text: String) {
+            page.runOnIdle { game.editWords(text) }
+            words.read()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        edit("Wait here.")
+        assertEquals(SAVE_FAILED, game.notices.line)
         assertEquals(1, threads.size)
         assertNotSame(Looper.getMainLooper().thread, threads.single())
         assertEquals("Wait here.", game.desk.sentence)
+        // Full storage must not put a message in front of every letter.
+        game.notices.dismiss()
+        edit("Wait here. Go.")
+        assertEquals(2, threads.size)
+        assertNull(game.notices.line)
     }
 
     @Test fun damagedSeatIsNotAnEmptySeat() {
