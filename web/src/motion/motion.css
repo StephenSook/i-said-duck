@@ -1,4 +1,4 @@
-.kit { background: var(--color-sun); overflow: clip; container-type:inline-size; }
+.kit { background: var(--color-sun); overflow: clip; container-type:inline-size; overflow-wrap:anywhere }
 .kit header, .actions, .wheel-nav { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
 .kit header { position:sticky; top:0; padding:16px 48px; background:var(--color-sun); z-index:10 }
 .bounce { cursor:pointer; background:var(--color-ink); color:white; padding:0 20px; min-height:48px; border-radius:999px; font-weight:900 }

@@ -2,6 +2,7 @@ import type { Point } from '@duck/contracts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { MapView } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
+import { Word } from '../map/Word.tsx'
 import { apart, clear, distance, middle, squares, type Box2 } from './cluster.ts'
 
 const INK = '#0a1a33'
@@ -49,7 +50,7 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
   return (
     <div ref={frame} className="hb-map">
       <MapView world={world} showNames={false} label={label}>
-        {names.map((n) => <text key={n.name} x={n.x} y={n.y + 5 * px} textAnchor="middle" fontSize={14 * px} fill="#4f4c39">{n.name}</text>)}
+        {names.map((n) => <Word key={n.name} x={n.x} room={world.size.w} y={n.y + 5 * px} fontSize={14 * px} fill="#4f4c39">{n.name}</Word>)}
         {cells.map((c) => {
           const [fill, text] = heat(c.count, most)
           return (
@@ -64,8 +65,7 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
             <circle cx={at.x} cy={at.y} r={r} fill={dark} stroke="#fff" strokeWidth={9 * px} />
             <circle cx={at.x} cy={at.y} r={r} fill={dark} stroke={INK} strokeWidth={5 * px} />
             <text x={at.x} y={at.y + 5.5 * px} textAnchor="middle" fontSize={(ring.count > 999 ? 14 : 17) * px} fill={light}>{ring.count.toLocaleString('en-US')}</text>
-            <rect x={word.x - word.w / 2} y={word.y - word.h / 2} width={word.w} height={word.h} rx={word.h / 2} fill={INK} />
-            <text x={word.x} y={word.y + 5 * px} textAnchor="middle" fontSize={15 * px} fill="#fff">{ring.word}</text>
+            <Word x={word.x} room={world.size.w} pill={{ y: word.y, w: word.w, h: word.h, fill: INK }} y={word.y + 5 * px} fontSize={15 * px} fill="#fff">{ring.word}</Word>
           </g>
         )}
         {dots.map((l) => (

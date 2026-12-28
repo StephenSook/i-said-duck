@@ -5,7 +5,8 @@ import { test, expect, type Browser, type BrowserContext, type Locator, type Pag
 import { readFileSync } from 'node:fs'
 import { unexpected, type Known } from '../../scripts/check_look.ts'
 import { add, budgets, excess, laptopLimit, measure, phoneLimit } from '../../scripts/check_size.ts'
-import { TAB, openTabs, watch } from './help.ts'
+import { TAB, answerAllFive, openTabs, watch } from './help.ts'
+import { paint as checkPaint } from './eyes.ts'
 
 // Tracing injects scripts and takes snapshots under CPU throttling. The walk
 // already captures two full-page bitmaps per state to measure glyph contrast.
@@ -218,6 +219,7 @@ async function audit(page: Page, { first = false, zoom = false } = {}) {
     return moved.length ? moved.length + ' parts, ' + moved.slice(0, 3).join(' | ') : ''
   })
   const normal = await page.screenshot({ fullPage: true, scale: 'css' })
+  const edges = await checkPaint(page, normal, 'edges')
   // Keep backgrounds, borders, SVG strokes and art in place. Only remove glyph fills.
   const blank = await page.screenshot({
     fullPage: true,
@@ -335,13 +337,13 @@ async function audit(page: Page, { first = false, zoom = false } = {}) {
             count++
             const back = lum(R, G, B)
             // Faded with its own background, a letter takes on what lies under both. Only the painted pixel knows that colour.
-            const painted = faded ? lum(paint.data[k]!, paint.data[k + 1]!, paint.data[k + 2]!) : back
+            const painted = lum(paint.data[k]!, paint.data[k + 1]!, paint.data[k + 2]!)
             best = Math.max(best, painted / back, back / painted)
             const front = lum(R + (c[0]! - R) * alpha, G + (c[1]! - G) * alpha, B + (c[2]! - B) * alpha)
             if (Math.max(front / back, back / front) < need) low++
           }
         }
-        if (!count || (faded ? best < need : low / count > 0.1)) issues.push('contrast ' + label)
+        if (!count || best < need || (!faded && low / count > 0.1)) issues.push('contrast ' + label)
       }
       const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT)
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -450,6 +452,7 @@ async function audit(page: Page, { first = false, zoom = false } = {}) {
     },
     { normal: normal.toString('base64'), blank: blank.toString('base64'), controls, first, changed },
   )
+  seen.issues.push(...edges.faults)
   if (zoom) seen.issues.push(...(await atTwice(page)))
   return seen
 }
@@ -618,6 +621,11 @@ test.describe('with reduced motion', () => {
     await leave.check()
     await press(page, 'Make the card')
     await w.see(page, 'old notes', 'These notes are old')
+    await page.goto('/?habit=teapots-courtyard-defence-turret')
+    await page.getByLabel('Pass between five players').check()
+    await press(page, START)
+    await answerAllFive(page, Array(5).fill('stay'))
+    await w.see(page, 'ready', button(page, 'Show all five'))
     w.done(errors)
   })
 
@@ -718,7 +726,7 @@ test('browser faults trigger their own diagnostics', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const errors = watch(page)
   await page.setContent(
-    '<!doctype html><style>body{margin:0}button{outline:none;height:15px} @keyframes move {to{transform:translateX(1px)}}</style>' +
+    '<!doctype html><style>body{margin:0}button{outline:none;height:15px;border:0;background:white;width:80px} @keyframes move {to{transform:translateX(1px)}}</style>' +
       '<p style="color:#aaa">Pale</p><svg width="180" height="50"><rect width="180" height="50" fill="#111"/><text x="15" y="30" fill="#222">Map</text></svg>' +
       '<p style="font-size:12px">Tiny</p>' +
       '<div style="width:200vw;animation:move 1s infinite">Wide</div>' +
@@ -729,7 +737,7 @@ test('browser faults trigger their own diagnostics', async ({ page }, info) => {
   )
   const { issues, looked } = await audit(page, { first: true, zoom: true })
   const faults = [...issues, ...errors]
-  for (const rule of ['contrast p Pale', 'contrast text Map', 'small text 12.0px p Tiny', 'low 15px', 'sideways scroll', 'cut off', 'overlap', 'focus', 'one h1', 'unnamed', 'first button', 'reduced motion', 'zoom blocked', 'plant'])
+  for (const rule of ['contrast p Pale', 'contrast text Map', 'small text 12.0px p Tiny', 'low 15px', 'edge ', 'sideways scroll', 'cut off', 'overlap', 'focus', 'one h1', 'unnamed', 'first button', 'reduced motion', 'zoom blocked', 'plant'])
     expect(faults.some((f) => f.startsWith(rule)), rule + ' missing from ' + faults.join(', ')).toBeTruthy()
   expect(looked.words).toBeGreaterThan(5)
   await page.setContent('<!doctype html><main></main>')

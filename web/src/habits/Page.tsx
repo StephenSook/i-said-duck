@@ -184,13 +184,14 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
       <div className="hb-counts">
         <div data-early={`${early.hits}/${early.rounds}`}>
           {early.rounds ? <>
+            {look.later && <b>First</b>}
             <Big count={early} beside={look.later ? later : early} gone={look.later && later.rounds > 0 && habit.state === 'dead' && !narrowed} />
             <p>{period(seen, 'early')}</p>
           </> : <p>{NO_FIRST}</p>}
         </div>
         {look.later ? (
           <div ref={after} tabIndex={-1} data-later={`${later.hits}/${later.rounds}`}>
-            {later.rounds ? <><Big count={later} beside={early} /><p>{period(seen, 'later')}</p></> : <p>{narrowed ? 'No later rounds fit these filters.' : 'No later matches yet.'}</p>}
+            {later.rounds ? <><b>Later</b><Big count={later} beside={early} /><p>{period(seen, 'later')}</p></> : <p>{narrowed ? 'No later rounds fit these filters.' : 'No later matches yet.'}</p>}
           </div>
         ) : (
           <div className="grid content-start gap-2">

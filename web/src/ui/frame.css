@@ -30,8 +30,8 @@
 
 /* The bar */
 .bar { position: relative; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 4px var(--side); }
-/* Only on the narrowest glass, or while the title font is on its way the menu would jump down and up again. */
-@media (max-width: 339px) { .bar { flex-wrap: wrap; } }
+.bar, .bar-end, .pill-wide { flex-wrap: wrap; }
+.bar-end { min-width: 0; max-width: 100%; }
 @media (min-width: 1024px) { .bar { min-height: 72px; padding-block: 12px; } }
 .logo { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: inherit; font-size: 1.25rem; font-weight: 900; text-decoration: none; white-space: nowrap; }
 .logo svg { width: 40px; height: 40px; overflow: visible; flex: none; border-radius: 999px; }
@@ -114,6 +114,8 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .coach { display: none; pointer-events: none; }
 .coach svg, .player svg { display: block; width: 100%; height: 100%; overflow: visible; }
 /* Two cards side by side share one face: over the last card, or over the first when they stand under each other. */
+/* With wide letters the words turn to a new line before her face. She fills the right 46% of the drawing. */
+@media (max-width: 1023px) { .poster:has(> .poster-grid > :first-child > .look-over) > .big-title .line { max-width: calc(100% - 4px - 0.46 * min(244px, 100vw - 162px)); } }
 @media (max-width: 1023px) { .look-over[data-stay="wide"] { display: none; } }
 @media (min-width: 1024px) { .look-over[data-stay="narrow"] { display: none; } }
 .look-over { z-index: 3; position: absolute; right: 4px; bottom: 100%; width: min(244px, calc(100vw - 162px)); aspect-ratio: 650 / 250; pointer-events: none; }

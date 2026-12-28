@@ -217,7 +217,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
               const chosen = places.find((p) => p.name === e.target.value)
               if (chosen) change({ place: chosen.name, path: chosen.routeFrom[seat], strokes: [], hold: false, level: chosen.level })
             }}>
-              <option value="" disabled>{guess ? 'Where will they go?' : 'Where will you go?'}</option>
+              <option value="" disabled>Where to?</option>
               {places.map((p) => <option key={p.name}>{p.name}</option>)}
             </select>
           </label>

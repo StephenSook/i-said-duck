@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRe
 import { asDrawn, cutBack, endOf, pointOn, upTo, type Drawn } from './curve.ts'
 import { bestPlace, gather, overlap, seatLabels, type Box } from './place.ts'
 import { touchesWall, type World } from './route.ts'
+import { Word } from './Word.tsx'
 
 const INK = '#0a1a33'
 const TEAM = '#0067b8'
@@ -232,10 +233,7 @@ export function Spot({ points, word, open = false, bare = false, part, avoid, li
     <g {...(part === 'ring' ? { 'data-ring': '' } : { 'data-spot': open ? 'open' : 'shut' })}>
       {part !== 'word' && <path d={line(points) + 'Z'} fill={open ? 'url(#stripes)' : '#fff'} fillOpacity={open ? 1 : bare ? 0 : 0.7} stroke={INK} strokeWidth={0.6} />}
       {part !== 'ring' && (
-        <>
-          <rect x={box.x - wide / 2} y={box.y - box.h / 2} width={wide} height={box.h} rx={box.h / 2} fill={open ? OPEN : INK} />
-          <text x={box.x} y={box.y + size * 0.36} textAnchor="middle" fontSize={size} fill="#fff">{word}</text>
-        </>
+        <Word x={box.x} room={letters.w} pill={{ y: box.y, w: wide, h: box.h, fill: open ? OPEN : INK }} y={box.y + size * 0.36} fontSize={size} fill="#fff">{word}</Word>
       )}
     </g>
   )
@@ -256,7 +254,7 @@ function Names({ world, scene, clear, under }: { world: World; scene: PublicScen
     if (taken.some((t) => overlap(t, box) > 0)) return null
     taken.push(box)
     if (arrow.some((t) => overlap(t, box) > 0)) return null
-    return <text key={p.name} x={box.x} y={p.at.y + size / 3} textAnchor="middle" fontSize={size} fill="#4f4c39">{p.name}</text>
+    return <Word key={p.name} x={box.x} room={w} y={p.at.y + size / 3} fontSize={size} fill="#4f4c39">{p.name}</Word>
   })
 }
 
