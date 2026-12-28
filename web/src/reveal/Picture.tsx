@@ -9,8 +9,9 @@ import { arrowCount, headAt, spotResult, summary } from './say.ts'
 export type Extra = { mine?: Seat | undefined; stood?: Cell[] | undefined; guess?: { seat: Seat; draft: Draft } | undefined }
 
 /** All arrows on one map. `seen` (the dots) and `drawn` go from 0 to 1 during the reveal. */
-export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, mine, stood, guess }: { world: World; shown: Shown; seen?: number; drawn?: number; settled?: boolean } & Extra) {
+export function Picture({ world, shown, seen = 1, drawn = 1, inOrder = false, settled = true, mine, stood, guess }: { world: World; shown: Shown; seen?: number; drawn?: number; inOrder?: boolean; settled?: boolean } & Extra) {
   const { answers, reading } = shown
+  const progress = (i: number) => inOrder ? Math.max(0, Math.min(1, drawn * answers.length - i)) : drawn
   const spot = shown.notes.spot
   const us = shown.habit.id === ourTurret
   const setup = us ? 'Our turret' : SET_UP
@@ -27,8 +28,8 @@ export function Picture({ world, shown, seen = 1, drawn = 1, settled = true, min
       <Spot part="ring" points={spot} word={word} open={open} />
       {settled && outline && <EmptyUniform shown={shown} />}
       {guess && <Arrow path={guess.draft.path} curve={curveOf(guess.draft.path, world, spot)} seat={guess.seat} label={false} guess />}
-      {answers.map((a) => (
-        <Arrow key={a.seat} path={a.path} curve={curves.get(a.seat)!} hold={a.hold} seat={a.seat} mine={a.seat === mine} label={false} drawn={drawn} />
+      {answers.map((a, i) => (
+        <Arrow key={a.seat} path={a.path} curve={curves.get(a.seat)!} hold={a.hold} seat={a.seat} mine={a.seat === mine} label={false} drawn={progress(i)} />
       ))}
       {settled && !stood && <Seconds ends={ends} spot={spot} word={room} dots={dots} lines={lines} />}
       <Spot part="word" points={spot} word={settled ? word : setup} room={room} open={open} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} lines={lines} />

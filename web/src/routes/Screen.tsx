@@ -9,6 +9,7 @@ import { useSeat } from '../local/useSeat.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
+import IdleDemo from '../reveal/IdleDemo.tsx'
 import { LineNote, Outside, roomEnded } from '../ui/Join.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
@@ -23,6 +24,7 @@ export function Screen() {
   useRoomFocus(view?.phase ?? link.at)
   return (
     <Shell tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
+      {(roomId === null || (role === 'screen' && view?.phase === 'lobby' && link.at === 'open')) && <IdleDemo repeat />}
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && role === 'screen'
         ? <InLiveRoom value={live}><LineNote link={link} live={live} retry="/screen" /><BigScreen view={view} ended={roomEnded(link.at)} slot={`${roomId}`} /></InLiveRoom>
         : <Outside live={live} at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'Ask the coach for the big screen code.' : link.fault} started={roomId !== null} onJoin={join} />}

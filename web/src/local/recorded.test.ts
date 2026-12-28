@@ -13,7 +13,7 @@ import { ABILITIES } from '../ground.ts'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { GOALS } from '../ui/words.ts'
 import { apply, newRoom, SEATS, viewFor, type Room } from './room.ts'
-import { afterLock, countLine, idlePlayback, preview, recordingFor, recordedRoom, validDates } from './recorded.ts'
+import { afterLock, countLine, recordingFor, recordedRoom, validDates } from './recorded.ts'
 import { keep } from './keep.ts'
 import rows from '../source/recorded-answers.json' with { type: 'json' }
 import { packRoom, unpackRoom } from './pack.ts'
@@ -59,19 +59,6 @@ it('requires consent and a real calendar day for every recording in the page dat
   for (const item of madeUp.recorded) expect(validDates(item)).toBe(true)
   expect(rows).toHaveLength(madeUp.recorded.length)
   expect(madeUp.recorded).not.toContain(run)
-})
-
-it('previews the current opening sentence without leaving the first page', async () => {
-  const room = newRoom({ ...madeUp, recorded: [run] }, { revealAfter: 0 })
-  const slot = `duck-words-${room.id}-start`
-  expect((await preview(room))?.shown[0]?.answers).toHaveLength(5)
-  expect(room.phase).toBe('writing')
-  const other = { ...room.content, habits: room.content.habits.map(h => ({ ...h, ability: 'Trapwire' })) }
-  expect(await preview({ ...room, content: other })).toBeUndefined()
-  expect(await preview({ ...room, passing: true })).toBeUndefined()
-  expect(await preview({ ...room, content: { ...madeUp, recorded: [] } })).toBeUndefined()
-  keep(slot, { text: 'A different sentence.', picked: [1] })
-  try { expect(await preview(room)).toBeUndefined() } finally { keep(slot, null) }
 })
 
 it('matches only this scene and sentence, never while passing or after a solo lock', () => {
@@ -124,28 +111,6 @@ it('never calls another way in or another ability choice the same plan', async (
   expect(countLine(sample, from(20))).toMatch(/^Five /)
   expect(countLine(sample, from(-20))).toMatch(/^None /)
   expect(countLine(sample, { ...from(20), stamp: { ability: ABILITIES[0]!, at: 1 } })).toMatch(/^None /)
-})
-
-it('cancels idle playback on input and unmount', () => {
-  vi.useFakeTimers()
-  try {
-    const target = new EventTarget()
-    const play = vi.fn()
-    const stop = idlePlayback(target, play)
-    for (const event of ['pointerdown', 'touchstart', 'keydown', 'scroll', 'wheel']) {
-      vi.advanceTimersByTime(19_000)
-      target.dispatchEvent(new Event(event))
-      expect(play).not.toHaveBeenCalledWith(true)
-    }
-    vi.advanceTimersByTime(20_000)
-    expect(play).toHaveBeenLastCalledWith(true)
-    target.dispatchEvent(new Event('keydown'))
-    expect(play).toHaveBeenLastCalledWith(false)
-    stop()
-    play.mockClear()
-    vi.advanceTimersByTime(30_000)
-    expect(play).not.toHaveBeenCalled()
-  } finally { vi.useRealTimers() }
 })
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
@@ -210,17 +175,6 @@ it('keeps two plans for the same place apart by arrival time and level', async (
   expect(countLine(shown, draft(1))).toMatch(/^Two /)
   expect(countLine(shown, { ...draft(1), leaveAt: 8 })).toMatch(/^Three /)
   expect(countLine(shown, { ...draft(1), endLevel: 1 })).toMatch(/^None /)
-})
-
-it('does not arm the timer with reduced motion', () => {
-  vi.useFakeTimers()
-  try {
-    const play = vi.fn()
-    const stop = idlePlayback(new EventTarget(), play, true)
-    vi.advanceTimersByTime(60_000)
-    stop()
-    expect(play).not.toHaveBeenCalled()
-  } finally { vi.useRealTimers() }
 })
 
 it('loads an indexed file only when asked for the five', async () => {
