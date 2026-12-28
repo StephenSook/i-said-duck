@@ -54,7 +54,7 @@ export async function alone(p: Page, take: Take) {
     const action = await target.textContent()
     if (action === start) await take(p, 'Pondside', target, 1)
     if (action === again) await take(p, 'New words', p.getByLabel('New sentence'))
-    if (action === write) await take(p, 'Compare', target, 2)
+    if (action === 'Finish with these words') await take(p, 'Compare', target, 2)
     if (action === 'Make the card') await take(p, 'Last line', target)
     await enter(target)
   }, async () => {
@@ -144,7 +144,7 @@ export async function together(p: Page, take: Take) {
   for (const round of ['Shared', 'Retry']) {
     // The selected phone stays selected between rounds.
     for (const seat of seats) {
-      const choose = button(p, 'Seat ' + seat)
+      const choose = p.getByRole('button', { name: 'Seat ' + seat })
       await lock(p).waitFor()
       if (await choose.getAttribute('aria-pressed') !== 'true') await choose.click()
       await take(p, round + ' seat ' + seat, p.getByLabel('Phone, seat ' + seat), 2)
@@ -162,8 +162,8 @@ export async function together(p: Page, take: Take) {
     }
   }
   await press(p, compare)
-  await take(p, 'Shared compare', button(p, write), 2)
-  await press(p, write)
+  await take(p, 'Shared compare', button(p, 'Finish with these words'), 2)
+  await press(p, 'Finish with these words')
   await take(p, 'Shared last line', button(p, 'Make the card'))
   await finish(p)
   await card(p, take, 'Shared ')

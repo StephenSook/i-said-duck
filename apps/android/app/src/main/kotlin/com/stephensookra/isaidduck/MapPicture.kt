@@ -284,11 +284,11 @@ private class Board(
         val (staying, walking) = arrows.partition { it.hold }
         val walked = walking.filter { it.path.size > 1 && share(it) > 0 }.map { it to it.path.upTo(share(it)) }
         val lines = walked.map { (arrow, path) -> line(arrow, path) }
+        leaders()
         walked.forEach { (arrow) -> arrow.stamp?.let { if (share(arrow) >= it.at) bolt(arrow.path.at(it.at).px()) } }
         walked.forEachIndexed { i, (arrow, path) -> if (short.none { it.first == arrow }) head(arrow, path, lines[i]) }
         if (!drawing) pill(word, Paint.ink)
         staying.forEach { stay(it, share(it).toFloat()) }
-        leaders()
         scene.players.forEachIndexed { i, player ->
             val move = short.firstOrNull { it.first.seat == player.seat }
             if (move == null) person(player, dots[i]) else shortStart(player, move.first, move.second, share(move.first) >= 1)

@@ -61,6 +61,14 @@ public struct RecordedResult: Sendable {
     public let heading: String
     public let rounds: [Part]
     public let mine: Draft?
+
+    public var comparison: String? {
+        let older = rounds.dropLast()
+        guard let now = rounds.last?.shown, let before = older.last(where: { $0.shown.kind != .sameWords })?.shown else { return nil }
+        let previous = older.last?.shown
+        let control = now.kind == .newWords && previous?.kind == .sameWords ? previous : nil
+        return jobChange(before.reveal, now.reveal, control: control?.reveal)
+    }
 }
 
 /// Only the index is needed to choose a group and draw. The answers wait for lock or skip.

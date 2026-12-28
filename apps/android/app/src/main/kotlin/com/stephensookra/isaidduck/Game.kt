@@ -190,7 +190,13 @@ class Game private constructor(val first: Content, private var pending: String?,
     var busy by mutableStateOf(pending != null)
         private set
     private var room by mutableStateOf(Room(content))
-    val coach get() = room.viewFor(Role.Coach)
+    // A save has no lock time. Never substitute the time we opened it.
+    private var lockedAt: String? = null
+    val control get() = room.control
+    val coach get() = when (val page = room.viewFor(Role.Coach)) {
+        is View.Finished -> page.copy(lockedAt = lockedAt)
+        else -> page
+    }
 
     /** The next player to draw, and what that player may see. Null when all five have locked. */
     val player: Pair<Seat, View.Drawing>? get() = Seat.all.firstNotNullOfOrNull { seat ->
@@ -229,6 +235,9 @@ class Game private constructor(val first: Content, private var pending: String?,
 
     private fun accept(step: Step): Boolean = when (step) {
         is Step.Done -> {
+            if (coach is View.Writing && step.room.viewFor(Role.Coach) is View.CoachWaiting) {
+                lockedAt = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US))
+            }
             room = step.room
             val before = (coach as? View.Writing)?.before
             show(emptyList(), if (before == null) Desk() else Desk(goals = before.goals))

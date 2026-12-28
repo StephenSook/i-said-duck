@@ -61,6 +61,7 @@ import com.stephensookra.isaidduck.Toggle
 import com.stephensookra.isaidduck.cardPicture
 import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.room.ClientMsg
+import com.stephensookra.isaidduck.room.caption
 import com.stephensookra.isaidduck.room.counts
 import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.Role.Coach
@@ -73,7 +74,9 @@ import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.text
 import com.stephensookra.isaidduck.room.stillTrue
-import com.stephensookra.isaidduck.room.Habit
+import com.stephensookra.isaidduck.room.title
+import com.stephensookra.isaidduck.room.oldPlan
+import com.stephensookra.isaidduck.room.lockLine
 import com.stephensookra.isaidduck.room.playerLines
 import com.stephensookra.isaidduck.shared
 import java.io.IOException
@@ -115,12 +118,12 @@ fun WriteLastLine(game: Game) {
         }
     }
     Page(
-        "The last line", Paint.paleSky, onAbout = { game.open(Extra.About) },
+        now.lastAction, Paint.paleSky, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Make the card") {
             if (!game.send(Coach) { ClientMsg.Finish(it, plan) }) attempt++
         } },
     ) {
-        CoachCard(listOf("The last", "line")) {
+        CoachCard(if (now.reading.canAssign) listOf("Write the", "last line") else listOf("Finish with", "these words")) {
             Text(if (game.desk.needsNewCard) "The card rules changed. Make this card again." else Sentences.CARD_GUIDE)
             if (!now.reading.canAssign) {
                 if (game.desk.needsNewCard) Text(line.text)
@@ -170,30 +173,30 @@ fun CardPage(game: Game, page: View.Finished) {
     val habit = page.habit
     val scope = rememberCoroutineScope()
     Page(
-        "Your card", Paint.night, onAbout = { game.open(Extra.About) },
-        footer = { MainButton("Start again", Paint.sun, Paint.ink, onClick = game::startAgain) },
+        page.title, Paint.night, onAbout = { game.open(Extra.About) },
+        footer = {
+            MainButton("Copy for team chat", Paint.sun, Paint.ink) {
+                context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("I Said Duck", page.shareText))
+                if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied.", Toast.LENGTH_SHORT).show()
+            }
+        },
     ) {
         JobCard(page.line.assignedSeat) {
-            val title = when {
-                page.line.leftOpen -> "Still open"
-                !page.line.newPlan -> "One job, one person"
-                habit.state == Habit.State.Dead -> "These notes are old"
-                page.line.team != null -> "Team plan"
-                else -> "One job. One person."
-            }
-            Title(title, 48.sp)
+            Title(page.title, 48.sp)
             Text(page.text, style = Type.quote)
-            for (line in page.shown?.details?.caption.orEmpty()) Text(line)
-            for (row in page.playerLines(game.content.world)) Text(row)
+            for (line in page.caption) Text(line)
+            page.oldPlan?.let { Text(it) }
+            Text(Sentences.COUNTS, Modifier.semantics { heading() }, style = Type.strong)
             Text(habit.stillTrue)
             for (count in habit.counts) CountRow(count.name, count.words, count.dates)
-            Text("Made up, like every team and count in this copy.", style = Type.small)
+            Text(Sentences.PLAYERS, Modifier.semantics { heading() }, style = Type.strong)
+            for (row in page.playerLines(game.content.world)) Text(row)
+            Text(Sentences.CARD_GUIDE, style = Type.small)
+            Text(page.lockLine, style = Type.small)
+            Text(Sentences.MADE_UP, style = Type.small)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 if (game.canSwitch) QuietButton("Another team", onClick = game::anotherTeam)
-                QuietButton("Copy for team chat") {
-                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("I Said Duck", page.shareText))
-                    if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied.", Toast.LENGTH_SHORT).show()
-                }
+                QuietButton("Start again", onClick = game::startAgain)
                 QuietButton("Share this card") {
                     val card = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, page.shareText)
                     context.startActivity(Intent.createChooser(card, null))

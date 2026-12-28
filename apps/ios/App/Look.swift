@@ -162,7 +162,7 @@ struct Tag: View {
 struct QuietButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.button).underline().multilineTextAlignment(.leading)
-            .frame(minWidth: 44, minHeight: 48).contentShape(.rect)
+            .frame(minWidth: 48, minHeight: 48).contentShape(.rect)
             .opacity(configuration.isPressed ? 0.6 : 1)
     }
 }

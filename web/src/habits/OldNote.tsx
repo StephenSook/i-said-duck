@@ -46,7 +46,7 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
             {word === 'no-count'
               ? <span>{elsewhere ? `We count their ${plain(note.ability)} near ${near(middle(habit!.spot), note.map, data)}, not near ${note.place}.` : `We have no habit for the ${nice(note.ability)} of ${note.team} here, so we cannot say.`}</span>
               : <><span>Later matches: {rate(habit!.later)}, {period(habit!, 'later')}.</span><span>Before: {rate(habit!.early)}, {period(habit!, 'early')}.</span></>}
-            {habit && <button type="button" className="button quiet justify-self-start" onClick={() => onShow(note)}>Show it on the map</button>}
+            {habit && <button type="button" className="toggle justify-self-start" onClick={() => onShow(note)}>Show it on the map</button>}
           </div>
         )}
       </div>

@@ -20,7 +20,7 @@ import { Poster } from '../ui/Poster.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
-import { readable } from '../ui/words.ts'
+import { CARD_USE, readable } from '../ui/words.ts'
 
 /** A player's page. It never loads the rounds, only what the room sends to this seat. */
 export function Play() {
@@ -102,7 +102,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
           <p className="m-0 font-black">Seat {seat}, your line</p>
           <h1 className="typed m-0 text-3xl leading-tight font-black">{mine ?? line}</h1>
           {mine !== null && <p className="typed m-0"><b>For everyone: </b>{line}</p>}
-          <p className="m-0 text-base">For the day before. Players may not bring it into an official match.</p>
+          <p className="m-0 text-base">{CARD_USE}</p>
         </div></Poster>
       )
     }

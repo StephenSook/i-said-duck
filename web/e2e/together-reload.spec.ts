@@ -127,7 +127,7 @@ test('the next round, comparison, last line and card reopen at the same step', a
   await expect(page.getByRole('heading', { name: 'First words' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'First words' })).toBeVisible()
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   await expect(page.getByRole('button', { name: 'Make the card' })).toBeVisible()
   await page.reload()
   await finish(page)

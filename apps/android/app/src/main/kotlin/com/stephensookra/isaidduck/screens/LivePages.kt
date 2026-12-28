@@ -128,7 +128,7 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
             SaveNotice(store.notices)
             if (saved != null) QuietButton("Return to room", colour = Paint.ink) { join(saved) }
             SentenceField("Invite link", room.link) { room.link = it; fault = null }
-            Text("Paste the player link from your coach.", style = Type.small)
+            Text("Point your camera app at the coach's code, or paste your player link here.", style = Type.small)
             fault?.let { Fault(it, "Ask the coach for the player link.") }
         }
         QuietButton("Back", colour = Paint.ink, onClick = back)
@@ -229,9 +229,11 @@ private fun OneWord(round: LiveRound, send: (ClientMsg) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (choice in round.choices) Toggle(choice, word == choice) { word = choice }
     }
-    if (word.isNotEmpty()) {
-        MainButton("I took it this way") { send(ClientMsg.Say(round.id, Reason(word, "took-it-this-way"))) }
-        MainButton("I chose this") { send(ClientMsg.Say(round.id, Reason(word, "chose-it"))) }
+    MainButton("I took it this way", enabled = word.isNotEmpty(), detail = "I thought the words meant this.") {
+        send(ClientMsg.Say(round.id, Reason(word, "took-it-this-way")))
+    }
+    MainButton("I chose this", enabled = word.isNotEmpty(), detail = "I picked the move myself.") {
+        send(ClientMsg.Say(round.id, Reason(word, "chose-it")))
     }
 }
 

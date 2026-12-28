@@ -45,6 +45,7 @@ private struct PlayRecording: View {
                 case .failure: Text(Recording.refusal)
                 case .success(let session):
                     Text(session.heading).font(.quote).accessibilityAddTraits(.isHeader)
+                    if let comparison = session.comparison { Text(comparison).font(.quote) }
                     ForEach(session.rounds, id: \.shown.id) { part in
                         picture(part)
                         if part.shown.kind == .first {

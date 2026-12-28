@@ -4,7 +4,8 @@ import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { lastLine } from '../local/lines.ts'
 import { stopsAt } from './replay.ts'
-import { cardText, countPlans, firstLine, goalLine, groupLine, headAt, isLate, openLine, resultLines, spentLine, spotLine, ticks, whenLine, worstFirst } from './say.ts'
+import { cardText, countPlans, goalLine, groupLine, headAt, isLate, openLine, resultLines, spentLine, spotLine, worstFirst } from './say.ts'
+import { firstLine, ticks, whenLine } from './TimeStrip.tsx'
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
 const go = (seat: Seat, x: number, y: number, leaveAt = 0): Answer => ({ seat, roundId: 'r', path: [{ x: 2, y: 3 }, { x, y }], leaveAt, stamp: null, endLevel: 0 })
@@ -101,7 +102,7 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
     'Counted in made-up rounds',
     'Early: The Swans set the alarm box here in 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030. 2 patches, 0.1 to 0.2',
     'Later: The Swans set the alarm box here in 1 of 20 rounds, May 10, 2030 to Jun 10, 2030',
-    'Other teams: 20 of 400 rounds, Jan 10, 2030 to Jun 10, 2030', 'Made-up teams on a made-up map.',
+    'Other teams: 20 of 400 rounds, Jan 10, 2030 to Jun 10, 2030', 'Made-up teams, map and counts.',
   ])
 })
 it('the text for a team chat tags a line the coach wrote as answered, and counts from matches as that', () => {

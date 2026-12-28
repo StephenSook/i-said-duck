@@ -149,7 +149,7 @@ export const parts: Part[] = [
       await example(page).locator('[data-arrow]').first().waitFor()
     }, 0),
     step('Count the plans', async ({ page }) => {
-      await example(page).locator('.big-words').filter({ hasText: /^5 arrows, 5 plans\.$/ }).waitFor()
+      await example(page).locator('.big-words + p').first().filter({ hasText: /^5 arrows, 5 plans\.$/ }).waitFor()
     }, 0),
     step('Change the words', async ({ page }) => {
       const demo = example(page)

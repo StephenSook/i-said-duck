@@ -16,7 +16,7 @@ import { summary } from '../reveal/say.ts'
 import { Poster } from './Poster.tsx'
 import { firstWords, PickGoals, useKept, useSentence } from './Sentence.tsx'
 import { Title } from './Title.tsx'
-import { GOALS } from './words.ts'
+import { CARD_USE, GOALS } from './words.ts'
 
 export const HINT = 'Say who. Say when. Say what to do if it changes.'
 const Fault = ({ why }: { why: string | null }) => why && <p className="fault m-0" role="alert">{why}</p>
@@ -120,11 +120,21 @@ export function NewWords({ runs, world, slot, old, rounds, fault, busy, onGo, ch
 
 export type Line = Pick<Card, 'who' | 'withWhat' | 'when' | 'skipIf' | 'leftOpen'>
 
+export const FINISH = 'Finish with these words'
+
+function lastStep(shown: LocalShown, recorded = false) {
+  const result = goalResult(shown)
+  return { ...result, canAssign: result.canAssign && !(recorded && result.status === 'uncertain') }
+}
+
+export function lastAction(shown: LocalShown, recorded = false) {
+  return shown.habit.id === ourTurret || lastStep(shown, recorded).canAssign ? 'Write the last line' : FINISH
+}
+
 export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo, onBack }: { world: World; slot: string; shown: LocalShown; redo?: Line; recorded?: boolean; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
   const id = useId()
-  const { status: result, reason, canAssign: allowed, team } = goalResult(shown)
+  const { status: result, reason, canAssign, team } = lastStep(shown, recorded)
   const uncertain = result === 'uncertain'
-  const canAssign = allowed && !(recorded && uncertain)
   const lineSlot = shown.coachReading ? slot + '-coach-' + JSON.stringify(shown.coachReading) : redo ? slot + '-redo' : slot
   const pickSlot = lineSlot + '-pick'
   const [pick, setPick] = useState(() => kept(pickSlot) === true)
@@ -175,11 +185,11 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
     onGo({ ...line, ...cardJob(team, line, pick) })
   }
   return (
-    <form className="contents" onSubmit={submit}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>
+    <form className="contents" onSubmit={submit}><Poster form coach="listens" title={<Title lines={canAssign ? ['The last', 'line'] : ['Finish', 'with these', 'words']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
         <Paths world={world} shown={shown} />
         {redo ? <p className="m-0 font-bold" role="status">The card rules changed. Make this card again.</p>
-          : <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>}
+          : <p className="m-0">{CARD_USE}</p>}
         {!canAssign ? <p className="m-0"><b>{reason ?? (uncertain ? 'Too close to call.' : 'The words left this open.')}</b> Change the words or leave the job open.</p>
           : uncertain && <p className="m-0"><b>{reason ?? 'Too close to call.'}</b> Choose who has the job or leave it open.</p>}
         {team && <>

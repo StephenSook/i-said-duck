@@ -1,12 +1,12 @@
 import { inSpot } from '@duck/reader'
 import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
-import { practice } from '../local/courtyard.ts'
+import { examples, practice } from '../local/courtyard.ts'
 import { ourTurret } from '../us.ts'
 import { hitsWall, inWorld } from '../map/route.ts'
-import { ghostEnd } from './ghost.ts'
+import { ghostEnd, HAND_SCALE } from './ghost.ts'
 
-for (const { scenes, world } of [madeUp, practice(ourTurret)]) it(`every seat on ${world.name} gets a drag clear of the spot and walls`, () => {
+for (const { scenes, world } of [...examples, practice(ourTurret)]) it(`every seat on ${world.name} gets a drag clear of the spot and walls`, () => {
   let seen = 0
   expect(scenes.length).toBeGreaterThan(0)
   for (const { scene, spot } of scenes) for (const p of scene.players.filter((x) => x.seat)) {
@@ -21,6 +21,14 @@ for (const { scenes, world } of [madeUp, practice(ourTurret)]) it(`every seat on
     }
     expect(Math.min(end.x, end.y, world.size.w - end.x, world.size.h - end.y), 'cut off by the edge').toBeGreaterThanOrEqual(3)
     expect(Math.min(...scene.players.filter((o) => o !== p).map((o) => Math.hypot(o.x - end.x, o.y - end.y))), 'on another player').toBeGreaterThan(4)
+    // A 14px label on a 256px map, plus the dot's half stroke.
+    const radius = 14 * 0.85 * world.size.w / 256 + 0.2
+    const turn = end.angle * Math.PI / 180
+    for (const other of scene.players) {
+      const dx = (other.x - end.x) * Math.cos(turn) + (other.y - end.y) * Math.sin(turn)
+      const dy = (other.y - end.y) * Math.cos(turn) - (other.x - end.x) * Math.sin(turn)
+      expect(dx < -2.8 * HAND_SCALE - radius || dx > 4.5 * HAND_SCALE + radius || dy < -radius || dy > 8 * HAND_SCALE + radius, scene.id + ' seat ' + p.seat).toBe(true)
+    }
     seen++
   }
   expect(seen).toBe(scenes.length * 5)

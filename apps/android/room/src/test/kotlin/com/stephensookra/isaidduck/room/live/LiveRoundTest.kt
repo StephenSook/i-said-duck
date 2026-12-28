@@ -27,7 +27,7 @@ class LiveRoundTest {
         assertEquals(ordered, grouped.details(madeUp).plans.single().seats)
         val unsure = now.copy(reading = now.reading.copy(sure = false)).details(madeUp)
         assertEquals(TableWords.UNSURE, unsure.spotWord)
-        assertEquals(Sentences.WOBBLE, unsure.goalLine)
+        assertEquals(assertNotNull(unsure.closeCall) + " So we do not score it.", unsure.goalLine)
         val many = now.copy(reading = now.reading.copy(seats = listOf(Seat(1), Seat(2))))
         assertEquals("2 arrows", many.details(madeUp).spotWord)
         assertEquals("Seats 1 and 2 reach the spot in time.", many.details(madeUp).spotLine)

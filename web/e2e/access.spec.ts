@@ -125,7 +125,7 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
   const comparison = await story(p, 'comparison')
   expect.soft(comparison.match(/Seat 1 leaves/g)).toHaveLength(2)
   await shot(p, 'compare')
-  await press(p, 'Write the last line')
+  await press(p, 'Finish with these words')
   await heading(p)
   expect.soft(await story(p, 'line')).toContain('Seat 1 leaves')
   await expect(p.getByLabel('Who checks it?')).toHaveCount(0)
@@ -358,7 +358,11 @@ test('keeping the chosen opponent and word editor', async ({ page: p }) => {
   await tab(p, team)
   await jump(p, 'End')
   expect.soft(await team.evaluate(e => e === document.activeElement)).toBe(true)
-  await press(p, 'Use my words')
+  // A tall phone has the buttons after the opponent. Every other screen has them before it.
+  const own = button(p, 'Use my words')
+  const before = await team.evaluate((e, b) => !!(e.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_PRECEDING), await own.elementHandle())
+  await tab(p, own, before)
+  await p.keyboard.press('Enter')
   await p.keyboard.press('Escape')
   expect.soft(await button(p, 'Use my words').isVisible()).toBe(true)
 })
@@ -541,15 +545,15 @@ test('phone controls follow the displayed order', async ({ page: p }) => {
   await p.goto('/')
   await p.locator('h1').waitFor()
   const tree = await story(p, 'tall phone')
-  expect.soft(tree.indexOf('Use my words')).toBeLessThan(tree.indexOf('Draw what you would do'))
+  expect.soft(tree.indexOf('Draw what you would do')).toBeLessThan(tree.indexOf('Play the example'))
   const team = p.getByLabel('Opponent')
   await tab(p, team)
   await p.keyboard.press(TAB)
-  await expect(button(p, 'Use my words')).toBeFocused()
+  await expect(button(p, 'Draw what you would do')).toBeFocused()
   await p.keyboard.press(TAB)
   await expect(button(p, 'Play the example')).toBeFocused()
   await p.keyboard.press(TAB)
-  await expect(button(p, 'Draw what you would do')).toBeFocused()
+  await expect(button(p, 'Use my words')).toBeFocused()
 })
 
 test('spacing keeps the start button, route help and comparison clear', async ({ page: p }) => {
@@ -577,7 +581,7 @@ test('spacing keeps the start button, route help and comparison clear', async ({
   const r = (await title.boundingBox())!
   const peek = (await p.locator('.look-over:visible').first().boundingBox())!
   expect.soft(r.x + r.width <= peek.x || r.y + r.height <= peek.y).toBe(true)
-  await press(p, 'Write the last line')
+  await press(p, 'Finish with these words')
   await story(p, 'narrow line')
   if (await p.getByRole('checkbox').count()) {
     await tab(p, p.getByRole('checkbox'))
@@ -653,6 +657,8 @@ test('shorter phone layouts put the draw button before the opponent', async ({ p
       const [first, second] = [await draw.boundingBox(), await opponent.boundingBox()]
       return !!first && !!second && first.y < second.y
     }, { message: 'button above the opponent at ' + width }).toBe(true)
+    await draw.press(TAB)
+    await expect(button(p, 'Play the example')).toBeFocused()
     const tree = await story(p, 'order at ' + width)
     expect.soft(tree.indexOf('Draw what you would do')).toBeLessThan(tree.indexOf('Opponent'))
   }
@@ -665,6 +671,7 @@ test('a tap right after a key press is not lost when the lock bar moves', async 
   await pick(page, { index: 1 })
   await page.getByLabel(/Leave at/).press('Home')
   const stay = button(page, 'Stay here')
+  await stay.scrollIntoViewIfNeeded()
   const box = (await stay.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()

@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process'
 
 const HOUR = 3_600_000
-/** GitHub can start an hourly job late or skip one, so one missed hour is not an alarm. */
+/** GitHub starts timed jobs late or skips them, often several in a row. So missed starts are not an alarm, three silent hours are. */
 export const SILENT_HOURS = 3
 export const REMIND_HOURS = 6
 

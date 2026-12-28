@@ -51,9 +51,11 @@ it('never assigns a job from prose or isolated digits', () => {
 })
 it('a plan left open says so, and a habit that has gone prints its own line with the count and dates', () => {
   expect(finalLine({ ...card, leftOpen: true })).toBe('Still open: nobody has this job.')
-  expect(line(1, { leftOpen: true })).toBe('Nobody has the job at the corner yet. Go to Back yard, as you drew it.')
+  expect(line(1, { leftOpen: true })).toBe('Go to Back yard.')
+  expect(line(3, { leftOpen: true })).toBe('Stay where you start.')
+  expect(line(4, { leftOpen: true })).toBe('You did not draw this one.')
   expect(lastLine(card, { ...dead, later: count }, shown)).toBe('We rarely saw it set from this spot: 2 of 22 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.')
-  expect(lastLine({ ...card, leftOpen: true }, dead, shown)).toContain('We rarely saw it')
+  expect(lastLine({ ...card, leftOpen: true }, dead, shown)).toContain('Still open: nobody has this job. We rarely saw it')
   expect(line(1, {}, dead)).toBe('Skip the check at the corner unless you see it. Go to Back yard, as you drew it.')
   expect(lastLine(card, alive, shown)).toBe('Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is gone.')
 })

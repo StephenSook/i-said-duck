@@ -3,6 +3,26 @@ import { answerAllFive, draw, enter, fits, lock, pick, press } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
+for (const name of ['Draw what you would do', 'Play the example', 'Use my words']) {
+  test(`keeps focus on ${name} when the map moves`, async ({ page }) => {
+    await page.goto('/')
+    await page.waitForFunction(() => !('duckDraft' in window))
+    const button = page.getByRole('button', { name, exact: true })
+    for (const width of [320, 390, 768, 1366]) {
+      await page.setViewportSize({ width, height: 760 })
+      await expect(page.locator('.start-say .main-button')).toBeVisible()
+      await button.focus()
+      for (const height of [1000, 760]) {
+        await page.setViewportSize({ width, height })
+        const after = width < 1024 && height === 1000
+        await expect(page.locator(after ? '.start-side .main-button' : '.start-say .main-button')).toBeVisible()
+        await expect(button).toBeFocused()
+        expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+      }
+    }
+  })
+}
+
 const start = async (page: Page) => {
   await page.goto('/')
   await press(page, 'Draw what you would do')
@@ -103,7 +123,7 @@ test('all named destinations, including extra plans, are on the map', async ({ p
   await start(page)
   const places = ['The corner', 'Back yard', 'Middle gap', 'Home wall', 'Garden']
   await answerAllFive(page, places)
-  await page.getByText('2 more plans').click()
+  await expect(page.locator('.plans tbody tr')).toHaveCount(5)
   for (const width of [320, 390, 768, 1366]) {
     await page.setViewportSize({ width, height: 900 })
     for (const place of places) {

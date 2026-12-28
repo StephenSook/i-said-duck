@@ -4,7 +4,7 @@ import { goalResult } from '../local/lines.ts'
 import { ourTurret } from '../us.ts'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { Cell, Draft, Point, Seat } from '@duck/contracts'
-import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } from '../map/MapView.tsx'
+import { Arrow, Arrows, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { bestPlace } from '../map/place.ts'
@@ -66,12 +66,12 @@ export function Picture({ world, shown, description, places, seen = 1, drawn = 1
       {settled && places?.length ? <Destinations places={places} size={world.size} lines={lines} /> : null}
       <Spot part="ring" points={spot} word={word} open={open} />
       {settled && outline && <EmptyUniform shown={shown} />}
-      {guess && <Arrow path={guess.draft.path} curve={curveOf(guess.draft.path, world, spot)} seat={guess.seat} label={false} guess />}
-      {answers.map((a, i) => (
-        <Arrow key={a.seat} path={a.path} curve={curves.get(a.seat)!} hold={a.hold} seat={a.seat} mine={a.seat === mine} label={false} drawn={progress(i)} />
-      ))}
+      <Arrows arrows={[
+        ...(guess ? [{ path: guess.draft.path, curve: curveOf(guess.draft.path, world, spot), seat: guess.seat, guess: true }] : []),
+        ...answers.map((a, i) => ({ ...a, curve: curves.get(a.seat)!, mine: a.seat === mine, drawn: progress(i) })),
+      ]} />
       {settled && !stood && <Seconds ends={ends} spot={spot} word={room} dots={dots} lines={lines} />}
-      <Spot part="word" points={spot} word={settled ? word : setup} room={room} open={open} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} lines={lines} />
+      <Spot near part="word" points={spot} word={settled ? word : setup} room={room} open={open} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} lines={lines} />
       {stood && <Stood cells={stood} />}
       {dots.map((p) => {
         const seat = p.seat!
@@ -95,7 +95,8 @@ function Destinations({ places, size, lines }: Pick<World, 'places' | 'size'> & 
       group.setAttribute('font-size', String(font))
       const taken = [...map.querySelectorAll<SVGGraphicsElement>('[data-dot], [data-ring], [data-spot], [data-seconds], [data-stood]')].map(el => {
         const { x, y, width, height } = el.getBBox()
-        return { x: x + width / 2, y: y + height / 2, w: width + 1, h: height + 1 }
+        const gap = el.hasAttribute('data-spot') ? font * 1.5 : 1
+        return { x: x + width / 2, y: y + height / 2, w: width + gap, h: height + gap }
       })
       taken.push(...lines.map(p => ({ ...p, w: 1.6, h: 1.6 })))
       group.querySelectorAll('text').forEach((label, i) => {

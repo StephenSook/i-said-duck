@@ -48,7 +48,7 @@
 .hb-counts > div { container-type: inline-size; min-width: 0; }
 .hb-counts > div:focus-visible { outline: 3px solid var(--color-deep-sky); }
 .hb-counts p:last-child { margin: 4px 0 0; font-size: 1rem; line-height: 1.35; text-wrap: balance; }
-.hb-counts .button { width: 100%; min-height: 56px; padding: 4px 12px; line-height: 1.15; white-space: normal; }
+.hb-counts :is(.button, .toggle) { width: 100%; min-height: 56px; padding: 4px 12px; line-height: 1.15; white-space: normal; }
 .hb-big { margin: 0; font-size: min(3.5rem, calc(100cqi / (var(--n) * 0.56))); line-height: 1; font-weight: 1000; letter-spacing: -0.02em; white-space: nowrap; }
 .hb-big small { display: block; margin-top: 4px; font-size: 1.0625rem; font-weight: 900; letter-spacing: 0; }
 .hb-gone { position: relative; text-decoration: none; }
@@ -59,7 +59,6 @@
 .hb-state b { font-size: 1.25rem; font-weight: 900; }
 .hb-facts { display: grid; align-content: start; gap: 8px; font-size: 1rem; line-height: 1.4; }
 .hb-facts p { margin: 0; text-wrap: pretty; }
-.hb-soft { background: var(--color-pale-sun); color: var(--color-ink); }
 .hb-list { margin: 0; padding-left: 20px; list-style: disc; display: grid; gap: 8px; line-height: 1.4; }
 
 /* Without a named column the browser measures every row of the long table many times: 230 ms a layout against 5. */
@@ -104,7 +103,7 @@
 .hb-sheet ul { padding-left: 20px; list-style: disc; display: grid; gap: 4px; }
 .hb-sheet header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: -24px -24px 0; padding: 16px 24px; background: #fff; }
 /* The title takes the next line before "Close" breaks. */
-.hb-sheet header .button { flex: none; }
+.hb-sheet header .toggle { flex: none; }
 
 /* A short phone: the room round the words gives up the height of the source tag, never the button. */
 @media (max-width: 1023px) and (max-height: 700px) {
@@ -169,7 +168,7 @@
 .hb-box[data-hit="true"] span { text-decoration: underline 3px; text-underline-offset: 4px; }
 .hb-key[data-hit="true"]::before { border-bottom: 4px solid var(--color-ink); }
 .hb-box:focus-visible { position: relative; z-index: 1; }
-.hb-pick, .hb-soft, .hb-swap button, .hb-all button, .hb-box span { border: 2px solid var(--color-ink); }
+.hb-pick, .hb-swap button, .hb-all button, .hb-box span { border: 2px solid var(--color-ink); }
 .hb-box span { min-width: 40px; min-height: 40px; padding-inline: 4px; }
 .hb-below [data-match] span { white-space: normal; }
 @container (width < 18rem) {

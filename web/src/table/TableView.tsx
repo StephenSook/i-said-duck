@@ -1,4 +1,5 @@
 import { Paths } from '../reveal/Paths.tsx'
+import { hundredths } from '../reveal/replay.ts'
 import { spotResult } from '../reveal/say.ts'
 import type { Seat } from '@duck/contracts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -16,8 +17,7 @@ type Props = {
   still: boolean
   mine?: Seat
 }
-const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, useGrouping: false })
-export const seconds = (value: number) => decimal.format(value) + ' s'
+export const seconds = (value: number) => hundredths(value) + ' s'
 
 function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; shown: LocalShown }) {
   const { paths, gap, width, size } = picture
@@ -203,7 +203,10 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
         const answer = shown.answers.find(a => a.seat === n)
         const arrival = shown.reading.arrivals.find(a => a.seat === n)?.at
         return <tr key={n} className={seat === n ? 'bg-pale-sun' : 'odd:bg-white'}>
-          <th>{answer ? <button className="min-h-12 min-w-12 cursor-pointer underline" aria-pressed={seat === n} onClick={() => follow(n)}>{mine === n ? n + ' (You)' : n}</button> : n}</th>
+          <th>{answer ? <>
+            <button className="toggle min-w-12 px-2" aria-label={`Follow ${n}`} aria-pressed={seat === n} onClick={() => follow(n)}><span className="max-sm:hidden">Follow&nbsp;</span>{n}</button>
+            {mine === n && ' (You)'}
+          </> : n}</th>
           {answer ? <>
             {answer.hold ? <td colSpan={2}>Stays put</td> : <><td>{seconds(answer.leaveAt)}</td><td>{seconds(finish(answer))}</td></>}
             <td>{arrival == null ? 'Never' : seconds(arrival)}</td>

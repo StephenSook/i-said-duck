@@ -129,6 +129,7 @@ describe('which round is compared with which', () => {
     return seen.map((v) => [v.now.kind, n(v.before), n(v.control)])
   }
   const [A, B] = ['Somebody clear it.', 'Seat 2 clears it, then we go.']
+  it('A A B A C', () => expect(play(A, A, B, A, 'Go around.').at(-1)).toEqual(['new-words', 4, null]))
   it('A A B B', () => expect(play(A, A, B, B)).toEqual([['first', null, null], ['same-words', 1, null], ['new-words', 1, 2], ['same-words', 3, null]]))
   it('A B A', () => expect(play(A, B, A)).toEqual([['first', null, null], ['new-words', 1, null], ['new-words', 2, null]]))
   it('A A A B', () => expect(play(A, A, A, B)).toEqual([['first', null, null], ['same-words', 1, null], ['same-words', 1, null], ['new-words', 1, 3]]))

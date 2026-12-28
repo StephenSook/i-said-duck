@@ -109,6 +109,8 @@ fun Draw(
 
     val wide = twoColumns()
     val picture: @Composable ColumnScope.() -> Unit = {
+        // This line never changes. A message above the map would move the map under a finger.
+        Text(if (guessing) "Drag where they go" else "Drag where you go", style = Type.strong)
         DrawMap(game, round, seat, dot, guessing, Modifier.mapIn(this, wide))
         Status(game, dot, guessing)
     }
@@ -148,6 +150,7 @@ fun Draw(
                 game.sketch { walk(Stroke(place.routeFrom.getValue(seat)), place.name) }
             }
             Toggle(if (guessing) "They stay" else Sentences.STAY, sketch.hold) { game.sketch { stay(it) } }
+            Spacer(Modifier.heightIn(min = 4.dp))
             if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt() + 1)) { game.sketch { copy(leaveAt = it) } }
             if (!guessing) Pick("Ability", sketch.ability ?: "None", listOf("None") + Sentences.abilities) { game.sketch { copy(ability = Sentences.abilities.getOrNull(it - 1)) } }
             if (sketch.ability != null && !sketch.hold) Pick("Use it", uses.first { it.second == sketch.useAt }.first, uses.map { it.first }) { game.sketch { copy(useAt = uses[it].second) } }
@@ -252,7 +255,7 @@ private fun Status(game: Game, dot: Point, guessing: Boolean) {
                     val there = sketch.draft(dot).thereAt(game.content.constants.runSpeed)
                     "$who leave at ${sketch.leaveAt} s and get there at ${there.whole} s."
                 }
-                else -> if (guessing) "Drag from their dot, or choose a place." else "Drag from your dot, or choose a place."
+                else -> "Or choose a place."
             }
         }
     }.value

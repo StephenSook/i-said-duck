@@ -61,12 +61,22 @@
     {
       "name": "left open", "alive": true, "leftOpen": true, "seat": 2,
       "line": "Still open: nobody has this job.",
-      "mine": "Nobody has the job at Low road yet. Stay where you start, as you chose."
+      "mine": "Stay where you start."
+    },
+    {
+      "name": "open walk", "alive": true, "leftOpen": true, "seat": 1,
+      "line": "Still open: nobody has this job.",
+      "mine": "Go to Low road."
+    },
+    {
+      "name": "open missing", "alive": true, "leftOpen": true, "seat": 3,
+      "line": "Still open: nobody has this job.",
+      "mine": "You did not draw this one."
     },
     {
       "name": "refused", "alive": true, "leftOpen": true, "seat": 4,
       "line": "Still open: nobody has this job.",
-      "mine": "Nobody has the job at Low road yet. Your arrow was refused."
+      "mine": "Your arrow was refused."
     },
     {
       "name": "no answer", "alive": true, "seat": 5,
@@ -80,8 +90,8 @@
     },
     {
       "name": "Herons left open", "seat": 2, "leftOpen": true,
-      "line": "We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.",
-      "mine": "Skip the check at Low road unless you see it. Stay where you start, as you chose."
+      "line": "Still open: nobody has this job. We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.",
+      "mine": "Stay where you start."
     },
     {
       "name": "other map", "seat": 1, "map": "Teapot",

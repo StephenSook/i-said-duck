@@ -171,11 +171,12 @@ import Testing
         let say = try page("reveal/say.ts")
         for text in [Sentences.matches, Sentences.leftOpen] { #expect(say.contains(text)) }
         let form = try page("ui/CoachForms.tsx")
-        for text in [Sentences.leaveOpen, Sentences.cardGuide, Sentences.newSentence] { #expect(form.contains(text)) }
+        #expect(choices.contains(Sentences.cardGuide))
+        for text in [Sentences.leaveOpen, Sentences.lastLine, Sentences.finish, Sentences.newSentence] { #expect(form.contains(text)) }
         let steps = try page("routes/Steps.tsx")
-        for text in [Sentences.again, Sentences.lastLine, Sentences.lastRound] { #expect(steps.contains(">\(text)<")) }
+        for text in [Sentences.again, Sentences.lastRound] { #expect(steps.contains(">\(text)<")) }
         #expect(try page("reveal/Reveal.tsx").contains(Sentences.playersSaid))
-        #expect(Sentences.noClaim == "You can see if the plans changed. We cannot tell if the new words helped.")
+        #expect(Sentences.noClaim == "We cannot tell if the new words helped.")
         let compare = try page("reveal/Compare.tsx")
         for text in [Sentences.sameMap, Sentences.similarMaps, Sentences.practice, Sentences.unchanged, Sentences.noClaim] { #expect(compare.contains(text)) }
     }

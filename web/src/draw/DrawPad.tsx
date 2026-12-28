@@ -3,7 +3,7 @@ import { ourTurret } from '../us.ts'
 import constants from '@duck/contracts/constants.json'
 import type { Draft, Place, Point, Round, Seat } from '@duck/contracts'
 import { isUsable, pathLength, pointAlong, reachRadius } from '@duck/reader'
-import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { landmark } from '../local/lines.ts'
 import { coordinates, RouteEditor } from './RouteEditor.tsx'
 import { keep, kept } from '../local/keep.ts'
@@ -12,7 +12,7 @@ import { nice } from '../ui/words.ts'
 import { follow } from '../map/follow.ts'
 import { inWorld, type World } from '../map/route.ts'
 import { DRAWING_FAULTS } from './faults.ts'
-import { ghostEnd } from './ghost.ts'
+import { ghostEnd, HAND_SCALE } from './ghost.ts'
 import { useHints } from './hints.ts'
 
 /** How close to the dot a finger or pen must start to draw, in screen pixels. Both phone apps use the same. */
@@ -30,6 +30,10 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const id = useId()
   const svg = useRef<SVGSVGElement>(null)
   const me = round.scene.players.find((p) => p.seat === seat)!
+  // Paint the wider You tag first so a nearby seat stays visible above it.
+  const scene = useMemo(() => guess ? round.scene : {
+    ...round.scene, players: [me, ...round.scene.players.filter(p => p !== me)],
+  }, [guess, me, round.scene])
   const start = { x: me.x, y: me.y }
   const [pad, setPad] = useState<Pad>(() => {
     const old = slot ? kept<Pad>(slot) : null
@@ -142,14 +146,15 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   </div>
   const ghost = hints.show ? ghostEnd(start, round.notes.spot, world, round.scene.players) : null
   const levels = [...new Set(world.places.map((p) => p.level))].sort((a, b) => a - b)
-  const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || (ghost && !hints.still ? '' : hints.hint)
+  const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || hints.hint
 
   return (
     <div className="pad-box"><div className={children ? 'drawpad-wide' : 'grid gap-4'}>
       {children && <div className="intro grid content-start gap-3">{children}</div>}
       <div className="pad grid content-start gap-2">
+        <p className="m-0 font-extrabold">Drag where {guess ? 'they' : 'you'} go</p>
         <MapView
-          world={world} scene={round.scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
+          world={world} scene={scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
           label={`Map of ${nice(world.name)}. ${round.notes.habitId === ourTurret ? 'Attack our turret near Bakery door. ' : ''}${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below. Start near ${landmark(start, world.places)}, ${coordinates(start)}. ${describe(world, round.scene, round.notes.spot)}`}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
           onLostPointerCapture={(e) => { if (e.target === e.currentTarget) up(e) }}
@@ -170,7 +175,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
                 <g data-finger="" onAnimationEnd={hints.stop} style={hints.still
                   ? { transform: 'translate(var(--gx), var(--gy))' }
                   : { animation: 'ghost-go 1s var(--ease-pop) both' }}>
-                  <path fill="#ffc93c" strokeWidth={0.4} strokeLinejoin="round" transform={Math.max(start.y, ghost.y) > world.size.h - 9 ? 'rotate(180)' : undefined}
+                  <path fill="#ffc93c" strokeWidth={0.4} strokeLinejoin="round" transform={`rotate(${ghost.angle}) scale(${HAND_SCALE})`}
                     d="M-.7 4V.7a.7.7 0 0 1 1.4 0v2a.65.65 0 0 1 1.3 0v.4a.65.65 0 0 1 1.3 0v.5a.6.6 0 0 1 1.2 0V5Q4.5 8 2 8H1Q0 8-1 6.5L-2.6 4a.7.7 0 0 1 1.1-.8Z" />
                 </g>
               </g>
@@ -194,33 +199,33 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
               onPointerUp={hints.setTime} onKeyDown={e => { if (e.key === 'Home' || e.key === 'End') hints.setTime() }}
               onChange={(e) => { change({ leaveAt: Number(e.target.value) }); hints.setTime() }} />
           </label>
-          <div className="grid grid-cols-2 items-end gap-3">
-            {!guess && <div className="grid gap-1">
-              <label htmlFor={`${id}-a`}>Use an ability?</label>
-              <span id={`${id}-tool`} className="text-sm">A tool like a drone</span>
-              <select id={`${id}-a`} aria-describedby={`${id}-tool`} className="pick" value={ability} onChange={(e) => change({ ability: e.target.value })}>
-                <option value="">No</option>
-                {abilities.map((a) => <option key={a}>{a}</option>)}
-              </select>
-            </div>}
-            <button type="button" className="toggle" aria-pressed={hold} onClick={() => change(hold ? { hold: false } : { hold: true, path: [], strokes: [], place: '', leaveAt: 0 })}>{guess ? 'They stay' : 'Stay here'}</button>
-          </div>
+          {!guess && <div className="grid gap-1">
+            <label htmlFor={`${id}-a`}>Use an ability?</label>
+            <span id={`${id}-tool`} className="text-sm">A tool like a drone</span>
+            <select id={`${id}-a`} aria-describedby={`${id}-tool`} className="pick" value={ability} onChange={(e) => change({ ability: e.target.value })}>
+              <option value="">No</option>
+              {abilities.map((a) => <option key={a}>{a}</option>)}
+            </select>
+          </div>}
           {ability && !hold && (
             <label className="grid" htmlFor={`${id}-s`}>
               <span>Where on your path? <b>{at === 1 ? 'At the end' : at === 0 ? 'At the start' : `${Math.round(at * 100)}% of the way`}</b></span>
               <input id={`${id}-s`} className="slider" type="range" min={0} max={1} aria-valuetext={`${Math.round(at * 100)}% of the way`} step={0.05} value={at} onChange={(e) => change({ at: Number(e.target.value) })} />
             </label>
           )}
-          <label className="grid gap-1" htmlFor={`${id}-p`}>
-            <span>No drawing? Choose a place</span>
-            <select id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={(e) => {
-              const chosen = places.find((p) => p.name === e.target.value)
-              if (chosen) change({ place: chosen.name, path: chosen.routeFrom[seat], strokes: [], hold: false, level: chosen.level })
-            }}>
-              <option value="" disabled>Where to?</option>
-              {places.map((p) => <option key={p.name}>{p.name}</option>)}
-            </select>
-          </label>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="grid min-w-0 flex-1 basis-40 gap-1" htmlFor={`${id}-p`}>
+              <span>No drawing? Choose a place</span>
+              <select id={`${id}-p`} className="pick" aria-describedby={`${id}-route`} value={pad.place} onChange={(e) => {
+                const chosen = places.find((p) => p.name === e.target.value)
+                if (chosen) change({ place: chosen.name, path: chosen.routeFrom[seat], strokes: [], hold: false, level: chosen.level })
+              }}>
+                <option value="" disabled>Where to?</option>
+                {places.map((p) => <option key={p.name}>{p.name}</option>)}
+              </select>
+            </label>
+            <button type="button" className="toggle" aria-pressed={hold} onClick={() => change(hold ? { hold: false } : { hold: true, path: [], strokes: [], place: '', leaveAt: 0 })}>{guess ? 'They stay' : 'Stay here'}</button>
+          </div>
           <span id={`${id}-route`} className="sr-only">Choose a stored route or edit its points. Stay here keeps the start and uses any ability there.</span>
           <RouteEditor start={start} world={world} spot={round.notes.spot} limit={MOST_POINTS} path={path} warn={setHint}
             onChange={points => change({ path: points, strokes: [], place: '', hold: false })} />
