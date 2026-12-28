@@ -53,8 +53,8 @@ test('every record and open item stays visible from phone to desktop', async ({ 
   await expect(links).toHaveCount(tools.length)
   for (const [i, row] of tools.entries()) {
     const url = await links.nth(i).getAttribute('href')
-    expect(url).toMatch(/^https:\/\/github\.com\/StephenSook\/i-said-duck\/blob\/main\/docs\/agent-tasks\/[\w-]+\.md$/)
-    expect(read(url!.split('/main/')[1]!)).toContain(row.split('|')[6]!.trim().split(' ')[0])
+    expect(url).toMatch(/^https:\/\/github\.com\/StephenSook\/i-said-duck\/blob\/(?:main|[0-9a-f]{7,40})\/docs\/agent-tasks\/[\w-]+\.md$/)
+    expect(read(url!.replace(/^.*?\/blob\/[^/]+\//, ''))).toContain(row.split('|')[6]!.trim().split(' ')[0])
   }
   const open = page.getByRole('region', { name: 'Not done yet' }).getByRole('listitem')
   await expect(open).toHaveText(missing)

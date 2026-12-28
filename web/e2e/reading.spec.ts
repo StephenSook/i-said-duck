@@ -11,6 +11,11 @@ async function layout(page: Page) {
   return page.evaluate(async () => {
     await document.fonts.ready
     const faults = new Set<string>()
+    // A bar that sticks to the window lies over whatever scrolls under it. The checks below scroll, and ask if each line and control can be uncovered.
+    const bar = (e: Element) => {
+      const held = e.closest('.lock-bar, .retry')
+      return held && getComputedStyle(held).position === 'sticky' ? held : null
+    }
     if (document.documentElement.scrollWidth > innerWidth || scrollX) faults.add('sideways scroll')
     const root = document.querySelector('dialog[open]') ?? document.body
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
@@ -59,6 +64,7 @@ async function layout(page: Page) {
           return range.getClientRects()[i]!
         }
         for (const other of lines) {
+          if (bar(e) !== bar(other.e)) continue
           const b = other.r
           // Ink can stand a little outside its line box, so look closer whenever the boxes are near.
           const near = Math.max(r.height, b.height) * 0.25
@@ -145,7 +151,7 @@ async function layout(page: Page) {
         if (ruler.measureText(value).width > width + 1) faults.add('clipped option ' + value)
       }
       for (let j = 0; j < i; j++) {
-        if (controls[j]!.contains(e) || e.contains(controls[j]!)) continue
+        if (controls[j]!.contains(e) || e.contains(controls[j]!) || bar(e) !== bar(controls[j]!)) continue
         const b = boxes[j]!
         if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
             Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1)
