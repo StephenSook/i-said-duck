@@ -183,6 +183,7 @@ jobs:
       # The Rust core for iPhone, and the same bridge tests as on Android.
       - run: ./build-iphone.sh
         working-directory: core/ffi
+      - run: swift test --package-path Packages/NearbyKit -Xswiftc -warnings-as-errors
       # The app and its screen tests must compile. The screen tests themselves run on our own Mac.
       - run: xcodebuild build-for-testing -quiet -project ISaidDuck.xcodeproj -scheme ISaidDuck -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
   spec:
@@ -240,6 +241,8 @@ jobs:
         run: env -u ANDROID_NDK_HOME bash core/ffi/build.sh --check
       - name: Kotlin plays a whole round on the real core
         run: apps/android/gradlew -p core/ffi/kotlin test
+      - name: Android plays nearby rooms on the same core
+        run: DUCK_CORE_LIB="$PWD/core/target/debug" apps/android/gradlew -p apps/android :nearby:test
   jobs:
     needs: [check, browser, browsers, look, robot, history, python, spec, android, ios, rust, bridges]
     if: always()

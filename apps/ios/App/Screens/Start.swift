@@ -70,7 +70,11 @@ struct Start: View {
                 .accessibilityFocused($spoken, equals: .play)
             Button("Use my words") { game.edit(sentence) }
         }
-        if game.site.canJoin { Button("Join a room") { game.joining = true } }
+        Button(game.site.canJoin ? "Join a room" : "Join with no internet") { game.joining = true }
+        Button("Play with no internet") {
+            game.hosting = true
+            game.joining = true
+        }
     }
 
     private var habit: some View {
@@ -105,6 +109,7 @@ struct Start: View {
 struct GoalChoices: View {
     @Binding var goals: [Goal]
     let sentence: String
+    var practice = true
     @Environment(Game.self) private var game
 
     var body: some View {
@@ -119,10 +124,10 @@ struct GoalChoices: View {
                 ))
                 .toggleStyle(CheckStyle())
             }
-            if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
+            if practice, let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
         }
-        .onChange(of: goals) { game.forgetRefusal() }
-        .onChange(of: sentence) { game.forgetRefusal() }
+        .onChange(of: goals) { if practice { game.forgetRefusal() } }
+        .onChange(of: sentence) { if practice { game.forgetRefusal() } }
     }
 }
 

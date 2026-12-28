@@ -23,4 +23,5 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "i-said-duck"
-include(":room", ":app")
+include(":room", ":app", ":nearby", ":core")
+project(":core").projectDir = rootDir.resolve("../../core/ffi/kotlin")

@@ -85,6 +85,8 @@ android {
         versionName = "0.1.0"
         buildConfigField("String", "ROOM_SITE", JsonOutput.toJson(roomSite))
         manifestPlaceholders["roomHost"] = roomHost ?: "unused.invalid"
+        // The core is built for these three.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -105,6 +107,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFile(project(":core").file("duck-core.pro"))
             signingConfig = signingConfigs.findByName("upload")
         }
     }
@@ -116,6 +119,7 @@ android {
 
     // The same tests of the whole loop run on this computer and on a real phone.
     sourceSets {
+        named("main") { jniLibs.directories += project(":core").file("jniLibs").path }
         if (roomSite.isEmpty()) {
             named("release") { manifest.srcFile("src/solo/AndroidManifest.xml") }
             named("debug") { manifest.srcFile("src/debugSolo/AndroidManifest.xml") }
@@ -215,6 +219,9 @@ androidComponents.onVariants { variant ->
 
 dependencies {
     implementation(project(":room"))
+    implementation(project(":nearby"))
+    implementation(project(":core"))
+    implementation(variantOf(libs.jna) { artifactType("aar") })
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)

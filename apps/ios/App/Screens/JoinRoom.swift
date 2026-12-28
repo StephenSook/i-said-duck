@@ -1,5 +1,6 @@
 import AVFoundation
 import DuckKit
+import NearbyKit
 import SwiftUI
 import VisionKit
 
@@ -24,16 +25,22 @@ struct JoinRoom: View {
     var body: some View {
         if let line = game.line {
             LiveRoom(line: line).id(ObjectIdentifier(line))
+        } else if game.hosting {
+            NearbyHost()
+        } else if let player = game.nearby {
+            NearbyPlayer(player: player)
         } else {
             Page(tone: Look.sun, maxWidth: 640) {
-                Title(text: "Join a room")
-                if game.site.canJoin {
+                Title(text: game.site.canJoin ? "Join a room" : "Join with no internet")
+                SavedNearbyRooms()
+                Group {
+                    Text(game.site.canJoin ? "Live room or room with no internet" : "Room with no internet").font(.strong)
                     if let last { Button("Return to room") { accept(last) }.buttonStyle(.quiet) }
                     VStack(alignment: .leading, spacing: 12) {
-                        SecureField("Paste the invite link", text: $link)
+                        SecureField("Paste the code or link", text: $link)
                             .autocorrectionDisabled().textInputAutocapitalization(.never)
                             .keyboardType(.URL).submitLabel(.join).onSubmit(join)
-                            .onChange(of: link) { fault = nil }
+                            .onChange(of: link) { if !link.isEmpty { fault = nil } }
                             .padding(.horizontal, 12).frame(minHeight: 48)
                             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Look.ink, lineWidth: 2))
                         if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
@@ -46,7 +53,7 @@ struct JoinRoom: View {
                         }
                         if let fault { Text(fault).font(.strong) }
                     }.card()
-                } else { Text(Invite.Fault.closed.rawValue).font(.quote) }
+                }
                 if let instructions {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Seat \(instructions.seat.rawValue), your last line").font(.strong)
@@ -60,9 +67,7 @@ struct JoinRoom: View {
                 }
                 Button("Back") { dismiss() }.buttonStyle(.quiet)
             } footer: {
-                if game.site.canJoin {
-                    Button("Join", action: join).buttonStyle(.main).disabled(link.isEmpty)
-                }
+                Button("Join", action: join).buttonStyle(.main).disabled(link.isEmpty)
             }
             .onAppear {
                 instructions = game.saved.instructions()
@@ -86,12 +91,21 @@ struct JoinRoom: View {
         }
     }
 
-    private func cameraFailed() { fault = "The camera is off. Paste the link instead." }
+    private func cameraFailed() { fault = "The camera is off. Paste the code instead." }
 
     private func join() { accept(link) }
 
     private func accept(_ value: String) {
-        do { game.line = try RoomLine(value, site: game.site, saved: game.saved, content: game.content) }
+        let code = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if code.hasPrefix("isaidduck-nearby:") {
+            link = ""
+            let player = PlayerRoom()
+            player.join(code)
+            if player.savedID != nil { game.nearby = player }
+            else { fault = player.state.fault }
+            return
+        }
+        do { game.line = try RoomLine(code, site: game.site, saved: game.saved, content: game.content) }
         catch { fault = error.rawValue }
     }
 }

@@ -1,4 +1,5 @@
 import DuckKit
+import NearbyKit
 import SwiftUI
 
 /// One seat draws one arrow. The place and time lists do the whole job without drawing.
@@ -9,12 +10,13 @@ struct Draw: View {
     let endsAt: Double
     var soloID: DrawingID?
     var live: RoomLine?
+    var nearby: PlayerRoom?
     var guessing = false
     var recording: Recording?
     var play: ((Draft?) -> Void)?
     @Environment(\.dismiss) private var dismiss
     @State private var localFault: Refusal?
-    private var refusal: Refusal? { live == nil && recording == nil ? game.refusal : localFault }
+    private var refusal: Refusal? { live == nil && nearby == nil && recording == nil ? game.refusal : localFault }
     private var busy: Bool { live?.player.held == true || live?.player.waiting == true }
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize
@@ -61,13 +63,13 @@ struct Draw: View {
                         Button { dismiss() } label: { Text("Back").frame(minWidth: 48) }.buttonStyle(.quiet)
                         Text(recording.label).font(.strong).accessibilityAddTraits(.isHeader)
                     } else { titleRow }
-                    Text("\"\(live == nil ? round.wording : readable(round.wording))\"").font(.quote)
+                    Text("\"\(live == nil && nearby == nil ? round.wording : readable(round.wording))\"").font(.quote)
                     if guessing {
                         Text("Where will seat \(seat.rawValue) go? Only you see this guess.")
                         Button("Skip") { live?.handle(.submit(.skipGuess(round.id))) }.buttonStyle(.quiet)
                     } else if let play {
                         Button("Skip drawing, show the five") { play(nil) }.buttonStyle(.quiet)
-                    } else if live != nil {
+                    } else if live != nil || nearby != nil {
                         let note = readable(round.notes.text)
                         Text(note)
                         if !note.contains(round.notes.early.dates) { Text(round.notes.early.dates).font(.small) }
@@ -96,6 +98,10 @@ struct Draw: View {
                         localFault = error
                         AccessibilityNotification.Announcement("\(error.why) \(error.fix)").post()
                     }
+                } else if let nearby {
+                    guard nearby.state.round?.round.id == round.id else { return }
+                    localFault = content.constants.fault(in: draft, roundEndsAt: endsAt)
+                    if localFault == nil { nearby.lock(draft) }
                 } else if let live {
                     localFault = content.constants.fault(in: draft, roundEndsAt: endsAt)
                     if localFault == nil {
@@ -119,8 +125,15 @@ struct Draw: View {
                 if let stroke { place = places.first { $0.routeFrom[seat] == stroke.path }?.name }
             }
         }
+        .onChange(of: cameDown) { _, point in
+            if point == nil { saveNearby(draft) }
+        }
         .onChange(of: draft) { _, next in
             clearFault()
+            if nearby != nil {
+                if cameDown == nil { saveNearby(next) }
+                return
+            }
             guard recording == nil, drawingID == (live == nil ? game.room.drawingID : live?.drawingID) else { return }
             var drawing = next
             if drawing.path.isEmpty { drawing.path = [scene.start(of: seat)] }
@@ -133,8 +146,17 @@ struct Draw: View {
         }
     }
 
+    private func saveNearby(_ draft: Draft) {
+        guard let nearby, nearby.state.round?.round.id == round.id, nearby.state.page == .draw else { return }
+        var next = draft
+        if next.path.isEmpty { next.path = [scene.start(of: seat)] }
+        if next != nearby.state.drawing { nearby.draw(next) }
+    }
+
     private func restore() {
-        guard recording == nil, let drawing = game.saved.drawing(drawingID, scene: scene, endsAt: endsAt, content: content) else { return }
+        guard recording == nil else { return }
+        let saved = nearby == nil ? game.saved.drawing(drawingID, scene: scene, endsAt: endsAt, content: content) : nearby?.state.drawing
+        guard let drawing = saved else { return }
         hold = drawing.hold
         leaveAt = Int(drawing.leaveAt)
         ability = drawing.stamp?.ability
@@ -215,7 +237,7 @@ struct Draw: View {
     private var newLine: Stroke { Stroke(start: scene.start(of: seat), world: world, most: content.constants.maxPoints) }
 
     private func clearFault() {
-        if live == nil && recording == nil { game.forgetRefusal() }
+        if live == nil && nearby == nil && recording == nil { game.forgetRefusal() }
         localFault = nil
     }
 

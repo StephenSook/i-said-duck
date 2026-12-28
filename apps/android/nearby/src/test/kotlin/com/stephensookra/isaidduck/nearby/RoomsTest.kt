@@ -1,0 +1,354 @@
+package com.stephensookra.isaidduck.nearby
+
+import com.stephensookra.isaidduck.core.*
+import java.io.IOException
+import java.nio.file.Files
+import java.util.PriorityQueue
+import kotlinx.serialization.json.*
+import kotlin.test.*
+
+private class TestLoop : RoomLoop {
+    private var now = 0L
+    private var order = 0L
+    private class Job(val at: Long, val order: Long, val run: () -> Unit)
+    private val jobs = PriorityQueue(compareBy(Job::at, Job::order))
+
+    override fun later(ms: Long, task: () -> Unit): Cancel {
+        val job = Job(now + ms, order++, task)
+        jobs.add(job)
+        return Cancel { jobs.remove(job) }
+    }
+
+    fun advance(ms: Long = 0) {
+        val end = now + ms
+        var remaining = 500000
+        while (jobs.isNotEmpty() && jobs.first().at <= end) {
+            check(remaining-- > 0)
+            val job = jobs.remove()
+            now = job.at
+            job.run()
+        }
+        now = end
+    }
+}
+
+class RoomsTest {
+    init {
+        val folder = System.getProperty("jna.library.path")
+        check(!folder.isNullOrBlank() && java.io.File(folder, System.mapLibraryName("duck_core")).isFile) {
+            "Set DUCK_CORE_LIB to the folder with libduck_core.dylib or libduck_core.so before running the nearby room tests."
+        }
+    }
+
+    private val loop = TestLoop()
+    private val air = MemoryAir(loop)
+    private val desk = CoachDesk(loop, air.coach)
+    private val folders = List(5) { Files.createTempDirectory("duck").toFile() }
+    private val files = folders.map(::RoomFile)
+    private val lines = List(5) { air.player() }
+    private val phones = MutableList(5) { PlayerRoom(loop, lines[it], files[it]) }
+    private val goals = """[{"who":"any","how":"ignore","grade":"best"}]"""
+    private fun draft(i: Int) = """{"path":[{"x":2,"y":${2 * i + 2}},{"x":${21 + i}.701,"y":3}],"leaveAt":1,"stamp":null,"endLevel":0}"""
+
+    @AfterTest fun finish() {
+        phones.forEach { it.leave() }
+        desk.close()
+        loop.advance()
+        folders.forEach { assertTrue(it.delete()) }
+    }
+
+    private fun start(count: Int = 5) {
+        for (i in 0 until count) phones[i].join(desk.state.codes[i])
+        loop.advance()
+        assertEquals(count, desk.state.room!!.phonesIn)
+        desk.closeJoining()
+        loop.advance()
+        val digits = desk.state.room!!.digits
+        assertTrue(digits?.length == 6)
+        phones.take(count).forEach {
+            assertTrue(it.state.room?.digits == digits)
+            assertFalse(it.state.digitsConfirmed)
+            it.sameDigits()
+            assertTrue(it.state.digitsConfirmed)
+        }
+        desk.startRound(round.toString(), goals)
+        loop.advance()
+        assertNull(desk.state.fault)
+        assertTrue(mayGiveVerdict(round.toString(), desk.state.roundJson))
+        assertTrue(phones.take(count).all { it.state.room?.roundJson == desk.state.roundJson })
+    }
+
+    private fun play() {
+        for (i in 0..3) phones[i].lock(draft(i))
+        phones.first().reason("""{"word":"kettle","basis":"chose-it"}""")
+        loop.advance()
+        assertEquals(4, desk.state.room!!.lockedCount)
+        assertNull(desk.state.room!!.seats)
+        phones.last().lock(draft(4))
+        loop.advance()
+        val result = desk.state.room!!
+        assertEquals(List(5) { SeatState.ANSWERED }, result.seats)
+        assertEquals(1, result.reasons.single().seat)
+        assertEquals(5, Json.parseToJsonElement(result.answersJson).jsonArray.size)
+        assertTrue(phones.all { it.state.room!!.answersJson == result.answersJson && it.state.room!!.warnings.isEmpty() })
+    }
+
+    @Test fun fivePlayersFinishTwice() {
+        air.pieceSize = 1
+        start()
+        play()
+        val next = JsonObject(round + ("id" to JsonPrimitive("made-up-round-2")))
+        desk.nextRound(next.toString(), goals)
+        loop.advance()
+        assertTrue(phones.all { !it.state.room!!.locked })
+        play()
+    }
+
+    @Test fun beforeLockAfterLockAndDuringOpen() {
+        start()
+        phones[0].draw(draft(0))
+        lines[0].drop()
+        loop.advance(999)
+        assertEquals(LinkState.RETRYING, phones[0].state.link)
+        loop.advance(1)
+        assertTrue(phones[0].state.room!!.drawingJson!!.contains(".701"))
+        phones[0].lock(draft(0))
+        loop.advance()
+        phones[0].close()
+        loop.advance()
+        phones[0] = PlayerRoom(loop, lines[0], RoomFile(folders[0]))
+        phones[0].comeBack()
+        loop.advance()
+        assertTrue(phones[0].state.room!!.locked)
+        assertEquals(1, desk.state.room!!.lockedCount)
+        lines[0].cutBefore = { ".701" in it }
+        for (i in 1..4) phones[i].lock(draft(i))
+        loop.advance()
+        assertEquals(SeatState.LOCKED_NOT_OPENED, desk.state.room!!.seats!![0])
+        loop.advance(1000)
+        assertEquals(SeatState.OPENED_LATE, desk.state.room!!.seats!![0])
+        assertTrue(phones.all { it.state.room!!.seats == desk.state.room!!.seats })
+    }
+
+    @Test fun onePlayerNeverLocksOrSigns() {
+        start()
+        lines.last().stallIncoming = true
+        for (i in 0..3) phones[i].lock(draft(i))
+        loop.advance()
+        // The bridge measures this on its own monotonic clock. Advancing TestLoop alone cannot close a round.
+        Thread.sleep(30000)
+        loop.advance(30000)
+        desk.closeRound()
+        loop.advance()
+        assertEquals(DeskPhase.OPENING, desk.state.phase)
+        desk.goOn()
+        loop.advance()
+        val seats = List(4) { SeatState.ANSWERED } + SeatState.NO_ANSWER
+        assertEquals(seats, desk.state.room!!.seats)
+        assertTrue(phones.take(4).all { it.state.room!!.seats == seats })
+    }
+
+    @Test fun silentPhoneDoesNotBlockTheOtherFour() {
+        start()
+        phones.forEachIndexed { i, phone -> phone.lock(draft(i)) }
+        lines.last().stallIncoming = true
+        loop.advance()
+        assertEquals(5, desk.state.room!!.lockedCount)
+        assertNull(desk.state.room!!.seats)
+        desk.goOn()
+        loop.advance()
+        val seats = desk.state.room!!.seats!!
+        assertEquals(List(4) { SeatState.ANSWERED }, seats.take(4))
+        assertEquals(SeatState.LOCKED_NOT_OPENED, seats.last())
+        assertTrue(phones.take(4).all { it.state.room!!.seats == seats })
+    }
+
+    @Test fun onlyThePlayerCanOpenWithTwoSignatures() {
+        start(2)
+        desk.closeRound()
+        assertNotNull(desk.state.fault)
+        for (i in 0..1) phones[i].lock(draft(i))
+        loop.advance()
+        assertTrue(phones.take(2).all { it.state.room!!.missing != null })
+        assertNull(desk.state.room!!.seats)
+        phones.take(2).forEach { it.openAnyway() }
+        loop.advance()
+        assertEquals(List(2) { SeatState.ANSWERED } + List(3) { SeatState.NO_ANSWER }, desk.state.room!!.seats)
+    }
+
+    @Test fun oldLineAndNewLineCanOverlap() {
+        start()
+        lines[0].losePlayerEnd()
+        loop.advance(1000)
+        assertEquals(6, desk.state.lines)
+        lines[0].releaseOldEnd()
+        loop.advance()
+        assertEquals(5, desk.state.lines)
+        play()
+    }
+
+    @Test fun aSecondPhoneCannotTakeTheSeat() {
+        phones[0].join(desk.state.codes[0])
+        loop.advance()
+        phones[1].join(desk.state.codes[0])
+        loop.advance()
+        assertNotNull(desk.state.fault)
+        assertEquals(1, desk.state.room!!.phonesIn)
+        desk.closeJoining()
+        loop.advance()
+        assertTrue(phones[0].state.room!!.digits != null && phones[1].state.room!!.digits == null)
+    }
+
+    @Test fun leavingForgetsTheFileAndKey() {
+        start()
+        val saved = files[0].read()!!
+        phones[0].leave()
+        loop.advance()
+        assertTrue(folders[0].listFiles()!!.isEmpty())
+        val error = assertFailsWith<DuckException.CannotComeBack> {
+            comeBack(saved.invite, saved.text, files[0].store(saved.invite))
+        }
+        assertEquals(Unusable.KEY_GONE, error.why)
+    }
+
+    @Test fun reopeningWithTheWrongCodeKeepsTheSavedRoom() {
+        start()
+        phones[0].close()
+        loop.advance()
+        val before = files[0].read()!!
+        phones[0].join(desk.state.codes[1])
+        assertNotNull(phones[0].state.fault)
+        assertTrue(files[0].read()!!.text == before.text)
+        phones[0].leave()
+        assertNull(files[0].read())
+        val error = assertFailsWith<DuckException.CannotComeBack> {
+            comeBack(before.invite, before.text, files[0].store(before.invite))
+        }
+        assertEquals(Unusable.KEY_GONE, error.why)
+    }
+
+    @Test fun aDamagedRoomCanBeLeftAndThePhoneJoinsAgain() {
+        fun damage(how: String) = java.io.File(folders[0], "nearby.json").run {
+            if (how == "file") writeText("{") else files[0].save(files[0].read()!!.invite, "{}")
+        }
+        phones[0].join(desk.state.codes[0])
+        loop.advance()
+        for ((i, how) in listOf("file", "state").withIndex()) {
+            phones[0].close()
+            damage(how)
+            phones[0] = PlayerRoom(loop, lines[0], files[0])
+            phones[0].comeBack()
+            assertNotNull(phones[0].state.fault, how)
+            phones[0].leave()
+            assertNull(phones[0].state.fault, how)
+            assertNull(files[0].read(), how)
+            phones[0].join(desk.state.codes[i + 1])
+            loop.advance()
+            assertNull(phones[0].state.fault, how)
+            assertEquals(i + 2, phones[0].state.seat, how)
+        }
+    }
+
+    @Test fun firstSaveFailsBeforeTheLineOpens() {
+        val file = files[0]
+        phones[0] = PlayerRoom(loop, lines[0], object : RoomStorage by file {
+            override fun save(invite: String, text: String) = throw IOException()
+        })
+        phones[0].join(desk.state.codes[0])
+        loop.advance()
+        assertEquals(0, lines[0].attempts)
+        assertEquals(0, lines[0].sent)
+        assertTrue(phones[0].state.stopped)
+        assertContains(phones[0].state.fault!!, "Free up space")
+    }
+
+    @Test fun failureBeforeSendingStopsUntilRestored() {
+        var full = false
+        val file = files[0]
+        phones[0] = PlayerRoom(loop, lines[0], object : RoomStorage by file {
+            override fun save(invite: String, text: String) {
+                if (full) throw IOException()
+                file.save(invite, text)
+            }
+        })
+        start()
+        val before = lines[0].sent
+        full = true
+        phones[0].lock(draft(0))
+        loop.advance(16000)
+        assertEquals(before, lines[0].sent)
+        assertEquals(0, desk.state.room!!.lockedCount)
+        assertContains(phones[0].state.fault!!, "Free up space")
+        full = false
+        phones[0].comeBack()
+        loop.advance()
+        assertFalse(phones[0].state.room!!.locked)
+        phones[0].lock(draft(0))
+        loop.advance()
+        assertEquals(1, desk.state.room!!.lockedCount)
+    }
+}
+
+class LineTest {
+    @Test fun aStuckWriteEndsOnlyItsOwnLine() {
+        val loop = TestLoop()
+        var gone = 0
+        var attempts = 0
+        val stuck = Pipe(loop, 1, { attempts++; true }, { fail() }, { gone++ })
+        val working = Pipe(loop, 20, { true }, { fail() }, { fail() })
+        stuck.send("a")
+        stuck.send("b")
+        working.send("a")
+        working.sent(true)
+        loop.advance(15000)
+        stuck.sent(true)
+        assertEquals(1, gone)
+        assertEquals(1, attempts)
+    }
+
+    @Test fun retriesUntilLeaveAndPausesWithTheApp() {
+        val loop = TestLoop()
+        val air = MemoryAir(loop)
+        val player = air.player()
+        val link = RoomLink(loop, player, false, {}, {}, { _, _ -> }, {})
+        link.start(serviceId("made-up-room"))
+        loop.advance()
+        for ((i, delay) in listOf(1, 2, 4, 8, 8).withIndex()) {
+            loop.advance(delay * 1000L - 1)
+            assertEquals(i + 1, player.attempts)
+            loop.advance(1)
+        }
+        assertEquals(6, player.attempts)
+        link.active(false)
+        loop.advance(16000)
+        assertEquals(6, player.attempts)
+        link.active(true)
+        loop.advance()
+        assertEquals(7, player.attempts)
+        link.stop()
+        loop.advance(16000)
+        assertEquals(7, player.attempts)
+    }
+
+    @Test fun oneByteWaitsForEachReply() {
+        val loop = TestLoop()
+        val pieces = mutableListOf<ByteArray>()
+        val messages = mutableListOf<String>()
+        var gone = false
+        val pipe = Pipe(loop, 1, { pieces.add(it) }, { messages.add(it) }, { gone = true })
+        pipe.send("a")
+        pipe.send("é")
+        val bytes = frame("a") + frame("é")
+        for (i in bytes.indices) {
+            assertEquals(i + 1, pieces.size)
+            assertEquals(bytes[i], pieces[i].single())
+            pipe.receive(pieces[i])
+            pipe.sent(true)
+        }
+        assertEquals(listOf("a", "é"), messages)
+        assertFalse(gone)
+        pipe.receive(ByteArray(4))
+        loop.advance()
+        assertTrue(gone)
+    }
+}
