@@ -208,6 +208,14 @@ it('names only the early patches in the round notes, including misses', () => {
   expect(view.round.notes.text).not.toContain('9.9')
 })
 
+it('keeps saved sentence results on the map where they were tried', () => {
+  storage()
+  const shown = played().shown[0]!
+  rememberSentence(roomId, shown)
+  expect(sentences([], shown.habit)).toHaveLength(1)
+  expect(sentences([], { ...shown.habit, map: 'rooftops' })).toEqual([])
+})
+
 it('keeps new wording in the tab and drops old history that had no consent', () => {
   storage()
   const shown = played().shown[0]!

@@ -38,3 +38,7 @@ export const sample = {
 } as unknown as Content
 
 export const madeUp: Content = selected?.content ?? sample
+
+export function exampleFor(examples: Content[], habitId?: string | null, sceneId?: string) {
+  return examples.find(c => c.scenes.some(r => sceneId ? r.scene.id === sceneId : r.habitId === habitId)) ?? madeUp
+}

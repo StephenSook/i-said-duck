@@ -1,7 +1,7 @@
 import { ourTurret, perspective } from '../us.ts'
 import type { Draft, Seat, View } from '@duck/contracts'
 import { Five, Head } from '../art/Figures.tsx'
-import { madeUp } from '../content.ts'
+import { examples } from '../local/courtyard.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
 import { MAX_ROUNDS, SEATS, viewFor, type apply, type ReadRound, type Room } from '../local/room.ts'
@@ -27,7 +27,7 @@ export function Steps({ together = false, room, mine = null, waiting, side, seat
   together?: boolean
   onRead: ReadRound
   chooseRecording: (id: string) => void
-  room: Room; mine?: Draft | null; waiting?: boolean; side: Side; seat: Seat | null; coach: View; fault: string | null; saved: boolean; tell: Tell; show: (page: Side) => void; restart: (habitId?: string | null) => void
+  room: Room; mine?: Draft | null; waiting?: boolean; side: Side; seat: Seat | null; coach: View; fault: string | null; saved: boolean; tell: Tell; show: (page: Side) => void; restart: (habitId?: string) => void
 }) {
   const roundId = room.now.id
   const shown = room.shown.at(-1)
@@ -113,7 +113,7 @@ export function Steps({ together = false, room, mine = null, waiting, side, seat
       {before && <p className="m-0">You marked these answers. {now.goals.map(g => GOALS.find(x => x.goal.who === g.who && x.goal.how === g.how)?.say ?? g.how).join('. ')}.</p>}
       <p className="m-0">{habitLine(context ? { ...now.habit, team: 'We' } : now.habit)}</p>
       <button type="button" className="toggle justify-self-start" onClick={() => show('last')}>Finish with these words</button>
-      <Sentences />
+      <Sentences habit={now.habit} />
     </>
     return (
       <Shell context={context} tone="night" title="The arrows" loops>
@@ -125,12 +125,14 @@ export function Steps({ together = false, room, mine = null, waiting, side, seat
     )
   }
   if (coach.phase === 'finished' && shown) {
-    const other = madeUp.scenes.find((s) => s.habitId !== shown.habit.id)?.habitId
+    const index = examples.findIndex(c => c.world.name === world.name)
+    const other = examples[(index + 1) % examples.length]!.scenes[0]!.habitId
     return (
       <Shell tone="night" title="The answer" loops>
         <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone}
           recording={source && { ...source, wording: shown.wording, comparison: mine ? countLine(shown, mine) : null }}>
-          <button type="button" className="button" onClick={() => restart(other)}>{together ? 'Start over' : shown.habit.state === 'dead' ? 'Back to the first team' : 'Try another team'}</button>
+          {together ? <button type="button" className="button" onClick={() => restart()}>Start over</button>
+            : examples.length > 1 && <button type="button" className="toggle" onClick={() => restart(other)}>Another team</button>}
         </CardView>
       </Shell>
     )

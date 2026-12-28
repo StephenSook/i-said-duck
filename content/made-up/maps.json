@@ -38,6 +38,7 @@
    [{"x": 26, "y": 78}, {"x": 36, "y": 78}, {"x": 36, "y": 90}, {"x": 26, "y": 90}]],
   "places": [
    {"name": "Water tank", "at": {"x": 102, "y": 9}, "level": 0},
+   {"name": "Roof hatch", "at": {"x": 45, "y": 70}, "level": 0},
    {"name": "Chimney", "at": {"x": 46, "y": 59}, "level": 0},
    {"name": "Skylight", "at": {"x": 22, "y": 32}, "level": 0},
    {"name": "Pigeon loft", "at": {"x": 16, "y": 14}, "level": 0},

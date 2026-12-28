@@ -41,10 +41,11 @@ const filters = [
   ['ability', 'Ability', '@max-[28rem]:hidden'],
 ] as const
 
-export function RoundFilters({ habit, onHabit, waiting }: {
+export function RoundFilters({ content = madeUp, habit, onHabit, waiting }: {
+  content?: Content
   habit: HabitEarly; onHabit: (id: string) => void; waiting: boolean
 }) {
-  const ready = madeUp.habits.filter(h => madeUp.scenes.some(s => s.habitId === h.id))
+  const ready = content.habits.filter(h => content.scenes.some(s => s.habitId === h.id))
   return <div role="group" aria-label="Round filters" className="@container order-2 flex flex-wrap gap-2 text-base lg:order-none">
     {filters.map(([field, label, layout]) => {
       // Each option opens a playable round. Keep the current round for shared values.
@@ -96,7 +97,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
     held.current = false
   })
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
-  const canPlay = !waiting && !passing && !edit && !typed
+  const canPlay = world.name === madeUp.world.name && !waiting && !passing && !edit && !typed
   const play = canPlay && <button type="button" ref={trigger} className="toggle max-sm:px-3 max-sm:text-base" aria-haspopup="dialog"
     onClick={() => setExample(true)}>Play the example</button>
   const { habit, notes } = view
@@ -151,7 +152,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
             </div>
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
               : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-528px)))]'}>
-              {!us && <RoundFilters habit={habit} onHabit={onHabit} waiting={waiting} />}
+              {!us && <RoundFilters content={content} habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />
               {!edit && <div className="order-3 flex flex-wrap items-center gap-2">

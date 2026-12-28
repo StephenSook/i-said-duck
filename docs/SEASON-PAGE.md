@@ -39,7 +39,9 @@ uv run pytest tests/test_season_page.py
    }
    ```
 
-   Put the practice map first. List every place and doorway. The reader needs one approved pair, dates and every box for each habit. An event outside the list or too many boxes drops the whole habit. The strongest habits come first across both sides and all maps. Hidden opponents are blank. Only listed teams can appear.
+   Put the first practice map first. List every place and doorway. The first map needs an approved pair. Each extra map with an approved pair for a selected habit joins the practice in settings order. Other maps stay on the habit map.
+
+   The reader needs dates and every box for each habit. An event outside the list or too many boxes drops the whole habit. The strongest habits come first across both sides and all maps. Hidden opponents are blank. Only listed teams can appear.
 
 5. **Check and write.** Use a new folder. Use `--from FOLDER` to read counts elsewhere. The last command checks again before writing. It uploads nothing.
 
@@ -52,5 +54,7 @@ Keep the totals private. `own` covers the full season before display limits. `sh
 
 ## Reading old and new files
 
+- With one playable map, keep the original nine files unchanged. With more, `maps.json` adds `examples`. Each entry names a playable habit by `habitId` and `map`. Its `early`, `later` and `others` counts and dates must match the habit.
+- Start with `world.json` and its habits in `habits.json`. Find the other maps in `maps.json` and their habits in `season/habits.json`. Group rounds by `scene.map`. Use each unique scene ID to find its walks in `places.json`.
 - In `scenes.json`, both rounds carry the same `approvedBy`. A new export writes `person` for a private human approval (`us`), `coach` for a coach and `agent` for an AI agent. Older exports can say `us` for either a person or an agent. Show an explicit AI credit from the reason if present. Otherwise leave the reviewer unspecified.
 - In `weapons.json`, each `mainPlayer` entry can include `missingMovement`. It counts held rounds with an incomplete position check and no measured gap over 5 metres. Subtract it and `moved` from `held` to get rounds with both gaps at most 5 metres. If the field is absent, report measured moves only.

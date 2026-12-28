@@ -259,7 +259,7 @@ test.describe('double press', () => {
         await expect(page.getByLabel('New sentence')).toBeVisible()
         await page.goBack()
         await twice(page, 'Write the last line')
-        await card(page, 'Try another team')
+        await card(page, 'Another team')
         solo.check(32)
         return
       }

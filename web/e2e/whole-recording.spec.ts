@@ -17,7 +17,7 @@ const run = { madeUp: true, id: 'test', group: 'Group 1', people: 5, consent: '2
 
 async function withRecording(page: Page, tries = rounds) {
   await page.addInitScript(content => {
-    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, data: { madeUp: true } } } })
+    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true } } } })
   }, { ...sample, recorded: [{ ...run, rounds: tries }] })
 }
 
@@ -105,6 +105,10 @@ test('side by side shows the same five after a lock or skip and keeps the link c
   await expect(page.locator('[data-dot="You"]')).toHaveCount(0)
   await expect(coach.locator('[data-arrow]')).toHaveCount(5)
   await expect(page.locator('h1')).toHaveText('Nobody moved.')
+  await press(page, 'Start over')
+  await expect(page.getByRole('button', { name: 'Show all screens side by side' })).toBeVisible()
+  expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe('/together')
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
   expect(faults).toEqual([])
 })
 
