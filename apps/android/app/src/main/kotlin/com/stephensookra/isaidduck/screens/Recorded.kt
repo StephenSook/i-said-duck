@@ -32,7 +32,7 @@ import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.World
-import com.stephensookra.isaidduck.room.nearestPlace
+import com.stephensookra.isaidduck.room.location
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -110,7 +110,7 @@ private fun RoundPicture(world: World, part: RecordedResult.Part) {
 @Composable
 private fun Visitor(world: World, run: Recording, draft: Draft) {
     val arrow = MapArrow(Seat(1), draft.path, draft.stamp, hold = draft.hold)
-    val action = if (draft.hold) "You stay here." else "You end near ${world.nearestPlace(draft.path.last())}."
+    val action = if (draft.hold) "You stay here." else "You end ${world.location(draft.path.last())}."
     Card {
         Text("You", Modifier.semantics { heading() }, style = Type.button)
         MapPicture(world, run.round.scene, run.round.notes.spot, "They set up here",

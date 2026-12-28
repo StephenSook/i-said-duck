@@ -38,7 +38,7 @@ Kit paths below are relative to `apps/ios/Packages/DuckKit/Sources/DuckKit`. Scr
 | Room.swift, finish and LastPages.swift, WriteLastLine.body | Follow the decision below. Use the same line for the card and the share sheet. | finish, ability, pond-2 |
 | Room.swift, next and Reveal.swift, body | After six reveals refuse next without mutation. Replace any further rewrite action with "Write the last line". | rounds |
 | TableWords.swift, seconds | Round the shortest decimal representation half up to hundredths. Use a decimal point and strip trailing fractional zeros, then append " s". 1.005 becomes 1.01 s. | seconds, secondsWalk |
-| Restore a saved game | Does not apply to iPhone or iPad. The app keeps drafts and rounds in memory and forgets them when it closes, as About says. | restore.pads, restore.rooms, restore.android |
+| Restore a saved game | iPhone and iPad save the draft, the round and the page on the device, and open there again. | restore.pads, restore.rooms, restore.android |
 
 ## How both phones finish a practice round
 

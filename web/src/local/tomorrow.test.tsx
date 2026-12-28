@@ -2,6 +2,7 @@ import type { ClientMsg, Habit, SceneRecord, Seat, SessionOpened, Shown } from '
 import table from '../../../apps/android/room/src/test/resources/last-line.json'
 import { finalLine, lastLine, playerLine } from './lines.ts'
 import { readFileSync } from 'node:fs'
+import { useState } from 'react'
 import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- Render without a browser
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -17,7 +18,7 @@ import { Results, Retry, Saved } from '../routes/Saved.tsx'
 import { SaveSession } from '../ui/SaveSession.tsx'
 import { LastLine } from '../ui/CoachForms.tsx'
 import { GOALS } from '../ui/words.ts'
-import { apply, newRoom, viewFor, type Room } from './room.ts'
+import { apply, readRound, newRoom, recordOf, SEATS, viewFor, type Room } from './room.ts'
 import { connect, type Heard } from './link.ts'
 import { remove, save, watchCleanup } from './session.ts'
 import { endVisit, forgetSentence, keepingSentences, keepSentences, rememberSentence, sentences } from './library.ts'
@@ -227,6 +228,59 @@ it('names only the early patches in the round notes, including misses', () => {
   expect(view.round.notes.text).not.toContain('9.9')
 })
 
+it('brings a correction from another coach tab into this tab\'s list', () => {
+  storage()
+  let heard!: Heard
+  connect({ roomId, token: key, remember: false, dial: (_, events) => {
+    heard = events
+    return { send: () => {}, close: () => {} }
+  } })
+  heard.open()
+  heard.message({ type: 'welcome', role: 'coach', token: key })
+  const room = played()
+  const see = (now: Room) => {
+    const view = viewFor('coach', now)
+    if (view.phase !== 'revealed') throw Error('Expected a reveal')
+    heard.message({ type: 'view', view })
+    return sentences()!.map(row => row.result)
+  }
+  const [before] = see(room)
+  const roundId = room.now.id
+  const corrected = readRound(room, roundId, [])
+  expect(see(corrected)).not.toEqual([before])
+  expect(see(readRound(corrected, roundId, null))).toEqual([before])
+  forgetSentence(sentences()![0]!.id)
+  expect(see(readRound(room, roundId, []))).toEqual([])
+})
+
+it.each(['the next round', 'a group with the same words'])('brings a correction into the list when this tab first sees it in %s', where => {
+  storage()
+  let heard!: Heard
+  connect({ roomId, token: key, remember: false, dial: (_, events) => {
+    heard = events
+    return { send: () => {}, close: () => {} }
+  } })
+  const join = () => { heard.open(); heard.message({ type: 'welcome', role: 'coach', token: key }) }
+  const result = () => sentences()!.map(row => row.result)
+  join()
+  const room = played()
+  const view = viewFor('coach', room)
+  heard.message({ type: 'view', view })
+  const [before] = result()
+  heard.lost('left')
+  const corrected = readRound(room, room.now.id, [])
+  join()
+  if (where === 'the next round') heard.message({ type: 'view', view: viewFor('coach', step(corrected, { type: 'next', roundId: room.now.id })) })
+  else {
+    if (view.phase !== 'revealed') throw Error('Expected a reveal')
+    const now = { ...view.now, id: 'made-up-later', sealHash: 'made-up-later' }
+    heard.message({ type: 'view', view: { ...view, now, before: null, control: corrected.shown.at(-1)! } })
+  }
+  const row = sentences()!.find(r => r.id === room.shown.at(-1)!.sealHash)
+  expect(row).toBeDefined()
+  expect(row!.result).not.toBe(before)
+})
+
 it('keeps saved sentence results on the map where they were tried', () => {
   storage()
   const shown = played().shown[0]!
@@ -418,6 +472,46 @@ it('accepts an opponent or device cue without guessing what the coach saw', () =
     link.send(msg)
     expect(send).toHaveBeenCalledWith(msg)
   }
+})
+
+it.each(['correct', 'undo', 'undo to team', 'undo to pick'] as const)('submits only the current draft after %s', action => {
+  storage()
+  const slot = 'duck-line-test'
+  const room = newRoom(madeUp, { revealAfter: 0 })
+  const roundId = room.now.id
+  const team = action === 'undo to team' || action === 'undo to pick'
+  room.phase = 'drawing'
+  room.now.goals = team ? [GOALS[0]!.goal, GOALS[2]!.goal] : [GOALS[0]!.goal]
+  room.now.answers = SEATS.map(seat => {
+    const { x, y, level } = recordOf(room).scene.players.find(p => p.seat === seat)!
+    return { seat, roundId, hold: true, path: [{ x, y }], endLevel: level, leaveAt: 0, stamp: null }
+  })
+  const original = step(room, { type: 'reveal', roundId }).shown[0]!
+  const corrected = { ...original, coachReading: [2] as Seat[] }
+  const [before, after] = action === 'correct' ? [original, corrected] as const : [corrected, original] as const
+  const assigned = { who: 'Seat 2', withWhat: 'a flash', when: 'at the gate', skipIf: 'their box is gone', leftOpen: false }
+  const open = { who: '', withWhat: '', when: '', skipIf: '', leftOpen: true }
+  const prior = { ...assigned, who: 'Seat 1', when: 'now' }
+  keep(slot, team ? prior : open)
+  keep(slot + '-pick', action === 'undo to pick')
+  keep(slot + '-coach-[2]', assigned)
+  const onGo = vi.fn()
+  // Keep the form mounted as the other tab changes the reading.
+  function Changing() {
+    const [changed, setChanged] = useState(false)
+    const shown = changed ? after : before
+    const form = LastLine({ shown, slot, world: madeUp.world, busy: false, fault: null, onGo, onBack: vi.fn() })
+    if (!changed) setChanged(true)
+    else form.props.onSubmit({ preventDefault() {} })
+    return form
+  }
+  render(<MemoryRouter><Changing /></MemoryRouter>)
+  const expected = {
+    correct: assigned, undo: open,
+    'undo to team': { ...prior, who: 'Everyone', withWhat: 'no ability here' },
+    'undo to pick': { ...prior, who: "Coach's pick: Seat 1" },
+  }
+  expect(onGo).toHaveBeenCalledWith(expected[action])
 })
 
 it('offers a seat only when a marked goal matches, even if the reading is uncertain', () => {

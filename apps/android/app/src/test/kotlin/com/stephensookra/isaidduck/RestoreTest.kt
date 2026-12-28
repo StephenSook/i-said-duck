@@ -16,6 +16,8 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
+    private val fixtures = Json { ignoreUnknownKeys = true }
+
     private val cases = Json.parseToJsonElement(requireNotNull(javaClass.getResource("/round.json")).readText()).jsonObject
 
     @Test fun saveNamesMapAndOldSaveStillOpens() {
@@ -142,6 +144,10 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertEquals("Wait.", prefs.getString("damagedSentence", null))
         assertEquals("broken", prefs.getString("damagedGoals", null))
         assertEquals("Go.", prefs.getString("sentence", null))
+        game.startAgain()
+        words.flush()
+        assertFalse(prefs.contains("damagedSentence"))
+        assertFalse(prefs.contains("damagedGoals"))
     }
 
     @Test fun goalOnlyChangesSurviveStoppingAndStartingFresh() {
@@ -193,12 +199,166 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertNull(game.notices.line)
     }
 
+    @Test fun seatsExpireSeparatelyAndDropTheOldest() {
+        var now = System.currentTimeMillis()
+        fun open() = SeatStore(page.activity) { now }
+        fun link(c: Char) = "https://duck.example/play#" + c.toString().repeat(22) + "." + "b".repeat(22)
+        fun save(c: Char) = open().save(SavedSeat(link(c), "made-up-$c", Seat(1), null, null, Sketch()))
+        save('a')
+        now += 1000
+        save('b')
+        assertEquals("made-up-a", open().read(link('a'))?.token)
+        now += 86_399_000
+        assertNull(open().read(link('a')))
+        assertEquals("made-up-b", open().read(link('b'))?.token)
+        for (c in 'c'..'f') save(c)
+        assertNull(open().read(link('b')))
+        for (c in 'c'..'f') assertEquals("made-up-$c", open().read(link(c))?.token)
+        open().forget(link('f'))
+        assertEquals("made-up-e", open().read()?.token)
+    }
+
+    private fun saved(room: Char, seat: Int = 1): SavedSeat {
+        val link = "https://duck.example/play#" + room.toString().repeat(22) + "." + seat.toString().repeat(22)
+        return SavedSeat(link, "made-up-$room-$seat", Seat(seat), null, null, Sketch())
+    }
+
+    @Test fun changingSeatsDoesNotCostAnotherRoom() {
+        val store = SeatStore(page.activity)
+        for (room in 'a'..'d') store.save(saved(room))
+        val next = saved('d', 2)
+        assertNull(store.read(next.link))
+        store.save(next)
+        val reopened = SeatStore(page.activity)
+        assertEquals(saved('a').token, reopened.read(saved('a').link)?.token)
+        assertNull(reopened.read(saved('d').link))
+        assertEquals(next.token, reopened.read(next.link)?.token)
+        reopened.save(saved('e'))
+        assertNull(reopened.read(saved('a').link))
+        assertEquals(saved('b').token, reopened.read(saved('b').link)?.token)
+    }
+
+    private fun failFirstSave(count: Int = 1): ContextWrapper {
+        val prefs = page.activity.getSharedPreferences("live-seat", 0)
+        var attempts = 0
+        return object : ContextWrapper(page.activity) {
+            override fun getSharedPreferences(name: String, mode: Int) = object : SharedPreferences by prefs {
+                override fun edit(): SharedPreferences.Editor {
+                    if (++attempts > count) return prefs.edit()
+                    return object : SharedPreferences.Editor by prefs.edit() {
+                        override fun commit() = false
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun twoFailedSavesSurviveAnotherActivitySavingFirst() {
+        val prefs = page.activity.getSharedPreferences("live-seat", 0)
+        val old = SeatStore(failFirstSave(2))
+        val a = saved('a')
+        val b = saved('b')
+        val raw = requireNotNull(javaClass.getResource("/server/view-drawing.json")).readText()
+        val fixture = Json.parseToJsonElement(raw).jsonObject
+        assertEquals(JsonPrimitive(true), fixture["madeUp"])
+        val view = fixture.getValue("msg").jsonObject.getValue("view")
+        val drawing = a.copy(
+            drawing = fixtures.decodeFromJsonElement(view),
+            sketch = Sketch(hold = true),
+        )
+        old.save(a)
+        old.save(drawing)
+        assertTrue(old.failed)
+        assertFalse(prefs.contains("seat"))
+        val reopened = SeatStore(page.activity)
+        reopened.save(b)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+        assertEquals(b.token, reopened.read()?.token)
+        assertNotNull(drawing.drawing)
+        assertEquals(drawing.drawing, reopened.read(a.link)?.drawing)
+        assertEquals(drawing.sketch, reopened.read(a.link)?.sketch)
+        assertTrue(prefs.getString("seat1", null).orEmpty().contains(a.token))
+        reopened.forget(a.link)
+        old.save(saved('c'))
+        assertNull(SeatStore(page.activity).read(a.link))
+        assertEquals(b.token, SeatStore(page.activity).read(b.link)?.token)
+    }
+
+    @Test fun recoveryExpiresFromOriginalSaveWithoutOK() {
+        var time = System.currentTimeMillis()
+        val prefs = page.activity.getSharedPreferences("live-seat", 0)
+        fun open() = SeatStore(page.activity) { time }
+        val a = saved('a').copy(sketch = Sketch(leaveAt = -1))
+        open().save(a)
+        time += 86_399_999
+        val store = open()
+        store.repairDrawing(requireNotNull(store.read()))
+        assertTrue(prefs.contains("damagedDrawing"))
+        assertFalse(a.token in prefs.getString("damagedDrawing", null).orEmpty())
+        open().save(saved('b'))
+        time++
+        val reopened = open()
+        assertEquals(saved('b').token, reopened.read()?.token)
+        assertFalse(prefs.contains("damagedDrawing"))
+        assertFalse(prefs.all.values.any { a.token in it.toString() })
+        assertNull(reopened.notices.line)
+    }
+
+    @Test fun anOldDrawingBackupDropsTheKeyEvenBeforeExpiry() {
+        val prefs = page.activity.getSharedPreferences("live-seat", 0)
+        val a = saved('a').copy(savedAt = System.currentTimeMillis(), sketch = Sketch(leaveAt = -1))
+        assertTrue(prefs.edit().putString("damagedDrawing", Json.encodeToString(a)).commit())
+        val store = SeatStore(page.activity)
+        assertNull(store.read())
+        assertEquals(DRAWING_LOST, store.notices.line)
+        assertEquals(Json.encodeToString(a.sketch), prefs.getString("damagedDrawing", null))
+    }
+
+    @Test fun oldRecoveryCopiesExpireOnFirstRead() {
+        val prefs = page.activity.getSharedPreferences("live-seat", 0)
+        val old = saved('a').copy(savedAt = System.currentTimeMillis() - 86_400_001)
+        val bytes = Json.encodeToString(old)
+        assertTrue(prefs.edit().putString("damagedSeat", bytes).putString("damagedDrawing", bytes)
+            .putString("line", "broken").commit())
+        val store = SeatStore(page.activity)
+        assertNull(store.instructions())
+        assertTrue(prefs.all.isEmpty())
+    }
+
+    @Test fun retryFromPreviousActivityCannotUndoForgetAndSave() {
+        val a = saved('a')
+        val b = saved('b')
+        SeatStore(page.activity).save(a)
+        val old = SeatStore(failFirstSave())
+        old.save(a)
+        assertTrue(old.failed)
+        val reopened = SeatStore(page.activity)
+        reopened.forget(a.link)
+        reopened.save(b)
+        assertFalse(reopened.failed)
+        assertEquals(b.token, SeatStore(page.activity).read()?.token)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+        val disk = SeatStore(page.activity)
+        assertNull(disk.read(a.link))
+        assertEquals(b.token, disk.read(b.link)?.token)
+    }
+
+    @Test fun aFailedWriteRetriesWithoutSpendingAnotherCode() {
+        val store = SeatStore(failFirstSave())
+        val link = "https://duck.example/play#aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbb"
+        store.save(SavedSeat(link, "made-up", Seat(1), null, null, Sketch()))
+        assertTrue(store.failed)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+        assertEquals("made-up", SeatStore(page.activity).read()?.token)
+        assertFalse(store.failed)
+    }
+
     @Test fun damagedSeatIsNotAnEmptySeat() {
         val prefs = page.activity.getSharedPreferences("live-seat", 0)
         assertTrue(prefs.edit().putString("seat", "broken").commit())
         val store = SeatStore(page.activity)
         assertNull(store.read())
-        assertEquals("Could not restore your seat. You can type the seat code again.", store.notices.line)
+        assertEquals("Could not restore your seat. Ask the coach for a new link.", store.notices.line)
         assertTrue("broken" in prefs.all.values)
         store.notices.dismiss()
         assertFalse("broken" in prefs.all.values)

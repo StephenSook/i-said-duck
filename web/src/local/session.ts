@@ -9,6 +9,7 @@ export const savedLink = (id: string) => new URL('/saved#' + id, location.origin
 const messages = {
   missing: 'This session is missing or was deleted.',
   server: 'There is no room server here.',
+  offline: 'You are offline. Go online and lock your arrow again.',
   connection: 'Check your connection.',
   timeout: 'The room server took too long to answer.',
   reply: 'We could not read the room server reply.',
@@ -106,6 +107,7 @@ export async function open(id: string, key?: string): Promise<SessionClosed | Se
     key && data && typeof data === 'object' && 'session' in data ? opened(data, id) : closed(data, id))
 }
 export async function lock(id: string, draft: Draft): Promise<SessionOpened> {
+  if (navigator.onLine === false) throw new SessionError('offline')
   return request(at(id) + '/lock', 'POST', undefined, { draft }, data => opened(data, id))
 }
 export async function remove(id: string, key: string): Promise<void> {

@@ -11,12 +11,16 @@ extension Content {
 
 /// The website keeps the sentences in web/src/ui/Sentence.tsx and CoachForms.tsx, and the abilities in web/src/ground.ts. The words for staying are in web/src/draw and web/src/table. A test fails if they stop matching.
 public enum Sentences {
+    public static func singleLine(_ text: String) -> String {
+        String(text.map { $0.isNewline ? " " : $0 })
+    }
+
     public static func firstWords(_ ability: String) -> String {
         "Somebody clear the \(ability.lowercased()) before we go in."
     }
     public static let first = firstWords("Alarm box")
     public static let intro = "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"
-    public static let rule = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Different places can be right. What counts is that somebody takes the job."
+    public static let rule = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Everyone who stays put counts as one plan. Different places can be right. What counts is that somebody takes the job."
     public static let header = "There at"
     static let seatState = [
         "answered": "", "no-answer": "no answer", "refused": "arrow refused", "opened-late": "late arrow accepted",
@@ -138,8 +142,8 @@ extension Habit {
 extension Shown.Arrow {
     public var spoken: String {
         let tool = stamp.map { ", with a \($0.ability.lowercased())" } ?? ""
-        if hold { return "Seat \(seat.rawValue) \(Sentences.stays.lowercased()) near \(endsNear)\(tool)." }
-        return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends near \(endsNear) at \(seconds(headAt))\(tool)."
+        if hold { return "Seat \(seat.rawValue) \(Sentences.stays.lowercased()) \(end)\(tool)." }
+        return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends \(end) at \(seconds(thereAt))\(tool)."
     }
 }
 
@@ -211,7 +215,11 @@ extension LiveShown {
         let answered = Set(arrows.map(\.seat))
         let used = Set(reading.usedAbility ?? []).intersection(answered).sorted()
         let visits = reading.arrivals.filter { answered.contains($0.seat) }
-        let (result, reason) = goalResult(goals, reading.goalsMet, reading.sure, answers.map(\.draft.hold))
+        let original = Set(visits.filter { $0.cleared == true }.map(\.seat)).sorted()
+        let met = coachReading?.goalsMet(goals, original: reading.goalsMet, clearOne: clearOne) ?? reading.goalsMet
+        let (result, reason) = coachReading == .unsure
+            ? (GoalResult.uncertain, Sentences.cannotTell)
+            : goalResult(goals, met, coachReading != nil || reading.sure, answers.map(\.draft.hold))
         let owners = Set(reading.seats).intersection(answered).sorted()
         var explanation: String?
         if result == .uncertain && reason == nil {
@@ -223,10 +231,11 @@ extension LiveShown {
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
                            owners: owners,
                            arrivals: Set(visits.filter { $0.at != nil }.map(\.seat)).sorted(),
-                           clears: Set(visits.filter { $0.cleared == true }.map(\.seat)).sorted(),
-                           used: used, reason: reason, plans: content.plans(arrows, used: used, groups: reading.groups),
-                           goalsMet: reading.goalsMet, clearOne: clearOne,
+                           clears: coachReading?.clears ?? original, used: used, reason: reason,
+                           plans: content.plans(arrows, used: used, groups: reading.groups, corrected: coachReading != nil),
+                           goalsMet: met, clearOne: clearOne,
                            states: Dictionary(seats.map { ($0.seat, $0.state) }, uniquingKeysWith: { _, last in last }),
+                           coachReading: coachReading, original: coachReading != nil && reading.sure ? original : nil,
                            closeCall: explanation)
     }
 }
@@ -415,7 +424,7 @@ public struct RevealFacts: Equatable, Sendable {
         if covered.count > owners.count { return "Covered" }
         if result == .met && owners.isEmpty && arrivals.isEmpty && used.isEmpty { return "The spot" }
         if owners.isEmpty { return arrivals.isEmpty && used.isEmpty ? "Nobody took this job." : "Attackers go in first" }
-        return owners.count == 1 ? "Seat \(owners[0].rawValue)" : "\(owners.count) arrows"
+        return owners.count == 1 ? "Seat \(owners[0].rawValue)" : "\(owners.count) reach it"
     }
 
     /// Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there.
@@ -532,7 +541,7 @@ extension Card {
         let facts = shown.reveal
         return Seat.allCases.map { seat in
             let arrow = shown.arrows.first { $0.seat == seat }
-            let action = line.playerLine(seat, spot: spot, end: arrow.map { place($0.endsNear) }, hold: arrow?.hold == true,
+            let action = line.playerLine(seat, spot: spot, end: arrow?.path.last.map(world.stop), hold: arrow?.hold == true,
                                          dead: habit.state == .dead, called: facts.calledNotClearing, cleared: facts.clears.contains(seat))
             return "Seat \(seat.rawValue). \(action)"
         }
@@ -547,14 +556,15 @@ extension LastLine {
     func playerLine(_ seat: Seat, spot: String, end: String?, hold: Bool, refused: Bool = false,
                     dead: Bool, called: Seat?, cleared: Bool) -> String {
         let there = !hold && end == spot
+        func move(_ end: String) -> String { end.hasPrefix("near ") ? "Go \(end)" : "Go to \(end)" }
         let go: String
         if hold { go = "Stay where you start, as you chose." }
-        else if let end { go = "Go to \(end), as you drew it." }
+        else if let end { go = "\(move(end)), as you drew it." }
         else if refused { go = "Your arrow was refused." }
-        else { go = "You did not draw this one." }
+        else { go = "No arrow from you in this one." }
         if leftOpen {
             guard let end else { return go }
-            return hold ? "Stay where you start." : "Go to \(end)."
+            return hold ? "Stay where you start." : "\(move(end))."
         }
         if team == .ignore { return "Save your abilities at \(spot). \(go)" }
         if team == .goAround { return "Stay clear of \(spot). \(there ? "Follow the path you drew." : go)" }

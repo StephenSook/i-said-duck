@@ -16,7 +16,9 @@ class JoinTest : Hands<MainActivity>(MainActivity::class.java) {
         sees("The room makes your key. This phone sends it back each time you rejoin.")
         sees("The room gets your seat number, arrow, times and the word you tap.")
         sees("Nobody types a name.")
-        sees("The room empties after 24 hours. If the coach saves the session, a copy stays.")
+        sees("The room empties 24 hours after it opens.")
+        sees("four rooms")
+        sees("Remove last line")
         doesNotSee("Your key stays on this phone")
         if (BuildConfig.ROOM_SITE.isBlank()) {
             doesNotSee("Privacy policy")

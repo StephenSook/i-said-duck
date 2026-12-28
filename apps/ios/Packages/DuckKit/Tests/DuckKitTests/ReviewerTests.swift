@@ -66,7 +66,10 @@ final class MemoryStore: PlayStore {
         let first = DrawingID(round: room.roundID, seat: .one)
         let hold = Draft.staying(at: room.scene.start(of: .one), using: "Drone")
         saved.save(hold, for: first)
-        #expect(saved.drawing(first, scene: room.scene, endsAt: room.endsAt, content: content) == hold)
+        let restoredHold = try #require(saved.drawing(first, scene: room.scene, endsAt: room.endsAt, content: content))
+        #expect(restoredHold == hold)
+        #expect(restoredHold.stamp?.at == 0)
+        #expect(restoredHold.useAtWhenMoving == Stamp.destination)
         try room.lock(hold, seat: .one, round: room.roundID)
         saved.saveSolo(room, page: .arrows, line: LastLine())
         #expect(store[.soloDrawing] == nil)
@@ -88,7 +91,9 @@ final class MemoryStore: PlayStore {
         guard case .drawing(let drawing) = resumed.view else { Issue.record("Lost drawing page"); return }
         #expect(drawing.next == .two && drawing.locked == [.one])
         #expect(drawing.round.id == room.roundID && drawing.round.wording == "Try again.")
-        #expect(saved.drawing(second, scene: resumed.scene, endsAt: resumed.endsAt, content: content) == walk)
+        let restoredWalk = try #require(saved.drawing(second, scene: resumed.scene, endsAt: resumed.endsAt, content: content))
+        #expect(restoredWalk == walk)
+        #expect(restoredWalk.useAtWhenMoving == 0.5)
         try resumed.reveal()
         let line = LastLine(who: "Seat 1", withWhat: "Smoke", when: "Now", skipIf: "their alarm is gone")
         saved.saveSolo(resumed, page: .lastLine, line: line)
@@ -163,6 +168,40 @@ final class MemoryStore: PlayStore {
         #expect(store[.liveDrawing] == nil)
     }
 
+    @Test(arguments: [-172800.0, 172800.0]) func clockJumpKeepsAnActiveDrawing(_ shift: Double) throws {
+        let room = Room(content: content)
+        let invite = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)
+        let id = DrawingID(round: room.roundID, seat: .one, invite: invite)
+        let draft = Draft.staying(at: room.scene.start(of: .one))
+        saved.save(draft, for: id)
+        let data = try #require(store[.liveDrawing])
+        var row = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        row["savedAt"] = Date().timeIntervalSinceReferenceDate + shift
+        store[.liveDrawing] = try JSONSerialization.data(withJSONObject: row)
+        #expect(saved.drawing(id, scene: room.scene, endsAt: room.endsAt, content: content) == draft)
+        row["uptime"] = try #require(row["uptime"] as? Double) - 86_401
+        store[.liveDrawing] = try JSONSerialization.data(withJSONObject: row)
+        #expect(saved.drawing(id, scene: room.scene, endsAt: room.endsAt, content: content) == nil)
+        #expect(store[.liveDrawing] == nil)
+    }
+
+    /// Saved an hour after one start, off for two days, opened two hours after the next start.
+    @Test func aRestartDoesNotMakeAnOldDrawingYoung() throws {
+        let room = Room(content: content)
+        let invite = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)
+        let id = DrawingID(round: room.roundID, seat: .one, invite: invite)
+        saved.save(Draft.staying(at: room.scene.start(of: .one)), for: id)
+        let data = try #require(store[.liveDrawing])
+        var row = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect((row["boot"] as? String)?.isEmpty == false)
+        row["boot"] = "another start"
+        row["uptime"] = 1.0
+        row["savedAt"] = Date().timeIntervalSinceReferenceDate - 172_800
+        store[.liveDrawing] = try JSONSerialization.data(withJSONObject: row)
+        #expect(saved.drawing(id, scene: room.scene, endsAt: room.endsAt, content: content) == nil)
+        #expect(store[.liveDrawing] == nil)
+    }
+
     @Test func filesSurviveANewStoreAndRejectOldVersions() throws {
         let folder = repo.appending(path: "apps/ios/Packages/DuckKit/.build/").appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -180,6 +219,7 @@ final class MemoryStore: PlayStore {
         for field in ["version", "savedAt"] {
             var stale = row
             stale[field] = 0
+            stale["uptime"] = nil // Legacy saves have only the calendar date.
             try files.write(JSONSerialization.data(withJSONObject: stale), to: .liveDrawing)
             let play = SavedPlay(store: files)
             #expect(play.notice == (field == "savedAt" ? nil : "Could not restore your drawing."))
@@ -232,7 +272,7 @@ final class MemoryStore: PlayStore {
         let site = RoomSite("https://example.org/", debug: false)
         #expect(site.canJoin)
         #expect(site.privacy?.absoluteString == "https://example.org/privacy")
-        for phrase in ["seat number", "arrow", "times", "word you tap", "name", "24 hours", "coach", "makes a seat key", "sends it back"] {
+        for phrase in ["seat number", "arrow", "times", "word you tap", "name", "24 hours", "coach", "makes a seat key", "sends it back", "Remove last line", "Keychain"] {
             #expect(RoomSite.notice.contains(phrase))
         }
     }

@@ -100,15 +100,44 @@ import XCTest
         }
     }
 
-    private func reveal(reduced: Bool) {
+    private func reveal(reduced: Bool, corrected: Bool = false) {
         app.launchEnvironment["DUCK_TEST_STILL"] = reduced ? "1" : "0"
         app.launchEnvironment["DUCK_TEST_VIEW"] = """
         {"phase":"revealed","now":{\(round),"entryAt":2,
          "answers":[{"roundId":"one","seat":1,"path":[{"x":6,"y":6},{"x":6,"y":30}],"stamp":null,"leaveAt":1,"endLevel":0}],
+         \(corrected ? #""coachReading":[1],"# : "")
          "goals":[],"reasons":[],"reading":{"goalsMet":[],"sure":true,"groups":[],"uncoveredFor":1,"seats":[],
          "arrivals":[{"seat":1,"at":3}]}},"before":null,"control":null}
         """
         app.launch()
+    }
+
+    func testLiveCorrectionIsReadOnly() {
+        reveal(reduced: true, corrected: true)
+        XCTAssertTrue(app.staticTexts["Seat 1 cleared it."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Our reading was that nobody cleared it."].exists)
+        XCTAssertTrue((app.sliders["Replay time"].value as? String)?.contains(", Seat 1.") == true)
+        XCTAssertFalse(app.buttons["Use our reading"].exists)
+        XCTAssertFalse(app.buttons["I read it differently"].exists)
+    }
+
+    func testCorrectedFinishAtLargestSize() {
+        app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        let count = #"{"hits":1,"rounds":2,"from":"2030-01-01","to":"2030-01-02"}"#
+        let line = "The coach read it this way. The coach cannot tell. Our reading was that Seat 1 cleared it. Still open: nobody has this job."
+        app.launchEnvironment["DUCK_TEST_VIEW"] = """
+        {"madeUp":true,"phase":"finished","line":"\(line)","mine":"\(line)",
+         "card":{"who":"","withWhat":"","when":"","skipIf":"","leftOpen":true,"early":\(count),"later":\(count),"others":\(count)}}
+        """
+        app.launch()
+        let text = app.staticTexts[line]
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The coach read it this way.'")).count, 1)
+        XCTAssertLessThanOrEqual(text.frame.width, app.frame.width)
+        let guide = app.staticTexts["Use this card the day before. Keep it out of the match."]
+        for _ in 0..<12 where !guide.isHittable { app.swipeUp() }
+        XCTAssertTrue(guide.isHittable)
+        XCTAssertLessThanOrEqual(text.frame.maxY, guide.frame.minY)
     }
 
     func testLiveClockAndEmptySeats() {

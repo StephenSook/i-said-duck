@@ -117,7 +117,7 @@ export function Coach() {
 export function CoachScreen({ alone = false, view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
   alone?: boolean; ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
   onRead?: ReadRound; onSave?: (saved: boolean) => void
-  view: View & { redo?: Card }; initialSide?: Side; onSide?: (side: Side) => void
+  view: View & { redo?: Card; joined?: Seat[] }; initialSide?: Side; onSide?: (side: Side) => void
 }) {
   const live = useContext(InLiveRoom)
   const seen = useSeen(view, `duck-seen-${slot}-coach`)
@@ -147,7 +147,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
       e.currentTarget.open = false
       e.currentTarget.querySelector('summary')?.focus()
     }
-  }}><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={joined} /></details>
+  }}><summary>Seat codes</summary><SeatCodes ticket={ticket} joined={view.joined ?? joined} /></details>
   const wide = small ? '' : 'lg:grid-cols-2 lg:gap-6'
 
   switch (view.phase) {
@@ -188,7 +188,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
       const open = (to: typeof page) => { setSide({ round: now.id, page: to }); onSide?.(to); scrollTo({ top: 0 }) }
       const full = seen.length >= MAX_ROUNDS || now.id === `round-${MAX_ROUNDS}`
       const next = () => send({ type: 'next', roundId: now.id })
-      const last = !ended && <button type="button" className={page === 'compare' ? 'button' : 'toggle'} onClick={() => open('last')}>{lastAction(now)}</button>
+      const last = !ended && <button type="button" className={page === 'compare' ? 'button' : 'toggle'} disabled={busy} onClick={() => open('last')}>{lastAction(now)}</button>
       const change = !ended && !full && <button type="button" className={before ? 'toggle' : 'button main-button'} disabled={busy} onClick={next}>{before ? 'Change the words again' : 'Change the words'}</button>
       if (page === 'last') return <LastLine world={madeUp.world} slot={`duck-line-${slot}-${now.id}`} shown={now} redo={view.redo} fault={fault} busy={busy} onBack={() => open('')} onGo={(line) => send({ type: 'finish', roundId: now.id, ...line })} />
       if (page === 'compare' && before) return (
@@ -198,10 +198,12 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
           {last}{change}
         </Compare>
       )
-      const main = (!ended || before) && <>{why}{before ? <button type="button" className="button main-button" onClick={() => open('compare')}>Put both side by side</button> : change}</>
+      const byReading = live && !small && now.answers.length > 0
+      const main = (!ended || before) && <>{!byReading && why}{before ? <button type="button" className="button main-button" disabled={busy && !ended} onClick={() => open('compare')}>Put both side by side</button> : change}</>
       const more = <><p className="m-0">{habitLine(now.habit)}</p>{!ended && <div className="flex flex-wrap gap-2">{before && change}{last}</div>}</>
       const repeat = sawBefore(now, seen)
-      const read = live || ended ? undefined : onRead
+      const read: ReadRound | undefined = ended ? undefined : live
+        ? (roundId, coachReading) => send({ type: 'coach-reading', roundId, coachReading }) : onRead
       if (small) return <div className="grid gap-3">
         <div className="grid gap-1">
           {now.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
@@ -210,7 +212,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
         </div>
         {main}{more}
       </div>
-      return <Reveal onRead={read} key={now.id} world={madeUp.world} shown={now} sawBefore={repeat} action={main}>{more}</Reveal>
+      return <Reveal onRead={read} busy={busy} readNotice={byReading && why} key={now.id} world={madeUp.world} shown={now} sawBefore={repeat} action={main}>{more}</Reveal>
     }
     case 'finished': {
       const shown = seen.at(-1)

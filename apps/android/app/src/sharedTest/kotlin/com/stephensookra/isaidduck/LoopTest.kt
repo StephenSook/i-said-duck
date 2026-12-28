@@ -124,6 +124,34 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(textSize)) { Look { App(content) } }
     }
 
+    @Test fun pastingTwoLinesKeepsTheWordsApart() {
+        start()
+        press("Use my words")
+        page.onNode(hasContentDescription("Your sentence")).performTextReplacement("Clear\nthe box.")
+        press("Draw what you would do")
+        sees("Clear the box.")
+    }
+
+    @Test fun sixRevealsIncludingSameWords() {
+        start()
+        press("Draw what you would do")
+        for (number in 1..6) {
+            press("Stay here")
+            press("Lock my arrow")
+            press("Show it now, with 1 of 5")
+            if (number > 1) press("Put both side by side")
+            if (number == 6) {
+                sees("That was the last round.")
+                doesNotSee("Change the words again")
+                break
+            }
+            press(if (number == 1) "Change the words" else "Change the words again")
+            if (number == 1) press("Same words again")
+            else page.onNode(hasContentDescription("New sentence")).performScrollTo().performTextReplacement("Clear the box on $number.")
+            press("Try it on a similar round")
+        }
+    }
+
     private fun playWholeLoop(textSize: Float) {
         start(textSize)
         sees("Same words. Five ways.")

@@ -85,6 +85,7 @@ import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.drawingFault
 import com.stephensookra.isaidduck.room.middle
+import com.stephensookra.isaidduck.room.location
 import com.stephensookra.isaidduck.room.nearestPlace
 import com.stephensookra.isaidduck.room.thereAt
 import com.stephensookra.isaidduck.room.whole
@@ -181,7 +182,7 @@ private fun SeatTitle(seat: Seat, locked: Int, onShow: () -> Unit) {
 private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: Boolean, modifier: Modifier) {
     val world = game.content.world
     val enemy = round.scene.players.firstOrNull { it.seat == null }?.let {
-        "You know about one opponent, near ${world.nearestPlace(it.at)}. "
+        "You know about one opponent, ${world.location(it.at)}. "
     }.orEmpty()
     // A finger can move many times before the next picture, so this always reads the newest line.
     fun line() = game.desk.sketch.stroke ?: Stroke(listOf(dot))
@@ -193,7 +194,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
     MapPicture(
         world, round.scene, round.notes.spot, "They set up here",
         modifier.testTag("map").picture(
-            "Map of ${world.name}. $who ${seat.number}, near ${world.nearestPlace(dot)}. $enemy" +
+            "Map of ${world.name}. $who ${seat.number}, ${world.location(dot)}. $enemy" +
                 "They set up at ${world.nearestPlace(round.notes.spot.middle)}. Use the lists below to choose a place and a time.",
         ).systemGestureExclusion { map ->
             // The dot can be close to the edge, where a swipe would mean back.

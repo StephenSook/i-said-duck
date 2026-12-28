@@ -101,8 +101,8 @@ private struct PlayRecording: View {
 
     private func visitor(_ draft: Draft) -> some View {
         let arrow = MapArrow(seat: .one, path: draft.path, stamp: draft.stamp, mine: true, hold: draft.hold)
-        let place = draft.path.last.map { game.content.world.nearestPlace(to: $0) } ?? ""
-        let spoken = draft.hold ? "You stay here." : "You end near \(place)."
+        let place = draft.path.last.map { game.content.world.location($0) } ?? ""
+        let spoken = draft.hold ? "You stay here." : "You end \(place)."
         return VStack(alignment: .leading, spacing: 8) {
             Text("You").font(.button).accessibilityAddTraits(.isHeader)
             MapPicture(world: game.content.world, scene: run.round.scene, spot: run.round.notes.spot,

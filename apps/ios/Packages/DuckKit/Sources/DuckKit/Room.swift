@@ -99,7 +99,7 @@ public struct Room: Sendable {
 
     public mutating func send(_ sentence: String, goals: [Goal]) throws(Refusal) {
         guard case .writing = phase else { throw Refusal(field: "phase", why: "The words are already locked.", fix: "Reveal this round first.") }
-        let sentence = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sentence = Sentences.singleLine(sentence).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words(sentence).isEmpty, sentence.utf16.count <= 200 else {
             throw Refusal(field: "wording", why: "Write one sentence first.", fix: "Say who, when, and what to do if it changes.")
         }
@@ -225,6 +225,21 @@ public enum GoalResult: Sendable { case uncertain, met, missed }
 public enum CoachReading: Codable, Equatable, Sendable {
     case seats([Seat])
     case unsure
+
+    var clears: [Seat] {
+        if case .seats(let seats) = self { return seats }
+        return []
+    }
+
+    func goalsMet(_ goals: [Goal], original: [Bool], clearOne: [Bool] = []) -> [Bool] {
+        guard case .seats(let seats) = self else { return goals.map { _ in false } }
+        return goals.indices.map { i in
+            if goals[i] == .oneClears {
+                return clearOne.indices.contains(i) && !clearOne[i] ? !seats.isEmpty : seats.count == 1
+            }
+            return seats.isEmpty && original.indices.contains(i) && original[i]
+        }
+    }
 }
 
 /// A round after the reveal.
@@ -239,7 +254,7 @@ public struct Shown: Sendable, Identifiable {
         public let thereAt: Double
         public let headAt: Double
         let level: Int
-        public let endsNear: String
+        public let end: String
         /// They stayed on their dot, so there is a ring and no arrow.
         public let hold: Bool
         public var id: Seat { seat }
@@ -252,20 +267,8 @@ public struct Shown: Sendable, Identifiable {
     let sure: Bool
     public fileprivate(set) var coachReading: CoachReading?
     var originalClears: [Seat] { zip(answers, reading.visits).compactMap { $1.clears ? $0.seat : nil } }
-    var clears: [Seat] {
-        switch coachReading {
-        case .unsure: []
-        case .seats(let seats): seats
-        case nil: originalClears
-        }
-    }
-    var goalsMet: [Bool] {
-        guard let coachReading else { return reading.goalsMet }
-        guard case .seats(let seats) = coachReading else { return goals.map { _ in false } }
-        return zip(goals, reading.goalsMet).map { goal, met in
-            goal == .oneClears ? seats.count == 1 : seats.isEmpty && met
-        }
-    }
+    var clears: [Seat] { coachReading?.clears ?? originalClears }
+    var goalsMet: [Bool] { coachReading?.goalsMet(goals, original: reading.goalsMet) ?? reading.goalsMet }
     private var verdict: (GoalResult, String?) {
         if coachReading == .unsure { return (.uncertain, Sentences.cannotTell) }
         return goalResult(goals, goalsMet, coachReading != nil || sure, answers.map(\.draft.hold))
@@ -326,7 +329,7 @@ extension Content {
         return Shown.Arrow(
             seat: seat, path: draft.path, stamp: draft.stamp, leavesAt: draft.leaveAt,
             thereAt: stop, headAt: spot.containsSpotPoint(end) ? arrival ?? stop : stop, level: draft.endLevel,
-            endsNear: world.nearestPlace(to: end), hold: draft.hold
+            end: world.location(end), hold: draft.hold
         )
     }
 }

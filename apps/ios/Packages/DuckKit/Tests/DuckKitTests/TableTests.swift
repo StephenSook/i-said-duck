@@ -282,7 +282,7 @@ import Testing
     @Test func eachSeatIsSaidInWords() throws {
         let table = try practice(content.scenes[0])
         func said(_ seat: Seat, _ second: Double) -> String { TableWords.position(of: table.ribbon(of: seat)!, at: second, in: table.world) }
-        #expect(said(.two, 5.9) == "Waiting near Home wall")
+        #expect(said(.two, 5.9) == "Waiting on open ground")
         #expect(said(.two, 9.7) == "Moving near Long gate")
         #expect(said(.two, 13) == "Stopped near The corner")
         #expect(said(.five, 13) == "Stays put near Home wall")

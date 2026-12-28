@@ -36,11 +36,12 @@ internal fun Replay(
     val activity = LocalActivity.current as ComponentActivity
     val view = LocalView.current
     val haptics = LocalHapticFeedback.current
-    var playing by remember(table) { mutableStateOf(false) }
+    val currentTable by rememberUpdatedState(table)
+    var playing by remember(shown.id) { mutableStateOf(false) }
     var second by position
 
     // Show the same short introduction as solo. Only an explicit play starts the clock.
-    val intro = remember(table) {
+    val intro = remember(shown.id) {
         val motion = ValueAnimator.areAnimatorsEnabled() &&
             Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0
         Animatable(if (motion && second < 0) 0f else 1f)
@@ -49,14 +50,14 @@ internal fun Replay(
         if (intro.value < 1f) intro.animateTo(1f, tween(600, 250))
         if (second < 0) second = table.end
     }
-    DisposableEffect(activity, table) {
+    DisposableEffect(activity, shown.id) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) playing = false
         }
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(playing, table) {
+    LaunchedEffect(playing, shown.id) {
         if (!playing) return@LaunchedEffect
         var last = withFrameNanos { it }
         var nextTick = 0L
@@ -65,7 +66,7 @@ internal fun Replay(
             if (!playing) break
             second = minOf(table.end, second + (frame - last) / 500_000_000.0)
             last = frame
-            if (frame >= nextTick && table.tickAt(second) && view.isHapticFeedbackEnabled) {
+            if (frame >= nextTick && currentTable.tickAt(second) && view.isHapticFeedbackEnabled) {
                 // The platform also checks the system touch feedback setting.
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
                 nextTick = frame + 500_000_000L

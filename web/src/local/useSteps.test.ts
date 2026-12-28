@@ -1,13 +1,56 @@
 import { expect, it, vi } from 'vitest'
+import { readArrows } from '@duck/reader'
 import { madeUp } from '../content.ts'
-import { newRoom } from './room.ts'
-import { linkOf, readLink, saveStep, stepName } from './useSteps.ts'
+import { newRoom, SEATS } from './room.ts'
+import { practice } from '../table/practice.ts'
+import { goalResult } from './lines.ts'
+import { GOALS } from '../ui/words.ts'
+import { linkOf, readLink, saveStep, stepName, storedStep } from './useSteps.ts'
 
 const room = newRoom(madeUp)
+it('shares the marked answers, including more than one, without sharing a drawing', () => {
+  const data = new FormData()
+  for (const seat of SEATS) data.set('place' + seat, 'Stay here')
+  const held = practice(data, madeUp)
+  expect(held.scene.madeUp).toBe(true)
+  for (const goals of [[GOALS[2]!.goal], GOALS.map(g => g.goal)]) {
+    const now = { ...room.now, wording: 'Save your abilities.', goals, answers: held.answers }
+    const hash = linkOf({ room: { ...room, phase: 'revealed', now }, side: '' })
+    const link = readLink(hash)!
+    expect(link.goals).toEqual(goals)
+    expect([...new URLSearchParams(hash.slice(1)).keys()].sort()).toEqual(['goals', 'round', 'step', 'words'])
+    if (goals.length === 1) {
+      const reading = readArrows(held.answers, held.notes.spot, link.goals, held.entryAt)
+      expect(goalResult({ ...held, goals: link.goals, reading }).team).toBe('ignore')
+    }
+  }
+  expect(readLink('#round=pond-1&words=Stay.')).toMatchObject({ goals: [GOALS[0]!.goal] })
+})
+
+it('replacing a reveal retires the later form and card but keeps the pad', () => {
+  const data = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+    removeItem: (key: string) => data.delete(key),
+  })
+  try {
+    for (const id of ['pad', 'reveal', 'form', 'card']) expect(saveStep(id, { room, side: '' })).toBe(true)
+    expect(storedStep('card')).toBeTruthy()
+    const other = newRoom(madeUp)
+    expect(saveStep('other', { room: other, side: '' })).toBe(true)
+    const live = new Map(['pad', 'reveal', 'form', 'card', 'unsaved'].map(id => [id, { room, side: '' as const }]))
+    live.set('other', { room: other, side: '' })
+    expect(saveStep('undo', { room, side: '' }, 'reveal', true, live)).toBe(true)
+    expect([...live.keys()]).toEqual(['pad', 'other'])
+    expect([...data.keys()].sort()).toEqual(['duck-step-other', 'duck-step-pad', 'duck-step-undo', 'duck-steps'])
+  } finally { vi.unstubAllGlobals() }
+})
+
 it('the link holds the round, the words and the step, and comes back the same', () => {
   const step = { room: { ...room, phase: 'drawing' as const, now: { ...room.now, wording: 'Seat 2 & 3: go, now? 100%', salt: 'very-secret' } }, side: '' as const }
   const hash = linkOf(step)
-  expect(readLink(hash)).toEqual({ round: room.now.sceneId, words: 'Seat 2 & 3: go, now? 100%', step: 'draw' })
+  expect(readLink(hash)).toEqual({ round: room.now.sceneId, words: 'Seat 2 & 3: go, now? 100%', step: 'draw', goals: [GOALS[0]!.goal] })
   expect(hash).not.toContain('secret')
 })
 it('the first page has no link of its own, and a broken link opens the first page', () => {

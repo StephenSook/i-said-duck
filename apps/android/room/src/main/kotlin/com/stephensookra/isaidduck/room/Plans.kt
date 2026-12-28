@@ -14,12 +14,28 @@ private fun direction(from: Point, end: Point): String {
     return listOf("right", "bottom right", "below", "bottom left", "left", "top left", "above", "top right")[index]
 }
 
+private const val AT = 4.0
+private const val NEAR = 9.0
+
+internal fun World.nearby(point: Point) = places.minByOrNull { metres(it.at, point) }
+    ?.takeIf { metres(it.at, point) < NEAR }?.name
+
+internal fun position(place: String?) = if (place == null) "on open ground" else "near $place"
+
+fun World.location(point: Point) = position(nearby(point))
+
+/** Where an arrow stops, with the website's distances: at a place, near it, or on open ground. */
+internal fun World.stop(point: Point): String {
+    val name = nearby(point)?.replaceFirst(Regex("^The "), "the ") ?: return "open ground"
+    return if (places.minOf { metres(it.at, point) } < AT) name else "near $name"
+}
+
 private fun World.place(ends: List<Point>): String {
     fun closest(points: List<Point>, nearOnly: Boolean): String {
         val best = places.map { p -> p.name to points.maxOf { metres(p.at, it) } }.minByOrNull { it.second }
         return when {
-            best == null || best.second >= 9 -> "Open ground"
-            best.second < 4 && !nearOnly -> best.first
+            best == null || best.second >= NEAR -> "Open ground"
+            best.second < AT && !nearOnly -> best.first
             else -> "Near ${best.first}"
         }
     }

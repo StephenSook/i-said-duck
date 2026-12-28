@@ -29,6 +29,20 @@ it('says how to erase saved sentences after a visit', () => {
   expect(html).toContain('Delete all sentences')
 })
 
+it('distinguishes practice, live saves and room keys on each device', () => {
+  const html = render(<MemoryRouter><Privacy /></MemoryRouter>).replace(/<[^>]+>/g, ' ')
+  expect(html).not.toContain('drafts and room seat keys on that phone with no time limit')
+  expect(html).toContain('until you close this tab')
+  expect(html).toContain('practice round and drafts until you start again')
+  expect(html).toContain('Live drafts, waiting answers and your last instructions expire 24 hours after saving')
+  expect(html).toContain('Android keeps links and seat keys for up to four rooms')
+  expect(html).toContain('24 hours after their last save')
+  expect(html).toContain('On iPhone and iPad, seat keys have no time limit')
+  expect(html).toContain('Forget rooms')
+  expect(html.trim().split(/\s+/).length).toBeLessThanOrEqual(220)
+  expect(html).toContain('camera')
+})
+
 it('reports a download request without claiming the file was saved', async () => {
   const { downloadNotice } = await import('../reveal/CardView.tsx')
   expect(downloadNotice('card.png')).toBe('Asked your browser to download card.png.')

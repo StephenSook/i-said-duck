@@ -118,7 +118,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         val card = room.viewFor(Role.Coach) as View.Finished
         assertEquals("You drew the corner. Leave the check to Seat 1.", card.handOff("the corner"))
         val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
-        assertTrue("Seat 2. Leave the check at the corner to Seat 1. Go to Middle gap, as you drew it." in words)
+        assertTrue("Seat 2. Leave the check at the corner to Seat 1. Go near Middle gap, as you drew it." in words)
         assertTrue("Seat 3. Stay where you start, as you chose." in words)
         assertTrue("Seat 4. No change for you. Stay where you start, as you chose." in words)
     }
@@ -153,7 +153,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
         assertTrue("Still open: nobody has this job." in words)
         assertTrue("Seat 1. Stay where you start." in words)
-        for (n in 2..5) assertTrue("Seat $n. You did not draw this one." in words)
+        for (n in 2..5) assertTrue("Seat $n. No arrow from you in this one." in words)
         assertFalse("unused" in words)
         val close = printPage(card.copy(result = GoalResult.Uncertain), PrintAttributes.MediaSize.ISO_A4)
         assertTrue("The drawing did not settle it. Still open: nobody has this job." in close)
@@ -164,8 +164,8 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         val job = LastLine("Seat 2", "a drone", "before anyone goes in", "their alarm box is gone")
         val given = printPage(card.copy(line = job, result = GoalResult.Met), PrintAttributes.MediaSize.NA_LETTER)
         assertTrue("Seat 2. No answer. This is your job. Check the corner with a drone".lowercase() in given.lowercase())
-        assertTrue("Seat 3. No change for you. You did not draw this one." in given)
-        assertFalse("Seat 3. No change for you. You did not draw this one. Check" in given)
+        assertTrue("Seat 3. No change for you. No arrow from you in this one." in given)
+        assertFalse("Seat 3. No change for you. No arrow from you in this one. Check" in given)
         val gone = content.habits.first { it.state == Habit.State.Dead }
         val old = printPage(card.copy(habit = gone, seenBefore = true), PrintAttributes.MediaSize.NA_LETTER)
         assertTrue("Still open: nobody has this job." in old)

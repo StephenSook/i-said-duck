@@ -12,12 +12,14 @@ import Practice from '../table/Practice.tsx'
 import { TableView } from '../table/TableView.tsx'
 import { practice as practiceContent } from '../local/courtyard.ts'
 import { ourTurret } from '../us.ts'
-import { NewWords } from '../ui/CoachForms.tsx'
+import { LastLine, NewWords } from '../ui/CoachForms.tsx'
+import { keep } from '../local/keep.ts'
+import { finalLine, lastLine } from '../local/lines.ts'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { GOALS } from '../ui/words.ts'
 import { CardView } from './CardView.tsx'
 import { Reveal } from './Reveal.tsx'
-import { goalLine, summary } from './say.ts'
+import { cardText, goalLine, summary } from './say.ts'
 import { drawCard } from './save.ts'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
@@ -215,6 +217,42 @@ it('keeps the solo lock sticky during the drawing hint', () => {
 it('gives the retry action a visible place on laptop screens', () => {
   expect(css.match(/\.retry[^{]*\{[^}]*position: sticky/)?.[0]).toBeTruthy()
 })
+it('a card edit kept only in memory shows the warning even after reopening the form', () => {
+  const slot = 'duck-line-made-up'
+  const s = round()
+  const store = { setItem: vi.fn(() => {}), removeItem: vi.fn() }
+  vi.stubGlobal('sessionStorage', store)
+  const form = () => render(<LastLine world={sample.world} slot={slot} shown={s} fault={null} busy={false} onGo={vi.fn()} onBack={vi.fn()} />)
+  expect(form()).not.toContain('Not saved')
+  store.setItem.mockImplementationOnce(() => { throw Error('full') })
+  expect(keep(slot, { leftOpen: true })).toBe(false)
+  expect(form()).toContain('Not saved')
+  expect(keep(slot, { leftOpen: false })).toBe(true)
+  expect(form()).not.toContain('Not saved')
+})
+
+it('the saved picture leaves room for the full plan when the notes are old', async () => {
+  const s = round()
+  s.habit = { ...s.habit, state: 'dead' }
+  const card = { ...s.habit, leftOpen: false, who: 'Seat 1', when: 'before anyone goes in', withWhat: 'a flash', skipIf: 'they move the box to the other side of the gate' }
+  const line = lastLine(card, s.habit, s)
+  const plan = finalLine(card)
+  expect(plan).toContain('a flash')
+  expect(cardText(line, card, s)).toContain(plan)
+  const lines: [string, number][] = []
+  let map = 0
+  const g = new Proxy({
+    measureText: (text: string) => ({ width: text.length * 20 }),
+    fillText: (text: string, _: number, y: number) => lines.push([text, y]),
+    translate: (_: number, y: number) => { map ||= y },
+  }, { get: (target, key) => Reflect.get(target, key) ?? vi.fn() })
+  vi.stubGlobal('document', { fonts: { ready: Promise.resolve() }, createElement: () => ({ getContext: () => g }) })
+  const canvas = await drawCard(sample.world, 'These notes are old', line, card, s)
+  expect(lines.map(([text]) => text).join(' ')).toContain(plan)
+  expect(lines.find(([text]) => text.includes('gate'))![1]).toBeLessThan(map)
+  expect(lines.at(-1)![1]).toBeLessThan(canvas.height)
+})
+
 it('labels the habit beside both counts and signs the saved canvas', async () => {
   const s = round()
   const card = { ...s.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }

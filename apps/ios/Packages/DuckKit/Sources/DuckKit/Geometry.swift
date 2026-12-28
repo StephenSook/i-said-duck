@@ -125,6 +125,23 @@ extension World {
     /// The named place closest to a point, for people who cannot see the map.
     public func nearestPlace(to p: Point) -> String { places.min { metres($0.at, p) < metres($1.at, p) }?.name ?? "" }
 
+    /// The website's distances. A stop this close is at the place. A little further is only near it.
+    private var at: Double { 4 }
+    private var near: Double { 9 }
+    private func distance(to p: Point) -> Double { places.map { metres($0.at, p) }.min() ?? .infinity }
+
+    /// Never names a place that is far away.
+    public func location(_ p: Point) -> String { distance(to: p) < near ? "near \(nearestPlace(to: p))" : "on open ground" }
+
+    /// Where an arrow stops, for one player's own line.
+    func stop(_ p: Point) -> String {
+        let far = distance(to: p)
+        guard far < near else { return "open ground" }
+        let name = nearestPlace(to: p)
+        let plain = name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name
+        return far < at ? plain : "near \(plain)"
+    }
+
     /// True when a straight walk goes into a wall or through one.
     public func blocks(from a: Point, to b: Point) -> Bool {
         walls.contains { wall in

@@ -15,16 +15,23 @@ import Testing
         guard case .revealed(let now, _) = room.view else { Issue.record("not revealed"); return }
         let rows = now.arrows
         #expect(rows.map(\.seat) == [.one, .two])
-        #expect(rows.map(\.endsNear) == ["The corner", "Long gate"])
+        #expect(rows.map(\.end) == ["near The corner", "near Long gate"])
         #expect(rows[1].leavesAt == 2)
         #expect(abs(rows[1].thereAt - (2 + ability2Metres(content, room) / 5.4)) < 0.001)
-        #expect(rows[0].spoken == "Seat 1 leaves at 0 seconds and ends near The corner at \(rows[0].headAt.whole) seconds, with a drone.")
+        #expect(rows[0].spoken == "Seat 1 leaves at 0 seconds and ends near The corner at \(rows[0].thereAt.whole) seconds, with a drone.")
         #expect(now.spoken.hasPrefix("2 arrows. Seat 1 leaves"))
         #expect(now.spoken.hasSuffix("Seats 3, 4 and 5: no answer."))
     }
 
     private func ability2Metres(_ content: Content, _ room: Room) -> Double {
         content.places[room.scene.id]!.first { $0.name == "Long gate" }!.routeFrom[.two]!.metres
+    }
+
+    @Test func pastedWordsStayApart() throws {
+        var room = Room(content: try madeUp())
+        try room.send("Go\r\nleft\nnow.")
+        guard case .drawing(let page) = room.view else { Issue.record("Missing drawing"); return }
+        #expect(page.round.wording == "Go left now.")
     }
 
     @Test func newWordsAreTheOnesThatWereNotThere() {
@@ -90,7 +97,7 @@ import Testing
         }
         struct Expected: Decodable {
             let initial, title, request, live: String
-            let count: String?
+            let count, ring: String?
             let who: [String]
             let when: String?
             let times: [Int]
@@ -116,6 +123,7 @@ import Testing
         for count in cases.counts { #expect(card.shareText.contains(count)) }
         #expect(cases.intro == Sentences.intro)
         #expect(cases.rule == Sentences.rule)
+        #expect(Sentences.rule.contains("Everyone who stays put counts as one plan."))
         #expect(cases.header == Sentences.header)
         #expect(cases.states == Sentences.seatState)
         #expect(cases.estimate == habit.estimate)
@@ -147,6 +155,10 @@ import Testing
             let shown = Shown(round: round, kind: .first, answers: answers, goals: row.goals.map { Goal.allCases[$0] }, content: content)
             let facts = shown.reveal
             let want = row.expected
+            if let ring = want.ring {
+                #expect(facts.spotWord == ring)
+                #expect(facts.spoken.contains(ring))
+            }
             #expect(facts.title == want.title, "\(row.name)")
             #expect(facts.countLine == want.count, "\(row.name)")
             #expect(shown.rewords.initial == want.initial)

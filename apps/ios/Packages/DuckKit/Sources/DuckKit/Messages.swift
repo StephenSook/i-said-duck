@@ -147,6 +147,7 @@ public struct LiveShown: Decodable, Sendable {
     let spotLevel: Int
     public let answers: [LiveAnswer]
     public let reading: Reading
+    public let coachReading: CoachReading?
     public let reasons: [Why]
     /// The answers the coach marked. Everybody sees them once the arrows are shown.
     public let goals: [Goal]
@@ -184,8 +185,19 @@ public struct LiveShown: Decodable, Sendable {
         clearOne = result.goals.map { ($0.who ?? "one") == "one" }
         goals = result.goals.map(\.how.goal)
         let id = round.id
-        guard answers.allSatisfy({ $0.roundId == id }), Set(answers.map(\.seat)).count == answers.count else {
-            throw invalid(decoder)
+        let answered = Set(answers.map(\.seat))
+        guard answers.allSatisfy({ $0.roundId == id }), answered.count == answers.count else { throw invalid(decoder) }
+
+        enum Key: CodingKey { case coachReading }
+        let fields = try decoder.container(keyedBy: Key.self)
+        if !fields.contains(.coachReading) {
+            coachReading = nil
+        } else if (try? fields.decode(String.self, forKey: .coachReading)) == "unsure" {
+            coachReading = .unsure
+        } else {
+            let choice = try fields.decode([Seat].self, forKey: .coachReading)
+            guard Set(choice).count == choice.count, answered.isSuperset(of: choice) else { throw invalid(decoder) }
+            coachReading = .seats(choice)
         }
     }
 }

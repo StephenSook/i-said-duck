@@ -177,7 +177,7 @@ struct SentenceField: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Look.ink, lineWidth: 2))
                 .onChange(of: text) { _, new in
                     if new.contains(where: \.isNewline) {
-                        text = new.filter { !$0.isNewline }
+                        text = Sentences.singleLine(new)
                         (focus ?? $typing).wrappedValue = nil
                     }
                 }

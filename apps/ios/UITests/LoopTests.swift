@@ -385,9 +385,9 @@ import XCTest
         reach(app.buttons["Show it now, with 2 of 5"], up: false).tap()
         wait()
         shoot("the arrows")
-        let map = app.images.element(matching: NSPredicate(format: "label BEGINSWITH '2 arrows. Seat 1 stays put near Long gate, with a drone. Seat 2 leaves at 0 seconds'"))
+        let map = app.images.element(matching: NSPredicate(format: "label BEGINSWITH '2 arrows. Seat 1 stays put on open ground, with a drone. Seat 2 leaves at 0 seconds'"))
         XCTAssert(map.exists, app.debugDescription)
-        let row = app.descendants(matching: .any)["Seat 1 stays put near Long gate, with a drone."].firstMatch
+        let row = app.descendants(matching: .any)["Seat 1 stays put on open ground, with a drone."].firstMatch
         reach(row)
         XCTAssert(row.exists)
         shoot("the list")
@@ -608,7 +608,7 @@ import XCTest
         shoot("the picture")
         XCTAssert(app.staticTexts["Time 8.3 s"].exists)
         let slider = app.sliders["Time"]
-        XCTAssertEqual(slider.value as? String, "8.3 s, Open. Seat 1. Stopped near Back yard. Seat 2. Moving near Long gate. Seat 3. Moving near The corner. Seat 4. Moving near The corner. Seat 5. Stays put near Home wall")
+        XCTAssertEqual(slider.value as? String, "8.3 s, Open. Seat 1. Stopped near Back yard. Seat 2. Moving on open ground. Seat 3. Moving near The corner. Seat 4. Moving near The corner. Seat 5. Stays put near Home wall")
 
         // A tap on a path follows its seat, and the same tap lets go. The paths stand left of the middle.
         let said = app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'Following seat '"))
@@ -629,7 +629,7 @@ import XCTest
         knob.press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: -0.1, dy: 0.5)))
         wait()
         XCTAssert(app.staticTexts["Time 0 s"].exists, app.debugDescription)
-        XCTAssert((slider.value as? String ?? "").hasPrefix("0 s, Before they go in. Seat 1. Moving near"))
+        XCTAssert((slider.value as? String ?? "").hasPrefix("0 s, Before they go in. Seat 1. Moving on open ground. Seat 2. Waiting on open ground."))
         shoot("the start")
 
         // Turn it with the button and with a finger.
@@ -654,13 +654,13 @@ import XCTest
         // Follow a seat from its row.
         let row = app.switches.element(matching: NSPredicate(format: "label BEGINSWITH 'Seat 2. '"))
         clear(row)
-        XCTAssertEqual(row.label, "Seat 2. Waiting near Home wall, Leaves at 6 s. Ends near The corner at 12.08 s. At the spot by 11.4 s.")
+        XCTAssertEqual(row.label, "Seat 2. Waiting on open ground, Leaves at 6 s. Ends near The corner at 12.08 s. At the spot by 11.4 s.")
         XCTAssertEqual(row.value as? String, "0")
         row.tap()
         wait()
         XCTAssertEqual(row.value as? String, "1")
-        XCTAssertEqual(slider.value as? String, "0 s, Before they go in. Seat 2. Waiting near Home wall")
-        XCTAssert(app.staticTexts["Following seat 2. Waiting near Home wall"].exists)
+        XCTAssertEqual(slider.value as? String, "0 s, Before they go in. Seat 2. Waiting on open ground")
+        XCTAssert(app.staticTexts["Following seat 2. Waiting on open ground"].exists)
         try look("following", audit)
         let last = app.switches.element(matching: NSPredicate(format: "label BEGINSWITH 'Seat 5. '"))
         clear(last)

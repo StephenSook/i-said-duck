@@ -76,6 +76,16 @@ import XCTest
         XCTAssertEqual(other.value as? String, "1")
     }
 
+    func testStayDoesNotMoveDroneToStartAfterRestart() {
+        app.launch()
+        press(app.buttons[draw])
+        press(app.switches["Stay here"].firstMatch)
+        choose("Ability", "Drone")
+        reopen()
+        choose("Go to", "The corner")
+        XCTAssertEqual(app.buttons["Use it"].value as? String, "At the end")
+    }
+
     func testSoloResumesDrawingThenTable() {
         app.launch()
         press(app.buttons[draw])

@@ -1,11 +1,12 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
 import type { Card, ClientMsg, Habit, Seat, Shown } from '@duck/contracts'
-import { clearedSeats, endLine, finalLine, goalResult, newPlan, picked, teamGoal, teamPlans, type TeamGoal } from '@duck/contracts/lines'
+import { clearedSeats, coachNote, endLine, finalLine, goalResult, newPlan, picked, teamGoal, teamPlans, type TeamGoal } from '@duck/contracts/lines'
 import { sameWords, words } from '@duck/contracts/words'
 import type { LocalShown } from './room.ts'
-import { landmark, spotName, type Spot } from '../map/describe.ts'
-export { landmark, spotName } from '../map/describe.ts'
+import { landmark, nameAt, OPEN_GROUND, spotName, type Spot } from '../map/describe.ts'
+
 export { clearedSeats, finalLine, goalResult, newPlan, teamGoal, teamPlans }
+export { landmark, spotName }
 
 export function cardJob(team: TeamGoal | undefined, { who, withWhat }: Pick<Card, 'who' | 'withWhat'>, pick: boolean) {
   if (!team) return { who, withWhat }
@@ -72,8 +73,8 @@ export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, show
 
 // A saved or live line can arrive without the explanation, or already include it.
 export function explainLine(line: string, card: Card, shown?: Evidence): string {
+  if (!shown || (shown.coachReading && line.startsWith(coachNote(shown)))) return line
   if (newPlan(card)) return finalLine(card)
-  if (!shown) return line
   const { status, reason } = goalResult(shown)
   if (card.leftOpen) {
     const why = reason ?? (status === 'uncertain' ? 'The drawing did not settle it.' : '')
@@ -102,9 +103,10 @@ export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[])
   const spot = spotName(shown.notes.spot, places)
   const mine = shown.answers.find((a) => a.seat === seat)
   const refused = shown.seats?.some(s => s.seat === seat && s.state === 'refused')
-  const missing = refused ? 'Your arrow was refused.' : 'You did not draw this one.'
-  const destination = mine && !mine.hold ? landmark(mine.path.at(-1)!, places) : null
-  const move = destination ? `Go to ${destination}` : 'Stay where you start'
+  const missing = refused ? 'Your arrow was refused.' : 'No arrow from you in this one.'
+  const destination = mine && !mine.hold ? nameAt(mine.path.at(-1)!, places).replace(/\bThe /, 'the ') : null
+  const move = !destination ? 'Stay where you start' : destination === OPEN_GROUND ? 'Go to open ground'
+    : destination.startsWith('Near ') ? 'Go near ' + destination.slice(5) : `Go to ${destination}`
   if (card.leftOpen) return mine ? move + '.' : missing
   const go = !mine ? missing : move + (mine.hold ? ', as you chose.' : ', as you drew it.')
   const there = destination === spot

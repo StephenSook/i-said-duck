@@ -3,20 +3,13 @@ import type { Point, Seat } from '@duck/contracts'
 import type { LocalShown } from '../local/room.ts'
 import { pathLength, pointAlong } from '@duck/reader'
 import type { World } from '../map/route.ts'
+import { gap, nameAt, NEAR, OPEN_GROUND } from '../map/describe.ts'
 import { stopsAt } from './replay.ts'
 import { headAt } from './say.ts'
 
 export type Plan = { place: string; label: World['places'][number] | undefined; seats: Seat[]; second: number; time: string; detail: string }
-// A line that stops this close, in metres, is at the place. A little further away is only near it.
-const [AT, NEAR] = [4, 9]
-const OPEN_GROUND = 'Open ground'
-const gap = (p: World['places'][number], end: Point) => Math.hypot(p.at.x - end.x, p.at.y - end.y)
+export { nameAt }
 
-/** The name of the place where one line stops, as it would be if it were the only one. */
-export function nameAt(end: Point, places: World['places']): string {
-  const { name, far } = places.reduce((best, p) => { const far = gap(p, end); return far < best.far ? { name: p.name, far } : best }, { name: '', far: Infinity })
-  return far < AT ? name : far < NEAR ? `Near ${name}` : OPEN_GROUND
-}
 /** One name for a whole group. Players who would get different names alone are near the place that is closest to all of them, never at it. */
 function nameOf(ends: Point[], places: World['places']): string {
   const names = new Set(ends.map((end) => nameAt(end, places)))

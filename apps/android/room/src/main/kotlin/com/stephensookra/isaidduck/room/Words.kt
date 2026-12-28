@@ -41,7 +41,7 @@ object Sentences {
     const val STAYING = "You stay on your dot."
     const val STAYS = "Stays put"
     const val INTRO = "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"
-    const val RULE = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Different places can be right. What counts is that somebody takes the job."
+    const val RULE = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Everyone who stays put counts as one plan. Different places can be right. What counts is that somebody takes the job."
     const val HEADER = "There at"
     val seatState = mapOf(
         "answered" to "", "no-answer" to "no answer", "refused" to "arrow refused", "opened-late" to "late arrow accepted",
@@ -137,7 +137,7 @@ val Habit.countLines get() = counts.map { "${it.name}: ${it.words}, ${it.dates}"
 val Shown.Arrow.spoken: String get() {
     val tool = draft.stamp?.let { ", with a ${it.ability.lowercase()}" }.orEmpty()
     if (draft.hold) return "Seat ${seat.number} ${Sentences.STAYS.lowercase()}$tool."
-    return "Seat ${seat.number} leaves at ${seconds(draft.leaveAt)} and ends near $endsNear at ${seconds(headAt)}$tool."
+    return "Seat ${seat.number} leaves at ${seconds(draft.leaveAt)} and ends $end at ${seconds(thereAt)}$tool."
 }
 
 // Match JavaScript's ASCII word boundaries, even next to non-English text.
@@ -291,7 +291,7 @@ data class RevealDetails(
         result == GoalResult.Uncertain -> TableWords.UNSURE
         covered.size > owners.size -> "Covered"
         owners.size == 1 -> "Seat ${owners.single().number}"
-        owners.size > 1 -> "${owners.size} arrows"
+        owners.size > 1 -> "${owners.size} reach it"
         late.isNotEmpty() || used.isNotEmpty() -> "Attackers go in first"
         result == GoalResult.Met -> "The spot"
         else -> "Nobody took this job."
@@ -378,16 +378,17 @@ internal fun LastLine.handOff(spot: String, go: String? = null) =
 internal fun LastLine.playerLine(seat: Seat, spot: String, end: String?, hold: Boolean, dead: Boolean, called: Seat?,
                         cleared: Boolean, refused: Boolean = false): String {
     val there = !hold && end == spot
+    val move = if (end?.startsWith("near ") == true) "Go $end" else "Go to $end"
     val go = when {
-        end == null -> if (refused) "Your arrow was refused." else "You did not draw this one."
+        end == null -> if (refused) "Your arrow was refused." else "No arrow from you in this one."
         hold -> "Stay where you start, as you chose."
-        else -> "Go to $end, as you drew it."
+        else -> "$move, as you drew it."
     }
     val same = if (called == seat) "" else "No change for you. "
     return when {
         leftOpen && end == null -> go
         leftOpen && hold -> "Stay where you start."
-        leftOpen -> "Go to $end."
+        leftOpen -> "$move."
         team == TeamPlan.Ignore -> "Save your abilities at $spot. $go"
         team == TeamPlan.GoAround -> "Stay clear of $spot. ${if (there) "Follow the path you drew." else go}"
         dead && !newPlan && there -> "You drew $spot. Skip that check unless you see it."
@@ -409,7 +410,7 @@ fun View.Finished.playerLines(world: World): List<String> {
     val spot = place(world.nearestPlace(now.notes.spot.middle))
     return Seat.all.map { seat ->
         val arrow = now.arrows.find { it.seat == seat }
-        val action = line.playerLine(seat, spot, arrow?.endsNear?.let(::place), arrow?.draft?.hold == true,
+        val action = line.playerLine(seat, spot, arrow?.let { world.stop(it.draft.path.last()) }, arrow?.draft?.hold == true,
             habit.state == Habit.State.Dead, now.details.calledNotClearing, seat in now.details.clears)
         "Seat ${seat.number}. $action"
     }

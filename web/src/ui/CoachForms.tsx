@@ -6,7 +6,7 @@ import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { assignedSeat, cardJob, clearedSeats, goalResult, teamPlans } from '../local/lines.ts'
 import { SEATS, type LocalShown } from '../local/room.ts'
-import { keep, kept } from '../local/keep.ts'
+import { keep, kept, unsaved } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
 import { Paths } from '../reveal/Paths.tsx'
 import { Picture } from '../reveal/Picture.tsx'
@@ -21,7 +21,7 @@ import { CARD_USE, GOALS } from './words.ts'
 export const HINT = 'Say who. Say when. Say what to do if it changes.'
 const Fault = ({ why }: { why: string | null }) => why && <p className="fault m-0" role="alert">{why}</p>
 
-const NotSaved = ({ saved }: { saved: boolean }) => !saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your sentence is gone.</p>
+const NotSaved = ({ saved, what = 'sentence' }: { saved: boolean; what?: string }) => !saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your {what} is gone.</p>
 
 export function FirstWords({ runs, slot, example, filled, fault, busy, onGo }: { runs?: Content['recorded']; slot: string; example: string; filled: boolean; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
   const id = useId()
@@ -137,8 +137,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
   const uncertain = result === 'uncertain'
   const lineSlot = shown.coachReading ? slot + '-coach-' + JSON.stringify(shown.coachReading) : redo ? slot + '-redo' : slot
   const pickSlot = lineSlot + '-pick'
-  const [pick, setPick] = useState(() => kept(pickSlot) === true)
-  const [line, setLine] = useState<Line>(() => {
+  function readLine(): Line {
     const old = kept<Line>(lineSlot) ?? redo
     if (shown.habit.id === ourTurret) return {
       who: '', withWhat: typeof old?.withWhat === 'string' ? old.withWhat.slice(0, 120) : '', when: '', skipIf: '', leftOpen: false,
@@ -152,8 +151,17 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
     return {
       who: !uncertain && clears.length === 1 ? `Seat ${clears[0]}` : '', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
     }
-  })
-  const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(lineSlot, next) }
+  }
+  // Another tab can change or undo the reading while this form stays open.
+  const readDraft = () => ({ slot: lineSlot, line: readLine(), pick: kept(pickSlot) === true })
+  const [draft, setDraft] = useState(readDraft)
+  const { line, pick } = draft.slot === lineSlot ? draft : readDraft()
+  const change = (more: Partial<Line>) => {
+    const next = { ...line, ...more }
+    setDraft({ slot: lineSlot, line: next, pick })
+    keep(lineSlot, next)
+  }
+  const warning = <NotSaved saved={!unsaved(lineSlot) && !unsaved(pickSlot)} what="edit" />
   const seat = assignedSeat(line.who)
   const chooseSeat = (
     <label key="who" className="grid gap-1"><b>Which seat?</b>
@@ -171,7 +179,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
             <textarea className="field" rows={3} required maxLength={120} value={line.withWhat}
               placeholder="Try a different spot or time for our turret." onChange={e => change({ withWhat: e.target.value })} />
           </label>
-          <Fault why={fault} />
+          <Fault why={fault} />{warning}
           <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
         </Beside>
       </Poster>
@@ -195,7 +203,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
         {team && <>
           {together && <b>{teamPlans[team].line}.</b>}
           <label className="choice"><input type="checkbox" checked={pick} onChange={e => {
-            setPick(e.target.checked)
+            setDraft({ slot: lineSlot, line, pick: e.target.checked })
             keep(pickSlot, e.target.checked)
           }} />Give one player the job instead</label>
         </>}
@@ -208,7 +216,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
         </div>}
         {canAssign && !together && !uncertain && !line.leftOpen && !seat && chooseSeat}
         {result !== 'met' && <label className="choice"><input type="checkbox" required={!canAssign} checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />Leave this open on purpose.</label>}
-        <Fault why={fault} />
+        <Fault why={fault} />{warning}
         <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
       </Beside>
     </Poster></form>

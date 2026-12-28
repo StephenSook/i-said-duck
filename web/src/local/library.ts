@@ -86,7 +86,8 @@ function sentenceResult(shown: Shown) {
 
 // Do not bring a deleted sentence back when the coach changes the reading.
 export function reviseSentence(shown: Shown) {
-  return updateBoth(rows => rows.map(row => row.id === shown.sealHash ? { ...row, result: sentenceResult(shown) } : row))
+  const result = sentenceResult(shown)
+  return updateBoth(rows => rows.map(row => row.id === shown.sealHash && row.result !== result ? { ...row, result } : row))
 }
 
 export function rememberSentence(room: string, shown: Shown, id = shown.sealHash) {

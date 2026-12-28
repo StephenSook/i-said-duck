@@ -103,7 +103,7 @@ export function spotResult(shown: SpotReading): Result {
     const reach = walkers.length ? ` ${seatsSay(walkers)} reach${walkers.length === 1 ? 'es' : ''} the spot in time.` : ''
     return { word: 'Covered', line: cover + reach, lit }
   }
-  if (r.owner === 'many') return { word: arrowCount(lit.length), line: `${seatsSay(lit)} reach the spot in time.`, lit }
+  if (r.owner === 'many') return { word: `${lit.length} reach it`, line: `${seatsSay(lit)} reach the spot in time.`, lit }
   if (r.owner === 'one') return { word: `Seat ${lit[0]}`, line: `Only seat ${lit[0]} gets there in time.`, lit }
   if (isLate({ reading: r, entryAt })) {
     const late = r.arrivals.filter(a => a.at !== null && a.at > entryAt).map(a => a.seat)
@@ -243,10 +243,10 @@ type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'> & Partial<Pick<Local
 
 export type CardRecording = RunSource & { wording: string; comparison: string | null }
 
-export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, recording?: CardRecording) {
+export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, recording?: CardRecording, line = '') {
   if (!recording) {
     const group = groupLine(s, alone, sawBefore)
-    if (!s.coachReading || !s.reading) return group
+    if (!s.coachReading || !s.reading || line.startsWith(coachCredit)) return group
     return [coachCredit + ' ' + coachTitle(s.coachReading), ourLine(s.reading), group].join('\n')
   }
   const visitor = recording.comparison ? `You\n${recording.comparison}` : SKIPPED
@@ -276,7 +276,7 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
   return [
     ...(habit.id === ourTurret ? [perspective(alone, s.answers.length), 'Our change near Bakery door'] : []),
     `${habit.team} on ${nice(habit.map)}, ${habit.side}. For the day before, not for the match.`,
-    sourceWords(lineSource(s, alone, card)), line, cardCaption(s, alone, sawBefore, recording),
+    sourceWords(lineSource(s, alone, card)), line, cardCaption(s, alone, sawBefore, recording, line),
     ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
     counted, ...habitCounts(habit, card).map(([name, what, c, period]) => `${name}: ${what && what + ' in '}${share(c)}, ${period}`),
     ...(s.scene.madeUp ? ['Made-up teams, map and counts.'] : []),

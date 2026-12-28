@@ -22,8 +22,15 @@ private struct SeatKey {
 /// The link of the last room with a seat on this phone. It holds a seat code, so it stays in the keychain too.
 enum LastRoom {
     private static let item = Locked(name: "last room")
-    static let readFailed = "Could not restore your seat. You can type the seat code again."
-    static let writeFailed = "Could not save your seat. You can type the seat code again."
+    static let readFailed = "Could not restore your seat. Ask the coach for a new link."
+    static let writeFailed = "Could not change your saved seat."
+    @MainActor static let writes = SeatWrites()
+
+    @MainActor static func clear(_ saved: SavedPlay) {
+        writes.cancelAll()
+        if !Locked.removeRooms() { saved.tell(writeFailed) }
+        saved.clearRooms()
+    }
 
     private static let damagedLink = Locked(name: "damaged link")
     private static let damagedKey = Locked(name: "damaged seat")
@@ -79,6 +86,13 @@ private struct Locked {
          kSecAttrAccount as String: name]
     }
 
+    static func removeRooms() -> Bool {
+        var rooms = Locked(name: "").query
+        rooms[kSecAttrAccount as String] = nil
+        let result = SecItemDelete(rooms as CFDictionary)
+        return result == errSecSuccess || result == errSecItemNotFound
+    }
+
     var exists: Bool { SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess }
 
     func move(to backup: Locked) -> Bool {
@@ -116,7 +130,7 @@ private struct Locked {
 @MainActor @Observable final class RoomLine: NSObject, URLSessionWebSocketDelegate {
     let walks = RoomWalks()
     private(set) var player: LiveSeat
-    private var saveFailed = false
+    private let content: Content
     private let saved: SavedPlay
     private let key: SeatKey
     var invite: Invite { key.invite }
@@ -140,17 +154,18 @@ private struct Locked {
     }
 
     /// Throws an `Invite.Fault` when the link is not for one of our rooms.
-    convenience init(_ link: String, site: RoomSite, saved: SavedPlay) throws(Invite.Fault) {
+    convenience init(_ link: String, site: RoomSite, saved: SavedPlay, content: Content) throws(Invite.Fault) {
         let invite = try Invite(link, site: site.origin, local: site.local)
-        self.init(invite, link: link, saved: saved)
+        self.init(invite, link: link, saved: saved, content: content)
     }
 
-    init(_ invite: Invite, link: String, saved: SavedPlay) {
+    init(_ invite: Invite, link: String, saved: SavedPlay, content: Content) {
+        self.content = content
         self.saved = saved
         let key = SeatKey(invite: invite)
         self.link = link
         self.key = key
-        do { player = LiveSeat(code: invite.code, token: try LastRoom.token(for: key, link: link, saved: saved)) }
+        do { player = saved.resume(invite, token: try LastRoom.token(for: key, link: link, saved: saved)) }
         catch {
             saved.tell(LastRoom.readFailed)
             player = LiveSeat(code: invite.code)
@@ -171,7 +186,11 @@ private struct Locked {
         }
         #endif
         let effects = player.step(event, at: now)
-        if case .message(.view) = event { saved.sync(player, in: key.invite) }
+        switch event {
+        case .submit(.lock), .message(.view), .message(.refused):
+            saved.sync(player, in: key.invite)
+        default: break
+        }
         for effect in effects {
             switch effect {
             case .connect:
@@ -186,11 +205,15 @@ private struct Locked {
                 old?.cancel(with: .goingAway, reason: nil)
                 session?.invalidateAndCancel()
                 session = nil
+            case .save where left: break
             case .save(let token):
-                let kept = key.save(token) && LastRoom.save(link)
-                if !kept && !saveFailed { saved.tell(LastRoom.writeFailed) }
-                saveFailed = !kept
+                LastRoom.writes.save(invite.socket, saved: saved) { [key, link] latest in
+                    key.save(token) && (!latest || LastRoom.save(link))
+                }
             case .forget:
+                LastRoom.writes.forget(invite.socket)
+                saved.forgetLock(invite, seat: player.seat, closed: player.fault?.field != "token")
+                if player.status == .finished { saved.finish(player, content: content) }
                 if player.fault?.field == "token" { saved.tell(LastRoom.readFailed) }
                 saved.leave(key.invite)
                 let removed = LastRoom.forget(link)

@@ -86,8 +86,8 @@ it.each(cases.cases)('shared goals $goals with $count answers and $first', row =
 it('keeps the coach choice on a live screen without the round', () => {
   const { early, later, others } = madeUp.habits[0]!
   const card = { ...finish, early, later, others, who: "Coach's pick: Seat 2" }
-  const line = "Coach's pick: Seat 2 checks it with a drone, now. Skip it if their box is gone."
-  expect(roomLine({ line, card })).toBe('The coach chose Seat 2. Seat 2 checks it with a drone, now. Skip it if their box is gone.')
+  const line = 'The coach read it this way. Nobody cleared it. Our reading was too close to call. The coach chose Seat 2. Seat 2 checks it with a drone, now. Skip it if their box is gone.'
+  expect(roomLine({ line, card })).toBe(line)
 })
 
 it('suggests only the one seat that cleared, even from outside the spot', () => {

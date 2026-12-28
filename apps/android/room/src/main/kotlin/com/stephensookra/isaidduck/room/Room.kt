@@ -52,12 +52,20 @@ enum class Kind(val say: String) { First("First words"), NewWords("New words"), 
 data class CoachReading(val seats: List<Seat>?) {
     val unsure get() = seats == null
 
+    internal fun goalsMet(goals: List<Goal>, original: List<Boolean>, clearOne: List<Boolean> = emptyList()) =
+        goals.mapIndexed { index, goal ->
+            when {
+                seats == null -> false
+                goal != Goal.OneClears -> seats.isEmpty() && original.getOrNull(index) == true
+                clearOne.getOrNull(index) == false -> seats.isNotEmpty()
+                else -> seats.size == 1
+            }
+        }
+
     internal fun apply(original: SpotReading, goals: List<Goal>, arrows: List<Shown.Arrow>): SpotReading {
         if (seats == null) return original.copy(result = GoalResult.Uncertain, reason = Sentences.CANNOT_TELL,
             canAssign = false, goalsMet = goals.map { false })
-        val met = goals.mapIndexed { index, goal ->
-            if (goal == Goal.OneClears) seats.size == 1 else seats.isEmpty() && original.goalsMet[index]
-        }
+        val met = goalsMet(goals, original.goalsMet)
         val (result, reason) = goalResult(goals, met, true, arrows)
         return original.copy(result = result, reason = reason, canAssign = result != GoalResult.Missed && met.any { it }, goalsMet = met)
     }
@@ -93,7 +101,8 @@ data class Shown(
     }
 
     /** `thereAt` is the second the run ends. It says nothing about who covers the spot. */
-    data class Arrow(val seat: Seat, val draft: Draft, val thereAt: Double, val endsNear: String, val headAt: Double = thereAt) {
+    data class Arrow(val seat: Seat, val draft: Draft, val thereAt: Double, val endsNear: String?, val headAt: Double = thereAt) {
+        val end get() = position(endsNear)
         internal fun timed(arrival: Double?, spot: List<Point>) =
             if (arrival != null && draft.path.last().insideRing(spot)) copy(headAt = arrival) else this
     }
@@ -118,7 +127,7 @@ data class Shown(
 }
 
 internal fun Content.arrow(seat: Seat, draft: Draft) =
-    Shown.Arrow(seat, draft, draft.thereAt(constants.runSpeed), world.nearestPlace(draft.path.last()))
+    Shown.Arrow(seat, draft, draft.thereAt(constants.runSpeed), world.nearby(draft.path.last()))
 
 fun Content.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused? {
     val start = draft.path.firstOrNull()
@@ -234,6 +243,7 @@ class Room private constructor(private val content: Content, private val state: 
 
     private val now get() = state.plays.last()
     val roundId get() = now.id
+    val canChangeWords get() = state.plays.size < MAX_ROUNDS
     val coachReads get() = state.coachReads
 
     fun save(): String = Json.encodeToString(state)
@@ -296,7 +306,7 @@ class Room private constructor(private val content: Content, private val state: 
 
     private fun next(): Step {
         if (state.phase != Phase.Revealed) return Step.Refused("phase", "Show this round first.", "Then change the words.")
-        if (state.plays.size >= MAX_ROUNDS) return Step.Refused("phase", "This room has used all its rounds.", "Write the last line, or open a new room.")
+        if (!canChangeWords) return Step.Refused("phase", "This room has used all its rounds.", "Write the last line, or open a new room.")
         val similar = Play("round-${state.plays.size + 1}", content.record(now.sceneId).similarId)
         return Step.Done(Room(content, state.copy(phase = Phase.Writing, plays = state.plays + similar), shown))
     }

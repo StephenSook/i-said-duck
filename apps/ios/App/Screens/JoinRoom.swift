@@ -9,6 +9,7 @@ struct JoinRoom: View {
     @State private var fault: String?
     @State private var scanning = false
     @State private var last: String?
+    @State private var instructions: SavedPlay.Instructions?
     @Environment(Game.self) private var game
 
     #if DEBUG
@@ -46,6 +47,17 @@ struct JoinRoom: View {
                         if let fault { Text(fault).font(.strong) }
                     }.card()
                 } else { Text(Invite.Fault.closed.rawValue).font(.quote) }
+                if let instructions {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Seat \(instructions.seat.rawValue), your last line").font(.strong)
+                        Text(instructions.mine.map(readable) ?? instructions.line).font(.quote)
+                        if instructions.mine != nil { Text("For everyone: \(instructions.line)") }
+                        Button("Remove last line") {
+                            game.saved.removeInstructions()
+                            self.instructions = game.saved.instructions()
+                        }.buttonStyle(.quiet)
+                    }.card()
+                }
                 Button("Back") { dismiss() }.buttonStyle(.quiet)
             } footer: {
                 if game.site.canJoin {
@@ -53,9 +65,11 @@ struct JoinRoom: View {
                 }
             }
             .onAppear {
+                instructions = game.saved.instructions()
                 guard game.site.canJoin else { return }
                 last = LastRoom.link(site: game.site, saved: game.saved)
             }
+            .onChange(of: game.forgets) { last = nil }
             .sheet(isPresented: $scanning) {
                 VStack {
                     Button("Cancel") { scanning = false }.buttonStyle(.quiet)
@@ -77,7 +91,7 @@ struct JoinRoom: View {
     private func join() { accept(link) }
 
     private func accept(_ value: String) {
-        do { game.line = try RoomLine(value, site: game.site, saved: game.saved) }
+        do { game.line = try RoomLine(value, site: game.site, saved: game.saved, content: game.content) }
         catch { fault = error.rawValue }
     }
 }

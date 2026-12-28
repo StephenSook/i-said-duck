@@ -44,7 +44,11 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         sees("Before they go in")
         val spoken = page.onNode(hasContentDescription("Time")).fetchSemanticsNode()
             .config[androidx.compose.ui.semantics.SemanticsProperties.StateDescription]
-        for (seat in Seat.all) assertTrue(spoken.contains("Seat ${seat.number}. Stays put near"))
+        for (seat in Seat.all) {
+            val dot = content.scenes.first().scene.dot(seat)
+            val location = content.world.location(dot)
+            assertTrue(spoken.contains("Seat ${seat.number}. Stays put $location"))
+        }
         val seat = page.onNode(hasText("Seat 2.", substring = true))
         seat.performScrollTo().performClick().assertIsOn()
         seat.performClick().assertIsOff()

@@ -1,7 +1,7 @@
 package com.stephensookra.isaidduck.room.live
 
 import com.stephensookra.isaidduck.room.*
-import com.stephensookra.isaidduck.room.View.Finished as Card
+import com.stephensookra.isaidduck.room.View as SoloView
 
 interface Line {
     fun send(text: String): Boolean
@@ -31,27 +31,35 @@ data class SeatState(
 
     fun display(content: Content): View? {
         if (view !is View.Finished) return view
-        // A finish after reconnect has no reliable round or personal route.
-        val shown = finishedRound
-        if (shown == null || seat == null) return if (view.card.newPlan) view.copy(line = view.card.text, mine = null) else view
-        val facts = shown.details(content)
-        val local = view.card.playerLine(seat, shown, content.world, facts.calledNotClearing)
-        if (view.card.newPlan) return view.copy(line = view.card.text, mine = local)
-        val habit = shown.habit ?: return view
-        val shared = Card(view.card, habit, facts.result, reason = facts.reason)
-        val clears = facts.clears.takeIf { shown.reading.arrivals.isNotEmpty() }
-        return view.copy(line = shared.text(clears), mine = view.mine ?: local)
+        var team = view.line
+        var personal = view.mine.takeUnless { view.card.newPlan }
+        if (finishedRound != null) {
+            val facts = finishedRound.details(content)
+            val habit = finishedRound.habit
+            val changedSeat = facts.result == GoalResult.Met && finishedRound.reading.arrivals.isNotEmpty() &&
+                view.card.assignedSeat?.let { it !in facts.clears } == true
+            // The room already includes any correction the coach made.
+            if (finishedRound.coachReading == null && habit != null && habit.id != "teapots-courtyard-defence-turret" &&
+                (view.card.newPlan || changedSeat || facts.result == GoalResult.Uncertain || facts.reason != null)
+            ) {
+                team = SoloView.Finished(view.card, habit, facts.result, reason = facts.reason).text(facts.clears)
+            }
+            if (personal == null && seat != null) {
+                personal = view.card.playerLine(seat, finishedRound, content.world, facts)
+            }
+        }
+        return view.copy(line = team, mine = personal?.takeUnless { it == view.line || it == team })
     }
 }
 
-private fun LastLine.playerLine(seat: Seat, shown: LiveShown, world: World, called: Seat?): String? {
+private fun LastLine.playerLine(seat: Seat, shown: LiveShown, world: World, facts: RevealDetails): String? {
     if (shown.scene.map != world.name || world.places.isEmpty()) return null
     fun place(point: Point) = world.nearestPlace(point).replaceFirst(Regex("^The "), "the ")
     val spot = place(shown.notes.spot.middle)
     val answer = shown.answers.find { it.seat == seat }
-    val end = answer?.path?.last()?.let(::place)
-    return playerLine(seat, spot, end, answer?.hold == true, shown.habit?.state == Habit.State.Dead, called,
-        shown.reading.arrivals.any { it.seat == seat && it.cleared }, shown.seats.any { it.seat == seat && it.state == "refused" })
+    val end = answer?.path?.last()?.let(world::stop)
+    return playerLine(seat, spot, end, answer?.hold == true, shown.habit?.state == Habit.State.Dead, facts.calledNotClearing,
+        seat in facts.clears, shown.seats.any { it.seat == seat && it.state == "refused" })
 }
 
 typealias Cancel = () -> Unit
@@ -227,8 +235,11 @@ class LiveSeat(
                     if (page is View.Finished) {
                         // A finish received on reconnect could belong to another round.
                         val shown = if (greeting) null else (state.view as? View.Revealed)?.now
+                        val fault = if (state.pending is ClientMsg.Lock) {
+                            ServerMsg.Refused("phase", "We could not confirm your arrow.", "Ask the coach if it counted.")
+                        } else null
                         close()
-                        state = SeatState(Status.Finished, state.seat, view = page, finishedRound = shown)
+                        state = SeatState(Status.Finished, state.seat, view = page, fault = fault, finishedRound = shown)
                         return
                     }
                     val action = state.pending
