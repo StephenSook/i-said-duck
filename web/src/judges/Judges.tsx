@@ -42,7 +42,7 @@ export function Judges() {
       <section aria-labelledby="secret">
         <h2 id="secret" className="text-3xl font-black">Can a player peek?</h2>
         <p>No player may see another arrow before the coach shows them all. The test first plants a leak and must catch it. Then it plays a real room and reads every message each seat got.</p>
-        <pre><code>{'pnpm install\npnpm --filter server exec vitest run test/secrecy.test.ts'}</code></pre>
+        <pre><code className="block">pnpm install</code><code className="block">pnpm --filter server exec vitest run test/secrecy.test.ts</code></pre>
         <p><a className="inline-flex min-h-12 items-center underline" href={`${repo}/blob/${ref}/server/test/secrecy.test.ts`}>Read the test</a></p>
       </section>
       <section aria-labelledby="built">

@@ -1,6 +1,6 @@
 import type { ClientMsg, View } from '@duck/contracts'
 import { expect, it } from 'vitest'
-import { connect, type Heard } from './link.ts'
+import { connect, LATE_LOCK, type Heard } from './link.ts'
 import { parseServerMsg } from '@duck/contracts/parse'
 import { readFileSync } from 'node:fs'
 
@@ -15,11 +15,11 @@ function drawing(locked = false) {
   return page.view
 }
 
-function line() {
+function line(roomId = 'made-up') {
   const sent: ClientMsg[] = []
   let events!: Heard
   const link = connect({
-    roomId: 'made-up', token: 'made-up', remember: false,
+    roomId, token: 'made-up', remember: false,
     dial: (_, heard) => {
       events = heard
       return { close() {}, send(msg) { if (msg.type !== 'hello') sent.push(msg) } }
@@ -118,6 +118,20 @@ it('accepts the room seat order and lets the coach retry a lost undo', () => {
   expect(link.get()).toMatchObject({ waiting: false, fault: null, view: page.view })
 })
 
+it('says that an arrow locked offline is not counted when the last line is already there', () => {
+  const { sent, events, link, greet } = line()
+  const page = { type: 'view' as const, view: drawing() }
+  greet(3)
+  events.message(page)
+  events.lost('left')
+  link.send({ type: 'lock', roundId: page.view.round.id, draft: { path: [{ x: 1, y: 1 }], leaveAt: 0, stamp: null, endLevel: 0 } })
+  expect(sent).toEqual([])
+  greet(3)
+  events.message(fixture('view-finished'))
+  expect(sent).toEqual([])
+  expect(link.get()).toMatchObject({ held: false, fault: LATE_LOCK })
+})
+
 it.each(['lost', 'saved', 'refused', 'answered', 'new round', 'moved on', 'newer lock', 'other seat'])('a sent lock on return: %s', scenario => {
   const { sent, events, link, greet } = line()
   const page = { type: 'view' as const, view: drawing() }
@@ -146,6 +160,42 @@ it.each(['lost', 'saved', 'refused', 'answered', 'new round', 'moved on', 'newer
   greet()
   events.message(page)
   expect(sent).toEqual(expected)
+})
+
+it.each(['missing', 'still drawing', 'counted', 'other seat', 'other round', 'refused'])('after a second drop the retry is %s', scenario => {
+  const { sent, events, link, greet } = line('made-up-' + scenario)
+  const page = { type: 'view' as const, view: drawing() }
+  const roundId = page.view.round.id
+  const { path, leaveAt, stamp, endLevel } = drawing(true).mine!
+  const lock = { type: 'lock' as const, roundId, draft: { path, leaveAt, stamp, endLevel } }
+  greet()
+  events.message(page)
+  link.send(lock)
+  events.lost('left')
+  greet()
+  events.message(page)
+  expect(sent).toEqual([lock, lock])
+  if (scenario === 'refused') events.message({ type: 'refused', field: 'draft', why: 'Too short.', fix: 'Draw again.' })
+  events.lost('left')
+  greet(scenario === 'other seat' ? 4 : 3)
+  if (scenario === 'still drawing') events.message(page)
+  const reveal = fixture('view-revealed')
+  if (reveal.type !== 'view' || reveal.view.phase !== 'revealed') throw Error('Expected a reveal')
+  const { now } = reveal.view
+  now.id = scenario === 'other round' ? 'made-up-round-2' : roundId
+  now.answers = now.answers.filter(a => a.seat !== 3 && a.seat !== 4)
+  if (scenario === 'counted') now.answers.push({ ...lock.draft, seat: 3, roundId })
+  events.message(reveal)
+  expect(sent).toHaveLength(2)
+  const late = scenario === 'missing' || scenario === 'still drawing'
+  expect(link.get().fault).toBe(late ? 'Your answer came too late. It is not in this round.' : null)
+  if (late) {
+    events.lost('left')
+    greet(4)
+    expect(link.get().fault).toBeNull()
+    events.message(reveal)
+    expect(link.get().fault).toBeNull()
+  }
 })
 
 it.each(['a'.repeat(139) + '-b', '...', '\u0301'])('keeps a sentence with no buttons on the coach page: %s', wording => {

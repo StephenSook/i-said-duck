@@ -41,7 +41,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
   const mine = !seatCode || kept(codeSlot) === seatCode
   let key = token ?? (remember && mine ? kept<string>(slot) : null) ?? undefined
   let outbox: ClientMsg[] = []
-  let sentLock: Extract<ClientMsg, { type: 'lock' }> | null = null
+  let sentLock: { roundId: string; retry?: Extract<ClientMsg, { type: 'lock' }> } | null = null
   let reading: Extract<ClientMsg, { type: 'coach-reading' }> | null = null
   let welcomed = false      // the next view is the greeting, not an answer
   let justRefused = false   // the view after a refusal must not wipe the reason
@@ -64,7 +64,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         key = msg.token
         welcomed = true
         if (remember && seatCode) keep(codeSlot, seatCode)
-        set({ role: msg.role, saved: !remember || keep(slot, msg.token) })
+        set({ role: msg.role, fault: state.role === msg.role ? state.fault : null, saved: !remember || keep(slot, msg.token) })
       } else if (msg.type === 'refused') {
         sentLock = null
         reading = null
@@ -83,8 +83,9 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         }
         welcomed = false
         const lock = sentLock
-        sentLock = null
-        // Another screen joining can repeat the old view. After a drop, the greeting settles the question.
+        // After one retry, keep the round for the reveal, even through another drop.
+        sentLock = lock && msg.view.phase === 'drawing' && msg.view.round.id === lock.roundId && !msg.view.mine
+          ? { roundId: lock.roundId } : null
         let fault = greeting || moved ? null : state.fault
         if (typeof state.role === 'number') {
           const slot = `duck-late-${roomId}-${seasonId}-${state.role}`
@@ -99,7 +100,10 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
               fault = LATE_LOCK
             }
           } else if (view.phase === 'finished') {
-            if ('roundId' in view && view.roundId && kept(slot) === view.roundId) fault = LATE_LOCK
+            // This view does not name its round. An arrow that never left this phone is not in it.
+            if (outbox.some(m => m.type === 'lock')) keep(slot, 'finished')
+            outbox = outbox.filter(m => m.type !== 'lock')
+            if (kept(slot) === 'finished' || ('roundId' in view && view.roundId && kept(slot) === view.roundId)) fault = LATE_LOCK
           } else if (moved) keep(slot, null)
         }
         if (reading) {
@@ -113,8 +117,8 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         set({ view: msg.view, waiting: !!reading, fault, ...(greeting ? { at: 'open' } : {}) })
         if (!greeting) return
         // Only the greeting tells us whether the last send reached the room. Retry once.
-        if (lock && msg.view.phase === 'drawing' && msg.view.round.id === lock.roundId && !msg.view.mine) {
-          if (wire.send(lock) === false) sentLock = lock
+        if (sentLock && lock?.retry) {
+          if (wire.send(lock.retry) === false) sentLock = lock
           else set({ waiting: true })
         }
         const late = outbox
@@ -151,7 +155,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
       outbox = [...outbox.filter((m) => m.type !== msg.type), msg]
       return set({ held: true, fault: null })
     }
-    if (msg.type === 'lock' && typeof state.role === 'number') sentLock = msg
+    if (msg.type === 'lock' && typeof state.role === 'number') sentLock = { roundId: msg.roundId, retry: msg }
     set({ waiting: true, fault: null })
   }
   return {
