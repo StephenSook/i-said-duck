@@ -35,6 +35,7 @@ describe('closest', () => {
   it('offers the closest sentence even when few words match', () => {
     expect(closest('Smoke the long gate and wait.', recorded)).toBe(recorded[0])
     expect(closest('', recorded)).toBeNull()
+    expect(closest('Rush mid now', recorded)).toBeNull() // shares no word with either sentence
     expect(closest(OLD, [])).toBeNull()
   })
 })

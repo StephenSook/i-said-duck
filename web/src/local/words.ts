@@ -10,8 +10,8 @@ export function closest<T extends { wording: string }>(typed: string, recorded: 
     const shared = [...mine].filter((w) => theirs.has(w)).length
     return shared / Math.max(1, mine.size + theirs.size - shared)
   }
-  if (!mine.size) return null
-  return recorded.reduce<T | null>((b, r) => (b && score(b) >= score(r) ? b : r), null)
+  const best = recorded.reduce<T | null>((b, r) => (b && score(b) >= score(r) ? b : r), null)
+  return best && score(best) > 0 ? best : null
 }
 
 /** Keep every label for the reveal, even when the key cannot be sent. */
