@@ -20,7 +20,8 @@ const PLACES = ['Back yard', 'Far shed', 'Low road', 'Garden', 'Middle gap']
  */
 export async function print(part: Locator) {
   const seen = await part.evaluate((el) => {
-    const drawn = [...el.querySelectorAll('svg.map *')].map((e) => [e.localName, ...['class', 'd', 'x', 'y', 'cx', 'cy', 'r', 'width', 'height', 'transform', 'points', 'fill', 'stroke'].map((a) => e.getAttribute(a)?.replace(/-?\d+\.\d+/g, (n) => String(+(+n).toFixed(3))) ?? null)])
+    // A place name moves sideways to fit, and letters are a little wider on some computers. So its x does not count.
+    const drawn = [...el.querySelectorAll('svg.map *')].map((e) => [e.localName, ...['class', 'd', e.localName === 'text' && /[a-z]{2}/i.test(e.textContent ?? '') ? '' : 'x', 'y', 'cx', 'cy', 'r', 'width', 'height', 'transform', 'points', 'fill', 'stroke'].map((a) => e.getAttribute(a)?.replace(/-?\d+\.\d+/g, (n) => String(+(+n).toFixed(3))) ?? null)])
     return JSON.stringify([(el as HTMLElement).innerText.replace(/\s+/g, ' ').trim(), getComputedStyle(el).backgroundColor, drawn])
   })
   if (!seen.includes('"path"')) throw new Error('No map in this picture, so it proves nothing')

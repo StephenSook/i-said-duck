@@ -49,8 +49,9 @@ async function act(page: Page, { action, pick }: Step) {
     case 'click':
     case 'tap': {
       // Only what a person can see, reach and press. While a sheet is open, the page behind it is locked.
+      // A link to another site is left alone: what is wrong over there is not our fault.
       const sheet = page.locator('dialog:modal')
-      const items = ((await sheet.count()) ? sheet.last() : page).locator('button:enabled:not([aria-disabled=true]),a,input[type=radio],summary').filter({ visible: true })
+      const items = ((await sheet.count()) ? sheet.last() : page).locator('button:enabled:not([aria-disabled=true]),a:not([href^="http"]),input[type=radio],summary').filter({ visible: true })
       const item = items.nth(pick % (await items.count()))
       if (action === 'tap') await item.tap()
       else await item.click()

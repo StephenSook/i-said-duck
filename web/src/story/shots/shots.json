@@ -4,7 +4,7 @@
     {
       "name": "alone",
       "says": "You draw one arrow past Long gate. Leave at 0 s, there at 8 s.",
-      "print": "6252a7376f7971081cae4249aec0b7059b792ff8ae11017198c60d0d7532a656",
+      "print": "7f51dd2739e192487020138f207ca36ae1bf0b5b96c3acf505e2f2aa3d98a3cb",
       "width": 896,
       "height": 928,
       "bytes": 35396,
@@ -13,7 +13,7 @@
     {
       "name": "together",
       "says": "Five arrows on one map. All five are you. 5 arrows, 5 plans. Too close to call.",
-      "print": "4d10f00dc429875f39ec23fb891bb7d2c8c49bb0912198ae8c652f65cb38209a",
+      "print": "1c74eed820b4b8fc5e1ad92bda599b170cb3db9aa961e5105995d5da9fa55b1a",
       "width": 896,
       "height": 928,
       "bytes": 54206,
@@ -22,7 +22,7 @@
     {
       "name": "again",
       "says": "New words replace \"Somebody\" with \"Seat 2\" in \"Seat 2, clear the alarm box before we go in.\" Five arrows. 5 arrows, 5 plans. Too close to call.",
-      "print": "0e4ef57d5c7aa1677e112e068999b3b46e0b1c5b104549712ab30c4508e53222",
+      "print": "aafbf483857f698645856907f9ce2465400fdbd07951f12be0344b54b6ea74fa",
       "width": 896,
       "height": 928,
       "bytes": 51626,

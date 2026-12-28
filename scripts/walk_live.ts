@@ -60,7 +60,7 @@ async function liveWalk(build: string): Promise<{ solo: Walk['solo'], remove: ()
       remove, solo: (page, activate) => solo(page, activate, async () => {
         await answerAllFive(page, Array(5).fill('stay'), activate)
         const show = page.getByRole('button', { name: 'Show all five' })
-        await show.or(page.getByRole('heading', { name: /5 arrows, \d plans?\./ })).first().waitFor()
+        await show.or(page.getByRole('heading', { name: /5 arrows, \d plans?\.|Nobody moved\./ })).first().waitFor()
         if (await show.isVisible()) await activate(show)
       }),
     }
