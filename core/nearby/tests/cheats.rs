@@ -1,5 +1,5 @@
-//! The four cheats found on December 27, three of them in the first version of the plan, and the ones we cannot stop.
-//! Each of the four must work on the old steps and fail on the new ones. The old steps are the real phone with one check taken out.
+//! The cheats found on December 27, three of them in the first version of the plan, and the ones we cannot stop.
+//! Cheats 1 to 5 must work on the old steps and fail on the new ones. The old steps are the real phone with one check taken out.
 mod common;
 use common::*;
 use nearby::{Checks, Own, PhoneEvent, Real, Tools, room_code};
@@ -35,6 +35,14 @@ impl Checks for NoSecrets {
 struct NoLockSignatures;
 impl Checks for NoLockSignatures {
     fn locks_are_real(_: bool) -> bool {
+        true
+    }
+}
+
+/// The third version: `join` was signed like every other message.
+struct SignsJoin;
+impl Checks for SignsJoin {
+    fn signs_join() -> bool {
         true
     }
 }
@@ -429,8 +437,8 @@ fn keys_from_a_signature(from: &str, line: &str) -> Vec<String> {
     .collect()
 }
 /// What the coach's device learns about key 1 from everything phone 1 sends before the list of who is in.
-fn key_known_before_the_list() -> Option<String> {
-    let mut l = Liar::<Real>::hidden();
+fn key_known_before_the_list<C: Checks>() -> Option<String> {
+    let mut l = Liar::<C>::hidden();
     let mut sent = vec![];
     for _ in 0..2 {
         sent.extend(l.act(1, PhoneEvent::Connected).send.clone()); // the second one is after a drop
@@ -443,13 +451,19 @@ fn key_known_before_the_list() -> Option<String> {
     let NearbyMsg::Join { key_hash: sealed, .. } = read(&sent[0]) else { panic!() };
     sent.iter().flat_map(|line| keys_from_a_signature("1", line)).find(|key| key_hash(1, key) == sealed)
 }
-/// Found by Stephen, and NOT FIXED YET. The fingerprint of a key comes before the key, but `join` is signed with that key, and a
-/// signature gives it away. So she can search for keys with the right digits first, and send their fingerprints after.
-/// The fix changes step 1 of the plan, so it waits for Pravin. Then both lines below turn round.
+/// Found by Stephen. The fingerprint of a key comes before the key, but `join` was signed with that key, and a signature gives it
+/// away. So she could search for keys with the right digits first, and send their fingerprints after.
+fn searched_before_the_list<C: Checks>() -> (bool, bool) {
+    // Without key 1 she has nothing to search with, so she has to choose her keys first.
+    let before = if key_known_before_the_list::<C>().is_some() { FAKES } else { [201, 202, 203, 204] };
+    same_digits::<C>(before)
+}
 #[test]
 fn cheat_5_the_first_message_gives_the_key_away() {
-    assert_eq!(key_known_before_the_list(), Some(Device::new(1).key()));
-    assert_eq!(same_digits::<Real>(FAKES), (true, true), "the digits match, and arrow 1 is out");
+    assert_eq!(key_known_before_the_list::<SignsJoin>(), Some(Device::new(1).key()));
+    assert_eq!(searched_before_the_list::<SignsJoin>(), (true, true), "the digits match, and arrow 1 is out");
+    assert_eq!(key_known_before_the_list::<Real>(), None);
+    assert_eq!(searched_before_the_list::<Real>(), (false, false));
 }
 
 /// Found by Stephen. The others are shown first, then a wrong arrow comes for seat 2, then the right one. The wrong one took the

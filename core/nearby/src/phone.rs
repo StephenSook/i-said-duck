@@ -504,10 +504,11 @@ impl<T: Tools, C: Checks> Phone<T, C> {
     fn key_hash(&self, seat: Seat, key: &str) -> String {
         hex(&self.tools.sha256(&key_bytes(&self.invite.room, seat, key)))
     }
-    /// Also asks for everything this phone may have missed.
+    /// Also asks for everything this phone may have missed. Never signed, or the coach's device would know the key too soon.
     fn join(&mut self) {
         let key_hash = self.key_hash(self.invite.seat, &self.key);
-        self.say(&NearbyMsg::Join { seat_code: self.invite.seat_code.clone(), key_hash });
+        let msg = NearbyMsg::Join { seat_code: self.invite.seat_code.clone(), key_hash };
+        if C::signs_join() { self.say(&msg) } else { self.send.push(line::write_unsigned(&msg)) }
     }
     fn say(&mut self, msg: &NearbyMsg) {
         let from = u8::from(self.invite.seat).to_string();

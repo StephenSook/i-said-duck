@@ -866,6 +866,153 @@ fn a_lock_that_is_not_a_fingerprint_does_not_stop_the_round() {
     assert_eq!(t.at[0].seats, Some([Answered; 5]));
 }
 
+/// The list of who is in, with these five keys.
+fn joined(of: &Places) -> NearbyMsg {
+    NearbyMsg::Joined { key_hashes: std::array::from_fn(|i| of[i].as_ref().map(|k| key_hash(i as u8 + 1, k))) }
+}
+fn is_signed(line: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(line).unwrap().get("signature").is_some()
+}
+#[test]
+fn nothing_signed_and_no_key_leaves_a_phone_before_the_list_of_who_is_in() {
+    let mut l = Liar::<Real>::hidden();
+    let id = || "round-1".to_string();
+    let none: Places = Default::default();
+    let mut without_me = keys(5);
+    without_me[0] = None;
+    let mut mine_in_seat_2 = without_me.clone();
+    mine_in_seat_2[1] = keys(5)[0].clone();
+    let early = [
+        NearbyMsg::Keys { phone_keys: keys(5) },
+        NearbyMsg::Round { round: round("round-1") },
+        NearbyMsg::List { round_id: id(), hashes: none.clone(), signatures: none.clone() },
+        NearbyMsg::AllSigned { round_id: id(), signatures: none.clone() },
+        NearbyMsg::Opened { round_id: id(), arrows: arrows(&[2]) },
+        NearbyMsg::CoachOpen { round_id: id(), goals: goals("ignore"), salt: secret(99) },
+        joined(&none),
+        joined(&without_me),
+        joined(&mine_in_seat_2),
+        NearbyMsg::Joined { key_hashes: std::array::from_fn(|_| Some("0".repeat(64))) },
+    ];
+    let reason = || serde_json::from_str(r#"{"word":"kettle","basis":"chose-it"}"#).unwrap();
+    let mut sent = vec![];
+    for _ in 0..2 {
+        // The second time round is after a drop.
+        for event in [PhoneEvent::Connected, PhoneEvent::Connected, PhoneEvent::SameDigits, PhoneEvent::Reason(reason()), PhoneEvent::OpenAnyway, PhoneEvent::Clock] {
+            sent.extend(l.act(1, event).send.clone());
+        }
+        sent.extend(l.act(1, PhoneEvent::Lock { draft: draft(1), secret: secret(1) }).send.clone());
+        for msg in &early {
+            sent.extend(l.tell(1, msg.clone()).send.clone());
+        }
+        // The right list, but from a stranger, and from nobody.
+        let right = joined(&keys(5));
+        sent.extend(l.act(1, PhoneEvent::Got(Device::new(70).says("coach", &right))).send.clone());
+        let bare = serde_json::json!({ "msg": protocol::encode_nearby_msg(&right) }).to_string();
+        sent.extend(l.act(1, PhoneEvent::Got(bare)).send.clone());
+    }
+    let mine = Device::new(1).key();
+    assert_eq!(sent.len(), 4, "only what it says when the line comes up");
+    for line in &sent {
+        assert!(matches!(read(line), NearbyMsg::Join { .. }) && !is_signed(line) && !line.contains(&mine), "{line}");
+    }
+    // Then the right one, and the key comes out, signed.
+    let line = l.tell(1, joined(&keys(5))).send.clone();
+    assert!(line.len() == 1 && is_signed(&line[0]) && read(&line[0]) == NearbyMsg::Key { seat: seat(1), phone_key: mine });
+    // A join after that is still without one.
+    assert!(!is_signed(&l.act(1, PhoneEvent::Connected).send[0]));
+}
+#[test]
+fn a_phone_takes_one_list_of_who_is_in() {
+    let mut l = Liar::<Real>::hidden();
+    assert_eq!(l.tell(1, joined(&keys(5))).send.len(), 1, "now she has seen key 1");
+    // Every seat but this one is new, or one is new, or one is gone.
+    let mut others: Vec<Places> = vec![std::array::from_fn(|i| Some(Device::new(if i == 0 { 1 } else { 200 + i as u64 }).key())); 1];
+    others.extend([keys(5), keys(4)]);
+    others[1][4] = Some(Device::new(50).key());
+    for other in others {
+        let state = l.tell(1, joined(&other));
+        assert!(state.send.is_empty() && warned(state, "changed who is in the room"));
+        assert!(l.tell(1, NearbyMsg::Keys { phone_keys: other }).digits.is_none(), "keys for the second list do not fit the first");
+    }
+    l.act(1, PhoneEvent::Connected);
+    assert_eq!(l.tell(1, joined(&keys(5))).send.len(), 1, "the same list again is only a drop");
+    assert!(l.tell(1, NearbyMsg::Keys { phone_keys: keys(5) }).digits.is_some());
+    assert!(warned(&l.at[0], "changed who is in the room"), "it stays on the screen");
+}
+
+/// What phone n said first. Anyone near could have heard it.
+fn heard_join(t: &T, n: u8) -> String {
+    t.sent.iter().find(|(from, l)| *from == n && matches!(read(l), NearbyMsg::Join { .. })).unwrap().1.clone()
+}
+#[test]
+fn a_copied_join_cannot_act_for_the_seat_and_the_real_phone_gets_back_in() {
+    let mut t = T::drawing(5);
+    let copy = heard_join(&t, 2);
+    let digits = t.at[0].digits.clone();
+    t.drop(2);
+    t.coach(CoachEvent::Got(copy.clone()));
+    let thief = Device::new(60);
+    let signature = lock_of(2, &"0".repeat(64));
+    let tries = [
+        NearbyMsg::Key { seat: seat(2), phone_key: thief.key() },
+        NearbyMsg::Key { seat: seat(2), phone_key: Device::new(2).key() },
+        zero_lock(2),
+        NearbyMsg::ListSigned { round_id: "round-1".into(), seat: seat(2), signature },
+        NearbyMsg::Open { round_id: "round-1".into(), seat: seat(2), draft: draft(2), secret: secret(2) },
+        NearbyMsg::Join { seat_code: "code-2".into(), key_hash: key_hash(2, &thief.key()) },
+    ];
+    for msg in &tries {
+        let bare = serde_json::json!({ "msg": protocol::encode_nearby_msg(msg) }).to_string();
+        for line in [thief.says("2", msg), bare] {
+            t.coach(CoachEvent::Got(line));
+            assert!(t.coach_at.fault.is_some() && t.coach_at.locked_count == 0, "{msg:?}");
+        }
+    }
+    t.back(2);
+    (1..=5).for_each(|n| t.lock(n));
+    assert!(t.at.iter().all(|p| p.seats == Some([Answered; 5]) && p.digits == digits && p.warnings.is_empty()));
+
+    // After the seat locked. It looks present, so the coach has to go on without it. Then the real one comes back.
+    let mut t = T::drawing(5);
+    let copy = heard_join(&t, 2);
+    t.lock(2);
+    t.drop(2);
+    t.coach(CoachEvent::Got(copy));
+    [1, 3, 4, 5].into_iter().for_each(|n| t.lock(n));
+    assert_eq!(t.coach_at.seats, None, "she waits for a seat that is not there");
+    t.coach(CoachEvent::GoOn);
+    t.coach(CoachEvent::GoOn);
+    assert_eq!(t.at[0].seats, Some([Answered, LockedNotOpened, Answered, Answered, Answered]));
+    t.back(2);
+    assert_eq!(t.at[0].seats, Some([Answered, OpenedLate, Answered, Answered, Answered]));
+
+    // Before joining closed. The coach sees whose key is missing, and nobody gets digits without the real phone.
+    let mut t = T::joining(5);
+    let copy = heard_join(&t, 2);
+    t.drop(2);
+    t.coach(CoachEvent::Got(copy));
+    t.coach(CoachEvent::CloseJoining);
+    assert_eq!((t.coach_at.digits.clone(), t.coach_at.missing.clone()), (None, vec![seat(2)]));
+    t.back(2);
+    assert!(t.at.iter().all(|p| p.digits.is_some() && p.digits == t.coach_at.digits));
+}
+#[test]
+fn a_key_must_be_signed_with_itself_and_fit_its_join() {
+    let mut t = T::joining(5);
+    t.up[1] = false; // seat 2 is played by hand
+    t.coach(CoachEvent::CloseJoining);
+    let (me, other) = (Device::new(2), Device::new(60));
+    let key = |k: &Device| NearbyMsg::Key { seat: seat(2), phone_key: k.key() };
+    let bare = serde_json::json!({ "msg": protocol::encode_nearby_msg(&key(&me)) }).to_string();
+    for bad in [bare, other.says("2", &key(&me)), me.says("3", &key(&me)), other.says("2", &key(&other)), me.says("2", &key(&other))] {
+        t.coach(CoachEvent::Got(bad.clone()));
+        assert!(t.coach_at.fault.as_ref().is_some_and(|f| f.contains("does not fit")) && t.coach_at.digits.is_none(), "{bad}");
+    }
+    t.coach(CoachEvent::Got(me.says("2", &key(&me))));
+    assert!(t.coach_at.fault.is_none() && t.coach_at.digits.is_some() && t.at[0].digits == t.coach_at.digits);
+}
+
 // Pieces the tests above share.
 /// What this seat would sign for this fingerprint, in the coach's round.
 fn lock_of(n: u8, hash: &str) -> String {

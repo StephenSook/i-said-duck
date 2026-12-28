@@ -44,6 +44,9 @@ pub const WAIT_MS: u64 = 30_000;
 /// They sit in one place so a test can take one out and see the cheat it stops work again.
 #[doc(hidden)]
 pub trait Checks {
+    fn signs_join() -> bool {
+        false
+    }
     fn key_fits(fits: bool) -> bool {
         fits
     }

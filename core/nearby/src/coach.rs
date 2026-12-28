@@ -250,6 +250,7 @@ impl<T: Tools> Coach<T> {
         self.now.as_mut().filter(|p| ok && p.round.id == round_id).ok_or("A message came from the wrong phone, or about another round.")
     }
 
+    /// Nothing proves who sent this one. A copy can make a seat look present, and no more: every other message needs the seat's key.
     fn join(&mut self, seat_code: &str, key_hash: String) -> Result<(), &'static str> {
         let seat = seats().find(|&s| self.seat_codes[index(s)] == seat_code).ok_or("That seat code is not for this room.")?;
         let place = &mut self.players[index(seat)];
