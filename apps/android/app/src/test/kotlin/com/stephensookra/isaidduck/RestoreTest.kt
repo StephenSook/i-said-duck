@@ -16,6 +16,8 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
+    private val fixtures = Json { ignoreUnknownKeys = true }
+
     private val cases = Json.parseToJsonElement(requireNotNull(javaClass.getResource("/round.json")).readText()).jsonObject
 
     @Test fun saveNamesMapAndOldSaveStillOpens() {
@@ -261,7 +263,7 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertEquals(JsonPrimitive(true), fixture["madeUp"])
         val view = fixture.getValue("msg").jsonObject.getValue("view")
         val drawing = a.copy(
-            drawing = Json { ignoreUnknownKeys = true }.decodeFromJsonElement(view),
+            drawing = fixtures.decodeFromJsonElement(view),
             sketch = Sketch(hold = true),
         )
         old.save(a)
