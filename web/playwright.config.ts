@@ -5,6 +5,14 @@ const baseURL = `http://127.0.0.1:${port}`
 // `pnpm e2e:live` starts the real room server on this computer, and live.spec.ts plays a round on it.
 const live = !!process.env.LIVE
 if (live) process.env.LIVE_URL = baseURL
+// A second one, whose database never got its tables, so every question to it fails. outage.spec.ts plays on both.
+const noDbPort = String(Number(port) + 1)
+const noDbURL = `http://127.0.0.1:${noDbPort}`
+if (live) process.env.NO_DB_URL = noDbURL
+const roomServer = (url: string, at: string, tables: boolean) => ({
+  command: `${tables ? 'pnpm exec wrangler d1 migrations apply DB --local && ' : ''}pnpm exec wrangler dev --local --ip 127.0.0.1 --port ${at} --show-interactive-dev-session=false${tables ? '' : ' --persist-to .wrangler/no-tables'}`,
+  cwd: '../server', env: { WRANGLER_SEND_METRICS: 'false' }, url: `${url}/api/health`, reuseExistingServer: false,
+})
 
 const engine = process.env.E2E_ENGINE ?? 'chromium'
 if (engine !== 'chromium' && engine !== 'webkit' && engine !== 'firefox') throw new Error('Unknown browser')
@@ -35,7 +43,7 @@ export default defineConfig({
   reporter: 'list',
   use: { browserName: engine, baseURL, trace: 'retain-on-failure' },
   webServer: live
-    ? { command: `pnpm exec wrangler d1 migrations apply DB --local && pnpm exec wrangler dev --local --ip 127.0.0.1 --port ${port} --show-interactive-dev-session=false`, cwd: '../server', env: { WRANGLER_SEND_METRICS: 'false' }, url: `${baseURL}/api/health`, reuseExistingServer: false }
+    ? [roomServer(baseURL, port, true), roomServer(noDbURL, noDbPort, false)]
     : { command: `pnpm exec vite preview --bypass-lock --port ${port} --strictPort --host 127.0.0.1`, url: baseURL, reuseExistingServer: false },
   projects: projects[engine],
 })
