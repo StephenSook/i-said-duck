@@ -501,3 +501,53 @@ fn cheat_6_a_wrong_arrow_first_does_not_hide_that_the_right_one_was_late() {
         assert_eq!(show(|_| ()), right.unwrap(), "sent again, it stays late");
     }
 }
+
+/// Another arrow from seat 1's own dot, for when the first one was not so good.
+fn better() -> protocol::Draft {
+    let mut other = draft(1);
+    other.path[1].x = 22.5;
+    other
+}
+/// The player closes the app, puts back an old copy of what it stored, and locks another arrow. The phone cannot know.
+/// An honest coach's device keeps the first lock, so all it does is leave that player out.
+#[test]
+fn an_old_copy_of_the_phone_cannot_swap_an_arrow() {
+    let mut t = Table::<Real>::drawing(5);
+    let old = reopened(&t.phones[0], 1, 0);
+    t.lock(1);
+    let first = t.sent.last().unwrap().1.clone();
+    t.phones[0] = old;
+    t.phone(1, PhoneEvent::Lock { draft: better(), secret: secret(6) });
+    let second = t.sent.last().unwrap().1.clone();
+    assert!(matches!((read(&first), read(&second)), (NearbyMsg::Commit { hash: a, .. }, NearbyMsg::Commit { hash: b, .. }) if a != b), "it did sign a second lock");
+    assert!(t.coach_at.fault.as_ref().unwrap().contains("The first one stays"));
+    (2..=5).for_each(|n| t.lock(n));
+    assert!(t.at[0].seats.is_none() && t.at[0].warnings.iter().any(|w| w.text.contains("does not have your answer")));
+    t.coach(nearby::CoachEvent::GoOn);
+    t.coach(nearby::CoachEvent::GoOn);
+    for p in &t.at[1..] {
+        assert_eq!(p.seats.unwrap(), [SeatState::LockedNotOpened, SeatState::Answered, SeatState::Answered, SeatState::Answered, SeatState::Answered]);
+    }
+}
+
+/// We cannot stop this one. The coach's device helps, and phone 1 goes back to an old copy. It signs two locks and two lists, so
+/// each group of three sees three signatures and opens, on another list than the other group.
+#[test]
+fn with_the_coachs_help_an_old_copy_signs_for_two_groups() {
+    let mut l = Liar::<Real>::new();
+    let old = reopened(&l.phones[0], 1, 0);
+    (1..=5).for_each(|n| l.lock(n));
+    let one = only(&l.hashes, &[1, 2, 3]);
+    l.now = nearby::WAIT_MS;
+    let mut signatures: Places = std::array::from_fn(|i| if i < 3 { l.list(i as u8 + 1, &one) } else { None });
+    assert!((1..=3).all(|n| l.signatures(n, &signatures)));
+
+    l.phones[0] = old;
+    l.act(1, PhoneEvent::Lock { draft: better(), secret: secret(6) });
+    let NearbyMsg::Commit { hash, signature, .. } = read(&l.at[0].send[0]) else { panic!() };
+    assert_ne!(Some(&hash), one[0].as_ref());
+    (l.hashes[0], l.locks[0]) = (Some(hash), Some(signature));
+    let two = only(&l.hashes, &[1, 4, 5]);
+    signatures = std::array::from_fn(|i| if i == 1 || i == 2 { None } else { l.list(i as u8 + 1, &two) });
+    assert!([1, 4, 5].iter().all(|&n| l.signatures(n, &signatures)));
+}

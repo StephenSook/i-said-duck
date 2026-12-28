@@ -1,10 +1,11 @@
 use crate::{
-    Came, Checks, Invite, Real, RefusedArrow, Tools, WAIT_MS, base64url, drawing_fault, fingerprint, hex, index, is_fingerprint, line, refused_arrows, room_code, seat_state,
-    seats, secret_is_long_enough, text, usable_answers,
+    Came, Checks, Invite, Real, RefusedArrow, Saved, Text, Tools, Unusable, WAIT_MS, base64url, drawing_fault, fingerprint, hex, index, is_fingerprint, line, refused_arrows,
+    room_code, seat_state, seats, secret_is_long_enough, text, usable_answers,
 };
 use protocol::{
     Answer, Draft, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, encode_nearby_msg, key_bytes, list_bytes, lock_bytes, parse_nearby_msg, seal_bytes,
 };
+use serde::{Deserialize, Serialize};
 use std::marker::PhantomData;
 
 pub enum PhoneEvent {
@@ -14,6 +15,8 @@ pub enum PhoneEvent {
     Got(String),
     /// The player says the digits they see are the ones read aloud.
     SameDigits,
+    /// What the player has drawn so far. It stays on the phone, and it is there again if the app was closed.
+    Draw(Draft),
     /// `secret` is 32 random bytes in base64url from the system, new for each lock.
     Lock { draft: Draft, secret: String },
     /// Kept on the phone, and sent together with the arrow.
@@ -25,7 +28,7 @@ pub enum PhoneEvent {
 }
 
 /// The coach's marked answers.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub enum Goals {
     #[default]
     NotOpened,
@@ -46,11 +49,11 @@ pub enum Own {
 }
 
 /// Something the coach's device did that a player must not miss. It stays on the screen until the room ends.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Warning {
     /// Nothing when it is about the whole room.
     pub round: Option<String>,
-    pub text: &'static str,
+    pub text: Text,
 }
 
 /// Why something was refused, and whether the player can forget it.
@@ -72,6 +75,8 @@ pub struct PhoneState {
     pub phones_in: Option<usize>,
     pub digits: Option<String>,
     pub round: Option<Round>,
+    /// This player's own arrow: the one that is locked, or else what was drawn so far.
+    pub drawing: Option<Draft>,
     pub locked: bool,
     /// Fewer than three signed. These seats did not, and the player must tap to open.
     pub missing: Option<Vec<Seat>>,
@@ -93,6 +98,7 @@ pub struct PhoneState {
     pub send: Vec<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct Mine {
     draft: Draft,
     secret: String,
@@ -101,13 +107,21 @@ struct Mine {
     signature: String,
 }
 /// A list this phone signed, and the seats it knows signed the same one.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct List {
     hashes: Places,
+    /// Made once. After a drop the same one goes out again.
+    signature: String,
     by: [bool; 5],
 }
-struct Open {
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct Open {
     round: Round,
+    /// On this phone's clock, so it means nothing after the app was closed. Then the wait starts again.
+    #[serde(skip)]
     since: u64,
+    /// What the player drew and did not lock.
+    drawing: Option<Draft>,
     mine: Option<Mine>,
     reason: Option<Reason>,
     /// A list that came, and is not signed yet.
@@ -136,6 +150,8 @@ pub struct Phone<T, C = Real> {
     now: Option<Open>,
     /// Rounds that are over. None of them ever comes back.
     past: Vec<String>,
+    /// What this phone signed and sent. The same words go out again with the same signature.
+    said: Vec<line::Signed>,
     fault: Option<String>,
     warnings: Vec<Warning>,
     send: Vec<String>,
@@ -146,6 +162,11 @@ impl<T: Tools> Phone<T> {
     /// `key` is this phone's public key for this room, as 65 raw bytes. Nothing if the coach's code does not hold a key.
     pub fn new(invite: Invite, key: &[u8; 65], tools: T) -> Option<Self> {
         Self::with_checks(invite, key, tools)
+    }
+    /// The phone as it was when `saved` was made. `key` is the public half of the key in this phone's key store.
+    /// The 30 seconds of an open round start again at `now`.
+    pub fn back(saved: Saved, key: &[u8; 65], tools: T, now: u64) -> Result<Self, Unusable> {
+        Self::back_with_checks(saved, key, tools, now)
     }
 }
 
@@ -163,11 +184,42 @@ impl<T: Tools, C: Checks> Phone<T, C> {
             same_digits: false,
             now: None,
             past: vec![],
+            said: vec![],
             fault: None,
             warnings: vec![],
             send: vec![],
             checks: PhantomData,
         })
+    }
+
+    #[doc(hidden)]
+    pub fn back_with_checks(saved: Saved, key: &[u8; 65], tools: T, now: u64) -> Result<Self, Unusable> {
+        let Saved { invite, key: saved_key, key_hashes, keys, same_digits, now: open, past, said, fault, warnings } = saved;
+        if saved_key != base64url(key) {
+            return Err(Unusable::OtherKey);
+        }
+        let mut phone = Self::with_checks(invite, key, tools).ok_or(Unusable::Damaged)?;
+        phone.now = open.map(|open| Open { since: now, ..open });
+        (phone.key_hashes, phone.keys, phone.same_digits, phone.past, phone.said, phone.fault, phone.warnings) = (key_hashes, keys, same_digits, past, said, fault, warnings);
+        Ok(phone)
+    }
+    /// Everything this phone needs to come back, as one text. Store it before anything in `send` leaves the phone.
+    /// It holds the arrow and its secret, so nobody else may read it. The private key is not in it.
+    pub fn save(&self) -> String {
+        let Self { invite, key, key_hashes, keys, same_digits, now, past, said, fault, warnings, .. } = self;
+        let saved = Saved {
+            invite: invite.clone(),
+            key: key.clone(),
+            key_hashes: key_hashes.clone(),
+            keys: keys.clone(),
+            same_digits: *same_digits,
+            now: now.clone(),
+            past: past.clone(),
+            said: said.clone(),
+            fault: fault.clone(),
+            warnings: warnings.clone(),
+        };
+        saved.write(|bytes| self.tools.sha256(bytes))
     }
 
     /// `now` is this phone's own clock in milliseconds. It only has to go forward.
@@ -187,7 +239,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
     }
 
     fn warn(&mut self, round: Option<String>, text: &'static str) {
-        let warning = Warning { round, text };
+        let warning = Warning { round, text: text.into() };
         if !self.warnings.contains(&warning) {
             self.warnings.push(warning);
         }
@@ -215,6 +267,13 @@ impl<T: Tools, C: Checks> Phone<T, C> {
             PhoneEvent::SameDigits => {
                 self.keys.as_ref().ok_or("There are no digits yet. Wait for the coach to close joining.")?;
                 self.same_digits = true;
+            }
+            PhoneEvent::Draw(draft) => {
+                let open = self.now.as_mut().ok_or("There is no round yet.")?;
+                if open.mine.is_some() {
+                    return Err("Your answer is locked already.".into());
+                }
+                open.drawing = Some(draft);
             }
             PhoneEvent::Lock { draft, secret } => return self.lock(draft, secret),
             PhoneEvent::Reason(reason) => {
@@ -255,8 +314,9 @@ impl<T: Tools, C: Checks> Phone<T, C> {
                 }
                 self.round(&round_id)?;
                 let (Some(open), Some(keys)) = (&mut self.now, &self.keys) else { return Ok(()) };
-                if open.signed.iter().any(|l| l.hashes == hashes) {
-                    self.send_signature(&hashes);
+                if let Some(list) = open.signed.iter().find(|l| l.hashes == hashes) {
+                    let signature = list.signature.clone();
+                    self.say(&NearbyMsg::ListSigned { round_id, seat: self.invite.seat, signature });
                 } else {
                     // The same check runs again when the list is signed. This one says it at once.
                     if !C::may_sign(!open.signed.is_empty(), true) {
@@ -332,12 +392,14 @@ impl<T: Tools, C: Checks> Phone<T, C> {
                     self.warn(Some(id.clone()), "A new round started before your locked answer was opened.");
                 }
                 self.past.push(id);
+                self.said.truncate(1); // the first is this phone's key. The rest was about the old round
             }
             None => {}
         }
         self.now = Some(Open {
             round,
             since: now,
+            drawing: None,
             mine: None,
             reason: None,
             waiting: None,
@@ -379,7 +441,9 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         let bytes = lock_bytes(&self.invite.room, &self.invite.room_key, keys, &open.round, self.invite.seat, &hash);
         let signature = base64url(&self.tools.sign(&bytes));
         self.say(&NearbyMsg::Commit { round_id, seat: self.invite.seat, hash: hash.clone(), signature: signature.clone() });
-        self.now.as_mut().expect("checked above").mine = Some(Mine { draft, secret, hash, signature });
+        let open = self.now.as_mut().expect("checked above");
+        open.drawing = None;
+        open.mine = Some(Mine { draft, secret, hash, signature });
         Ok(())
     }
 
@@ -399,20 +463,14 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         let hashes = open.waiting.take().expect("checked above");
         let mut by = [false; 5];
         by[index(self.invite.seat)] = true;
-        open.signed.push(List { hashes: hashes.clone(), by });
-        // The answer counts after all.
-        let id = Some(open.round.id.clone());
-        self.warnings.retain(|w| w.round != id || w.text != LEFT_OUT);
-        self.send_signature(&hashes);
-        Ok(())
-    }
-
-    fn send_signature(&mut self, hashes: &Places) {
-        let (Some(open), Some(keys)) = (&self.now, &self.keys) else { return };
-        let bytes = list_bytes(&self.invite.room, &self.invite.room_key, keys, &open.round, hashes);
+        let bytes = list_bytes(&self.invite.room, &self.invite.room_key, keys, &open.round, &hashes);
         let signature = base64url(&self.tools.sign(&bytes));
+        open.signed.push(List { hashes, signature: signature.clone(), by });
+        // The answer counts after all.
         let round_id = open.round.id.clone();
+        self.warnings.retain(|w| w.round.as_ref() != Some(&round_id) || w.text != LEFT_OUT);
         self.say(&NearbyMsg::ListSigned { round_id, seat: self.invite.seat, signature });
+        Ok(())
     }
 
     /// Checks every signature against this phone's own copy of the list. One that does not fit spoils the whole message.
@@ -511,8 +569,13 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         if C::signs_join() { self.say(&msg) } else { self.send.push(line::write_unsigned(&msg)) }
     }
     fn say(&mut self, msg: &NearbyMsg) {
-        let from = u8::from(self.invite.seat).to_string();
-        self.send.push(line::write(&self.tools, &self.invite.room, &from, msg));
+        let msg = encode_nearby_msg(msg);
+        if let Some(before) = self.said.iter().find(|s| s.holds(&msg)) {
+            return self.send.push(before.text());
+        }
+        let signed = line::sign(&self.tools, &self.invite.room, &u8::from(self.invite.seat).to_string(), msg);
+        self.send.push(signed.text());
+        self.said.push(signed);
     }
 
     fn state(&mut self) -> PhoneState {
@@ -526,6 +589,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         };
         let (Some(open), Some(keys)) = (&self.now, &self.keys) else { return state };
         state.round = Some(open.round.clone());
+        state.drawing = open.mine.as_ref().map(|m| &m.draft).or(open.drawing.as_ref()).cloned();
         state.locked = open.mine.is_some();
         state.two_lists = open.two_lists;
         state.goals = open.goals.clone();

@@ -5,7 +5,7 @@ use crate::{Tools, base64url, text};
 use protocol::{NearbyMsg, Places, Round, encode_nearby_msg, lock_bytes, message_bytes, parse_nearby_msg};
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Signed {
     msg: String,
@@ -13,13 +13,15 @@ pub struct Signed {
     signature: Option<String>,
 }
 
-pub fn write(tools: &impl Tools, room: &str, from: &str, msg: &NearbyMsg) -> String {
-    let msg = encode_nearby_msg(msg);
+pub fn sign(tools: &impl Tools, room: &str, from: &str, msg: String) -> Signed {
     let signature = Some(base64url(&tools.sign(&message_bytes(room, from, &msg))));
-    serde_json::to_string(&Signed { msg, signature }).expect("text is always JSON")
+    Signed { msg, signature }
+}
+pub fn write(tools: &impl Tools, room: &str, from: &str, msg: &NearbyMsg) -> String {
+    sign(tools, room, from, encode_nearby_msg(msg)).text()
 }
 pub fn write_unsigned(msg: &NearbyMsg) -> String {
-    serde_json::to_string(&Signed { msg: encode_nearby_msg(msg), signature: None }).expect("text is always JSON")
+    Signed { msg: encode_nearby_msg(msg), signature: None }.text()
 }
 
 /// Reads the message. Nothing has checked who sent it yet.
@@ -29,6 +31,12 @@ pub fn read(line: &str) -> Option<(NearbyMsg, Signed)> {
 }
 
 impl Signed {
+    pub fn holds(&self, msg: &str) -> bool {
+        self.msg == msg
+    }
+    pub fn text(&self) -> String {
+        serde_json::to_string(self).expect("text is always JSON")
+    }
     pub fn is_from(&self, tools: &impl Tools, room: &str, from: &str, key: &str) -> bool {
         self.signature.as_ref().is_some_and(|signature| verify(tools, key, &message_bytes(room, from, &self.msg), signature))
     }
