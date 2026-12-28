@@ -1,5 +1,5 @@
 import type { HabitEarly, Role, View } from '@duck/contracts'
-import { endLine } from '@duck/contracts/lines'
+import { roomEnd } from '@duck/contracts/lines'
 import { sameWords } from '@duck/contracts/words'
 import type { Rounds } from './rounds.ts'
 import { lastNew, roundOf, type RoomState } from './rules.ts'
@@ -19,7 +19,7 @@ export function viewFor(role: Role, state: RoomState, rounds: Rounds): View {
       seats: state.seats.map(({ seat, joined, code }) => ({ seat, joined, code: coach && !joined ? code : null })),
     }
   }
-  if (phase === 'finished') return { phase, line: endLine(state.card!, state.shown.at(-1)!.habit), card: state.card!, mine: null }
+  if (phase === 'finished') return { phase, line: roomEnd(state.card!, state.shown.at(-1)!), card: state.card!, mine: null }
   if (phase === 'revealed') {
     const shown = state.shown.at(-1)!
     const older = state.shown.slice(0, -1)

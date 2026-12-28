@@ -1,5 +1,6 @@
-import type { Card } from './types.ts'
-import { endLine, finalLine } from './lines.ts'
+import type { Card, Reading, Seat, Shown } from './types.ts'
+import { cardCaption } from '../../web/src/reveal/say.ts'
+import { coachNote, endLine, finalLine } from './lines.ts'
 import { expect, it } from 'vitest'
 
 const count = { hits: 2, rounds: 21, series: 2, from: '2030-05-10', to: '2030-06-10' }
@@ -18,4 +19,16 @@ it('a plan for the whole team stays, because it sends nobody to check', () => {
   const team = { ...card, who: 'Everyone', withWhat: 'a way around' }
   expect(endLine(team, { state: 'dead', later: count })).toBe(finalLine(team))
   expect(finalLine(team)).toBe('Everybody goes around it before we go unless you see it is gone.')
+})
+
+it('a correction is told in the same words by the room and by the card in solo', () => {
+  const said = (coachReading: Shown['coachReading'], sure: boolean, cleared: Seat[]) => {
+    const reading: Reading = { owner: 'nobody', seats: [], usedAbility: [], arrivals: ([1, 2, 3] as const).map((seat) => ({ seat, at: 1, cleared: cleared.includes(seat) })), groups: [], uncoveredFor: 0, goalsMet: [], sure }
+    const shown = { reading, answers: [], habit: {}, scene: {}, ...(coachReading && { coachReading }) } as unknown as Shown
+    expect(coachNote(shown)).toBe(coachReading ? cardCaption(shown, false).split('\n').slice(0, 2).join(' ') : '')
+    return coachNote(shown)
+  }
+  for (const hers of [undefined, [], [2], [1, 3], [1, 2, 3], 'unsure'] as Shown['coachReading'][]) for (const sure of [true, false]) for (const ours of [[], [1], [1, 2], [1, 2, 3]] as Seat[][]) said(hers, sure, ours)
+  expect(said([2], true, [])).toBe('The coach read it this way. Seat 2 cleared it. Our reading was that nobody cleared it.')
+  expect(said('unsure', false, [])).toBe('The coach read it this way. The coach cannot tell. Our reading was too close to call.')
 })

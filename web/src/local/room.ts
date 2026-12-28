@@ -199,6 +199,8 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       return { room: { ...room, phase: 'finished', redo: undefined, card: { who, withWhat, when, skipIf, leftOpen, early, later, others } } }
     }
 
+    // Here the coach's own page calls readRound. No connection may.
+    case 'coach-reading': return refuse('type', 'A practice room does not take this from a message.', 'Use the button below the picture.')
     case 'hello': return refuse('type', 'You are already in this room.', 'Carry on.')
   }
 }

@@ -13,6 +13,7 @@ function leaks(role: Role | null, text: string): string[] {
   if (role !== 'coach' && /lockedCount|reasonCount/.test(text)) found.push('how many are locked')
   if (/"later"|"state":"(alive|unclear|dead)"/.test(text)) found.push('later count')
   if (/2 of 21|Skip this check|checks it with/.test(text)) found.push('the last line')
+  if (/coachReading|read it this way/.test(text)) found.push('a correction')
   if (/"(entryAt|similarId|pickedBecause|approvedBy)"/.test(text)) found.push('the saved scene')
   if (role !== 'coach' && /took-it-this-way/.test(text) && role !== 1) found.push('a reason')
   return found

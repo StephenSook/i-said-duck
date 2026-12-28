@@ -1,10 +1,10 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
 import type { Card, ClientMsg, Habit, Point, Seat, Shown } from '@duck/contracts'
-import { endLine, finalLine, newPlan, picked, teamGoal, teamPlans, type TeamGoal } from '@duck/contracts/lines'
+import { clearedSeats, endLine, finalLine, goalResult, newPlan, picked, teamGoal, teamPlans, type TeamGoal } from '@duck/contracts/lines'
 import { sameWords, words } from '@duck/contracts/words'
 import type { LocalShown } from './room.ts'
 
-export { finalLine, newPlan, teamGoal, teamPlans }
+export { clearedSeats, finalLine, goalResult, newPlan, teamGoal, teamPlans }
 
 type Spot = { name: string; at: Point }
 
@@ -26,43 +26,6 @@ export function cardJob(team: TeamGoal | undefined, { who, withWhat }: Pick<Card
 }
 
 export type Evidence = Pick<LocalShown, 'reading' | 'goals' | 'coachReading'> & Partial<Pick<Shown, 'answers' | 'wording'>>
-type Verdict = { status: 'uncertain' | 'met' | 'missed'; canAssign: boolean; reason?: string; team?: TeamGoal }
-
-export function clearedSeats({ reading, coachReading }: Pick<LocalShown, 'reading' | 'coachReading'>): Seat[] {
-  return coachReading === 'unsure' ? [] : coachReading ?? reading.arrivals?.filter(a => a.cleared).map(a => a.seat) ?? []
-}
-
-// A single clear can settle the round even when another marked answer needs all five.
-export function goalResult({ reading, goals, answers, coachReading }: Evidence): Verdict {
-  if (coachReading === 'unsure') return { status: 'uncertain', canAssign: false, reason: 'The coach cannot tell.' }
-  const sure = !!coachReading || reading.sure
-  const met = (i: number) => {
-    if (!coachReading) return reading.goalsMet[i] === true
-    const goal = goals[i]!
-    if (goal.how === 'clear-with-ability') return goal.who === 'one' ? coachReading.length === 1 : coachReading.length > 0
-    // Nobody clearing does not tell us whether everyone went around or saved an ability.
-    return !coachReading.length && reading.goalsMet[i] === true
-  }
-  const clear = goals.some((g, i) => g.how === 'clear-with-ability' && met(i))
-  const n = answers?.length ?? reading.arrivals.length
-  if (!clear && n < 5 && goals.some(g => g.how !== 'clear-with-ability')) {
-    return { status: 'uncertain', canAssign: goals.some((_, i) => met(i)),
-      reason: n ? `${n} of 5 answered, too few to tell.` : 'Nobody answered, so there are too few to tell.' }
-  }
-  // The doorway report compares readings without the original paths.
-  const around = goals.some((g, i) => g.how === 'go-around' && met(i))
-  if (!answers && around && !goals.some((g, i) => g.how !== 'go-around' && met(i))) {
-    return { status: 'uncertain', canAssign: false, reason: 'We need the paths to tell who moved.' }
-  }
-  const stayed = n === 5 && answers?.every(a => a.hold)
-  const first = goals.find((g, i) => met(i) && !(stayed && g.how === 'go-around'))?.how
-  const canAssign = !!first
-  if (!canAssign && stayed && goals.some(g => g.how === 'go-around')) {
-    return { status: 'missed', canAssign, reason: 'All five stayed put, so nobody went around it.' }
-  }
-  if (sure && !clear && first && first !== 'clear-with-ability') return { status: 'met', canAssign, team: first }
-  return { status: !sure ? 'uncertain' : canAssign ? 'met' : 'missed', canAssign }
-}
 
 // A number with a distance or a time after it is a measure, not a seat.
 const NUMBER = String.raw`[1-5]\b(?![.,]\d| ?(?:m|meters?|metres?|s|secs?|seconds?)\b)`
