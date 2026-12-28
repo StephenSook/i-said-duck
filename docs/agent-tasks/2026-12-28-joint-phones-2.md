@@ -30,4 +30,9 @@ Test reports 2, 3, 6, 7 and 8 before changing either phone. Try each again in a 
 
 The sandbox blocked the tsx pipe in `pnpm check`, Gradle's lock and socket, server test ports and Playwright on port 4391. Approval requests failed. The full Android suite and app builds did not run. I used simulated elapsed time. I did not check live rooms, devices, simulators, keyboard, reduced motion or layouts at 320, 390, 768 and 1366.
 
-Commits:
+## After the agent
+
+- We ran the full tests of both apps, the Android lint and the release build. One strict warning in a test stopped the Android build, and Claude Code fixed that. We kept the rest.
+- The iPhone screen tests still expected the old place names. They now expect the ones that the website and both phones use.
+
+Commits: 123d84fe60f2
