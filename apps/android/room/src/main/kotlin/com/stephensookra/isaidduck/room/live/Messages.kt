@@ -159,14 +159,11 @@ data class LiveShown(
     @Serializable data class Why(val seat: Seat, val reason: Reason)
 
     fun details(content: Content): RevealDetails {
-        val result = when {
-            !reading.sure -> GoalResult.Uncertain
-            reading.goalsMet.any { it } -> GoalResult.Met
-            else -> GoalResult.Missed
-        }
+        val arrows = answers.sortedBy { it.seat.number }.map { content.arrow(it.seat, it.draft) }
+        val marked = goals.map { it.goal }
+        val (result, reason) = goalResult(marked, reading.goalsMet, reading.sure, arrows)
         return RevealDetails(
-            answers.sortedBy { it.seat.number }.map { content.arrow(it.seat, it.draft) },
-            goals.map { it.goal }, result, reading.seats.sortedBy { it.number },
+            arrows, marked, result, reading.seats.sortedBy { it.number }, reason = reason,
             late = reading.arrivals.filter { it.at != null && it.at > entryAt }.map { it.seat }.sortedBy { it.number },
             clears = reading.arrivals.filter { it.cleared }.map { it.seat }.sortedBy { it.number },
             used = reading.usedAbility.sortedBy { it.number },

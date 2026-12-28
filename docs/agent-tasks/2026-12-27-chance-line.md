@@ -1,6 +1,6 @@
 # Chance line
 
-Tool: Codex CLI. Outside Air because this task was assigned in a local Codex workspace.
+Tool: Codex CLI through Air's command line. The agent said it ran outside Air because it could not see what started it.
 
 Asked: put two plain guesses beside the reader's score. Keep the reader, cases and marks unchanged. Both drawing files say `madeUp: true`.
 

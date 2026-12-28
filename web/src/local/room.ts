@@ -11,7 +11,7 @@ import type {
 import type { Content, Recording } from '../content.ts'
 import { hitsWall } from '../map/route.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
-import { finalLine, goalResult, lastLine, planFault, playerLine } from './lines.ts'
+import { explainLine, finalLine, goalResult, lastLine, planFault, playerLine } from './lines.ts'
 import { reasonParts, sameWords } from './words.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
@@ -164,7 +164,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
         const { early, later, others } = last.habit
         return { room: { ...room, phase: 'finished', card: { who: '', withWhat: change, when: '', skipIf: '', leftOpen: false, early, later, others } } }
       }
-      const result = goalResult(last.reading)
+      const result = goalResult(last).status
       const leftOpen = result !== 'met' && msg.leftOpen
       if (!leftOpen && (result === 'missed' || (room.recordings?.[last.id] && result !== 'met'))) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
       const refused = !leftOpen && planFault(msg, last)
@@ -221,7 +221,8 @@ export function viewFor(role: Role, room: Room): View {
       return { phase, line, card: room.card!, mine: typeof role === 'number' ? line : null }
     }
     const mine = typeof role === 'number' ? playerLine(role, room.card!, shown, room.content.world.places) : null
-    const line = room.recordings?.[shown.id] && room.card!.leftOpen ? finalLine(room.card!) : lastLine(room.card!, shown.habit, shown.reading)
+    const line = room.recordings?.[shown.id] && room.card!.leftOpen
+      ? explainLine(finalLine(room.card!), room.card!, shown) : lastLine(room.card!, shown.habit, shown)
     return { phase, line, card: room.card!, mine }
   }
   if (phase === 'revealed') return { phase, ...compared(room.shown) }

@@ -1,3 +1,4 @@
+import { goalResult } from '../local/lines.ts'
 import { ourTurret } from '../us.ts'
 import { useMemo } from 'react'
 import type { Cell, Draft, Seat, Shown } from '@duck/contracts'
@@ -16,7 +17,7 @@ export function Picture({ world, shown, seen = 1, drawn = 1, inOrder = false, se
   const us = shown.habit.id === ourTurret
   const setup = us ? 'Our turret' : SET_UP
   const { word, lit, outline } = spotResult(shown)
-  const open = settled && answers.length > 0 && reading.sure && reading.uncoveredFor > 0
+  const open = settled && answers.length > 0 && goalResult(shown).status !== 'uncertain' && reading.uncoveredFor > 0
   const room = word.length > SET_UP.length ? word : SET_UP
   const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: headAt(shown, a) }))
   // Worked out once for these answers, not again for every frame of the reveal.

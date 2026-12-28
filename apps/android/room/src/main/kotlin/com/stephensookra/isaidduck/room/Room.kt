@@ -29,7 +29,7 @@ sealed interface View {
     data class Revealed(val now: Shown, val before: Shown?) : View
     data class Finished(
         val line: LastLine, val habit: Habit, val result: GoalResult,
-        val shown: Shown? = null, val seenBefore: Boolean = false,
+        val shown: Shown? = null, val seenBefore: Boolean = false, val reason: String? = null,
     ) : View
 }
 
@@ -64,7 +64,7 @@ data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val not
     val details = RevealDetails(
         arrows, goals, result, reading.owners,
         late = seatsWhere { it.arrival != null } - reading.owners.toSet(),
-        clears = seatsWhere { it.clears }, used = seatsWhere { it.reaches },
+        clears = seatsWhere { it.clears }, used = seatsWhere { it.reaches }, reason = reading.reason,
     )
     val missing get() = details.missing
 }
@@ -228,7 +228,7 @@ class Room private constructor(private val content: Content, private val state: 
         Phase.Revealed -> View.Revealed(shown.last(), before)
         Phase.Finished -> shown.last().let { last ->
             val seenBefore = shown.dropLast(1).any { it.scene.id == last.scene.id }
-            View.Finished(state.line!!, habit, last.result, last, seenBefore)
+            View.Finished(state.line!!, habit, last.result, last, seenBefore, last.reading.reason)
         }
     }
 

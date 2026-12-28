@@ -158,7 +158,7 @@ export async function savedSession(coach: Page, visitorContext: BrowserContext, 
   const before = await early.json()
   expect(Object.keys(before).sort()).toEqual(['id', 'round'])
   expect(Object.keys(before.round).sort()).toEqual(['id', 'notes', 'roundEndsAt', 'scene', 'sealHash', 'sealedAt', 'wording'])
-  const firstGroup = visitor.getByRole('region', { name: 'First group', exact: true })
+  const firstGroup = visitor.getByRole('region', { name: 'Saved answers', exact: true })
   const seat = visitor.getByRole('button', { name: /^Seat 3$/ })
   await expect(seat).toBeVisible()
   await expect(firstGroup).toHaveCount(0)

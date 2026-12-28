@@ -108,6 +108,17 @@ extension Shown.Arrow {
     }
 }
 
+func goalResult(_ goals: [Goal], _ met: [Bool], _ sure: Bool, _ holds: [Bool]) -> (GoalResult, String?) {
+    let matches = zip(goals, met).compactMap { $1 ? $0 : nil }
+    if holds.count < 5 && !matches.contains(.oneClears) && goals.contains(where: { $0 != .oneClears }) {
+        return (.uncertain, holds.isEmpty ? "Nobody answered, so there are too few to tell." : "\(holds.count) of 5 answered, too few to tell.")
+    }
+    if holds.count == 5 && !holds.contains(false) && goals.contains(.goAround) && !matches.contains(where: { $0 != .goAround }) {
+        return (.missed, "All five stayed put, so nobody went around it.")
+    }
+    return (!sure ? .uncertain : matches.isEmpty ? .missed : .met, nil)
+}
+
 extension GoalResult {
     func goalLine(count: Int) -> String {
         switch self {
@@ -124,7 +135,7 @@ extension Shown {
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
                            owners: reading.owners, arrivals: visits.compactMap { $1.arrival != nil ? $0.seat : nil },
                            clears: visits.compactMap { $1.clears ? $0.seat : nil },
-                           used: visits.compactMap { $1.reaches ? $0.seat : nil })
+                           used: visits.compactMap { $1.reaches ? $0.seat : nil }, reason: reason)
     }
     public var goalLine: String { reveal.goalLine }
     public var missingLine: String? { reveal.missingLine }
@@ -134,12 +145,12 @@ extension Shown {
 extension LiveShown {
     public func reveal(in content: Content) -> RevealFacts {
         let arrows = answers.sorted { $0.seat < $1.seat }.compactMap { content.arrow(seat: $0.seat, draft: $0.draft) }
-        let result: GoalResult = !reading.sure ? .uncertain : reading.goalsMet.contains(true) ? .met : .missed
+        let (result, reason) = goalResult(goals, reading.goalsMet, reading.sure, answers.map(\.draft.hold))
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
                            owners: reading.seats.sorted(),
                            arrivals: reading.arrivals.filter { $0.at != nil }.map(\.seat).sorted(),
                            clears: reading.arrivals.filter { $0.cleared == true }.map(\.seat).sorted(),
-                           used: (reading.usedAbility ?? []).sorted())
+                           used: (reading.usedAbility ?? []).sorted(), reason: reason)
     }
 }
 
@@ -153,6 +164,7 @@ public struct RevealFacts: Equatable, Sendable {
     let arrivals: [Seat]
     let clears: [Seat]
     let used: [Seat]
+    var reason: String? = nil
 
     public func groupLine(alone: Bool) -> String {
         let n = arrows.count
@@ -207,7 +219,7 @@ public struct RevealFacts: Equatable, Sendable {
         return "Nobody goes to that spot."
     }
 
-    public var goalLine: String { result.goalLine(count: goals.count) }
+    public var goalLine: String { reason ?? result.goalLine(count: goals.count) }
     /// What the coach marked, so a miss explains itself.
     public var hopedLine: String {
         "The coach hoped for: \(goals.map { $0.rawValue.prefix(1).lowercased() + $0.rawValue.dropFirst() }.joined(separator: ", or "))."
@@ -232,8 +244,10 @@ extension Card {
         let body = habit.state == .dead
             ? "We rarely saw it set from this spot: \(habit.later.share), \(habit.later.dates). Skip this check unless you see it."
             : line.text
+        if let reason, result == .missed { return "\(reason) \(body)" }
         guard result == .uncertain else { return body }
         let choice = line.leftOpen ? "The coach left the job open." : "The coach chose \(line.who)."
+        if let reason { return "\(reason) \(choice) \(body)" }
         return "\(choice) The drawing did not settle it. \(body)"
     }
 

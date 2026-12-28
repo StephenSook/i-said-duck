@@ -3,7 +3,7 @@ import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, Count, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { runLabel, SKIPPED, type RunSource } from '../local/recorded.ts'
-import { finalLine, goalResult } from '../local/lines.ts'
+import { finalLine, goalResult, type Evidence } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, nice, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
@@ -22,9 +22,12 @@ export const isLate = ({ reading: r, entryAt }: Pick<Shown, 'reading' | 'entryAt
 type Result = { word: string; line: string; lit: Seat[]; outline?: boolean }
 
 /** A clear can come from an ability without anyone walking into the spot. */
-export function spotResult({ reading: r, entryAt }: Pick<Shown, 'reading' | 'entryAt'>): Result {
+type SpotReading = Evidence & Pick<Shown, 'entryAt'>
+export function spotResult(shown: SpotReading): Result {
+  const { reading: r, entryAt } = shown
   if (!r.groups.length) return { word: 'Nobody answered.', line: '', lit: [] }
-  if (!r.sure) return { word: 'Too close to call', line: 'Too close to call.', lit: [] }
+  const { status, reason } = goalResult(shown)
+  if (status === 'uncertain') return { word: 'Too close to call', line: reason ?? 'Too close to call.', lit: [] }
   const clears = r.arrivals.filter(a => a.cleared).map(a => a.seat)
   const lit = [...new Set([...r.seats, ...clears])].sort()
   if (lit.length > r.seats.length) {
@@ -44,11 +47,13 @@ export function spotResult({ reading: r, entryAt }: Pick<Shown, 'reading' | 'ent
   return { word: 'Nobody took this job.', line: 'Nobody goes to that spot.', lit, outline: true }
 }
 
-export const spotLine = (s: Pick<Shown, 'reading' | 'entryAt'>) => spotResult(s).line
+export const spotLine = (s: SpotReading) => spotResult(s).line
 
-export function goalLine({ reading: r, goals }: Pick<Shown, 'reading' | 'goals'>): string {
-  if (!r.groups.length) return ''
-  const result = goalResult(r)
+export function goalLine(shown: Evidence, big = false): string {
+  const { goals } = shown
+  const { status: result, reason } = goalResult(shown)
+  if (reason) return reason
+  if (big || !shown.reading.groups.length) return ''
   if (result === 'uncertain') return 'A small wobble in one arrow would change this, so we do not score it.'
   return result === 'met' ? 'This matches an answer the coach marked.' : `This does not match ${goals.length === 1 ? 'the answer' : 'any answer'} the coach marked. The words left this open.`
 }
@@ -157,5 +162,5 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
 }
 
 export function summary(s: Shown) {
-  return [countPlans(s.reading), spotLine(s)].filter(Boolean).join(' ')
+  return [countPlans(s.reading), goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
 }

@@ -6,6 +6,7 @@ import { Quiet } from '../art/Quiet.tsx'
 import { world } from '../ground.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
+import { explainLine } from '../local/lines.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
@@ -52,7 +53,7 @@ export function BigScreen({ view, slot, demo = false, ended = false }: { view: V
       </div>
     )
     case 'revealed': return <Reveal key={view.now.id} world={world} shown={view.now} big sawBefore={sawBefore(view.now, seen)} />
-    case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-8"><Title lines={['The last line']} size="xl" /><p className="big-words">{view.line}</p><p className="m-0">For the day before. Players may not bring it into an official match.</p></div></div>
+    case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-8"><Title lines={['The last line']} size="xl" /><p className="big-words">{explainLine(view.line, view.card, seen.at(-1))}</p><p className="m-0">For the day before. Players may not bring it into an official match.</p></div></div>
     default: return <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach="rewrites"><p className="big-words" role="status">Waiting for the coach's words.</p></Poster>
   }
 }

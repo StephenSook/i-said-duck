@@ -10,7 +10,7 @@ import { GOALS } from '../ui/words.ts'
 import { apply, newRoom, viewFor, type Room } from './room.ts'
 import { connect, type Heard } from './link.ts'
 import { remove, save, watchCleanup } from './session.ts'
-import { endVisit, forgetSentence, keepSentences, rememberSentence, sentences } from './library.ts'
+import { endVisit, forgetSentence, keepingSentences, keepSentences, rememberSentence, sentences } from './library.ts'
 import { completedRetry, retryRoom, unusedRound } from './retry.ts'
 import { placesFor } from '../ground.ts'
 
@@ -134,12 +134,12 @@ it('keeps new wording in the tab and drops old history that had no consent', () 
   localStorage.setItem('duck-sentences', JSON.stringify([{ ...sentences()![0], id: 'legacy' }]))
   expect(sentences()?.map(row => row.id)).toEqual([shown.sealHash])
   expect(localStorage.getItem('duck-sentences')).toBeNull()
-  vi.mocked(sessionStorage.removeItem).mockImplementationOnce(() => {}).mockImplementationOnce(() => { throw Error('blocked') })
+  vi.mocked(sessionStorage.removeItem).mockImplementationOnce(() => { throw Error('blocked') })
   endVisit()
   expect(sentences()).toEqual([])
 })
 
-it('keeps only with a tick, resets consent at handoff and erases the lasting copy on untick', () => {
+it('keeps only with a tick, shows the tick at the next visit and erases the lasting copy on untick', () => {
   storage()
   const shown = played().shown[0]!
   rememberSentence(roomId, shown)
@@ -147,21 +147,24 @@ it('keeps only with a tick, resets consent at handoff and erases the lasting cop
   expect(keepSentences(true)).toBe(true)
   expect(localStorage.getItem('duck-sentences')).toContain(shown.wording)
   endVisit()
+  expect(keepingSentences()).toBe(true)
   rememberSentence('another', { ...shown, sealHash: 'next', wording: 'Hold here.' })
-  expect(localStorage.getItem('duck-sentences')).not.toContain('Hold here.')
+  expect(localStorage.getItem('duck-sentences')).toContain('Hold here.')
   expect(sentences()).toHaveLength(2)
   endVisit()
-  expect(sentences()?.map(r => r.wording)).toEqual([shown.wording])
+  expect(sentences()?.map(r => r.wording)).toEqual(['Hold here.', shown.wording])
   expect(keepSentences(true)).toBe(true)
   vi.mocked(localStorage.removeItem).mockImplementationOnce(() => { throw Error('blocked') })
   expect(keepSentences(false)).toBe(false)
   expect(localStorage.getItem('duck-sentences')).toContain(shown.wording)
   expect(keepSentences(false)).toBe(true)
   expect(localStorage.getItem('duck-sentences')).toBeNull()
-  expect(sentences()).toHaveLength(1)
+  expect(sentences()).toEqual([])
+  expect(keepingSentences()).toBe(false)
+  rememberSentence(roomId, shown)
   expect(keepSentences(true)).toBe(true)
-  vi.mocked(sessionStorage.setItem).mockImplementationOnce(() => { throw Error('full') })
-  expect(keepSentences(false)).toBe(false)
+  expect(forgetSentence()).toBe(true)
+  expect(keepingSentences()).toBe(false)
   expect(localStorage.getItem('duck-sentences')).toBeNull()
   endVisit()
   expect(sentences()).toEqual([])
@@ -195,7 +198,7 @@ it('clears the room and the saved id even if a write failed at save', async () =
   expect(sentences()?.some(r => r.room === roomId)).toBe(true)
   await remove(sessionId, key)
   expect(sentences()?.map(r => r.id)).toEqual(['other'])
-  expect(localStorage.getItem('duck-sentences')).toBeNull()
+  expect(localStorage.getItem('duck-sentences')).toContain('other')
   stop()
 })
 

@@ -10,6 +10,7 @@ import { keep } from '../local/keep.ts'
 import type { Send } from '../local/link.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
+import { explainLine } from '../local/lines.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
@@ -94,8 +95,8 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
     case 'finished': return (
       <Poster player={<Standing seat={seat} doing="sees" />}><div className="grid gap-4">
         <p className="m-0 font-black">Seat {seat}, your line</p>
-        <h1 className="typed m-0 text-3xl leading-tight font-black">{view.mine ?? view.line}</h1>
-        {view.mine && <p className="typed m-0"><b>For everyone: </b>{view.line}</p>}
+        <h1 className="typed m-0 text-3xl leading-tight font-black">{view.mine ?? explainLine(view.line, view.card, seen.at(-1))}</h1>
+        {view.mine && <p className="typed m-0"><b>For everyone: </b>{explainLine(view.line, view.card, seen.at(-1))}</p>}
         <p className="m-0 text-base">For the day before. Players may not bring it into an official match.</p>
       </div></Poster>
     )

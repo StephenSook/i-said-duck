@@ -128,7 +128,7 @@ public struct Room: Sendable {
         }
         if !line.leftOpen, let fault = line.planFault(wording: last.round.wording, habit: habit) { throw fault }
         let repeatScene = shown.dropLast().contains { $0.round.scene.id == last.round.scene.id }
-        phase = .finished(Card(line: line, habit: habit, result: last.result, shown: last, seenBefore: repeatScene))
+        phase = .finished(Card(line: line, habit: habit, result: last.result, shown: last, seenBefore: repeatScene, reason: last.reason))
     }
 
     private var isRevealed: Bool {
@@ -191,6 +191,7 @@ public struct Shown: Sendable, Identifiable {
     public let goals: [Goal]
     let reading: SpotReading
     public let result: GoalResult
+    let reason: String?
     public let suggestedLine: LastLine
     public let arrows: [Arrow]
     public var id: String { round.id }
@@ -204,7 +205,8 @@ public struct Shown: Sendable, Identifiable {
         let record = content.record(round.scene.id)
         let reading = SpotReading(record: record, constants: content.constants, answers: answers, goals: goals)
         self.reading = reading
-        result = reading.result(record: record, constants: content.constants, answers: answers, goals: goals)
+        let sure = reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
+        (result, reason) = goalResult(goals, reading.goalsMet, sure, answers.map(\.draft.hold))
         let owners = reading.owners
         let who = result == .uncertain ? "" : "Seat \(owners.count == 1 ? owners[0].rawValue : 2)"
         let cue = "you see it is not there"
@@ -286,6 +288,7 @@ public struct Card: Sendable {
     public let result: GoalResult
     public internal(set) var shown: Shown?
     public internal(set) var seenBefore = false
+    var reason: String? = nil
 }
 
 extension Room {
