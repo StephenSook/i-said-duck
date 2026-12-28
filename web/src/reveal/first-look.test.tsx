@@ -46,7 +46,7 @@ it('offers a follow button only for seats with a path', () => {
   shown.answers.pop()
   const html = render(<TableView world={sample.world} shown={shown} at={0} onAt={vi.fn()} still />)
   const rows = html.split('<tbody>')[1]!.split('</tbody>')[0]!
-  expect(rows.match(/<button class="toggle[^"]*" aria-pressed="false"><span class="max-sm:sr-only">Follow <\/span>[1-4]<\/button>/g)).toHaveLength(4)
+  expect(rows.match(/<button class="toggle[^"]*" aria-label="Follow [1-4]" aria-pressed="false">/g)).toHaveLength(4)
   expect(rows).toContain('<th>5</th><td colSpan="3">No answer</td>')
 })
 
