@@ -52,6 +52,19 @@ import XCTest
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", name, value)).firstMatch.waitForExistence(timeout: 3))
     }
 
+    func testReopenMyWords() {
+        app.launch()
+        press(app.buttons["Use my words"])
+        let field = app.textFields["Your sentence"]
+        press(field)
+        field.typeText(" Wait here.")
+        let typed = field.value as? String
+        XCTAssertTrue(typed?.contains("Wait here.") == true)
+        reopen()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, typed)
+    }
+
     func testSoloResumesDrawingThenTable() {
         app.launch()
         press(app.buttons[draw])

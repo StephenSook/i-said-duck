@@ -35,7 +35,7 @@ import Testing
     }
 
     @Test func allFiveAndLongestWords() throws {
-        let sentence = String(repeating: "M", count: 200)
+        let sentence = String(repeating: "M", count: 140) + " " + String(repeating: "M", count: 59)
         let tool = String(repeating: "W", count: 140)
         let time = String(repeating: "N", count: 140)
         let skip = "their " + String(repeating: "X", count: 134)
@@ -67,7 +67,7 @@ import Testing
             let stress = Card(line: longest, habit: h, result: .met, shown: card.shown)
             let full = try printPage(stress, on: paper)
             #expect(full.contains(longest.text.filter { !$0.isWhitespace }))
-            #expect(full.contains(sentence))
+            #expect(full.contains(sentence.filter { !$0.isWhitespace }))
         }
     }
 

@@ -6,7 +6,7 @@ import { seatLabels } from '../map/place.ts'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
-import { dates, share } from '../ui/words.ts'
+import { share } from '../ui/words.ts'
 import { cardCaption, habitCounts, lineSource, type CardRecording } from './say.ts'
 
 const WIDE = 1200
@@ -136,8 +136,8 @@ export async function drawCard(world: World, title: string, line: string, card: 
 
   tag(counted, mapTop + mapTall + 16)
   font(26)
-  habitCounts(shown.habit, card).forEach(([name, what, c], i) => {
-    g.fillText(`${name}: ${what && what + ' in '}${share(c)}, ${dates(c)}`, EDGE, mapTop + mapTall + TAG + 60 + i * 46, width)
+  habitCounts(shown.habit, card).forEach(([name, what, c, period], i) => {
+    g.fillText(`${name}: ${what && what + ' in '}${share(c)}, ${period}`, EDGE, mapTop + mapTall + TAG + 60 + i * 46, width)
   })
   font(26, 700)
   g.fillText(`${shown.scene.madeUp ? 'Made-up teams on a made-up map. ' : ''}For the day before, not for the match.`, EDGE, mapTop + mapTall + TAG + 214)

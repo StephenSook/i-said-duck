@@ -12,8 +12,8 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -31,7 +31,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.View
@@ -93,14 +96,15 @@ fun Context.bundled() = Content.read(::shared)
 
 @Composable
 fun App(content: Content) {
-    val game = rememberSaveable(saver = Game.saver(content)) { Game(content) }
+    val activity = LocalActivity.current as ComponentActivity
+    val words = remember(activity) { WordStore(activity.applicationContext) }
+    val game = rememberSaveable(saver = Game.saver(content, words)) { Game(content, words) }
     if (game.busy) {
         LaunchedEffect(game) { game.readPending() }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Paint.ink) }
         return
     }
     var joining by rememberSaveable { mutableStateOf(false) }
-    val activity = LocalActivity.current as ComponentActivity
     val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
     val next = room.incoming
     val problem = room.invalid
@@ -144,19 +148,36 @@ fun App(content: Content) {
     // Before Android 12, back on the first page would throw the round away. This keeps it, as newer phones do.
     BackHandler(enabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.S && game.open.isEmpty()) { activity.moveTaskToBack(true) }
 
-    Box(Modifier.fillMaxSize()) {
-        // The page behind shows only while a finger is swiping back to it.
-        if (back.value > 0) Box(Modifier.clearAndSetSemantics {}) { Screen(game, game.open.dropLast(1)) {} }
-        Box(
-            Modifier.graphicsLayer {
-                val away = back.value
-                scaleX = 1 - 0.1f * away
-                scaleY = 1 - 0.1f * away
-                translationX = away * 24.dp.toPx()
-                clip = away > 0
-                shape = RoundedCornerShape(32.dp)
-            },
-        ) { Screen(game, game.open) { joining = true } }
+    Column(Modifier.fillMaxSize()) {
+        SaveNotice(game.notices)
+        Box(Modifier.fillMaxSize()) {
+            // The page behind shows only while a finger is swiping back to it.
+            if (back.value > 0) Box(Modifier.clearAndSetSemantics {}) { Screen(game, game.open.dropLast(1)) {} }
+            Box(
+                Modifier.graphicsLayer {
+                    val away = back.value
+                    scaleX = 1 - 0.1f * away
+                    scaleY = 1 - 0.1f * away
+                    translationX = away * 24.dp.toPx()
+                    clip = away > 0
+                    shape = RoundedCornerShape(32.dp)
+                },
+            ) { Screen(game, game.open) { joining = true } }
+        }
+    }
+}
+
+@Composable
+internal fun SaveNotice(notices: Notices) {
+    val text = notices.line ?: return
+    Row(
+        Modifier.fillMaxWidth().background(Paint.sun)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong)
+        QuietButton("OK", colour = Paint.ink, onClick = notices::dismiss)
     }
 }
 

@@ -3,6 +3,10 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { madeUp } from '../content.ts'
 import { keep } from '../local/keep.ts'
+import { openTicket } from '../local/ticket.ts'
+import { InLiveRoom } from '../local/inLiveRoom.ts'
+import Practice from '../table/Practice.tsx'
+import { packRoom } from '../local/pack.ts'
 import { connect, useLink, type Heard } from '../local/link.ts'
 import { SEATS, apply, newRoom, recordOf, viewFor } from '../local/room.ts'
 import { seasonId } from '../source/index.ts'
@@ -102,6 +106,45 @@ it('keeps the last view on all three routes when a live room closes', () => {
     }
     link.close()
   }
+})
+
+it('restores table choices and flags an unknown destination without filling a seat', () => {
+  const slot = 'duck-table-' + madeUp.scenes[0]!.scene.id
+  keep(slot, { place1: 'The corner', leave1: '3', place2: 'Stay here', place3: 'Missing', madeUp: true })
+  const html = renderToStaticMarkup(<MemoryRouter><Practice /></MemoryRouter>)
+  expect(html.includes('selected="">The corner')).toBe(true)
+  expect(html.includes('selected="">3 s')).toBe(true)
+  expect(html.includes('Seat 2 leave at')).toBe(false)
+  expect(html.includes('Some choices could not be read.')).toBe(true)
+  expect(html.split('Seat 3 destination')[1]!.split('</select>')[0]).toContain('selected="">Choose')
+  keep(slot, null)
+})
+
+it('explains a local fallback and restores joined seats only for this room', () => {
+  vi.stubGlobal('location', { origin: 'https://example.test' })
+  const ticket = openTicket()
+  const room = newRoom(madeUp, { id: ticket.roomId, codes: ticket.seatCodes })
+  const page = (invite = ticket, live = false) => renderToStaticMarkup(<MemoryRouter>
+    <InLiveRoom value={live}><CoachScreen view={viewFor('coach', room)} slot={invite.roomId} ticket={invite} busy={false} fault={null} send={vi.fn()} onNew={vi.fn()} /></InLiveRoom>
+  </MemoryRouter>)
+  const lobby = page()
+  expect.soft(lobby.includes('The live room did not open. This room works only in this browser.')).toBe(true)
+  expect.soft(lobby.includes('2 patches, 0.1 to 0.2')).toBe(true)
+  room.phase = 'writing'
+  room.seats[0]!.joined = true
+  keep('duck-room-' + room.id + '-' + seasonId, { room: packRoom(room) })
+  const restored = page()
+  expect.soft(restored.includes('Seat 1 joined')).toBe(true)
+  expect.soft(restored.includes('Code for Seat 1')).toBe(false)
+  expect(restored.includes('Code for Seat 2')).toBe(true)
+  expect(page(openTicket()).includes('Code for Seat 1')).toBe(true)
+  const live = { ...ticket, roomId: 'j'.repeat(22) }
+  keep('duck-joined-' + live.roomId, [2])
+  const after = page(live, true)
+  expect(after.includes('Seat 2 joined')).toBe(true)
+  expect(after.includes('Code for Seat 1')).toBe(true)
+  expect(after.includes('Code for Seat 2')).toBe(false)
+  expect(after.includes('The live room did not open')).toBe(false)
 })
 
 it('an empty lobby has one working way to open a playable practice', () => {

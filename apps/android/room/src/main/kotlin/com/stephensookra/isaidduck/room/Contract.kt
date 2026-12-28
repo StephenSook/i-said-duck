@@ -59,7 +59,7 @@ data class Habit(val id: String, val team: String, val ability: String, val earl
 data class Place(val name: String, val at: Point, val routeFrom: Map<Seat, List<Point>> = emptyMap())
 
 @Serializable
-data class PublicScene(val id: String, val madeUp: Boolean = false, val players: List<Player>) {
+data class PublicScene(val id: String, val madeUp: Boolean = false, val players: List<Player>, val map: String? = null) {
     /** An enemy has no seat. */
     @Serializable
     data class Player(val seat: Seat?, val x: Double, val y: Double) {

@@ -5,6 +5,7 @@ import pytest
 import check_counts
 import habits
 from made_up import Season, first
+from second.count import Season as Recount
 
 T, L, K = "Teapots", "Lanterns", "Kettles"
 
@@ -40,3 +41,25 @@ def test_one_changed_row_is_noticed():
     mine = check_counts.python_counts(habits.count_cases(*s.loaded()))
     s.rows["ability_casts"][20]["x"] += 5000
     assert check_counts.differences(mine, check_counts.sql_counts(s.tables())) > 0
+
+
+def test_recounts_leave_out_the_whole_round_for_an_unknown_team():
+    s = busy_season()
+    # Compare against taking the round out by hand, with its original line-ups still present.
+    bad = s.rows["rounds"].pop(0)
+    expected = check_counts.sql_counts(s.tables())
+    assert expected
+    s.rows["rounds"].append({**bad, "attacker_id": "Mugs"})
+    assert check_counts.sql_counts(s.tables()) == expected
+    assert check_counts.python_counts(habits.count_cases(*s.loaded())) == expected
+    assert Recount(s.rows).omitted["unknown team"] == 1
+
+
+def test_orphan_line_up_cannot_join_the_other_teams_in_a_recount():
+    s = busy_season()
+    expected = check_counts.sql_counts(s.tables())
+    before = Recount(s.rows).omitted["player outside"]
+    # An extra team has a line-up but did not play this round.
+    s.rows["player_round"].append({**s.rows["player_round"][5], "team_id": K})
+    assert check_counts.sql_counts(s.tables()) == expected
+    assert Recount(s.rows).omitted["player outside"] == before + 1

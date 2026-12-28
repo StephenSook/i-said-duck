@@ -100,6 +100,7 @@ class Table:
     """casts and rounds as plain arrays, one number for each team in each round."""
 
     def __init__(self, casts: pl.DataFrame, rounds: pl.DataFrame, side: str) -> None:
+        # The build runs both sides. good_casts gets each use's side from this same team round.
         self.rounds = rounds.filter(pl.col("side") == side).with_row_index("row")
         self.side = side
         r = self.rounds
@@ -420,6 +421,6 @@ def luck_check(units: list[dict]) -> dict[str, int]:
     habit = np.array([u["habit"] for u in units], bool)
     out = {}
     for unit in ("round", "team in each match", "match"):
-        p = stats.luck(*np.array([u[unit] for u in units]).T)
+        p = stats.luck(*np.array([u[unit] for u in units]).T) if units else []
         out[unit] = int((stats.beats_luck(p) & habit).sum())
     return out

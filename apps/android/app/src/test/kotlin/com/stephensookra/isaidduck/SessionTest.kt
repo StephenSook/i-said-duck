@@ -208,6 +208,88 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
 
     private fun back() = page.runOnIdle { page.activity.onBackPressedDispatcher.onBackPressed() }
 
+    @Test fun welcomeReplacesABrokenSeatBeforeOK() {
+        val prefs = page.activity.getSharedPreferences("live-seat", 0)
+        assertTrue(prefs.edit().putString("seat", "broken").commit())
+        page.runOnIdle {
+            val first = start()
+            events.open()
+            events.message(message("welcome").toString())
+            assertNotNull(first.notices.line)
+            assertTrue("broken" in prefs.all.values)
+            first.player.close()
+            val second = start()
+            events.open()
+            assertTrue("token" in sent.last())
+            assertNotNull(second.notices.line)
+            second.notices.dismiss()
+            assertFalse("broken" in prefs.all.values)
+            assertEquals(first.state.token, SeatStore(page.activity).read()?.token)
+            second.player.close()
+        }
+    }
+
+    @Test fun closingTheRoomDoesNotReportADamagedDrawing() {
+        val session = requireNotNull(drawingRoom().session)
+        page.runOnIdle {
+            session.pad.sketch { stay(true) }
+            events.lost(4004)
+            assertEquals(Status.Closed, session.state.status)
+            assertNull(session.notices.line)
+        }
+    }
+
+    @Test fun aRevealedAnswerNeedsNoLockReply() {
+        val session = requireNotNull(drawingRoom().session)
+        page.runOnIdle {
+            session.pad.sketch { stay(true) }
+            events.message(message("view-revealed").toString())
+            assertTrue((session.state.view as View.Revealed).now.answers.any { it.seat == session.state.seat })
+            assertNull(session.notices.line)
+        }
+    }
+
+    @Test fun aPendingLockIsNotADamagedSave() {
+        val session = requireNotNull(drawingRoom().session)
+        press("Stay here")
+        press("Lock my arrow")
+        page.runOnIdle {
+            assertTrue(session.state.pending is ClientMsg.Lock)
+            events.message(message("view-waiting-for-coach").toString())
+            assertTrue(session.state.view is View.Waiting)
+            assertNull(session.notices.line)
+        }
+    }
+
+    @Test fun revealWarnsAboutAnUnsentGuessEvenWhenMyArrowIsThere() {
+        val session = guessing()
+        page.runOnIdle {
+            session.pad.sketch { stay(true) }
+            events.message(message("view-revealed").toString())
+            assertEquals(DRAWING_LOST, session.notices.line)
+            session.player.close()
+        }
+    }
+
+    @Test fun joinAgainAfterTwoBrokenUpdates() {
+        val room = drawingRoom()
+        page.runOnIdle {
+            events.message("bad")
+            events.message("""{"type":"new"}""")
+        }
+        sees("Lock my arrow")
+        page.runOnIdle { events.message("bad") }
+        sees("Could not read the room.")
+        press("Join again")
+        page.runOnIdle {
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString())
+        }
+        sees("Lock my arrow")
+        assertEquals(Status.Online, room.session?.state?.status)
+    }
+
     @Test fun unmarkedRoundShowsOnlyTheRefusal() {
         val session = requireNotNull(drawingRoom().session)
         sees("Lock my arrow")
@@ -298,7 +380,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             SeatState(Status.Retrying, pending = action) to "Offline. Will send when back.",
             SeatState(Status.Closed) to "Room closed",
             SeatState(Status.Elsewhere) to "This seat is open elsewhere.",
-            SeatState(Status.Failed) to "Could not join",
+            SeatState(Status.Failed) to "Disconnected",
             SeatState(Status.Finished) to "Finished",
         )
         assertEquals(Status.entries.toSet(), cases.map { it.first.status }.toSet())
@@ -378,9 +460,14 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Seat 5: no answer.")
         sees("The coach asked for one.")
         doesNotSee("This matches an answer the coach marked.")
-        page.runOnIdle { events.message(message("view-finished").toString().replace("before the entry", "on 2030-01-10")) }
+        page.runOnIdle {
+            val finish = message("view-finished")
+            val view = finish.getValue("view").jsonObject + ("mine" to JsonPrimitive("Meet on 2030-01-10."))
+            events.message(JsonObject(finish + ("view" to JsonObject(view))).toString())
+        }
         sees("Your last line")
-        sees("Jan 10, 2030")
+        sees("Meet on Jan 10, 2030.")
+        sees("For everyone: We rarely saw it set from this spot: 1 of 10 rounds, Jan 3, 2000. Skip this check unless you see it.")
         assertNull(SeatStore(page.activity).read())
     }
 }

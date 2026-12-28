@@ -1,4 +1,4 @@
-import { nice } from '../ui/words.ts'
+import { nice, patchNames } from '../ui/words.ts'
 // Every sentence on the habit map. One place, so the tests can read them all.
 import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/contracts'
 import { distance, middle } from './cluster.ts'
@@ -20,9 +20,7 @@ export const when = (c: Count) => (!c.series ? 'no matches' : [span(c) || 'Dates
 export function eventsAndPatches(boxes: RoundBox[], part?: Part) {
   const rows = boxes.filter(b => !part || b.part === part).sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
   const events = [...new Set(rows.map(b => b.event).filter(Boolean))]
-  const patches = [...new Set(rows.map(b => b.patch).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-  const versions = patches.length > 1 ? `${patches.length} patches, ${patches[0]} to ${patches.at(-1)}` : patches.length ? `Patch ${patches[0]}` : ''
-  return [events.join(', '), versions].filter(Boolean).join('. ')
+  return [events.join(', '), patchNames(rows, true)].filter(Boolean).join('. ')
 }
 
 export const lastDate = (date?: string | null) => date ? `Last seen ${day(date)}` : 'Last date unknown'

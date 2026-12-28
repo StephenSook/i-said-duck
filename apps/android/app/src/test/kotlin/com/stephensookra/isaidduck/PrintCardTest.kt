@@ -68,7 +68,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     @Test fun allFiveAndLongestWords() {
-        val sentence = "M".repeat(200)
+        val sentence = "M".repeat(140) + " " + "M".repeat(59)
         val line = LastLine("Seat 2", "W".repeat(140), "N".repeat(140), "their " + "X".repeat(134))
         val card = finish(sentence, line, true)
         assertEquals(5, card.shown?.arrows?.size)

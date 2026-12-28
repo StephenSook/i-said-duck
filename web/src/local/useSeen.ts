@@ -1,7 +1,13 @@
 import { seasonId } from '../source/index.ts'
-import type { Shown, View } from '@duck/contracts'
+import type { Card, Shown, View } from '@duck/contracts'
 import { useEffect, useState } from 'react'
 import { keep, kept } from './keep.ts'
+import { lastLine } from './lines.ts'
+import { ourTurret } from '../us.ts'
+
+export function roomLine(view: { line: string; card: Card }, shown?: Shown) {
+  return shown && shown.habit.id !== ourTurret ? lastLine(view.card, shown.habit, shown) : view.line
+}
 
 /** Every round this page has been shown, oldest first. The contract sends the newest one and the ones beside it, so the page remembers the rest. */
 export function useSeen(view: View | null, name: string): Shown[] {

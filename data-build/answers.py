@@ -77,6 +77,7 @@ def find_answers(
 ) -> list[dict]:  # fmt: skip
     """Every answer, in the shape of `HabitAnswer`. Needs 3 rounds in 2 matches."""
     floors = floors or levels.Floors({})
+    # Time and ability define possible answers only. The left join keeps uses even without a plant.
     planted = plants.group_by(load.ROUND).agg(pl.col("round_seconds").min().alias("planted_at"))
     tried = (
         casts.filter((pl.col("side") == "attack") & pl.col("ability").is_in(list(KIND_OF)))
@@ -92,6 +93,7 @@ def find_answers(
         if habit["side"] != "defence":
             continue
         x, y = _middle(habit)
+        # Map, spot and floor select this setup. The semi join counts each attack once even with two devices.
         device = casts.filter(
             (pl.col("map") == habit["map"]) & (pl.col("side") == "defence")
             & (pl.col("ability") == habit["ability"])
@@ -99,6 +101,7 @@ def find_answers(
         )  # fmt: skip
         level = [floors.level(habit["map"], z) == habit["spotLevel"] for z in device["z"]]
         held = attack.join(device.filter(pl.Series(level, dtype=pl.Boolean)), on=load.ROUND, how="semi")
+        # Matching and aiming select hits only. Every eligible attack stays in held for the base count.
         near = tried.filter(pl.col("map") == habit["map"]).join(
             held.select(*load.ROUND, "team_id", "day"), on=[*load.ROUND, "team_id"], how="inner"
         )
@@ -108,6 +111,7 @@ def find_answers(
         )
         mine = []
         for (ability, agent, window), g in near.group_by("ability", "agent", "window"):
+            # Count a round once per answer and compare it only with rounds that fielded this agent.
             hit = g.unique(load.ROUND)
             if hit.height < MIN_ROUNDS or hit.unique(load.MATCH).height < MIN_MATCHES:
                 continue

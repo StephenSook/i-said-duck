@@ -15,10 +15,16 @@ struct LiveRoom: View {
             }
             if player.status == .stopped {
                 Page(tone: Look.sun) {
-                    if let fault = player.fault { Fault(why: readable(fault.why), fix: readable(fault.fix)) }
+                    if player.canRejoin {
+                        Text("Could not read the room.").font(.strong)
+                    } else if let fault = player.fault {
+                        Fault(why: readable(fault.why), fix: readable(fault.fix))
+                    }
                     Drawn("loose_plug").aspectRatio(950 / 410, contentMode: .fit).frame(maxWidth: 320)
-                } footer: { EmptyView() }
-            } else if let seat = player.seat, let view = player.view {
+                } footer: {
+                    if player.canRejoin { Button("Join again") { line.handle(.rejoin) }.buttonStyle(.main) }
+                }
+            } else if let seat = player.seat, let view = player.display(in: game.content) {
                 screen(view, seat: seat)
             } else {
                 Page(tone: Look.sun) {
@@ -110,7 +116,6 @@ struct LiveBar: View {
                     dismiss()
                 }.buttonStyle(.quiet)
             }
-            if let notice = line.keyNotice { Text(notice).font(.small) }
             if let fault = line.player.fault, line.player.status != .stopped {
                 Fault(why: readable(fault.why), fix: readable(fault.fix))
             }

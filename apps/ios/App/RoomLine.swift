@@ -6,11 +6,13 @@ import Security
 /// The account names the server and room. Keep the one-use code inside the protected value too.
 private struct SeatKey {
     let invite: Invite
-    private var item: Locked { Locked(name: invite.socket.absoluteString) }
+    var item: Locked { Locked(name: invite.socket.absoluteString) }
 
-    func load() -> String? {
-        guard let pair = item.read(), pair.count == 2, pair[0] == invite.code else { return nil }
-        return pair[1]
+    func load() throws -> String? {
+        guard let pair = try item.read() else { return nil }
+        guard pair.count == 2, !pair.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        else { throw CocoaError(.fileReadCorruptFile) }
+        return pair[0] == invite.code ? pair[1] : nil
     }
 
     func save(_ token: String) -> Bool { item.write([invite.code, token]) }
@@ -20,9 +22,53 @@ private struct SeatKey {
 /// The link of the last room with a seat on this phone. It holds a seat code, so it stays in the keychain too.
 enum LastRoom {
     private static let item = Locked(name: "last room")
-    static var link: String? { item.read()?.first }
-    static func save(_ link: String) { _ = item.write([link]) }
-    static func forget(_ link: String) { if self.link == link { _ = item.remove() } }
+    static let readFailed = "Could not restore your seat. You can type the seat code again."
+    static let writeFailed = "Could not save your seat. You can type the seat code again."
+
+    private static let damagedLink = Locked(name: "damaged link")
+    private static let damagedKey = Locked(name: "damaged seat")
+
+    private static func warn(_ saved: SavedPlay) {
+        saved.onDismiss(LastRoom.readFailed) { [weak saved] in
+            let removed = damagedLink.remove()
+            if !damagedKey.remove() || !removed { saved?.tell(writeFailed) }
+        }
+    }
+
+    // Rename only malformed entries. A temporary Keychain error leaves the seat alone.
+    fileprivate static func token(for key: SeatKey, link: String, saved: SavedPlay) throws -> String? {
+        do { return try key.load() }
+        catch CocoaError.fileReadCorruptFile {
+            warn(saved)
+            if !key.item.move(to: damagedKey) { saved.tell(writeFailed) }
+            if try item.read() == [link], !item.move(to: damagedLink) { saved.tell(writeFailed) }
+            return nil
+        }
+    }
+
+    static func link(site: RoomSite, saved: SavedPlay) -> String? {
+        if damagedLink.exists || damagedKey.exists { warn(saved) }
+        do {
+            guard let list = try item.read() else { return nil }
+            if list.count == 1, let invite = try? Invite(list[0], site: site.origin, local: site.local) {
+                let key = SeatKey(invite: invite)
+                if try token(for: key, link: list[0], saved: saved) != nil { return list[0] }
+                if !item.exists { return nil }
+            }
+        } catch {
+            saved.tell(readFailed)
+            return nil
+        }
+        warn(saved)
+        if !item.move(to: damagedLink) { saved.tell(writeFailed) }
+        return nil
+    }
+
+    static func save(_ link: String) -> Bool { item.write([link]) }
+    static func forget(_ link: String) -> Bool {
+        do { return try item.read() != [link] || item.remove() }
+        catch { return false }
+    }
 }
 
 private struct Locked {
@@ -33,12 +79,23 @@ private struct Locked {
          kSecAttrAccount as String: name]
     }
 
-    func read() -> [String]? {
+    var exists: Bool { SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess }
+
+    func move(to backup: Locked) -> Bool {
+        let change = [kSecAttrAccount as String: backup.name]
+        return SecItemUpdate(query as CFDictionary, change as CFDictionary) == errSecSuccess
+    }
+
+    func read() throws -> [String]? {
         var find = query
         find[kSecReturnData as String] = true
         var value: CFTypeRef?
-        guard SecItemCopyMatching(find as CFDictionary, &value) == errSecSuccess, let data = value as? Data else { return nil }
-        return try? JSONDecoder().decode([String].self, from: data)
+        let result = SecItemCopyMatching(find as CFDictionary, &value)
+        if result == errSecItemNotFound { return nil }
+        guard result == errSecSuccess, let data = value as? Data else { throw CocoaError(.fileReadUnknown) }
+        // A malformed value is distinct from a Keychain read failure.
+        guard let words = try? JSONDecoder().decode([String].self, from: data) else { return [] }
+        return words
     }
 
     func write(_ words: [String]) -> Bool {
@@ -59,7 +116,7 @@ private struct Locked {
 @MainActor @Observable final class RoomLine: NSObject, URLSessionWebSocketDelegate {
     let walks = RoomWalks()
     private(set) var player: LiveSeat
-    private(set) var keyNotice: String?
+    private var saveFailed = false
     private let saved: SavedPlay
     private let key: SeatKey
     var invite: Invite { key.invite }
@@ -93,7 +150,11 @@ private struct Locked {
         let key = SeatKey(invite: invite)
         self.link = link
         self.key = key
-        player = LiveSeat(code: invite.code, token: key.load())
+        do { player = LiveSeat(code: invite.code, token: try LastRoom.token(for: key, link: link, saved: saved)) }
+        catch {
+            saved.tell(LastRoom.readFailed)
+            player = LiveSeat(code: invite.code)
+        }
         super.init()
     }
 
@@ -126,13 +187,14 @@ private struct Locked {
                 session?.invalidateAndCancel()
                 session = nil
             case .save(let token):
-                let saved = key.save(token)
-                if saved { LastRoom.save(link) }
-                keyNotice = saved ? nil : "Could not save your seat. Keep the app open."
+                let kept = key.save(token) && LastRoom.save(link)
+                if !kept && !saveFailed { saved.tell(LastRoom.writeFailed) }
+                saveFailed = !kept
             case .forget:
+                if player.fault?.field == "token" { saved.tell(LastRoom.readFailed) }
                 saved.leave(key.invite)
-                LastRoom.forget(link)
-                keyNotice = key.forget() ? nil : "Could not remove the old seat key."
+                let removed = LastRoom.forget(link)
+                if !key.forget() || !removed { saved.tell(LastRoom.writeFailed) }
             case .ping: send("ping")
             case .send(let message):
                 if let data = try? JSONEncoder().encode(message) { send(String(decoding: data, as: UTF8.self)) }
@@ -163,11 +225,8 @@ private struct Locked {
                 // The delegate gets the close code, even if receive failed first.
                 guard case .success(let frame) = result else { return }
                 if case .string(let text) = frame {
-                    if text == "pong" { self.handle(.pong) }
-                    else if let message = try? JSONDecoder().decode(ServerMsg.self, from: Data(text.utf8)) {
-                        self.handle(.message(message))
-                    }
-                }
+                    if let event = LiveSeat.frame(text) { self.handle(event) }
+                } else { self.handle(.unreadable) }
                 self.receive(task)
             }
         }

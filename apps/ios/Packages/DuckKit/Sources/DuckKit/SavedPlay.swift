@@ -1,25 +1,33 @@
 import Foundation
+import Observation
 
-public enum SaveFile: String { case solo, soloDrawing, liveDrawing }
+public enum SaveFile: String, Sendable {
+    case solo, soloDrawing, liveDrawing
+    case damagedSolo, damagedSoloDrawing, damagedLiveDrawing, damagedRoundDrawing
+}
 
 public protocol PlayStore: AnyObject {
-    subscript(file: SaveFile) -> Data? { get set }
+    func read(_ file: SaveFile) throws -> Data?
+    func write(_ data: Data?, to file: SaveFile) throws
 }
 
 public final class PlayFiles: PlayStore {
     private let folder: URL
     public init(folder: URL) { self.folder = folder }
 
-    public subscript(file: SaveFile) -> Data? {
-        get { try? Data(contentsOf: folder.appending(path: file.rawValue)) }
-        set {
-            let url = folder.appending(path: file.rawValue)
-            if let newValue {
-                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try? newValue.write(to: url, options: .atomic)
-            } else {
-                try? FileManager.default.removeItem(at: url)
-            }
+    public func read(_ file: SaveFile) throws -> Data? {
+        do { return try Data(contentsOf: folder.appending(path: file.rawValue)) }
+        catch CocoaError.fileReadNoSuchFile { return nil }
+    }
+
+    public func write(_ data: Data?, to file: SaveFile) throws {
+        let url = folder.appending(path: file.rawValue)
+        if let data {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+        } else {
+            do { try FileManager.default.removeItem(at: url) }
+            catch CocoaError.fileNoSuchFile { return }
         }
     }
 }
@@ -40,7 +48,7 @@ public struct DrawingID: Codable, Equatable {
     }
 }
 
-public struct SavedPlay {
+@Observable public final class SavedPlay {
     public enum Page: String, Codable { case arrows, table, compare, lastLine }
 
     private struct Solo: Codable {
@@ -48,6 +56,7 @@ public struct SavedPlay {
         let room: Room.Snapshot
         let page: Page
         let line: LastLine
+        let sentence: String?
     }
 
     private struct Drawing: Codable {
@@ -60,60 +69,149 @@ public struct SavedPlay {
     private let store: any PlayStore
     public init(store: any PlayStore) {
         self.store = store
+        for backup in Self.backups where read(backup.key) != nil { tell(backup.reason) }
         // The room may have expired while the app was closed, even if nobody tries to rejoin.
         _ = readDrawing(.liveDrawing)
     }
 
+    private static let roundLost = "Could not read your saved round."
+    private static let drawingLost = "Could not restore your drawing."
+    private static let saveFailed = "Could not save your changes."
+    private var notices: [String] = []
+    private var failed: Set<SaveFile> = []
+    private var unreadable: Set<SaveFile> = []
+    private static let backups: [(file: SaveFile, key: SaveFile, reason: String)] = [
+        (.solo, .damagedSolo, roundLost),
+        (.soloDrawing, .damagedRoundDrawing, roundLost),
+        (.soloDrawing, .damagedSoloDrawing, drawingLost),
+        (.liveDrawing, .damagedLiveDrawing, drawingLost)
+    ]
+    private var cleanup: [String: () -> Void] = [:]
+    public var notice: String? { notices.first }
+
+    public func tell(_ line: String) {
+        if !notices.contains(line) { notices.append(line) }
+    }
+
+    public func onDismiss(_ line: String, perform action: @escaping () -> Void) {
+        tell(line)
+        cleanup[line] = action
+    }
+
+    public func dismiss() {
+        guard let notice else { return }
+        notices.removeFirst()
+        for backup in Self.backups where backup.reason == notice { write(nil, to: backup.key) }
+        cleanup.removeValue(forKey: notice)?()
+    }
+
+    private func discard(_ file: SaveFile, after line: String) {
+        guard let bytes = read(file),
+              let backup = Self.backups.first(where: { $0.file == file && $0.reason == line }) else { return }
+        tell(line)
+        write(bytes, to: backup.key)
+        if !failed.contains(backup.key) { write(nil, to: file) }
+    }
+
+    private func read(_ file: SaveFile) -> Data? {
+        do {
+            let bytes = try store.read(file)
+            unreadable.remove(file)
+            return bytes
+        } catch {
+            if unreadable.insert(file).inserted { tell(file == .solo ? Self.roundLost : Self.drawingLost) }
+            return nil
+        }
+    }
+
+    private func write(_ data: @autoclosure () throws -> Data?, to file: SaveFile) {
+        do {
+            try store.write(data(), to: file)
+            failed.remove(file)
+        } catch {
+            if failed.insert(file).inserted { tell(Self.saveFailed) }
+        }
+    }
+
     private func readDrawing(_ file: SaveFile) -> Drawing? {
-        guard let data = store[file] else { return nil }
+        guard let data = read(file) else { return nil }
         guard let saved = try? JSONDecoder().decode(Drawing.self, from: data),
               saved.version == 1, saved.id.file == file,
-              file != .liveDrawing || (0...86_400).contains(-saved.savedAt.timeIntervalSinceNow) else {
-            store[file] = nil
+              file != .liveDrawing || saved.savedAt <= Date() else {
+            discard(file, after: Self.drawingLost)
+            return nil
+        }
+        if file == .liveDrawing && -saved.savedAt.timeIntervalSinceNow > 86_400 {
+            write(nil, to: file)
             return nil
         }
         return saved
     }
 
-    public func saveSolo(_ room: Room, page: Page, line: LastLine) {
-        store[.solo] = try? JSONEncoder().encode(Solo(room: Room.Snapshot(room), page: page, line: line))
-        keepOnly(room.drawingID)
+    public func saveSolo(_ room: Room, page: Page, line: LastLine, sentence: String? = nil) {
+        let save = Solo(room: Room.Snapshot(room), page: page, line: line, sentence: sentence)
+        write(try JSONEncoder().encode(save), to: .solo)
+        if !failed.contains(.solo) { keepOnly(room.drawingID) }
     }
 
-    public func solo(_ content: Content) -> (room: Room, page: Page, line: LastLine)? {
-        guard let data = store[.solo], let saved = try? JSONDecoder().decode(Solo.self, from: data),
-              saved.version == 1, let room = try? saved.room.restore(content) else {
-            clearSolo()
+    public func solo(_ content: Content) -> (room: Room, page: Page, line: LastLine, sentence: String?)? {
+        guard let data = read(.solo) else {
+            if !unreadable.contains(.solo), read(.soloDrawing) != nil { discard(.soloDrawing, after: Self.drawingLost) }
             return nil
         }
-        keepOnly(room.drawingID)
-        if room.needsNewCard, let card = saved.room.card { return (room, .lastLine, card) }
-        return (room, saved.page, saved.line)
+        guard let saved = try? JSONDecoder().decode(Solo.self, from: data),
+              saved.version == 1, let room = try? saved.room.restore(content) else {
+            discard(.solo, after: Self.roundLost)
+            discard(.soloDrawing, after: Self.roundLost)
+            return nil
+        }
+        if let drawing = readDrawing(.soloDrawing), drawing.id != room.drawingID {
+            discard(.soloDrawing, after: Self.drawingLost)
+        }
+        if room.needsNewCard, let card = saved.room.card { return (room, .lastLine, card, nil) }
+        return (room, saved.page, saved.line, saved.sentence)
     }
 
     public func clearSolo() {
-        store[.solo] = nil
-        store[.soloDrawing] = nil
+        write(nil, to: .solo)
+        write(nil, to: .soloDrawing)
     }
 
     private func keepOnly(_ id: DrawingID?) {
-        if let drawing = readDrawing(.soloDrawing), drawing.id != id { store[.soloDrawing] = nil }
+        if let drawing = readDrawing(.soloDrawing), drawing.id != id { write(nil, to: .soloDrawing) }
     }
 
     public func sync(_ player: LiveSeat, in invite: Invite) {
         // Sending is not a lock. Wait for a view, including the first one after a reconnect.
-        if player.status == .finished || player.status == .stopped ||
-            (player.status == .online && player.drawingID(in: invite) == nil) {
-            leave(invite)
+        guard !player.canRejoin else { return }
+        if player.status == .finished || player.status == .stopped { leave(invite); return }
+        guard player.status == .online, player.drawingID(in: invite) == nil,
+              let id = readDrawing(.liveDrawing)?.id, id.room == invite.socket else { return }
+        if id.guessingAbout == nil && player.seat == id.seat && player.pendingLockRound == id.round {
+            write(nil, to: .liveDrawing)
+            return
+        }
+        switch player.view {
+        case .revealed(let now, let before, let control) where id.guessingAbout == nil &&
+            [now, before, control].contains(where: { shown in
+                shown?.answers.contains { $0.roundId == id.round && $0.seat == id.seat } == true
+            }):
+            write(nil, to: .liveDrawing)
+        case .drawing(_, let mine?, _) where id.guessingAbout == nil && mine.roundId == id.round && mine.seat == id.seat:
+            write(nil, to: .liveDrawing)
+        case .guessing(let round, let about, .some) where round.round.id == id.round && about == id.guessingAbout:
+            write(nil, to: .liveDrawing)
+        default:
+            discard(.liveDrawing, after: Self.drawingLost)
         }
     }
 
     public func leave(_ invite: Invite) {
-        if readDrawing(.liveDrawing)?.id.room == invite.socket { store[.liveDrawing] = nil }
+        if readDrawing(.liveDrawing)?.id.room == invite.socket { write(nil, to: .liveDrawing) }
     }
 
     public func save(_ draft: Draft, for id: DrawingID) {
-        store[id.file] = try? JSONEncoder().encode(Drawing(id: id, draft: draft))
+        write(try JSONEncoder().encode(Drawing(id: id, draft: draft)), to: id.file)
     }
 
     public func drawing(_ id: DrawingID, scene: PublicScene, endsAt: Double, content: Content) -> Draft? {
@@ -121,7 +219,7 @@ public struct SavedPlay {
         guard saved.id == id,
               valid(saved.draft, start: scene.start(of: id.guessingAbout ?? id.seat), endsAt: endsAt, content: content)
         else {
-            store[id.file] = nil
+            discard(id.file, after: Self.drawingLost)
             return nil
         }
         return saved.draft

@@ -3,6 +3,48 @@ import Testing
 @testable import DuckKit
 
 @Suite struct LastLineTests {
+    @Test func liveLines() throws {
+        let content = try madeUp()
+        let url = repo.appending(path: "apps/android/room/src/test/resources/last-line.json")
+        let table = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let rows = try #require(table["live"] as? [[String: Any]])
+        try #require(table["madeUp"] as? Bool == true && rows.count >= 9)
+        for row in rows {
+            let number = try #require(row["seat"] as? Int)
+            let seat = try #require(Seat(rawValue: number))
+            var player = LiveSeat(code: "made-up")
+            _ = player.step(.start, at: 0)
+            _ = player.step(.message(.welcome(seat, "made-up")), at: 0)
+            if row["reload"] == nil {
+                var now = try #require(table["now"] as? [String: Any])
+                var habit = try #require(now["habit"] as? [String: Any])
+                if row["alive"] != nil { habit["state"] = "alive" }
+                now["habit"] = habit
+                if let map = row["map"] {
+                    var scene = try #require(now["scene"] as? [String: Any])
+                    scene["map"] = map
+                    now["scene"] = scene
+                }
+                let shown = try JSONDecoder().decode(LiveShown.self, from: JSONSerialization.data(withJSONObject: now))
+                _ = player.step(.message(.view(.revealed(shown, nil, nil))), at: 1)
+            }
+            if row["gap"] != nil {
+                _ = player.step(.lost(0), at: 1)
+                _ = player.step(.tick, at: 2)
+                _ = player.step(.message(.welcome(seat, "made-up")), at: 2)
+            }
+            var fields = try #require(table["card"] as? [String: Any])
+            fields["leftOpen"] = row["leftOpen"] != nil
+            let data = try JSONSerialization.data(withJSONObject: fields)
+            let card = try JSONDecoder().decode(ServerMsg.LastCard.self, from: data)
+            let sent = try JSONDecoder().decode(LastLine.self, from: data).text
+            _ = player.step(.message(.view(.finished(sent, card, row["sent"] as? String))), at: 2)
+            guard case .finished(let line, _, let mine) = player.display(in: content) else { Issue.record("Expected finish"); return }
+            #expect(line == row["line"] as? String)
+            #expect(mine == row["mine"] as? String)
+        }
+    }
+
     private struct Table: Decodable {
         let madeUp: Bool
         let wording: String

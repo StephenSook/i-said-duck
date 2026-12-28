@@ -122,6 +122,37 @@ private struct FakeLine {
     }
 }
 
+@Test(arguments: ["pending", "answered", "missing", "guess"])
+func drawingNoticeAtReveal(_ scenario: String) throws {
+    let invite = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)
+    let files = MemoryStore()
+    let play = SavedPlay(store: files)
+    var line = FakeLine()
+    if scenario == "pending" || scenario == "missing" {
+        line.give(.start)
+        line.give(.message(.welcome(.five, "made-up")))
+        line.give(.message(try reply("view-drawing")))
+    } else { try line.join() }
+    if scenario == "guess" { line.give(.message(try reply("view-guessing"))) }
+    let id = try #require(line.seat.drawingID(in: invite))
+    guard case .view(.drawing(let current, _, _)) = try reply("view-drawing") else { Issue.record("Expected drawing"); return }
+    let seat = try #require(line.seat.seat)
+    let draft = Draft.staying(at: current.round.scene.start(of: scenario == "guess" ? .two : seat))
+    play.save(draft, for: id)
+    if scenario == "pending" {
+        line.give(.submit(.lock(current.round.id, draft)))
+        #expect(line.seat.waiting)
+        line.give(.pause)
+        line.give(.start)
+        line.give(.message(.welcome(seat, "made-up")))
+    }
+    line.give(.message(try reply("view-revealed")))
+    play.sync(line.seat, in: invite)
+    let lost = scenario == "missing" || scenario == "guess"
+    #expect(play.notice == (lost ? "Could not restore your drawing." : nil))
+    if !lost { #expect(files[.liveDrawing] == nil) }
+}
+
 @Test func silenceAndPong() throws {
     var line = FakeLine()
     try line.join()

@@ -1,6 +1,7 @@
 package com.stephensookra.isaidduck.room.live
 
-import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.*
+import com.stephensookra.isaidduck.room.View.Finished as Card
 
 interface Line {
     fun send(text: String): Boolean
@@ -23,8 +24,43 @@ data class SeatState(
     val pending: ClientMsg? = null,
     val fault: ServerMsg.Refused? = null,
     val guess: ClientMsg.Guess? = null,
+    val canRejoin: Boolean = false,
+    val finishedRound: LiveShown? = null,
 ) {
     val held get() = pending != null && status != Status.Online
+
+    fun display(content: Content): View? {
+        val shown = finishedRound ?: return view
+        val habit = shown.habit ?: return view
+        if (view !is View.Finished || seat == null) return view
+        val facts = shown.details(content)
+        val shared = Card(view.card, habit, facts.result, reason = facts.reason)
+        val mine = view.mine ?: shared.playerLine(seat, shown, content.world)
+        return view.copy(line = shared.text, mine = mine)
+    }
+}
+
+private fun Card.playerLine(seat: Seat, shown: LiveShown, world: World): String? {
+    if (shown.scene.map != world.name || world.places.isEmpty()) return null
+    fun place(point: Point) = world.nearestPlace(point).replaceFirst(Regex("^The "), "the ")
+    val spot = place(shown.notes.spot.middle)
+    val answer = shown.answers.find { it.seat == seat }
+    val end = answer?.path?.last()?.let(::place)
+    val there = answer?.hold == false && end == spot
+    val go = when {
+        answer == null -> "You did not draw this one."
+        answer.hold -> "Stay where you start, as you chose."
+        else -> "Go to $end, as you drew it."
+    }
+    return when {
+        habit.state == Habit.State.Dead && there -> "You drew $spot. Skip that check unless you see it."
+        habit.state == Habit.State.Dead -> "Skip the check at $spot unless you see it. $go"
+        line.leftOpen -> "Nobody has the job at $spot yet. $go"
+        line.assignedSeat == seat -> "This is your job. Check $spot with ${line.withWhat}, ${line.`when`}. Skip it if ${line.skipIf}."
+        line.assignedSeat == null -> "Ask the coach who checks $spot."
+        there -> "You drew $spot too. Leave it to ${line.who}."
+        else -> "No change for you. $go ${line.who} checks $spot."
+    }
 }
 
 typealias Cancel = () -> Unit
@@ -42,10 +78,18 @@ class LiveSeat(
             field = value
             changed(value)
         }
+    private var missed = false
     private var tries = 0
     private var lockSends = if (initial.pending is ClientMsg.Lock) 1 else 0
     private var current: Attempt? = null
     private var retry: Cancel? = null
+
+    fun rejoin() {
+        if (!state.canRejoin) return
+        missed = false
+        state = state.copy(status = Status.Joining, fault = null, canRejoin = false)
+        start()
+    }
 
     fun start() {
         close()
@@ -82,7 +126,7 @@ class LiveSeat(
 
     private fun end(status: Status, fault: ServerMsg.Refused? = null) {
         close()
-        state = SeatState(status, state.seat, view = state.view.takeIf { status == Status.Finished }, fault = fault)
+        state = SeatState(status, state.seat, fault = fault)
     }
 
     private inner class Attempt : Events {
@@ -148,10 +192,22 @@ class LiveSeat(
             }
         }
 
+        private fun unreadable() {
+            if (missed) {
+                close()
+                val fault = ServerMsg.Refused("room", "Could not read the room.", "Join again.")
+                state = state.copy(status = Status.Failed, fault = fault, canRejoin = true)
+            }
+            missed = true
+        }
+
         override fun message(text: String) {
             if (current !== this) return
-            if (text == "pong" && welcomed) return answered()
-            when (val msg = serverMsg(text) ?: return) {
+            if (text == "pong") {
+                if (state.status == Status.Online && state.pending == null) answered()
+                return
+            }
+            when (val msg = serverMsg(text, ::unreadable) ?: return) {
                 is ServerMsg.Welcome -> {
                     if (welcomed || (state.seat != null && state.seat != msg.role)) return
                     answered()
@@ -160,9 +216,11 @@ class LiveSeat(
                     state = state.copy(token = msg.token, seat = msg.role)
                     // This receipt spends the code. The server sends no reply to it.
                     if (!line.send(ClientMsg.Hello(token = msg.token).text())) return lost()
+                    expectAnswer()
                     pingLater()
                 }
                 is ServerMsg.Refused -> {
+                    missed = false
                     answered()
                     if (!welcomed) return end(Status.Failed, msg)
                     state = if (msg.field == "scene.madeUp") {
@@ -172,8 +230,16 @@ class LiveSeat(
                 is ServerMsg.Page -> {
                     val page = msg.view
                     if (!welcomed || (page is View.Drawing && page.mine != null && page.mine.seat != state.seat)) return
+                    missed = false
                     answered()
                     val greeting = state.status != Status.Online
+                    if (page is View.Finished) {
+                        // A finish received on reconnect could belong to another round.
+                        val shown = if (greeting) null else (state.view as? View.Revealed)?.now
+                        close()
+                        state = SeatState(Status.Finished, state.seat, view = page, finishedRound = shown)
+                        return
+                    }
                     val action = state.pending
                     val pending = action?.takeIf { it.fits(page) && (it !is ClientMsg.Lock || (greeting && lockSends < 2)) }
                     val fault = when {
@@ -194,7 +260,6 @@ class LiveSeat(
                         else -> null
                     }
                     state = state.copy(view = page, status = Status.Online, pending = pending, fault = fault, guess = guess)
-                    if (page is View.Finished) return end(Status.Finished)
                     if (greeting && pending != null) send(pending)
                 }
             }

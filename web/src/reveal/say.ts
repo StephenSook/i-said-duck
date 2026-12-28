@@ -5,7 +5,7 @@ import type { Answer, Card, HabitEarly, Reading, Seat, Shown } from '@duck/contr
 import { runLabel, SKIPPED, type RunSource } from '../local/recorded.ts'
 import { finalLine, goalResult, type Evidence } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
-import { dates, nice, share } from '../ui/words.ts'
+import { dates, mixedPatches, nice, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
 
 export const arrowCount = (n: number) => `${n} ${n === 1 ? 'arrow' : 'arrows'}`
@@ -141,9 +141,9 @@ export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'>): st
 
 const WHEN = { buy: 'before the round started', s0to20: 'in the first 20 seconds', s20to40: 'between second 20 and second 40', after: 'after second 40' } as const
 /** When they set it in the early rounds. Always with the count and the dates. */
-export function whenLine({ timing, early, ability, id }: Pick<HabitEarly, 'timing' | 'early' | 'ability'> & { id?: string }): string {
+export function whenLine({ timing, early, ability, id, boxes }: HabitEarly): string {
   const [when, hits] = (Object.keys(WHEN) as (keyof typeof WHEN)[]).map((k) => [k, timing[k]] as const).reduce((best, x) => (x[1] > best[1] ? x : best))
-  return `${id === ourTurret ? 'We' : 'They'} set the ${ability.toLowerCase()} ${WHEN[when]} in ${hits} of ${early.rounds} rounds, ${dates(early)}.`
+  return `${id === ourTurret ? 'We' : 'They'} set the ${ability.toLowerCase()} ${WHEN[when]} in ${hits} of ${early.rounds} rounds, ${dates(early)}${mixedPatches(boxes, 'early')}.`
 }
 
 export function groupLine({ answers, kind }: Pick<Shown, 'answers'> & Partial<Pick<Shown, 'kind'>>, alone: boolean, sawBefore?: boolean, recorded = false): string {
@@ -182,9 +182,13 @@ export function lineSource({ habit, scene, answers }: CardRound, alone: boolean)
   return answerSource(alone, answers.length)
 }
 
-export function habitCounts({ team, ability }: HabitEarly, card: Card) {
+export function habitCounts({ team, ability, boxes }: HabitEarly, card: Card) {
   const habit = `${team} set the ${ability.toLowerCase()} here`
-  return [['Early', habit, card.early], ['Later', habit, card.later], ['Other teams', '', card.others]] as const
+  return [
+    ['Early', habit, card.early, dates(card.early) + mixedPatches(boxes, 'early')],
+    ['Later', habit, card.later, dates(card.later) + mixedPatches(boxes, 'later')],
+    ['Other teams', '', card.others, dates(card.others)],
+  ] as const
 }
 /** The card as plain text for a team chat. Every count keeps its dates. */
 export function cardText(line: string, card: Card, s: CardRound, alone = false, sawBefore?: boolean, recording?: CardRecording): string {
@@ -197,7 +201,7 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
     `${habit.team} on ${nice(habit.map)}, ${habit.side}. For the day before, not for the match.`,
     sourceWords(lineSource(s, alone)), line, cardCaption(s, alone, sawBefore, recording),
     ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
-    counted, ...habitCounts(habit, card).map(([name, what, c]) => `${name}: ${what && what + ' in '}${share(c)}, ${dates(c)}`),
+    counted, ...habitCounts(habit, card).map(([name, what, c, period]) => `${name}: ${what && what + ' in '}${share(c)}, ${period}`),
     ...(s.scene.madeUp ? ['Made-up teams on a made-up map.'] : []),
   ].join('\n')
 }

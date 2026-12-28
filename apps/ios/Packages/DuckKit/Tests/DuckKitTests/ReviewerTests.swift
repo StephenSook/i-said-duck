@@ -2,7 +2,13 @@ import Foundation
 import Testing
 @testable import DuckKit
 
-private final class MemoryStore: PlayStore {
+final class MemoryStore: PlayStore {
+    var fail = false
+    func read(_ file: SaveFile) -> Data? { files[file] }
+    func write(_ data: Data?, to file: SaveFile) throws {
+        if fail { throw CocoaError(.fileWriteUnknown) }
+        files[file] = data
+    }
     var files: [SaveFile: Data] = [:]
     subscript(file: SaveFile) -> Data? {
         get { files[file] }
@@ -155,33 +161,46 @@ private final class MemoryStore: PlayStore {
         let reopened = SavedPlay(store: PlayFiles(folder: folder))
         #expect(reopened.drawing(id, scene: room.scene, endsAt: room.endsAt, content: content) == draft)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["liveDrawing"])
-        let data = try #require(files[.liveDrawing])
+        let data = try #require(try files.read(.liveDrawing))
         let row = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         for field in ["version", "savedAt"] {
             var stale = row
             stale[field] = 0
-            files[.liveDrawing] = try JSONSerialization.data(withJSONObject: stale)
-            _ = SavedPlay(store: files)
-            #expect(files[.liveDrawing] == nil)
+            try files.write(JSONSerialization.data(withJSONObject: stale), to: .liveDrawing)
+            let play = SavedPlay(store: files)
+            #expect(play.notice == (field == "savedAt" ? nil : "Could not restore your drawing."))
+            #expect(try files.read(.liveDrawing) == nil)
+            play.dismiss()
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
         }
-        files[.liveDrawing] = Data("bad".utf8)
-        _ = SavedPlay(store: files)
-        #expect(files[.liveDrawing] == nil)
+        try files.write(Data("bad".utf8), to: .liveDrawing)
+        let play = SavedPlay(store: files)
+        #expect(play.notice == "Could not restore your drawing.")
+        play.dismiss()
+        #expect(try files.read(.liveDrawing) == nil)
     }
 
-    @Test func invalidFilesAreDiscarded() throws {
+    @Test func invalidFilesAreDiscardedAfterNotice() throws {
         let room = Room(content: content)
         let id = DrawingID(round: room.roundID, seat: .one)
         for bytes in [Data("broken".utf8), Data(#"{"version":0}"#.utf8)] {
             store[.solo] = bytes
             store[.soloDrawing] = bytes
-            #expect(saved.solo(content) == nil)
+            let play = saved
+            #expect(play.solo(content) == nil)
+            #expect(play.notice == "Could not read your saved round.")
+            #expect(store[.solo] == nil && store[.soloDrawing] == nil)
+            #expect(store.files.values.filter { $0 == bytes }.count == 2)
+            play.dismiss()
             #expect(store.files.isEmpty)
         }
         var bad = Draft(path: [room.scene.start(of: .one)], leaveAt: 1e100)
         for draft in [bad, Draft(path: [Point(x: -5, y: -5)])] {
             saved.save(draft, for: id)
-            #expect(saved.drawing(id, scene: room.scene, endsAt: room.endsAt, content: content) == nil)
+            let play = saved
+            #expect(play.drawing(id, scene: room.scene, endsAt: room.endsAt, content: content) == nil)
+            #expect(play.notice == "Could not restore your drawing.")
+            play.dismiss()
             #expect(store[.soloDrawing] == nil)
         }
         bad.leaveAt = 1

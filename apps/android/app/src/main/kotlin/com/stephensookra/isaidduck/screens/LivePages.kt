@@ -61,12 +61,13 @@ internal fun LivePages(content: Content, back: () -> Unit) {
         AlertDialog(
             onDismissRequest = { asking = false },
             title = { Text("Leave the room?", style = Type.quote) },
-            text = { Text("Your drawing is kept on this phone.", style = Type.body) },
+            text = { Text(if (session.saveFailed) SAVE_FAILED else "Your drawing is kept on this phone.", style = Type.body) },
             confirmButton = { QuietButton("Leave", onClick = ::leave) },
             dismissButton = { QuietButton("Stay") { asking = false } },
         )
     }
     Column(Modifier.fillMaxSize().background(Paint.sun).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+        SaveNotice(session.notices)
         LiveView(session, ::requestBack)
     }
 }
@@ -79,7 +80,7 @@ internal fun LiveBar(state: SeatState, back: () -> Unit) {
         Status.Retrying -> if (state.held) "Offline. Will send when back." else "Reconnecting"
         Status.Closed -> "Room closed"
         Status.Elsewhere -> "This seat is open elsewhere."
-        Status.Failed -> "Could not join"
+        Status.Failed -> if (state.seat == null) "Could not join" else "Disconnected"
         Status.Finished -> "Finished"
     }
     val seat = state.seat?.let { "Seat ${it.number}" }
@@ -99,7 +100,7 @@ internal fun LiveBar(state: SeatState, back: () -> Unit) {
 private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () -> Unit) {
     val activity = LocalActivity.current as ComponentActivity
     val closed = !BuildConfig.DEBUG && BuildConfig.ROOM_SITE.isEmpty()
-    val saved = remember { store.read()?.link }
+    val saved = remember(store) { if (closed) null else store.read()?.link }
     var fault by remember { mutableStateOf<String?>(null) }
     fun connect(link: String, allowed: Boolean) {
         val ticket = invite(link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG) ?: return
@@ -124,6 +125,7 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
     }) {
         Title("Join a room")
         if (closed) Text("Rooms are not open yet.") else {
+            SaveNotice(store.notices)
             if (saved != null) QuietButton("Return to room", colour = Paint.ink) { join(saved) }
             SentenceField("Invite link", room.link) { room.link = it; fault = null }
             Text("Paste the player link from your coach.", style = Type.small)
@@ -137,10 +139,16 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
 internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
     val state = session.state
     val seat = state.seat
-    val view = state.view
+    val view = remember(state) { state.display(session.pad.content) }
     val shown = (view as? View.Revealed)?.now
     val position = rememberSaveable(session, shown?.id) { mutableDoubleStateOf(-1.0) }
     var tableOpen by rememberSaveable(session, shown?.id) { mutableStateOf(false) }
+    if (state.canRejoin) {
+        if (back != null) LiveBar(state, back)
+        return Page("Live room", Paint.sun, null, footer = {
+            MainButton("Join again", onClick = session.player::rejoin)
+        }) { Text("Could not read the room.", style = Type.strong) }
+    }
     if (shown != null && tableOpen) {
         BackHandler { tableOpen = false }
         val table = remember(shown) { Table(session.pad.content, shown) }

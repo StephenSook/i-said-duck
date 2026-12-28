@@ -50,7 +50,7 @@ it('gives one tick for each answer, at the second they reach the spot or stop', 
   expect(ticks(shown([go(1, 2, 30), go(2, 23, 3)])).map((t) => [t.seat, Math.round(t.at), t.there])).toEqual([[2, 3, true], [1, 5, false]])
 })
 it('says when they set it, with the count and the dates', () => {
-  expect(whenLine(habit)).toBe('They set the alarm box before the round started in 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030.')
+  expect(whenLine(habit)).toBe('They set the alarm box before the round started in 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030. 2 patches, 0.1 to 0.2.')
   expect(whenLine({ ...habit, timing: { buy: 1, s0to20: 2, s20to40: 9, after: 3 } })).toContain('between second 20 and second 40 in 9 of 50 rounds')
 })
 it('an ability used where the habit has gone is spent, in those words', () => {
@@ -89,7 +89,7 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
     'Answers from seats',
     'Our plan was: Seat 2 checks it with a drone, first. Skip it if you see it is gone.',
     'Counted in made-up rounds',
-    'Early: The Swans set the alarm box here in 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030',
+    'Early: The Swans set the alarm box here in 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030. 2 patches, 0.1 to 0.2',
     'Later: The Swans set the alarm box here in 1 of 20 rounds, May 10, 2030 to Jun 10, 2030',
     'Other teams: 20 of 400 rounds, Jan 10, 2030 to Jun 10, 2030', 'Made-up teams on a made-up map.',
   ])

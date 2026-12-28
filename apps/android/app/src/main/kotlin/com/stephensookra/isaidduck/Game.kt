@@ -1,5 +1,7 @@
 package com.stephensookra.isaidduck
 
+import android.annotation.SuppressLint
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -13,6 +15,7 @@ import com.stephensookra.isaidduck.room.Point
 import com.stephensookra.isaidduck.room.Role
 import com.stephensookra.isaidduck.room.Room
 import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Stamp
 import com.stephensookra.isaidduck.room.Step
 import com.stephensookra.isaidduck.room.Stroke
@@ -24,15 +27,54 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+internal const val SAVE_FAILED = "Could not save your changes."
+internal const val ROUND_LOST = "Could not read your saved round."
+internal const val DRAWING_LOST = "Could not restore your drawing."
+
+internal class Notices {
+    private var lines by mutableStateOf(emptyList<String>())
+    val line get() = lines.firstOrNull()
+    private val after = mutableMapOf<String, () -> Unit>()
+    fun show(text: String, onDismiss: (() -> Unit)? = null) {
+        if (text !in lines) lines = lines + text
+        if (onDismiss != null) after[text] = onDismiss
+    }
+    fun dismiss() {
+        val shown = line ?: return
+        lines = lines.drop(1)
+        after.remove(shown)?.invoke()
+    }
+}
+
+internal class WordStore(private val context: Context) {
+    private val prefs get() = context.getSharedPreferences("practice", Context.MODE_PRIVATE)
+    fun read() = prefs.getString("sentence", null)
+    @SuppressLint("UseKtx") // The short form does not say whether the save worked.
+    fun write(text: String?) = prefs.edit().putString("sentence", text).commit()
+}
+
 /** The arrow a player is drawing now. It is not in the room until it is locked. */
 @Serializable
 data class Sketch(val stroke: Stroke? = null, val place: String? = null, val leaveAt: Int = 0, val ability: String? = null, val useAt: Double = 1.0, val hold: Boolean = false) {
+    internal fun fits(content: Content, dot: Point?): Boolean {
+        if (this == Sketch()) return true
+        if (dot == null || leaveAt !in 0..60 || useAt !in listOf(0.0, 0.5, 0.8, 1.0)) return false
+        if (ability != null && ability !in Sentences.abilities) return false
+        val line = stroke ?: return true
+        return !hold && line.path.size in 1..content.constants.maxPoints && line.path.first() == dot &&
+            line.strokes.size == line.path.size && line.path.all { it in content.world }
+    }
+
     fun draft(dot: Point) = if (hold) stayOn(dot, ability) else Draft(stroke?.path.orEmpty(), leaveAt.toDouble(), ability?.let { Stamp(it, useAt) })
 
     /** Staying and walking are two answers, so one takes the place of the other. The ability is kept. */
     fun stay(on: Boolean) = Sketch(ability = ability, useAt = useAt, hold = on)
     fun walk(line: Stroke, to: String? = null) = copy(stroke = line, place = to, hold = false)
-    fun tap(line: Stroke) = if (line.touchedWall) copy(stroke = line) else walk(line)
+    fun tap(line: Stroke) = when {
+        hold && line.touchedWall -> this
+        line.touchedWall -> copy(stroke = line)
+        else -> walk(line)
+    }
 }
 
 /** Everything a person has started on this page. It is thrown away when the page is done. */
@@ -52,11 +94,32 @@ data class Desk(
 enum class Extra { Compare, LastLine, About }
 
 /** The solo game. A live seat shares only the drawing desk. */
-class Game private constructor(val content: Content, private var pending: String?) {
+class Game private constructor(val content: Content, private var pending: String?, private val words: WordStore?) {
     @Serializable
-    private data class Saved(val room: String, val desk: Desk = Desk(), val open: List<Extra> = emptyList(), val revealing: Boolean = false)
+    private data class Saved(
+        val room: String, val desk: Desk = Desk(), val open: List<Extra> = emptyList(), val revealing: Boolean = false,
+        val damaged: String? = null, val drawingLost: Boolean = false,
+    )
 
-    constructor(content: Content) : this(content, null)
+    internal constructor(content: Content, words: WordStore? = null) : this(content, null, words)
+
+    internal val notices = Notices()
+    private var damaged: String? = null
+    private var drawingLost = false
+    private var wordSaveFailed = false
+
+    private fun saveWords(text: String?) {
+        val store = words ?: return
+        val kept = runCatching { store.write(text) }.getOrDefault(false)
+        if (!kept && !wordSaveFailed) notices.show(SAVE_FAILED)
+        wordSaveFailed = !kept
+    }
+
+    fun editWords(text: String) {
+        desk = desk.copy(sentence = text)
+        refusal = null
+        saveWords(text)
+    }
 
     var busy by mutableStateOf(pending != null)
         private set
@@ -68,7 +131,8 @@ class Game private constructor(val content: Content, private var pending: String
         (room.viewFor(Role.Player(seat)) as? View.Drawing)?.takeIf { it.mine == null }?.let { seat to it }
     }
 
-    var desk by mutableStateOf(Desk())
+    var desk by mutableStateOf(Desk(sentence = runCatching { words?.read() }
+        .onFailure { notices.show(ROUND_LOST) }.getOrNull()))
     var open by mutableStateOf(emptyList<Extra>())
         private set
     var refusal by mutableStateOf<Step.Refused?>(null)
@@ -95,6 +159,7 @@ class Game private constructor(val content: Content, private var pending: String
 
     private fun accept(step: Step): Boolean = when (step) {
         is Step.Done -> {
+            if (coach is View.Writing && desk.sentence != null) saveWords(null)
             room = step.room
             val before = (coach as? View.Writing)?.before
             show(emptyList(), if (before == null) Desk() else Desk(goals = before.goals))
@@ -138,15 +203,9 @@ class Game private constructor(val content: Content, private var pending: String
                 val saved = Json.decodeFromString<Saved>(text)
                 saved to Room.open(content, saved.room)
             }.getOrNull()
-        } ?: return false
+        } ?: return lost(text, ROUND_LOST)
         room = restored
-        val sketch = saved.desk.sketch
         val valid = runCatching {
-            require(sketch.useAt in listOf(0.0, 0.5, 0.8, 1.0) && sketch.leaveAt in 0..60)
-            sketch.stroke?.path?.let { path ->
-                require(path.size in 1..content.constants.maxPoints && path.all { it in content.world })
-                require(player?.let { (seat, page) -> page.round.scene.dot(seat) } == path.first())
-            }
             for (page in saved.open) when (page) {
                 Extra.Compare -> require((coach as? View.Revealed)?.before != null)
                 Extra.LastLine -> require(coach is View.Revealed)
@@ -154,19 +213,43 @@ class Game private constructor(val content: Content, private var pending: String
             }
         }.isSuccess
         if (!valid) {
-            startAgain()
-            return false
+            room = Room(content)
+            return lost(text, ROUND_LOST)
+        }
+        saved.damaged?.let { lost(it, if (saved.drawingLost) DRAWING_LOST else ROUND_LOST) }
+        val dot = player?.let { (seat, page) -> page.round.scene.dot(seat) }
+        val restoredDesk = if (saved.desk.sketch.fits(content, dot)) saved.desk else {
+            lost(text, DRAWING_LOST)
+            saved.desk.copy(sketch = Sketch())
         }
         val redo = restored.redo
-        if (redo != null) show(listOf(Extra.LastLine), saved.desk.copy(line = redo, needsNewCard = true))
-        else show(saved.open, saved.desk)
+        if (redo != null) show(listOf(Extra.LastLine), restoredDesk.copy(line = redo, needsNewCard = true))
+        else show(saved.open, restoredDesk)
         return saved.revealing && coach is View.CoachWaiting
     }
 
+    private fun lost(text: String, reason: String): Boolean {
+        damaged = text
+        drawingLost = reason == DRAWING_LOST
+        notices.show(if (text == SAVE_FAILED) SAVE_FAILED else reason) {
+            damaged = null
+            drawingLost = false
+        }
+        return false
+    }
+
+    private fun snapshot(): String {
+        pending?.let { return it }
+        return runCatching { Json.encodeToString(Saved(room.save(), desk, open, busy, damaged, drawingLost)) }.getOrElse {
+            notices.show(SAVE_FAILED)
+            SAVE_FAILED
+        }
+    }
+
     companion object {
-        fun saver(content: Content) = Saver<Game, String>(
-            save = { it.pending ?: Json.encodeToString(Saved(it.room.save(), it.desk, it.open, it.busy)) },
-            restore = { Game(content, it) },
+        internal fun saver(content: Content, words: WordStore? = null) = Saver<Game, String>(
+            save = { it.snapshot() },
+            restore = { Game(content, it, words) },
         )
     }
 }
