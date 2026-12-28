@@ -7,8 +7,8 @@ import { resolve } from 'node:path'
 const book = readFileSync(new URL('../docs/DESIGN.md', import.meta.url), 'utf8')
 // Skin and hair have tones of their own. They are for the printed drawings, and a page may not use them.
 const toneLine = book.match(/^- Skin, hair and cloth tones only .+$/m)![0]
-const tones = [...new Set(toneLine.match(/#[\da-f]{6}/gi))]
-const colours = [...new Set(book.replace(toneLine, '').match(/#[\da-f]{6}/gi))]
+export const tones = [...new Set(toneLine.match(/#[\da-f]{6}/gi))]
+export const colours = [...new Set(book.replace(toneLine, '').match(/#[\da-f]{6}/gi))]
 const tokens = new Map(
   [...book.matchAll(/^\| ([^|]+) \| .(#[a-f0-9]{6}). \|/gm)].map((m) => [
     m[1]!.split(',')[0]!.toLowerCase().replaceAll(' ', '-'),
