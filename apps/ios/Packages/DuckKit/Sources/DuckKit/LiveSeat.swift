@@ -1,9 +1,11 @@
+import Foundation
+
 /// The caller supplies monotonic seconds, runs effects in order and calls tick at wakeAt.
 /// A new line must get both a welcome and a view before a waiting action can leave.
 public struct LiveSeat: Sendable {
     public enum Status: Sendable { case paused, joining, retrying, online, stopped, finished }
     public enum Event: Sendable {
-        case start, opened, tick, pong, pause
+        case start, opened, tick, pong, pause, unreadable, rejoin
         case lost(Int), message(ServerMsg), submit(ClientMsg)
     }
     public enum Effect: Equatable, Sendable {
@@ -20,6 +22,8 @@ public struct LiveSeat: Sendable {
 
     private let code: String
     private var token: String?
+    public private(set) var canRejoin = false
+    private var missed = false
     private var welcomed = false
     private var tries = 0
     private var deadline: Double?
@@ -34,9 +38,36 @@ public struct LiveSeat: Sendable {
         self.token = token
     }
 
+    public static func frame(_ text: String) -> Event? {
+        if text == "pong" { return .pong }
+        let bytes = Data(text.utf8)
+        do { return .message(try JSONDecoder().decode(ServerMsg.self, from: bytes)) }
+        catch {
+            struct Header: Decodable { let type: String }
+            if let header = try? JSONDecoder().decode(Header.self, from: bytes),
+               !header.type.isEmpty, !["welcome", "refused", "view"].contains(header.type) { return nil }
+            return .unreadable
+        }
+    }
+
     public mutating func step(_ event: Event, at now: Double) -> [Effect] {
+        if case .rejoin = event, canRejoin {
+            missed = false
+            canRejoin = false
+            fault = nil
+            return connect(now)
+        }
         guard status != .stopped && status != .finished else { return [] }
         switch event {
+        case .rejoin: return []
+        case .unreadable:
+            guard status == .joining || status == .online else { return [] }
+            guard missed else { missed = true; return [] }
+            canRejoin = true
+            clearLine()
+            status = .stopped
+            fault = Refusal(field: "room", why: "Could not read the room.", fix: "Join again.")
+            return [.disconnect]
         case .start:
             guard status == .paused else { return [] }
             return connect(now)
@@ -88,6 +119,7 @@ public struct LiveSeat: Sendable {
                 // This hello is a receipt. The room sends its first view, then no separate reply.
                 return [.save(key), .send(.key(key))]
             case .refused(let reply):
+                missed = false
                 let echoed = [reply.field, reply.why, reply.fix].contains { $0.contains(code) }
                 let refusal = echoed ? Refusal(field: "seatCode", why: "This invite did not work.", fix: "Ask for a new link.") : reply
                 if !welcomed { return stop(refusal, forget: refusal.field == "token") }
@@ -98,6 +130,7 @@ public struct LiveSeat: Sendable {
                 guard welcomed else { return [] }
                 if case .drawing(let round, let mine?, _) = next,
                    mine.seat != seat || mine.roundId != round.round.id { return [] }
+                missed = false
                 let greeting = status == .joining
                 if greeting { fault = nil }
                 status = .online

@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck.room
 
+import com.stephensookra.isaidduck.room.live.wordKeys
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -170,6 +171,7 @@ class Room private constructor(private val content: Content, private val state: 
         return when {
             state.phase != Phase.Writing -> Step.Refused("phase", "The words are already locked.", "Show this round first.")
             words(wording).isEmpty() || wording.length > 200 -> Step.Refused("wording", "Write one sentence first.", "Keep it under 200 letters.")
+            wordKeys(wording).any { it.length > 140 } -> Step.Refused("wording", "One word is longer than 140 characters.", "Shorten it or split it into smaller words.")
             msg.goals.isEmpty() -> Step.Refused("goals", "Mark at least one answer you would be happy with.", "Tick one below the sentence.")
             else -> with(Phase.Drawing, now.copy(wording = wording, goals = msg.goals))
         }

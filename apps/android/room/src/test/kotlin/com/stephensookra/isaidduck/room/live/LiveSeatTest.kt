@@ -42,6 +42,24 @@ class LiveSeatTest {
     private val guess = assertIs<ClientMsg.Guess>(Json.decodeFromString<ClientMsg>(fixture("guess", "client")))
     private val skip = ClientMsg.Skip(guess.roundId)
 
+    @Test fun unreadableRoomKeepsTheSeatForRetry() {
+        seat.start()
+        line.welcome()
+        line.events.message("bad")
+        line.page()
+        repeat(2) { line.events.message("""{"type":"new"}""") }
+        assertEquals(Status.Online, seat.state.status)
+        line.events.message("bad")
+        line.events.message("pong")
+        assertEquals(Status.Online, seat.state.status)
+        line.events.message("""{"type":"view"}""")
+        assertTrue(line.closed)
+        assertEquals("Could not read the room.", seat.state.fault?.why)
+        seat.rejoin()
+        line.events.open()
+        assertEquals(fixture("hello-token", "client"), line.sent.single())
+    }
+
     private fun kept(draft: Move = guess.draft) {
         val view = assertIs<View.Guessing>(seat.state.view)
         line.events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(view.copy(myGuess = draft))))

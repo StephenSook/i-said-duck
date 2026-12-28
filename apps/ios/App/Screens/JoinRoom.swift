@@ -8,7 +8,7 @@ struct JoinRoom: View {
     @State private var link = ""
     @State private var fault: String?
     @State private var scanning = false
-    @State private var last = LastRoom.link
+    @State private var last: String?
     @Environment(Game.self) private var game
 
     #if DEBUG
@@ -51,6 +51,11 @@ struct JoinRoom: View {
                 if game.site.canJoin {
                     Button("Join", action: join).buttonStyle(.main).disabled(link.isEmpty)
                 }
+            }
+            .onAppear {
+                guard game.site.canJoin else { return }
+                do { last = try LastRoom.link(site: game.site) }
+                catch { game.saved.tell(LastRoom.readFailed) }
             }
             .sheet(isPresented: $scanning) {
                 VStack {

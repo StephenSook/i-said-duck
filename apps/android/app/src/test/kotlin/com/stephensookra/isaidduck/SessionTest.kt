@@ -208,6 +208,25 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
 
     private fun back() = page.runOnIdle { page.activity.onBackPressedDispatcher.onBackPressed() }
 
+    @Test fun joinAgainAfterTwoBrokenUpdates() {
+        val room = drawingRoom()
+        page.runOnIdle {
+            events.message("bad")
+            events.message("""{"type":"new"}""")
+        }
+        sees("Lock my arrow")
+        page.runOnIdle { events.message("bad") }
+        sees("Could not read the room.")
+        press("Join again")
+        page.runOnIdle {
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString())
+        }
+        sees("Lock my arrow")
+        assertEquals(Status.Online, room.session?.state?.status)
+    }
+
     @Test fun unmarkedRoundShowsOnlyTheRefusal() {
         val session = requireNotNull(drawingRoom().session)
         sees("Lock my arrow")

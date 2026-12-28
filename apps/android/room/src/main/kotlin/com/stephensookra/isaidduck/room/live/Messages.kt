@@ -116,12 +116,14 @@ private fun pieces(part: String): List<String> {
     }
 }
 
+internal fun wordKeys(wording: String) = wording.split(spaces).flatMap(::pieces)
+    .map { it.lowercase().replace(edges, "") }
+
 @Serializable
 data class LiveRound(val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String, val roundEndsAt: Double) {
     init { scene.checkSeats(); require(roundEndsAt >= 0) }
     fun page() = Round(id, scene, Notes(readable(notes.text), notes.early.share, notes.early.dates, notes.spot), readable(wording), roundEndsAt)
-    val choices get() = wording.split(spaces).flatMap(::pieces)
-        .map { it.lowercase().replace(edges, "") }.filter { it.length in 1..140 }.distinct()
+    val choices get() = wordKeys(wording).filter { it.length in 1..140 }.distinct()
 }
 
 @Serializable
@@ -184,8 +186,11 @@ data class LiveShown(
 // Keep only the fields this seat uses inside shared records. Reject extra fields on the page itself.
 private val wire = Json { ignoreUnknownKeys = true }
 
-fun serverMsg(text: String): ServerMsg? = runCatching {
+fun serverMsg(text: String, unreadable: () -> Unit = {}): ServerMsg? = runCatching {
     val raw = Json.parseToJsonElement(text).jsonObject
+    val type = raw.getValue("type").jsonPrimitive
+    require(type.isString && type.content.isNotEmpty())
+    if (type.content !in listOf("welcome", "refused", "view")) return null
     if (raw["type"] == JsonPrimitive("view")) {
         val view = raw.getValue("view").jsonObject
         for (field in listOf("round", "now", "before", "control")) {
@@ -209,4 +214,7 @@ fun serverMsg(text: String): ServerMsg? = runCatching {
         require(raw.getValue("view").jsonObject.keys == fields + "phase")
     }
     msg
-}.getOrNull()
+}.getOrElse {
+    unreadable()
+    null
+}

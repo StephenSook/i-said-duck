@@ -82,9 +82,9 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
             }
             if (desk.sentence == null) {
                 Text("The coach says: \"$wording\"", style = Type.quote)
-                QuietButton("Use my words") { game.desk = desk.copy(sentence = wording) }
+                QuietButton("Use my words") { game.editWords(wording) }
             } else {
-                SentenceField("Your sentence", wording) { game.desk = desk.copy(sentence = it) }
+                SentenceField("Your sentence", wording, game::editWords)
                 Goals(game)
             }
             Fault(game.refusal)

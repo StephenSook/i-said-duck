@@ -23,6 +23,7 @@ data class SeatState(
     val pending: ClientMsg? = null,
     val fault: ServerMsg.Refused? = null,
     val guess: ClientMsg.Guess? = null,
+    val canRejoin: Boolean = false,
 ) {
     val held get() = pending != null && status != Status.Online
 }
@@ -42,10 +43,18 @@ class LiveSeat(
             field = value
             changed(value)
         }
+    private var missed = false
     private var tries = 0
     private var lockSends = if (initial.pending is ClientMsg.Lock) 1 else 0
     private var current: Attempt? = null
     private var retry: Cancel? = null
+
+    fun rejoin() {
+        if (!state.canRejoin) return
+        missed = false
+        state = state.copy(status = Status.Joining, fault = null, canRejoin = false)
+        start()
+    }
 
     fun start() {
         close()
@@ -148,10 +157,22 @@ class LiveSeat(
             }
         }
 
+        private fun unreadable() {
+            if (missed) {
+                close()
+                val fault = ServerMsg.Refused("room", "Could not read the room.", "Join again.")
+                state = state.copy(status = Status.Failed, fault = fault, canRejoin = true)
+            }
+            missed = true
+        }
+
         override fun message(text: String) {
             if (current !== this) return
-            if (text == "pong" && welcomed) return answered()
-            when (val msg = serverMsg(text) ?: return) {
+            if (text == "pong") {
+                if (state.status == Status.Online && state.pending == null) answered()
+                return
+            }
+            when (val msg = serverMsg(text, ::unreadable) ?: return) {
                 is ServerMsg.Welcome -> {
                     if (welcomed || (state.seat != null && state.seat != msg.role)) return
                     answered()
@@ -160,9 +181,11 @@ class LiveSeat(
                     state = state.copy(token = msg.token, seat = msg.role)
                     // This receipt spends the code. The server sends no reply to it.
                     if (!line.send(ClientMsg.Hello(token = msg.token).text())) return lost()
+                    expectAnswer()
                     pingLater()
                 }
                 is ServerMsg.Refused -> {
+                    missed = false
                     answered()
                     if (!welcomed) return end(Status.Failed, msg)
                     state = if (msg.field == "scene.madeUp") {
@@ -172,6 +195,7 @@ class LiveSeat(
                 is ServerMsg.Page -> {
                     val page = msg.view
                     if (!welcomed || (page is View.Drawing && page.mine != null && page.mine.seat != state.seat)) return
+                    missed = false
                     answered()
                     val greeting = state.status != Status.Online
                     val action = state.pending

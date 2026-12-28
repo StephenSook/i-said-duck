@@ -85,6 +85,9 @@ public struct Room: Sendable {
         guard !words(sentence).isEmpty, sentence.utf16.count <= 200 else {
             throw Refusal(field: "wording", why: "Write one sentence first.", fix: "Say who, when, and what to do if it changes.")
         }
+        if LiveRound.keys(sentence).contains(where: { $0.utf16.count > 140 }) {
+            throw Refusal(field: "wording", why: "One word is longer than 140 characters.", fix: "Shorten it or split it into smaller words.")
+        }
         guard !goals.isEmpty else {
             throw Refusal(field: "goals", why: "Mark at least one answer you would be happy with.", fix: "Tick one below the sentence.")
         }

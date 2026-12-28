@@ -6,7 +6,6 @@ import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.Draft
@@ -17,8 +16,10 @@ import com.stephensookra.isaidduck.room.Step
 import com.stephensookra.isaidduck.room.live.*
 import com.stephensookra.isaidduck.room.readable
 import com.stephensookra.isaidduck.room.walks
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -51,6 +52,9 @@ private class Socket(invite: Invite, events: Events) : Line {
         override fun onMessage(webSocket: WebSocket, text: String) {
             main.post { events.message(text) }
         }
+        override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
+            main.post { events.message("") }
+        }
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             main.post { events.lost(code) }
         }
@@ -69,12 +73,55 @@ internal class SavedSeat(
     val drawing: View.Drawing?, val sketch: Sketch,
 )
 
-internal class SeatStore(context: Context) {
-    private val prefs = context.getSharedPreferences("live-seat", Context.MODE_PRIVATE)
-    fun read() = runCatching { prefs.getString("seat", null)?.let { Json.decodeFromString<SavedSeat>(it) } }.getOrNull()
+// Keep writes in order. A drag should not wait for the disk at every point.
+private val seatWrites = Dispatchers.IO.limitedParallelism(1).asExecutor()
 
-    fun save(value: SavedSeat?, immediate: Boolean) {
-        prefs.edit(commit = immediate) { putString("seat", value?.let { Json.encodeToString(it) }) }
+internal class SeatStore(private val context: Context) {
+    private val prefs get() = context.getSharedPreferences("live-seat", Context.MODE_PRIVATE)
+    val notices = Notices()
+    val readFailed = "Could not restore your seat. You can type the seat code again."
+    private var reported = false
+    private var protectedBy = readFailed
+    private var latest: CompletableFuture<Boolean>? = null
+    var failed by mutableStateOf(false)
+        private set
+
+    fun read(): SavedSeat? = runCatching {
+        val text = CompletableFuture.supplyAsync({ prefs.getString("seat", null) }, seatWrites).join() ?: return null
+        val seat = Json.decodeFromString<SavedSeat>(text)
+        require(seat.token.isNotBlank() && invite(seat.link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG) != null)
+        seat
+    }.getOrElse {
+        if (!reported) notices.show(readFailed)
+        reported = true
+        null
+    }
+
+    fun damagedDrawing() {
+        protectedBy = DRAWING_LOST
+        notices.show(DRAWING_LOST)
+    }
+
+    fun save(value: SavedSeat?, dragging: Boolean = false) = notices.afterNotice(protectedBy) {
+        val write = CompletableFuture.supplyAsync({
+            runCatching {
+                val text = value?.let { Json.encodeToString(it) }
+                prefs.edit().putString("seat", text).commit()
+            }.getOrDefault(false)
+        }, seatWrites)
+        latest = write
+        if (dragging) {
+            write.thenAccept { kept -> main.post { if (latest === write) result(kept) } }
+        } else result(write.join())
+    }
+
+    private fun result(kept: Boolean) {
+        if (!kept && !failed) notices.show("Could not save your seat. You can type the seat code again.")
+        if (kept) {
+            reported = false
+            protectedBy = readFailed
+        }
+        failed = !kept
     }
 }
 
@@ -121,6 +168,8 @@ internal class Session(
 ) {
     private val code = invite.code
     val pad = Game(content)
+    val notices get() = store.notices
+    val saveFailed get() = store.failed || notices.waiting
     private val walks = ConcurrentHashMap<Pair<PublicScene, Seat>, List<Place>>()
 
     suspend fun places(scene: PublicScene, seat: Seat) = withContext(Dispatchers.Default) {
@@ -138,32 +187,46 @@ internal class Session(
     init {
         store.read()?.takeIf { it.link == link }?.let { saved ->
             state = SeatState(seat = saved.seat, token = saved.token, view = saved.drawing, pending = saved.pending)
-            pad.desk = Desk(sketch = saved.sketch)
+            val dot = saved.drawing?.round?.scene?.dot(saved.seat)
+            if (saved.sketch.fits(content, dot)) pad.desk = Desk(sketch = saved.sketch)
+            else store.damagedDrawing()
         }
-        pad.onSketch = { if (state.view is View.Drawing) keep(false) }
+        pad.onSketch = { if (state.view is View.Drawing) keep(dragging = true) }
         player = LiveSeat(invite.code, ::after, dial, state, ::update)
         player.start()
     }
 
     private fun update(next: SeatState) {
         val previous = state
-        if (previous.view != next.view) pad.desk = Desk()
+        if (previous.view != next.view) {
+            val old = previous.view as? View.Drawing
+            val drawing = next.view as? View.Drawing
+            val sameTurn = old != null && drawing != null && drawing.round == old.round && drawing.mine == null
+            if (!sameTurn) {
+                if (old != null && old.mine == null && drawing?.mine == null && pad.desk.sketch != Sketch()) {
+                    notices.show(DRAWING_LOST)
+                }
+                pad.desk = Desk()
+            }
+        }
         pad.refusal = next.fault?.let {
             if (code in it.why || code in it.fix || code in it.field) {
                 Step.Refused("invite", "Could not join.", "Ask the coach for a player link.")
             } else Step.Refused(it.field, readable(it.why), readable(it.fix))
         }
         state = next
-        // Save the key before acknowledging it. A bad new invite must not erase a different seat.
-        if (next.token != null) keep(next.token != previous.token || next.pending != previous.pending)
-        else if (previous.token != null) store.save(null, true)
+        if (next.token != null) keep()
+        else if (previous.token != null) {
+            if (next.fault?.field == "token") notices.show(store.readFailed)
+            store.save(null)
+        }
     }
 
-    private fun keep(immediate: Boolean) {
+    private fun keep(dragging: Boolean = false) {
         val drawing = (state.view as? View.Drawing)?.takeIf { it.mine == null }
         val pending = state.pending.takeUnless { it is ClientMsg.Guess || it is ClientMsg.Skip }
         val sketch = if (drawing != null) pad.desk.sketch else Sketch()
         val save = SavedSeat(link, state.token ?: return, state.seat ?: return, pending, drawing, sketch)
-        store.save(save, immediate)
+        store.save(save, dragging)
     }
 }

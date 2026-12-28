@@ -40,6 +40,7 @@ extension Content {
     private(set) var refusal: Refusal?
     private(set) var page = Page.arrows
     var lastLine = LastLine()
+    var sentence: String?
     var line: RoomLine?
     #if DEBUG
     var joining = JoinRoom.testLink != nil
@@ -64,19 +65,21 @@ extension Content {
         #if DEBUG
         if env["DUCK_FRESH"] == "1" {
             saved.clearSolo()
-            files[.liveDrawing] = nil
+            try? files.write(nil, to: .liveDrawing)
         }
         #endif
         let restored = saved.solo(content)
         room = restored?.room ?? Room(content: content)
         page = restored?.page ?? .arrows
         lastLine = restored?.line ?? LastLine()
+        sentence = restored?.sentence
     }
 
     /// Every button goes through here. A refused action leaves the room as it was and says why.
     func act(_ change: (inout Room) throws(Refusal) -> Void) {
         do {
             try change(&room)
+            sentence = nil
             if case .revealed(let shown, _) = room.view {
                 lastLine = shown.suggestedLine
             } else {
@@ -102,6 +105,7 @@ extension Content {
         lastLine = LastLine()
         refusal = nil
         page = .arrows
+        sentence = nil
         saved.clearSolo()
     }
 }
@@ -122,6 +126,22 @@ final class Sides: NSObject, UIApplicationDelegate {
     }
 }
 
+private struct SaveNotice: View {
+    let saved: SavedPlay
+
+    var body: some View {
+        if let notice = saved.notice {
+            HStack {
+                Text(notice).font(.strong).frame(maxWidth: .infinity, alignment: .leading)
+                Button("OK") { saved.dismiss() }.buttonStyle(.quiet)
+            }
+            .padding(.horizontal, 16)
+            .background(Look.sun)
+            .onChange(of: notice, initial: true) { AccessibilityNotification.Announcement(notice).post() }
+        }
+    }
+}
+
 /// One page at a time, in the order of the loop.
 struct Loop: View {
     @State var game: Game
@@ -135,9 +155,13 @@ struct Loop: View {
     var body: some View {
         GeometryReader { window in
             ZStack { page.id(key).transition(.opacity) }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if !game.joining { SaveNotice(saved: game.saved) }
+                }
                 .alert(item: $prompt) { alert(for: $0) }
                 .fullScreenCover(isPresented: $game.joining, onDismiss: { game.line = nil }) {
                     JoinRoom().font(.body17).foregroundStyle(Look.ink).tint(Look.ink)
+                        .safeAreaInset(edge: .top, spacing: 0) { SaveNotice(saved: game.saved) }
                         .alert(item: $roomPrompt) { alert(for: $0) }
                 }
                 .environment(\.windowWidth, window.size.width)
