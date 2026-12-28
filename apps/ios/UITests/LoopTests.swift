@@ -62,6 +62,32 @@ import XCTest
         XCTAssert(app.staticTexts["Still open: nobody has this job."].exists)
     }
 
+    func testTeamPlanAndSeatChoice() {
+        app.launch()
+        press(app.buttons["Use my words"])
+        press(app.switches["Nobody spends anything on it"].firstMatch)
+        press(app.buttons["Draw what you would do"])
+        for _ in 1...5 {
+            press(app.switches["Stay here"].firstMatch)
+            lock()
+        }
+        press(app.buttons["Show all five"])
+        press(app.buttons["Finish with these words"])
+        XCTAssert(app.staticTexts["Nobody uses an ability here."].exists)
+        XCTAssert(app.textFields["Change this if"].exists)
+        XCTAssertFalse(app.textFields["With what?"].exists)
+        let pick = app.switches["Give one player the job instead"].firstMatch
+        press(pick)
+        XCTAssert(app.textFields["With what?"].exists)
+        XCTAssert(app.textFields["Skip it if"].exists)
+        press(pick)
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts["Nobody uses an ability here when we go in unless they move it."].exists)
+        XCTAssert(app.buttons["Share as picture"].exists)
+        press(app.buttons["Copy for team chat"])
+        XCTAssert(app.staticTexts["Copied."].exists)
+    }
+
     func testSkipCueReturnsToTheField() throws {
         app.launch()
         press(app.buttons["Use my words"])

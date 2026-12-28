@@ -54,14 +54,19 @@ public struct LiveSeat: Sendable {
     }
 
     public func display(in content: Content) -> ServerMsg.View? {
-        guard case .finished(_, let card, let mine) = view, let shown = finishedRound,
-              let habit = shown.habit, let seat else { return view }
+        guard case .finished(_, let card, let mine) = view else { return view }
         let plan = LastLine(who: card.who, withWhat: card.withWhat, when: card.when, skipIf: card.skipIf, leftOpen: card.leftOpen)
+        // A finish after reconnect has no reliable round or personal route.
+        guard let shown = finishedRound, let seat else {
+            return plan.newPlan ? .finished(plan.text, card, nil) : view
+        }
         let facts = shown.reveal(in: content)
+        let local = plan.playerLine(seat, shown: shown, world: content.world, called: facts.calledNotClearing)
+        if plan.newPlan { return .finished(plan.text, card, local) }
+        guard let habit = shown.habit else { return view }
         let shared = Card(line: plan, habit: habit, result: facts.result, reason: facts.reason)
-        let personal = mine ?? shared.playerLine(seat, shown: shown, world: content.world, called: facts.calledNotClearing)
         let clears = shown.reading.arrivals.isEmpty ? nil : facts.clears
-        return .finished(shared.text(clears: clears), card, personal)
+        return .finished(shared.text(clears: clears), card, mine ?? local)
     }
 
     public mutating func step(_ event: Event, at now: Double) -> [Effect] {
@@ -222,31 +227,17 @@ public struct LiveSeat: Sendable {
     }
 }
 
-private extension Card {
+private extension LastLine {
     func playerLine(_ seat: Seat, shown: LiveShown, world: World, called: Seat?) -> String? {
         guard shown.map == world.name, !world.places.isEmpty else { return nil }
         func place(_ point: Point) -> String {
             let name = world.nearestPlace(to: point)
             return name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name
         }
-        let spot = place(shown.round.notes.middle)
         let draft = shown.answers.first { $0.seat == seat }?.draft
-        let end = draft?.path.last.map(place)
-        let there = draft?.hold == false && end == spot
-        let go: String
-        if draft?.hold == true { go = "Stay where you start, as you chose." }
-        else if let end { go = "Go to \(end), as you drew it." }
-        else if shown.seats.contains(where: { $0.seat == seat && $0.state == "refused" }) { go = "Your arrow was refused." }
-        else { go = "You did not draw this one." }
-        if habit.state == .dead {
-            return there ? "You drew \(spot). Skip that check unless you see it." : "Skip the check at \(spot) unless you see it. \(go)"
-        }
-        if line.leftOpen { return "Nobody has the job at \(spot) yet. \(go)" }
-        guard let assigned = line.assignedSeat else { return "Ask the coach who checks \(spot)." }
-        if assigned == seat { return "This is your job. Check \(spot) with \(line.withWhat), \(line.when). Skip it if \(line.skipIf)." }
-        if there { return handOff(spot) }
-        if shown.reading.arrivals.contains(where: { $0.seat == seat && $0.cleared == true }) { return handOff(spot, go: go) }
-        let same = called == seat ? "" : "No change for you. "
-        return "\(same)\(go) \(line.who) checks \(spot)."
+        return playerLine(seat, spot: place(shown.round.notes.middle), end: draft?.path.last.map(place),
+                          hold: draft?.hold == true, refused: shown.seats.contains { $0.seat == seat && $0.state == "refused" },
+                          dead: shown.habit?.state == .dead, called: called,
+                          cleared: shown.reading.arrivals.contains { $0.seat == seat && $0.cleared == true })
     }
 }

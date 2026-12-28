@@ -1,3 +1,4 @@
+import ImageIO
 import PDFKit
 import Testing
 @testable import DuckKit
@@ -32,6 +33,38 @@ import Testing
             if !bounds.isEmpty { #expect(paper.insetBy(dx: 28, dy: 28).contains(bounds)) }
         }
         return words.filter { !$0.isWhitespace }
+    }
+
+    @Test func teamAndCoachChoice() throws {
+        var start = Room(content: content)
+        try start.send("Keep watch.", goals: [.ignore])
+        for seat in Seat.allCases {
+            try start.lock(.staying(at: start.scene.start(of: seat)), seat: seat, round: start.roundID)
+        }
+        try start.reveal()
+        for pick in [false, true] {
+            var room = start
+            let draft = LastLine(who: "seat 2", withWhat: "a drone", when: "now", skipIf: "they move it")
+            try room.finish(draft.cardJob(.ignore, pick: pick))
+            guard case .finished(let card) = room.view else { Issue.record("Missing card"); return }
+            let png = try cardPicture(card, world: content.world)
+            let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))
+            let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            #expect(image.width == 1224 && image.height == 1584)
+            let words = try printPage(card, on: letter)
+            #expect(words.contains(card.text.filter { !$0.isWhitespace }))
+            if pick {
+                #expect(words.contains("Seat2.Thisisyourjob.Checkthecornerwithadrone,now.Skipitiftheymoveit."))
+                #expect(words.contains("Seat2checksthecorner."))
+                #expect(!words.contains("Coach'spick"))
+            } else {
+                #expect(words.contains("Teamplan"))
+                #expect(!words.contains("drone"))
+                for seat in Seat.allCases {
+                    #expect(words.contains("Seat\(seat.rawValue).Saveyourabilitiesatthecorner.Staywhereyoustart,asyouchose."))
+                }
+            }
+        }
     }
 
     @Test func handOffAfterClearingOnTheWay() throws {

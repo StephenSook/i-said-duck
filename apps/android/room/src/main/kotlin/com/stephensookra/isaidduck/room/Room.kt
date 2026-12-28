@@ -55,7 +55,14 @@ data class Shown(
     val arrows = paths.zip(reading.visits) { arrow, visit -> arrow.timed(visit.arrival, notes.spot) }
     val rewords: Rewords = rewords(wording, habit, arrows, reading.visits)
     val result get() = reading.result
+    val team: TeamPlan? = run {
+        val matches = goals.filterIndexed { i, _ -> reading.goalsMet.getOrNull(i) == true }
+        val stayed = arrows.all { it.draft.hold }
+        val first = matches.firstOrNull { it != Goal.GoAround || !stayed }
+        if (result != GoalResult.Met || Goal.OneClears in matches) null else TeamPlan.entries.find { it.goal == first }
+    }
     val suggestedLine: LastLine get() {
+        if (team != null) return LastLine("", "a drone", "when we go in", "they move it")
         val who = if (result == GoalResult.Uncertain) "" else seatsWhere { it.clears }.singleOrNull()?.let { "Seat ${it.number}" }.orEmpty()
         val cue = "you see it is not there"
         val skip = if (words(wording) == words(cue)) skipExample(habit.ability) else cue
@@ -103,34 +110,70 @@ private fun skipExample(ability: String) = "their ${ability.lowercase()} is gone
 private fun String.trimPlan() = trim { Character.isSpaceChar(it) || it in '\t'..'\r' || it == '\uFEFF' }
 private val skipCue = Regex("(?<![a-z0-9_])(they|their|theirs|them|enemy|enemies|opponents?|defenders?|attackers?|other team|alarm|box|trap|turret|wire|device|it is)(?![a-z0-9_])")
 
+enum class TeamPlan(val goal: Goal, val withWhat: String, val line: String) {
+    Ignore(Goal.Ignore, "no ability here", "Nobody uses an ability here"),
+    GoAround(Goal.GoAround, "a way around", "Everybody goes around it"),
+}
+
 /** The coach's own last line. */
 @Serializable
-data class LastLine(val who: String = "", val withWhat: String = "", val `when`: String = "", val skipIf: String = "", val leftOpen: Boolean = false) {
-    val assignedSeat get() = if (leftOpen) null else Seat.all.firstOrNull { who.trimPlan().lowercase() == "seat ${it.number}" }
+data class LastLine(
+    val who: String = "", val withWhat: String = "", val `when`: String = "", val skipIf: String = "", val leftOpen: Boolean = false,
+    val pickOne: Boolean = false,
+) {
+    val team get() = if (!leftOpen && who == "Everyone") TeamPlan.entries.find { it.withWhat == withWhat } else null
+    private val picked get() = if (leftOpen) null else Seat.all.find { who == "Coach's pick: Seat ${it.number}" }
+    val newPlan get() = team != null || picked != null
+    internal val seatName get() = picked?.let { "Seat ${it.number}" } ?: who
+
+    fun cardJob(team: TeamPlan?, pick: Boolean): LastLine = when {
+        team == null -> this
+        !pick -> copy(who = "Everyone", withWhat = team.withWhat, leftOpen = false, pickOne = false)
+        else -> copy(who = assignedSeat?.let { "Coach's pick: Seat ${it.number}" }.orEmpty(), leftOpen = false, pickOne = false)
+    }
+
+    val assignedSeat get() = if (leftOpen) null else picked ?: Seat.all.firstOrNull { who.trimPlan().lowercase() == "seat ${it.number}" }
 
     // The website reports "who" for all three. The form focuses the first one to fix.
     val missingField: String? get() = when {
-        assignedSeat == null -> "who"
+        team == null && assignedSeat == null -> "who"
         withWhat.trimPlan().isEmpty() -> "withWhat"
         `when`.trimPlan().isEmpty() -> "when"
         else -> null
     }
 
-    internal fun planFault(wording: String, habit: Habit): Step.Refused? {
+    internal fun planFault(shown: Shown, habit: Habit): Step.Refused? {
+        if (newPlan && (shown.team == null || (team != null && team != shown.team))) {
+            return Step.Refused("who", "That plan does not match this round.", "Choose the plan again.")
+        }
+        // Older phone saves allowed longer text. Keep them readable.
+        if (newPlan) {
+            for ((field, value) in listOf("withWhat" to withWhat, "when" to `when`, "skipIf" to skipIf)) {
+                if (value.length > 140) return Step.Refused(field, "This is too long.", "Use up to 140 characters.")
+            }
+        }
+        if (team != null && missingField == "when") return Step.Refused("when", "When does this plan apply?", "Give a time.")
         missingField?.let {
             if (it == "who") return Step.Refused("who", "One person needs the job.", "Choose one seat.")
             return Step.Refused("who", "The line needs who, with what, when, and when to skip it.", "Fill in all four.")
         }
+        val wording = shown.wording
         val parts = words(skipIf)
         val cue = parts.joinToString(" ")
         val copied = listOf(who, withWhat, `when`, wording).any { words(it) == parts }
         val named = listOf(habit.ability, habit.team).any { " ${words(it).joinToString(" ")} " in " $cue " }
         if (cue.isNotEmpty() && !copied && (named || skipCue.containsMatchIn(cue))) return null
-        return Step.Refused("skipIf", "For \"Skip it if\", name one thing you can see about the other team.",
+        val label = if (team == null) "Skip it if" else "Change this if"
+        return Step.Refused("skipIf", "For \"$label\", name one thing you can see about the other team.",
             "Try \"${skipExample(habit.ability)}\".")
     }
 
-    val text get() = if (leftOpen) "Still open: nobody has this job." else "$who checks it with $withWhat, ${`when`}. Skip it if $skipIf."
+    val text: String get() {
+        if (leftOpen) return "Still open: nobody has this job."
+        team?.let { return "${it.line} ${`when`.trimPlan()} unless ${skipIf.trimPlan()}." }
+        val choice = if (picked == null) "" else "The coach chose $seatName. "
+        return "$choice$seatName checks it with $withWhat, ${`when`}. Skip it if $skipIf."
+    }
 }
 
 private fun Content.notes(record: SceneRecord): Notes {
@@ -217,7 +260,7 @@ class Room private constructor(private val content: Content, private val state: 
         if (!card.leftOpen && !shown.last().reading.canAssign) {
             return Step.Refused("leftOpen", "This plan does not match an answer you marked.", "Change the words, or tick \"leave this open on purpose\".")
         }
-        if (!card.leftOpen) card.planFault(now.wording, habit)?.let { return it }
+        if (!card.leftOpen) card.planFault(shown.last(), habit)?.let { return it }
         return with(Phase.Finished, line = card)
     }
 

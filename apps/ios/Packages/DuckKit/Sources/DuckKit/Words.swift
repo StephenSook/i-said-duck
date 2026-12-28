@@ -396,6 +396,7 @@ extension Card {
     public var text: String { text(clears: shown?.reveal.clears) }
 
     func text(clears: [Seat]?) -> String {
+        if line.newPlan { return line.text }
         let body = habit.state == .dead
             ? "We rarely saw it set from this spot: \(habit.later.share), \(habit.later.dates). Skip this check unless you see it."
             : line.text
@@ -409,12 +410,51 @@ extension Card {
         return "\(choice) The drawing did not settle it. \(body)"
     }
 
-    func handOff(_ spot: String, go: String? = nil) -> String {
-        if let go { return "Leave the check at \(spot) to \(line.who). \(go)" }
-        return "You drew \(spot). Leave the check to \(line.who)."
+    func handOff(_ spot: String, go: String? = nil) -> String { line.handOff(spot, go: go) }
+
+    public func playerLines(in world: World) -> [String] {
+        guard line.newPlan, let shown else { return [] }
+        func place(_ name: String) -> String { name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name }
+        let spot = place(world.nearestPlace(to: shown.round.notes.middle))
+        let facts = shown.reveal
+        return Seat.allCases.map { seat in
+            let arrow = shown.arrows.first { $0.seat == seat }
+            let action = line.playerLine(seat, spot: spot, end: arrow.map { place($0.endsNear) }, hold: arrow?.hold == true,
+                                         dead: habit.state == .dead, called: facts.calledNotClearing, cleared: facts.clears.contains(seat))
+            return "Seat \(seat.rawValue). \(action)"
+        }
     }
 
     public var shareText: String {
         ([text] + habit.countLines + ["This is a practice round. The team and the counts are made up."]).joined(separator: "\n")
+    }
+}
+
+extension LastLine {
+    func playerLine(_ seat: Seat, spot: String, end: String?, hold: Bool, refused: Bool = false,
+                    dead: Bool, called: Seat?, cleared: Bool) -> String {
+        let there = !hold && end == spot
+        let go: String
+        if hold { go = "Stay where you start, as you chose." }
+        else if let end { go = "Go to \(end), as you drew it." }
+        else if refused { go = "Your arrow was refused." }
+        else { go = "You did not draw this one." }
+        if team == .ignore { return "Save your abilities at \(spot). \(go)" }
+        if team == .goAround { return "Stay clear of \(spot). \(there ? "Follow the path you drew." : go)" }
+        if dead && !newPlan {
+            return there ? "You drew \(spot). Skip that check unless you see it." : "Skip the check at \(spot) unless you see it. \(go)"
+        }
+        if leftOpen { return "Nobody has the job at \(spot) yet. \(go)" }
+        guard let assigned = assignedSeat else { return "Ask the coach who checks \(spot)." }
+        if assigned == seat { return "This is your job. Check \(spot) with \(withWhat), \(when). Skip it if \(skipIf)." }
+        if there { return handOff(spot) }
+        if cleared { return handOff(spot, go: go) }
+        let same = called == seat ? "" : "No change for you. "
+        return "\(same)\(go) \(seatName) checks \(spot)."
+    }
+
+    func handOff(_ spot: String, go: String? = nil) -> String {
+        if let go { return "Leave the check at \(spot) to \(seatName). \(go)" }
+        return "You drew \(spot). Leave the check to \(seatName)."
     }
 }

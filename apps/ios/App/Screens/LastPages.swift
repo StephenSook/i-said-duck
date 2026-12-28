@@ -1,6 +1,18 @@
 import DuckKit
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
+
+private struct CardPicture: Transferable {
+    let card: Card
+    let world: World
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .png) { item in
+            try cardPicture(item.card, world: item.world)
+        }
+    }
+}
 
 struct WriteLastLine: View {
     let shown: Shown
@@ -9,10 +21,13 @@ struct WriteLastLine: View {
     @FocusState private var focus: String?
     @AccessibilityFocusState private var spokenFocus: String?
 
+    private var together: Bool { shown.team != nil && line.pickOne != true }
+    private var plan: LastLine { line.cardJob(shown.team, pick: line.pickOne == true) }
+
     private var target: String? {
         guard let field = game.refusal?.field else { return nil }
         if field != "who" { return field }
-        if let missing = line.missingField, missing != "who" { return missing }
+        if let missing = plan.missingField, missing != "who" { return missing }
         return shown.result == .uncertain ? "seat" : "who"
     }
 
@@ -21,7 +36,10 @@ struct WriteLastLine: View {
     }
 
     @ViewBuilder private func input(_ field: String, _ name: String, _ text: Binding<String>) -> some View {
-        SentenceField(name: name, text: text, field: field, focus: $focus)
+        let limited = Binding(get: { text.wrappedValue }, set: { value in
+            if value.utf16.count <= 60 || value.utf16.count < text.wrappedValue.utf16.count { text.wrappedValue = value }
+        })
+        SentenceField(name: name, text: limited, field: field, focus: $focus)
             .accessibilityFocused($spokenFocus, equals: field)
             .id(field)
         message(field)
@@ -37,10 +55,17 @@ struct WriteLastLine: View {
                         Text(Sentences.unassigned(shown.result, shown.reason)).font(.strong)
                     } else if shown.result == .uncertain {
                         Text("\(TableWords.unsure) \(Sentences.chooseJob)").font(.strong)
-                    } else {
+                    }
+                    if let team = shown.team {
+                        if together { Text(team.line + ".").font(.strong) }
+                        Toggle("Give one player the job instead", isOn: Binding(
+                            get: { line.pickOne == true }, set: { line.pickOne = $0 }
+                        )).toggleStyle(CheckStyle())
+                    }
+                    if shown.canAssign && !together && shown.result != .uncertain {
                         input("who", "Who checks it?", $line.who)
                     }
-                    if shown.canAssign && !line.leftOpen && (shown.result == .uncertain || line.assignedSeat == nil) {
+                    if shown.canAssign && !together && !line.leftOpen && (shown.result == .uncertain || line.assignedSeat == nil) {
                         Choice(name: Sentences.whichSeat, value: line.assignedSeat.map { "Seat \($0.rawValue)" } ?? Sentences.chooseSeat) {
                             ForEach(Seat.allCases, id: \.self) { seat in
                                 Button("Seat \(seat.rawValue)") { line.who = "Seat \(seat.rawValue)" }
@@ -52,9 +77,9 @@ struct WriteLastLine: View {
                         message("seat")
                     }
                     if shown.canAssign {
-                        input("withWhat", "With what?", $line.withWhat)
+                        if !together { input("withWhat", "With what?", $line.withWhat) }
                         input("when", "When?", $line.when)
-                        input("skipIf", "Skip it if", $line.skipIf)
+                        input("skipIf", together ? "Change this if" : "Skip it if", $line.skipIf)
                     }
                     if shown.result != .met {
                         Toggle(Sentences.leaveOpen, isOn: $line.leftOpen).toggleStyle(CheckStyle())
@@ -71,7 +96,7 @@ struct WriteLastLine: View {
             Button("Back to the arrows") { game.open(.arrows) }.buttonStyle(.quiet)
         } footer: {
             Button("Make the card") {
-                game.act { room throws(Refusal) in try room.finish(line) }
+                game.act { room throws(Refusal) in try room.finish(plan) }
                 if let target {
                     focus = target
                     spokenFocus = target
@@ -85,12 +110,21 @@ struct CardPage: View {
     let card: Card
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize
+    @State private var copied = false
+
+    private var title: String {
+        if card.line.leftOpen { return "Still open" }
+        if !card.line.newPlan { return "One job, one person" }
+        if card.habit.state == .dead { return "These notes are old" }
+        return card.line.team != nil ? "Team plan" : "One job. One person."
+    }
 
     var body: some View {
         Page(tone: Look.night, maxWidth: 760) {
             VStack(alignment: .leading, spacing: 16) {
-                Title(text: card.line.leftOpen ? "Still open" : "One job, one person", size: 48)
+                Title(text: title, size: 48)
                 Text(card.text).font(.quote)
+                ForEach(card.playerLines(in: game.content.world), id: \.self) { Text($0) }
                 Text(card.habit.stillTrue)
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(card.habit.counts, id: \.name) { count in
@@ -98,9 +132,10 @@ struct CardPage: View {
                     }
                 }
                 Text("Made up, like every team and count in this copy.").font(.small)
-                (textSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 16))) { actions }
-                .buttonStyle(.quiet)
-                .foregroundStyle(Look.deepSky)
+                VStack(alignment: .leading, spacing: 4) { actions }
+                    .buttonStyle(.quiet)
+                    .foregroundStyle(Look.deepSky)
+                if copied { Text("Copied.").font(.small) }
             }
             .card()
             .lookedOver(by: card.line.assignedSeat)
@@ -110,7 +145,17 @@ struct CardPage: View {
     }
 
     @ViewBuilder private var actions: some View {
+        Button("Copy for team chat") {
+            UIPasteboard.general.string = card.shareText
+            copied = true
+            AccessibilityNotification.Announcement("Copied.").post()
+        }
         ShareLink("Share this card", item: card.shareText)
+        if card.shown != nil {
+            ShareLink(item: CardPicture(card: card, world: game.content.world), preview: SharePreview(card.text)) {
+                Text("Share as picture")
+            }
+        }
         if card.shown != nil && UIPrintInteractionController.isPrintingAvailable {
             PrintCardButton(card: card, world: game.content.world)
         }
