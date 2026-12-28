@@ -1,15 +1,17 @@
 // node server/plants/run.ts [ids...]   Plants each leak of list.ts in a copy of the last commit and runs the checks of `pnpm check` that could see it.
-// Caught means that a check failed. A copy with nothing planted goes first and must pass, or the count means nothing.
+// Caught means that a test failed for another reason than time, or that lint or the leak scan named a fault. A check that breaks in
+// any other way stops the count. A copy with nothing planted goes first and must pass, or the count means nothing.
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { findings } from './findings.ts'
 import { PLANTS, type Plant } from './list.ts'
 
 // More copies at once make tests run out of time, and a slow test must not count as a catch.
 const COPIES = 2
 type Check = [name: string, command: string]
-const SERVER: Check[] = [['server tests', 'pnpm --filter server exec vitest run --testTimeout=30000 --reporter=json --outputFile=out.json'], ['room rules', 'pnpm exec vitest run spec --reporter=json --outputFile=out.json']]
+const SERVER: Check[] = [['server tests', 'pnpm --filter server exec vitest run --testTimeout=30000 --reporter=json --outputFile=coverage/plants.json'], ['room rules', 'pnpm exec vitest run spec --reporter=json --outputFile=coverage/plants.json']]
 const SITE: Check[] = [['lint', 'pnpm exec eslint web/src/main.tsx'], ['leak scan', 'pnpm build && pnpm leaks']]
 const TYPES: Check = ['types', 'pnpm typecheck']
 
@@ -20,12 +22,12 @@ const run = (command: string, cwd: string) => new Promise<{ ok: boolean; text: s
   child.stderr.on('data', (d) => { text += d })
   child.on('close', (code) => done({ ok: code === 0, text }))
 })
-/** The names of the tests that failed, so a person can see that the leak was the reason. */
-const failed = (file: string): string[] => {
-  try {
-    const { testResults } = JSON.parse(readFileSync(file, 'utf8')) as { testResults: { assertionResults: { fullName: string; status: string }[] }[] }
-    return testResults.flatMap((f) => f.assertionResults).filter((t) => t.status === 'failed').map((t) => t.fullName)
-  } catch { return [] }
+// Git ignores this folder, so the leak scan beside the tests does not read a half-written report.
+const REPORTS: Record<string, string> = { 'server tests': 'server/coverage/plants.json', 'room rules': 'coverage/plants.json' }
+
+/** Waits for all of them, also when one fails, so nothing still works in a folder that is about to go. */
+async function all(work: Promise<void>[]) {
+  for (const one of await Promise.allSettled(work)) if (one.status === 'rejected') throw one.reason
 }
 
 function plant(dir: string, { id, edits = [], add }: Plant) {
@@ -39,18 +41,21 @@ function plant(dir: string, { id, edits = [], add }: Plant) {
 
 async function look(dir: string, planted: Plant | null) {
   await run('git reset --hard && git clean -fdq', dir)
+  for (const file of Object.values(REPORTS)) rmSync(join(dir, file), { force: true })
   if (planted) plant(dir, planted)
   const site = planted?.where === 'public files'
   const who = planted?.id ?? 'the clean copy'
   const by: string[] = []
   // A plant that does not compile would fail every test and count as caught, so that stops the run.
-  await Promise.all((planted ? site ? [TYPES, ...SITE] : [TYPES, ...SERVER] : [TYPES, ...SERVER, ...SITE]).map(async ([name, command]) => {
+  await all((planted ? site ? [TYPES, ...SITE] : [TYPES, ...SERVER] : [TYPES, ...SERVER, ...SITE]).map(async ([name, command]) => {
     const { ok, text } = await run(command, dir)
     if (ok) return
     if (name === 'types' || /Build failed|error during build/i.test(text)) throw new Error(`${who} does not compile\n${text}`)
-    const names = failed(join(dir, name === 'server tests' ? 'server/out.json' : 'out.json'))
+    const file = REPORTS[name] && join(dir, REPORTS[name])
+    const names = findings(name, text, file && existsSync(file) ? readFileSync(file, 'utf8') : null)
     if (!planted) throw new Error(`the clean copy fails, so a count would mean nothing: ${name} ${names.join('. ')}\n${text.slice(-1500)}`)
-    by.push(names.length ? `${name}: ${names[0]}${names.length > 1 ? ` and ${names.length - 1} more` : ''}` : name)
+    if (!names.length) throw new Error(`${who}: ${name} broke or ran out of time, which says nothing about the leak\n${text.slice(-1500)}`)
+    by.push(names[0] ? `${name}: ${names[0]}${names.length > 1 ? ` and ${names.length - 1} more` : ''}` : name)
   }))
   return by
 }
@@ -65,13 +70,18 @@ try {
     const made = await run(`git worktree add --detach "${dir}" HEAD`, '.')
     if (!made.ok) throw new Error(made.text)
   }
-  await Promise.all(dirs.map(async (dir) => {
-    const made = await run('pnpm install --frozen-lockfile --prefer-offline', dir)
-    if (!made.ok) throw new Error(made.text)
-    await look(dir, null)
-    for (let next = queue.shift(); next; next = queue.shift()) {
-      found.set(next.id, await look(dir, next))
-      console.error(`${next.id} ${found.get(next.id)!.length ? 'caught' : 'MISSED'}`)
+  await all(dirs.map(async (dir) => {
+    try {
+      const made = await run('pnpm install --frozen-lockfile --prefer-offline', dir)
+      if (!made.ok) throw new Error(made.text)
+      await look(dir, null)
+      for (let next = queue.shift(); next; next = queue.shift()) {
+        found.set(next.id, await look(dir, next))
+        console.error(`${next.id} ${found.get(next.id)!.length ? 'caught' : 'MISSED'}`)
+      }
+    } catch (error) {
+      queue.length = 0 // the other copy finishes its plant and stops
+      throw error
     }
   }))
 } finally {

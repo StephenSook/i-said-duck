@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { findings } from '../server/plants/findings.ts'
 import { EXPECTED, faultsIn, joinParts } from './check_jobs.ts'
 import { GRADLE, holdsLiveRound, isGradle, roomRounds, scanText } from './leak_scan.ts'
 
@@ -189,6 +190,16 @@ describe('the job count', () => {
     for (const job of EXPECTED) expect(yml).toMatch(new RegExp(`^ {2}${job}:$`, 'm'))
   })
   it('the command fails on an empty list', () => expect(node('scripts/check_jobs.ts', [], { NEEDS: '' }).status).toBe(1))
+})
+
+it('only a named finding counts as a caught leak, never a crash or a slow test', () => {
+  const report = (...tests: [name: string, message: string][]) => JSON.stringify({ testResults: [{ status: 'failed', assertionResults: tests.map(([fullName, m]) => ({ fullName, status: 'failed', failureMessages: [m] })) }] })
+  const slow: [string, string] = ['slow', 'Error: Test timed out in 30000ms.']
+  expect(findings('server tests', '', report(['secret', 'AssertionError: expected'], slow))).toEqual(['secret'])
+  for (const broken of [null, report(), report(slow), JSON.stringify({ testResults: [] })]) expect(findings('server tests', 'worker crashed', broken)).toEqual([])
+  expect(findings('leak scan', 'a.json:1 room round\nleak scan: 1 found', null)).toHaveLength(1)
+  expect(findings('lint', '1:1  error  message  no-restricted-imports', null)).toHaveLength(1)
+  for (const check of ['leak scan', 'lint']) expect(findings(check, 'node:fs:1236 Error: EPERM', null)).toEqual([])
 })
 
 it('the word check reads product pages on every computer', () => {
