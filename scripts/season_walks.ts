@@ -9,15 +9,17 @@ import { seasonOf } from '../web/src/source/season.ts'
 function prepare(d: Documents) {
   const bad = brokenFiles(d)
   if (bad.length) return 'Check the fields in ' + names[bad[0]!] + '.json.'
-  for (const world of [d.world, ...d.maps.maps]) {
+  const worlds = [d.world, ...d.maps.maps]
+  for (const world of worlds) {
     if (world.walls.flat().some(p => !inWorld(p, world))) return 'A wall is outside the map.'
     for (const p of [...world.places.map(a => a.at), ...Object.values(world.starts!)]) {
       if (!inWorld(p, world)) return 'A place, doorway or start is outside the map.'
       if (world.walls.some(w => insideWall(p, w))) return 'Move the place, doorway or start out of the wall.'
     }
   }
-  const { world } = d
   for (const { scene } of d.scenes) {
+    const world = worlds.find(w => w.name === scene.map)
+    if (!world) return 'A round names a missing map.'
     const walks: Place[] = []
     for (const place of world.places) {
       const routeFrom = {} as Record<Seat, Place['routeFrom'][Seat]>

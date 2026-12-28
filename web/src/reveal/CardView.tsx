@@ -83,6 +83,6 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
         <span role="status">{told}</span>
       </div>
     </div>
-    <div className="mt-3 print:hidden"><Sentences /></div></Poster>
+    <div className="mt-3 print:hidden"><Sentences habit={habit} /></div></Poster>
   )
 }

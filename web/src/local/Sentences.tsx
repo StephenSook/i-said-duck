@@ -1,18 +1,19 @@
+import type { Shown } from '@duck/contracts'
 import { useEffect, useRef, useState } from 'react'
 import { forgetSentence, keepingSentences, keepSentences, localDate, sentences, watchSentences } from './library.ts'
 
-function list() {
+function list(habit?: Shown['habit']) {
   const unreadable: unknown[] = []
-  const rows = sentences(unreadable)
+  const rows = sentences(unreadable, habit)
   return { rows, skipped: unreadable.length }
 }
 
-export function Sentences() {
+export function Sentences({ habit }: { habit?: Shown['habit'] }) {
   const [open, setOpen] = useState(false)
-  const [{ rows, skipped }, setList] = useState(list)
+  const [{ rows, skipped }, setList] = useState(() => list(habit))
   const [retry, setRetry] = useState<(() => boolean) | null>(null)
   const title = useRef<HTMLElement>(null)
-  useEffect(() => watchSentences(() => setList(list())), [])
+  useEffect(() => watchSentences(() => setList(list(habit))), [habit])
   function update(action: () => boolean) {
     setRetry(action() ? null : () => action)
   }

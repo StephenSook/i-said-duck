@@ -1,7 +1,8 @@
 import type { Goal } from '@duck/contracts'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
-import { madeUp, type Content } from '../content.ts'
+import { useLocation, useNavigate, useNavigationType } from 'react-router'
+import { selected } from '../source/index.ts'
+import { exampleFor, madeUp, type Content } from '../content.ts'
 import { ourTurret } from '../us.ts'
 import { SEATS, apply, newRoom, readRound, viewFor, type ReadRound } from '../local/room.ts'
 import { afterLock, recordedRoom, recordingFor } from '../local/recorded.ts'
@@ -23,15 +24,18 @@ export function warmSteps() {
 }
 
 // Keep the season off the critical path of the ordinary first page.
-const Courtyard = later(() => import('../local/courtyard.ts').then(({ practice }) =>
-  function Attack() { return <Practice choose={practice} /> },
+const OtherMaps = later(() => import('../local/courtyard.ts').then(({ practice }) =>
+  function ExtraPractice() { return <Practice choose={practice} /> },
 ))
 
 export function Solo() {
   const { search, hash } = useLocation()
   const link = readLink(hash)
-  const courtyard = ourTurret && (link ? link.round.startsWith('court-') : new URLSearchParams(search).get('habit') === ourTurret)
-  return courtyard ? <Courtyard.Page /> : <Practice choose={() => madeUp} />
+  const habit = new URLSearchParams(search).get('habit')
+  const extra = link ? !madeUp.scenes.some(r => r.scene.id === link.round)
+    : habit && !madeUp.scenes.some(r => r.habitId === habit)
+  if (!selected && extra) return <OtherMaps.Page />
+  return <Practice choose={(id, scene) => selected ? exampleFor(selected.examples, id, scene) : madeUp} />
 }
 
 /** Which step of the browser's history we are on. */
@@ -39,8 +43,10 @@ const entry = () => `${location.href} ${(history.state as { key?: string } | nul
 
 /** One device holds the coach and all five seats. */
 function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: string) => Content }) {
+  const navigate = useNavigate()
+  const navigation = useNavigationType()
   const start = (link: StepLink | null, habitId?: string | null) => newRoom(choose(habitId, link?.round), {
-    revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && choose(habitId, link.round).scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
+    revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link ? { sceneId: link.round } : {}),
   })
   const { step, link, go } = useSteps(choose, start)
   const { room, side } = step
@@ -55,7 +61,7 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
   const recording = recordingFor(room)
   const where = `${coach.phase}-${seat}-${room.shown.length}-${side}`
   const drawing = coach.phase === 'coach-waiting' && seat !== null
-  const previous = useRef(where)
+  const previous = useRef(navigation === 'PUSH' ? '' : where)
   useLayoutEffect(() => {
     if (top.current && previous.current !== where) {
       window.scrollTo(0, 0)
@@ -132,15 +138,15 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
   const show = (page: Side) => go({ room, side: page, mine: step.mine })
 
   // A link with words in it opens on the drawing. Arrows never travel in a link.
-  const opened = useRef('')
+  const opened = useRef<StepLink | null>(null)
   useEffect(() => {
-    if (!link || opened.current === link.words) return
-    opened.current = link.words
+    if (!link || opened.current === link || link.round !== room.now.sceneId) return
+    opened.current = link
     void tell('coach', { type: 'seal', roundId, wording: link.words, goals: [GOALS[0]!.goal] })
-  }, [link, tell, roundId])
+  }, [link, tell, roundId, room.now.sceneId])
 
   useEffect(() => { if (!Steps.here()) warmSteps() }, [])
-  const restart = (habitId?: string | null) => go({ room: start(null, habitId), side: '' })
+  const restart = (habitId: string) => void navigate('/?habit=' + encodeURIComponent(habitId))
   const chooseRecording = (recordingId: string) => setSaved(go({ room: { ...room, now: { ...room.now, recordingId } }, side }, 'replace'))
   const opening = coach.phase === 'writing' && !room.shown.length
   return (

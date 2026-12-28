@@ -3,7 +3,8 @@ import { resultTitle, spotResult, summary } from '../reveal/say.ts'
 import { keep } from './keep.ts'
 
 const slot = 'duck-sentences'
-type Tried = { id: string; room: string; date: string; wording: string; habit: string; result: string; madeUp: boolean }
+type Tried = { id: string; room: string; date: string; wording: string; habit: string; map?: string; result: string; madeUp: boolean }
+const label = (h: Shown['habit']) => [h.team, h.map, h.ability].join(', ')
 
 // Only the opted-in format has a rows field. The tick and the data live together.
 export function keepingSentences() {
@@ -34,10 +35,12 @@ function write(store: Storage, rows: unknown[]) {
   else store.removeItem(slot)
 }
 
-export function sentences(unreadable: unknown[] = []): Tried[] | null {
+export function sentences(unreadable: unknown[] = [], habit?: Shown['habit']): Tried[] | null {
   try {
     const rows = [...read(globalThis.localStorage, unreadable), ...read(globalThis.sessionStorage, unreadable)]
-    return [...new Map(rows.map(r => [r.id, r])).values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+    // Older entries have only the full label.
+    const here = habit ? rows.filter(r => r.map === undefined ? r.habit === label(habit) : r.map === habit.map) : rows
+    return [...new Map(here.map(r => [r.id, r])).values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
   } catch { return null }
 }
 
@@ -93,7 +96,7 @@ export function reviseSentence(shown: Shown) {
 export function rememberSentence(room: string, shown: Shown, id = shown.sealHash) {
   const { habit, wording, sealedAt: date, scene } = shown
   const result = sentenceResult(shown)
-  const row = { id, room, date, wording, habit: [habit.team, habit.map, habit.ability].join(', '), result, madeUp: scene.madeUp }
+  const row = { id, room, date, wording, habit: label(habit), map: habit.map, result, madeUp: scene.madeUp }
   return change(() => {
     const store = keepingSentences() ? localStorage : sessionStorage
     const unreadable: unknown[] = []

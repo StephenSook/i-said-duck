@@ -1,9 +1,11 @@
-// Only the one-device practice loads this pair. The lobby and opponent picker stay on Pondside.
+// Extra practice floors stay out of the first page and the room lobby.
 import maps from '../../../content/made-up/maps.json'
 import season from '../../../content/made-up/season/habits.json'
 import scenes from '../../../content/made-up/season/scenes.json'
 import places from '../../../content/made-up/season/places.json'
-import { madeUp, type Content } from '../content.ts'
+import roof from '../../../content/made-up/season/rooftops.json'
+import { selected } from '../source/index.ts'
+import { exampleFor, madeUp, type Content } from '../content.ts'
 import { ourTurret } from '../us.ts'
 
 const floor = maps.maps.find(w => w.name === scenes[0]!.scene.map)!
@@ -12,6 +14,14 @@ const courtyard = {
   habits: season.habits.filter(h => h.id === ourTurret), scenes, places, recorded: [],
 } as unknown as Content
 
+const rooftops = {
+  ...roof, world: maps.maps.find(w => w.name === roof.scenes[0]!.scene.map)!,
+  habits: season.habits.filter(h => h.id === roof.scenes[0]!.habitId), recorded: [],
+} as unknown as Content
+
+export const examples = selected?.examples ?? [madeUp, rooftops]
+const all = selected ? examples : [...examples, courtyard]
+
 export function practice(habitId?: string | null, sceneId?: string) {
-  return (sceneId ? scenes.some(r => r.scene.id === sceneId) : habitId === ourTurret) ? courtyard : madeUp
+  return exampleFor(all, habitId, sceneId)
 }

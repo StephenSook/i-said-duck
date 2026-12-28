@@ -72,7 +72,7 @@ test('play both sides of the wording change and take one change home', async ({ 
   expect(picture).toContain('Attackers against our turret. All five are you.')
   expect(picture).toContain('Answered by you')
   expect(picture).toMatch(/made-up/i)
-  await press(page, 'Try another team')
+  await press(page, 'Another team')
   await expect(page.getByLabel('Opponent')).toBeVisible()
   await expect(page.getByRole('option', { name: /Teapots/ })).toHaveCount(0)
 })
