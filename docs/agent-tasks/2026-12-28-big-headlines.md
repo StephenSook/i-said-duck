@@ -43,3 +43,10 @@ Tool: Junie.
 - Drawing on the smaller map was tried with a mouse only, not a finger or pen. The map at `/play` and other drawing pages was not tried with big text.
 - No line in `docs/JETBRAINS-LOG.md` yet, though `AGENTS.md` asks for one, and no `Commits:` line here, because this task allowed no commit. `scripts/check_history.sh` will probably refuse this record until it has one.
 - No person has reviewed it.
+
+## After the agent
+
+- Claude Code read the change and kept all of it. Junie had written down that names also split at normal size around 1100 wide, and had left it, because the task named other widths. Claude Code let Junie's rule hold there too. The test now reads nine widths up to 1280, and it failed first at 1024, 1100 and 1200.
+- After that, the large text, habit map, own team and access tests passed at laptop size, 103 in all.
+
+Commits: a0de73f2d58c, 8db8b07bf253
