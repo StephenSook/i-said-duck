@@ -9,7 +9,8 @@ import { PLANTS, type Plant } from './list.ts'
 const COPIES = 3
 type Check = [name: string, command: string]
 const SERVER: Check[] = [['server tests', 'pnpm --filter server exec vitest run --reporter=json --outputFile=out.json'], ['room rules', 'pnpm exec vitest run spec --reporter=json --outputFile=out.json']]
-const SITE: Check[] = [['lint', 'pnpm exec eslint web/src/main.tsx'], ['build', 'pnpm build'], ['leak scan', 'pnpm leaks']]
+const SITE: Check[] = [['lint', 'pnpm exec eslint web/src/main.tsx'], ['leak scan', 'pnpm build && pnpm leaks']]
+const TYPES: Check = ['types', 'pnpm typecheck']
 
 const run = (command: string, cwd: string) => new Promise<{ ok: boolean; text: string }>((done) => {
   const child = spawn(command, { cwd, shell: true, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -39,17 +40,17 @@ async function look(dir: string, planted: Plant | null) {
   await run('git reset --hard && git clean -fdq', dir)
   if (planted) plant(dir, planted)
   const site = planted?.where === 'public files'
-  // A plant that does not compile would fail every test and count as caught.
-  const types = await run('pnpm typecheck', dir)
-  if (!types.ok) throw new Error(`${planted?.id ?? 'the clean copy'} does not compile\n${types.text}`)
+  const who = planted?.id ?? 'the clean copy'
   const by: string[] = []
-  for (const [name, command] of planted ? site ? SITE : SERVER : [...SERVER, ...SITE]) {
+  // A plant that does not compile would fail every test and count as caught, so that stops the run.
+  await Promise.all((planted ? site ? [TYPES, ...SITE] : [TYPES, ...SERVER] : [TYPES, ...SERVER, ...SITE]).map(async ([name, command]) => {
     const { ok, text } = await run(command, dir)
-    if (ok) continue
-    if (name === 'build') throw new Error(`${planted?.id ?? 'the clean copy'} does not build\n${text}`)
+    if (ok) return
+    if (name === 'types' || /Build failed|error during build/i.test(text)) throw new Error(`${who} does not compile\n${text}`)
     const names = failed(join(dir, name === 'server tests' ? 'server/out.json' : 'out.json'))
+    if (!planted) throw new Error(`the clean copy fails, so a count would mean nothing: ${name} ${names.join('. ')}\n${text.slice(-1500)}`)
     by.push(names.length ? `${name}: ${names[0]}${names.length > 1 ? ` and ${names.length - 1} more` : ''}` : name)
-  }
+  }))
   return by
 }
 
@@ -66,8 +67,7 @@ try {
   await Promise.all(dirs.map(async (dir) => {
     const made = await run('pnpm install --frozen-lockfile --prefer-offline', dir)
     if (!made.ok) throw new Error(made.text)
-    const clean = await look(dir, null)
-    if (clean.length) throw new Error(`the clean copy fails, so this count means nothing: ${clean.join('. ')}`)
+    await look(dir, null)
     for (let next = queue.shift(); next; next = queue.shift()) {
       found.set(next.id, await look(dir, next))
       console.error(`${next.id} ${found.get(next.id)!.length ? 'caught' : 'MISSED'}`)
