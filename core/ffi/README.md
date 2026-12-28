@@ -16,7 +16,7 @@ Needs a Mac with an Apple chip, Xcode 27.2 and rustup.
 bash core/ffi/build-iphone.sh
 ```
 
-It builds the core for iPhone, the simulator and the Mac, puts it in `core/ffi/swift/DuckCoreFFI.xcframework`, and runs the Swift tests. Run it again after each change in `core/`. The folder it makes is not in git, so CI needs the same step before it builds the app.
+It builds the core for iPhone, the simulator and the Mac, puts it in `core/ffi/swift/DuckCoreFFI.xcframework`, and runs the Swift tests. Run it again after each change in `core/`. The folder it makes is not in git. CI runs the same script before it builds the app.
 
 Then, in `apps/ios/project.yml`:
 
