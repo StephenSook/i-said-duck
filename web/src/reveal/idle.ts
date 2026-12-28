@@ -17,7 +17,7 @@ export function idlePlayback(target: EventTarget, play: (on: boolean) => void, r
       playing = true
       play(true)
       schedule()
-    }, playing ? 9000 : 20_000)
+    }, playing ? 16_000 : 20_000)
   }
   function reset(event?: Event) {
     if (playing) {

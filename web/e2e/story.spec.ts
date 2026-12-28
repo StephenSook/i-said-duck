@@ -65,6 +65,15 @@ test('the coach names the seat and the five plans stay', async ({ page }) => {
   await expect(again.locator('[data-arrow]')).toHaveCount(5)
   await expect(again).toContainText('Seat 2, clear the alarm box before we go in.')
   await expect(again).toContainText('One word changed. The other four kept their routes.')
+  const words = await page.locator('.screens li h3 + p').allTextContents()
+  expect(words).toHaveLength(3)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await button(page, 'Play the example').click()
+  const example = page.getByRole('dialog', { name: 'Example' })
+  await expect(example.locator('.sentence')).toHaveText(words.slice(1))
+  await expect(example.locator('.big-words')).toHaveText(['5 arrows, 5 plans.', 'Seat 2 has the job.'])
+  await expect(example.locator('.big-words + p').last()).toHaveText('5 arrows, 5 plans.')
 })
 
 // With motion off, the yellow backing once lay over the third map. Every name and count still passed.

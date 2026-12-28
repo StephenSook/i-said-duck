@@ -12,10 +12,10 @@ for (const size of sizes) test.describe(`film at ${size.viewport.width}`, () => 
     const faults = watch(page)
     const hand = await prepare(page, part)
     if (part.name === 'example') {
-      const demo = page.locator('[data-idle-demo]')
+      const demo = page.getByRole('dialog', { name: 'Example' })
       await expect(demo).toBeVisible()
       const still = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-      await expect(demo.locator('[data-arrow]')).toHaveCount(still ? 5 : 0)
+      await expect(demo.locator('[data-arrow]')).toHaveCount(still ? 10 : 0)
     }
     expect(page.viewportSize()).toEqual(size.viewport)
     expect(await page.evaluate(() => devicePixelRatio)).toBe(2)
@@ -26,7 +26,11 @@ for (const size of sizes) test.describe(`film at ${size.viewport.width}`, () => 
       expect(frame.words.trim()).not.toBe('')
       expect(frame.words).not.toMatch(/undefined|NaN/)
     }
-    if (part.name === 'example') await expect(page.locator('[data-idle-demo] [data-arrow]')).toHaveCount(5)
+    if (part.name === 'example') {
+      const last = page.locator('dialog[open] .example-round').last()
+      await expect(last.locator('[data-arrow]')).toHaveCount(5)
+      await expect(last.locator('.big-words')).toHaveText('Seat 2 has the job.')
+    }
     expect(faults).toEqual([])
   })
 })
