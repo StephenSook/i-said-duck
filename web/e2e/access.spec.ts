@@ -128,13 +128,9 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
   await press(p, 'Write the last line')
   await heading(p)
   expect.soft(await story(p, 'line')).toContain('Seat 1 leaves')
-  await tab(p, p.getByLabel('Who checks it?'))
-  await p.keyboard.press('Control+a')
-  await p.keyboard.type('Seat 1')
-  if (await p.getByRole('checkbox').count()) {
-    await tab(p, p.getByRole('checkbox'))
-    await p.keyboard.press('Space')
-  }
+  await expect(p.getByLabel('Who checks it?')).toHaveCount(0)
+  await tab(p, p.getByLabel(/Leave this open/))
+  await p.keyboard.press('Space')
   await press(p, 'Make the card')
   await heading(p)
   expect(await story(p, 'card')).toContain('Print it')
@@ -324,6 +320,21 @@ test('together keeps focus on the active screen', async ({ page: p }) => {
   await press(p, 'I chose this')
   await press(p, 'Skip')
   await story(p, 'together waiting')
+})
+
+test('the duck stays above the drawing, its words and its buttons while scrolling', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await page.locator('svg.drawing').waitFor()
+  const home = page.getByRole('link', { name: 'I Said Duck, first page' })
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 390 })
+    for (const target of [page.locator('h1').first(), page.locator('svg.drawing'), button(page, 'Stay here')]) {
+      await target.evaluate(el => el.scrollIntoView({ block: 'start' }))
+      expect(await home.evaluate(link => link.getBoundingClientRect().bottom), String(width)).toBeLessThanOrEqual(0)
+    }
+  }
 })
 
 test('tight drawing controls', async ({ page: p }) => {

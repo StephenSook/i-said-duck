@@ -27,6 +27,7 @@ struct MapPicture: View, Animatable {
     var drawn: Double = 1
     /// After the reveal the word makes room for the arrows. While someone draws it stays where it is, under their arrow.
     var revealed = false
+    var playback: TableModel.Playback?
     @ScaledMetric(relativeTo: .caption) private var textScale = 1.0
 
     nonisolated var animatableData: Double {
@@ -36,7 +37,7 @@ struct MapPicture: View, Animatable {
 
     var body: some View {
         Canvas { context, size in
-            Drawing(map: self, size: size, textScale: min(textScale, 1.5)).draw(in: &context)
+            MapDrawing(map: self, size: size, textScale: min(textScale, 1.5)).draw(in: &context)
         }
         .aspectRatio(world.size.w / world.size.h, contentMode: .fit)
         .background(Look.paper)
@@ -45,7 +46,7 @@ struct MapPicture: View, Animatable {
 }
 
 /// Everything here is in points on the screen. Text never goes under 12 points, however small the map is.
-@MainActor private struct Drawing {
+@MainActor struct MapDrawing {
     let map: MapPicture
     let unit: CGFloat
     let text: CGFloat
@@ -67,12 +68,25 @@ struct MapPicture: View, Animatable {
         return path
     }
 
+    var labels: [CGRect] {
+        let players = map.scene.players
+        var boxes = players.map { dot(for: $0) }
+        let seats = players.indices.filter { players[$0].seat != nil }
+        let placed = seatLabels(seats.map { boxes[$0] }, in: frame.insetBy(dx: 2, dy: 2))
+        for (index, label) in zip(seats, placed) { boxes[index] = label }
+        return boxes
+    }
+
+    func moved(_ player: PublicScene.Player, _ box: CGRect) -> Bool {
+        player.seat != nil && box != dot(for: player)
+    }
+
     func draw(in context: inout GraphicsContext) {
         for wall in map.world.walls { context.fill(line(wall), with: .color(Look.wall)) }
 
         var ring = line(map.spot)
         ring.closeSubpath()
-        let dots = map.scene.players.map { dot(for: $0) }
+        let dots = labels
         let rings = map.arrows.filter(\.hold).compactMap { arrow in
             zip(map.scene.players, dots).first { $0.0.seat == arrow.seat }.map { (arrow, $0.1.insetBy(dx: -ringGap, dy: -ringGap)) }
         }
@@ -87,16 +101,35 @@ struct MapPicture: View, Animatable {
             context.fill(ring, with: .color(Look.paper))
         }
         context.fill(ring, with: .color(.white.opacity(0.7)))
+        if map.playback?.status == .open {
+            var stripes = context
+            stripes.clip(to: ring)
+            let area = ring.boundingRect
+            for x in stride(from: area.minX - area.height, to: area.maxX, by: 8) {
+                let stripe = Path { $0.addLines([CGPoint(x: x, y: area.maxY), CGPoint(x: x + area.height, y: area.minY)]) }
+                stripes.stroke(stripe, with: .color(Look.deepCoral), lineWidth: 4)
+            }
+        } else if map.playback?.status == .covered {
+            context.fill(ring, with: .color(Look.deepSky))
+        }
         context.stroke(ring, with: .color(Look.ink), style: StrokeStyle(lineWidth: max(2, unit * 0.5), lineJoin: .round))
         let short = shortMoves(dots)
         if !map.revealed { pill(word, in: context) }
         for arrow in map.arrows where !arrow.hold { draw(arrow, withHead: short[arrow.seat] == nil, in: context) }
+        for (player, box) in zip(map.scene.players, dots) where moved(player, box) {
+            var leader = context
+            if let seat = player.seat, map.missing.contains(seat) { leader.opacity = 0.4 }
+            let start = at(player.at)
+            let link = Path { $0.addLines([start, CGPoint(x: box.midX, y: box.midY)]) }
+            leader.stroke(link, with: .color(Look.ink), lineWidth: 2)
+            leader.fill(Path(ellipseIn: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6)), with: .color(Look.ink))
+        }
         if map.revealed { pill(word, in: context) }
         for (player, box) in zip(map.scene.players, dots) {
             if let seat = player.seat, let move = short[seat] { draw(move, of: seat, at: at(player.at), in: context) } else { draw(player, box, in: context) }
         }
         for (arrow, box) in rings { stay(arrow, box, in: context) }
-        if map.drawn >= 1 { drawSeconds(in: context, avoiding: dots + rings.map(\.1) + [word, ring.boundingRect]) }
+        if map.drawn >= 1 && map.playback == nil { drawSeconds(in: context, avoiding: dots + rings.map(\.1) + [word, ring.boundingRect]) }
     }
 
     private func label(_ words: String, _ colour: Color) -> Text {
@@ -173,6 +206,7 @@ struct MapPicture: View, Animatable {
         var moves: [Seat: ShortMove] = [:]
         for arrow in map.arrows where !arrow.hold && arrow.path.count > 1 {
             guard let (player, box) = zip(map.scene.players, dots).first(where: { $0.0.seat == arrow.seat }) else { continue }
+            if moved(player, box) { continue }
             moves[arrow.seat] = ShortMove(from: at(player.at), head: shape(of: arrow, along: arrow.path).head, text: text, name: box.size)
         }
         return moves
@@ -186,7 +220,7 @@ struct MapPicture: View, Animatable {
         context.fill(dot, with: .color(colour))
         context.stroke(dot, with: .color(.white), lineWidth: 2)
         context.draw(label("\(seat.rawValue)", .white), at: move.number)
-        guard map.drawn >= 1 else { return }
+        guard (map.playback?.shares[seat] ?? map.drawn) >= 1 else { return }
         let mark = shape(move.mark)
         context.stroke(mark, with: .color(move.isTick ? colour : Look.paper), style: StrokeStyle(lineWidth: move.isTick ? text * 0.12 : 3, lineJoin: .round))
         context.fill(mark, with: .color(move.isTick ? .white : colour))
@@ -209,11 +243,12 @@ struct MapPicture: View, Animatable {
     // MARK: arrows
 
     private func wide(_ arrow: MapArrow) -> CGFloat { max(arrow.mine ? 5 : 3.5, unit * (arrow.mine ? 0.9 : 0.6)) }
-    private func shape(of arrow: MapArrow, along path: [Point]) -> ArrowShape { ArrowShape(along: path.map(at), wide: wide(arrow), straight: unit * 2) }
+    private func shape(of arrow: MapArrow, along path: [Point]) -> ArrowShape { ArrowShape(path: path, wide: wide(arrow), unit: unit, world: map.world) }
 
     private func draw(_ arrow: MapArrow, withHead: Bool, in context: GraphicsContext) {
-        let walked = arrow.path.first(share: map.drawn)
-        guard walked.count > 1, map.drawn > 0 else { return }
+        let share = map.playback?.shares[arrow.seat] ?? map.drawn
+        let walked = arrow.path.first(share: share)
+        guard walked.count > 1, share > 0 else { return }
         let wide = wide(arrow)
         let colour = arrow.mine ? Look.ink : Look.deepSky
         let arrowShape = shape(of: arrow, along: walked)
@@ -227,7 +262,7 @@ struct MapPicture: View, Animatable {
             context.fill(head, with: .color(colour))
         }
 
-        if let stamp = arrow.stamp, map.drawn >= stamp.at, let used = arrow.path.point(at: stamp.at) {
+        if let stamp = arrow.stamp, share >= stamp.at, let used = arrow.path.point(at: stamp.at) {
             bolt(at: at(used), in: context)
         }
     }

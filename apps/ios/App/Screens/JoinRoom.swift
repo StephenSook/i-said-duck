@@ -8,12 +8,12 @@ struct JoinRoom: View {
     @State private var link = ""
     @State private var fault: String?
     @State private var scanning = false
-    @State private var line: RoomLine?
     @State private var last = LastRoom.link
     @Environment(Game.self) private var game
 
     #if DEBUG
     static var testLink: String? {
+        if let link = ProcessInfo.processInfo.environment["DUCK_INVITE"] { return link }
         let args = ProcessInfo.processInfo.arguments
         guard let index = args.firstIndex(of: "-joinRoom"), args.indices.contains(index + 1) else { return nil }
         return args[index + 1]
@@ -21,15 +21,15 @@ struct JoinRoom: View {
     #endif
 
     var body: some View {
-        if let line {
-            LiveRoom(line: line)
+        if let line = game.line {
+            LiveRoom(line: line).id(ObjectIdentifier(line))
         } else {
             Page(tone: Look.sun, maxWidth: 640) {
                 Title(text: "Join a room")
                 if game.site.canJoin {
                     if let last { Button("Return to room") { accept(last) }.buttonStyle(.quiet) }
                     VStack(alignment: .leading, spacing: 12) {
-                        TextField("Paste the invite link", text: $link)
+                        SecureField("Paste the invite link", text: $link)
                             .autocorrectionDisabled().textInputAutocapitalization(.never)
                             .keyboardType(.URL).submitLabel(.join).onSubmit(join)
                             .onChange(of: link) { fault = nil }
@@ -73,7 +73,7 @@ struct JoinRoom: View {
     private func join() { accept(link) }
 
     private func accept(_ value: String) {
-        do { line = try RoomLine(value, site: game.site, saved: game.saved) }
+        do { game.line = try RoomLine(value, site: game.site, saved: game.saved) }
         catch { fault = error.rawValue }
     }
 }

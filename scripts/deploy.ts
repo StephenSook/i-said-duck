@@ -1,8 +1,8 @@
 // pnpm run deploy [--dry-run]. After the first deploy set LIVE_URL to the workers.dev address.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { checkLive, healthBuild } from './check_live.ts'
-import { commandOutput, release } from './release.ts'
+import { commandOutput, joinHeaders, release } from './release.ts'
 
 const dry = process.argv.includes('--dry-run')
 
@@ -22,7 +22,10 @@ process.exitCode = await release({
     return commandOutput(args, result)
   },
   read: path => readFileSync(path, 'utf8'),
-  headers: () => copyFileSync('server/_headers', 'web/dist/_headers'),
+  headers() {
+    const built = 'web/dist/_headers'
+    writeFileSync(built, joinHeaders(readFileSync('server/_headers', 'utf8'), existsSync(built) ? readFileSync(built, 'utf8') : ''))
+  },
   health: healthBuild,
   check: (site, build) => checkLive(site, build, undefined, 60_000),
   say: console.log,

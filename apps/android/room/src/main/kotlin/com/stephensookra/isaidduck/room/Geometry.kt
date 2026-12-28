@@ -6,7 +6,12 @@ import kotlin.math.min
 
 fun metres(a: Point, b: Point) = hypot(b.x - a.x, b.y - a.y)
 
-val List<Point>.metres: Double get() = zipWithNext(::metres).sum()
+val List<Point>.metres: Double get() {
+    drawnLength?.let { return it }
+    var length = 0.0
+    for (i in 1..lastIndex) length += metres(this[i - 1], this[i])
+    return length
+}
 
 val List<Point>.middle: Point get() = Point(sumOf { it.x } / size, sumOf { it.y } / size)
 
@@ -16,7 +21,8 @@ fun List<Point>.upTo(share: Double): List<Point> {
     var left = share.coerceAtLeast(0.0) * metres
     val walked = mutableListOf(first())
     for (i in 1..lastIndex) {
-        val (a, b) = this[i - 1] to this[i]
+        val a = this[i - 1]
+        val b = this[i]
         val step = metres(a, b)
         if (left <= step && step > 0) {
             walked += Point(a.x + (b.x - a.x) * left / step, a.y + (b.y - a.y) * left / step)
@@ -55,20 +61,28 @@ operator fun World.contains(p: Point) = p.x >= 0 && p.y >= 0 && p.x <= size.w &&
 fun World.nearestPlace(p: Point) = places.minByOrNull { metres(it.at, p) }?.name.orEmpty()
 
 /** True when a straight walk goes into a wall or through one. */
-fun World.blocks(a: Point, b: Point) = walls.any { wall ->
+fun World.blocks(a: Point, b: Point) = blocked(a, b, false)
+
+// Stored routes may graze a corner. A new bend must clear the entire edge.
+internal fun World.touchesWall(a: Point, b: Point) = blocked(a, b, true)
+
+private fun World.blocked(a: Point, b: Point, strict: Boolean) = walls.any { wall ->
     var inside = false
     for (i in wall.indices) {
         val c = wall[i]
         val d = wall[(i + 1) % wall.size]
-        if (cross(a, b, c, d)) return@any true
+        if (cross(a, b, c, d, strict)) return@any true
         if (c.y > b.y != d.y > b.y && b.x < (d.x - c.x) * (b.y - c.y) / (d.y - c.y) + c.x) inside = !inside
     }
     inside
 }
 
-private fun cross(a: Point, b: Point, c: Point, d: Point): Boolean {
-    fun side(p: Point, q: Point, r: Point) = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x) > 0
-    return side(a, b, c) != side(a, b, d) && side(c, d, a) != side(c, d, b)
+private fun cross(a: Point, b: Point, c: Point, d: Point, strict: Boolean): Boolean {
+    fun side(p: Point, q: Point, r: Point) = (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+    if (!strict) return (side(a, b, c) > 0) != (side(a, b, d) > 0) && (side(c, d, a) > 0) != (side(c, d, b) > 0)
+    return maxOf(a.x, b.x) >= minOf(c.x, d.x) && minOf(a.x, b.x) <= maxOf(c.x, d.x) &&
+        maxOf(a.y, b.y) >= minOf(c.y, d.y) && minOf(a.y, b.y) <= maxOf(c.y, d.y) &&
+        side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0
 }
 
 /** How a move is shown when its head would lie under the name on the start. `mark` is the head on top of the dot, or a tick when the end lies on the dot itself. */

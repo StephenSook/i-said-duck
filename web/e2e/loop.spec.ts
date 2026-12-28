@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { solo } from './walk.ts'
-import { sayWhy, draw, fits, lock, watch } from './help.ts'
+import { draw, enter, fits, lock, sayWhy, watch } from './help.ts'
 
 let faults: string[]
 test.beforeEach(({ page }) => { faults = watch(page) })
@@ -115,8 +115,8 @@ test('a player who cannot answer gives the laptop to the coach', async ({ page }
   await coach.getByRole('button', { name: 'Back to seat 2' }).press('Enter')
   await expect(page.getByRole('button', { name: 'Seat 2' })).toBeFocused()
   await expect(page.getByLabel(/No drawing/)).toHaveValue(drawn)
-  await give.press('Enter')
-  await coach.getByRole('button', { name: 'Show it with 1 of 5' }).press('Enter')
+  await enter(give)
+  await enter(coach.getByRole('button', { name: 'Show it with 1 of 5' }))
   await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(1)
 })
 

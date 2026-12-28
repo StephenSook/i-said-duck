@@ -23,9 +23,9 @@ const MOST_POINTS = constants.maxPoints
 /** What is on the pad. Kept in this tab as it changes, so a locked phone or a reload loses nothing. */
 type Pad = { path: Point[]; strokes: number[]; hold: boolean; place: string; leaveAt: number; ability: string; at: number; level: number }
 
-export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, onLock, fault, busy = false, slot, button = 'Lock my arrow', guess = false, children }: {
+export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, onLock, fault, busy = false, ended = false, slot, button = 'Lock my arrow', guess = false, children }: {
   world: World; round: Round; seat: Seat; places: Place[]; roundEndsAt: number; abilities: string[]
-  onLock: (draft: Draft) => void; fault: string | null; busy?: boolean; slot?: string; button?: string; guess?: boolean; children?: ReactNode
+  onLock: (draft: Draft) => void; fault: string | null; busy?: boolean; ended?: boolean; slot?: string; button?: string; guess?: boolean; children?: ReactNode
 }) {
   const id = useId()
   const svg = useRef<SVGSVGElement>(null)
@@ -79,11 +79,12 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const isNear = useRef(near)
   isNear.current = near
   useEffect(() => {
+    if (ended) return
     const map = svg.current!
     const hold = (e: TouchEvent) => { const t = e.touches[0]!; if (e.touches.length === 1 && isNear.current(t.clientX, t.clientY)) e.preventDefault() }
     map.addEventListener('touchstart', hold, { passive: false })
     return () => map.removeEventListener('touchstart', hold)
-  }, [])
+  }, [ended])
   const down = (e: PointerEvent<SVGSVGElement>) => {
     if (drawing.current !== null || !e.isPrimary || busy) return
     if (e.pointerType !== 'mouse' && !near(e.clientX, e.clientY)) {
@@ -132,6 +133,13 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   const seconds = !hold && path.length > 1 ? leaveAt + pathLength(path) / constants.runSpeed : null
   const ready = hold || path.length > 1
   const hints = useHints(guess, ready, hold)
+  if (ended) return <div className="grid gap-3">
+    {children}
+    <MapView world={world} scene={round.scene} label={guess ? 'Your guess' : 'Your drawing'} showNames={false}>
+      <Spot points={round.notes.spot} word={SET_UP} />
+      <Arrow path={draft.path} hold={hold} seat={seat} mine guess={guess} />
+    </MapView>
+  </div>
   const ghost = hints.show ? ghostEnd(start, round.notes.spot, world, round.scene.players) : null
   const levels = [...new Set(world.places.map((p) => p.level))].sort((a, b) => a - b)
   const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || (ghost && !hints.still ? '' : hints.hint)

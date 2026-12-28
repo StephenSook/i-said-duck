@@ -2,7 +2,7 @@
 import { ourTurret } from '../us.ts'
 import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { assignedSeat, goalResult } from '../local/lines.ts'
+import { assignedSeat, goalResult, matchesGoal } from '../local/lines.ts'
 import { SEATS } from '../local/room.ts'
 import { keep, kept } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
@@ -100,15 +100,17 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
 
 export type Line = Pick<Card, 'who' | 'withWhat' | 'when' | 'skipIf' | 'leftOpen'>
 
-export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
+export function LastLine({ world, slot, shown, recorded, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; recorded?: boolean; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
   const id = useId()
   const result = goalResult(shown.reading)
   const uncertain = result === 'uncertain'
+  const canAssign = matchesGoal(shown) && !(recorded && uncertain)
   const [line, setLine] = useState<Line>(() => {
     const old = kept<Line>(slot)
     if (shown.habit.id === ourTurret) return {
       who: '', withWhat: typeof old?.withWhat === 'string' ? old.withWhat.slice(0, 120) : '', when: '', skipIf: '', leftOpen: false,
     }
+    if (!canAssign) return { who: '', withWhat: '', when: '', skipIf: '', leftOpen: old?.leftOpen === true }
     if (old && [old.who, old.withWhat, old.when, old.skipIf].every(s => typeof s === 'string' && s.length <= 60)) {
       return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: result !== 'met' && old.leftOpen === true }
     }
@@ -146,16 +148,17 @@ export function LastLine({ world, slot, shown, fault, busy, onGo, onBack }: { wo
       <Beside last={<Last world={world} shown={shown} />}>
         <Paths world={world} shown={shown} />
         <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>
-        {uncertain && <p className="m-0"><b>Too close to call.</b> Choose who has the job or leave it open.</p>}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {!canAssign ? <p className="m-0"><b>{uncertain ? 'Too close to call.' : 'The words left this open.'}</b> Change the words or leave the job open.</p>
+          : uncertain && <p className="m-0"><b>Too close to call.</b> Choose who has the job or leave it open.</p>}
+        {canAssign && <div className="grid gap-4 sm:grid-cols-2">
           {fields.map(([key, name]) => key === 'who' && uncertain ? chooseSeat : (
             <label key={key} className="grid gap-1" htmlFor={`${id}-${key}`}><b>{name}</b>
               <input id={`${id}-${key}`} className="field" maxLength={60} value={line[key]} onChange={(e) => change({ [key]: e.target.value })} />
             </label>
           ))}
-        </div>
-        {!uncertain && !line.leftOpen && !seat && chooseSeat}
-        {result !== 'met' && <label className="choice"><input type="checkbox" checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />{!uncertain && 'The words left this open. '}Leave this open on purpose.</label>}
+        </div>}
+        {canAssign && !uncertain && !line.leftOpen && !seat && chooseSeat}
+        {result !== 'met' && <label className="choice"><input type="checkbox" required={!canAssign} checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />Leave this open on purpose.</label>}
         <Fault why={fault} />
         <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>
       </Beside>

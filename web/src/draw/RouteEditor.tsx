@@ -38,7 +38,7 @@ export function RouteEditor({ world, start, path, limit, spot, onChange, warn }:
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className="toggle" aria-disabled={path.length >= limit} onClick={() => path.length < limit && add()}>Add point</button>
-        <button type="button" className="toggle" aria-disabled={path.length < 2} onClick={() => path.length >= 2 && onChange(path.slice(0, -1))}>Undo point</button>
+        <button type="button" className="toggle" data-repeat="" aria-disabled={path.length < 2} onClick={() => path.length >= 2 && onChange(path.slice(0, -1))}>Undo point</button>
       </div>
     </details>
   )

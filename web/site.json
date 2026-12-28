@@ -1,1 +1,5 @@
-{ "address": null }
+{
+  "address": null,
+  "appleAppIdPrefix": "",
+  "androidCertificateFingerprint": ""
+}

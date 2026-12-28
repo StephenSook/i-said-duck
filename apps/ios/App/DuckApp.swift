@@ -40,6 +40,12 @@ extension Content {
     private(set) var refusal: Refusal?
     private(set) var page = Page.arrows
     var lastLine = LastLine()
+    var line: RoomLine?
+    #if DEBUG
+    var joining = JoinRoom.testLink != nil
+    #else
+    var joining = false
+    #endif
 
     init(content: Content) {
         self.content = content
@@ -119,14 +125,33 @@ final class Sides: NSObject, UIApplicationDelegate {
 /// One page at a time, in the order of the loop.
 struct Loop: View {
     @State var game: Game
+    @State private var prompt: LinkPrompt?
+    @State private var roomPrompt: LinkPrompt?
+    #if DEBUG
+    @Environment(\.scenePhase) private var phase
+    #endif
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         GeometryReader { window in
-            ZStack { page.id(key).transition(.opacity) }.environment(\.windowWidth, window.size.width)
-                .environment(\.windowHeight, window.size.height).environment(\.windowBottom, window.safeAreaInsets.bottom)
+            ZStack { page.id(key).transition(.opacity) }
+                .alert(item: $prompt) { alert(for: $0) }
+                .fullScreenCover(isPresented: $game.joining, onDismiss: { game.line = nil }) {
+                    JoinRoom().font(.body17).foregroundStyle(Look.ink).tint(Look.ink)
+                        .alert(item: $roomPrompt) { alert(for: $0) }
+                }
+                .environment(\.windowWidth, window.size.width)
+                .environment(\.windowHeight, window.size.height)
+                .environment(\.windowBottom, window.safeAreaInsets.bottom)
         }
         .animation(still ? nil : .easeOut(duration: 0.15), value: key)
+        .onOpenURL(perform: receive)
+        #if DEBUG
+        .onAppear { testLink("DUCK_TEST_OPEN") }
+        .onChange(of: phase) { old, _ in
+            if old == .background { testLink("DUCK_TEST_RETURN") }
+        }
+        #endif
         .environment(game)
         .foregroundStyle(Look.ink)
         .font(.body17)
@@ -137,6 +162,50 @@ struct Loop: View {
         .onChange(of: key) { AccessibilityNotification.ScreenChanged().post() }
         // Here and not on the drawing page, because that page is replaced at the moment of the lock.
         .sensoryFeedback(trigger: locked) { old, new in new > old ? .impact(weight: .light) : nil }
+    }
+
+    private struct LinkPrompt: Identifiable {
+        let id = UUID()
+        let title: String
+        let next: RoomLine?
+    }
+
+    #if DEBUG
+    private func testLink(_ name: String) {
+        if let text = ProcessInfo.processInfo.environment[name], let url = URL(string: text) { receive(url) }
+    }
+    #endif
+
+    private func receive(_ url: URL) {
+        let incoming: LinkPrompt
+        do {
+            let invite = try game.site.universalLink(url)
+            if let current = game.line?.invite, current.socket == invite.socket, current.code == invite.code { return }
+            let next = RoomLine(invite, link: url.absoluteString, saved: game.saved)
+            if game.line != nil {
+                incoming = LinkPrompt(title: "Leave this room and join the new one?", next: next)
+            } else if case .drawing = game.room.view {
+                incoming = LinkPrompt(title: "Leave your drawing and join the room?", next: next)
+            } else {
+                join(next)
+                return
+            }
+        } catch {
+            incoming = LinkPrompt(title: error.rawValue, next: nil)
+        }
+        if game.joining { roomPrompt = incoming } else { prompt = incoming }
+    }
+
+    private func alert(for prompt: LinkPrompt) -> Alert {
+        guard let next = prompt.next else { return Alert(title: Text(prompt.title)) }
+        return Alert(title: Text(prompt.title), primaryButton: .cancel(Text("Stay")),
+                     secondaryButton: .default(Text("Join")) { join(next) })
+    }
+
+    private func join(_ next: RoomLine) {
+        game.line?.leave()
+        game.line = next
+        game.joining = true
     }
 
     private var locked: Int {

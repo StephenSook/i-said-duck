@@ -394,7 +394,10 @@ def prepare(folder, drawn, rules, data, sample):
         capture_output=True,
         text=True,
     )
-    need(result.returncode == 0 and result.stdout, "Check the Node installation for the walk builder.")
+    need(
+        result.returncode == 0 and result.stdout,
+        "The walk builder did not run. Run pnpm install and check Node.",
+    )
     files = json.loads(result.stdout)
     if isinstance(files, str):
         raise Stop(files)

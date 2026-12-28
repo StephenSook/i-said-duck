@@ -101,7 +101,7 @@ test('any press during the reveal shows the finished picture', async ({ page }) 
 const twice = (page: Page, name: string, how: 'mouse' | 'keys' | 'code') => {
   const button = page.getByRole('button', { name, exact: true })
   if (how === 'mouse') return button.dblclick()
-  if (how === 'keys') return button.focus().then(() => page.keyboard.press('Enter')).then(() => page.keyboard.press('Enter'))
+  if (how === 'keys') return button.focus().then(() => page.keyboard.press('Shift')).then(() => page.keyboard.press('Enter')).then(() => page.keyboard.press('Enter'))
   return button.evaluate(async (e) => { (e as HTMLElement).click(); await new Promise((r) => setTimeout(r, 40)); if (e.isConnected) (e as HTMLElement).click() })
 }
 for (const how of ['mouse', 'keys', 'code'] as const) test(`every button that turns something on and off acts once when pressed twice, ${how}`, async ({ page }) => {
@@ -740,6 +740,7 @@ test('200 letters without one space never make a page wider than the screen', as
   await fits(page)
   await press(page, 'Change the words')
   await page.getByLabel('New sentence').fill(`${'y'.repeat(99)} ${'x'.repeat(100)}`)
+  await page.getByLabel('Nobody spends').check()
   await fits(page)
   await press(page, 'Try it on a similar round')
   await answerAllFive(page, FIVE)
@@ -748,6 +749,9 @@ test('200 letters without one space never make a page wider than the screen', as
   await fits(page)
   await press(page, 'Write the last line')
   for (const name of ['Who checks it?', 'With what?', 'When?', 'Skip it if']) await page.getByLabel(name).fill('z'.repeat(60))
+  await fits(page)
+  await page.getByLabel('Which seat?').selectOption('Seat 1')
+  await page.getByLabel('Skip it if').fill('their ' + 'z'.repeat(54))
   await finish(page)
   await expect(page.getByRole('button', { name: 'Print it' })).toBeVisible()
   await fits(page)

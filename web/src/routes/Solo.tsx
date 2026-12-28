@@ -5,6 +5,8 @@ import { madeUp, type Content } from '../content.ts'
 import { ourTurret } from '../us.ts'
 import { SEATS, apply, newRoom, viewFor } from '../local/room.ts'
 import { afterLock, recordedRoom, recordingFor } from '../local/recorded.ts'
+import { rememberSentence } from '../local/library.ts'
+import { needsOpen } from '../local/lines.ts'
 import { sealHash, secret } from '../local/seal.ts'
 import { readLink, useSteps, type Side, type StepLink } from '../local/useSteps.ts'
 import { later } from '../ui/later.tsx'
@@ -36,7 +38,7 @@ export function Solo() {
 /** Which step of the browser's history we are on. */
 const entry = () => `${location.href} ${(history.state as { key?: string } | null)?.key ?? ''}`
 
-/** One device holds the coach and all five seats. Everything stays in this tab. */
+/** One device holds the coach and all five seats. */
 function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: string) => Content }) {
   const start = (link: StepLink | null, habitId?: string | null) => newRoom(choose(habitId, link?.round), {
     revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && choose(habitId, link.round).scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
@@ -67,6 +69,10 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
 
   const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
     if (busy.current) return
+    if (msg.type === 'finish' && room.habitId !== ourTurret && room.phase === 'revealed') {
+      const reason = needsOpen(msg, room.shown.at(-1)!)
+      if (reason) return setFault(reason)
+    }
     busy.current = true
     if (recording && (msg.type === 'lock' || msg.type === 'reveal')) {
       // The visitor's arrow never enters this room, but it must be one that the room would take.
@@ -79,7 +85,10 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
       setWaiting(true)
       try {
         const result = await recordedRoom(room, recording)
-        if (entry() === from) setSaved(go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null }))
+        if (entry() === from) {
+          rememberSentence(room.id, result.shown.at(-1)!)
+          setSaved(go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null }))
+        }
       } catch {
         if (entry() === from) setFault('The recording did not load. Try again.')
       } finally {
@@ -95,6 +104,7 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
     if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
     // Keep one drawing entry and one reveal entry. Back from the reveal returns to the last pad.
     const result = msg.type === 'lock' ? afterLock(next.room) : next.room
+    if (result.phase === 'revealed') rememberSentence(room.id, result.shown.at(-1)!)
     setSaved(go({ room: result, side: '', mine: msg.type === 'finish' ? step.mine : undefined }, msg.type === 'lock' && result.phase === 'drawing' ? 'replace' : 'push'))
   }, [room, roundId, go, recording, step.mine])
   /** Leaves the first page only when the next step is here. The form is locked until then, so what it shows is what is sealed. Without a connection the form stays, with the sentence in it. */

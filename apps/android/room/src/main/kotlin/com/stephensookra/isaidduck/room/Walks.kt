@@ -45,12 +45,12 @@ private fun World.route(from: Point, to: Point): List<Point> {
     return emptyList()
 }
 
-private fun World.straighten(line: List<Point>): List<Point> {
+internal fun World.straighten(line: List<Point>, blocked: (Point, Point) -> Boolean = this::blocks): List<Point> {
     val path = mutableListOf(line.first())
     var at = 0
     while (at < line.lastIndex) {
         var next = line.lastIndex
-        while (next > at + 1 && blocks(line[at], line[next])) next--
+        while (next > at + 1 && blocked(line[at], line[next])) next--
         path.add(line[next])
         at = next
     }

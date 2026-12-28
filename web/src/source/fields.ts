@@ -1,6 +1,7 @@
 // Validate JSON before it reaches a component. Exact keys also keep private fields out.
 import type { Count, Habit, HabitAnswer, Place, Point, SceneRecord, WeaponView } from '@duck/contracts'
 import type { AbilityInfo, Files, MainPlayer, OldNote, Tried } from '../habits/join.ts'
+import { MAX_OPENING_ROUNDS, type OpeningData } from '../local/peek-opening.ts'
 import type { World } from '../map/route.ts'
 
 export function requireValid(ok: unknown): asserts ok {
@@ -87,17 +88,25 @@ const note = fields<OldNote>({ keptBy: text, habitId: id })
 const main = fields<MainPlayer>({ mainPlayerRounds: n, someoneElseRounds: n })
 const maps = { madeUp: flag, maps: list(map) }
 const season = { madeUp: flag, habits: list(habit) }
+const practice = { madeUp: flag, habits: list(habit, 1) }
+const metre = fields<Point>({ x: n, y: n })
+const opening = fields<OpeningData>({
+  habitId: id,
+  rounds: list(fields<OpeningData['rounds'][number]>({
+    date: day, match: text, roundNumber: integer(1, 999), players: list(metre, 5, 5), device: nullable(metre),
+  }), 1, MAX_OPENING_ROUNDS),
+})
 
 export type Documents = Omit<Files, 'pond' | 'maps'> & {
   world: Floor
   places: { madeUp: boolean; places: Record<string, Place[]> }
   scenes: SceneRecord[]
-  habits: Omit<Files['season'], 'ownTeam'>
+  habits: Omit<Files['season'], 'ownTeam'> & { opening?: OpeningData }
   maps: { madeUp: boolean; maps: Floor[]; note?: string }
 }
 const parts = {
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 2, 512),
-  habits: fields({ madeUp: flag, habits: list(habit, 1) }),
+  habits: (v: unknown) => fields(practice)(v) || fields({ ...practice, opening })(v),
   season: (v: unknown) => fields(season)(v) || fields({ ...season, ownTeam: text })(v),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),

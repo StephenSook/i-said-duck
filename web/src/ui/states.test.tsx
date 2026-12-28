@@ -1,0 +1,150 @@
+import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the waiting screens
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, it, vi } from 'vitest'
+import { madeUp } from '../content.ts'
+import { keep } from '../local/keep.ts'
+import { connect, useLink, type Heard } from '../local/link.ts'
+import { SEATS, apply, newRoom, recordOf, viewFor } from '../local/room.ts'
+import { seasonId } from '../source/index.ts'
+import { Play, PlayScreen } from '../routes/Play.tsx'
+import { Picture } from '../reveal/Picture.tsx'
+import { Coach, CoachScreen } from '../routes/Coach.tsx'
+import { BigScreen, Screen } from '../routes/Screen.tsx'
+import { GOALS } from './words.ts'
+import { lineWords, Outside } from './Join.tsx'
+
+vi.mock('./Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
+vi.mock('./motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
+vi.mock('../local/link.ts', async original => ({ ...await original<typeof import('../local/link.ts')>(), useLink: vi.fn() }))
+afterEach(() => vi.unstubAllGlobals())
+
+it('reserves a room while joining and offers a way back after a closed room', () => {
+  const outside = (at: 'joining' | 'no-room') => renderToStaticMarkup(<MemoryRouter>
+    <Outside live started at={at} fault={null} onJoin={vi.fn()} />
+  </MemoryRouter>)
+  expect(outside('joining')).toContain('aria-busy="true"')
+  expect(outside('no-room')).toContain('This room has closed.')
+  expect(outside('no-room')).toContain('Take my seat')
+  expect(lineWords({ at: 'no-room', saved: true, held: true }, true))
+    .toBe('This room has closed. Your last step was not sent.')
+})
+
+it('keeps the last view on all three routes when a live room closes', () => {
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  const roomId = 'r'.repeat(22)
+  keep('duck-coach-' + roomId, { madeUp: true, roomId, coachToken: 'example', season: seasonId })
+  const room = newRoom(madeUp, { id: roomId, revealAfter: 0 })
+  const roundId = room.now.id
+  const wording = 'Watch the corner.'
+  const time = { now: Date.now() }
+  const sealed = apply(room, 'coach', { type: 'seal', roundId, wording, goals: [GOALS[0]!.goal] }, time)
+  if ('refused' in sealed) throw Error(sealed.refused.why)
+  const { x, y, level } = recordOf(room).scene.players.find(p => p.seat === 1)!
+  const draft = { path: [{ x, y }], hold: true as const, leaveAt: 0, stamp: null, endLevel: level }
+  const locked = apply(sealed.room, 1, { type: 'lock', roundId, draft }, time)
+  if ('refused' in locked) throw Error(locked.refused.why)
+  const said = apply(locked.room, 1, { type: 'reason', roundId, reason: { word: 'watch', basis: 'chose-it' } }, time)
+  if ('refused' in said) throw Error(said.refused.why)
+  const skipped = apply(said.room, 1, { type: 'skip-guess', roundId }, time)
+  if ('refused' in skipped) throw Error(skipped.refused.why)
+  const shown = apply(skipped.room, 'coach', { type: 'reveal', roundId }, time)
+  if ('refused' in shown) throw Error(shown.refused.why)
+  const next = apply(shown.room, 'coach', { type: 'next', roundId }, time)
+  if ('refused' in next) throw Error(next.refused.why)
+  const again = apply(next.room, 'coach', { type: 'seal', roundId: next.room.now.id, wording: 'Wait here.', goals: [GOALS[0]!.goal] }, time)
+  if ('refused' in again) throw Error(again.refused.why)
+  const result = apply(again.room, 'coach', { type: 'reveal', roundId: next.room.now.id }, time)
+  if ('refused' in result) throw Error(result.refused.why)
+  const props = { slot: roomId, ended: true, ticket: null, busy: true, fault: null, send: vi.fn(), onNew: vi.fn() }
+  for (const initialSide of ['last', 'compare'] as const) {
+    const html = renderToStaticMarkup(<MemoryRouter>
+      <CoachScreen {...props} view={viewFor('coach', result.room)} initialSide={initialSide} />
+    </MemoryRouter>)
+    expect.soft(html.match(/Make the card|Write the last line|Change the words again/g)).toBeNull()
+    expect.soft(html.includes(initialSide === 'compare' ? 'First words' : 'Play it back')).toBe(true)
+  }
+  const waiting = renderToStaticMarkup(<MemoryRouter>
+    <CoachScreen {...props} view={viewFor('coach', locked.room)} />
+    <BigScreen {...props} view={viewFor('screen', locked.room)} />
+    <PlayScreen {...props} view={viewFor(1, sealed.room)} seat={1} />
+  </MemoryRouter>)
+  expect.soft(waiting.match(/Getting the five answers|Show it with|Lock my arrow|Stay here/g)).toBeNull()
+  expect.soft(waiting.split(wording)).toHaveLength(4)
+  for (const [role, path, Page] of [[1, '/play', Play], ['screen', '/screen', Screen], ['coach', '/coach', Coach]] as const) {
+    let wire!: Heard
+    const link = connect({ roomId, token: 'example', remember: false, dial: (_, events) => {
+      wire = events
+      return { send: vi.fn(), close: vi.fn() }
+    } })
+    const render = () => {
+      vi.mocked(useLink).mockReturnValue({ ...link.get(), send: link.send })
+      return renderToStaticMarkup(<MemoryRouter initialEntries={[path + '?room=' + roomId]}><Page /></MemoryRouter>)
+    }
+    wire.open()
+    wire.message({ type: 'welcome', role, token: 'example' })
+    wire.message({ type: 'view', view: viewFor(role, role === 1 ? skipped.room : shown.room) })
+    const open = render()
+    expect(open.replace(/<[^>]+>/g, '')).toContain(wording)
+    if (role === 'coach') expect(open).toContain('Write the last line')
+    expect(open).toContain('data-arrow="1"')
+    wire.lost('no-room')
+    const html = render()
+    expect(html.match(/This room has closed\./g)).toHaveLength(1)
+    expect(html.replace(/<[^>]+>/g, '')).toContain(wording)
+    expect(html).toContain('data-arrow="1"')
+    if (role === 'coach') {
+      expect(html).toContain('Open a new room')
+      expect(html.match(/Write the last line|Change the words/g)).toBeNull()
+    } else {
+      expect(html).toContain('href="' + path + '"')
+      expect(html).toContain('target="_blank"')
+      expect.soft(html.match(/Getting the five answers|Waiting for the others/g)).toBeNull()
+    }
+    link.close()
+  }
+})
+
+it('an empty lobby has one working way to open a playable practice', () => {
+  const room = newRoom({ ...madeUp, habits: [] }, { codes: [] })
+  const html = renderToStaticMarkup(<MemoryRouter>
+    <CoachScreen view={viewFor('coach', room)} slot={room.id} ticket={null} busy={false} fault={null} send={vi.fn()} onNew={vi.fn()} />
+  </MemoryRouter>)
+  expect(html).toContain('No habit has a round ready')
+  expect(html).toContain('href="/together"')
+  expect(html).not.toContain('disabled')
+})
+
+it('keeps the words and hides answers and counts from the shared screen while waiting', () => {
+  const room = newRoom(madeUp)
+  const wording = 'Watch the corner.'
+  const next = apply(room, 'coach', { type: 'seal', roundId: room.now.id, wording, goals: [GOALS[0]!.goal] }, { now: Date.now() })
+  if ('refused' in next) throw Error(next.refused.why)
+  let drawing = next.room
+  const demo = renderToStaticMarkup(<BigScreen demo view={viewFor('screen', drawing)} slot={room.id} />)
+  expect(demo).toContain('Waiting for one arrow')
+  expect(demo).not.toContain('five answers')
+  const roundId = room.now.id
+  const scene = madeUp.scenes.find(s => s.scene.id === room.now.sceneId)!.scene
+  for (const seat of SEATS) {
+    const { x, y, level } = scene.players.find(p => p.seat === seat)!
+    const draft = { path: [{ x, y }], leaveAt: 0, stamp: null, endLevel: level, hold: true as const }
+    const locked = apply(drawing, seat, { type: 'lock', roundId, draft }, { now: Date.now() })
+    if ('refused' in locked) throw Error(locked.refused.why)
+    drawing = locked.room
+    const html = renderToStaticMarkup(<BigScreen view={viewFor('screen', drawing)} slot={room.id} />)
+    expect(html).toContain(wording)
+    expect(html).not.toMatch(/data-arrow|of 5 locked/)
+    expect(html).toContain('Getting the five answers')
+  }
+  const result = apply(drawing, 'coach', { type: 'reveal', roundId }, { now: Date.now() })
+  if ('refused' in result) throw Error(result.refused.why)
+  const view = viewFor(1, result.room)
+  if (view.phase !== 'revealed') throw Error(view.phase)
+  const phone = renderToStaticMarkup(<PlayScreen view={view} seat={1} slot={room.id} send={vi.fn()} fault={null} busy={false} />)
+  expect(phone).toContain('Look at the big screen if you have one.')
+  expect(phone).toContain('Show it on this phone')
+  for (const drawn of [0.1, 0.5, 1]) {
+    const html = renderToStaticMarkup(<Picture world={madeUp.world} shown={view.now} drawn={drawn} />)
+    expect(html.match(/data-arrow=/g)).toHaveLength(SEATS.length)
+  }
+})

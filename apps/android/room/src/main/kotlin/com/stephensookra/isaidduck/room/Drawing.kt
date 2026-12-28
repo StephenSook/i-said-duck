@@ -6,13 +6,16 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-private const val MIN_STEP = 0.6
+internal const val MIN_STEP = 0.6
 private const val NEAR_THE_DOT = 4.0
 
 /** One finger line. It always starts at the player's dot, stops at walls and stays on the map. */
 @Serializable
-data class Stroke(val path: List<Point>, /** True while the finger is behind a wall, so the screen can say why the line stopped. */ val touchedWall: Boolean = false) {
-
+data class Stroke(
+    val path: List<Point>,
+    val touchedWall: Boolean = false,
+    val strokes: List<Long> = List(path.size) { 0L },
+) {
     /** A touch near the dot starts a drag. A touch further away walks straight there, so tapping works as well as dragging. */
     fun begin(at: Point, world: World): Stroke {
         val line = beginDrag(at, world)
@@ -24,13 +27,42 @@ data class Stroke(val path: List<Point>, /** True while the finger is behind a w
         return if (metres(path[0], at) > NEAR_THE_DOT) dot.move(at, world) else dot
     }
 
-    fun move(to: Point, world: World): Stroke = when {
+    fun move(to: Point, world: World, ms: Long = 0): Stroke = when {
+        path.isEmpty() -> this
         path.size >= world.maxPoints -> this
         to !in world || metres(path.last(), to) < MIN_STEP -> this
-        world.blocks(path.last(), to) -> copy(touchedWall = true)
-        else -> Stroke(path + to)
+        world.touchesWall(path.last(), to) -> copy(touchedWall = true)
+        else -> append(listOf(to), ms)
+    }
+
+    internal fun append(points: List<Point>, ms: Long): Stroke {
+        val end = maxOf(ms, strokes.lastOrNull() ?: 0L)
+        var length = path.metres
+        val next = path.forAppend()
+        val times = strokes.forAppend()
+        for (point in points) {
+            length += metres(next.last(), point)
+            next.add(point)
+            times.add(end)
+        }
+        return Stroke(DrawnPath(next, length), strokes = Prefix(times))
     }
 }
+
+// The pad only appends. Older frames see a fixed prefix, even if the finger has moved again.
+private open class Prefix<T>(val items: ArrayList<T>) : AbstractList<T>(), RandomAccess {
+    override val size = items.size
+    override fun get(index: Int): T {
+        if (index !in indices) throw IndexOutOfBoundsException(index.toString())
+        return items[index]
+    }
+}
+
+// Starting from an older frame or a restored line needs its own copy.
+private fun <T> List<T>.forAppend() = if (this is Prefix<T> && size == items.size) items else ArrayList(this)
+
+private class DrawnPath(points: ArrayList<Point>, val length: Double) : Prefix<Point>(points)
+internal val List<Point>.drawnLength get() = (this as? DrawnPath)?.length
 
 data class Limits(val constants: Constants, val roundEndsAt: Double)
 

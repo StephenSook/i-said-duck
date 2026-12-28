@@ -11,7 +11,7 @@ import type {
 import type { Content, Recording } from '../content.ts'
 import { hitsWall } from '../map/route.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
-import { assignedSeat, goalResult, lastLine, playerLine } from './lines.ts'
+import { finalLine, goalResult, lastLine, planFault, playerLine } from './lines.ts'
 import { reasonParts, sameWords } from './words.ts'
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
@@ -166,9 +166,9 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       }
       const result = goalResult(last.reading)
       const leftOpen = result !== 'met' && msg.leftOpen
-      if (!leftOpen && result === 'missed') return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
-      if (!leftOpen && !assignedSeat(msg.who)) return refuse('who', 'One person needs the job.', 'Choose one seat.')
-      if (!leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
+      if (!leftOpen && (result === 'missed' || (room.recordings?.[last.id] && result !== 'met'))) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      const refused = !leftOpen && planFault(msg, last)
+      if (refused) return { refused }
       const { early, later, others } = last.habit
       const { who, withWhat, when, skipIf } = msg
       return { room: { ...room, phase: 'finished', card: { who, withWhat, when, skipIf, leftOpen, early, later, others } } }
@@ -221,7 +221,8 @@ export function viewFor(role: Role, room: Room): View {
       return { phase, line, card: room.card!, mine: typeof role === 'number' ? line : null }
     }
     const mine = typeof role === 'number' ? playerLine(role, room.card!, shown, room.content.world.places) : null
-    return { phase, line: lastLine(room.card!, shown.habit, shown.reading), card: room.card!, mine }
+    const line = room.recordings?.[shown.id] && room.card!.leftOpen ? finalLine(room.card!) : lastLine(room.card!, shown.habit, shown.reading)
+    return { phase, line, card: room.card!, mine }
   }
   if (phase === 'revealed') return { phase, ...compared(room.shown) }
   if (phase === 'writing') {

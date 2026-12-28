@@ -1,5 +1,5 @@
 // Where each player is at any second of the replay.
-import constants from '@duck/contracts/constants.json'
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Answer, Shown } from '@duck/contracts'
 import { pathLength } from '@duck/reader'
 
@@ -41,8 +41,22 @@ export function shareAt(a: Answer, reached: number | null, t: number): number {
   const at = shares(a)
   const spot = reached === null ? 1 : Math.max(0, Math.min(1, (reached - a.leaveAt) / time))
   const [from, to] = u < spot ? [0, spot] : [spot, 1]
-  const [start, end] = [lookUp(at, a.strokeMs, from), lookUp(at, a.strokeMs, to)]
+  const ms = a.strokeMs
+  const [start, end] = [lookUp(at, ms, from), lookUp(at, ms, to)]
   if (end <= start) return u // a tap has no time in it
-  const share = lookUp(a.strokeMs, at, start + ((u - from) / (to - from)) * (end - start))
+  // Scale only the moving parts. If the waits alone exceed the time to
+  // the next fixed arrival, keep the original proportions instead.
+  const duration = (to - from) * time * 1000
+  let waited = 0
+  const waits = at.map((part, i) => {
+    if (part === at[i - 1] && part >= from && part < to) waited += ms[i]! - ms[i - 1]!
+    return waited
+  })
+  if (waited > 0 && waited < duration && waited < end - start) {
+    const scale = (duration - waited) / (end - start - waited)
+    const clock = ms.map((stamp, i) => (stamp - start - waits[i]!) * scale + waits[i]!)
+    return Math.max(from, Math.min(to, lookUp(clock, at, (u - from) * time * 1000)))
+  }
+  const share = lookUp(ms, at, start + ((u - from) / (to - from)) * (end - start))
   return Math.max(from, Math.min(to, share))
 }
