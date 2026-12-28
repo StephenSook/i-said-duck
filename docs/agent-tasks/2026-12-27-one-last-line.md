@@ -26,6 +26,6 @@ All nine cases in `last-line.json` (madeUp: true) now pass on web and DuckKit. T
 ## After the agent
 
 - Claude Code read the change and ran the Android and Swift tests that the sandbox blocked. They passed: 130 in DuckKit.
-- After a reload at the very end a player has no revealed round, so the page still shows the server's sentence. That needs a change in `server/src/view.ts`.
+- A website page keeps the right line through a reload. A page whose connection dropped between the reveal and the finish, or a phone app that was closed there, still shows the server's sentence. That needs a change in `server/src/view.ts`.
 
 Commits: e0dbfb89e128
