@@ -56,11 +56,50 @@ def checks(casts, rounds, side: str, found: list[dict]) -> list[dict]:
     return out
 
 
+def weapon_rows(raw, rounds, rows, dropped):
+    # A dropped round must not supply a previous weapon or an enemy start.
+    all_players = raw["player_round"]
+    players = all_players.join(rounds, on=[*load.ROUND, "team_id"], how="semi")
+    missing = all_players.height - players.height
+    dropped["player rounds without a kept team round"] = missing
+    load.balance(rows, "player rounds", all_players.height, players.height, missing)
+
+    mapped = load.positions().collect()
+    # Pre-mapped samples start here. For a replay, check the cache against its source by game.
+    alive = load.out_dir() / "alive.parquet"
+    before, no_map, dead = mapped.height, 0, 0
+    if alive.exists():
+        games = pl.scan_parquet(alive).group_by(load.GAME).len().collect()
+        before = games["len"].sum()
+        no_map = games.join(raw["maps"], on=load.GAME, how="anti")["len"].sum()
+        replay = load.out_dir() / "replay.json"
+        if replay.exists() and (counts := json.loads(replay.read_text()).get("alive")):
+            if counts["ours"] != before or counts["all positions"] < before:
+                raise ValueError("Replay totals do not match the positions of living players.")
+            dead = counts["all positions"] - before
+            before = counts["all positions"]
+    dropped["positions while dead"] = dead
+    positions = mapped.join(players, on=[*load.ROUND, "player_id"], how="semi")
+    missing = mapped.height - positions.height
+    dropped["positions with no map"] = no_map
+    dropped["positions without a kept player round"] = missing
+    load.balance(rows, "positions", before, positions.height, dead + no_map + missing)
+    return players, positions
+
+
 def main() -> int:
-    casts, rounds, dropped = load.load()
     out, floors = load.out_dir(), levels.read(load.out_dir())
     raw = load.tables()
-    totals = {"dropped": dict(dropped)}
+    rows = {}
+    casts, rounds, dropped = load.load(raw, rows=rows)
+    players, positions = weapon_rows(raw, rounds, rows, dropped)
+    all_plants = pl.read_parquet(load.data_dir() / "plants.parquet")
+    attacks = rounds.filter(pl.col("side") == "attack")  # Only attackers can plant.
+    plants = all_plants.join(attacks, on=load.ROUND, how="semi")
+    missing = all_plants.height - plants.height
+    dropped["plants without a kept attack round"] = missing
+    load.balance(rows, "plants", all_plants.height, plants.height, missing)
+    totals = {"dropped": dict(dropped), "rows": rows}
 
     def save(name: str, value) -> None:
         (out / f"{name}.json").write_text(json.dumps(value))
@@ -87,7 +126,6 @@ def main() -> int:
             "beatLuck": habits.luck_check(habits.luck_units(casts, rounds, side)),
         }  # fmt: skip
         if side == "defence":
-            plants = pl.read_parquet(load.data_dir() / "plants.parquet")
             responders = {}
             tried = answers.find_answers(found, casts, rounds, plants, floors, responders=responders)
             answered = [
@@ -98,7 +136,7 @@ def main() -> int:
 
     main_player: list = []
     ground = levels.Ground(casts, floors)
-    views = weapons.find_views(raw["player_round"], rounds, load.positions().collect(), ground, main_player)
+    views = weapons.find_views(players, rounds, positions, ground, main_player)
     save("weapons", views)
     save("weapons-main-player", main_player)
     short = Counter()

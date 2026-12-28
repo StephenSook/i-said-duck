@@ -190,7 +190,8 @@ def main() -> int:
         print("\n".join(sorted(set(wrong))))
         print("Nothing was written.")
         return 1
-    casts, rounds, dropped = load.load()
+    casts, rounds, _ = load.load()
+    dropped = read["totals"]["dropped"]
     use = out / "facts-habits.json"
     facts = all_facts(out, read, casts, rounds, json.loads(use.read_text()) if use.exists() else {})
     (out / "filters.json").write_text(json.dumps(filters(out, casts, dropped), indent=1))

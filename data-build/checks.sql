@@ -3,21 +3,24 @@
 -- Needs: tables series, maps, rounds, player_round, ability_casts, device(ability, agent)
 -- and the variables side ('defender' or 'attacker'), radius (game units) and earlier_cut (0 or 1).
 
+-- Recheck the same input exclusions counted by load.py. Later queries only group those rows for each case.
 CREATE OR REPLACE TEMP TABLE good_round AS
 SELECT r.series_id, r.session, r.game_id, r.round_number, m.map, s.started_at AS match_start,
+       if(getvariable('side') = 'attacker', r.attacker_id, r.defender_id) AS team_id,
        epoch_us(r.ended_at) - epoch_us(r.live_at) AS live_us
 FROM rounds r
 JOIN series s ON s.series_id = r.series_id AND s.session = r.session
 JOIN maps m ON m.series_id = r.series_id AND m.session = r.session AND m.game_id = r.game_id
-WHERE s.valid AND r.side_schedule_ok;
+WHERE s.valid AND r.side_schedule_ok AND r.attacker_id <> r.defender_id
+  AND ((r.attacker_id = m.team1_id AND r.defender_id = m.team2_id)
+    OR (r.attacker_id = m.team2_id AND r.defender_id = m.team1_id));
 
 -- Every round a team played on this side with the device's agent in the line-up, used or not.
 CREATE OR REPLACE TEMP TABLE fielded AS
-SELECT DISTINCT g.*, p.team_id, d.ability
+SELECT DISTINCT g.*, d.ability
 FROM good_round g
-JOIN player_round p USING (series_id, session, game_id, round_number)
-JOIN device d ON d.agent = p.agent
-WHERE p.side = getvariable('side');
+JOIN player_round p USING (series_id, session, game_id, round_number, team_id)
+JOIN device d ON d.agent = p.agent;
 
 CREATE OR REPLACE TEMP TABLE used AS
 SELECT f.series_id, f.session, f.game_id, f.round_number, f.team_id, f.map, f.ability, f.match_start,

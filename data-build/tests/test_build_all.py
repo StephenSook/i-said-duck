@@ -13,10 +13,13 @@ import made_up
 
 @pytest.fixture
 def folders(tmp_path, monkeypatch):
+    return write_tables(made_up.read_season(), tmp_path, monkeypatch)
+
+
+def write_tables(s, tmp_path, monkeypatch):
     data, out = tmp_path / "data", tmp_path / "out"
     data.mkdir()
     out.mkdir()
-    s = made_up.read_season()
     t = s.tables()
     for name, frame in t.items():
         frame.write_parquet(data / f"{name}.parquet")
@@ -31,6 +34,63 @@ def folders(tmp_path, monkeypatch):
     monkeypatch.setenv("DUCK_DATA", str(data))
     monkeypatch.setenv("DUCK_OUT", str(out))
     return out
+
+
+def test_printed_rows_balance_at_each_step(tmp_path, monkeypatch, capsys):
+    # madeUp: true. The first three uses lose their round for different reasons.
+    s = made_up.Season()
+    s.match(
+        "Teapots", "Mugs", 0, "courtyard", defence_rounds=4, broken=(3,),
+        uses={("Teapots", "turret"): made_up.always(30, 40)},
+    )  # fmt: skip
+    s.match("Teapots", "Mugs", 1, "courtyard", defence_rounds=1, valid=False)
+    s.rows["rounds"][0]["attacker_id"] = "Kettles"
+    s.rows["rounds"][1]["game_id"] = "made-up-missing"
+    s.rows["player_round"] = [
+        r for r in s.rows["player_round"] if r["round_number"] != 5 or r["side"] != "attacker"
+    ]
+    out = write_tables(s, tmp_path, monkeypatch)
+    plants = s.tables()["rounds"].select(load.ROUND).with_columns(round_seconds=pl.lit(20.0))
+    plants.write_parquet(load.data_dir() / "plants.parquet")
+    assert build_all.main() == 0
+    totals = json.loads(capsys.readouterr().out)
+    assert totals == json.loads((out / "totals.json").read_text())
+    drops = totals["dropped"]
+    assert drops["rounds with no map"] == drops["rounds with a team not on the map"] == 1
+    assert drops["rounds in an invalid session"] == 2
+    assert drops["rounds with a broken side order"] == drops["team rounds with no line-up"] == 1
+    assert drops["uses in a dropped round"] == 3
+    rows = totals["rows"]
+    assert rows["rounds"] == {"in": 10, "kept": 5, "left out": 5}
+    assert rows["team rounds"] == {"in": 10, "kept": 9, "left out": 1}
+    assert rows["uses"] == {"in": 4, "kept": 1, "left out": 3}
+    assert rows["player rounds"] == {"in": 95, "kept": 45, "left out": 50}
+    assert rows["positions"] == {"in": 95, "kept": 45, "left out": 50}
+    assert rows["plants"] == {"in": 10, "kept": 4, "left out": 6}
+    for row in rows.values():
+        assert row["in"] == row["kept"] + row["left out"]
+    assert sum(row["left out"] for row in rows.values()) == sum(drops.values())
+
+
+def test_positions_without_maps_are_counted_even_on_a_second_build(tmp_path, monkeypatch, capsys):
+    s = made_up.Season()
+    s.match("Teapots", "Mugs", 0, "courtyard", defence_rounds=1)
+    out = write_tables(s, tmp_path, monkeypatch)
+    cache = out / "positions_map.parquet"
+    here = pl.read_parquet(cache).head(1).drop("map")
+    missing = here.with_columns(game_id=pl.lit("made-up-missing"))
+    pl.concat([here, missing]).write_parquet(out / "alive.parquet")
+    (out / "replay.json").write_text(json.dumps({"madeUp": True, "alive": {"all positions": 3, "ours": 2}}))
+    cache.unlink()
+    for _ in range(2):
+        assert build_all.main() == 0
+        totals = json.loads(capsys.readouterr().out)
+        assert totals["dropped"]["positions with no map"] == 1
+        assert totals["dropped"]["positions while dead"] == 1
+        assert totals["rows"]["positions"] == {"in": 3, "kept": 1, "left out": 2}
+    here.head(0).write_parquet(cache)
+    with pytest.raises(ValueError, match="positions do not add up"):
+        build_all.main()
 
 
 def test_the_whole_build(folders, capsys):

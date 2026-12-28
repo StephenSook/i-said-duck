@@ -92,6 +92,7 @@ def test_the_filters_are_written_apart(built):
     facts.main()
     got = read(built, "filters")
     assert "uses between rounds" in got["rows dropped by each filter"]
+    assert got["rows dropped by each filter"] == read(built, "totals")["dropped"]
     assert got["from the raw files"] == "run replay.py first"
 
 
