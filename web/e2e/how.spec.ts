@@ -42,6 +42,8 @@ for (const { heading, text, command } of [
 test('every result matches the command printed beside it at every width', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/how')
+  // The page loads by itself after the shell. Counting too early opens nothing.
+  await expect(page.locator('.how summary').first()).toBeVisible()
   for (const summary of await page.locator('.how summary').all()) await summary.click()
   await expect(page.getByText('The same AI agent drew and marked the cases. No person has checked the marks.')).toBeVisible()
   const commands = page.locator('main code').filter({ hasText: /^pnpm / })

@@ -547,6 +547,8 @@ test('phone controls follow the displayed order', async ({ page: p }) => {
   await p.keyboard.press(TAB)
   await expect(button(p, 'Use my words')).toBeFocused()
   await p.keyboard.press(TAB)
+  await expect(button(p, 'Play the example')).toBeFocused()
+  await p.keyboard.press(TAB)
   await expect(button(p, 'Draw what you would do')).toBeFocused()
 })
 
