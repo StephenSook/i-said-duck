@@ -59,3 +59,86 @@ private func testFolder() -> URL {
         Issue.record("The room could not complete the key check.")
     }
 }
+
+@Test @MainActor func scanRecoversAKeyWithNoText() throws {
+    let folder = testFolder(), keys = MemoryKeys()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let invite = try newCoachRoom().invites()[0]
+    let file = try RoomFile(folder: folder, invite: invite)
+    let player = PlayerRoom(line: MemoryLine(MemoryAir()), folder: folder)
+    player.tools = keys
+    defer { player.leave() }
+    try autoreleasepool {
+        let owner = PlayerRoom(line: MemoryLine(MemoryAir()), folder: folder)
+        owner.tools = keys
+        owner.join(NearbyWire.code(invite))
+        try file.clear()
+        player.join(NearbyWire.code(invite))
+        #expect(player.state.fault == RoomFault.busy.rawValue)
+        #expect(owner.savedID == file.id)
+    }
+    try #require(keys.hasKey)
+    player.join(NearbyWire.code(invite))
+    #expect(player.state.fault == nil)
+    #expect(player.savedID == file.id)
+}
+
+@Test @MainActor func scanFinishesAnInterruptedLeave() throws {
+    let folder = testFolder(), keys = MemoryKeys()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let invite = try newCoachRoom().invites()[0]
+    let file = try RoomFile(folder: folder, invite: invite)
+    do {
+        let room = try PhoneRoom(invite: invite, tools: keys, store: file)
+        keys.failForget.withLock { $0 = true }
+        #expect(throws: DuckError.self) { try room.end() }
+        keys.failForget.withLock { $0 = false }
+    }
+    try #require(try RoomFile.ids(in: folder).isEmpty && keys.hasKey)
+    let player = PlayerRoom(line: MemoryLine(MemoryAir()), folder: folder)
+    player.tools = keys
+    defer { player.leave() }
+    player.join(NearbyWire.code(invite))
+    #expect(player.savedID == file.id && player.state.fault == nil)
+}
+
+@Test @MainActor func onlyAScanRejoinsWhenTheKeyIsGone() throws {
+    let folder = testFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let invite = try newCoachRoom().invites()[0]
+    let file = try RoomFile(folder: folder, invite: invite)
+    _ = try PhoneRoom(invite: invite, tools: MemoryKeys(), store: file)
+    let player = PlayerRoom(line: MemoryLine(MemoryAir()), folder: folder)
+    let keys = MemoryKeys()
+    player.tools = keys
+    defer { player.leave() }
+    player.comeBack(file.id)
+    #expect(player.state.fault == "This phone lost its key. Start a new room.")
+    #expect(try RoomFile.ids(in: folder) == [file.id] && !keys.hasKey)
+    player.join(NearbyWire.code(invite))
+    #expect(player.savedID == file.id && keys.hasKey && player.state.fault == nil)
+}
+
+@Test(arguments: [true, false]) @MainActor func leavingDamagedTextWithAReadableInviteForgetsItsKey(missing: Bool) throws {
+    let folder = testFolder(), keys = MemoryKeys()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let invite = try newCoachRoom().invites()[0]
+    let file = try RoomFile(folder: folder, invite: invite)
+    _ = try PhoneRoom(invite: invite, tools: keys, store: file)
+    if missing {
+        try JSONEncoder().encode(["invite": invite]).write(to: folder.appending(path: file.id + ".json"))
+    } else {
+        try file.save(state: "damaged")
+    }
+    let player = PlayerRoom(line: MemoryLine(MemoryAir()), folder: folder)
+    player.tools = keys
+    player.comeBack(file.id)
+    #expect(player.state.fault == RoomFault.damaged.rawValue && keys.hasKey)
+    player.leave()
+    #expect(!keys.hasKey)
+    #expect(try RoomFile.ids(in: folder).isEmpty)
+}
+
+@Test func alreadyJoinedPointsToTheSavedRoom() {
+    #expect(RoomFault.message(DuckError.AlreadyJoined) == "This phone is in that room already. Open your saved room.")
+}

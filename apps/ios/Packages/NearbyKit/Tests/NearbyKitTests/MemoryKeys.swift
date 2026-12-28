@@ -6,6 +6,8 @@ import Synchronization
 final class MemoryKeys: DeviceTools {
     private let system = SystemTools()
     private let keys = Mutex<[String: RoomKey]>([:])
+    var hasKey: Bool { keys.withLock { !$0.isEmpty } }
+    let failForget = Mutex(false)
     func newKey() throws -> RoomKey { try system.newKey() }
     func newKeptKey(name: String) throws -> RoomKey {
         let key = try newKey()
@@ -13,7 +15,10 @@ final class MemoryKeys: DeviceTools {
         return key
     }
     func keptKey(name: String) throws -> RoomKey? { keys.withLock { $0[name] } }
-    func forgetKey(name: String) throws { keys.withLock { $0[name] = nil } }
+    func forgetKey(name: String) throws {
+        if failForget.withLock({ $0 }) { throw ToolError.Failed(why: "Interrupted leave.") }
+        keys.withLock { $0[name] = nil }
+    }
     func sha256(bytes: Data) throws -> Data { try system.sha256(bytes: bytes) }
     func verify(key: Data, bytes: Data, signature: Data) throws -> Bool {
         try system.verify(key: key, bytes: bytes, signature: signature)

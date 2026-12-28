@@ -8,8 +8,7 @@ struct SavedRoom: Codable {
 
 final class RoomFile: RoomStore {
     static var folder: URL { URL.applicationSupportDirectory.appending(path: "NearbyRooms") }
-    let id: String
-    private let invite: String
+    let id, invite: String
     private let file, next: URL
 
     init(folder: URL, invite: String) throws {
@@ -35,11 +34,26 @@ final class RoomFile: RoomStore {
         } catch CocoaError.fileReadNoSuchFile { return [] }
     }
 
-    static func read(_ id: String, in folder: URL) throws -> SavedRoom {
+    private static func data(_ id: String, in folder: URL) throws -> Data {
         guard id.utf8.count == 64, id.allSatisfy(\.isHexDigit) else { throw RoomFault.damaged }
-        let data = try Data(contentsOf: folder.appending(path: id + ".json"))
+        return try Data(contentsOf: folder.appending(path: id + ".json"))
+    }
+
+    static func read(_ id: String, in folder: URL) throws -> SavedRoom {
+        let data = try data(id, in: folder)
         guard let saved = try? JSONDecoder().decode(SavedRoom.self, from: data) else { throw RoomFault.damaged }
         return saved
+    }
+
+    // The invite can survive a broken state. Never erase another seat's key.
+    static func forRemoval(_ id: String, in folder: URL) throws -> RoomFile? {
+        struct Header: Decodable { let invite: String }
+        guard let bytes = try? data(id, in: folder),
+              let header = try? JSONDecoder().decode(Header.self, from: bytes) else { return nil }
+        do {
+            let file = try RoomFile(folder: folder, invite: header.invite)
+            return file.id == id ? file : nil
+        } catch CodeFault.invalid { return nil }
     }
 
     func save(state: String) throws {
@@ -50,10 +64,9 @@ final class RoomFile: RoomStore {
             #else
             try bytes.write(to: next)
             #endif
-            let handle = try FileHandle(forWritingTo: next)
-            try handle.synchronize()
-            try handle.close()
+            try Self.sync(next)
             guard rename(next.path, file.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+            try Self.sync(file.deletingLastPathComponent())
         } catch {
             throw ToolError.Failed(why: "Could not save the room.")
         }
@@ -71,5 +84,13 @@ final class RoomFile: RoomStore {
             catch CocoaError.fileNoSuchFile { continue }
             catch { throw ToolError.Failed(why: "Could not remove the room.") }
         }
+        try sync(folder)
+    }
+
+    private static func sync(_ url: URL) throws {
+        let fd = open(url.path, O_RDONLY)
+        guard fd >= 0 else { throw ToolError.Failed(why: "Could not open the room for sync.") }
+        defer { close(fd) }
+        guard fcntl(fd, F_FULLFSYNC) == 0 else { throw ToolError.Failed(why: "Could not sync the room.") }
     }
 }

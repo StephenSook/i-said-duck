@@ -28,9 +28,9 @@ import Testing
     var now = ContinuousClock.now
     var silent = false
 
-    func skipDevice(on peer: UUID) {
+    func skipDevice(on peer: UUID, for duration: Duration) {
         guard let other = peers[peer] else { return }
-        skip.skip(other.device, at: now)
+        skip.skip(other.device, for: duration, at: now)
         drop()
     }
     private(set) var sent = 0

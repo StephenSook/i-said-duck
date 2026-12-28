@@ -144,7 +144,11 @@ struct NearbyPlayer: View {
                 Page(tone: Look.sun) {
                     Head(seat: seat)
                     Title(text: "You are seat \(seat.rawValue)")
-                    Text(state.confirmed ? "Waiting for the coach's words." : "Waiting for the coach to read the digits.").font(.quote)
+                    Text(state.confirmed ? "Waiting for the coach's words." : "Waiting for the coach.").font(.quote)
+                    if state.canLookAgain {
+                        Text("Is your seat counted on the coach's screen? If not, look again.")
+                        Button("Look again", action: player.lookAgain).buttonStyle(.main)
+                    }
                 } footer: { EmptyView() }
             }
         }

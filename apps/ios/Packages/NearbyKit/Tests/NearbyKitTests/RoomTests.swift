@@ -198,7 +198,7 @@ import Testing
     #expect(left == [second])
     try copy.write(to: t.folder.appending(path: first + ".json"))
     t.players[0].comeBack(first)
-    #expect(t.players[0].state.fault == "This room's key is gone. Ask for a new room.")
+    #expect(t.players[0].state.fault == "This phone lost its key. Start a new room.")
     player.leave()
     try FileManager.default.removeItem(at: t.folder.appending(path: first + ".json"))
     #expect(try FileManager.default.contentsOfDirectory(atPath: t.folder.path).isEmpty)

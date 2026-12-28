@@ -31,9 +31,9 @@ import Foundation
         if let old { emit(.gone(old.id)) }
     }
 
-    func skipDevice(on peer: UUID) {
+    func skipDevice(on peer: UUID, for duration: Duration) {
         guard line?.id == peer, let device else { return }
-        wait.skip(device.identifier, at: .now)
+        wait.skip(device.identifier, for: duration, at: .now)
         retry()
     }
 

@@ -13,7 +13,7 @@ import Testing
     var players: [PlayerRoom] = []
     var lines: [MemoryLine] = []
 
-    init(_ count: Int) throws {
+    init(_ count: Int, beforeClosing: (Practice) -> Void = { _ in }) throws {
         let files = repo.appending(path: "content/made-up")
         let content = try Content(folder: files, constants: repo.appending(path: "contracts/constants.json"))
         example = try NearbyExample(content: content, scenes: Data(contentsOf: files.appending(path: "scenes.json")))
@@ -32,6 +32,7 @@ import Testing
         }
         air.run()
         #expect(desk.state.phonesIn == count)
+        beforeClosing(self)
         desk.closeJoining()
         #expect(desk.state.page == .digits && desk.state.digits == nil)
         air.run()
@@ -76,6 +77,42 @@ import Testing
         }
         air.run()
     }
+}
+
+@Test @MainActor func earlyJoinWaitsSeventyFiveSecondsAndPlays() throws {
+    let t = try Practice(3) { table in
+        let player = table.players[0]
+        player.checkCoach(at: .now + .seconds(75))
+        #expect(player.state.radio == .ready)
+        #expect(table.desk.state.phonesIn == 3)
+    }
+    defer { t.finish() }
+    try t.start()
+    try t.lockAll()
+    #expect(t.players[0].state.page == .reveal && t.desk.state.answers.count == 3)
+}
+
+@Test @MainActor func failedLockKeepsTheKeyAndDoesNotSend() throws {
+    let t = try Practice(1)
+    defer { t.finish() }
+    try t.start()
+    let player = t.players[0], line = t.lines[0]
+    let id = try #require(player.savedID)
+    let before = line.sent
+    let blocked = t.folder.appending(path: id + ".new")
+    try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: false)
+    let round = try #require(player.state.round?.round)
+    player.lock(.staying(at: round.scene.start(of: .one)))
+    t.air.run()
+    #expect(player.state.fault == RoomFault.notSaved.rawValue)
+    #expect(line.sent == before && t.desk.state.lockedCount == 0)
+    try #require((player.tools as? MemoryKeys)?.hasKey == true)
+    try FileManager.default.removeItem(at: blocked)
+    player.join(t.desk.codes[0])
+    #expect(player.state.digits == t.desk.state.digits && !player.state.locked)
+    line.connect(t.host)
+    t.air.run()
+    #expect(player.state.radio == .ready && player.state.fault == nil)
 }
 
 @Test @MainActor func screensUseTheSignedExampleForBothRounds() throws {

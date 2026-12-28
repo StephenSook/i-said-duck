@@ -4,7 +4,7 @@ import Foundation
 
 public enum RoomFault: String, LocalizedError {
     case damaged = "This saved room cannot open. Ask for a new room."
-    case keyGone = "This room's key is gone. Ask for a new room."
+    case keyGone = "This phone lost its key. Start a new room."
     case notSaved = "Not saved. Make space on this phone, then reopen the room."
     case tools = "This room stopped. Start a new room."
     case busy = "This room is open already."
@@ -16,6 +16,7 @@ public enum RoomFault: String, LocalizedError {
         switch error {
         case let code as CodeFault: code.rawValue
         case let fault as RoomFault: fault.rawValue
+        case DuckError.AlreadyJoined: "This phone is in that room already. Open your saved room."
         case DuckError.BadInvite: CodeFault.invalid.rawValue
         case DuckError.CannotComeBack(why: .keyGone): keyGone.rawValue
         case DuckError.CannotComeBack: damaged.rawValue
@@ -48,6 +49,7 @@ public struct PlayerState {
 
     public internal(set) var radio: RadioState = .closed
     public internal(set) var fault: String?
+    public internal(set) var canLookAgain = false
     public internal(set) var seat: Seat?
     public internal(set) var phonesIn: Int32?
     public internal(set) var digits: String?

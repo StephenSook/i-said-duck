@@ -5,8 +5,8 @@ import Foundation
     private var radio: Radio?
     private let wait = DeviceWait()
 
-    public func skipDevice(on peer: UUID) {
-        (radio as? PlayerRadio)?.skipDevice(on: peer)
+    public func skipDevice(on peer: UUID, for duration: Duration) {
+        (radio as? PlayerRadio)?.skipDevice(on: peer, for: duration)
     }
 
     public init() {}

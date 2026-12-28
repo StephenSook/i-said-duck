@@ -53,6 +53,14 @@ import Observation
         return try joinRoom(invite: text, store: file)
     }
 
+    private func forget(_ file: RoomFile) throws {
+        guard Self.owners.object(forKey: file.id as NSString) == nil else { throw RoomFault.busy }
+        #if DEBUG
+        if let tools { return try forgetRoom(invite: file.invite, tools: tools, store: file) }
+        #endif
+        try forgetRoom(invite: file.invite, store: file)
+    }
+
     private func begin(expected: String? = nil, active: Bool = true, invite: () throws -> String) {
         guard room == nil || needsReopen else { state.fault = RoomFault.busy.rawValue; return }
         damagedID = nil
@@ -63,10 +71,13 @@ import Observation
             guard expected == nil || expected == file.id else { throw RoomFault.damaged }
             if let owner = Self.owners.object(forKey: file.id as NSString), owner !== self { throw RoomFault.busy }
             if needsReopen && savedID != file.id { throw RoomFault.busy }
+            let freshScan = expected == nil && !needsReopen
             do {
                 let saved = try RoomFile.read(file.id, in: folder)
                 room = try open(text, file: file, saved: saved.state)
-            } catch CocoaError.fileReadNoSuchFile where expected == nil && !needsReopen {
+            } catch CocoaError.fileReadNoSuchFile where freshScan,
+                    DuckError.CannotComeBack(why: .keyGone) where freshScan {
+                try forget(file)
                 room = try open(text, file: file, saved: nil)
             }
             needsReopen = false
@@ -118,7 +129,11 @@ import Observation
         do {
             if let damagedID {
                 guard Self.owners.object(forKey: damagedID as NSString) == nil else { throw RoomFault.busy }
-                try RoomFile.remove(damagedID, in: folder)
+                if let file = try RoomFile.forRemoval(damagedID, in: folder) {
+                    try forget(file)
+                } else {
+                    try RoomFile.remove(damagedID, in: folder)
+                }
                 self.damagedID = nil
             }
             try room?.end()
@@ -144,6 +159,7 @@ import Observation
         switch event {
         case .status(let status): state.radio = status
         case .up(let id):
+            guard id != peer else { return }
             cancelTimeout()
             peer = id
             let limit = ContinuousClock.now + .seconds(6)
@@ -162,7 +178,7 @@ import Observation
                 let step = try room.got(text: text)
                 // Joined makes the core answer with Key, even on a reconnect
                 // where the saved count and digits are already on screen.
-                if deadline != nil, step.phonesIn != state.phonesIn || step.warnings != state.warnings ||
+                if deadline != nil || state.canLookAgain, step.phonesIn != state.phonesIn || step.warnings != state.warnings ||
                     step.send.contains(where: Self.isKeyReply) {
                     cancelTimeout()
                 }
@@ -187,10 +203,22 @@ import Observation
     func checkCoach(at now: ContinuousClock.Instant) {
         guard let deadline, now >= deadline, let peer else { return }
         cancelTimeout()
-        line.skipDevice(on: peer)
+        // The coach first signs the list when joining closes.
+        if state.phonesIn == nil {
+            state.canLookAgain = true
+        } else {
+            line.skipDevice(on: peer, for: .seconds(60))
+        }
+    }
+
+    public func lookAgain() {
+        guard state.canLookAgain, let peer else { return }
+        state.canLookAgain = false
+        line.skipDevice(on: peer, for: .seconds(10))
     }
 
     private func cancelTimeout() {
+        state.canLookAgain = false
         timeout?.cancel()
         timeout = nil
         deadline = nil

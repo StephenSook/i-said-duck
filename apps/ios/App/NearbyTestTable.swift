@@ -39,7 +39,7 @@ import SwiftUI
             Task { @MainActor in peers[peer]?.events?(.got(peer, message)) }
         }
 
-        func skipDevice(on peer: UUID) {
+        func skipDevice(on peer: UUID, for duration: Duration = .zero) {
             let other = peers.removeValue(forKey: peer)
             other?.peers[peer] = nil
             other?.events?(.gone(peer))
