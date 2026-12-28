@@ -1,9 +1,13 @@
 package com.stephensookra.isaidduck
 
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stephensookra.isaidduck.screens.inviteMask
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +34,36 @@ class JoinTest : Hands<MainActivity>(MainActivity::class.java) {
             val intent = shadowOf(page.activity).nextStartedActivity
             assertEquals(Intent.ACTION_VIEW, intent.action)
             assertEquals(BuildConfig.ROOM_SITE.trimEnd('/') + "/privacy", intent.dataString)
+        }
+    }
+
+    @Test fun typingKeepsTheWholeInviteButOnlySpeaksTheMask() {
+        press("Join a room")
+        val field = page.onNode(hasContentDescription("Invite link"))
+        for (part in listOf("i", "s", "aidduck-nearby:2:e30")) {
+            field.performTextInput(part)
+            val spoken = field.fetchSemanticsNode().config
+            assertEquals("Code pasted", spoken[SemanticsProperties.EditableText].text)
+            assertEquals("Code pasted", spoken[SemanticsProperties.InputText].text)
+        }
+        doesNotSee("isaidduck-nearby:")
+        press("Join")
+        sees("This code is from another version of the app.")
+    }
+
+    @Test fun inviteOffsetsStayInOrderAndReachBothEnds() {
+        for (size in listOf(0, 1, 2, 11, 500)) {
+            val shown = inviteMask.filter(AnnotatedString("a".repeat(size)))
+            val length = shown.text.length
+            assertEquals(if (size == 0) "" else "Code pasted", shown.text.text)
+            val forward = (0..size).map(shown.offsetMapping::originalToTransformed)
+            val back = (0..length).map(shown.offsetMapping::transformedToOriginal)
+            assertEquals(forward.sorted(), forward)
+            assertEquals(back.sorted(), back)
+            assertEquals(0, forward.first())
+            assertEquals(0, back.first())
+            assertEquals(length, forward.last())
+            assertEquals(size, back.last())
         }
     }
 

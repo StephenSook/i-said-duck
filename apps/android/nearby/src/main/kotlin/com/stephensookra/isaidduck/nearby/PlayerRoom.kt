@@ -15,7 +15,10 @@ class PlayerView(
     val digitsConfirmed: Boolean,
     /** Nothing signed came. Only the player can see whether the coach's screen counts them. */
     val unsure: Boolean = false,
+    val savedConflict: Boolean = false,
 )
+
+class LeaveTarget internal constructor(internal val saved: SavedRoom?, val seat: Int?)
 
 internal fun DuckException.words(): String = when (this) {
     is DuckException.BadInvite -> "Scan the code for your seat again."
@@ -54,11 +57,12 @@ class PlayerRoom(
     private var mustLeave = false
     private var digitsConfirmed = false
     private var unsure = false
+    private var savedConflict = false
     var state = PlayerView(null, null, LinkState.CLOSED, null, false, false)
         private set
 
     private fun publish() {
-        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure)
+        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure, savedConflict)
         show(state)
     }
 
@@ -67,6 +71,7 @@ class PlayerRoom(
 
     private fun enter(code: String?) {
         if (mustLeave || (core != null && !stopped)) return
+        savedConflict = false
         val saved = try {
             file.read()
         } catch (_: Exception) {
@@ -76,6 +81,11 @@ class PlayerRoom(
         try {
             val invite = code?.let(::readCode) ?: saved?.invite ?: throw BadCode("Scan your seat code to join.")
             val (room, place) = inviteDetails(invite)
+            if (saved != null && code != null && saved.invite != invite) {
+                savedConflict = true
+                fault = "This phone has a different room or seat saved."
+                return publish()
+            }
             val store = file.store(invite)
             core?.close()
             core = null
@@ -164,8 +174,16 @@ class PlayerRoom(
     fun active(foreground: Boolean) = link.active(foreground)
     fun sameDigits() = step(confirming = true) { this.sameDigits() }
     fun draw(draft: String) = step { this.draw(draft) }
-    fun lock(draft: String) = step { this.lock(draft) }
-    fun reason(reason: String) = step { this.reason(reason) }
+    fun lock(draft: String, reason: String? = null) {
+        val current = phone ?: return
+        if (current.locked || current.seats != null || current.missing != null) return
+        step {
+            val locked = this.lock(draft)
+            if (reason == null || !locked.locked || locked.fault != null) return@step locked
+            val answered = this.reason(reason)
+            answered.copy(send = locked.send + answered.send)
+        }
+    }
     fun openAnyway() = step { this.openAnyway() }
 
     private fun step(confirming: Boolean = false, action: PhoneRoom.() -> PhoneState) {
@@ -203,32 +221,42 @@ class PlayerRoom(
         link.stop()
     }
 
-    // A room that nobody can open again must not keep this phone out of the next one.
-    private fun openToEnd() {
+    fun savedToLeave(): LeaveTarget {
         val saved = try {
-            file.read() ?: return
+            file.read()
         } catch (_: IllegalArgumentException) {
-            return file.clear()
+            null
         } catch (_: NoSuchElementException) {
-            return file.clear()
+            null
         } catch (_: java.nio.charset.CharacterCodingException) {
-            return file.clear()
+            null
         }
-        val store = file.store(saved.invite)
+        val place = saved?.let { runCatching { inviteDetails(it.invite).second }.getOrNull() }
+        return LeaveTarget(saved, place)
+    }
+
+    // Only the separate confirmation page can discard an unopened save.
+    fun discard(target: LeaveTarget) = erase {
+        check(core == null)
+        val saved = savedToLeave().saved
+        check(saved?.invite == target.saved?.invite && saved?.text == target.saved?.text)
+        if (saved == null) return@erase file.clear()
         try {
-            core = restorePhone(saved.invite, saved.text, store)
-        } catch (_: DuckException.CannotComeBack) {
-            forgetRoom(saved.invite, store)
+            forgetRoom(saved.invite, file.store(saved.invite))
         } catch (_: DuckException.BadInvite) {
             file.clear()
         }
     }
 
-    /** Leave forgets the key, unless the saved room is too damaged to reach it. Closing just releases the handle for a later comeBack. */
     fun leave() {
+        if (savedConflict) return
+        val room = core ?: return
+        erase { room.end() }
+    }
+
+    private fun erase(action: () -> Unit) {
         try {
-            if (core == null) openToEnd()
-            core?.end()
+            action()
         } catch (_: Exception) {
             stopped = true
             mustLeave = true
@@ -246,6 +274,7 @@ class PlayerRoom(
         fault = null
         stopped = false
         mustLeave = false
+        savedConflict = false
         digitsConfirmed = false
         disconnect()
     }

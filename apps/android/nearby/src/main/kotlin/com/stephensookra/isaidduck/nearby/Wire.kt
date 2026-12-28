@@ -7,7 +7,7 @@ import java.util.Base64
 import java.util.UUID
 
 private const val PREFIX = "isaidduck-nearby:"
-private const val LIMIT = 262144
+internal const val LIMIT = 262144
 val TO_COACH: UUID = UUID.fromString("6b1f0c52-3d0e-4c8b-9a57-2e8f4d61a0b1")
 val TO_PLAYER: UUID = UUID.fromString("6b1f0c52-3d0e-4c8b-9a57-2e8f4d61a0b2")
 

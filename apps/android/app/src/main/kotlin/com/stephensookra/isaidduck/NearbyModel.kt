@@ -22,7 +22,7 @@ internal class NearbyModel(private val app: Application) : ViewModel() {
 
     fun discard() {
         if (session != null) return
-        session = Session(false, null, discarding = true).also { it.leave() }
+        session = Session(false, null, discarding = true)
     }
 
     override fun onCleared() { session?.close() }
@@ -38,6 +38,22 @@ internal class NearbyModel(private val app: Application) : ViewModel() {
             private set
         var leaving by mutableStateOf(false)
             private set
+        var target by mutableStateOf<LeaveTarget?>(null)
+            private set
+        var readFailed by mutableStateOf(false)
+            private set
+
+        init {
+            if (discarding) loop.post {
+                val room = playerRoom().also { phone = it }
+                try {
+                    val savedRoom = room.savedToLeave()
+                    main.execute { target = savedRoom }
+                } catch (_: java.io.IOException) {
+                    main.execute { readFailed = true }
+                }
+            }
+        }
 
         private fun playerRoom() = PlayerRoom(loop, BluetoothLine(app, loop, false), file) { view ->
             main.execute { player = view }
@@ -64,10 +80,12 @@ internal class NearbyModel(private val app: Application) : ViewModel() {
 
         fun leave() {
             if (leaving || closed) return
+            val confirmed = target
+            if (discarding && confirmed == null) return
             leaving = true
             loop.post {
-                val room = phone ?: playerRoom().also { phone = it }
-                room.leave()
+                val room = checkNotNull(phone)
+                if (confirmed != null) room.discard(confirmed) else room.leave()
                 val erased = room.state.fault == null && !file.exists()
                 main.execute {
                     if (erased) close() else leaving = false

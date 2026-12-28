@@ -54,15 +54,14 @@ class RoomsTest {
 
     private fun play() {
         for (i in 0..3) phones[i].lock(draft(i))
-        phones.first().reason("""{"word":"kettle","basis":"chose-it"}""")
         loop.advance()
         assertEquals(4, desk.state.room!!.lockedCount)
         assertNull(desk.state.room!!.seats)
-        phones.last().lock(draft(4))
+        phones.last().lock(draft(4), """{"word":"kettle","basis":"chose-it"}""")
         loop.advance()
         val result = desk.state.room!!
         assertEquals(List(5) { SeatState.ANSWERED }, result.seats)
-        assertEquals(1, result.reasons.single().seat)
+        assertEquals(5, result.reasons.single().seat)
         assertEquals(5, Json.parseToJsonElement(result.answersJson).jsonArray.size)
         assertTrue(phones.all { it.state.room!!.answersJson == result.answersJson && it.state.room!!.warnings.isEmpty() })
     }
@@ -131,8 +130,29 @@ class RoomsTest {
         phones.first().leave()
         loop.advance()
         assertEquals(0, desk.state.room!!.phonesIn)
+        assertEquals(listOf(1), desk.state.room!!.missing)
         desk.closeJoining()
         assertEquals(DeskPhase.JOINING, desk.state.phase)
+    }
+
+    @Test fun startingWaitsForAConnectionAndKeepsTheSignedRound() {
+        phones[0].join(desk.state.codes[0])
+        loop.advance()
+        desk.closeJoining()
+        loop.advance()
+        phones[0].sameDigits()
+        phones[0].active(false)
+        loop.advance()
+        assertEquals(0, desk.state.lines)
+        desk.startRound(round.toString(), goals)
+        assertEquals("No phone is connected. Wait for one to come back.", desk.state.fault)
+        assertEquals(DeskPhase.DIGITS, desk.state.phase)
+        phones[0].active(true)
+        loop.advance()
+        desk.startRound(round.toString(), goals)
+        loop.advance()
+        assertEquals(DeskPhase.DRAWING, desk.state.phase)
+        assertTrue(mayGiveVerdict(round.toString(), desk.state.roundJson))
     }
 
     @Test fun theAppClosedHalfwayThroughLeaving() {
@@ -316,7 +336,10 @@ class RoomsTest {
         loop.advance()
         phones[1].join(desk.state.codes[0])
         loop.advance()
-        assertNotNull(desk.state.fault)
+        assertEquals("Another phone tried a seat code that was used already. If a player lost their place, start a new room.", desk.state.fault)
+        lines[1].drop()
+        loop.advance(1000)
+        assertNull(desk.state.fault)
         assertEquals(1, desk.state.room!!.phonesIn)
         desk.closeJoining()
         loop.advance()
@@ -340,13 +363,37 @@ class RoomsTest {
         phones[0].close()
         loop.advance()
         val before = files[0].read()!!
-        phones[0].join(desk.state.codes[1])
-        assertNotNull(phones[0].state.fault)
-        assertTrue(files[0].read()!!.text == before.text)
-        phones[0].leave()
+        CoachDesk(loop, MemoryAir(loop).coach).use { other ->
+            for (code in listOf(desk.state.codes[1], other.state.codes[0])) {
+                phones[0].join(code)
+                assertTrue(phones[0].state.savedConflict)
+                phones[0].leave()
+                assertTrue(before.text == files[0].read()!!.text)
+            }
+        }
+        phones[0].comeBack()
+        loop.advance()
+        assertFalse(phones[0].state.savedConflict)
+        assertEquals(1, phones[0].state.seat)
+        assertEquals(desk.state.roundJson, phones[0].state.room!!.roundJson)
+    }
+
+    @Test fun confirmingOneSavedSeatCannotEraseAnother() {
+        start(2)
+        phones[0].close()
+        loop.advance()
+        val first = files[0].read()!!
+        val target = phones[0].savedToLeave()
+        assertEquals(1, target.seat)
+        val second = files[1].read()!!
+        files[0].save(second.invite, second.text)
+        phones[0].discard(target)
+        assertTrue(files[0].read()!!.invite == second.invite)
+        files[0].save(first.invite, first.text)
+        phones[0].discard(target)
         assertNull(files[0].read())
         val error = assertFailsWith<DuckException.CannotComeBack> {
-            comeBack(before.invite, before.text, files[0].store(before.invite))
+            comeBack(first.invite, first.text, files[0].store(first.invite))
         }
         assertEquals(Unusable.KEY_GONE, error.why)
     }
@@ -363,7 +410,7 @@ class RoomsTest {
             phones[0] = PlayerRoom(loop, lines[0], files[0])
             phones[0].comeBack()
             assertNotNull(phones[0].state.fault, how)
-            phones[0].leave()
+            phones[0].discard(phones[0].savedToLeave())
             assertNull(phones[0].state.fault, how)
             assertNull(files[0].read(), how)
             phones[0].join(desk.state.codes[i + 1])
@@ -414,6 +461,40 @@ class RoomsTest {
 }
 
 class LineTest {
+    @Test fun aFullQueueDropsOnlyThatLineAndItComesBack() {
+        val loop = TestLoop()
+        val air = MemoryAir(loop)
+        val service = serviceId("made-up-room")
+        val desk = RoomLink(loop, air.coach, true, {}, {}, { _, _ -> }, {})
+        val slow = air.player().apply { stallIncoming = true }
+        val player = RoomLink(loop, slow, false, {}, {}, { _, _ -> }, {})
+        val received = mutableListOf<String>()
+        val other = RoomLink(loop, air.player(), false, {}, {}, { _, text -> received.add(text) }, {})
+        desk.start(service)
+        player.start(service)
+        other.start(service)
+        loop.advance()
+        repeat(4) { desk.send(1, "é".repeat(131072)) }
+        loop.advance()
+        assertEquals(2, desk.count)
+        desk.send(1, "a")
+        desk.send(2, "ok")
+        loop.advance()
+        assertEquals(listOf("ok"), received)
+        assertEquals(1, desk.count)
+        assertEquals(LinkState.RETRYING, player.state)
+        loop.advance(1000)
+        assertEquals(2, desk.count)
+        desk.send(3, "stuck")
+        loop.advance(9999)
+        assertEquals(2, desk.count)
+        loop.advance(1)
+        assertEquals(1, desk.count)
+        assertEquals(LinkState.READY, other.state)
+        loop.advance(1000)
+        assertEquals(LinkState.READY, player.state)
+    }
+
     @Test fun aStuckWriteEndsOnlyItsOwnLine() {
         val loop = TestLoop()
         var gone = 0
@@ -424,10 +505,25 @@ class LineTest {
         stuck.send("b")
         working.send("a")
         working.sent(true)
-        loop.advance(15000)
+        loop.advance(10000)
         stuck.sent(true)
         assertEquals(1, gone)
         assertEquals(1, attempts)
+    }
+
+    @Test fun eachReplyFreesOnlyThePayloadSentAndRestartsTheClock() {
+        val loop = TestLoop()
+        var gone = false
+        val pipe = Pipe(loop, 5, { true }, { fail() }, { gone = true })
+        repeat(4) { pipe.send("a".repeat(262144)) }
+        loop.advance(9999)
+        pipe.sent(true) // Four length bytes and one payload byte.
+        pipe.send("b")
+        loop.advance(9999)
+        assertFalse(gone)
+        pipe.send("c")
+        loop.advance()
+        assertTrue(gone)
     }
 
     @Test fun retriesUntilLeaveAndPausesWithTheApp() {

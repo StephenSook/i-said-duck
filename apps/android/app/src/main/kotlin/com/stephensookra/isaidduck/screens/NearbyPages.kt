@@ -41,11 +41,14 @@ internal fun NearbyPages(content: Content, session: NearbyModel.Session) {
     val activity = LocalActivity.current as ComponentActivity
     BackHandler { if (!session.leaving) session.close() }
     if (session.leaving) return Page(ROOM, Paint.sun, null, footer = {}) { Text(if (session.coach) ROOM else ROOM_NOTICE) }
-    if (session.discarding) return Page(ROOM, Paint.sun, null, footer = {}) {
-        Text(ROOM_NOTICE)
-        Text("Could not clear the room. Try leaving again.")
-        QuietButton("Leave it", onClick = session::leave)
-        QuietButton("Back", onClick = session::close)
+    if (session.discarding) {
+        val target = session.target
+        if (target != null) return LeavePage(target.seat, session.player?.fault, session::leave, session::close)
+        return Page(ROOM, Paint.sun, null, footer = {}) {
+            Text(ROOM_NOTICE)
+            if (session.readFailed) Text("Could not read the saved room. Reopen the app.")
+            QuietButton("Back", onClick = session::close)
+        }
     }
     val permissions = remember(session) { nearbyPermissions(session.coach) }
     fun allowed() = permissions.all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
@@ -86,8 +89,20 @@ internal fun NearbyPages(content: Content, session: NearbyModel.Session) {
             QuietButton("Back", onClick = session::close)
         }
         host != null -> CoachScreen(rounds, host, session::coachAction, session::close)
-        player != null -> PlayerScreen(rounds, player, session::playerAction, session::leave)
+        player != null -> PlayerScreen(rounds, player, session::playerAction, session::leave, session::close)
         else -> Page(ROOM, Paint.sun, null, footer = {}) { Text(if (session.coach) ROOM else ROOM_NOTICE) }
+    }
+}
+
+@Composable
+private fun LeavePage(seat: Int?, fault: String?, leave: () -> Unit, keep: () -> Unit) {
+    BackHandler(onBack = keep)
+    Page(ROOM, Paint.sun, null, footer = {}) {
+        Text(ROOM_NOTICE, style = Type.small)
+        Title(if (seat == null) "Leave the damaged room saved on this phone?" else "Leave the room you saved as seat $seat?")
+        if (fault != null) Text(fault)
+        MainButton("Leave that room", onClick = leave)
+        QuietButton("Keep it", colour = Paint.ink, onClick = keep)
     }
 }
 
@@ -117,7 +132,7 @@ private fun Notice(coach: Boolean, link: LinkState, fault: String?) {
 private fun count(n: Int) = if (n == 1) "1 phone is in." else "$n phones are in."
 
 @Composable
-private fun Digits(digits: String, phones: Int, coach: Boolean, yes: () -> Unit, no: () -> Unit) {
+private fun DigitCount(digits: String, phones: Int) {
     Text(count(phones), style = Type.strong)
     FlowRow(Modifier.fillMaxWidth().clearAndSetSemantics {
         contentDescription = digits.toList().joinToString(" ")
@@ -125,10 +140,18 @@ private fun Digits(digits: String, phones: Int, coach: Boolean, yes: () -> Unit,
     }, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         for (group in digits.chunked(3)) Text(group, style = Type.title.copy(fontSize = 62.sp))
     }
+}
+
+@Composable
+private fun Digits(digits: String, phones: Int, coach: Boolean, yes: () -> Unit, no: () -> Unit) {
+    DigitCount(digits, phones)
     if (coach) Text("Read these out loud. Each player checks them.")
     MainButton(if (coach) "They all match" else "They match", onClick = yes)
     QuietButton("They do not match", colour = Paint.ink, onClick = no)
 }
+
+private fun seatNames(seats: List<Int>): String = if (seats.size == 1) "seat ${seats.first()}"
+    else "seats ${seats.dropLast(1).joinToString()} and ${seats.last()}"
 
 @Composable
 internal fun CoachScreen(
@@ -144,8 +167,20 @@ internal fun CoachScreen(
     var scene by rememberSaveable { mutableStateOf(rounds.first.scene.id) }
     val record = rounds.content.scenes.first { it.scene.id == scene }
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
+    var noPhone by remember(view.lines) { mutableStateOf(false) }
+    var showDigits by rememberSaveable { mutableStateOf(false) }
     val phase = view.phase
     LaunchedEffect(phase) { if (phase == DeskPhase.DRAWING) writing = false }
+    val checked = (writing || phase == DeskPhase.DRAWING || phase == DeskPhase.OPENING || phase == DeskPhase.SHOWN) &&
+        phase != DeskPhase.CLOSED && last == null
+    if (showDigits && checked && room != null) {
+        BackHandler { showDigits = false }
+        return Page(ROOM, Paint.paleSky, null, footer = {}) {
+            DigitCount(room.digits.orEmpty(), room.phonesIn)
+            QuietButton("Back") { showDigits = false }
+        }
+    }
+    val missing = room?.missing.orEmpty()
     key(phase, writing, last) {
         Page(ROOM, Paint.paleSky, null, footer = {}) {
             Notice(true, view.link, view.fault)
@@ -164,18 +199,21 @@ internal fun CoachScreen(
                     }
                     val phones = room?.phonesIn ?: 0
                     Text(count(phones), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    if (view.lines < phones) Text("Saving places for phones that lost the link.", style = Type.small)
+                    if (missing.isNotEmpty()) {
+                        val who = seatNames(missing).replaceFirstChar { it.uppercase() }
+                        val device = if (missing.size == 1) "phone" else "phones"
+                        Text("$who left. Their $device can come back until everyone is in.", style = Type.small)
+                    }
                     MainButton("Everyone is in", enabled = phones > 0) { act { closeJoining() } }
                 }
                 phase == DeskPhase.KEYS -> {
-                    Text("Waiting for the phones.")
-                    room?.missing?.takeIf { it.isNotEmpty() }?.let { Text("Waiting for seats ${it.joinToString()}.") }
+                    Text(if (missing.isEmpty()) "Waiting for the phones." else "Waiting for ${seatNames(missing)}.")
                 }
                 phase == DeskPhase.DIGITS && !writing -> {
                     if (room != null) Digits(room.digits.orEmpty(), room.phonesIn, true, { writing = true }, { act { close() } })
                 }
                 phase == DeskPhase.DRAWING || phase == DeskPhase.OPENING -> {
-                    Title("${room?.lockedCount ?: 0} of 5 locked")
+                    if (room != null) Title("${room.lockedCount} of ${room.phonesIn} locked")
                     if (view.secondsLeft > 0) Text("${view.secondsLeft} seconds left")
                     if (phase == DeskPhase.DRAWING) {
                         MainButton("Close the round", enabled = view.secondsLeft == 0) { act { closeRound() } }
@@ -195,7 +233,13 @@ internal fun CoachScreen(
                         Goals(goals) { chosen = goalText(it); refusal = null }
                         Fault(refusal)
                     }
+                    if (noPhone) Text(NO_PHONE, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong)
                     MainButton("Start the round") {
+                        if (view.lines == 0) {
+                            refusal = null
+                            noPhone = true
+                            return@MainButton
+                        }
                         refusal = rounds.checkWords(words, goals)
                         if (refusal == null) {
                             val next = rounds.make(record, words)
@@ -225,6 +269,7 @@ internal fun CoachScreen(
                     }
                 }
             }
+            if (checked) QuietButton("Show the six digits") { showDigits = true }
             if (phase != DeskPhase.JOINING) QuietButton(if (last != null || phase == DeskPhase.CLOSED) "Back" else "End room", onClick = exit)
         }
     }
@@ -233,18 +278,26 @@ internal fun CoachScreen(
 @Composable
 internal fun PlayerScreen(
     rounds: NearbyRounds, view: PlayerView, act: (PlayerRoom.() -> Unit) -> Unit, leave: () -> Unit,
+    back: () -> Unit = {},
 ) {
-    val room = view.room
     val seat = view.seat?.let(::Seat)
+    if (seat == null || view.savedConflict) return Page(ROOM, Paint.sun, null, footer = {}) {
+        Notice(false, view.link, view.fault)
+        if (view.savedConflict) MainButton("Open your saved room") { act { comeBack() } }
+        QuietButton("Back", colour = Paint.ink, onClick = back)
+    }
+    var leaving by remember { mutableStateOf(false) }
+    if (leaving) return LeavePage(seat.number, view.fault, leave) { leaving = false }
+    val room = view.room
     val signed = room?.roundJson
     val round = remember(signed) { rounds.read(signed) }
     val notice: @Composable () -> Unit = {
         Notice(false, view.link, view.fault)
         room?.warnings?.forEach { if (it.text != view.fault) Text(it.text, style = Type.strong) }
         if (room?.twoLists == true) Text("The coach sent two lists for this round.")
-        QuietButton("Leave it", colour = Paint.ink, onClick = leave)
+        QuietButton("Leave it", colour = Paint.ink) { leaving = true }
     }
-    if (!view.stopped && view.digitsConfirmed && round != null && seat != null && room != null &&
+    if (!view.stopped && view.digitsConfirmed && round != null && room != null &&
         !room.locked && room.seats == null && room.missing == null
     ) {
         val content = rounds.content
@@ -261,6 +314,22 @@ internal fun PlayerScreen(
                 }
             }
         }
+        var pending by rememberSaveable(round.id) { mutableStateOf<String?>(null) }
+        val arrow = pending
+        if (arrow != null) {
+            fun submit(reason: Reason?) {
+                act { if (state.room?.roundJson == signed) lock(arrow, reason?.let { Json.encodeToString(it) }) }
+            }
+            BackHandler { pending = null }
+            return Page(ROOM, Paint.sun, null, footer = {}) {
+                notice()
+                Title("One question, then it locks")
+                Text("\"${readable(round.wording)}\"", style = Type.quote)
+                OneWord(round) { submit(it) }
+                QuietButton("Lock without a reason", colour = Paint.ink) { submit(null) }
+                QuietButton("Back to my arrow", colour = Paint.ink) { pending = null }
+            }
+        }
         val places = remember(round.scene, seat) {
             content.places[round.scene.id]?.takeIf { all -> all.all { it.routeFrom[seat]?.firstOrNull() == round.scene.dot(seat) } }
                 ?: content.world.walks(round.scene, seat)
@@ -271,7 +340,7 @@ internal fun PlayerScreen(
                 Text("Made-up round", style = Type.small)
                 SaveNotice(pad.notices)
             }) { draft ->
-                act { if (state.room?.roundJson == signed) lock(draftText(draft)) }
+                pending = draftText(draft)
             }
         }
     }
@@ -279,7 +348,7 @@ internal fun PlayerScreen(
         Page(ROOM, Paint.sun, null, footer = {}) {
             notice()
             when {
-                view.stopped || room == null || seat == null -> Unit
+                view.stopped || room == null -> Unit
                 room.digits == null -> {
                     Text("Waiting for the coach.")
                     if (view.unsure) {
@@ -288,7 +357,7 @@ internal fun PlayerScreen(
                         QuietButton("Look again", colour = Paint.ink) { act { lookAgain() } }
                     }
                 }
-                !view.digitsConfirmed -> Digits(room.digits.orEmpty(), room.phonesIn ?: 0, false, { act { sameDigits() } }, leave)
+                !view.digitsConfirmed -> Digits(room.digits.orEmpty(), room.phonesIn ?: 0, false, { act { sameDigits() } }, { leaving = true })
                 round == null -> Text(if (signed == null) "Waiting for the coach's words." else "Could not read this round.")
                 room.seats != null -> {
                     when (room.own) {
@@ -326,17 +395,11 @@ internal fun PlayerScreen(
                     if (room.locked) {
                         Title("Locked in")
                         Text("\"${readable(round.wording)}\"", style = Type.quote)
-                        var said by rememberSaveable(round.id) { mutableStateOf(false) }
-                        if (!said) OneWord(round) { answer ->
-                            act { if (state.room?.roundJson == signed) reason(Json.encodeToString(answer)) }
-                            said = true
-                        } else {
-                            Text("Waiting for the others.")
-                            val draft = savedSketch(room.drawingJson).draft(round.scene.dot(seat))
-                            if (draft.path.isNotEmpty()) MapPicture(rounds.content.world, round.scene, round.notes.spot, "They set up here",
-                                Modifier.picture("Your own arrow"), me = seat,
-                                arrows = listOf(MapArrow(seat, draft.path, draft.stamp, hold = draft.hold)))
-                        }
+                        Text("Waiting for the others.")
+                        val draft = savedSketch(room.drawingJson).draft(round.scene.dot(seat))
+                        if (draft.path.isNotEmpty()) MapPicture(rounds.content.world, round.scene, round.notes.spot, "They set up here",
+                            Modifier.picture("Your own arrow"), me = seat,
+                            arrows = listOf(MapArrow(seat, draft.path, draft.stamp, hold = draft.hold)))
                     }
                 }
             }
