@@ -38,6 +38,15 @@ import Foundation
         emit(.gone(line.id))
     }
 
+    /// iOS has no call that ends one phone's line, and a phone that only waits would not notice.
+    /// All lines share one queue. So the room goes away for a moment, and every phone looks for it again.
+    private func restart() {
+        guard let manager else { return }
+        manager.stopAdvertising()
+        clear()
+        peripheralManagerDidUpdateState(manager)
+    }
+
     func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
         guard peripheral === manager else { return }
         if peripheral.state != .poweredOn { clear() }
@@ -67,7 +76,7 @@ import Foundation
                            didSubscribeTo characteristic: CBCharacteristic) {
         guard peripheral === manager, characteristic === notify else { return }
         drop(central.identifier)
-        let line = Connection(onStall: { [weak self, device = central.identifier] in self?.drop(device) })
+        let line = Connection(onStall: { [weak self] in self?.restart() })
         lines[central.identifier] = line
         phones[line.id] = central
         emit(.up(line.id))
