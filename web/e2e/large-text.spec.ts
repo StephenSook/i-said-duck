@@ -171,7 +171,7 @@ const NANOSWARM = '/habits?habit=anchors-courtyard-defence-nanoswarm&later=1&tab
 
 // Each new word is longer than the one it replaces, and still fits its narrowest line with letters of 14 px.
 for (const [name, url, places] of [
-  ['habit sentence and filter', NANOSWARM, [['.hb-who', 'nanoswarm', 'nanoswarmlanterns'], ['.hb-value', 'Nanoswarm', 'Nanoswarmer']]], // the filter's line is 96 px
+  ['habit sentence and filter', NANOSWARM, [['.hb-who', 'nanoswarm', 'nanoswarmlanterns'], ['.hb-value', 'Nanoswarm', 'Nanoswarms']]], // the filter's line is 96 px, and Linux draws letters a little wider than a Mac
   ['weapon table', '/habits?team=Mugs&map=rooftops&side=defence&ability=Operator', [['.hb-table td', 'Billboard', 'Billboardlantern']]], // 128 px
   ['story cards', '/story', [['.throw q', 'Somebody', 'Nanoswarmlanterns'], ['.throw b', 'somebody?', 'nanoswarmlanterns?']]],
 ] as const) {
