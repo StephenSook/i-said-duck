@@ -121,7 +121,7 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
           const room = unpackRoom(old.room, content(old.room.habitId))
           const mine = old.mine && parseDraft(old.mine, 'mine')
           if (mine && !mine.path.length) throw Error('Missing path')
-          return { room, side: old.side, mine }
+          return { room, side: room.redo && old.room.phase === 'finished' ? 'last' : old.side, mine }
         }
         catch { /* Fall through to a fresh practice, just as for an expired entry. */ }
       }

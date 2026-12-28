@@ -42,6 +42,7 @@ data class Desk(
     val goals: List<Goal> = listOf(Goal.OneClears),
     val sketch: Sketch = Sketch(),
     val line: LastLine? = null,
+    val needsNewCard: Boolean = false,
     /** The arrows have run once, so coming back to them shows them still. */
     val seen: Boolean = false,
 )
@@ -156,7 +157,9 @@ class Game private constructor(val content: Content, private var pending: String
             startAgain()
             return false
         }
-        show(saved.open, saved.desk)
+        val redo = restored.redo
+        if (redo != null) show(listOf(Extra.LastLine), saved.desk.copy(line = redo, needsNewCard = true))
+        else show(saved.open, saved.desk)
         return saved.revealing && coach is View.CoachWaiting
     }
 

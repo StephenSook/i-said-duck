@@ -32,3 +32,21 @@ it('does not resume a room from an incompatible save version', () => {
   const saved = packRoom(newRoom(madeUp))
   expect(() => unpackRoom({ ...saved, version: 0 }, madeUp)).toThrow()
 })
+
+it.each(['go-around', 'ignore'] as const)('reopens an old %s card with the answers intact', how => {
+  let room = newRoom(madeUp)
+  const roundId = room.now.id
+  room = step(room, 'coach', { type: 'seal', roundId, wording: 'Stay.', goals: [{ who: 'any', grade: 'best', how }] })
+  for (const { seat, x, y, level } of madeUp.scenes[0]!.scene.players) {
+    if (seat) room = step(room, seat, { type: 'lock', roundId, draft: { path: [{ x, y }], leaveAt: 0, endLevel: level, stamp: null, hold: true } })
+  }
+  room = step(room, 'coach', { type: 'reveal', roundId })
+  const { early, later, others } = room.shown[0]!.habit
+  const card = { early, later, others, who: 'Seat 2', when: 'now', withWhat: 'a drone', leftOpen: false,
+    skipIf: how === 'ignore' ? 'we are late' : 'their box is gone' }
+  const back = unpackRoom(packRoom({ ...room, phase: 'finished', card }), madeUp)
+  expect(back.shown).toEqual(room.shown)
+  expect(back.phase).toBe('revealed')
+  expect(back).toMatchObject({ card: null, redo: card })
+  expect(apply(back, 'coach', { ...card, type: 'finish', roundId }, seal)).toHaveProperty('refused')
+})

@@ -39,6 +39,7 @@ public struct Room: Sendable {
     private var goals: [Goal] = [.oneClears]
     private var answers: [Answer] = []
     private var shown: [Shown] = []
+    public private(set) var needsNewCard = false
 
     public init(content: Content) {
         self.content = content
@@ -111,6 +112,7 @@ public struct Room: Sendable {
         guard canChangeWords else {
             throw Refusal(field: "phase", why: "This room has used all its rounds.", fix: "Write the last line, or open a new room.")
         }
+        needsNewCard = false
         record = content.record(record.similarId)
         wording = ""
         answers = []
@@ -123,11 +125,12 @@ public struct Room: Sendable {
         }
         var line = line
         if last.result == .met { line.leftOpen = false }
-        if !line.leftOpen && last.result == .missed {
+        if !line.leftOpen && !last.canAssign {
             throw Refusal(field: "leftOpen", why: "This plan does not match an answer you marked.", fix: #"Change the words, or tick "leave this open on purpose"."#)
         }
         if !line.leftOpen, let fault = line.planFault(wording: last.round.wording, habit: habit) { throw fault }
         let repeatScene = shown.dropLast().contains { $0.round.scene.id == last.round.scene.id }
+        needsNewCard = false
         phase = .finished(Card(line: line, habit: habit, result: last.result, shown: last, seenBefore: repeatScene, reason: last.reason))
     }
 
@@ -191,6 +194,7 @@ public struct Shown: Sendable, Identifiable {
     public let goals: [Goal]
     let reading: SpotReading
     public let result: GoalResult
+    public var canAssign: Bool { result != .missed && reading.goalsMet.contains(true) }
     let reason: String?
     public let suggestedLine: LastLine
     public let arrows: [Arrow]
@@ -207,8 +211,8 @@ public struct Shown: Sendable, Identifiable {
         self.reading = reading
         let sure = reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
         (result, reason) = goalResult(goals, reading.goalsMet, sure, answers.map(\.draft.hold))
-        let owners = reading.owners
-        let who = result == .uncertain ? "" : "Seat \(owners.count == 1 ? owners[0].rawValue : 2)"
+        let clears = zip(answers, reading.visits).compactMap { $1.clears ? $0.seat : nil }
+        let who = clears.count == 1 ? "Seat \(clears[0].rawValue)" : ""
         let cue = "you see it is not there"
         let skip = words(round.wording) == words(cue) ? content.habit(record.habitId).skipExample : cue
         suggestedLine = LastLine(who: who, withWhat: "a drone", when: "before anyone goes in", skipIf: skip)
@@ -312,8 +316,10 @@ extension Room {
         let drawing: Turn?
         let writing: Bool
         let card: LastLine?
+        let needsNewCard: Bool?
 
         init(_ room: Room) {
+            needsNewCard = room.needsNewCard
             revealed = room.shown.map { Turn($0.round, $0.goals, $0.answers) }
             if case .drawing = room.phase { drawing = Turn(room.round, room.goals, room.answers) } else { drawing = nil }
             if case .writing = room.phase { writing = true } else { writing = false }
@@ -335,7 +341,12 @@ extension Room {
             }
             if let drawing { try play(drawing) }
             if writing, !revealed.isEmpty { try room.next() }
-            if let card { try room.finish(card) }
+            room.needsNewCard = needsNewCard == true
+            if let card {
+                guard case .revealed = room.phase else { throw CocoaError(.fileReadCorruptFile) }
+                do { try room.finish(card) }
+                catch { room.needsNewCard = true }
+            }
             return room
         }
     }

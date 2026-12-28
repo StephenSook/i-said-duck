@@ -2,6 +2,7 @@
 
 A coach finds out what her players would really do with her words, and fixes them before the match.
 
+<!-- Refresh both task counts with pnpm exec tsx scripts/judges.ts --write -->
 <!-- not-there-yet:start -->
 **This page is a draft. These things do not exist yet, so please do not look for them:**
 

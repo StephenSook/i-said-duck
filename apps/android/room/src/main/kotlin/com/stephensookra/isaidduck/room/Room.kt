@@ -49,7 +49,7 @@ enum class Kind(val say: String) { First("First words"), NewWords("New words"), 
 data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String, val goals: List<Goal>, val arrows: List<Arrow>, val reading: SpotReading, private val ability: String) {
     val result get() = reading.result
     val suggestedLine: LastLine get() {
-        val who = if (result == GoalResult.Uncertain) "" else "Seat ${reading.owners.singleOrNull()?.number ?: 2}"
+        val who = seatsWhere { it.clears }.singleOrNull()?.let { "Seat ${it.number}" }.orEmpty()
         val cue = "you see it is not there"
         val skip = if (words(wording) == words(cue)) skipExample(ability) else cue
         return LastLine(who, "a drone", "before anyone goes in", skip)
@@ -121,7 +121,7 @@ data class LastLine(val who: String = "", val withWhat: String = "", val `when`:
 }
 
 /** Reveals are kept in memory. Opening a save rebuilds them from the locked answers. */
-class Room private constructor(private val content: Content, private val state: State, private val shown: List<Shown> = emptyList()) {
+class Room private constructor(private val content: Content, private val state: State, private val shown: List<Shown> = emptyList(), val redo: LastLine? = null) {
     @Serializable
     private enum class Phase { Writing, Drawing, Revealed, Finished }
 
@@ -189,7 +189,7 @@ class Room private constructor(private val content: Content, private val state: 
         if (state.phase != Phase.Revealed) return Step.Refused("phase", "Reveal this round first.", "Then write the last line.")
         val result = shown.last().result
         val card = line.copy(leftOpen = result != GoalResult.Met && line.leftOpen)
-        if (!card.leftOpen && result == GoalResult.Missed) {
+        if (!card.leftOpen && !shown.last().reading.canAssign) {
             return Step.Refused("leftOpen", "This plan does not match an answer you marked.", "Change the words, or tick \"leave this open on purpose\".")
         }
         if (!card.leftOpen) card.planFault(now.wording, habit)?.let { return it }
@@ -251,7 +251,13 @@ class Room private constructor(private val content: Content, private val state: 
                 for (answer in play.answers) send(ClientMsg.Lock(play.id, answer.draft), Role.Player(answer.seat))
                 if (!last || state.phase != Phase.Drawing) send(ClientMsg.Reveal(play.id))
             }
-            state.line?.let { send(ClientMsg.Finish(room.roundId, it)) }
+            state.line?.let { line ->
+                require(state.phase == Phase.Finished && room.state == state.copy(phase = Phase.Revealed, line = null))
+                when (val step = room.finish(line)) {
+                    is Step.Done -> room = step.room
+                    is Step.Refused -> return Room(content, room.state, room.shown, redo = line)
+                }
+            }
             require(room.state == state)
             return room
         }

@@ -24,6 +24,7 @@ type Live = {
   guesses: { seat: Seat; draft: Draft | null }[]      // null = this player skipped. Kept here only until the reveal
 }
 export type Room = {
+  redo?: Card
   recordings?: Record<string, Pick<Recording, 'people' | 'recordedOn' | 'sawRoundBefore'>>
   passing?: boolean; id: string; content: Content; habitId: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'
   seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null; revealAfter: number
@@ -152,7 +153,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
     case 'next':
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then change the words.')
       if (room.shown.length >= MAX_ROUNDS) return refuse('phase', 'This room has used all its rounds.', 'Write the last line, or open a new room.')
-      return { room: { ...room, phase: 'writing', now: fresh(room.shown.length + 1, recordOf(room).similarId) } }
+      return { room: { ...room, phase: 'writing', redo: undefined, now: fresh(room.shown.length + 1, recordOf(room).similarId) } }
 
     case 'finish': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then write the last line.')
@@ -164,14 +165,14 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
         const { early, later, others } = last.habit
         return { room: { ...room, phase: 'finished', card: { who: '', withWhat: change, when: '', skipIf: '', leftOpen: false, early, later, others } } }
       }
-      const result = goalResult(last).status
+      const { status: result, canAssign } = goalResult(last)
       const leftOpen = result !== 'met' && msg.leftOpen
-      if (!leftOpen && (result === 'missed' || (room.recordings?.[last.id] && result !== 'met'))) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      if (!leftOpen && (!canAssign || (room.recordings?.[last.id] && result !== 'met'))) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
       const refused = !leftOpen && planFault(msg, last)
       if (refused) return { refused }
       const { early, later, others } = last.habit
       const { who, withWhat, when, skipIf } = msg
-      return { room: { ...room, phase: 'finished', card: { who, withWhat, when, skipIf, leftOpen, early, later, others } } }
+      return { room: { ...room, phase: 'finished', redo: undefined, card: { who, withWhat, when, skipIf, leftOpen, early, later, others } } }
     }
 
     case 'hello': return refuse('type', 'You are already in this room.', 'Carry on.')

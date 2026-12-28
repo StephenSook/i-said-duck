@@ -18,10 +18,17 @@ class GoalCasesTest {
                     else -> error("Unknown goal")
                 }
             }
-            var room = Room(madeUp).after(Role.Coach, ClientMsg.Seal("round-1", Sentences.FIRST, marked))
+            var room = Room(madeUp)
+            row["scene"]?.let {
+                room = room.sealed().lock(1).shown().after(Role.Coach, ClientMsg.Next(room.roundId))
+                assertEquals(it.jsonPrimitive.content, assertIs<View.Writing>(room.viewFor(Role.Coach)).scene.id)
+            }
+            room = room.after(Role.Coach, ClientMsg.Seal(room.roundId, Sentences.FIRST, marked))
             for (seat in Seat.all.take(row.getValue("count").jsonPrimitive.int)) {
                 val first = row.getValue("first").jsonPrimitive.content
+                val walk = row["walks"]?.jsonArray?.getOrNull(seat.number - 1)?.jsonObject
                 room = when {
+                    walk != null -> room.lock(seat.number, walk.getValue("place").jsonPrimitive.content, walk.getValue("leave").jsonPrimitive.double)
                     seat.number != 1 || first == "stay" -> room.after(Role.Player(seat), ClientMsg.Lock(room.roundId, stayOn(room.drawing.scene.dot(seat))))
                     first == "clear" -> room.lock(1, "The corner", stamp = Stamp("Drone", 1.0))
                     else -> room.lock(1, "Back yard")
@@ -34,8 +41,13 @@ class GoalCasesTest {
             assertEquals(line, now.goalLine)
             if (now.result == GoalResult.Uncertain) {
                 assertEquals("", now.suggestedLine.who)
+                if (row["canAssign"]?.jsonPrimitive?.boolean == false) {
+                    val job = LastLine("Seat 3", "a drone", "now", "it is gone")
+                    assertEquals("leftOpen", room.refusal(Role.Coach, ClientMsg.Finish(room.roundId, job)).field)
+                }
                 val done = room.after(Role.Coach, ClientMsg.Finish(room.roundId, LastLine(leftOpen = true)))
-                assertContains(assertIs<View.Finished>(done.viewFor(Role.Coach)).shareText, line)
+                val card = assertIs<View.Finished>(done.viewFor(Role.Coach))
+                if ("walks" in row) assertTrue(card.line.leftOpen) else assertContains(card.shareText, line)
             }
         }
     }

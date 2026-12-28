@@ -286,6 +286,11 @@ for (const raw of [true, false]) it(`an uncertain goal (${raw}) needs a seat or 
   const shown = room.shown[0]!
   shown.reading = { ...shown.reading, sure: false, goalsMet: [raw] }
   const finish = { type: 'finish', roundId: shown.id, who: 'Seat 4', withWhat: 'a drone', when: 'first', skipIf: 'it is gone', leftOpen: false } as const
+  if (!raw) {
+    expect(refusal(room, 'coach', finish)).toBe('leftOpen')
+    expect(step(room, 'coach', { ...finish, leftOpen: true }).card?.leftOpen).toBe(true)
+    return
+  }
   expect(refusal(room, 'coach', { ...finish, who: 'After 4 seconds' })).toBe('who')
   const done = step(room, 'coach', finish)
   for (const role of ['coach', 'screen', ...SEATS] as const) {

@@ -26,7 +26,7 @@ function read(store: Storage): Tried[] {
 }
 
 function write(store: Storage, rows: Tried[]) {
-  if (rows.length) store.setItem(slot, JSON.stringify(store === localStorage ? { rows } : rows))
+  if (rows.length || store === localStorage) store.setItem(slot, JSON.stringify(store === localStorage ? { rows } : rows))
   else store.removeItem(slot)
 }
 

@@ -12,6 +12,11 @@ export const arrowCount = (n: number) => `${n} ${n === 1 ? 'arrow' : 'arrows'}`
 export const and = (list: (string | number)[]) => (list.length < 2 ? String(list[0] ?? '') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`)
 export const seatsSay = (seats: Seat[]) => `${seats.length === 1 ? 'Seat' : 'Seats'} ${and(seats)}`
 
+export const seatState = {
+  answered: '', 'no-answer': 'no answer', refused: 'arrow refused',
+  'opened-late': 'late arrow accepted', 'locked-not-opened': 'arrow still locked', 'did-not-match': 'arrow did not match the lock',
+} satisfies Record<Shown['seats'][number]['state'], string>
+
 export const countPlans = (r: Reading) => {
   const n = r.groups.reduce((s, g) => s + g.length, 0)
   return n ? `${arrowCount(n)}, ${r.groups.length === 1 ? '1 plan' : `${r.groups.length} plans`}.` : 'Nobody answered.'
