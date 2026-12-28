@@ -105,6 +105,13 @@ export const parseDraft: Check<Draft> = (raw, at = 'draft') => holds(draft(raw, 
 const goal = obj<Goal>({
   who: oneOf('one', 'any'), how: oneOf('clear-with-ability', 'go-around', 'ignore'), grade: oneOf('best', 'fine'),
 })
+const seats = list(seat, 5)
+/** Who the coach says cleared the spot. Each seat once. The room checks that they answered. */
+const coachReading: Check<Seat[] | 'unsure'> = (raw, at) => {
+  if (raw === 'unsure') return raw
+  const named = seats(raw, at)
+  return new Set(named).size === named.length ? named : fail(at, 'names a seat twice')
+}
 const reason = obj<Reason>({ word: text(MAX.short, 1), basis: oneOf('took-it-this-way', 'chose-it') })
 
 type Msg<K extends ClientMsg['type']> = Extract<ClientMsg, { type: K }>
@@ -123,6 +130,7 @@ const clientMsg = tagged<ClientMsg, 'type'>('type', {
   next: obj<Msg<'next'>>({ type: oneOf('next'), roundId: id }),
   guess: obj<Msg<'guess'>>({ type: oneOf('guess'), roundId: id, aboutSeat: seat, draft: parseDraft }),
   'skip-guess': obj<Msg<'skip-guess'>>({ type: oneOf('skip-guess'), roundId: id }),
+  'coach-reading': obj<Msg<'coach-reading'>>({ type: oneOf('coach-reading'), roundId: id, coachReading: orNull(coachReading) }),
   finish: obj<Msg<'finish'>>({
     type: oneOf('finish'), roundId: id, who: text(MAX.short), withWhat: text(MAX.short), when: text(MAX.short),
     skipIf: text(MAX.short), leftOpen: flag,
@@ -177,6 +185,7 @@ const shown = obj<Shown>({
   }), 5, 5),
   goals: list(goal), salt: any, entryAt: num(0), reading, habit,
   reasons: list(obj<Shown['reasons'][number]>({ seat, reason }), 5),
+  coachReading: maybe(coachReading),
 })
 
 type Phase<K extends View['phase']> = Extract<View, { phase: K }>

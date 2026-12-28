@@ -37,7 +37,7 @@ const refusal = (run: () => unknown): ParseError => {
 describe('one example file per message', () => {
   // These lists fail to compile when a message is added to the contract and not here.
   const clientTypes: Record<ClientMsg['type'], true> = {
-    hello: true, pick: true, lock: true, seal: true, reveal: true, reason: true, next: true, guess: true, 'skip-guess': true, finish: true,
+    hello: true, pick: true, lock: true, seal: true, reveal: true, reason: true, next: true, guess: true, 'skip-guess': true, 'coach-reading': true, finish: true,
   }
   const serverTypes: Record<ServerMsg['type'], true> = { welcome: true, view: true, refused: true }
   const nearbyTypes: Record<NearbyMsg['type'], true> = {
@@ -80,7 +80,7 @@ describe('rejects_unknown_fields', () => {
   })
   it.each(cases)('$name refuses a missing field at every depth', ({ msg, parse }) => {
     for (const { at, keys } of objects(msg)) for (const key of keys) {
-      if (key === 'strokeMs' || key === 'hold') continue // the only optional fields
+      if (key === 'strokeMs' || key === 'hold' || (key === 'coachReading' && msg.type === 'view')) continue // the only optional fields
       refusal(() => parse(changed(msg, at, (o) => { delete o[key] })))
     }
   })
@@ -111,6 +111,13 @@ describe('refuses input that is not a message', () => {
     expect(field((d) => { d.path = [] })).toBe('draft.path')
     expect(field((d) => { d.leaveAt = 3 })).toBe('draft.leaveAt')
     expect(field((d) => { d.hold = false })).toBe('draft.hold')
+  })
+  it('a correction that names a seat twice, a seat that is not there, or brings a verdict of its own', () => {
+    const msg = client.find((e) => e.name === 'coach-reading.json')!.msg
+    for (const [bad, field] of [[[1, 1], 'coachReading'], [[6], 'coachReading.0'], [[1, 2, 3, 4, 5, 1], 'coachReading'], ['sure', 'coachReading'], [{}, 'coachReading']] as const) {
+      expect(refusal(() => parseClientMsg({ ...msg, coachReading: bad })).field).toBe(field)
+    }
+    expect(refusal(() => parseClientMsg({ ...msg, reading: {} })).field).toBe('reading')
   })
   it('a seal with no words or no good answers', () => {
     const seal = client.find((e) => e.name === 'seal.json')!.msg
