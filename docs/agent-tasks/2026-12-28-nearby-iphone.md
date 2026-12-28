@@ -21,4 +21,9 @@ Tests failed first on missing types, then caught two queue faults. Ten passed, i
 
 Unverified: full rounds, recovery, key removal, failed-save sends and physical Bluetooth. Sandbox blocks stopped Xcode package resolution and the `pnpm check` pipe.
 
-Commits:
+## After the agent
+
+- All 17 tests passed outside the sandbox, where the Keychain works. That includes whole rounds, coming back and leaving.
+- Not tried on real phones yet.
+
+Commits: 01789070ae9e

@@ -24,4 +24,11 @@ Tests first. Six wiring checks failed before and passed after. The JVM tests nev
 
 The sandbox denied the tsx pipe during `pnpm check`. Retry approval failed. Separate checks passed for types, lint, facts, words, look, scenes, web build, leaks and size. Vitest passed 1,540 and skipped one. No commit.
 
-Commits:
+## After the agent
+
+- It compiled, and all 17 tests passed on the first run outside the sandbox. A coach and five phones play whole rounds in memory, on the real core.
+- Claude Code fixed what the strict Android build refused, and left out the processor types that the core is not built for.
+- Claude Code found one fault: after a damaged saved room, leaving failed each time, so the phone could never join again. Now it can. The old key stays on the phone, and nothing uses it. A test failed first.
+- Not tried on real phones yet.
+
+Commits: 0a8a7d430657

@@ -36,3 +36,10 @@ The coach's phone or tablet is the room. The players' phones talk to it over Blu
 - The arrows and the leave times. A verdict only when the round in the app is exactly the signed round.
 - The core's own warnings, until the room ends.
 - We never say that cheating is impossible.
+
+## What somebody nearby could do
+
+- The first message carries the seat code, and nothing encrypts it. A stranger's device in range could copy the room's id, pose as the coach and take that code.
+- That does not let them read or change an arrow. The phone believes only what the key from the coach's screen has signed, and it stops when the coach's list holds another key for its seat: "The coach's device has another key for this phone. Start a new room."
+- So a stranger can spoil the start of a room, but not in secret. The answer is a new room.
+- A phone that reached a wrong device must not wait there. If nothing signed by the coach comes within a few seconds, it lets go and looks for another one. **To do, before the screens.**
