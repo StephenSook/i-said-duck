@@ -118,7 +118,7 @@ vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] })
 const inRouter = (node: ReactNode) => renderToStaticMarkup(createElement(MemoryRouter, null, node))
 const page = (room: Room, mine: Draft | null = null) => inRouter(createElement(Steps, {
   room, side: '', seat: room.phase === 'drawing' ? 1 : null, coach: viewFor('coach', room), saved: true,
-  fault: null, tell: vi.fn(), show: vi.fn(), restart: vi.fn(), mine,
+  fault: null, tell: vi.fn(), show: vi.fn(), restart: vi.fn(), chooseRecording: vi.fn(), mine,
 }))
 
 it('shows the option to skip only with a recording', () => {
@@ -250,4 +250,40 @@ it('puts the same sources on the picture and in chat', async () => {
       expect(copy).not.toMatch(/live round|All five are you/)
     }
   } finally { vi.unstubAllGlobals() }
+})
+
+it('keeps the visitor beside round one and shows a missed goal on the retry, even after reload', async () => {
+  const { answers, reasons, ...header } = run
+  const first = { ...header, madeUp: true as const, scene: 0, goals: [GOALS[2]!.goal], reasons,
+    answers: answers.map(({ roundId: _, ...a }) => a) }
+  const second = { ...first, kind: 'new-words' as const, wording: 'Clear the box now.', goals: [GOALS[0]!.goal],
+    sawRoundBefore: true, recordedOn: '2030-01-03' }
+  const session = { ...header, madeUp: true as const, group: 'Group 1', rounds: [first, second] }
+  const room = drawing()
+  room.content.recorded = [session]
+  const result = await recordedRoom(room, session)
+  const html = page(unpackRoom(packRoom(result), room.content), draft(1))
+  const [before, after] = html.split('<section aria-label="They tried again"')
+  expect(before!.match(/data-arrow=/g)).toHaveLength(6)
+  expect(after?.match(/data-arrow=/g)).toHaveLength(10)
+  const text = after!.replace(/<[^>]+>/g, '')
+  expect(text).toContain('Group 1')
+  expect(text.indexOf(first.wording)).toBeLessThan(text.indexOf(second.wording))
+  expect(text).toContain('Jan 3, 2030')
+  expect(text).toContain('They saw this round before.')
+  expect(text).toContain('The words left this open.')
+  expect(text).not.toMatch(/proved|works|live round|All five are you/i)
+  expect(page(result).match(/data-arrow=/g)).toHaveLength(15)
+  expect(page(await recordedRoom(drawing([run]), run))).not.toContain('They tried again')
+  expect(page(drawing())).not.toMatch(/They tried again|Recorded run/)
+})
+
+it('lets a visitor pick a later session with the same first words', async () => {
+  const other = { ...run, group: 'Group 2', id: 'second', recordedOn: '2030-01-03' }
+  const room = drawing([run, other])
+  expect(page(room)).toContain('Choose a recording')
+  expect(page(drawing([run]))).not.toContain('Choose a recording')
+  room.now.recordingId = other.id
+  expect(recordingFor(room)).toBe(other)
+  expect((await recordedRoom(room, other)).recordings![room.now.id]!.group).toBe('Group 2')
 })
