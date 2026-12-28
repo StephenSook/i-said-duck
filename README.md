@@ -30,7 +30,7 @@ All five arrows are yours if you answer for every seat. An empty seat shows "no 
 
 I Said Duck is our VALORANT entry for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1.
 
-[How we built it with AI agents](AI_SHOWCASE.md) shows what broke and who fixed it.
+[How we built it with AI agents](AI_SHOWCASE.md) shows what broke and who fixed it. The agents were Claude Code, Codex and Junie.
 [The task log](docs/JETBRAINS-LOG.md) lists the work inside and outside JetBrains Air.
 
 The shared run configurations are Site, All checks, Browser tests and Habit count.
