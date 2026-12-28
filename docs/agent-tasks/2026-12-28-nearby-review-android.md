@@ -30,5 +30,6 @@ Gradle cannot run here. Kotlin compilation, Android lint and all Android tests r
 - Not checked: TalkBack, and Bluetooth between real phones.
 
 - Greptile found one more on the pull request: a player who had not locked could keep drawing after the coach closed the round. Now the phone says "Round closed", also after a restart. Two tests failed first.
+- Codex found another on the pull request: a phone that had opened its arrow showed "No arrows yet" while the coach still waited for another phone. Now it keeps saying "Waiting for the others." A test on the real core failed first.
 
-Commits: 71966616e4ae, 6bc44a5ee84b
+Commits: 71966616e4ae, 6bc44a5ee84b, 59930badfea1
