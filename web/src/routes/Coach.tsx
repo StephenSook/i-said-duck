@@ -103,7 +103,7 @@ export function Coach() {
         : mismatch ? <SeasonChange wanted={mismatch} /> : lost || room === 'elsewhere' ? (
         <Poster coach="listens" title={<Title lines={room === 'broken' ? ["Can't load", 'room'] : lost ? ['That room', 'is not here'] : ['Open in', 'another tab']} size="xl" stack />}><div className="grid gap-4">
           <p className="m-0">{room === 'broken' ? 'The saved room could not be read. Open a new room to start again.' : lost ? live ? 'Open the room in the browser that made it.' : 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
-          <button type="button" className="toggle justify-self-start" onClick={fresh}>Open a new room</button>
+          <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
         </div></Poster>
       ) : view && ticket ? <InLiveRoom value={live}><CoachScreen onRead={!live && room && typeof room === 'object' ? room.read : undefined} key={ticket.roomId} view={view} send={link.send} fault={ended ? null : link.fault} ended={ended} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} onSave={setSaved} /></InLiveRoom>
         : (link.at === 'joining' || !live) && <RoomWait />}
@@ -220,7 +220,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
         </CardView>
         : <div className="grid gap-4"><p className="card typed m-0 text-2xl font-black">{roomLine(view)}</p>
           {live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} boxed />}
-          <button type="button" className="toggle justify-self-start" onClick={onNew}>Open a new room</button></div>
+          <button type="button" className="button justify-self-start" onClick={onNew}>Open a new room</button></div>
     }
     default: return null
   }

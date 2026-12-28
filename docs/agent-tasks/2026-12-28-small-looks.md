@@ -58,4 +58,8 @@ For the page sheets, check Story 1 to 4, Navigation, Together (including handoff
 - Playwright listed the new tests. The sandbox blocked the preview on port 4391 and Chromium startup. Approval requests failed. No browser tests ran. Layout at 320, 390, 768 and 1366, keyboard use, double presses, reduced motion and screen reader output still need a browser check.
 - No pictures retaken, no preview or browser left running, no commit.
 
+## After the agent
+
+Claude Code put four buttons back to the main style. Three are the only way forward on their page ("Open a new room"). One is the main button on the habit map until "Practise this" shows.
+
 Commits:

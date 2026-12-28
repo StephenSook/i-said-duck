@@ -203,7 +203,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
           </div>
         ) : (
           <div className="grid content-start gap-2">
-            <button type="button" className="toggle" onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>
+            <button type="button" className={ready ? 'toggle' : 'button'} onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>
             {practise || <p>Do they still do it?</p>}
           </div>
         )}
