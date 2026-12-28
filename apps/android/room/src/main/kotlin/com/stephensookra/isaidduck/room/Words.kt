@@ -132,7 +132,7 @@ val Shown.Arrow.spoken: String get() {
 data class RevealDetails(
     val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
     private val owners: List<Seat>, private val late: List<Seat>, private val arrivals: List<Seat>,
-    private val clears: List<Seat>, private val used: List<Seat>, internal val reason: String?,
+    val clears: List<Seat>, private val used: List<Seat>, internal val reason: String?,
     val plans: List<Plan>, private val goalsMet: List<Boolean>, private val clearOne: List<Boolean> = goals.map { true },
     private val states: Map<Seat, String> = emptyMap(),
 ) {
@@ -233,8 +233,9 @@ data class RevealDetails(
         arrows.isEmpty() -> ""
         result == GoalResult.Uncertain -> TableWords.UNSURE
         covered.size > owners.size -> {
-            val how = if (owners.isEmpty()) "with an ability" else "by moving there or using an ability"
-            "${names(covered)} ${if (covered.size == 1) "covers" else "cover"} the spot $how."
+            val walkers = owners - clears.toSet()
+            val cover = "${names(clears.sortedBy { it.number })} ${if (clears.size == 1) "covers" else "cover"} the spot with an ability."
+            if (walkers.isEmpty()) cover else "$cover ${names(walkers)} ${if (walkers.size == 1) "reaches" else "reach"} the spot in time."
         }
         owners.size == 1 -> "Only seat ${owners.single().number} gets there in time."
         owners.size > 1 -> "${names(owners)} reach the spot in time."
@@ -265,13 +266,21 @@ internal fun GoalResult.goalLine(count: Int) = when (this) {
 
 val Shown.goalLine get() = details.goalLine
 
-val View.Finished.text: String get() {
+val View.Finished.text: String get() = text(shown?.details?.clears)
+
+fun View.Finished.handOff(spot: String, go: String? = null) =
+    if (go == null) "You drew $spot. Leave the check to ${line.who}."
+    else "Leave the check at $spot to ${line.who}. $go"
+
+internal fun View.Finished.text(clears: List<Seat>?): String {
     val body = if (habit.state == Habit.State.Dead) {
         "We rarely saw it set from this spot: ${habit.later.share}, ${habit.later.dates}. Skip this check unless you see it."
     } else line.text
     if (reason != null && result == GoalResult.Missed) return "$reason $body"
-    if (result != GoalResult.Uncertain) return body
     val choice = if (line.leftOpen) "The coach left the job open." else "The coach chose ${line.who}."
+    val seat = line.assignedSeat
+    if (result == GoalResult.Met && seat != null && clears != null && seat !in clears) return "$choice $body"
+    if (result != GoalResult.Uncertain) return body
     if (reason != null) return "$reason $choice $body"
     return "$choice The drawing did not settle it. $body"
 }

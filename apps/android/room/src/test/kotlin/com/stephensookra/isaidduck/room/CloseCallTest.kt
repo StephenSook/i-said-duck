@@ -65,7 +65,9 @@ class CloseCallTest {
     @Test fun onlyTheClearerIsSuggested() {
         val path = listOf(Point(6.0, 6.0), Point(21.0, 11.0), Point(25.0, 15.0), Point(34.8, 19.3))
         val draft = Draft(path, stamp = Stamp("Drone", 1.0))
-        val now = Room(madeUp).sealed().after(Role.Player(seat(1)), ClientMsg.Lock("round-1", draft)).shown().revealed.now
+        val room = Room(madeUp).sealed().after(Role.Player(seat(1)), ClientMsg.Lock("round-1", draft)).shown()
+        val now = room.revealed.now
+        assertEquals("The coach chose Seat 3. " + line.text, room.finish(line).text)
         assertTrue(now.reading.owners.isEmpty())
         assertEquals("Seat 1", now.suggestedLine.who)
         assertEquals("", stay(Goal.Ignore, 5).revealed.now.suggestedLine.who)

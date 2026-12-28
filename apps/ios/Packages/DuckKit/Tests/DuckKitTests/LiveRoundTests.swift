@@ -139,7 +139,7 @@ import Testing
             #expect(result(owners: [.one, .three]).spotLine == "Seats 1 and 3 reach the spot in time.")
             #expect(result(arrivals: [.one, .three]).spotLine == "Seats 1 and 3 reach the spot after the first attacker goes in.")
             #expect(result(clears: [.two], used: [.two]).spotLine == "Seat 2 covers the spot with an ability.")
-            #expect(result(owners: [.one], clears: [.two]).spotLine == "Seats 1 and 2 cover the spot by moving there or using an ability.")
+            #expect(result(owners: [.one], clears: [.two]).spotLine == "Seat 2 covers the spot with an ability. Seat 1 reaches the spot in time.")
             #expect(result(used: [.two]).spotLine == "Seat 2 uses an ability after the first attacker goes in.")
             #expect(shown.title == (leave == 0 ? "Seat 2 has the job." : "5 arrows, 2 plans."))
             #expect(shown.countLine == (leave == 0 ? "5 arrows, 2 plans." : nil))

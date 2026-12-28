@@ -67,6 +67,9 @@ import Testing
         #expect(now.suggestedLine.who == "Seat 1")
         guard case .revealed(let held, _) = try stay(.ignore, count: 5).view else { Issue.record("Expected reveal"); return }
         #expect(held.suggestedLine.who.isEmpty)
+        try room.finish(line)
+        guard case .finished(let card) = room.view else { Issue.record("Expected card"); return }
+        #expect(card.text == "The coach chose Seat 3. " + line.text)
     }
 
     @Test func matchesWebsite() throws {

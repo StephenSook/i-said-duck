@@ -67,6 +67,22 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
+    @Test fun handOffAfterClearingOnTheWay() {
+        var room = Room(content)
+        fun send(msg: ClientMsg, role: Role = Role.Coach) {
+            room = (room.apply(role, msg) as Step.Done).room
+        }
+        send(ClientMsg.Seal(room.roundId, "Clear it.", listOf(Goal.OneClears)))
+        val path = listOf(Point(7.0, 21.0), Point(40.0, 19.0), Point(50.0, 19.0))
+        send(ClientMsg.Lock(room.roundId, Draft(path, stamp = Stamp("Drone", 0.75))), Role.Player(Seat(2)))
+        send(ClientMsg.Reveal(room.roundId))
+        send(ClientMsg.Finish(room.roundId, LastLine("Seat 1", "a drone", "now", "their box is gone")))
+        val card = room.viewFor(Role.Coach) as View.Finished
+        assertEquals("You drew the corner. Leave the check to Seat 1.", card.handOff("the corner"))
+        val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
+        assertTrue("Seat 2. Leave the check at the corner to Seat 1. Go to Middle gap." in words)
+    }
+
     @Test fun allFiveAndLongestWords() {
         val sentence = "M".repeat(140) + " " + "M".repeat(59)
         val line = LastLine("Seat 2", "W".repeat(140), "N".repeat(140), "their " + "X".repeat(134))

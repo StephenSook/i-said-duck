@@ -44,7 +44,7 @@ it('a plan left open says so, and a habit that has gone prints its own line with
 it('never sends a player to the job somebody else has, and never to a check the notes say to skip', () => {
   const both = { ...shown, answers: ([1, 2] as const).map((seat) => ({ ...shown.answers[1]!, seat })) }
   const at = (seat: Seat, habit = alive) => playerLine(seat, card, { ...both, habit }, world.places)
-  expect(at(1)).toBe('You drew the corner too. Leave it to Seat 2.')
+  expect(at(1)).toBe('You drew the corner. Leave the check to Seat 2.')
   expect(at(2)).toContain('This is your job.')
   expect(at(1, dead)).toBe('You drew the corner. Skip that check unless you see it.')
 })

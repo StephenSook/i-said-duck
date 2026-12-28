@@ -58,7 +58,8 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
                 }
                 else if card.line.leftOpen { action = go }
                 else if hasJob { action = job }
-                else if there { action = "Leave \(spot) to \(card.line.who)." }
+                else if there { action = card.handOff(spot) }
+                else if shown.reveal.clears.contains(seat) { action = card.handOff(spot, go: go) }
                 else { action = "No change for you. \(go)" }
             } else { action = hasJob ? "No answer. \(job)" : "No answer." }
             add("Seat \(seat.rawValue). \(action)")

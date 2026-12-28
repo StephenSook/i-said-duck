@@ -62,8 +62,10 @@ export function spotResult(shown: SpotReading): Result {
   const clears = r.arrivals.filter(a => a.cleared).map(a => a.seat)
   const lit = [...new Set([...r.seats, ...clears])].sort()
   if (lit.length > r.seats.length) {
-    const how = r.seats.length ? 'by moving there or using an ability' : 'with an ability'
-    return { word: 'Covered', line: `${seatsSay(lit)} cover${lit.length === 1 ? 's' : ''} the spot ${how}.`, lit }
+    const walkers = r.seats.filter(seat => !clears.includes(seat))
+    const cover = `${seatsSay(clears)} cover${clears.length === 1 ? 's' : ''} the spot with an ability.`
+    const reach = walkers.length ? ` ${seatsSay(walkers)} reach${walkers.length === 1 ? 'es' : ''} the spot in time.` : ''
+    return { word: 'Covered', line: cover + reach, lit }
   }
   if (r.owner === 'many') return { word: arrowCount(lit.length), line: `${seatsSay(lit)} reach the spot in time.`, lit }
   if (r.owner === 'one') return { word: `Seat ${lit[0]}`, line: `Only seat ${lit[0]} gets there in time.`, lit }
