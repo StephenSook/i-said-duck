@@ -1,8 +1,13 @@
 package com.stephensookra.isaidduck.room.live
 
+import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.Seat
-import kotlinx.serialization.json.Json
+import com.stephensookra.isaidduck.room.madeUp
+import com.stephensookra.isaidduck.room.repo
+import kotlinx.serialization.json.*
 import kotlin.test.*
+
+private val wireCard = Json { ignoreUnknownKeys = true }
 
 class LiveSeatTest {
     private var time = 0L
@@ -37,6 +42,39 @@ class LiveSeatTest {
     }
     private val lines = mutableListOf<Fake>()
     private val line get() = lines.last()
+
+    @Test fun liveLines() {
+        val file = repo.resolve("apps/android/room/src/test/resources/last-line.json")
+        val table = Json.parseToJsonElement(file.readText()).jsonObject
+        val rows = table.getValue("live").jsonArray
+        assertTrue(table.getValue("madeUp").jsonPrimitive.boolean && rows.size >= 9)
+        for (item in rows) {
+            val row = item.jsonObject
+            val player = LiveSeat("made-up", ::after, { Fake(it).also(lines::add) })
+            player.start()
+            val welcome = """{"type":"welcome","role":${row["seat"]},"token":"made-up"}"""
+            line.events.message(welcome)
+            if ("reload" !in row) {
+                val now = table.getValue("now").jsonObject.toMutableMap()
+                if ("alive" in row) now["habit"] = JsonObject(now.getValue("habit").jsonObject + ("state" to JsonPrimitive("alive")))
+                row["map"]?.let { now["scene"] = JsonObject(now.getValue("scene").jsonObject + ("map" to it)) }
+                line.events.message("""{"type":"view","view":{"phase":"revealed","now":${JsonObject(now)},"before":null,"control":null}}""")
+                assertIs<View.Revealed>(player.state.view)
+            }
+            if ("gap" in row) {
+                line.events.lost()
+                advance(1000)
+                line.events.message(welcome)
+            }
+            val card = JsonObject(table.getValue("card").jsonObject + ("leftOpen" to JsonPrimitive("leftOpen" in row)))
+            val sent = JsonPrimitive(wireCard.decodeFromJsonElement<LastLine>(card).text)
+            line.events.message("""{"type":"view","view":{"phase":"finished","line":$sent,"card":$card,"mine":${row["sent"]}}}""")
+            val page = assertIs<View.Finished>(player.state.display(madeUp))
+            assertEquals(row.getValue("line").jsonPrimitive.content, page.line)
+            assertEquals(row.getValue("mine").jsonPrimitive.contentOrNull, page.mine)
+        }
+    }
+
     private val seat = LiveSeat("made-up-code-3", ::after, { Fake(it).also(lines::add) })
     private val lock = Json.decodeFromString<ClientMsg>(fixture("lock", "client"))
     private val guess = assertIs<ClientMsg.Guess>(Json.decodeFromString<ClientMsg>(fixture("guess", "client")))

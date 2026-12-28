@@ -68,14 +68,16 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
         height = map.bottom + 12
         for (seat in Seat.all) {
             val arrow = shown.arrows.find { it.seat == seat }
-            val action = if (arrow == null) "No answer." else {
+            val job = "Check $spot as the plan says."
+            val hasJob = card.line.assignedSeat == seat && habit.state != Habit.State.Dead
+            val action = if (arrow == null) (if (hasJob) "No answer. $job" else "No answer.") else {
                 val there = !arrow.draft.hold && place(arrow.endsNear) == spot
                 val go = if (arrow.draft.hold) "Stay where you start." else "Go to ${place(arrow.endsNear)}."
                 when {
                     habit.state == Habit.State.Dead && there -> "You drew $spot. Skip that check unless you see it."
                     habit.state == Habit.State.Dead -> "Skip the check at $spot unless you see it. $go"
                     card.line.leftOpen -> go
-                    card.line.assignedSeat == seat -> "Check $spot as the plan says."
+                    hasJob -> job
                     there -> "Leave $spot to ${card.line.who}."
                     else -> "No change for you. $go"
                 }

@@ -37,6 +37,7 @@ def _holders(player_round: pl.DataFrame, rounds: pl.DataFrame) -> pl.DataFrame:
         round_number=(number + 1).cast(pl.Int32),
     )  # fmt: skip
     keys = rounds.select(*load.ROUND, "team_id", "team", "opponent_id", "map", "side", "match_start")
+    # build_all already matched each player to keys. A missing previous weapon leaves the holder in.
     held = (
         p.filter(pl.col("weapon").is_in(list(WEAPONS)))
         .drop("side")
@@ -55,6 +56,7 @@ def _holders(player_round: pl.DataFrame, rounds: pl.DataFrame) -> pl.DataFrame:
 def _walks(held: pl.DataFrame, positions: pl.DataFrame) -> pl.DataFrame:
     """For each holder and round: where they were at 0, 20 and 40, and how that sits to the enemy start."""
     who = [*load.ROUND, "player_id"]
+    # These time windows pick points for a walk. A missing point leaves a blank, never a lost holder.
     seen = positions.filter(pl.col("second") <= LAST_SECOND).sort("second")
     mine = seen.join(held.select(*who, "weapon", "opponent_id"), on=who, how="inner", maintain_order="left")
     spots = mine.group_by(*who, "weapon").agg(
@@ -78,6 +80,7 @@ def find_views(
     counts, one line for each view in the same order. Two teams can share a name, so a name is no key."""
     held = _holders(player_round, rounds)
     who = [*load.ROUND, "player_id"]
+    # build_all matched positions to players. Both left joins below keep holders even without a start.
     starts = (
         positions.filter(pl.col("second") <= 2)
         .join(player_round.select(*who, pl.col("team_id").alias("opponent_id")), on=who, how="inner")
@@ -96,6 +99,7 @@ def find_views(
         forward=(pl.col("moved") & (nearer >= NEARER)).fill_null(False),
         back=(pl.col("moved") & (nearer <= -NEARER)).fill_null(False),
     )
+    # Only the map uses these visits and the minimum cell count. The base still includes every team round.
     stood = positions.filter(pl.col("second") <= LAST_SECOND).join(
         held.select(*who, "weapon", "team_id", "side"), on=who, how="inner"
     )

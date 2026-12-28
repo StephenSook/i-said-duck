@@ -139,7 +139,7 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
 internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
     val state = session.state
     val seat = state.seat
-    val view = state.view
+    val view = remember(state) { state.display(session.pad.content) }
     val shown = (view as? View.Revealed)?.now
     val position = rememberSaveable(session, shown?.id) { mutableDoubleStateOf(-1.0) }
     var tableOpen by rememberSaveable(session, shown?.id) { mutableStateOf(false) }

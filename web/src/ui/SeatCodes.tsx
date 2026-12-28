@@ -16,7 +16,7 @@ export function Qr({ text, label }: { text: string; label: string }) {
 }
 
 /** One place per screen: scan it, open it in a new tab, or read the code out loud. A used code is gone. */
-export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Seat[] | null }) {
+export function SeatCodes({ ticket, joined, fallback = false }: { ticket: RoomCreated; joined: Seat[] | null; fallback?: boolean }) {
   const live = roomKind(ticket.roomId) === 'live'
   const active = useRef('')
   const doors = [
@@ -25,6 +25,7 @@ export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Sea
   ]
   return (
     <div className="grid gap-3">
+      {fallback && <p className="m-0 font-bold" role="status">The live room did not open. This room works only in this browser.</p>}
       <ul className="doors" data-live={live}>
         {doors.map(({ page, name, code, taken }) => {
           const link = inviteLink(page, ticket.roomId, code)
@@ -47,7 +48,7 @@ export function SeatCodes({ ticket, joined }: { ticket: RoomCreated; joined: Sea
           )
         })}
       </ul>
-      <p className="m-0 text-base">{live ? 'Scan a code or open its link.' : 'This practice room works in this browser only. Other devices cannot join.'}</p>
+      {!fallback && <p className="m-0 text-base">{live ? 'Scan a code or open its link.' : 'This practice room works in this browser only. Other devices cannot join.'}</p>}
     </div>
   )
 }

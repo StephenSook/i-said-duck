@@ -132,7 +132,7 @@ val Shown.Arrow.spoken: String get() {
 data class RevealDetails(
     val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
     private val owners: List<Seat>, private val late: List<Seat>, private val arrivals: List<Seat>,
-    private val clears: List<Seat>, private val used: List<Seat>, private val reason: String?,
+    private val clears: List<Seat>, private val used: List<Seat>, internal val reason: String?,
     val plans: List<Plan>, private val goalsMet: List<Boolean>, private val clearOne: List<Boolean> = goals.map { true },
     private val states: Map<Seat, String> = emptyMap(),
 ) {

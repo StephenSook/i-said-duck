@@ -14,7 +14,7 @@ import { useClock, useStill } from '../ui/motion.ts'
 import { goalResult } from '../local/lines.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { liveParts, reasonParts } from '../local/words.ts'
-import { dates, share } from '../ui/words.ts'
+import { dates, mixedPatches, share } from '../ui/words.ts'
 import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
@@ -90,7 +90,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
         <div className="reveal-map result-options">
           {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} />
             : <div aria-hidden="true"><Picture world={world} shown={shown} places={places} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>}
-          {side === 'stood' && <p className="m-0" data-stood-note="">{us ? 'Our defender' : 'The player'} stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
+          {side === 'stood' && <p className="m-0" data-stood-note="">{us ? 'Our defender' : 'The player'} stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}{mixedPatches(shown.habit.boxes, 'early')}.</p>}
         </div>
         <div className="reveal-facts">
           <div {...after(said)}>

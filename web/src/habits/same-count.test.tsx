@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- render the page without a browser
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
-import { Page } from './Page.tsx'
+import { OwnPage, Page } from './Page.tsx'
 import { find, read } from './count.ts'
 import { boxLine } from './say.ts'
 import { shipped } from './testing.ts'
@@ -12,6 +12,13 @@ const render = (query: string, source = data) => renderToStaticMarkup(
   <MemoryRouter initialEntries={['/habits?' + query]}><Page data={source} /></MemoryRouter>,
 )
 const geese = 'habit=geese-pondside-alarm'
+
+test('the first count under Us names its patches beside its dates', () => {
+  const own = renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?view=us&own=The+Geese&' + geese]}><OwnPage data={data} /></MemoryRouter>)
+  const first = own.split('class="hb-who"')[1]!.split('</p>')[0]!
+  expect(first).toContain('Jan 10 to Apr 10, 2030')
+  expect(first).toContain('2 patches, 0.1 to 0.2')
+})
 
 test('each column names its part of the season when both counts are open', () => {
   expect(data.madeUp).toBe(true)
@@ -49,7 +56,7 @@ test('each count names the events and distinct patches of its own rounds, includ
   expect(later).toMatch(/May 10 to Jun 10, 2030.*Summer Cup.*2 patches, 0\.9 to 0\.10/)
   expect(later).toContain('Finals')
   const check = render(geese + '&later=1', sample).split('watched by eye.')[1]!.split('</li>')[0]
-  expect(check).toMatch(/Jan 10 to Jun 10, 2030, 6 matches.*4 patches, 0\.1 to 0\.10/)
+  expect(check).toMatch(/Jan 10 to Jun 10, 2030, 6 matches.*4 patches, 0\.1, 0\.2, 0\.9, 0\.10/)
   const caption = render(geese + '&later=1&table=1', sample).split('<caption>')[1]!.split('</caption>')[0]
   expect(caption).toContain('Jan 10 to Apr 10, 2030, 4 matches. Winter Cup, Spring Cup. 2 patches, 0.1 to 0.2.')
   expect(caption).toContain('May 10 to Jun 10, 2030, 2 matches.')

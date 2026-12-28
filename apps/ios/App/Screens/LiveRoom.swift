@@ -24,7 +24,7 @@ struct LiveRoom: View {
                 } footer: {
                     if player.canRejoin { Button("Join again") { line.handle(.rejoin) }.buttonStyle(.main) }
                 }
-            } else if let seat = player.seat, let view = player.view {
+            } else if let seat = player.seat, let view = player.display(in: game.content) {
                 screen(view, seat: seat)
             } else {
                 Page(tone: Look.sun) {

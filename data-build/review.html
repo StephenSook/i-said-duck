@@ -20,7 +20,7 @@
     padding: 0 12px; font-weight: 400; font-size: 15px; }
   nav button[aria-current="true"] { background: var(--sun); font-weight: 700; }
   main { overflow-y: auto; padding: 14px 22px 0; }
-  .top { display: flex; gap: 16px; align-items: center; justify-content: space-between; }
+  .top { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between; }
   h1 { font-size: 24px; line-height: 1.2; }
   .ask { font-size: 17px; margin: 4px 0 2px; }
   .facts { font-size: 15px; margin: 2px 0 6px; }
@@ -41,18 +41,22 @@
   .end { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; position: sticky; bottom: 0; margin: 12px -22px 0;
     padding: 10px 22px; background: var(--sun); border-top: 2px solid var(--ink); }
   .say { font-weight: 700; }
+  #storage:not(:empty) { flex-basis: 100%; }
+  #storage:empty { display: none; }
   .key { display: flex; gap: 20px; font-size: 15px; margin: 0 0 8px; flex-wrap: wrap; align-items: center; }
   .key span { display: inline-flex; gap: 7px; align-items: center; }
   .key svg { width: 26px; height: 26px; margin: 0; background: none; }
   dialog { border: 2px solid var(--ink); border-radius: 12px; padding: 22px; width: min(860px, 92vw); margin: auto; color: var(--ink); }
   dialog pre { background: #f3f6f9; border: 1px solid var(--ink); padding: 12px; font-size: 14px; overflow: auto; max-height: 50vh; margin: 12px 0; }
-  @media (max-width: 1000px) { body { display: block; height: auto; } .rounds { grid-template-columns: 1fr; }
+  @media (max-width: 1000px) { body { display: block; height: auto; } .rounds { grid-template-columns: minmax(0, 1fr); }
+    main { overflow: visible; overflow-wrap: anywhere; }
     nav { border-right: 0; border-bottom: 2px solid var(--ink); max-height: 40vh; } }
+  @media (max-width: 480px) { .end { position: static; } }
 </style>
 <nav aria-label="Pairs of rounds"><p><b>Private.</b> Keep this page on this Mac.</p><div id="menu"></div></nav>
 <main>
   <div class="top"><h1 id="title"></h1><button class="main" id="show">Show my commands</button></div>
-  <p class="ask"><b>Tick an enemy only if the attackers could know where they are by now.</b> Seen, heard, or given away by an ability. Not sure? Leave it empty.</p>
+  <p class="ask"><b>Tick an enemy only if the attackers could know where they are by now.</b> Not sure? Leave it empty.</p>
   <p class="facts" id="facts"></p>
   <div class="key">
     <span><svg viewBox="-3 -3 6 6"><circle r="2.4" fill="#0067b8"/></svg>Attacker, and the way they came</span>
@@ -62,6 +66,7 @@
   </div>
   <div class="rounds" id="rounds"></div>
   <div class="end">
+    <span class="say" id="storage" role="alert"></span>
     <button id="use">Good pair, use it</button>
     <button id="skip">Skip this pair</button>
     <span class="say" id="say" role="status"></span>
@@ -72,6 +77,7 @@
   <h1>Run these in Terminal</h1>
   <p id="count"></p>
   <pre id="commands" tabindex="0"></pre>
+  <p class="say" id="copyStatus" role="status"></p>
   <button class="main" id="copy">Copy</button>
   <button id="save">Download as a file</button>
   <button id="close">Close</button>
@@ -149,10 +155,25 @@ const nameOf = RULES.nameOf
 
 // marks: round id -> list of known enemies. choice: pair -> 'use' or 'skip'. Kept in this browser only.
 const KEEP = 'known-enemies'
-let saved = null
-try { saved = JSON.parse(localStorage.getItem(KEEP)) } catch { /* start empty */ }
+let saved = null, readFailed = false
+try {
+  saved = JSON.parse(localStorage.getItem(KEEP))
+} catch {
+  readFailed = true
+  $('storage').textContent = 'Could not read saved marks. New changes will stay on this page only.'
+}
 const state = RULES.read(saved, pairs)
-const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(RULES.write(state, pairs))) } catch { /* works until closed */ } }
+function keep() {
+  try {
+    // Never replace marks we could not read.
+    if (!readFailed) {
+      localStorage.setItem(KEEP, JSON.stringify(RULES.write(state, pairs)))
+      $('storage').textContent = ''
+      return
+    }
+  } catch { /* Keep the marks in memory so the commands still work. */ }
+  $('storage').textContent = 'Changes not saved. Copy your commands before you leave.'
+}
 let at = 0
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
@@ -281,6 +302,7 @@ function menu() {
 }
 
 function show() {
+  const focus = document.activeElement.id
   const p = pairs[at], g = DATA.groups[p.group], h = g.habit
   menu()
   $('title').textContent = `${h.team} on ${cap(h.map)}, pair ${p.n}`
@@ -297,6 +319,7 @@ function show() {
   $('facts').textContent = notes.filter(Boolean).join(' ')
   const box = view(p, h.spot)
   $('rounds').replaceChildren(...p.rounds.map((r) => card(r, p, g, box)))
+  if (focus) $(focus)?.focus({ preventScroll: true })
   const choice = state.choice[nameOf(p)]
   $('use').setAttribute('aria-pressed', String(choice === 'use'))
   $('skip').setAttribute('aria-pressed', String(choice === 'skip'))
@@ -311,20 +334,35 @@ for (const what of ['use', 'skip']) $(what).addEventListener('click', () => {
   keep(); show()
 })
 $('next').addEventListener('click', () => { at = Math.min(at + 1, pairs.length - 1); show(); document.querySelector('main').scrollTop = 0 })
+let copyAttempt = 0
 $('show').addEventListener('click', () => {
   const { n, text } = RULES.commands(state, pairs, DATA.setup)
   $('count').textContent = n ? `${n} ${n === 1 ? 'pair' : 'pairs'} to use. Nothing is approved until you run this.` : 'Nothing yet. Press "Good pair, use it" on a pair, and answer both rounds.'
   $('commands').textContent = text
+  $('copyStatus').textContent = ''
   $('commands').hidden = $('copy').hidden = $('save').hidden = !n
   $('out').showModal()
 })
 $('close').addEventListener('click', () => $('out').close())
+$('out').addEventListener('close', () => { copyAttempt++ })
 $('copy').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('commands').textContent) } catch {
-    const r = document.createRange(); r.selectNodeContents($('commands')); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand('copy')
+  const attempt = ++copyAttempt
+  $('copyStatus').textContent = 'Copying...'
+  let copied = false
+  try {
+    await navigator.clipboard.writeText($('commands').textContent)
+    copied = true
+  } catch {
+    if (attempt !== copyAttempt) return
+    try {
+      const range = document.createRange()
+      range.selectNodeContents($('commands'))
+      getSelection().removeAllRanges()
+      getSelection().addRange(range)
+      copied = document.execCommand('copy') === true
+    } catch { /* The file button still works without a clipboard. */ }
   }
-  $('copy').textContent = 'Copied'
-  setTimeout(() => { $('copy').textContent = 'Copy' }, 1500)
+  if (attempt === copyAttempt) $('copyStatus').textContent = copied ? 'Copied' : 'Copy failed. Download the file instead.'
 })
 $('save').addEventListener('click', () => {
   const a = el('a', { href: URL.createObjectURL(new Blob([$('commands').textContent], { type: 'text/plain' })), download: 'mark-known.sh' })

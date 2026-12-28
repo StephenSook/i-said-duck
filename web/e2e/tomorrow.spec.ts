@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import habits from '../../content/made-up/habits.json' with { type: 'json' }
-import { enter, fits, lock, pick, press, tab, watch } from './help.ts'
+import { enter, fits, lock, openTabs, pick, press, sayIt, tab, watch } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -60,6 +60,9 @@ test('the retry opens after the saved reveal and compares only the arrows drawn'
   await expect(page.getByText('"Go to the shed."')).toBeVisible()
   await pick(page, 'Far shed')
   await lock(page).press('Enter')
+  await press(page, 'Back to saved arrows')
+  await retry.press('Enter')
+  await expect(page.getByText('"Go to the shed."')).toBeVisible()
   await press(page, 'Show it with 1 of 5')
   await expect(page.locator('main time')).toHaveCount(2)
   await expect(page.locator('main time').first()).toHaveText('Feb 1, 2030')
@@ -116,6 +119,58 @@ test('the logo and Start over clear only the sentences the coach did not keep', 
   await page.goto('/privacy')
   await expect(page.getByText(/stay on this computer/)).toContainText('Delete all sentences')
   await widths(page)
+})
+
+test('the list counts unreadable lines and keeps them through a new save', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('duck-sentences', JSON.stringify({ rows: [null, { madeUp: true }] })))
+  await first(page, 'Watch the gate.')
+  await page.getByText('Sentences tried here', { exact: true }).press('Enter')
+  await expect(page.locator('.round-row')).toHaveCount(1)
+  await expect(page.getByRole('alert')).toContainText('could not read 2')
+  await widths(page)
+})
+
+test('table choices survive reload and a blocked change gives a warning', async ({ page }) => {
+  await page.goto('/table')
+  const place = page.getByLabel('Seat 1 destination')
+  const time = page.getByLabel('Seat 1 leave at')
+  await place.selectOption('The corner')
+  await time.selectOption('1')
+  await page.getByLabel('Seat 2 destination').selectOption('Stay here')
+  await page.reload()
+  await expect(place).toHaveValue('The corner')
+  await expect(time).toHaveValue('1')
+  await expect(page.getByLabel('Seat 2 leave at')).toHaveCount(0)
+  await expect(page.getByLabel('Seat 3 destination')).toHaveValue('')
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw Error('blocked') } })
+  await time.selectOption('2')
+  await expect(page.getByRole('alert')).toContainText('Not saved')
+  await widths(page)
+})
+
+test('a failed live room is clear and joined seats stay taken after reload', async ({ context }) => {
+  await context.route('**/api/rooms', route => route.fulfill({ status: 503 }))
+  const { coach } = await openTabs(context, { seats: 1, big: false })
+  await expect(coach.getByLabel('Seat 1 joined')).toBeVisible()
+  await expect.soft(coach.locator('main')).toContainText('The live room did not open. This room works only in this browser.')
+  await sayIt(coach, 'Go now.')
+  await expect(coach.locator('.sealed')).toBeVisible()
+  await coach.reload()
+  await coach.getByText('Seat codes', { exact: true }).press('Enter')
+  await expect(coach.getByLabel('Code for Seat 2')).toBeVisible()
+  await expect(coach.getByLabel('Seat 1 joined')).toBeVisible()
+  await expect(coach.getByLabel('Code for Seat 1')).toHaveCount(0)
+  await widths(coach)
+})
+
+test('the saved link explains why Delete is missing after damaged storage', async ({ page }) => {
+  const id = 'v'.repeat(22)
+  await page.goto('/')
+  await page.evaluate(id => localStorage.setItem('duck-saved-room', JSON.stringify({ id })), id)
+  await page.goto('/saved#' + id)
+  await expect(page.locator('main')).toContainText('could not read the saved details')
+  await expect(page.getByRole('button', { name: 'Delete this session' })).toHaveCount(0)
 })
 
 test('Back updates one result', async ({ page }) => {

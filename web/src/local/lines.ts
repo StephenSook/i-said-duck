@@ -18,7 +18,7 @@ export const spotName = (spot: Point[], places: Spot[]) => landmark(middle(spot)
 export const finalLine = (card: Card): string =>
   card.leftOpen ? 'Still open: nobody has this job.' : `${card.who} checks it with ${card.withWhat}, ${card.when}. Skip it if ${card.skipIf}.`
 
-export const goneLine = (later: Habit['later']): string =>
+const goneLine = (later: Habit['later']): string =>
   `We rarely saw it set from this spot: ${share(later)}, ${dates(later)}. Skip this check unless you see it.`
 
 export type Evidence = Pick<Shown, 'reading' | 'goals'> & Partial<Pick<Shown, 'answers'>>

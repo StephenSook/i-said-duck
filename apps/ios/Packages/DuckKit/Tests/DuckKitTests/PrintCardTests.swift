@@ -88,6 +88,11 @@ import Testing
         let closeWords = try printPage(close, on: a4)
         #expect(closeWords.contains("Tooclosetocall."))
         #expect(closeWords.contains("Thecoachleftthejobopen."))
+        // The coach may give the job to somebody who drew nothing. Their row must say so.
+        let job = LastLine(who: "Seat 2", withWhat: "a drone", when: "before anyone goes in", skipIf: "their alarm box is gone")
+        let given = try printPage(Card(line: job, habit: card.habit, result: .met, shown: card.shown), on: letter).lowercased()
+        #expect(given.contains("seat2.noanswer.checkthecornerastheplansays."))
+        #expect(given.contains("seat3.noanswer.") && !given.contains("seat3.noanswer.check"))
         let gone = try #require(content.habits.first { $0.state == .dead })
         let old = Card(line: card.line, habit: gone, result: .missed, shown: card.shown, seenBefore: true)
         let oldWords = try printPage(old, on: letter)

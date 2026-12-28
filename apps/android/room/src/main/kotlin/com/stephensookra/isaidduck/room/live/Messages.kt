@@ -83,7 +83,7 @@ sealed interface View {
     data class Revealed(val now: LiveShown, val before: LiveShown?, val control: LiveShown?) : View
 
     @Serializable @SerialName("finished")
-    data class Finished(val line: String, val card: JsonObject, val mine: String?) : View
+    data class Finished(val line: String, val card: LastLine, val mine: String?) : View
 }
 
 @Serializable
@@ -140,6 +140,7 @@ data class LiveShown(
     val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String,
     val answers: List<LiveAnswer>, val reading: Reading, val reasons: List<Why>,
     val goals: List<Mark>, val entryAt: Double, val seats: List<Status> = emptyList(),
+    val habit: Habit? = null,
 ) {
     init {
         scene.checkSeats()

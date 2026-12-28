@@ -1,5 +1,5 @@
 import { expect, type BrowserContext, type BrowserContextOptions, type Locator, type Page, type WebSocketRoute } from '@playwright/test'
-import { answerAllFive, finish, lock, press, sayIt, whole } from './help.ts'
+import { answerAllFive, finish, fits, lock, press, sayIt, whole } from './help.ts'
 
 export async function solo(page: Page, activate: (control: Locator) => Promise<void>, playRound?: () => Promise<void>) {
   const choose = (name: string) => activate(page.getByRole('button', { name, exact: true }))
@@ -130,11 +130,24 @@ export async function liveRound(coach: Page, fresh: (options: BrowserContextOpti
       await expect(page.locator('[data-arrow]')).toHaveCount(5)
     }
     await press(coach, 'Write the last line')
-    await finish(coach)
+    await finish(coach, testDrop ? control => control.press('Space') : undefined)
     await expect(coach.locator('.print')).toBeVisible()
-    await expect(big.locator('.last-look .big-words')).toHaveText(/\S/)
+    const shared = big.locator('.last-look .big-words')
+    await expect(shared).toHaveText(/We rarely saw it set from this spot: .*Skip this check unless you see it\.$/)
+    const line = await shared.innerText()
+    await expect(coach.locator('.print').getByText(line, { exact: true })).toBeVisible()
     for (const [i, page] of players.entries()) {
       await expect(page.getByText(`Seat ${i + 1}, your line`)).toBeVisible()
+      await expect(page.getByRole('heading', { name: /Skip the check at Low road/ })).toBeVisible()
+      await expect(page.getByText('For everyone: ' + line, { exact: true })).toBeVisible()
+    }
+    if (testDrop) {
+      for (const width of [320, 390, 768, 1366]) {
+        for (const page of [coach, players[0]!, big]) {
+          await page.setViewportSize({ width, height: 844 })
+          await fits(page)
+        }
+      }
     }
   } finally {
     await Promise.all(contexts.map(context => context.close()))

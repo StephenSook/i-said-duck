@@ -10,7 +10,7 @@ import { Poster } from '../ui/Poster.tsx'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
-import { clock, dates, share } from '../ui/words.ts'
+import { clock, share } from '../ui/words.ts'
 import { seenEarlier } from './history.ts'
 import { cardCaption, cardText, habitCounts, lineSource, type CardRecording } from './say.ts'
 import { pictureName, savePicture } from './save.ts'
@@ -58,13 +58,13 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
       <div className="grid gap-1">
         <SourceTag from="counted" madeUp={madeUp} />
         <ul className="counts">
-          {habitCounts(habit, card).map(([name, what, c]) => (
-            <li key={name}><b>{name}</b><span>{what && what + ' in '}{gone && c === card.early ? <s>{share(c)}</s> : share(c)}</span><span>{dates(c)}</span></li>
+          {habitCounts(habit, card).map(([name, what, c, period]) => (
+            <li key={name}><b>{name}</b><span>{what && what + ' in '}{gone && c === card.early ? <s>{share(c)}</s> : share(c)}</span><span>{period}</span></li>
           ))}
         </ul>
       </div>
       {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
-      {!us && <section className="grid gap-1">
+      {!us && shown.scene.map === world.name && world.places.length > 0 && <section className="grid gap-1">
         <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">What each player takes away</h2><SourceTag {...answered} /></div>
         <ul className="typed m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
       </section>}

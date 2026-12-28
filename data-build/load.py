@@ -106,12 +106,15 @@ def read_bounds() -> dict[str, Bounds]:
 
 def with_map_units(frame: pl.DataFrame, bounds: dict[str, Bounds]) -> pl.DataFrame:
     """Replace game x and y with map x and y. The frame needs a `map` column."""
+    if frame.is_empty():
+        return frame
     missing = set(frame["map"].unique()) - set(bounds)
     if missing:
         raise ValueError(f"No bounds for {sorted(missing)}")
     box = pl.DataFrame(
         [(n, b.min_y, b.max_x) for n, b in bounds.items()], schema=["map", "_y0", "_x1"], orient="row"
     )
+    # The left join keeps every row. Each map has one box and only its helper columns go.
     moved = frame.join(box, on="map", how="left", maintain_order="left").with_columns(
         x=(pl.col("y") - pl.col("_y0")) / UNITS_PER_METRE, y=(pl.col("_x1") - pl.col("x")) / UNITS_PER_METRE
     )
@@ -134,7 +137,13 @@ def tables(folder: Path | None = None) -> dict[str, pl.DataFrame]:
     return {n: pl.read_parquet(folder / f"{n}.parquet") for n in names}
 
 
-def team_rounds(t: dict[str, pl.DataFrame]) -> tuple[pl.DataFrame, Counter]:
+def balance(rows: dict, kind: str, before: int, kept: int, lost: int) -> None:
+    if lost < 0 or before != kept + lost:
+        raise ValueError(f"Counts for {kind} do not add up: {before} in, {kept} kept, {lost} left out.")
+    rows[kind] = {"in": before, "kept": kept, "left out": lost}
+
+
+def team_rounds(t: dict[str, pl.DataFrame], *, rows=None) -> tuple[pl.DataFrame, Counter]:
     """One row for each team in each round, with its line-up. Bad rounds are dropped and counted."""
     dropped = Counter()
     valid = (
@@ -142,15 +151,23 @@ def team_rounds(t: dict[str, pl.DataFrame]) -> tuple[pl.DataFrame, Counter]:
         .filter(pl.col("valid"))
         .select(*MATCH, "event", "low_rate", pl.col("started_at").alias("match_start"))
     )
-    rounds = t["rounds"].join(valid, on=MATCH, how="inner")
+    rounds = t["rounds"].join(valid, on=MATCH, how="inner", validate="m:1")
     dropped["rounds in an invalid session"] = t["rounds"].height - rounds.height
     good = rounds.filter(pl.col("side_schedule_ok").fill_null(False))
     dropped["rounds with a broken side order"] = rounds.height - good.height
 
     m = t["maps"].select(*GAME, "map", "patch", "team1_id", "team1_name", "team2_id", "team2_name")
-    good = good.join(m, on=GAME, how="inner", validate="m:1").with_columns(
+    mapped = good.join(m, on=GAME, how="inner", validate="m:1")
+    dropped["rounds with no map"] = good.height - mapped.height
+    attack, defence = pl.col("attacker_id"), pl.col("defender_id")
+    one, two = pl.col("team1_id"), pl.col("team2_id")
+    teams_match = ((attack == one) & (defence == two)) | ((attack == two) & (defence == one))
+    good = mapped.filter((attack != defence) & teams_match).with_columns(
         live_seconds=(pl.col("ended_at") - pl.col("live_at")).dt.total_microseconds() / 1e6
     )
+    dropped["rounds with a team not on the map"] = mapped.height - good.height
+    if rows is not None:
+        balance(rows, "rounds", t["rounds"].height, good.height, dropped.total())
     five = (
         t["player_round"]
         .sort("agent", "player_id")
@@ -160,39 +177,35 @@ def team_rounds(t: dict[str, pl.DataFrame]) -> tuple[pl.DataFrame, Counter]:
             pl.col("weapon").alias("weapons"),
         )
     )  # fmt: skip
-    name = {
-        i: pl.when(pl.col("team1_id") == pl.col(i))
-        .then(pl.col("team1_name"))
-        .otherwise(pl.col("team2_name"))
-        .str.strip_chars()  # some names in the feed end in a space
-        for i in ("attacker_id", "defender_id")
-    }
     sides = []
     for side, mine, theirs in (("attack", "attacker", "defender"), ("defence", "defender", "attacker")):
+        team = pl.col(f"{mine}_id")
+        name = pl.when(team == one).then(pl.col("team1_name")).otherwise(pl.col("team2_name"))
         sides.append(
             good.select(
                 *ROUND, "map", "patch", "event", "match_start", "live_at", "live_seconds", "low_rate",
                 pl.lit(side).alias("side"),
-                pl.col(f"{mine}_id").alias("team_id"), name[f"{mine}_id"].alias("team"),
-                pl.col(f"{theirs}_id").alias("opponent_id"), name[f"{theirs}_id"].alias("opponent"),
+                team.alias("team_id"), name.str.strip_chars().alias("team_then"),
+                pl.col(f"{theirs}_id").alias("opponent_id"),
                 pl.col(f"{mine}_loadout").alias("loadout"),
                 pl.col(f"{theirs}_loadout").alias("their_loadout"),
                 (pl.col("winner_id") == pl.col(f"{mine}_id")).alias("won"),
             )
         )  # fmt: skip
     every = pl.concat(sides).sort("match_start", *ROUND, "side")
-    # A team can change its name in the season. It keeps one id, so every file gets its newest name.
-    newest = every.group_by("team_id").agg(pl.col("team").last().alias("newest"))
-    every = (
-        every.rename({"team": "team_then"})
-        .join(newest.rename({"newest": "team"}), on="team_id", validate="m:1")
-        .drop("opponent")
-        .join(
-            newest.rename({"team_id": "opponent_id", "newest": "opponent"}), on="opponent_id", validate="m:1"
-        )
+    # Both ids occur in every. Left joins attach the newest name without removing either side.
+    newest = every.group_by("team_id").agg(pl.col("team_then").last().alias("team"))
+    every = every.join(newest, on="team_id", how="left", validate="m:1").join(
+        newest.rename({"team_id": "opponent_id", "team": "opponent"}),
+        on="opponent_id",
+        how="left",
+        validate="m:1",
     )
     out = every.join(five, on=[*ROUND, "team_id"], how="inner", validate="1:1")
-    dropped["team rounds with no line-up"] = 2 * good.height - out.height
+    missing = every.height - out.height
+    dropped["team rounds with no line-up"] = missing
+    if rows is not None:
+        balance(rows, "team rounds", 2 * good.height, out.height, missing)
     return out.sort("match_start", *ROUND, "side"), dropped
 
 
@@ -209,6 +222,7 @@ def good_casts(
     casts, step = step, step.filter(pl.col("x").is_not_null() & pl.col("y").is_not_null())
     dropped["uses with an empty position"] = casts.height - step.height
     keys = rounds.select(*ROUND, "team_id", "map", "side", "match_start")
+    # Replace the side column with the side from the round. Count unmatched uses once.
     out = step.drop("side").join(keys, on=[*ROUND, "team_id"], how="inner", validate="m:1")
     dropped["uses in a dropped round"] = step.height - out.height
     out = with_map_units(out, bounds).select(
@@ -220,11 +234,14 @@ def good_casts(
     return out.sort("occurred_at", "event_id", "player_id", "x", "y"), dropped
 
 
-def load() -> tuple[pl.DataFrame, pl.DataFrame, Counter]:
+def load(t=None, *, rows=None) -> tuple[pl.DataFrame, pl.DataFrame, Counter]:
     """casts, rounds and how many rows each filter dropped."""
-    t = tables()
-    rounds, a = team_rounds(t)
+    if t is None:
+        t = tables()
+    rounds, a = team_rounds(t, rows=rows)
     casts, b = good_casts(t, rounds, read_bounds())
+    if rows is not None:
+        balance(rows, "uses", t["ability_casts"].height, casts.height, b.total())
     # Not a + b, which forgets every filter that dropped nothing.
     return casts, rounds, Counter({**a, **b})
 
@@ -235,6 +252,7 @@ def positions() -> pl.LazyFrame:
     if not path.exists():
         maps = pl.read_parquet(data_dir() / "maps.parquet").select(*GAME, "map")
         alive = pl.read_parquet(out_dir() / "alive.parquet")
-        moved = with_map_units(alive.join(maps, on=GAME, how="inner"), read_bounds())
+        # build_all counts missing maps against alive.parquet even when this cache already exists.
+        moved = with_map_units(alive.join(maps, on=GAME, how="inner", validate="m:1"), read_bounds())
         moved.select(*ROUND, "player_id", "map", "second", "round_seconds", "x", "y").write_parquet(path)
     return pl.scan_parquet(path)

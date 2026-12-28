@@ -4,11 +4,11 @@
     {
       "name": "alone",
       "says": "You draw one arrow past Long gate. Leave at 0 s, there at 8 s.",
-      "print": "7f51dd2739e192487020138f207ca36ae1bf0b5b96c3acf505e2f2aa3d98a3cb",
+      "print": "54147f05c1fbf68e4fdb0d13e7f77886d74f86e3660190be9d5348aa80134a5f",
       "width": 896,
       "height": 928,
-      "bytes": 35396,
-      "sha256": "87e5e3900411ac6606e1c012c355b486d0a104660805d7c575deabbcbe8f699a"
+      "bytes": 35440,
+      "sha256": "c0e90496296b25dd3a898247656fdc350cfcb52547c8f60adb7028e3449806d4"
     },
     {
       "name": "together",

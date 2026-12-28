@@ -88,6 +88,33 @@ def test_a_round_with_a_broken_side_order_is_dropped():
     assert n["uses in a dropped round"] == 1
 
 
+def test_missing_map_counts_only_rounds_that_passed_the_side_check():
+    s = one_match(defence_rounds=1, broken=(2,))
+    s.rows["maps"].clear()
+    casts, rounds, n = dropped(s)
+    assert (casts.height, rounds.height) == (0, 0)
+    assert n == {"rounds with a broken side order": 1, "rounds with no map": 1, "uses in a dropped round": 1}
+    assert all(frame.is_empty() for frame in s.loaded())
+
+
+@pytest.mark.parametrize("side", ["attacker_id", "defender_id"])
+@pytest.mark.parametrize("team", ["Mugs", None])
+def test_both_sides_go_when_a_team_is_not_on_the_map(side, team):
+    s = one_match(defence_rounds=1)
+    s.rows["rounds"][0][side] = team
+    casts, rounds, n = dropped(s)
+    assert rounds["round_number"].to_list() == [2, 2]
+    assert casts.is_empty()
+    assert n == {"rounds with a team not on the map": 1, "uses in a dropped round": 1}
+
+
+def test_duplicate_sessions_cannot_multiply_rounds():
+    t = one_match(defence_rounds=1).tables()
+    t["series"] = pl.concat([t["series"], t["series"]])
+    with pytest.raises(pl.exceptions.ComputeError, match="m:1"):
+        load.team_rounds(t)
+
+
 def test_a_team_round_with_no_line_up_is_dropped():
     s = one_match()
     gone = s.rows["player_round"][0]

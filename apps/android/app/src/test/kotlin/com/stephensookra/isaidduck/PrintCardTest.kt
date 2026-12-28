@@ -102,6 +102,12 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         val close = printPage(card.copy(result = GoalResult.Uncertain), PrintAttributes.MediaSize.ISO_A4)
         assertTrue("Too close to call." in close)
         assertTrue("The coach left the job open." in close)
+        // The coach may give the job to somebody who drew nothing. Their row must say so.
+        val job = LastLine("Seat 2", "a drone", "before anyone goes in", "their alarm box is gone")
+        val given = printPage(card.copy(line = job, result = GoalResult.Met), PrintAttributes.MediaSize.NA_LETTER)
+        assertTrue("Seat 2. No answer. Check The corner as the plan says.".lowercase() in given.lowercase())
+        assertTrue("Seat 3. No answer." in given)
+        assertFalse("Seat 3. No answer. Check" in given)
         val gone = content.habits.first { it.state == Habit.State.Dead }
         val old = printPage(card.copy(habit = gone, seenBefore = true), PrintAttributes.MediaSize.NA_LETTER)
         assertTrue("Still open: nobody has this job." in old)

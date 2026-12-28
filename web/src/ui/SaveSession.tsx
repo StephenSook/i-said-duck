@@ -6,22 +6,41 @@ import { Qr } from './SeatCodes.tsx'
 const FRONT = 'duck-saved-'
 const slot = (roomId: string) => FRONT + roomId
 /** The room this browser saved the session from, so the link itself leads back to the delete button after the room is gone. */
-export function savedHere(id: string): string | null {
+export function findSaved(id: string) {
+  let unreadable = false
   try {
-    const rooms = Object.keys(localStorage).filter(key => key.startsWith(FRONT)).map(key => key.slice(FRONT.length))
-    return rooms.find(room => savedFor(room)?.id === id) ?? null
-  } catch { return null }
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith(FRONT)) continue
+      const room = key.slice(FRONT.length)
+      const saved = savedFor(room)
+      if (saved.made?.id === id) return { room, unreadable: false }
+      if (saved.unreadable && (!saved.id || saved.id === id)) unreadable = true
+    }
+  } catch { unreadable = true }
+  return { room: null, unreadable }
 }
 
-function savedFor(roomId: string): SessionCreated | null {
+export const savedHere = (id: string) => findSaved(id).room
+
+function savedFor(roomId: string): { made: SessionCreated | null; unreadable: boolean; id?: string } {
   try {
-    const value = JSON.parse(localStorage.getItem(slot(roomId)) ?? 'null')
-    return sessionId(value?.id) && sessionId(value?.deleteKey) ? { id: value.id, deleteKey: value.deleteKey } : null
-  } catch { return null }
+    const text = localStorage.getItem(slot(roomId))
+    if (text === null) return { made: null, unreadable: false }
+    const value = JSON.parse(text)
+    if (sessionId(value?.id) && sessionId(value?.deleteKey)) {
+      return { made: { id: value.id, deleteKey: value.deleteKey }, unreadable: false }
+    }
+    return { made: null, unreadable: true, ...(sessionId(value?.id) && { id: value.id }) }
+  } catch { return { made: null, unreadable: true } }
+}
+
+export function MissingDelete() {
+  return <p className="fault m-0" role="alert">This browser could not read the saved details needed to delete a session.</p>
 }
 
 export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: string; coachKey?: string | undefined; boxed?: boolean }) {
-  const [made, setMade] = useState(() => savedFor(roomId))
+  const [initial] = useState(() => savedFor(roomId))
+  const [made, setMade] = useState(initial.made)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [stored, setStored] = useState(true)
@@ -82,7 +101,7 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
     } catch { setNote('Select the link and copy it by hand.') }
   }
 
-  if (!made && !gone && !coachKey) return null
+  if (!made && !gone && !coachKey) return initial.unreadable ? <MissingDelete /> : null
 
   return <section className={`${boxed ? 'card ' : ''}grid gap-3 print:hidden`} aria-label="Save for someone new">
     <h2 className="m-0 text-2xl font-black">{link ? 'Saved for someone new' : 'Let someone new try it'}</h2>
@@ -90,7 +109,7 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
       : link ? <>
         <a ref={linkTarget} className="wrap-anywhere underline" href={link}>{link}</a>
         <Qr text={link} label="Code for the saved session" />
-        <p className="m-0">They draw first, then see your five. Only this browser can delete it: open the link here.</p>
+        <p className="m-0">They draw first, then see the saved answers. Open the link in this browser to delete the session.</p>
         {!stored && <p className="fault m-0" role="alert">Storage is off. Keep this page open to delete the session.</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" className="button" onClick={copy}>Copy the link</button>
@@ -104,6 +123,7 @@ export function SaveSession({ roomId, coachKey, boxed = false }: { roomId: strin
           </div>
         </div>}
       </> : <>
+        {initial.unreadable && <MissingDelete />}
         <p className="m-0">Anyone with the link can read your words. If they hold a name, do not save.</p>
         <button type="button" className="button justify-self-start" disabled={busy} onClick={() => void change()}>Save for someone new</button>
       </>}
