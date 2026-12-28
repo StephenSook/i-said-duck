@@ -51,7 +51,6 @@ import com.stephensookra.isaidduck.Paint
 import com.stephensookra.isaidduck.QuietButton
 import com.stephensookra.isaidduck.SentenceField
 import com.stephensookra.isaidduck.Type
-import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
@@ -60,6 +59,7 @@ import com.stephensookra.isaidduck.room.Recording
 import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.shared
 import com.stephensookra.isaidduck.room.Sentences
+import com.stephensookra.isaidduck.room.openingRing
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.middle
 import com.stephensookra.isaidduck.room.nearestPlace
@@ -104,8 +104,8 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
     }
     val map: @Composable ColumnScope.() -> Unit = {
         MapPicture(
-            world, writing.scene, notes.spot, notes.early,
-            Modifier.mapIn(this, wide).picture("Map of ${world.name}. They set up at ${world.nearestPlace(notes.spot.middle)}."),
+            world, writing.scene, notes.spot, game.content.openingRing,
+            Modifier.mapIn(this, wide).picture("Map of ${world.name}. ${game.content.openingRing}. They set up at ${world.nearestPlace(notes.spot.middle)}."),
         )
     }
     Page(
@@ -113,12 +113,13 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
         footer = {
             // The example stands here, so somebody who opens the app sees it without scrolling.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
-                    if (desk.sentence == null) QuietButton("Play the example", Modifier.focusRequester(play).focusProperties { canFocus = true }, Paint.ink) { playing = true }
-                    if (BuildConfig.DEBUG || BuildConfig.ROOM_SITE.isNotBlank()) QuietButton("Join a room", colour = Paint.ink, onClick = join)
-                }
                 Box(Modifier.focusRequester(draw).focusProperties { canFocus = true }) {
                     MainButton("Draw what you would do") { game.send(Coach) { ClientMsg.Seal(it, wording, desk.goals) } }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
+                    if (desk.sentence == null) QuietButton("Play the example", Modifier.focusRequester(play).focusProperties { canFocus = true }, Paint.ink) { playing = true }
+                    if (desk.sentence == null) QuietButton("Use my words", colour = Paint.ink) { game.editWords(wording) }
+                    if (BuildConfig.DEBUG || BuildConfig.ROOM_SITE.isNotBlank()) QuietButton("Join a room", colour = Paint.ink, onClick = join)
                 }
             }
         },
@@ -133,7 +134,6 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
             }
             if (desk.sentence == null) {
                 Text("The coach says: \"$wording\"", style = Type.quote)
-                QuietButton("Use my words") { game.editWords(wording) }
             } else {
                 SentenceField("Your sentence", wording, game::editWords)
                 Goals(game)

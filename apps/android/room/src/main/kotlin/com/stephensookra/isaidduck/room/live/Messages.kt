@@ -172,8 +172,13 @@ data class LiveShown(
         val answered = arrows.map { it.seat }
         val visits = reading.arrivals.filter { it.seat in answered }.distinctBy { it.seat }.sortedBy { it.seat.number }
         val used = answered.filter { it in reading.usedAbility }
+        val owners = answered.filter { it in reading.seats }
         return RevealDetails(
-            wording, arrows, marked, result, answered.filter { it in reading.seats }, reason = reason,
+            wording, arrows, marked, result, owners, reason = reason, spot = notes.spot,
+            closeCall = if (result == GoalResult.Uncertain && reason == null) {
+                val times = visits.mapNotNull { visit -> visit.at?.let { visit.seat to it } }.toMap()
+                closeCall(arrows, notes.spot, notes.spotLevel, entryAt, marked, owners, times, content.constants)
+            } else null,
             arrivals = visits.filter { it.at != null }.map { it.seat },
             late = visits.filter { it.at != null && it.at > entryAt }.map { it.seat },
             clears = visits.filter { it.cleared }.map { it.seat },

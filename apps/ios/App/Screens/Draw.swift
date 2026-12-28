@@ -74,6 +74,8 @@ struct Draw: View {
                     } else {
                         Text("All five are you. Nobody else has answered.")
                     }
+                    // This line never changes. A message above the map would move the map under a finger.
+                    Text(guessing ? "Drag where they go" : "Drag where you go").font(.strong)
                     map
                     When(twoColumns: false) { status }
                 }
@@ -240,7 +242,7 @@ struct Draw: View {
         } else if path.count > 1 {
             Text("You leave at \(leaveAt) s and get there at \(draft.thereAt(running: content.constants.runSpeed).whole) s.").font(.strong).monospacedDigit()
         } else {
-            Text("Drag from your dot, or choose a place.").font(.strong)
+            Text("Or choose a place.").font(.strong)
         }
     }
 
@@ -264,6 +266,7 @@ struct Draw: View {
             }
             .disabled(routes.isEmpty)
             Toggle(Sentences.stay, isOn: Binding(get: { hold }, set: stay)).toggleStyle(CheckStyle())
+                .padding(.bottom, 12)
             if !hold {
                 Choice(name: "Leave", value: Self.when(leaveAt)) {
                     // Rows and not a Picker, because a Picker in a menu does not show the heading.

@@ -70,7 +70,7 @@ import XCTest
         }
         XCTAssertFalse(app.buttons["Change the words"].exists)
         XCTAssertFalse(app.buttons["Change the words again"].exists)
-        press(app.buttons["Write the last line"])
+        press(app.buttons["Finish with these words"])
         let open = app.switches["Leave this open on purpose."].firstMatch
         XCTAssertEqual(open.value as? String, "0")
         press(app.buttons["Make the card"])
@@ -124,13 +124,13 @@ import XCTest
         press(app.switches["I cannot tell"].firstMatch)
         press(app.buttons["Use my reading"])
         press(app.buttons["Put both side by side"])
-        XCTAssert(app.staticTexts["Seat 1 cleared it."].exists)
-        XCTAssert(app.staticTexts["The coach cannot tell."].exists)
-        press(app.buttons["Write the last line"])
+        XCTAssert(app.staticTexts["Before: the coach says Seat 1 cleared it. After: the coach cannot tell."].exists)
+        press(app.buttons["Finish with these words"])
         XCTAssertFalse(app.textFields["With what?"].exists)
         press(app.switches["Leave this open on purpose."].firstMatch)
         press(app.buttons["Make the card"])
-        XCTAssert(app.staticTexts["The coach cannot tell. The coach left the job open. Still open: nobody has this job."].exists)
+        XCTAssert(app.staticTexts["Round recap"].exists)
+        XCTAssert(app.staticTexts["The coach cannot tell. Still open: nobody has this job."].exists)
         press(app.buttons["Copy for team chat"])
         XCTAssert(app.staticTexts["Copied."].exists)
     }
@@ -145,7 +145,7 @@ import XCTest
             lock()
         }
         press(app.buttons["Show all five"])
-        press(app.buttons["Finish with these words"])
+        press(app.buttons["Write the last line"])
         XCTAssert(app.staticTexts["Nobody uses an ability here."].exists)
         XCTAssert(app.textFields["Change this if"].exists)
         XCTAssertFalse(app.textFields["With what?"].exists)
@@ -169,7 +169,7 @@ import XCTest
         press(app.switches["Stay here"].firstMatch)
         lock()
         press(app.buttons["Show it now, with 1 of 5"])
-        press(app.buttons["Finish with these words"])
+        press(app.buttons["Write the last line"])
         // One arrow is too few to name a seat, so the coach picks one first.
         press(app.buttons["Which seat?"].firstMatch)
         let seat = app.buttons["Seat 2"].firstMatch
@@ -191,7 +191,7 @@ import XCTest
         XCTAssert((field.value as? String)?.contains("their drone") == true)
         XCTAssertFalse(app.staticTexts[message].exists)
         press(app.buttons["Make the card"])
-        XCTAssert(app.staticTexts["One job, one person"].exists)
+        XCTAssert(app.staticTexts["One job. One person."].exists)
     }
 
     func testLastLineEditStaysOnlyForThisRound() throws {
@@ -202,7 +202,7 @@ import XCTest
         press(app.switches["Stay here"].firstMatch)
         lock()
         press(app.buttons["Show it now, with 1 of 5"])
-        press(app.buttons["Finish with these words"])
+        press(app.buttons["Write the last line"])
         let field = app.textFields["With what?"]
         let original = try XCTUnwrap(field.value as? String)
         reach(field).tap()
@@ -212,7 +212,7 @@ import XCTest
         let edited = try XCTUnwrap(field.value as? String)
         XCTAssertNotEqual(edited, original)
         press(app.buttons["Back to the arrows"])
-        press(app.buttons["Finish with these words"])
+        press(app.buttons["Write the last line"])
         XCTAssertEqual(field.value as? String, edited)
         press(app.buttons["Back to the arrows"])
         press(app.buttons["Change the words"])
@@ -254,13 +254,12 @@ import XCTest
         tableWalks()
         lock()
         press(app.buttons["Show all five"])
-        XCTAssert(app.staticTexts["Too close to call."].exists)
-        XCTAssert(app.staticTexts["A small wobble in one arrow would change this, so we do not score it."].exists)
+        XCTAssert(app.staticTexts["A small wobble could change who reaches the spot in time. So we do not score it."].exists)
         press(app.buttons["Open table"])
         XCTAssert(app.staticTexts["Too close to call. The spot stays open for 3.77 s after the first attacker goes in at 8 s."].exists)
         press(app.buttons["Back to the arrows"])
         press(app.buttons["Put both side by side"])
-        press(app.buttons["Write the last line"])
+        press(app.buttons["Finish with these words"])
         // Nobody cleared the spot, so there is no seat to choose. The page gives the reason and the two ways on.
         XCTAssert(app.staticTexts["Too close to call. Change the words or leave the job open."].exists)
         XCTAssertFalse(app.buttons["Which seat?"].exists)
@@ -293,7 +292,7 @@ import XCTest
         choose("Go to", "Garden")
         app.buttons["Lock my arrow"].tap()
         XCTAssert(app.staticTexts["Seat 2 of 5"].waitForExistence(timeout: 3))
-        XCTAssert(app.staticTexts["Drag from your dot, or choose a place."].exists)
+        XCTAssert(app.staticTexts["Drag where you go"].exists)
         XCTAssertFalse(map.label.contains("Garden"))
         wait()
         app.buttons["Show it now, with 1 of 5"].tap()
@@ -424,7 +423,7 @@ import XCTest
         lock()
         reach(app.buttons["Show it now, with 1 of 5"], up: false).tap()
         wait()
-        reach(app.buttons["Finish with these words"]).tap()
+        reach(app.buttons["Write the last line"]).tap()
         wait()
         type(in: "Skip it if", main: nil)
         reach(app.buttons["Back to the arrows"]).tap()
@@ -453,13 +452,8 @@ import XCTest
 
     /// The page goes on behind the main button. Something there counts as hittable, but the tap goes to the button.
     private func underTheMainButton(_ element: XCUIElement) -> Bool {
-        let write = app.buttons["Write the last line"]
-        if write.exists { return element.label != write.label && element.frame.maxY > write.frame.minY }
-        // The first page has small buttons above the main one, and a small phone shows words behind them all.
-        let small = ["Play the example", "Join a room"]
-        if !small.contains(element.label), element.label != "Draw what you would do",
-           small.map({ app.buttons[$0] }).contains(where: { $0.exists && element.frame.maxY > $0.frame.minY }) { return true }
-        let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Start again"]
+        if ["Play the example", "Use my words", "Join a room"].contains(element.label) { return false }
+        let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Copy for team chat", "Write the last line", "Finish with these words"]
         let main = app.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
         return !names.contains(element.label) && main.exists && element.frame.maxY > main.frame.minY
     }
@@ -524,7 +518,7 @@ import XCTest
         lock()
         app.buttons["Show it now, with 1 of 5"].tap()
         wait()
-        reach(app.buttons["Finish with these words"]).tap()
+        reach(app.buttons["Write the last line"]).tap()
         wait()
         func gap() -> CGFloat { app.textFields["Skip it if"].frame.minY - app.textFields["When?"].frame.minY }
         let before = gap()
@@ -673,6 +667,10 @@ import XCTest
 
         reach(app.buttons["Back to the arrows"], along: 0.97).tap()
         XCTAssert(app.staticTexts["5 arrows, 5 plans."].waitForExistence(timeout: 3))
+        for seat in 1...5 {
+            let row = NSPredicate(format: "label BEGINSWITH %@", "Seat \(seat) ")
+            XCTAssert(app.descendants(matching: .any).matching(row).firstMatch.exists)
+        }
         wait()
         if UIDevice.current.userInterfaceIdiom == .phone { XCTAssert(app.frame.width < app.frame.height, "the arrows are upright again") }
         XCTAssertEqual(faults, [], "\n" + faults.joined(separator: "\n"))
@@ -757,7 +755,7 @@ import XCTest
         app.buttons["Put both side by side"].tap()
         XCTAssert(app.buttons["Write the last line"].waitForExistence(timeout: 3))
         wait()
-        XCTAssert(app.staticTexts["Nobody spent anything here."].exists)
+        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label CONTAINS 'nobody spent anything here.'")).exists)
         try look("side by side", audit)
         lookFurther("side by side")
         let maps = app.images.allElementsBoundByIndex.filter { $0.label.hasPrefix("5 arrows.") }
@@ -783,7 +781,10 @@ import XCTest
         wait()
         try look("card", audit)
         lookFurther("card")
-        app.buttons["Start again"].tap()
+        XCTAssert(app.staticTexts["Do they still do this?"].exists)
+        XCTAssert(app.staticTexts["What each player takes away"].exists)
+        XCTAssert(app.staticTexts["Use this card the day before. Keep it out of the match."].exists)
+        press(app.buttons["Start again"])
         XCTAssert(app.buttons["Draw what you would do"].waitForExistence(timeout: 3))
         XCTAssertEqual(faults, [], "\n" + faults.joined(separator: "\n"))
     }

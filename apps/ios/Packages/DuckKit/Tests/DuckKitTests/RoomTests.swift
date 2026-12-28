@@ -147,7 +147,7 @@ import DuckKit
         #expect(card.habit.later.share == "12 of 20 rounds")
         #expect(card.shareText.contains("Jan 10, 2030 to Apr 10, 2030"))
         #expect(card.shareText.contains("May 10, 2030 to Jun 10, 2030"))
-        #expect(card.shareText.contains("made up"))
+        #expect(card.shareText.contains("Made-up teams, map and counts."))
     }
 
     @Test func leavingItOpenNeedsNoNames() throws {

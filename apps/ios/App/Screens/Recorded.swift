@@ -45,6 +45,9 @@ private struct PlayRecording: View {
                 case .failure: Text(Recording.refusal)
                 case .success(let session):
                     Text(session.heading).font(.quote).accessibilityAddTraits(.isHeader)
+                    if session.rounds.count > 1, let first = session.rounds.first, let last = session.rounds.last {
+                        Text(jobChange(first.shown.reveal, last.shown.reveal)).font(.quote)
+                    }
                     ForEach(session.rounds, id: \.shown.id) { part in
                         picture(part)
                         if part.shown.kind == .first {

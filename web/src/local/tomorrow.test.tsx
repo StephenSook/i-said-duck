@@ -472,9 +472,7 @@ it.each(table.live)('finishes on the same line on all three screens: $name', row
   if (row.alive) shown.habit = { ...shown.habit, state: 'alive' }
   if (row.map) shown.scene = { ...shown.scene, map: row.map }
   const card = { ...table.card, leftOpen: !!row.leftOpen }
-  // Open cards on the web give the job status once, above the seat lines.
-  const mine = row.leftOpen ? (row.seat === 4 ? 'Your arrow was refused.' : 'Stay where you start.') : row.mine
-  const line = row.leftOpen && !row.alive ? 'Still open: nobody has this job. ' + row.line : row.line
+  const { mine, line } = row
   const roundId = row.gap || row.reload ? undefined : shown.id
   const view = { phase: 'finished' as const, roundId, line: finalLine(card), card, mine: row.sent ?? null }
   if (!row.reload) {
