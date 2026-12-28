@@ -35,15 +35,15 @@ struct Start: View {
             RecordingChoices(runs: recordings)
         } footer: {
             VStack(spacing: 0) {
+                Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence) } }.buttonStyle(.main)
+                    .focused($focus, equals: .draw)
+                    .accessibilityFocused($spoken, equals: .draw)
                 // The example stands here, so somebody who opens the app sees it without scrolling.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 24) { others }
                     VStack(spacing: 0) { others }
                 }
                 .buttonStyle(.quiet)
-                Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence) } }.buttonStyle(.main)
-                    .focused($focus, equals: .draw)
-                    .accessibilityFocused($spoken, equals: .draw)
             }
         }
         .task {
@@ -68,6 +68,7 @@ struct Start: View {
             Button("Play the example") { tryIt = false; playing = true }
                 .focused($focus, equals: .play)
                 .accessibilityFocused($spoken, equals: .play)
+            Button("Use my words") { game.edit(sentence) }
         }
         if game.site.canJoin { Button("Join a room") { game.joining = true } }
     }
@@ -75,9 +76,9 @@ struct Start: View {
     private var habit: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(Sentences.intro)
-            MapPicture(world: game.room.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: writing.notes.early.share)
+            MapPicture(world: game.room.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: game.room.content.openingRing)
                 .accessibilityElement()
-                .accessibilityLabel("Map of \(game.room.content.world.name). They set up at \(game.room.content.world.nearestPlace(to: writing.notes.middle)).")
+                .accessibilityLabel("Map of \(game.room.content.world.name). \(game.room.content.openingRing). They set up at \(game.room.content.world.nearestPlace(to: writing.notes.middle)).")
                 .accessibilityAddTraits(.isImage)
             VStack(alignment: .leading, spacing: 0) {
                 Text(writing.notes.text)
@@ -95,7 +96,6 @@ struct Start: View {
                 GoalChoices(goals: Binding(get: { writing.goals }, set: { game.edit(sentence, goals: $0) }), sentence: sentence)
             } else {
                 Text("The coach says: \"\(sentence)\"").font(.quote)
-                Button("Use my words") { game.edit(sentence) }.buttonStyle(.quiet).foregroundStyle(Look.deepSky)
                 if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
             }
         }

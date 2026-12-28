@@ -13,7 +13,9 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -450,6 +452,8 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
         sees("Which word")
         doesNotSee("Seat 1 leaves")
+        page.onNode(hasClickAction() and hasText("I took it this way") and hasText("I thought the words meant this.")).assertExists()
+        page.onNode(hasClickAction() and hasText("I chose this") and hasText("I picked the move myself.")).assertExists()
         press("someone")
         press("I chose this")
         assertTrue("chose-it" in sent.last())

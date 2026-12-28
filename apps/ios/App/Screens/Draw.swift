@@ -74,11 +74,10 @@ struct Draw: View {
                     } else {
                         Text("All five are you. Nobody else has answered.")
                     }
+                    status
                     map
-                    When(twoColumns: false) { status }
                 }
             } right: {
-                When(twoColumns: true) { status }
                 choices
             }
             .disabled(busy)
@@ -240,7 +239,7 @@ struct Draw: View {
         } else if path.count > 1 {
             Text("You leave at \(leaveAt) s and get there at \(draft.thereAt(running: content.constants.runSpeed).whole) s.").font(.strong).monospacedDigit()
         } else {
-            Text("Drag from your dot, or choose a place.").font(.strong)
+            Text("Drag where you go").font(.strong)
         }
     }
 
@@ -264,6 +263,7 @@ struct Draw: View {
             }
             .disabled(routes.isEmpty)
             Toggle(Sentences.stay, isOn: Binding(get: { hold }, set: stay)).toggleStyle(CheckStyle())
+                .padding(.bottom, 12)
             if !hold {
                 Choice(name: "Leave", value: Self.when(leaveAt)) {
                     // Rows and not a Picker, because a Picker in a menu does not show the heading.

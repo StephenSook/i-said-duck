@@ -17,7 +17,11 @@ import XCTest
         app.launch()
         let play = app.buttons["Play the example"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(play.frame.maxY, app.buttons["Draw what you would do"].frame.minY, "Seen when the app opens, without scrolling")
+        XCTAssertTrue(play.isHittable)
+        XCTAssertLessThanOrEqual(app.buttons["Draw what you would do"].frame.maxY, play.frame.minY)
+        let use = app.buttons["Use my words"].frame
+        XCTAssert(play.frame.maxY <= use.minY || play.frame.maxX <= use.minX)
+        XCTAssert(app.images.element(matching: NSPredicate(format: "label CONTAINS 'Alarm box, 30 of 50'")).exists)
         press("Play the example")
         press("Close")
         press("Play the example")

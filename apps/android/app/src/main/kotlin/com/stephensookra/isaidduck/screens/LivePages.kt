@@ -229,9 +229,11 @@ private fun OneWord(round: LiveRound, send: (ClientMsg) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (choice in round.choices) Toggle(choice, word == choice) { word = choice }
     }
-    if (word.isNotEmpty()) {
-        MainButton("I took it this way") { send(ClientMsg.Say(round.id, Reason(word, "took-it-this-way"))) }
-        MainButton("I chose this") { send(ClientMsg.Say(round.id, Reason(word, "chose-it"))) }
+    MainButton("I took it this way", enabled = word.isNotEmpty(), detail = "I thought the words meant this.") {
+        send(ClientMsg.Say(round.id, Reason(word, "took-it-this-way")))
+    }
+    MainButton("I chose this", enabled = word.isNotEmpty(), detail = "I picked the move myself.") {
+        send(ClientMsg.Say(round.id, Reason(word, "chose-it")))
     }
 }
 

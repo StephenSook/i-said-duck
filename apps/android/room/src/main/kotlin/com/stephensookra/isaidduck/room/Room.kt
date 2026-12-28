@@ -31,7 +31,7 @@ sealed interface View {
     data class Revealed(val now: Shown, val before: Shown?) : View
     data class Finished(
         val line: LastLine, val habit: Habit, val result: GoalResult,
-        val shown: Shown? = null, val seenBefore: Boolean = false, val reason: String? = null,
+        val shown: Shown? = null, val seenBefore: Boolean = false, val reason: String? = null, val lockedAt: String? = null,
     ) : View
 }
 
@@ -69,7 +69,9 @@ data class Shown(
     val goals: List<Goal>, private val paths: List<Arrow>, private val original: SpotReading, private val content: Content,
     val coachReading: CoachReading? = null,
 ) {
-    private val habit = content.habit(content.record(scene.id).habitId)
+    private val record = content.record(scene.id)
+    private val habit = content.habit(record.habitId)
+    val lastAction get() = if (reading.canAssign) Sentences.WRITE else Sentences.FINISH
     val reading = coachReading?.apply(original, goals, paths) ?: original
     val arrows = paths.zip(reading.visits) { arrow, visit -> arrow.timed(visit.arrival, notes.spot) }
     private val originalClears = seatsWhere { it.clears }
@@ -101,7 +103,11 @@ data class Shown(
 
     private val used = seatsWhere { it.reaches }
     val details = RevealDetails(
-        wording, arrows, goals, result, reading.owners,
+        wording, arrows, goals, result, reading.owners, spot = notes.spot,
+        closeCall = if (result == GoalResult.Uncertain && reading.reason == null) {
+            val times = arrows.zip(reading.visits).mapNotNull { (arrow, visit) -> visit.arrival?.let { arrow.seat to it } }.toMap()
+            closeCall(arrows, notes.spot, record.spotLevel, record.entryAt, goals, reading.owners, times, content.constants)
+        } else null,
         arrivals = seatsWhere { it.arrival != null },
         late = seatsWhere { it.arrival != null } - reading.owners.toSet(),
         clears = clears, used = used, reason = reading.reason,
@@ -314,6 +320,12 @@ class Room private constructor(private val content: Content, private val state: 
     private fun round(): Round {
         val record = content.record(now.sceneId)
         return Round(now.id, record.scene, content.notes(record), now.wording, content.limits(record).roundEndsAt)
+    }
+
+    val control: Shown? get() {
+        val base = before ?: return null
+        if (shown.lastOrNull()?.kind != Kind.NewWords) return null
+        return shown.lastOrNull { it.kind == Kind.SameWords && words(it.wording) == words(base.wording) }
     }
 
     private val before get() = shown.lastOrNull { it.id != now.id && it.kind != Kind.SameWords }

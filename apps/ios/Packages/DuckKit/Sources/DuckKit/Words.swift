@@ -2,6 +2,13 @@ import Foundation
 
 // Every sentence that comes from numbers. A count never goes out without its dates.
 
+extension Content {
+    public var openingRing: String {
+        let note = habit(scenes[0].habitId)
+        return "\(note.ability), \(note.early.hits) of \(note.early.rounds)"
+    }
+}
+
 /// The website keeps the sentences in web/src/ui/Sentence.tsx and CoachForms.tsx, and the abilities in web/src/ground.ts. The words for staying are in web/src/draw and web/src/table. A test fails if they stop matching.
 public enum Sentences {
     public static func firstWords(_ ability: String) -> String {
@@ -20,7 +27,7 @@ public enum Sentences {
     public static let pointLimit = "Point limit reached. Start a shorter line."
     public static let coachCredit = "The coach read it this way."
     public static let cannotTell = "The coach cannot tell."
-    public static let wobble = "A small wobble in one arrow would change this, so we do not score it."
+    public static let finish = "Finish with these words"
     public static let chooseJob = "Choose who has the job or leave it open."
     public static let whichSeat = "Which seat?"
     public static let chooseSeat = "Choose one seat"
@@ -31,7 +38,10 @@ public enum Sentences {
         "\(reason ?? (result == .uncertain ? TableWords.unsure : leftOpen)) Change the words or leave the job open."
     }
     public static let leaveOpen = "Leave this open on purpose."
-    public static let cardGuide = "One line for the day before. Players may not bring it into an official match."
+    public static let cardGuide = "Use this card the day before. Keep it out of the match."
+    public static let counts = "Do they still do this?"
+    public static let players = "What each player takes away"
+    public static let madeUp = "Made-up teams on a made-up map."
     public static let newSentence = "New sentence"
     public static let again = "Change the words again"
     public static let lastLine = "Write the last line"
@@ -41,7 +51,7 @@ public enum Sentences {
     public static let practice = "This shows how the test works."
     public static let playersSaid = "Players said"
     public static let unchanged = "The words did not change."
-    public static let noClaim = "You can see if the plans changed. We cannot tell if the new words helped."
+    public static let noClaim = "We cannot tell if the new words helped."
     public static let stay = "Stay here"
     public static let staying = "You stay on your dot."
     public static let stays = "Stays put"
@@ -147,7 +157,7 @@ func goalResult(_ goals: [Goal], _ met: [Bool], _ sure: Bool, _ holds: [Bool]) -
 extension GoalResult {
     func goalLine(count: Int) -> String {
         switch self {
-        case .uncertain: Sentences.wobble
+        case .uncertain: TableWords.unsure
         case .met: Sentences.matches
         case .missed: "This does not match \(count == 1 ? "the answer" : "any answer") the coach marked. \(Sentences.leftOpen)"
         }
@@ -184,7 +194,8 @@ extension Shown {
                            clears: clears,
                            used: used, reason: reason,
                            plans: plans, goalsMet: goalsMet, clearOne: goals.map { _ in true },
-                           coachReading: coachReading, original: coachReading != nil && sure ? originalClears : nil)
+                           coachReading: coachReading, original: coachReading != nil && sure ? originalClears : nil,
+                           closeCall: result == .uncertain && reason == nil ? explanation : nil)
     }
     public var goalLine: String { reveal.goalLine }
     public var missingLine: String? { reveal.missingLine }
@@ -201,13 +212,22 @@ extension LiveShown {
         let used = Set(reading.usedAbility ?? []).intersection(answered).sorted()
         let visits = reading.arrivals.filter { answered.contains($0.seat) }
         let (result, reason) = goalResult(goals, reading.goalsMet, reading.sure, answers.map(\.draft.hold))
+        let owners = Set(reading.seats).intersection(answered).sorted()
+        var explanation: String?
+        if result == .uncertain && reason == nil {
+            var times: [Seat: Double] = [:]
+            for visit in visits { times[visit.seat] = visit.at }
+            explanation = closeCall(arrows, spot: round.notes.spot, level: spotLevel, entry: entryAt,
+                                    goals: goals, owners: owners, arrivals: times, constants: content.constants)
+        }
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
-                           owners: Set(reading.seats).intersection(answered).sorted(),
+                           owners: owners,
                            arrivals: Set(visits.filter { $0.at != nil }.map(\.seat)).sorted(),
                            clears: Set(visits.filter { $0.cleared == true }.map(\.seat)).sorted(),
                            used: used, reason: reason, plans: content.plans(arrows, used: used, groups: reading.groups),
                            goalsMet: reading.goalsMet, clearOne: clearOne,
-                           states: Dictionary(seats.map { ($0.seat, $0.state) }, uniquingKeysWith: { _, last in last }))
+                           states: Dictionary(seats.map { ($0.seat, $0.state) }, uniquingKeysWith: { _, last in last }),
+                           closeCall: explanation)
     }
 }
 
@@ -247,6 +267,7 @@ public struct RevealFacts: Equatable, Sendable {
     var states: [Seat: String] = [:]
     public private(set) var coachReading: CoachReading?
     var original: [Seat]?
+    public private(set) var closeCall: String?
 
     public var ourLine: String? {
         guard coachReading != nil else { return nil }
@@ -304,10 +325,27 @@ public struct RevealFacts: Equatable, Sendable {
         }
     }
 
+    var jobLine: String {
+        if arrows.isEmpty { return "Nobody answered." }
+        if coachReading == .unsure { return Sentences.cannotTell }
+        if coachReading != nil { return "The coach says \(clears.isEmpty ? "nobody" : names(clears)) cleared it." }
+        if let reason { return reason }
+        if result == .uncertain { return TableWords.unsure }
+        if let jobTitle { return jobTitle }
+        if !clears.isEmpty { return "\(names(clears.sorted())) \(clears.count == 1 ? "has" : "have") the job." }
+        let stops = owners.filter { seat in
+            arrows.first { $0.seat == seat }?.path.last.map { round.notes.spot.containsSpotPoint($0) } == true
+        }
+        if !stops.isEmpty { return "\(names(stops)) \(stops.count == 1 ? "goes" : "go") to the spot without clearing it." }
+        if owners.isEmpty && !arrivals.isEmpty { return "\(names(arrivals)) \(arrivals.count == 1 ? "gets" : "get") there late." }
+        if !used.isEmpty { return "\(names(used)) \(used.count == 1 ? "uses an ability" : "use abilities") late." }
+        return arrows.count == 5 ? "Nobody has the job." : "Nobody who answered has the job."
+    }
+
     public var title: String { jobTitle ?? planCount }
     public var countLine: String? { jobTitle == nil ? nil : planCount }
 
-    private var planCount: String {
+    public var planCount: String {
         let n = arrows.count
         if n == 0 { return "Nobody answered." }
         if coachReading == nil && stayedPut && callLine == nil { return n == 5 ? "Nobody moved." : "\(n) stayed put." }
@@ -322,6 +360,7 @@ public struct RevealFacts: Equatable, Sendable {
             let walkers = arrivals.filter { !clears.contains($0) }
             return walkers.isEmpty ? "" : "\(names(walkers)) went there without clearing it."
         }
+        if closeCall != nil { return goalLine }
         if countLine != nil { return [callLine, extraWalkers].compactMap { $0 }.joined(separator: " ") }
         let request = requestLine(alone: alone)
         return request.isEmpty ? spotLine : request
@@ -398,6 +437,7 @@ public struct RevealFacts: Equatable, Sendable {
     public var goalLine: String {
         if let reason { return reason }
         if arrows.isEmpty { return "" }
+        if let closeCall { return closeCall + " So we do not score it." }
         if coachReading == nil, result == .met, goals.indices.contains(where: {
             goals[$0] == .oneClears && goalsMet.indices.contains($0) && goalsMet[$0] && clearOne[$0]
         }), arrivals.contains(where: { !clears.contains($0) }) { return requestLine(alone: false) }
@@ -429,15 +469,47 @@ public struct RevealFacts: Equatable, Sendable {
 }
 
 extension Card {
+    public var title: String {
+        if habit.state == .dead { return "These notes are old" }
+        if line.leftOpen { return "Round recap" }
+        return line.team == nil ? "One job. One person." : "Team plan"
+    }
+
+    public var caption: [String] {
+        guard let shown else { return [] }
+        let facts = shown.reveal
+        let group = shown.missing.isEmpty ? "1 person alone. \(TableWords.all) 1 round." : facts.groupLine(alone: true)
+        let seen = seenBefore ? "You saw this round before." : shown.kind == .first ? "Your first look in this session." : "A different round."
+        return facts.caption + ["\(group) \(seen)"]
+    }
+
+    public var oldPlan: String? {
+        habit.state == .dead && !line.newPlan && !line.leftOpen ? "The plan was: \(line.text)" : nil
+    }
+
+    public var lockLine: String {
+        let prefix = "Answers you would be happy with were locked"
+        guard let lockedAt else { return prefix + " before anyone drew." }
+        let clock = DateFormatter()
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        clock.dateFormat = "h:mm a"
+        return "\(prefix) at \(clock.string(from: lockedAt)), before anyone drew."
+    }
+
     public var text: String { text(clears: shown?.reveal.clears) }
 
     func text(clears: [Seat]?) -> String {
         if line.newPlan { return line.text }
-        let body = habit.state == .dead
+        let warning = habit.state == .dead
             ? "We rarely saw it set from this spot: \(habit.later.share), \(habit.later.dates). Skip this check unless you see it."
             : line.text
+        let body = line.leftOpen && habit.state == .dead ? "\(line.text) \(warning)" : warning
+        if line.leftOpen {
+            let why = reason ?? (result == .uncertain ? "The drawing did not settle it." : "")
+            return why.isEmpty ? body : "\(why) \(body)"
+        }
         if let reason, result == .missed { return "\(reason) \(body)" }
-        let choice = line.leftOpen ? "The coach left the job open." : "The coach chose \(line.who)."
+        let choice = "The coach chose \(line.who)."
         if result == .met, let seat = line.assignedSeat, let clears, !clears.contains(seat) {
             return "\(choice) \(body)"
         }
@@ -449,7 +521,7 @@ extension Card {
     func handOff(_ spot: String, go: String? = nil) -> String { line.handOff(spot, go: go) }
 
     public func playerLines(in world: World) -> [String] {
-        guard line.newPlan, let shown else { return [] }
+        guard let shown else { return [] }
         func place(_ name: String) -> String { name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name }
         let spot = place(world.nearestPlace(to: shown.round.notes.middle))
         let facts = shown.reveal
@@ -462,7 +534,7 @@ extension Card {
     }
 
     public var shareText: String {
-        ([text] + (shown?.reveal.caption ?? []) + habit.countLines + ["This is a practice round. The team and the counts are made up."]).joined(separator: "\n")
+        ([text] + caption + [Sentences.counts] + habit.countLines + [Sentences.cardGuide, Sentences.madeUp]).joined(separator: "\n")
     }
 }
 
@@ -475,12 +547,15 @@ extension LastLine {
         else if let end { go = "Go to \(end), as you drew it." }
         else if refused { go = "Your arrow was refused." }
         else { go = "You did not draw this one." }
+        if leftOpen {
+            guard let end else { return go }
+            return hold ? "Stay where you start." : "Go to \(end)."
+        }
         if team == .ignore { return "Save your abilities at \(spot). \(go)" }
         if team == .goAround { return "Stay clear of \(spot). \(there ? "Follow the path you drew." : go)" }
         if dead && !newPlan {
             return there ? "You drew \(spot). Skip that check unless you see it." : "Skip the check at \(spot) unless you see it. \(go)"
         }
-        if leftOpen { return "Nobody has the job at \(spot) yet. \(go)" }
         guard let assigned = assignedSeat else { return "Ask the coach who checks \(spot)." }
         if assigned == seat { return "This is your job. Check \(spot) with \(withWhat), \(when). Skip it if \(skipIf)." }
         if there { return handOff(spot) }

@@ -118,7 +118,10 @@ struct MapPicture: View, Animatable {
         context.stroke(ring, with: .color(Look.ink), style: StrokeStyle(lineWidth: max(2, unit * 0.5), lineJoin: .round))
         let short = shortMoves(dots)
         if !map.revealed { pill(word, scale: scale, in: context) }
-        for arrow in map.arrows where !arrow.hold { draw(arrow, withHead: short[arrow.seat] == nil, in: context) }
+        var trails: [(MapArrow, ArrowShape)] = []
+        for arrow in map.arrows where !arrow.hold {
+            if let trail = drawTrail(arrow, in: context) { trails.append((arrow, trail)) }
+        }
         for (player, box) in zip(map.scene.players, dots) where moved(player, box) {
             var leader = context
             if let seat = player.seat, map.missing.contains(seat) { leader.opacity = 0.4 }
@@ -126,6 +129,9 @@ struct MapPicture: View, Animatable {
             let link = Path { $0.addLines([start, CGPoint(x: box.midX, y: box.midY)]) }
             leader.stroke(link, with: .color(Look.ink), lineWidth: 2)
             leader.fill(Path(ellipseIn: CGRect(x: start.x - 3, y: start.y - 3, width: 6, height: 6)), with: .color(Look.ink))
+        }
+        for (arrow, trail) in trails {
+            finish(arrow, trail, withHead: short[arrow.seat] == nil, in: context)
         }
         if map.revealed { pill(word, scale: scale, in: context) }
         for (player, box) in zip(map.scene.players, dots) {
@@ -243,10 +249,10 @@ struct MapPicture: View, Animatable {
     private func wide(_ arrow: MapArrow) -> CGFloat { max(arrow.mine ? 5 : 3.5, unit * (arrow.mine ? 0.9 : 0.6)) }
     private func shape(of arrow: MapArrow, along path: [Point]) -> ArrowShape { ArrowShape(path: path, wide: wide(arrow), unit: unit, world: map.world) }
 
-    private func draw(_ arrow: MapArrow, withHead: Bool, in context: GraphicsContext) {
+    private func drawTrail(_ arrow: MapArrow, in context: GraphicsContext) -> ArrowShape? {
         let share = map.playback?.shares[arrow.seat] ?? map.drawn
         let walked = arrow.path.first(share: share)
-        guard walked.count > 1, share > 0 else { return }
+        guard walked.count > 1, share > 0 else { return nil }
         let wide = wide(arrow)
         let colour = arrow.mine ? Look.ink : Look.deepSky
         let arrowShape = shape(of: arrow, along: walked)
@@ -254,7 +260,13 @@ struct MapPicture: View, Animatable {
         context.stroke(trail, with: .color(Look.paper), style: StrokeStyle(lineWidth: wide + 4, lineCap: .round, lineJoin: .round))
         context.stroke(trail, with: .color(colour), style: StrokeStyle(lineWidth: wide, lineCap: .round, lineJoin: .round))
 
+        return arrowShape
+    }
+
+    private func finish(_ arrow: MapArrow, _ arrowShape: ArrowShape, withHead: Bool, in context: GraphicsContext) {
+        let share = map.playback?.shares[arrow.seat] ?? map.drawn
         if withHead {
+            let colour = arrow.mine ? Look.ink : Look.deepSky
             let head = shape(arrowShape.head)
             context.stroke(head, with: .color(Look.paper), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
             context.fill(head, with: .color(colour))

@@ -8,13 +8,19 @@ import kotlin.math.roundToInt
 
 // Every sentence that comes from numbers. A count never goes out without its dates.
 
+val Content.openingRing: String get() {
+    val note = habit(scenes.first().habitId)
+    return "${note.ability}, ${note.early.hits} of ${note.early.rounds}"
+}
+
 object Sentences {
     const val COACH_CREDIT = "The coach read it this way."
     const val CANNOT_TELL = "The coach cannot tell."
-    const val WOBBLE = "A small wobble in one arrow would change this, so we do not score it."
+    const val FINISH = "Finish with these words"
+    const val WRITE = "Write the last line"
     const val PLAYERS_SAID = "Players said"
     const val UNCHANGED = "The words did not change."
-    const val NO_CLAIM = "You can see if the plans changed. We cannot tell if the new words helped."
+    const val NO_CLAIM = "We cannot tell if the new words helped."
     const val MATCHES = "This matches an answer the coach marked."
     const val LEFT_OPEN = "The words left this open."
     const val CHOOSE_JOB = "Choose who has the job or leave it open."
@@ -24,7 +30,10 @@ object Sentences {
     fun unassigned(result: GoalResult, reason: String?) =
         "${reason ?: if (result == GoalResult.Uncertain) TableWords.UNSURE else LEFT_OPEN} Change the words or leave the job open."
     const val LEAVE_OPEN = "Leave this open on purpose."
-    const val CARD_GUIDE = "One line for the day before. Players may not bring it into an official match."
+    const val CARD_GUIDE = "Use this card the day before. Keep it out of the match."
+    const val COUNTS = "Do they still do this?"
+    const val PLAYERS = "What each player takes away"
+    const val MADE_UP = "Made-up teams on a made-up map."
     fun firstWords(ability: String) = "Somebody clear the ${ability.lowercase()} before we go in."
     val FIRST = firstWords("Alarm box")
     val behindAWall = "That is behind a wall." to "Drag from your dot and go around it."
@@ -149,6 +158,7 @@ data class RevealDetails(
     private val owners: List<Seat>, private val late: List<Seat>, private val arrivals: List<Seat>,
     val clears: List<Seat>, private val used: List<Seat>, internal val reason: String?,
     val plans: List<Plan>, private val goalsMet: List<Boolean>, private val clearOne: List<Boolean> = goals.map { true },
+    private val spot: List<Point>, val closeCall: String?,
     private val states: Map<Seat, String> = emptyMap(),
     val coachReading: CoachReading? = null, private val original: List<Seat>? = null,
 ) {
@@ -174,7 +184,22 @@ data class RevealDetails(
         }
     }
 
-    private val planCount = when {
+    internal val jobLine: String get() {
+        if (arrows.isEmpty()) return "Nobody answered."
+        if (coachReading?.unsure == true) return Sentences.CANNOT_TELL
+        if (coachReading != null) return "The coach says ${if (clears.isEmpty()) "nobody" else names(clears)} cleared it."
+        if (reason != null) return reason
+        if (result == GoalResult.Uncertain) return TableWords.UNSURE
+        if (job != null) return job
+        if (clears.isNotEmpty()) return "${names(clears.sortedBy { it.number })} ${if (clears.size == 1) "has" else "have"} the job."
+        val stops = owners.filter { seat -> arrows.any { it.seat == seat && it.draft.path.last().insideRing(spot) } }
+        if (stops.isNotEmpty()) return "${names(stops)} ${if (stops.size == 1) "goes" else "go"} to the spot without clearing it."
+        if (owners.isEmpty() && late.isNotEmpty()) return "${names(late)} ${if (late.size == 1) "gets" else "get"} there late."
+        if (used.isNotEmpty()) return "${names(used)} ${if (used.size == 1) "uses an ability" else "use abilities"} late."
+        return if (arrows.size == 5) "Nobody has the job." else "Nobody who answered has the job."
+    }
+
+    val planCount = when {
         arrows.isEmpty() -> "Nobody answered."
         coachReading == null && stayedPut && callLine == null -> if (arrows.size == 5) "Nobody moved." else "${arrows.size} stayed put."
         else -> "${arrows.size} ${if (arrows.size == 1) "arrow" else "arrows"}, ${plans.size} ${if (plans.size == 1) "plan" else "plans"}."
@@ -198,6 +223,7 @@ data class RevealDetails(
             val walkers = arrivals.filter { it !in clears }
             return if (walkers.isEmpty()) "" else "${names(walkers)} went there without clearing it."
         }
+        if (closeCall != null) return goalLine
         if (job == null) return requestLine(alone).ifEmpty { spotLine }
         return listOfNotNull(callLine, extraWalkers()).joinToString(" ")
     }
@@ -290,6 +316,7 @@ data class RevealDetails(
     val goalLine = when {
         reason != null -> reason
         arrows.isEmpty() -> ""
+        closeCall != null -> "$closeCall So we do not score it."
         coachReading == null && result == GoalResult.Met && goals.indices.any {
             goals[it] == Goal.OneClears && goalsMet.getOrNull(it) == true && clearOne[it]
         } && arrivals.any { it !in clears } -> requestLine(false)
@@ -305,12 +332,35 @@ val Shown.missingLine get() = details.missingLine
 val Shown.spoken get() = details.spoken
 
 internal fun GoalResult.goalLine(count: Int) = when (this) {
-    GoalResult.Uncertain -> Sentences.WOBBLE
+    GoalResult.Uncertain -> TableWords.UNSURE
     GoalResult.Met -> Sentences.MATCHES
     GoalResult.Missed -> "This does not match ${if (count == 1) "the answer" else "any answer"} the coach marked. ${Sentences.LEFT_OPEN}"
 }
 
 val Shown.goalLine get() = details.goalLine
+
+val View.Finished.title get() = when {
+    habit.state == Habit.State.Dead -> "These notes are old"
+    line.leftOpen -> "Round recap"
+    line.team != null -> "Team plan"
+    else -> "One job. One person."
+}
+
+val View.Finished.caption: List<String> get() {
+    val now = shown ?: return emptyList()
+    val group = if (now.missing.isEmpty()) "1 person alone. ${TableWords.ALL} 1 round." else now.details.groupLine(alone = true)
+    val seen = when {
+        seenBefore -> "You saw this round before."
+        now.kind == Kind.First -> "Your first look in this session."
+        else -> "A different round."
+    }
+    return now.details.caption + "$group $seen"
+}
+
+val View.Finished.oldPlan get() = if (habit.state == Habit.State.Dead && !line.newPlan && !line.leftOpen) "The plan was: ${line.text}" else null
+
+val View.Finished.lockLine get() = "Answers you would be happy with were locked" +
+    lockedAt?.let { " at $it," }.orEmpty() + " before anyone drew."
 
 val View.Finished.text: String get() = text(shown?.details?.clears)
 
@@ -330,11 +380,13 @@ internal fun LastLine.playerLine(seat: Seat, spot: String, end: String?, hold: B
     }
     val same = if (called == seat) "" else "No change for you. "
     return when {
+        leftOpen && end == null -> go
+        leftOpen && hold -> "Stay where you start."
+        leftOpen -> "Go to $end."
         team == TeamPlan.Ignore -> "Save your abilities at $spot. $go"
         team == TeamPlan.GoAround -> "Stay clear of $spot. ${if (there) "Follow the path you drew." else go}"
         dead && !newPlan && there -> "You drew $spot. Skip that check unless you see it."
         dead && !newPlan -> "Skip the check at $spot unless you see it. $go"
-        leftOpen -> "Nobody has the job at $spot yet. $go"
         assignedSeat == seat -> "This is your job. Check $spot with $withWhat, ${`when`}. Skip it if $skipIf."
         assignedSeat == null -> "Ask the coach who checks $spot."
         there -> handOff(spot)
@@ -345,7 +397,6 @@ internal fun LastLine.playerLine(seat: Seat, spot: String, end: String?, hold: B
 
 fun View.Finished.playerLines(world: World): List<String> {
     val now = shown ?: return emptyList()
-    if (!line.newPlan) return emptyList()
     fun place(name: String) = if (name.startsWith("The ")) "the " + name.drop(4) else name
     val spot = place(world.nearestPlace(now.notes.spot.middle))
     return Seat.all.map { seat ->
@@ -359,10 +410,14 @@ fun View.Finished.playerLines(world: World): List<String> {
 internal fun View.Finished.text(clears: List<Seat>?): String {
     if (line.newPlan) return line.text
     val body = if (habit.state == Habit.State.Dead) {
-        "We rarely saw it set from this spot: ${habit.later.share}, ${habit.later.dates}. Skip this check unless you see it."
+        (if (line.leftOpen) "${line.text} " else "") + "We rarely saw it set from this spot: ${habit.later.share}, ${habit.later.dates}. Skip this check unless you see it."
     } else line.text
+    if (line.leftOpen) {
+        val why = reason ?: if (result == GoalResult.Uncertain) "The drawing did not settle it." else null
+        return if (why == null) body else "$why $body"
+    }
     if (reason != null && result == GoalResult.Missed) return "$reason $body"
-    val choice = if (line.leftOpen) "The coach left the job open." else "The coach chose ${line.who}."
+    val choice = "The coach chose ${line.who}."
     val seat = line.assignedSeat
     if (result == GoalResult.Met && seat != null && clears != null && seat !in clears) return "$choice $body"
     if (result != GoalResult.Uncertain) return body
@@ -371,4 +426,4 @@ internal fun View.Finished.text(clears: List<Seat>?): String {
 }
 
 val View.Finished.shareText get() =
-    (listOf(text) + shown?.details?.caption.orEmpty() + habit.countLines + "This is a practice round. The team and the counts are made up.").joinToString("\n")
+    (listOf(text) + caption + Sentences.COUNTS + habit.countLines + Sentences.CARD_GUIDE + Sentences.MADE_UP).joinToString("\n")

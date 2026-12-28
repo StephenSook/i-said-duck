@@ -3,7 +3,7 @@
   "cases": [
     { "goals": ["clear-with-ability"], "count": 5, "first": "walk", "scene": "pond-2",
       "walks": [{"place":"Back yard","leave":0},{"place":"The corner","leave":6},{"place":"Low road","leave":2},{"place":"Middle gap","leave":4}],
-      "result": "uncertain", "canAssign": false, "line": "A small wobble in one arrow would change this, so we do not score it." },
+      "result": "uncertain", "canAssign": false, "line": "A small wobble could change who reaches the spot in time. So we do not score it." },
     { "goals": ["go-around"], "count": 1, "first": "stay", "result": "uncertain", "line": "1 of 5 answered, too few to tell." },
     { "goals": ["ignore"], "count": 1, "first": "stay", "result": "uncertain", "line": "1 of 5 answered, too few to tell." },
     { "goals": ["ignore"], "count": 4, "first": "walk", "result": "uncertain", "line": "4 of 5 answered, too few to tell." },
