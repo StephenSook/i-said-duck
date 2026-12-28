@@ -2,8 +2,10 @@ package com.stephensookra.isaidduck.core
 
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardOpenOption.READ
 
 // How to join, lock, open and come back. Copy this. RoundTest plays whole rounds with these two classes, so it cannot go stale.
 // Call everything on one thread. `send` is the app's own Bluetooth code. It may not call back in before it returns.
@@ -21,13 +23,18 @@ class RoomFile(private val folder: File) : RoomStore {
             it.fd.sync()
         }
         Files.move(next.toPath(), file.toPath(), ATOMIC_MOVE)
+        syncFolder()
     }
 
     // A save that stopped halfway leaves `room.new`, and the arrow is in that one too.
     override fun clear() {
         Files.deleteIfExists(next.toPath())
         Files.deleteIfExists(file.toPath())
+        syncFolder()
     }
+
+    // The new name is in the folder, and the folder is written on its own. Without this a power cut can bring the old text back.
+    private fun syncFolder() = FileChannel.open(folder.toPath(), READ).use { it.force(true) }
 }
 
 /** One player's phone. `invite` is the text of the scanned code. Keep it too, because the app needs it to come back. */

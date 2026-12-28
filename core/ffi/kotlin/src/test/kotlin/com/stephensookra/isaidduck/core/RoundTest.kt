@@ -173,6 +173,22 @@ class RoundTest {
         file.clear()
     }
 
+    /** No test here can cut the power. This one shows that a save fails when the folder cannot be synced, so it is not left out. */
+    @Test
+    fun `a save is not done before its folder is synced`() {
+        val folder = Files.createTempDirectory("duck").toFile()
+        val file = RoomFile(folder)
+        file.save("first")
+        // Files can still be made and renamed in it, but nobody can open the folder itself.
+        assertTrue(folder.setReadable(false))
+        try {
+            assertFails { file.save("second") }
+            assertFails { file.clear() }
+        } finally {
+            folder.setReadable(true)
+        }
+    }
+
     @Test
     fun `a bad drawing or a bad code is said out loud`() {
         val t = Table(3)

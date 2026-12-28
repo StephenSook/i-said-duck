@@ -195,6 +195,18 @@ private func newFolder() throws -> (folder: URL, file: RoomFile, names: () throw
     try file.clear()
 }
 
+/// No test here can cut the power. This one shows that a save fails when the folder cannot be synced, so it is not left out.
+@Test func aSaveIsNotDoneBeforeItsFolderIsSynced() throws {
+    let (folder, file, _) = try newFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try file.save(state: "first")
+    // Files can still be made and renamed in it, but nobody can open the folder itself.
+    try FileManager.default.setAttributes([.posixPermissions: 0o300], ofItemAtPath: folder.path)
+    defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
+    #expect(throws: (any Error).self) { try file.save(state: "second") }
+    #expect(throws: (any Error).self) { try file.clear() }
+}
+
 @Test func aBadDrawingOrABadCodeIsSaidOutLoud() throws {
     let t = try Table(3)
     #expect(throws: DuckError.BadInvite) { try joinRoom(invite: "https://example.com", store: t.files[0]) }

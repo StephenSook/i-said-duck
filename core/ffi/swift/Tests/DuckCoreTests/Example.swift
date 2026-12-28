@@ -6,6 +6,7 @@ import Foundation
 
 /// The one text a room needs to come back after the app was closed. In an app, `folder` is a folder of its own in Application Support.
 final class RoomFile: RoomStore {
+    private let folder: URL
     private let file: URL
     private let next: URL
 
@@ -16,6 +17,7 @@ final class RoomFile: RoomStore {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try folder.setResourceValues(values)
+        self.folder = folder
         file = folder.appending(path: "room.json")
         next = folder.appending(path: "room.new")
     }
@@ -25,14 +27,22 @@ final class RoomFile: RoomStore {
     // The new text is on the disk before it takes the old one's place, so there is always a whole one.
     func save(state: String) throws {
         try Data(state.utf8).write(to: next)
-        let written = try FileHandle(forWritingTo: next)
-        try written.synchronize()
-        try written.close()
+        try sync(next)
         guard rename(next.path, file.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+        // The new name is in the folder, and the folder is written on its own. Without this a power cut can bring the old text back.
+        try sync(folder)
     }
     // A save that stopped halfway leaves `room.new`, and the arrow is in that one too.
     func clear() throws {
         for left in [next, file] where FileManager.default.fileExists(atPath: left.path) { try FileManager.default.removeItem(at: left) }
+        try sync(folder)
+    }
+    // On Apple's systems `fsync` stops at the drive, which can still hold it in memory. F_FULLFSYNC also asks the drive to write it.
+    private func sync(_ place: URL) throws {
+        let opened = open(place.path, O_RDONLY)
+        guard opened >= 0 else { throw CocoaError(.fileWriteUnknown) }
+        defer { close(opened) }
+        guard fcntl(opened, F_FULLFSYNC) == 0 else { throw CocoaError(.fileWriteUnknown) }
     }
 }
 
