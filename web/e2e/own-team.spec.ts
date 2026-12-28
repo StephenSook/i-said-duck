@@ -10,7 +10,7 @@ test('keyboard, shared links and Back keep the team and the match in sync', asyn
   await expect(us).toHaveAttribute('aria-pressed', 'true')
   const own = page.getByRole('region', { name: 'Our own habits' })
   await expect(own).toContainText('Made-up season')
-  await expect(own.getByRole('heading')).toHaveText('We used the turret from near Bakery door in 30 of 48 rounds.')
+  await expect(own.getByRole('heading')).toHaveText('We set the turret from near Bakery door in 30 of 48 rounds.')
   await expect(own).toContainText('We still do: 8 of 12 rounds, Mar 5, 2031.')
   const first = 'Our team, first matches: 30 of 48 rounds, Mar 1 to Mar 4, 2031, 4 matches.'
   await expect(own).toContainText(first)

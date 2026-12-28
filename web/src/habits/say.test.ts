@@ -12,7 +12,7 @@ test('every empty sentence is a different sentence', () => {
   const T = { team: 'Mugs', map: 'courtyard', side: 'defence' as const, ability: 'shear', agent: 'vyse' }
   const all = (['never', 'few', 'none', 'unrecorded', 'spread', 'unsearched'] as const).map((why) => empty({ why, count: count(0, why === 'few' ? 39 : 40) }, T, data).say)
   expect(all.slice(0, 4)).toEqual([
-    'We counted no hits in 40 rounds.', 'Too few rounds to say.', 'No matching count.', 'We found no uses of this ability in the season.',
+    'We never saw this in 40 rounds.', 'Too few rounds to say.', 'We have no rounds like that.', 'We found no uses of this ability in the season.',
   ])
   expect(new Set(all).size).toBe(6)
 })
@@ -60,7 +60,7 @@ test('alive, unclear and dead each have their own words', () => {
 
 test('who, where and how often, in the right words for placed and for thrown abilities', () => {
   const at = (id: string) => { const h = data.habits.find((x) => x.id === id)!; return sentence(h, data) }
-  expect(at('teapots-courtyard-defence-turret')).toBe('Teapots used the turret from near Bakery door.')
+  expect(at('teapots-courtyard-defence-turret')).toBe('Teapots set the turret from near Bakery door.')
   expect(at('anchors-courtyard-defence-nanoswarm')).toMatch(/^Anchors used the nanoswarm from near /)
 })
 
@@ -98,7 +98,7 @@ test('the main holder is counted and never named', () => {
   const view = data.weapons.find((w) => w.team === 'Mugs')!
   expect(held(view, data)).toBe('We counted one Operator holder per round. One player held it in 23 of 36 rounds. Others accounted for 13.')
   expect(held({ ...view, team: 'Nobody' }, data)).toBeNull()
-  expect(moves(view)).toMatch(/^We saw moves over 5 metres in 20 of 36 rounds\./)
+  expect(moves(view)).toMatch(/^Moved more than 5 metres in 20 of 36 rounds\./)
 })
 
 test('an old note is still true, not clear, gone, or has no count', () => {
@@ -137,7 +137,7 @@ test('a missing position says nothing about use, and a weapon belongs to the rou
   expect(missing.more[0]).toBe('No use recorded here.')
   expect(missing.more[1]).toContain('started with vandal')
   const noView = empty({ why: 'few', count: null }, { team: 'Mugs', map: 'yard', side: 'attack', ability: 'Odin' }, data)
-  expect(noView.say).toBe('No weapon count.')
+  expect(noView.say).toBe('We have no count for this weapon.')
   expect(noView.more).toBe('No Odin count for Mugs on Yard, attack.')
   const spread = empty({ why: 'spread', count: count(40, 40) }, { team: 'Mugs', map: 'yard', side: 'defence', ability: 'turret' }, data)
   expect(spread.say).toBe('No spot passed the habit test.')

@@ -153,14 +153,14 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
 export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData }) {
   const rest = gaps(view, data)
   const rows: [string, string][] = [
-    ['Held', `${rate(view.held)}, ${when(view.held)}`], ['Same weapon last round and survived', many(view.kept, 'round')], ['Other rounds', many(view.bought, 'round')],
+    ['Held', `${rate(view.held)}, ${when(view.held)}`], ['Kept from the round before', many(view.kept, 'round')], ['New that round', many(view.bought, 'round')],
     ...view.agents.map((a): [string, string] => [`Held by ${nice(a.agent)}`, many(a.rounds, 'round')]),
-    ['Moved more than 5 metres', many(view.moved, 'round')], ['At least 3 metres closer to the enemy start', many(view.forward, 'round')], ['At least 3 metres farther from the enemy start', many(view.back, 'round')],
+    ['Moved more than 5 metres', many(view.moved, 'round')], ['Moved toward the enemy start', many(view.forward, 'round')], ['Moved away from it', many(view.back, 'round')],
     ['Moved in seconds 0 to 20', many(view.early, 'round')], ['Moved in seconds 20 to 40', many(view.late, 'round')],
   ]
   if (rest) rows.push(
-    ['Both gaps at most 5 metres', many(rest.small, 'round')],
-    ['Missing positions, no large move seen', many(rest.missing, 'round')],
+    ['Stayed close', many(rest.small, 'round')],
+    ['We could not see all of it', many(rest.missing, 'round')],
   )
   const places = new Map<string, number>()
   for (const c of view.cells) { const n = near(c, view.map, data); places.set(n, Math.max(places.get(n) ?? 0, c.count)) }

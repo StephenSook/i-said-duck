@@ -329,7 +329,7 @@ function EveryRound({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const key = `${habit.id} ${look.patch} ${look.when} ${look.weapon} ${look.comp}`
   return (
     <>
-      <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1"><span className="hb-key" data-hit="true">They did it here</span><span className="hb-key" data-hit="false">No matching use recorded</span></p>
+      <p className="m-0 flex flex-wrap items-center gap-x-4 gap-y-1"><span className="hb-key" data-hit="true">They did it here</span><span className="hb-key" data-hit="false">We did not see it</span></p>
       {early.rounds > 0 && <>
         <h3 className="hb-part">{partName(early, 'early')}: {rate(early)}</h3>
         <p className="m-0">{period(seen, 'early')}</p>
@@ -380,7 +380,7 @@ function AllHabits({ data, now, visit }: { data: HabitData; now: string; visit: 
   const list = strongest(data.habits)
   return (
     <section className="mt-12 grid gap-4" aria-labelledby="hb-all">
-      <h2 id="hb-all" className="hb-title">Habits by the low end of the estimate</h2>
+      <h2 id="hb-all" className="hb-title">All habits, surest first</h2>
       <div ref={root} className="grid gap-4" onKeyDown={close}>
         <ol className="hb-all">
           {(all ? list : list.slice(0, FEW)).map((h) => (

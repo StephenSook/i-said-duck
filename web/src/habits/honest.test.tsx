@@ -125,13 +125,20 @@ test.each([
   ['agent', 'An AI agent approved this pair.'],
   ['person', 'A person approved this pair.'],
   ['coach', 'A coach approved this pair.'],
-  ['us', 'This file does not say who approved the pair.'],
 ] as const)('practice shows %s on both habit views', (approvedBy, line) => {
   const raw = files()
   for (const s of raw.pond.scenes) s.approvedBy = approvedBy
   const data = join(raw)
   expect(text(render(geese, data))).toContain(line)
   expect(text(render('view=us&own=The+Geese&' + geese, data))).toContain(line)
+})
+
+test('an old file that does not say who approved a pair claims nothing', () => {
+  const raw = files()
+  for (const s of raw.pond.scenes) s.approvedBy = 'us'
+  const page = text(render(geese, join(raw)))
+  expect(page).toContain('Practise this')
+  expect(page).not.toContain('approved this pair')
 })
 
 test('old agent credit in the reason survives the old us field', () => {
@@ -148,20 +155,20 @@ test('one weapon map covers both periods, with separate counts and no purchase c
   const query = 'team=The+Geese&map=Pondside&side=defence&ability=Operator'
   const page = text(render(query, data))
   expect(page).toContain('Holder positions in the first 40 seconds')
-  expect(page).toContain('Same weapon last round and survived in ' + w.kept + '. Other rounds: ' + w.bought)
-  expect(page).toContain('We saw moves over 5 metres in 13 of 28 rounds.')
-  expect(page).toContain('Both gaps were 5 metres or less in 12. Missing positions left 3 unclear.')
-  expect(page).toContain('At least 3 metres closer to the enemy start ' + w.forward)
-  expect(page).toContain('At least 3 metres farther from the enemy start ' + w.back)
+  expect(page).toContain('Kept from the round before in ' + w.kept + '. New that round in ' + w.bought)
+  expect(page).toContain('Moved more than 5 metres in 13 of 28 rounds.')
+  expect(page).toContain('Stayed close in 12. We could not see all of 3.')
+  expect(page).toContain('Moved toward the enemy start ' + w.forward)
+  expect(page).toContain('Moved away from it ' + w.back)
   expect(page).toContain('Moved in seconds 0 to 20 11 rounds')
   expect(page).toContain('Moved in seconds 20 to 40 4 rounds')
-  expect(page).toContain('Missing positions, no large move seen 3 rounds')
-  expect(page).toContain('Both gaps at most 5 metres 12 rounds')
+  expect(page).toContain('We could not see all of it 3 rounds')
+  expect(page).toContain('Stayed close 12 rounds')
   expect(page).not.toMatch(/bought|handed over|stayed put/i)
   Object.assign(w, { moved: 0, early: 0, late: 0, forward: 0, back: 0 })
   delete main.missingMovement
   const old = text(render(query, data))
-  expect(old).toContain('We saw moves over 5 metres in 0 of 28 rounds.')
+  expect(old).toContain('Moved more than 5 metres in 0 of 28 rounds.')
   expect(old).not.toMatch(/stayed put|both gaps|missing positions/i)
 })
 
@@ -183,7 +190,7 @@ test('one example place cannot describe every use or show intent', () => {
   expect(page).toContain('What attackers used nearby')
   expect(page).toContain('All attacking teams in rounds with this setup.')
   expect(page).toContain('One example near')
-  expect(page).toContain('Habits by the low end of the estimate')
+  expect(page).toContain('All habits, surest first')
   expect(text(render('habit=anchors-courtyard-defence-nanoswarm'))).toContain('No nearby uses met the count rule.')
   const data = shipped()
   data.habits.find(h => h.id === 'geese-pondside-alarm')!.side = 'attack'
@@ -203,7 +210,7 @@ test('the rule covers close uses, aim and the two weapon checks', () => {
   const page = text(render(geese + '&table=1&later=1'))
   expect(page).toContain('40 seconds or later')
   expect(page).toContain('Starting weapon')
-  expect(text(render(geese))).toContain('No matching use recorded')
+  expect(text(render(geese))).toContain('We did not see it')
   expect(page).toContain('No position')
 })
 

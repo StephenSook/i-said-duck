@@ -57,7 +57,8 @@ export function sentence(h: Habit, data: HabitData): string {
 }
 
 export function action(h: Habit, data: HabitData): string {
-  return `used the ${plain(h.ability)}${place(near(middle(h.spot), h.map, data), 'from ')}`
+  const put = data.abilities.find((a) => a.ability === h.ability)?.placed
+  return `${put ? 'set' : 'used'} the ${plain(h.ability)}${place(near(middle(h.spot), h.map, data), 'from ')}`
 }
 
 export function holds(h: Pick<Habit, 'state' | 'early' | 'later'>): { word: string; more: string } {
@@ -75,7 +76,7 @@ export function empty(seen: { why: Why; count: Count | null; habit?: Habit; boxe
   // With extra filters we count one spot, not the whole ability, and the words say so.
   const here = habit && `${look.team}, ${thing}${place(near(middle(habit.spot), habit.map, data), '')}, with these filters`
   const agent = data.abilities.find((a) => a.ability === look.ability)?.agent
-  if (why === 'never') return { say: `We counted no hits in ${many(count?.rounds ?? 0, 'round')}.`, more: here ? `${here}. ${dated}` : `${look.team} on ${where}, ${thing}. ${dated}` }
+  if (why === 'never') return { say: `We never saw this in ${many(count?.rounds ?? 0, 'round')}.`, more: here ? `${here}. ${dated}` : `${look.team} on ${where}, ${thing}. ${dated}` }
   const used = count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}` : ''
   if (why === 'unsearched') return { say: 'We do not look for one spot for this ability.', more: `${used}. We check spots only for devices. ${dated}` }
   if (why === 'few' && count && !here && count.rounds >= ENOUGH) return {
@@ -83,10 +84,10 @@ export function empty(seen: { why: Why; count: Count | null; habit?: Habit; boxe
     more: `${used}. We need at least ${EARLY_ROUNDS} rounds in the first matches, with some uses, and ${LATER_ROUNDS} in the later ones. ${dated}`,
   }
   if (why === 'few') return {
-    say: count ? 'Too few rounds to say.' : 'No weapon count.',
+    say: count ? 'Too few rounds to say.' : 'We have no count for this weapon.',
     more: count && here ? `${here}: ${rate(count)}. ${dated}` : count ? `${used}. ${dated}` : `No ${look.ability} count for ${look.team} on ${where}.`,
   }
-  if (why === 'none') return { say: 'No matching count.', more: `No count for ${look.team}${!habit && agent ? ` with ${nice(agent)}` : ''} on ${where}${habit ? ' that fit these filters' : ''}.` }
+  if (why === 'none') return { say: 'We have no rounds like that.', more: `No count for ${look.team}${!habit && agent ? ` with ${nice(agent)}` : ''} on ${where}${habit ? ' that fit these filters' : ''}.` }
   if (why === 'unrecorded') return { say: 'We found no uses of this ability in the season.', more: `That does not mean ${look.team} never use it. We cannot see it.` }
   return { say: 'No spot passed the habit test.', more: count ? `${used}. ${dated}` : '' }
 }
@@ -163,7 +164,7 @@ export function held(w: WeaponView, data: HabitData): string | null {
   if (!main) return null
   return `We counted one ${w.weapon} holder per round. One player held it in ${main.mainPlayerRounds} of ${many(w.held.hits, 'round')}. Others accounted for ${main.someoneElseRounds}.`
 }
-export const kept = (w: WeaponView) => `Same weapon last round and survived in ${w.kept}. Other rounds: ${w.bought}.`
+export const kept = (w: WeaponView) => `Kept from the round before in ${w.kept}. New that round in ${w.bought}.`
 
 export function gaps(w: WeaponView, data: HabitData) {
   const missing = data.mainPlayer[mainKey(w)]?.missingMovement
@@ -172,8 +173,8 @@ export function gaps(w: WeaponView, data: HabitData) {
 
 export function moves(w: WeaponView, data?: HabitData): string {
   const rest = data && gaps(w, data)
-  const seen = `We saw moves over ${MOVED} metres in ${w.moved} of ${many(w.held.hits, 'round')}.`
-  return rest ? `${seen} Both gaps were ${MOVED} metres or less in ${rest.small}. Missing positions left ${rest.missing} unclear.` : seen
+  const seen = `Moved more than ${MOVED} metres in ${w.moved} of ${many(w.held.hits, 'round')}.`
+  return rest ? `${seen} Stayed close in ${rest.small}.${rest.missing ? ` We could not see all of ${rest.missing}.` : ''}` : seen
 }
 
 /** One finished sentence for a team about its own old notes. */

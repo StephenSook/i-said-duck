@@ -149,7 +149,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
                 </>
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}
               <p className="note">{note}</p>
-              <p className="m-0 text-base">{approval(content.scenes.find(s => s.scene.id === view.scene.id))}</p>
+              {us && <p className="m-0 text-base">{approval(content.scenes.find(s => s.scene.id === view.scene.id))}</p>}
               {fault && <p className="fault m-0" role="alert">{fault}</p>}
               {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
               {!afterMap && draw}

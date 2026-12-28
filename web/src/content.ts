@@ -21,7 +21,7 @@ export function approval(record?: { approvedBy?: string | null; pickedBecause?: 
   if (record.approvedBy === 'agent' || /approved by an AI agent/i.test(record.pickedBecause ?? '')) return 'An AI agent approved this pair.'
   if (record.approvedBy === 'coach') return 'A coach approved this pair.'
   if (record.approvedBy === 'person') return 'A person approved this pair.'
-  return 'This file does not say who approved the pair.'
+  return '' // an old file does not say, so we do not either
 }
 
 export type Content = { madeUp: boolean; world: World; habits: Habit[]; scenes: PracticeRecord[]; places: Record<string, Place[]>; recorded: (Listing | Recording)[] }
