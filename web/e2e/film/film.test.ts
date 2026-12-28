@@ -12,7 +12,7 @@ if (process.env.VITEST) {
     expect(reading('', Array.from({ length: 96 }, (_, i) => 'word' + i).join(' '))).toBe(5)
   })
 
-  it('sends two players to the same spot first, and only seat 2 after the new words', async () => {
+  it('stops nobody at the spot first, and only seat 2 after the new words', async () => {
     const { stroke } = await import('./timing.ts')
     const { inSpot } = await import('@duck/reader')
     const { default: scenes } = await import('../../../content/made-up/scenes.json')
@@ -22,7 +22,7 @@ if (process.env.VITEST) {
       path.slice(1).forEach((p, j) => expect(p.ms).toBeGreaterThan(path[j]!.ms))
       return inSpot(path.at(-1)!, scenes[i]!.spot) ? [seat] : []
     }))
-    expect(there).toEqual([[2, 4], [2]])
+    expect(there).toEqual([[], [2]])
   })
 
   it('draws all ten made-up arrows clear of walls at both scales', async () => {

@@ -15,9 +15,9 @@ export function reading(before: string, now: string) {
 }
 
 export type Point = { x: number; y: number }
-// The coach's first words send two players to the same spot. The new words name seat 2, and only seat 2 goes.
-const GOES = [['Long gate', 'The corner', 'Middle gap', 'The corner', 'Back yard'],
-  ['Long gate', 'The corner', 'Middle gap', 'Top stairs', 'Back yard']] as const
+// The same routes as the story page. The new words name seat 2, and only seat 2 changes its plan.
+const GOES = [['Middle gap', 'Top stairs', 'Back yard', 'Far shed', 'Home wall'],
+  ['Middle gap', 'The corner', 'Back yard', 'Far shed', 'Home wall']] as const
 
 /** One seat's line on the screen, sixty points a second: slow, fast, slow, along the route the site itself knows. */
 export function stroke(start: Point & { scale: number }, seat: number, again: boolean) {
