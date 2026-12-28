@@ -496,7 +496,7 @@ fn every_lock_has_a_new_secret_and_every_room_a_new_key() {
     let tools = Device::new(1);
     let invite = &t.coach.invites()[0];
     for _ in 0..2 {
-        PhoneRoom::new(invite.clone(), Arc::new(tools.clone()), Arc::new(Disk::default())).unwrap();
+        PhoneRoom::new(invite.clone(), Arc::new(tools.clone()), Arc::new(Disk::default())).unwrap().end().unwrap();
     }
     let keys = tools.0.keys.lock().unwrap();
     assert!(keys.len() == 2 && keys[0] != keys[1]);
@@ -634,6 +634,27 @@ fn a_state_that_cannot_be_stored_sends_nothing_and_stops_the_room() {
     disk.fail(true);
     let made = PhoneRoom::new(t.coach.invites()[4].clone(), Arc::new(tools.clone()), Arc::new(disk));
     assert!(matches!(made.err(), Some(DuckError::NotSaved { .. })) && tools.0.kept.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_join_that_fails_never_takes_the_key_that_was_there() {
+    let mut t = Table::drawing(3);
+    t.phone(1, |p| p.lock(draft(1)));
+    let (text, lock) = (t.disks[0].text(), t.heard(1, "commit"));
+    let join = |t: &Table| PhoneRoom::new(t.coach.invites()[0].clone(), Arc::new(t.tools[0].clone()), Arc::new(t.disks[0].clone())).err();
+    t.disks[0].fail(true);
+    assert!(join(&t).is_some());
+    t.disks[0].fail(false);
+    t.tools[0].0.broken.store(true, SeqCst);
+    assert!(join(&t).is_some());
+    t.tools[0].0.broken.store(false, SeqCst);
+    t.phones[0] = t.reopened(1).expect("the key of the saved room is gone");
+    t.lose(1);
+    t.connect(1, 11);
+    assert!(t.phone_at[0].locked && t.from_phones.last() == Some(&(1, lock)));
+    // With a disk that works, joining would put an empty room in the place of the lock.
+    assert_eq!(join(&t), Some(DuckError::AlreadyJoined));
+    assert_eq!((t.disks[0].text(), t.tools[0].0.keys.lock().unwrap().len()), (text, 1));
 }
 
 #[test]

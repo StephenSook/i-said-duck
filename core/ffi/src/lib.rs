@@ -33,6 +33,8 @@ pub enum DuckError {
     ToolsFailed { why: String },
     /// The app could not store the room's state, so nothing was sent. Come back from what is stored.
     NotSaved { why: String },
+    /// This phone has a key for that seat of that room already. Nothing changed, so it can still come back.
+    AlreadyJoined,
     /// This phone cannot come back from that text.
     CannotComeBack { why: Unusable },
     /// The app ended this room.
@@ -45,6 +47,7 @@ impl std::fmt::Display for DuckError {
             Self::Unreadable { why } => write!(f, "This text cannot be read: {why}"),
             Self::ToolsFailed { why } => write!(f, "This phone could not sign or hash: {why}. Start a new room."),
             Self::NotSaved { why } => write!(f, "This phone could not save the room, so it sent nothing: {why}. Open the room again."),
+            Self::AlreadyJoined => write!(f, "This phone is in that room already. Open the room again."),
             Self::CannotComeBack { why } => f.write_str(match why {
                 Unusable::Damaged => "What this phone saved is damaged. Start a new room.",
                 Unusable::OtherRoom => "This phone saved another room.",

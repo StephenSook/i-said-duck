@@ -105,6 +105,7 @@ struct Held {
 #[uniffi::export]
 impl PhoneRoom {
     /// `invite` is the text of the scanned code. This makes a new key for this room, and sends nothing yet.
+    /// `AlreadyJoined` if this phone has a key for that seat: then use `come_back`.
     #[uniffi::constructor]
     pub fn new(invite: String, tools: Arc<dyn DeviceTools>, store: Arc<dyn RoomStore>) -> Result<Self, DuckError> {
         Self::with_clock(invite, tools, store, clock())
@@ -177,6 +178,10 @@ impl PhoneRoom {
     pub fn with_clock(invite: String, device: Arc<dyn DeviceTools>, store: Arc<dyn RoomStore>, clock: Clock) -> Result<Self, DuckError> {
         let invite: Invite = serde_json::from_str(&invite).map_err(|_| DuckError::BadInvite)?;
         let key_name = key_name(&*device, &invite)?;
+        // A new key would take the place of the old one, and then the saved room could not come back.
+        if device.kept_key(key_name.clone()).map_err(stop)?.is_some() {
+            return Err(DuckError::AlreadyJoined);
+        }
         let make = || {
             let (tools, key) = Bound::with(device.clone(), device.new_kept_key(key_name.clone()).map_err(stop)?)?;
             let phone = Phone::new(invite, &key, tools.clone()).ok_or(DuckError::BadInvite)?;
@@ -184,6 +189,7 @@ impl PhoneRoom {
             held.keep()?;
             Ok(Self(Mutex::new(held)))
         };
+        // From here on the key is the one made above, so nobody else needs it.
         make().inspect_err(|_| _ = device.forget_key(key_name.clone()))
     }
     #[doc(hidden)]
