@@ -1,7 +1,7 @@
-// Three places that broke when the text was twice as big. Everything read here is made up.
+// Places that broke when the text was twice as big, and one table that broke at normal size. Everything read here is made up.
 import { expect, test, type Page } from '@playwright/test'
 import { shipped } from '../src/habits/testing.ts'
-import { pick, press, whole } from './help.ts'
+import { draw, lock, pick, press, whole } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -91,5 +91,80 @@ test('"Set when" stays with its slider at 1366 wide with big text', async ({ pag
   expect(track.y - (words.y + words.height), 'the slider comes next, below the words').toBeGreaterThanOrEqual(0)
   expect(track.y - (words.y + words.height), 'the slider comes next, below the words').toBeLessThan(150)
   expect(Math.min(words.x + words.width, track.x + track.width) - Math.max(words.x, track.x), 'in the same column').toBeGreaterThan(0)
+  await whole(page)
+})
+
+const { habits, weapons } = shipped()
+const habitViews = habits.map((h) => `/habits?habit=${h.id}&later=1`)
+const weaponViews = weapons.map((w) => '/habits?' + new URLSearchParams({ team: w.team, map: w.map, side: w.side, ability: w.weapon }))
+
+for (const [name, urls] of Object.entries({ habit: habitViews, weapon: weaponViews })) {
+  test(`words stay whole in the big sentence about a ${name} at 1024 wide with big text`, async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 })
+    for (const url of urls) {
+      await page.goto(url)
+      await expect(page.locator('.hb-who')).toBeVisible()
+      await double(page)
+      expect.soft(await split(page, '.hb-who'), url).toEqual([])
+      await whole(page)
+    }
+  })
+}
+
+test('words stay whole on the "Us" view of the habit map at 1024 wide with big text', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  for (const h of habits) {
+    const url = '/habits?' + new URLSearchParams({ view: 'us', own: h.team, habit: h.id })
+    await page.goto(url)
+    await expect(page.locator('.hb-own .hb-who')).toBeVisible()
+    await double(page)
+    expect.soft(await split(page, 'main'), url).toEqual([])
+    await whole(page)
+  }
+})
+
+test('words stay whole in "How this was counted" from 640 wide up with big text', async ({ page }) => {
+  await page.goto('/habits')
+  await double(page)
+  await press(page, 'How this was counted')
+  for (const width of [640, 768, 1024, 1366, 1600, 1920]) {
+    await page.setViewportSize({ width, height: 768 })
+    expect.soft(await split(page, '.hb-sheet'), 'split at ' + width).toEqual([])
+    await whole(page)
+  }
+  await press(page, 'Close')
+  await expect(page.getByRole('dialog')).toBeHidden()
+})
+
+test('a habit\'s table keeps names whole from 736 to 1023 wide at normal size', async ({ page }) => {
+  test.slow() // every word of eight long tables, at five widths
+  for (const url of habitViews) {
+    await page.goto(url + '&table=1')
+    const table = page.locator('.hb-table')
+    await expect(table).toBeVisible()
+    for (const width of [736, 768, 900, 992, 1023]) {
+      await page.setViewportSize({ width, height: 768 })
+      expect.soft(await split(page, '.hb-table'), url + ' split at ' + width).toEqual([])
+      expect.soft(await table.evaluate((e) => e.scrollWidth - e.clientWidth), url + ' slides sideways at ' + width).toBeLessThanOrEqual(0)
+      await whole(page)
+    }
+  }
+})
+
+test('the whole drawing map fits in a 1366 by 768 window with big text', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/')
+  await double(page)
+  await press(page, 'Draw what you would do')
+  const map = page.locator('svg.map.drawing')
+  await expect(map).toBeVisible()
+  await map.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+  await expect(map, 'all of the map is in the window').toBeInViewport({ ratio: 1 })
+  const box = (await map.boundingBox())!
+  const shape = await map.evaluate((e) => (e as unknown as SVGSVGElement).viewBox.baseVal.width / (e as unknown as SVGSVGElement).viewBox.baseVal.height)
+  expect(box.width / box.height, 'the same shape as the map').toBeCloseTo(shape, 1)
+  await expect(lock(page)).toBeDisabled()
+  await draw(page, 0, -8)
+  await expect(lock(page), 'a drag from the dot still draws').toBeEnabled()
   await whole(page)
 })
