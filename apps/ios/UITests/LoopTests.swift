@@ -62,6 +62,32 @@ import XCTest
         XCTAssert(app.staticTexts["Still open: nobody has this job."].exists)
     }
 
+    func testSkipCueReturnsToTheField() throws {
+        app.launch()
+        press(app.buttons["Use my words"])
+        press(app.switches["Everyone goes around it"].firstMatch)
+        press(app.buttons["Draw what you would do"])
+        press(app.switches["Stay here"].firstMatch)
+        lock()
+        press(app.buttons["Show it now, with 1 of 5"])
+        press(app.buttons["Finish with these words"])
+        let field = app.textFields["Skip it if"]
+        let original = try XCTUnwrap(field.value as? String)
+        reach(field).tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: original.count) + "we leave\n")
+        wait()
+        press(app.buttons["Make the card"])
+        let message = #"For "Skip it if", name one thing you can see about the other team. Try "their alarm box is gone"."#
+        XCTAssert(app.staticTexts[message].exists)
+        XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText(" before their drone\n")
+        wait()
+        XCTAssert((field.value as? String)?.contains("their drone") == true)
+        XCTAssertFalse(app.staticTexts[message].exists)
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts["One job, one person"].exists)
+    }
+
     func testLastLineEditStaysOnlyForThisRound() throws {
         app.launch()
         press(app.buttons["Draw what you would do"])

@@ -1,0 +1,111 @@
+package com.stephensookra.isaidduck
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.print.PrintAttributes
+import androidx.activity.ComponentActivity
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.stephensookra.isaidduck.room.*
+import java.io.File
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
+    private val content get() = page.activity.bundled()
+
+    private fun finish(sentence: String, line: LastLine, all: Boolean): View.Finished {
+        val data = content
+        var room = Room(data)
+        fun send(msg: ClientMsg, role: Role = Role.Coach) {
+            room = (room.apply(role, msg) as Step.Done).room
+        }
+        val scene = data.scenes.first().scene
+        send(ClientMsg.Seal(room.roundId, sentence, listOf(if (all) Goal.Ignore else Goal.OneClears)))
+        if (all) {
+            val gate = data.places.getValue(scene.id).first { it.name == "Long gate" }
+            for (seat in Seat.all) send(ClientMsg.Lock(room.roundId, Draft(gate.routeFrom.getValue(seat))), Role.Player(seat))
+        } else {
+            send(ClientMsg.Lock(room.roundId, stayOn(scene.dot(Seat(1)))), Role.Player(Seat(1)))
+        }
+        send(ClientMsg.Reveal(room.roundId))
+        send(ClientMsg.Finish(room.roundId, line))
+        return room.viewFor(Role.Coach) as View.Finished
+    }
+
+    private fun printPage(card: View.Finished, size: PrintAttributes.MediaSize): String {
+        val paper = Paper(PrintAttributes.Builder().setMediaSize(size).build())
+        val letter = size == PrintAttributes.MediaSize.NA_LETTER
+        assertEquals(if (letter) 612 else 595, paper.width)
+        assertEquals(if (letter) 792 else 842, paper.height)
+        val image = Bitmap.createBitmap(paper.width * 2, paper.height * 2, Bitmap.Config.ARGB_8888)
+        image.eraseColor(Color.WHITE)
+        val sheet = drawCard(Canvas(image).apply { scale(2f, 2f) }, paper.area, card, content.world)
+        System.getenv("PRINT_PICTURES")?.let { folder ->
+            File(folder, "card-${paper.width}-${card.text.length}.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        assertTrue(sheet.bounds.left >= 35 && sheet.bounds.top >= 35)
+        assertTrue(sheet.bounds.right <= paper.width - 35 && sheet.bounds.bottom <= paper.height - 35)
+        return sheet.blocks.joinToString("\n") { block ->
+            assertEquals(block.text.length, block.getLineEnd(block.lineCount - 1))
+            for (i in 0 until block.lineCount) assertTrue(block.getLineMax(i) <= block.width + 1)
+            block.text
+        }
+    }
+
+    private fun checkMap(card: View.Finished, answered: List<Seat>) {
+        val world = content.world
+        val shown = requireNotNull(card.shown)
+        val image = Bitmap.createBitmap((world.size.w * 4).toInt(), (world.size.h * 4).toInt(), Bitmap.Config.ARGB_8888)
+        Canvas(image).drawCardMap(shown, 4.0, world)
+        for (seat in Seat.all) {
+            val dot = shown.scene.dot(seat)
+            val pixel = image.getPixel((dot.x * 4).toInt(), (dot.y * 4).toInt())
+            assertEquals(seat in answered, Color.alpha(pixel) > 0)
+        }
+    }
+
+    @Test fun allFiveAndLongestWords() {
+        val sentence = "M".repeat(200)
+        val line = LastLine("Seat 2", "W".repeat(140), "N".repeat(140), "their " + "X".repeat(134))
+        val card = finish(sentence, line, true)
+        assertEquals(5, card.shown?.arrows?.size)
+        checkMap(card, Seat.all)
+        for (size in listOf(PrintAttributes.MediaSize.NA_LETTER, PrintAttributes.MediaSize.ISO_A4)) {
+            val words = printPage(card, size)
+            val h = card.habit
+            for (fact in listOf(card.text, sentence, h.stillTrue, "Made-up", "All five are you.", "Long gate",
+                "Before", "After", "Other teams", "official match")) assertTrue(fact, fact in words)
+            for (seat in Seat.all) assertTrue("Seat ${seat.number}." in words)
+            for (count in listOf(h.early, h.later, h.others)) assertTrue("${count.share}, ${count.dates}" in words)
+            assertFalse("No answer" in words)
+            assertTrue("1 person alone. All five are you. 1 round." in words)
+
+            // Stress the layout even beyond the seat labels that the form accepts.
+            val longest = line.copy(who = "W".repeat(140))
+            val full = printPage(card.copy(line = longest, result = GoalResult.Met), size)
+            assertTrue(longest.text in full && sentence in full)
+        }
+    }
+
+    @Test fun heldMissingAndLeftOpen() {
+        val card = finish("Keep watch.", LastLine("Seat 4", "unused", leftOpen = true), false)
+        assertTrue(card.shown!!.arrows.single().draft.hold)
+        checkMap(card, listOf(Seat(1)))
+        val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
+        assertTrue("Still open: nobody has this job." in words)
+        assertTrue("Seat 1. Stay" in words)
+        for (n in 2..5) assertTrue("Seat $n. No answer." in words)
+        assertFalse("unused" in words)
+        val close = printPage(card.copy(result = GoalResult.Uncertain), PrintAttributes.MediaSize.ISO_A4)
+        assertTrue("Too close to call." in close)
+        assertTrue("The coach left the job open." in close)
+        val gone = content.habits.first { it.state == Habit.State.Dead }
+        val old = printPage(card.copy(habit = gone, seenBefore = true), PrintAttributes.MediaSize.NA_LETTER)
+        assertTrue("Still open: nobody has this job." in old)
+        assertTrue("Skip this check unless you see it." in old)
+        assertTrue("You saw this round before." in old)
+    }
+}

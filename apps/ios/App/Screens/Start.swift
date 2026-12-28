@@ -123,14 +123,16 @@ struct CheckStyle: ToggleStyle {
 struct SentenceField: View {
     let name: String
     @Binding var text: String
-    @FocusState private var typing: Bool
+    var field = ""
+    var focus: FocusState<String?>.Binding? = nil
+    @FocusState private var typing: String?
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(name).font(.strong).accessibilityHidden(true)
             TextField(name, text: $text, axis: .vertical)
-                .focused($typing)
+                .focused(focus ?? $typing, equals: field)
                 .submitLabel(.done)
                 .textFieldStyle(.plain)
                 .accessibilityLabel(name)
@@ -143,7 +145,7 @@ struct SentenceField: View {
                 .onChange(of: text) { _, new in
                     if new.contains(where: \.isNewline) {
                         text = new.filter { !$0.isNewline }
-                        typing = false
+                        (focus ?? $typing).wrappedValue = nil
                     }
                 }
         }

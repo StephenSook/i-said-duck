@@ -1,20 +1,41 @@
 import DuckKit
 import SwiftUI
+import UIKit
 
 struct WriteLastLine: View {
     let shown: Shown
     @Environment(Game.self) private var game
     @Binding var line: LastLine
+    @FocusState private var focus: String?
+    @AccessibilityFocusState private var spokenFocus: String?
+
+    private var target: String? {
+        guard let field = game.refusal?.field else { return nil }
+        if field != "who" { return field }
+        if let missing = line.missingField, missing != "who" { return missing }
+        return shown.result == .uncertain ? "seat" : "who"
+    }
+
+    @ViewBuilder private func message(_ field: String) -> some View {
+        if target == field, let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
+    }
+
+    @ViewBuilder private func input(_ field: String, _ name: String, _ text: Binding<String>) -> some View {
+        SentenceField(name: name, text: text, field: field, focus: $focus)
+            .accessibilityFocused($spokenFocus, equals: field)
+            .id(field)
+        message(field)
+    }
 
     var body: some View {
-        Page(tone: Look.paleSky, maxWidth: 760) {
+        Page(tone: Look.paleSky, maxWidth: 760, refusalTarget: target) {
             CoachTitle(lines: ["The last", "line"]) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(Sentences.cardGuide)
                     if shown.result == .uncertain {
                         Text("\(TableWords.unsure) \(Sentences.chooseJob)").font(.strong)
                     } else {
-                        SentenceField(name: "Who checks it?", text: $line.who)
+                        input("who", "Who checks it?", $line.who)
                     }
                     if !line.leftOpen && (shown.result == .uncertain || line.assignedSeat == nil) {
                         Choice(name: Sentences.whichSeat, value: line.assignedSeat.map { "Seat \($0.rawValue)" } ?? Sentences.chooseSeat) {
@@ -22,22 +43,36 @@ struct WriteLastLine: View {
                                 Button("Seat \(seat.rawValue)") { line.who = "Seat \(seat.rawValue)" }
                             }
                         }
+                        .focused($focus, equals: "seat")
+                        .accessibilityFocused($spokenFocus, equals: "seat")
+                        .id("seat")
+                        message("seat")
                     }
-                    SentenceField(name: "With what?", text: $line.withWhat)
-                    SentenceField(name: "When?", text: $line.when)
-                    SentenceField(name: "Skip it if", text: $line.skipIf)
+                    input("withWhat", "With what?", $line.withWhat)
+                    input("when", "When?", $line.when)
+                    input("skipIf", "Skip it if", $line.skipIf)
                     if shown.result != .met {
                         if shown.result == .missed { Text(Sentences.leftOpen).font(.strong) }
                         Toggle(Sentences.leaveOpen, isOn: $line.leftOpen).toggleStyle(CheckStyle())
+                            .focused($focus, equals: "leftOpen")
+                            .accessibilityFocused($spokenFocus, equals: "leftOpen")
+                            .id("leftOpen")
+                        message("leftOpen")
                     }
-                    if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
+                    message("phase")
                 }
                 .card()
             }
             .onChange(of: line) { game.forgetRefusal() }
             Button("Back to the arrows") { game.open(.arrows) }.buttonStyle(.quiet)
         } footer: {
-            Button("Make the card") { game.act { room throws(Refusal) in try room.finish(line) } }.buttonStyle(.main)
+            Button("Make the card") {
+                game.act { room throws(Refusal) in try room.finish(line) }
+                if let target {
+                    focus = target
+                    spokenFocus = target
+                }
+            }.buttonStyle(.main)
         }
     }
 }
@@ -59,12 +94,24 @@ struct CardPage: View {
                     row("Other teams", card.habit.others)
                 }
                 Text("Made up, like every team and count in this copy.").font(.small)
-                ShareLink("Share this card", item: card.shareText).buttonStyle(.quiet).foregroundStyle(Look.deepSky)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { actions }
+                    VStack(alignment: .leading, spacing: 4) { actions }
+                }
+                .buttonStyle(.quiet)
+                .foregroundStyle(Look.deepSky)
             }
             .card()
             .lookedOver(by: card.line.assignedSeat)
         } footer: {
             Button("Start again") { game.startAgain() }.buttonStyle(.mainOnNight)
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        ShareLink("Share this card", item: card.shareText)
+        if card.shown != nil && UIPrintInteractionController.isPrintingAvailable {
+            PrintCardButton(card: card, world: game.content.world)
         }
     }
 
