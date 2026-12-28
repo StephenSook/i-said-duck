@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { TAB, fits, watch, whole } from './help.ts'
 import { print, settings, walk, type Shots } from './shots.ts'
 
-const SIZES = [[320, 640], [390, 844], [768, 1024], [1366, 768], [1440, 900], [2560, 1440], [683, 384]] as const // the last one is a laptop at 200% zoom
+const SIZES = [[320, 640], [390, 844], [768, 1024], [1023, 768], [1024, 768], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440], [683, 384]] as const // the last one is a laptop at 200% zoom
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const open = async (page: Page, calm = false) => {
   if (calm) await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -48,12 +48,68 @@ test('nothing is wider than the screen at any size', async ({ page }, info) => {
   }
 })
 
+test('the new words give a sure answer and fewer plans', async ({ page }) => {
+  await open(page)
+  const pictures = page.locator('.screens').getByRole('img')
+  await expect(pictures).toHaveCount(3)
+  const plans = async (i: number) => {
+    const name = await pictures.nth(i).evaluate(e => e.getAttribute('alt') ?? e.getAttribute('aria-label'))
+    const match = name?.match(/5 arrows, (\d+) plans?\./)
+    expect(match, name ?? 'Missing result').toBeTruthy()
+    return Number(match![1])
+  }
+  expect.soft(await plans(2)).toBeLessThan(await plans(1))
+  await expect(pictures.nth(2)).toHaveAccessibleName(/Only seat 2 gets there in time\./i)
+  const again = page.locator('.screens li').last()
+  await expect(again.locator('[data-arrow]')).toHaveCount(5)
+  await expect(again).toContainText(/Seat 2.*drone.*Long gate.*Home wall/i)
+  await expect(again).toContainText('This matches an answer the coach marked.')
+})
+
+for (const calm of [false, true]) test('big heading lines stay apart, reduced motion ' + calm, async ({ page }, info) => {
+  laptop(info.project.name)
+  await open(page, calm)
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height })
+    const overlaps = await page.evaluate(async calm => {
+      await new Promise(requestAnimationFrame)
+      const problems = new Set<string>()
+      const heads = document.querySelectorAll('main h1, main h2, .screens .big-title')
+      if (heads.length < 8) throw Error('Missing story headings')
+      for (const head of heads) {
+        head.scrollIntoView({ block: 'center', behavior: 'instant' })
+        for (let frame = 0; frame < (calm ? 1 : 4); frame++) {
+          if (frame) scrollBy({ top: 16, behavior: 'instant' })
+          await new Promise(requestAnimationFrame)
+          // Measure the stretched words, including wraps inside a single .line.
+          // Duck and Split each move as individual letters on a single row.
+          const parts = head.querySelectorAll('.big-word, .hang-row, .inline-block')
+          if (!parts.length) throw Error('No lines in ' + head.textContent)
+          let last: DOMRect | undefined
+          for (const part of parts) {
+            const box = part.getBoundingClientRect()
+            if (!box.height || !box.width) throw Error('No size for ' + head.textContent)
+            if (last && box.left < last.right - 1 && box.top < last.bottom - 1)
+              problems.add(head.textContent!.trim() + ' overlaps by ' + Math.round(last.bottom - box.top) + 'px')
+            last = box
+          }
+        }
+      }
+      return [...problems]
+    }, calm)
+    expect.soft(overlaps, String(width)).toEqual([])
+  }
+})
+
 test('the coach points at the words and never covers them', async ({ page }, info) => {
   laptop(info.project.name)
   await open(page, true)
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height })
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
+    const lead = page.locator('.open .lead')
+    await expect(lead).toHaveText('A coach says one sentence. Five players each draw what they would do. Then everybody sees how many plans it became.')
+    await expect(lead).toBeInViewport({ ratio: 1 })
     const hit = await page.evaluate(() => {
       const boxes = (css: string) => [...document.querySelectorAll(css)].map((e) => e.getBoundingClientRect())
       const words = boxes('.open :is(.glyph, .lead, .button)')
@@ -325,7 +381,7 @@ test('a mouse wheel ends where it should, and a key takes over', async ({ page }
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
 })
 
-test('the three pictures still show what the site shows', async ({ browser, baseURL }, info) => {
+test('the saved screenshots still match the original walkthrough', async ({ browser, baseURL }, info) => {
   test.skip(!!process.env.E2E_ENGINE && process.env.E2E_ENGINE !== 'chromium', 'The pictures were taken with Chromium, and every browser draws letters a little differently.')
   laptop(info.project.name)
   test.setTimeout(90_000)
@@ -503,8 +559,9 @@ test.describe('review: short screens', () => {
     const pictures = page.locator('.screens img')
     await context.setOffline(true)
     await jump(page, '.screens')
-    await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).complete && !(e as HTMLImageElement).naturalWidth).length)).toBe(3)
-    await expect(page.locator('.crop-description')).toHaveCount(3)
+    await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).complete && !(e as HTMLImageElement).naturalWidth).length)).toBe(2)
+    await expect(page.locator('.crop-description')).toHaveCount(2)
+    await expect(page.locator('.screens svg.map [data-arrow]')).toHaveCount(5)
     await page.unroute('**/*.webp')
     await context.setOffline(false)
     // A browser may wait until a picture is near the screen, so go and look at each.
@@ -517,8 +574,8 @@ test.describe('review: short screens', () => {
 
   test('picture names match the crops', async ({ page }) => {
     await open(page)
-    const images = page.locator('.screens img')
-    for (const [i, words] of [/You.*arrow/i, /Too close to call/i, /Somebody.*Seat 2.*Too close to call/i].entries())
+    const images = page.locator('.screens').getByRole('img')
+    for (const [i, words] of [/You.*arrow/i, /Too close to call/i, /Only seat 2 gets there in time/i].entries())
       await expect.soft(images.nth(i)).toHaveAccessibleName(words, { timeout: 500 })
   })
 })

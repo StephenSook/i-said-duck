@@ -22,6 +22,9 @@
 .tale .part { position: relative; padding: 96px var(--side); }
 .tale .part > h2, .tale .part > p { position: relative; z-index: 1; margin: 0; }
 .tale h2 { font-size: inherit; }
+/* A wrap inside .tall needs the same height as an explicit line. Stretch only the words. */
+.tale .big-title .tall { line-height: calc(var(--cap) * 1.1); transform: none; }
+.tale .big-title .big-word { line-height: 0.72; transform: scaleY(1.35); transform-origin: left center; }
 .tale .part > h2 + .lead { margin-top: 24px; }
 .tale .lead { max-width: 20.4em; font-size: clamp(1.25rem, 0.9rem + 1.1vw, 2.5rem); line-height: 1.3; font-weight: 800; text-wrap: balance; }
 .tale .button.big { min-height: 64px; padding: 0 32px; font-size: 1.375rem; }
@@ -122,10 +125,11 @@
 .tale .double-frame > div { border-radius: 24px; background: var(--color-coral); }
 .tale .double-frame > div + div { overflow: hidden; border: 12px solid #ffffff; background: #ffffff; }
 .tale .double-frame img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.tale .double-frame .big-title { --cap: clamp(32px, 4vw, 48px); margin-top: 12px; }
 :where(.tale) .screens li:nth-child(2) .double-frame > div { rotate: -7deg; background: var(--color-night); }
 :where(.tale) .screens li:nth-child(2) .double-frame > div + div { rotate: 4deg; background: #ffffff; }
 :where(.tale) .screens li:nth-child(3) .double-frame > div { background: var(--color-sun); }
-:where(.tale) .screens li:nth-child(3) .double-frame > div + div { background: #ffffff; }
+:where(.tale) .screens li:nth-child(3) .double-frame > div + div { rotate: none; background: #ffffff; }
 :where(.tale) .screens h3 { margin: 0; font-size: 1.75rem; line-height: 1.2; font-weight: 900; }
 :where(.tale) .screens p { margin: 4px 0 0; font-size: 1.25rem; line-height: 1.4; }
 @media (min-width: 900px) { :where(.tale) .screens { grid-template-columns: repeat(3, minmax(0, 1fr)); } :where(.tale) .screens li:nth-child(2) { margin-top: 64px; } }
@@ -155,7 +159,7 @@
 @media (min-width: 1024px) {
   :where(.tale) .throw-in { grid-template-columns: 5fr 7fr; }
   :where(.tale) .throw-head { grid-row: 1; }
-  :where(.tale) .throw .big-title { --cap: clamp(64px, 7vw, 128px); }
+  :where(.tale) .throw .big-title { --cap: clamp(56px, 5.5vw, 96px); }
   :where(.tale) .throw-head { top: 28svh; margin: 0; padding: 0; background: none; }
   .tale .stack ol { top: calc(50svh - 172px); }
   .tale .stack { margin-left: 0; }
