@@ -38,7 +38,7 @@ import XCTest
             press("Lock my arrow")
             if seat < 5 {
                 press("Word")
-                press("somebody")
+                pick("somebody")
                 press("I chose this")
                 XCTAssertTrue(app.staticTexts["Waiting for the others."].waitForExistence(timeout: 4))
             }
@@ -51,19 +51,44 @@ import XCTest
         press("Done")
     }
 
+    /// A row in an open menu. The menu grows into place, and a scroll beside it would close it.
+    private func pick(_ name: String) {
+        let row = app.buttons[name].firstMatch
+        let ready = expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: row)
+        wait(for: [ready], timeout: 5)
+        row.tap()
+    }
+
     private func press(_ name: String) { tap(app.buttons[name].firstMatch) }
+
+    /// The main button covers the end of the page, and the element below it still counts as one that can be tapped.
+    private func underTheMainButton(_ element: XCUIElement) -> Bool {
+        for name in ["Lock my arrow", "Change the words", "Start the round"] where element.label != name {
+            let main = app.buttons[name].firstMatch
+            if main.exists && element.frame.maxY > main.frame.minY { return true }
+        }
+        return false
+    }
 
     private func tap(_ element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
-        for _ in 0..<18 {
-            if element.isHittable { break }
-            // Scroll beside the map so a swipe cannot draw an arrow.
+        for turn in 0..<18 {
+            if element.isHittable && !underTheMainButton(element) { break }
+            // Scroll beside the map so a swipe cannot draw an arrow. A finger just beside the dot still takes the dot, so each try starts at another height.
             let back = element.frame.midY < app.frame.midY
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: back ? 0.35 : 0.65))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: back ? 0.65 : 0.35))
+            let from = [0.65, 0.45, 0.8][turn % 3]
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: back ? 0.35 : from))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: back ? 0.65 : from - 0.25))
             start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.05)
         }
-        XCTAssertTrue(element.isHittable)
+        // A tap while the page still glides only stops the page.
+        var last = element.frame
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.15)
+            if element.frame == last { break }
+            last = element.frame
+        }
+        XCTAssertTrue(element.isHittable && !underTheMainButton(element))
         // Page ignores taps on the main button for its first 400 ms.
         if ["Everyone is in", "They all match", "They match", "Start the round", "Done"].contains(element.label) {
             Thread.sleep(forTimeInterval: 0.5)
