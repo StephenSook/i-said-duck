@@ -65,6 +65,7 @@ struct Page<Main: View, Footer: View>: View {
     @State private var place = ScrollPosition()
     @Environment(Game.self) private var game
     @Environment(RoomLine.self) private var live: RoomLine?
+    @Environment(\.nearbyBar) private var nearbyBar
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.windowWidth) private var window
     @Environment(\.windowHeight) private var windowHeight
@@ -77,6 +78,12 @@ struct Page<Main: View, Footer: View>: View {
                 // At large sizes the room controls scroll with the page, like the main button.
                 if textSize.isAccessibilitySize, let live {
                     LiveBar(line: live).foregroundStyle(tone == Look.night ? .white : Look.ink)
+                }
+                if let nearbyBar {
+                    if textSize.isAccessibilitySize || windowHeight < 480 {
+                        nearbyBar.notice.foregroundStyle(tone == Look.night ? .white : Look.ink)
+                    }
+                    nearbyBar.foregroundStyle(tone == Look.night ? .white : Look.ink)
                 }
                 header
                 main
@@ -96,7 +103,15 @@ struct Page<Main: View, Footer: View>: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             // A plain strip behind the clock, so text that scrolls up does not run into it.
-            Color.clear.frame(height: 0).background(tone, ignoresSafeAreaEdges: .top)
+            if let nearbyBar, !textSize.isAccessibilitySize, windowHeight >= 480 {
+                nearbyBar.notice
+                    .foregroundStyle(tone == Look.night ? .white : Look.ink)
+                    .frame(maxWidth: maxWidth, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.vertical, 4)
+                    .frame(maxWidth: .infinity).background(tone)
+            } else {
+                Color.clear.frame(height: 0).background(tone, ignoresSafeAreaEdges: .top)
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             // With very large text the button would fill half the screen, so it goes after the page instead.

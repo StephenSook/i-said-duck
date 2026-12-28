@@ -89,8 +89,22 @@ private struct Locked {
     static func removeRooms() -> Bool {
         var rooms = Locked(name: "").query
         rooms[kSecAttrAccount as String] = nil
-        let result = SecItemDelete(rooms as CFDictionary)
-        return result == errSecSuccess || result == errSecItemNotFound
+        // Nearby keys share this service. List attributes only, then delete by account.
+        rooms[kSecReturnAttributes as String] = true
+        rooms[kSecMatchLimit as String] = kSecMatchLimitAll
+        var found: CFTypeRef?
+        let result = SecItemCopyMatching(rooms as CFDictionary, &found)
+        if result == errSecItemNotFound { return true }
+        guard result == errSecSuccess, let items = found as? [[String: Any]] else { return false }
+        var ok = true
+        for item in items {
+            guard let name = item[kSecAttrAccount as String] as? String else { continue }
+            if ["last room", "damaged link", "damaged seat"].contains(name) ||
+                name.wholeMatch(of: #/wss?://[^/]+/api/rooms/[a-zA-Z0-9_-]{22}/socket/#) != nil {
+                if !Locked(name: name).remove() { ok = false }
+            }
+        }
+        return ok
     }
 
     var exists: Bool { SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess }

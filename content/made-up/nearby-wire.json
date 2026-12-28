@@ -1,0 +1,143 @@
+{
+  "madeUp": true,
+  "services": [
+    {
+      "room": "made-up-room-aaaaaaaaa",
+      "id": "efaccf58-d1a3-8fd3-86a7-5b2a03a35ea4"
+    },
+    {
+      "room": "made-up-room-bbbbbbbbb",
+      "id": "5d14fa42-1c7d-86cf-b910-257b4e73af18"
+    }
+  ],
+  "invite": {
+    "text": "{\"room\":\"made-up-room-aaaaaaaaa\",\"roomKey\":\"made-up-key\",\"seat\":2,\"seatCode\":\"made-up-code\"}",
+    "code": "isaidduck-nearby:1:eyJyb29tIjoibWFkZS11cC1yb29tLWFhYWFhYWFhYSIsInJvb21LZXkiOiJtYWRlLXVwLWtleSIsInNlYXQiOjIsInNlYXRDb2RlIjoibWFkZS11cC1jb2RlIn0"
+  },
+  "badCodes": [
+    "isaidduck-nearby:2:e30",
+    "isaidduck-nearby:1:",
+    "isaidduck-nearby:1:***",
+    "https://example.test/play#a.b"
+  ],
+  "streams": [
+    {
+      "pieces": [
+        "00",
+        "00",
+        "00",
+        "01",
+        "61",
+        "00",
+        "00",
+        "00",
+        "12",
+        "7b",
+        "22",
+        "74",
+        "79",
+        "70",
+        "65",
+        "22",
+        "3a",
+        "22",
+        "6d",
+        "61",
+        "64",
+        "65",
+        "2d",
+        "75",
+        "70",
+        "22",
+        "7d",
+        "00",
+        "00",
+        "00",
+        "13",
+        "44",
+        "75",
+        "63",
+        "6b",
+        "20",
+        "e2",
+        "86",
+        "92",
+        "20",
+        "63",
+        "61",
+        "66",
+        "c3",
+        "a9",
+        "20",
+        "f0",
+        "9f",
+        "a6",
+        "86"
+      ],
+      "messages": [
+        "a",
+        "{\"type\":\"made-up\"}",
+        "Duck → café 🦆"
+      ]
+    },
+    {
+      "pieces": [
+        "00000001610000",
+        "00127b22747970",
+        "65223a226d6164",
+        "652d7570227d00",
+        "0000134475636b",
+        "20e28692206361",
+        "66c3a920f09fa6",
+        "86"
+      ],
+      "messages": [
+        "a",
+        "{\"type\":\"made-up\"}",
+        "Duck → café 🦆"
+      ]
+    },
+    {
+      "pieces": [
+        "0000000161000000127b2274797065223a226d61",
+        "64652d7570227d000000134475636b20e2869220",
+        "636166c3a920f09fa686"
+      ],
+      "messages": [
+        "a",
+        "{\"type\":\"made-up\"}",
+        "Duck → café 🦆"
+      ]
+    },
+    {
+      "pieces": [
+        "0000000161000000127b2274797065223a226d6164652d7570227d000000134475636b20e2869220636166c3a920f09fa686"
+      ],
+      "messages": [
+        "a",
+        "{\"type\":\"made-up\"}",
+        "Duck → café 🦆"
+      ]
+    }
+  ],
+  "badStreams": [
+    {
+      "why": "length of 0",
+      "pieces": [
+        "00000000"
+      ]
+    },
+    {
+      "why": "one byte too long",
+      "pieces": [
+        "00040001"
+      ]
+    },
+    {
+      "why": "not UTF-8",
+      "pieces": [
+        "00000002c328"
+      ]
+    }
+  ]
+}

@@ -16,7 +16,9 @@ class LiveManifestTest {
         assertTrue("""cleartextTrafficPermitted="true"""" in local)
         assertTrue("""tools:ignore="InsecureBaseConfiguration"""" in local)
         assertFalse("@xml/local_room" in manifest)
-        assertFalse("android.permission.CAMERA" in manifest + debug)
+        assertTrue("""<uses-permission android:name="android.permission.CAMERA" />""" in manifest)
+        assertTrue("""android:name="android.hardware.camera" android:required="false"""" in manifest)
+        assertTrue("""android:name="android.hardware.camera.autofocus" android:required="false"""" in manifest)
         assertTrue("""android:allowBackup="false"""" in manifest)
         val rules = src.resolve("main/res/xml/no_backup.xml").readText()
         for (kind in listOf("cloud-backup", "device-transfer")) {

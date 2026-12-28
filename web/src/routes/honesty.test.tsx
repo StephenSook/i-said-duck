@@ -35,12 +35,15 @@ it('distinguishes practice, live saves and room keys on each device', () => {
   expect(html).toContain('until you close this tab')
   expect(html).toContain('practice round and drafts until you start again')
   expect(html).toContain('Live drafts, waiting answers and your last instructions expire 24 hours after saving')
-  expect(html).toContain('Android keeps links and seat keys for up to four rooms')
+  expect(html).toContain('Android keeps links and seat keys for up to four live rooms')
   expect(html).toContain('24 hours after their last save')
   expect(html).toContain('On iPhone and iPad, seat keys have no time limit')
   expect(html).toContain('Forget rooms')
   expect(html.trim().split(/\s+/).length).toBeLessThanOrEqual(220)
   expect(html).toContain('camera')
+  expect(html).toContain('Bluetooth')
+  expect(html).toContain('room file')
+  expect(html).toContain('On every phone, the room file and its key stay until you leave that room')
 })
 
 it('reports a download request without claiming the file was saved', async () => {

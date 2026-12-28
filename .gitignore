@@ -49,3 +49,6 @@ web/backup/
 .vercel/
 web/.live-build/
 core/ffi/swift/DuckCoreFFI.xcframework/
+
+# Swift packages build here
+.build/

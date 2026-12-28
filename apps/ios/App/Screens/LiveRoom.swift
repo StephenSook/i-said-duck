@@ -53,16 +53,18 @@ struct LiveRoom: View {
         case .drawing(let current, let mine, let reason):
             if let mine {
                 if reason == nil {
-                    OneWord(line: line, current: current).id(current.round.id)
+                    OneWord(current: current, busy: line.player.held || line.player.waiting) {
+                        line.handle(.submit(.reason(current.round.id, $0)))
+                    }.id(current.round.id)
                 } else {
-                    locked(current.round, mine: mine)
+                    LockedArrow(round: current.round, seat: mine.seat, draft: mine.draft)
                 }
             } else {
                 Draw(round: current.round, seat: seat, locked: [], endsAt: current.roundEndsAt, live: line)
                     .id(current.round.id)
             }
         case .guessing(let current, let about, let guess):
-            if guess != nil { locked(current.round, mine: nil) }
+            if guess != nil { LockedArrow(round: current.round, seat: seat, draft: nil) }
             else {
                 Draw(round: current.round, seat: about, locked: [], endsAt: current.roundEndsAt, live: line, guessing: true)
                     .id(current.round.id)
@@ -70,25 +72,47 @@ struct LiveRoom: View {
         case .revealed(let now, let before, let control):
             LiveReveal(now: now, before: before, control: control, seat: seat).id(now.round.id)
         case .finished(let all, _, let mine):
-            Page(tone: Look.night, maxWidth: 760) {
-                VStack(alignment: .leading, spacing: 12) {
-                    Title(text: "Seat \(seat.rawValue), your line")
-                    Text(mine.map(readable) ?? all).font(.quote).fixedSize(horizontal: false, vertical: true)
-                    if mine != nil { Text("For everyone: \(all)").fixedSize(horizontal: false, vertical: true) }
-                    Text(Sentences.cardGuide).font(.small)
-                }.card().lookedOver(by: seat)
-            } footer: { EmptyView() }
+            RoomCard(title: "Seat \(seat.rawValue), your line", words: mine.map(readable) ?? all,
+                     detail: mine != nil ? "For everyone: \(all)" : nil, seat: seat)
         }
     }
+}
 
-    private func locked(_ round: Round, mine: LiveAnswer?) -> some View {
+struct RoomCard: View {
+    let title, words: String
+    var detail: String?
+    var seat: Seat?
+    var done: (() -> Void)?
+
+    var body: some View {
+        Page(tone: Look.night, maxWidth: 760) {
+            VStack(alignment: .leading, spacing: 12) {
+                Title(text: title)
+                Text(words).font(.quote).fixedSize(horizontal: false, vertical: true)
+                if let detail { Text(detail).fixedSize(horizontal: false, vertical: true) }
+                Text(Sentences.cardGuide).font(.small)
+            }.card().lookedOver(by: seat)
+        } footer: {
+            if let done { Button("Done", action: done).buttonStyle(.mainOnNight) }
+        }
+    }
+}
+
+struct LockedArrow: View {
+    let round: Round
+    let seat: Seat
+    let draft: Draft?
+    var locked = true
+    @Environment(Game.self) private var game
+
+    var body: some View {
         Page(tone: Look.sun, maxWidth: 760) {
-            Title(text: "Locked in")
+            Title(text: locked ? "Locked in" : "Round closed")
             Text("Waiting for the others.").font(.quote)
-            if let mine {
+            if let draft {
                 MapPicture(world: game.content.world, scene: round.scene, spot: round.notes.spot, spotWord: "They set up here",
-                           me: mine.seat, arrows: [MapArrow(seat: mine.seat, path: mine.draft.path,
-                                                          stamp: mine.draft.stamp, mine: true, hold: mine.draft.hold)])
+                           me: seat, arrows: [MapArrow(seat: seat, path: draft.path,
+                                                          stamp: draft.stamp, mine: true, hold: draft.hold)])
                     .accessibilityElement().accessibilityLabel("Your own arrow")
             }
             Text(readable(round.wording))
@@ -170,14 +194,16 @@ private struct LiveReveal: View {
     }
 }
 
-private struct OneWord: View {
-    let line: RoomLine
+struct OneWord: View {
     let current: LiveRound
+    var busy = false
+    var beforeLock: (skip: () -> Void, back: () -> Void)?
+    let submit: (Reason) -> Void
     @State private var word: String?
 
     var body: some View {
         Page(tone: Look.sun, maxWidth: 640) {
-            Title(text: "Locked in")
+            Title(text: beforeLock == nil ? "Locked in" : "One question, then it locks")
             Text("Which word did you act on?").font(.quote)
             Text(readable(current.round.wording))
             Choice(name: "Word", value: word.map(readable) ?? "Choose a word") {
@@ -190,7 +216,11 @@ private struct OneWord: View {
                 reason("I chose this", "I picked the move myself.", .chose)
             }
             .buttonStyle(.main)
-            .disabled(word == nil || line.player.held || line.player.waiting)
+            .disabled(word == nil || busy)
+            if let beforeLock {
+                Button("Lock without a reason", action: beforeLock.skip).buttonStyle(.quiet)
+                Button("Back to my arrow", action: beforeLock.back).buttonStyle(.quiet)
+            }
         } footer: { EmptyView() }
     }
 
@@ -208,6 +238,6 @@ private struct OneWord: View {
     }
 
     private func say(_ basis: Reason.Basis) {
-        if let word { line.handle(.submit(.reason(current.round.id, Reason(word: word, basis: basis)))) }
+        if let word { submit(Reason(word: word, basis: basis)) }
     }
 }

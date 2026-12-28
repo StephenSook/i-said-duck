@@ -21,9 +21,13 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1,2"
+    # The Rust core is built for Apple chips only.
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
 packages:
   DuckKit:
     path: Packages/DuckKit
+  NearbyKit:
+    path: Packages/NearbyKit
 targets:
   ISaidDuck:
     type: application
@@ -66,6 +70,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: DuckKit
+      - package: NearbyKit
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.stephensookra.isaidduck
@@ -80,6 +85,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         DuckSite: $(DUCK_SITE)
         NSCameraUsageDescription: Scan the code from your coach to join a room.
+        NSBluetoothAlwaysUsageDescription: "Play a round with the phones around you, with no internet."
         NSLocalNetworkUsageDescription: Join the coach's room on this Wi-Fi network.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

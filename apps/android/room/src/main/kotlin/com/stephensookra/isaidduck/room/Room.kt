@@ -213,12 +213,12 @@ data class LastLine(
     }
 }
 
-internal fun Content.notes(record: SceneRecord): Notes {
+fun Content.notes(record: SceneRecord): Notes {
     val habit = habit(record.habitId)
     return Notes("${habit.team} set the ${habit.ability.lowercase()} here in ${habit.early.share}.", habit.early.share, habit.early.dates, record.spot)
 }
 
-internal fun Content.shown(id: String, sceneId: String, wording: String, kind: Kind, goals: List<Goal>, answers: List<Answer>): Shown {
+fun Content.shown(id: String, sceneId: String, wording: String, kind: Kind, goals: List<Goal>, answers: List<Answer>): Shown {
     val record = record(sceneId)
     val arrows = answers.map { arrow(it.seat, it.draft) }
     return Shown(id, kind, record.scene, notes(record), wording, goals, arrows, readSpot(record, constants, arrows, goals), this)
