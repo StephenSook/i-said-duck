@@ -1,0 +1,37 @@
+[package]
+name = "duck-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "duck_core"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[features]
+# Only for the two programs that write the Swift and Kotlin files.
+bindgen = ["uniffi/cli"]
+
+[[bin]]
+name = "uniffi-bindgen"
+required-features = ["bindgen"]
+
+[[bin]]
+name = "uniffi-bindgen-swift"
+required-features = ["bindgen"]
+
+[dependencies]
+geometry = { path = "../geometry" }
+nearby = { path = "../nearby" }
+protocol = { path = "../protocol" }
+room-client = { path = "../room-client" }
+serde.workspace = true
+serde_json.workspace = true
+# The version TEAM.PLAN.md pins. The programs that write the Swift and Kotlin come from this same version.
+uniffi = "=0.33.0"
+
+[dev-dependencies]
+# For tests only. On a phone the hashing and signing come from its own system.
+p256 = "0.13"
+sha2 = "0.10"

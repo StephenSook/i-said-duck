@@ -1,0 +1,400 @@
+//! The bridge as an app sees it: texts, lines and screens. The rules themselves are tested in core/nearby.
+use duck_core::{CoachGoals, CoachRoom, CoachState, DeviceTools, DuckError, Outgoing, OwnArrow, PhoneRoom, PhoneState, RoomKey, SeatState, ServerRoom, ToolError};
+use p256::ecdsa::signature::{Signer, Verifier};
+use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
+use std::sync::{Arc, Mutex};
+
+/// The system tools of one made-up device. Every key and every random byte it gave is written down, so a test can look for them.
+#[derive(Clone, Default)]
+struct Device(Arc<Made>);
+#[derive(Default)]
+struct Made {
+    number: u64,
+    count: AtomicU64,
+    keys: Mutex<Vec<Vec<u8>>>,
+    randoms: Mutex<Vec<Vec<u8>>>,
+    broken: AtomicBool,
+    short: AtomicBool,
+}
+struct Key(SigningKey, Arc<Made>);
+impl Device {
+    fn new(number: u64) -> Self {
+        Self(Arc::new(Made { number, ..Default::default() }))
+    }
+    fn bytes(&self) -> Vec<u8> {
+        Sha256::digest([self.0.number.to_be_bytes(), self.0.count.fetch_add(1, SeqCst).to_be_bytes()].concat()).to_vec()
+    }
+}
+fn ok(made: &Made, bytes: Vec<u8>) -> Result<Vec<u8>, ToolError> {
+    match (made.broken.load(SeqCst), made.short.load(SeqCst)) {
+        (true, _) => Err(ToolError::Failed { why: "made-up fault".into() }),
+        (_, true) => Ok(bytes[1..].to_vec()),
+        _ => Ok(bytes),
+    }
+}
+impl DeviceTools for Device {
+    fn new_key(&self) -> Result<Arc<dyn RoomKey>, ToolError> {
+        let key = SigningKey::from_slice(&self.bytes()).unwrap();
+        self.0.keys.lock().unwrap().push(key.verifying_key().to_encoded_point(false).as_bytes().to_vec());
+        Ok(Arc::new(Key(key, self.0.clone())))
+    }
+    fn sha256(&self, bytes: Vec<u8>) -> Result<Vec<u8>, ToolError> {
+        ok(&self.0, Sha256::digest(bytes).to_vec())
+    }
+    fn verify(&self, key: Vec<u8>, bytes: Vec<u8>, signature: Vec<u8>) -> Result<bool, ToolError> {
+        Ok(matches!((VerifyingKey::from_sec1_bytes(&key), Signature::from_slice(&signature)), (Ok(k), Ok(s)) if k.verify(&bytes, &s).is_ok()))
+    }
+    fn random(&self, count: i32) -> Result<Vec<u8>, ToolError> {
+        let bytes = self.bytes()[..count as usize].to_vec();
+        self.0.randoms.lock().unwrap().push(bytes.clone());
+        ok(&self.0, bytes)
+    }
+}
+impl RoomKey for Key {
+    fn public_key(&self) -> Result<Vec<u8>, ToolError> {
+        ok(&self.1, self.0.verifying_key().to_encoded_point(false).as_bytes().to_vec())
+    }
+    fn sign(&self, bytes: Vec<u8>) -> Result<Vec<u8>, ToolError> {
+        let signature: Signature = self.0.sign(&bytes);
+        ok(&self.1, signature.to_bytes().to_vec())
+    }
+}
+
+const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../contracts/fixtures");
+fn fixture(name: &str) -> Value {
+    serde_json::from_str(&std::fs::read_to_string(format!("{FIXTURES}/{name}")).unwrap()).unwrap()
+}
+fn round(id: &str) -> String {
+    let mut round = fixture("nearby/round.json")["msg"]["round"].clone();
+    round["id"] = id.into();
+    round.to_string()
+}
+fn goals() -> String {
+    json!([{ "who": "any", "how": "ignore", "grade": "best" }]).to_string()
+}
+/// Only these arrows hold 701, so a test can look for it in what was sent.
+fn draft(n: i64) -> String {
+    json!({ "path": [{ "x": 2, "y": 2 * n }, { "x": 20.701 + n as f64, "y": 3 }], "leaveAt": 1, "stamp": null, "endLevel": 0 }).to_string()
+}
+fn kind(line: &str) -> String {
+    let signed: Value = serde_json::from_str(line).unwrap();
+    serde_json::from_str::<Value>(signed["msg"].as_str().unwrap()).unwrap()["type"].as_str().unwrap().into()
+}
+
+/// A coach's device and phones 1 to `count`. Phone n starts on line n. `wire` holds what was sent on each line.
+struct Table {
+    now: Arc<AtomicU64>,
+    coach_tools: Device,
+    coach: CoachRoom,
+    at: CoachState,
+    tools: Vec<Device>,
+    phones: Vec<PhoneRoom>,
+    phone_at: Vec<PhoneState>,
+    /// The line each phone listens on. Nothing while it is away.
+    line_of: HashMap<i64, i64>,
+    to_phones: Vec<Outgoing>,
+    from_phones: Vec<(i64, String)>,
+}
+impl Table {
+    fn joining(count: i64) -> Self {
+        let now = Arc::new(AtomicU64::new(0));
+        let clock = |now: &Arc<AtomicU64>| {
+            let now = now.clone();
+            Box::new(move || now.load(SeqCst))
+        };
+        let coach_tools = Device::new(100);
+        let coach = CoachRoom::with_clock(Arc::new(coach_tools.clone()), clock(&now)).unwrap();
+        let tools: Vec<_> = (1..=count).map(|n| Device::new(n as u64)).collect();
+        let phones: Vec<_> = tools.iter().zip(coach.invites()).map(|(tools, invite)| PhoneRoom::with_clock(invite, Arc::new(tools.clone()), clock(&now)).unwrap()).collect();
+        let phone_at = phones.iter().map(|p| p.tick().unwrap()).collect();
+        let at = coach.lost(0).unwrap();
+        let mut table = Self { now, coach_tools, coach, at, tools, phones, phone_at, line_of: HashMap::new(), to_phones: vec![], from_phones: vec![] };
+        (1..=count).for_each(|n| table.connect(n, n));
+        table
+    }
+    fn drawing(count: i64) -> Self {
+        let mut t = Self::joining(count);
+        t.coach(|c| c.close_joining());
+        (1..=count).for_each(|n| t.phone(n, |p| p.same_digits()));
+        t.coach(|c| c.start_round(round("round-1"), goals()));
+        assert_eq!(t.at.fault, None);
+        t
+    }
+    fn connect(&mut self, n: i64, line: i64) {
+        self.line_of.insert(line, n);
+        self.phone_on(n, line, |p| p.connected());
+    }
+    fn lose(&mut self, line: i64) {
+        self.line_of.remove(&line);
+        self.coach(|c| c.lost(line));
+    }
+    fn phone(&mut self, n: i64, act: impl Fn(&PhoneRoom) -> Result<PhoneState, DuckError>) {
+        // A phone sends on its newest line.
+        let line = self.line_of.iter().filter(|(_, of)| **of == n).map(|(line, _)| *line).max().unwrap_or(-n);
+        self.phone_on(n, line, act);
+    }
+    fn phone_on(&mut self, n: i64, line: i64, act: impl Fn(&PhoneRoom) -> Result<PhoneState, DuckError>) {
+        let state = act(&self.phones[n as usize - 1]).unwrap();
+        self.phone_said(n, line, state);
+    }
+    fn phone_said(&mut self, n: i64, line: i64, state: PhoneState) {
+        let i = n as usize - 1;
+        self.phone_at[i] = state;
+        for text in std::mem::take(&mut self.phone_at[i].send) {
+            self.from_phones.push((n, text.clone()));
+            if self.line_of.contains_key(&line) {
+                self.coach_said(self.coach.got(line, text).unwrap());
+            }
+        }
+    }
+    fn coach(&mut self, act: impl Fn(&CoachRoom) -> Result<CoachState, DuckError>) {
+        let state = act(&self.coach).unwrap();
+        self.coach_said(state);
+    }
+    fn coach_said(&mut self, mut state: CoachState) {
+        let mut waiting: VecDeque<_> = std::mem::take(&mut state.send).into();
+        self.at = state;
+        while let Some(out) = waiting.pop_front() {
+            self.to_phones.push(out.clone());
+            if let Some(&n) = self.line_of.get(&out.line) {
+                self.phone_said(n, out.line, self.phones[n as usize - 1].got(out.text).unwrap());
+            }
+        }
+    }
+    /// What kinds of message went out on this line since the last time this was asked.
+    fn on(&self, line: i64, since: usize) -> Vec<String> {
+        self.to_phones[since..].iter().filter(|o| o.line == line).map(|o| kind(&o.text)).collect()
+    }
+    fn heard(&self, n: i64, wanted: &str) -> String {
+        self.from_phones.iter().find(|(of, text)| *of == n && kind(text) == wanted).unwrap().1.clone()
+    }
+    /// A stranger's line sends this text. Whatever comes back is written down, and nobody answers it.
+    fn stranger(&mut self, line: i64, text: String) {
+        self.coach(|c| c.got(line, text.clone()));
+    }
+}
+
+#[test]
+fn a_whole_round_and_no_arrow_leaves_early() {
+    let mut t = Table::drawing(5);
+    assert!(t.at.digits.is_some() && t.phone_at.iter().all(|p| p.digits == t.at.digits && p.phones_in == Some(5)));
+    (1..=4).for_each(|n| t.phone(n, |p| p.lock(draft(n))));
+    t.phone(1, |p| p.reason(json!({ "word": "kettle", "basis": "chose-it" }).to_string()));
+    assert_eq!(t.at.locked_count, 4);
+    assert!(!t.from_phones.iter().any(|(_, text)| text.contains("701") || kind(text) == "reason"), "an arrow or a reason left while seat 5 was drawing");
+    assert!(t.phone_at.iter().all(|p| p.seats.is_none() && p.answers_json == "[]" && p.goals == CoachGoals::NotOpened));
+    t.phone(5, |p| p.lock(draft(5)));
+    for p in t.phones.iter().map(|p| p.tick().unwrap()) {
+        assert_eq!((p.seats, p.own, p.fault), (Some(vec![SeatState::Answered; 5]), OwnArrow::Fine, None));
+        assert_eq!(p.answers_json, t.at.answers_json);
+        assert_eq!(p.goals, CoachGoals::Opened { goals_json: goals_as_written() });
+    }
+    assert_eq!(serde_json::from_str::<Vec<Value>>(&t.at.answers_json).unwrap().len(), 5);
+    assert_eq!(t.at.reasons.len(), 1);
+}
+fn goals_as_written() -> String {
+    r#"[{"who":"any","how":"ignore","grade":"best"}]"#.into()
+}
+
+#[test]
+fn the_answer_to_a_join_goes_only_to_the_line_it_came_on() {
+    let mut t = Table::drawing(5);
+    let (copy, before) = (t.heard(2, "join"), t.to_phones.len());
+    t.stranger(77, copy);
+    assert_eq!(t.on(77, before), ["joined", "keys", "round"]);
+    assert_eq!(t.to_phones.len(), before + 3, "somebody else got the answer too");
+    // The same when joining was closed without this seat.
+    let mut t = Table::joining(3);
+    t.lose(3);
+    t.coach(|c| c.close_joining());
+    let (late, before) = (t.heard(3, "join"), t.to_phones.len());
+    t.stranger(78, late);
+    assert_eq!((t.on(78, before), t.to_phones.len()), (vec!["joined".into()], before + 1));
+}
+
+#[test]
+fn a_copied_join_does_not_take_over_a_seat() {
+    let mut t = Table::drawing(5);
+    let copy = t.heard(2, "join");
+    t.stranger(77, copy.clone());
+    let before = t.to_phones.len();
+    // It signs with a key of its own, and sends what another seat signed.
+    let forged = json!({ "msg": serde_json::from_str::<Value>(&t.heard(2, "key")).unwrap()["msg"], "signature": "A".repeat(86) }).to_string();
+    let other = t.heard(3, "key");
+    for text in [forged, other] {
+        t.stranger(77, text);
+    }
+    (1..=5).for_each(|n| t.phone(n, |p| p.lock(draft(n))));
+    assert_eq!(t.on(77, before), [""; 0], "a line where nothing was signed got what is for the seat");
+    assert_eq!(t.phone_at[1].seats, Some(vec![SeatState::Answered; 5]), "the real phone lost its line");
+    // The real phone goes away. The copy is all that is left, and still gets no more than its answer.
+    t.lose(2);
+    let before = t.to_phones.len();
+    t.stranger(77, copy);
+    assert_eq!(t.on(77, before), ["joined", "keys", "round", "list", "all-signed", "opened", "coach-open"]);
+    let before = t.to_phones.len();
+    t.coach(|c| c.start_round(round("round-2"), goals()));
+    assert_eq!(t.on(77, before), [""; 0]);
+    assert_eq!(t.on(1, before), ["round"]);
+}
+
+#[test]
+fn before_anything_is_signed_a_copied_join_does_not_push_the_phone_out() {
+    let mut t = Table::joining(2);
+    t.stranger(77, t.heard(2, "join"));
+    t.coach(|c| c.close_joining());
+    assert!(t.phone_at[1].digits.is_some(), "the real phone did not hear that joining was closed");
+    let before = t.to_phones.len();
+    t.coach(|c| c.start_round(round("round-1"), goals()));
+    assert_eq!((t.on(2, before), t.on(77, before)), (vec!["round".to_string()], vec![]));
+}
+
+#[test]
+fn copied_signed_messages_do_not_push_the_phone_out() {
+    let mut t = Table::drawing(5);
+    for text in [t.heard(2, "join"), t.heard(2, "key")] {
+        t.stranger(77, text);
+    }
+    (1..=5).for_each(|n| t.phone(n, |p| p.lock(draft(n))));
+    assert_eq!(t.phone_at[1].seats, Some(vec![SeatState::Answered; 5]));
+    t.lose(77);
+    assert_eq!(t.at.missing, [0; 0]);
+}
+
+#[test]
+fn a_phone_that_comes_back_gets_what_it_missed_once_it_signs() {
+    let mut t = Table::drawing(5);
+    // Its old line looks alive. On the new one its `join` has arrived, and its key is still on the way.
+    let (join, key, before) = (t.heard(2, "join"), t.heard(2, "key"), t.to_phones.len());
+    t.line_of.remove(&2);
+    t.stranger(12, join);
+    for n in [1, 3, 4, 5] {
+        t.phone(n, |p| p.lock(draft(n)));
+    }
+    t.now.store(30_000, SeqCst);
+    t.coach(|c| c.close_round());
+    assert_eq!(t.on(12, before), ["joined", "keys", "round"]);
+    let before = t.to_phones.len();
+    t.stranger(12, key);
+    assert_eq!(t.on(12, before), ["list"], "the list went out while its key was on the way");
+    // The old line ends now. The seat still has one, so nobody calls it gone.
+    t.lose(2);
+    let before = t.to_phones.len();
+    for n in [1, 3, 4, 5] {
+        t.phone(n, |p| p.tick());
+    }
+    assert_eq!(t.on(12, before), [""; 0], "the coach still waits for seat 2 to sign");
+    t.lose(12);
+    assert_eq!(t.on(1, before), ["all-signed", "opened", "coach-open"], "now it is gone, and nobody waits");
+}
+
+#[test]
+fn a_phone_that_drops_after_its_lock_opens_from_a_new_line() {
+    let mut t = Table::drawing(5);
+    t.phone(2, |p| p.lock(draft(2)));
+    t.lose(2);
+    for n in [1, 3, 4, 5] {
+        t.phone(n, |p| p.lock(draft(n)));
+    }
+    t.connect(2, 12);
+    assert_eq!(t.phone_at[1].seats.as_ref().map(|s| s[1]), Some(SeatState::OpenedLate));
+    assert_eq!(t.at.seats.as_ref().map(|s| s[1]), Some(SeatState::OpenedLate));
+}
+
+#[test]
+fn a_phone_waits_30_seconds_on_its_own_clock() {
+    let mut t = Table::drawing(5);
+    (1..=4).for_each(|n| t.phone(n, |p| p.lock(draft(n))));
+    t.now.store(29_999, SeqCst);
+    t.coach(|c| c.close_round());
+    assert!(t.at.fault.as_ref().unwrap().contains("30 seconds"));
+    t.now.store(30_000, SeqCst);
+    t.coach(|c| c.close_round());
+    (1..=5).for_each(|n| t.phone(n, |p| p.tick()));
+    assert_eq!(t.at.seats.as_ref().unwrap()[4], SeatState::NoAnswer);
+}
+
+#[test]
+fn no_key_and_no_secret_is_ever_shown_to_the_app() {
+    let mut t = Table::drawing(5);
+    let mut seen = vec![];
+    for n in 1..=5 {
+        t.phone(n, |p| p.lock(draft(n)));
+        seen.push(format!("{:?} {:?}", t.at, t.phone_at));
+    }
+    let seen = seen.concat();
+    for tools in t.tools.iter().chain([&t.coach_tools]) {
+        let (keys, randoms) = (tools.0.keys.lock().unwrap(), tools.0.randoms.lock().unwrap());
+        assert_eq!(keys.len(), 1, "one key for each room");
+        for bytes in keys.iter().chain(randoms.iter()) {
+            assert!(!seen.contains(&nearby::base64url(bytes)), "a key or a secret is on a screen");
+        }
+    }
+    // Before joining closes, nothing that was sent holds a key or a signature.
+    let quiet = Table::joining(2);
+    let key = nearby::base64url(&quiet.tools[0].0.keys.lock().unwrap()[0]);
+    assert!(quiet.from_phones.iter().all(|(_, text)| !text.contains(&key) && !text.contains("signature")));
+}
+
+#[test]
+fn every_lock_has_a_new_secret_and_every_room_a_new_key() {
+    let mut t = Table::drawing(3);
+    (1..=3).for_each(|n| t.phone(n, |p| p.lock(draft(n))));
+    t.coach(|c| c.start_round(round("round-2"), goals()));
+    (1..=3).for_each(|n| t.phone(n, |p| p.lock(draft(n))));
+    let made = t.tools[0].0.randoms.lock().unwrap().clone();
+    assert_eq!(made.len(), 2);
+    assert_ne!(made[0], made[1]);
+    let tools = Device::new(1);
+    let invite = &t.coach.invites()[0];
+    for _ in 0..2 {
+        PhoneRoom::new(invite.clone(), Arc::new(tools.clone())).unwrap();
+    }
+    let keys = tools.0.keys.lock().unwrap();
+    assert!(keys.len() == 2 && keys[0] != keys[1]);
+}
+
+#[test]
+fn a_tool_that_fails_sends_nothing_and_closes_the_room() {
+    fn broken(m: &Made) -> &AtomicBool {
+        &m.broken
+    }
+    fn short(m: &Made) -> &AtomicBool {
+        &m.short
+    }
+    for flag in [broken, short] {
+        let t = Table::drawing(5);
+        flag(&t.tools[0].0).store(true, SeqCst);
+        assert!(matches!(t.phones[0].lock(draft(1)), Err(DuckError::ToolsFailed { .. })));
+        assert!(matches!(t.phones[0].connected(), Err(DuckError::ToolsFailed { .. })));
+        flag(&t.tools[0].0).store(false, SeqCst);
+        assert!(matches!(t.phones[0].connected(), Err(DuckError::ToolsFailed { .. })), "what it knows may be wrong, so it stays closed");
+        flag(&t.coach_tools.0).store(true, SeqCst);
+        assert!(matches!(t.coach.start_round(round("round-2"), goals()), Err(DuckError::ToolsFailed { .. })));
+        let tools = Device::new(9);
+        flag(&tools.0).store(true, SeqCst);
+        assert!(matches!(CoachRoom::new(Arc::new(tools)), Err(DuckError::ToolsFailed { .. })));
+    }
+}
+
+#[test]
+fn text_that_is_not_ours_is_refused() {
+    let tools = || Arc::new(Device::new(1));
+    let room = CoachRoom::new(tools()).unwrap();
+    let mut invite: Value = serde_json::from_str(&room.invites()[0]).unwrap();
+    invite["roomKey"] = "short".into();
+    for bad in ["https://example.com", "{}", &invite.to_string()] {
+        assert_eq!(PhoneRoom::new(bad.into(), tools()).err(), Some(DuckError::BadInvite));
+    }
+    let phone = PhoneRoom::new(room.invites()[0].clone(), tools()).unwrap();
+    assert!(matches!(phone.lock("{}".into()), Err(DuckError::Unreadable { .. })));
+    assert!(phone.lock(draft(1)).unwrap().fault.unwrap().contains("six digits"));
+    assert!(phone.got("not json".into()).unwrap().send.is_empty());
+    let server = ServerRoom::new(Some("code".into()), None);
+    assert!(matches!(server.act(json!({ "type": "hello", "token": "x" }).to_string()), Err(DuckError::Unreadable { .. })));
+    assert_eq!(server.opened().unwrap().send, [r#"{"type":"hello","seatCode":"code"}"#]);
+}
