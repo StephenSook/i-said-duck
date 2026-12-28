@@ -1,8 +1,9 @@
 //! The rules of TEAM.PLAN.md section 20, one test each.
 mod common;
 use common::*;
-use nearby::{CoachEvent, Goals, Own, PhoneEvent, Real, WAIT_MS, from_base64url, room_code};
+use nearby::{CoachEvent, Goals, Own, PhoneEvent, Real, Sender, WAIT_MS, from_base64url, room_code};
 use protocol::{NearbyMsg, Places, SeatState::*};
+use serde_json::json;
 
 type T = Table<Real>;
 
@@ -1015,6 +1016,28 @@ fn a_key_must_be_signed_with_itself_and_fit_its_join() {
 
 // Pieces the tests above share.
 /// What this seat would sign for this fingerprint, in the coach's round.
+#[test]
+fn the_coach_says_who_a_message_is_from() {
+    let mut t = T::joining(2);
+    let from = |t: &mut T, line: String| t.coach.apply(0, CoachEvent::Got(line)).sender;
+    let join = heard_join(&t, 1);
+    assert_eq!(from(&mut t, join.clone()), Some(Sender::Joined(seat(1))));
+    t.coach(CoachEvent::CloseJoining);
+    assert_eq!(t.coach.apply(0, CoachEvent::GoOn).sender, None, "no message, so no sender");
+    let key = t.sent.iter().find(|(n, l)| *n == 1 && matches!(read(l), NearbyMsg::Key { .. })).unwrap().1.clone();
+    assert_eq!(from(&mut t, key), Some(Sender::Signed(seat(1))));
+    t.coach(CoachEvent::StartRound { round: round("round-1"), goals: goals("ignore"), salt: secret(99) });
+    let reason = |signer: u64| {
+        let msg = json!({ "type": "reason", "roundId": "another round", "seat": 1, "reason": { "word": "kettle", "basis": "chose-it" } });
+        Device::new(signer).says("1", &serde_json::from_value(msg).unwrap())
+    };
+    assert_eq!(from(&mut t, reason(1)), Some(Sender::Signed(seat(1))), "refused, but seat 1 did send it");
+    assert_eq!(from(&mut t, reason(2)), None, "signed by another phone");
+    assert_eq!(from(&mut t, join.replace("code-1", "code-9")), None, "not a code of this room");
+    let other = NearbyMsg::Join { seat_code: "code-1".into(), key_hash: key_hash(1, &Device::new(9).key()) };
+    assert_eq!(from(&mut t, json!({ "msg": protocol::encode_nearby_msg(&other) }).to_string()), None, "the code was used by another key");
+}
+
 fn lock_of(n: u8, hash: &str) -> String {
     sign_lock(&Device::new(n.into()), &Device::new(100), &keys(5), &sealed(), n, hash)
 }

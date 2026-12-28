@@ -177,6 +177,9 @@ jobs:
       - run: swift test --package-path Packages/DuckKit
       - run: command -v xcodegen || brew install xcodegen
       - run: xcodegen
+      # The Rust core for iPhone, and the same bridge tests as on Android.
+      - run: ./build-iphone.sh
+        working-directory: core/ffi
       # The app and its screen tests must compile. The screen tests themselves run on our own Mac.
       - run: xcodebuild build-for-testing -quiet -project ISaidDuck.xcodeproj -scheme ISaidDuck -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
   spec:
@@ -218,8 +221,24 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Rust and TypeScript give the same answers for 10,000 made-up arrows
         run: pnpm core:agree
+  bridges:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: rustup toolchain install
+        working-directory: core
+      - name: the Swift and Kotlin files and the Android build are exactly what this code builds
+        run: env -u ANDROID_NDK_HOME bash core/ffi/build.sh --check
+      - name: Kotlin plays a whole round on the real core
+        run: apps/android/gradlew -p core/ffi/kotlin test
   jobs:
-    needs: [check, browser, browsers, look, robot, history, python, spec, android, ios, rust]
+    needs: [check, browser, browsers, look, robot, history, python, spec, android, ios, rust, bridges]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 3

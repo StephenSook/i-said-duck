@@ -47,3 +47,4 @@ spec/.tools/
 web/backup/
 .vercel/
 web/.live-build/
+core/ffi/swift/DuckCoreFFI.xcframework/

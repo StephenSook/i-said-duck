@@ -7,7 +7,7 @@ mod line;
 mod phone;
 mod text;
 
-pub use coach::{Coach, CoachEvent, CoachState, To};
+pub use coach::{Coach, CoachEvent, CoachState, Sender, To};
 pub use phone::{Goals, Own, Phone, PhoneEvent, PhoneState, Warning};
 pub use text::{base64url, from_base64url};
 
