@@ -17,6 +17,7 @@ import { goalResult } from '../local/lines.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { liveParts, reasonParts } from '../local/words.ts'
 import { dates, mixedPatches, share } from '../ui/words.ts'
+import { closeCall } from './closeCall.ts'
 import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
@@ -65,17 +66,16 @@ export function Reveal({ world, shown, onRead, action, children, mine, guess, al
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
   const states = new Set(shown.seats.map(s => s.state).filter(state => state !== 'answered'))
   const { title, call, count } = resultLines(shown)
-  const spot = count ? '' : spotLine(shown)
+  const { status, reason } = goalResult(shown)
+  const spot = count ? '' : status === 'uncertain' && !reason ? closeCall(shown) : spotLine(shown)
   const headline = count ? [shown.coachReading && !big ? '' : call, extraWalkers(shown)].filter(Boolean).join(' ') : big ? spot : requestLine(shown, alone) || spot
-  const { status } = goalResult(shown)
-  const showVerdict = shown.coachReading ? shown.coachReading !== 'unsure' : status !== 'met'
+  const showVerdict = shown.coachReading ? shown.coachReading !== 'unsure' : status === 'missed'
   const verdict = !big && showVerdict ? goalLine(shown) : ''
   const spent = spentLine(shown)
   const said = t >= AT.words
   const plans = useMemo(() => plansOf(shown, world), [shown, world])
   const places = useMemo(() => [...new Set(plans.flatMap(p => p.label ? [p.label] : []))], [plans])
   const who = (p: Plan) => and(p.seats.map(s => s === mine ? `${s} (you)` : String(s)))
-  const more = plans.slice(3)
   const after = (on: boolean) => ({ className: 'reveal-part', 'data-on': on, inert: !on })
 
   useLayoutEffect(() => {
@@ -116,7 +116,7 @@ export function Reveal({ world, shown, onRead, action, children, mine, guess, al
               {plans.length > 0 && (
                 <table className="plans">
                   <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There at</th></tr></thead>
-                  <tbody>{plans.slice(0, 3).map(p => (
+                  <tbody>{plans.map(p => (
                     <tr key={p.seats.join()}>
                       <th scope="row"><span className="seat-label">{p.seats.length === 1 ? 'Seat ' : 'Seats '}</span>{who(p)}</th>
                       <td>{p.place}{p.detail && <span className="block text-sm">{p.detail}</span>}</td>
@@ -125,10 +125,6 @@ export function Reveal({ world, shown, onRead, action, children, mine, guess, al
                   ))}</tbody>
                 </table>
               )}
-              {more.length > 0 && <details>
-                <summary className="min-h-12 cursor-pointer py-3 font-bold text-deep-sky">{more.length} more {more.length === 1 ? 'plan' : 'plans'}</summary>
-                {more.map(p => <p key={p.seats.join()} className="m-0"><b>{who(p)}</b> · {[p.place, p.detail, p.time].filter(Boolean).join(' · ')}</p>)}
-              </details>}
               <Paths world={world} shown={shown} />
               {[...states].map(state => <p key={state} className="m-0">
                 <b>{seatsSay(shown.seats.filter(s => s.state === state).map(s => s.seat))}:</b> {seatState[state]}.

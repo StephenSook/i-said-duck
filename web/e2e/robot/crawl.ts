@@ -141,7 +141,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
   await press('Play the example')
   const example = page.getByRole('dialog', { name: 'Example' })
   await expect(example.locator('[data-arrow]')).toHaveCount(10)
-  await expect(example.locator('.big-words')).toHaveText(['5 arrows, 5 plans.', 'Seat 2 has the job.'])
+  await expect(example.locator('.big-words')).toHaveText(['Nobody has the job.', 'Seat 2 has the job.'])
   await check('both examples', true)
   await press('Try it yourself')
   await expect(page.getByRole('button', { name: start })).toBeFocused()

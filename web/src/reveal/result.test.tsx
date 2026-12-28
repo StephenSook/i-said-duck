@@ -66,10 +66,11 @@ it('a drone can cover the spot even if the arrow stops short', () => {
   expect(summary(shown)).toBe('Seat 2 has the job. 1 arrow, 1 plan.')
   const before = { ...show(go(3, 12)), id: 'before' }
   const compare = render(<MemoryRouter><Compare world={world} before={before} now={shown} control={null} alone /></MemoryRouter>)
-  for (const page of [compare, savedResults([before, shown])]) {
-    expect(page).toMatch(/>Seat 2 has the job\.<\/p><p[^>]*>1 arrow, 1 plan\.<\/p>/)
-    expect(page).not.toContain('covers the spot with an ability')
-  }
+  expect(compare).toContain('Before: nobody who answered had the job. After: seat 2 has it.')
+  expect(compare).not.toContain('>Seat 2 has the job.<')
+  const page = savedResults([before, shown])
+  expect(page).toMatch(/>Seat 2 has the job\.<\/p><p[^>]*>1 arrow, 1 plan\.<\/p>/)
+  expect(page).not.toContain('covers the spot with an ability')
   expect(lit(picture(shown))).toEqual(['2'])
 })
 
@@ -121,7 +122,7 @@ it('counts each attempt and calls out a repeated round without claiming a cause'
   const html = render(<MemoryRouter><Compare world={world} before={before} now={now} control={null} alone /></MemoryRouter>)
   expect(html).toContain('1 person alone. 1 seat answered. 1 round.')
   expect(html).toContain('1 person alone. 3 seats answered. 1 round. You saw this round before.')
-  expect(html).toContain('You can see if the plans changed. We cannot tell if the new words helped.')
+  expect(html).toContain('We cannot tell if the new words helped.')
 })
 
 it('names who drew each side when a recording stands beside a round drawn here', () => {
@@ -136,14 +137,14 @@ it('names who drew each side when a recording stands beside a round drawn here',
   expect(second).not.toContain('Recorded run')
 })
 
-it('keeps all five plans and only three table rows, with one next step', () => {
+it('shows all five plans in the table, with one next step', () => {
   const shown = show(...SEATS.map((seat, i) => go(seat, 10 + i * 12)))
   expect(shown.reading.groups).toHaveLength(5)
   vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
   const html = render(<MemoryRouter><Reveal shown={shown} world={world} alone action={<button className="button">Next</button>} /></MemoryRouter>)
   vi.unstubAllGlobals()
-  expect(html.match(/scope="row"/g)).toHaveLength(3)
-  expect(html).toContain('2 more plans')
+  expect(html.match(/scope="row"/g)).toHaveLength(5)
+  expect(html).not.toContain('more plans')
   expect(html.match(/class="button"/g)).toHaveLength(1)
   expect(html).toContain('1 person alone. All five are you.')
 })

@@ -18,10 +18,11 @@ import { apply, compared, newRoom, readRound, recordOf, SEATS, viewFor, type Roo
 import { BigScreen } from '../routes/Screen.tsx'
 import { GOALS } from '../ui/words.ts'
 import { CardView } from './CardView.tsx'
+import { closeCall } from './closeCall.ts'
 import { Compare } from './Compare.tsx'
 import { ResultSummary } from './Picture.tsx'
 import { Reveal } from './Reveal.tsx'
-import { cardText, extraWalkers, goalLine, requestLine, resultLines, seatState, spotResult, summary } from './say.ts'
+import { cardText, extraWalkers, goalLine, jobChange, requestLine, resultLines, seatState, spotResult, summary } from './say.ts'
 
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 beforeAll(() => vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } }))
@@ -129,17 +130,17 @@ function checkMap(html: string, s: Shown) {
   check(words.includes(answered), 'answer count')
   check(still || words.includes(count), 'plan count')
   const job = words.match(elsewhere ? /Seats? [\d, and]+ cleared it\./ : /Seats? [\d, and]+ ha(?:s|ve) the job\./)?.[0]
-  check(title === 'job' ? !!job && named(job) === clears.join('') : !job && words.includes(title), 'job title')
+  const comparing = html.includes('compare-words')
+  if (comparing) check(!job && words.includes(count), 'plan count without a second job title')
+  else check(title === 'job' ? !!job && named(job) === clears.join('') : !job && words.includes(title), 'job title')
   check(words.includes('The call named') === elsewhere && words.includes(call), 'call line')
   check(!elsewhere || !/ha(s|ve) the job\./.test(words), 'job beside a call')
   const open = sure && r.uncoveredFor > 0
   check(html.includes('data-spot="open"') === open && words.includes('The spot stays open') === open, 'open spot')
   check(words.includes('The spot is covered') === (sure && !open) && !(open && words.includes('Covered')), 'covered spot')
   const label = spotResult(s)
-  const stayedInstead = still && n === 5 && !r.usedAbility.length && s.goals.some(g => g.how === 'go-around') &&
-    !s.goals.some(g => g.how === 'ignore')
-  if (stayedInstead && html.includes('compare-words')) check(words.includes('All five stayed put, so nobody went around it.'), 'stayed instead')
-  else if (label.line && (title === count || still && !elsewhere)) check(words.includes(label.line), 'spot sentence')
+  if (label.line === 'Too close to call.') check(words.replaceAll('&#x27;', "'").includes(closeCall(s)), 'close call explanation')
+  else if (!comparing && label.line && (title === count || still && !elsewhere)) check(words.includes(label.line), 'spot sentence')
   check(html.includes('>' + label.word + '<'), 'spot word')
   const lit = sure ? [...new Set([...clears, ...r.seats])].sort().join('') : ''
   check(label.lit.join('') === lit && (!lit || named(label.line) === lit), 'spot seats')
@@ -441,6 +442,7 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
     const view = compared(room.shown)
     const html = render(<Compare world={world} {...view} before={view.before!} alone={false} />)
     const sections = html.match(/<section .*?<\/section>/gs)!
+    check(text(html.split('<section')[0]!).includes(jobChange(view.before!, view.now, view.control)), 'job above maps')
     check(sections.length === room.shown.length, 'comparison size')
     sections.forEach((section, j) => checkMap(section, room.shown[j]!))
     check(html.includes('The words did not change.') === !change, 'same words')
@@ -512,14 +514,17 @@ it.each(coachCases)('keeps the coach reading %j across the sweep', async (choice
   const next = play(back, ['away'], [goals[0]!], 'Try again.')
   expect(next.shown[1]).not.toHaveProperty('coachReading')
   const comparison = render(<Compare world={world} {...compared(next.shown)} before={s} alone />)
-  expect(text(comparison).split('The coach read it this way.')).toHaveLength(2)
+  const firstMap = text(comparison.split('</section>')[0]!)
+  expect(firstMap).toContain(choice === 'unsure' ? 'Before: the coach cannot tell.' : 'Before: the coach says ' + title.replace('Nobody', 'nobody'))
+  expect(firstMap).toContain('Our reading was that Seat 1 cleared it.')
+  expect(firstMap).not.toContain('Seat 1 has the job')
   const picture: string[] = []
   const g = new Proxy({ measureText: () => ({ width: 1 }), fillText: (line: string) => picture.push(line) },
     { get: (target, key) => Reflect.get(target, key) ?? vi.fn() })
   Object.assign(document, { fonts: { ready: Promise.resolve() }, createElement: () => ({ getContext: () => g }) })
   await drawCard(world, 'Card', view.line, view.card, s)
   for (const line of [text(page), text(render(<BigScreen slot="test" view={viewFor('screen', back)} />)),
-    text(render(<ResultSummary shown={s} verdict />)), summary(s), text(comparison.split('</section>')[0]!), text(card),
+    text(render(<ResultSummary shown={s} verdict />)), summary(s), text(card),
     cardText(view.line, view.card, s), picture.join(' ')]) {
     expect(line).toContain(title)
     expect(line).toContain('The coach read it this way.')

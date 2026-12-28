@@ -4,7 +4,8 @@ import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { lastLine } from '../local/lines.ts'
 import { stopsAt } from './replay.ts'
-import { cardText, countPlans, firstLine, goalLine, groupLine, headAt, isLate, openLine, resultLines, spentLine, spotLine, ticks, whenLine, worstFirst } from './say.ts'
+import { cardText, countPlans, goalLine, groupLine, headAt, isLate, openLine, resultLines, spentLine, spotLine, worstFirst } from './say.ts'
+import { firstLine, ticks, whenLine } from './TimeStrip.tsx'
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
 const go = (seat: Seat, x: number, y: number, leaveAt = 0): Answer => ({ seat, roundId: 'r', path: [{ x: 2, y: 3 }, { x, y }], leaveAt, stamp: null, endLevel: 0 })

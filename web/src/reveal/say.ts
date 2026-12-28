@@ -43,6 +43,12 @@ export function ourLine(reading: Reading) {
   return 'Our reading was that ' + (seats.length ? seatsSay(seats) : 'nobody') + ' cleared it.'
 }
 
+function clearTitle(shown: Evidence) {
+  const seats = clearedSeats(shown).filter(seat => !shown.answers || shown.answers.some(a => a.seat === seat)).sort()
+  if (!seats.length) return ''
+  return `${seatsSay(seats)} ${callLine(shown) ? 'cleared it' : seats.length === 1 ? 'has the job' : 'have the job'}.`
+}
+
 export function jobTitle(shown: Evidence) {
   if (shown.coachReading) return coachTitle(shown.coachReading)
   const { answers, reading, goals } = shown
@@ -51,8 +57,7 @@ export function jobTitle(shown: Evidence) {
   const goal = goals.find((_, i) => reading.goalsMet[i])
   if (goal?.how === 'ignore') return 'Nobody spent anything here.'
   if (goal?.how === 'go-around') return 'Everybody kept clear.'
-  const seats = reading.arrivals.filter(a => a.cleared && (!answers || answers.some(b => b.seat === a.seat))).map(a => a.seat).sort()
-  return seats.length ? `${seatsSay(seats)} ${call ? 'cleared it' : seats.length === 1 ? 'has the job' : 'have the job'}.` : ''
+  return clearTitle(shown)
 }
 
 export function resultLines(s: Evidence & Pick<Shown, 'answers'>) {
@@ -116,6 +121,43 @@ export function spotResult(shown: SpotReading): Result {
 
 export const spotLine = (s: SpotReading) => spotResult(s).line
 
+// A path can cross the spot on its way somewhere else. Only a clear takes the posted job.
+export function jobLine(s: LocalShown) {
+  const { answers, reading, coachReading } = s
+  if (!answers.length) return 'Nobody answered.'
+  if (coachReading === 'unsure') return coachTitle(coachReading)
+  if (coachReading) return `The coach says ${coachReading.length ? seatsSay(coachReading) : 'nobody'} cleared it.`
+  const { status, reason } = goalResult(s)
+  if (reason) return reason
+  if (status === 'uncertain') return 'Too close to call.'
+  const title = jobTitle(s) || clearTitle(s)
+  if (title) return title
+  const stops = reading.seats.filter(seat => answers.some(a => a.seat === seat && inSpot(a.path.at(-1)!, s.notes.spot)))
+  if (stops.length) return `${seatsSay(stops)} ${stops.length === 1 ? 'goes' : 'go'} to the spot without clearing it.`
+  if (isLate(s)) {
+    const late = reading.arrivals.filter(a => a.at !== null && a.at > s.entryAt).map(a => a.seat)
+    return `${seatsSay(late)} ${late.length === 1 ? 'gets' : 'get'} there late.`
+  }
+  const used = reading.usedAbility
+  if (used.length) return `${seatsSay(used)} ${used.length === 1 ? 'uses an ability' : 'use abilities'} late.`
+  return answers.length === 5 ? 'Nobody has the job.' : 'Nobody who answered has the job.'
+}
+
+export function jobChange(before: LocalShown, after: LocalShown, control?: LocalShown | null) {
+  const clause = (s: LocalShown) => jobLine(s).replace(/^./, c => c.toLowerCase())
+  const first = clause(before)
+  const last = clause(after)
+  if (!control && first === last) {
+    if (!before.answers.length) return 'Nobody answered either time.'
+    if (goalResult(before).status !== 'uncertain') return 'No change: ' + last
+    if (first === 'too close to call.') return 'Neither round tells us who has the job.'
+  }
+  const past = first.replace(/ (has|have) the job\./, ' had the job.')
+  const next = (line: string) => first.endsWith(' the job.') ? line.replace(' the job.', ' it.') : line
+  const middle = control ? ` Same words again: ${next(clause(control))}` : ''
+  return `Before: ${past}${middle} After: ${next(last)}`
+}
+
 const number = ['Nobody', 'One', 'Two', 'Three', 'Four', 'Five']
 
 /** Walking into the spot and clearing it with an ability are separate facts. */
@@ -155,7 +197,7 @@ export function goalLine(shown: Evidence, big = false): string {
 
 export function openLine(r: Reading) {
   if (!r.sure || !r.groups.length) return ''
-  const time = r.uncoveredFor < 1 ? 'less than 1 s' : sec(r.uncoveredFor)
+  const time = r.uncoveredFor < 1 ? 'less than 1 s' : Math.round(r.uncoveredFor) + ' s'
   return r.uncoveredFor > 0 ? `The spot stays open for ${time} after the first attacker goes in.` : 'The spot is covered when the first attacker goes in.'
 }
 
@@ -168,41 +210,9 @@ export function spentLine({ reading: r, habit }: Pick<Shown, 'reading' | 'habit'
     : `${seatsSay(r.usedAbility)} used abilities here. They were spent where this habit has stopped.`
 }
 
-export type Tick = { seat: Seat; at: number; there: boolean }
-/** One tick for each player who answered: when they reach the spot, or when they stop somewhere else. */
-export const ticks = (s: Pick<Shown, 'answers' | 'reading'>): Tick[] =>
-  s.answers.map((a) => {
-    const at = s.reading.arrivals.find((x) => x.seat === a.seat)?.at ?? null
-    return { seat: a.seat, at: at ?? stopsAt(a), there: at !== null }
-  }).sort((a, b) => a.at - b.at || a.seat - b.seat)
-
 /** The one time a page gives an arrow. If it ends in the spot, when it got there. If not, when it stops. */
 export const headAt = (s: Pick<Shown, 'reading' | 'notes'>, a: Answer) =>
   (inSpot(a.path.at(-1)!, s.notes.spot) ? s.reading.arrivals.find((x) => x.seat === a.seat)?.at : null) ?? stopsAt(a)
-
-const sec = (n: number) => `${Math.round(n)} s`
-/** Who reaches the spot first, and the gap to the next one or to the entry. */
-export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'>): string {
-  if (!s.answers.length) return 'Nobody answered.'
-  const arrivals = ticks(s).filter((t) => t.there)
-  const first = arrivals[0]
-  if (!first) return 'Nobody reaches the spot.'
-  const tied = arrivals.filter((t) => t.at - first.at < 0.05)
-  const next = arrivals[tied.length]
-  const lead = s.entryAt - first.at
-  const gapWords = (seconds: number) => seconds < 1 ? 'less than 1 s' : sec(seconds)
-  const entry = lead === 0 ? 'as the first attacker goes in' : `${gapWords(Math.abs(lead))} ${lead > 0 ? 'before' : 'after'} the first attacker goes in`
-  const gap = next ? ` Seat ${next.seat} comes ${gapWords(next.at - first.at)} later.` : ''
-  const who = tied.length === 1 ? `Seat ${first.seat} is there first` : `${seatsSay(tied.map(t => t.seat))} reach the spot together`
-  return `${who}, at ${sec(first.at)}, ${entry}.${gap}`
-}
-
-const WHEN = { buy: 'before the round started', s0to20: 'in the first 20 seconds', s20to40: 'between second 20 and second 40', after: 'after second 40' } as const
-/** When they set it in the early rounds. Always with the count and the dates. */
-export function whenLine({ timing, early, ability, id, boxes }: HabitEarly): string {
-  const [when, hits] = (Object.keys(WHEN) as (keyof typeof WHEN)[]).map((k) => [k, timing[k]] as const).reduce((best, x) => (x[1] > best[1] ? x : best))
-  return `${id === ourTurret ? 'We' : 'They'} set the ${ability.toLowerCase()} ${WHEN[when]} in ${hits} of ${early.rounds} rounds, ${dates(early)}${mixedPatches(boxes, 'early')}.`
-}
 
 export function groupLine({ answers, kind }: Pick<Shown, 'answers'> & Partial<Pick<Shown, 'kind'>>, alone: boolean, sawBefore?: boolean, recorded = false): string {
   const n = answers.length

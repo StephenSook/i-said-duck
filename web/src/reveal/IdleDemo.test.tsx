@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { line } from '../map/MapView.tsx'
 import { after, before, world } from '../story/example.ts'
 import { Example, exampleAt } from './IdleDemo.tsx'
-import { requestLine, resultLines } from './say.ts'
+import { countPlans, jobLine } from './say.ts'
 
 const clock = vi.hoisted(() => ({ time: 0, still: false }))
 vi.mock('../ui/motion.ts', () => ({
@@ -31,8 +31,8 @@ it('draws both sets in order, shows each result, and holds the last picture', ()
     }
   }
   expect(frame(0)).toContain(before.wording)
-  expect(frame(6)).toContain(resultLines(before).title)
-  expect(frame(6)).toContain(requestLine(before, false))
+  expect(frame(6)).toContain(jobLine(before))
+  expect(frame(6)).toContain(countPlans(before.reading))
   expect(frame(8)).toMatch(/<del>.*Somebody<\/del>.*<ins>.*Seat 2,<\/ins>/)
   expect(frame(10)).toContain(after.wording)
   expect(frame(14)).toMatch(/big-words[^>]*>Seat 2 has the job\.<\/p><p[^>]*>5 arrows, 5 plans\./)
@@ -59,8 +59,8 @@ it('uses the two made-up rounds from the story itself', () => {
 })
 
 it('gives the dialog one description for the whole example, even on pause', () => {
-  const text = ['Made up.', before.wording, resultLines(before).title, requestLine(before, false),
-    after.wording, resultLines(after).title, resultLines(after).count].join(' ')
+  const text = ['Made up.', before.wording, jobLine(before), countPlans(before.reading),
+    after.wording, jobLine(after), countPlans(after.reading)].join(' ')
   for (const time of [0, 8, 14]) {
     Object.assign(clock, { time, still: false })
     const html = renderToStaticMarkup(<Example onClose={vi.fn()} />)

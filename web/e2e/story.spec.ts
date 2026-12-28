@@ -73,7 +73,7 @@ test('the coach names the seat and the five plans stay', async ({ page }) => {
   await button(page, 'Play the example').click()
   const example = page.getByRole('dialog', { name: 'Example' })
   await expect(example.locator('.sentence')).toHaveText(words.slice(1))
-  await expect(example.locator('.big-words')).toHaveText(['5 arrows, 5 plans.', 'Seat 2 has the job.'])
+  await expect(example.locator('.big-words')).toHaveText(['Nobody has the job.', 'Seat 2 has the job.'])
   await expect(example.locator('.big-words + p').last()).toHaveText('5 arrows, 5 plans.')
 })
 
@@ -168,7 +168,7 @@ test('a drawing that is off the screen stands still', async ({ page }) => {
 
 test('with less motion everything is still, and every fact is there', async ({ page }) => {
   await open(page, true)
-  for (const fact of ['A coach says one sentence.', 'Drawn alone', 'Shown together', 'Said again', 'Five paths can all be right. But who checks the spot?', 'Who is somebody?', 'Safe for who?', 'How soon is soon?', 'The bird?', 'Two made-up rounds.', 'Four made-up sentences.']) await expect(page.getByText(fact).first()).toBeVisible()
+  for (const fact of ['A coach says one sentence.', 'Drawn alone', 'Nobody has the job.', 'Seat 2 has the job.', 'Five paths can all be right. But who checks the spot?', 'Who is somebody?', 'Safe for who?', 'How soon is soon?', 'The bird?', 'Two made-up rounds.', 'Four made-up sentences.']) await expect(page.getByText(fact).first()).toBeVisible()
   await expect(page.locator('.plain-list li')).toHaveCount(4)
   await expect(button(page, 'Say it better')).toHaveCount(0)
   // Both pictures are there, one with the knot and one without it.

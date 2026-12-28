@@ -103,7 +103,7 @@ test('all named destinations, including extra plans, are on the map', async ({ p
   await start(page)
   const places = ['The corner', 'Back yard', 'Middle gap', 'Home wall', 'Garden']
   await answerAllFive(page, places)
-  await page.getByText('2 more plans').click()
+  await expect(page.locator('.plans tbody tr')).toHaveCount(5)
   for (const width of [320, 390, 768, 1366]) {
     await page.setViewportSize({ width, height: 900 })
     for (const place of places) {

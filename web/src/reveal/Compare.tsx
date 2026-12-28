@@ -1,3 +1,4 @@
+import { runFacts } from '../local/recorded.ts'
 import { goalResult } from '../local/lines.ts'
 import { Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
@@ -9,9 +10,10 @@ import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
-import { Picture, RecordedSummary, ResultSummary } from './Picture.tsx'
+import { closeCall } from './closeCall.ts'
+import { Picture } from './Picture.tsx'
 import { seenEarlier } from './history.ts'
-import { KIND, groupLine, openLine, seatState, summary, worstFirst } from './say.ts'
+import { KIND, callLine, countPlans, groupLine, jobChange, openLine, ourLine, seatState, spentLine, summary, worstFirst } from './say.ts'
 
 /** Old words struck out, new words marked. Never by colour alone. */
 export function Reworded({ pieces }: { pieces: Piece[] }) {
@@ -33,20 +35,27 @@ export function Compare({ world, now, before, control, alone, recordings, childr
   world: World; now: Shown; before: Shown; control: Shown | null; alone: boolean; recordings?: Room['recordings']; children?: ReactNode
 }) {
   const same = now.kind === 'same-words'
-  const pieces = diffWords(before.wording, now.wording)
+  const displayed = (s: LocalShown): LocalShown => recordings?.[s.id]?.rounds?.[0]?.shown ?? s
+  const first = displayed(before)
+  const last = displayed(now)
+  const pieces = diffWords(first.wording, last.wording)
   const list: LocalShown[] = control ? [before, control, now] : [before, now]
-  const rounds = now.scene.id === before.scene.id
+  const rounds = last.scene.id === first.scene.id
     ? 'The first and last maps show the same round again.'
-    : now.scene.id === control?.scene.id
+    : control && last.scene.id === displayed(control).scene.id
       ? 'The last two maps show the same round again.'
       : 'Two similar rounds, not the same one.'
   return (
     <>
       <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
+      <p className="big-line mb-4">{jobChange(first, last, control && displayed(control))}</p>
       <div className={`grid gap-4 lg:gap-6 ${control ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
         {list.map((attempt, i) => {
           const source = recordings?.[attempt.id]
-          const s: LocalShown = source?.rounds?.[0]?.shown ?? attempt
+          const s = displayed(attempt)
+          const { status, reason } = goalResult(s)
+          const call = callLine(s)
+          const spent = spentLine(s)
           return (
             <section key={attempt.id} className="card relative grid content-start gap-3">
               {i === 0 && <Peek stay="narrow" />}
@@ -55,13 +64,15 @@ export function Compare({ world, now, before, control, alone, recordings, childr
               <p className="compare-words m-0">"{attempt === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
               <div aria-hidden="true"><Picture world={world} shown={s} /></div>
               <Paths world={world} shown={s} />
-              <p className="sr-only">{!s.coachReading && goalResult(s).status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
+              <p className="sr-only">{!s.coachReading && status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
               <div className="grid gap-1">
                 {s.answers.length > 0 && <SourceTag {...answerSource(alone && !source)} />}
-                {source ? <RecordedSummary shown={s} source={source} /> : <>
-                  <ResultSummary shown={s} />
-                  <p className="m-0 text-base">{groupLine(s, alone, seenEarlier(s, list))}</p>
-                </>}
+                {s.answers.length > 0 && <p className="m-0">{countPlans(s.reading)}</p>}
+                {call && <p className="m-0">{call}</p>}
+                {s.coachReading && <p className="m-0">{ourLine(s.reading)}</p>}
+                {status === 'uncertain' && !reason && <p className="m-0">{closeCall(s)}</p>}
+                {spent && <p className="m-0">{spent}</p>}
+                <p className="m-0 text-base">{source ? runFacts(source) : groupLine(s, alone, seenEarlier(s, list))}</p>
               </div>
             </section>
           )
@@ -71,7 +82,7 @@ export function Compare({ world, now, before, control, alone, recordings, childr
         <p className="m-0 max-w-[65ch]">
           {same ? 'The words did not change.' : changeLine(pieces)} {rounds}{' '}
           {alone && !list.some(s => recordings?.[s.id]) && 'This shows how the test works. '}
-          {!same && 'You can see if the plans changed. We cannot tell if the new words helped.'}
+          {!same && 'We cannot tell if the new words helped.'}
         </p>
         {children && <div className="result-options flex min-w-0 flex-wrap gap-2">{children}</div>}
       </div>

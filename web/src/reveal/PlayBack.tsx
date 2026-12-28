@@ -2,7 +2,7 @@ import { goalResult } from '../local/lines.ts'
 import type { LocalShown } from '../local/room.ts'
 import { spotResult } from './say.ts'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Arrow, Dot, MapView, Spot } from '../map/MapView.tsx'
+import { Arrows, Dot, MapView, Spot } from '../map/MapView.tsx'
 import { curveOf, pointOn } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { coverageAt } from '../table/model.ts'
@@ -58,7 +58,7 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
     <div className="grid gap-3">
       <MapView world={world} markers={dots} showNames={false} label={`${second} seconds after the freeze`}>
         <Spot part="ring" points={shown.notes.spot} word="" open={open} />
-        {shown.answers.map((a, i) => <Arrow key={a.seat} path={a.path} curve={lines.get(a.seat)!} hold={a.hold} seat={a.seat} label={false} drawn={Math.max(0.001, dots[i]!.share)} />)}
+        <Arrows arrows={shown.answers.map((a, i) => ({ ...a, curve: lines.get(a.seat)!, drawn: Math.max(0.001, dots[i]!.share) }))} />
         <Spot part="word" points={shown.notes.spot} word={status} room="After the check" open={open} avoid={ways} />
         {dots.map(p => <Dot key={p.seat} at={p} seat={p.seat} name={String(p.seat)} />)}
       </MapView>
