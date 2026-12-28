@@ -177,6 +177,24 @@ private func newFolder() throws -> (folder: URL, file: RoomFile, names: () throw
     #expect(try names() == [])
 }
 
+@Test func leavingAlsoTakesWhatASaveLeftThatStoppedHalfway() throws {
+    let (folder, file, names) = try newFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let (stored, next) = (folder.appending(path: "room.json"), folder.appending(path: "room.new"))
+    // Something that cannot be replaced stops the save after the new text was written.
+    try FileManager.default.createDirectory(at: stored.appending(path: "x"), withIntermediateDirectories: true)
+    #expect(throws: (any Error).self) { try file.save(state: draft(1)) }
+    #expect(try String(contentsOf: next, encoding: .utf8) == draft(1), "the save did not stop halfway")
+    try FileManager.default.removeItem(at: stored)
+    try file.clear()
+    #expect(try names() == [], "the arrow is still on the phone")
+    try file.save(state: "whole")
+    try Data(draft(1).utf8).write(to: next)
+    try file.clear()
+    #expect(try names() == [])
+    try file.clear()
+}
+
 @Test func aBadDrawingOrABadCodeIsSaidOutLoud() throws {
     let t = try Table(3)
     #expect(throws: DuckError.BadInvite) { try joinRoom(invite: "https://example.com", store: t.files[0]) }

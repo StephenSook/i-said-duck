@@ -156,6 +156,24 @@ class RoundTest {
     }
 
     @Test
+    fun `leaving also takes what a save left that stopped halfway`() {
+        val folder = Files.createTempDirectory("duck").toFile()
+        val file = RoomFile(folder)
+        // Something that cannot be replaced stops the save after the new text was written.
+        val inTheWay = folder.resolve("room.json/x").apply { mkdirs() }
+        assertFails { file.save(draft(1)) }
+        assertTrue(folder.resolve("room.new").readText() == draft(1), "the save did not stop halfway")
+        inTheWay.parentFile.deleteRecursively()
+        file.clear()
+        assertEquals(emptyList(), folder.list()!!.toList(), "the arrow is still on the phone")
+        file.save("whole")
+        folder.resolve("room.new").writeText(draft(1))
+        file.clear()
+        assertEquals(emptyList(), folder.list()!!.toList())
+        file.clear()
+    }
+
+    @Test
     fun `a bad drawing or a bad code is said out loud`() {
         val t = Table(3)
         assertFailsWith<DuckException.BadInvite> { joinRoom("https://example.com", t.files[0]) }

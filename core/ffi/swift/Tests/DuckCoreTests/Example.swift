@@ -30,8 +30,9 @@ final class RoomFile: RoomStore {
         try written.close()
         guard rename(next.path, file.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
     }
+    // A save that stopped halfway leaves `room.new`, and the arrow is in that one too.
     func clear() throws {
-        for left in [file] where FileManager.default.fileExists(atPath: left.path) { try FileManager.default.removeItem(at: left) }
+        for left in [next, file] where FileManager.default.fileExists(atPath: left.path) { try FileManager.default.removeItem(at: left) }
     }
 }
 

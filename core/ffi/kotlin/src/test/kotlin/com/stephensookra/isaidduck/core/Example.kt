@@ -22,7 +22,10 @@ class RoomFile(private val folder: File) : RoomStore {
         }
         Files.move(next.toPath(), file.toPath(), ATOMIC_MOVE)
     }
+
+    // A save that stopped halfway leaves `room.new`, and the arrow is in that one too.
     override fun clear() {
+        Files.deleteIfExists(next.toPath())
         Files.deleteIfExists(file.toPath())
     }
 }
