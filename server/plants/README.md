@@ -6,6 +6,8 @@ Thirty leaks were written down in `list.ts` before any was run: five each in the
 
 **Second count, the same day, on commit 16626d8f7016: 20 of 20 and 10 of 10.** Only the checks changed. The room and the pages did not.
 
+**Counted again, the same day, with a stricter runner (commit e4596046f569).** A review found that a crashed or slow check could count as a catch. It cannot any more. The old checks still catch 9 of 20 and 8 of 10, with the same 13 misses, and the new ones 20 of 20 and 10 of 10.
+
 What was missing, and what closed it:
 - **Refusals (S2, S5, W4, W5, D4, D5).** The tests looked at views and first replies, not at what a refusal says. Now two rooms that differ only in their secrets must refuse in the same words.
 - **Opening a room (W3), the secret in the seal (S4) and the lobby (V1, V2)** each have a test in `server/test/quiet.test.ts`.

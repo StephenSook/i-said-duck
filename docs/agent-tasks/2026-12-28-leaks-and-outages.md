@@ -13,6 +13,8 @@ Asked, from Pravin, four rows due January 3:
 **2. The leaks.** First count: 9 of 20 leaks and 8 of 10 ways to break `viewFor` were caught. Second count: 20 of 20 and 10 of 10. The list, both counts and what they do not say are in `server/plants/README.md`. The room and the pages did not change, only the checks.
 - Three runs stopped before they gave a count. In the first two a copy with nothing planted failed. The likely reason is time, because three copies ran at once. The runner now makes two copies and gives tests 30 seconds. In the third, two plants did not compile, and the clean-up hid that.
 
+- Greptile, a review robot, found three faults in the runner, all real: test reports lay where the leak scan reads, a crash or a slow test could count as a catch, and the clean-up did not wait for the other copy. All three are fixed, and the second has a test that failed with the fault put back. Both counts were then run again and stayed the same.
+
 **3. The judge's path.** `web/e2e/outage.spec.ts` plays the example, the full round with its card, the page for judges and a room, on the real room server on this computer.
 - Fonts off: a live room finishes.
 - Database off: a second room server whose database has no tables. The live room finishes, the save says that it failed, and the card stays.
@@ -24,4 +26,4 @@ Asked, from Pravin, four rows due January 3:
 
 **Not done:** no person has reviewed the code. Nothing here is live. The files in `web/e2e` and `web/playwright.config.ts` are Stephen's.
 
-Commits: f8c4d94c142f, feaa9b3063af, e22079fd71de, 4831674dfd14, 2aa887da1d4f, bd08e6efa3f5, c1aec95c72ab, 16626d8f7016, bbd21a6101ee
+Commits: f8c4d94c142f, feaa9b3063af, e22079fd71de, 4831674dfd14, 2aa887da1d4f, bd08e6efa3f5, c1aec95c72ab, 16626d8f7016, bbd21a6101ee, e4596046f569
