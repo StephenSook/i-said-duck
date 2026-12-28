@@ -1,7 +1,7 @@
 // Places that broke when the text was twice as big, and one table that broke at normal size. Everything read here is made up.
 import { expect, test, type Page } from '@playwright/test'
 import { shipped } from '../src/habits/testing.ts'
-import { draw, lock, pick, press, whole } from './help.ts'
+import { answerAllFive, draw, lock, pick, press, whole } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -42,6 +42,152 @@ test('the example code in the join form is whole at 320 wide with big text', asy
     return e.getBoundingClientRect().width - around - ruler.measureText(e.placeholder).width
   })
   expect(room, 'pixels left beside the example').toBeGreaterThanOrEqual(0)
+  await whole(page)
+})
+
+/** Words drawn on two lines with no hyphen or space, also a word made of several pieces of text, such as a sentence and its quote mark. */
+const broken = (page: Page) => page.evaluate(async () => {
+  await document.fonts.ready
+  const found = new Set<string>()
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT)
+  // A table's column names are clipped away on a narrow page. Nobody sees them.
+  const clipped = (e: Element | null): boolean => !!e && (getComputedStyle(e).clipPath === 'inset(50%)' || clipped(e.parentElement))
+  for (let e: Element | null = document.body; e; e = walk.nextNode() as Element | null) {
+    if (e.closest('.sr-only, svg, select, script, style') || !e.getClientRects().length || clipped(e)) continue
+    const runs: Text[][] = [[]]
+    for (const node of e.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) runs.at(-1)!.push(node as Text)
+      else if (node.nodeType === Node.ELEMENT_NODE) runs.push([])
+    }
+    for (const run of runs) {
+      const text = run.map((node) => node.data).join('')
+      const at = (index: number): [Text, number] => {
+        for (const node of run) {
+          if (index <= node.length) return [node, index]
+          index -= node.length
+        }
+        throw Error('past the end')
+      }
+      for (const word of text.matchAll(/[^\s-]+/g)) {
+        const range = document.createRange()
+        range.setStart(...at(word.index))
+        range.setEnd(...at(word.index + word[0].length))
+        const boxes = [...range.getClientRects()].filter((box) => box.width >= 1)
+        // Half a line, because the pieces of one line on a tilted card do not start at the same height.
+        if (boxes.some((box) => box.top - boxes[0]!.top > boxes[0]!.height / 2)) found.add(word[0])
+      }
+    }
+  }
+  return [...found]
+})
+
+const PHONES = [320, 360, 390]
+
+/** Every width with normal and with doubled text, on the page as it stands. */
+async function everySize(page: Page, name: string) {
+  const big = await double(page)
+  for (const size of ['big', 'normal']) {
+    if (size === 'normal') await big.evaluate((style) => (style as Element).remove())
+    for (const width of PHONES) {
+      await page.setViewportSize({ width, height: 740 })
+      // Letters that are sized from the page settle a moment after the window changed.
+      await expect.soft.poll(() => broken(page), { message: `${name}, split at ${width}, ${size} text`, timeout: 2000 }).toEqual([])
+      await whole(page)
+      const small = await page.locator('body *').evaluateAll((all) => all
+        .filter((e) => !e.closest('svg, .sr-only') && e.getClientRects().length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+        .filter((e) => parseFloat(getComputedStyle(e).fontSize) < 13.9)
+        .map((e) => e.textContent!.slice(0, 24)))
+      expect.soft(small, `${name}, too small at ${width}, ${size} text`).toEqual([])
+    }
+  }
+}
+
+const open = async (page: Page, url: string) => {
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.goto(url)
+  await expect(page.locator('main')).toBeVisible()
+}
+
+for (const [name, url] of Object.entries({
+  'the first page': '/', 'the habit map': '/habits', 'How it works': '/how', 'the story': '/story',
+  'Together': '/together', '/us': '/us', '"Us" on the habit map': '/habits?view=us',
+})) {
+  test(`no word splits on ${name} on a phone`, async ({ page }) => {
+    test.slow()
+    await open(page, url)
+    for (const summary of await page.locator('.how summary').all()) await summary.click()
+    await everySize(page, url)
+  })
+}
+
+test('no word splits on the drawing and result pages on a phone', async ({ page }) => {
+  test.slow()
+  await open(page, '/')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+  await everySize(page, 'drawing')
+  await page.setViewportSize({ width: 390, height: 740 })
+  await answerAllFive(page, ['The corner', 'The corner', 'stay', 'Back yard', 'Low road'])
+  await expect(page.locator('.reveal')).toBeVisible()
+  await everySize(page, 'result')
+})
+
+test('no word splits in any habit, weapon or "Us" view on a phone', async ({ page }) => {
+  test.setTimeout(600_000) // every made-up view, at three widths and two text sizes
+  const views = shipped()
+  const urls = [
+    ...views.habits.flatMap((h) => [`/habits?habit=${h.id}&later=1&table=1`, '/habits?' + new URLSearchParams({ view: 'us', own: h.team, habit: h.id })]),
+    ...views.weapons.map((w) => '/habits?' + new URLSearchParams({ team: w.team, map: w.map, side: w.side, ability: w.weapon })),
+  ]
+  for (const url of urls) {
+    await open(page, url)
+    await expect(page.locator('.hb-who').first()).toBeVisible()
+    await everySize(page, url)
+  }
+})
+
+test('no word splits in the open filters and "How this was counted" on a phone', async ({ page }) => {
+  test.slow()
+  await open(page, '/habits')
+  await press(page, 'More filters')
+  await everySize(page, 'filters')
+  await page.setViewportSize({ width: 390, height: 740 })
+  await press(page, 'How this was counted')
+  await everySize(page, 'sheet')
+})
+
+/** Puts a longer made-up word where a shorter one stands. */
+const plant = (page: Page, inside: string, short: string, long: string) => page.locator(inside).filter({ hasText: short }).first().evaluate((root, [short, long]) => {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text | null) {
+    if (node.data.includes(short!)) return void (node.data = node.data.replace(short!, long!))
+  }
+  throw Error('No word to replace')
+}, [short, long])
+
+const NANOSWARM = '/habits?habit=anchors-courtyard-defence-nanoswarm&later=1&table=1'
+
+// Each new word is longer than the one it replaces, and still fits its narrowest line with letters of 14 px.
+for (const [name, url, places] of [
+  ['habit sentence and filter', NANOSWARM, [['.hb-who', 'nanoswarm', 'nanoswarmlanterns'], ['.hb-value', 'Nanoswarm', 'Nanoswarmer']]], // the filter's line is 96 px
+  ['weapon table', '/habits?team=Mugs&map=rooftops&side=defence&ability=Operator', [['.hb-table td', 'Billboard', 'Billboardlantern']]], // 128 px
+  ['story cards', '/story', [['.throw q', 'Somebody', 'Nanoswarmlanterns'], ['.throw b', 'somebody?', 'nanoswarmlanterns?']]],
+] as const) {
+  test(`a longer made-up word in the ${name} gets smaller letters, not a split`, async ({ page }) => {
+    test.slow()
+    await open(page, url)
+    for (const [inside, short, long] of places) await plant(page, inside, short, long)
+    await everySize(page, 'planted')
+  })
+}
+
+test('a word longer than the line at the smallest letters splits and never slides the page sideways', async ({ page }) => {
+  await open(page, NANOSWARM)
+  await page.setViewportSize({ width: 320, height: 740 })
+  await double(page)
+  await plant(page, '.hb-who', 'nanoswarm', 'nanoswarm'.repeat(8))
+  await expect(page.locator('.hb-who')).toHaveCSS('font-size', '14px')
+  await expect(page.locator('.hb-who')).toContainText('nanoswarm'.repeat(8))
   await whole(page)
 })
 

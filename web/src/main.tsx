@@ -2,6 +2,7 @@ import { StrictMode, Suspense, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router'
 import { Broken } from './ui/Broken.tsx'
+import { fitWords } from './ui/fit.ts'
 import { later as page } from './ui/later.tsx'
 import { pressOnce } from './ui/once.ts'
 import './style.css'
@@ -66,6 +67,7 @@ function Pages() {
 }
 
 pressOnce()
+fitWords()
 const root = document.getElementById('root')!
 root.className = blank(location.pathname)
 const here = PAGES[location.pathname as keyof typeof PAGES] ?? PAGES['*']
