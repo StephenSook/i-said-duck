@@ -218,3 +218,6 @@
   .tale .shout { --cap: min(18vw, 23svh); }
   :where(.tale) .shouter { position: absolute; bottom: 0; left: -2vw; width: min(48vw, (100svh - 72px) * 1.16); margin: 0; }
 }
+/* With large letters there is no room beside the words, so the duck sits under them. */
+.tale .throw li { container-type: inline-size; }
+@container (width < 12rem) { .tale .throw li svg { position: static; justify-self: end; width: 96px; max-width: 100%; } }
