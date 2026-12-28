@@ -32,3 +32,9 @@ Tool: Junie.
 - No result was changed on purpose to watch these three tests fail.
 - No test of the helper on its own.
 - No line in `docs/JETBRAINS-LOG.md` yet, though `AGENTS.md` asks for one. `scripts/judges.ts` refuses a Junie line with no commit (tried: "Missing commit"), and this task allowed no commit. Whoever commits this needs to add the log line, a `Commits:` line here and a row in `AI_SHOWCASE.md`, then run `node --experimental-strip-types scripts/judges.ts --write`.
+
+## After the agent
+
+- Claude Code read the change and kept all of it. No person has reviewed it.
+
+Commits: 1a5689cc0101
