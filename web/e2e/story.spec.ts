@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
 import { TAB, fits, watch, whole } from './help.ts'
-import { print, settings, walk, type Shots } from './shots.ts'
+import { both, print, settings, walk, wide, type Shots } from './shots.ts'
 
 const SIZES = [[320, 640], [390, 844], [768, 1024], [1023, 768], [1024, 768], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440], [683, 384]] as const // the last one is a laptop at 200% zoom
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -415,6 +415,10 @@ test('the saved screenshots still match the original walkthrough', async ({ brow
   const now: { name: string; says: string; print: string }[] = []
   await walk(page, async (name, part, says) => { now.push({ name, says, print: await print(part) }) })
   expect(now, 'The site looks different now. Run: pnpm build && pnpm shots').toEqual(shots.map(({ name, says, print }) => ({ name, says, print })))
+  const result = await browser.newPage({ ...wide, baseURL: baseURL! })
+  const file = JSON.parse(readFileSync(new URL('../../docs/pictures/both-rounds.json', import.meta.url), 'utf8')) as { print: string }
+  expect(await print(await both(result)), 'The first picture in README.md is old. Run: pnpm build && pnpm shots').toBe(file.print)
+  await result.close()
   await page.close()
 })
 

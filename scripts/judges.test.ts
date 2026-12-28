@@ -15,8 +15,7 @@ const run = (source = log, files: Record<string, string> = records) => judgeTask
 describe('the judge guide', () => {
   it('pairs the box results before setup and puts playback before drawing', () => {
     const intro = readFileSync('README.md', 'utf8').split('## Run it')[0]!
-    expect(intro).toContain('web/src/story/shots/together.webp')
-    expect(intro).toMatch(/Five plans.*Nobody clears.*\|.*Five plans.*Seat 2 clears/)
+    expect(intro).toMatch(/both-rounds\.png.*Five plans both times.*Nobody clears.*Seat 2 clears it in the second/s)
     const guide = readFileSync('JUDGES.md', 'utf8')
     const start = guide.split('## Start here')[1]!.split('\n## ')[0]!
     expect(start).toMatch(/Play the example.*Draw what you would do.*Copy for team chat.*substitute/s)

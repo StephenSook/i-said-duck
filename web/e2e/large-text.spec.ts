@@ -8,7 +8,9 @@ test.use({ reducedMotion: 'reduce' })
 const double = (page: Page) => page.addStyleTag({ content: 'html { font-size: 200% }' })
 
 /** Words that start on one line and end on another. A line may end after a hyphen. */
-const split = (page: Page, inside: string) => page.locator(inside).evaluateAll((roots) => {
+const split = (page: Page, inside: string) => page.locator(inside).evaluateAll(async (roots) => {
+  // A new size reaches the letters one frame later, and Safari's engine is slower to say so.
+  for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
   const found = new Set<string>()
   for (const root of roots) {
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
@@ -305,7 +307,8 @@ test('the whole drawing map fits in a 1366 by 768 window with big text', async (
   await press(page, 'Draw what you would do')
   const map = page.locator('svg.map.drawing')
   await expect(map).toBeVisible()
-  await map.evaluate((e) => e.scrollIntoView({ block: 'center' }))
+  // Safari's engine scrolls to a drawing by its inside, so scroll to the box around it.
+  await map.evaluate((e) => e.parentElement!.scrollIntoView({ block: 'center' }))
   await expect(map, 'all of the map is in the window').toBeInViewport({ ratio: 1 })
   const box = (await map.boundingBox())!
   const shape = await map.evaluate((e) => (e as unknown as SVGSVGElement).viewBox.baseVal.width / (e as unknown as SVGSVGElement).viewBox.baseVal.height)
