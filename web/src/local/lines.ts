@@ -1,6 +1,6 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
 import type { Card, ClientMsg, Habit, Seat, Shown } from '@duck/contracts'
-import { clearedSeats, endLine, finalLine, goalResult, newPlan, picked, teamGoal, teamPlans, type TeamGoal } from '@duck/contracts/lines'
+import { clearedSeats, coachNote, endLine, finalLine, goalResult, newPlan, picked, teamGoal, teamPlans, type TeamGoal } from '@duck/contracts/lines'
 import { sameWords, words } from '@duck/contracts/words'
 import type { LocalShown } from './room.ts'
 import { landmark, spotName, type Spot } from '../map/describe.ts'
@@ -73,8 +73,8 @@ export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, show
 
 // A saved or live line can arrive without the explanation, or already include it.
 export function explainLine(line: string, card: Card, shown?: Evidence): string {
+  if (!shown || (shown.coachReading && line.startsWith(coachNote(shown)))) return line
   if (newPlan(card)) return finalLine(card)
-  if (!shown) return line
   const { status, reason } = goalResult(shown)
   if (card.leftOpen) {
     const why = reason ?? (status === 'uncertain' ? 'The drawing did not settle it.' : '')

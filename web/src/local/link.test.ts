@@ -4,10 +4,13 @@ import { connect, type Heard } from './link.ts'
 import { parseServerMsg } from '@duck/contracts/parse'
 import { readFileSync } from 'node:fs'
 
-function drawing(locked = false) {
-  const name = locked ? 'view-drawing-locked' : 'view-drawing'
+function fixture(name: string) {
   const file = new URL(`../../../contracts/fixtures/server/${name}.json`, import.meta.url)
-  const page = parseServerMsg(JSON.parse(readFileSync(file, 'utf8')).msg)
+  return parseServerMsg(JSON.parse(readFileSync(file, 'utf8')).msg)
+}
+
+function drawing(locked = false) {
+  const page = fixture(locked ? 'view-drawing-locked' : 'view-drawing')
   if (page.type !== 'view' || page.view.phase !== 'drawing') throw Error('Expected a drawing')
   return page.view
 }
@@ -28,6 +31,92 @@ function line() {
   }
   return { sent, events, link, greet }
 }
+
+function correcting() {
+  const room = line()
+  const page = fixture('view-revealed')
+  if (page.type !== 'view' || page.view.phase !== 'revealed') throw Error('Expected a reveal')
+  const { now } = page.view
+  const change = { type: 'coach-reading', roundId: now.id, coachReading: [2] } satisfies ClientMsg
+  const corrected = { type: 'view' as const, view: { ...page.view, now: { ...now, coachReading: change.coachReading } } }
+  room.greet('coach')
+  room.events.message(page)
+  room.link.send(change)
+  return { ...room, change, page, corrected }
+}
+
+it('waits for the reading and undo, even across another view of the same round', () => {
+  const { link, events, sent, change, page, corrected } = correcting()
+  events.message(page)
+  link.send(change)
+  expect(sent).toEqual([change])
+  expect(link.get()).toMatchObject({ waiting: true, view: page.view })
+  events.message(corrected)
+  expect(link.get()).toMatchObject({ waiting: false, view: corrected.view })
+  const undo = { ...change, coachReading: null }
+  link.send(undo)
+  link.send(undo)
+  expect(sent).toEqual([change, undo])
+  expect(link.get()).toMatchObject({ waiting: true, view: corrected.view })
+  events.message(page)
+  expect(link.get()).toMatchObject({ waiting: false, view: page.view })
+})
+
+it.each(['role', 'phase', 'roundId', 'coachReading'])('can retry a correction refused for %s', field => {
+  const { link, events, sent, change, page, corrected } = correcting()
+  events.message({ type: 'refused', field, why: 'The room said no.', fix: 'Try again.' })
+  events.message(page)
+  expect(link.get()).toMatchObject({ waiting: false, fault: 'The room said no. Try again.', view: page.view })
+  link.send(change)
+  expect(sent).toEqual([change, change])
+  events.message(corrected)
+  expect(link.get()).toMatchObject({ waiting: false, fault: null, view: corrected.view })
+})
+
+it.each([true, false])('checks the greeting after a lost answer, saved = %s', saved => {
+  const { link, events, sent, change, page, corrected, greet } = correcting()
+  events.lost('left')
+  greet('coach')
+  events.message(saved ? corrected : page)
+  expect(sent).toEqual([change])
+  expect(link.get().waiting).toBe(false)
+  if (saved) expect(link.get().fault).toBeNull()
+  else {
+    expect(link.get().fault).toContain('Try again')
+    link.send(change)
+    expect(sent).toEqual([change, change])
+  }
+})
+
+it.each(['view-writing-again', 'view-finished'])('leaves an old correction behind on %s', name => {
+  const { link, events, sent, change, greet } = correcting()
+  events.lost('left')
+  greet('coach')
+  events.message(fixture(name))
+  link.send(change)
+  expect(sent).toEqual([change])
+  expect(link.get()).toMatchObject({ waiting: false, fault: null })
+})
+
+it('accepts the room seat order and lets the coach retry a lost undo', () => {
+  const { link, events, sent, change, corrected, greet, page } = correcting()
+  events.message({ type: 'refused', field: 'coachReading', why: 'Try again.', fix: 'Pick seats.' })
+  link.send({ ...change, coachReading: [3, 1] })
+  const both = { ...corrected, view: { ...corrected.view, now: { ...corrected.view.now, coachReading: [1, 3] as const } } }
+  events.message(parseServerMsg(both))
+  expect(link.get().waiting).toBe(false)
+  const undo = { ...change, coachReading: null }
+  link.send(undo)
+  events.lost('left')
+  greet('coach')
+  events.message(parseServerMsg(both))
+  expect(link.get().fault).toContain('Try again')
+  expect(sent).toHaveLength(3)
+  link.send(undo)
+  events.message(page)
+  expect(sent.at(-1)).toEqual(undo)
+  expect(link.get()).toMatchObject({ waiting: false, fault: null, view: page.view })
+})
 
 it.each(['lost', 'saved', 'refused', 'answered', 'new round', 'moved on', 'newer lock', 'other seat'])('a sent lock on return: %s', scenario => {
   const { sent, events, link, greet } = line()

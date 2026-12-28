@@ -1,11 +1,16 @@
 import type { Card, ClientMsg, Draft, Goal, Point, Seat, Shown } from '@duck/contracts'
 import { parseClientMsg } from '@duck/contracts/parse'
+import { roomEnd } from '@duck/contracts/lines'
 import { random } from '@duck/reader'
 import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the finished pages
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { sealHash, sealHolds } from '../local/seal.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
+import { keep } from '../local/keep.ts'
+import { seasonId } from '../source/index.ts'
 import { CoachScreen } from '../routes/Coach.tsx'
+import { PlayScreen } from '../routes/Play.tsx'
+import { Results } from '../routes/Saved.tsx'
 import { TableView } from '../table/TableView.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { LastLine } from '../ui/CoachForms.tsx'
@@ -286,7 +291,7 @@ function finish(room: Room, who: Seat, leftOpen: boolean, picked = true) {
       html.includes(`<b>Seat ${seat}.</b> ${player.mine}</li>`), 'player card')
   }
   if (teamAnswer(s)) {
-    const live = { ...view, line: job.who + ' checks it with ' + job.withWhat + ', now. Skip it if their box is gone.' }
+    const live = { ...view, line: roomEnd(view.card, s) }
     check(text(render(<BigScreen view={live} slot="test" />)).includes(view.line), 'live screen without round')
     check(roomLine(live, s) === view.line, 'saved session')
     const saved = viewFor('coach', unpackRoom(packRoom(end), room.content))
@@ -546,7 +551,33 @@ it.each(coachCases)('keeps the coach reading %j across the sweep', async (choice
   if (view.phase !== 'finished') throw Error(view.phase)
   const card = render(<CardView world={world} roomId={room.id} shown={s} card={view.card} line={view.line} />)
   expect(card.includes('This is your job.')).toBe(status === 'met')
-  expect(roomLine(view, end.shown[0])).toBe(view.line)
+  const line = roomEnd(view.card, s)
+  expect(roomLine(view, s)).toBe(line)
+  expect(roomLine({ ...view, line }, s)).toBe(line)
+  const liveCard = render(<CardView world={world} roomId={room.id} shown={s} card={view.card} line={line} />)
+  expect(text(liveCard)).toContain(line)
+  const session = { id: room.id, savedAt: s.sealedAt, rounds: [s], card: view.card, line }
+  const saved = render(<Results reply={{ session, visitorToken: 'made-up', mine: s.answers[0]! }} fault={null} />)
+  expect(text(saved)).toContain('The last line' + line)
+  const slot = 'live-correction'
+  for (const role of ['coach', 'screen', ...SEATS]) keep(`duck-seen-${slot}-${role}-${seasonId}`, [s])
+  for (const finished of [{ ...view, line }, { ...view, line, roundId: s.id }]) {
+    const props = { slot, view: finished, busy: false, fault: null, send: vi.fn() }
+    const pages = [
+      <CoachScreen {...props} ticket={null} onNew={vi.fn()} />,
+      <BigScreen slot={slot} view={finished} />,
+      ...SEATS.map(seat => <PlayScreen key={seat} {...props} seat={seat} />),
+    ]
+    for (const page of pages) {
+      const words = text(render(<InLiveRoom value>{page}</InLiveRoom>))
+      expect(words).toContain(line)
+      expect(words.split(say.coachCredit)).toHaveLength(2)
+      expect(words).not.toMatch(/Use our reading|I read it differently/)
+    }
+  }
+  for (const copy of [text(liveCard), cardText(line, view.card, s)]) {
+    expect(copy.split(say.coachCredit)).toHaveLength(2)
+  }
   for (const seat of SEATS) {
     const player = viewFor(seat, end)
     expect(player.phase === 'finished' && card.includes('<b>Seat ' + seat + '.</b> ' + player.mine)).toBe(true)
@@ -563,9 +594,13 @@ it.each(coachCases)('keeps the coach reading %j across the sweep', async (choice
     { get: (target, key) => Reflect.get(target, key) ?? vi.fn() })
   Object.assign(document, { fonts: { ready: Promise.resolve() }, createElement: () => ({ getContext: () => g }) })
   await drawCard(world, 'Card', view.line, view.card, s)
+  const soloPicture = picture.join(' ')
+  picture.length = 0
+  await drawCard(world, 'Card', line, view.card, s)
+  expect(picture.join(' ').split(say.coachCredit)).toHaveLength(2)
   for (const line of [text(page), text(render(<BigScreen slot="test" view={viewFor('screen', back)} />)),
     text(render(<ResultSummary shown={s} verdict />)), summary(s), text(card),
-    cardText(view.line, view.card, s), picture.join(' ')]) {
+    cardText(view.line, view.card, s), soloPicture, picture.join(' ')]) {
     expect(line).toContain(title)
     expect(line).toContain('The coach read it this way.')
     expect(line).toContain('Our reading was that Seat 1 cleared it.')
@@ -579,12 +614,28 @@ it.each(coachCases)('keeps the coach reading %j across the sweep', async (choice
   expect(reload(room).shown).toEqual([original])
 })
 
-it('only offers the coach a reading in local practice and only accepts answering seats', () => {
+it('compares three separate coach choices and keeps the reply near the form', () => {
+  const room = play(start(0), ['away', 'walk'])
+  const shown = room.shown[0]!
+  const before: Shown = { ...shown, coachReading: [2] }
+  const control: Shown = { ...shown, kind: 'same-words', id: 'round-2', coachReading: [] }
+  const now: Shown = { ...shown, kind: 'new-words', id: 'round-3', wording: 'Wait.', coachReading: 'unsure' }
+  const screen = (compare: boolean) => render(<InLiveRoom value><CoachScreen slot="test" ticket={null}
+    view={{ phase: 'revealed', now, before, control }} send={vi.fn()} initialSide={compare ? 'compare' : ''}
+    busy={false} fault="Try again." onNew={vi.fn()} /></InLiveRoom>)
+  expect(text(screen(true))).toContain('Before: the coach says Seat 2 cleared it. Same words again: the coach says nobody cleared it. After: the coach cannot tell.')
+  expect(text(screen(false))).toContain('Try again.Use our reading')
+})
+
+it('offers a reading to an active coach in practice and live, only for answering seats', () => {
   const r = play(start(0), ['refused', 'walk'])
-  const screen = (live: boolean) => render(<InLiveRoom value={live}><CoachScreen slot="test" ticket={null}
-    view={viewFor('coach', r)} send={vi.fn()} onRead={vi.fn()} busy={false} fault={null} onNew={vi.fn()} /></InLiveRoom>)
+  const screen = (live: boolean, ended = false, room = r) => render(<InLiveRoom value={live}><CoachScreen slot="test" ticket={null}
+    view={viewFor('coach', room)} send={vi.fn()} onRead={live ? undefined : vi.fn()} ended={ended} busy={false} fault={null} onNew={vi.fn()} /></InLiveRoom>)
   expect(screen(false)).toContain('I read it differently')
-  expect(screen(true)).not.toContain('I read it differently')
+  expect(screen(true)).toContain('I read it differently')
+  expect(screen(true, true)).not.toContain('I read it differently')
+  expect(screen(true, false, play(start(0), []))).not.toContain('I read it differently')
+  expect(screen(true, false, readRound(r, r.now.id, [2]))).toContain('Use our reading')
   expect(reveal(r.shown[0]!)).not.toContain('I read it differently')
   for (const seats of [[1], [2, 2], [3]] as Seat[][]) expect(readRound(r, r.now.id, seats)).toBe(r)
   expect(readRound(r, 'round-2', [2])).toBe(r)

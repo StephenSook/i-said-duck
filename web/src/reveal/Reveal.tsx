@@ -35,8 +35,9 @@ const between = (t: number, from: number, to: number) => Math.max(0, Math.min(1,
  * `alone` means one person drew for all five. `big` is the screen everybody looks at: it never shows the good answers.
  * Everything keeps its place from the first frame, so nothing jumps when the words come in.
  */
-export function Reveal({ world, shown, onRead, action, children, mine, guess, alone = false, big = false, sawBefore = false }: {
-  world: World; shown: LocalShown; onRead?: ReadRound; action?: ReactNode; children?: ReactNode; alone?: boolean; big?: boolean; sawBefore?: boolean
+export function Reveal({ world, shown, onRead, busy = false, readNotice, action, children, mine, guess, alone = false, big = false, sawBefore = false }: {
+  world: World; shown: LocalShown; onRead?: ReadRound; busy?: boolean; readNotice?: ReactNode
+  action?: ReactNode; children?: ReactNode; alone?: boolean; big?: boolean; sawBefore?: boolean
 } & Omit<Extra, 'stood'>) {
   const [keyboard] = useState(() => document.documentElement.hasAttribute('data-keyboard'))
   const still = useStill() || keyboard
@@ -153,7 +154,7 @@ export function Reveal({ world, shown, onRead, action, children, mine, guess, al
           <div {...after(said)}>
             <div className="grid gap-3">
               {shown.coachReading && <p className="m-0 text-base">{ourLine(shown.reading)}</p>}
-              {onRead && <CoachRead shown={shown} onRead={onRead} />}
+              {onRead && <CoachRead shown={shown} onRead={onRead} busy={busy}>{readNotice}</CoachRead>}
               {spot && spot !== headline && <p className="m-0">{spot}</p>}
               {verdict && verdict !== headline && <p className="m-0">{verdict}</p>}
               {!shown.coachReading && status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}

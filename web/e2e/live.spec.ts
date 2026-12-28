@@ -1,9 +1,134 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
-import { finish, lock, press, sayIt, whole } from './help.ts'
+import { enter, finish, fits, lock, openTabs, press, sayIt, whole } from './help.ts'
 import { liveRound, savedSession, words } from './walk.ts'
 
 const liveURL = process.env.LIVE_URL
 test.skip(!liveURL, 'Run pnpm e2e:live. It starts the room server on this computer.')
+
+async function revealedRoom(context: BrowserContext) {
+  const { coach, players, big, faults } = await openTabs(context)
+  await expect(coach).toHaveURL(/\/coach\?room=[\w-]{22}$/)
+  await sayIt(coach, words)
+  await Promise.all(players.map(async phone => {
+    await press(phone, 'Stay here')
+    await lock(phone).click()
+  }))
+  await press(coach, 'Show all five')
+  await expect(coach.locator('h1')).toHaveText('Nobody moved.')
+  return { coach, players, big: big!, faults }
+}
+
+test.describe('live correction', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('every screen follows a correction, reload, undo, finish and save', async ({ context, browser }) => {
+    test.setTimeout(90_000)
+    const { coach, players, big, faults } = await revealedRoom(context)
+    const phones = players.slice(0, 2)
+    for (const [i, phone] of phones.entries()) {
+      await phone.setViewportSize({ width: i ? 390 : 320, height: 844 })
+      await press(phone, 'Show it on this phone')
+    }
+    const correct = async (seat: number) => {
+      await enter(coach.getByRole('button', { name: 'I read it differently' }))
+      await enter(coach.getByRole('radio', { name: 'One seat' }), 'Space')
+      await enter(coach.getByRole('radio', { name: 'Seat ' + seat }), 'Space')
+      for (const width of [320, 390, 768, 1366]) {
+        await coach.setViewportSize({ width, height: 844 })
+        await fits(coach)
+      }
+      await enter(coach.getByRole('button', { name: 'Use my reading' }))
+      for (const page of [coach, ...phones, big]) {
+        await expect(page.locator('h1')).toHaveText(`Seat ${seat} cleared it.`)
+        await expect(page.locator('.reveal-map [data-spot]')).toHaveText('Seat ' + seat)
+        await expect(page.locator('.plans')).toContainText('Stays put')
+        await expect(page.getByText('Our reading was that nobody cleared it.')).toBeVisible()
+        if (page !== coach) await expect(page.getByRole('button', { name: 'Use our reading' })).toHaveCount(0)
+        await fits(page)
+      }
+    }
+    await correct(1)
+    await phones[0]!.reload()
+    await press(phones[0]!, 'Show it on this phone')
+    await expect(phones[0]!.locator('h1')).toHaveText('Seat 1 cleared it.')
+    await enter(coach.getByRole('button', { name: 'Use our reading' }))
+    for (const page of [coach, ...phones, big]) await expect(page.locator('h1')).toHaveText('Nobody moved.')
+    await correct(2)
+    await press(coach, 'Write the last line')
+    await expect(coach.getByLabel('Who checks it?')).toHaveValue('Seat 2')
+    await finish(coach)
+    const shared = big.locator('.last-look .big-words')
+    await expect(shared).toHaveText(/^The coach read it this way\. Seat 2 cleared it\. Our reading was that nobody cleared it\. /)
+    const line = await shared.innerText()
+    expect(line.match(/The coach read it this way/g)).toHaveLength(1)
+    const card = coach.locator('.result-card')
+    await expect(card.getByText(line, { exact: true })).toBeVisible()
+    expect((await card.innerText()).match(/The coach read it this way/g)).toHaveLength(1)
+    for (const [i, phone] of players.entries()) {
+      await expect(phone.getByText('For everyone: ' + line, { exact: true })).toBeVisible()
+      const mine = await phone.locator('h1').innerText()
+      await expect(card.getByText('Seat ' + (i + 1) + '. ' + mine, { exact: true })).toBeVisible()
+      await whole(phone)
+    }
+    await coach.emulateMedia({ media: 'print' })
+    await expect(card.getByText(line, { exact: true })).toBeVisible()
+    await coach.emulateMedia({ media: 'screen' })
+    await press(coach, 'Save for someone new')
+    const url = await coach.getByRole('region', { name: 'Save for someone new' }).getByRole('link').getAttribute('href')
+    const visitor = await browser.newPage({ reducedMotion: 'reduce' })
+    try {
+      await visitor.goto(url!)
+      await press(visitor, /^Seat 3$/)
+      await press(visitor, 'Stay here')
+      const opened = visitor.waitForResponse(r => r.url().endsWith('/lock'))
+      await lock(visitor).click()
+      const { session } = await (await opened).json()
+      expect(session.line).toBe(line)
+      expect(session.rounds.at(-1).coachReading).toEqual([2])
+      await expect(visitor.getByText(line, { exact: true })).toBeVisible()
+      await expect(visitor.getByRole('region', { name: 'Saved answers' })).toContainText('Seat 2 cleared it.')
+    } finally { await visitor.close() }
+    expect(faults).toEqual([])
+  })
+
+  test('keeps the choice through a refusal and a lost message', async ({ context }) => {
+    let attempts = 0
+    let refuse!: () => void
+    await context.routeWebSocket('**/api/rooms/*/socket', socket => {
+      const server = socket.connectToServer()
+      socket.onMessage(data => {
+        if (data === 'ping') return server.send(data)
+        const msg = JSON.parse(String(data))
+        if (msg.type !== 'coach-reading') return server.send(data)
+        attempts++
+        // Hold the first press, then give the real room an old round. Lose the retry before it arrives.
+        if (attempts === 1) refuse = () => server.send(JSON.stringify({ ...msg, roundId: 'old-round' }))
+        else if (attempts === 2) void socket.close()
+        else server.send(data)
+      })
+    })
+    const { coach } = await revealedRoom(context)
+    await press(coach, 'I read it differently')
+    await coach.getByRole('radio', { name: 'One seat' }).check()
+    const seat = coach.getByRole('radio', { name: 'Seat 2' })
+    await seat.check()
+    const save = coach.getByRole('button', { name: 'Use my reading' })
+    await save.evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
+    await expect(save).toBeDisabled()
+    await expect(coach.locator('h1')).toHaveText('Nobody moved.')
+    await expect.poll(() => attempts).toBe(1)
+    refuse()
+    await expect(coach.getByRole('alert')).toContainText('That round is over.')
+    await expect(seat).toBeChecked()
+    await save.click()
+    await expect(coach.getByRole('alert')).toContainText('Try again', { timeout: 15_000 })
+    await expect(seat).toBeChecked()
+    await expect(coach.locator('h1')).toHaveText('Nobody moved.')
+    await save.click()
+    await expect(coach.locator('h1')).toHaveText('Seat 2 cleared it.')
+    expect(attempts).toBe(3)
+  })
+})
 
 test('seven devices play one live round and keep their own seats through a drop and reload', async ({ browser }, testInfo) => {
   test.skip(testInfo.project.name !== 'laptop', 'This test sets all seven device sizes itself.')
