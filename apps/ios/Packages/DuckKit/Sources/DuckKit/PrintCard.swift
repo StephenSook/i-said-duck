@@ -63,9 +63,7 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
         }
         height += 10
         add(habit.stillTrue, 12, bold: true)
-        for (name, count) in [("Before", habit.early), ("After", habit.later), ("Other teams", habit.others)] {
-            add("\(name): \(count.share), \(count.dates)")
-        }
+        for line in habit.countLines { add(line) }
         height += 10
         add("For the day before. Players may not bring it into an official match.", 11)
         add("Made-up teams, map, counts and dates. The coach locked the choices before anyone drew.", 10)

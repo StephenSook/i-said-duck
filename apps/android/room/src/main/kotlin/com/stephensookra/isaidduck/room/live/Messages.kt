@@ -137,7 +137,7 @@ data class LiveAnswer(
 data class LiveShown(
     val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String,
     val answers: List<LiveAnswer>, val reading: Reading, val reasons: List<Why>,
-    val goals: List<Mark>, val entryAt: Double,
+    val goals: List<Mark>, val entryAt: Double, val seats: List<Status> = emptyList(),
 ) {
     init {
         scene.checkSeats()
@@ -145,10 +145,11 @@ data class LiveShown(
     }
     @Serializable data class Reading(
         val seats: List<Seat>, val arrivals: List<Arrival>, val sure: Boolean, val goalsMet: List<Boolean>,
-        val usedAbility: List<Seat> = emptyList(),
+        val usedAbility: List<Seat> = emptyList(), val groups: List<List<Seat>> = emptyList(),
     )
     @Serializable data class Arrival(val at: Double?, val seat: Seat, val cleared: Boolean = false)
-    @Serializable data class Mark(val how: String) {
+    @Serializable data class Status(val seat: Seat, val state: String)
+    @Serializable data class Mark(val how: String, val who: String = "one") {
         @Transient val goal = when (how) {
             "clear-with-ability" -> Goal.OneClears
             "go-around" -> Goal.GoAround
@@ -159,14 +160,23 @@ data class LiveShown(
     @Serializable data class Why(val seat: Seat, val reason: Reason)
 
     fun details(content: Content): RevealDetails {
-        val arrows = answers.sortedBy { it.seat.number }.map { content.arrow(it.seat, it.draft) }
+        val arrows = answers.sortedBy { it.seat.number }.map { answer ->
+            val at = reading.arrivals.firstOrNull { it.seat == answer.seat }?.at
+            content.arrow(answer.seat, answer.draft).timed(at, notes.spot)
+        }
         val marked = goals.map { it.goal }
         val (result, reason) = goalResult(marked, reading.goalsMet, reading.sure, arrows)
+        val answered = arrows.map { it.seat }
+        val visits = reading.arrivals.filter { it.seat in answered }.distinctBy { it.seat }.sortedBy { it.seat.number }
+        val used = answered.filter { it in reading.usedAbility }
         return RevealDetails(
-            arrows, marked, result, reading.seats.sortedBy { it.number }, reason = reason,
-            late = reading.arrivals.filter { it.at != null && it.at > entryAt }.map { it.seat }.sortedBy { it.number },
-            clears = reading.arrivals.filter { it.cleared }.map { it.seat }.sortedBy { it.number },
-            used = reading.usedAbility.sortedBy { it.number },
+            arrows, marked, result, answered.filter { it in reading.seats }, reason = reason,
+            arrivals = visits.filter { it.at != null }.map { it.seat },
+            late = visits.filter { it.at != null && it.at > entryAt }.map { it.seat },
+            clears = visits.filter { it.cleared }.map { it.seat },
+            used = used, goalsMet = reading.goalsMet,
+            plans = content.plans(arrows, used, reading.groups),
+            states = seats.associate { it.seat to it.state }, clearOne = goals.map { it.who == "one" },
         )
     }
 }

@@ -68,11 +68,14 @@ struct RevealBoard<Actions: View>: View {
                 if me == nil && now.missing.isEmpty { Tag(TableWords.all) }
                 else { Text(now.groupLine(alone: me == nil)).font(.small) }
                 if !now.arrows.isEmpty {
-                    Text(now.spotLine).font(.strong)
-                    Text(now.goalLine).font(.quote)
+                    let request = now.requestLine(alone: me == nil)
+                    let headline = request.isEmpty ? now.spotLine : request
+                    Text(headline).font(.quote)
+                    PlanTable(now: now, me: me)
+                    if now.spotLine != headline { Text(now.spotLine).font(.strong) }
+                    if now.result != .met && now.goalLine != headline { Text(now.goalLine) }
                 }
-                ArrowTable(arrows: now.arrows, missing: now.missingLine)
-                if !now.arrows.isEmpty { Text(now.hopedLine).font(.small) }
+                if let line = now.missingLine { Text(line) }
                 if !reasons.isEmpty { Text(Sentences.playersSaid).font(.strong) }
                 ForEach(reasons, id: \.seat) { choice in
                     let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
@@ -95,7 +98,7 @@ struct ShownMap: View {
         MapPicture(
             world: game.content.world, scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: playback?.status.rawValue ?? shown.spotWord,
             me: me, arrows: shown.arrows.map {
-                MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.hold ? nil : $0.thereAt,
+                MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.hold ? nil : $0.headAt,
                          mine: $0.seat == me, hold: $0.hold)
             }, missing: shown.missing, drawn: drawn, revealed: true, playback: playback
         )
@@ -105,26 +108,46 @@ struct ShownMap: View {
     }
 }
 
-/// The same facts as the picture, for large text and for the screen reader.
-struct ArrowTable: View {
-    let arrows: [Shown.Arrow]
-    let missing: String?
+private struct PlanTable: View {
+    let now: RevealFacts
+    let me: Seat?
     @Environment(\.dynamicTypeSize) private var textSize
+    @State private var explain = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(arrows) { arrow in
-                let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
-                layout {
-                    Text("Seat \(arrow.seat.rawValue)").font(.strong)
-                    Text("near \(arrow.endsNear)\(arrow.stamp.map { ", \(readable($0.ability.lowercased()))" } ?? "")")
-                    if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
-                    Text(arrow.hold ? Sentences.stays : "at \(arrow.thereAt.whole) s").font(.strong).monospacedDigit()
+        if !now.stayedPut {
+            Button("What counts as one plan?") { explain.toggle() }
+                .buttonStyle(.quiet)
+                .accessibilityValue(explain ? "Expanded" : "Collapsed")
+            if explain { Text(Sentences.rule).font(.small) }
+        }
+        let stacked = textSize >= .xxLarge
+        if !stacked {
+            HStack {
+                Text("Who").frame(maxWidth: .infinity, alignment: .leading)
+                Text("Goes to").frame(maxWidth: .infinity, alignment: .leading)
+                Text(Sentences.header).frame(maxWidth: .infinity, alignment: .trailing)
+            }.font(.small)
+        }
+        ForEach(now.plans, id: \.seats) { plan in
+            let single = me == nil && plan.seats.count == 1 ? now.arrows.first { $0.seat == plan.seats.first } : nil
+            let seats = plan.seats.map { "\($0.rawValue)" + ($0 == me ? " (you)" : "") }.joined(separator: ", ")
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+            layout {
+                Text((plan.seats.count == 1 ? "Seat " : "Seats ") + seats).font(.strong)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(plan.place)
+                    if !plan.detail.isEmpty { Text(plan.detail).font(.small) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                if !stacked || !plan.time.isEmpty {
+                    Text((stacked ? Sentences.header + " " : "") + plan.time).font(.strong).monospacedDigit()
+                        .frame(maxWidth: .infinity, alignment: stacked ? .leading : .trailing)
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(readable(arrow.spoken))
             }
-            if let missing { Text(missing) }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(readable(single?.spoken ?? ""), isEnabled: single != nil)
+            .accessibilityValue(plan.detail, isEnabled: single != nil)
         }
     }
 }

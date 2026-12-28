@@ -84,9 +84,7 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
         }
         height += 10
         add(habit.stillTrue, bold = true)
-        for ((name, count) in listOf("Before" to habit.early, "After" to habit.later, "Other teams" to habit.others)) {
-            add("$name: ${count.share}, ${count.dates}")
-        }
+        for (line in habit.countLines) add(line)
         height += 10
         add("For the day before. Players may not bring it into an official match.", 11)
         add("Made-up teams, map, counts and dates. The coach locked the choices before anyone drew.", 10)

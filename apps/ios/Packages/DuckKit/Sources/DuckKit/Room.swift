@@ -23,6 +23,8 @@ public struct Room: Sendable {
         public let goals: [Goal]
         /// The newest round that introduced its own words.
         public let before: Shown?
+        public let firstWords: String
+        public let estimate: String?
     }
     public struct Drawing: Sendable {
         public let round: Round
@@ -64,7 +66,9 @@ public struct Room: Sendable {
 
     public var view: View {
         switch phase {
-        case .writing: .writing(Writing(scene: record.scene, notes: round.notes, goals: goals, before: baseline))
+        case .writing: .writing(Writing(scene: record.scene, notes: round.notes, goals: goals, before: baseline,
+                                        firstWords: Sentences.firstWords(content.habit(record.habitId).ability),
+                                        estimate: content.habit(record.habitId).estimate))
         case .drawing: .drawing(Drawing(round: round, locked: answers.map(\.seat), next: Seat.allCases.first { seat in !answers.contains { $0.seat == seat } }))
         case .revealed: .revealed(now: shown[shown.count - 1], before: shown.dropLast().last { $0.kind != .sameWords })
         case .finished(let card): .finished(card)
@@ -183,6 +187,8 @@ public struct Shown: Sendable, Identifiable {
         public let leavesAt: Double
         /// The second the run ends. It says nothing about who covers the spot.
         public let thereAt: Double
+        public let headAt: Double
+        let level: Int
         public let endsNear: String
         /// They stayed on their dot, so there is a ring and no arrow.
         public let hold: Bool
@@ -198,6 +204,8 @@ public struct Shown: Sendable, Identifiable {
     let reason: String?
     public let suggestedLine: LastLine
     public let arrows: [Arrow]
+    let plans: [Plan]
+    let habit: Habit
     public var id: String { round.id }
     public var missing: [Seat] { Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } } }
 
@@ -216,16 +224,22 @@ public struct Shown: Sendable, Identifiable {
         let cue = "you see it is not there"
         let skip = words(round.wording) == words(cue) ? content.habit(record.habitId).skipExample : cue
         suggestedLine = LastLine(who: who, withWhat: "a drone", when: "before anyone goes in", skipIf: skip)
-        arrows = answers.compactMap { content.arrow(seat: $0.seat, draft: $0.draft) }
+        habit = content.habit(record.habitId)
+        arrows = zip(answers, reading.visits).compactMap { answer, visit in
+            content.arrow(seat: answer.seat, draft: answer.draft, arrival: visit.arrival, spot: record.spot)
+        }
+        let used = zip(answers, reading.visits).compactMap { $1.reaches ? $0.seat : nil }
+        plans = content.plans(arrows, used: used)
     }
 }
 
 extension Content {
-    public func arrow(seat: Seat, draft: Draft) -> Shown.Arrow? {
+    public func arrow(seat: Seat, draft: Draft, arrival: Double? = nil, spot: [Point] = []) -> Shown.Arrow? {
         guard let end = draft.path.last else { return nil }
+        let stop = draft.thereAt(running: constants.runSpeed)
         return Shown.Arrow(
             seat: seat, path: draft.path, stamp: draft.stamp, leavesAt: draft.leaveAt,
-            thereAt: draft.thereAt(running: constants.runSpeed),
+            thereAt: stop, headAt: spot.containsSpotPoint(end) ? arrival ?? stop : stop, level: draft.endLevel,
             endsNear: world.nearestPlace(to: end), hold: draft.hold
         )
     }

@@ -18,7 +18,13 @@ class LiveRoundTest {
         assertContains(website.resolve("Compare.tsx").readText(), Sentences.UNCHANGED)
         assertEquals(Sentences.MATCHES, details.goalLine)
         assertEquals(listOf(Goal.OneClears, Goal.GoAround), details.goals)
-        assertEquals("No answer from seat 5.", details.missingLine)
+        assertEquals("Seat 5: no answer.", details.missingLine)
+        val changed = now.copy(seats = listOf(LiveShown.Status(Seat(1), "opened-late"), LiveShown.Status(Seat(5), "refused")))
+        assertEquals("Seat 1: late arrow accepted. Seat 5: arrow refused.", changed.details(madeUp).missingLine)
+        assertEquals(now.reading.groups, details.plans.map { it.seats })
+        val ordered = now.answers.map { it.seat }.sortedByDescending { it.number }
+        val grouped = now.copy(reading = now.reading.copy(groups = listOf(ordered)))
+        assertEquals(ordered, grouped.details(madeUp).plans.single().seats)
         val unsure = now.copy(reading = now.reading.copy(sure = false)).details(madeUp)
         assertEquals(TableWords.UNSURE, unsure.spotWord)
         assertEquals(Sentences.WOBBLE, unsure.goalLine)
@@ -38,7 +44,7 @@ class LiveRoundTest {
         val mixed = ability.reading.copy(seats = listOf(Seat(1)))
         assertEquals("Seats 1 and 2 cover the spot by moving there or using an ability.", now.copy(reading = mixed).details(madeUp).spotLine)
         assertEquals("", now.copy(answers = emptyList()).details(madeUp).spotLine)
-        assertEquals("Nobody answered", now.copy(answers = emptyList()).details(madeUp).title)
+        assertEquals("Nobody answered.", now.copy(answers = emptyList()).details(madeUp).title)
     }
 
     @Test fun liveTableDoesNotNeedASoloSceneOrFillEmptySeats() {
@@ -67,7 +73,7 @@ class LiveRoundTest {
             val solo = play.shown().revealed.now
             val record = madeUp.record(solo.scene.id)
             val live = now.copy(
-                scene = solo.scene, wording = solo.wording, notes = now.notes.copy(spot = solo.notes.spot, spotLevel = record.spotLevel),
+                seats = emptyList(), scene = solo.scene, wording = solo.wording, notes = now.notes.copy(spot = solo.notes.spot, spotLevel = record.spotLevel),
                 entryAt = record.entryAt,
                 answers = solo.arrows.reversed().map { (who, d) ->
                     LiveAnswer(who, now.id, d.path, d.leaveAt, d.stamp, d.endLevel, d.hold)

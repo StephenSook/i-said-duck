@@ -131,7 +131,7 @@ import XCTest
             readings.insert(reading)
         }
         XCTAssertEqual(readings.count, 3)
-        XCTAssertTrue(app.staticTexts["No answer from seat 2, seat 3, seat 4, seat 5."].exists)
+        XCTAssertTrue(app.staticTexts["Seats 2, 3, 4 and 5: no answer."].exists)
     }
 
     func testALookAtTheTableKeepsTheReplayPlace() {

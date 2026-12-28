@@ -100,7 +100,7 @@ class RoomTest {
         val (now, before) = room.lock(2).shown().revealed
         assertEquals(listOf(seat(2)), now.arrows.map { it.seat })
         assertEquals(listOf(1, 3, 4, 5).map(::seat), now.missing)
-        assertEquals("No answer from seat 1, seat 3, seat 4, seat 5.", now.missingLine)
+        assertEquals("Seats 1, 3, 4 and 5: no answer.", now.missingLine)
         assertEquals(goals, now.goals)
         assertNull(before)
     }

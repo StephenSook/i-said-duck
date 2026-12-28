@@ -136,7 +136,7 @@ import XCTest
         press(app.switches["Stay here"].firstMatch)
         lock()
         press(app.buttons["Show it now, with 1 of 5"])
-        XCTAssert(app.staticTexts["This matches an answer the coach marked."].exists)
+        XCTAssert(app.staticTexts["1 of 5 answered, too few to tell."].exists)
         press(app.buttons["Change the words"])
         XCTAssertEqual(around.value as? String, "1")
     }
@@ -199,7 +199,7 @@ import XCTest
         XCTAssertFalse(map.label.contains("Garden"))
         wait()
         app.buttons["Show it now, with 1 of 5"].tap()
-        XCTAssert(app.staticTexts["No answer from seat 2, seat 3, seat 4, seat 5."].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["Seats 2, 3, 4 and 5: no answer."].waitForExistence(timeout: 3))
         shoot("one of five")
     }
 
@@ -373,15 +373,34 @@ import XCTest
         return element
     }
 
+    func testChooseAnotherAnsweringSeat() {
+        app.launch()
+        XCTAssertTrue(app.staticTexts["For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"].exists)
+        press(app.buttons["Draw what you would do"])
+        lockFromTheList(["The corner", "The corner"])
+        press(app.buttons["Show it now, with 2 of 5"])
+        XCTAssertTrue(app.staticTexts["You asked for one. Two went. Nobody used an ability there."].exists)
+        press(app.buttons["What counts as one plan?"])
+        XCTAssertTrue(app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'Same place and level'")).exists)
+        press(app.buttons["Change the words"])
+        let picker = app.buttons["Seat to name"]
+        XCTAssertEqual(picker.value as? String, "Seat 2")
+        press(picker)
+        app.buttons["Seat 1"].firstMatch.tap()
+        XCTAssertEqual(picker.value as? String, "Seat 1")
+        press(app.buttons["Try it on a similar round"])
+        XCTAssertTrue(app.staticTexts.element(matching: NSPredicate(format: "label CONTAINS 'Seat 1, clear the alarm box'")).exists)
+    }
+
     func testADoubleTapDoesNotSkipThePicture() {
         app.launch()
         app.buttons["Draw what you would do"].doubleTap()
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
         lockFromTheList(["Garden", "Garden", "Garden", "Garden", "Garden"])
         app.buttons["Show all five"].doubleTap()
-        XCTAssert(app.staticTexts["All five arrows"].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["5 arrows, 1 plan."].waitForExistence(timeout: 3))
         wait()
-        XCTAssert(app.staticTexts["All five arrows"].exists)
+        XCTAssert(app.staticTexts["5 arrows, 1 plan."].exists)
         shoot("all in one place")
     }
 
@@ -543,7 +562,7 @@ import XCTest
         shoot("the rows")
 
         reach(app.buttons["Back to the arrows"], along: 0.97).tap()
-        XCTAssert(app.staticTexts["All five arrows"].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["5 arrows, 5 plans."].waitForExistence(timeout: 3))
         wait()
         if UIDevice.current.userInterfaceIdiom == .phone { XCTAssert(app.frame.width < app.frame.height, "the arrows are upright again") }
         XCTAssertEqual(faults, [], "\n" + faults.joined(separator: "\n"))
@@ -598,7 +617,7 @@ import XCTest
 
         try look("five locked", audit)
         app.buttons["Show all five"].tap()
-        XCTAssert(app.staticTexts["All five arrows"].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["5 arrows, 4 plans."].waitForExistence(timeout: 3))
         wait()
         XCTAssert(app.staticTexts["All five are you."].exists)
         XCTAssert(app.staticTexts["This does not match the answer the coach marked. The words left this open."].exists)
@@ -621,7 +640,7 @@ import XCTest
         app.buttons["Show all five"].tap()
         XCTAssert(app.buttons["Put both side by side"].waitForExistence(timeout: 3))
         wait()
-        XCTAssert(app.staticTexts["This matches an answer the coach marked."].exists)
+        XCTAssert(app.staticTexts["You asked for no abilities here. Nobody used one."].exists)
         try look("new arrows", audit)
         app.buttons["Put both side by side"].tap()
         XCTAssert(app.buttons["Write the last line"].waitForExistence(timeout: 3))

@@ -4,13 +4,14 @@ import SwiftUI
 struct Start: View {
     let writing: Room.Writing
     @Environment(Game.self) private var game
-    @State private var sentence = Sentences.first
+    @State private var sentence: String
     @State private var editing = false
     @State private var goals: [Goal]
     @Environment(\.horizontalSizeClass) private var width
 
     init(writing: Room.Writing) {
         self.writing = writing
+        _sentence = State(initialValue: writing.firstWords)
         _goals = State(initialValue: writing.goals)
     }
 
@@ -43,6 +44,7 @@ struct Start: View {
 
     private var habit: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Text(Sentences.intro)
             MapPicture(world: game.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: writing.notes.early.share)
                 .accessibilityElement()
                 .accessibilityLabel("Map of \(game.content.world.name). They set up at \(game.content.world.nearestPlace(to: writing.notes.middle)).")
@@ -50,9 +52,9 @@ struct Start: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(writing.notes.text)
                 Text(writing.notes.early.dates).font(.small)
+                if let estimate = writing.estimate { Text(estimate).font(.small) }
             }
-            .accessibilityElement()
-            .accessibilityLabel("\(writing.notes.text) \(writing.notes.early.dates)")
+            .accessibilityElement(children: .combine)
         }
     }
 

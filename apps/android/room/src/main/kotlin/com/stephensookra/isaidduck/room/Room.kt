@@ -22,7 +22,7 @@ sealed interface ClientMsg {
 /** What one screen may see. */
 sealed interface View {
     /** `before` is the last round, when these are new words for a similar one. */
-    data class Writing(val roundId: String, val scene: PublicScene, val notes: Notes, val before: Shown?) : View
+    data class Writing(val roundId: String, val scene: PublicScene, val notes: Notes, val before: Shown?, val firstWords: String, val estimate: String?) : View
     data object WaitingForCoach : View
     data class Drawing(val round: Round, val mine: Draft?) : View
     data class CoachWaiting(val round: Round, val lockedCount: Int, val goals: List<Goal>) : View
@@ -46,25 +46,37 @@ data class Round(val id: String, val scene: PublicScene, val notes: Notes, val w
 enum class Kind(val say: String) { First("First words"), NewWords("New words"), SameWords("Same words again") }
 
 /** A round after the reveal. */
-data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String, val goals: List<Goal>, val arrows: List<Arrow>, val reading: SpotReading, private val ability: String) {
+data class Shown(
+    val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String,
+    val goals: List<Goal>, private val paths: List<Arrow>, val reading: SpotReading, private val content: Content,
+) {
+    private val habit = content.habit(content.record(scene.id).habitId)
+    val arrows = paths.zip(reading.visits) { arrow, visit -> arrow.timed(visit.arrival, notes.spot) }
+    val rewords: Rewords = rewords(wording, habit, arrows, reading.visits)
     val result get() = reading.result
     val suggestedLine: LastLine get() {
         val who = seatsWhere { it.clears }.singleOrNull()?.let { "Seat ${it.number}" }.orEmpty()
         val cue = "you see it is not there"
-        val skip = if (words(wording) == words(cue)) skipExample(ability) else cue
+        val skip = if (words(wording) == words(cue)) skipExample(habit.ability) else cue
         return LastLine(who, "a drone", "before anyone goes in", skip)
     }
 
     /** `thereAt` is the second the run ends. It says nothing about who covers the spot. */
-    data class Arrow(val seat: Seat, val draft: Draft, val thereAt: Double, val endsNear: String)
+    data class Arrow(val seat: Seat, val draft: Draft, val thereAt: Double, val endsNear: String, val headAt: Double = thereAt) {
+        internal fun timed(arrival: Double?, spot: List<Point>) =
+            if (arrival != null && draft.path.last().insideRing(spot)) copy(headAt = arrival) else this
+    }
 
     private fun seatsWhere(matches: (Visit) -> Boolean) =
         arrows.zip(reading.visits).filter { matches(it.second) }.map { it.first.seat }
 
+    private val used = seatsWhere { it.reaches }
     val details = RevealDetails(
         arrows, goals, result, reading.owners,
+        arrivals = seatsWhere { it.arrival != null },
         late = seatsWhere { it.arrival != null } - reading.owners.toSet(),
-        clears = seatsWhere { it.clears }, used = seatsWhere { it.reaches }, reason = reading.reason,
+        clears = seatsWhere { it.clears }, used = used, reason = reading.reason,
+        goalsMet = reading.goalsMet, plans = content.plans(arrows, used),
     )
     val missing get() = details.missing
 }
@@ -215,12 +227,14 @@ class Room private constructor(private val content: Content, private val state: 
         val base = before
         val kind = if (base == null) Kind.First else if (words(play.wording) == words(base.wording)) Kind.SameWords else Kind.NewWords
         val arrows = play.answers.map { content.arrow(it.seat, it.draft) }
-        return Shown(play.id, kind, record.scene, notes(record), play.wording, play.goals, arrows, readSpot(record, content.constants, arrows, play.goals), content.habit(record.habitId).ability)
+        return Shown(play.id, kind, record.scene, notes(record), play.wording, play.goals, arrows, readSpot(record, content.constants, arrows, play.goals), content)
     }
 
     /** The only code that decides what a screen may see. */
     fun viewFor(role: Role): View = when (state.phase) {
-        Phase.Writing -> if (role == Role.Coach) round().run { View.Writing(id, scene, notes, before) } else View.WaitingForCoach
+        Phase.Writing -> if (role == Role.Coach) round().run {
+            View.Writing(id, scene, notes, before, Sentences.firstWords(habit.ability), habit.estimate)
+        } else View.WaitingForCoach
         Phase.Drawing -> when (role) {
             is Role.Coach -> View.CoachWaiting(round(), now.answers.size, now.goals)
             is Role.Player -> View.Drawing(round(), now.answers.find { it.seat == role.seat }?.draft)

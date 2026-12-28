@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.RadioButton
@@ -21,13 +20,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -64,15 +60,13 @@ import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Shown
-import com.stephensookra.isaidduck.room.goalLine
+import com.stephensookra.isaidduck.room.GoalResult
 import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.whatChanged
-import com.stephensookra.isaidduck.room.spoken
 import com.stephensookra.isaidduck.room.missingLine
 import com.stephensookra.isaidduck.room.nearestPlace
 import com.stephensookra.isaidduck.room.progress
-import com.stephensookra.isaidduck.room.whole
 import com.stephensookra.isaidduck.twoColumns
 
 @Composable
@@ -118,7 +112,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         Card {
             if (now.missing.isEmpty()) Tag(TableWords.ALL)
             else Text(now.details.groupLine(alone = true), style = Type.small)
-            Results(now.details)
+            Results(now.details, alone = true)
         }
         if (first) QuietButton("Finish with these words") { game.open(Extra.LastLine) }
     }
@@ -130,7 +124,7 @@ internal fun ShownMap(
     modifier: Modifier = Modifier, me: Seat? = null, guess: MapArrow? = null,
     spotWord: String = details.spotWord, clock: (() -> Double)? = null, drawn: () -> Float = { 1f },
 ) {
-    val arrows = details.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.thereAt, it.draft.hold) }
+    val arrows = details.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.headAt, it.draft.hold) }
     val extra = guess?.let {
         val move = if (it.hold) "is to stay" else "ends near ${world.nearestPlace(it.path.last())}"
         " Your guess for seat ${it.seat.number} $move."
@@ -143,54 +137,57 @@ internal fun ShownMap(
 }
 
 @Composable
-internal fun Results(details: RevealDetails) {
-    if (details.arrows.isEmpty()) {
-        details.missingLine?.let { Text(it) }
-        return
+internal fun Results(details: RevealDetails, alone: Boolean, me: Seat? = null) {
+    if (details.arrows.isNotEmpty()) {
+        val headline = details.requestLine(alone).ifEmpty { details.spotLine }
+        Text(headline, style = Type.quote)
+        if (!details.stayedPut) {
+            val explain = rememberSaveable { mutableStateOf(false) }
+            QuietButton("What counts as one plan?") { explain.value = !explain.value }
+            if (explain.value) Text(Sentences.RULE, style = Type.small)
+        }
+        PlanTable(details, me)
+        if (details.spotLine != headline) Text(details.spotLine, style = Type.strong)
+        if (details.result != GoalResult.Met && details.goalLine != headline) Text(details.goalLine)
     }
-    Text(details.spotLine, style = Type.strong)
-    Text(details.goalLine)
-    ArrowTable(details.arrows, details.missingLine)
-    Text("The coach hoped for: ${details.goals.joinToString(", or ") { it.say.replaceFirstChar(Char::lowercase) }}.", style = Type.small)
+    details.missingLine?.let { Text(it) }
 }
 
-/** The same facts as the picture, for large text and for the screen reader. */
 @Composable
-private fun ArrowTable(arrows: List<Shown.Arrow>, missingLine: String?) {
-    Column(verticalArrangement = Arrangement.spacedBy(if (bigText()) 12.dp else 4.dp)) {
-        if (bigText()) {
-            for (arrow in arrows) Text(arrow.spoken)
-        } else {
-            Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, Arrangement.spacedBy(8.dp)) {
-                Text("Ends near", Modifier.weight(1f), style = Type.small)
-                Text("Leaves", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.End, style = Type.small)
-                Text("There", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.End, style = Type.small)
-            }
-            for (arrow in arrows) Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = arrow.spoken }, Arrangement.spacedBy(8.dp)) {
-                val tool = arrow.draft.stamp?.let { ", ${it.ability.lowercase()}" }.orEmpty()
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("Seat ${arrow.seat.number}") }
-                        append(if (arrow.draft.hold) tool else "  ${arrow.endsNear}$tool")
-                    },
-                    Modifier.weight(1f),
-                )
-                if (arrow.draft.hold) {
-                    Text(Sentences.STAYS, Modifier.widthIn(min = 120.dp), textAlign = TextAlign.End)
-                } else {
-                    Text("${arrow.draft.leaveAt.whole} s", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.End)
-                    Text("${arrow.thereAt.whole} s", Modifier.widthIn(min = 56.dp), textAlign = TextAlign.End, style = Type.strong)
+private fun PlanTable(details: RevealDetails, me: Seat?) {
+    val stacked = bigText()
+    Column(verticalArrangement = Arrangement.spacedBy(if (stacked) 12.dp else 6.dp)) {
+        if (!stacked) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            Text("Who", Modifier.weight(1f), style = Type.small)
+            Text("Goes to", Modifier.weight(1.3f), style = Type.small)
+            Text(Sentences.HEADER, Modifier.weight(1f), textAlign = TextAlign.End, style = Type.small)
+        }
+        for (plan in details.plans) {
+            val prefix = if (plan.seats.size == 1) "Seat " else "Seats "
+            val who = prefix + plan.seats.joinToString { it.number.toString() + if (it == me) " (you)" else "" }
+            val together = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
+            if (stacked) Column(together) {
+                Text(who, style = Type.strong)
+                Text(plan.place)
+                if (plan.detail.isNotEmpty()) Text(plan.detail, style = Type.small)
+                if (plan.time.isNotEmpty()) Text("${Sentences.HEADER} ${plan.time}", style = Type.strong)
+            } else Row(together, Arrangement.spacedBy(8.dp)) {
+                Text(who, Modifier.weight(1f), style = Type.strong)
+                Column(Modifier.weight(1.3f)) {
+                    Text(plan.place)
+                    if (plan.detail.isNotEmpty()) Text(plan.detail, style = Type.small)
                 }
+                Text(plan.time, Modifier.weight(1f), textAlign = TextAlign.End, style = Type.strong)
             }
         }
-        missingLine?.let { Text(it) }
     }
 }
 
 @Composable
 fun ChangeWords(game: Game, before: Shown) {
-    val options = Sentences.rewords + ("Same words again" to before.wording)
-    val sentence = game.desk.sentence ?: options.first().second
+    val examples = before.rewords
+    val sentence = game.desk.sentence ?: examples.initial
+    val selected = examples.who.firstOrNull { it.words == sentence }
     fun put(words: String) {
         game.desk = game.desk.copy(sentence = words)
     }
@@ -201,24 +198,34 @@ fun ChangeWords(game: Game, before: Shown) {
         CoachCard(listOf("Change", "the words")) {
             Text("You said: \"${before.wording}\"")
             Column(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
-                for ((say, words) in options) {
-                    val picked = sentence == words
-                    ChoiceRow(picked, Modifier.selectable(picked, role = Role.RadioButton) { put(words) }) {
-                        RadioButton(picked, null, colors = RadioButtonDefaults.colors(Paint.ink, Paint.ink))
-                        Column {
-                            Text(say, style = Type.strong)
-                            Text("\"$words\"")
-                        }
-                    }
+                examples.who.firstOrNull()?.let { first ->
+                    SentenceChoice("Say who", selected != null) { put(selected?.words ?: first.words) }
+                    Pick("Seat to name", selected?.let { "Seat ${it.seat.number}" } ?: "Pick a seat",
+                        examples.who.map { "Seat ${it.seat.number}" }) { put(examples.who[it].words) }
                 }
+                examples.whenWords?.let { words ->
+                    SentenceChoice("Say when", sentence == words, words) { put(words) }
+                }
+                SentenceChoice("Same words again", sentence == before.wording, before.wording) { put(before.wording) }
             }
-            SentenceField("Or write your own", sentence, ::put)
+            SentenceField("New sentence", sentence, ::put)
             Column {
                 Text(whatChanged(sentence, before.wording), style = Type.small)
                 Text("Say who. Say when. Say what to do if it changes.", style = Type.small)
             }
             Goals(game)
             Fault(game.refusal)
+        }
+    }
+}
+
+@Composable
+private fun SentenceChoice(label: String, picked: Boolean, words: String? = null, select: () -> Unit) {
+    ChoiceRow(picked, Modifier.selectable(picked, role = Role.RadioButton, onClick = select)) {
+        RadioButton(picked, null, colors = RadioButtonDefaults.colors(Paint.ink, Paint.ink))
+        Column {
+            Text(label, style = Type.strong)
+            if (words != null) Text("\"$words\"")
         }
     }
 }
@@ -256,7 +263,7 @@ private fun Side(game: Game, shown: Shown) {
     )
     ShownMap(game.content.world, shown.scene, shown.notes.spot, shown.details)
     Text(shown.details.groupLine(alone = true), style = Type.small)
-    Text(shown.details.spotLine)
-    Text(shown.goalLine, style = Type.strong)
+    Text(shown.details.title, style = Type.strong)
+    Text(shown.details.requestLine(true).ifEmpty { shown.details.spotLine })
     shown.missingLine?.let { Text(it) }
 }

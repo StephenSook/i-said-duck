@@ -132,7 +132,11 @@ fun Draw(
             if (skipGuess != null) {
                 Text(title, style = Type.strong)
                 QuietButton("Skip", colour = Paint.ink, onClick = skipGuess)
-            } else Text(if (liveLock == null) "All five are you. Nobody else has answered." else round.notes.text)
+            } else if (liveLock == null) Text("All five are you. Nobody else has answered.")
+            else {
+                Text(round.notes.text)
+                if (round.notes.dates !in round.notes.text) Text(round.notes.dates, style = Type.small)
+            }
             if (!wide) picture()
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
