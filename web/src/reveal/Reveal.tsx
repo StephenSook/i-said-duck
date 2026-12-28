@@ -67,7 +67,7 @@ export function Reveal({ world, shown, onRead, action, children, mine, guess, al
   const states = new Set(shown.seats.map(s => s.state).filter(state => state !== 'answered'))
   const { title, call, count } = resultLines(shown)
   const { status, reason } = goalResult(shown)
-  const spot = count ? '' : status === 'uncertain' && !reason ? closeCall(shown) : spotLine(shown)
+  const spot = count ? '' : status === 'uncertain' && !reason ? closeCall(shown) + ' So we do not score it.' : spotLine(shown)
   const headline = count ? [shown.coachReading && !big ? '' : call, extraWalkers(shown)].filter(Boolean).join(' ') : big ? spot : requestLine(shown, alone) || spot
   const showVerdict = shown.coachReading ? shown.coachReading !== 'unsure' : status === 'missed'
   const verdict = !big && showVerdict ? goalLine(shown) : ''
