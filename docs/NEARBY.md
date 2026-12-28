@@ -26,6 +26,7 @@ The coach's phone or tablet is the room. The players' phones talk to it over Blu
 - The longest message is 262,144 bytes. A longer one, a length of 0, or text that is not UTF-8 ends the line.
 - The bytes go out in pieces that fit the connection. A piece can hold the end of one message and the start of the next. The other side only counts bytes.
 - Nothing is sent before the last piece has left. Order is never changed.
+- Each line holds at most 1,048,576 bytes of messages waiting to leave. Over that, or when one piece makes no progress for 10 seconds, that one line is dropped and comes back as after any drop.
 - After a new line, both sides start with an empty buffer.
 
 [nearby-wire.json](../content/made-up/nearby-wire.json) holds samples. Both apps read the same file in their tests.
@@ -35,7 +36,15 @@ The coach's phone or tablet is the room. The players' phones talk to it over Blu
 - Always: "Room with no internet. Your arrow stays on this phone until the round is closed."
 - The arrows and the leave times. A verdict only when the round in the app is exactly the signed round.
 - The core's own warnings, until the room ends.
+- "One question, then it locks", before the arrow locks. The player picks the word and says "I chose this" or "I took it this way", taps "Lock without a reason", or goes "Back to my arrow". The lock and the reason go to the core in one step. If the last player locked first and was asked after, the round would close before they could answer.
 - We never say that cheating is impossible.
+
+## What the coach's screen shows
+
+- "Show the six digits", on every page after the digits were checked, until the room ends.
+- Which seats left while joining, or are waited for: "Waiting for seat 2."
+- With no phone on the line, "Start the round" only says "No phone is connected. Wait for one to come back." The typed words stay.
+- When a used seat code is tried again, one message, once: "If a player lost their place, start a new room." A new phone cannot take over a seat that is counted.
 
 ## What somebody nearby could do
 
