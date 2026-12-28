@@ -60,11 +60,11 @@ test('the coach names the seat and the five plans stay', async ({ page }) => {
   }
   expect(await plans(1)).toBe(5)
   expect(await plans(2)).toBe(5)
-  await expect(pictures.nth(2)).toHaveAccessibleName(/Seat 2.*drone.*Too close to call\./i)
+  await expect(pictures.nth(2)).toHaveAccessibleName('Seat 2 goes to the corner with a drone. Seat 2 has the job. 5 arrows, 5 plans.')
   const again = page.locator('.screens li').last()
   await expect(again.locator('[data-arrow]')).toHaveCount(5)
-  await expect(again).toContainText('Seat 2, clear the alarm box with a drone before we go in.')
-  await expect(again).toContainText('The coach gave Seat 2 the job. The other four kept their routes.')
+  await expect(again).toContainText('Seat 2, clear the alarm box before we go in.')
+  await expect(again).toContainText('One word changed. The other four kept their routes.')
 })
 
 // With motion off, the yellow backing once lay over the third map. Every name and count still passed.
@@ -158,7 +158,7 @@ test('a drawing that is off the screen stands still', async ({ page }) => {
 
 test('with less motion everything is still, and every fact is there', async ({ page }) => {
   await open(page, true)
-  for (const fact of ['A coach says one sentence.', 'Drawn alone', 'Shown together', 'Said again', 'The words left this open.', 'Who is somebody?', 'Safe for who?', 'How soon is soon?', 'The bird?', 'The round in them is made-up.', 'Four made-up sentences.']) await expect(page.getByText(fact).first()).toBeVisible()
+  for (const fact of ['A coach says one sentence.', 'Drawn alone', 'Shown together', 'Said again', 'Five paths can all be right. But who checks the spot?', 'Who is somebody?', 'Safe for who?', 'How soon is soon?', 'The bird?', 'Two made-up rounds.', 'Four made-up sentences.']) await expect(page.getByText(fact).first()).toBeVisible()
   await expect(page.locator('.plain-list li')).toHaveCount(4)
   await expect(button(page, 'Say it better')).toHaveCount(0)
   // Both pictures are there, one with the knot and one without it.
@@ -590,7 +590,7 @@ test.describe('review: short screens', () => {
   test('picture names match the crops', async ({ page }) => {
     await open(page)
     const images = page.locator('.screens').getByRole('img')
-    for (const [i, words] of [/You.*arrow/i, /Too close to call/i, /Seat 2.*drone.*Too close to call/i].entries())
+    for (const [i, words] of [/You.*arrow/i, /5 arrows, 5 plans\. Seats 1 and 2 reach the spot in time\./, /Seat 2 has the job\./].entries())
       await expect.soft(images.nth(i)).toHaveAccessibleName(words, { timeout: 500 })
   })
 })

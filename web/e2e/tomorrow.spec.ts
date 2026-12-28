@@ -189,14 +189,14 @@ test('Back updates one result', async ({ page }) => {
   const title = page.getByText('Sentences tried here', { exact: true })
   const rows = page.locator('.round-row')
   await title.press('Enter')
-  await expect(rows).toContainText('1 arrow')
+  await expect(rows).toContainText('1 stayed put.')
   await page.goBack()
   await press(page, 'Stay here')
   await lock(page).click()
   await press(page, 'Show it with 2 of 5')
   await title.press('Enter')
   await expect(rows).toHaveCount(1)
-  await expect(rows).toContainText('2 arrows')
+  await expect(rows).toContainText('2 stayed put.')
 })
 
 test('the coach can retry a blocked local cleanup after the link is gone', async ({ page }) => {
