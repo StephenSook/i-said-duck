@@ -60,7 +60,8 @@ public struct LiveSeat: Sendable {
         let facts = shown.reveal(in: content)
         let shared = Card(line: plan, habit: habit, result: facts.result, reason: facts.reason)
         let personal = mine ?? shared.playerLine(seat, shown: shown, world: content.world)
-        return .finished(shared.text, card, personal)
+        let clears = shown.reading.arrivals.isEmpty ? nil : facts.clears
+        return .finished(shared.text(clears: clears), card, personal)
     }
 
     public mutating func step(_ event: Event, at now: Double) -> [Effect] {
@@ -235,6 +236,7 @@ private extension Card {
         let go: String
         if draft?.hold == true { go = "Stay where you start, as you chose." }
         else if let end { go = "Go to \(end), as you drew it." }
+        else if shown.seats.contains(where: { $0.seat == seat && $0.state == "refused" }) { go = "Your arrow was refused." }
         else { go = "You did not draw this one." }
         if habit.state == .dead {
             return there ? "You drew \(spot). Skip that check unless you see it." : "Skip the check at \(spot) unless you see it. \(go)"
@@ -242,7 +244,8 @@ private extension Card {
         if line.leftOpen { return "Nobody has the job at \(spot) yet. \(go)" }
         guard let assigned = line.assignedSeat else { return "Ask the coach who checks \(spot)." }
         if assigned == seat { return "This is your job. Check \(spot) with \(line.withWhat), \(line.when). Skip it if \(line.skipIf)." }
-        if there { return "You drew \(spot) too. Leave it to \(line.who)." }
+        if there { return handOff(spot) }
+        if shown.reading.arrivals.contains(where: { $0.seat == seat && $0.cleared == true }) { return handOff(spot, go: go) }
         return "No change for you. \(go) \(line.who) checks \(spot)."
     }
 }

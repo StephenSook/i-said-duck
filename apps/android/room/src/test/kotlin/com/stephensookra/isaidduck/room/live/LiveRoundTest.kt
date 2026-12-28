@@ -42,7 +42,7 @@ class LiveRoundTest {
         ))
         assertEquals("Seats 1 and 3 reach the spot after the first attacker goes in.", now.copy(reading = late).details(madeUp).spotLine)
         val mixed = ability.reading.copy(seats = listOf(Seat(1)))
-        assertEquals("Seats 1 and 2 cover the spot by moving there or using an ability.", now.copy(reading = mixed).details(madeUp).spotLine)
+        assertEquals("Seat 2 covers the spot with an ability. Seat 1 reaches the spot in time.", now.copy(reading = mixed).details(madeUp).spotLine)
         assertEquals("", now.copy(answers = emptyList()).details(madeUp).spotLine)
         assertEquals("Nobody answered.", now.copy(answers = emptyList()).details(madeUp).title)
     }

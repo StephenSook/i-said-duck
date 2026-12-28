@@ -34,6 +34,18 @@ import Testing
         return words.filter { !$0.isWhitespace }
     }
 
+    @Test func handOffAfterClearingOnTheWay() throws {
+        var room = Room(content: content)
+        try room.send("Clear it.")
+        let path = [Point(x: 7, y: 21), Point(x: 40, y: 19), Point(x: 50, y: 19)]
+        try room.lock(Draft(path: path, stamp: Stamp(ability: "Drone", at: 0.75)), seat: .two, round: room.roundID)
+        try room.reveal()
+        try room.finish(LastLine(who: "Seat 1", withWhat: "a drone", when: "now", skipIf: "their box is gone"))
+        guard case .finished(let card) = room.view else { Issue.record("Expected card"); return }
+        #expect(card.handOff("the corner") == "You drew the corner. Leave the check to Seat 1.")
+        #expect(try printPage(card, on: letter).contains("Seat2.LeavethecheckatthecornertoSeat1.GotoMiddlegap."))
+    }
+
     @Test func allFiveAndLongestWords() throws {
         let sentence = String(repeating: "M", count: 140) + " " + String(repeating: "M", count: 59)
         let tool = String(repeating: "W", count: 140)

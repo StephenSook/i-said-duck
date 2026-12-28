@@ -317,8 +317,9 @@ public struct RevealFacts: Equatable, Sendable {
         if arrows.isEmpty { return "" }
         if result == .uncertain { return TableWords.unsure }
         if covered.count > owners.count {
-            let how = owners.isEmpty ? "with an ability" : "by moving there or using an ability"
-            return "\(names(covered)) \(covered.count == 1 ? "covers" : "cover") the spot \(how)."
+            let walkers = owners.filter { !clears.contains($0) }
+            let cover = "\(names(clears.sorted())) \(clears.count == 1 ? "covers" : "cover") the spot with an ability."
+            return walkers.isEmpty ? cover : "\(cover) \(names(walkers)) \(walkers.count == 1 ? "reaches" : "reach") the spot in time."
         }
         if owners.count == 1 { return "Only seat \(owners[0].rawValue) gets there in time." }
         if !owners.isEmpty { return "\(names(owners)) reach the spot in time." }
@@ -362,15 +363,25 @@ public struct RevealFacts: Equatable, Sendable {
 }
 
 extension Card {
-    public var text: String {
+    public var text: String { text(clears: shown?.reveal.clears) }
+
+    func text(clears: [Seat]?) -> String {
         let body = habit.state == .dead
             ? "We rarely saw it set from this spot: \(habit.later.share), \(habit.later.dates). Skip this check unless you see it."
             : line.text
         if let reason, result == .missed { return "\(reason) \(body)" }
-        guard result == .uncertain else { return body }
         let choice = line.leftOpen ? "The coach left the job open." : "The coach chose \(line.who)."
+        if result == .met, let seat = line.assignedSeat, let clears, !clears.contains(seat) {
+            return "\(choice) \(body)"
+        }
+        guard result == .uncertain else { return body }
         if let reason { return "\(reason) \(choice) \(body)" }
         return "\(choice) The drawing did not settle it. \(body)"
+    }
+
+    func handOff(_ spot: String, go: String? = nil) -> String {
+        if let go { return "Leave the check at \(spot) to \(line.who). \(go)" }
+        return "You drew \(spot). Leave the check to \(line.who)."
     }
 
     public var shareText: String {

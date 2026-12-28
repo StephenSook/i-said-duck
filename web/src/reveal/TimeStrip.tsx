@@ -9,7 +9,7 @@ const LEAST_GAP = 18 // Leave room for 40px ticks on a phone with double-size te
 
 /** One clock for all five: when each one reaches the spot, or stops somewhere else, and when the first attacker goes in. */
 export function TimeStrip({ shown, at, alone = false }: { shown: Shown; at?: number; alone?: boolean }) {
-  const sure = goalResult(shown).status !== 'uncertain'
+  const sure = !shown.answers.length || goalResult(shown).status !== 'uncertain'
   const all = ticks(shown)
   const end = clockEnd(shown) + 0.5
   const left = (second: number) => (Math.min(second, end) / end) * 90 + 5

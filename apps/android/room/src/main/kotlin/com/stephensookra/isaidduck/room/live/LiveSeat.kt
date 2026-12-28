@@ -36,7 +36,8 @@ data class SeatState(
         val facts = shown.details(content)
         val shared = Card(view.card, habit, facts.result, reason = facts.reason)
         val mine = view.mine ?: shared.playerLine(seat, shown, content.world)
-        return view.copy(line = shared.text, mine = mine)
+        val clears = facts.clears.takeIf { shown.reading.arrivals.isNotEmpty() }
+        return view.copy(line = shared.text(clears), mine = mine)
     }
 }
 
@@ -48,6 +49,7 @@ private fun Card.playerLine(seat: Seat, shown: LiveShown, world: World): String?
     val end = answer?.path?.last()?.let(::place)
     val there = answer?.hold == false && end == spot
     val go = when {
+        shown.seats.any { it.seat == seat && it.state == "refused" } -> "Your arrow was refused."
         answer == null -> "You did not draw this one."
         answer.hold -> "Stay where you start, as you chose."
         else -> "Go to $end, as you drew it."
@@ -58,7 +60,8 @@ private fun Card.playerLine(seat: Seat, shown: LiveShown, world: World): String?
         line.leftOpen -> "Nobody has the job at $spot yet. $go"
         line.assignedSeat == seat -> "This is your job. Check $spot with ${line.withWhat}, ${line.`when`}. Skip it if ${line.skipIf}."
         line.assignedSeat == null -> "Ask the coach who checks $spot."
-        there -> "You drew $spot too. Leave it to ${line.who}."
+        there -> handOff(spot)
+        shown.reading.arrivals.any { it.seat == seat && it.cleared } -> handOff(spot, go)
         else -> "No change for you. $go ${line.who} checks $spot."
     }
 }
