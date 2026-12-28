@@ -68,6 +68,7 @@ for (const [name, url] of Object.entries(habitMap)) {
 
 test('words stay whole on How it works with big text', async ({ page }) => {
   await page.goto('/how')
+  await expect(page.locator('.how summary').first()).toBeVisible()
   for (const summary of await page.locator('.how summary').all()) await summary.click()
   await double(page)
   for (const width of WIDTHS) {
@@ -136,13 +137,13 @@ test('words stay whole in "How this was counted" from 640 wide up with big text'
   await expect(page.getByRole('dialog')).toBeHidden()
 })
 
-test('a habit\'s table keeps names whole from 736 to 1023 wide at normal size', async ({ page }) => {
-  test.slow() // every word of eight long tables, at five widths
+test('a habit\'s table keeps names whole from 736 to 1280 wide at normal size', async ({ page }) => {
+  test.slow() // every word of eight long tables, at nine widths
   for (const url of habitViews) {
     await page.goto(url + '&table=1')
     const table = page.locator('.hb-table')
     await expect(table).toBeVisible()
-    for (const width of [736, 768, 900, 992, 1023]) {
+    for (const width of [736, 768, 900, 992, 1023, 1024, 1100, 1200, 1280]) {
       await page.setViewportSize({ width, height: 768 })
       expect.soft(await split(page, '.hb-table'), url + ' split at ' + width).toEqual([])
       expect.soft(await table.evaluate((e) => e.scrollWidth - e.clientWidth), url + ' slides sideways at ' + width).toBeLessThanOrEqual(0)

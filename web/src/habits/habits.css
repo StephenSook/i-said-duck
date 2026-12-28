@@ -203,11 +203,9 @@
   .hb-column { display: block; font-weight: 900; }
 }
 
-/* A table with columns on a tablet. The columns give way before a name breaks. */
-@media (max-width: 1023px) {
-  @container (width >= 44rem) {
-    .hb-table:not(.hb-two) :is(th, td) { overflow-wrap: normal; }
-  }
+/* Wherever the table has columns, they give way before a name breaks. */
+@container (width >= 44rem) {
+  .hb-table:not(.hb-two) :is(th, td) { overflow-wrap: normal; }
 }
 
 /* Big letters. The sizes in rem grow with the text, so text at its normal size never meets these rules. */
