@@ -7,6 +7,89 @@
     "missing": { "field": "who", "why": "The line needs who, with what, when, and when to skip it.", "fix": "Fill in all four." },
     "cue": { "field": "skipIf", "why": "For \"Skip it if\", name one thing you can see about the other team.", "fix": "Try \"their alarm box is gone\"." }
   },
+  "now": {
+    "id": "round-1", "wording": "Check the low road.", "roundEndsAt": 19, "entryAt": 8,
+    "scene": {
+      "id": "pond-room-1", "map": "Pondside", "madeUp": true,
+      "players": [
+        {"seat": 1, "ours": true, "x": 20, "y": 48},
+        {"seat": 2, "ours": true, "x": 28, "y": 47},
+        {"seat": 3, "ours": true, "x": 36, "y": 48},
+        {"seat": 4, "ours": true, "x": 50, "y": 20},
+        {"seat": 5, "ours": true, "x": 51, "y": 12}
+      ]
+    },
+    "habit": {
+      "id": "herons-pondside-alarm", "team": "The Herons", "ability": "Alarm box", "state": "dead",
+      "early": {"hits": 26, "rounds": 48, "series": 4, "from": "2030-01-10", "to": "2030-04-10"},
+      "later": {"hits": 2, "rounds": 21, "series": 2, "from": "2030-05-10", "to": "2030-06-10"},
+      "others": {"hits": 19, "rounds": 380, "series": 38, "from": "2030-01-10", "to": "2030-06-10"}
+    },
+    "notes": {
+      "text": "Look by Low road.", "early": {"hits": 26, "rounds": 48, "series": 4, "from": "2030-01-10", "to": "2030-04-10"},
+      "spot": [{"x": 43, "y": 35}, {"x": 45, "y": 35}, {"x": 44, "y": 38}]
+    },
+    "answers": [
+      {"seat": 1, "roundId": "round-1", "path": [{"x": 20, "y": 48}, {"x": 44, "y": 36}], "stamp": {"ability": "Drone", "at": 1}, "leaveAt": 0, "endLevel": 0},
+      {"seat": 2, "roundId": "round-1", "path": [{"x": 28, "y": 47}], "hold": true, "stamp": null, "leaveAt": 0, "endLevel": 0}
+    ],
+    "goals": [{"how": "clear-with-ability", "who": "one", "grade": "best"}],
+    "reading": {"seats": [1], "groups": [[1], [2]], "arrivals": [], "goalsMet": [true], "sure": true, "uncoveredFor": 0},
+    "reasons": []
+  },
+  "card": {
+    "who": "Seat 1", "withWhat": "a drone", "when": "before we go in", "skipIf": "their alarm box is gone", "leftOpen": false,
+    "early": {"hits": 26, "rounds": 48, "series": 4, "from": "2030-01-10", "to": "2030-04-10"},
+    "later": {"hits": 2, "rounds": 21, "series": 2, "from": "2030-05-10", "to": "2030-06-10"},
+    "others": {"hits": 19, "rounds": 380, "series": 38, "from": "2030-01-10", "to": "2030-06-10"}
+  },
+  "live": [
+    {
+      "name": "Herons", "seat": 1,
+      "line": "We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.",
+      "mine": "You drew Low road. Skip that check unless you see it."
+    },
+    {
+      "name": "alive", "alive": true, "seat": 1,
+      "line": "Seat 1 checks it with a drone, before we go in. Skip it if their alarm box is gone.",
+      "mine": "This is your job. Check Low road with a drone, before we go in. Skip it if their alarm box is gone."
+    },
+    {
+      "name": "left open", "alive": true, "leftOpen": true, "seat": 2,
+      "line": "Still open: nobody has this job.",
+      "mine": "Nobody has the job at Low road yet. Stay where you start, as you chose."
+    },
+    {
+      "name": "no answer", "alive": true, "seat": 5,
+      "line": "Seat 1 checks it with a drone, before we go in. Skip it if their alarm box is gone.",
+      "mine": "No change for you. You did not draw this one. Seat 1 checks Low road."
+    },
+    {
+      "name": "server wins", "seat": 2, "sent": "Keep your spot.",
+      "line": "We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.",
+      "mine": "Keep your spot."
+    },
+    {
+      "name": "Herons left open", "seat": 2, "leftOpen": true,
+      "line": "We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.",
+      "mine": "Skip the check at Low road unless you see it. Stay where you start, as you chose."
+    },
+    {
+      "name": "other map", "seat": 1, "map": "Teapot",
+      "line": "We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.",
+      "mine": null
+    },
+    {
+      "name": "reconnect at finish", "seat": 1, "gap": true,
+      "line": "Seat 1 checks it with a drone, before we go in. Skip it if their alarm box is gone.",
+      "mine": null
+    },
+    {
+      "name": "reload", "seat": 1, "reload": true,
+      "line": "Seat 1 checks it with a drone, before we go in. Skip it if their alarm box is gone.",
+      "mine": null
+    }
+  ],
   "cases": [
     ["Seat 2", "a drone", "before anyone goes in", "you see it is not there", "ok"],
     ["Seat 1", "a drone", "now", "I hear their drone", "ok"],

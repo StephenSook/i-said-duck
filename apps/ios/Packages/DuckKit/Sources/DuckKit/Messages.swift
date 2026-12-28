@@ -139,6 +139,8 @@ public struct LiveShown: Decodable, Sendable {
     let clearOne: [Bool]
     public struct Why: Decodable, Sendable { public let seat: Seat; public let reason: Reason }
     public let round: Round
+    let habit: Habit?
+    let map: String?
     let entryAt: Double
     let spotLevel: Int
     public let answers: [LiveAnswer]
@@ -151,6 +153,9 @@ public struct LiveShown: Decodable, Sendable {
     public init(from decoder: Decoder) throws {
         struct Result: Decodable {
             struct Notes: Decodable { let spotLevel: Int? }
+            struct Scene: Decodable { let map: String? }
+            let scene: Scene
+            let habit: Habit?
             let entryAt: Double
             let notes: Notes
             let answers: [LiveAnswer]
@@ -166,6 +171,8 @@ public struct LiveShown: Decodable, Sendable {
         }
         round = try LiveRound(from: decoder).round
         let result = try Result(from: decoder)
+        habit = result.habit
+        map = result.scene.map
         entryAt = result.entryAt
         spotLevel = result.notes.spotLevel ?? 0
         answers = result.answers

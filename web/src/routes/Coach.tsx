@@ -17,7 +17,7 @@ import { dialLive, liveSeason } from '../local/liveRoom.ts'
 import { LineNote, roomEnded, RoomWait } from '../ui/Join.tsx'
 import { openTicket } from '../local/ticket.ts'
 import type { Side } from '../local/useSteps.ts'
-import { sawBefore, useSeen } from '../local/useSeen.ts'
+import { roomLine, sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
@@ -196,11 +196,16 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
       </div>
       return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={repeat} action={main}>{more}</Reveal>
     }
-    case 'finished': return seen.length
-      ? <CardView world={madeUp.world} roomId={slot} line={view.line} card={view.card} shown={seen.at(-1)!} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} />}><button type="button" className="button" onClick={onNew}>Open a new room</button></CardView>
-      : <div className="grid gap-4"><p className="card typed m-0 text-2xl font-black">{view.line}</p>
-        {live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} boxed />}
-        <button type="button" className="button justify-self-start" onClick={onNew}>Open a new room</button></div>
+    case 'finished': {
+      const shown = seen.at(-1)
+      return shown
+        ? <CardView world={madeUp.world} roomId={slot} line={roomLine(view, shown)} card={view.card} shown={shown} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} />}>
+          <button type="button" className="button" onClick={onNew}>Open a new room</button>
+        </CardView>
+        : <div className="grid gap-4"><p className="card typed m-0 text-2xl font-black">{view.line}</p>
+          {live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} boxed />}
+          <button type="button" className="button justify-self-start" onClick={onNew}>Open a new room</button></div>
+    }
     default: return null
   }
 }

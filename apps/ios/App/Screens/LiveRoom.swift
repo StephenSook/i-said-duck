@@ -18,7 +18,7 @@ struct LiveRoom: View {
                     if let fault = player.fault { Fault(why: readable(fault.why), fix: readable(fault.fix)) }
                     Drawn("loose_plug").aspectRatio(950 / 410, contentMode: .fit).frame(maxWidth: 320)
                 } footer: { EmptyView() }
-            } else if let seat = player.seat, let view = player.view {
+            } else if let seat = player.seat, let view = player.display(in: game.content) {
                 screen(view, seat: seat)
             } else {
                 Page(tone: Look.sun) {
