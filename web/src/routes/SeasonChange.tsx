@@ -9,7 +9,7 @@ export function SeasonChange({ wanted, invite }: { wanted: string; invite?: stri
     <div className="grid gap-4 justify-items-start">
       <p className="m-0 text-xl font-black" role="alert">{available ? 'This room uses a different season.' : 'This room uses a season that is no longer available.'}</p>
       {available ? <button className="button" onClick={() => switchSeason(wanted, invite)}>Use the room season</button>
-        : <a className="button" href="/coach">Open a new room</a>}
+        : <a className="toggle" href="/coach">Open a new room</a>}
     </div>
   </Poster></div>
 }

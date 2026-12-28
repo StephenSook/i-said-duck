@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fits, lock, openTabs, pick, press, sayIt, watch, whole } from './help.ts'
+import { fits, lock, openTabs, pick, press, sayIt, sayWhy, watch, whole } from './help.ts'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
@@ -136,6 +136,34 @@ function walk() {
 
 test.describe('double press', () => {
   test.use({ hasTouch: true })
+  for (const how of ['Enter', 'touch', 'mouse']) {
+    test('play modes and seat buttons act once by ' + how, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const { twice } = walk()
+      await page.goto('/together')
+      for (const mode of ['Show all screens side by side', 'Pass the laptop']) {
+        await twice(page, mode, how)
+        await expect(button(page, mode)).toHaveAttribute('aria-pressed', 'true')
+      }
+      await page.getByLabel('One sentence for tomorrow').fill('Wait here.')
+      await press(page, /Lock the words/)
+      await press(page, 'Stay here')
+      await lock(page).click()
+      await sayWhy(page, 'Wait')
+      await twice(page, 'Take seat 2', how)
+      await expect(button(page, 'Seat 1 taken')).toBeDisabled()
+      await expect(button(page, 'Seat 2')).toHaveAttribute('aria-pressed', 'true')
+
+      await page.goto('/table')
+      for (let seat = 1; seat <= 5; seat++) await page.getByLabel('Seat ' + seat + ' destination').selectOption('Stay here')
+      await twice(page, 'Open table', how)
+      for (let seat = 1; seat <= 5; seat++) {
+        const name = 'Follow ' + seat
+        await twice(page, name, how)
+        await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
+      }
+    })
+  }
   // Solo and the room are two tests, because each one takes most of a minute with the pauses between presses.
   for (const how of ['Enter', 'touch', 'mouse']) for (const where of ['solo', 'the room']) {
     test('every button in ' + where + ' acts once by ' + how, async ({ context, page }) => {

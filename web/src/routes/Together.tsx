@@ -44,6 +44,15 @@ function SharedRoom() {
   return <Table key={start.room.id} start={start} again={() => { endVisit(); setStart(readTogether(false)) }} />
 }
 
+function SeatButton({ n, taken, current, preview, disabled, take }: {
+  n: Seat; taken: boolean; current?: boolean; preview?: boolean; disabled?: boolean; take: (seat: Seat) => void
+}) {
+  return <button className="toggle px-2 data-[done=true]:line-through" aria-pressed={current} data-done={taken}
+    disabled={taken || disabled} onClick={() => take(n)}>
+    {taken ? `Seat ${n} taken` : current || preview ? `Seat ${n}` : `Take seat ${n}`}
+  </button>
+}
+
 function Table({ start, again }: { start: ReturnType<typeof readTogether>; again: () => void }) {
   const navigate = useNavigate()
   const slot = start.room.id
@@ -104,8 +113,7 @@ function Table({ start, again }: { start: ReturnType<typeof readTogether>; again
         : ask ? <div className="card mt-4 grid gap-4 justify-items-start">
         {passed && answered.length < SEATS.length ? <>
           <b>Pass to the next seat</b>
-          <div className="flex flex-wrap gap-2">{SEATS.map(n => <button key={n} className="word min-w-12" aria-label={`Seat ${n}`}
-            disabled={answered.includes(n)} onClick={() => resume({ seat: n })}>{n}</button>)}</div>
+          <div className="flex flex-wrap gap-2">{SEATS.map(n => <SeatButton key={n} n={n} taken={answered.includes(n)} take={seat => resume({ seat })} />)}</div>
         </> : <b>Pass the laptop to {who}.</b>}
         <button className="button" onClick={() => resume({ withCoach: withCoach || passed })}>I'm {who}</button>
       </div> : !room ? <RoomWait /> : <On room={room} roomId={slot} token={ticket.coachToken}>
@@ -174,9 +182,9 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
     : 'mx-auto mt-4 w-full max-w-3xl'
   return (
     <>
-      {choosing && <div className="my-4 flex flex-wrap items-center gap-2 print:hidden">
-        <button className="word" aria-pressed={!demo} disabled={coach.busy} onClick={() => move({ demo: false })}>Pass the laptop</button>
-        <button className="word" aria-pressed={demo} disabled={coach.busy} onClick={() => move({ demo: true })}>Show all screens side by side</button>
+      {choosing && <div role="group" aria-label="How to play" className="my-4 flex flex-wrap items-center gap-2 print:hidden">
+        <button className="toggle" aria-pressed={!demo} disabled={coach.busy} onClick={() => move({ demo: false })}>Pass the laptop</button>
+        <button className="toggle" aria-pressed={demo} disabled={coach.busy} onClick={() => move({ demo: true })}>Show all screens side by side</button>
         <Link className="toggle" to="/coach">Open separate tabs</Link>
       </div>}
       {demo && view.phase !== 'writing' && <p className="print:hidden">{view.phase === 'revealed' || view.phase === 'finished'
@@ -201,8 +209,9 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
           return <section ref={arrived} className="card tile grid gap-4 print:hidden" data-viewer="phone" aria-label={`Phone, seat ${seat}`}>
             <div className="flex flex-wrap items-center gap-2">
               <b className="w-full sm:w-auto">{demo ? 'Phone' : locked ? instruction : 'Pass the laptop'}</b>
-              {SEATS.map(n => <button key={n} className="word min-w-12 disabled:cursor-default data-[done=true]:line-through" aria-label={`Seat ${n}`} aria-pressed={n === seat} data-done={view.phase === 'coach-waiting' && done.includes(n)}
-                disabled={demo ? view.phase === 'coach-waiting' && (done.includes(n) || link.busy) : n !== seat && (!locked || done.includes(n) || link.busy)} onClick={() => pass(n)}>{n}</button>)}
+              {SEATS.map(n => <SeatButton key={n} n={n} current={n === seat} take={pass} preview={view.phase !== 'coach-waiting'}
+                taken={view.phase === 'coach-waiting' && done.includes(n)}
+                disabled={demo ? view.phase === 'coach-waiting' && link.busy : n !== seat && (!locked || link.busy)} />)}
             </div>
             {demo && link.view.phase === 'revealed' ? <DemoAnswer shown={link.view.now} seat={s} />
               : demo && link.view.phase === 'drawing' && link.view.mine ? <p role="status">Getting your answer.</p>
@@ -215,7 +224,7 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
           <h2 tabIndex={-1} className="m-0 text-2xl font-black">Coach</h2>
           {coach.fault && <p role="alert" className="fault m-0">{coach.fault}</p>}
           {coach.busy && <p role="status" className="m-0">Getting the five answers</p>}
-          <button className="toggle justify-self-start" disabled={coach.busy}
+          <button className="button justify-self-start" disabled={coach.busy}
             onClick={() => coach.send({ type: 'reveal', roundId: view.round.id })}>
             {view.lockedCount === 5 ? 'Show all five' : `Show it with ${view.lockedCount} of 5`}
           </button>

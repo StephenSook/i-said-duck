@@ -9,6 +9,7 @@ import { newRoom, SEATS, viewFor } from '../local/room.ts'
 import { Start } from '../routes/Start.tsx'
 import { practice } from '../table/practice.ts'
 import Practice from '../table/Practice.tsx'
+import { TableView } from '../table/TableView.tsx'
 import { practice as practiceContent } from '../local/courtyard.ts'
 import { ourTurret } from '../us.ts'
 import { NewWords } from '../ui/CoachForms.tsx'
@@ -40,6 +41,15 @@ function reveal(s: Shown, big = false) {
 }
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
+it('offers a follow button only for seats with a path', () => {
+  const shown = round()
+  shown.answers.pop()
+  const html = render(<TableView world={sample.world} shown={shown} at={0} onAt={vi.fn()} still />)
+  const rows = html.split('<tbody>')[1]!.split('</tbody>')[0]!
+  expect(rows.match(/<button class="toggle[^"]*" aria-pressed="false">Follow [1-4]<\/button>/g)).toHaveLength(4)
+  expect(rows).toContain('<th>5</th><td colSpan="3">No answer</td>')
+})
+
 it('credits the same agent on the practice start and the table', () => {
   const content = practiceContent(ourTurret)
   const view = viewFor('coach', newRoom(content))
@@ -49,7 +59,7 @@ it('credits the same agent on the practice start and the table', () => {
     onGo={vi.fn()} onHabit={vi.fn()} view={view} fault={null} waiting={false} />
   for (const page of [start, <Practice key="table" />]) {
     const html = render(<MemoryRouter initialEntries={['/?habit=' + ourTurret]}>{page}</MemoryRouter>)
-    expect(text(html)).toContain('An AI agent approved this pair.')
+    expect(text(html)).toContain('An AI agent judged these rounds alike enough to compare. No person has checked them.')
   }
 })
 

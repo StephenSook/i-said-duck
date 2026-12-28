@@ -11,7 +11,7 @@ export function HowCounted() {
       <button ref={trigger} type="button" className="button quiet" onClick={() => { trigger.current?.focus({ preventScroll: true }); sheet.current?.showModal() }}>How this was counted</button>
       <dialog ref={sheet} className="hb-sheet" aria-labelledby="hb-how" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
         <div>
-          <header><h2 id="hb-how">How this was counted</h2><button type="button" className="button" onClick={() => sheet.current?.close()}>Close</button></header>
+          <header><h2 id="hb-how">How this was counted</h2><button type="button" className="toggle" onClick={() => sheet.current?.close()}>Close</button></header>
           <p>A match has many rounds. Each player picks a character called an agent. An ability is something that character can do, like set a trap.</p>
           <p>We count rounds on this map and side with that agent, even if the team never used the ability.</p>
           <p>If the usual first use at the spot is after 40 seconds, we count only rounds that lasted that long.</p>

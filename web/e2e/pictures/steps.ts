@@ -144,7 +144,7 @@ export async function together(p: Page, take: Take) {
   for (const round of ['Shared', 'Retry']) {
     // The selected phone stays selected between rounds.
     for (const seat of seats) {
-      const choose = button(p, 'Seat ' + seat)
+      const choose = p.getByRole('button', { name: 'Seat ' + seat })
       await lock(p).waitFor()
       if (await choose.getAttribute('aria-pressed') !== 'true') await choose.click()
       await take(p, round + ' seat ' + seat, p.getByLabel('Phone, seat ' + seat), 2)

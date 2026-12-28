@@ -69,7 +69,7 @@ export function Page({ data }: { data: HabitData }) {
             }}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 id="hb-rounds" className="hb-title">{seen.kind === 'weapon' ? 'The counts' : look.table ? 'Every round, newest first' : 'Every round'}</h2>
-                {seen.kind === 'habit' && <button type="button" className="button hb-soft" aria-pressed={look.table} onClick={() => go({ ...look, table: !look.table })}>{look.table ? 'Show as boxes' : 'Show as a table'}</button>}
+                {seen.kind === 'habit' && <button type="button" className="toggle" aria-pressed={look.table} onClick={() => go({ ...look, table: !look.table })}>{look.table ? 'Show as boxes' : 'Show as a table'}</button>}
               </div>
               {seen.kind === 'weapon' ? <>
                 <p className="m-0">Only totals are available for this weapon.</p>
@@ -85,7 +85,7 @@ export function Page({ data }: { data: HabitData }) {
               <p className="m-0"><b>For {n.keptBy}</b>{n.madeUp && <span className="tag ml-2">Made up</span>}</p>
               <p className="m-0 text-xl leading-snug font-black">{n.say}</p>
               <p className="m-0 text-base">{n.more}</p>
-              {n.habit.id !== now && <button type="button" className="button hb-soft justify-self-start" onClick={() => visit({ ...to(n.habit), later: true })}>Show it on the map</button>}
+              {n.habit.id !== now && <button type="button" className="toggle justify-self-start" onClick={() => visit({ ...to(n.habit), later: true })}>Show it on the map</button>}
             </section>
           ))}
           {seen.kind === 'habit' && (
@@ -203,7 +203,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
           </div>
         ) : (
           <div className="grid content-start gap-2">
-            <button type="button" className={`button ${ready ? 'hb-soft' : ''}`} onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>
+            <button type="button" className="toggle" onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>
             {practise || <p>Do they still do it?</p>}
           </div>
         )}
@@ -314,7 +314,7 @@ function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'emp
       </div>
       {!noFirst && <p className="m-0">{more}</p>}
       {seen.habit && seen.count && <WhichRounds habit={seen.habit} data={data} later={false} counts={{ early: seen.count, later: seen.habit.later }} />}
-      {seen.habit && !look.later && <button type="button" className="button justify-self-start" onClick={() => go({ ...look, later: true })}>Open the later matches</button>}
+      {seen.habit && !look.later && <button type="button" className="toggle justify-self-start" onClick={() => go({ ...look, later: true })}>Open the later matches</button>}
       {extra ? <button type="button" className="button justify-self-start" onClick={() => go({ ...look, patch: '', when: '', weapon: '', comp: '' })}>Clear the extra filters</button>
         : best[0] && <button type="button" className="button justify-self-start" onClick={() => visit(theirs ?? best[0]!)}>{theirs ? 'Show their strongest habit' : 'Show the strongest habit'}</button>}
     </>
@@ -341,7 +341,7 @@ function EveryRound({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
             <p className="m-0">{period(seen, 'later')}</p>
             <Boxes key={`later ${key}`} boxes={part('later')} map={habit.map} data={data} />
           </>
-        : <button type="button" className="button hb-soft justify-self-start" onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>}
+        : <button type="button" className="toggle justify-self-start" onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>}
     </>
   )
 }
@@ -447,7 +447,7 @@ export function OwnPage({ data }: { data: HabitData }) {
       </div>
       {list.length > 1 && <nav aria-label="More of our habits" className="flex flex-wrap gap-2">
         {list.filter(item => item !== h).map(item => (
-          <button key={item.id} type="button" className="button hb-soft" onClick={() => {
+          <button key={item.id} type="button" className="toggle" onClick={() => {
             setQuery({ view: 'us', own: team, habit: item.id })
             top.current?.focus()
           }}>{nice(item.ability)}, {nice(item.map)}, {item.side}</button>

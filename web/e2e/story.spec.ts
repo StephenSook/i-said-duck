@@ -48,6 +48,26 @@ test('nothing is wider than the screen at any size', async ({ page }, info) => {
   }
 })
 
+test('the tilted frames, cards and last hand fit, and clouds miss the title', async ({ page }, info) => {
+  laptop(info.project.name)
+  await open(page, true)
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height })
+    const art = page.locator('.screens .double-frame > div, .plain-list li, .peekers')
+    await expect(art).toHaveCount(11)
+    const cut = await art.evaluateAll(nodes => nodes.filter(node => {
+      const box = node.getBoundingClientRect()
+      return box.left < -0.5 || box.right > innerWidth + 0.5
+    }).map(node => node.parentElement!.className))
+    expect.soft(cut, String(width)).toEqual([])
+    const clouds = page.locator('.next .drift svg')
+    await expect(clouds).toHaveCount(2)
+    const gap = await clouds.evaluateAll(nodes => document.querySelector('.next h2')!.getBoundingClientRect().top -
+      Math.max(...nodes.map(node => node.getBoundingClientRect().bottom)))
+    expect.soft(gap, String(width)).toBeGreaterThan(0)
+  }
+})
+
 test('the coach names the seat and the five plans stay', async ({ page }) => {
   await open(page)
   const pictures = page.locator('.screens').getByRole('img')
