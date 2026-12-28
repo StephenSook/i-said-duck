@@ -38,7 +38,7 @@ export type Reading = { owner: 'nobody' | 'one' | 'many'; seats: Seat[]; usedAbi
   arrivals: { seat: Seat; at: number | null; cleared: boolean }[]; groups: Seat[][]
   uncoveredFor: number; goalsMet: boolean[]; sure: boolean }
 export type Round = { id: string; scene: PublicScene; roundEndsAt: number; notes: Notes; wording: string; sealHash: string; sealedAt: string }
-export type SeatState = 'answered' | 'no-answer' | 'locked-not-opened' | 'opened-late' | 'did-not-match'   // the last three only in a nearby room
+export type SeatState = 'answered' | 'no-answer' | 'locked-not-opened' | 'opened-late' | 'did-not-match' | 'refused'   // the last four only in a nearby room. refused = it matched, but nobody could run it, on time or late
 export type Card = { who: string; withWhat: string; when: string; skipIf: string; leftOpen: boolean; early: Count; later: Count; others: Count }
 export type Shown = Round & { kind: 'first' | 'new-words' | 'same-words'; answers: Answer[]; seats: { seat: Seat; state: SeatState }[]
   goals: Goal[]; salt: string; entryAt: number; reading: Reading; habit: Habit; reasons: { seat: Seat; reason: Reason }[] }
@@ -62,8 +62,8 @@ export type ClientMsg = { type: 'hello'; seatCode: string } | { type: 'hello'; t
   | { type: 'finish'; roundId: string; who: string; withWhat: string; when: string; skipIf: string; leftOpen: boolean }
 export type ServerMsg = { type: 'welcome'; role: Role; token: string } | { type: 'view'; view: View }
   | { type: 'refused'; field: string; why: string; fix: string }
-// A room with no server. Changed on December 27 to close four ways to cheat. Pravin approved all of it.
-// Stephen approved the change for the first three. The two `signature` fields for the fourth, in commit and list, wait for his yes.
+// A room with no server. Changed on December 27 to close four ways to cheat. Pravin and Stephen approved all of it.
+// The two `signature` fields for the fourth, in commit and list, are commit de6ff33.
 export type NearbyMsg = { type: 'join'; seatCode: string; keyHash: string }                    // keyHash covers the room, the seat and the key, and comes before any key is shown
   | { type: 'joined'; keyHashes: (string | null)[] }                                           // five places, null = an empty seat. Joining is closed for good
   | { type: 'key'; seat: Seat; phoneKey: string } | { type: 'keys'; phoneKeys: (string | null)[] }   // five places

@@ -59,8 +59,9 @@ pub fn seat(n: u8) -> Seat {
 pub fn secret(n: u8) -> String {
     base64url(&[n; 32])
 }
+/// An arrow of about 20 metres. Only these hold 701, so a test can look for it in what was sent.
 pub fn draft(n: u8) -> Draft {
-    serde_json::from_value(json!({ "path": [{ "x": 2, "y": 2 * n }, { "x": 700 + u32::from(n), "y": 3 }], "leaveAt": 1, "stamp": null, "endLevel": 0 })).unwrap()
+    serde_json::from_value(json!({ "path": [{ "x": 2, "y": 2 * n }, { "x": 20.701 + f64::from(n), "y": 3 }], "leaveAt": 1, "stamp": null, "endLevel": 0 })).unwrap()
 }
 pub fn round(id: &str) -> Round {
     let file: Value = serde_json::from_str(include_str!("../../../../contracts/fixtures/nearby/round.json")).unwrap();

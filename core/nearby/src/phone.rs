@@ -1,4 +1,7 @@
-use crate::{Came, Checks, Invite, Real, Tools, WAIT_MS, base64url, fingerprint, hex, index, line, room_code, seat_state, seats, secret_is_long_enough, text};
+use crate::{
+    Came, Checks, Invite, Real, RefusedArrow, Tools, WAIT_MS, base64url, drawing_fault, fingerprint, hex, index, is_fingerprint, line, refused_arrows, room_code, seat_state,
+    seats, secret_is_long_enough, text, usable_answers,
+};
 use protocol::{
     Answer, Draft, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, encode_nearby_msg, key_bytes, list_bytes, lock_bytes, parse_nearby_msg, seal_bytes,
 };
@@ -74,8 +77,10 @@ pub struct PhoneState {
     pub missing: Option<Vec<Seat>>,
     /// Nothing until this phone has opened.
     pub seats: Option<[SeatState; 5]>,
-    /// Only arrows that match their fingerprint.
+    /// Only arrows that match their fingerprint and that a player could run.
     pub answers: Vec<Answer>,
+    /// Why each seat that says `Refused` was refused.
+    pub refused: Vec<RefusedArrow>,
     pub own: Own,
     pub goals: Goals,
     /// The coach's device sent a second list for the same round.
@@ -245,7 +250,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
             NearbyMsg::Round { round } => self.start(now, round)?,
             NearbyMsg::List { round_id, hashes, signatures } => {
                 // Without this, an empty text and "no answer" would give the same signature and show different things.
-                if !hashes.iter().flatten().all(|h| h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))) {
+                if !hashes.iter().flatten().all(|h| is_fingerprint(h)) {
                     return Err(Refused::Round("The list has something that is not a fingerprint, so this phone does not sign it."));
                 }
                 self.round(&round_id)?;
@@ -366,6 +371,9 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         let round_id = open.round.id.clone();
         let msg = NearbyMsg::Open { round_id: round_id.clone(), seat: self.invite.seat, draft: draft.clone(), secret: secret.clone() };
         parse_nearby_msg(&encode_nearby_msg(&msg)).map_err(|_| "This arrow cannot be sent. Draw it again.")?;
+        if let Some(why) = drawing_fault(&draft, self.invite.seat, &open.round) {
+            return Err(why.into());
+        }
         let hash = fingerprint(&self.tools, &self.invite.room, &open.round, self.invite.seat, &self.key, &draft, &secret);
         let keys = self.keys.as_ref().ok_or("There are no digits yet.")?;
         let bytes = lock_bytes(&self.invite.room, &self.invite.room_key, keys, &open.round, self.invite.seat, &hash);
@@ -480,8 +488,8 @@ impl<T: Tools, C: Checks> Phone<T, C> {
             if place.as_ref().is_some_and(|c| c.fits) {
                 continue; // a right arrow is never replaced
             }
-            // The others were shown without it, whatever the coach's device says.
-            let late = late || (open.shown && place.is_none());
+            // The others were shown without it, whatever the coach's device says. A wrong one that came before changes nothing.
+            let late = late || open.shown;
             let mut came = Came::check(&self.tools, &self.invite.room, &open.round, keys, hashes, OpenedArrow { answer, secret, late });
             came.fits = C::arrow_fits(came.fits);
             *place = Some(came);
@@ -496,10 +504,11 @@ impl<T: Tools, C: Checks> Phone<T, C> {
     fn key_hash(&self, seat: Seat, key: &str) -> String {
         hex(&self.tools.sha256(&key_bytes(&self.invite.room, seat, key)))
     }
-    /// Also asks for everything this phone may have missed.
+    /// Also asks for everything this phone may have missed. Never signed, or the coach's device would know the key too soon.
     fn join(&mut self) {
         let key_hash = self.key_hash(self.invite.seat, &self.key);
-        self.say(&NearbyMsg::Join { seat_code: self.invite.seat_code.clone(), key_hash });
+        let msg = NearbyMsg::Join { seat_code: self.invite.seat_code.clone(), key_hash };
+        if C::signs_join() { self.say(&msg) } else { self.send.push(line::write_unsigned(&msg)) }
     }
     fn say(&mut self, msg: &NearbyMsg) {
         let from = u8::from(self.invite.seat).to_string();
@@ -523,7 +532,8 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         match (&open.opened, open.ask) {
             (Some(hashes), _) => {
                 state.seats = Some(std::array::from_fn(|i| seat_state(&hashes[i], &open.came[i])));
-                state.answers = open.came.iter().flatten().filter(|c| c.fits).map(|c| c.answer.clone()).collect();
+                state.answers = usable_answers(&open.came);
+                state.refused = refused_arrows(&open.came);
                 if open.shown && open.mine.is_some() {
                     state.own = match &open.came[index(self.invite.seat)] {
                         None => Own::NotPassedOn,
