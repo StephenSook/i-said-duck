@@ -117,7 +117,7 @@ function Page() {
               {count && <p>{count}</p>}
             </DoubleFrame>
             <h3>Said again</h3><p>"{after.wording}"</p>
-            <p><b>The coach gave Seat 2 the job. The other four kept their routes.</b></p>
+            <p><b>One word changed. The other four kept their routes.</b></p>
           </li>
         </ul>
         <Scene name="player" className="three" />
