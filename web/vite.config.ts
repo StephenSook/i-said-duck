@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 import { readerReport } from '../scripts/count_reader.ts'
+import { judgeGuide } from '../scripts/judges.ts'
 import { buildId, buildPage } from './build-id.ts'
 import { siteTags } from './site.ts'
 import { peekScreenResult } from './e2e/peek-screens.ts'
@@ -47,6 +48,7 @@ export default defineConfig(({ command, isPreview }) => {
       __MARKED_READER_RESULT__: JSON.stringify(text),
       __READER_GUESSES__: JSON.stringify(guesses),
       __PEEK_SCREEN_RESULT__: JSON.stringify(peekScreenResult()),
+      __JUDGE_GUIDE__: JSON.stringify(judgeGuide()),
     },
     build: {
       target: 'es2023',
