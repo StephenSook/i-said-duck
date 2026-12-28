@@ -41,6 +41,16 @@ struct Reveal: View {
     }
 }
 
+struct ResultHeading: View {
+    let facts: RevealFacts
+    var detail: String?
+
+    var body: some View {
+        Title(text: facts.title)
+        if let line = facts.countLine ?? detail { Text(line) }
+    }
+}
+
 struct RevealBoard<Actions: View>: View {
     let now: RevealFacts
     var drawn = 1.0
@@ -51,8 +61,7 @@ struct RevealBoard<Actions: View>: View {
     @ViewBuilder let actions: Actions
 
     var body: some View {
-        Title(text: now.title)
-        if let count = now.countLine { Text(count) }
+        ResultHeading(facts: now)
         SideBySide(share: 0.62) {
             VStack(alignment: .leading, spacing: 12) {
                 if let clock, !now.arrows.isEmpty {
@@ -92,11 +101,12 @@ struct ShownMap: View {
     var me: Seat?
     var drawn = 1.0
     var playback: TableModel.Playback?
+    var spotWord: String?
     @Environment(Game.self) private var game
 
     var body: some View {
         MapPicture(
-            world: game.content.world, scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: playback?.status.rawValue ?? shown.spotWord,
+            world: game.content.world, scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: spotWord ?? playback?.status.rawValue ?? shown.spotWord,
             me: me, arrows: shown.arrows.map {
                 MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.hold ? nil : $0.headAt,
                          mine: $0.seat == me, hold: $0.hold)
