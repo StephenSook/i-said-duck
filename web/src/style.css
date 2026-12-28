@@ -150,7 +150,7 @@
 .map.drawing { touch-action: manipulation; -webkit-touch-callout: none; cursor: crosshair; }
 
 /* On a phone the lock button stays in reach of the thumb while the controls scroll. Its white band hides what passes under it. */
-@media (max-width: 1023px) { .drawpad-wide .lock-bar[data-follow="true"] { position: sticky; bottom: 0; z-index: 5; margin: -12px 0; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #fff; } }
+@media (max-width: 1023px) { .drawpad-wide .lock-bar[data-follow="true"] { position: sticky; bottom: min(0px, (100svh - 28rem) * 99); z-index: 5; margin: -12px 0; padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #fff; } }
 
 .big-draw { position: relative; display: grid; gap: 16px; margin-top: 96px; }
 @media (min-width: 1024px) { .big-draw { grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 32px; } }

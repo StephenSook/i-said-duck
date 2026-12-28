@@ -164,9 +164,10 @@ h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outli
 @media (max-width: 1023px) {
   .solo .intro { gap: 4px !important; }
   .solo .drawpad-wide .pad .map { max-height: 40svh; }
-  /* The controls start below the drawing. Sticky stays inside that row. */
+  /* The controls start below the drawing. Sticky stays inside that row.
+     In a window lower than 28 lines of text the bar would cover what you set, so there it scrolls with the page. */
   .solo .drawpad-wide .lock-bar {
-    position: sticky; bottom: 0; z-index: 5; margin: -12px 0;
+    position: sticky; bottom: min(0px, (100svh - 28rem) * 99); z-index: 5; margin: -12px 0;
     padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #fff;
   }
 }
@@ -175,7 +176,7 @@ h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outli
   .solo .intro p, .solo .guide { line-height: 1.25 !important; }
 }
 @media (min-width: 1024px) {
-  .retry { position: sticky; bottom: 0; padding-block: 12px; border-top: 2px solid var(--color-paper); background: #fff; }
+  .retry { position: sticky; bottom: min(0px, (100svh - 28rem) * 99); padding-block: 12px; border-top: 2px solid var(--color-paper); background: #fff; }
   .beside:has(.retry) .choice { font-size: 1rem; line-height: 1.25; }
   .beside:has(.retry) :is(input, textarea, select) { scroll-margin-bottom: 96px !important; }
 }
@@ -218,7 +219,7 @@ h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outli
   .start .poster:has(.start-about) { gap: 8px; }
   /* Her wires start halfway across. */
   .start-about { max-width: 46%; }
-  .start .poster:has(.start-about) .start-in .map { max-height: max(180px, calc(100svh - 300px - min(6.45vw, 11.4svh, 88px) * 2.1)); }
+  .start .poster:has(.start-about) .start-in .map { max-height: max(180px, calc(100svh - 340px - min(6.45vw, 11.4svh, 88px) * 2.1)); }
 }
 /* Four links reach over her wire on the smallest wide screen, so she stands a little lower there. */
 @media (min-width: 1024px) and (max-width: 1199px) { .start .coach { top: 8px; } }

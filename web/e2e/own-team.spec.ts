@@ -100,7 +100,7 @@ test('only our four surest habits are reachable, each in one press', async ({ pa
   await page.route('**/assets/habits-*.json', route => route.fulfill({ json: { ...season, habits } }))
   await page.goto('/habits?view=us')
   const other = page.getByRole('navigation', { name: 'More of our habits' }).getByRole('button')
-  await expect(other).toHaveText(['Turret, Courtyard, defence', 'Spycam, Rooftops, defence', 'Alarmbot, Rooftops, defence'])
+  await expect(other).toHaveText(['Trapwire, Courtyard, defence', 'Spycam, Rooftops, defence', 'Alarmbot, Rooftops, defence'])
   await other.last().press('Enter')
   await expect(page.locator('.hb-own')).toContainText('No practice round shows this spot from the other side.')
   await expect(page.locator('.hb-own')).toContainText('It is unclear if we still do:')
