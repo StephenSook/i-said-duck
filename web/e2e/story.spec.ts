@@ -80,8 +80,7 @@ test('the coach names the seat and the five plans stay', async ({ page }) => {
   }
   expect(await plans(1)).toBe(5)
   expect(await plans(2)).toBe(5)
-  await expect(page.locator('.screens [data-spot] text')).toHaveText(['2 reach it', '2 reach it'])
-  await expect(pictures.nth(2)).toHaveAccessibleName('Seat 2 goes to the corner with a drone. Seat 2 has the job. 5 arrows, 5 plans. 2 reach it in time.')
+  await expect(pictures.nth(2)).toHaveAccessibleName('Seat 2 goes to the corner with a drone. Seat 2 has the job. 5 arrows, 5 plans.')
   const again = page.locator('.screens li').last()
   await expect(again.locator('[data-arrow]')).toHaveCount(5)
   await expect(again).toContainText('Seat 2, clear the alarm box before we go in.')
@@ -609,9 +608,9 @@ test.describe('review: short screens', () => {
     const pictures = page.locator('.screens img')
     await context.setOffline(true)
     await jump(page, '.screens')
-    await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).complete && !(e as HTMLImageElement).naturalWidth).length)).toBe(1)
-    await expect(page.locator('.crop-description')).toHaveCount(1)
-    await expect(page.locator('.screens svg.map [data-arrow]')).toHaveCount(10)
+    await expect.poll(() => pictures.evaluateAll(all => all.filter(e => (e as HTMLImageElement).complete && !(e as HTMLImageElement).naturalWidth).length)).toBe(2)
+    await expect(page.locator('.crop-description')).toHaveCount(2)
+    await expect(page.locator('.screens svg.map [data-arrow]')).toHaveCount(5)
     await page.unroute('**/*.webp')
     await context.setOffline(false)
     // A browser may wait until a picture is near the screen, so go and look at each.

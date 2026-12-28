@@ -155,14 +155,16 @@ function checkMap(html: string, s: Shown) {
   check(dots.map(m => m[1]).sort().join('') === lit, 'lit dots')
   check((label.word === 'Too close to call') === (!sure && !!n), 'certainty')
   if (sure) {
-    check(label.word === (r.seats.length === 1 ? '1 reaches it' : r.seats.length + ' reach it'), 'on-time seats')
+    if (r.seats.length && clears.every(seat => r.seats.includes(seat))) {
+      check(label.word === (r.seats.length === 1 ? 'Seat ' + r.seats[0] : r.seats.length + ' reach it'), 'on-time seats')
+    }
+    if (clears.some(seat => !r.seats.includes(seat))) check(label.word === 'Covered', 'remote cover')
     const covers = label.line.match(/Seats? ([\d, and]+) covers? the spot/)
-    if (clears.some(seat => !r.seats.includes(seat))) check(!!covers, 'remote cover')
     if (covers) check(named(covers[1]!) === clears.join(''), 'passer credited with cover')
     const time = r.uncoveredFor < 1 ? 'less than 1' : Math.round(r.uncoveredFor)
     if (open) check(words.includes(`open for ${time} s after the first attacker goes in.`), 'open time')
-    check(!label.outline || !lit && !r.usedAbility.length && !r.arrivals.some(a => a.at !== null), 'empty job')
-    if (!lit && (r.usedAbility.length || r.arrivals.some(a => a.at !== null && a.at > s.entryAt))) {
+    check(!words.includes('Nobody took this job.') || !lit && !r.usedAbility.length && !r.arrivals.some(a => a.at !== null), 'empty job')
+    if (label.word === 'Attackers go in first') {
       const late = r.arrivals.filter(a => a.at !== null && a.at > s.entryAt)
       check(!lit && named(label.line) === (late.length ? late.map(a => a.seat) : r.usedAbility).join(''), 'late seats')
     }
@@ -374,7 +376,7 @@ it.each([
   ['answer count', '1 seat answered.', '2 seats answered.'],
   ['open spot', 'The spot is covered when', 'The spot stays open for 3 s after'],
   ['drawn seats', 'data-arrow="1"', 'data-arrow="2"'],
-  ['spot word', '>1 reaches it<', '>0 reach it<'],
+  ['spot word', '>Seat 1<', '>Nobody took this job.<'],
   ['job title', '>1</span>', '>3</span>'],
 ])('rejects a planted clash in the %s', (claim, from, to) => {
   const s = play(start(0), ['clear']).shown[0]!

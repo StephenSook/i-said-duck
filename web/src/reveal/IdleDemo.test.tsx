@@ -43,7 +43,6 @@ it('draws both sets in order, shows each result, and holds the last picture', ()
 it('shows both finished pictures in order immediately with reduced motion', () => {
   const html = frame(0, true)
   expect(html.match(/data-arrow=/g)).toHaveLength(10)
-  expect(html.match(/>2 reach it</g)).toHaveLength(2)
   expect(html).toContain(before.wording)
   expect(html).toContain(after.wording)
   expect(html.indexOf(before.wording)).toBeLessThan(html.indexOf(after.wording))
@@ -60,8 +59,8 @@ it('uses the two made-up rounds from the story itself', () => {
 })
 
 it('gives the dialog one description for the whole example, even on pause', () => {
-  const text = ['Made up.', before.wording, jobLine(before), countPlans(before.reading), '2 reach it in time.',
-    after.wording, jobLine(after), countPlans(after.reading), '2 reach it in time.'].join(' ')
+  const text = ['Made up.', before.wording, jobLine(before), countPlans(before.reading),
+    after.wording, jobLine(after), countPlans(after.reading)].join(' ')
   for (const time of [0, 8, 14]) {
     Object.assign(clock, { time, still: false })
     const html = renderToStaticMarkup(<Example onClose={vi.fn()} />)

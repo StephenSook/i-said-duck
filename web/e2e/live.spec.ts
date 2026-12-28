@@ -37,6 +37,12 @@ test.describe('late phones', () => {
     await expect(phone.getByRole('heading', { name: 'Look up' })).toBeVisible()
     const url = phone.url()
     await phone.goto('about:blank')
+    // The drone ends past the spot, so our reader does not count it. The coach does.
+    await press(coach, 'I read it differently')
+    await coach.getByLabel('One seat').check()
+    await coach.getByRole('radio', { name: 'Seat 3' }).check()
+    await press(coach, 'Use my reading')
+    await expect(coach.getByRole('button', { name: 'Use our reading' })).toBeEnabled()
     await press(coach, 'Write the last line')
     await expect(coach.getByLabel('Who checks it?')).toHaveValue('Seat 3')
     await press(coach, 'Make the card')
@@ -59,7 +65,7 @@ test.describe('late phones', () => {
         wire = socket
         socket.connectToServer()
       })
-      await phone.goto((await coach.locator('.doors a').nth(1).getAttribute('href'))!)
+      await phone.goto((await coach.locator('.doors a').first().getAttribute('href'))!)
       await expect(phone.getByRole('heading', { name: 'You are seat 2' })).toBeVisible()
       await sayIt(coach, words)
       await press(players[0]!, 'Stay here')

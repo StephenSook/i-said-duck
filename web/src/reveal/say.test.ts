@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { lastLine } from '../local/lines.ts'
 import { stopsAt } from './replay.ts'
-import { cardText, countPlans, goalLine, groupLine, headAt, isLate, openLine, resultLines, spentLine, spotLine, spotResult, worstFirst } from './say.ts'
+import { cardText, countPlans, goalLine, groupLine, headAt, isLate, openLine, resultLines, spentLine, spotLine, worstFirst } from './say.ts'
 import { firstLine, ticks, whenLine } from './TimeStrip.tsx'
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
@@ -17,14 +17,6 @@ it('says who gets there, and why not', () => {
   expect(spotLine(read([go(1, 2, 30)], 10))).toBe('Nobody goes to that spot.')
   expect(spotLine(read([go(1, 23, 3, 9)], 10))).toBe('Seat 1 reaches the spot after the first attacker goes in.')
   expect(spotLine(read([go(1, 20.1, 3)], 10))).toBe('Too close to call.')
-})
-it('counts only on-time arrivals at the ring, even when five arrows are drawn', () => {
-  const paths = [go(1, 23, 3), go(2, 23, 3), go(3, 23, 3, 9), go(4, 2, 30), go(5, 2, 30)]
-  for (const [n, word] of ['0 reach it', '1 reaches it', '2 reach it'].entries()) {
-    const round = read(paths.map(a => a.seat <= n || a.seat > 2 ? a : go(a.seat, 2, 30)), 10)
-    expect(countPlans(round.reading)).toMatch(/^5 arrows,/)
-    expect.soft(spotResult(round).word).toBe(word)
-  }
 })
 it('counts plans with the right word', () => {
   expect(countPlans(read([go(1, 23, 3)], 10).reading)).toBe('1 arrow, 1 plan.')

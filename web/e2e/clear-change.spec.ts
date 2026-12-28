@@ -1,22 +1,7 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { enter, fits, lock, pick } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
-
-async function checkRings(maps: Locator, count: number) {
-  await expect(maps).toHaveCount(count)
-  for (const map of await maps.all()) {
-    await expect(map.locator('[data-spot] text')).toHaveText('2 reach it')
-    await expect(map.locator('[data-dot] text')).toHaveCount(5)
-    await expect.poll(() => map.evaluate(svg => {
-      const label = svg.querySelector('[data-spot] rect')!.getBoundingClientRect()
-      return [...svg.querySelectorAll('[data-dot] text')].filter(text => {
-        const n = text.getBoundingClientRect()
-        return n.left < label.right && n.right > label.left && n.top < label.bottom && n.bottom > label.top
-      }).map(text => text.textContent)
-    })).toEqual([])
-  }
-}
 
 test('the example and Compare name the same job on a laptop and a phone', async ({ page }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true })
@@ -27,7 +12,6 @@ test('the example and Compare name the same job on a laptop and a phone', async 
   for (const width of widths) {
     await page.setViewportSize({ width, height: 844 })
     await expect(example.locator('.big-words')).toHaveText(['Nobody has the job.', 'Seat 2 has the job.'])
-    await checkRings(example.locator('svg.map'), 2)
   }
   await page.keyboard.press('Escape')
   await enter(button('Draw what you would do'))
@@ -47,9 +31,8 @@ test('the example and Compare name the same job on a laptop and a phone', async 
     for (const width of widths) {
       await page.setViewportSize({ width, height: 844 })
       await fits(page)
-      const map = page.locator('.reveal-map svg.map')
-      await checkRings(map, 1)
       if (width > 390) continue
+      const map = page.locator('.reveal-map svg.map')
       await expect.poll(() => map.evaluate(svg => {
         const box = (selector: string) => svg.querySelector(selector)!.getBoundingClientRect()
         const a = box('[data-spot] rect'), b = box('[data-ring] path')
@@ -61,7 +44,6 @@ test('the example and Compare name the same job on a laptop and a phone', async 
   for (const width of widths) {
     await page.setViewportSize({ width, height: 844 })
     await expect(page.getByText('Before: nobody had the job. After: seat 2 has it.', { exact: true })).toBeVisible()
-    await checkRings(page.locator('section.card svg.map'), 2)
     await fits(page)
   }
 })
