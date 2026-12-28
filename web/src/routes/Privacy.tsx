@@ -39,7 +39,7 @@ export function Privacy() {
         ))}
       </div>
       <div className="mt-16 pt-6">
-        <p className="mt-0">On iPhone and iPad, the camera scans room codes. Android uses pasted links. App seat keys and Android drafts have no time limit.</p>
+        <p className="mt-0">On iPhone and iPad, the camera scans room codes. Android uses pasted links. App seat keys, Android drafts and a round you corrected on Android stay on that phone with no time limit. Start again clears the round.</p>
         <p className="mb-0">Contact us on <a className="underline" href="https://github.com/StephenSook/i-said-duck/issues" rel="noreferrer" target="_blank">GitHub Issues</a>.</p>
       </div>
     </Shell>
