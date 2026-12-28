@@ -42,3 +42,12 @@ The last row describes answers people gave. It does not count weapon movement. I
 ## Other limits
 
 The room and reveal still use placement language in `web/src/local/room.ts`, `web/src/reveal/say.ts` and `web/src/ui/words.ts`. Those screens share wording with the apps and are outside the habit-map audit. I did not verify historical reviews, papers or match video cited in METHOD.md. An old file cannot recover an omitted reviewer or a missing movement split. New labels report the approval record. They cannot establish who operated the approval command.
+
+## After the agent
+
+- Claude Code kept every corrected fact and rewrote the sentences that nobody would understand. "Both gaps were 5 metres or less" is now "Stayed close". "Same weapon last round and survived" is now "Kept from the round before".
+- A device that a player puts down is "set from near" a place again. The place is where the player stood, and the page says so.
+- The first page does not name the reviewer of a pair. The habit itself, the table and a saved round do. An old file that does not say who approved a pair claims nothing.
+- The phone apps still have the old speed warning. That is a task of its own.
+
+Commits: 4d4f702efe22 87fcf08ecfb4
