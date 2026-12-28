@@ -2,7 +2,7 @@
 import { ourTurret } from '../us.ts'
 import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { assignedSeat, goalResult } from '../local/lines.ts'
+import { assignedSeat, cardJob, goalResult, teamPlans } from '../local/lines.ts'
 import { SEATS } from '../local/room.ts'
 import { keep, kept } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
@@ -116,10 +116,12 @@ export type Line = Pick<Card, 'who' | 'withWhat' | 'when' | 'skipIf' | 'leftOpen
 
 export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; redo?: Line; recorded?: boolean; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
   const id = useId()
-  const { status: result, reason, canAssign: allowed } = goalResult(shown)
+  const { status: result, reason, canAssign: allowed, team } = goalResult(shown)
   const uncertain = result === 'uncertain'
   const canAssign = allowed && !(recorded && uncertain)
   const lineSlot = redo ? slot + '-redo' : slot
+  const pickSlot = lineSlot + '-pick'
+  const [pick, setPick] = useState(() => kept(pickSlot) === true)
   const [line, setLine] = useState<Line>(() => {
     const old = kept<Line>(lineSlot) ?? redo
     if (shown.habit.id === ourTurret) return {
@@ -129,6 +131,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
     if (old && [old.who, old.withWhat, old.when, old.skipIf].every(s => typeof s === 'string' && s.length <= 60)) {
       return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: result !== 'met' && old.leftOpen === true }
     }
+    if (team) return { who: '', withWhat: 'a drone', when: 'when we go in', skipIf: 'they move it', leftOpen: false }
     const clears = shown.reading.arrivals.filter(a => a.cleared)
     return {
       who: !uncertain && clears.length === 1 ? `Seat ${clears[0]!.seat}` : '', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
@@ -158,15 +161,28 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
       </Poster>
     </form>
   )
-  const fields = [['who', 'Who checks it?'], ['withWhat', 'With what?'], ['when', 'When?'], ['skipIf', 'Skip it if']] as const
+  const together = team && !pick
+  const fields = together ? [['when', 'When?'], ['skipIf', 'Change this if']] as const
+    : [['who', 'Who checks it?'], ['withWhat', 'With what?'], ['when', 'When?'], ['skipIf', 'Skip it if']] as const
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    onGo({ ...line, ...cardJob(team, line, pick) })
+  }
   return (
-    <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>
+    <form className="contents" onSubmit={submit}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
         <Paths world={world} shown={shown} />
         {redo ? <p className="m-0 font-bold" role="status">The card rules changed. Make this card again.</p>
           : <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>}
         {!canAssign ? <p className="m-0"><b>{reason ?? (uncertain ? 'Too close to call.' : 'The words left this open.')}</b> Change the words or leave the job open.</p>
           : uncertain && <p className="m-0"><b>{reason ?? 'Too close to call.'}</b> Choose who has the job or leave it open.</p>}
+        {team && <>
+          {together && <b>{teamPlans[team].line}.</b>}
+          <label className="choice"><input type="checkbox" checked={pick} onChange={e => {
+            setPick(e.target.checked)
+            keep(pickSlot, e.target.checked)
+          }} />Give one player the job instead</label>
+        </>}
         {(canAssign || redo) && <div className="grid gap-4 sm:grid-cols-2">
           {fields.map(([key, name]) => key === 'who' && uncertain && canAssign ? chooseSeat : (
             <label key={key} className="grid gap-1" htmlFor={`${id}-${key}`}><b>{name}</b>
@@ -174,7 +190,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
             </label>
           ))}
         </div>}
-        {canAssign && !uncertain && !line.leftOpen && !seat && chooseSeat}
+        {canAssign && !together && !uncertain && !line.leftOpen && !seat && chooseSeat}
         {result !== 'met' && <label className="choice"><input type="checkbox" required={!canAssign} checked={line.leftOpen} onChange={(e) => change({ leftOpen: e.target.checked })} />Leave this open on purpose.</label>}
         <Fault why={fault} />
         <div className="flex flex-wrap gap-2"><button className="button" disabled={busy}>Make the card</button><button type="button" className="toggle" onClick={onBack}>Go back</button></div>

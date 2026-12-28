@@ -749,6 +749,7 @@ test('200 letters without one space never make a page wider than the screen', as
   await expect(page.getByRole('heading', { name: 'New words' })).toBeVisible()
   await fits(page)
   await press(page, 'Write the last line')
+  await page.getByLabel('Give one player the job').check()
   for (const name of ['Who checks it?', 'With what?', 'When?', 'Skip it if']) await page.getByLabel(name).fill('z'.repeat(60))
   await fits(page)
   await page.getByLabel('Which seat?').selectOption('Seat 1')
