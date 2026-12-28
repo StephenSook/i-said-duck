@@ -15,6 +15,7 @@ it('changes only seat 2 and keeps the other four destinations', () => {
   expect(after.wording).toBe('Seat 2, clear the alarm box before we go in.')
   expect(before.reading.groups).toHaveLength(5)
   expect(before.reading).toMatchObject({ sure: true, usedAbility: [], goalsMet: [false] })
+  expect(before.reading.arrivals.filter(a => a.cleared)).toEqual([])
   expect(after.reading.groups).toHaveLength(5)
   expect(after.goals).toEqual([{ who: 'one', how: 'clear-with-ability', grade: 'best' }])
   expect(after.reading).toMatchObject({ sure: true, seats: [1, 2], usedAbility: [2], goalsMet: [true] })
@@ -28,11 +29,12 @@ it('changes only seat 2 and keeps the other four destinations', () => {
   expect(names).toEqual(['Middle gap', 'The corner', 'Back yard', 'Far shed', 'Home wall'])
 })
 
-it('shows that one word gave the job to a seat, with as many plans as before', () => {
+it('shows both results before the wires and says what else changed', () => {
   vi.stubGlobal('document', { hidden: false })
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
   try {
     const html = renderToStaticMarkup(<MemoryRouter><Story /></MemoryRouter>)
+    expect([...html.matchAll(/class="part (\w+)"/g)].map(m => m[1])).toEqual(['open', 'fall', 'real', 'both', 'turn', 'throw', 'next'])
     const pictures = html.split('<ul class="screens">')[1]!.split('</ul>')[0]!
     expect(pictures).toContain(summary(before))
     expect(pictures).toContain(summary(after))
@@ -42,9 +44,9 @@ it('shows that one word gave the job to a seat, with as many plans as before', (
     expect(pictures).toContain('Seat 2 goes to the corner with a drone.')
     expect(text).toContain('Seat 2 has the job.')
     expect(pictures).not.toContain('Too close to call.')
-    expect(text).toContain('One word changed.')
+    expect(text).toContain('Nobody clears the box.')
     expect(pictures).toContain(after.wording)
-    expect(text).toContain('The other four kept their routes.')
+    expect(text).toContain('In our made-up example, we also gave Seat 2 a new path and a drone.')
     expect(pictures.match(/data-arrow=/g)).toHaveLength(5)
   } finally {
     vi.unstubAllGlobals()

@@ -2,13 +2,15 @@
 
 ## Start here
 
-[Run the site locally](README.md#run-it). You can take every seat yourself. All rounds are made up (`madeUp: true`).
+**Play the example** on the first page (`/`). About 14 seconds, no drawing. Five plans each time. Who clears the box? [Run it locally](README.md#run-it). All rounds are made up (`madeUp: true`).
 
-1. **Find the habit.** At `/habits?habit=geese-pondside-alarm`, look for the alarm box on the map. Check the round count and dates. Choose "Practise this".
-2. **Try the call.** At `/`, read the call. Who is "Somebody"? Press "Draw what you would do". Draw or choose a place and lock your answer for all five seats.
-3. **Read the arrows.** Stay on `/`. Look at how many plans the arrows show. Did anyone reach the alarm box in time?
-4. **Change the call.** On `/`, choose "Change the words". Replace "Somebody" with a seat. Try the similar round and answer again. Choose "Put both side by side" to compare the paths.
-5. **Try the coach's view.** At `/together`, mark the answers you would accept and lock the call. Draw and lock an arrow. Tap the word you acted on.
+**Try the full round**
+
+1. Choose "Try it yourself", then "Draw what you would do". Draw or pick a place. Lock an arrow for each seat.
+2. Choose "Change the words". Name a seat. Press "Try it on a similar round" and answer again. Compare the paths with "Put both side by side".
+3. Choose "Write the last line". Check the job or leave it open if asked. Choose "Make the card", then "Copy for team chat".
+
+In a finished live room on a local server, choose "Save for someone new". A substitute can try the same saved round later.
 
 ## What the VALORANT category asks for
 
@@ -35,7 +37,7 @@ The questions come from the [rules](https://cloud9.devpost.com/rules).
 
 | Criterion | Screen | File | Test |
 |---|---|---|---|
-| "How thoroughly and skillfully does the project use JetBrains tools?" | "How it works", `/how`, and the small words that say where a fact came from | `web/src/ui/SourceTag.tsx` and [the log](docs/JETBRAINS-LOG.md), which shows 18 such tasks | `web/e2e/how.spec.ts` |
+| "How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` | `web/src/local/liveTicket.ts` and [the log](docs/JETBRAINS-LOG.md), which shows 18 such tasks | `pnpm build && pnpm e2e:live` (`web/e2e/live.spec.ts`) |
 | "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | The first page, `/` | `web/src/routes/Solo.tsx` | `web/e2e/loop.spec.ts` |
 | "solving a real problem for a real audience" | Coach page and five seats, `/coach` | `web/src/routes/Coach.tsx` | `web/e2e/room.spec.ts` |
 | "How creative and novel is the concept and does the project differ from existing concepts?" | The reveal, after the last arrow | `reader/ts/read.ts` | `web/e2e/look.spec.ts` |
@@ -55,8 +57,6 @@ This guide is a draft.
 - **Live rooms on several devices**. The pages join the room server. We tested separate browsers on one computer. A script also played a seat on a real iPhone over home Wi-Fi, in Safari and in our app. Two real Android phones shared one room in our app, by cable and over home Wi-Fi. No person has played a live round on phones yet. Live rooms are not online for judges.
 - **Most of the work in JetBrains tools**. The log shows 18 tasks so far in Air or Junie. Most of the work ran outside those tools.
 <!-- not-there-yet:end -->
-
-Saved sessions work on a local server only. A coach can save a finished live room for someone new to try.
 
 ## Check one thing yourself
 

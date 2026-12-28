@@ -85,6 +85,33 @@ function Page() {
         <p className="lead">Five paths can all be right. But who checks the spot?</p>
       </section>
 
+      <section className="part real" data-slope="down">
+        <Drift><Cloud /><Cloud /></Drift>
+        <h2><Title as="span" lines={['Who clears the box?']} size="lg" /></h2>
+        <p className="lead">Two made-up rounds. Five plans each time.</p>
+        <ul className="screens">
+          <li>
+            <Picture name="alone" src={alone} />
+            <h3>Drawn alone</h3><p>Nobody sees another arrow yet.</p>
+          </li>
+          <li>
+            <Picture name="together" src={together} />
+            <h3>Shown together</h3><p>"{before.wording}"</p>
+            <p><b>Nobody clears the box.</b></p>
+          </li>
+          <li>
+            <DoubleFrame>
+              <RevealMap world={world} shown={after} description={`Seat 2 goes to the corner with a drone. ${summary(after)}`} />
+              <Title as="span" lines={title.split(/(?<=,) /)} stack />
+              {count && <p>{count}</p>}
+            </DoubleFrame>
+            <h3>Said again</h3><p>"{after.wording}"</p>
+            <p><b>In our made-up example, we also gave Seat 2 a new path and a drone.</b></p>
+          </li>
+        </ul>
+        <Scene name="player" className="three" />
+      </section>
+
       <Untangle />
 
       <section className="part turn" data-slope="down">
@@ -95,32 +122,6 @@ function Page() {
           { name: 'See it split', line: 'All five arrows show at once.', art: <Scene name={wide ? 'joke-wide' : 'joke-tall'} /> },
           { name: 'Fix it', line: 'New words, and a similar round.', art: <Scene name={wide ? 'straight-wires' : 'straight-wires-tall'} /> },
         ]} />
-      </section>
-
-      <section className="part real" data-slope="up">
-        <Drift><Cloud /><Cloud /></Drift>
-        <h2><Title as="span" lines={['The real thing']} size="lg" /></h2>
-        <p className="lead">Two made-up rounds. Change "Somebody" to "Seat 2".</p>
-        <ul className="screens">
-          <li>
-            <Picture name="alone" src={alone} />
-            <h3>Drawn alone</h3><p>Nobody sees another arrow yet.</p>
-          </li>
-          <li>
-            <Picture name="together" src={together} />
-            <h3>Shown together</h3><p>"{before.wording}"</p>
-          </li>
-          <li>
-            <DoubleFrame>
-              <RevealMap world={world} shown={after} description={`Seat 2 goes to the corner with a drone. ${summary(after)}`} />
-              <Title as="span" lines={title.split(/(?<=,) /)} stack />
-              {count && <p>{count}</p>}
-            </DoubleFrame>
-            <h3>Said again</h3><p>"{after.wording}"</p>
-            <p><b>One word changed. The other four kept their routes.</b></p>
-          </li>
-        </ul>
-        <Scene name="player" className="three" />
       </section>
 
       <section className="part throw" data-slope="down">

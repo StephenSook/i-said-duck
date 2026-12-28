@@ -7,11 +7,12 @@ import { Privacy } from './Privacy.tsx'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
 
-it('names the shake limit and the strict cutoff', async () => {
+it('says what we compare and names the shake limit and cutoff', async () => {
   for (const key of ['BUILD_ID', 'MARKED_READER_RESULT', 'READER_GUESSES', 'PEEK_SCREEN_RESULT', 'MADE_UP_HABIT_RESULT']) vi.stubGlobal('__' + key + '__', 'test')
   try {
     const { How } = await import('./More.tsx')
     const html = render(<MemoryRouter><How /></MemoryRouter>)
+    expect(html).toContain('We compare the paths players draw. We cannot tell what they understood.')
     expect(html).toContain(`up to ${constants.shakes.toLocaleString('en-US')} times`)
     expect(html).toContain(`more than 1 time in ${1 / constants.unsureAbove}`)
     expect(html).toContain(readerReport().range)
