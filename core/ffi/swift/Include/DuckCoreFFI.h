@@ -610,6 +610,11 @@ void uniffi_duck_core_fn_method_roomstore_save(uint64_t ptr, RustBuffer state, R
 void uniffi_duck_core_fn_method_roomstore_clear(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_FUNC_FORGET_ROOM
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_FUNC_FORGET_ROOM
+void uniffi_duck_core_fn_func_forget_room(RustBuffer invite, uint64_t tools, uint64_t store, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_FUNC_CHECK_DRAFT
 #define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_FUNC_CHECK_DRAFT
 RustBuffer uniffi_duck_core_fn_func_check_draft(RustBuffer draft_json, RustBuffer limits_json, RustCallStatus *_Nonnull out_status
@@ -903,6 +908,12 @@ void ffi_duck_core_rust_future_free_void(uint64_t handle
 #ifndef UNIFFI_FFIDEF_FFI_DUCK_CORE_RUST_FUTURE_COMPLETE_VOID
 #define UNIFFI_FFIDEF_FFI_DUCK_CORE_RUST_FUTURE_COMPLETE_VOID
 void ffi_duck_core_rust_future_complete_void(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_FUNC_FORGET_ROOM
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_FUNC_FORGET_ROOM
+uint16_t uniffi_duck_core_checksum_func_forget_room(void
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_FUNC_CHECK_DRAFT

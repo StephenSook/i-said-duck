@@ -28,6 +28,11 @@ Asked, from Stephen in issue 71: solo already lets the coach say who cleared the
 
 **Main moved on the way.** Pull request 68 was merged during this task. It says "Still open: nobody has this job." before the skip line on a dead habit. That rule moved into the shared line, so three tests expect it now.
 
-**Not done:** the button and the words on the live pages, and both phone apps. They are Stephen's, and listed on the issue. The room model in `spec/` has no step for this, because it follows arrows and a correction never touches one. No person has reviewed the code, and it is not live.
+**Not done:** the button and the words on the live pages, and both phone apps. They are Stephen's, and listed on the issue. The room model in `spec/` has no step for this, because it follows arrows and a correction never touches one. It is not live.
+
+**After Stephen's review, the same day**
+- **His:** a round with "one clears" and "ignore it" marked, where all five stay put, could be corrected to Seat 2 and still end with the "Everyone" plan. The room now refuses a plan for the whole team when it is not the one `goalResult` gives. The test failed first. It plays the round without a correction, with one, and after an undo. Three planted faults were caught: the correction left out, any team plan accepted, and every team plan refused.
+- **Greptile's:** a finished screen that never got the round drops the correction when the card is a team plan or a coach's pick. It is real, and it is the third page fix on issue 71. That code is Stephen's and nothing changed here. His pull request 75 fixes it in commit ec8903d, tried here with both cards. It must be in before the live button.
+- **Still only on the page:** a "Coach's pick" in a round that gives no team plan. The room takes it.
 
 Commits: b46a4740a933, 9d27a1f61b1c, 9f971d83b550, 35eeed287479, bfcbdbeb912d
