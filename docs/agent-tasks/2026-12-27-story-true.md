@@ -22,3 +22,11 @@ Show a sure second result with fewer plans that meets the coach's goal. Stop the
 ## Not checked
 
 The sandbox denied the tsx socket during `pnpm check` at `check:facts`. It blocked the server test workers and the Playwright preview on port 4391. Chromium also failed to launch. Requests to run outside the sandbox failed. Playwright listed the new tests but ran none. Browser layout, motion, the first screen and keyboard use still need a browser check. No browser or server was left running.
+
+## After the agent
+
+- Claude Code ran all the story tests in a real browser. They passed, and the picture was still wrong: with motion off, the yellow backing covered the new map. The front sheet now lies on top.
+- A first test for this did not catch the old fault. The second one opens the page with motion on and off, and failed on the old style in all three sizes before it passed.
+- Claude Code looked at the page at 390 and 1440 wide. No person has reviewed the change.
+
+Commits: b1346e473e19

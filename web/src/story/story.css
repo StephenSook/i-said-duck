@@ -129,7 +129,7 @@
 :where(.tale) .screens li:nth-child(2) .double-frame > div { rotate: -7deg; background: var(--color-night); }
 :where(.tale) .screens li:nth-child(2) .double-frame > div + div { rotate: 4deg; background: #ffffff; }
 :where(.tale) .screens li:nth-child(3) .double-frame > div { background: var(--color-sun); }
-:where(.tale) .screens li:nth-child(3) .double-frame > div + div { rotate: none; background: #ffffff; }
+:where(.tale) .screens li:nth-child(3) .double-frame > div + div { rotate: 0.01deg; z-index: 1; background: #ffffff; }
 :where(.tale) .screens h3 { margin: 0; font-size: 1.75rem; line-height: 1.2; font-weight: 900; }
 :where(.tale) .screens p { margin: 4px 0 0; font-size: 1.25rem; line-height: 1.4; }
 @media (min-width: 900px) { :where(.tale) .screens { grid-template-columns: repeat(3, minmax(0, 1fr)); } :where(.tale) .screens li:nth-child(2) { margin-top: 64px; } }

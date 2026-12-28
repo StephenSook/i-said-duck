@@ -66,6 +66,20 @@ test('the new words give a sure answer and fewer plans', async ({ page }) => {
   await expect(again).toContainText('This matches an answer the coach marked.')
 })
 
+// With motion off, the yellow backing once lay over the third map. Every name and count still passed.
+for (const calm of [false, true]) test('nothing covers the pictures, reduced motion ' + calm, async ({ page }) => {
+  await open(page, calm)
+  const pictures = page.locator('.screens .double-frame > div:last-child :is(img, svg.map)')
+  await expect(pictures).toHaveCount(3)
+  for (const picture of await pictures.all()) {
+    await picture.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await expect.poll(() => picture.evaluate(e => {
+      const box = e.getBoundingClientRect()
+      return e.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+    })).toBe(true)
+  }
+})
+
 for (const calm of [false, true]) test('big heading lines stay apart, reduced motion ' + calm, async ({ page }, info) => {
   laptop(info.project.name)
   await open(page, calm)
