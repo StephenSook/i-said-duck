@@ -129,7 +129,7 @@
   .hb-side { width: min(56vw, calc((100vh - 332px) * 4 / 3)); min-width: 440px; max-width: 760px; }
   /* With the second row of filters open, the map gives up the height, never the button. */
   .card:has(.hb-extra:not([hidden])) .hb-side { width: min(56vw, calc((100vh - 400px) * 4 / 3)); }
-  .hb-words { gap: 16px; }
+  .hb-words { gap: 12px; }
   .hb-who { font-size: 2.25rem; }
   .hb-facts { font-size: 1.125rem; }
   .hb-go { justify-self: start; min-height: 56px; padding-inline: 32px; font-size: 1.25rem; }
