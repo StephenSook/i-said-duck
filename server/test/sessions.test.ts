@@ -8,7 +8,8 @@ import { MAX_VISITORS } from '../src/sessions.ts'
 import { Phone, SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, web } from './help.ts'
 
 const CARD = { who: 'Seat 1', withWhat: 'a drone', when: 'before we go', skipIf: 'you see it is gone' }
-const LINE = 'Still open: nobody has this job.'
+// The made-up habit is dead, so a job left open still ends with the skip line.
+const LINE = 'Still open: nobody has this job. We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.'
 const ask = (method: string, path: string, key?: string, body?: unknown) =>
   web(path, { method, headers: key ? { authorization: `Bearer ${key}` } : {}, ...(body !== undefined && { body: JSON.stringify(body) }) })
 const at = (id: string) => `/api/sessions/${id}`
@@ -40,7 +41,7 @@ const rowsLeft = async (id: string) => {
 function leaks(text: string, t: Table, made: SessionCreated): string[] {
   const found: string[] = []
   for (const seat of SEATS) if (text.includes(String(mark(seat)))) found.push(`arrow of seat ${seat}`)
-  for (const field of ['answers', 'reading', 'goals', 'salt', 'reasons', 'seats', 'entryAt', 'habit', 'later', 'card', 'line', 'kind', 'rounds":[', 'visitorToken', 'deleteKey']) {
+  for (const field of ['answers', 'reading', 'goals', 'salt', 'reasons', 'seats', 'coachReading', 'entryAt', 'habit', 'later', 'card', 'line', 'kind', 'rounds":[', 'visitorToken', 'deleteKey']) {
     if (text.includes(field.includes('"') ? `"${field}` : `"${field}"`)) found.push(field)
   }
   if (text.includes(LINE)) found.push('the final line')

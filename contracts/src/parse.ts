@@ -38,7 +38,7 @@ function record(raw: unknown, at: string): Record<string, unknown> {
 function obj<T extends object>(table: Table<T>): Check<T> {
   return (raw, at) => {
     const from = record(raw, at)
-    for (const key of Object.keys(from)) if (!Object.hasOwn(table, key)) fail(inside(at, key), 'is not a field of this message')
+    for (const key of Object.keys(from)) if (!Object.hasOwn(table, key)) fail(inside(at, key), 'is not one we know')
     const out: Record<string, unknown> = {}
     for (const [key, check] of Object.entries(table) as [string, Check<unknown>][]) {
       const value = check(Object.hasOwn(from, key) ? from[key] : undefined, inside(at, key))
@@ -87,16 +87,17 @@ const id = text(MAX.id, 1)
 const metres = num(-MAX.metres, MAX.metres)
 const point = obj<Point>({ x: metres, y: metres })
 const seat: Check<Seat> = oneOf(1, 2, 3, 4, 5)
+const level = whole(-9, 9)
 const stamp: Check<Stamp> = orNull(obj<NonNullable<Stamp>>({ ability: text(MAX.short, 1), at: num(0, 1) }))
 const draftTable: Table<Draft> = {
-  path: list(point, MAX.points), leaveAt: num(0, MAX.seconds), stamp, endLevel: whole(-9, 9),
+  path: list(point, MAX.points), leaveAt: num(0, MAX.seconds), stamp, endLevel: level,
   strokeMs: maybe(list(num(0), MAX.points)),
   hold: maybe((raw, at): true => (raw === true ? true : fail(at, 'must be true, or left out'))),
 }
 /** A player who holds says so. One point without `hold` is still a dot, and the reader refuses it as too short. */
 function holds<T extends Draft>(d: T, at: string): T {
   if (!d.hold) return d
-  if (d.path.length !== 1) fail(inside(at, 'path'), 'must be only the starting dot when holding')
+  if (d.path.length !== 1) fail(inside(at, 'path'), 'must be one dot when holding')
   if (d.leaveAt !== 0) fail(inside(at, 'leaveAt'), 'must be 0 when holding')
   return d
 }
@@ -105,6 +106,10 @@ export const parseDraft: Check<Draft> = (raw, at = 'draft') => holds(draft(raw, 
 const goal = obj<Goal>({
   who: oneOf('one', 'any'), how: oneOf('clear-with-ability', 'go-around', 'ignore'), grade: oneOf('best', 'fine'),
 })
+const seats = list(seat, 5)
+/** Who the coach says cleared the spot. Each seat once. The room checks that they answered. */
+const coachReading: Check<Seat[] | 'unsure'> = (raw, at) =>
+  raw === 'unsure' ? raw : new Set(seats(raw, at)).size < (raw as Seat[]).length ? fail(at, 'has a seat twice') : (raw as Seat[])
 const reason = obj<Reason>({ word: text(MAX.short, 1), basis: oneOf('took-it-this-way', 'chose-it') })
 
 type Msg<K extends ClientMsg['type']> = Extract<ClientMsg, { type: K }>
@@ -123,6 +128,7 @@ const clientMsg = tagged<ClientMsg, 'type'>('type', {
   next: obj<Msg<'next'>>({ type: oneOf('next'), roundId: id }),
   guess: obj<Msg<'guess'>>({ type: oneOf('guess'), roundId: id, aboutSeat: seat, draft: parseDraft }),
   'skip-guess': obj<Msg<'skip-guess'>>({ type: oneOf('skip-guess'), roundId: id }),
+  'coach-reading': obj<Msg<'coach-reading'>>({ type: oneOf('coach-reading'), roundId: id, coachReading: orNull(coachReading) }),
   finish: obj<Msg<'finish'>>({
     type: oneOf('finish'), roundId: id, who: text(MAX.short), withWhat: text(MAX.short), when: text(MAX.short),
     skipIf: text(MAX.short), leftOpen: flag,
@@ -144,8 +150,8 @@ const earlyBox: Check<RoundBox> = (raw, at) => {
 const side = oneOf('attack', 'defence')
 const quality = oneOf('5hz', '1hz')
 const earlyTable: Table<HabitEarly> = {
-  id: any, team: any, map: any, side, agent: any, ability: any, patch: any, early: count, spot: list(point), spotLevel: whole(-9, 9),
-  cells: list(obj<Cell>({ x: num(), y: num(), level: whole(-9, 9), count: whole() })), others: count,
+  id: any, team: any, map: any, side, agent: any, ability: any, patch: any, early: count, spot: list(point), spotLevel: level,
+  cells: list(obj<Cell>({ x: num(), y: num(), level, count: whole() })), others: count,
   range: (raw, at) => list(num(0, 1), 2, 2)(raw, at) as [number, number], boxes: list(earlyBox),
   timing: obj<Habit['timing']>({ buy: whole(), s0to20: whole(), s20to40: whole(), after: whole() }),
   thin: flag, quality, roster: oneOf('same-five', 'changed', 'unknown'),
@@ -156,18 +162,18 @@ const habit = obj<Habit>({ ...earlyTable, boxes: list(box), later: count, state:
 const scene = obj<PublicScene>({
   schema: oneOf(1), madeUp: flag, id: any, map: any, side, freezeSecond: num(0), quality, floor: oneOf('footsteps', 'hand'),
   players: list(obj<PublicScene['players'][number]>({
-    seat: orNull(seat), agent: any, ours: flag, x: num(), y: num(), level: whole(-9, 9), ageSeconds: num(0),
+    seat: orNull(seat), agent: any, ours: flag, x: num(), y: num(), level, ageSeconds: num(0),
   })),
 })
-const notes = obj<Notes>({ habitId: any, text: any, early: count, spot: list(point), spotLevel: whole(-9, 9) })
+const notes = obj<Notes>({ habitId: any, text: any, early: count, spot: list(point), spotLevel: level })
 const roundTable: Table<Round> = { id: any, scene, roundEndsAt: num(0), notes, wording: any, sealHash: any, sealedAt: any }
 const round = obj<Round>(roundTable)
 const plainAnswer = obj<Answer>({ ...draftTable, seat, roundId: any })
 const answer: Check<Answer> = (raw, at) => holds(plainAnswer(raw, at), at)
 const reading = obj<Reading>({
-  owner: oneOf('nobody', 'one', 'many'), seats: list(seat, 5), usedAbility: list(seat, 5),
+  owner: oneOf('nobody', 'one', 'many'), seats, usedAbility: seats,
   arrivals: list(obj<Reading['arrivals'][number]>({ seat, at: orNull(num(0)), cleared: flag }), 5),
-  groups: list(list(seat, 5), 5), uncoveredFor: num(0), goalsMet: list(flag), sure: flag,
+  groups: list(seats, 5), uncoveredFor: num(0), goalsMet: list(flag), sure: flag,
 })
 const card = obj<Card>({ who: any, withWhat: any, when: any, skipIf: any, leftOpen: flag, early: count, later: count, others: count })
 const shown = obj<Shown>({
@@ -177,6 +183,7 @@ const shown = obj<Shown>({
   }), 5, 5),
   goals: list(goal), salt: any, entryAt: num(0), reading, habit,
   reasons: list(obj<Shown['reasons'][number]>({ seat, reason }), 5),
+  coachReading: maybe(coachReading),
 })
 
 type Phase<K extends View['phase']> = Extract<View, { phase: K }>

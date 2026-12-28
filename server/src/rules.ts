@@ -2,6 +2,7 @@
 // Nothing here changes the state it is given. It returns a new one, so the room can save first and show after.
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, Reason, Role, Round, SceneRecord, Seat, Shown } from '@duck/contracts'
+import { goalResult, teamGoal } from '@duck/contracts/lines'
 import { MAX } from '@duck/contracts/parse'
 import { offers, reasonParts, sameWords, words } from '@duck/contracts/words'
 import { isUsable, readArrows, type Usable } from '@duck/reader'
@@ -52,13 +53,14 @@ export function drawingFault(draft: Draft, { roundEndsAt }: Pick<Round, 'roundEn
   return null
 }
 
-const COACH_ONLY = new Set<ClientMsg['type']>(['pick', 'seal', 'reveal', 'next', 'finish'])
+const COACH_ONLY = new Set<ClientMsg['type']>(['pick', 'seal', 'reveal', 'next', 'finish', 'coach-reading'])
 const PLAYER_ONLY = new Set<ClientMsg['type']>(['lock', 'reason', 'guess', 'skip-guess'])
 
 export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools): Step {
   const { now, phase } = state
   if (COACH_ONLY.has(msg.type) && role !== 'coach') return refuse('role', 'Only the coach can do that.', 'Wait for the coach.')
   if (PLAYER_ONLY.has(msg.type) && typeof role !== 'number') return refuse('role', 'Only a player can do that.', 'Join with a seat code.')
+  if (msg.type === 'coach-reading' && msg.roundId !== now.id) return refuse('roundId', 'That round is over.', 'Correct the round that is showing.')
   if ('roundId' in msg && msg.roundId !== now.id) return refuse('roundId', 'The words changed while you were drawing.', 'Look at the new sentence and draw again.')
   const update = (change: Partial<Live>, more: Partial<RoomState> = {}): Step => ({ state: { ...state, ...more, now: { ...now, ...change } } })
 
@@ -113,10 +115,23 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       if (!similar) return refuse('phase', 'There is no similar round to try.', 'Write the last line, or open a new room.')
       return { state: { ...state, phase: 'writing', now: fresh(state.shown.length + 1, similar) } }
     }
+    case 'coach-reading': {
+      if (phase !== 'revealed') return refuse('phase', phase === 'finished' ? 'The last line is already written.' : 'The arrows are not showing yet.', phase === 'finished' ? 'Open a new room to try again.' : 'Reveal this round first.')
+      // Only her choice is kept, beside our reading. The arrows, our reading, the marked answers and the seal stay as they are.
+      const { coachReading: _before, ...round } = state.shown.at(-1)!
+      const choice = msg.coachReading
+      if (!round.answers.length) return refuse('coachReading', 'Nobody answered, so there is nothing to correct.', 'Change the words and try again.')
+      if (Array.isArray(choice) && !choice.every((seat) => round.answers.some((a) => a.seat === seat))) return refuse('coachReading', 'One of those seats did not answer.', 'Pick only seats with an arrow.')
+      const last: Shown = choice === null ? round : { ...round, coachReading: choice === 'unsure' ? choice : [...choice].sort() }
+      return { state: { ...state, shown: [...state.shown.slice(0, -1), last] } }
+    }
     case 'finish': {
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then write the last line.')
       const last = state.shown.at(-1)!
-      if (!msg.leftOpen && !last.reading.goalsMet.some(Boolean)) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      if (!msg.leftOpen && last.coachReading === 'unsure') return refuse('leftOpen', 'The coach cannot tell.', 'Leave the job open.')
+      if (!msg.leftOpen && !goalResult(last).canAssign) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      const team = teamGoal(msg)
+      if (team && team !== goalResult(last).team) return refuse('who', 'That plan does not match this round.', 'Choose the plan again.')
       if (!msg.leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
       const { early, later, others } = last.habit
       const { who, withWhat, when, skipIf, leftOpen } = msg

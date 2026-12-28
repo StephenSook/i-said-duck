@@ -2,12 +2,12 @@
 // Until a visitor locks an answer they get the round and nothing else.
 import { createHash, randomBytes } from 'node:crypto'
 import type { Card, Draft, Fault, Round, SavedSession, SessionClosed, SessionCreated, SessionOpened, Shown } from '@duck/contracts'
+import { roomEnd } from '@duck/contracts/lines'
 import { MAX, ParseError, parseDraft } from '@duck/contracts/parse'
 import type { Env } from './index.ts'
 import { StepFailed, during, logFailure } from './log.ts'
 import { json, refuse } from './reply.ts'
 import { drawingFault, type RoomState } from './rules.ts'
-import { finalLine } from './view.ts'
 
 /** What the room answers when it is asked to save. */
 export type Saving = { made: SessionCreated } | { status: number; fault: Fault }
@@ -25,7 +25,7 @@ export async function keep(db: D1Database, state: RoomState, { id, deleteKey }: 
   const card = state.card!
   const done = await db.batch([
     db.prepare('INSERT OR IGNORE INTO sessions (id, room, delete_key, round, card, line, saved_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE NOT EXISTS (SELECT 1 FROM deleting WHERE id = ?1)')
-      .bind(id, state.id, fingerprint(deleteKey), JSON.stringify(roundOnly(last)), JSON.stringify(card), finalLine(card), new Date().toISOString()),
+      .bind(id, state.id, fingerprint(deleteKey), JSON.stringify(roundOnly(last)), JSON.stringify(card), roomEnd(card, last), new Date().toISOString()),
     ...state.shown.map((shown, n) => db.prepare('INSERT OR IGNORE INTO session_rounds (session, n, shown) SELECT id, ?, ? FROM sessions WHERE id = ?').bind(n, JSON.stringify(shown), id)),
     db.prepare('SELECT 1 FROM sessions WHERE id = ?').bind(id),
   ])
@@ -60,14 +60,17 @@ async function save(request: Request, env: Env): Promise<Response> {
 }
 
 async function opened(db: D1Database, id: string, visitorToken: string, mine: Draft): Promise<Response> {
-  const [head, rounds] = await during('open, read the rounds', () => db.batch<{ card: string; line: string; saved_at: string; shown: string }>([
-    db.prepare('SELECT card, line, saved_at FROM sessions WHERE id = ?').bind(id),
+  const [head, rounds] = await during('open, read the rounds', () => db.batch<{ card: string; saved_at: string; shown: string }>([
+    db.prepare('SELECT card, saved_at FROM sessions WHERE id = ?').bind(id),
     db.prepare('SELECT shown FROM session_rounds WHERE session = ? ORDER BY n').bind(id),
   ]))
   const row = head!.results[0]
   if (!row) return missing()
+  const shown = rounds!.results.map((r) => JSON.parse(r.shown) as Shown)
+  const card = JSON.parse(row.card) as Card
   const session: SavedSession = {
-    id, rounds: rounds!.results.map((r) => JSON.parse(r.shown) as Shown), card: JSON.parse(row.card) as Card, line: row.line, savedAt: row.saved_at,
+    // Worked out again here, because a session saved before December 28 can hold the plan where the skip line belongs.
+    id, rounds: shown, card, line: roomEnd(card, shown.at(-1)!), savedAt: row.saved_at,
   }
   return json({ visitorToken, session, mine } satisfies SessionOpened)
 }

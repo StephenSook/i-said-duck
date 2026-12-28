@@ -41,7 +41,8 @@ export type Round = { id: string; scene: PublicScene; roundEndsAt: number; notes
 export type SeatState = 'answered' | 'no-answer' | 'locked-not-opened' | 'opened-late' | 'did-not-match' | 'refused'   // the last four only in a nearby room. refused = it matched, but nobody could run it, on time or late
 export type Card = { who: string; withWhat: string; when: string; skipIf: string; leftOpen: boolean; early: Count; later: Count; others: Count }
 export type Shown = Round & { kind: 'first' | 'new-words' | 'same-words'; answers: Answer[]; seats: { seat: Seat; state: SeatState }[]
-  goals: Goal[]; salt: string; entryAt: number; reading: Reading; habit: Habit; reasons: { seat: Seat; reason: Reason }[] }
+  goals: Goal[]; salt: string; entryAt: number; reading: Reading; habit: Habit; reasons: { seat: Seat; reason: Reason }[]
+  coachReading?: Seat[] | 'unsure' }   // who the coach says cleared the spot, beside our own reading. [] = nobody. Left out = our reading stands
 export type RecordedRun = { id: string; sceneId: string; wording: string; kind: Shown['kind']; people: number; recordedOn: string
   madeUp: boolean; sawRoundBefore: boolean; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[] }
 export type SavedSession = { id: string; rounds: Shown[]; card: Card; line: string; savedAt: string }
@@ -59,6 +60,7 @@ export type ClientMsg = { type: 'hello'; seatCode: string } | { type: 'hello'; t
   | { type: 'seal'; roundId: string; wording: string; goals: Goal[] } | { type: 'reveal'; roundId: string }
   | { type: 'reason'; roundId: string; reason: Reason } | { type: 'next'; roundId: string }      // the server picks the approved similar round
   | { type: 'guess'; roundId: string; aboutSeat: Seat; draft: Draft } | { type: 'skip-guess'; roundId: string }
+  | { type: 'coach-reading'; roundId: string; coachReading: Seat[] | 'unsure' | null }         // null takes the correction away
   | { type: 'finish'; roundId: string; who: string; withWhat: string; when: string; skipIf: string; leftOpen: boolean }
 export type ServerMsg = { type: 'welcome'; role: Role; token: string } | { type: 'view'; view: View }
   | { type: 'refused'; field: string; why: string; fix: string }

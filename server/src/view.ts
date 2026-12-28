@@ -1,4 +1,5 @@
-import type { Card, HabitEarly, Role, View } from '@duck/contracts'
+import type { HabitEarly, Role, View } from '@duck/contracts'
+import { roomEnd } from '@duck/contracts/lines'
 import { sameWords } from '@duck/contracts/words'
 import type { Rounds } from './rounds.ts'
 import { lastNew, roundOf, type RoomState } from './rules.ts'
@@ -7,8 +8,6 @@ function earlyOnly(habit: Rounds['habits'][number]): HabitEarly {
   const { later: _later, state: _state, boxes, ...rest } = habit
   return { ...rest, boxes: boxes.filter((b) => b.part === 'early') }
 }
-export const finalLine = (card: Card) =>
-  card.leftOpen ? 'Still open: nobody has this job.' : `${card.who} checks it with ${card.withWhat}, ${card.when}. Skip it if ${card.skipIf}.`
 
 /** The only code that decides what a screen may see. */
 export function viewFor(role: Role, state: RoomState, rounds: Rounds): View {
@@ -20,7 +19,7 @@ export function viewFor(role: Role, state: RoomState, rounds: Rounds): View {
       seats: state.seats.map(({ seat, joined, code }) => ({ seat, joined, code: coach && !joined ? code : null })),
     }
   }
-  if (phase === 'finished') return { phase, line: finalLine(state.card!), card: state.card!, mine: null }
+  if (phase === 'finished') return { phase, line: roomEnd(state.card!, state.shown.at(-1)!), card: state.card!, mine: null }
   if (phase === 'revealed') {
     const shown = state.shown.at(-1)!
     const older = state.shown.slice(0, -1)
