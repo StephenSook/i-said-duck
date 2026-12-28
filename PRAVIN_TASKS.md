@@ -198,9 +198,9 @@ Stephen's side started on December 26 and needed a workspace to build in. So par
 
 ## 20. How nobody can peek with no server
 
-> Steps 1 to 5 and the list below changed on December 27, after four ways to cheat were found. Pravin and Stephen approved all of it. The signature on each lock, in steps 3 and 4, is commit df30a6f.
+> Steps 1 to 5 and the list below changed on December 27, after four ways to cheat were found. Pravin and Stephen approved all of it. The signature on each lock, in steps 3 and 4, is commit df30a6f. **The last sentence of step 1, about `join`, came later. Pravin approved it, and it waits for Stephen's yes.**
 
-1. The coach's code carries the room, her device's key, the seat and a one-use seat code. Every message is signed with its sender's key, so a fake coach nearby cannot copy her.
+1. The coach's code carries the room, her device's key, the seat and a one-use seat code. Every message is signed with its sender's key, so a fake coach nearby cannot copy her. Only a phone's `join` goes without a signature, because a signature would give its key away before the list of who is in.
 2. Each phone makes a new key for each room. First it sends only a fingerprint of the room, its seat and that key. The coach closes joining, and her device sends one list of the five seats: a fingerprint, or "empty". Only then does each phone show its key, and every phone checks each key against that list. Two seats with the same key are refused. A phone that drops keeps its key for that room. Nobody can join after this. For one more player, start a new room, with new keys and new digits.
    Then all six screens show the same six digits, made from the coach's key and all five places, the empty ones too. Someone reads them aloud, and each player says they match before their phone will lock an answer. The screen says how many phones are in, so people can count them. If the digits match, nobody is sitting in the middle, short of a one in a million guess.
 3. When you lock, your phone sends only a sealed fingerprint of your answer. The arrow stays on your phone. With it goes a signature that covers the whole round, your seat and the fingerprint. A phone signs one lock per round. After a drop it sends the same one again.
