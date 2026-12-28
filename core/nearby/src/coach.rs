@@ -26,8 +26,19 @@ pub enum To {
     One(Seat),
 }
 
+/// Which seat the message in this step was for. Whoever holds the lines needs it, to know which line leads to which phone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sender {
+    /// A `join` this room took. It has no signature, so it can be a copy.
+    Joined(Seat),
+    /// Signed with the seat's own key.
+    Signed(Seat),
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct CoachState {
+    /// Nothing when the step was no message, or one this room did not take.
+    pub sender: Option<Sender>,
     pub phones_in: usize,
     /// Before joining is closed: who joined and left. After it: whose key has not come, so there are no digits yet.
     pub missing: Vec<Seat>,
@@ -77,6 +88,7 @@ pub struct Coach<T> {
     keys: Option<Places>,
     now: Option<Playing>,
     past: Vec<String>,
+    sender: Option<Sender>,
     fault: Option<String>,
     send: Vec<(To, String)>,
 }
@@ -85,10 +97,11 @@ impl<T: Tools> Coach<T> {
     /// `room_key` is this device's public key for this room, as 65 raw bytes. Each seat code is random and used once.
     pub fn new(room: String, room_key: &[u8; 65], seat_codes: [String; 5], tools: T) -> Self {
         let room_key = base64url(room_key);
-        Self { room, room_key, seat_codes, tools, players: Default::default(), closed: false, keys: None, now: None, past: vec![], fault: None, send: vec![] }
+        Self { room, room_key, seat_codes, tools, players: Default::default(), closed: false, keys: None, now: None, past: vec![], sender: None, fault: None, send: vec![] }
     }
 
     pub fn apply(&mut self, now: u64, event: CoachEvent) -> CoachState {
+        self.sender = None;
         self.fault = self.take(now, event).err().map(Into::into);
         self.go_on(false);
         self.state()
@@ -180,6 +193,7 @@ impl<T: Tools> Coach<T> {
                 let taken = phone_key == self.room_key || seats().any(|s| s != seat && self.key(s) == Some(&phone_key));
                 let player = self.players[index(seat)].as_mut().filter(|p| self.closed && fits && !taken && p.key_hash == hash);
                 player.ok_or("A phone sent a key that does not fit. Start a new room.")?.key = Some(phone_key);
+                self.sender = Some(Sender::Signed(seat));
             }
             NearbyMsg::Commit { round_id, seat, hash, signature } => {
                 self.from(seat, &round_id, signed)?;
@@ -247,6 +261,9 @@ impl<T: Tools> Coach<T> {
     /// The round, if this message is about it and was signed by that seat.
     fn from(&mut self, seat: Seat, round_id: &str, signed: &line::Signed) -> Result<&mut Playing, &'static str> {
         let ok = self.key(seat).is_some_and(|key| signed.is_from(&self.tools, &self.room, &u8::from(seat).to_string(), key));
+        if ok {
+            self.sender = Some(Sender::Signed(seat));
+        }
         self.now.as_mut().filter(|p| ok && p.round.id == round_id).ok_or("A message came from the wrong phone, or about another round.")
     }
 
@@ -264,6 +281,7 @@ impl<T: Tools> Coach<T> {
             }
             None => *place = Some(Player { key_hash, key: None, here: true }),
         }
+        self.sender = Some(Sender::Joined(seat));
         if self.closed {
             self.catch_up(To::One(seat));
         }
@@ -351,6 +369,7 @@ impl<T: Tools> Coach<T> {
 
     fn state(&mut self) -> CoachState {
         let mut state = CoachState {
+            sender: self.sender,
             phones_in: self.players.iter().flatten().filter(|p| self.closed || p.here).count(),
             missing: seats().filter(|&s| self.players[index(s)].as_ref().is_some_and(|p| if self.closed { p.key.is_none() } else { !p.here })).collect(),
             digits: self.keys.as_ref().map(|keys| room_code(&self.room_key, keys, |b| self.tools.sha256(b))),
