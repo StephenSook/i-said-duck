@@ -2,7 +2,7 @@
 import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
-import { runLabel, SKIPPED, type RunSource } from '../local/recorded.ts'
+import { runFacts, SKIPPED, type RunSource } from '../local/recorded.ts'
 import type { CoachReading, LocalShown } from '../local/room.ts'
 import { calledNotClearing, clearedSeats, finalLine, goalResult, newPlan, type Evidence } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
@@ -233,9 +233,8 @@ export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, r
     if (!s.coachReading || !s.reading) return group
     return [coachCredit + ' ' + coachTitle(s.coachReading), ourLine(s.reading), group].join('\n')
   }
-  const seen = recording.sawRoundBefore ? ' They saw this round before.' : ''
   const visitor = recording.comparison ? `You\n${recording.comparison}` : SKIPPED
-  return `${runLabel(recording)} "${recording.wording}"${seen}\n${visitor}`
+  return `${runFacts(recording)} "${recording.wording}"\n${visitor}`
 }
 
 export function lineSource({ habit, scene, answers }: CardRound, alone: boolean, card: Card): Source {

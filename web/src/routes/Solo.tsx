@@ -38,7 +38,7 @@ export function Solo() {
 const entry = () => `${location.href} ${(history.state as { key?: string } | null)?.key ?? ''}`
 
 /** One device holds the coach and all five seats. */
-function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: string) => Content }) {
+export function Practice({ choose, together = false }: { together?: boolean; choose: (habitId?: string | null, sceneId?: string) => Content }) {
   const start = (link: StepLink | null, habitId?: string | null) => newRoom(choose(habitId, link?.round), {
     revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link && choose(habitId, link.round).scenes.some((s) => s.scene.id === link.round) ? { sceneId: link.round } : {}),
   })
@@ -85,7 +85,9 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
       try {
         const result = await recordedRoom(room, recording)
         if (entry() === from) {
-          rememberSentence(room.id, result.shown.at(-1)!)
+          const shown = result.shown.at(-1)!
+          const original = result.recordings[shown.id]?.rounds?.[0]?.shown
+          rememberSentence(room.id, original ? { ...shown, reading: original.reading, goals: original.goals } : shown)
           setSaved(go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null }))
         }
       } catch {
@@ -147,7 +149,7 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
       {opening
         ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
-        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} onRead={onRead} show={show} restart={restart} chooseRecording={chooseRecording} /></Suspense>}
+        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page together={together} key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} onRead={onRead} show={show} restart={restart} chooseRecording={chooseRecording} /></Suspense>}
     </div>
   )
 }

@@ -164,7 +164,7 @@ it('keeps the words and hides answers and counts from the shared screen while wa
   if ('refused' in next) throw Error(next.refused.why)
   let drawing = next.room
   const demo = renderToStaticMarkup(<BigScreen demo view={viewFor('screen', drawing)} slot={room.id} />)
-  expect(demo).toContain('Waiting for one arrow')
+  expect(demo).toContain('Waiting for your arrows')
   expect(demo).not.toContain('five answers')
   const roundId = room.now.id
   const scene = madeUp.scenes.find(s => s.scene.id === room.now.sceneId)!.scene

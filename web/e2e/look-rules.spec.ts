@@ -676,8 +676,8 @@ test.describe('with reduced motion', () => {
         await w.see(page, name + ', picked word', page.locator('[aria-pressed=true]', { hasText: 'Clear' }))
         await press(page, 'I chose this')
         await w.see(page, name + ', waits', button(page, 'Show it with 1 of 5'))
-        await press(page, 'Show it with 1 of 5')
       }
+      await press(page, 'Show it with 1 of 5')
       await w.see(page, name + ', reveal', '1 arrow, 1 plan.')
     }
     w.done([...errors, ...faults])

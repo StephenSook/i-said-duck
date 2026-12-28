@@ -154,13 +154,15 @@ test('the fifth handoff still needs the coach to show all five', async ({ page }
   await expect(page.getByLabel('Big screen').locator('[data-arrow]')).toHaveCount(5)
 })
 
-test('one lock reveals the demonstration on all screens and keeps that seat on reload', async ({ page }) => {
+test('an early reveal keeps the only answered seat on reload', async ({ page }) => {
   await page.goto('/together')
   await press(page, 'Show all screens side by side')
   await press(page, /Lock the words/)
   await press(page, 'Seat 3')
   await press(page, 'Stay here')
   await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+  await press(page, 'Seat 3')
   const phone = page.getByLabel('Phone, seat 3')
   await expect(page.getByLabel('Coach screen')).toContainText('1 stayed put.')
   await expect(phone.locator('[data-arrow="3"]')).toBeVisible()

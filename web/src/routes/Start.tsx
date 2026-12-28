@@ -6,8 +6,8 @@ import { Link } from 'react-router'
 import { approval, madeUp, type Content } from '../content.ts'
 import { keep, kept } from '../local/keep.ts'
 import { spotName } from '../local/lines.ts'
-import { recordingsForScene, runLabel } from '../local/recorded.ts'
-import { closest } from '../local/words.ts'
+import { recordingsForScene } from '../local/recorded.ts'
+import { RecordingChoice } from '../local/RecordingChoice.tsx'
 import { Opening } from '../reveal/Opening.tsx'
 import { selected } from '../source/index.ts'
 import { Poster } from '../ui/Poster.tsx'
@@ -103,8 +103,6 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   const rounds = selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
   const note = readable(notes.text)
   const runs = edit && !us && !passing ? recordingsForScene(content, view.scene.id) : []
-  const exact = runs.find(r => r.wording === text.trim())
-  const near = !exact && closest(text, runs)
   // End the title and map together, leaving the event for the control that was pressed.
   useLayoutEffect(() => {
     keep('duck-opened', true)
@@ -116,7 +114,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   }, [opens])
   return (
     <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
-      {canPlay && <Suspense fallback={null}><IdleDemo open={example} onClose={tryIt => {
+      {canPlay && <Suspense fallback={null}><IdleDemo content={content} sceneId={view.scene.id} open={example} onClose={tryIt => {
         setExample(false)
         const target = tryIt ? main : trigger
         target.current?.focus()
@@ -141,10 +139,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
                   {us ? <>
                     <p className="m-0 font-bold">{perspective(!passing)}</p>
                     <label className="choice"><input type="checkbox" checked={passing} disabled={waiting} onChange={e => onPass(e.target.checked)} />Pass between five players</label>
-                  </> : exact ? <p className="m-0 text-base" role="status">{runLabel(exact)} Draw one arrow or skip.</p>
-                    : near
-                    ? <p className="typed m-0">Is this what you mean? "{near.wording}" <button type="button" className="toggle" disabled={waiting} onClick={() => { setText(near.wording); editor.current?.focus() }}>Yes, use it</button></p>
-                    : <p className="m-0 text-base">Nobody has answered this yet. You draw all five arrows.</p>}
+                  </> : <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={`${id}-w`} busy={waiting} />}
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}

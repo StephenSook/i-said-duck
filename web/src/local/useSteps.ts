@@ -147,10 +147,10 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
     if (how === 'initial' && window.location.pathname === '/' && window.location.search === search && !window.location.hash) {
       history.replaceState({ ...history.state, usr: { step: name } }, '')
     } else {
-      void navigate({ pathname: '/', search, hash: linkOf(next) }, { state: { step: name }, replace: how !== 'push' })
+      void navigate({ pathname: location.pathname, search, hash: linkOf(next) }, { state: { step: name }, replace: how !== 'push' })
     }
     return saved
-  }, [navigate, id])
+  }, [navigate, id, location.pathname])
   // Give the initial form a history entry too, so Back and reload retain its draft.
   // Replace an expired entry once. Only the in-memory step carries the notice.
   useEffect(() => {

@@ -1,17 +1,20 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { madeUp, type Content } from '../content.ts'
+import { idleRun, recordingsForScene, type Playback } from '../local/recorded.ts'
 import { after, before, world } from '../story/example.ts'
 import { usePaused } from '../ui/loops.ts'
 import { useClock, useStill } from '../ui/motion.ts'
 import { Reworded } from './Compare.tsx'
 import { diffWords } from './diff.ts'
 import { idlePlayback } from './idle.ts'
-import { Picture } from './Picture.tsx'
+import { Picture, RecordedSummary } from './Picture.tsx'
 import { requestLine, resultLines } from './say.ts'
 import './example.css'
 
 const changeAt = 8
 const revealAt = 5.8
 const end = changeAt + revealAt
+const recorded = 'Recorded run, not you'
 const pieces = diffWords(before.wording, after.wording)
 
 export function exampleAt(time: number) {
@@ -46,25 +49,37 @@ function Round({ shown, changing, drawn, settled }: ReturnType<typeof exampleAt>
 
 type Close = (tryIt: boolean) => void
 
-export function Example({ paused = false, onClose }: { paused?: boolean; onClose?: Close }) {
+export function Example({ paused = false, onClose, recording }: { paused?: boolean; onClose?: Close; recording?: Playback }) {
   const reduced = useStill()
   const still = reduced || paused
   const [held, hold] = useState(false)
-  const [time, , replay] = useClock(!held, end, still)
-  const done = time >= end
+  const duration = recording ? (recording.rounds.length - 1) * changeAt + revealAt : end
+  const [time, , replay] = useClock(!held, duration, still && !recording)
+  const done = time >= duration
   const dialog = useRef<HTMLDialogElement>(null)
   const description = useId()
   useLayoutEffect(() => { dialog.current?.showModal() }, [])
 
-  const card = <div className="card example-card">
+  const index = Math.min(Math.floor(time / changeAt), (recording?.rounds.length ?? 2) - 1)
+  const round = recording?.rounds[index]
+  const frame = exampleAt(still ? revealAt : time - index * changeAt)
+  const card = <div className="card example-card" data-recording={recording ? true : undefined}>
     <div className="flex items-center gap-2 font-bold">
-      <span className="tag">Example</span><span>made up</span>
+      <span className="tag">{recording ? recorded : 'Example'}</span><span>made up</span>
       {onClose && <button className="toggle ml-auto" onClick={() => dialog.current?.close()}>Close</button>}
     </div>
-    <div aria-hidden="true" className={still ? 'example-pair' : 'example-play'}>
+    {recording && round ? <div className="example-play">
+      <div className="example-round">
+        <p className="sentence">"{round.shown.wording}"</p>
+        <Picture world={recording.world} shown={round.shown} drawn={frame.drawn} settled={frame.settled} />
+        <div className={frame.settled ? '' : 'invisible'}>
+          <RecordedSummary shown={round.shown} source={round} rounds={recording.rounds.length} />
+        </div>
+      </div>
+    </div> : <div aria-hidden="true" className={still ? 'example-pair' : 'example-play'}>
       {still && <Round {...exampleAt(revealAt)} />}
       <Round {...exampleAt(time)} />
-    </div>
+    </div>}
     {onClose && <div className="flex flex-wrap items-center justify-center gap-2 text-base">
       {!still && <button className="toggle px-3" onClick={done ? replay : () => hold(!held)}>
         {done ? 'Play again' : held ? 'Resume' : 'Pause'}
@@ -78,7 +93,7 @@ export function Example({ paused = false, onClose }: { paused?: boolean; onClose
     <p className="sr-only" id={description}>Made up. {transcript}</p>
     {card}
   </dialog>
-  return <div data-idle-demo="" data-made-up={world.madeUp} aria-hidden="true"
+  return <div data-idle-demo="" data-made-up={recording?.world.madeUp ?? world.madeUp} aria-hidden="true"
     className="fixed inset-0 z-50 grid touch-none place-items-center bg-night p-2 select-none print:hidden">
     {card}
   </div>
@@ -91,11 +106,12 @@ function blocked() {
 
 // Keep the visit in memory across Back and route changes. A reload starts fresh.
 let playedHome = false
-export default function IdleDemo({ repeat = false, open = false, onClose }: {
-  repeat?: boolean; open?: boolean; onClose?: Close
+export default function IdleDemo({ repeat = false, open = false, onClose, content = madeUp, sceneId }: {
+  content?: Content; sceneId?: string; repeat?: boolean; open?: boolean; onClose?: Close
 }) {
   const paused = usePaused()
-  const [playing, play] = useState(false)
+  const [playing, play] = useState<Playback | 'example' | null>(null)
+  const run = recordingsForScene(content, sceneId ?? content.scenes[0]!.scene.id)[0]
   const [runs, setRuns] = useState(0)
   useEffect(() => {
     if (open || paused || (!repeat && playedHome)) return
@@ -106,12 +122,16 @@ export default function IdleDemo({ repeat = false, open = false, onClose }: {
         top = scrollY
         setRuns(n => n + 1)
       } else if (scrollY !== top) window.scrollTo({ top, behavior: 'instant' })
-      play(on)
-    }, repeat, blocked)
-  }, [repeat, paused, open])
+      play(on && !run ? 'example' : null)
+    }, repeat, blocked, run && (async signal => {
+      const result = await idleRun(content, run)
+      if (!signal.aborted) play(result)
+      return result.rounds.length * changeAt * 1000
+    }))
+  }, [repeat, paused, open, content, run])
   if (open && onClose) return <Example paused={paused} onClose={onClose} />
   return <>
-    <span role="status" className="sr-only">{playing && runs === 1 && 'A made-up example shows two sentences and their arrows.'}</span>
-    {playing && <Example />}
+    <span role="status" className="sr-only">{playing && runs === 1 && (playing === 'example' ? 'A made-up example shows two sentences and their arrows.' : recorded)}</span>
+    {playing === 'example' ? <Example /> : playing && <Example recording={playing} />}
   </>
 }

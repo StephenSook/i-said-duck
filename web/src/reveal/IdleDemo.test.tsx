@@ -77,3 +77,15 @@ it('gives the dialog one description for the whole example, even on pause', () =
   expect(paused).toContain('Try it yourself')
   expect(paused).not.toContain('>Pause<')
 })
+
+it('plays through the last recorded try without claiming a visitor drew', () => {
+  const source = { people: 5, recordedOn: '2030-01-02', sawRoundBefore: false }
+  const rounds = [before, after, before].map((shown, i) => ({ ...source, sawRoundBefore: i === 2, shown: { ...shown, id: String(i) } }))
+  Object.assign(clock, { time: 22, still: false })
+  const html = renderToStaticMarkup(<Example recording={{ world, rounds }} />)
+  expect(html.includes('Recorded run, not you')).toBe(true)
+  expect(html.includes('3 rounds. They saw this round before.')).toBe(true)
+  expect(html.includes(before.wording)).toBe(true)
+  expect(html.match(/data-arrow=/g)).toHaveLength(5)
+  expect(html).not.toMatch(/You skipped|data-dot="You"/)
+})

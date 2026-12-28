@@ -47,11 +47,11 @@ export function BigScreen({ view, slot, demo = false, ended = false }: { view: V
         <div className="grid content-start gap-4">
           <h1 className="big-words">"{view.round.wording}"</h1>
           <p className="m-0 text-lg">{readable(view.round.notes.text)}</p>
-          {!ended && <p className="m-0 text-xl font-black" role="status">{demo ? 'Waiting for one arrow.' : 'Getting the five answers. Waiting for the others.'}</p>}
+          {!ended && <p className="m-0 text-xl font-black" role="status">{demo ? 'Waiting for your arrows.' : 'Getting the five answers. Waiting for the others.'}</p>}
         </div>
       </div>
     )
-    case 'revealed': return <Reveal key={view.now.id} world={world} shown={view.now} big sawBefore={sawBefore(view.now, seen)} />
+    case 'revealed': return <Reveal key={view.now.id} world={world} shown={view.now} big alone={demo} sawBefore={sawBefore(view.now, seen)} />
     case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-8"><Title lines={['The last line']} size="xl" /><p className="big-words">{roomLine(view, seen.at(-1))}</p><p className="m-0">For the day before. Players may not bring it into an official match.</p></div></div>
     default: return <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach="rewrites"><p className="big-words" role="status">Waiting for the coach's words.</p></Poster>
   }
