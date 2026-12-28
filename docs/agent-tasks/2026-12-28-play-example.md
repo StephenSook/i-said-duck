@@ -33,6 +33,7 @@ Playwright listed the cases. The sandbox denied the preview on port 4391 before 
 - Looking at pictures at 320, 390 and 1366 wide showed two faults: "Seat 2," broke over two lines on a small phone, and the button looked like a link. Both are changed.
 - Then the browser tests ran. Four failed on touch screens. The site was right: it takes two presses on one button within 0.4 seconds as one, and the test was faster than that. The test now waits.
 - One older test for How it works could count before the page had loaded. It now waits for the page.
+- GitHub ran the whole browser suite and found two things Claude Code had not rerun. At 320 wide the button pushed the map off the first screen, so it now stands beside "Use my words", below the map. And the test that presses every button twice did not know the new buttons.
 - No person has used the button yet.
 
 Commits: 5f2bc15c3daa, 0c91251c7e36
