@@ -64,6 +64,93 @@ async function serve(page: Page) {
 
 test.describe('solo to the last card', () => {
   test.use({ reducedMotion: 'reduce' })
+  const steps = '**/assets/Steps-*.js'
+  const hash = '#round=pond-1&step=draw&words=Go.'
+  const words = 'Wait at the gate.'
+
+  async function writeDuringLoad(page: Page) {
+    const source = await serve(page)
+    source.files = documents(true)
+    let resume!: () => void
+    source.wait = new Promise(resolve => { resume = resolve })
+    await page.goto('/' + hash)
+    await enter(page.getByRole('button', { name: 'Use my words' }))
+    await page.getByLabel('Your sentence').fill(words)
+    resume()
+    await enter(page.getByRole('button', { name: 'See the round' }))
+  }
+
+  test('an online retry cannot reload away a draft before Solo loads', async ({ page }) => {
+    const file = '**/assets/Solo-*.js'
+    await page.route(file, route => route.abort())
+    await writeDuringLoad(page)
+    const retry = page.getByRole('button', { name: 'Try again' })
+    await expect(retry).toBeVisible()
+    const failure = page.waitForEvent('requestfailed', r => r.url().includes('/assets/Solo-'))
+    await enter(retry)
+    await failure
+    await expect(retry).toBeFocused()
+    await page.unroute(file)
+    await enter(retry)
+    await expect(page.getByLabel('Your sentence')).toHaveValue(words)
+  })
+
+  test('a season draft wins over a link and keeps keyboard focus on a failed retry', async ({ page }, info) => {
+    if (info.project.name === 'small-phone') await page.setViewportSize({ width: 320, height: 640 })
+    await page.route(steps, route => route.abort())
+    await writeDuringLoad(page)
+    const sentence = page.getByLabel('Your sentence')
+    await expect(page).toHaveURL(/\/$/)
+    await expect(sentence).toHaveValue(words)
+    await enter(page.getByRole('button', { name: draw }))
+    const retry = page.getByRole('button', { name: 'Try again' })
+    await expect(retry).toBeVisible()
+    let release!: () => void
+    const held = new Promise<void>(resolve => { release = resolve })
+    await page.route(steps, async route => { await held; await route.abort() })
+    await enter(retry)
+    const pending = page.locator('.fault button')
+    await expect(pending).toHaveText('One moment')
+    await expect(pending).toHaveAttribute('aria-disabled', 'true')
+    await expect(pending).toBeFocused()
+    await fits(page)
+    release()
+    await expect(retry).toBeFocused()
+    await expect(sentence).toHaveValue(words)
+  })
+
+  for (const typed of [false, true]) test(`reload opens the form while Steps is pending, typed = ${typed}`, async ({ page }, info) => {
+    if (info.project.name === 'laptop') await page.setViewportSize({ width: 768, height: 1024 })
+    await page.goto('/')
+    await page.waitForFunction(() => history.state?.usr?.step)
+    if (typed) {
+      await enter(page.getByRole('button', { name: 'Use my words' }))
+      await page.getByLabel('Your sentence').fill(words)
+    }
+    const request = page.waitForRequest(steps)
+    await page.route(steps, () => {})
+    await page.reload({ waitUntil: 'domcontentloaded' })
+    await request
+    await expect(page.getByRole('button', { name: draw })).toBeEnabled()
+    if (typed) await expect(page.getByLabel('Your sentence')).toHaveValue(words)
+    else await expect(page.getByRole('button', { name: 'Use my words' })).toBeVisible()
+    await fits(page)
+  })
+
+  test('a drawing link opened in this tab keeps the save warning after retry', async ({ page }) => {
+    await page.addInitScript(() => { Storage.prototype.setItem = () => { throw Error('Off') } })
+    await page.route(steps, route => route.abort())
+    await page.goto('/')
+    await expect(page.getByRole('button', { name: draw })).toBeVisible()
+    await page.evaluate(hash => { location.hash = hash }, hash)
+    const retry = page.getByRole('button', { name: 'Try again' })
+    await expect(retry).toBeVisible()
+    await page.unroute(steps)
+    await enter(retry)
+    await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
+    await expect(page.getByText('Not saved. If this page closes, your arrows are gone.')).toBeVisible()
+  })
+
   test('Try again keeps the sentence at the start and all five answers after reload', async ({ page }, info) => {
     if (info.project.name === 'small-phone') await page.setViewportSize({ width: 320, height: 640 })
     const errors: string[] = []

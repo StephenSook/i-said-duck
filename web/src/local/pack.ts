@@ -2,7 +2,7 @@ import type { Draft } from '@duck/contracts'
 import { parseClientMsg, parseDraft, parseServerMsg } from '@duck/contracts/parse'
 import type { Content } from '../content.ts'
 import { apply, MAX_ROUNDS, SEATS, validReading, viewFor, type Room } from './room.ts'
-import { VERSION, type PackedRoom } from './snapshot.ts'
+import { checkRoom, type PackedRoom } from './snapshot.ts'
 export { packRoom, type PackedRoom } from './snapshot.ts'
 
 export function restore(old: PackedRoom, content: Content, draft?: Draft | null) {
@@ -13,17 +13,8 @@ export function restore(old: PackedRoom, content: Content, draft?: Draft | null)
 }
 
 export function unpackRoom(room: PackedRoom, content: Content): Room {
-  const { version, ...saved } = room
-  const { now, phase, seats, shown } = saved
-  if (version !== VERSION || !content.habits.some(h => h.id === room.habitId)) throw Error('Incompatible saved practice')
-  const record = content.scenes.find(r => r.scene.id === now.sceneId)
-  const revealed = phase === 'revealed' || phase === 'finished'
-  const number = shown.length + (revealed ? 0 : 1)
-  if (!record || record.habitId !== room.habitId || !['lobby', 'writing', 'drawing', 'revealed', 'finished'].includes(phase) ||
-    !Array.isArray(shown) || number < 1 || number > MAX_ROUNDS || now.id !== `round-${number}` ||
-    !Array.isArray(seats) || seats.length !== 5 || seats.some((s, i) => s.seat !== SEATS[i] || typeof s.joined !== 'boolean' || typeof s.code !== 'string') ||
-    !Array.isArray(now.answers) || !Array.isArray(now.reasons) || !Array.isArray(now.guesses) || now.guesses.length ||
-    !Array.isArray(now.goals) || ![now.sealedAt, now.revealFrom, room.revealAfter].every(Number.isFinite)) throw Error('Invalid saved round')
+  const saved = checkRoom(room, content, MAX_ROUNDS)
+  const { now, phase, shown } = saved
   const answered = new Set<number>()
   for (const { seat, roundId, ...draft } of now.answers) {
     if (!SEATS.includes(seat) || answered.has(seat) || roundId !== now.id || !draft.path.length) throw Error('Invalid saved answer')

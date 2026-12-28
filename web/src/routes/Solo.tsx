@@ -1,5 +1,5 @@
 import type { Goal } from '@duck/contracts'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import { selected } from '../source/index.ts'
 import { exampleFor, madeUp, type Content } from '../content.ts'
@@ -7,14 +7,15 @@ import type { apply, ReadRound } from '../local/room.ts'
 import { SEATS, newRoom, writingView } from '../local/setup.ts'
 import { endVisit } from '../local/keep.ts'
 import { ourTurret } from '../us.ts'
-import { readLink, stepId, useSteps, type Side, type Step, type StepLink } from '../local/useSteps.ts'
+import { isOpening, restoreOpening } from '../local/snapshot.ts'
+import { readLink, stepId, storedStep, useSteps, type Side, type Step, type StepLink } from '../local/useSteps.ts'
 import { later } from '../ui/later.tsx'
 import { GOALS } from '../ui/words.ts'
 import { introduce } from '../ui/focus.ts'
 import { Start } from './Start.tsx'
 
 type Options = { together?: boolean; choose: (habitId?: string | null, sceneId?: string) => Content }
-type SessionProps = Options & { steps: Map<string, Step> }
+type SessionProps = Options & { steps: Map<string, Step>; old: ReturnType<typeof storedStep> }
 const failed = 'The next page did not load. Check your connection and press again, or reload. Your sentence is kept.'
 let play: typeof import('./Steps.tsx') | undefined
 const Steps = later<SessionProps>(async () => {
@@ -29,7 +30,7 @@ const OtherMaps = later(() => import('../local/courtyard.ts').then(({ practice }
 
 export function Solo() {
   const { search, hash } = useLocation()
-  const link = readLink(hash)
+  const link = window.duckDraft ? null : readLink(hash)
   const habit = new URLSearchParams(search).get('habit')
   const extra = link ? !madeUp.scenes.some(r => r.scene.id === link.round)
     : habit && !madeUp.scenes.some(r => r.habitId === habit)
@@ -44,24 +45,29 @@ const entry = () => `${location.href} ${(history.state as { key?: string } | nul
 export function Practice(props: Options) {
   const { state, hash } = useLocation()
   const [steps] = useState(() => new Map<string, Step>())
-  // Keep the same wrapper after a reload. Switching it on the first lock would reset focus and save warnings.
+  // Keep the same wrapper after a reload. Switching it on the first lock would reset focus.
   const id = stepId(state)
-  const needsSteps = !!readLink(hash) || !!(id && !steps.has(id))
+  const old = useMemo(() => id && !steps.has(id) ? storedStep(id) : null, [id, steps])
+  const needsSteps = !window.duckDraft && (!!readLink(hash) || (!!old?.room && !isOpening(old.room)))
   const [resume] = useState(needsSteps)
   const Page = (play ? resume : needsSteps) ? Steps.Page : Session
-  return <Page {...props} steps={steps} />
+  return <Page {...props} steps={steps} old={old} />
 }
 
-function Session({ choose, together = false, steps }: SessionProps) {
+function Session({ choose, together = false, steps, old }: SessionProps) {
   const navigate = useNavigate()
   const navigation = useNavigationType()
   const start = (link: StepLink | null, habitId?: string | null) => newRoom(choose(habitId, link?.round), {
     revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link ? { sceneId: link.round } : {}),
   })
-  const { step, link, go } = useSteps(steps, (old, mine) => play!.restore(old, choose(old.habitId), mine), start)
-  const { room, side } = step
+  const { step, link, go } = useSteps(steps, (packed, mine) => {
+    const content = choose(packed.habitId)
+    if (!isOpening(packed)) return play!.restore(packed, content, mine)
+    if (mine) throw Error('Unexpected drawing in saved opening')
+    return { room: restoreOpening(packed, content) }
+  }, start, old)
+  const { room, side, saved = true } = step
   const [fault, setFault] = useState<string | null>(null)
-  const [saved, setSaved] = useState(true)
   const [waiting, setWaiting] = useState(false)
   const busy = useRef(false)
   const top = useRef<HTMLDivElement>(null)
@@ -105,7 +111,7 @@ function Session({ choose, together = false, steps }: SessionProps) {
           const shown = result.shown.at(-1)!
           const original = result.recordings[shown.id]?.rounds?.[0]?.shown
           rememberSentence(room.id, original ? { ...shown, reading: original.reading, goals: original.goals } : shown)
-          setSaved(go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null }))
+          go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null })
         }
       } catch {
         if (entry() === from) setFault('The recording did not load. Try again.')
@@ -123,7 +129,7 @@ function Session({ choose, together = false, steps }: SessionProps) {
     // Keep one drawing entry and one reveal entry. Back from the reveal returns to the last pad.
     const result = msg.type === 'lock' ? afterLock(next.room) : next.room
     if (result.phase === 'revealed') rememberSentence(room.id, result.shown.at(-1)!)
-    setSaved(go({ room: result, side: '', mine: msg.type === 'finish' ? step.mine : undefined }, msg.type === 'lock' && result.phase === 'drawing' ? 'replace' : 'push'))
+    go({ room: result, side: '', mine: msg.type === 'finish' ? step.mine : undefined }, msg.type === 'lock' && result.phase === 'drawing' ? 'replace' : 'push')
   }, [room, roundId, go, recording, step.mine])
   /** Leaves the first page only when the next step is here. The form is locked until then, so what it shows is what is sealed. Without a connection the form stays, with the sentence in it. */
   const now = useRef<typeof room | null>(room)
@@ -132,7 +138,6 @@ function Session({ choose, together = false, steps }: SessionProps) {
     if (!Steps.here()) {
       const from = entry()
       setWaiting(true)
-      setFault(null)
       const came = await Steps.first().then(() => true, () => false)
       setWaiting(false)
       // Somebody who left for another page or went Back while waiting is not pulled forward again.
@@ -146,7 +151,7 @@ function Session({ choose, together = false, steps }: SessionProps) {
     const next = play!.readRound(room, id, choice)
     if (next === room) return
     play!.reviseSentence(next.shown.at(-1)!)
-    setSaved(go({ ...step, room: next }, 'replace'))
+    go({ ...step, room: next }, 'replace')
   }
   const show = (page: Side) => go({ room, side: page, mine: step.mine })
 
@@ -166,7 +171,7 @@ function Session({ choose, together = false, steps }: SessionProps) {
     if (!habitId) endVisit()
     void navigate(habitId ? '/?habit=' + encodeURIComponent(habitId) : '/together')
   }
-  const chooseRecording = (recordingId: string) => setSaved(go({ room: { ...room, now: { ...room.now, recordingId } }, side }, 'replace'))
+  const chooseRecording = (recordingId: string) => go({ room: { ...room, now: { ...room.now, recordingId } }, side }, 'replace')
   const opening = coach.phase === 'writing' && !room.shown.length
   return (
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>

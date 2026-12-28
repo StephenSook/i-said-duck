@@ -2,6 +2,7 @@
 const memory = new Map<string, string>()
 const brokenDrafts = new Map<string, string>()
 const isDraft = (key: string) => /^duck-(words|draft)-/.test(key)
+export const hasUnsavedDraft = () => [...memory].some(([key, text]) => isDraft(key) && text !== 'null')
 
 /** Returns false when the browser would not save it, so the page can say so. It still works until the page closes. */
 export function keep(key: string, value: unknown): boolean {

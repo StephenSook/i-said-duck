@@ -151,7 +151,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
               {us && <p className="m-0 text-base">{approval(content.scenes.find(s => s.scene.id === view.scene.id))}</p>}
               {fault && <div className="fault">
                 <p className="m-0" role="alert">{fault}</p>
-                {retry && <button type="submit" className="button mt-2">Try again</button>}
+                {retry && <button type="submit" className="button mt-2" aria-disabled={waiting}>{waiting ? 'One moment' : 'Try again'}</button>}
               </div>}
               {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
               {!afterMap && draw}
