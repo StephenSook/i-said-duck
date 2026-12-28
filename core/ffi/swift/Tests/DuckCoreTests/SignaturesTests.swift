@@ -41,7 +41,7 @@ private func short(_ raw: Data) -> Bool { raw[raw.startIndex] == 0 || raw[raw.st
 func signaturesFromBothSystemsPass(_ name: String) throws {
     let file = try read("core/ffi/cases/\(name)")
     #expect(file["madeUp"] as? Bool == true)
-    let signer = try #require(bytes(try #require(file["signer"] as? String)))
+    let signer = try #require((file["signer"] as? String).flatMap(bytes))
     let said = Data(try #require(file["message"] as? String).utf8)
     let signatures = try #require(file["signatures"] as? [String]).compactMap(bytes)
     #expect(signatures.count >= 10 && signatures.contains(where: short), "too few, or none with a short number")
