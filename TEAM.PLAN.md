@@ -521,6 +521,7 @@ Four things a web page cannot do:
 - Phone drops before locking: the drawing is still there when it comes back.
 - Phone drops after locking: the seat says "locked, not opened yet". It can open late, and it says "opened late".
 - A player leaves before the coach closes joining: the room goes on without them, and the coach sees who left. If they leave after it and before their key came, nobody gets the digits. The coach sees who is missing, and waits or starts a new room.
+- Someone nearby copies a player's `join` and sends it after that player dropped: the seat only looks present until its phone sends something signed. The coach may have to press "Go on", or wait for the real phone if no digits are up yet. The copy cannot show a key, lock, sign or open for that seat, and the real phone still gets back in.
 - A player with no answer taps late: they still see the result.
 - A locked answer is not on the list, because it came too late or the coach's device left it out: that phone says so until the room ends. So does a warning that someone may be in the middle.
 - Phone never comes back: "locked, never opened". We never guess an arrow.
