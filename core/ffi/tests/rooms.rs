@@ -76,7 +76,7 @@ fn round(id: &str) -> String {
 fn goals() -> String {
     json!([{ "who": "any", "how": "ignore", "grade": "best" }]).to_string()
 }
-/// Only these arrows hold 701, so a test can look for it in what was sent.
+/// Only an arrow holds .701. A hash or a signature never has a dot, so a test can look for it in what was sent.
 fn draft(n: i64) -> String {
     json!({ "path": [{ "x": 2, "y": 2 * n }, { "x": 20.701 + n as f64, "y": 3 }], "leaveAt": 1, "stamp": null, "endLevel": 0 }).to_string()
 }
@@ -87,7 +87,9 @@ fn kind(line: &str) -> String {
 
 /// A coach's device and phones 1 to `count`. Phone n starts on line n. `wire` holds what was sent on each line.
 struct Table {
+    /// The coach's clock, and the one all phones share.
     now: Arc<AtomicU64>,
+    phones_now: Arc<AtomicU64>,
     coach_tools: Device,
     coach: CoachRoom,
     at: CoachState,
@@ -101,7 +103,7 @@ struct Table {
 }
 impl Table {
     fn joining(count: i64) -> Self {
-        let now = Arc::new(AtomicU64::new(0));
+        let (now, phones_now) = (Arc::new(AtomicU64::new(0)), Arc::new(AtomicU64::new(0)));
         let clock = |now: &Arc<AtomicU64>| {
             let now = now.clone();
             Box::new(move || now.load(SeqCst))
@@ -109,10 +111,10 @@ impl Table {
         let coach_tools = Device::new(100);
         let coach = CoachRoom::with_clock(Arc::new(coach_tools.clone()), clock(&now)).unwrap();
         let tools: Vec<_> = (1..=count).map(|n| Device::new(n as u64)).collect();
-        let phones: Vec<_> = tools.iter().zip(coach.invites()).map(|(tools, invite)| PhoneRoom::with_clock(invite, Arc::new(tools.clone()), clock(&now)).unwrap()).collect();
+        let phones: Vec<_> = tools.iter().zip(coach.invites()).map(|(tools, invite)| PhoneRoom::with_clock(invite, Arc::new(tools.clone()), clock(&phones_now)).unwrap()).collect();
         let phone_at = phones.iter().map(|p| p.tick().unwrap()).collect();
         let at = coach.lost(0).unwrap();
-        let mut table = Self { now, coach_tools, coach, at, tools, phones, phone_at, line_of: HashMap::new(), to_phones: vec![], from_phones: vec![] };
+        let mut table = Self { now, phones_now, coach_tools, coach, at, tools, phones, phone_at, line_of: HashMap::new(), to_phones: vec![], from_phones: vec![] };
         (1..=count).for_each(|n| table.connect(n, n));
         table
     }
@@ -185,7 +187,7 @@ fn a_whole_round_and_no_arrow_leaves_early() {
     (1..=4).for_each(|n| t.phone(n, |p| p.lock(draft(n))));
     t.phone(1, |p| p.reason(json!({ "word": "kettle", "basis": "chose-it" }).to_string()));
     assert_eq!(t.at.locked_count, 4);
-    assert!(!t.from_phones.iter().any(|(_, text)| text.contains("701") || kind(text) == "reason"), "an arrow or a reason left while seat 5 was drawing");
+    assert!(!t.from_phones.iter().any(|(_, text)| text.contains(".701") || kind(text) == "reason"), "an arrow or a reason left while seat 5 was drawing");
     assert!(t.phone_at.iter().all(|p| p.seats.is_none() && p.answers_json == "[]" && p.goals == CoachGoals::NotOpened));
     t.phone(5, |p| p.lock(draft(5)));
     for p in t.phones.iter().map(|p| p.tick().unwrap()) {
@@ -276,6 +278,7 @@ fn a_phone_that_comes_back_gets_what_it_missed_once_it_signs() {
         t.phone(n, |p| p.lock(draft(n)));
     }
     t.now.store(30_000, SeqCst);
+    t.phones_now.store(30_000, SeqCst);
     t.coach(|c| c.close_round());
     assert_eq!(t.on(12, before), ["joined", "keys", "round"]);
     let before = t.to_phones.len();
@@ -312,9 +315,16 @@ fn a_phone_waits_30_seconds_on_its_own_clock() {
     t.now.store(29_999, SeqCst);
     t.coach(|c| c.close_round());
     assert!(t.at.fault.as_ref().unwrap().contains("30 seconds"));
+    // The coach's clock says it is time. The phones do not take her word for it.
     t.now.store(30_000, SeqCst);
     t.coach(|c| c.close_round());
-    (1..=5).for_each(|n| t.phone(n, |p| p.tick()));
+    // A phone with no answer may sign the same list twice, so this counts phones.
+    let signed = |t: &Table| (1..=5).filter(|n| t.from_phones.iter().any(|(of, text)| of == n && kind(text) == "list-signed")).count();
+    for (time, wanted) in [(0, 0), (29_999, 0), (30_000, 5)] {
+        t.phones_now.store(time, SeqCst);
+        (1..=5).for_each(|n| t.phone(n, |p| p.tick()));
+        assert_eq!(signed(&t), wanted, "at {time}");
+    }
     assert_eq!(t.at.seats.as_ref().unwrap()[4], SeatState::NoAnswer);
 }
 
@@ -375,6 +385,11 @@ fn a_tool_that_fails_sends_nothing_and_closes_the_room() {
         assert!(matches!(t.phones[0].connected(), Err(DuckError::ToolsFailed { .. })), "what it knows may be wrong, so it stays closed");
         flag(&t.coach_tools.0).store(true, SeqCst);
         assert!(matches!(t.coach.start_round(round("round-2"), goals()), Err(DuckError::ToolsFailed { .. })));
+        let t = Table::joining(2);
+        flag(&t.coach_tools.0).store(true, SeqCst);
+        assert!(matches!(t.coach.close_joining(), Err(DuckError::ToolsFailed { .. })), "a list went out with a signature that is not one");
+        flag(&t.coach_tools.0).store(false, SeqCst);
+        assert!(matches!(t.coach.close_joining(), Err(DuckError::ToolsFailed { .. })));
         let tools = Device::new(9);
         flag(&tools.0).store(true, SeqCst);
         assert!(matches!(CoachRoom::new(Arc::new(tools)), Err(DuckError::ToolsFailed { .. })));
