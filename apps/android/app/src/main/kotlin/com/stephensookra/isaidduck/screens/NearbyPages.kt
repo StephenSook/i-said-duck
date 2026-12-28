@@ -280,7 +280,14 @@ internal fun PlayerScreen(
             notice()
             when {
                 view.stopped || room == null || seat == null -> Unit
-                room.digits == null -> Text("Waiting for the coach.")
+                room.digits == null -> {
+                    Text("Waiting for the coach.")
+                    if (view.unsure) {
+                        Text("Is your seat counted on the coach's screen? If not, look again.",
+                            Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        QuietButton("Look again", colour = Paint.ink) { act { lookAgain() } }
+                    }
+                }
                 !view.digitsConfirmed -> Digits(room.digits.orEmpty(), room.phonesIn ?: 0, false, { act { sameDigits() } }, leave)
                 round == null -> Text(if (signed == null) "Waiting for the coach's words." else "Could not read this round.")
                 room.seats != null -> {

@@ -156,9 +156,9 @@ internal class RoomLink(
         peers.entries.firstOrNull { it.value == number }?.let { line.send(it.key, text) }
     }
 
-    fun tryAnother(number: Long) {
+    fun tryAnother(number: Long, skipFor: Long) {
         if (coach || number !in peers.values) return
-        line.avoidCurrent(60000)
+        line.avoidCurrent(skipFor)
         attempt?.failed("Looking for the coach.")
     }
 

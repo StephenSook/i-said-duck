@@ -55,12 +55,14 @@ class MemoryAir(private val loop: RoomLoop, var pieceSize: Int = 20) {
         var fakeFirst = false
         var unsigned: String? = null
         var avoided = 0
+        var avoidedFor = 0L
         private var fake: Pipe? = null
         private var avoidedCoach = false
         private var resume: (() -> Unit)? = null
 
         override fun avoidCurrent(ms: Long) {
             avoided++
+            avoidedFor = ms
             if (fake != null) {
                 fakeFirst = false
                 loop.later(ms) { fakeFirst = true }

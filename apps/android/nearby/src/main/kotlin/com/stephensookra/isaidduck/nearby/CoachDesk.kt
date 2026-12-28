@@ -30,7 +30,6 @@ class CoachDesk(
     private var fault: String? = null
     private var secondsLeft = 0
     private var clock: Cancel? = null
-    private val joiningDrops = mutableMapOf<Long, Cancel>()
     var state = DeskView(codes, 0, LinkState.CLOSED, phase, null, null, 0, null)
         private set
 
@@ -55,25 +54,9 @@ class CoachDesk(
 
     fun active(foreground: Boolean) = link.active(foreground)
     private fun received(id: Long, text: String) = step { got(id, text) }
-    private fun lost(id: Long) {
-        if (phase != DeskPhase.JOINING) return step { this.lost(id) }
-        // The first signed reply waits for closeJoining. Hold a join through one
-        // search window while the coach shows the other codes. No pipe stays open.
-        joiningDrops[id] = loop.later(75000) {
-            joiningDrops.remove(id)
-            step { this.lost(id) }
-        }
-    }
+    private fun lost(id: Long) = step { this.lost(id) }
 
-    fun closeJoining() {
-        step(DeskPhase.KEYS) { this.closeJoining() }
-        // Once the list is sealed, a returning phone must still supply its own key.
-        for ((id, timer) in joiningDrops.toMap()) {
-            timer.cancel()
-            step { this.lost(id) }
-        }
-        joiningDrops.clear()
-    }
+    fun closeJoining() = step(DeskPhase.KEYS) { this.closeJoining() }
     fun startRound(round: String, goals: String) = step(DeskPhase.DRAWING) { this.startRound(round, goals) }
     fun nextRound(round: String, goals: String) = startRound(round, goals)
     fun closeRound() = step(DeskPhase.OPENING) { this.closeRound() }
@@ -132,8 +115,6 @@ class CoachDesk(
     }
 
     override fun close() {
-        joiningDrops.values.forEach { it.cancel() }
-        joiningDrops.clear()
         clock?.cancel()
         core?.close()
         core = null

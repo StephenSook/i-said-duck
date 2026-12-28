@@ -13,6 +13,8 @@ class PlayerView(
     val fault: String?,
     val stopped: Boolean,
     val digitsConfirmed: Boolean,
+    /** Nothing signed came. Only the player can see whether the coach's screen counts them. */
+    val unsure: Boolean = false,
 )
 
 internal fun DuckException.words(): String = when (this) {
@@ -24,6 +26,7 @@ internal fun DuckException.words(): String = when (this) {
         Unusable.DAMAGED -> "The saved room is damaged. Start a new room."
         Unusable.KEY_GONE -> "This phone lost its key. Start a new room."
     }
+    is DuckException.AlreadyJoined -> "This phone is in that room already. Open your saved room."
     is DuckException.RoomOver -> "This room is over. Start a new room."
     is DuckException.Unreadable -> "Check the round and try again."
 }
@@ -50,11 +53,12 @@ class PlayerRoom(
     private var stopped = false
     private var mustLeave = false
     private var digitsConfirmed = false
+    private var unsure = false
     var state = PlayerView(null, null, LinkState.CLOSED, null, false, false)
         private set
 
     private fun publish() {
-        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed)
+        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure)
         show(state)
     }
 
@@ -75,7 +79,14 @@ class PlayerRoom(
             val store = file.store(invite)
             core?.close()
             core = null
-            core = if (saved == null) joinRoom(invite, store) else restorePhone(invite, saved.text, store)
+            core = saved?.let {
+                try {
+                    restorePhone(invite, it.text, store)
+                } catch (gone: DuckException.CannotComeBack) {
+                    if (code == null || gone.why != Unusable.KEY_GONE) throw gone
+                    null
+                }
+            } ?: joinAgain(invite, store)
             seat = place
             fault = null
             stopped = false
@@ -99,16 +110,39 @@ class PlayerRoom(
         publish()
     }
 
+    // The app may have been closed halfway through leaving, or before the first save. Then a key or a text is still here.
+    private fun joinAgain(invite: String, store: RoomStore): PhoneRoom {
+        forgetRoom(invite, store)
+        return joinRoom(invite, store)
+    }
+
     private fun connected(id: Long) {
         number = id
-        deadline = loop.later(6000) { if (number == id) link.tryAnother(id) }
+        // An honest coach answers a phone that has the list at once. Before that she signs nothing until everyone is in.
+        val listed = phone?.phonesIn != null
+        deadline = loop.later(6000) {
+            if (number != id) return@later
+            if (listed) return@later link.tryAnother(id, 60000)
+            unsure = true
+            publish()
+        }
         step { this.connected() }
     }
 
+    /** The player says the coach's screen does not count this phone, so it is on the wrong device. */
+    fun lookAgain() {
+        if (unsure) number?.let { link.tryAnother(it, 10000) }
+    }
+
     private fun lost() {
+        coachAnswered()
+        number = null
+    }
+
+    private fun coachAnswered() {
         deadline?.cancel()
         deadline = null
-        number = null
+        unsure = false
     }
 
     private fun received(id: Long, text: String) {
@@ -122,10 +156,7 @@ class PlayerRoom(
                     next.send.any { envelope ->
                         val msg = Json.parseToJsonElement(envelope).jsonObject.getValue("msg").jsonPrimitive.content
                         Json.parseToJsonElement(msg).jsonObject["type"] == JsonPrimitive("key")
-                    })) {
-                deadline?.cancel()
-                deadline = null
-            }
+                    })) coachAnswered()
             next
         }
     }
@@ -183,10 +214,11 @@ class PlayerRoom(
         } catch (_: java.nio.charset.CharacterCodingException) {
             return file.clear()
         }
+        val store = file.store(saved.invite)
         try {
-            core = restorePhone(saved.invite, saved.text, file.store(saved.invite))
+            core = restorePhone(saved.invite, saved.text, store)
         } catch (_: DuckException.CannotComeBack) {
-            file.clear()
+            forgetRoom(saved.invite, store)
         } catch (_: DuckException.BadInvite) {
             file.clear()
         }

@@ -42,8 +42,8 @@ The coach's phone or tablet is the room. The players' phones talk to it over Blu
 - The first message carries the seat code, and nothing encrypts it. A stranger's device in range could copy the room's id, pose as the coach and take that code.
 - That does not let them read or change an arrow. The phone believes only what the key from the coach's screen has signed, and it stops when the coach's list holds another key for its seat: "The coach's device has another key for this phone. Start a new room."
 - So a stranger can spoil the start of a room, but not in secret. The answer is a new room.
-- Android waits 6 seconds from each new line for the core to accept the coach's signed list. It then drops a silent or unsigned device, skips it for 60 seconds and looks for another one. The same device can answer again after that.
-- The coach first sends that list on "Everyone is in". A real coach who is still showing codes can time out too. Before joining closes, an Android coach holds a dropped phone's place for 75 seconds. The count includes these places. The coach still needs each phone's own key for the digits. If someone left for good, wait for their place to expire before closing joining.
+- The coach first signs something on "Everyone is in". So a phone that joined early waits. After 6 quiet seconds it asks: "Is your seat counted on the coach's screen? If not, look again." The button skips that device for 10 seconds and looks for another one.
+- A phone that already has the signed list gets an answer at once from the real coach. So after 6 quiet seconds it leaves that device by itself, and skips it for 60 seconds.
 
 ## Android privacy
 

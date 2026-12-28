@@ -5,11 +5,11 @@ import androidx.core.content.ContextCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import com.stephensookra.isaidduck.nearby.*
 
 /** The activity can turn while the coach still owns the same room and codes. */
-internal class NearbyModel(private val app: Application) : AndroidViewModel(app) {
+internal class NearbyModel(private val app: Application) : ViewModel() {
     private val main = ContextCompat.getMainExecutor(app)
     private val file = nearbyFile(app)
     var saved by mutableStateOf(file.exists())

@@ -71,42 +71,51 @@ class RoomsTest {
         val line = lines.first()
         line.fakeFirst = true
         line.unsigned = text
-        phones.first().join(desk.state.codes.first())
+        val phone = phones.first()
+        phone.join(desk.state.codes.first())
         loop.advance(5999)
+        assertFalse(phone.state.unsure)
+        phone.lookAgain()
+        loop.advance(1)
+        assertTrue(phone.state.unsure)
+        loop.advance(60000)
         assertEquals(1, line.attempts)
         assertNull(desk.state.room)
-        loop.advance(1)
-        assertEquals(1, line.avoided)
+        phone.lookAgain()
         loop.advance(1000)
+        assertFalse(phone.state.unsure)
+        assertEquals(10000L, line.avoidedFor)
         assertEquals(1, desk.state.room!!.phonesIn)
         desk.closeJoining()
         loop.advance(70000)
-        assertNotNull(phones.first().state.room?.digits)
+        assertNotNull(phone.state.room?.digits)
         assertEquals(2, line.attempts)
     }
 
     @Test fun silentDeviceThenCoach() = wrongDevice(null)
     @Test fun unsignedTextDoesNotStopTheClock() = wrongDevice("""{"type":"joined","keyHashes":[]}""")
 
-    @Test fun slowCoachAndRepeatedSignedListKeepTheLine() {
-        phones.first().join(desk.state.codes.first())
-        loop.advance(5999)
+    @Test fun playersWhoScanEarlyStayUntilEveryoneIsIn() {
+        phones.forEachIndexed { i, phone ->
+            phone.join(desk.state.codes[i])
+            loop.advance(15000)
+        }
+        assertEquals(5, desk.state.lines)
+        assertTrue(phones.all { it.state.unsure })
         desk.closeJoining()
-        loop.advance(65000)
-        assertEquals(1, lines.first().attempts)
-        lines.first().drop()
-        loop.advance(65000)
-        assertEquals(2, lines.first().attempts)
-        assertEquals(0, lines.first().avoided)
-        assertNotNull(phones.first().state.room?.digits)
+        loop.advance()
+        assertEquals(DeskPhase.DIGITS, desk.state.phase)
+        assertTrue(phones.all { !it.state.unsure && it.state.room!!.digits == desk.state.room!!.digits })
+        assertTrue(lines.all { it.attempts == 1 && it.avoided == 0 })
     }
 
-    @Test fun aLoneCoachIsEligibleAgainAfterOneMinute() {
+    @Test fun aLoneCoachIsFoundAgainAfterTenSeconds() {
         phones.first().join(desk.state.codes.first())
         loop.advance(6000)
-        assertEquals(1, lines.first().avoided)
-        loop.advance(59999)
+        phones.first().lookAgain()
+        loop.advance(9999)
         assertEquals(0, desk.state.lines)
+        assertEquals(0, desk.state.room!!.phonesIn)
         loop.advance(1)
         assertEquals(1, desk.state.lines)
         assertEquals(1, desk.state.room!!.phonesIn)
@@ -116,30 +125,42 @@ class RoomsTest {
         assertEquals(1, lines.first().avoided)
     }
 
-    @Test fun staggeredScansCanCloseJoiningWhileEarlierPhonesAreSearching() {
-        phones.forEachIndexed { i, phone ->
-            phone.join(desk.state.codes[i])
-            loop.advance(10000)
-        }
-        assertEquals(0, desk.state.lines)
-        assertEquals(5, desk.state.room!!.phonesIn)
-        desk.closeJoining()
-        loop.advance()
-        assertEquals(DeskPhase.KEYS, desk.state.phase)
-        loop.advance(70000)
-        assertEquals(DeskPhase.DIGITS, desk.state.phase)
-        assertTrue(phones.all { it.state.room!!.digits == desk.state.room!!.digits })
-        assertTrue(lines.all { it.avoided == 1 })
-    }
-
-    @Test fun aDepartedPhoneDoesNotKeepAPlaceForever() {
+    @Test fun aPhoneThatLeftIsNotCounted() {
         phones.first().join(desk.state.codes.first())
         loop.advance()
         phones.first().leave()
-        loop.advance(90000)
+        loop.advance()
         assertEquals(0, desk.state.room!!.phonesIn)
         desk.closeJoining()
         assertEquals(DeskPhase.JOINING, desk.state.phase)
+    }
+
+    @Test fun theAppClosedHalfwayThroughLeaving() {
+        // The text went first, so only the key is left.
+        phones[0].join(desk.state.codes[0])
+        loop.advance()
+        phones[0].close()
+        files[0].clear()
+        phones[0] = PlayerRoom(loop, lines[0], files[0])
+        phones[0].join(desk.state.codes[0])
+        loop.advance()
+        assertNull(phones[0].state.fault)
+        assertNotNull(files[0].read())
+    }
+
+    @Test fun aSavedRoomWithoutItsKeyJoinsAgainOnlyAfterAScan() {
+        phones[1].join(desk.state.codes[1])
+        loop.advance()
+        val saved = files[1].read()!!
+        phones[1].leave()
+        files[1].save(saved.invite, saved.text)
+        phones[1].comeBack()
+        assertEquals("This phone lost its key. Start a new room.", phones[1].state.fault)
+        assertTrue(files[1].read()!!.text == saved.text)
+        phones[1].join(desk.state.codes[1])
+        loop.advance()
+        assertNull(phones[1].state.fault)
+        assertTrue(files[1].read()!!.text != saved.text)
     }
 
     @Test fun oldDigitsAndAnUnsignedReplyCannotVouchForANewLine() {

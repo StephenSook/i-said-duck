@@ -22,3 +22,10 @@ Gradle cannot run in this sandbox. Compilation, Android lint, real-core tests an
 The sandbox blocked the tsx pipe in `pnpm check` and local sockets in the server tests. Both approval requests failed. Separate type, lint, words, facts, look, scenes, web build, leak and size checks passed. Vitest passed 1,575 tests and skipped one.
 
 Commits:
+
+## After the agent
+
+- The 6 seconds in the brief were wrong. A real coach is quiet until everyone is in, so early players were dropped again and again. Now only a phone with the signed list leaves by itself. The others get a question and a button. The 75 second hold above is gone.
+- The core got new rules on the same day. A room that was half left can be joined again, a lost key says so, and the folder is synced after each save.
+- One screen test passed alone and failed with the others: Android's library kept the app object of an earlier test. The model now gets its app directly.
+- Run on a Mac after that: all unit tests, lint and the debug and release builds passed. The round on the six screens was only compiled. No real phone has tried it.

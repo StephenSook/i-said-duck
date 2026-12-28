@@ -72,7 +72,7 @@ internal class NearbyRounds(val content: Content, scenes: String) {
     }
 
     fun make(record: SceneRecord, words: String): String = buildJsonObject {
-        putAll(stored(record))
+        stored(record).forEach { (key, value) -> put(key, value) }
         put("id", UUID.randomUUID().toString())
         put("wording", words.trim())
         put("sealHash", "")

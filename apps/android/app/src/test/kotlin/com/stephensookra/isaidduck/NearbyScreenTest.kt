@@ -57,10 +57,29 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         saved.writeText("{")
         val content = activity.bundled()
         page.setContent { Look { App(content) } }
-        sees("Go back to your room")
+        page.waitUntil { "Go back to your room" in everythingSaid }
         press("Leave it")
         page.waitUntil { !saved.exists() && "Play with no internet" in everythingSaid }
         doesNotSee("Allow nearby devices")
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp-mdpi")
+    fun aPhoneNobodyCountsCanLookAgain() {
+        val rounds = rounds()
+        val room = PhoneState(null, null, null, null, false, null, null, "[]",
+            emptyList(), OwnArrow.FINE, CoachGoals.NotOpened, false, null, emptyList(), emptyList())
+        var unsure by mutableStateOf(false)
+        var asked = 0
+        page.setContent {
+            Look { PlayerScreen(rounds, PlayerView(1, room, LinkState.READY, null, false, false, unsure), { asked++ }, {}) }
+        }
+        sees("Waiting for the coach.")
+        doesNotSee("Look again")
+        page.runOnIdle { unsure = true }
+        sees("Is your seat counted on the coach's screen? If not, look again.")
+        checkButtons()
+        press("Look again")
+        assertEquals(1, asked)
     }
 
     @Test @Config(qualifiers = "w390dp-h844dp-mdpi")

@@ -20,6 +20,8 @@ import androidx.compose.material3.Text
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -123,7 +125,7 @@ fun App(content: Content) {
     }
     var joining by rememberSaveable { mutableStateOf(false) }
     val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
-    val nearby = remember(activity) { ViewModelProvider(activity)[NearbyModel::class.java] }
+    val nearby = remember(activity) { ViewModelProvider(activity, viewModelFactory { initializer { NearbyModel(activity.application) } })[NearbyModel::class.java] }
     nearby.session?.let { return NearbyPages(content, it) }
     var remind by rememberSaveable { mutableStateOf(true) }
     val next = room.incoming
