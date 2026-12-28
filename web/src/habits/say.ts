@@ -3,7 +3,7 @@ import { nice } from '../ui/words.ts'
 import type { Count, Habit, HabitAnswer, RoundBox, WeaponView } from '@duck/contracts'
 import { distance, middle } from './cluster.ts'
 import { WINDOWS, countOf, type Box, type Look, type Part, type Why } from './count.ts'
-import type { HabitData, Kind } from './join.ts'
+import { same, type HabitData, type Kind } from './join.ts'
 import { EARLY_ROUNDS, ENOUGH, LATER_ROUNDS } from './rule.ts'
 
 export const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`
@@ -24,9 +24,17 @@ export function eventsAndPatches(boxes: RoundBox[], part?: Part) {
   return [events.join(', '), versions].filter(Boolean).join('. ')
 }
 
+export const lastDate = (date?: string | null) => date ? `Last seen ${day(date)}` : 'Last date unknown'
+
+export function lastSeen(boxes: RoundBox[], part: Part) {
+  const hits = boxes.filter(b => b.part === part && b.hit)
+  if (!hits.length) return part === 'later' ? 'Not seen in later matches' : 'Not seen in first matches'
+  return lastDate(hits.some(b => !b.date) ? null : hits.map(b => b.date).sort().at(-1))
+}
+
 export function period(h: Pick<Habit, 'early' | 'later' | 'boxes'>, part?: Part) {
   const count = part ? h[part] : countOf(h.boxes)
-  return [when(count), eventsAndPatches(h.boxes, part)].filter(Boolean).join('. ')
+  return [when(count), eventsAndPatches(h.boxes, part), part && count.rounds > 0 && lastSeen(h.boxes, part)].filter(Boolean).join('. ')
 }
 
 export const WINDOW: Record<(typeof WINDOWS)[number], string> = {
@@ -130,20 +138,27 @@ export function sure(h: Habit, later = true): string[] {
   const checked = `${watched.toLocaleString('en-US')} of ${rounds} watched by eye.${watched ? ` ${confirmed.toLocaleString('en-US')} agreed with our count.` : ''}`
   const early = period(h, 'early')
   return [
-    `We estimate they do this in ${Math.round(h.range[0] * 100)}% to ${Math.round(h.range[1] * 100)}% of rounds. We counted ${rate(h.early)}, ${early}.`,
+    `We estimated they did this in ${Math.round(h.range[0] * 100)}% to ${Math.round(h.range[1] * 100)}% of rounds in the first matches. We counted ${rate(h.early)}, ${early}.`,
     h.thin ? 'It depends on one match. Without it, we would not call this a habit.' : 'It still counts as a habit if we leave out the biggest match.',
     often(h.quality),
-    ...(later ? [`${checked} ${period(h)}.`] : []),
-    { 'same-five': 'The same five players before and after.', changed: 'The five players changed in between.', unknown: 'We do not know if the five players stayed the same.' }[h.roster],
+    ...(later ? [
+      `${checked} ${period(h)}.`,
+      { 'same-five': 'The same five players before and after.', changed: 'The five players changed in between.', unknown: 'We do not know if the five players stayed the same.' }[h.roster],
+    ] : []),
   ]
 }
 
-export function answerLine(a: HabitAnswer, h: Pick<Habit, 'map'>, data: HabitData): { what: string; where: string; often: string } {
+export function answerLine(a: HabitAnswer, h: Pick<Habit, 'map' | 'side'>, data: HabitData) {
   const at = near(a.from, h.map, data)
+  const group = data.recounts?.answerGroups?.find(g => g.habitId === a.habitId && g.ability === a.ability &&
+    g.agent === a.agent && g.window === a.window && same(g.count, a.count))
+  const who = h.side === 'defence' ? 'attacking' : 'defending'
+  const counted = group ? ` ${many(group.teams.length, 'team')} counted.` : ''
   return {
     what: `${nice(a.ability)}, ${nice(a.agent)}`,
     where: `Used from here${at && `, near ${at}`}${a.window ? `, ${WINDOW[a.window as NonNullable<RoundBox['window']>]}` : ''}.`,
-    often: `${rate(a.count)} with ${nice(a.agent)}. Used by ${many(a.teams, 'team')}. ${when(a.count)}.`,
+    often: `All ${who} teams facing this setup. ${rate(a.count)} with ${nice(a.agent)}.${counted} Used by ${many(a.teams, 'team')}. ${when(a.count)}. ${lastDate(group?.last)}.`,
+    teams: group?.teams,
   }
 }
 

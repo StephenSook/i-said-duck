@@ -165,6 +165,11 @@ def _count(t: Table, hit: np.ndarray, base: np.ndarray) -> Count:
     return Count(len(hit), len(base), matches, min(days, default=None), max(days, default=None))
 
 
+def later_matches(order: list, earlier_cut: int = 0) -> list:
+    """The last third of the team's matches with the agent, before dropping short rounds."""
+    return order[-(max(1, len(order) // 3) + earlier_cut) :]
+
+
 def _case(
     t: Table, ability: str, mine: np.ndarray, theirs: np.ndarray, radius: float = RADIUS,
     earlier_cut: int = 0, leave_out: int | None = None,
@@ -173,11 +178,11 @@ def _case(
     order = sorted({(t.start[i], t.match[i]) for i in mine})
     if len(order) < MIN_MATCHES:
         return None
-    later_n = max(1, len(order) // 3) + earlier_cut
-    if later_n >= len(order):
+    later = later_matches(order, earlier_cut)
+    if len(later) >= len(order):
         return None
-    cut = order[-later_n][0]
-    late = np.isin(t.match[mine], [m for _, m in order[-later_n:]])
+    cut = later[0][0]
+    late = np.isin(t.match[mine], [m for _, m in later])
     base = {"early": mine[~late], "later": mine[late], "others": theirs[t.start[theirs] < cut]}
     if leave_out is not None:
         base["early"] = base["early"][t.match[base["early"]] != leave_out]

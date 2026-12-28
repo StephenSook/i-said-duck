@@ -115,4 +115,37 @@ def test_recount_labels(page):
         "Kettles": "alive",
     }
     assert made_up_page.RECOUNTS.read_text() == made_up_page.recounts()
-    assert json.loads(made_up_page.RECOUNTS.read_text()) == {"madeUp": True, "earlier": earlier}
+    saved = json.loads(made_up_page.RECOUNTS.read_text())
+    assert saved["madeUp"] is True
+    assert saved["earlier"] == earlier
+
+
+def test_page_counts_left_out_rounds_by_reason_and_period(every_habit):
+    counts = json.loads(made_up_page.recounts())["leftOut"]
+    assert set(counts) == {h["id"] for h in every_habit}
+    mugs = counts["mugs-rooftops-defence-spycam"]
+    assert mugs["lateSecond"] == 55
+    assert mugs["early"] == {"noAgent": 0, "tooShort": 4}
+    assert mugs["later"] == {"noAgent": 0, "tooShort": 1}
+    assert counts["geese-pondside-alarm"]["early"] == {"noAgent": 0, "tooShort": 0}
+
+
+def test_no_agent_is_counted_even_if_the_whole_match_is_missing():
+    s = made_up.Season()
+    for day in range(7):
+        agents = {"Mugs": ["sage", *made_up.AGENTS[1:]]} if day in (1, 6) else {}
+        uses = {} if agents else {("Mugs", "turret"): made_up.first(8, 22, 30)}
+        s.match("Mugs", "Cups", day, agents=agents, uses=uses)
+    counts = made_up_page.left_out(*s.loaded())["mugs-yard-defence-turret"]
+    assert counts["early"] == counts["later"] == {"noAgent": 12, "tooShort": 0}
+
+
+def test_answer_groups_count_all_eligible_teams_and_date_the_last_use(page):
+    groups = json.loads(made_up_page.recounts())["answerGroups"]
+    rows = [a for a in page["answers"]["answers"] if "pondside" not in a["habitId"]]
+    assert len(groups) == len(rows) > 0
+    for a in rows:
+        group = next(g for g in groups if all(g[k] == a[k] for k in ("habitId", "ability", "window")))
+        assert a["count"]["from"] <= group["last"] <= a["count"]["to"]
+        assert len(group["teams"]) >= a["teams"]
+    assert any(g["last"] < g["count"]["to"] for g in groups)

@@ -120,6 +120,7 @@ class Scenes:
         self.paths = {r[:4]: slice(r[4], r[5] + 1) for r in spans.iter_rows()}
         self._tens: dict = {}
         self._usual: dict = {}
+        self.starts = {r[:2]: r[2] for r in rounds.select(*load.MATCH, "match_start").unique().rows()}
 
     def scene_id(self, key: Key, freeze: int = FREEZE) -> str:
         """The same every time on this Mac, and no use to anyone without the private salt."""
@@ -268,15 +269,18 @@ class Scenes:
         times = [float(at[i]) for i in np.flatnonzero(near) if who[i] in ours]
         return round(min(times) - freeze) if times else None
 
-    def usual_entry(self, map_name: str, spot: tuple[float, float], freeze: int = FREEZE) -> int | None:
-        """The middle of all the times any team reached this spot on this map, in rounds we may show."""
-        if (map_name, spot, freeze) not in self._usual:
-            rows = self.rounds.filter((pl.col("map") == map_name) & (pl.col("side") == "attack"))
+    def usual_entry(self, map_name: str, spot: tuple[float, float], freeze: int, before) -> int | None:
+        """The middle arrival time in usable matches before both the target match and the later cut."""
+        cache_key = map_name, spot, freeze, before
+        if cache_key not in self._usual:
+            rows = self.rounds.filter(
+                pl.col("map") == map_name, pl.col("side") == "attack", pl.col("match_start") < before
+            )
             keys = self.usable(rows.select(load.ROUND).rows(), freeze)
             times = [self.entry(key, spot, freeze) for key in keys]
             times = [t for t in times if t is not None and ENTRY_FIRST <= t <= ENTRY_LAST]
-            self._usual[map_name, spot, freeze] = round(float(np.median(times))) if times else None
-        return self._usual[map_name, spot, freeze]
+            self._usual[cache_key] = round(float(np.median(times))) if times else None
+        return self._usual[cache_key]
 
     @cached_property
     def owner(self) -> dict[str, str]:
@@ -300,13 +304,19 @@ class Scenes:
         """Rounds against this team that we may show: with the device set by the freeze, and without it."""
         spot = middle(habit)
         keys, first = self._theirs(habit)
-        usual, entries = self.usual_entry(habit["map"], spot, freeze), {}
+        order = sorted({(self.starts[k[:2]], k[:2]) for k in keys})
+        if not order:
+            return {"set": {}, "without": {}}
+        cut = habits.later_matches(order)[0][0]
+        entries = {}
         for key in self.usable(keys, freeze):
             seen = self.entry(key, spot, freeze)
             if seen is not None and ENTRY_FIRST <= seen <= ENTRY_LAST:
                 entries[key] = (seen, "seen")
-            elif seen is None and usual is not None:
-                entries[key] = (usual, "usual")
+            elif seen is None:
+                usual = self.usual_entry(habit["map"], spot, freeze, min(cut, self.starts[key[:2]]))
+                if usual is not None:
+                    entries[key] = (usual, "usual")
         return {
             "set": {k: e for k, e in entries.items() if first.get(k, 1e9) <= freeze},
             "without": {k: e for k, e in entries.items() if k not in first},
@@ -365,7 +375,7 @@ class Scenes:
         )
         said = {
             "seen": "someone reached the spot {} seconds after the freeze",
-            "usual": "nobody reached the spot, so {} seconds is the usual time over all teams",
+            "usual": "nobody reached the spot, so we estimated {} seconds from earlier matches",
         }
         first, second = (said[how].format(at) for at, how in p["entries"])
         why = f"{shown} {what} In the first round {first}. In the second round {second}."
@@ -378,7 +388,8 @@ class Scenes:
                 "spot": habit["spot"], "spotLevel": habit["spotLevel"],
                 "similarId": self.scene_id(twin, freeze), "entryAt": entry,
                 "roundEndsAt": self.round_end(key, freeze, entry),
-                "pickedBecause": shown, "approvedBy": None, "approvedAt": None, "use": "room",
+                "pickedBecause": shown + (" Entry time estimated." if how == "usual" else ""),
+                "approvedBy": None, "approvedAt": None, "use": "room",
             }  # fmt: skip
             private = {"round": list(key), "entry": how, "deviceSet": not (flip and i),
                        **self.for_marking(habit, key, freeze, order)}  # fmt: skip

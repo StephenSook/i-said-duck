@@ -2,7 +2,7 @@ import type { Habit } from '@duck/contracts'
 import { strongest } from './count.ts'
 import type { HabitData } from './join.ts'
 import { EARLY_MATCHES, EARLY_ROUNDS, LATER_ROUNDS } from './rule.ts'
-import { action, rate, span } from './say.ts'
+import { action, lastSeen, rate, span } from './say.ts'
 
 export function smallSample(h: Habit) {
   return h.early.rounds < EARLY_ROUNDS || h.early.series < EARLY_MATCHES || h.later.rounds < LATER_ROUNDS
@@ -11,15 +11,20 @@ export function smallSample(h: Habit) {
 export function ourHabits(data: HabitData, team = data.ownTeam) {
   const ours = data.habits.filter(h => h.team === team)
   const enough = ours.filter(h => !smallSample(h))
-  return strongest(enough.length ? enough : ours).slice(0, 4)
+  const ranked = strongest(enough.length ? enough : ours)
+  return ranked.sort((a, b) => Number(b.state === 'alive') - Number(a.state === 'alive')).slice(0, 4)
 }
 
 /** The answer first, in one short sentence. The dates stand in the line under it. */
 export function ourLine(h: Habit, data: HabitData, first: boolean) {
-  return `${first ? 'Easiest to read: we' : 'We'} ${action(h, data)} in ${rate(h.early)}.`
+  const lead = first && h.state === 'alive' ? 'Easiest to read: we'
+    : h.state === 'dead' && strongest(data.habits.filter(x => x.team === h.team && !smallSample(x)))[0] === h
+      ? 'Strongest early habit: we' : 'We'
+  return `${lead} ${action(h, data)} in ${rate(h.early)}.`
 }
 
 export function ourNow(h: Habit) {
+  if (!h.later.hits) return `Not seen in later matches: ${rate(h.later)}, ${span(h.later)}.`
   const now = { alive: 'We still do', dead: 'We rarely do now', unclear: 'It is unclear if we still do' }[h.state]
-  return `${now}: ${rate(h.later)}, ${span(h.later)}.`
+  return `${now}: ${rate(h.later)}, ${span(h.later)}. ${lastSeen(h.boxes, 'later')}.`
 }
