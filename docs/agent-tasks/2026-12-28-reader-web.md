@@ -30,4 +30,9 @@ The sandbox blocked the tsx pipe in `pnpm check` and `pnpm check:site`. I ran th
 
 Playwright listed 27 cases. None ran. Browser history, keyboard use, reduced motion and layouts at 320, 390, 768 and 1366 remain unchecked. The canvas test checked text and space with a mock. I did not inspect a downloaded PNG.
 
-Commits:
+## After the agent
+
+- We ran every browser test in three screen sizes. One failed on all three: its own test for the weapon totals, which found two fields called Ability. We fixed the test.
+- We kept all of its work.
+
+Commits: 739ee9009993

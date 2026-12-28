@@ -112,7 +112,7 @@ test('the guide describes the single map and its two movement counts', () => {
   expect(page.match(/class="hb-map"/g)).toHaveLength(1)
   expect(page).toContain('Moved in seconds 0 to 20')
   expect(page).toContain('Moved in seconds 20 to 40')
-  expect(guide).toContain('One map shows where they stood early in the round. The table counts who moved, and when.')
+  expect(guide).toContain('One map shows where they stood early. The table counts how many moved, and when.')
   expect(guide).toContain('We cannot tell a buy from a pickup.')
   expect(guide).toContain('What attackers used nearby')
   expect(readFileSync('AI_SHOWCASE.md', 'utf8')).toContain('What attackers used nearby')

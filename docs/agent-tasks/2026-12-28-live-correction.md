@@ -17,4 +17,9 @@ Stephen asked for the practice correction on every live website screen. The test
 - The sandbox blocked the local pipes in `pnpm check` and `pnpm check:site`. I ran the word, look, scene, fact, leak and size scripts with `node --import tsx`. They passed. The fact report lists 19 human comparisons and seven missing items.
 - Playwright listed both walks. The sandbox blocked localhost and approval requests failed. Neither walk nor the server worker tests ran. Browser layout, keyboard use, reconnects and print pagination remain unchecked.
 
-Commits:
+## After the agent
+
+- We ran the live walks, with a real room server and separate browser pages. All of them passed.
+- We kept all of its work.
+
+Commits: ec8903da91ef
