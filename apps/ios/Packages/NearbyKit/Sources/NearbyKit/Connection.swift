@@ -1,15 +1,54 @@
 import Foundation
 
 /// One subscription owns both directions. A reconnect gets a fresh instance.
-final class Connection {
+@MainActor final class Connection {
     let id = UUID()
     private var input = MessageBuffer()
     private var output = Outbox()
     private var writing = false
+    private let now: () -> ContinuousClock.Instant
+    private let onStall: () -> Void
+    private var deadline: ContinuousClock.Instant?
+    private var timer: Task<Void, Never>?
+
+    init(now: @escaping () -> ContinuousClock.Instant = { .now }, onStall: @escaping () -> Void = {}) {
+        self.now = now
+        self.onStall = onStall
+    }
+
+    deinit { timer?.cancel() }
 
     var ended: Bool { input.ended }
     func receive(_ piece: Data) -> [String] { input.take(piece) }
-    func queue(_ text: String) -> Bool { output.append(text) }
+    func queue(_ text: String) -> Bool {
+        guard output.append(text) else {
+            // A send must return before the room handles the drop.
+            Task { [weak self] in self?.onStall() }
+            return false
+        }
+        if deadline == nil {
+            deadline = now() + .seconds(10)
+            checkProgress()
+        }
+        return true
+    }
+
+    func checkProgress() {
+        timer?.cancel()
+        guard let deadline else { return }
+        guard now() < deadline else { onStall(); return }
+        timer = Task { [weak self] in
+            do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+            if !Task.isCancelled { self?.checkProgress() }
+        }
+    }
+
+    private func accepted() {
+        output.accept()
+        // Move the deadline only on progress. One timer can cover many pieces.
+        deadline = output.isEmpty ? nil : now() + .seconds(10)
+        if output.isEmpty { timer?.cancel() }
+    }
 
     func nextWrite(limit: Int) -> Data? {
         guard !writing, let piece = output.piece(limit: limit) else { return nil }
@@ -19,20 +58,20 @@ final class Connection {
 
     func written() {
         guard writing else { return }
-        output.accept()
+        accepted()
         writing = false
     }
 
     fileprivate func notify(limit: Int, offer: (Data) -> Bool) -> Bool? {
         guard let part = output.piece(limit: limit) else { return nil }
         guard offer(part) else { return false }
-        output.accept()
+        accepted()
         return true
     }
 }
 
 /// CoreBluetooth has one shared notification queue. Give each phone one piece per turn.
-struct Notifications {
+@MainActor struct Notifications {
     private var waiting: [Connection] = []
 
     mutating func schedule(_ connection: Connection) {

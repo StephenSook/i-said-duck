@@ -123,7 +123,7 @@ import Foundation
         guard error == nil, characteristic.isNotifying else { retry(); return }
         guard line == nil else { return }
         timeout?.cancel()
-        let new = Connection()
+        let new = Connection(onStall: { [weak self] in self?.retry() })
         line = new
         ready()
         emit(.up(new.id))
@@ -138,10 +138,7 @@ import Foundation
 
     override func send(_ message: String, to peer: UUID) {
         guard let line, line.id == peer else { return }
-        guard line.queue(message) else {
-            Task { [weak self] in if self?.line?.id == peer { self?.retry() } }
-            return
-        }
+        guard line.queue(message) else { return }
         pump()
     }
 

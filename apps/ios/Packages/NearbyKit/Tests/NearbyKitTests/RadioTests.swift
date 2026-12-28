@@ -15,7 +15,7 @@ import Testing
     #expect(states.allSatisfy { $0.message != nil })
 }
 
-@Test func aStalledSubscriberCannotTakeEveryTurn() {
+@Test @MainActor func aStalledSubscriberCannotTakeEveryTurn() {
     let stalled = Connection(), active = Connection()
     #expect(stalled.queue("a") && active.queue("b"))
     var queue = Notifications()
@@ -32,7 +32,7 @@ import Testing
     #expect(received == NearbyWire.frame("b"))
 }
 
-@Test func oneWriteAtATimeAndFreshBufferOnReconnect() throws {
+@Test @MainActor func oneWriteAtATimeAndFreshBufferOnReconnect() throws {
     let first = Connection()
     let second = Connection()
     let framed = try #require(NearbyWire.frame("a"))
@@ -53,7 +53,7 @@ import Testing
     #expect(first.nextWrite(limit: 1) == nil)
 }
 
-@Test func busyNotificationQueuePreservesEachLineAndSharesTurns() throws {
+@Test @MainActor func busyNotificationQueuePreservesEachLineAndSharesTurns() throws {
     let a = Connection(), b = Connection()
     #expect(a.queue("a") && b.queue("b"))
     var queue = Notifications()
@@ -105,10 +105,61 @@ import Testing
     #expect(desk.state.phonesIn == 1 && desk.state.fault == nil)
     join["keyHash"] = String(repeating: "a", count: 64)
     let duplicate = try phone(join)
-    #expect(desk.state.fault == "That seat code was used already.")
+    #expect(desk.state.codeNotice == "Another phone tried a seat code that was used already. If a player lost their place, start a new room.")
     duplicate.close()
+    #expect(desk.state.codeNotice != nil && desk.state.fault == nil)
+    let again = try phone(join)
+    #expect(desk.state.codeNotice != nil && desk.state.fault == nil)
+    again.close()
     first.close()
     #expect(desk.state.phonesIn == 1)
-    returned.close()
+    returned.drop()
     #expect(desk.state.phonesIn == 0 && desk.state.missing == [1])
+    returned.connect(host)
+    air.run()
+    desk.closeJoining()
+    #expect(desk.state.page == .digits && desk.state.codeNotice == nil)
+    let last = try phone(join)
+    #expect(desk.state.codeNotice == nil && desk.state.fault == nil)
+    last.close()
+    returned.close()
+}
+
+@Test(arguments: [true, false]) @MainActor func overflowOrStallDropsOnlyItsLine(overflow: Bool) async throws {
+    let air = MemoryAir(), service = UUID()
+    let host = MemoryLine(air), slow = MemoryLine(air), fast = MemoryLine(air)
+    var connected = Set<UUID>()
+    host.open(service: service, role: .coach) {
+        if case .up(let id) = $0 { connected.insert(id) }
+        if case .gone(let id) = $0 { connected.remove(id) }
+    }
+    slow.open(service: service, role: .player) { _ in }
+    fast.open(service: service, role: .player) { _ in }
+    slow.connect(host)
+    fast.connect(host)
+    defer { host.close() }
+    let line = Connection(now: { slow.now }, onStall: { slow.drop() })
+    if overflow {
+        let message = String(repeating: "a", count: 262_144)
+        for _ in 0..<4 { #expect(line.queue(message)) }
+        #expect(!line.queue("x"))
+        #expect(connected.count == 2)
+        await Task { @MainActor in }.value
+    } else {
+        #expect(line.queue("first"))
+        #expect(line.nextWrite(limit: 1) != nil)
+        slow.now += .seconds(9)
+        line.written()
+        #expect(line.nextWrite(limit: 1) != nil)
+        slow.now += .seconds(9)
+        #expect(line.queue("second"))
+        line.checkProgress()
+        #expect(connected.count == 2)
+        slow.now += .seconds(1)
+        line.checkProgress()
+    }
+    #expect(connected.count == 1)
+    slow.connect(host)
+    #expect(connected.count == 2)
+    withExtendedLifetime(line) {}
 }

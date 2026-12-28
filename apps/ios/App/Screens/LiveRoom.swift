@@ -197,12 +197,13 @@ private struct LiveReveal: View {
 struct OneWord: View {
     let current: LiveRound
     var busy = false
+    var beforeLock: (skip: () -> Void, back: () -> Void)?
     let submit: (Reason) -> Void
     @State private var word: String?
 
     var body: some View {
         Page(tone: Look.sun, maxWidth: 640) {
-            Title(text: "Locked in")
+            Title(text: beforeLock == nil ? "Locked in" : "One question, then it locks")
             Text("Which word did you act on?").font(.quote)
             Text(readable(current.round.wording))
             Choice(name: "Word", value: word.map(readable) ?? "Choose a word") {
@@ -216,6 +217,10 @@ struct OneWord: View {
             }
             .buttonStyle(.main)
             .disabled(word == nil || busy)
+            if let beforeLock {
+                Button("Lock without a reason", action: beforeLock.skip).buttonStyle(.quiet)
+                Button("Back to my arrow", action: beforeLock.back).buttonStyle(.quiet)
+            }
         } footer: { EmptyView() }
     }
 

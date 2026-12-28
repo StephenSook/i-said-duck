@@ -11,6 +11,7 @@ import Observation
     private let service: UUID
     private var nextNumber: Int64 = 0
     private var numbers: [UUID: Int64] = [:]
+    private var readyLines: Set<UUID> = []
 
     public init(line: any NearbyLine = BluetoothLine()) throws {
         self.line = line
@@ -38,6 +39,7 @@ import Observation
     public func end() {
         line.close()
         numbers.removeAll()
+        readyLines.removeAll()
         room = nil
         state = DeskState()
     }
@@ -71,6 +73,7 @@ import Observation
     /// Give each round a new ID, including the next round after a reveal.
     public func startRound(_ json: String, goals: String) {
         guard room != nil else { return }
+        guard canStart() else { return }
         guard let round: LiveRound = try? decode(json) else { state.fault = RoomFault.unreadable.rawValue; return }
         apply { room in
             let result = try room.startRound(roundJson: json, goalsJson: goals)
@@ -83,6 +86,13 @@ import Observation
             }
             return result
         }
+    }
+
+    // A new subscription cannot receive the round until the phone sends its key.
+    func canStart() -> Bool {
+        if !readyLines.isEmpty { return true }
+        state.fault = "No phone is connected. Wait for one to come back."
+        return false
     }
 
     public func closeRound() {
@@ -101,8 +111,13 @@ import Observation
             numbers[id] = nextNumber
         case let .got(id, text):
             guard let number = numbers[id] else { return }
-            apply { try $0.got(line: number, text: text) }
+            apply { room in
+                let step = try room.got(line: number, text: text)
+                if step.fault == nil, PlayerRoom.isKeyReply(text) { readyLines.insert(id) }
+                return step
+            }
         case .gone(let id):
+            readyLines.remove(id)
             guard let number = numbers.removeValue(forKey: id) else { return }
             apply { try $0.lost(line: number) }
         }

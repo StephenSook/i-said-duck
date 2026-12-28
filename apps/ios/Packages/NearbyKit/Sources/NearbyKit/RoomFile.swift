@@ -1,6 +1,7 @@
 import CryptoKit
 import DuckCore
 import Foundation
+import Synchronization
 
 struct SavedRoom: Codable {
     let invite, state: String
@@ -10,6 +11,27 @@ final class RoomFile: RoomStore {
     static var folder: URL { URL.applicationSupportDirectory.appending(path: "NearbyRooms") }
     let id, invite: String
     private let file, next: URL
+
+    // PhoneState exposes seats when this phone opens, before the coach sends
+    // even an empty list. The core saves the arrival flag in its round.
+    private let flags = Mutex((closed: false, shown: false))
+    var roundFlags: (closed: Bool, shown: Bool) { flags.withLock { $0 } }
+
+    /// If a newer core saves this in another way, the page shows what came. It must not wait forever.
+    func readFlags(_ saved: String) {
+        struct Envelope: Decodable { let state: String }
+        struct Snapshot: Decodable { let now: Progress? }
+        struct Progress: Decodable {
+            struct List: Decodable {}
+            let shown: Bool
+            let signed: [List]
+            let waiting: [String?]?
+        }
+        let envelope: Envelope? = try? decode(saved)
+        let snapshot: Snapshot? = envelope.flatMap { try? decode($0.state) }
+        let round = snapshot?.now
+        flags.withLock { $0 = (round?.waiting != nil || round?.signed.isEmpty == false, snapshot == nil || round?.shown == true) }
+    }
 
     init(folder: URL, invite: String) throws {
         let info = try SeatInvite.parse(invite)
@@ -48,8 +70,10 @@ final class RoomFile: RoomStore {
     // The invite can survive a broken state. Never erase another seat's key.
     static func forRemoval(_ id: String, in folder: URL) throws -> RoomFile? {
         struct Header: Decodable { let invite: String }
-        guard let bytes = try? data(id, in: folder),
-              let header = try? JSONDecoder().decode(Header.self, from: bytes) else { return nil }
+        let bytes: Data
+        do { bytes = try data(id, in: folder) }
+        catch CocoaError.fileReadNoSuchFile { return nil }
+        guard let header = try? JSONDecoder().decode(Header.self, from: bytes) else { return nil }
         do {
             let file = try RoomFile(folder: folder, invite: header.invite)
             return file.id == id ? file : nil
@@ -67,6 +91,7 @@ final class RoomFile: RoomStore {
             try Self.sync(next)
             guard rename(next.path, file.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
             try Self.sync(file.deletingLastPathComponent())
+            readFlags(state)
         } catch {
             throw ToolError.Failed(why: "Could not save the room.")
         }
@@ -74,6 +99,22 @@ final class RoomFile: RoomStore {
 
     func clear() throws {
         try Self.remove(id, in: file.deletingLastPathComponent())
+    }
+
+    // The core clears the file first. Put it back if forgetting the key fails.
+    func keepingFileOnFailure(_ action: () throws -> Void) throws {
+        let original = try Data(contentsOf: file)
+        do { try action() }
+        catch {
+            if !FileManager.default.fileExists(atPath: file.path) {
+                #if os(iOS)
+                try original.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                #else
+                try original.write(to: file, options: .atomic)
+                #endif
+            }
+            throw error
+        }
     }
 
     static func remove(_ id: String, in folder: URL) throws {

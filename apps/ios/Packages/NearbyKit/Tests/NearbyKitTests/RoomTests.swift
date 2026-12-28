@@ -79,8 +79,8 @@ import Testing
     try t.start()
     for number in 1...2 {
         if number == 2 { try t.play(number) }
-        for i in 0..<4 { t.lock(i) }
-        t.players[0].reason(Reason(word: "kettle", basis: .chose))
+        t.players[0].lock(t.draft(0), reason: Reason(word: "kettle", basis: .chose))
+        for i in 1..<4 { t.lock(i) }
         t.air.run()
         #expect(t.desk.state.lockedCount == 4)
         #expect(t.desk.state.answers.isEmpty && t.desk.state.reasons.isEmpty)

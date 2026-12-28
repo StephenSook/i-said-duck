@@ -51,6 +51,7 @@ public struct NearbyExample {
 
     @MainActor public func start(_ desk: CoachDesk, sentence: String, goals: [Goal]) throws {
         guard desk.state.page == .writing else { throw RoomFault.unreadable }
+        guard desk.canStart() else { return }
         var check = Room(content: content)
         try check.send(sentence, goals: goals)
         let scene = scene(after: desk.state.round)

@@ -77,7 +77,8 @@ struct NearbyCoach: View {
                     HStack(spacing: 28) { changeSeat }
                     VStack(alignment: .leading) { changeSeat }
                 }.buttonStyle(.quiet)
-                Text(state.phonesIn == 1 ? "1 phone is in." : "\(state.phonesIn) phones are in.").font(.quote)
+                Text(state.phoneCount).font(.quote)
+                if let missing = state.missingText { Text(missing) }
             } footer: {
                 Button("Everyone is in", action: desk.closeJoining).buttonStyle(.main).disabled(state.phonesIn == 0)
             }
@@ -86,7 +87,7 @@ struct NearbyCoach: View {
                 RoomDigits(digits: digits, coach: true, match: desk.match, mismatch: desk.mismatch)
             } else {
                 Page(tone: Look.paleSky) {
-                    Title(text: "Waiting for the phones.")
+                    Title(text: state.missingText ?? "Waiting for the phones.")
                 } footer: { EmptyView() }
             }
         case .writing:
@@ -159,6 +160,7 @@ struct NearbyCoach: View {
             }
         } footer: {
             Button("Start the round") {
+                refusal = nil
                 do {
                     guard let example else { throw RoomFault.unreadable }
                     try example.start(desk, sentence: sentence, goals: goals)

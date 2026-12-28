@@ -35,16 +35,27 @@ func decode<T: Decodable>(_ text: String) throws -> T {
 }
 
 public struct PlayerState {
-    public enum Page { case joining, digits, waiting, draw, reason, ask, reveal }
-    var gaveReason = false
+    public enum Page { case joining, digits, waiting, draw, reason, ask, reveal, reopen }
+    var needsReopen = false
+    var askingReason = false
+    var closed = false
+    var shown = false
+    /// What the core said last.
+    private(set) var step: PhoneState?
+    public var openLabel: String { locked ? "Open mine now" : "Show the arrows" }
+    public var openQuestion: String {
+        locked ? "Open your arrow before three phones sign?" : "Show arrows before three phones sign?"
+    }
+
     public var page: Page {
+        if needsReopen { return .reopen }
         guard digits != nil else { return .joining }
         guard confirmed else { return .digits }
         guard round != nil else { return .waiting }
         if missing != nil { return .ask }
-        if seats != nil { return goals == .notOpened && answers.isEmpty ? .waiting : .reveal }
-        if locked { return gaveReason ? .waiting : .reason }
-        return .draw
+        if seats != nil { return shown ? .reveal : .waiting }
+        if locked || closed { return .waiting }
+        return askingReason ? .reason : .draw
     }
 
     public internal(set) var radio: RadioState = .closed
@@ -79,11 +90,12 @@ public struct PlayerState {
         own = step.own
         goals = step.goals
         twoLists = step.twoLists
-        if roundJson != step.roundJson { gaveReason = false }
+        if roundJson != step.roundJson || locked || closed { askingReason = false }
         roundJson = step.roundJson
         round = try step.roundJson.map(decode)
         drawing = try step.drawingJson.map(decode)
         answers = try decode(step.answersJson)
+        self.step = step
     }
 }
 
@@ -91,8 +103,30 @@ public struct DeskState {
     public internal(set) var radio: RadioState = .closed
     public internal(set) var fault: String?
     public enum Page { case codes, digits, writing, waiting, reveal, finished, mismatch }
-    public internal(set) var page = Page.codes
+    public internal(set) var page = Page.codes {
+        didSet { if page != oldValue { codeNotice = nil } }
+    }
     public var joining: Bool { page == .codes }
+    public var checkedDigits: String? {
+        switch page {
+        case .writing, .waiting, .reveal: digits
+        default: nil
+        }
+    }
+    public var phoneCount: String { phonesIn == 1 ? "1 phone is in." : "\(phonesIn) phones are in." }
+    public var missingText: String? {
+        guard !missing.isEmpty else { return nil }
+        let one = missing.count == 1
+        let list = missing.map(String.init).formatted(.list(type: .and).locale(Locale(identifier: "en")))
+        if joining {
+            return one ? "Seat \(list) left. Their phone can come back until everyone is in." :
+                "Seats \(list) left. Their phones can come back until everyone is in."
+        }
+        guard page == .digits, digits == nil else { return nil }
+        return one ? "Waiting for seat \(list)." : "Waiting for seats \(list)."
+    }
+    private var warnedAboutCode = false
+    public private(set) var codeNotice: String?
     public internal(set) var lastLine: String?
     public internal(set) var closedAt: ContinuousClock.Instant?
     var signedRound: String?
@@ -115,6 +149,13 @@ public struct DeskState {
 
     mutating func show(_ step: CoachState) throws {
         fault = step.fault
+        if fault == "That seat code was used already." {
+            fault = nil
+            if !warnedAboutCode {
+                codeNotice = "Another phone tried a seat code that was used already. If a player lost their place, start a new room."
+                warnedAboutCode = true
+            }
+        }
         phonesIn = step.phonesIn
         missing = step.missing
         digits = step.digits

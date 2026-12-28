@@ -1,6 +1,7 @@
 import DuckCore
 import DuckKit
 import Foundation
+import Observation
 import Testing
 @testable import NearbyKit
 
@@ -53,7 +54,7 @@ import Testing
             #expect(throws: Refusal.self) { try example.start(desk, sentence: words, goals: [.ignore]) }
         }
         #expect(throws: Refusal.self) { try example.start(desk, sentence: "Wait.", goals: []) }
-        try example.start(desk, sentence: "Stay here.", goals: [.ignore])
+        try example.start(desk, sentence: Sentences.first, goals: [.ignore])
         air.run()
         try #require(desk.state.page == .waiting)
         for player in players {
@@ -70,9 +71,12 @@ import Testing
             let draft = Draft.staying(at: round.scene.start(of: seat))
             phone.draw(draft)
             #expect(phone.state.drawing == draft)
-            phone.lock(draft)
-            #expect(phone.state.page == .reason)
-            phone.reason(Reason(word: "stay", basis: .chose))
+            phone.askReason(draft)
+            air.run()
+            #expect(phone.state.page == .reason && !phone.state.locked)
+            #expect(desk.state.lockedCount == seat.rawValue - 1)
+            let word = try #require(phone.state.round?.choices.first)
+            phone.confirm(Reason(word: word, basis: .chose))
             #expect(phone.state.page == .waiting)
         }
         air.run()
@@ -99,16 +103,24 @@ import Testing
     let player = t.players[0], line = t.lines[0]
     let id = try #require(player.savedID)
     let before = line.sent
+    let round = try #require(player.state.round?.round)
+    let draft = Draft.staying(at: round.scene.start(of: .one))
+    player.askReason(draft)
+    try #require(player.state.page == .reason)
     let blocked = t.folder.appending(path: id + ".new")
     try FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: false)
-    let round = try #require(player.state.round?.round)
-    player.lock(.staying(at: round.scene.start(of: .one)))
+    player.confirm(nil)
     t.air.run()
     #expect(player.state.fault == RoomFault.notSaved.rawValue)
+    #expect(player.state.page == .reopen)
+    player.askReason(draft)
+    player.confirm(nil)
+    #expect(player.state.page == .reopen)
     #expect(line.sent == before && t.desk.state.lockedCount == 0)
     try #require((player.tools as? MemoryKeys)?.hasKey == true)
     try FileManager.default.removeItem(at: blocked)
-    player.join(t.desk.codes[0])
+    player.comeBack(id)
+    #expect(player.state.page == .digits && player.state.drawing == draft)
     #expect(player.state.digits == t.desk.state.digits && !player.state.locked)
     line.connect(t.host)
     t.air.run()
@@ -124,6 +136,7 @@ import Testing
     try t.lockAll()
     let first = try #require(t.desk.state.round?.round)
     #expect(t.desk.state.page == .reveal && t.desk.state.reasons.count == 5)
+    #expect(t.desk.state.reasons[.five] == Reason(word: "somebody", basis: .chose))
     #expect(t.example.read(t.desk.state)?.result == .met)
     for player in t.players {
         #expect(player.state.page == .reveal)
@@ -201,7 +214,11 @@ import Testing
     t.air.run()
     returned.sameDigits()
     #expect(returned.state.page == .draw && returned.state.drawing == draft)
-    returned.lock(draft)
+    returned.askReason(draft)
+    returned.backToArrow()
+    #expect(returned.state.page == .draw && returned.state.drawing == draft)
+    returned.askReason(draft)
+    returned.confirm(nil)
     t.air.run()
     #expect(returned.state.page == .ask)
     t.desk.goOn()
@@ -211,19 +228,26 @@ import Testing
     returned.openAnyway()
     t.air.run()
     #expect(t.desk.state.rows.first == "Seat 1. Opened late. Stays put.")
+    #expect(t.desk.state.reasons.isEmpty)
 }
 
 @Test @MainActor func noAnswerShowsNoVerdict() async throws {
     let t = try Practice(3)
     defer { t.finish() }
     try t.start()
+    let round = try #require(t.players[0].state.round?.round)
+    t.players[0].askReason(.staying(at: round.scene.start(of: .one)))
+    #expect(t.players[0].state.page == .reason)
     try await Task.sleep(for: .seconds(31))
     t.desk.closeRound()
     t.air.run()
     let closed = try #require(t.desk.state.closedAt)
     #expect(t.desk.state.page == .waiting && !t.desk.state.canGoOn(at: closed))
     #expect(t.desk.state.canGoOn(at: closed + .seconds(30)))
+    #expect(t.players.allSatisfy { $0.state.page == .waiting })
     t.desk.goOn()
+    t.air.run(until: { t.players[0].state.page == .reveal })
+    #expect(t.players[0].state.goals == .notOpened)
     t.air.run()
     #expect(t.desk.state.page == .reveal)
     #expect(t.desk.state.answers.isEmpty && t.desk.state.seats == Array(repeating: .noAnswer, count: 5))
@@ -242,3 +266,82 @@ import Testing
         #expect(t.players[0].state.page == .digits && t.desk.state.page == .digits)
     }
 }
+
+@Test @MainActor func startWaitsForAConnectedPhone() throws {
+    let t = try Practice(1)
+    defer { t.finish() }
+    t.desk.match()
+    t.lines[0].drop()
+    func start() throws { try t.example.start(t.desk, sentence: "Stay here.", goals: [.ignore]) }
+    try start()
+    #expect(t.desk.state.fault == "No phone is connected. Wait for one to come back.")
+    try #require(t.desk.state.page == .writing && t.desk.state.round == nil)
+    t.lines[0].connect(t.host)
+    try start()
+    #expect(t.desk.state.page == .writing)
+    t.air.run()
+    try start()
+    t.air.run()
+    #expect(t.desk.state.signedRound != nil && t.desk.state.page == .waiting)
+}
+
+@Test @MainActor func checkedDigitsStayAvailableUntilFinish() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    let digits = try #require(t.desk.state.digits)
+    #expect(t.desk.state.checkedDigits == nil)
+    t.desk.match()
+    #expect(t.desk.state.checkedDigits == digits)
+    try t.start()
+    #expect(t.desk.state.checkedDigits == digits)
+    try t.lockAll()
+    #expect(t.desk.state.checkedDigits == digits)
+    t.desk.finish()
+    #expect(t.desk.state.checkedDigits == nil)
+}
+
+@Test @MainActor func coachNamesOnlyMissingSeats() throws {
+    let t = try Practice(4) { t in
+        t.lines[1].drop()
+        #expect(t.desk.state.missingText == "Seat 2 left. Their phone can come back until everyone is in.")
+        t.lines[3].drop()
+        #expect(t.desk.state.missingText == "Seats 2 and 4 left. Their phones can come back until everyone is in.")
+        for i in [1, 3] { t.lines[i].connect(t.host) }
+        t.air.run()
+        #expect(t.desk.state.missingText == nil)
+    }
+    defer { t.finish() }
+    var waiting = t.desk.state
+    waiting.digits = nil
+    waiting.missing = [2]
+    #expect(waiting.missingText == "Waiting for seat 2.")
+    waiting.missing = [2, 4]
+    #expect(waiting.missingText == "Waiting for seats 2 and 4.")
+}
+
+@Test func smallRoomAsksOnlyForAnArrowThatWasLocked() {
+    var state = PlayerState()
+    #expect(state.openLabel == "Show the arrows")
+    #expect(state.openQuestion == "Show arrows before three phones sign?")
+    state.locked = true
+    #expect(state.openLabel == "Open mine now")
+    #expect(state.openQuestion == "Open your arrow before three phones sign?")
+}
+
+/// An open menu loses the finger when the page behind it is drawn again.
+@MainActor @Test func aQuietSecondDoesNotRedrawThePage() async throws {
+    let practice = try Practice(5)
+    defer { practice.finish() }
+    try practice.start()
+    let phone = practice.players[0]
+    let changed = Changed()
+    withObservationTracking { _ = phone.state } onChange: { changed.yes = true }
+    try await Task.sleep(for: .seconds(2.5))
+    #expect(!changed.yes)
+    let seat = try #require(phone.state.seat)
+    let round = try #require(phone.state.round?.round)
+    phone.draw(.staying(at: round.scene.start(of: seat)))
+    #expect(changed.yes)
+}
+
+private final class Changed: @unchecked Sendable { var yes = false }

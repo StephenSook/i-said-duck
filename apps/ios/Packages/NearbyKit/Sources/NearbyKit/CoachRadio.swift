@@ -67,7 +67,7 @@ import Foundation
                            didSubscribeTo characteristic: CBCharacteristic) {
         guard peripheral === manager, characteristic === notify else { return }
         drop(central.identifier)
-        let line = Connection()
+        let line = Connection(onStall: { [weak self, device = central.identifier] in self?.drop(device) })
         lines[central.identifier] = line
         phones[line.id] = central
         emit(.up(line.id))
@@ -101,12 +101,7 @@ import Foundation
 
     override func send(_ message: String, to peer: UUID) {
         guard let phone = phones[peer], let line = lines[phone.identifier] else { return }
-        guard line.queue(message) else {
-            Task { [weak self] in
-                if let device = self?.phones[peer]?.identifier { self?.drop(device) }
-            }
-            return
-        }
+        guard line.queue(message) else { return }
         queue.schedule(line)
         pump()
     }
