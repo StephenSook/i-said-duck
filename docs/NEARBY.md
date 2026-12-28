@@ -26,7 +26,7 @@ The coach's phone or tablet is the room. The players' phones talk to it over Blu
 - The longest message is 262,144 bytes. A longer one, a length of 0, or text that is not UTF-8 ends the line.
 - The bytes go out in pieces that fit the connection. A piece can hold the end of one message and the start of the next. The other side only counts bytes.
 - Nothing is sent before the last piece has left. Order is never changed.
-- Each line holds at most 1,048,576 bytes of messages waiting to leave. Over that, or when one piece makes no progress for 10 seconds, that one line is dropped and comes back as after any drop. An iPhone or iPad coach cannot end one line. It takes the room off the air for a moment, and every phone looks for it again. Android 11 and older may not notice that. Then the player opens the room again.
+- Each line holds at most 1,048,576 bytes of messages waiting to leave. Over that, or when one piece makes no progress for 10 seconds, that one line is dropped and comes back as after any drop. An iPhone or iPad coach cannot end one line. It drops that phone and takes the room off the air for a moment, and every phone looks for it again. That happens at most every 30 seconds, and never for a phone that has said nothing. So a hostile phone nearby can slow a room down, but it cannot read or change an arrow. Android 11 and older may not notice that. Then the player opens the room again.
 - After a new line, both sides start with an empty buffer.
 
 [nearby-wire.json](../content/made-up/nearby-wire.json) holds samples. Both apps read the same file in their tests.

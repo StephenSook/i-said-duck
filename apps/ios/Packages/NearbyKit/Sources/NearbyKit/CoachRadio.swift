@@ -8,6 +8,9 @@ import Foundation
     private var phones: [UUID: CBCentral] = [:]
     private var queue = Notifications()
     private var writable = true
+    private var heard: Set<UUID> = []
+    private var restarted: ContinuousClock.Instant?
+    private var again: Task<Void, Never>?
 
     override func start() {
         manager = CBPeripheralManager(delegate: self, queue: .main,
@@ -21,6 +24,9 @@ import Foundation
             manager?.removeAllServices()
         }
         manager = nil
+        again?.cancel()
+        again = nil
+        restarted = nil
         clear()
     }
 
@@ -34,12 +40,29 @@ import Foundation
     private func drop(_ device: UUID) {
         guard let line = lines.removeValue(forKey: device) else { return }
         phones[line.id] = nil
+        heard.remove(line.id)
         queue.remove(line.id)
         emit(.gone(line.id))
     }
 
     /// iOS has no call that ends one phone's line, and a phone that only waits would not notice.
-    /// All lines share one queue. So the room goes away for a moment, and every phone looks for it again.
+    /// So the room goes away for a moment, and every phone looks for it again.
+    /// This touches everybody. A phone that never said anything cannot cause it, and it happens at most every 30 seconds.
+    private func stalled(_ device: UUID) {
+        guard let line = lines[device] else { return }
+        let spoke = heard.contains(line.id)
+        drop(device)
+        guard spoke, again == nil else { return }
+        let at = restarted.map { $0 + .seconds(30) } ?? .now
+        again = Task { [weak self] in
+            do { try await Task.sleep(until: at, clock: .continuous) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            again = nil
+            restarted = .now
+            restart()
+        }
+    }
+
     private func restart() {
         guard let manager else { return }
         manager.stopAdvertising()
@@ -76,7 +99,7 @@ import Foundation
                            didSubscribeTo characteristic: CBCharacteristic) {
         guard peripheral === manager, characteristic === notify else { return }
         drop(central.identifier)
-        let line = Connection(onStall: { [weak self] in self?.restart() })
+        let line = Connection(onStall: { [weak self, device = central.identifier] in self?.stalled(device) })
         lines[central.identifier] = line
         phones[line.id] = central
         emit(.up(line.id))
@@ -102,7 +125,10 @@ import Foundation
         // A batch has one response. A bad frame ends only this subscription.
         for request in requests where !line.ended {
             guard let data = request.value else { continue }
-            for text in line.receive(data) { emit(.got(line.id, text)) }
+            for text in line.receive(data) {
+                heard.insert(line.id)
+                emit(.got(line.id, text))
+            }
         }
         peripheral.respond(to: first, withResult: line.ended ? .invalidAttributeValueLength : .success)
         if line.ended { drop(device) }
