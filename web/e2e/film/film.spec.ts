@@ -11,6 +11,12 @@ for (const size of sizes) test.describe(`film at ${size.viewport.width}`, () => 
     test.setTimeout(120_000)
     const faults = watch(page)
     const hand = await prepare(page, part)
+    if (part.name === 'example') {
+      const demo = page.locator('[data-idle-demo]')
+      await expect(demo).toBeVisible()
+      const still = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+      await expect(demo.locator('[data-arrow]')).toHaveCount(still ? 5 : 0)
+    }
     expect(page.viewportSize()).toEqual(size.viewport)
     expect(await page.evaluate(() => devicePixelRatio)).toBe(2)
     expect((await snapshot(page)).madeUp).toBe(true)
@@ -20,6 +26,7 @@ for (const size of sizes) test.describe(`film at ${size.viewport.width}`, () => 
       expect(frame.words.trim()).not.toBe('')
       expect(frame.words).not.toMatch(/undefined|NaN/)
     }
+    if (part.name === 'example') await expect(page.locator('[data-idle-demo] [data-arrow]')).toHaveCount(5)
     expect(faults).toEqual([])
   })
 })

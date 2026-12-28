@@ -89,9 +89,9 @@ if (process.env.VITEST) {
       'file 3.jpg', 'option framerate 60', '',
     ])
   })
-  it('lists all eight parts and selects a single part at both sizes', () => {
+  it('lists all ten parts and selects a single part at both sizes', () => {
     expect(options(['--list']).list).toBe(true)
-    expect(parts.map(p => p.name)).toEqual(['home', 'arrows', 'reveal', 'compare', 'card', 'habits', 'story', 'demo'])
+    expect(parts.map(p => p.name)).toEqual(['home', 'arrows', 'reveal', 'compare', 'card', 'habits', 'story', 'demo', 'example', 'habit-to-round'])
     expect(options([]).base).toBeUndefined()
     expect(options(['--part', 'reveal', '--base', 'https://example.test', '--out', '../takes'])).toMatchObject({
       selected: [{ name: 'reveal' }], base: 'https://example.test', out: '../takes',
@@ -101,6 +101,17 @@ if (process.env.VITEST) {
       { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 },
       { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
     ])
+  })
+  it('waits for the example before filming and holds its count for two seconds', () => {
+    const [part] = options(['--part', 'example']).selected
+    expect(part).toMatchObject({ path: '/', openingMs: 0 })
+    expect(part!.setup).toHaveLength(1)
+    expect(part!.steps.at(-1)).toMatchObject({ holdMs: 2000 })
+  })
+  it('opens the selected habit before going to practice', () => {
+    const [part] = options(['--part', 'habit-to-round']).selected
+    expect(part!.path).toBe('/habits?habit=geese-pondside-alarm')
+    expect(part!.steps.map(s => s.name)).toEqual(['Open the later matches', 'Practise this'])
   })
   it('uses a given address or starts and closes one local preview even on failure', async () => {
     const events: string[] = []
@@ -114,7 +125,7 @@ if (process.env.VITEST) {
   })
   it('totals the uncut seconds separately for each size', async () => {
     expect(await runAll(parts, async (_part, size) => size.viewport.width === 390 ? 18 : 25))
-      .toEqual({ 390: 144, 1920: 200 })
+      .toEqual({ 390: 180, 1920: 250 })
   })
   it('rejects the repo and its children before creating anything', () => {
     for (const dir of ['.', 'web/../takes', 'web/e2e/film/new/folder']) expect(() => outside(dir)).toThrow(/outside/)
