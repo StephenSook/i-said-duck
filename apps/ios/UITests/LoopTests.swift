@@ -32,7 +32,7 @@ import XCTest
 
     func testAnotherTeam() {
         app.launchArguments = Self.veryLargeText
-        app.launch()
+        start()
         for place in ["Roof hatch", "The corner"] {
             XCTAssertFalse(app.buttons["Another team"].exists)
             press(app.buttons["Draw what you would do"])
@@ -55,7 +55,7 @@ import XCTest
         }
         let file = try XCTUnwrap(Bundle(for: LoopTests.self).url(forResource: "round", withExtension: "json"))
         let last = try JSONDecoder().decode(Shared.self, from: Data(contentsOf: file)).rounds.max
-        app.launch()
+        start()
         press(app.buttons["Draw what you would do"])
         for round in 1...last {
             press(app.switches["Stay here"].firstMatch)
@@ -82,7 +82,7 @@ import XCTest
 
     func testCoachReading() {
         app.launchArguments = Self.veryLargeText
-        app.launch()
+        start()
         press(app.buttons["Draw what you would do"])
         lockFromTheList(["The corner", "The corner"])
         press(app.buttons["Show it now, with 2 of 5"])
@@ -108,7 +108,7 @@ import XCTest
         press(app.buttons["Use my reading"])
         app.terminate()
         app.launchEnvironment["DUCK_FRESH"] = "0"
-        app.launch()
+        start()
         XCTAssert(app.staticTexts["Seat 1 cleared it."].waitForExistence(timeout: 4))
         XCTAssert(app.staticTexts["The coach read it this way."].exists)
         press(app.buttons["Open table"])
@@ -136,7 +136,7 @@ import XCTest
     }
 
     func testTeamPlanAndSeatChoice() {
-        app.launch()
+        start()
         press(app.buttons["Use my words"])
         press(app.switches["Nobody spends anything on it"].firstMatch)
         press(app.buttons["Draw what you would do"])
@@ -162,7 +162,7 @@ import XCTest
     }
 
     func testSkipCueReturnsToTheField() throws {
-        app.launch()
+        start()
         press(app.buttons["Use my words"])
         press(app.switches["Everyone goes around it"].firstMatch)
         press(app.buttons["Draw what you would do"])
@@ -195,7 +195,7 @@ import XCTest
     }
 
     func testLastLineEditStaysOnlyForThisRound() throws {
-        app.launch()
+        start()
         press(app.buttons["Use my words"])
         press(app.switches["Everyone goes around it"].firstMatch)
         press(app.buttons["Draw what you would do"])
@@ -226,7 +226,7 @@ import XCTest
     }
 
     func testTheNextRoundKeepsTheCoachChoices() {
-        app.launch()
+        start()
         XCTAssertFalse(app.staticTexts["Answers you would be happy with"].exists)
         press(app.buttons["Use my words"])
         XCTAssert(app.staticTexts["Answers you would be happy with"].exists)
@@ -244,7 +244,7 @@ import XCTest
 
     func testCloseCallAtLargestTextSize() {
         app.launchArguments = Self.veryLargeText
-        app.launch()
+        start()
         press(app.buttons["Draw what you would do"])
         press(app.switches["Stay here"].firstMatch)
         lock()
@@ -275,7 +275,7 @@ import XCTest
     }
 
     func testADotAndAWallAreRefusedAndALockedSeatIsNotShown() {
-        app.launch()
+        start()
         app.buttons["Draw what you would do"].tap()
         wait()
         app.buttons["Lock my arrow"].tap()
@@ -302,7 +302,7 @@ import XCTest
 
     func testARefusalIsOnScreenWithVeryLargeText() {
         app.launchArguments = Self.veryLargeText
-        app.launch()
+        start()
         app.buttons["Draw what you would do"].tap()
         wait()
         app.buttons["Lock my arrow"].tap()
@@ -324,7 +324,7 @@ import XCTest
     private func chooseATimeThatIsTooLate(named name: String) {
         prefix = name
         let why = app.staticTexts["That takes more than the usual top speed. Leave earlier or go somewhere closer."].firstMatch
-        app.launch()
+        start()
         app.buttons["Draw what you would do"].tap()
         wait()
         choose("Leave", "After 19 seconds", keep: "the list")
@@ -357,7 +357,7 @@ import XCTest
         prefix = name
         let button = app.switches["Stay here"].firstMatch
         let status = app.staticTexts["You stay on your dot."].firstMatch
-        app.launch()
+        start()
         app.buttons["Draw what you would do"].tap()
         wait()
         XCTAssertEqual(button.value as? String, "0")
@@ -410,7 +410,7 @@ import XCTest
         prefix = name
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
-        app.launch()
+        start()
         wait()
         XCTAssertEqual(app.frame.width > app.frame.height, UIDevice.current.userInterfaceIdiom == .pad, "\(app.frame)")
         reach(app.buttons["Use my words"]).tap()
@@ -480,7 +480,7 @@ import XCTest
     }
 
     func testChooseAnotherAnsweringSeat() {
-        app.launch()
+        start()
         XCTAssertTrue(app.staticTexts["For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"].exists)
         press(app.buttons["Draw what you would do"])
         lockFromTheList(["The corner", "The corner"])
@@ -499,7 +499,7 @@ import XCTest
     }
 
     func testADoubleTapDoesNotSkipThePicture() {
-        app.launch()
+        start()
         app.buttons["Draw what you would do"].doubleTap()
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
         lockFromTheList(["Garden", "Garden", "Garden", "Garden", "Garden"])
@@ -512,7 +512,7 @@ import XCTest
 
     /// The audit turns the text size up and back down. The fields once stayed tall after that.
     func testAFieldShrinksAgainAfterVeryLargeText() throws {
-        app.launch()
+        start()
         app.buttons["Draw what you would do"].tap()
         wait()
         choose("Go to", "The corner")
@@ -577,7 +577,7 @@ import XCTest
     private func table(named name: String, audit: Bool, sideways: Bool = false) throws {
         prefix = name
         let open = app.buttons["Open table"]
-        app.launch()
+        start()
         XCTAssert(app.buttons["Draw what you would do"].waitForExistence(timeout: 5))
         XCTAssertFalse(open.exists)
         app.buttons["Draw what you would do"].tap()
@@ -695,7 +695,7 @@ import XCTest
 
     private func play(named name: String, audit: Bool) throws {
         prefix = name
-        app.launch()
+        start()
         let window = app.frame
         XCTAssertEqual(window.width > window.height, XCUIDevice.shared.orientation == .landscapeLeft, "\(window)")
         XCTAssert(app.staticTexts["The Geese set the alarm box here in 30 of 50 rounds."].firstMatch.waitForExistence(timeout: 5) || app.staticTexts.element(matching: NSPredicate(format: "label CONTAINS 'Jan 10, 2030 to Apr 10, 2030'")).exists)
@@ -851,6 +851,12 @@ import XCTest
     }
 
     private func wait() { Thread.sleep(forTimeInterval: 0.9) }
+
+    /// A tap while the opening screen still fades does nothing, so the first page gets a moment.
+    private func start() {
+        app.launch()
+        wait()
+    }
 
     private func look(_ name: String, _ audit: Bool) throws {
         shoot(name)
