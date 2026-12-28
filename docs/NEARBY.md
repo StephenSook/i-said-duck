@@ -42,4 +42,9 @@ The coach's phone or tablet is the room. The players' phones talk to it over Blu
 - The first message carries the seat code, and nothing encrypts it. A stranger's device in range could copy the room's id, pose as the coach and take that code.
 - That does not let them read or change an arrow. The phone believes only what the key from the coach's screen has signed, and it stops when the coach's list holds another key for its seat: "The coach's device has another key for this phone. Start a new room."
 - So a stranger can spoil the start of a room, but not in secret. The answer is a new room.
-- A phone that reached a wrong device must not wait there. If nothing signed by the coach comes within a few seconds, it lets go and looks for another one. **To do, before the screens.**
+- On iPhone and iPad each new line gets 6 seconds for a signed reply. Without one the phone drops that device, skips it for 60 seconds and searches again. Saved digits do not count.
+- The current core first replies when the coach closes joining. A real phone can time out during the scans. The core needs a signed reply at join for a longer setup.
+
+## Privacy on iPhone and iPad
+
+The camera scans a seat code. You can paste it instead. Only starting or joining this kind of room needs Bluetooth. The coach keeps the room in memory. Each player keeps a room file on the device, outside backups, with the invite, round and drawing. It stays until the player taps "Leave room" or "Leave it". Leaving an open room also removes its Keychain key. If a damaged file cannot open, the app can remove the file but its key may remain. The coach reads the final line aloud.

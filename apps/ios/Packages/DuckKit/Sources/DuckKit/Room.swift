@@ -50,6 +50,12 @@ public struct Room: Sendable {
         record = content.scenes[0]
     }
 
+    public init?(content: Content, sceneID: String) {
+        guard let scene = content.scenes.first(where: { $0.scene.id == sceneID }) else { return nil }
+        self.content = content
+        record = scene
+    }
+
     public func nextPractice(in first: Content) -> Room? {
         let examples = first.examples
         guard case .finished = phase, examples.count > 1,

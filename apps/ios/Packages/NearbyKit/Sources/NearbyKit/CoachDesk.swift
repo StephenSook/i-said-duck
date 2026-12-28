@@ -45,18 +45,51 @@ import Observation
     public func closeJoining() {
         guard room != nil else { return }
         apply { try $0.closeJoining() }
-        if state.fault == nil { state.joining = false }
+        if state.fault == nil { state.page = .digits }
+    }
+
+    public func match() {
+        if state.page == .digits, state.digits != nil { state.page = .writing }
+    }
+
+    public func mismatch() {
+        end()
+        state.page = .mismatch
+    }
+
+    public func changeWords() {
+        if state.page == .reveal { state.page = .writing }
+    }
+
+    public func finish() {
+        guard state.page == .reveal, let words = state.round?.round.wording else { return }
+        end()
+        state.lastLine = words
+        state.page = .finished
     }
 
     /// Give each round a new ID, including the next round after a reveal.
     public func startRound(_ json: String, goals: String) {
         guard room != nil else { return }
         guard let round: LiveRound = try? decode(json) else { state.fault = RoomFault.unreadable.rawValue; return }
-        apply { try $0.startRound(roundJson: json, goalsJson: goals) }
-        if state.fault == nil { state.round = round }
+        apply { room in
+            let result = try room.startRound(roundJson: json, goalsJson: goals)
+            if result.fault == nil {
+                state.round = round
+                state.goalsJSON = goals
+                state.signedRound = result.send.first.flatMap { NearbyExample.signedRound($0.text) }
+                state.closedAt = nil
+                state.page = .waiting
+            }
+            return result
+        }
     }
 
-    public func closeRound() { apply { try $0.closeRound() } }
+    public func closeRound() {
+        guard state.page == .waiting, state.closedAt == nil else { return }
+        apply { try $0.closeRound() }
+        if state.fault == nil { state.closedAt = .now }
+    }
     public func goOn() { apply { try $0.goOn() } }
 
     private func event(_ event: LineEvent) {

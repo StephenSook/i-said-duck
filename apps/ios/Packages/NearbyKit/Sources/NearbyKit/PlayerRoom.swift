@@ -10,6 +10,12 @@ import Observation
     private let folder: URL
     private let line: any NearbyLine
     private var room: PhoneRoom?
+    private var damagedID: String?
+    private var deadline: ContinuousClock.Instant?
+    private var timeout: Task<Void, Never>?
+    #if DEBUG
+    var tools: DeviceTools?
+    #endif
     private var needsReopen = false
     private var peer: UUID?
     private var service: UUID?
@@ -24,16 +30,32 @@ import Observation
         try RoomFile.ids(in: folder ?? RoomFile.folder)
     }
 
+    public static func savedSeat(_ id: String, in folder: URL? = nil) -> Seat? {
+        try? SeatInvite.parse(RoomFile.read(id, in: folder ?? RoomFile.folder).invite).seat
+    }
+
     public func join(_ code: String) {
         begin { try NearbyWire.read(code) }
     }
 
-    public func comeBack(_ id: String) {
-        begin(expected: id) { try RoomFile.read(id, in: folder).invite }
+    public func comeBack(_ id: String, active: Bool = true) {
+        begin(expected: id, active: active) { try RoomFile.read(id, in: folder).invite }
     }
 
-    private func begin(expected: String? = nil, invite: () throws -> String) {
+    private func open(_ text: String, file: RoomFile, saved: String?) throws -> PhoneRoom {
+        #if DEBUG
+        if let tools {
+            if let saved { return try PhoneRoom.comeBack(invite: text, state: saved, tools: tools, store: file) }
+            return try PhoneRoom(invite: text, tools: tools, store: file)
+        }
+        #endif
+        if let saved { return try DuckCore.comeBack(invite: text, state: saved, store: file) }
+        return try joinRoom(invite: text, store: file)
+    }
+
+    private func begin(expected: String? = nil, active: Bool = true, invite: () throws -> String) {
         guard room == nil || needsReopen else { state.fault = RoomFault.busy.rawValue; return }
+        damagedID = nil
         do {
             let text = try invite()
             let info = try SeatInvite.parse(text)
@@ -43,9 +65,9 @@ import Observation
             if needsReopen && savedID != file.id { throw RoomFault.busy }
             do {
                 let saved = try RoomFile.read(file.id, in: folder)
-                room = try DuckCore.comeBack(invite: text, state: saved.state, store: file)
+                room = try open(text, file: file, saved: saved.state)
             } catch CocoaError.fileReadNoSuchFile where expected == nil && !needsReopen {
-                room = try joinRoom(invite: text, store: file)
+                room = try open(text, file: file, saved: nil)
             }
             needsReopen = false
             Self.owners.setObject(self, forKey: file.id as NSString)
@@ -55,8 +77,11 @@ import Observation
             service = NearbyWire.service(info.room)
             // Restore the drawing and warnings even while the radio is off.
             apply { try $0.tick() }
-            setActive(true)
+            if active { setActive(true) }
         } catch {
+            if room == nil, let expected, Self.owners.object(forKey: expected as NSString) == nil {
+                damagedID = expected
+            }
             state.fault = RoomFault.message(error)
         }
     }
@@ -80,7 +105,10 @@ import Observation
 
     public func draw(_ draft: Draft) { apply { try $0.draw(draftJson: encode(draft)) } }
     public func lock(_ draft: Draft) { apply { try $0.lock(draftJson: encode(draft)) } }
-    public func reason(_ why: Reason) { apply { try $0.reason(reasonJson: encode(why)) } }
+    public func reason(_ why: Reason) {
+        apply { try $0.reason(reasonJson: encode(why)) }
+        if state.fault == nil { state.gaveReason = true }
+    }
     public func openAnyway() { apply { try $0.openAnyway() } }
 
     public func leave() {
@@ -88,6 +116,11 @@ import Observation
         service = nil
         needsReopen = false
         do {
+            if let damagedID {
+                guard Self.owners.object(forKey: damagedID as NSString) == nil else { throw RoomFault.busy }
+                try RoomFile.remove(damagedID, in: folder)
+                self.damagedID = nil
+            }
             try room?.end()
             if let savedID { Self.owners.removeObject(forKey: savedID as NSString) }
             room = nil
@@ -99,6 +132,7 @@ import Observation
     }
 
     private func disconnect() {
+        cancelTimeout()
         clock?.cancel()
         clock = nil
         peer = nil
@@ -110,18 +144,56 @@ import Observation
         switch event {
         case .status(let status): state.radio = status
         case .up(let id):
+            cancelTimeout()
             peer = id
+            let limit = ContinuousClock.now + .seconds(6)
+            deadline = limit
+            timeout = Task { [weak self] in
+                do { try await Task.sleep(until: limit, clock: .continuous) } catch { return }
+                if !Task.isCancelled, self?.peer == id { self?.checkCoach(at: .now) }
+            }
             state.radio = .ready
             apply { try $0.connected() }
         case let .got(id, text):
             guard id == peer else { return }
-            apply { try $0.got(text: text) }
+            checkCoach(at: .now)
+            guard id == peer else { return }
+            apply { room in
+                let step = try room.got(text: text)
+                // Joined makes the core answer with Key, even on a reconnect
+                // where the saved count and digits are already on screen.
+                if deadline != nil, step.phonesIn != state.phonesIn || step.warnings != state.warnings ||
+                    step.send.contains(where: Self.isKeyReply) {
+                    cancelTimeout()
+                }
+                return step
+            }
         case .gone(let id):
             guard id == peer else { return }
+            cancelTimeout()
             peer = nil
             state.radio = .retrying
             updateClock()
         }
+    }
+
+    private static func isKeyReply(_ text: String) -> Bool {
+        struct Packet: Decodable { let msg: String }
+        struct Reply: Decodable { let type: String }
+        guard let packet: Packet = try? decode(text), let reply: Reply = try? decode(packet.msg) else { return false }
+        return reply.type == "key"
+    }
+
+    func checkCoach(at now: ContinuousClock.Instant) {
+        guard let deadline, now >= deadline, let peer else { return }
+        cancelTimeout()
+        line.skipDevice(on: peer)
+    }
+
+    private func cancelTimeout() {
+        timeout?.cancel()
+        timeout = nil
+        deadline = nil
     }
 
     private func encode(_ value: some Encodable) throws -> String {

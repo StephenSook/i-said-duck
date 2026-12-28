@@ -60,7 +60,13 @@ final class RoomFile: RoomStore {
     }
 
     func clear() throws {
-        for url in [next, file] {
+        try Self.remove(id, in: file.deletingLastPathComponent())
+    }
+
+    static func remove(_ id: String, in folder: URL) throws {
+        guard id.utf8.count == 64, id.allSatisfy(\.isHexDigit) else { throw RoomFault.damaged }
+        for ext in ["new", "json"] {
+            let url = folder.appending(path: id + "." + ext)
             do { try FileManager.default.removeItem(at: url) }
             catch CocoaError.fileNoSuchFile { continue }
             catch { throw ToolError.Failed(why: "Could not remove the room.") }

@@ -41,6 +41,9 @@ it('distinguishes practice, live saves and room keys on each device', () => {
   expect(html).toContain('Forget rooms')
   expect(html.trim().split(/\s+/).length).toBeLessThanOrEqual(220)
   expect(html).toContain('camera')
+  expect(html).toContain('Bluetooth')
+  expect(html).toContain('room file')
+  expect(html).toContain('Leave it')
 })
 
 it('reports a download request without claiming the file was saved', async () => {

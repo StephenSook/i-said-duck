@@ -2,6 +2,8 @@ import CoreBluetooth
 import Foundation
 
 @MainActor final class PlayerRadio: Radio, @preconcurrency CBCentralManagerDelegate, @preconcurrency CBPeripheralDelegate {
+    var wait = DeviceWait()
+    private var rescan: Task<Void, Never>?
     private var manager: CBCentralManager?
     private var device: CBPeripheral?
     private var write, notify: CBCharacteristic?
@@ -15,6 +17,8 @@ import Foundation
 
     private func drop() {
         timeout?.cancel()
+        rescan?.cancel()
+        rescan = nil
         device?.delegate = nil
         if let device, manager?.state == .poweredOn {
             manager?.cancelPeripheralConnection(device)
@@ -25,6 +29,12 @@ import Foundation
         let old = line
         line = nil
         if let old { emit(.gone(old.id)) }
+    }
+
+    func skipDevice(on peer: UUID) {
+        guard line?.id == peer, let device else { return }
+        wait.skip(device.identifier, at: .now)
+        retry()
     }
 
     override func reset() {
@@ -45,6 +55,21 @@ import Foundation
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         guard central === manager, central.state == .poweredOn, device == nil else { return }
+        if let until = wait.until(peripheral.identifier, at: .now) {
+            // Discovery normally reports each peripheral only once per scan.
+            if rescan == nil {
+                rescan = Task { [weak self] in
+                    do { try await Task.sleep(until: until, clock: .continuous) } catch { return }
+                    guard let self, !Task.isCancelled, device == nil, let manager, manager.isScanning else { return }
+                    rescan = nil
+                    manager.stopScan()
+                    manager.scanForPeripherals(withServices: [service])
+                }
+            }
+            return
+        }
+        rescan?.cancel()
+        rescan = nil
         central.stopScan()
         device = peripheral
         peripheral.delegate = self

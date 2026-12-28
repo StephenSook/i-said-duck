@@ -23,7 +23,16 @@ import Testing
     private var peers: [UUID: MemoryLine] = [:]
     private var old: (() -> Void)?
     private var buffers: [UUID: MessageBuffer] = [:]
+    private let device = UUID()
+    private let skip = DeviceWait()
+    var now = ContinuousClock.now
     var silent = false
+
+    func skipDevice(on peer: UUID) {
+        guard let other = peers[peer] else { return }
+        skip.skip(other.device, at: now)
+        drop()
+    }
     private(set) var sent = 0
 
     init(_ air: MemoryAir) { self.air = air }
@@ -34,8 +43,11 @@ import Testing
         events(.status(role == .coach ? .ready : .searching))
     }
 
+    func status(_ status: RadioState) { events?(.status(status)) }
+
     func connect(_ host: MemoryLine) {
         guard let service, host.service == service else { Issue.record("Room unavailable."); return }
+        guard skip.until(host.device, at: now) == nil else { return }
         let peer = UUID()
         peers[peer] = host
         host.peers[peer] = self

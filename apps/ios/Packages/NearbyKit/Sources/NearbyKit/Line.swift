@@ -21,6 +21,7 @@ public enum RadioState: Equatable, Sendable {
 @MainActor public protocol NearbyLine: AnyObject {
     func open(service: UUID, role: LineRole, events: @escaping (LineEvent) -> Void)
     func close()
+    func skipDevice(on peer: UUID)
     func send(_ message: String, to peer: UUID)
 }
 
@@ -31,4 +32,18 @@ public enum LineEvent {
     case up(UUID)
     case got(UUID, String)
     case gone(UUID)
+}
+
+@MainActor final class DeviceWait {
+    private var deadlines: [UUID: ContinuousClock.Instant] = [:]
+
+    func skip(_ device: UUID, at now: ContinuousClock.Instant) {
+        deadlines[device] = now + .seconds(60)
+    }
+
+    func until(_ device: UUID, at now: ContinuousClock.Instant) -> ContinuousClock.Instant? {
+        deadlines = deadlines.filter { $0.value > now }
+        // Restart the scan as soon as any skipped device can be tried again.
+        return deadlines[device] == nil ? nil : deadlines.values.min()
+    }
 }

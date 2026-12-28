@@ -16,10 +16,11 @@ struct About: View {
                 section("Play alone", "You draw for all five seats offline. This device keeps your practice round and drafts until you start again.")
                 section("Live room", RoomSite.notice)
                 Button("Forget rooms") { forgetting = true }.buttonStyle(.quiet)
-                    .alert("Remove all seats and waiting arrows?", isPresented: $forgetting) {
+                    .alert("Remove all live seats and waiting arrows?", isPresented: $forgetting) {
                         Button("Cancel", role: .cancel) {}
                         Button("Forget rooms", role: .destructive) { game.forgetRooms() }
                     } message: { Text("You may not get these seats back.") }
+                section("Room with no internet", "The camera scans the code. You can paste it instead. Bluetooth connects the phones. The coach keeps the room in memory. Your phone saves the room and your drawing outside backups until you tap Leave room or Leave it. A damaged file can leave a key in Keychain.")
                 if let privacy = game.site.privacy {
                     Link("Privacy policy", destination: privacy).buttonStyle(.quiet).foregroundStyle(Look.deepSky)
                 }

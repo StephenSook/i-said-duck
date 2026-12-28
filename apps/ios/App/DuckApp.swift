@@ -1,4 +1,5 @@
 import DuckKit
+import NearbyKit
 import SwiftUI
 
 @main struct DuckApp: App {
@@ -42,6 +43,12 @@ extension Content {
     var lastLine = LastLine()
     var sentence: String?
     var line: RoomLine?
+    var hosting = false
+    var nearby: PlayerRoom?
+    @ObservationIgnored lazy var nearbyExample: NearbyExample? = {
+        guard let file = Bundle.main.url(forResource: "scenes", withExtension: "json") else { return nil }
+        return try? NearbyExample(content: content, scenes: Data(contentsOf: file))
+    }()
 
     /// An open room would save its key again, so leave it first.
     func forgetRooms() {
@@ -83,6 +90,7 @@ extension Content {
         page = restored?.page ?? .arrows
         lastLine = restored?.line ?? LastLine()
         sentence = restored?.sentence
+        if (try? PlayerRoom.savedRooms().isEmpty) == false { joining = true }
     }
 
     func edit(_ words: String, goals: [Goal]? = nil) {
@@ -171,7 +179,11 @@ struct Loop: View {
                     if !game.joining { SaveNotice(saved: game.saved) }
                 }
                 .alert(item: $prompt) { alert(for: $0) }
-                .fullScreenCover(isPresented: $game.joining, onDismiss: { game.line = nil }) {
+                .fullScreenCover(isPresented: $game.joining, onDismiss: {
+                    game.line = nil
+                    game.nearby = nil
+                    game.hosting = false
+                }) {
                     JoinRoom().font(.body17).foregroundStyle(Look.ink).tint(Look.ink)
                         .safeAreaInset(edge: .top, spacing: 0) { SaveNotice(saved: game.saved) }
                         .alert(item: $roomPrompt) { alert(for: $0) }
@@ -225,7 +237,9 @@ struct Loop: View {
             let invite = try game.site.universalLink(url)
             if let current = game.line?.invite, current.socket == invite.socket, current.code == invite.code { return }
             let next = RoomLine(invite, link: url.absoluteString, saved: game.saved, content: game.content)
-            if game.line != nil {
+            if game.hosting || game.nearby != nil {
+                incoming = LinkPrompt(title: "Leave the room with no internet first.", next: nil)
+            } else if game.line != nil {
                 incoming = LinkPrompt(title: "Leave this room and join the new one?", next: next)
             } else if case .drawing = game.room.view {
                 incoming = LinkPrompt(title: "Leave your drawing and join the room?", next: next)

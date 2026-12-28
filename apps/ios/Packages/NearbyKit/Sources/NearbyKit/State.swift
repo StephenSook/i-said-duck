@@ -34,6 +34,18 @@ func decode<T: Decodable>(_ text: String) throws -> T {
 }
 
 public struct PlayerState {
+    public enum Page { case joining, digits, waiting, draw, reason, ask, reveal }
+    var gaveReason = false
+    public var page: Page {
+        guard digits != nil else { return .joining }
+        guard confirmed else { return .digits }
+        guard round != nil else { return .waiting }
+        if missing != nil { return .ask }
+        if seats != nil { return goals == .notOpened && answers.isEmpty ? .waiting : .reveal }
+        if locked { return gaveReason ? .waiting : .reason }
+        return .draw
+    }
+
     public internal(set) var radio: RadioState = .closed
     public internal(set) var fault: String?
     public internal(set) var seat: Seat?
@@ -65,6 +77,7 @@ public struct PlayerState {
         own = step.own
         goals = step.goals
         twoLists = step.twoLists
+        if roundJson != step.roundJson { gaveReason = false }
         roundJson = step.roundJson
         round = try step.roundJson.map(decode)
         drawing = try step.drawingJson.map(decode)
@@ -75,7 +88,19 @@ public struct PlayerState {
 public struct DeskState {
     public internal(set) var radio: RadioState = .closed
     public internal(set) var fault: String?
-    public internal(set) var joining = true
+    public enum Page { case codes, digits, writing, waiting, reveal, finished, mismatch }
+    public internal(set) var page = Page.codes
+    public var joining: Bool { page == .codes }
+    public internal(set) var lastLine: String?
+    public internal(set) var closedAt: ContinuousClock.Instant?
+    var signedRound: String?
+    var goalsJSON: String?
+
+    public func canGoOn(at time: ContinuousClock.Instant) -> Bool {
+        guard page == .waiting, let closedAt else { return false }
+        return time >= closedAt + .seconds(30)
+    }
+
     public internal(set) var phonesIn: Int32 = 0
     public internal(set) var missing: [Int32] = []
     public internal(set) var digits: String?
@@ -92,6 +117,10 @@ public struct DeskState {
         missing = step.missing
         digits = step.digits
         lockedCount = step.lockedCount
+        if page == .waiting {
+            if step.seats != nil { page = .reveal }
+            if lockedCount == phonesIn && closedAt == nil { closedAt = .now }
+        }
         seats = step.seats
         refused = step.refused
         answers = try decode(step.answersJson)
@@ -101,5 +130,32 @@ public struct DeskState {
                 reasons[seat] = try decode(entry.reasonJson)
             }
         }
+    }
+}
+
+extension DeskState {
+    public var rows: [String] { seatRows(seats, answers, refused) }
+}
+
+extension PlayerState {
+    public var rows: [String] { seatRows(seats, answers, refused) }
+}
+
+private func seatRows(_ seats: [SeatState]?, _ answers: [LiveAnswer], _ refused: [RefusedArrow]) -> [String] {
+    guard let seats else { return [] }
+    return zip(Seat.allCases, seats).map { seat, state in
+        let prefix = "Seat \(seat.rawValue). "
+        let label: String
+        switch state {
+        case .noAnswer: return prefix + "Did not lock."
+        case .lockedNotOpened: return prefix + "Locked but not opened."
+        case .refused: return prefix + (refused.first { $0.seat == seat.rawValue }?.why ?? "Arrow refused.")
+        case .didNotMatch: return prefix + "Arrow did not match the lock."
+        case .openedLate: label = prefix + "Opened late."
+        case .answered: label = prefix
+        }
+        guard let draft = answers.first(where: { $0.seat == seat })?.draft else { return label }
+        let action = draft.hold ? "Stays put." : "Leaves at \(draft.leaveAt.formatted()) s."
+        return label + (state == .openedLate ? " " : "") + action
     }
 }

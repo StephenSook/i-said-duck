@@ -3,13 +3,21 @@ import Foundation
 
 @MainActor public final class BluetoothLine: NearbyLine {
     private var radio: Radio?
+    private let wait = DeviceWait()
+
+    public func skipDevice(on peer: UUID) {
+        (radio as? PlayerRadio)?.skipDevice(on: peer)
+    }
 
     public init() {}
 
     public func open(service: UUID, role: LineRole, events: @escaping (LineEvent) -> Void) {
         close()
         switch role {
-        case .player: radio = PlayerRadio(service, events)
+        case .player:
+            let player = PlayerRadio(service, events)
+            player.wait = wait
+            radio = player
         case .coach: radio = CoachRadio(service, events)
         }
         radio?.start()
