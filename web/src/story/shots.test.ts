@@ -16,8 +16,8 @@ function fault(shot: { bytes: number; sha256: string }, data: Buffer | null) {
 
 it('has the three pictures the list names, taken from a made-up round, and no other', () => {
   expect(list.madeUp).toBe(true)
-  expect(list.shots.map((s) => s.name)).toEqual(['alone', 'together', 'again'])
-  expect(readdirSync(folder).sort()).toEqual(['again.webp', 'alone.webp', 'shots.json', 'together.webp'])
+  expect(list.shots.map((s) => s.name)).toEqual(['alone', 'together'])
+  expect(readdirSync(folder).sort()).toEqual(['alone.webp', 'shots.json', 'together.webp'])
   for (const shot of list.shots) expect(fault(shot, readFileSync(new URL(`${shot.name}.webp`, folder))), shot.name).toBeNull()
 })
 
