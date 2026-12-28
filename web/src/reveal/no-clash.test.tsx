@@ -495,7 +495,8 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
   expect(teams).toBeGreaterThan(0)
   expect(seen.size).toBeGreaterThanOrEqual(700)
   expect(passed).toBeGreaterThanOrEqual(20)
-}, 20000)
+  // Measured on Pravin's Windows laptop: 20 seconds alone, and up to 107 beside the other tests.
+}, process.platform === 'win32' ? 240_000 : 20_000)
 
 const coachCases: ['unsure' | Seat[], string, string][] = [
   [[2], 'Seat 2 cleared it.', 'met'],

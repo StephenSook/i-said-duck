@@ -1,0 +1,9 @@
+{
+ "madeUp": true,
+ "about": "The coach says nobody cleared the spot.",
+ "msg": {
+  "type": "coach-reading",
+  "roundId": "made-up-round-1",
+  "coachReading": []
+ }
+}

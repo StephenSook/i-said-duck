@@ -102,6 +102,9 @@ fn path<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Point>, D::Error> {
     let points = Vec::deserialize(d)?;
     if points.len() <= CONSTANTS.max_points { Ok(points) } else { Err(D::Error::custom("has too many points")) }
 }
+fn coach_reading<'de, D: Deserializer<'de>>(d: D) -> Result<Option<CoachReading>, D::Error> {
+    CoachReading::deserialize(d).map(Some)
+}
 fn stroke<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<f64>>, D::Error> {
     let times = Vec::<f64>::deserialize(d)?;
     if times.len() <= CONSTANTS.max_points && times.iter().all(|&t| t >= 0.0) { Ok(Some(times)) } else { Err(D::Error::custom("is not a list of times")) }
@@ -179,6 +182,7 @@ choices! {
     Kind { First, NewWords, SameWords }
     SeatState { Answered, NoAnswer, LockedNotOpened, OpenedLate, DidNotMatch, Refused }
     Watcher { Coach, Screen }
+    Unsure { Unsure }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -186,6 +190,24 @@ choices! {
 pub enum Role {
     Player(Seat),
     Watcher(Watcher),
+}
+
+/// Who the coach says cleared the spot. An empty list means nobody.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum CoachReading {
+    Seats(EachOnce),
+    Unsure(Unsure),
+}
+/// Up to five seats, and none of them twice.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "Vec<Seat>")]
+pub struct EachOnce(pub Vec<Seat>);
+impl TryFrom<Vec<Seat>> for EachOnce {
+    type Error = &'static str;
+    fn try_from(seats: Vec<Seat>) -> Result<Self, Self::Error> {
+        if seats.iter().enumerate().all(|(i, seat)| !seats[..i].contains(seat)) { Ok(Self(seats)) } else { Err("names a seat twice") }
+    }
 }
 
 shapes! {
@@ -258,6 +280,7 @@ pair! {
     Shown {
         kind: Kind, answers: Five<Answer>, seats: [SeatStatus; 5], goals: Vec<Goal>, salt: String,
         #[serde(deserialize_with = "positive")] entry_at: f64, reading: Reading, habit: Habit, reasons: Five<SeatReason>,
+        #[serde(default, deserialize_with = "coach_reading", skip_serializing_if = "Option::is_none")] coach_reading: Option<CoachReading>,
     }
 }
 
@@ -337,15 +360,50 @@ pub enum Hello {
 #[serde(tag = "type", rename_all = "kebab-case", rename_all_fields = "camelCase", deny_unknown_fields)]
 pub enum ClientMsg {
     Hello(Hello),
-    Pick { habit_id: String },
-    Lock { round_id: String, draft: Draft },
-    Seal { round_id: String, wording: String, goals: Vec<Goal> },
-    Reveal { round_id: String },
-    Reason { round_id: String, reason: Reason },
-    Next { round_id: String },
-    Guess { round_id: String, about_seat: Seat, draft: Draft },
-    SkipGuess { round_id: String },
-    Finish { round_id: String, who: String, with_what: String, when: String, skip_if: String, left_open: bool },
+    Pick {
+        habit_id: String,
+    },
+    Lock {
+        round_id: String,
+        draft: Draft,
+    },
+    Seal {
+        round_id: String,
+        wording: String,
+        goals: Vec<Goal>,
+    },
+    Reveal {
+        round_id: String,
+    },
+    Reason {
+        round_id: String,
+        reason: Reason,
+    },
+    Next {
+        round_id: String,
+    },
+    Guess {
+        round_id: String,
+        about_seat: Seat,
+        draft: Draft,
+    },
+    SkipGuess {
+        round_id: String,
+    },
+    /// Null takes the correction away.
+    CoachReading {
+        round_id: String,
+        #[serde(deserialize_with = "or_null")]
+        coach_reading: Option<CoachReading>,
+    },
+    Finish {
+        round_id: String,
+        who: String,
+        with_what: String,
+        when: String,
+        skip_if: String,
+        left_open: bool,
+    },
 }
 
 shapes! {
