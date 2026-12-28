@@ -344,7 +344,7 @@ internal fun PlayerScreen(
             }
         }
     }
-    key(round?.id, view.digitsConfirmed, room?.locked, room?.seats != null) {
+    key(round?.id, view.digitsConfirmed, room?.locked, room?.seats != null, view.shown) {
         Page(ROOM, Paint.sun, null, footer = {}) {
             notice()
             when {
@@ -359,7 +359,7 @@ internal fun PlayerScreen(
                 }
                 !view.digitsConfirmed -> Digits(room.digits.orEmpty(), room.phonesIn ?: 0, false, { act { sameDigits() } }, { leaving = true })
                 round == null -> Text(if (signed == null) "Waiting for the coach's words." else "Could not read this round.")
-                room.seats != null -> {
+                room.seats != null && view.shown -> {
                     when (room.own) {
                         OwnArrow.NOT_PASSED_ON -> Text("Your arrow went out but the coach did not show it.")
                         OwnArrow.CHANGED -> Text("The arrow shown for your seat changed.")

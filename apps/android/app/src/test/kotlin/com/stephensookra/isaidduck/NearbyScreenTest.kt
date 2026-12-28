@@ -153,11 +153,12 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
             emptyList(), OwnArrow.FINE, CoachGoals.NotOpened, false, null, emptyList(), emptyList()))
         var confirmed by mutableStateOf(false)
         var closed by mutableStateOf(false)
+        var shown by mutableStateOf(true)
         var actions = 0
         var left = false
         page.setContent {
             Look {
-                PlayerScreen(rounds, PlayerView(1, room, LinkState.READY, null, false, confirmed, closed = closed),
+                PlayerScreen(rounds, PlayerView(1, room, LinkState.READY, null, false, confirmed, closed = closed, shown = shown),
                     { actions++ }, { left = true })
             }
         }
@@ -196,6 +197,15 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         press("Open mine now")
         page.onNode(hasContentDescription("Open mine now") and hasAnyAncestor(isDialog())).performClick()
         assertEquals(before + 2, actions)
+        page.runOnIdle {
+            shown = false
+            room = room.copy(missing = null, seats = listOf(SeatState.LOCKED_NOT_OPENED) + List(4) { SeatState.NO_ANSWER })
+        }
+        sees("Waiting for the others.")
+        doesNotSee("No arrows yet")
+        doesNotSee("Seat 1: locked but not opened")
+        page.runOnIdle { shown = true }
+        sees("Seat 1: locked but not opened")
     }
 
     @Test @Config(qualifiers = "w320dp-h640dp-mdpi")

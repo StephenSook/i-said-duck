@@ -334,8 +334,14 @@ class RoomsTest {
         loop.advance()
         assertTrue(phones.take(2).all { it.state.room!!.missing != null })
         assertNull(desk.state.room!!.seats)
-        phones.take(2).forEach { it.openAnyway() }
+        phones[0].openAnyway()
         loop.advance()
+        // This phone opened. The coach still waits for the other one, so there is nothing to show.
+        assertNotNull(phones[0].state.room!!.seats)
+        assertFalse(phones[0].state.shown)
+        phones[1].openAnyway()
+        loop.advance()
+        assertTrue(phones.take(2).all { it.state.shown })
         assertEquals(List(2) { SeatState.ANSWERED } + List(3) { SeatState.NO_ANSWER }, desk.state.room!!.seats)
     }
 

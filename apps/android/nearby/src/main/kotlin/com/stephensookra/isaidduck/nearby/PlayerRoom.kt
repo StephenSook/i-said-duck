@@ -18,6 +18,8 @@ class PlayerView(
     val savedConflict: Boolean = false,
     /** The coach closed the round, so an arrow that is not locked stays out. */
     val closed: Boolean = false,
+    /** The coach's list of arrows is here. Before that the core already has seats, but not what they drew. */
+    val shown: Boolean = true,
 )
 
 class LeaveTarget internal constructor(internal val saved: SavedRoom?, val seat: Int?)
@@ -41,16 +43,26 @@ internal fun inviteDetails(invite: String): Pair<String, Int> {
     return data.getValue("room").jsonPrimitive.content to data.getValue("seat").jsonPrimitive.int
 }
 
-/** The core saves the list of the closed round here as soon as it comes, before anybody has signed it. */
-private fun roundClosed(text: String): Boolean = try {
+private class Progress(val closed: Boolean, val shown: Boolean)
+
+/**
+ * The core saves the list of the closed round as soon as it comes, before anybody has signed it.
+ * If a newer core saves this in another way, the page shows what came. It must not wait forever.
+ */
+private fun progress(text: String): Progress = try {
     // The core puts its state in the envelope as a text.
     val state = Json.parseToJsonElement(text).jsonObject.getValue("state").jsonPrimitive.content
     val now = Json.parseToJsonElement(state).jsonObject["now"] as? JsonObject
-    now?.get("waiting") is JsonArray || (now?.get("signed") as? JsonArray).orEmpty().isNotEmpty()
+    Progress(
+        now?.get("waiting") is JsonArray || (now?.get("signed") as? JsonArray).orEmpty().isNotEmpty(),
+        now?.getValue("shown")?.jsonPrimitive?.boolean == true,
+    )
 } catch (_: IllegalArgumentException) {
-    false
+    Progress(closed = false, shown = true)
 } catch (_: NoSuchElementException) {
-    false
+    Progress(closed = false, shown = true)
+} catch (_: IllegalStateException) {
+    Progress(closed = false, shown = true)
 }
 
 class PlayerRoom(
@@ -72,12 +84,12 @@ class PlayerRoom(
     private var digitsConfirmed = false
     private var unsure = false
     private var savedConflict = false
-    private var closed = false
+    private var progress = Progress(closed = false, shown = false)
     var state = PlayerView(null, null, LinkState.CLOSED, null, false, false)
         private set
 
     private fun publish() {
-        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure, savedConflict, closed)
+        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure, savedConflict, progress.closed, progress.shown)
         show(state)
     }
 
@@ -103,10 +115,10 @@ class PlayerRoom(
             }
             val disk = file.store(invite)
             val store = object : RoomStore {
-                override fun save(state: String) = disk.save(state).also { closed = roundClosed(state) }
-                override fun clear() = disk.clear().also { closed = false }
+                override fun save(state: String) = disk.save(state).also { progress = progress(state) }
+                override fun clear() = disk.clear().also { progress = Progress(closed = false, shown = false) }
             }
-            closed = saved != null && roundClosed(saved.text)
+            progress = saved?.let { progress(it.text) } ?: Progress(closed = false, shown = false)
             core?.close()
             core = null
             core = saved?.let {
