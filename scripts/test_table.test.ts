@@ -1,0 +1,74 @@
+import { expect, test } from 'vitest'
+import { facts } from '../docs/facts.json' with { type: 'json' }
+import { testTable } from './test_table.ts'
+
+const span = { from: '2030-02-01', to: '2030-02-03', total: 8 }
+const tests = {
+  madeUp: true,
+  habits: { ...span, held: 5 },
+  methods: { ...span, simple: -1, raw: -3, model: -2 },
+  luck: { ...span, round: 6, team: 4, match: 3 },
+  doorway: { ...span, advice: 2, metres: 1 },
+  arrows: { ...span, agreed: 7, target: 6 },
+  words: { ...span, sameWords: 3, newWords: 5 },
+}
+
+test('a file with all six results gives the numbers and both dates for each', () => {
+  const { rows } = testTable({ tests })
+  expect(rows.map(row => row[2])).toEqual([
+    '5 of 8 made-up habits', '8 cases. Simple -1, plain -3, model -2.',
+    'Of 8 habits, 6 by round, 4 by team per match, 3 by match.',
+    '2 of 8 moves by 1 m', '7 of 8 drawings. Goal 6.',
+    'Met the goal with new words 5 of 8 times, same words 3 of 8.',
+  ])
+  for (const row of rows) {
+    expect(row[1]).not.toContain('Not tested yet')
+    expect(row[3]).toBe('Feb 1, 2030 to Feb 3, 2030')
+  }
+})
+
+test('the AI result needs the score, date and marker together', () => {
+  const file = { madeUp: true, facts }
+  const check = testTable(file).rows[4]!
+  expect(check[1]).toContain('Not tested yet with people')
+  expect(check[2]).toMatch(/AI.*missed.*made-up drawings/)
+  for (const id of ['score', 'scored-on', 'marker']) {
+    const rest = facts.filter(f => f.id !== id)
+    for (const broken of [rest, [...rest, { id, say: {} }], [...facts, { id, say: '' }]]) {
+      expect(testTable({ ...file, facts: broken }).rows[4]).toEqual(testTable({}).rows[4])
+    }
+  }
+})
+
+test('no results still gives six questions and what each needs', () => {
+  for (const file of [null, {}, { facts: [] }, { tests: [] }, { tests: { ...tests, madeUp: false } }]) {
+    const { rows } = testTable(file)
+    expect(rows).toHaveLength(6)
+    for (const [question, answer, next, date] of rows) {
+      expect(question).toMatch(/\?$/)
+      expect(answer).toBe('Not tested yet')
+      expect(next).toMatch(/^Needs /)
+      expect(date).toBe('')
+    }
+  }
+})
+
+test('a loss stays visible, including a count of zero', () => {
+  const { rows } = testTable({ tests: { ...tests, words: { ...span, sameWords: 4, newWords: 0 } } })
+  expect(rows[5]?.[1]).toBe('New words did worse')
+  expect(rows[5]?.[2]).toContain('0 of 8')
+  expect(testTable({ tests: { ...tests, methods: { ...tests.methods, model: -0.5 } } }).rows[1]?.[1]).toContain('lost')
+})
+
+test('only the broken row falls back, with no bad count or date', () => {
+  const good = testTable({ tests }).rows
+  const empty = testTable({}).rows
+  for (const broken of [null, '8', [], ...[
+    { advice: 9 }, { advice: -1 }, { advice: 1.5 }, { advice: '2' }, { total: 0 },
+    { total: NaN }, { total: Infinity }, { metres: {} }, { from: '2030-02-30' },
+    { to: '2029-01-01' }, { to: null }, { from: ['2030-02-01'] },
+  ].map(change => ({ ...tests.doorway, ...change }))]) {
+    const { rows } = testTable({ tests: { ...tests, doorway: broken } })
+    expect(rows).toEqual(good.with(3, empty[3]!))
+  }
+})

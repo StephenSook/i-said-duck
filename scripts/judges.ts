@@ -1,5 +1,8 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import fixture from '../content/made-up/habits.json' with { type: 'json' }
+import { countHeld } from '../web/src/habits/held.ts'
+import { testTable } from './test_table.ts'
 
 export function unfinished(guide: string) {
   const block = /<!-- not-there-yet:start -->([\s\S]*?)<!-- not-there-yet:end -->/.exec(guide)?.[1]
@@ -50,6 +53,16 @@ export function judgeTasks(log: string, records: Record<string, string>, showcas
 
 const root = resolve(import.meta.dirname, '..')
 const read = (file: string) => readFileSync(join(root, file), 'utf8')
+
+export function publicTests() {
+  const example = fixture.madeUp ? countHeld(fixture.habits) : undefined
+  return testTable(JSON.parse(read('docs/facts.json')), example)
+}
+
+if (process.argv[1] === import.meta.filename && process.argv.includes('--tests')) {
+  const { headings, rows } = publicTests()
+  console.log([headings, ...rows].map(row => row.join(' | ')).join('\n'))
+}
 
 export function withTaskCounts(guide: string, count: number) {
   return guide.replace(/The log shows \d+ tasks so far/, `The log shows ${count} tasks so far`)

@@ -164,9 +164,13 @@ test('counted pages agree on names, visible labels, accessible labels and a sing
     }
     if (path === '/table') await expect(page.locator('main')).toContainText('All five are you')
     if (path === '/how') {
-      // Our own reader test ran on made-up drawings, whatever season is loaded. That line stays, and it is the only one.
-      await expect(page.getByText(/made[- ]up/i)).toHaveCount(1)
-      await expect(page.getByText(/made[- ]up/i)).toContainText(/agreed with \d+ out of \d+ made-up drawings/)
+      // The public test table stays separate from the selected season.
+      await expect(page.getByText(/made[- ]up/i)).toHaveCount(4)
+      await expect(page.locator('.how').getByText(/made[- ]up/i)).toHaveText(/agreed with \d+ out of \d+ made-up drawings/)
+      const checks = page.getByRole('region', { name: 'What we tested' })
+      await expect(checks.getByText(/made[- ]up/i)).toHaveText([
+        'These examples are made up.', /of \d+ made-up habits/, /AI.*of \d+ made-up drawings/,
+      ])
     } else await expect(page.locator('body')).not.toContainText(/made[- ]up/i)
     await expect(page.locator('body')).not.toContainText('The Geese')
     await expect(page.locator('[aria-label*="made-up" i]')).toHaveCount(0)
