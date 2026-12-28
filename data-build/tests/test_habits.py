@@ -364,6 +364,20 @@ def test_roster_looks_at_the_newest_match_too():
         True,
     )
 
+    # Two leave, then two more. Each step keeps three, but of the first five only the setter is left.
+    s = Season()
+    five = s.five(T)
+    others = [i for i in range(5) if i != setter]
+    for day in range(5):
+        s.match(T, L, day, uses={(T, "turret"): first(6, *SPOT)})
+    s.players[T] = [f"new {i}" if i in others[:2] else p for i, p in enumerate(five)]
+    for day in range(5, 7):
+        s.match(T, L, day, uses={(T, "turret"): first(5, *SPOT)})
+    s.players[T] = [f"new {i}" if i in others else p for i, p in enumerate(five)]
+    s.match(T, L, 30, map_name="harbour")
+    after = words(s)
+    assert (after["kept"], after["now"], after["setterStays"], after["oneTeam"]) == (3, 3, True, False)
+
     # A new name in the newest match.
     s = season((6, 6, 6, 6, 6), (5, 5))
     s.match(T, L, 30, map_name="harbour", names={T: "New Teapots"})

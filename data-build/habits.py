@@ -286,7 +286,7 @@ def roster(t: Table, case: Case) -> dict:
     return {
         "roster": "unknown" if not known else "same-five" if same else "changed",
         "kept": kept, "now": still, "setterStays": stays, "renamed": renamed,
-        "oneTeam": known and min(kept, still) >= 3 and stays and not renamed,
+        "oneTeam": known and min(kept, still, len(a & now)) >= 3 and stays and not renamed,
     }  # fmt: skip
 
 
