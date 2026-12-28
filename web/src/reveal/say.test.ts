@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { lastLine } from '../local/lines.ts'
 import { stopsAt } from './replay.ts'
-import { cardText, countPlans, firstLine, goalLine, groupLine, headAt, isLate, openLine, spentLine, spotLine, ticks, whenLine, worstFirst } from './say.ts'
+import { cardText, countPlans, firstLine, goalLine, groupLine, headAt, isLate, openLine, resultLines, spentLine, spotLine, ticks, whenLine, worstFirst } from './say.ts'
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
 const go = (seat: Seat, x: number, y: number, leaveAt = 0): Answer => ({ seat, roundId: 'r', path: [{ x: 2, y: 3 }, { x, y }], leaveAt, stamp: null, endLevel: 0 })
@@ -25,6 +25,16 @@ it('never blames a player', () => {
   const r = read([go(1, 2, 30)], 10)
   expect(goalLine({ ...r, goals: [{ who: 'one', how: 'clear-with-ability', grade: 'best' }] })).toContain('The words left this open.')
   expect(openLine(r.reading)).toBe('The spot stays open for 10 s after the first attacker goes in.')
+})
+
+it('says who cleared it when the call named another seat, even with every seat holding', () => {
+  const goals = [{ who: 'one', how: 'clear-with-ability', grade: 'best' } as const]
+  const hold = (seat: Seat, x: number): Answer => ({ seat, roundId: 'r', path: [{ x, y: 3 }], hold: true, leaveAt: 0, stamp: x === 23 ? { ability: 'Drone', at: 0 } : null, endLevel: 0 })
+  const answers = [hold(1, 2), hold(3, 23)]
+  const round = { answers, reading: readArrows(answers, spot, goals, 10), goals }
+  expect(round.reading.arrivals.filter(a => a.cleared).map(a => a.seat)).toEqual([3])
+  expect(resultLines({ ...round, wording: 'Seat 1, clear it.' })).toEqual({ title: 'Seat 3 cleared it.', call: 'The call named Seat 1.', count: '2 arrows, 2 plans.' })
+  for (const wording of ['Seat 3, clear it.', 'Clear it.']) expect(resultLines({ ...round, wording })).toEqual({ title: '2 stayed put.' })
 })
 
 const shown = (list: Answer[], entryAt = 10) => ({ ...read(list, entryAt), answers: list })

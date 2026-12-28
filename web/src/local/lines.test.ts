@@ -2,7 +2,7 @@ import type { Card, Seat, Shown } from '@duck/contracts'
 import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { world } from '../ground.ts'
-import { finalLine, landmark, lastLine, playerLine } from './lines.ts'
+import { calledSeat, finalLine, landmark, lastLine, playerLine } from './lines.ts'
 
 const count = { hits: 2, rounds: 22, series: 3, from: '2030-05-10', to: '2030-06-10' }
 const card: Card = { who: 'Seat 2', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is gone', leftOpen: false, early: count, later: count, others: count }
@@ -27,6 +27,29 @@ it('each player gets their own line, with a place in it', () => {
   expect(line(3)).toBe('No change for you. Stay where you start, as you chose. Seat 2 checks the corner.')
   expect(line(4)).toBe('No change for you. You did not draw this one. Seat 2 checks the corner.')
 })
+it.each<[string, Seat]>([
+  ['Seat 2, clear the alarm box before we go in.', 2], ['Somebody, or seat 4, clear it.', 4], ['Clear it, Seat 5', 5],
+  ['Seat 2, clear it. Then seat 2 stays.', 2], ['Seat 2, wait 2 seconds, then clear it.', 2], ['Seat 2, 3 seconds after me, clear it.', 2],
+])('finds the one seat named in "%s"', (wording, seat) => expect(calledSeat(wording)).toBe(seat))
+
+it.each([
+  'Somebody clear the alarm box before we go in.', 'Wait 2 seconds.', 'Seat 2 meters back.', 'Seat 2 metres back.', 'Seat 2m back.',
+  'Seat 2.5 back.', 'Seat two, clear it.', 'SEAT 2, clear it.', 'Player 2, clear it.', 'Backseat 2 clears it.', 'Seat 12, clear it.', 'Seat 6, clear it.',
+  'Seat 2 and seat 3, clear it.', 'Seats 2 and 3, clear it.', 'Seat 2 and 3, clear it.', 'Seat 2 or 3 clears it.', 'Seat 1, 2 and 4 go.',
+  'Seat 2/3 clears it.', 'Seat 2-3 clear it.', 'Seat 1 waits. Seats 3 and 4 go.',
+])('finds no one seat in "%s"', (wording) => expect(calledSeat(wording)).toBeUndefined())
+
+it('does not tell the seat the call named that nothing changed for it', () => {
+  const passed = {
+    ...shown, wording: 'Seat 1, check the corner.', goals: [{ how: 'clear-with-ability', who: 'one' }],
+    reading: { sure: true, goalsMet: [true], arrivals: [{ seat: 2, at: 5, cleared: true }] },
+  } as unknown as Shown
+  const at = (seat: Seat, wording = passed.wording) => playerLine(seat, card, { ...passed, wording }, world.places)
+  expect(at(1)).toBe('Go to Back yard, as you drew it. Seat 2 checks the corner.')
+  expect(at(1, 'Check the corner.')).toBe('No change for you. Go to Back yard, as you drew it. Seat 2 checks the corner.')
+  expect(at(3)).toBe('No change for you. Stay where you start, as you chose. Seat 2 checks the corner.')
+})
+
 it('never assigns a job from prose or isolated digits', () => {
   for (const who of ['Seat 1 after seat 2 calls', 'Our opener', 'Seat 12', 'after 3 seconds', '2']) {
     for (const seat of [1, 2, 3, 4, 5] as const) expect(line(seat, { who })).not.toMatch(/this is your job/i)

@@ -62,9 +62,9 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   const look = (to: typeof side) => { setSide(to); if (!document.documentElement.hasAttribute('data-keyboard')) map.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
   const states = new Set(shown.seats.map(s => s.state).filter(state => state !== 'answered'))
-  const { title, count } = resultLines(shown)
+  const { title, call, count } = resultLines(shown)
   const spot = count ? '' : spotLine(shown)
-  const headline = count ? extraWalkers(shown) : big ? spot : requestLine(shown, alone) || spot
+  const headline = count ? [call, extraWalkers(shown)].filter(Boolean).join(' ') : big ? spot : requestLine(shown, alone) || spot
   const { status } = goalResult(shown)
   const verdict = status === 'met' || big ? '' : goalLine(shown)
   const spent = spentLine(shown)
@@ -101,7 +101,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
                   {alone && shown.answers.length === 5 && !us && <p className="tag m-0 justify-self-start">All five are you</p>}
                   {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
                 </div>
-                <Title lines={count ? title.split(/ (?=has |have |kept |anything )/) : title.split(/(?<=,|Nobody|stayed) /)} stack={stayedPut(shown) ? 'narrow' : true} />
+                <Title lines={count ? title.split(/ (?=has |have |cleared |kept |anything )/) : title.split(/(?<=,|Nobody|stayed) /)} stack={stayedPut(shown) ? 'narrow' : true} />
               </div>
               {count && <p className="m-0">{count}</p>}
               {shown.answers.length > 0 && headline && <p className="big-line">{headline}</p>}
