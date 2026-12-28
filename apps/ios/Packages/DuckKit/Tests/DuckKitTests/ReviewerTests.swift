@@ -1,18 +1,32 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import DuckKit
 
 final class MemoryStore: PlayStore {
-    var fail = false
+    private let failing = Mutex(false)
+    private let blockedFile = Mutex<SaveFile?>(nil)
+    private let onMain = Mutex(false)
+    private let data = Mutex<[SaveFile: Data]>([:])
+    var fail: Bool {
+        get { failing.withLock { $0 } }
+        set { failing.withLock { $0 = newValue } }
+    }
+    var blocked: SaveFile? {
+        get { blockedFile.withLock { $0 } }
+        set { blockedFile.withLock { $0 = newValue } }
+    }
+    var soloOnMain: Bool { onMain.withLock { $0 } }
     func read(_ file: SaveFile) -> Data? { files[file] }
     func write(_ data: Data?, to file: SaveFile) throws {
-        if fail { throw CocoaError(.fileWriteUnknown) }
-        files[file] = data
+        if file == .solo { onMain.withLock { $0 = Thread.isMainThread } }
+        if fail || blocked == file { throw CocoaError(.fileWriteUnknown) }
+        self[file] = data
     }
-    var files: [SaveFile: Data] = [:]
+    var files: [SaveFile: Data] { data.withLock { $0 } }
     subscript(file: SaveFile) -> Data? {
         get { files[file] }
-        set { files[file] = newValue }
+        set { data.withLock { $0[file] = newValue } }
     }
 }
 

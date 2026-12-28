@@ -2,6 +2,8 @@ package com.stephensookra.isaidduck
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -22,7 +24,9 @@ import com.stephensookra.isaidduck.room.Stroke
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.stayOn
 import com.stephensookra.isaidduck.room.contains
+import java.util.concurrent.CompletableFuture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -46,11 +50,47 @@ internal class Notices {
     }
 }
 
+// A new activity must read after the last edit or clear from the old one.
+private val wordWrites = Dispatchers.IO.limitedParallelism(1).asExecutor()
+
 internal class WordStore(private val context: Context) {
     private val prefs get() = context.getSharedPreferences("practice", Context.MODE_PRIVATE)
-    fun read() = prefs.getString("sentence", null)
+    private val main = Handler(Looper.getMainLooper())
+    private var latest: CompletableFuture<Boolean>? = null
+    private var damaged: Map<String, *>? = null
+
+    fun read(): Desk = CompletableFuture.supplyAsync({
+        val fields = prefs.all
+        runCatching {
+            val text = fields["sentence"] as String?
+            val goals = fields["goals"] as String?
+            if (text == null || goals == null) Desk(sentence = text)
+            else Desk(sentence = text, goals = Json.decodeFromString<List<Goal>>(goals))
+        }.onFailure { damaged = fields }.getOrThrow()
+    }, wordWrites).join()
+
     @SuppressLint("UseKtx") // The short form does not say whether the save worked.
-    fun write(text: String?) = prefs.edit().putString("sentence", text).commit()
+    fun write(draft: Desk?, onFailure: () -> Unit) {
+        val write = CompletableFuture.supplyAsync({
+            runCatching {
+                val goals = draft?.let { Json.encodeToString(it.goals) }
+                val edit = prefs.edit()
+                damaged?.let {
+                    edit.putString("damagedSentence", it["sentence"]?.toString())
+                    edit.putString("damagedGoals", it["goals"]?.toString())
+                }
+                val kept = edit.putString("sentence", draft?.sentence).putString("goals", goals).commit()
+                if (kept) damaged = null
+                kept
+            }.getOrDefault(false)
+        }, wordWrites)
+        latest = write
+        write.thenAccept { kept ->
+            if (!kept) main.post { if (latest === write) onFailure() }
+        }
+    }
+
+    fun flush() { latest?.join() }
 }
 
 /** The arrow a player is drawing now. It is not in the room until it is locked. */
@@ -106,19 +146,22 @@ class Game private constructor(val content: Content, private var pending: String
     internal val notices = Notices()
     private var damaged: String? = null
     private var drawingLost = false
-    private var wordSaveFailed = false
 
-    private fun saveWords(text: String?) {
-        val store = words ?: return
-        val kept = runCatching { store.write(text) }.getOrDefault(false)
-        if (!kept && !wordSaveFailed) notices.show(SAVE_FAILED)
-        wordSaveFailed = !kept
+    private fun saveWords(draft: Desk?) {
+        words?.write(draft) { notices.show(SAVE_FAILED) }
     }
 
     fun editWords(text: String) {
         desk = desk.copy(sentence = text)
         refusal = null
-        saveWords(text)
+        saveWords(desk)
+    }
+
+    fun editGoals(goals: List<Goal>) {
+        desk = desk.copy(goals = goals)
+        refusal = null
+        // A rewrite belongs to its own round, never to a fresh practice.
+        if (desk.sentence != null && (coach as? View.Writing)?.before == null) saveWords(desk)
     }
 
     var busy by mutableStateOf(pending != null)
@@ -131,8 +174,8 @@ class Game private constructor(val content: Content, private var pending: String
         (room.viewFor(Role.Player(seat)) as? View.Drawing)?.takeIf { it.mine == null }?.let { seat to it }
     }
 
-    var desk by mutableStateOf(Desk(sentence = runCatching { words?.read() }
-        .onFailure { notices.show(ROUND_LOST) }.getOrNull()))
+    var desk by mutableStateOf(runCatching { words?.read() }
+        .onFailure { notices.show(ROUND_LOST) }.getOrNull() ?: Desk())
     var open by mutableStateOf(emptyList<Extra>())
         private set
     var refusal by mutableStateOf<Step.Refused?>(null)
@@ -186,6 +229,7 @@ class Game private constructor(val content: Content, private var pending: String
     }
 
     fun startAgain() {
+        saveWords(null)
         room = Room(content)
         show(emptyList(), Desk())
     }

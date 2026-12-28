@@ -75,6 +75,10 @@ public struct Room: Sendable {
         }
     }
 
+    public mutating func markGoals(_ choices: [Goal]) {
+        if case .writing = phase { goals = choices }
+    }
+
     public mutating func send(_ sentence: String) throws(Refusal) {
         try send(sentence, goals: goals)
     }
@@ -332,6 +336,7 @@ extension Room {
         let revealed: [Turn]
         let drawing: Turn?
         let writing: Bool
+        let draftGoals: [String]?
         let card: LastLine?
         let needsNewCard: Bool?
 
@@ -340,6 +345,7 @@ extension Room {
             revealed = room.shown.map { Turn($0.round, $0.goals, $0.answers) }
             if case .drawing = room.phase { drawing = Turn(room.round, room.goals, room.answers) } else { drawing = nil }
             if case .writing = room.phase { writing = true } else { writing = false }
+            draftGoals = writing ? room.goals.map(\.rawValue) : nil
             if case .finished(let done) = room.phase { card = done.line } else { card = nil }
         }
 
@@ -358,6 +364,12 @@ extension Room {
             }
             if let drawing { try play(drawing) }
             if writing, !revealed.isEmpty { try room.next() }
+            if case .writing = room.phase, let draftGoals {
+                room.goals = try draftGoals.map {
+                    guard let goal = Goal(rawValue: $0) else { throw CocoaError(.fileReadCorruptFile) }
+                    return goal
+                }
+            }
             room.needsNewCard = needsNewCard == true
             if let card {
                 guard case .revealed = room.phase else { throw CocoaError(.fileReadCorruptFile) }

@@ -63,6 +63,15 @@ import XCTest
         reopen()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertEqual(field.value as? String, typed)
+        let first = app.switches["One person clears it with an ability"].firstMatch
+        let other = app.switches["Nobody spends anything on it"].firstMatch
+        press(first)
+        press(other)
+        reopen()
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, typed)
+        XCTAssertEqual(first.value as? String, "0")
+        XCTAssertEqual(other.value as? String, "1")
     }
 
     func testSoloResumesDrawingThenTable() {
