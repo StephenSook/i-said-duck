@@ -13,6 +13,7 @@ public struct LiveSeat: Sendable {
     public private(set) var status = Status.paused
     public private(set) var seat: Seat?
     public private(set) var view: ServerMsg.View?
+    private var finishedRound: LiveShown?
     public private(set) var fault: Refusal?
     public var waiting: Bool { pending != nil && status == .online }
     public var held: Bool { pending != nil && status != .online }
@@ -32,6 +33,16 @@ public struct LiveSeat: Sendable {
     public init(code: String, token: String? = nil) {
         self.code = code
         self.token = token
+    }
+
+    public func display(in content: Content) -> ServerMsg.View? {
+        guard case .finished(_, let card, let mine) = view, let shown = finishedRound,
+              let habit = shown.habit, let seat else { return view }
+        let plan = LastLine(who: card.who, withWhat: card.withWhat, when: card.when, skipIf: card.skipIf, leftOpen: card.leftOpen)
+        let facts = shown.reveal(in: content)
+        let shared = Card(line: plan, habit: habit, result: facts.result, reason: facts.reason)
+        let personal = mine ?? shared.playerLine(seat, shown: shown, world: content.world)
+        return .finished(shared.text, card, personal)
     }
 
     public mutating func step(_ event: Event, at now: Double) -> [Effect] {
@@ -100,6 +111,10 @@ public struct LiveSeat: Sendable {
                    mine.seat != seat || mine.roundId != round.round.id { return [] }
                 let greeting = status == .joining
                 if greeting { fault = nil }
+                // The finish has no round ID. A reconnect could have missed a new round.
+                if !greeting, case .finished = next, case .revealed(let shown, _, _) = view {
+                    finishedRound = shown
+                }
                 status = .online
                 view = next
                 deadline = nil
@@ -166,5 +181,31 @@ public struct LiveSeat: Sendable {
         fault = reason
         if forget { token = nil }
         return forget ? [.forget, .disconnect] : [.disconnect]
+    }
+}
+
+private extension Card {
+    func playerLine(_ seat: Seat, shown: LiveShown, world: World) -> String? {
+        guard shown.map == world.name, !world.places.isEmpty else { return nil }
+        func place(_ point: Point) -> String {
+            let name = world.nearestPlace(to: point)
+            return name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name
+        }
+        let spot = place(shown.round.notes.middle)
+        let draft = shown.answers.first { $0.seat == seat }?.draft
+        let end = draft?.path.last.map(place)
+        let there = draft?.hold == false && end == spot
+        let go: String
+        if draft?.hold == true { go = "Stay where you start, as you chose." }
+        else if let end { go = "Go to \(end), as you drew it." }
+        else { go = "You did not draw this one." }
+        if habit.state == .dead {
+            return there ? "You drew \(spot). Skip that check unless you see it." : "Skip the check at \(spot) unless you see it. \(go)"
+        }
+        if line.leftOpen { return "Nobody has the job at \(spot) yet. \(go)" }
+        guard let assigned = line.assignedSeat else { return "Ask the coach who checks \(spot)." }
+        if assigned == seat { return "This is your job. Check \(spot) with \(line.withWhat), \(line.when). Skip it if \(line.skipIf)." }
+        if there { return "You drew \(spot) too. Leave it to \(line.who)." }
+        return "No change for you. \(go) \(line.who) checks \(spot)."
     }
 }

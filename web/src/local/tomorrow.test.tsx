@@ -1,4 +1,6 @@
-import type { ClientMsg, Habit, SceneRecord, SessionOpened, Shown } from '@duck/contracts'
+import type { ClientMsg, Habit, SceneRecord, Seat, SessionOpened, Shown } from '@duck/contracts'
+import table from '../../../apps/android/room/src/test/resources/last-line.json'
+import { finalLine, lastLine, playerLine } from './lines.ts'
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- Render without a browser
 import { MemoryRouter } from 'react-router'
@@ -80,11 +82,14 @@ it('remembers a completed retry on this saved page only', () => {
 })
 
 it('has a separate made-up practice for the bundled room after it opens', () => {
-  const example: { scenes: SceneRecord[]; habits: Habit[] } = JSON.parse(readFileSync(
+  const example: { madeUp: boolean; scenes: SceneRecord[]; habits: Habit[] } = JSON.parse(readFileSync(
     new URL('../../../server/rounds/made-up.json', import.meta.url), 'utf8'))
   const reply = savedExample()
   const old = reply.session.rounds[0]!
   const habit = example.habits[0]!
+  expect(example.madeUp && table.madeUp).toBe(true)
+  expect(habit).toMatchObject(table.now.habit)
+  reply.session.card = table.card
   reply.session.rounds = example.scenes.map(({ scene, habitId, spot }, i) => ({
     ...old, id: 'round-' + (i + 1), habit, scene, notes: { ...old.notes, habitId, spot },
     answers: [], seats: old.seats.map(s => ({ ...s, state: 'no-answer' })),
@@ -92,6 +97,7 @@ it('has a separate made-up practice for the bundled room after it opens', () => 
   expect(reply.session.rounds.length).toBeGreaterThan(0)
   const html = render(<MemoryRouter><Results reply={reply} fault={null} /></MemoryRouter>)
   expect(html.includes('Try a similar round')).toBe(true)
+  expect(html).toContain(table.live[0]!.line)
   const practice = unusedRound(reply.session.rounds)!
   const last = reply.session.rounds.at(-1)!
   expect(practice.habitId).toBe(last.habit.id)
@@ -359,6 +365,34 @@ it('deleting the last sentence keeps permission to save the next one', () => {
   expect(sentences()?.map(s => s.id)).toEqual(['next'])
   forgetSentence()
   expect(keepingSentences()).toBe(false)
+})
+
+it.each(table.live)('finishes on the same line on all three screens: $name', row => {
+  storage()
+  expect(table.madeUp).toBe(true)
+  const seat = row.seat as Seat
+  const shown = { ...played().shown[0], ...table.now } as unknown as Shown
+  if (row.alive) shown.habit = { ...shown.habit, state: 'alive' }
+  if (row.map) shown.scene = { ...shown.scene, map: row.map }
+  const card = { ...table.card, leftOpen: !!row.leftOpen }
+  const roundId = row.gap || row.reload ? undefined : shown.id
+  const view = { phase: 'finished' as const, roundId, line: finalLine(card), card, mine: row.sent ?? null }
+  if (!row.reload) {
+    for (const role of ['coach', 'screen', seat]) keep('duck-seen-test-' + role + '-' + seasonId, [shown])
+  }
+  if (roundId) {
+    expect(lastLine(card, shown.habit, shown)).toBe(row.line)
+    if (!row.map) expect(view.mine ?? playerLine(seat, card, shown, madeUp.world.places)).toBe(row.mine)
+  }
+  const props = { view, slot: 'test', send: vi.fn(), fault: null, busy: false }
+  const text = (screen: React.ReactNode) => render(<MemoryRouter>{screen}</MemoryRouter>).replace(/<[^>]*>/g, '')
+  const coach = text(<CoachScreen {...props} ticket={null} onNew={vi.fn()} />)
+  expect.soft(coach).toContain(row.line)
+  expect(coach.includes('What each player takes away')).toBe(!!roundId && !row.map)
+  expect.soft(text(<BigScreen {...props} />)).toContain(row.line)
+  const phone = text(<PlayScreen {...props} seat={seat} />)
+  expect.soft(phone).toContain(row.mine ? row.mine + 'For everyone: ' + row.line : row.line)
+  if (!row.mine) expect(phone).not.toContain('For everyone')
 })
 
 it('uses only the finished round to explain the line', () => {

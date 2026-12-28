@@ -64,7 +64,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
         </ul>
       </div>
       {gone && <p className="m-0">Even if everyone follows the words, the notes can be out of date.</p>}
-      {!us && <section className="grid gap-1">
+      {!us && shown.scene.map === world.name && world.places.length > 0 && <section className="grid gap-1">
         <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">What each player takes away</h2><SourceTag {...answered} /></div>
         <ul className="typed m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
       </section>}

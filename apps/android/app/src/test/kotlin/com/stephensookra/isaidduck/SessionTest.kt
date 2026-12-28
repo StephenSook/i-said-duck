@@ -378,9 +378,14 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Seat 5: no answer.")
         sees("The coach asked for one.")
         doesNotSee("This matches an answer the coach marked.")
-        page.runOnIdle { events.message(message("view-finished").toString().replace("before the entry", "on 2030-01-10")) }
+        page.runOnIdle {
+            val finish = message("view-finished")
+            val view = finish.getValue("view").jsonObject + ("mine" to JsonPrimitive("Meet on 2030-01-10."))
+            events.message(JsonObject(finish + ("view" to JsonObject(view))).toString())
+        }
         sees("Your last line")
-        sees("Jan 10, 2030")
+        sees("Meet on Jan 10, 2030.")
+        sees("For everyone: We rarely saw it set from this spot: 1 of 10 rounds, Jan 3, 2000. Skip this check unless you see it.")
         assertNull(SeatStore(page.activity).read())
     }
 }

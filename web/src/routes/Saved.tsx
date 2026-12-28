@@ -4,7 +4,7 @@ import { useLocation } from 'react-router'
 import { Head } from '../art/Figures.tsx'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES, placesFor, world } from '../ground.ts'
-import { explainLine } from '../local/lines.ts'
+import { roomLine } from '../local/useSeen.ts'
 import { keep, kept } from '../local/keep.ts'
 import { liveSeason } from '../local/liveRoom.ts'
 import { localDate, rememberSentence } from '../local/library.ts'
@@ -185,7 +185,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
     </section>}
     <section className="card grid gap-2">
       <h2 className="m-0 text-2xl font-black">The last line</h2>
-      <p className="typed m-0">{explainLine(session.line, session.card, round)}</p>
+      <p className="typed m-0">{roomLine(session, round)}</p>
       {other ? <button className="button justify-self-start" type="button" onClick={() => setRetry(other)}>Try a similar round</button>
         : <p className="m-0">No other round for this habit.</p>}
       {savedHere(session.id) && <Sentences />}
