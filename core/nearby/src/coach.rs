@@ -1,4 +1,6 @@
-use crate::{Came, Tools, WAIT_MS, base64url, hex, index, line, room_code, seat_state, seats, secret_is_long_enough, text};
+use crate::{
+    Came, RefusedArrow, Tools, WAIT_MS, base64url, hex, index, is_fingerprint, line, refused_arrows, room_code, seat_state, seats, secret_is_long_enough, text, usable_answers,
+};
 use protocol::{Answer, Five, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, key_bytes, list_bytes, lock_bytes, seal_bytes};
 
 #[allow(clippy::large_enum_variant)] // one event is held at a time
@@ -10,6 +12,7 @@ pub enum CoachEvent {
     /// Nobody can join after this. For one more player, start a new room.
     CloseJoining,
     /// `seal_hash` in the round is filled in here. `salt` is 32 random bytes in base64url, new for each round.
+    /// Refused until the arrows of the round before are shown.
     StartRound { round: Round, goals: Vec<Goal>, salt: String },
     /// Stop waiting for answers. Refused until 30 seconds have passed, unless everyone has locked.
     CloseRound,
@@ -33,6 +36,8 @@ pub struct CoachState {
     /// Nothing until the arrows are shown.
     pub seats: Option<[SeatState; 5]>,
     pub answers: Vec<Answer>,
+    /// Why each seat that says `Refused` was refused.
+    pub refused: Vec<RefusedArrow>,
     pub reasons: Vec<(Seat, Reason)>,
     pub fault: Option<String>,
     /// Send these now, in this order. They are given once.
@@ -137,6 +142,10 @@ impl<T: Tools> Coach<T> {
         if goals.is_empty() || !secret_is_long_enough(&salt) {
             return Err("Mark a good answer first. The salt must be 32 random bytes.");
         }
+        // Every phone takes a new round at once, so the locked answers of the open one would be gone.
+        if self.now.as_ref().is_some_and(|p| !p.shown) {
+            return Err("The last round is still open. Show its answers first. After 30 seconds you can close it without the missing ones.");
+        }
         if self.now.as_ref().is_some_and(|p| p.round.id == round.id) || self.past.contains(&round.id) {
             return Err("That round was played already.");
         }
@@ -175,7 +184,10 @@ impl<T: Tools> Coach<T> {
             NearbyMsg::Commit { round_id, seat, hash, signature } => {
                 self.from(seat, &round_id, signed)?;
                 let (Some(open), Some(keys), Some(key)) = (&self.now, &self.keys, self.key(seat)) else { return Ok(()) };
-                // One bad signature in the list would make every phone refuse it.
+                // Every phone refuses a list with one of these in it, or with one bad signature.
+                if !is_fingerprint(&hash) {
+                    return Err("A lock was not a fingerprint, so it does not count.");
+                }
                 if !line::verify(&self.tools, key, &lock_bytes(&self.room, &self.room_key, keys, &open.round, seat, &hash), &signature) {
                     return Err("A lock was not signed for this round, so it does not count.");
                 }
@@ -202,9 +214,10 @@ impl<T: Tools> Coach<T> {
                     return Err("A phone signed something else. Its signature is not used.");
                 }
                 let late = open.all_signed;
-                self.now.as_mut().expect("read above").signatures[index(seat)] = Some(signature);
+                let first = self.now.as_mut().expect("read above").signatures[index(seat)].replace(signature).is_none();
                 if late {
-                    self.say_signatures(To::One(seat));
+                    // It may be the third, and then nobody has to tap any more. One sent again is news to nobody else.
+                    self.say_signatures(if first { To::All } else { To::One(seat) });
                 }
             }
             NearbyMsg::Open { round_id, seat, draft, secret } => {
@@ -237,6 +250,7 @@ impl<T: Tools> Coach<T> {
         self.now.as_mut().filter(|p| ok && p.round.id == round_id).ok_or("A message came from the wrong phone, or about another round.")
     }
 
+    /// Nothing proves who sent this one. A copy can make a seat look present, and no more: every other message needs the seat's key.
     fn join(&mut self, seat_code: &str, key_hash: String) -> Result<(), &'static str> {
         let seat = seats().find(|&s| self.seat_codes[index(s)] == seat_code).ok_or("That seat code is not for this room.")?;
         let place = &mut self.players[index(seat)];
@@ -348,7 +362,8 @@ impl<T: Tools> Coach<T> {
             state.locked_count = open.commits.iter().flatten().count();
             if let Some(list) = open.list.as_ref().filter(|_| open.shown) {
                 state.seats = Some(std::array::from_fn(|i| seat_state(&list[i], &open.came[i])));
-                state.answers = open.came.iter().flatten().filter(|c| c.fits).map(|c| c.answer.clone()).collect();
+                state.answers = usable_answers(&open.came);
+                state.refused = refused_arrows(&open.came);
                 state.reasons = seats().filter_map(|s| Some((s, open.reasons[index(s)].clone()?))).collect();
             }
         }

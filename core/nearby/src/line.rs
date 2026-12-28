@@ -1,5 +1,6 @@
 //! Every message goes out inside `{"msg": "<the message as text>", "signature": "..."}`, signed with its sender's key.
 //! So nobody nearby can speak for the coach, whose key came with her code, or for a seat whose key is known.
+//! Only `join` has no signature. Anyone can work out a key from its signature, and the list of who is in must come before any key.
 use crate::{Tools, base64url, text};
 use protocol::{NearbyMsg, Places, Round, encode_nearby_msg, lock_bytes, message_bytes, parse_nearby_msg};
 use serde::{Deserialize, Serialize};
@@ -8,13 +9,17 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct Signed {
     msg: String,
-    signature: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    signature: Option<String>,
 }
 
 pub fn write(tools: &impl Tools, room: &str, from: &str, msg: &NearbyMsg) -> String {
     let msg = encode_nearby_msg(msg);
-    let signature = base64url(&tools.sign(&message_bytes(room, from, &msg)));
+    let signature = Some(base64url(&tools.sign(&message_bytes(room, from, &msg))));
     serde_json::to_string(&Signed { msg, signature }).expect("text is always JSON")
+}
+pub fn write_unsigned(msg: &NearbyMsg) -> String {
+    serde_json::to_string(&Signed { msg: encode_nearby_msg(msg), signature: None }).expect("text is always JSON")
 }
 
 /// Reads the message. Nothing has checked who sent it yet.
@@ -25,7 +30,7 @@ pub fn read(line: &str) -> Option<(NearbyMsg, Signed)> {
 
 impl Signed {
     pub fn is_from(&self, tools: &impl Tools, room: &str, from: &str, key: &str) -> bool {
-        verify(tools, key, &message_bytes(room, from, &self.msg), &self.signature)
+        self.signature.as_ref().is_some_and(|signature| verify(tools, key, &message_bytes(room, from, &self.msg), signature))
     }
 }
 

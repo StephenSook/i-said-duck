@@ -198,7 +198,7 @@ function Group({ shown, alone = false }: { shown: Shown; alone?: boolean }) {
     <Paths world={world} shown={shown} />
     <p className="m-0 text-base">{groupLine(shown, alone, undefined, !alone)}</p>
     {shown.answers.length > 0 && <p className="m-0">{summary(shown)}</p>}
-    {shown.seats.filter(s => s.state !== 'answered').map(s => <p className="m-0" key={s.seat}>Seat {s.seat}: no answer.</p>)}
+    {shown.seats.filter(s => s.state !== 'answered').map(s => <p className="m-0" key={s.seat}>Seat {s.seat}: {s.state === 'refused' ? 'arrow refused' : 'no answer'}.</p>)}
   </>
 }
 

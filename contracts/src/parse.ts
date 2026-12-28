@@ -173,7 +173,7 @@ const card = obj<Card>({ who: any, withWhat: any, when: any, skipIf: any, leftOp
 const shown = obj<Shown>({
   ...roundTable, kind: oneOf('first', 'new-words', 'same-words'), answers: list(answer, 5),
   seats: list(obj<Shown['seats'][number]>({
-    seat, state: oneOf('answered', 'no-answer', 'locked-not-opened', 'opened-late', 'did-not-match'),
+    seat, state: oneOf('answered', 'no-answer', 'locked-not-opened', 'opened-late', 'did-not-match', 'refused'),
   }), 5, 5),
   goals: list(goal), salt: any, entryAt: num(0), reading, habit,
   reasons: list(obj<Shown['reasons'][number]>({ seat, reason }), 5),
