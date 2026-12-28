@@ -128,6 +128,19 @@ if (process.env.VITEST) {
     const [part] = options(['--part', 'habits']).selected
     expect(part!.steps.map(s => s.name)).toEqual(['Pick another team', 'Open later rounds'])
   })
+  it('holds the reveal until the headline is read, before it plays anything back', () => {
+    const [part] = options(['--part', 'reveal']).selected
+    expect(part!.steps[0]).toMatchObject({ name: 'Lock seat 5', holdMs: 6000 })
+    expect(options(['--part', 'arrows']).selected[0]!.steps.at(-1)!.holdMs).toBeUndefined()
+  })
+  it('ends the comparison on the note about what one test can say', () => {
+    const [part] = options(['--part', 'compare']).selected
+    expect(part!.steps.slice(-2).map(s => s.name)).toEqual(['Put both side by side', 'Read the note'])
+  })
+  it('locks one arrow and shows the coach a count', () => {
+    const [part] = options(['--part', 'demo']).selected
+    expect(part!.steps.map(s => s.name)).toEqual(['Coach and phone', 'Show the drawing pad', 'Draw on the phone', 'Lock on the phone'])
+  })
   it('films the real task list of the judge page', () => {
     const [part] = options(['--part', 'built']).selected
     expect(part!.path).toBe('/judges')

@@ -80,7 +80,8 @@ export const parts: Part[] = [
   ] },
   { name: 'arrows', path: '/', setup: [begin], steps: first },
   { name: 'reveal', path: '/', setup: solo.slice(0, -1), steps: [
-    first.at(-1)!,
+    // The arrows land first, then the faces and the headline. Nothing else may start before they are read.
+    { ...first.at(-1)!, holdMs: 6000 },
     step('Play it back', async ({ page, press }) => {
       await press(button(page, 'Play it back'))
       await page.getByRole('slider', { name: /Second/ }).waitFor()
@@ -90,7 +91,13 @@ export const parts: Part[] = [
       await park()
     }),
   ] },
-  { name: 'compare', path: '/', setup: solo, steps: second },
+  { name: 'compare', path: '/', setup: solo, steps: [...second,
+    step('Read the note', async ({ page }) => {
+      const note = page.getByText(/We cannot tell if the new words helped\./)
+      await note.evaluate(el => el.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+      await expect(note).toBeInViewport({ ratio: 1 })
+    }, 5000),
+  ] },
   { name: 'card', path: '/', setup: [...solo, ...second], steps: [
     step('Write the last line', async ({ page, press }) => {
       await press(button(page, 'Write the last line'))
@@ -133,6 +140,16 @@ export const parts: Part[] = [
       await phone(page).getByRole('button', { name: 'Lock my arrow' }).waitFor()
       await phone(page).evaluate(el => el.scrollIntoView({ block: 'start' }))
     }),
+    { name: 'Draw on the phone', moving: true, run: ({ draw }) => draw(1, false) },
+    step('Lock on the phone', async ({ page, press }) => {
+      await press(phone(page).getByRole('button', { name: 'Lock my arrow' }))
+      const coach = page.getByRole('region', { name: 'Coach screen' })
+      const count = coach.getByRole('heading', { name: '1 of 5 locked' })
+      await count.waitFor()
+      await count.scrollIntoViewIfNeeded()
+      await expect(count).toBeInViewport({ ratio: 1 })
+      await expect(coach.locator('[data-arrow]')).toHaveCount(0)
+    }, 4000),
   ] },
   { name: 'example', path: '/', openingMs: 0, setup: [
     step('Play the example', async ({ page, press }) => {
