@@ -184,7 +184,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
     fun line() = game.desk.sketch.stroke ?: Stroke(listOf(dot))
     val follow = remember(world) { Follow(world) }
     val reach = with(LocalDensity.current) { 56.dp.toPx() }
-    fun put(line: Stroke) = game.sketch { walk(line) }
+    fun put(line: Stroke) = game.sketch(dragging = true) { walk(line) }
     val who = if (guessing) "Guess for seat" else "You are seat"
 
     MapPicture(
@@ -221,6 +221,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
                     touch.consume()
                     if (up) break
                 }
+                game.keep()
             }
         },
         me = seat.takeUnless { guessing },

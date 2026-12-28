@@ -34,7 +34,7 @@ public struct Room: Sendable {
 
     private enum Phase { case writing, drawing, revealed, finished(Card) }
 
-    private let content: Content
+    public let content: Content
     private var phase = Phase.writing
     private var record: SceneRecord
     private var wording = ""
@@ -47,6 +47,13 @@ public struct Room: Sendable {
     public init(content: Content) {
         self.content = content
         record = content.scenes[0]
+    }
+
+    public func nextPractice(in first: Content) -> Room? {
+        let examples = first.examples
+        guard case .finished = phase, examples.count > 1,
+              let index = examples.firstIndex(where: { $0.world.name == content.world.name }) else { return nil }
+        return Room(content: examples[(index + 1) % examples.count])
     }
 
     private var baseline: Shown? { shown.last { $0.kind != .sameWords } }

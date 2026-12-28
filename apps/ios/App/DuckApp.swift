@@ -106,13 +106,11 @@ extension Content {
 
     func forgetRefusal() { refusal = nil }
 
-    func startAgain() {
-        room = Room(content: content)
+    func startAgain(_ next: Room? = nil) {
+        room = next ?? Room(content: room.content)
         lastLine = LastLine()
-        refusal = nil
-        page = .arrows
         sentence = nil
-        saved.clearSolo()
+        open(.arrows)
     }
 }
 
@@ -188,7 +186,13 @@ struct Loop: View {
         .onChange(of: game.lastLine) {
             if game.page == .lastLine { game.saved.saveSolo(game.room, page: game.page, line: game.lastLine) }
         }
-        .onChange(of: key) { AccessibilityNotification.ScreenChanged().post() }
+        .onChange(of: key) { old, _ in
+            if old == "card" {
+                UIAccessibility.post(notification: .screenChanged, argument: game.room.content.introduction)
+            } else {
+                AccessibilityNotification.ScreenChanged().post()
+            }
+        }
         // Here and not on the drawing page, because that page is replaced at the moment of the lock.
         .sensoryFeedback(trigger: locked) { old, new in new > old ? .impact(weight: .light) : nil }
     }
@@ -244,15 +248,15 @@ struct Loop: View {
     @ViewBuilder private var page: some View {
         switch game.room.view {
         case .writing(let writing):
-            if let before = writing.before { ChangeWords(before: before, goals: writing.goals) } else { Start(writing: writing) }
+            if let before = writing.before { ChangeWords(before: before, goals: writing.goals, draft: game.sentence) } else { Start(writing: writing) }
         case .drawing(let drawing):
             if let seat = drawing.next {
-                Draw(round: drawing.round, seat: seat, locked: drawing.locked, endsAt: game.room.endsAt)
+                Draw(round: drawing.round, seat: seat, locked: drawing.locked, endsAt: game.room.endsAt, soloID: game.room.drawingID)
             } else { AllLocked() }
         case .revealed(let now, let before):
             switch game.page {
             case .arrows: Reveal(now: now, before: before)
-            case .table: TableScreen(table: TableModel(content: game.content, shown: now), solo: true) { game.open(.arrows) }
+            case .table: TableScreen(table: TableModel(content: game.room.content, shown: now), solo: true) { game.open(.arrows) }
             case .compare: Compare(before: before ?? now, now: now)
             case .lastLine: WriteLastLine(shown: now, line: $game.lastLine)
             }

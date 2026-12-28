@@ -19,6 +19,19 @@ data class Box(val left: Double, val top: Double, val right: Double, val bottom:
     internal fun shared(other: Box) = max(0.0, min(right, other.right) - max(left, other.left)) * max(0.0, min(bottom, other.bottom) - max(top, other.top))
 }
 
+/** Fit the whole label inside the map. Players take priority over the label. */
+fun spotLabel(ring: Box, width: Double, height: Double, map: Box, people: List<Box>,
+              avoiding: List<Box> = emptyList(), trails: List<Point> = emptyList()): Box {
+    var scale = minOf(1.0, (map.width - 1) / width, (map.height - 1) / height)
+    repeat(12) {
+        val box = placeLabels(listOf(ring.middle), width * scale, height * scale, map,
+            people + ring + avoiding, trails, ring.height / 2 + 4).single()
+        if (people.none(box::overlaps)) return box
+        scale *= 0.9
+    }
+    return Box(0.0, 0.0, 0.0, 0.0)
+}
+
 /**
  * Finds a free place for one label beside each arrow end, so five arrows to one spot stay readable.
  * Every label stays on the map, and covers no other label and nothing in `avoiding` unless there is no room left.

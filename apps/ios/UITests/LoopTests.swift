@@ -30,6 +30,24 @@ import XCTest
         try play(named: "largest", audit: false)
     }
 
+    func testAnotherTeam() {
+        app.launchArguments = Self.veryLargeText
+        app.launch()
+        for place in ["Roof hatch", "The corner"] {
+            XCTAssertFalse(app.buttons["Another team"].exists)
+            press(app.buttons["Draw what you would do"])
+            press(app.switches["Stay here"].firstMatch)
+            lock()
+            press(app.buttons["Show it now, with 1 of 5"])
+            XCTAssertFalse(app.buttons["Another team"].exists)
+            press(app.buttons["Finish with these words"])
+            press(app.switches["Leave this open on purpose."].firstMatch)
+            press(app.buttons["Make the card"])
+            press(app.buttons["Another team"])
+            XCTAssert(app.images.matching(NSPredicate(format: "label CONTAINS %@", place)).firstMatch.waitForExistence(timeout: 5))
+        }
+    }
+
     func testTheSixthRevealEndsWithAnExplicitOpenCard() throws {
         struct Shared: Decodable {
             struct Rounds: Decodable { let max: Int }

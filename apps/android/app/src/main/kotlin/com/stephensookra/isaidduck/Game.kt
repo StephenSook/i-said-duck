@@ -73,11 +73,8 @@ internal class WordStore(private val context: Context) {
 
     fun session(): String? = CompletableFuture.supplyAsync({ prefs.getString("session", null) }, wordWrites).join()
 
-    fun saveSession(text: String?, onFailure: () -> Unit) = enqueue(onFailure) {
-        putString("session", text)
-    }
-
-    fun write(draft: Desk?, onFailure: () -> Unit) = enqueue(onFailure) {
+    fun write(draft: Desk?, session: String?, onFailure: () -> Unit) = enqueue(onFailure) {
+        putString("session", session)
         val goals = draft?.let { Json.encodeToString(it.goals) }
         damaged?.let {
             putString("damagedSentence", it["sentence"]?.toString())
@@ -144,6 +141,7 @@ data class Desk(
     val needsNewCard: Boolean = false,
     /** The arrows have run once, so coming back to them shows them still. */
     val seen: Boolean = false,
+    val table: Boolean = false,
 )
 
 /** Pages that open on top of the page the room is on. Back closes them. */
@@ -151,11 +149,11 @@ data class Desk(
 enum class Extra { Compare, LastLine, About }
 
 /** The solo game. A live seat shares only the drawing desk. */
-class Game private constructor(val content: Content, private var pending: String?, private val words: WordStore?) {
+class Game private constructor(val first: Content, private var pending: String?, private val words: WordStore?) {
     @Serializable
     private data class Saved(
         val room: String, val desk: Desk = Desk(), val open: List<Extra> = emptyList(), val revealing: Boolean = false,
-        val damaged: String? = null, val drawingLost: Boolean = false,
+        val damaged: String? = null, val drawingLost: Boolean = false, val map: String? = null,
     )
 
     internal constructor(content: Content, words: WordStore? = null) : this(content, runCatching { words?.session() }.getOrElse { SAVE_FAILED }, words)
@@ -164,21 +162,29 @@ class Game private constructor(val content: Content, private var pending: String
     private var damaged: String? = null
     private var drawingLost = false
 
-    private fun saveWords(draft: Desk?) {
-        words?.write(draft) { notices.show(SAVE_FAILED) }
+    var content by mutableStateOf(first)
+        private set
+
+    // Keep the old sentence format only on the original opening page. Replace both keys together.
+    internal fun keep() {
+        if (words == null || pending != null) return
+        val writing = coach as? View.Writing
+        val opening = content === first && writing != null && writing.before == null && open.isEmpty() && damaged == null
+        val draft = desk.takeIf { opening && it.sentence != null }
+        val session = if (opening) null else snapshot()
+        if (session != SAVE_FAILED) words.write(draft, session) { notices.show(SAVE_FAILED) }
     }
 
     fun editWords(text: String) {
         desk = desk.copy(sentence = text)
         refusal = null
-        saveWords(desk)
+        keep()
     }
 
     fun editGoals(goals: List<Goal>) {
         desk = desk.copy(goals = goals)
         refusal = null
-        // A rewrite belongs to its own round, never to a fresh practice.
-        if (desk.sentence != null && (coach as? View.Writing)?.before == null) saveWords(desk)
+        keep()
     }
 
     var busy by mutableStateOf(pending != null)
@@ -191,13 +197,16 @@ class Game private constructor(val content: Content, private var pending: String
         (room.viewFor(Role.Player(seat)) as? View.Drawing)?.takeIf { it.mine == null }?.let { seat to it }
     }
 
-    var desk by mutableStateOf(runCatching { words?.read() }
+    var desk by mutableStateOf(runCatching { if (pending == null) words?.read() else null }
         .onFailure { notices.show(ROUND_LOST) }.getOrNull() ?: Desk())
     var open by mutableStateOf(emptyList<Extra>())
         private set
     var refusal by mutableStateOf<Step.Refused?>(null)
 
-    fun reveal() { busy = true }
+    fun reveal() {
+        busy = true
+        keep()
+    }
 
     /** Only the locked snapshot goes to a worker. Publish the completed step back on the UI thread. */
     suspend fun readPending() {
@@ -212,6 +221,7 @@ class Game private constructor(val content: Content, private var pending: String
         }
         pending = null
         busy = false
+        if (revealRequested) keep()
     }
 
     fun send(role: Role, message: (roundId: String) -> ClientMsg): Boolean =
@@ -219,14 +229,9 @@ class Game private constructor(val content: Content, private var pending: String
 
     private fun accept(step: Step): Boolean = when (step) {
         is Step.Done -> {
-            if (coach is View.Writing && desk.sentence != null) saveWords(null)
             room = step.room
             val before = (coach as? View.Writing)?.before
             show(emptyList(), if (before == null) Desk() else Desk(goals = before.goals))
-            if (room.coachReads > 0) {
-                val text = Json.encodeToString(Saved(room.save(), desk))
-                words?.saveSession(text) { notices.show(SAVE_FAILED) }
-            }
             true
         }
         is Step.Refused -> {
@@ -241,18 +246,26 @@ class Game private constructor(val content: Content, private var pending: String
 
     var onSketch: ((Sketch) -> Unit)? = null
 
-    fun sketch(change: Sketch.() -> Sketch) {
+    fun sketch(dragging: Boolean = false, change: Sketch.() -> Sketch) {
         val old = desk.sketch
         val ready = if (old.stroke?.touchedWall == true) old.copy(stroke = old.stroke.copy(touchedWall = false)) else old
         desk = desk.copy(sketch = ready.change())
         onSketch?.invoke(desk.sketch)
         refusal = null
+        if (!dragging) keep()
+    }
+
+    val canSwitch get() = coach is View.Finished && first.examples.size > 1
+
+    fun anotherTeam() {
+        if (!canSwitch) return
+        val examples = first.examples
+        content = examples[(examples.indexOf(content) + 1) % examples.size]
+        startAgain()
     }
 
     fun startAgain() {
-        saveWords(null)
         room = Room(content)
-        words?.saveSession(null) { notices.show(SAVE_FAILED) }
         show(emptyList(), Desk())
     }
 
@@ -260,16 +273,19 @@ class Game private constructor(val content: Content, private var pending: String
         open = pages
         desk = newDesk
         refusal = null
+        if (!busy) keep()
     }
 
     /** Replay saved answers off the UI thread too. A second rotation keeps the original save until replay finishes. */
     private suspend fun restoreAndCheckForReveal(text: String): Boolean {
-        val (saved, restored) = withContext(Dispatchers.Default) {
+        val (saved, example, restored) = withContext(Dispatchers.Default) {
             runCatching {
                 val saved = Json.decodeFromString<Saved>(text)
-                saved to Room.open(content, saved.room)
+                val example = first.examples.single { it.world.name == (saved.map ?: first.world.name) }
+                Triple(saved, example, Room.open(example, saved.room))
             }.getOrNull()
         } ?: return lost(text, ROUND_LOST)
+        content = example
         room = restored
         val valid = runCatching {
             for (page in saved.open) when (page) {
@@ -279,6 +295,7 @@ class Game private constructor(val content: Content, private var pending: String
             }
         }.isSuccess
         if (!valid) {
+            content = first
             room = Room(content)
             return lost(text, ROUND_LOST)
         }
@@ -306,7 +323,7 @@ class Game private constructor(val content: Content, private var pending: String
 
     private fun snapshot(): String {
         pending?.let { return it }
-        return runCatching { Json.encodeToString(Saved(room.save(), desk, open, busy, damaged, drawingLost)) }.getOrElse {
+        return runCatching { Json.encodeToString(Saved(room.save(), desk, open, busy, damaged, drawingLost, content.world.name)) }.getOrElse {
             notices.show(SAVE_FAILED)
             SAVE_FAILED
         }

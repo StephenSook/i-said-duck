@@ -43,10 +43,12 @@ enum class Goal(val say: String) {
 }
 
 @Serializable
-data class Count(val hits: Int, val rounds: Int, val from: String, val to: String)
+data class Count(val hits: Int, val rounds: Int, val from: String, val to: String, val series: Int? = null)
 
 @Serializable
-data class Habit(val id: String, val team: String, val ability: String, val early: Count, val later: Count, val others: Count, val state: State, val range: List<Double>? = null) {
+data class Habit(val id: String, val team: String, val ability: String, val early: Count, val later: Count, val others: Count, val state: State, val range: List<Double>? = null,
+    val map: String? = null, val spot: List<Point> = emptyList(), val spotLevel: Int? = null,
+) {
     @Serializable
     enum class State {
         @SerialName("alive") Alive,
@@ -56,13 +58,13 @@ data class Habit(val id: String, val team: String, val ability: String, val earl
 }
 
 @Serializable
-data class Place(val name: String, val at: Point, val routeFrom: Map<Seat, List<Point>> = emptyMap())
+data class Place(val name: String, val at: Point, val routeFrom: Map<Seat, List<Point>> = emptyMap(), val level: Int? = null)
 
 @Serializable
 data class PublicScene(val id: String, val madeUp: Boolean = false, val players: List<Player>, val map: String? = null) {
     /** An enemy has no seat. */
     @Serializable
-    data class Player(val seat: Seat?, val x: Double, val y: Double) {
+    data class Player(val seat: Seat?, val x: Double, val y: Double, val ours: Boolean? = null) {
         val at get() = Point(x, y)
     }
 

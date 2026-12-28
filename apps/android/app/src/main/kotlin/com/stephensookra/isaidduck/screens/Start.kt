@@ -74,8 +74,9 @@ fun Modifier.picture(words: String) = clearAndSetSemantics {
 @Composable
 fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
     val context = LocalContext.current
-    val runs = remember(game, context) {
-        runCatching { Recording.list(game.content, context.shared("recordings.json")) }.getOrNull()
+    val runs = remember(game.content, context) {
+        if (game.content !== game.first) emptyList()
+        else runCatching { Recording.list(game.content, context.shared("recordings.json")) }.getOrNull()
     }
     var selected by remember(game) { mutableStateOf<Recording?>(null) }
     selected?.let { run ->
@@ -91,7 +92,7 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
     val draw = remember { FocusRequester() }
     val play = remember { FocusRequester() }
     var returnTo by remember { mutableStateOf<FocusRequester?>(null) }
-    if (playing) ExampleDialog(game.content) { tryIt ->
+    if (playing) ExampleDialog(game.first) { tryIt ->
         playing = false
         returnTo = if (tryIt) draw else play
     }
@@ -108,7 +109,7 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
         )
     }
     Page(
-        "I Said Duck", Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
+        game.content.introduction, Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
         footer = {
             // The example stands here, so somebody who opens the app sees it without scrolling.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

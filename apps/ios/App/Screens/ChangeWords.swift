@@ -8,10 +8,10 @@ struct ChangeWords: View {
     @State private var sentence: String
     @State private var goals: [Goal]
 
-    init(before: Shown, goals: [Goal]) {
+    init(before: Shown, goals: [Goal], draft: String?) {
         self.before = before
         _goals = State(initialValue: goals)
-        _sentence = State(initialValue: before.rewords.initial)
+        _sentence = State(initialValue: draft ?? before.rewords.initial)
     }
 
     var body: some View {
@@ -41,6 +41,8 @@ struct ChangeWords: View {
         } footer: {
             Button("Try it on a similar round") { game.act { room throws(Refusal) in try room.send(sentence, goals: goals) } }.buttonStyle(.main)
         }
+        .onChange(of: sentence) { game.edit(sentence, goals: goals) }
+        .onChange(of: goals) { game.edit(sentence, goals: goals) }
     }
 
     private func choice(_ say: String, _ text: String, showWords: Bool = true) -> some View {
