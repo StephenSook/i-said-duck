@@ -30,8 +30,8 @@ Old code failed A, D, E, F overflow and 2-4. For B, C, F timeout and 5, missing 
 - A save that cannot be read now shows what came and never waits. That has a test.
 - The test itself was also wrong a few times: it swiped on the scroll bar and gave up too early on a long page.
 - `apps/ios/scripts/test-room-keys.sh` passes on the new code. The old code fails it on a Mac too, but because macOS deletes one item at a time. So it shows that the fix works, not how the fault looked on an iPhone.
-- Greptile and Codex found one more on the pull request: after a stalled line the coach dropped a phone that never noticed. iOS cannot end one line, so the coach's device takes the room off the air for a moment and every phone looks for it again. No test covers this, because it needs real Bluetooth.
+- Greptile and Codex found one more on the pull request: after a stalled line the coach dropped a phone that never noticed. iOS cannot end one line, so the coach's device takes the room off the air for a moment and every phone looks for it again. A security review then said that one phone could use that to disturb everybody. So it now needs a phone that has said something, and happens at most every 30 seconds. No test covers this, because it needs real Bluetooth.
 - The simulator build for Intel failed on GitHub, because the Rust core is built for Apple chips only. The project now says so.
 - Not checked: VoiceOver, and Bluetooth between real phones.
 
-Commits: 420a60b1e5b8, e602de4a5fbe, 5b0ca1ae7c34, 7f54419b90d8, 2c2428f1d209, 3038b97c5951, cba41462bd6f
+Commits: 420a60b1e5b8, e602de4a5fbe, 5b0ca1ae7c34, 7f54419b90d8, 2c2428f1d209, 3038b97c5951, cba41462bd6f, f6864a9b76b0
