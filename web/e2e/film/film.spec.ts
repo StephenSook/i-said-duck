@@ -18,7 +18,7 @@ for (const size of sizes) test.describe(`film at ${size.viewport.width}`, () => 
       await expect(demo.locator('[data-arrow]')).toHaveCount(still ? 10 : 0)
     }
     expect(page.viewportSize()).toEqual(size.viewport)
-    expect(await page.evaluate(() => devicePixelRatio)).toBe(2)
+    expect(await page.evaluate(() => devicePixelRatio)).toBe(size.deviceScaleFactor)
     expect((await snapshot(page)).madeUp).toBe(true)
     for (const step of part.steps) {
       await step.run(hand)
