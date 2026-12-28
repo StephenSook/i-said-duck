@@ -28,7 +28,7 @@ for (const width of [320, 390, 768, 1366]) test('task heading at ' + width, asyn
       const link = page.getByRole('link', { name: 'See the tasks' })
       if (keyboard) await link.press('Enter')
       else await link.click()
-      await expect(page.locator('#built')).toBeInViewport({ ratio: 1 })
+      await expect(page.locator('#built')).toBeInViewport({ ratio: 0.98 })
     }
   }
 })

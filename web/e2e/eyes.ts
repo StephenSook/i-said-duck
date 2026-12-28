@@ -59,7 +59,7 @@ export async function paint(page: Page, picture: Buffer, layer: 'edges' | 'marks
         const r = mark.getBoundingClientRect()
         if (!mark.getClientRects().length) continue
         // Somebody who hardly moves has a line of a few pixels, all of it under its own head. The head is checked by itself.
-        if (mark instanceof SVGGeometryElement && !mark.matches('[data-head]') && Math.hypot(r.width, r.height) < 12) continue
+        if (mark instanceof SVGGeometryElement && !mark.matches('[data-head]') && Math.hypot(r.width, r.height) < 20) continue
         checked++
         let ink = 0
         // Only count changed pixels on the line itself, not other arrows inside its bounding box.

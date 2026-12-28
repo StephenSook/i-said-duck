@@ -4,29 +4,29 @@
     {
       "name": "alone",
       "says": "You draw one arrow past Long gate. Leave at 0 s, there at 8 s.",
-      "print": "adaffe0e738cc1b8b4d6f71f129fc8c4177e0a03cd0fb08138355345494642cd",
+      "print": "6252a7376f7971081cae4249aec0b7059b792ff8ae11017198c60d0d7532a656",
       "width": 896,
       "height": 928,
-      "bytes": 35246,
-      "sha256": "b9fdb2d5b673202bc437028df8faf8355d098c7acdce2a4f4cf16ccbe516a340"
+      "bytes": 35396,
+      "sha256": "87e5e3900411ac6606e1c012c355b486d0a104660805d7c575deabbcbe8f699a"
     },
     {
       "name": "together",
       "says": "Five arrows on one map. All five are you. 5 arrows, 5 plans. Too close to call.",
-      "print": "f9c627742ab09f1e465f52d0853e4913b1f161c8b0264420e740c8e99a63c4ee",
+      "print": "4d10f00dc429875f39ec23fb891bb7d2c8c49bb0912198ae8c652f65cb38209a",
       "width": 896,
       "height": 928,
-      "bytes": 46404,
-      "sha256": "d571c9568fcd9c1705c2837476b0e0571323dcd3965ed41e00de69a7fcf55eb6"
+      "bytes": 54206,
+      "sha256": "c38539ebf5ea59f3cbfc123d5b8b9c39d10e85e05de33df84217aca38321bf46"
     },
     {
       "name": "again",
       "says": "New words replace \"Somebody\" with \"Seat 2\" in \"Seat 2, clear the alarm box before we go in.\" Five arrows. 5 arrows, 5 plans. Too close to call.",
-      "print": "e067efd9374be39398dabe90ae64fb6007ac3dfc044d3937a21c828b479d5386",
+      "print": "0e4ef57d5c7aa1677e112e068999b3b46e0b1c5b104549712ab30c4508e53222",
       "width": 896,
       "height": 928,
-      "bytes": 51656,
-      "sha256": "8c1917304b0b14e4286a3601bf94870d1edaa9ecc55857aee79f7438bda23532"
+      "bytes": 51626,
+      "sha256": "611ce2d4170149026c84c6375e348c33a2c84db1da87d032b897e6b05bcccaae"
     }
   ]
 }

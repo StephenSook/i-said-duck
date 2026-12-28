@@ -105,5 +105,5 @@ test('only our four surest habits are reachable, each in one press', async ({ pa
   await expect(page.locator('.hb-own')).toContainText('No practice round shows this spot from the other side.')
   await expect(page.locator('.hb-own')).toContainText('It is unclear if we still do:')
   await page.goBack()
-  await expect(page.locator('.hb-own')).toContainText('We rarely do now:')
+  await expect(page.locator('.hb-own')).toContainText('We still do:')
 })

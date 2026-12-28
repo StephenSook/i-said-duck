@@ -35,3 +35,12 @@ I saw a new web test fail for each item before the repair. They now pass. For it
 - No Android test ran. I did not build the phone apps, use phones or print a card.
 - The browser cases in `web/src/review.spec.ts` cover the habit switch and the heading by click and Enter, with both motion settings at widths 320, 390, 768 and 1366. Run `pnpm build` then `pnpm exec playwright test -c web/src review.spec.ts --workers=1 --reporter=line`. No browser assertion ran. Layout and scrolling remain unchecked.
 - The existing browser test outside the allowed folders still expects main on every build. I did not open external links, run CI, test a live reconnect or connect a nearby client.
+
+## After the agent
+
+- Claude Code read every change. One went too far: in a live room the coach would have lost the printable card, because the server does not name the last round. A page that stayed on one connection from the reveal to the finish now writes the round's id down itself, and keeps it after a reload. After a gap it still shows only the line.
+- The browser checks moved to web/e2e/review.spec.ts. Claude Code ran them in Chromium.
+- The Swift test for the suggested sentences fails because the website's sentences changed and the phones' did not. That is its own task.
+- No person has reviewed it.
+
+Commits: d8d0186f980f
