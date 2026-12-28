@@ -100,7 +100,6 @@
     {"id": "jetbrains-judges", "kind": "number", "say": "The log shows 15 tasks so far", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-(?!.*\\| Outside Air \\|)", "is": 15}]},
     {"id": "jetbrains-row", "kind": "number", "say": "which shows 15 such tasks", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-(?!.*\\| Outside Air \\|)", "is": 15}]},
     {"id": "jetbrains-ai", "kind": "number", "say": "15 tasks in JetBrains tools, all from Dec 27, 2026", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| 2026-12-27(?!.*\\| Outside Air \\|)", "is": 15}, {"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-27 |"}]},
-    {"id": "logged-tasks", "kind": "number", "say": "126 logged tasks", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-", "is": 126}]},
     {"id": "live-runs", "kind": "number", "say": "18 runs in three engines", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "seven separate browsers, 18 runs in three engines, all passed"}, {"file": "web/e2e/live.spec.ts", "test": "seven devices play one live round and keep their own seats through a drop and reload"}]},
     {"id": "compare-button", "kind": "quote", "say": "Put both side by side", "proof": [{"file": "web/src/routes/Steps.tsx", "find": ">Put both side by side</button>"}]},
     {"id": "air-twice", "kind": "number", "say": "ran Codex for 12 of them", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| .*\\| Air, from the command line \\| Codex \\|", "is": 12}]},

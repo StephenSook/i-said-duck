@@ -38,7 +38,7 @@ Now the two agree on all 29,200 cases of 200 made-up seasons. See the [hand chec
 
 ## What we did in JetBrains tools
 
-Most of the 126 logged tasks ran outside JetBrains tools. This is still the weakest part of our entry.
+Most of the logged tasks ran outside JetBrains tools. This is still the weakest part of our entry.
 None of the 30 rows for Dec 26, 2026 lists Air or Junie.
 
 **The [log](docs/JETBRAINS-LOG.md) shows 15 tasks in JetBrains tools, all from Dec 27, 2026.**
