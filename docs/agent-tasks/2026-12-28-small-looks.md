@@ -60,6 +60,6 @@ For the page sheets, check Story 1 to 4, Navigation, Together (including handoff
 
 ## After the agent
 
-Claude Code put four buttons back to the main style. Three are the only way forward on their page ("Open a new room"). One is the main button on the habit map until "Practise this" shows.
+Claude Code put four buttons back to the main style. Three are the only way forward on their page ("Open a new room"). One is the main button on the habit map until "Practise this" shows. On a phone the seat table shows only the number, so the button stays on one line.
 
-Commits:
+Commits: 59950ec06a40
