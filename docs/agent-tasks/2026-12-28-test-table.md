@@ -25,3 +25,13 @@ Put six questions on How it works. Show misses and missing tests in the open. Gi
 - The sandbox blocked the server tests and Playwright preview from listening locally. Permission requests failed. Playwright listed 18 selected cases. None ran. Layout at 320, 390, 768 and 1366 pixels, keyboard use and reduced motion still need a browser check.
 - The table handles missing and odd fields in parsed data. The existing build checks still reject changes that contradict the published reader score.
 - No deployment or commit. No browser or local server stayed open.
+
+## After the agent
+
+Claude Code read the change and ran what the sandbox could not.
+
+- The table said "Not tested yet" for the method test and the luck check. Both ran on match data. The agent could not know that. The rows now say "Tested, not shown yet" and what they wait for. A test keeps the two apart.
+- The line above the table said that everything was made up. It now speaks about the numbers only.
+- `pnpm check` passed. The how and source browser files passed, 144 tests. The table was looked at 390 and 1366 wide.
+
+Commits: cd3268df807c, 4c3de01b50e6
