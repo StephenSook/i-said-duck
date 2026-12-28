@@ -207,6 +207,34 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
 
     private fun stay(on: Boolean) = page.onNode(hasText("Stay here") and hasClickAction()).performScrollTo().assert(if (on) isOn() else isOff())
 
+    @Test fun teamPlanAndSeatChoice() {
+        start()
+        press("Use my words")
+        press("Nobody spends anything on it")
+        press("Draw what you would do")
+        repeat(5) {
+            press("Stay here")
+            press("Lock my arrow")
+        }
+        press("Show all five")
+        press("Finish with these words")
+        sees("Nobody uses an ability here.")
+        sees("Change this if")
+        doesNotSee("With what?")
+        doesNotSee("Which seat?")
+        checkButtons()
+        press("Give one player the job instead")
+        sees("With what?")
+        sees("Skip it if")
+        pick("Which seat?", "Seat 2")
+        press("Make the card")
+        sees("The coach chose Seat 2. Seat 2 checks it with a drone, when we go in. Skip it if they move it.")
+        sees("Seat 2. This is your job.")
+        sees("Copy for team chat")
+        sees("Share as picture")
+        checkButtons()
+    }
+
     @Test
     fun aPlayerCanStayOnTheirDot() {
         start()

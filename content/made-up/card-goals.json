@@ -1,0 +1,326 @@
+{
+  "madeUp": true,
+  "shown": {
+    "id": "round-1",
+    "wording": "Check the low road.",
+    "roundEndsAt": 19,
+    "entryAt": 8,
+    "scene": {
+      "id": "pond-room-1",
+      "map": "Pondside",
+      "madeUp": true,
+      "players": [
+        {
+          "seat": 1,
+          "ours": true,
+          "x": 20,
+          "y": 48
+        },
+        {
+          "seat": 2,
+          "ours": true,
+          "x": 28,
+          "y": 47
+        },
+        {
+          "seat": 3,
+          "ours": true,
+          "x": 36,
+          "y": 48
+        },
+        {
+          "seat": 4,
+          "ours": true,
+          "x": 50,
+          "y": 20
+        },
+        {
+          "seat": 5,
+          "ours": true,
+          "x": 51,
+          "y": 12
+        }
+      ]
+    },
+    "habit": {
+      "id": "herons-pondside-alarm",
+      "team": "The Herons",
+      "ability": "Alarm box",
+      "state": "dead",
+      "early": {
+        "hits": 26,
+        "rounds": 48,
+        "series": 4,
+        "from": "2030-01-10",
+        "to": "2030-04-10"
+      },
+      "later": {
+        "hits": 2,
+        "rounds": 21,
+        "series": 2,
+        "from": "2030-05-10",
+        "to": "2030-06-10"
+      },
+      "others": {
+        "hits": 19,
+        "rounds": 380,
+        "series": 38,
+        "from": "2030-01-10",
+        "to": "2030-06-10"
+      },
+      "map": "Pondside",
+      "side": "attack",
+      "boxes": []
+    },
+    "notes": {
+      "text": "Look by Low road.",
+      "early": {
+        "hits": 26,
+        "rounds": 48,
+        "series": 4,
+        "from": "2030-01-10",
+        "to": "2030-04-10"
+      },
+      "spot": [
+        {
+          "x": 43,
+          "y": 35
+        },
+        {
+          "x": 45,
+          "y": 35
+        },
+        {
+          "x": 44,
+          "y": 38
+        }
+      ]
+    },
+    "answers": [
+      {
+        "seat": 1,
+        "roundId": "round-1",
+        "path": [
+          {
+            "x": 20,
+            "y": 48
+          },
+          {
+            "x": 44,
+            "y": 36
+          }
+        ],
+        "stamp": null,
+        "leaveAt": 0,
+        "endLevel": 0
+      },
+      {
+        "seat": 2,
+        "roundId": "round-1",
+        "path": [
+          {
+            "x": 28,
+            "y": 47
+          }
+        ],
+        "hold": true,
+        "stamp": null,
+        "leaveAt": 0,
+        "endLevel": 0
+      },
+      {
+        "seat": 3,
+        "roundId": "round-1",
+        "path": [
+          {
+            "x": 36,
+            "y": 48
+          },
+          {
+            "x": 40,
+            "y": 47
+          }
+        ],
+        "stamp": null,
+        "leaveAt": 0,
+        "endLevel": 0
+      }
+    ],
+    "goals": [
+      {
+        "how": "clear-with-ability",
+        "who": "one",
+        "grade": "best"
+      }
+    ],
+    "reading": {
+      "seats": [
+        1
+      ],
+      "groups": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "arrivals": [],
+      "goalsMet": [
+        true
+      ],
+      "sure": true,
+      "uncoveredFor": 0
+    },
+    "seats": [
+      {
+        "seat": 1,
+        "state": "answered"
+      },
+      {
+        "seat": 2,
+        "state": "answered"
+      },
+      {
+        "seat": 3,
+        "state": "answered"
+      },
+      {
+        "seat": 4,
+        "state": "refused"
+      },
+      {
+        "seat": 5,
+        "state": "no-answer"
+      }
+    ],
+    "reasons": []
+  },
+  "live": [
+    {
+      "card": {
+        "who": "Everyone",
+        "withWhat": "no ability here",
+        "when": "when we go in",
+        "skipIf": "they move it",
+        "leftOpen": false
+      },
+      "raw": "Everyone checks it with no ability here, when we go in. Skip it if they move it.",
+      "line": "Nobody uses an ability here when we go in unless they move it.",
+      "mine": [
+        "Save your abilities at Low road. Go to Low road, as you drew it.",
+        "Save your abilities at Low road. Stay where you start, as you chose.",
+        "Save your abilities at Low road. Go to Low corner, as you drew it.",
+        "Save your abilities at Low road. Your arrow was refused.",
+        "Save your abilities at Low road. You did not draw this one."
+      ]
+    },
+    {
+      "card": {
+        "who": "Everyone",
+        "withWhat": "a way around",
+        "when": "when we go in",
+        "skipIf": "they move it",
+        "leftOpen": false
+      },
+      "raw": "Everyone checks it with a way around, when we go in. Skip it if they move it.",
+      "line": "Everybody goes around it when we go in unless they move it.",
+      "mine": [
+        "Stay clear of Low road. Follow the path you drew.",
+        "Stay clear of Low road. Stay where you start, as you chose.",
+        "Stay clear of Low road. Go to Low corner, as you drew it.",
+        "Stay clear of Low road. Your arrow was refused.",
+        "Stay clear of Low road. You did not draw this one."
+      ]
+    },
+    {
+      "card": {
+        "who": "Coach's pick: Seat 2",
+        "withWhat": "a drone",
+        "when": "when we go in",
+        "skipIf": "they move it",
+        "leftOpen": false
+      },
+      "raw": "Coach's pick: Seat 2 checks it with a drone, when we go in. Skip it if they move it.",
+      "line": "The coach chose Seat 2. Seat 2 checks it with a drone, when we go in. Skip it if they move it.",
+      "mine": [
+        "You drew Low road. Leave the check to Seat 2.",
+        "This is your job. Check Low road with a drone, when we go in. Skip it if they move it.",
+        "No change for you. Go to Low corner, as you drew it. Seat 2 checks Low road.",
+        "No change for you. Your arrow was refused. Seat 2 checks Low road.",
+        "No change for you. You did not draw this one. Seat 2 checks Low road."
+      ]
+    }
+  ],
+  "solo": [
+    {
+      "goals": [
+        "ignore"
+      ],
+      "count": 5,
+      "first": "stay",
+      "team": "no ability here"
+    },
+    {
+      "goals": [
+        "clear-with-ability",
+        "go-around"
+      ],
+      "count": 5,
+      "first": "walk",
+      "team": "a way around"
+    },
+    {
+      "goals": [
+        "go-around",
+        "ignore"
+      ],
+      "count": 5,
+      "first": "stay",
+      "team": "no ability here"
+    },
+    {
+      "goals": [
+        "go-around",
+        "ignore"
+      ],
+      "count": 5,
+      "first": "walk",
+      "team": "a way around"
+    },
+    {
+      "goals": [
+        "ignore",
+        "go-around"
+      ],
+      "count": 5,
+      "first": "walk",
+      "team": "no ability here"
+    },
+    {
+      "goals": [
+        "go-around"
+      ],
+      "count": 5,
+      "first": "stay",
+      "team": null
+    },
+    {
+      "goals": [
+        "ignore"
+      ],
+      "count": 4,
+      "first": "stay",
+      "team": null
+    },
+    {
+      "goals": [
+        "ignore",
+        "clear-with-ability"
+      ],
+      "count": 1,
+      "first": "clear",
+      "team": null
+    }
+  ]
+}

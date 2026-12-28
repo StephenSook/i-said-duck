@@ -1,5 +1,29 @@
 import CoreText
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+/// Use the same page as Print, at two pixels per point.
+public func cardPicture(_ card: Card, world: World) throws -> Data {
+    let paper = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let data = NSMutableData()
+    guard card.shown != nil,
+          let context = CGContext(data: nil, width: 1224, height: 1584, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+          let output = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
+    else { throw CocoaError(.fileWriteUnknown) }
+    context.scaleBy(x: 2, y: 2)
+    context.setFillColor(gray: 1, alpha: 1)
+    context.fill(paper)
+    context.setFillColor(gray: 0, alpha: 1)
+    context.translateBy(x: 0, y: paper.height)
+    context.scaleBy(x: 1, y: -1)
+    drawCard(card, world: world, in: context, paper: paper, printable: paper)
+    guard let image = context.makeImage() else { throw CocoaError(.fileWriteUnknown) }
+    CGImageDestinationAddImage(output, image, nil)
+    guard CGImageDestinationFinalize(output) else { throw CocoaError(.fileWriteUnknown) }
+    return data as Data
+}
 
 /// Draw in paper points, with the origin at the top left, just like UIKit.
 public func drawCard(_ card: Card, world: World, in context: CGContext, paper: CGRect, printable: CGRect) {
@@ -13,7 +37,9 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
     let called = facts.calledNotClearing
     let group = shown.missing.isEmpty ? "1 person alone. \(TableWords.all) 1 round." : facts.groupLine(alone: true)
     let seen = card.seenBefore ? "You saw this round before." : "Your first look in this session."
-    let title = card.line.leftOpen ? "Still open" : habit.state == .dead ? "These notes are old" : "One job. One person."
+    let title = card.line.leftOpen ? "Still open" : habit.state == .dead ? "These notes are old"
+        : card.line.team != nil ? "Team plan" : "One job. One person."
+    let playerLines = card.playerLines(in: world)
 
     // Measure first. Keep the map and small type readable when the plan is long.
     var lines: [(CTLine, CGFloat)] = []
@@ -41,13 +67,14 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
         add("I Said Duck   /   \(world.name)   /   \(title)", 12, bold: true, gap: 10)
         if card.result == .uncertain { add(TableWords.unsure, 14, bold: true) }
         add(card.text, size, bold: true, gap: 10)
-        if habit.state == .dead { add(card.line.leftOpen ? card.line.text : "The plan was: \(card.line.text)") }
+        if habit.state == .dead && !card.line.newPlan { add(card.line.leftOpen ? card.line.text : "The plan was: \(card.line.text)") }
         add("Coach: \(shown.round.wording)", 14, gap: 10)
         add("\(group) \(seen)", 11)
         let wide: CGFloat = size >= 20 ? 300 : 240
         map = CGRect(x: (width - wide) / 2, y: height + 8, width: wide, height: wide * world.size.h / world.size.w)
         height = map.maxY + 12
-        for seat in Seat.allCases {
+        for row in playerLines { add(row) }
+        for seat in Seat.allCases where !card.line.newPlan {
             let arrow = shown.arrows.first { $0.seat == seat }
             let action: String
             let job = "Check \(spot) as the plan says."

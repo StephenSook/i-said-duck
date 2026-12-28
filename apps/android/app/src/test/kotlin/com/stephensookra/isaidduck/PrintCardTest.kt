@@ -67,6 +67,32 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
+    @Test fun teamAndCoachChoice() {
+        val draft = LastLine("seat 2", "a drone", "now", "they move it")
+        for (pick in listOf(false, true)) {
+            val card = finish("Keep watch.", draft.cardJob(TeamPlan.Ignore, pick), true)
+            val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
+            assertTrue(card.text in words)
+            val picture = cardPicture(page.activity, card, content.world)
+            assertEquals("image/png", picture.type)
+            val uri = requireNotNull(picture.clipData).getItemAt(0).uri
+            page.activity.contentResolver.openInputStream(requireNotNull(uri)).use { stream ->
+                val header = ByteArray(8)
+                assertEquals(8, requireNotNull(stream).read(header))
+                assertArrayEquals(byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10), header)
+            }
+            if (pick) {
+                assertTrue("Seat 2. This is your job. Check the corner with a drone, now. Skip it if they move it." in words)
+                assertTrue("Seat 2 checks the corner." in words)
+                assertFalse("Coach's pick" in words)
+            } else {
+                assertTrue("Team plan" in words)
+                assertFalse("drone" in words)
+                for (seat in Seat.all) assertTrue("Seat ${seat.number}. Save your abilities at the corner. Go to Long gate, as you drew it." in words)
+            }
+        }
+    }
+
     @Test fun handOffAfterClearingOnTheWay() {
         var room = Room(content)
         fun send(msg: ClientMsg, role: Role = Role.Coach) {

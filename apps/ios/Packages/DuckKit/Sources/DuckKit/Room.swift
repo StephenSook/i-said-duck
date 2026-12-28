@@ -139,7 +139,7 @@ public struct Room: Sendable {
         if !line.leftOpen && !last.canAssign {
             throw Refusal(field: "leftOpen", why: "This plan does not match an answer you marked.", fix: #"Change the words, or tick "leave this open on purpose"."#)
         }
-        if !line.leftOpen, let fault = line.planFault(wording: last.round.wording, habit: habit) { throw fault }
+        if !line.leftOpen, let fault = line.planFault(shown: last, habit: habit) { throw fault }
         let repeatScene = shown.dropLast().contains { $0.round.scene.id == last.round.scene.id }
         needsNewCard = false
         phase = .finished(Card(line: line, habit: habit, result: last.result, shown: last, seenBefore: repeatScene, reason: last.reason))
@@ -209,6 +209,7 @@ public struct Shown: Sendable, Identifiable {
     public let result: GoalResult
     public var canAssign: Bool { result != .missed && reading.goalsMet.contains(true) }
     public let reason: String?
+    public let team: TeamPlan?
     public let suggestedLine: LastLine
     public let arrows: [Arrow]
     let plans: [Plan]
@@ -226,11 +227,15 @@ public struct Shown: Sendable, Identifiable {
         self.reading = reading
         let sure = reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
         (result, reason) = goalResult(goals, reading.goalsMet, sure, answers.map(\.draft.hold))
+        let matches = zip(goals, reading.goalsMet).compactMap { $1 ? $0 : nil }
+        let stayed = answers.allSatisfy { $0.draft.hold }
+        let first = matches.first { $0 != .goAround || !stayed }
+        team = result == .met && !matches.contains(.oneClears) ? first.flatMap(TeamPlan.init) : nil
         let clears = zip(answers, reading.visits).compactMap { $1.clears ? $0.seat : nil }
-        let who = result != .uncertain && clears.count == 1 ? "Seat \(clears[0].rawValue)" : ""
-        let cue = "you see it is not there"
-        let skip = words(round.wording) == words(cue) ? content.habit(record.habitId).skipExample : cue
-        suggestedLine = LastLine(who: who, withWhat: "a drone", when: "before anyone goes in", skipIf: skip)
+        let who = team == nil && result != .uncertain && clears.count == 1 ? "Seat \(clears[0].rawValue)" : ""
+        let cue = team == nil ? "you see it is not there" : "they move it"
+        let skip = team == nil && words(round.wording) == words(cue) ? content.habit(record.habitId).skipExample : cue
+        suggestedLine = LastLine(who: who, withWhat: "a drone", when: team == nil ? "before anyone goes in" : "when we go in", skipIf: skip)
         habit = content.habit(record.habitId)
         arrows = zip(answers, reading.visits).compactMap { answer, visit in
             content.arrow(seat: answer.seat, draft: answer.draft, arrival: visit.arrival, spot: record.spot)
@@ -256,6 +261,21 @@ private extension Habit {
     var skipExample: String { "their \(ability.lowercased()) is gone" }
 }
 
+public enum TeamPlan: String, Sendable {
+    case ignore = "no ability here"
+    case goAround = "a way around"
+
+    fileprivate init?(_ goal: Goal) {
+        switch goal {
+        case .oneClears: return nil
+        case .ignore: self = .ignore
+        case .goAround: self = .goAround
+        }
+    }
+
+    public var line: String { self == .ignore ? "Nobody uses an ability here" : "Everybody goes around it" }
+}
+
 /// The coach's own last line.
 public struct LastLine: Codable, Hashable, Sendable {
     public var who = ""
@@ -263,6 +283,8 @@ public struct LastLine: Codable, Hashable, Sendable {
     public var when = ""
     public var skipIf = ""
     public var leftOpen = false
+    // Draft only. Older saves have no switch, and cardJob writes only the finished fields.
+    public var pickOne: Bool?
 
     public init(who: String = "", withWhat: String = "", when: String = "", skipIf: String = "", leftOpen: Bool = false) {
         self.who = who; self.withWhat = withWhat; self.when = when; self.skipIf = skipIf; self.leftOpen = leftOpen
@@ -272,38 +294,70 @@ public struct LastLine: Codable, Hashable, Sendable {
     private static let spaces = CharacterSet.whitespacesAndNewlines
         .union(CharacterSet(charactersIn: "\u{FEFF}")).subtracting(CharacterSet(charactersIn: "\u{85}\u{200B}"))
 
+    public var team: TeamPlan? { !leftOpen && who == "Everyone" ? TeamPlan(rawValue: withWhat) : nil }
+    private var picked: Seat? {
+        leftOpen ? nil : Seat.allCases.first { who == "Coach's pick: Seat \($0.rawValue)" }
+    }
+    public var newPlan: Bool { team != nil || picked != nil }
+    var seatName: String { picked.map { "Seat \($0.rawValue)" } ?? who }
+
+    public func cardJob(_ team: TeamPlan?, pick: Bool) -> LastLine {
+        guard let team else { return self }
+        let label = assignedSeat.map { "Coach's pick: Seat \($0.rawValue)" } ?? ""
+        return LastLine(who: pick ? label : "Everyone", withWhat: pick ? withWhat : team.rawValue, when: when, skipIf: skipIf)
+    }
+
     public var assignedSeat: Seat? {
+        if let picked { return picked }
         let label = who.trimmingCharacters(in: Self.spaces).lowercased()
         return leftOpen ? nil : Seat.allCases.first { label == "seat \($0.rawValue)" }
     }
 
     // The website reports "who" for all three. The form focuses the first one to fix.
     public var missingField: String? {
-        if assignedSeat == nil { return "who" }
+        if team == nil && assignedSeat == nil { return "who" }
         if withWhat.trimmingCharacters(in: Self.spaces).isEmpty { return "withWhat" }
         if when.trimmingCharacters(in: Self.spaces).isEmpty { return "when" }
         return nil
     }
 
-    fileprivate func planFault(wording: String, habit: Habit) -> Refusal? {
+    fileprivate func planFault(shown: Shown, habit: Habit) -> Refusal? {
+        if newPlan && (shown.team == nil || (team != nil && team != shown.team)) {
+            return Refusal(field: "who", why: "That plan does not match this round.", fix: "Choose the plan again.")
+        }
+        // Older phone saves allowed longer text. Keep them readable.
+        if newPlan {
+            for (field, value) in [("withWhat", withWhat), ("when", when), ("skipIf", skipIf)] where value.utf16.count > 140 {
+                return Refusal(field: field, why: "This is too long.", fix: "Use up to 140 characters.")
+            }
+        }
+        if team != nil && missingField == "when" {
+            return Refusal(field: "when", why: "When does this plan apply?", fix: "Give a time.")
+        }
         if let field = missingField {
             if field == "who" { return Refusal(field: "who", why: "One person needs the job.", fix: "Choose one seat.") }
             return Refusal(field: "who", why: "The line needs who, with what, when, and when to skip it.", fix: "Fill in all four.")
         }
         let cue = words(skipIf).joined(separator: " ")
         // JS compares the exact spelling of accents and uses ASCII word boundaries.
-        let copied = [who, withWhat, when, wording].contains { words($0).joined(separator: " ").utf8.elementsEqual(cue.utf8) }
+        let copied = [who, withWhat, when, shown.round.wording].contains { words($0).joined(separator: " ").utf8.elementsEqual(cue.utf8) }
         let pattern = #"(?<![a-z0-9_])(they|their|theirs|them|enemy|enemies|opponents?|defenders?|attackers?|other team|alarm|box|trap|turret|wire|device|it is)(?![a-z0-9_])"#
         let named = [habit.ability, habit.team].contains { name in
             " \(cue) ".range(of: " \(words(name).joined(separator: " ")) ", options: .literal) != nil
         }
         if !cue.isEmpty && !copied && (named || cue.range(of: pattern, options: .regularExpression) != nil) { return nil }
-        return Refusal(field: "skipIf", why: #"For "Skip it if", name one thing you can see about the other team."#,
+        let label = team == nil ? "Skip it if" : "Change this if"
+        return Refusal(field: "skipIf", why: #"For "\#(label)", name one thing you can see about the other team."#,
                        fix: "Try \"\(habit.skipExample)\".")
     }
 
     public var text: String {
-        leftOpen ? "Still open: nobody has this job." : "\(who) checks it with \(withWhat), \(when). Skip it if \(skipIf)."
+        if leftOpen { return "Still open: nobody has this job." }
+        if let team {
+            return "\(team.line) \(when.trimmingCharacters(in: Self.spaces)) unless \(skipIf.trimmingCharacters(in: Self.spaces))."
+        }
+        let choice = picked == nil ? "" : "The coach chose \(seatName). "
+        return "\(choice)\(seatName) checks it with \(withWhat), \(when). Skip it if \(skipIf)."
     }
 }
 

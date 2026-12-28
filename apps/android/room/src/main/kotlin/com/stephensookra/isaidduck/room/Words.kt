@@ -289,11 +289,50 @@ val Shown.goalLine get() = details.goalLine
 
 val View.Finished.text: String get() = text(shown?.details?.clears)
 
-fun View.Finished.handOff(spot: String, go: String? = null) =
-    if (go == null) "You drew $spot. Leave the check to ${line.who}."
-    else "Leave the check at $spot to ${line.who}. $go"
+fun View.Finished.handOff(spot: String, go: String? = null) = line.handOff(spot, go)
+
+internal fun LastLine.handOff(spot: String, go: String? = null) =
+    if (go == null) "You drew $spot. Leave the check to $seatName."
+    else "Leave the check at $spot to $seatName. $go"
+
+internal fun LastLine.playerLine(seat: Seat, spot: String, end: String?, hold: Boolean, dead: Boolean, called: Seat?,
+                        cleared: Boolean, refused: Boolean = false): String {
+    val there = !hold && end == spot
+    val go = when {
+        end == null -> if (refused) "Your arrow was refused." else "You did not draw this one."
+        hold -> "Stay where you start, as you chose."
+        else -> "Go to $end, as you drew it."
+    }
+    val same = if (called == seat) "" else "No change for you. "
+    return when {
+        team == TeamPlan.Ignore -> "Save your abilities at $spot. $go"
+        team == TeamPlan.GoAround -> "Stay clear of $spot. ${if (there) "Follow the path you drew." else go}"
+        dead && !newPlan && there -> "You drew $spot. Skip that check unless you see it."
+        dead && !newPlan -> "Skip the check at $spot unless you see it. $go"
+        leftOpen -> "Nobody has the job at $spot yet. $go"
+        assignedSeat == seat -> "This is your job. Check $spot with $withWhat, ${`when`}. Skip it if $skipIf."
+        assignedSeat == null -> "Ask the coach who checks $spot."
+        there -> handOff(spot)
+        cleared -> handOff(spot, go)
+        else -> "$same$go $seatName checks $spot."
+    }
+}
+
+fun View.Finished.playerLines(world: World): List<String> {
+    val now = shown ?: return emptyList()
+    if (!line.newPlan) return emptyList()
+    fun place(name: String) = if (name.startsWith("The ")) "the " + name.drop(4) else name
+    val spot = place(world.nearestPlace(now.notes.spot.middle))
+    return Seat.all.map { seat ->
+        val arrow = now.arrows.find { it.seat == seat }
+        val action = line.playerLine(seat, spot, arrow?.endsNear?.let(::place), arrow?.draft?.hold == true,
+            habit.state == Habit.State.Dead, now.details.calledNotClearing, seat in now.details.clears)
+        "Seat ${seat.number}. $action"
+    }
+}
 
 internal fun View.Finished.text(clears: List<Seat>?): String {
+    if (line.newPlan) return line.text
     val body = if (habit.state == Habit.State.Dead) {
         "We rarely saw it set from this spot: ${habit.later.share}, ${habit.later.dates}. Skip this check unless you see it."
     } else line.text

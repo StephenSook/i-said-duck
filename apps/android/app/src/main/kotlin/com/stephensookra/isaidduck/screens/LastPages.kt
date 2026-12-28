@@ -1,6 +1,8 @@
 package com.stephensookra.isaidduck.screens
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.print.PrintManager
@@ -25,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +57,8 @@ import com.stephensookra.isaidduck.QuietButton
 import com.stephensookra.isaidduck.SentenceField
 import com.stephensookra.isaidduck.Title
 import com.stephensookra.isaidduck.Type
+import com.stephensookra.isaidduck.Toggle
+import com.stephensookra.isaidduck.cardPicture
 import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.counts
@@ -68,18 +73,30 @@ import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.text
 import com.stephensookra.isaidduck.room.stillTrue
+import com.stephensookra.isaidduck.room.Habit
+import com.stephensookra.isaidduck.room.playerLines
 import com.stephensookra.isaidduck.shared
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun WriteLastLine(game: Game) {
     val now = (game.coach as View.Revealed).now
     val line = game.desk.line ?: now.suggestedLine
+    val together = now.team != null && !line.pickOne
+    val plan = line.cardJob(now.team, line.pickOne)
     val fault = game.refusal
-    val target = if (fault?.field == "who") line.missingField else fault?.field
+    val target = if (fault?.field == "who") plan.missingField ?: "who" else fault?.field
     var attempt by remember { mutableIntStateOf(0) }
     fun put(new: LastLine) {
         game.desk = game.desk.copy(line = new)
         game.refusal = null
+    }
+    @Composable
+    fun Input(label: String, value: String, change: (String) -> LastLine) {
+        SentenceField(label, value) { if (it.length <= 60 || it.length < value.length) put(change(it)) }
     }
     @Composable
     fun Field(key: String, input: @Composable () -> Unit) {
@@ -99,7 +116,7 @@ fun WriteLastLine(game: Game) {
     Page(
         "The last line", Paint.paleSky, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Make the card") {
-            if (!game.send(Coach) { ClientMsg.Finish(it, line) }) attempt++
+            if (!game.send(Coach) { ClientMsg.Finish(it, plan) }) attempt++
         } },
     ) {
         CoachCard(listOf("The last", "line")) {
@@ -110,9 +127,13 @@ fun WriteLastLine(game: Game) {
             } else if (now.result == GoalResult.Uncertain) {
                 Text("${TableWords.UNSURE} ${Sentences.CHOOSE_JOB}", style = Type.strong)
             }
-            if (now.reading.canAssign) Field("who") {
+            now.team?.let { team ->
+                if (together) Text(team.line + ".", style = Type.strong)
+                Toggle("Give one player the job instead", line.pickOne) { put(line.copy(pickOne = it)) }
+            }
+            if (now.reading.canAssign && !together) Field("who") {
                 if (now.result != GoalResult.Uncertain) {
-                    SentenceField("Who checks it?", line.who) { put(line.copy(who = it)) }
+                    Input("Who checks it?", line.who) { line.copy(who = it) }
                 }
                 if (!line.leftOpen && (now.result == GoalResult.Uncertain || line.assignedSeat == null)) {
                     val seats = Seat.all.map { "Seat ${it.number}" }
@@ -121,9 +142,9 @@ fun WriteLastLine(game: Game) {
                     }
                 }
             }
-            if (now.reading.canAssign) Field("withWhat") { SentenceField("With what?", line.withWhat) { put(line.copy(withWhat = it)) } }
-            if (now.reading.canAssign) Field("when") { SentenceField("When?", line.`when`) { put(line.copy(`when` = it)) } }
-            if (now.reading.canAssign) Field("skipIf") { SentenceField("Skip it if", line.skipIf) { put(line.copy(skipIf = it)) } }
+            if (now.reading.canAssign && !together) Field("withWhat") { Input("With what?", line.withWhat) { line.copy(withWhat = it) } }
+            if (now.reading.canAssign) Field("when") { Input("When?", line.`when`) { line.copy(`when` = it) } }
+            if (now.reading.canAssign) Field("skipIf") { Input(if (together) "Change this if" else "Skip it if", line.skipIf) { line.copy(skipIf = it) } }
             if (now.result != GoalResult.Met) Field("leftOpen") {
                 Row(
                     Modifier.fillMaxWidth().toggleable(line.leftOpen, role = Role.Switch) { put(line.copy(leftOpen = it)) }.heightIn(min = 48.dp),
@@ -146,20 +167,45 @@ fun WriteLastLine(game: Game) {
 fun CardPage(game: Game, page: View.Finished) {
     val context = LocalContext.current
     val habit = page.habit
+    val scope = rememberCoroutineScope()
     Page(
         "Your card", Paint.night, onAbout = { game.open(Extra.About) },
         footer = { MainButton("Start again", Paint.sun, Paint.ink, onClick = game::startAgain) },
     ) {
         JobCard(page.line.assignedSeat) {
-            Title(if (page.line.leftOpen) "Still open" else "One job, one person", 48.sp)
+            val title = when {
+                page.line.leftOpen -> "Still open"
+                !page.line.newPlan -> "One job, one person"
+                habit.state == Habit.State.Dead -> "These notes are old"
+                page.line.team != null -> "Team plan"
+                else -> "One job. One person."
+            }
+            Title(title, 48.sp)
             Text(page.text, style = Type.quote)
+            for (row in page.playerLines(game.content.world)) Text(row)
             Text(habit.stillTrue)
             for (count in habit.counts) CountRow(count.name, count.words, count.dates)
             Text("Made up, like every team and count in this copy.", style = Type.small)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                QuietButton("Copy for team chat") {
+                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("I Said Duck", page.shareText))
+                    if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied.", Toast.LENGTH_SHORT).show()
+                }
                 QuietButton("Share this card") {
                     val card = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, page.shareText)
                     context.startActivity(Intent.createChooser(card, null))
+                }
+                if (page.shown != null) QuietButton("Share as picture") {
+                    scope.launch {
+                        try {
+                            val picture = withContext(Dispatchers.IO) { cardPicture(context, page, game.content.world) }
+                            context.startActivity(Intent.createChooser(picture, null))
+                        } catch (_: IOException) {
+                            Toast.makeText(context, "Could not save the picture.", Toast.LENGTH_SHORT).show()
+                        } catch (_: ActivityNotFoundException) {
+                            Toast.makeText(context, "Could not share the picture.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 }
                 val activity = LocalActivity.current
                 if (page.shown != null && activity?.packageManager?.hasSystemFeature(PackageManager.FEATURE_PRINTING) == true) {
