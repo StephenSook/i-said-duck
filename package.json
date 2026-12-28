@@ -28,6 +28,7 @@
     "data:push": "node --import tsx scripts/push_season.ts",
     "habits:count": "node --experimental-strip-types scripts/count_habits.ts",
     "reader:count": "node --import tsx scripts/count_reader.ts",
+    "leaks:plant": "node --experimental-strip-types server/plants/run.ts",
     "peek:count": "node --import tsx scripts/count_peek.ts",
     "tests:count": "node --import tsx scripts/judges.ts --tests",
     "words": "tsx scripts/check_words.ts",

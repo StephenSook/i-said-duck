@@ -1,0 +1,85 @@
+// node server/plants/run.ts [ids...]   Plants each leak of list.ts in a copy of the last commit and runs the checks of `pnpm check` that could see it.
+// Caught means that a check failed. A copy with nothing planted goes first and must pass, or the count means nothing.
+import { spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { PLANTS, type Plant } from './list.ts'
+
+const COPIES = 3
+type Check = [name: string, command: string]
+const SERVER: Check[] = [['server tests', 'pnpm --filter server exec vitest run --reporter=json --outputFile=out.json'], ['room rules', 'pnpm exec vitest run spec --reporter=json --outputFile=out.json']]
+const SITE: Check[] = [['lint', 'pnpm exec eslint web/src/main.tsx'], ['build', 'pnpm build'], ['leak scan', 'pnpm leaks']]
+
+const run = (command: string, cwd: string) => new Promise<{ ok: boolean; text: string }>((done) => {
+  const child = spawn(command, { cwd, shell: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  let text = ''
+  child.stdout.on('data', (d) => { text += d })
+  child.stderr.on('data', (d) => { text += d })
+  child.on('close', (code) => done({ ok: code === 0, text }))
+})
+/** The names of the tests that failed, so a person can see that the leak was the reason. */
+const failed = (file: string): string[] => {
+  try {
+    const { testResults } = JSON.parse(readFileSync(file, 'utf8')) as { testResults: { assertionResults: { fullName: string; status: string }[] }[] }
+    return testResults.flatMap((f) => f.assertionResults).filter((t) => t.status === 'failed').map((t) => t.fullName)
+  } catch { return [] }
+}
+
+function plant(dir: string, { id, edits = [], add }: Plant) {
+  for (const [file, find, put] of edits) {
+    const text = readFileSync(join(dir, file), 'utf8').replaceAll('\r\n', '\n')
+    if (text.split(find).length !== 2) throw new Error(`${id} does not fit ${file} any more`)
+    writeFileSync(join(dir, file), text.replace(find, () => put))
+  }
+  if (add) writeFileSync(join(dir, add[0]), add[1]())
+}
+
+async function look(dir: string, planted: Plant | null) {
+  await run('git reset --hard && git clean -fdq', dir)
+  if (planted) plant(dir, planted)
+  const site = planted?.where === 'public files'
+  // A plant that does not compile would fail every test and count as caught.
+  const types = await run('pnpm typecheck', dir)
+  if (!types.ok) throw new Error(`${planted?.id ?? 'the clean copy'} does not compile\n${types.text}`)
+  const by: string[] = []
+  for (const [name, command] of planted ? site ? SITE : SERVER : [...SERVER, ...SITE]) {
+    const { ok, text } = await run(command, dir)
+    if (ok) continue
+    if (name === 'build') throw new Error(`${planted?.id ?? 'the clean copy'} does not build\n${text}`)
+    const names = failed(join(dir, name === 'server tests' ? 'server/out.json' : 'out.json'))
+    by.push(names.length ? `${name}: ${names[0]}${names.length > 1 ? ` and ${names.length - 1} more` : ''}` : name)
+  }
+  return by
+}
+
+const wanted = process.argv.slice(2)
+const queue = PLANTS.filter((p) => !wanted.length || wanted.includes(p.id))
+const root = mkdtempSync(join(tmpdir(), 'plants-'))
+const found = new Map<string, string[]>()
+const dirs = Array.from({ length: Math.min(COPIES, queue.length) }, (_, i) => join(root, String(i)))
+try {
+  for (const dir of dirs) {
+    const made = await run(`git worktree add --detach "${dir}" HEAD`, '.')
+    if (!made.ok) throw new Error(made.text)
+  }
+  await Promise.all(dirs.map(async (dir) => {
+    const made = await run('pnpm install --frozen-lockfile --prefer-offline', dir)
+    if (!made.ok) throw new Error(made.text)
+    const clean = await look(dir, null)
+    if (clean.length) throw new Error(`the clean copy fails, so this count means nothing: ${clean.join('. ')}`)
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      found.set(next.id, await look(dir, next))
+      console.error(`${next.id} ${found.get(next.id)!.length ? 'caught' : 'MISSED'}`)
+    }
+  }))
+} finally {
+  for (const dir of dirs) await run(`git worktree remove --force "${dir}"`, '.')
+  rmSync(root, { recursive: true, force: true })
+}
+
+const count = (list: Plant[]) => `${list.filter((p) => found.get(p.id)!.length).length} of ${list.length}`
+const ran = PLANTS.filter((p) => found.has(p.id))
+console.log('Plant | What it does | Caught by\n---|---|---')
+for (const p of ran) console.log(`${p.id} | ${p.what} | ${found.get(p.id)!.join('. ') || '**missed**'}`)
+console.log(`\nLeaks outside viewFor: ${count(ran.filter((p) => p.where !== 'viewFor'))} caught. Ways to break viewFor: ${count(ran.filter((p) => p.where === 'viewFor'))} caught.`)
