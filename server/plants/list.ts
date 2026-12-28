@@ -68,9 +68,9 @@ export const PLANTS: Plant[] = [
     edits: [[page, 'const PAGES = {', "void import('../../server/src/view.ts').then((m) => Object.assign(window, m))\nconst PAGES = {"]] },
 
   { id: 'D1', where: 'saved sessions', what: 'The database keeps the whole finished round where only the question belongs',
-    edits: [[saved, 'JSON.stringify(roundOnly(last))', 'JSON.stringify(last)']] },
+    edits: [[saved, 'JSON.stringify(roundOnly(last))', 'JSON.stringify({ ...roundOnly(last), ...last })']] },
   { id: 'D2', where: 'saved sessions', what: 'The first reply also says what the last visitor drew',
-    edits: [[saved, 'return row ? json({ id, round: JSON.parse(row.round) as Round } satisfies SessionClosed) : missing()', "const other = await db.prepare('SELECT draft FROM session_visitors WHERE session = ? ORDER BY n DESC LIMIT 1').bind(id).first()\n  return row ? json({ id, round: JSON.parse(row.round) as Round, other }) : missing()"]] },
+    edits: [[saved, 'return row ? json({ id, round: JSON.parse(row.round) as Round } satisfies SessionClosed) : missing()', "const other = await db.prepare('SELECT draft FROM session_visitors WHERE session = ? ORDER BY n DESC LIMIT 1').bind(id).first()\n  return row ? json({ id, round: JSON.parse(row.round) as Round, other } satisfies SessionClosed & { other: unknown }) : missing()"]] },
   { id: 'D3', where: 'saved sessions', what: 'A visitor\'s key from one session opens every other session',
     edits: [[saved, "WHERE token = ? AND session = ?').bind(fingerprint(token), id)", "WHERE token = ?').bind(fingerprint(token))"]] },
   { id: 'D4', where: 'saved sessions', what: 'A delete with a wrong key is refused, and the refusal names the room',

@@ -76,7 +76,8 @@ try {
   }))
 } finally {
   for (const dir of dirs) await run(`git worktree remove --force "${dir}"`, '.')
-  rmSync(root, { recursive: true, force: true })
+  // Windows may hold a file a moment longer. That must not hide what went wrong before.
+  try { rmSync(root, { recursive: true, force: true, maxRetries: 5 }) } catch { console.error(`please remove ${root}`) }
 }
 
 const count = (list: Plant[]) => `${list.filter((p) => found.get(p.id)!.length).length} of ${list.length}`
