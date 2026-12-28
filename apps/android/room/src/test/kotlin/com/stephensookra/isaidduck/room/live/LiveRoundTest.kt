@@ -2,10 +2,74 @@ package com.stephensookra.isaidduck.room.live
 
 import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.ClientMsg.Lock
+import kotlinx.serialization.json.*
 import kotlin.test.*
 
 class LiveRoundTest {
     private val now = assertIs<View.Revealed>(assertIs<ServerMsg.Page>(serverMsg(fixture("view-revealed"))).view).now
+
+    private fun reveal(name: String) = assertIs<View.Revealed>(assertIs<ServerMsg.Page>(serverMsg(fixture(name))).view)
+
+    @Test fun liveCorrectionAndOldRound() {
+        val shown = reveal("view-revealed-corrected").now
+        val facts = shown.details(madeUp)
+        assertEquals(now.reading, shown.reading)
+        assertEquals(now.answers, shown.answers)
+        assertEquals("Seat 2 cleared it.", facts.title)
+        assertEquals(listOf(Seat(2)), facts.clears)
+        assertEquals("Seat 2", facts.spotWord)
+        assertEquals("Seat 1 went there without clearing it.", facts.headline(false))
+        assertContains(facts.spoken, "The coach read it this way. Seat 2 cleared it. Our reading was that Seat 1 cleared it.")
+        assertEquals("Seat 5: no answer.", facts.missingLine)
+        val table = Table(madeUp, shown)
+        assertEquals("Seat 2", table.replayStatus(table.start))
+        assertFalse(table.tickAt(table.start))
+        assertNull(reveal("view-revealed-nearby").now.details(madeUp).ourLine)
+        assertNull(now.details(madeUp).ourLine)
+        val coachMessage = fixture("coach-reading", "client")
+        assertFails { Json.decodeFromString<ClientMsg>(coachMessage) }
+    }
+
+    @Test fun liveCompareAndBadChoices() {
+        val raw = Json.parseToJsonElement(fixture("view-revealed-compare")).jsonObject
+        val page = raw.getValue("view").jsonObject
+        fun choice(value: String, field: String = "before") =
+            JsonObject(page.getValue(field).jsonObject + ("coachReading" to Json.parseToJsonElement(value)))
+        val fields = page + mapOf("before" to choice("[]"), "now" to choice("[2,3]", "now"), "control" to choice("\"unsure\""))
+        fun message(values: Map<String, JsonElement>) = JsonObject(raw + ("view" to JsonObject(values))).toString()
+        val comparison = assertIs<View.Revealed>(assertIs<ServerMsg.Page>(serverMsg(message(fields))).view)
+        val before = assertNotNull(comparison.before).details(madeUp)
+        val control = assertNotNull(comparison.control).details(madeUp)
+        val after = comparison.now.details(madeUp)
+        assertEquals("No clear", before.spotWord)
+        assertEquals(GoalResult.Uncertain, control.result)
+        assertEquals("Not sure", control.spotWord)
+        assertEquals("2 cleared", after.spotWord)
+        val any = comparison.now.copy(goals = listOf(LiveShown.Mark("clear-with-ability", "any")))
+        assertEquals(GoalResult.Met, any.details(madeUp).result)
+        val one = comparison.now.copy(goals = listOf(LiveShown.Mark("clear-with-ability")))
+        assertEquals(GoalResult.Missed, one.details(madeUp).result)
+        assertEquals("Before: the coach says nobody cleared it. Same words again: the coach cannot tell. After: the coach says Seats 2 and 3 cleared it.",
+            jobChange(before, after, control))
+        for (field in listOf("now", "before", "control")) {
+            for (bad in listOf("null", "2", "\"maybe\"", "[0]", "[6]", "[5]", "[2,2]", "[\"2\"]", "[true]", "[1.5]", "{}")) {
+                var unreadable = false
+                assertNull(serverMsg(message(fields + (field to choice(bad)))) { unreadable = true })
+                assertTrue(unreadable, "$field accepted $bad")
+            }
+        }
+    }
+
+    @Test fun finishedRoomKeepsTheWholeLineOnce() {
+        val end = assertIs<View.Finished>(assertIs<ServerMsg.Page>(serverMsg(fixture("view-finished"))).view)
+        val all = "The coach read it this way. Seat 2 cleared it. Our reading was that Seat 1 cleared it. " + end.line
+        for (shown in listOf(null, reveal("view-revealed-corrected").now)) {
+            val state = SeatState(seat = Seat(3), view = end.copy(line = all, mine = all), finishedRound = shown)
+            val page = assertIs<View.Finished>(state.display(madeUp))
+            assertEquals(all, page.line)
+            assertNull(page.mine)
+        }
+    }
 
     @Test fun theRevealKeepsTheRoomsReading() {
         val details = now.details(madeUp)

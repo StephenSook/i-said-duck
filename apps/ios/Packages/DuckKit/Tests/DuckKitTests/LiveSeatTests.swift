@@ -98,7 +98,8 @@ private func reply(_ name: String) throws -> ServerMsg {
                 #expect(now.reading.goalsMet == [true, false])
                 let clear = try #require(now.reading.arrivals.first { $0.cleared == true })
                 let facts = now.reveal(in: try madeUp())
-                #expect(facts.title == "Seat \(clear.seat.rawValue) has the job.")
+                #expect(clear.seat == .one)
+                #expect(facts.title == (name == "view-revealed-corrected" ? "Seat 2 cleared it." : "Seat 1 has the job."))
                 #expect(facts.countLine == "4 arrows, \(now.reading.groups.count) plans.")
             }
         case .view(.finished(let line, _, _)): #expect(line.contains("kettle"))
@@ -106,6 +107,86 @@ private func reply(_ name: String) throws -> ServerMsg {
         }
     }
     #expect(seen.count >= 10)
+}
+
+@Test func liveCorrectionAndUndo() throws {
+    let content = try madeUp()
+    var player = LiveSeat(code: "made-up")
+    _ = player.step(.start, at: 0)
+    _ = player.step(.message(.welcome(.three, "made-up")), at: 0)
+    for name in ["view-revealed", "view-revealed-corrected", "view-revealed-corrected", "view-revealed"] {
+        let effects = player.step(.message(try reply(name)), at: 1)
+        #expect(effects.isEmpty)
+        guard case .revealed(let now, _, _) = player.view else { Issue.record("Missing reveal"); return }
+        let facts = now.reveal(in: content)
+        let corrected = name == "view-revealed-corrected"
+        #expect(facts.spotWord == (corrected ? "Seat 2" : "Seat 1"))
+        #expect(facts.missingLine == "Seat 5: no answer.")
+        if corrected {
+            #expect(facts.clears == [.two])
+            #expect(facts.spoken.contains("The coach read it this way. Seat 2 cleared it. Our reading was that Seat 1 cleared it."))
+            #expect(facts.headline(alone: false) == "Seat 1 went there without clearing it.")
+            let table = TableModel(content: content, live: now)
+            #expect(table.playback(at: table.start).status.rawValue == "Seat 2")
+            #expect(TableWords.window(table) == "Times follow the drawn paths.")
+        } else {
+            #expect(facts.ourLine == nil)
+        }
+    }
+}
+
+@Test func liveCompareAndBadChoices() throws {
+    let raw = try JSONSerialization.jsonObject(with: fixture("server/view-revealed-compare")) as? [String: Any]
+    var view = try #require(raw?["view"] as? [String: Any])
+    let first = try #require(view["before"] as? [String: Any])
+    var now = try #require(view["now"] as? [String: Any])
+    now["coachReading"] = [2, 3]
+    view["now"] = now
+    view["before"] = first.merging(["coachReading": [Int]()]) { _, new in new }
+    view["control"] = first.merging(["coachReading": "unsure"]) { _, new in new }
+    func frame() throws -> LiveSeat.Event? {
+        let bytes = try JSONSerialization.data(withJSONObject: ["type": "view", "view": view])
+        return LiveSeat.frame(String(decoding: bytes, as: UTF8.self))
+    }
+    guard case .message(.view(.revealed(let after, let before?, let control?))) = try frame() else {
+        Issue.record("Missing comparison"); return
+    }
+    let content = try madeUp()
+    let same = control.reveal(in: content)
+    #expect(same.result == .uncertain && same.spotWord == "Not sure")
+    #expect(before.reveal(in: content).spotWord == "No clear")
+    #expect(after.reveal(in: content).spotWord == "2 cleared")
+    let change = jobChange(before.reveal(in: content), after.reveal(in: content), control: same)
+    #expect(change == "Before: the coach says nobody cleared it. Same words again: the coach cannot tell. After: the coach says Seats 2 and 3 cleared it.")
+    for who in ["one", "any"] {
+        now["goals"] = [["how": "clear-with-ability", "who": who]]
+        view["now"] = now
+        guard case .message(.view(.revealed(let round, _, _))) = try frame() else { Issue.record("Missing goal"); return }
+        #expect(round.reveal(in: content).result == (who == "one" ? .missed : .met))
+    }
+    for field in ["now", "before", "control"] {
+        let good = view[field]
+        for bad: Any in [NSNull(), "maybe", 2, [0], [6], [5], [2, 2], ["2"], [true], [1.5], ["seats": [2]]] as [Any] {
+            view[field] = first.merging(["coachReading": bad]) { _, new in new }
+            guard case .unreadable = try frame() else { Issue.record("Accepted invalid \(field) choice"); continue }
+        }
+        view[field] = good
+    }
+}
+
+@Test func finishedRoomKeepsTheWholeLineOnce() throws {
+    guard case .view(.finished(let end, let card, _)) = try reply("view-finished") else { Issue.record("Missing finish"); return }
+    let all = "The coach read it this way. Seat 2 cleared it. Our reading was that Seat 1 cleared it. " + end
+    for reconnect in [false, true] {
+        var player = LiveSeat(code: "made-up")
+        _ = player.step(.start, at: 0)
+        _ = player.step(.message(.welcome(.three, "made-up")), at: 0)
+        if !reconnect { _ = player.step(.message(try reply("view-revealed-corrected")), at: 1) }
+        _ = player.step(.message(.view(.finished(all, card, all))), at: 2)
+        guard case .finished(let line, _, let mine) = player.display(in: try madeUp()) else { Issue.record("Missing finish"); return }
+        #expect(line == all)
+        #expect(mine == nil)
+    }
 }
 
 private struct FakeLine {

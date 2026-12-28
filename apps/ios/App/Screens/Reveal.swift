@@ -281,7 +281,8 @@ private struct Replay: View {
             .onChange(of: phase) { if phase != .active { playing = false } }
             .onChange(of: reduceMotion) { if reduceMotion { playing = false } }
             .onDisappear { playing = false }
-            .task(id: playing) { if playing { await run() } }
+            // A running task holds the old clock. Resume at the same second with the new tick rules.
+            .task(id: playing ? (clock.coachWord ?? "") : nil) { if playing { await run() } }
             .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.35), trigger: pulse)
     }
 

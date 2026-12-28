@@ -67,14 +67,14 @@ struct LiveRoom: View {
                 Draw(round: current.round, seat: about, locked: [], endsAt: current.roundEndsAt, live: line, guessing: true)
                     .id(current.round.id)
             }
-        case .revealed(let now, _, _):
-            LiveReveal(now: now, seat: seat).id(now.round.id)
+        case .revealed(let now, let before, let control):
+            LiveReveal(now: now, before: before, control: control, seat: seat).id(now.round.id)
         case .finished(let all, _, let mine):
             Page(tone: Look.night, maxWidth: 760) {
                 VStack(alignment: .leading, spacing: 12) {
                     Title(text: "Seat \(seat.rawValue), your line")
-                    Text(readable(mine ?? all)).font(.quote)
-                    if mine != nil { Text("For everyone: \(readable(all))") }
+                    Text(mine.map(readable) ?? all).font(.quote).fixedSize(horizontal: false, vertical: true)
+                    if mine != nil { Text("For everyone: \(all)").fixedSize(horizontal: false, vertical: true) }
                     Text(Sentences.cardGuide).font(.small)
                 }.card().lookedOver(by: seat)
             } footer: { EmptyView() }
@@ -125,6 +125,7 @@ struct LiveBar: View {
 
 private struct LiveReveal: View {
     let now: LiveShown
+    let before, control: LiveShown?
     let seat: Seat
     @Environment(Game.self) private var game
     @State private var table = false
@@ -132,16 +133,40 @@ private struct LiveReveal: View {
 
     var body: some View {
         let clock = TableModel(content: game.content, live: now)
-        if table {
-            TableScreen(table: clock, solo: false) { table = false }
-        } else {
-            Page(tone: Look.paleSky) {
-                RevealBoard(now: now.reveal(in: game.content), me: seat, reasons: now.reasons, clock: clock, position: $position) {
-                    // The arrows are drawn by now, so they do not draw themselves again on the way back.
-                    Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
-                }
-            } footer: { EmptyView() }
+        let facts = now.reveal(in: game.content)
+        let first = before?.reveal(in: game.content)
+        let same = control?.reveal(in: game.content)
+        let change = first.map { jobChange($0, facts, control: same) }
+        Group {
+            if table {
+                TableScreen(table: clock, solo: false) { table = false }
+            } else {
+                Page(tone: Look.paleSky) {
+                    RevealBoard(now: facts, me: seat, reasons: now.reasons, clock: clock, position: $position) {
+                        // The arrows are drawn by now, so they do not draw themselves again on the way back.
+                        Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
+                    }
+                    if let change, let first {
+                        Text(change).font(.quote)
+                        earlier("Before", first)
+                        if let same { earlier("Same words again", same) }
+                    }
+                } footer: { EmptyView() }
+            }
         }
+        .onChange(of: [now.coachReading, before?.coachReading, control?.coachReading]) { old, new in
+            let update = facts.caption.isEmpty ? "Our reading. " + facts.title : facts.caption.joined(separator: " ")
+            AccessibilityNotification.Announcement(old.first == new.first ? change ?? update : update).post()
+        }
+    }
+
+    private func earlier(_ label: String, _ facts: RevealFacts) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(label). \"\(readable(facts.round.wording))\"").font(.strong).accessibilityAddTraits(.isHeader)
+            ShownMap(shown: facts, me: seat)
+            if let original = facts.ourLine { Text(original).font(.small) }
+            if let missing = facts.missingLine { Text(missing) }
+        }.card()
     }
 }
 

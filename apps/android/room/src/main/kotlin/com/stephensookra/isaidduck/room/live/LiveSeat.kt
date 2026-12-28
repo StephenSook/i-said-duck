@@ -1,7 +1,6 @@
 package com.stephensookra.isaidduck.room.live
 
 import com.stephensookra.isaidduck.room.*
-import com.stephensookra.isaidduck.room.View.Finished as Card
 
 interface Line {
     fun send(text: String): Boolean
@@ -31,27 +30,23 @@ data class SeatState(
 
     fun display(content: Content): View? {
         if (view !is View.Finished) return view
-        // A finish after reconnect has no reliable round or personal route.
-        val shown = finishedRound
-        if (shown == null || seat == null) return if (view.card.newPlan) view.copy(line = view.card.text, mine = null) else view
-        val facts = shown.details(content)
-        val local = view.card.playerLine(seat, shown, content.world, facts.calledNotClearing)
-        if (view.card.newPlan) return view.copy(line = view.card.text, mine = local)
-        val habit = shown.habit ?: return view
-        val shared = Card(view.card, habit, facts.result, reason = facts.reason)
-        val clears = facts.clears.takeIf { shown.reading.arrivals.isNotEmpty() }
-        return view.copy(line = shared.text(clears), mine = view.mine ?: local)
+        // Only the room has the complete team line. A reconnect can also miss the last round.
+        var personal = view.mine.takeUnless { view.card.newPlan }
+        if (personal == null && finishedRound != null && seat != null) {
+            personal = view.card.playerLine(seat, finishedRound, content.world, finishedRound.details(content))
+        }
+        return view.copy(mine = personal?.takeUnless { it == view.line })
     }
 }
 
-private fun LastLine.playerLine(seat: Seat, shown: LiveShown, world: World, called: Seat?): String? {
+private fun LastLine.playerLine(seat: Seat, shown: LiveShown, world: World, facts: RevealDetails): String? {
     if (shown.scene.map != world.name || world.places.isEmpty()) return null
     fun place(point: Point) = world.nearestPlace(point).replaceFirst(Regex("^The "), "the ")
     val spot = place(shown.notes.spot.middle)
     val answer = shown.answers.find { it.seat == seat }
     val end = answer?.path?.last()?.let(::place)
-    return playerLine(seat, spot, end, answer?.hold == true, shown.habit?.state == Habit.State.Dead, called,
-        shown.reading.arrivals.any { it.seat == seat && it.cleared }, shown.seats.any { it.seat == seat && it.state == "refused" })
+    return playerLine(seat, spot, end, answer?.hold == true, shown.habit?.state == Habit.State.Dead, facts.calledNotClearing,
+        seat in facts.clears, shown.seats.any { it.seat == seat && it.state == "refused" })
 }
 
 typealias Cancel = () -> Unit

@@ -70,7 +70,7 @@ class LiveSeatTest {
             val sent = JsonPrimitive(wireCard.decodeFromJsonElement<LastLine>(card).text)
             line.events.message("""{"type":"view","view":{"phase":"finished","line":$sent,"card":$card,"mine":${row["sent"]}}}""")
             val page = assertIs<View.Finished>(player.state.display(madeUp))
-            assertEquals(row.getValue("line").jsonPrimitive.content, page.line)
+            assertEquals(sent.content, page.line)
             assertEquals(row.getValue("mine").jsonPrimitive.contentOrNull, page.mine)
         }
     }

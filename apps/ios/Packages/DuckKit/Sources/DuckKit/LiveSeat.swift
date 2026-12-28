@@ -54,19 +54,14 @@ public struct LiveSeat: Sendable {
     }
 
     public func display(in content: Content) -> ServerMsg.View? {
-        guard case .finished(_, let card, let mine) = view else { return view }
+        guard case .finished(let line, let card, let mine) = view else { return view }
         let plan = LastLine(who: card.who, withWhat: card.withWhat, when: card.when, skipIf: card.skipIf, leftOpen: card.leftOpen)
-        // A finish after reconnect has no reliable round or personal route.
-        guard let shown = finishedRound, let seat else {
-            return plan.newPlan ? .finished(plan.text, card, nil) : view
+        // Only the room has the complete team line. A reconnect can also miss the last round.
+        var personal = plan.newPlan ? nil : mine
+        if personal == nil, let shown = finishedRound, let seat {
+            personal = plan.playerLine(seat, shown: shown, world: content.world, facts: shown.reveal(in: content))
         }
-        let facts = shown.reveal(in: content)
-        let local = plan.playerLine(seat, shown: shown, world: content.world, called: facts.calledNotClearing)
-        if plan.newPlan { return .finished(plan.text, card, local) }
-        guard let habit = shown.habit else { return view }
-        let shared = Card(line: plan, habit: habit, result: facts.result, reason: facts.reason)
-        let clears = shown.reading.arrivals.isEmpty ? nil : facts.clears
-        return .finished(shared.text(clears: clears), card, mine ?? local)
+        return .finished(line, card, personal == line ? nil : personal)
     }
 
     public mutating func step(_ event: Event, at now: Double) -> [Effect] {
@@ -228,7 +223,7 @@ public struct LiveSeat: Sendable {
 }
 
 private extension LastLine {
-    func playerLine(_ seat: Seat, shown: LiveShown, world: World, called: Seat?) -> String? {
+    func playerLine(_ seat: Seat, shown: LiveShown, world: World, facts: RevealFacts) -> String? {
         guard shown.map == world.name, !world.places.isEmpty else { return nil }
         func place(_ point: Point) -> String {
             let name = world.nearestPlace(to: point)
@@ -237,7 +232,7 @@ private extension LastLine {
         let draft = shown.answers.first { $0.seat == seat }?.draft
         return playerLine(seat, spot: place(shown.round.notes.middle), end: draft?.path.last.map(place),
                           hold: draft?.hold == true, refused: shown.seats.contains { $0.seat == seat && $0.state == "refused" },
-                          dead: shown.habit?.state == .dead, called: called,
-                          cleared: shown.reading.arrivals.contains { $0.seat == seat && $0.cleared == true })
+                          dead: shown.habit?.state == .dead, called: facts.calledNotClearing,
+                          cleared: facts.clears.contains(seat))
     }
 }

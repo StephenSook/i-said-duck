@@ -211,7 +211,11 @@ extension LiveShown {
         let answered = Set(arrows.map(\.seat))
         let used = Set(reading.usedAbility ?? []).intersection(answered).sorted()
         let visits = reading.arrivals.filter { answered.contains($0.seat) }
-        let (result, reason) = goalResult(goals, reading.goalsMet, reading.sure, answers.map(\.draft.hold))
+        let original = Set(visits.filter { $0.cleared == true }.map(\.seat)).sorted()
+        let met = coachReading?.goalsMet(goals, original: reading.goalsMet, clearOne: clearOne) ?? reading.goalsMet
+        let (result, reason) = coachReading == .unsure
+            ? (GoalResult.uncertain, Sentences.cannotTell)
+            : goalResult(goals, met, coachReading != nil || reading.sure, answers.map(\.draft.hold))
         let owners = Set(reading.seats).intersection(answered).sorted()
         var explanation: String?
         if result == .uncertain && reason == nil {
@@ -223,10 +227,11 @@ extension LiveShown {
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
                            owners: owners,
                            arrivals: Set(visits.filter { $0.at != nil }.map(\.seat)).sorted(),
-                           clears: Set(visits.filter { $0.cleared == true }.map(\.seat)).sorted(),
-                           used: used, reason: reason, plans: content.plans(arrows, used: used, groups: reading.groups),
-                           goalsMet: reading.goalsMet, clearOne: clearOne,
+                           clears: coachReading?.clears ?? original, used: used, reason: reason,
+                           plans: content.plans(arrows, used: used, groups: reading.groups, corrected: coachReading != nil),
+                           goalsMet: met, clearOne: clearOne,
                            states: Dictionary(seats.map { ($0.seat, $0.state) }, uniquingKeysWith: { _, last in last }),
+                           coachReading: coachReading, original: coachReading != nil && reading.sure ? original : nil,
                            closeCall: explanation)
     }
 }

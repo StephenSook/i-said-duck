@@ -24,11 +24,13 @@ import androidx.lifecycle.ViewModelProvider
 import com.stephensookra.isaidduck.*
 import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.Place
+import com.stephensookra.isaidduck.room.RevealDetails
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Table
 import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.View.Drawing
+import com.stephensookra.isaidduck.room.jobChange
 import com.stephensookra.isaidduck.room.live.*
 import com.stephensookra.isaidduck.room.readable
 
@@ -210,11 +212,11 @@ internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
                     Text("\"${readable(view.round.wording)}\"", style = Type.quote)
                     Text(if (view.myGuess != null) "Your guess is kept on this page. Waiting for the others." else "Waiting for the room to confirm.")
                 }
-                is View.Revealed -> LiveReveal(session.pad.content, view.now, seat, state.guess, position) { tableOpen = true }
+                is View.Revealed -> LiveReveal(session.pad.content, view, seat, state.guess, position) { tableOpen = true }
                 is View.Finished -> JobCard(seat) {
                     Title("Your last line")
-                    Text(readable(view.mine ?: view.line), style = Type.quote)
-                    if (view.mine != null) Text("For everyone: ${readable(view.line)}")
+                    Text(view.mine?.let(::readable) ?: view.line, style = Type.quote)
+                    if (view.mine != null) Text("For everyone: ${view.line}")
                     Text(Sentences.CARD_GUIDE, style = Type.small)
                 }
             }
@@ -239,10 +241,11 @@ private fun OneWord(round: LiveRound, send: (ClientMsg) -> Unit) {
 
 @Composable
 private fun LiveReveal(
-    content: Content, now: LiveShown, seat: Seat?, guess: ClientMsg.Guess?, position: MutableDoubleState, openTable: () -> Unit,
+    content: Content, view: View.Revealed, seat: Seat?, guess: ClientMsg.Guess?, position: MutableDoubleState, openTable: () -> Unit,
 ) {
+    val now = view.now
     val details = remember(now, content) { now.details(content) }
-    ResultHeading(details)
+    ResultHeading(details, announce = view.before == null)
     Card {
         Text("\"${readable(now.wording)}\"", style = Type.quote)
         val dashed = guess?.takeUnless { it.aboutSeat in details.missing }?.let { MapArrow(it.aboutSeat, it.draft.path, null, hold = it.draft.hold, guess = true) }
@@ -256,5 +259,22 @@ private fun LiveReveal(
             val basis = if (why.basis == "chose-it") "I chose this" else "I took it this way"
             Text("Seat ${who.number}: \"${readable(why.word)}\". $basis.", style = Type.small)
         }
+    }
+    val before = view.before ?: return
+    val control = view.control
+    val first = remember(before, content) { before.details(content) }
+    val same = remember(control, content) { control?.details(content) }
+    Text(jobChange(first, details, same), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.quote)
+    Earlier(content, "Before", before, first, seat)
+    if (control != null && same != null) Earlier(content, "Same words again", control, same, seat)
+}
+
+@Composable
+private fun Earlier(content: Content, label: String, round: LiveShown, facts: RevealDetails, seat: Seat?) {
+    Card {
+        Text("$label. \"${readable(round.wording)}\"", style = Type.strong)
+        ShownMap(content.world, round.scene, round.notes.spot, facts, me = seat)
+        facts.ourLine?.let { Text(it, style = Type.small) }
+        facts.missingLine?.let { Text(it) }
     }
 }

@@ -52,12 +52,20 @@ enum class Kind(val say: String) { First("First words"), NewWords("New words"), 
 data class CoachReading(val seats: List<Seat>?) {
     val unsure get() = seats == null
 
+    internal fun goalsMet(goals: List<Goal>, original: List<Boolean>, clearOne: List<Boolean> = emptyList()) =
+        goals.mapIndexed { index, goal ->
+            when {
+                seats == null -> false
+                goal != Goal.OneClears -> seats.isEmpty() && original.getOrNull(index) == true
+                clearOne.getOrNull(index) == false -> seats.isNotEmpty()
+                else -> seats.size == 1
+            }
+        }
+
     internal fun apply(original: SpotReading, goals: List<Goal>, arrows: List<Shown.Arrow>): SpotReading {
         if (seats == null) return original.copy(result = GoalResult.Uncertain, reason = Sentences.CANNOT_TELL,
             canAssign = false, goalsMet = goals.map { false })
-        val met = goals.mapIndexed { index, goal ->
-            if (goal == Goal.OneClears) seats.size == 1 else seats.isEmpty() && original.goalsMet[index]
-        }
+        val met = goalsMet(goals, original.goalsMet)
         val (result, reason) = goalResult(goals, met, true, arrows)
         return original.copy(result = result, reason = reason, canAssign = result != GoalResult.Missed && met.any { it }, goalsMet = met)
     }

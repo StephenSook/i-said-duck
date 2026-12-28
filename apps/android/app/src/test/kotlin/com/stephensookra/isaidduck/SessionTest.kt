@@ -7,6 +7,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -29,6 +30,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.blocks
 import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.live.*
 import com.stephensookra.isaidduck.screens.LivePages
 import com.stephensookra.isaidduck.screens.LiveBar
@@ -336,6 +338,94 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertNull(room.session)
     }
 
+    @Config(qualifiers = "w390dp-h844dp")
+    @Test fun correctionChangesTheOpenRevealInPlace() {
+        drawingRoom()
+        fun show(name: String) = page.runOnIdle { events.message(message(name).toString()) }
+        show("view-revealed")
+        sees("Seat 1 has the job.")
+        val slider = page.onNodeWithContentDescription("Replay time")
+        slider.performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { assertTrue(it(3f)) }
+        press("What counts as one plan?")
+        val scroll = page.onNode(androidx.compose.ui.test.hasScrollAction())
+        fun offset() = scroll.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val initial = offset()
+        assertTrue(initial > 0f)
+        val count = sent.size
+        repeat(2) {
+            show("view-revealed-corrected")
+            sees("The coach read it this way.")
+            sees("Seat 2 cleared it.")
+            sees("Our reading was that Seat 1 cleared it.")
+            sees("Seat 1 went there without clearing it.")
+            sees("Seat 5: no answer.")
+            sees(Sentences.RULE)
+            val heading = page.onNode(hasText(Sentences.COACH_CREDIT) and hasText("Seat 2 cleared it."))
+            assertEquals(LiveRegionMode.Polite, heading.fetchSemanticsNode().config[SemanticsProperties.LiveRegion])
+            assertEquals(initial, offset(), 1f)
+            doesNotSee("I read it differently")
+            doesNotSee("Use our reading")
+            val config = slider.fetchSemanticsNode().config
+            assertEquals(3f, config[SemanticsProperties.ProgressBarRangeInfo].current, 0.01f)
+            assertTrue("3 s, Seat 2." in config[SemanticsProperties.StateDescription])
+        }
+        show("view-revealed")
+        sees("Seat 1 has the job.")
+        doesNotSee("The coach read it this way.")
+        assertEquals(3f, slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current, 0.01f)
+        assertEquals(count, sent.size)
+        val raw = message("view-revealed-compare")
+        val view = raw.getValue("view").jsonObject
+        val first = view.getValue("before").jsonObject
+        val compare = view + mapOf(
+            "before" to JsonObject(first + ("coachReading" to JsonArray(emptyList()))),
+            "control" to JsonObject(first + ("coachReading" to JsonPrimitive("unsure"))),
+        )
+        show("view-revealed-compare")
+        page.runOnIdle { events.message(JsonObject(raw + ("view" to JsonObject(compare))).toString()) }
+        val change = "Before: the coach says nobody cleared it. Same words again: the coach cannot tell. After:"
+        val comparison = page.onNodeWithText(change, substring = true).fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, comparison.config[SemanticsProperties.LiveRegion])
+    }
+
+    @Test fun malformedCorrectionLeavesTheOldRevealUntilRejoin() {
+        drawingRoom()
+        val old = message("view-revealed")
+        val view = old.getValue("view").jsonObject
+        val bad = JsonObject(view.getValue("now").jsonObject + ("coachReading" to JsonNull))
+        val update = JsonObject(old + ("view" to JsonObject(view + ("now" to bad))))
+        page.runOnIdle {
+            events.message(old.toString())
+            events.message(update.toString())
+        }
+        sees("Seat 1 has the job.")
+        page.runOnIdle { events.message(update.toString()) }
+        sees("Join again")
+    }
+
+    @Config(qualifiers = "w320dp-h640dp-mdpi")
+    @Test fun correctedFinishWrapsOnceAtDoubleTextSize() {
+        val session = page.runOnIdle { start() }
+        page.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) { Look { LiveView(session) } }
+        }
+        val raw = message("view-finished")
+        val view = raw.getValue("view").jsonObject
+        val prefix = "The coach read it this way. Seat 2 cleared it. Our reading was that Seat 1 cleared it. "
+        val all = prefix + view.getValue("line").jsonPrimitive.content
+        val finish = view + mapOf("line" to JsonPrimitive(all), "mine" to JsonPrimitive(all))
+        page.runOnIdle {
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-revealed-corrected").toString())
+            events.message(JsonObject(raw + ("view" to JsonObject(finish))).toString())
+        }
+        val layouts = mutableListOf<TextLayoutResult>()
+        page.onNodeWithText(all).performScrollTo().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
+        assertFalse(layouts.single().hasVisualOverflow)
+        assertEquals(1, everythingSaid.split(prefix).size - 1)
+    }
+
     @Test fun liveTableFollowsOnlyAnswersUntilTheNextPage() {
         drawingRoom()
         doesNotSee("Open table")
@@ -475,7 +565,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
         sees("Your last line")
         sees("Meet on Jan 10, 2030.")
-        sees("For everyone: We rarely saw it set from this spot: 1 of 10 rounds, Jan 3, 2000. Skip this check unless you see it.")
+        sees("For everyone: " + message("view-finished").getValue("view").jsonObject.getValue("line").jsonPrimitive.content)
         assertNull(SeatStore(page.activity).read())
     }
 }

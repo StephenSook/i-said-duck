@@ -40,7 +40,7 @@ import Testing
             let sent = try JSONDecoder().decode(LastLine.self, from: data).text
             _ = player.step(.message(.view(.finished(sent, card, row["sent"] as? String))), at: 2)
             guard case .finished(let line, _, let mine) = player.display(in: content) else { Issue.record("Expected finish"); return }
-            #expect(line == row["line"] as? String)
+            #expect(line == sent)
             #expect(mine == row["mine"] as? String)
         }
     }

@@ -141,7 +141,22 @@ data class LiveShown(
     val answers: List<LiveAnswer>, val reading: Reading, val reasons: List<Why>,
     val goals: List<Mark>, val entryAt: Double, val seats: List<Status> = emptyList(),
     val habit: Habit? = null,
+    @SerialName("coachReading") private val choice: JsonElement? = null,
 ) {
+    @Transient val coachReading = when (choice) {
+        null -> null
+        JsonPrimitive("unsure") -> CoachReading(null)
+        else -> {
+            val picked = choice.jsonArray.map {
+                val number = it.jsonPrimitive
+                require(!number.isString)
+                Seat(number.int)
+            }
+            require(picked.distinct().size == picked.size && picked.all { seat -> answers.any { it.seat == seat } })
+            CoachReading(picked)
+        }
+    }
+
     init {
         scene.checkSeats()
         require(answers.all { it.roundId == id } && answers.distinctBy { it.seat }.size == answers.size)
@@ -168,9 +183,13 @@ data class LiveShown(
             content.arrow(answer.seat, answer.draft).timed(at, notes.spot)
         }
         val marked = goals.map { it.goal }
-        val (result, reason) = goalResult(marked, reading.goalsMet, reading.sure, arrows)
+        val clearOne = goals.map { it.who == "one" }
+        val met = coachReading?.goalsMet(marked, reading.goalsMet, clearOne) ?: reading.goalsMet
+        val (result, reason) = if (coachReading?.unsure == true) GoalResult.Uncertain to Sentences.CANNOT_TELL
+            else goalResult(marked, met, coachReading != null || reading.sure, arrows)
         val answered = arrows.map { it.seat }
         val visits = reading.arrivals.filter { it.seat in answered }.distinctBy { it.seat }.sortedBy { it.seat.number }
+        val original = visits.filter { it.cleared }.map { it.seat }
         val used = answered.filter { it in reading.usedAbility }
         val owners = answered.filter { it in reading.seats }
         return RevealDetails(
@@ -181,10 +200,11 @@ data class LiveShown(
             } else null,
             arrivals = visits.filter { it.at != null }.map { it.seat },
             late = visits.filter { it.at != null && it.at > entryAt }.map { it.seat },
-            clears = visits.filter { it.cleared }.map { it.seat },
-            used = used, goalsMet = reading.goalsMet,
-            plans = content.plans(arrows, used, reading.groups),
-            states = seats.associate { it.seat to it.state }, clearOne = goals.map { it.who == "one" },
+            clears = if (coachReading == null) original else coachReading.seats.orEmpty(),
+            used = used, goalsMet = met, clearOne = clearOne,
+            plans = content.plans(arrows, used, reading.groups, corrected = coachReading != null),
+            states = seats.associate { it.seat to it.state },
+            coachReading = coachReading, original = original.takeIf { coachReading != null && reading.sure },
         )
     }
 }
@@ -201,6 +221,7 @@ fun serverMsg(text: String, unreadable: () -> Unit = {}): ServerMsg? = runCatchi
         val view = raw.getValue("view").jsonObject
         for (field in listOf("round", "now", "before", "control")) {
             val record = view[field] as? JsonObject ?: continue
+            require(record["coachReading"] != JsonNull)
             val scene = record["scene"] as? JsonObject ?: continue
             if (scene["madeUp"] != JsonPrimitive(true)) {
                 return ServerMsg.Refused("scene.madeUp", "This round is not marked as made up.", "Ask the coach for another round.")

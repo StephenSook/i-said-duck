@@ -189,9 +189,11 @@ private fun CoachRead(game: Game, now: Shown) {
 }
 
 @Composable
-internal fun ResultHeading(details: RevealDetails, detail: String? = null) {
-    if (details.coachReading != null) Text(Sentences.COACH_CREDIT, style = Type.small)
-    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Title(details.title) }
+internal fun ResultHeading(details: RevealDetails, detail: String? = null, announce: Boolean = true) {
+    Column(Modifier.semantics(mergeDescendants = true) { if (announce) liveRegion = LiveRegionMode.Polite }) {
+        if (details.coachReading != null) Text(Sentences.COACH_CREDIT, style = Type.small)
+        Title(details.title)
+    }
     if (details.coachReading == null && details.callLine != null) Text(details.headline(false), style = Type.quote)
     (details.countLine ?: detail)?.let { Text(it) }
 }
