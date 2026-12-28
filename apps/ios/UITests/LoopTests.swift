@@ -369,6 +369,14 @@ import XCTest
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.4 : 0.2))
             from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.2 : 0.4)), withVelocity: .slow, thenHoldForDuration: 0.05)
         }
+        // A tap while the page still glides only stops the page. Bounded, so a page that never rests fails at the tap.
+        var last = element.frame
+        for _ in 0..<20 {
+            Thread.sleep(forTimeInterval: 0.15)
+            let now = element.frame
+            if now == last { break }
+            last = now
+        }
         return element
     }
 
@@ -631,9 +639,9 @@ import XCTest
         XCTAssertEqual(another.value as? String, "0")
         press(another)
         XCTAssertEqual(another.value as? String, "1")
-        app.buttons["Try it on a similar round"].tap()
+        // Scrolled to first. A tap while the page still moves only stops the page.
+        press(app.buttons["Try it on a similar round"])
         XCTAssert(app.staticTexts["Seat 1 of 5"].waitForExistence(timeout: 3))
-        wait()
         try look("similar round", audit)
         lockFromTheList(["Long gate", "The corner", "Long gate", "Long gate", "Long gate"])
         app.buttons["Show all five"].tap()
@@ -736,8 +744,12 @@ import XCTest
             // The names inside the map picture are read out by the map's own label and by the list under it.
             // Behind the About sheet the page and its map are dimmed on an iPad, and not for reading.
             if name.contains("draw") || name == "similar round" || name.hasPrefix("about"), issue.element == nil, issue.auditType == .elementDetection { return true }
-            // Text that is half under the bottom button is measured against the button. It scrolls clear of it.
-            let bottom = self.app.buttons.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height >= 52 }?.frame.minY ?? .infinity
+            // The name above a box is hidden from VoiceOver, because the box says it.
+            if ["change the words", "last line"].contains(name), issue.element == nil, issue.auditType == .elementDetection { return true }
+            // Text that is half under the bottom buttons is measured against them. It scrolls clear of them.
+            let join = self.app.buttons["Join a room"]
+            let main = self.app.buttons.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height >= 52 }?.frame.minY ?? .infinity
+            let bottom = join.exists ? min(main, join.frame.minY) : main
             if issue.auditType == .contrast, frame.maxY > bottom - 8 { return true }
             // Text that the bottom of the screen cuts through is measured against what is not there. The next look has it whole.
             if issue.auditType == .contrast, frame.maxY > self.app.frame.maxY { return true }
