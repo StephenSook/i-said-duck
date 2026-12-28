@@ -67,8 +67,8 @@ class CloseCallTest {
             val template = "\${goals.length === 1 ? 'the answer' : 'any answer'}"
             assertContains(say.replace(template, if (n == 1) "the answer" else "any answer"), GoalResult.Missed.goalLine(n))
         }
-        assertContains(web("local/room.ts"), "refuse('who', '${seatFault.why}', '${seatFault.fix}')")
         val lines = web("local/lines.ts")
+        assertContains(lines, "{ field: 'who', why: '${seatFault.why}', fix: '${seatFault.fix}' }")
         for (open in listOf(true, false)) {
             val choice = if (open) "The coach left the job open." else "The coach chose \${card.who}."
             assertContains(lines, choice)

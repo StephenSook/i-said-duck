@@ -67,12 +67,16 @@ import DuckKit
     @Test func ourSentencesMatchTheWebsite() throws {
         let page = try String(contentsOf: repo.appending(path: "web/src/ui/CoachForms.tsx"), encoding: .utf8)
         let ground = try String(contentsOf: repo.appending(path: "web/src/ground.ts"), encoding: .utf8)
-        // The website fills in the ability. Every round in the app is about the alarm box.
-        let first = Sentences.first.replacing("alarm box", with: "${ability.toLowerCase()}")
-        #expect(first != Sentences.first)
-        #expect(try String(contentsOf: repo.appending(path: "web/src/ui/Sentence.tsx"), encoding: .utf8).contains("`\(first)`"))
+        let sentence = try String(contentsOf: repo.appending(path: "web/src/ui/Sentence.tsx"), encoding: .utf8)
+        let ability = try #require(madeUp().habits.first?.ability)
+        #expect(sentence.contains("FIRST_WORDS = firstWords({ ability: '\(ability)' })"))
+        let first = sentence.replacingOccurrences(of: "${ability.toLowerCase()}", with: ability.lowercased())
+        #expect(first.contains("=> `\(Sentences.first)`"))
+        #expect(page.contains("rewords(old.habit.ability.toLowerCase())"))
+        let examples = page.replacingOccurrences(of: "${thing}", with: ability.lowercased())
+        #expect(Sentences.rewords.count == 2)
         for reword in Sentences.rewords {
-            #expect(page.contains("say: '\(reword.say)', text: `\(reword.text.replacing("alarm box", with: "${thing}"))`"))
+            #expect(examples.contains("say: '\(reword.say)', text: `\(reword.text)`"))
         }
         #expect(ground.contains("ABILITIES = [\(Sentences.abilities.map { "'\($0)'" }.joined(separator: ", "))]"))
     }

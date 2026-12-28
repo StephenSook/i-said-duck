@@ -8,20 +8,17 @@
 .scene-art svg { overflow: visible; }
 @media (prefers-reduced-motion: no-preference) {
   .scene-art :is([data-part="eyes"], [data-part="head"], [data-part="brow"], [data-part^="arm-"], [data-part="duck"]):not([transform-origin]) { transform-box: fill-box; transform-origin: center; }
-  [data-live] [data-part="eyes"] { animation: scene-blink 5.3s linear 1.4s infinite; }
-  [data-live] [data-part="head"] { animation: scene-nod 6.4s ease-in-out infinite; }
-  [data-live] [data-part="brow"] { animation: scene-brow 7.2s ease-in-out 2s infinite; }
-  [data-live] [data-part^="arm-"] { animation: scene-arm 5.8s ease-in-out infinite; }
-  [data-live] [data-part="duck"] { animation: scene-nod 4.6s ease-in-out infinite; }
+  .scene-art > [data-live] [data-part="eyes"] { animation: scene-blink 5.3s linear infinite var(--idle-state, running); }
+  .scene-art > [data-live] [data-part="head"] { animation: scene-nod 6.4s ease-in-out infinite var(--idle-state, running); }
+  .scene-art > [data-live] [data-part="brow"] { animation: scene-brow 7.2s ease-in-out infinite var(--idle-state, running); }
+  .scene-art > [data-live] [data-part^="arm-"] { animation: scene-arm 5.8s ease-in-out infinite var(--idle-state, running); }
+  .scene-art > [data-live] [data-part="duck"] { animation: scene-nod 4.6s ease-in-out infinite var(--idle-state, running); }
   /* Nobody blinks together. */
-  [data-live] :is([data-part="player-1"], [data-part="player-listening"]) [data-part] { animation-delay: 0.6s; }
-  [data-live] :is([data-part="player-2"], [data-part="player-sure"]) [data-part] { animation-delay: 2.9s; animation-duration: 6.1s; }
-  [data-live] :is([data-part="player-3"], [data-part="player-caught"]) [data-part] { animation-delay: 1.9s; animation-duration: 6.8s; }
-  [data-live] [data-part="player-4"] [data-part] { animation-delay: 4.1s; animation-duration: 7.6s; }
-  [data-live] [data-part="player-5"] [data-part] { animation-delay: 3.3s; animation-duration: 4.9s; }
-  /* Not while the whole picture moves, and not in a picture that is turned away. */
-  :is([data-busy], [inert]) [data-live] [data-part] { animation: none; }
-  [data-paused] [data-live] [data-part] { animation-play-state: paused; }
+  .scene-art > [data-live] :is([data-part="player-1"], [data-part="player-listening"]) [data-part] { animation-delay: -0.6s; }
+  .scene-art > [data-live] :is([data-part="player-2"], [data-part="player-sure"]) [data-part] { animation-delay: -2.9s; animation-duration: 6.1s; }
+  .scene-art > [data-live] :is([data-part="player-3"], [data-part="player-caught"]) [data-part] { animation-delay: -1.9s; animation-duration: 6.8s; }
+  .scene-art > [data-live] [data-part="player-4"] [data-part] { animation-delay: -4.1s; animation-duration: 7.6s; }
+  .scene-art > [data-live] [data-part="player-5"] [data-part] { animation-delay: -3.3s; animation-duration: 4.9s; }
 }
 @keyframes scene-blink { 0%, 94% { transform: none; } 95.5% { transform: scaleY(0.06); } 97.5%, 100% { transform: none; } }
 @keyframes scene-nod { 0%, 58%, 100% { transform: none; } 66%, 84% { transform: rotate(var(--nod)); } }

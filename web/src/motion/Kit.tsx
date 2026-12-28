@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { setPaused, usePaused } from '../ui/loops.ts'
 import { MotionProvider } from './Motion.tsx'
 import { BounceButton, Curtain, MenuSheet, TiltSheet } from './Controls.tsx'
 import { CardThrow, DoubleFrame, Drift, OpenTitle, PeekFooter, SceneWheel, SplitWord } from './Story.tsx'
@@ -65,7 +66,7 @@ function Demo() {
 
 export default function Kit() {
   const [slow, speed] = useState(() => { try { return sessionStorage.getItem('kit-slow') === 'true' } catch { return false } })
-  const [paused, pause] = useState(false)
+  const paused = usePaused()
   const [drawing, draw] = useState(false)
   return <MotionProvider slow={slow} paused={paused} drawing={drawing}>
     <div className="kit" data-made-up={sample.madeUp}>
@@ -83,7 +84,7 @@ export default function Kit() {
           try { sessionStorage.setItem('kit-slow', String(!slow)) } catch { /* no storage: it still works until the page closes */ }
           speed(!slow)
         }}>Slow motion</BounceButton>
-        <BounceButton aria-pressed={paused} onClick={() => pause(!paused)}>{paused ? 'Resume loops' : 'Pause loops'}</BounceButton>
+        <BounceButton aria-pressed={paused} onClick={() => setPaused(!paused)}>{paused ? 'Resume loops' : 'Pause loops'}</BounceButton>
       </header>
       <Demo/>
     </div>

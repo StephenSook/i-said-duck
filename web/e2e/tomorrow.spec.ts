@@ -1,0 +1,228 @@
+import { expect, test, type Page } from '@playwright/test'
+import habits from '../../content/made-up/habits.json' with { type: 'json' }
+import { enter, fits, lock, pick, press, tab, watch } from './help.ts'
+
+test.use({ reducedMotion: 'reduce' })
+
+async function widths(page: Page) {
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 844 })
+    await fits(page)
+  }
+}
+
+async function first(page: Page, wording: string) {
+  await page.goto('/')
+  await press(page, 'Use my words')
+  await page.getByLabel('Your sentence').fill(wording)
+  await press(page, 'Draw what you would do')
+  await pick(page, 'The corner')
+  await page.getByLabel(/Use an ability/).selectOption('Drone')
+  await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+  await expect(page.getByRole('button', { name: 'Finish with these words' })).toBeVisible()
+}
+
+test('the retry opens after the saved reveal and compares only the arrows drawn', async ({ page }) => {
+  const faults = watch(page)
+  const wording = 'Check the box at the corner.'
+  await first(page, wording)
+  const shown = await page.evaluate(() => JSON.parse(sessionStorage['duck-step-' + history.state.usr.step]).room.shown[0])
+  const habit = habits.habits.find(h => h.id === shown.notes.habitId)!
+  expect(shown.scene.madeUp).toBe(true)
+  const id = 'v'.repeat(22)
+  const { scene, roundEndsAt, notes, sealHash } = shown
+  const sealedAt = new Date(Date.UTC(2030, 1, 1, 12)).toISOString()
+  const round = { id: shown.id, scene, roundEndsAt, notes, wording, sealHash, sealedAt }
+  const { early, later, others } = habit
+  const card = { who: 'Seat 1', withWhat: 'a drone', when: 'first', skipIf: 'their box is gone', leftOpen: false, early, later, others }
+  const session = { id, savedAt: sealedAt, rounds: [{ ...shown, ...round, habit }], card, line: 'Seat 1 checks it with a drone, first. Skip it if their box is gone.' }
+  const requests: string[] = []
+  await page.route('**/api/sessions/**', route => {
+    const req = route.request()
+    requests.push(req.method())
+    const json = req.method() === 'POST' ? { session, visitorToken: 't'.repeat(22), mine: req.postDataJSON().draft } : { id, round }
+    return route.fulfill({ json })
+  })
+  await page.goto('/saved#' + id)
+  await press(page, 'Seat 1')
+  const retry = page.getByRole('button', { name: 'Try a similar round' })
+  await expect(retry).toHaveCount(0)
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await tab(page, retry)
+  await page.keyboard.press('Enter')
+  const text = page.getByLabel('One sentence for tomorrow')
+  await expect(text).toHaveValue(wording)
+  await widths(page)
+  await text.fill('Go to the shed.')
+  await press(page, 'Draw what you would do')
+  await expect(page.getByText('"Go to the shed."')).toBeVisible()
+  await pick(page, 'Far shed')
+  await lock(page).press('Enter')
+  await press(page, 'Show it with 1 of 5')
+  await expect(page.locator('main time')).toHaveCount(2)
+  await expect(page.locator('main time').first()).toHaveText('Feb 1, 2030')
+  await expect(page.locator('main time').last()).not.toHaveText('Feb 1, 2030')
+  await expect(page.locator('main section').first().locator('[data-arrow]')).toHaveCount(1)
+  await expect(page.locator('main section').last().locator('[data-arrow]')).toHaveCount(1)
+  await expect(page.getByText('Seat 2: no answer.')).toHaveCount(2)
+  await expect(page.getByText(/We cannot tell if the words helped/)).toBeVisible()
+  await widths(page)
+  expect(requests).toEqual(['GET', 'POST'])
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Go to the shed.')
+  await press(page, 'Back to saved arrows')
+  await expect(page.getByText('No other round for this habit.')).toBeVisible()
+  await expect(retry).toHaveCount(0)
+  expect(faults).toEqual([])
+})
+
+test('the logo and Start over clear only the sentences the coach did not keep', async ({ page }) => {
+  const title = page.getByText('Sentences tried here', { exact: true })
+  const box = page.getByLabel('Keep these on this computer')
+  const rows = page.locator('.round-row')
+  const logo = page.getByRole('link', { name: 'I Said Duck, first page' })
+  await first(page, 'Wait by the gate.')
+  await title.press('Enter')
+  await expect(rows).toHaveCount(1)
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Wait by the gate.')
+  await enter(logo)
+  await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
+  await first(page, 'Watch the gate.')
+  await title.press('Enter')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Watch the gate.')
+  await expect(box).not.toBeChecked()
+  await page.keyboard.press('Shift')
+  await box.press('Space')
+  expect(await page.evaluate(() => localStorage.getItem('duck-sentences'))).toContain('Watch the gate.')
+  await enter(logo)
+  await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeVisible()
+  await first(page, 'Hold here.')
+  await title.press('Enter')
+  await expect(rows).toHaveCount(2)
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('Hold here.')
+  await page.goto('/together')
+  await press(page, 'Start over')
+  await first(page, 'Go now.')
+  await title.press('Enter')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.last()).toContainText('Watch the gate.')
+  await box.check()
+  await box.uncheck()
+  expect(await page.evaluate(() => localStorage.getItem('duck-sentences'))).toBeNull()
+  await expect(rows).toHaveCount(2)
+  await widths(page)
+})
+
+test('Back updates one result', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+  const title = page.getByText('Sentences tried here', { exact: true })
+  const rows = page.locator('.round-row')
+  await title.press('Enter')
+  await expect(rows).toContainText('1 arrow')
+  await page.goBack()
+  await press(page, 'Stay here')
+  await lock(page).click()
+  await press(page, 'Show it with 2 of 5')
+  await title.press('Enter')
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('2 arrows')
+})
+
+test('the coach can retry a blocked local cleanup after the link is gone', async ({ page }) => {
+  await first(page, 'Watch the gate.')
+  const id = 'v'.repeat(22)
+  await page.evaluate(id => {
+    const room = JSON.parse(sessionStorage['duck-step-' + history.state.usr.step]).room
+    localStorage.setItem('duck-saved-' + room.id, JSON.stringify({ id, deleteKey: 'k'.repeat(22) }))
+  }, id)
+  let gone = false
+  await page.route('**/api/sessions/**', route => {
+    if (route.request().method() === 'DELETE' && !gone) {
+      gone = true
+      return route.fulfill({ status: 204 })
+    }
+    return route.fulfill({ status: 404, json: {} })
+  })
+  await page.goto('/saved#' + id)
+  await page.evaluate(() => {
+    const remove = Storage.prototype.removeItem
+    Storage.prototype.removeItem = function (name) {
+      if (name === 'duck-sentences') {
+        Storage.prototype.removeItem = remove
+        throw Error('blocked')
+      }
+      remove.call(this, name)
+    }
+  })
+  await press(page, 'Delete this session')
+  await press(page, 'Yes, delete it')
+  await expect(page.getByRole('alert')).toContainText('browser')
+  await expect(page.locator('main')).not.toContainText('This session is gone')
+  await press(page, 'Delete this session')
+  await press(page, 'Yes, delete it')
+  await expect(page.locator('main')).toContainText('This session is gone')
+  expect(await page.evaluate(() => sessionStorage.getItem('duck-sentences'))).toBeNull()
+})
+
+test('an uncertain miss can finish without assigning a seat', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await pick(page, 'Far shed')
+  await lock(page).click()
+  await press(page, 'Show it with 1 of 5')
+  await press(page, 'Finish with these words')
+  await expect(page.locator('main')).toContainText('Too close to call')
+  await expect(page.getByLabel('Which seat?')).toHaveCount(0)
+  await expect(page.locator('main')).toContainText('Change the words')
+  await widths(page)
+  await page.getByLabel(/Leave this open/).press('Space')
+  await press(page, 'Make the card')
+  await expect(page.locator('.print')).toContainText('Still open')
+})
+
+test('the coach keeps the cue while fixing it and can erase one or all tried lines', async ({ page }) => {
+  const faults = watch(page)
+  await first(page, 'First words.')
+  const words = 'Try the box again.'
+  await first(page, words)
+  await press(page, 'Finish with these words')
+  const cue = page.getByLabel('Skip it if')
+  for (const text of ['', words, 'We go first']) {
+    await cue.fill(text)
+    await press(page, 'Make the card')
+    await expect(page.getByRole('alert')).toContainText('other team')
+    await expect(cue).toHaveValue(text)
+  }
+  await cue.fill('their alarm box is gone')
+  await press(page, 'Make the card')
+  await expect(page.locator('.print')).toContainText('Skip it if their alarm box is gone.')
+  await expect(page.locator('.counts li')).toHaveCount(3)
+  await page.reload()
+  const title = page.getByText('Sentences tried here', { exact: true })
+  await expect(title).toBeVisible()
+  await expect(page.locator('.round-row').first()).toBeHidden()
+  await tab(page, title)
+  await page.keyboard.press('Enter')
+  const rows = page.locator('.round-row')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText(words)
+  await page.getByLabel('Keep these on this computer').check()
+  expect(await page.evaluate(() => localStorage.getItem('duck-sentences'))).toContain(words)
+  await widths(page)
+  await rows.first().getByRole('button').press('Enter')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('First words.')
+  await press(page, 'Delete all sentences')
+  await expect(page.getByText('No sentences saved here.')).toBeVisible()
+  await page.reload()
+  await title.press('Enter')
+  await expect(page.getByText('No sentences saved here.')).toBeVisible()
+  await expect(rows).toHaveCount(0)
+  expect(faults).toEqual([])
+})

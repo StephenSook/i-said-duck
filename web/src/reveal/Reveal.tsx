@@ -58,7 +58,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
     }
   }, [side])
   // The buttons sit below the map, so bring the map back into view.
-  const look = (to: typeof side) => { setSide(to); if (!document.documentElement.hasAttribute('data-keyboard')) map.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }) }
+  const look = (to: typeof side) => { setSide(to); if (!document.documentElement.hasAttribute('data-keyboard')) map.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
   const refused = shown.seats.filter((s) => s.state === 'refused').map((s) => s.seat)
   const missing = shown.seats.filter((s) => s.state !== 'answered' && s.state !== 'refused').map((s) => s.seat)

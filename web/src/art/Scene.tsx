@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useRef, type CSSProperties, type Ref } from 'react'
+import { useId, useMemo, type CSSProperties, type Ref } from 'react'
+import { watchIdle } from '../ui/loops.ts'
 import { box, own, type SceneName } from './scene.ts'
 
 const files = import.meta.glob<string>(['./scenes/*.svg', '!./scenes/{empty-chairs,loose-plug,unplugged}.svg'], { query: '?raw', import: 'default', eager: true })
@@ -12,16 +13,9 @@ export function Scene({ name, label, className = '', ref }: { name: SceneName; l
   const file = files[`./scenes/${name}.svg`]!
   const inside = useMemo(() => ({ __html: own(file, id) }), [file, id])
   const [, , width, height] = box(file)
-  const live = useRef<HTMLSpanElement>(null)
-  useEffect(() => {
-    const node = live.current!
-    const eye = new IntersectionObserver((seen) => node.toggleAttribute('data-live', seen.at(-1)!.isIntersecting))
-    eye.observe(node)
-    return () => eye.disconnect()
-  }, [])
   return (
     <div ref={ref} className={`scene-art ${className}`} data-scene={name} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} style={{ aspectRatio: `${width} / ${height}`, '--ratio': width / height } as CSSProperties}>
-      <span ref={live} dangerouslySetInnerHTML={inside} />
+      <span ref={watchIdle} dangerouslySetInnerHTML={inside} />
     </div>
   )
 }

@@ -1,6 +1,10 @@
 import { expect, type Page } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { audit, monitor, open, twice, routes, floor } from './audit.ts'
+import { navigation, wheel } from './links.ts'
+import { habits } from './habits.ts'
+import pond from '../../../content/made-up/scenes.json' with { type: 'json' }
+import court from '../../../content/made-up/season/scenes.json' with { type: 'json' }
 import { names, counts } from './site.ts'
 
 export type Report = (key: string) => void
@@ -10,7 +14,6 @@ export { open }
 export async function crawl(page: Page, report: Report, short: boolean) {
   const errors = monitor(page)
   const seen = new Set<string>()
-  const links = new Set<string>()
   const buttons = new Set<string>()
   let checks = 0
   let stage = ''
@@ -36,28 +39,17 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     stage = path
     await open(page, path)
     await check('open', ['/', '/together', '/habits'].includes(path))
-    seen.add(new URL(page.url()).pathname)
+    const actual = new URL(page.url()).pathname
+    assert.equal(actual, new URL(path, page.url()).pathname)
+    seen.add(actual)
   }
+  const nav = navigation(page, check)
   for (const path of routes) {
     await visit(path)
-    // A seat link opens in its own tab, so this walk leaves it alone.
-    const shown = page.locator('a:not([target=_blank])').filter({ visible: true })
-    const read = (nodes: HTMLAnchorElement[]) =>
-      nodes.map(link => [link.innerText, link.origin === location.origin ? link.pathname : null] as const)
-    const targets = await shown.evaluateAll(read)
-    // A link in a closed menu cannot be clicked, but it must still go to a page this list visits.
-    for (const [, target] of await page.locator('a').evaluateAll(read)) if (target && !routes.includes(target)) report('unknown link ' + target)
-    for (const [i, [name, target]] of targets.entries()) {
-      if (!target) continue
-      const key = name + target
-      if (links.has(key)) continue
-      links.add(key)
-      await shown.nth(i).click()
-      await page.waitForURL((url) => url.pathname === target)
-      await page.locator('main').waitFor()
-      await check('link ' + target)
-      if (path !== target) await visit(path)
-    }
+    await expect(page.getByRole('heading', { name: 'Nobody went here' })).toHaveCount(path === '/missing' ? 1 : 0)
+    if (path === '/coach') await nav.doors()
+    await nav.links()
+    if (path === '/story' || path === '/look/kit') await wheel(page, check)
   }
   assert.deepEqual(floor(seen), [])
   async function choices(selector: string) {
@@ -91,38 +83,54 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       }
     }
   }
-  async function picks() {
+  async function picks(selector = 'select') {
     // One pick can switch another menu off, so look at each menu when its turn comes.
-    for (const select of await page.locator('select').all()) {
+    for (const select of await page.locator(selector).all()) {
       if (!(await select.isVisible()) || (await select.isDisabled())) continue
       const values = await select
         .locator('option:enabled')
         .evaluateAll((opts) => opts.map((o) => (o as HTMLOptionElement).value))
       assert(values.length)
       for (const v of [...values.slice(1), values[0]!]) {
-        await select.evaluate((node, value) => {
-          ;(node as HTMLSelectElement).value = value
-          node.dispatchEvent(new Event('change', { bubbles: true }))
-        }, v)
-        // The menu must keep what was picked, also when other menus change with it.
-        if (stage === '/habits') await expect(select).toHaveValue(v)
+        // An old choice that the new list lacks stays only until something else is picked.
+        if (!(await select.locator('option').evaluateAll((opts, v) => opts.some((o) => (o as HTMLOptionElement).value === v), v))) continue
+        await select.selectOption(v)
+        await expect(select).toHaveValue(v)
         await check('pick ' + v, true)
         if (v === 'Drone') await sweep()
       }
     }
   }
   if (!short) {
-    await visit('/habits')
+    await visit('/coach')
+    await choices('input[type=radio]')
+    await press('Write the sentence')
+    await choices('summary')
+    await visit('/table')
     await picks()
-    await visit('/habits')
-    await page.getByRole('button', { name: 'More filters' }).click()
-    await check('more filters', true)
-    await picks()
-    await visit('/habits')
-    for (const name of [/^Open the later match/, 'Show as a table', 'Show as boxes']) {
-      await page.getByRole('button', { name }).first().click()
-      await check('press ' + name, true)
+    await press('Open table')
+    await page.getByRole('slider').waitFor()
+    await page.locator('.practice section :is(canvas, svg.map):visible').first().waitFor()
+    await choices('tbody button')
+    await page.getByRole('slider').press('End')
+    await check('table end')
+    await press('Change paths')
+    const scenes = [...pond, ...court]
+    assert(pond.length && court.length)
+    for (const { scene } of scenes) {
+      assert(scene.madeUp)
+      await visit('/#' + new URLSearchParams({ round: scene.id, step: 'draw', words: 'Wait here ' + scene.id }))
+      await page.locator('.drawing').waitFor()
+      await expect.poll(() => page.evaluate(() => {
+        const saved = sessionStorage.getItem('duck-step-' + history.state?.usr?.step)
+        return saved && JSON.parse(saved).room.now.sceneId
+      })).toBe(scene.id)
+      await check('draw ' + scene.id, true)
+      await picks()
+      await choices('summary')
     }
+    await visit('/habits')
+    await habits(page, check, picks, nav.follow)
     await visit('/habits?team=Nobody')
     await page.getByRole('button', { name: 'Show the strongest habit' }).click()
     await page.waitForURL((url) => url.searchParams.get('team') !== 'Nobody')
@@ -135,6 +143,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
   await choices('input[type=checkbox]')
   const opponent = page.getByLabel('Opponent')
   const teams = await opponent.locator('option').count()
+  assert(teams, 'No opponents to play')
   async function round(all: number) {
     for (let i = 1; i <= all; i++) {
       await page.getByRole('heading', { name: 'Seat ' + i + ' of 5' }).waitFor()
@@ -150,6 +159,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await opponent.selectOption({ index: i })
     await press(start)
     await round(short ? 1 : 5)
+    await press('Where the player stood')
     await press('Play it back')
     await press('Play')
     await press('Pause')
@@ -181,23 +191,34 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await press(start)
       await round(n)
     }
+    await visit('/together')
+    await press('Show all screens side by side')
+    await press('Lock the words and send them')
+    await page.locator('.drawing').waitFor()
+    await picks()
+    await press('Lock my arrow')
+    await page.locator('[data-viewer=screen] [data-arrow]').first().waitFor()
+    await check('demonstration', true)
     for (const n of [5, 1, 2, 3, 4]) {
       await visit('/together')
       await page.locator('textarea').fill('Clear it')
       await press('Lock the words and send them')
       for (let i = 1; i <= n; i++) {
-        await press('Seat ' + i)
+        if (i !== 1) await press('Seat ' + i)
+        await page.locator('.drawing').waitFor()
         await picks()
         await press('Lock my arrow')
         await press('Clear')
         await press('it')
         await press(i % 2 ? 'I chose this' : 'I took it this way')
+        await press('Skip')
       }
       await press(n === 5 ? 'Show all five' : 'Show it with ' + n + ' of 5')
       await press(n === 5 ? 'Change the words' : 'Start over')
       if (n === 5) {
         await page.locator('textarea').fill('Wait here')
         await press('Try it on a similar round')
+        await page.locator('.drawing').waitFor()
         await picks()
         await press('Lock my arrow')
         await press('Show it with 1 of 5')
@@ -223,7 +244,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     page.viewportSize(),
     seen.size,
     'routes',
-    links.size,
+    nav.seen.size,
     'links',
     buttons.size,
     'buttons',

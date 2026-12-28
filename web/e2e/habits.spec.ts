@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { TAB } from './help.ts'
+import { enter, TAB } from './help.ts'
 import { everyView } from '../src/habits/count.ts'
 import type { Files } from '../src/habits/join.ts'
 import { files, habit, shipped } from '../src/habits/testing.ts'
@@ -253,8 +253,9 @@ test('dates and patches stay beside each count when the later matches drop out',
   await expect(later).toBeFocused()
   await expect(early).toContainText('2 patches, 0.1 to 0.2')
   await expect(later).toContainText('May 10 to Jun 10, 2030, 2 matches. Made-up Cup. Patch 0.2')
+  await page.keyboard.press('Shift')
   await page.getByRole('button', { name: 'Later 2 matches' }).press('Space')
-  await page.getByRole('button', { name: 'More filters' }).press('Enter')
+  await enter(page.getByRole('button', { name: 'More filters' }))
   await page.getByRole('combobox', { name: 'Patch (game version)' }).selectOption('0.1')
   await expect(early).toContainText('Jan 10 to Feb 10, 2030, 2 matches. Made-up Cup. Patch 0.1')
   await expect(later).toHaveText('No later rounds fit these filters.')

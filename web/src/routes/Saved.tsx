@@ -1,4 +1,4 @@
-import type { Draft, Seat, SessionClosed, SessionOpened, Shown } from '@duck/contracts'
+import type { Draft, SavedSession, SceneRecord, Seat, SessionClosed, SessionOpened, Shown } from '@duck/contracts'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { Head } from '../art/Figures.tsx'
@@ -6,6 +6,11 @@ import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES, placesFor, world } from '../ground.ts'
 import { keep, kept } from '../local/keep.ts'
 import { liveSeason } from '../local/liveRoom.ts'
+import { localDate, rememberSentence } from '../local/library.ts'
+import { afterLock } from '../local/recorded.ts'
+import { apply, SEATS, viewFor } from '../local/room.ts'
+import { completedRetry, retryRoom, unusedRound } from '../local/retry.ts'
+import { Sentences } from '../local/Sentences.tsx'
 import { lock, open, SessionError, sessionId } from '../local/session.ts'
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
@@ -14,17 +19,17 @@ import { Picture } from '../reveal/Picture.tsx'
 import { nameAt } from '../reveal/plans.ts'
 import { groupLine, summary } from '../reveal/say.ts'
 import { useRoomFocus } from '../ui/focus.ts'
+import { SessionNotice } from '../local/SessionNotice.tsx'
 import { savedHere, SaveSession } from '../ui/SaveSession.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { Words } from './Play.tsx'
 
-const seats = [1, 2, 3, 4, 5] as const
 const missing = new SessionError('missing').message
 const unsupported = 'This copy of the site cannot draw this round.'
 const savedWithoutKey = 'This tab cannot check your first arrow. Ask the coach for help.'
 const canDraw = (round: SessionClosed['round']) => liveSeason && placesFor(round.scene) !== null &&
-  seats.every(seat => round.scene.players.some(p => p.seat === seat))
+  SEATS.every(seat => round.scene.players.some(p => p.seat === seat))
 const safeMessage = (e: unknown) => e instanceof SessionError ? e.message : 'Could not load this session.'
 
 export function Saved() {
@@ -41,7 +46,7 @@ export function Saved() {
 /** Keyed by the link, so the delete button always belongs to the session on this page. It stays after a delete, to say so. */
 function Mine({ id }: { id: string }) {
   const [room] = useState(() => savedHere(id))
-  return room && <SaveSession roomId={room} boxed />
+  return room && <><SaveSession roomId={room} boxed /><SessionNotice roomId={room} /></>
 }
 
 function Notice({ children }: { children: string }) {
@@ -100,7 +105,7 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
     }
   }
 
-  if (problem) return <Notice>{problem}</Notice>
+  if (problem) return <Notice>{problem === missing && savedHere(id) ? 'This link no longer works.' : problem}</Notice>
   if (!reply) return <Notice>Opening the session.</Notice>
   if ('session' in reply) {
     return reply.session.rounds.every(canDraw) ? <Results reply={reply} fault={fault} /> : <Notice>{unsupported}</Notice>
@@ -113,7 +118,7 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
     <div className="card grid gap-4">
       <p className="m-0 text-xl font-extrabold">Draw what you would do. Then see the saved answers.</p>
       <div className="flex flex-wrap gap-2">
-        {seats.map(s => <button className="toggle flex items-center gap-2" type="button" key={s} onClick={() => setSeat(s)}><Head seat={s} />Seat {s}</button>)}
+        {SEATS.map(s => <button className="toggle flex items-center gap-2" type="button" key={s} onClick={() => setSeat(s)}><Head seat={s} />Seat {s}</button>)}
       </div>
     </div>
   </div>
@@ -134,6 +139,9 @@ const ability = (draft: Draft) => draft.stamp?.ability ?? 'no ability'
 
 export function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fault: string | null }) {
   const round = session.rounds.at(-1)!
+  const [retry, setRetry] = useState<SceneRecord | null>(null)
+  if (retry) return <Retry session={session} other={retry} back={() => setRetry(null)} />
+  const other = unusedRound(session.rounds, session.id)
   const start = mine.path[0]!
   const seat = round.scene.players.filter(p => p.seat !== null).reduce((nearest, p) =>
     Math.hypot(p.x - start.x, p.y - start.y) < Math.hypot(nearest.x - start.x, nearest.y - start.y) ? p : nearest).seat!
@@ -177,16 +185,84 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
     <section className="card grid gap-2">
       <h2 className="m-0 text-2xl font-black">The last line</h2>
       <p className="typed m-0">{session.line}</p>
+      {other ? <button className="button justify-self-start" type="button" onClick={() => setRetry(other)}>Try a similar round</button>
+        : <p className="m-0">No other round for this habit.</p>}
+      {savedHere(session.id) && <Sentences />}
     </section>
   </div>
 }
 
-function Group({ shown }: { shown: Shown }) {
+function Group({ shown, alone = false }: { shown: Shown; alone?: boolean }) {
   return <>
     <Picture world={world} shown={shown} />
     <Paths world={world} shown={shown} />
-    <p className="m-0 text-base">{groupLine(shown, false, undefined, true)}</p>
+    <p className="m-0 text-base">{groupLine(shown, alone, undefined, !alone)}</p>
     {shown.answers.length > 0 && <p className="m-0">{summary(shown)}</p>}
     {shown.seats.filter(s => s.state !== 'answered').map(s => <p className="m-0" key={s.seat}>Seat {s.seat}: {s.state === 'refused' ? 'arrow refused' : 'no answer'}.</p>)}
   </>
+}
+
+function Retry({ session, other, back }: { session: SavedSession; other: SceneRecord; back: () => void }) {
+  const last = session.rounds.at(-1)!
+  const [room, setRoom] = useState(() => retryRoom(last, other))
+  const [wording, setWording] = useState(last.wording)
+  const [fault, setFault] = useState<string | null>(null)
+  const seat = SEATS.find(s => !room.now.answers.some(a => a.seat === s))
+  const roundId = room.now.id
+  useRoomFocus(room.phase + seat)
+
+  function play(...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) {
+    const step = apply(room, role, msg, { now: Date.now() })
+    if ('refused' in step) return setFault(step.refused.why + ' ' + step.refused.fix)
+    setFault(null)
+    const next = afterLock(step.room)
+    if (next.phase === 'revealed') {
+      completedRetry(session.id, other.scene.id)
+      if (savedHere(session.id)) rememberSentence(session.id, next.shown[0]!, room.id)
+    }
+    setRoom(next)
+  }
+
+  const close = <button className="toggle justify-self-start" type="button" onClick={back}>Back to saved arrows</button>
+  if (room.phase === 'writing') return <section className="card grid gap-4">
+    <h1 className="m-0 text-2xl font-black">Try a similar round</h1>
+    <label className="grid gap-1"><b>One sentence for tomorrow</b>
+      <textarea className="field" rows={2} maxLength={200} value={wording} onChange={e => setWording(e.target.value)} />
+    </label>
+    <p className="m-0">{other.scene.madeUp && 'Made-up round. '}Draw one or more seats. These arrows stay in this tab.</p>
+    {fault && <p className="fault m-0" role="alert">{fault}</p>}
+    <div className="flex flex-wrap gap-2">
+      <button className="button" type="button" onClick={() => play('coach', { type: 'seal', wording, goals: last.goals, roundId })}>Draw what you would do</button>
+      {close}
+    </div>
+  </section>
+  const view = seat && viewFor(seat, room)
+  if (seat && view?.phase === 'drawing') {
+    const { round } = view
+    return <div className="card grid gap-3">
+      <DrawPad key={seat} world={world} round={round} seat={seat} places={placesFor(round.scene)!}
+        roundEndsAt={round.roundEndsAt} abilities={ABILITIES} fault={fault} onLock={draft => play(seat, { type: 'lock', roundId, draft })}>
+        <Words seat={seat} wording={round.wording} notes={round.notes.text} />
+      </DrawPad>
+      {room.now.answers.length > 0 && <button className="button justify-self-start" type="button" onClick={() => play('coach', { type: 'reveal', roundId })}>Show it with {room.now.answers.length} of 5</button>}
+      {close}
+    </div>
+  }
+  const now = room.shown[0]!
+  return <div className="grid gap-4">
+    <Title lines={['Side by side']} />
+    <div className="grid gap-4 md:grid-cols-2">
+      {[session.rounds[0]!, now].map(s => <section key={s.scene.id} className="card grid content-start gap-3">
+        <h2 className="m-0 text-2xl font-black">{s === now ? 'Your new arrows' : 'The first group'}</h2>
+        <time dateTime={s.sealedAt}>{localDate(s.sealedAt)}</time>
+        <p className="typed m-0">"{s.wording}"</p>
+        <Group shown={s} alone={s === now} />
+      </section>)}
+    </div>
+    <div className="card grid gap-3">
+      <p className="m-0">You can see if the plans changed. We cannot tell if the words helped.</p>
+      {close}
+      {savedHere(session.id) && <Sentences />}
+    </div>
+  </div>
 }

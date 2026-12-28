@@ -1,5 +1,7 @@
 {
   "source": [
+    { "issue": "web/src/ui/frame.css spacing 100vw, use a spacing step", "reason": "Centre the page above its maximum width. The minimum gutter stays at 48px." },
+    { "issue": "web/src/story/story.css spacing 35svh, use a spacing step", "reason": "Keep the skip target in view below the sticky heading on short screens." },
     {
       "issue": "web/src/style.css colour #cfd3dc, use #d3f5e6",
       "reason": "A control that is switched off has to look off. The book has no grey, and every colour in it means something else"
@@ -77,27 +79,6 @@
       "reason": "The same square at 24 px, in the key. At 12 px it is a circle"
     },
     {
-      "issue": "web/src/ui/frame.css spacing 28px, use 24px",
-      "reason": "Not a gap: how high the coach may stand, worked out from her drawing"
-    },
-    {
-      "issue": "web/src/ui/frame.css spacing 56px, use 48px",
-      "reason": "Not a gap: the strip of the card that the coach's arm crosses, as wide as the arm is on that screen"
-    },
-    {
-      "issue": "web/src/ui/frame.css spacing 80px, use 64px",
-      "reason": "The widest that same strip gets"
-    },
-    {
-      "issue": "web/src/ui/frame.css spacing 112px, use 96px",
-      "reason": "The same strip on a screen of 1500 px or more, where her arm is longer"
-    },
-    {
-      "issue": "web/src/style.css motion 2400ms, use 1000ms",
-      "times": 2,
-      "reason": "The finger that shows how to draw, until the first touch. It is a short lesson and not decoration, so the times for loops do not fit it"
-    },
-    {
       "issue": "web/src/motion/Story.tsx motion 550ms, use 500ms",
       "reason": "One letter of the title. The letters start 0.35 s apart in all, so the whole title takes the 0.9 s of open"
     },
@@ -138,9 +119,7 @@
       "issue": "cut off strong I Said Duck",
       "reason": "Nothing is cut in the picture. The letters are stretched 1.35 times, so the empty room round them passes the edge of the footer",
       "where": [
-        "laptop / rest / /look/kit",
-        "phone / rest / /look/kit",
-        "small-phone / rest / /look/kit"
+        "laptop / rest / /look/kit"
       ]
     },
     {

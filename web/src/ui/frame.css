@@ -1,5 +1,17 @@
 /* Loud frame, quiet centre. The ground, the bar, the giant titles and the people round the white card. */
 :root {
+  --open: 900ms;
+  --sheet-in: 400ms;
+  --sheet-out: 200ms;
+  --pop: 800ms;
+  --press: 120ms;
+  --hover: 400ms;
+  --swing-in: 500ms;
+  --swing-out: 200ms;
+  --turn: 1000ms;
+  --throw: 1000ms;
+  --frame: 800ms;
+  --sweep: 700ms;
   --ease-swing: linear(0, 0.136 2%, 0.266 4%, 0.387 6%, 0.497 8%, 0.595 10%, 0.722 13%, 0.823 16%, 0.923 20%, 0.988 24%, 1.027 28%, 1.046 32%, 1.053 36%, 1.042 45%, 1.021 55%, 1.002 70%, 1);
   --ease-open: linear(0, 0.14 2%, 0.279 4%, 0.412 6%, 0.535 8%, 0.646 10%, 0.788 13%, 0.898 16%, 1 20%, 1.059 24%, 1.084 28%, 1.088 32%, 1.078 36%, 1.041 45%, 1.008 55%, 0.994 70%, 1);
   --ease-rise: linear(0, 0.231 2%, 0.435 4%, 0.611 6%, 0.759 8%, 0.881 10%, 1.017 13%, 1.106 16%, 1.166 20%, 1.178 24%, 1.161 28%, 1.13 32%, 1.095 36%, 1.03 45%, 0.995 55%, 0.991 70%, 1);
@@ -7,7 +19,7 @@
 
 .page { --side: 16px; --gap: 16px; position: relative; overflow-x: clip; }
 @media (min-width: 1024px) { .page { --side: 48px; --gap: 24px; } }
-@media (min-width: 1600px) { .page { --side: max(48px, calc((100vw - 1760px) / 2)); } }
+@media (min-width: 1600px) { .page { --page-width: 1760px; --side: max(48px, calc((100vw - var(--page-width)) / 2)); } }
 .page-first { position: relative; display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; overflow: clip; }
 .page main { position: relative; display: flex; flex: 1; flex-direction: column; width: 100%; padding: 4px var(--side) 32px; }
 .foot { position: relative; z-index: 4; padding: 16px var(--side) 24px; background: inherit; font-size: 0.875rem; }
@@ -22,30 +34,59 @@
 @media (max-width: 339px) { .bar { flex-wrap: wrap; } }
 @media (min-width: 1024px) { .bar { min-height: 72px; padding-block: 12px; } }
 .logo { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: inherit; font-size: 1.25rem; font-weight: 900; text-decoration: none; white-space: nowrap; }
-.logo svg { width: 40px; height: 40px; overflow: visible; }
+.logo svg { width: 40px; height: 40px; overflow: visible; flex: none; border-radius: 999px; }
+.logo span { transform-origin: left; }
+/* The link and its focus ring shrink with the mark. */
+.logo[data-small] { width: 48px; overflow: clip; }
+.logo[data-small] span { opacity: 0; scale: 0.5; }
+.logo[data-small] svg { scale: 0.8; translate: calc(24px - 50% - var(--inset, 0px)) 0; outline: 3px solid #fff; }
+.on-night .logo[data-small] circle:first-child { fill: #fff; }
+.on-night .logo[data-small] path:first-of-type { fill: var(--color-ink); }
+.on-night .logo[data-small] circle:last-child { fill: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-keyboard]) .logo :is(svg, span) { transition: scale var(--sheet-out), translate var(--sheet-out), opacity var(--sheet-out); }
+}
 .bar-end { display: flex; align-items: center; gap: 8px; }
 .pill { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 999px; background: #fff; color: var(--color-ink); font-weight: 800; }
 .pill a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 8px; color: inherit; font-size: 1rem; text-decoration: none; text-underline-offset: 4px; text-decoration-thickness: 3px; }
-button.pill { padding: 0 20px; cursor: pointer; transition: scale 120ms var(--ease-pop); }
+button.pill { padding: 0 20px; cursor: pointer; transition: scale var(--press) var(--ease-pop); }
 button.pill:active { scale: 0.97; }
 button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .pill-round svg { width: 20px; height: 20px; fill: var(--color-ink); }
 .pill-wide { display: none; }
 @media (min-width: 768px) { .pill-wide { display: inline-flex; } .pill-narrow { display: none; } }
 @media (hover: hover) and (pointer: fine) { .pill a:hover { text-decoration-line: underline; } }
+@media (max-width: 379px) { button.pill-narrow { padding-inline: 12px; } }
 @media (max-width: 359px) { .logo { gap: 4px; font-size: 1rem; } .logo svg { width: 32px; height: 32px; } }
 @media (min-width: 1800px) { .pill a { font-size: 1.125rem; } .logo { font-size: 1.5rem; } }
 
 /* The links on a phone. The sheet hangs from its top right corner. */
 .menu { width: min(100vw, 440px); max-width: none; max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 8px; margin: 0 0 0 auto; padding: 4px 16px 48px 32px; border: 0; border-radius: 0 0 0 24px; background: #fff; color: var(--color-ink); transform-origin: right top; }
 .menu::backdrop { background: var(--color-sun); opacity: 0.6; }
+/* The paper moves under fixed hit targets. Closing gives focus and presses back at once. */
+.menu:not([open]), .menu:not([open])::backdrop { pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-keyboard]) .menu {
+    rotate: 90deg;
+    transition: rotate var(--swing-out) ease-in, display var(--swing-out) allow-discrete, overlay var(--swing-out) allow-discrete;
+  }
+  html:not([data-keyboard]) .menu[open] { rotate: none; transition: none; }
+  html:not([data-keyboard]) .menu[open]::before {
+    content: ""; position: absolute; inset: 0; background: #fff; pointer-events: none;
+    transform-origin: right top; animation: swing-in var(--swing-in) var(--ease-swing);
+  }
+  .menu[open] { background: transparent; isolation: isolate; }
+  .menu[open]::before { z-index: -1; }
+  html[data-keyboard] .menu[open] { background: #fff; }
+}
+@keyframes swing-in { from { rotate: 90deg; } }
 .menu nav { display: grid; gap: 8px; margin-top: 24px; }
 .menu a { display: flex; align-items: center; min-height: 64px; color: inherit; text-decoration: none; }
 .menu-top { display: flex; justify-content: flex-end; }
 .menu .pill { background: var(--color-paper); }
 
 /* Giant title. Letters are stretched 1.35 times tall. --cap is the height of a capital on the screen. */
-.big-title { --cap: 40px; display: flex; flex-wrap: wrap; column-gap: 0.22em; margin: 0; font-family: var(--font-title); font-weight: 400; text-transform: uppercase; font-size: calc(var(--cap) / 0.972); line-height: 1; }
+.big-title { --cap: 40px; display: flex; flex-wrap: wrap; column-gap: 8px; margin: 0; font-family: var(--font-title); font-weight: 400; text-transform: uppercase; font-size: calc(var(--cap) / 0.972); line-height: 1; }
 .big-title .line { display: flex; align-items: center; min-height: calc(var(--cap) * 1.1); max-width: 100%; }
 .big-title .tall { display: inline-block; line-height: 0.72; transform: scaleY(1.35); transform-origin: left center; }
 .big-title .big-word { display: inline-block; max-width: 100%; transform-origin: left bottom; }
@@ -61,7 +102,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
   .big-title-md { --cap: 40px; }
   .big-title-lg { --cap: clamp(48px, min(4.7vw, 8.5svh), 64px); }
   .page { --xl: clamp(56px, min(6.45vw, 11.4svh), 88px); }
-  .big-title-xl { --cap: var(--xl); }
+  .big-title-xl { --cap: var(--xl); column-gap: 16px; }
 }
 @media (min-width: 1024px) and (max-width: 1199px) { .page { --xl: min(5.9vw, 11.4svh); } }
 @media (min-width: 1600px) { .page { --xl: clamp(56px, min(5.7vw, 11.4svh), 108px); } }
@@ -91,10 +132,10 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
   .coach { display: block; position: absolute; z-index: 1; aspect-ratio: 620 / 1500; }
   /* She holds the wire over the corner: 100 units across and 261 down in her drawing is the top right corner of the card. */
   .coach { --fig: min(38.6vw, calc((100svh - 72px) * 0.76), 730px); z-index: 3; width: var(--fig); margin-left: calc(var(--fig) * -0.1613); }
-  .coach-pinned { left: 100%; top: 0; /* Never higher than the two lines of the title, or her head is behind the bar. */ margin-top: calc(-1 * min(var(--fig) * 0.421, var(--xl) * 2.2 + 28px)); }
+  .coach-pinned { left: 100%; top: 0; /* Never higher than the two lines of the title, or her head is behind the bar. */ margin-top: calc(-1 * min(var(--fig) * 0.421, var(--xl) * 2.2 + 24px)); }
   .coach-beside { left: calc((100% + 24px) * 8 / 12 - 24px); top: 0; }
-  .poster-card[data-coach] { padding-right: clamp(56px, 4.2vw, 80px); }
-  @media (min-width: 1500px) { .poster-card[data-coach="says"] { padding-right: 112px; } }
+  .poster-card[data-coach] { padding-right: 64px; }
+  @media (min-width: 1500px) { .poster-card[data-coach="says"] { padding-right: 128px; } }
   .player { position: absolute; left: calc((100% + 24px) * 8 / 12); right: 0; bottom: -32px; height: min(72svh, 720px); max-height: none; margin: 0; }
 }
 /* A form needs the room more than the coach does. */
@@ -222,7 +263,6 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .plans tbody th { font-weight: 900; }
 .plans tbody tr { border-top: 3px solid var(--color-paper); }
 .plans :last-child { padding-right: 0; }
-.plans .num { text-align: right; }
 .reveal .big-title { --cap: 48px; }
 .reveal-said .big-title { margin-bottom: 4px; }
 @media (max-width: 359px) { .reveal .big-title { --cap: 40px; } }
@@ -247,29 +287,31 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 /* Everything below moves. A device that asks for less motion gets the finished picture. */
 @media (prefers-reduced-motion: no-preference) {
   /* The one big moment, once in a visit: the words swing in and the wire that starts as one line falls open into five. */
-  .opens .poster > .big-title .big-word { animation: open-in 0.9s var(--ease-open) both; animation-delay: calc(var(--n, 0) * 60ms); }
+  .opens .poster > .big-title .big-word { animation: open-in var(--open) var(--ease-open) both; animation-delay: calc(var(--n, 0) * 60ms); }
   .opens .poster > .big-title .line:nth-child(1) span:nth-child(2) > .big-word { --n: 1; }
   .opens .poster > .big-title .line:nth-child(2) .big-word { --n: 2; }
   .opens .poster > .big-title .line:nth-child(3) .big-word { --n: 3; }
-  .opens [data-part="strand"] { animation: fall-open 0.9s var(--ease-open) 100ms both; }
+  .opens [data-part="strand"] { animation: fall-open var(--open) var(--ease-open) both; animation-delay: 100ms; }
 
   /* Loops run only on a page that also shows the pause button, and never on a page where somebody draws. */
-  [data-loops] [data-part="strand"] > .sway { animation: sway 5.2s ease-in-out infinite; }
+  [data-loops] :where(svg[data-live]) [data-part="strand"] > .sway { animation: sway 5.2s ease-in-out infinite var(--idle-state, running); }
   [data-loops] g:nth-of-type(2) > [data-part="strand"] > .sway { animation-duration: 6s; animation-direction: reverse; }
   [data-loops] g:nth-of-type(3) > [data-part="strand"] > .sway { animation-duration: 6.7s; }
   [data-loops] g:nth-of-type(4) > [data-part="strand"] > .sway { animation-duration: 7.4s; animation-direction: reverse; }
   [data-loops] g:nth-of-type(5) > [data-part="strand"] > .sway { animation-duration: 6.3s; }
   [data-part="eye"] { transform-box: fill-box; transform-origin: 50% 60%; }
-  [data-loops] [data-part="eye"] { animation: blink 6.1s linear 2.4s infinite; }
-  [data-loops] :is(.leaning, .five > *):nth-child(2) [data-part="eye"] { animation-duration: 5.3s; animation-delay: 5.1s; }
-  [data-loops] :is(.leaning, .five > *):nth-child(3) [data-part="eye"] { animation-duration: 7.4s; animation-delay: 3.7s; }
-  [data-loops] :is(.leaning, .five > *):nth-child(4) [data-part="eye"] { animation-duration: 6.7s; animation-delay: 6.2s; }
-  [data-loops] :is(.leaning, .five > *):nth-child(5) [data-part="eye"] { animation-duration: 5.8s; animation-delay: 4.4s; }
-  [data-paused] :is([data-part="eye"], .sway) { animation-play-state: paused !important; }
+  [data-loops] svg[data-live] [data-part="eye"] { animation: blink 6.1s linear infinite var(--idle-state, running); }
+  [data-loops] svg[data-live] [data-part="head"] { animation: nod 6.4s ease-in-out infinite var(--idle-state, running); }
+  [data-loops] :is(.leaning, .five > *):nth-child(2) :is([data-part="eye"], [data-part="head"]) { animation-duration: 5.3s; animation-delay: -5.1s; }
+  [data-loops] :is(.leaning, .five > *):nth-child(3) :is([data-part="eye"], [data-part="head"]) { animation-duration: 7.4s; animation-delay: -3.7s; }
+  [data-loops] :is(.leaning, .five > *):nth-child(4) :is([data-part="eye"], [data-part="head"]) { animation-duration: 6.7s; animation-delay: -6.2s; }
+  [data-loops] :is(.leaning, .five > *):nth-child(5) :is([data-part="eye"], [data-part="head"]) { animation-duration: 5.8s; animation-delay: -4.4s; }
+  [data-paused] { --idle-state: paused; }
+  :is(.page:has(.pad-box), [data-here="false"], [data-up="false"], [inert], [data-busy]) [data-live] * { animation: none !important; }
 
   /* The heads come up from behind the card, the middle one first. */
   .crowd [data-part="rise"] { transform: translateY(440px); }
-  .crowd[data-up="true"] [data-part="rise"] { transform: none; animation: rise 0.8s var(--ease-rise) both; }
+  .crowd[data-up="true"] [data-part="rise"] { transform: none; animation: rise var(--pop) var(--ease-rise) both; }
   .crowd[data-up="true"] :is(.leaning:nth-child(2), .leaning:nth-child(4)) [data-part="rise"] { animation-delay: 60ms; }
   .crowd[data-up="true"] :is(.leaning:nth-child(1), .leaning:nth-child(5)) [data-part="rise"] { animation-delay: 120ms; }
   .crowd[data-up="still"] [data-part="rise"] { transform: none; }
@@ -277,6 +319,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 @keyframes open-in { from { transform: rotate(-30deg); } }
 @keyframes fall-open { from { transform: rotate(var(--shut, 0deg)); } }
 @keyframes sway { 0%, 100% { transform: none; } 50% { transform: rotate(3deg); } }
+@keyframes nod { 0%, 65%, 100% { rotate: none; } 76%, 85% { rotate: -1deg; } }
 @keyframes blink { 0%, 95% { transform: none; } 96.5% { transform: scaleY(0.08); } 99%, 100% { transform: none; } }
 @keyframes rise { from { transform: translateY(440px); } }
 @media (prefers-reduced-motion: reduce) { button.pill { transition: none; } button.pill:active { scale: none; } }

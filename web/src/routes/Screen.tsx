@@ -9,7 +9,7 @@ import { useSeat } from '../local/useSeat.ts'
 import { sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
-import { LineNote, Outside } from '../ui/Join.tsx'
+import { LineNote, Outside, roomEnded } from '../ui/Join.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
@@ -24,14 +24,15 @@ export function Screen() {
   return (
     <Shell tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && role === 'screen'
-        ? <InLiveRoom value={live}><LineNote link={link} live={live} /><BigScreen view={view} slot={`${roomId}`} /></InLiveRoom>
-        : <Outside live={live} at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'That code is for a player, not for the big screen.' : link.fault} started={roomId !== null} onJoin={join} />}
+        ? <InLiveRoom value={live}><LineNote link={link} live={live} retry="/screen" /><BigScreen view={view} ended={roomEnded(link.at)} slot={`${roomId}`} /></InLiveRoom>
+        : <Outside live={live} at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'Ask the coach for the big screen code.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )
 }
 
-export function BigScreen({ view, slot }: { view: View; slot: string }) {
+export function BigScreen({ view, slot, demo = false, ended = false }: { view: View; slot: string; demo?: boolean; ended?: boolean }) {
   const seen = useSeen(view, `duck-seen-${slot}-screen`)
+  if (ended && (view.phase === 'lobby' || view.phase === 'waiting-for-coach')) return null
   switch (view.phase) {
     case 'lobby': {
       const here = view.seats.filter((s) => s.joined).map((s) => s.seat)
@@ -44,7 +45,7 @@ export function BigScreen({ view, slot }: { view: View; slot: string }) {
         <div className="grid content-start gap-4">
           <h1 className="big-words">"{view.round.wording}"</h1>
           <p className="m-0 text-lg">{readable(view.round.notes.text)}</p>
-          <p className="m-0 text-xl font-black" role="status">Waiting for the others.</p>
+          {!ended && <p className="m-0 text-xl font-black" role="status">{demo ? 'Waiting for one arrow.' : 'Getting the five answers. Waiting for the others.'}</p>}
         </div>
       </div>
     )

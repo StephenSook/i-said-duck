@@ -33,6 +33,7 @@ export function Privacy() {
             <div>
               <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{title}</h2>
               <p className="m-0">{text}</p>
+              {seat === 1 && <p className="mb-0">Your sentence history clears when you close this tab, press the logo or start over. Tick "Keep these on this computer" to save it until you untick the box.</p>}
             </div>
           </section>
         ))}

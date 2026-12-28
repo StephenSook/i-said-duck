@@ -1,17 +1,20 @@
 import { describe } from '../map/describe.ts'
 import { instruction, ourTurret, perspective } from '../us.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { madeUp, type Content } from '../content.ts'
+import { keep, kept } from '../local/keep.ts'
+import { spotName } from '../local/lines.ts'
 import { recordingsForScene, runLabel } from '../local/recorded.ts'
 import { closest } from '../local/words.ts'
 import { Opening } from '../reveal/Opening.tsx'
+import { selected } from '../source/index.ts'
 import { Poster } from '../ui/Poster.tsx'
 import { firstWords, PickGoals, useSentence } from '../ui/Sentence.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
-import { firstTime } from '../ui/loops.ts'
+import { useStill } from '../ui/motion.ts'
 import { GOALS, nice, readable } from '../ui/words.ts'
 
 // Match the displayed order when the phone puts the main action below the map.
@@ -29,7 +32,7 @@ function watchSize(tell: () => void) {
 
 const filters = [
   ['map', 'Map', 'max-[390px]:hidden'],
-  ['team', 'Opponent', 'max-[390px]:flex max-[390px]:items-center max-[390px]:gap-2'],
+  ['team', 'Opponent', 'max-[390px]:flex max-[390px]:flex-wrap max-[390px]:items-center max-[390px]:gap-2'],
   ['side', 'Side', '@max-[28rem]:hidden'],
   ['ability', 'Ability', '@max-[28rem]:hidden'],
 ] as const
@@ -38,7 +41,7 @@ export function RoundFilters({ habit, onHabit, waiting }: {
   habit: HabitEarly; onHabit: (id: string) => void; waiting: boolean
 }) {
   const ready = madeUp.habits.filter(h => madeUp.scenes.some(s => s.habitId === h.id))
-  return <div role="group" aria-label="Round filters" className="@container order-2 flex gap-2 text-base lg:order-none">
+  return <div role="group" aria-label="Round filters" className="@container order-2 flex flex-wrap gap-2 text-base lg:order-none">
     {filters.map(([field, label, layout]) => {
       // Each option opens a playable round. Keep the current round for shared values.
       const choices = new Map(ready.map(h => [h[field], h.id]))
@@ -61,8 +64,8 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   const id = useId()
   const editor = useRef<HTMLTextAreaElement>(null)
   const editButton = useRef<HTMLButtonElement>(null)
-  const box = useRef<HTMLDivElement>(null)
-  const [opens] = useState(() => firstTime('duck-opened'))
+  const still = useStill()
+  const [opens, setOpens] = useState(() => !still && !kept('duck-opened', true))
   const us = view.habit.id === ourTurret
   const first = us ? instruction : firstWords(view.habit)
   const { text, setText, picked, setPicked, saved } = useSentence(slot, first)
@@ -88,21 +91,23 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   })
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
   const { habit, notes } = view
+  const rounds = selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
   const note = readable(notes.text)
   const runs = edit && !us && !passing ? recordingsForScene(content, view.scene.id) : []
   const exact = runs.find(r => r.wording === text.trim())
   const near = !exact && closest(text, runs)
-  // The first press or key ends the opening, so it never makes anybody wait.
-  useEffect(() => {
+  // End the title and map together, leaving the event for the control that was pressed.
+  useLayoutEffect(() => {
+    keep('duck-opened', true)
     if (!opens) return
-    const end = () => box.current?.getAnimations({ subtree: true }).forEach((a) => { if (a.effect?.getTiming().iterations !== Infinity) a.finish() })
-    addEventListener('pointerdown', end, { once: true, capture: true })
-    addEventListener('keydown', end, { once: true, capture: true })
-    return () => { removeEventListener('pointerdown', end, true); removeEventListener('keydown', end, true) }
+    const end = () => setOpens(false)
+    const events = ['pointerdown', 'keydown', 'scroll', 'wheel'] as const
+    for (const event of events) addEventListener(event, end, { passive: true, capture: true })
+    return () => { for (const event of events) removeEventListener(event, end, true) }
   }, [opens])
   return (
     <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
-      <div ref={box} className={`start ${opens ? 'opens' : ''}`}>
+      <div className={`start ${opens ? 'opens' : ''}`}>
         <Poster title={<Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow"
           className="max-[390px]:[--cap:24px] min-[390px]:max-sm:[--cap:40px]" />} coach={edit ? 'rewrites' : 'says'}>
           <form className="start-in max-lg:gap-2 max-[390px]:gap-1" onKeyDown={e => {
@@ -134,7 +139,8 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
               : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,min(26svh,32svh-46px))] sm:[&_.map]:max-h-[max(220px,36svh)]'}>
               {!us && <RoundFilters habit={habit} onHabit={onHabit} waiting={waiting} />}
-              <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} label={describe(world, view.scene, notes.spot)} />
+              <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
+                label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />
               {!edit && <button type="button" className="toggle order-3 self-start" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>}
             </div>
             {afterMap && draw}

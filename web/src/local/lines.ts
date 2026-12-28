@@ -1,5 +1,6 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
-import type { Card, Habit, Point, Reading, Seat, Shown } from '@duck/contracts'
+import type { Card, ClientMsg, Habit, Point, Reading, Seat, Shown } from '@duck/contracts'
+import { sameWords, words } from '@duck/contracts/words'
 import { dates, share } from '../ui/words.ts'
 
 type Spot = { name: string; at: Point }
@@ -22,6 +23,28 @@ export const goneLine = (later: Habit['later']): string =>
 
 export const goalResult = (reading: Reading) =>
   !reading.sure ? 'uncertain' : reading.goalsMet.some(Boolean) ? 'met' : 'missed'
+
+type Plan = Extract<ClientMsg, { type: 'finish' }>
+
+export const matchesGoal = (shown: Shown) => shown.goals.some((_, i) => shown.reading.goalsMet[i])
+
+export function needsOpen(plan: Plan, shown: Shown) {
+  return !plan.leftOpen && !matchesGoal(shown)
+    ? 'This plan does not match an answer you marked. Change the words, or tick "leave this open on purpose".' : null
+}
+
+export function planFault({ who, withWhat, when, skipIf }: Plan, shown: Shown) {
+  if (!assignedSeat(who)) return { field: 'who', why: 'One person needs the job.', fix: 'Choose one seat.' }
+  if (!withWhat.trim() || !when.trim()) return { field: 'who', why: 'The line needs who, with what, when, and when to skip it.', fix: 'Fill in all four.' }
+  const cue = words(skipIf).join(' ')
+  const copied = [who, withWhat, when, shown.wording].some(part => sameWords(part, cue))
+  const enemy = /\b(they|their|theirs|them|enemy|enemies|opponents?|defenders?|attackers?|other team)\b/.test(cue)
+  const device = /\b(alarm|box|trap|turret|wire|device|it is)\b/.test(cue)
+  const named = [shown.habit.ability, shown.habit.team].some(name => (' ' + cue + ' ').includes(' ' + words(name).join(' ') + ' '))
+  if (cue && !copied && (enemy || device || named)) return null
+  return { field: 'skipIf', why: 'For "Skip it if", name one thing you can see about the other team.',
+    fix: `Try "their ${shown.habit.ability.toLowerCase()} is gone".` }
+}
 
 /** The shared line goes to the card, print, picture, team chat and every phone. */
 export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, reading: Reading): string {

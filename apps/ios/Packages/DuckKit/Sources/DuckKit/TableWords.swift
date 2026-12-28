@@ -57,8 +57,8 @@ public enum TableWords {
     }
 
     /// The whole moment as one piece of speech: the second, the spot, and where each seat is.
-    public static func spoken(_ table: TableModel, at second: Double, following seat: Seat?) -> String {
+    public static func spoken(_ table: TableModel, at second: Double, following seat: Seat?, status: TableModel.Status? = nil) -> String {
         let seats = table.ribbons.filter { seat == nil || $0.id == seat }.map { "Seat \($0.id.rawValue). \(position(of: $0, at: second, in: table.world))" }
-        return (["\(seconds(second)), \(table.status(at: second).rawValue)"] + seats).joined(separator: ". ")
+        return (["\(seconds(second)), \((status ?? table.status(at: second)).rawValue)"] + seats).joined(separator: ". ")
     }
 }
