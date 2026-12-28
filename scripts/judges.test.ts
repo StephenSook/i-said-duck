@@ -14,12 +14,29 @@ const run = (source = log, files: Record<string, string> = records) => judgeTask
 
 describe('the judge guide', () => {
   it('pairs the box results before setup and puts playback before drawing', () => {
-    const intro = readFileSync('README.md', 'utf8').split('## Run it')[0]!
+    const readme = readFileSync('README.md', 'utf8')
+    const intro = readme.split('## Run it')[0]!
+    expect(intro.split('![')[0]).toMatch(/VALORANT coach.*arrows.*goal/s)
     expect(intro).toMatch(/both-rounds\.png.*Five plans both times.*Nobody clears.*Seat 2 clears it in the second/s)
+    expect(readme.match(/(?<!!)\[[^\]]+\]\(/g)?.length).toBeLessThanOrEqual(3)
     const guide = readFileSync('JUDGES.md', 'utf8')
     const start = guide.split('## Start here')[1]!.split('\n## ')[0]!
     expect(start).toMatch(/Play the example.*Draw what you would do.*Copy for team chat.*substitute/s)
     expect(guide).toMatch(/JetBrains tools\?.*\/coach.*pnpm e2e:live/)
+  })
+
+  it('puts the check and limits before a closed table that counts every category row', () => {
+    const guide = readFileSync('JUDGES.md', 'utf8')
+    const [open, table] = guide.trim().split('<details>')
+    expect(open).toMatch(/About 14 seconds.*The judging criteria.*secrecy\.test\.ts.*What is not there yet.*What we do not claim.*24 of 30/s)
+    expect(open!.match(/^\d+\. /gm)).toHaveLength(3)
+    expect(table).toMatch(/<summary>.*<\/summary>.*<\/details>$/s)
+    const rows = table!.split('\n').filter(line => line.startsWith('"'))
+    const counts = ['Works', 'Partly', 'Not done'].map(label => rows.filter(line => line.includes('| ' + label + '.')).length)
+    expect(rows).toHaveLength(12)
+    expect(counts.reduce((sum, n) => sum + n)).toBe(rows.length)
+    expect(table!.split('</summary>')[0]).toContain(`${counts[0]} work, ${counts[1]} partly work, ${counts[2]} not done`)
+    expect(guide.trim().split(/\s+/).length).toBeLessThanOrEqual(850)
   })
 
   it('keeps the live room and the missed target visible when the task table is closed', () => {
@@ -31,6 +48,12 @@ describe('the judge guide', () => {
     expect(open).toContain('Our bar was 26, so it missed.')
     expect(open).not.toContain('| What we asked for |')
     expect(open).not.toContain('A test that could not fail')
+    const { tasks, total } = judgeGuide()
+    expect(open).toContain(`${tasks.length} of ${total} tasks`)
+    expect(open).toContain('Most work ran outside JetBrains tools')
+    expect(open).toContain('The marker was an AI agent')
+    expect(open).toMatch(/bad room link.*swip/s)
+    expect(page.trim().split(/\s+/).length).toBeLessThanOrEqual(1300)
   })
 
   it('reads the log of today, and uses no word that a product page may not have', () => {
