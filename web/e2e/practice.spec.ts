@@ -45,11 +45,12 @@ test('a matching practice assigns the job after an open one', async ({ page }) =
   await press(page, 'Draw what you would do')
   await answerAllFive(page, Array(5).fill('stay'))
   await press(page, 'Finish with these words')
-  // Nobody cleared it, so no seat is suggested. The coach picks one.
+  await page.getByLabel('Give one player the job').check()
   await expect(page.getByLabel('Who checks it?')).toHaveValue('')
   await page.getByLabel('Who checks it?').fill('Seat 2')
   await press(page, 'Make the card')
-  await expect(page.locator('.print')).toContainText('Seat 2 checks it')
+  await expect(page.locator('.print')).toContainText('The coach chose Seat 2. Seat 2 checks it')
+  await expect(page.locator('.print section li').nth(1)).toContainText('This is your job.')
 })
 
 test('rewriting starts from this practice', async ({ page }) => {

@@ -1,8 +1,12 @@
 import type { Card, ClientMsg, Draft, Goal, Point, Seat, Shown } from '@duck/contracts'
+import { parseClientMsg } from '@duck/contracts/parse'
 import { random } from '@duck/reader'
 import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the finished pages
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { sample } from '../content.ts'
+import { cardJob, goalResult } from '../local/lines.ts'
+import { packRoom, unpackRoom } from '../local/pack.ts'
+import { roomLine } from '../local/useSeen.ts'
 import { apply, compared, newRoom, recordOf, SEATS, viewFor, type Room } from '../local/room.ts'
 import { BigScreen } from '../routes/Screen.tsx'
 import { GOALS } from '../ui/words.ts'
@@ -10,7 +14,7 @@ import { CardView } from './CardView.tsx'
 import { Compare } from './Compare.tsx'
 import { ResultSummary } from './Picture.tsx'
 import { Reveal } from './Reveal.tsx'
-import { extraWalkers, goalLine, requestLine, resultLines, seatState, spotResult, summary } from './say.ts'
+import { cardText, extraWalkers, goalLine, requestLine, resultLines, seatState, spotResult, summary } from './say.ts'
 
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 beforeAll(() => vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } }))
@@ -216,15 +220,30 @@ function checkReveal(html: string, s: Shown, big: boolean) {
   }
 }
 
-function checkCard(html: string, s: Shown, card: Card) {
+function teamAnswer(s: Shown) {
+  const { met, sure } = facts(s)
+  if (!sure || met.some(g => g.how === 'clear-with-ability')) return
+  return met[0]?.how
+}
+
+function checkCard(html: string, s: Shown, card: Card, picked: boolean) {
   const words = text(html)
   const { clears, sure, answered, called, elsewhere } = facts(s)
   check(words.includes(answered), 'card answer count')
   const seat = Number(card.who.at(-1)) as Seat
-  if (s.habit.state === 'dead') check(words.includes('Skip this check unless you see it.'), 'old notes')
   const rows = [...html.matchAll(/<li><b>Seat (\d)\.<\/b> (.*?)<\/li>/g)]
   check(rows.length === 5, 'personal lines')
-  const assigned = !card.leftOpen && s.habit.state !== 'dead'
+  const team = teamAnswer(s)
+  if (team && !picked) {
+    check(!/\b(checks?|clear it|drone|your job|one job|still open)\b/i.test(words), 'unwanted check')
+    const plan = team === 'ignore' ? 'Nobody uses an ability here' : 'Everybody goes around it'
+    check(words.includes(`${plan} now unless their box is gone.`), 'team plan')
+    check(rows.every(row => row[2]!.includes(team === 'ignore' ? 'Save your abilities' : 'Stay clear')), 'personal plan')
+    return
+  }
+  const oldNotes = s.habit.state === 'dead' && !team
+  if (oldNotes) check(words.includes('Skip this check unless you see it.'), 'old notes')
+  const assigned = !card.leftOpen && !oldNotes
   for (const [, id, line] of rows) {
     const who = Number(id) as Seat
     check(line!.includes('This is your job.') === (assigned && who === seat), 'personal job')
@@ -236,20 +255,20 @@ function checkCard(html: string, s: Shown, card: Card) {
   }
   if (s.answers.length && !sure) check(words.includes('too few to tell') || words.includes('The drawing did not settle it.'), 'uncertain card')
   if (!card.leftOpen) {
-    check(words.includes(card.who + ' checks it with'), 'assignment')
-    const choice = 'The coach chose ' + card.who + '.'
+    check(words.includes('Seat ' + seat + ' checks it with'), 'assignment')
+    const choice = 'The coach chose Seat ' + seat + '.'
     check(words.split(choice).length === (sure && clears.includes(seat) ? 1 : 2), 'new job without explanation')
   } else if (s.habit.state !== 'dead') check(words.includes('Still open: nobody has this job.'), 'open card')
 }
 
-function finish(room: Room, who: Seat, leftOpen: boolean) {
+function finish(room: Room, who: Seat, leftOpen: boolean, picked = true) {
   const s = room.shown.at(-1)!
-  const end = step(room, { type: 'finish', roundId: s.id, who: 'Seat ' + who, leftOpen,
-    withWhat: 'a drone', when: 'now', skipIf: 'their box is gone' })
+  const job = cardJob(goalResult(s).team, { who: 'Seat ' + who, withWhat: 'a drone' }, picked)
+  const end = step(room, parseClientMsg({ type: 'finish', roundId: s.id, ...job, leftOpen, when: 'now', skipIf: 'their box is gone' }))
   const view = viewFor('coach', end)
   if (view.phase !== 'finished') throw Error(view.phase)
   const html = render(<CardView world={world} roomId={room.id} shown={s} card={view.card} line={view.line} />)
-  checkCard(html, s, view.card)
+  checkCard(html, s, view.card, picked)
   check(text(html).includes(view.line), 'coach card')
   check(text(render(<BigScreen view={viewFor('screen', end)} slot="test" />)).includes(view.line), 'big screen card')
   for (const seat of SEATS) {
@@ -257,7 +276,26 @@ function finish(room: Room, who: Seat, leftOpen: boolean) {
     check(player.phase === 'finished' && player.line === view.line && !!player.mine &&
       html.includes(`<b>Seat ${seat}.</b> ${player.mine}</li>`), 'player card')
   }
+  if (teamAnswer(s)) {
+    const live = { ...view, line: job.who + ' checks it with ' + job.withWhat + ', now. Skip it if their box is gone.' }
+    check(text(render(<BigScreen view={live} slot="test" />)).includes(view.line), 'live screen without round')
+    check(roomLine(live, s) === view.line, 'saved session')
+    const saved = viewFor('coach', unpackRoom(packRoom(end), room.content))
+    check(saved.phase === 'finished' && saved.line === view.line, 'saved practice')
+    const chat = cardText(view.line, view.card, s)
+    check(chat.includes(view.line) && (picked || !/checks? |drone/i.test(chat)), 'team chat')
+  }
+  return { html, s, card: view.card }
 }
+
+it.each([goals[1]!, goals[2]!])('rejects a planted check on the $how card', goal => {
+  const room = play(start(0), SEATS.map(() => 'away'), [goals[0]!, goal])
+  const { html, s, card } = finish(room, 1, false, false)
+  const changed = html.replace('<b>Seat 1.</b> ', '<b>Seat 1.</b> Check the corner with a drone. ')
+  expect(changed).not.toBe(html)
+  expect(() => checkCard(changed, s, card, false)).toThrow('unwanted check')
+  finish(room, 2, false, true)
+})
 
 it('explains a change of seat after a clear', () => finish(play(start(0), ['clear']), 2, false))
 it('does not suggest another seat drew the same place with only one arrow', () => finish(play(start(0), ['walk'], [goals[2]!]), 2, false))
@@ -343,6 +381,7 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
   const seen = new Set<string>()
   let rounds = 0
   let passed = 0
+  let teams = 0
   for (let i = 0; i < 700; i++) {
     const control = i % 40 === 15
     const change = i % 4
@@ -368,7 +407,8 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
         checkReveal(render(<BigScreen slot="test" view={viewFor('screen', room)} />), s, true)
         const { met, sure, elsewhere } = facts(s)
         if (elsewhere) passed++
-        finish(room, pick(SEATS), !met.length || !sure && next() < 0.5)
+        if (teamAnswer(s)) teams++
+        finish(room, pick(SEATS), !met.length || !sure && next() < 0.5, false)
       } catch (cause) {
         throw Error(JSON.stringify({ i, j, actions, goals: s.goals, reading: s.reading }), { cause })
       }
@@ -386,7 +426,8 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
     if (change % 2) check(html.includes('One thing changed.') && html.includes('Added </span>now.'), 'new word')
   }
   for (const screen of seen) screens.add(screen)
-  console.log(state, rounds, 'rounds,', seen.size, 'different result screens,', passed, 'cleared by another seat than the call named')
+  console.log(state, rounds, 'rounds,', seen.size, 'different result screens,', passed, 'cleared by another seat than the call named,', teams, 'team cards')
+  expect(teams).toBeGreaterThan(0)
   expect(seen.size).toBeGreaterThanOrEqual(700)
   expect(passed).toBeGreaterThanOrEqual(20)
 }, 20000)

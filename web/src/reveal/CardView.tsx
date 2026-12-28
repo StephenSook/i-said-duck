@@ -2,7 +2,7 @@ import { ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
-import { assignedSeat, explainLine, finalLine, playerLine } from '../local/lines.ts'
+import { assignedSeat, explainLine, finalLine, newPlan, playerLine, teamGoal } from '../local/lines.ts'
 import { sealHolds } from '../local/seal.ts'
 import { Sentences } from '../local/Sentences.tsx'
 import type { World } from '../map/route.ts'
@@ -29,7 +29,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
   const us = habit.id === ourTurret
   const line = us ? supplied : explainLine(supplied, card, shown)
   const words = us ? ['Our change', 'on defence'] : gone && !(recording && card.leftOpen)
-    ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : ['One job.', 'One person.']
+    ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : teamGoal(card) ? ['Team plan'] : ['One job.', 'One person.']
   const title = words.join(' ')
   // The player with the job stands beside it. When no seat has it, or it is still open, the coach does.
   const seat = gone || card.leftOpen ? undefined : assignedSeat(card.who)
@@ -50,11 +50,11 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
       <Title lines={words} size="xl" />
       {us && <p className="m-0 font-bold">{perspective(alone, shown.answers.length)} Courtyard, near Bakery door.</p>}
       <div className="grid gap-1">
-        <SourceTag {...lineSource(shown, alone)} />
+        <SourceTag {...lineSource(shown, alone, card)} />
         <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>
         <p className="typed m-0 text-base whitespace-pre-line">{cardCaption(shown, alone, repeat, recording)}</p>
       </div>
-      {gone && !card.leftOpen && <div className="grid gap-1"><SourceTag {...answered} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
+      {gone && !card.leftOpen && !newPlan(card) && <div className="grid gap-1"><SourceTag {...answered} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
       <div className="grid gap-1">
         <SourceTag from="counted" madeUp={madeUp} />
         <ul className="counts">
