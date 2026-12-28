@@ -22,3 +22,14 @@ Old code failed A, D, E, F overflow and 2-4. For B, C, F timeout and 5, missing 
 - DuckKit passed 190 of 190. App and UI test typechecked for device and simulator.
 - pnpm check stopped at a blocked tsx pipe. Approval failed. Art, types, lint, facts, words, look and scenes passed separately.
 - No real Keychain, simulator UI, Bluetooth, keyboard, reduced motion or width checks at 320, 390, 768 or 1366. Run `bash apps/ios/scripts/test-room-keys.sh` on Mac.
+
+## After the agent
+
+- Claude Code ran what the sandbox could not. NearbyKit passes 46 of 46 with the real Keychain, and DuckKit passed 190 of 190. The build and the round with a coach and five players pass on an iPhone SE and an iPhone 17 Pro simulator, at normal and at the largest text size, twice in a row. The messages travel in memory there.
+- The round found two more faults in the app. A scroll that started beside the map was read as a new arrow and wiped "Stay here". And the page was drawn again every second, so an open menu could lose the tap. The second has a test that failed first. The first is covered only by the round.
+- A save that cannot be read now shows what came and never waits. That has a test.
+- The test itself was also wrong a few times: it swiped on the scroll bar and gave up too early on a long page.
+- `apps/ios/scripts/test-room-keys.sh` passes on the new code. The old code fails it on a Mac too, but because macOS deletes one item at a time. So it shows that the fix works, not how the fault looked on an iPhone.
+- Not checked: VoiceOver, and Bluetooth between real phones.
+
+Commits: 420a60b1e5b8, e602de4a5fbe, 5b0ca1ae7c34, 7f54419b90d8, 2c2428f1d209
