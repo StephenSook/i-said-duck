@@ -27,3 +27,9 @@ Give saved sessions a full page, shorten the route guide and use the empty space
 - The sandbox blocked the tsx pipe in `pnpm check`, the server test workers and the browser preview on port 4391. Approval requests failed.
 - Playwright listed 27 cases but none ran. The tests cover 320, 390, 768 and 1366 px, 200% text, keyboard controls and reduced motion. The habit tests also cover 1024 px. I could not inspect the pictures, measure a layout jump or try the buttons in a browser. I did not listen with a screen reader.
 - No browser or preview stayed open. No commit.
+
+## After the agent
+
+Claude Code read the change and ran what the sandbox could not. The pictures of all 152 states passed at both sizes. The browser tests of the saved session, the pad and the habit map passed, 205 tests. Looked at the six changed pages at 390 and 1366 wide. Nothing had to change.
+
+Commits: e3f4552a4cc3
