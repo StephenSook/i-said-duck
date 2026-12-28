@@ -258,6 +258,20 @@ it('keeps saying that the room has a different arrow until that round is over', 
   expect(OTHER_LOCK).not.toMatch(/screen|tab|phone/i)
 })
 
+it.each([
+  ['another way to the same place', { path: [locking().draft.path[0]!, { x: 40, y: 40 }, locking().draft.path.at(-1)!] }],
+  ['another level at the end', { endLevel: locking().draft.endLevel + 1 }],
+])('knows a different arrow by %s', (name, change) => {
+  const { link, events, greet } = line(`made-up-other-${name}`)
+  greet()
+  events.message({ type: 'view', view: drawing() })
+  events.lost('left')
+  link.send(locking(change))
+  greet()
+  events.message({ type: 'view', view: drawing(true) })
+  expect(link.get().fault).toBe(OTHER_LOCK)
+})
+
 it('does not compare with a note that has no arrow in it', () => {
   const id = 'made-up-old-note'
   keep(`duck-late-${id}-${seasonId}-3`, { roundId: drawing().round.id })

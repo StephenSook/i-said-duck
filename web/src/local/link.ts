@@ -33,7 +33,7 @@ export type RoomLink = { get: () => LinkState; subscribe: (tell: () => void) => 
 const JOINING: LinkState = { mismatch: null, at: 'joining', role: null, view: null, fault: null, waiting: false, held: false, saved: true }
 const pageOf = (v: View | null) => (v ? `${v.phase}-${'round' in v ? v.round.id : 'now' in v ? v.now.id : ''}` : '')
 type Arrow = Extract<ClientMsg, { type: 'lock' }>['draft']
-const arrowOf = ({ path, hold, leaveAt, stamp }: Arrow) => { const end = path.at(-1); return [!!hold, end?.x, end?.y, leaveAt, stamp?.ability, stamp?.at].join() }
+const arrowOf = ({ path, hold, leaveAt, stamp, endLevel }: Arrow) => [!!hold, ...path.flatMap(p => [p.x, p.y]), leaveAt, stamp?.ability, stamp?.at, endLevel].join()
 function decisionFor(view: View | null) {
   if (view?.phase === 'revealed') return JSON.stringify([view.now.id, view.now.coachReading])
   if (view?.phase === 'writing') return JSON.stringify([view.roundId, view.scene.id, view.before?.coachReading])
