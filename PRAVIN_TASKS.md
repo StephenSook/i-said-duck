@@ -226,6 +226,7 @@ Stephen's side started on December 26 and needed a workspace to build in. So par
 - The coach's device closes the round after 30 seconds and does not tell a player: we cannot stop that. They can still lock, but their answer is on nobody else's list, and their phone names who is missing.
 - The coach's device calls an arrow late that came on time: we cannot stop that. Nothing signed says when it came.
 - The coach's device works together with a player: that phone can sign two lists, so two groups of players can each see 3 signatures. We cannot stop that.
+- A player puts back an old copy of what their own phone stored, or runs a changed app: that phone can sign a second lock or a second list. We cannot stop that. An honest coach's device keeps the first lock, so the others see "locked, not opened yet" and the arrow cannot be swapped. If the coach's device helps, two groups of players can each see 3 signatures, as above. After the room ends, an old copy is of no use, because the key is gone.
 - The coach's device fills an empty seat with a fake phone: it signs both lists the same way. We cannot stop that. The screen says how many phones are in, so count them.
 - Fewer than 3 signed and the player taps to open: the coach's device may have made up the dropouts. Look around the room before you tap.
 - The coach's device hides an arrow and says it was never opened, or spoils it on the way: we cannot stop that. The owner's phone shows it.

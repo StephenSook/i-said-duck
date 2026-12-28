@@ -1,6 +1,6 @@
 //! A made-up table of six devices, with real SHA-256 and P-256 from test-only packages.
 #![allow(dead_code)] // each test file uses its own part
-use nearby::{Checks, Coach, CoachEvent, CoachState, Invite, Phone, PhoneEvent, PhoneState, Real, To, Tools, base64url};
+use nearby::{Checks, Coach, CoachEvent, CoachState, Invite, Phone, PhoneEvent, PhoneState, Real, Saved, To, Tools, base64url};
 use p256::ecdsa::signature::{Signer, Verifier};
 use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
 use protocol::{Draft, Goal, NearbyMsg, Places, Round, Seat, encode_nearby_msg, key_bytes, list_bytes, lock_bytes, message_bytes, parse_nearby_msg};
@@ -89,6 +89,20 @@ pub fn has_arrow(lines: &[String]) -> bool {
     lines.iter().any(|l| matches!(read(l), NearbyMsg::Open { .. }))
 }
 
+/// The phone as it comes back after its app was closed. The key store kept its key, and the app what `save` gave.
+pub fn reopened<C: Checks>(phone: &Phone<Device, C>, n: u8, now: u64) -> Phone<Device, C> {
+    let saved = Saved::read(&phone.save(), &invite(n, &Device::new(100)), sha256).unwrap();
+    Phone::back_with_checks(saved, &Device::new(n.into()).raw(), Device::new(n.into()), now).unwrap()
+}
+/// One step of a phone. In tests/closed.rs its app is closed and opened again after every single one.
+fn step<C: Checks>(phone: &mut Phone<Device, C>, n: u8, now: u64, event: PhoneEvent) -> PhoneState {
+    let state = phone.apply(now, event);
+    if env!("CARGO_CRATE_NAME") == "closed" {
+        *phone = reopened(phone, n, 0);
+    }
+    state
+}
+
 /// An honest coach's device and its phones, with a line between them that can drop.
 pub struct Table<C = Real> {
     pub now: u64,
@@ -131,7 +145,7 @@ impl<C: Checks> Table<C> {
     }
     pub fn phone(&mut self, n: u8, event: PhoneEvent) {
         let i = usize::from(n) - 1;
-        self.at[i] = self.phones[i].apply(self.now, event);
+        self.at[i] = step(&mut self.phones[i], n, self.now, event);
         for line in std::mem::take(&mut self.at[i].send) {
             self.sent.push((n, line.clone()));
             if self.up[i] {
@@ -202,7 +216,7 @@ impl<C: Checks> Liar<C> {
     }
     pub fn act(&mut self, n: u8, event: PhoneEvent) -> &PhoneState {
         let i = usize::from(n) - 1;
-        self.at[i] = self.phones[i].apply(self.now, event);
+        self.at[i] = step(&mut self.phones[i], n, self.now, event);
         &self.at[i]
     }
     pub fn tell(&mut self, n: u8, msg: NearbyMsg) -> &PhoneState {

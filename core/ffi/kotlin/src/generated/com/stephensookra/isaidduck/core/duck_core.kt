@@ -712,12 +712,21 @@ internal interface UniffiCallbackInterfaceDeviceToolsMethod0 : com.sun.jna.Callb
     fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: LongByReference,uniffiCallStatus: UniffiRustCallStatus,)
 }
 internal interface UniffiCallbackInterfaceDeviceToolsMethod1 : com.sun.jna.Callback {
-    fun callback(`uniffiHandle`: Long,`bytes`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
+    fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: LongByReference,uniffiCallStatus: UniffiRustCallStatus,)
 }
 internal interface UniffiCallbackInterfaceDeviceToolsMethod2 : com.sun.jna.Callback {
-    fun callback(`uniffiHandle`: Long,`key`: RustBuffer.ByValue,`bytes`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,)
+    fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
 }
 internal interface UniffiCallbackInterfaceDeviceToolsMethod3 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceDeviceToolsMethod4 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`bytes`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceDeviceToolsMethod5 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`key`: RustBuffer.ByValue,`bytes`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceDeviceToolsMethod6 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`count`: Int,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
 }
 internal interface UniffiCallbackInterfaceRoomKeyMethod0 : com.sun.jna.Callback {
@@ -726,28 +735,43 @@ internal interface UniffiCallbackInterfaceRoomKeyMethod0 : com.sun.jna.Callback 
 internal interface UniffiCallbackInterfaceRoomKeyMethod1 : com.sun.jna.Callback {
     fun callback(`uniffiHandle`: Long,`bytes`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
 }
-@Structure.FieldOrder("uniffiFree", "uniffiClone", "newKey", "sha256", "verify", "random")
+internal interface UniffiCallbackInterfaceRoomStoreMethod0 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`state`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceRoomStoreMethod1 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+@Structure.FieldOrder("uniffiFree", "uniffiClone", "newKey", "newKeptKey", "keptKey", "forgetKey", "sha256", "verify", "random")
 internal open class UniffiVTableCallbackInterfaceDeviceTools(
     @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
     @JvmField internal var `uniffiClone`: UniffiCallbackInterfaceClone? = null,
     @JvmField internal var `newKey`: UniffiCallbackInterfaceDeviceToolsMethod0? = null,
-    @JvmField internal var `sha256`: UniffiCallbackInterfaceDeviceToolsMethod1? = null,
-    @JvmField internal var `verify`: UniffiCallbackInterfaceDeviceToolsMethod2? = null,
-    @JvmField internal var `random`: UniffiCallbackInterfaceDeviceToolsMethod3? = null,
+    @JvmField internal var `newKeptKey`: UniffiCallbackInterfaceDeviceToolsMethod1? = null,
+    @JvmField internal var `keptKey`: UniffiCallbackInterfaceDeviceToolsMethod2? = null,
+    @JvmField internal var `forgetKey`: UniffiCallbackInterfaceDeviceToolsMethod3? = null,
+    @JvmField internal var `sha256`: UniffiCallbackInterfaceDeviceToolsMethod4? = null,
+    @JvmField internal var `verify`: UniffiCallbackInterfaceDeviceToolsMethod5? = null,
+    @JvmField internal var `random`: UniffiCallbackInterfaceDeviceToolsMethod6? = null,
 ) : Structure() {
     class UniffiByValue(
         `uniffiFree`: UniffiCallbackInterfaceFree? = null,
         `uniffiClone`: UniffiCallbackInterfaceClone? = null,
         `newKey`: UniffiCallbackInterfaceDeviceToolsMethod0? = null,
-        `sha256`: UniffiCallbackInterfaceDeviceToolsMethod1? = null,
-        `verify`: UniffiCallbackInterfaceDeviceToolsMethod2? = null,
-        `random`: UniffiCallbackInterfaceDeviceToolsMethod3? = null,
-    ): UniffiVTableCallbackInterfaceDeviceTools(`uniffiFree`,`uniffiClone`,`newKey`,`sha256`,`verify`,`random`,), Structure.ByValue
+        `newKeptKey`: UniffiCallbackInterfaceDeviceToolsMethod1? = null,
+        `keptKey`: UniffiCallbackInterfaceDeviceToolsMethod2? = null,
+        `forgetKey`: UniffiCallbackInterfaceDeviceToolsMethod3? = null,
+        `sha256`: UniffiCallbackInterfaceDeviceToolsMethod4? = null,
+        `verify`: UniffiCallbackInterfaceDeviceToolsMethod5? = null,
+        `random`: UniffiCallbackInterfaceDeviceToolsMethod6? = null,
+    ): UniffiVTableCallbackInterfaceDeviceTools(`uniffiFree`,`uniffiClone`,`newKey`,`newKeptKey`,`keptKey`,`forgetKey`,`sha256`,`verify`,`random`,), Structure.ByValue
 
    internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceDeviceTools) {
         `uniffiFree` = other.`uniffiFree`
         `uniffiClone` = other.`uniffiClone`
         `newKey` = other.`newKey`
+        `newKeptKey` = other.`newKeptKey`
+        `keptKey` = other.`keptKey`
+        `forgetKey` = other.`forgetKey`
         `sha256` = other.`sha256`
         `verify` = other.`verify`
         `random` = other.`random`
@@ -776,6 +800,28 @@ internal open class UniffiVTableCallbackInterfaceRoomKey(
     }
 
 }
+@Structure.FieldOrder("uniffiFree", "uniffiClone", "save", "clear")
+internal open class UniffiVTableCallbackInterfaceRoomStore(
+    @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+    @JvmField internal var `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+    @JvmField internal var `save`: UniffiCallbackInterfaceRoomStoreMethod0? = null,
+    @JvmField internal var `clear`: UniffiCallbackInterfaceRoomStoreMethod1? = null,
+) : Structure() {
+    class UniffiByValue(
+        `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+        `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+        `save`: UniffiCallbackInterfaceRoomStoreMethod0? = null,
+        `clear`: UniffiCallbackInterfaceRoomStoreMethod1? = null,
+    ): UniffiVTableCallbackInterfaceRoomStore(`uniffiFree`,`uniffiClone`,`save`,`clear`,), Structure.ByValue
+
+   internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceRoomStore) {
+        `uniffiFree` = other.`uniffiFree`
+        `uniffiClone` = other.`uniffiClone`
+        `save` = other.`save`
+        `clear` = other.`clear`
+    }
+
+}
 
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
@@ -801,6 +847,8 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_duck_core_checksum_func_forget_room(
+    ): Int
     external fun uniffi_duck_core_checksum_func_check_draft(
     ): Int
     external fun uniffi_duck_core_checksum_func_commit_bytes(
@@ -831,6 +879,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_duck_core_checksum_method_phoneroom_connected(
     ): Int
+    external fun uniffi_duck_core_checksum_method_phoneroom_draw(
+    ): Int
+    external fun uniffi_duck_core_checksum_method_phoneroom_end(
+    ): Int
     external fun uniffi_duck_core_checksum_method_phoneroom_got(
     ): Int
     external fun uniffi_duck_core_checksum_method_phoneroom_lock(
@@ -855,6 +907,12 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_duck_core_checksum_method_devicetools_new_key(
     ): Int
+    external fun uniffi_duck_core_checksum_method_devicetools_new_kept_key(
+    ): Int
+    external fun uniffi_duck_core_checksum_method_devicetools_kept_key(
+    ): Int
+    external fun uniffi_duck_core_checksum_method_devicetools_forget_key(
+    ): Int
     external fun uniffi_duck_core_checksum_method_devicetools_sha256(
     ): Int
     external fun uniffi_duck_core_checksum_method_devicetools_verify(
@@ -865,7 +923,13 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_duck_core_checksum_method_roomkey_sign(
     ): Int
+    external fun uniffi_duck_core_checksum_method_roomstore_save(
+    ): Int
+    external fun uniffi_duck_core_checksum_method_roomstore_clear(
+    ): Int
     external fun uniffi_duck_core_checksum_constructor_coachroom_new(
+    ): Int
+    external fun uniffi_duck_core_checksum_constructor_phoneroom_come_back(
     ): Int
     external fun uniffi_duck_core_checksum_constructor_phoneroom_new(
     ): Int
@@ -890,6 +954,7 @@ internal object UniffiLib {
         uniffiEnsureInitialized()
         uniffiCallbackInterfaceDeviceTools.register(this)
         uniffiCallbackInterfaceRoomKey.register(this)
+        uniffiCallbackInterfaceRoomStore.register(this)
         
     }
 
@@ -918,10 +983,16 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_duck_core_fn_free_phoneroom(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_duck_core_fn_constructor_phoneroom_new(`invite`: RustBuffer.ByValue,`tools`: Long,uniffi_out_err: Pointer, 
+    external fun uniffi_duck_core_fn_constructor_phoneroom_come_back(`invite`: RustBuffer.ByValue,`state`: RustBuffer.ByValue,`tools`: Long,`store`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_duck_core_fn_constructor_phoneroom_new(`invite`: RustBuffer.ByValue,`tools`: Long,`store`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun uniffi_duck_core_fn_method_phoneroom_connected(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_duck_core_fn_method_phoneroom_draw(`ptr`: Long,`draftJson`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_duck_core_fn_method_phoneroom_end(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_duck_core_fn_method_phoneroom_got(`ptr`: Long,`text`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_duck_core_fn_method_phoneroom_lock(`ptr`: Long,`draftJson`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -958,6 +1029,12 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_duck_core_fn_method_devicetools_new_key(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Long
+    external fun uniffi_duck_core_fn_method_devicetools_new_kept_key(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_duck_core_fn_method_devicetools_kept_key(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_duck_core_fn_method_devicetools_forget_key(`ptr`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_duck_core_fn_method_devicetools_sha256(`ptr`: Long,`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_duck_core_fn_method_devicetools_verify(`ptr`: Long,`key`: RustBuffer.ByValue,`bytes`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -974,6 +1051,18 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_duck_core_fn_method_roomkey_sign(`ptr`: Long,`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_duck_core_fn_clone_roomstore(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_duck_core_fn_free_roomstore(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_duck_core_fn_init_callback_vtable_roomstore(`vtable`: UniffiVTableCallbackInterfaceRoomStore,
+    ): Unit
+    external fun uniffi_duck_core_fn_method_roomstore_save(`ptr`: Long,`state`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_duck_core_fn_method_roomstore_clear(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_duck_core_fn_func_forget_room(`invite`: RustBuffer.ByValue,`tools`: Long,`store`: Long,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_duck_core_fn_func_check_draft(`draftJson`: RustBuffer.ByValue,`limitsJson`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_duck_core_fn_func_commit_bytes(`room`: RustBuffer.ByValue,`round`: RustBuffer.ByValue,`wording`: RustBuffer.ByValue,`seat`: Int,`key`: RustBuffer.ByValue,`draftJson`: RustBuffer.ByValue,`secret`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -1107,6 +1196,9 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_duck_core_checksum_func_forget_room() and 0xFFFF) != 15306) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_duck_core_checksum_func_check_draft() and 0xFFFF) != 30478) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1152,6 +1244,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_duck_core_checksum_method_phoneroom_connected() and 0xFFFF) != 51806) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_duck_core_checksum_method_phoneroom_draw() and 0xFFFF) != 9249) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_duck_core_checksum_method_phoneroom_end() and 0xFFFF) != 63055) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_duck_core_checksum_method_phoneroom_got() and 0xFFFF) != 25118) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1185,16 +1283,25 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_duck_core_checksum_method_serverroom_room_gone() and 0xFFFF) != 16988) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_duck_core_checksum_method_devicetools_new_key() and 0xFFFF) != 65332) {
+    if ((lib.uniffi_duck_core_checksum_method_devicetools_new_key() and 0xFFFF) != 57566) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_duck_core_checksum_method_devicetools_sha256() and 0xFFFF) != 5159) {
+    if ((lib.uniffi_duck_core_checksum_method_devicetools_new_kept_key() and 0xFFFF) != 22088) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_duck_core_checksum_method_devicetools_verify() and 0xFFFF) != 5771) {
+    if ((lib.uniffi_duck_core_checksum_method_devicetools_kept_key() and 0xFFFF) != 19871) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_duck_core_checksum_method_devicetools_random() and 0xFFFF) != 11161) {
+    if ((lib.uniffi_duck_core_checksum_method_devicetools_forget_key() and 0xFFFF) != 48322) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_duck_core_checksum_method_devicetools_sha256() and 0xFFFF) != 9209) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_duck_core_checksum_method_devicetools_verify() and 0xFFFF) != 57737) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_duck_core_checksum_method_devicetools_random() and 0xFFFF) != 60045) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_duck_core_checksum_method_roomkey_public_key() and 0xFFFF) != 15685) {
@@ -1203,10 +1310,19 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_duck_core_checksum_method_roomkey_sign() and 0xFFFF) != 39778) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_duck_core_checksum_method_roomstore_save() and 0xFFFF) != 52144) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_duck_core_checksum_method_roomstore_clear() and 0xFFFF) != 36187) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_duck_core_checksum_constructor_coachroom_new() and 0xFFFF) != 18320) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_duck_core_checksum_constructor_phoneroom_new() and 0xFFFF) != 34389) {
+    if ((lib.uniffi_duck_core_checksum_constructor_phoneroom_come_back() and 0xFFFF) != 61828) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_duck_core_checksum_constructor_phoneroom_new() and 0xFFFF) != 31548) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_duck_core_checksum_constructor_serverroom_new() and 0xFFFF) != 34961) {
@@ -2074,9 +2190,25 @@ public object FfiConverterTypeCoachRoom: FfiConverter<CoachRoom, Long> {
 public interface DeviceTools {
     
     /**
-     * A new P-256 key pair. The bridge asks once for each room.
+     * A new P-256 key pair in memory, for the coach's device. The bridge asks once for each room.
      */
     fun `newKey`(): RoomKey
+    
+    /**
+     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name, so the bridge
+     * first looks with `kept_key`, and never asks for one that is there.
+     */
+    fun `newKeptKey`(`name`: kotlin.String): RoomKey
+    
+    /**
+     * The key pair with this name, also after the app was closed. Nothing if there is none.
+     */
+    fun `keptKey`(`name`: kotlin.String): RoomKey?
+    
+    /**
+     * Not an error if there is none.
+     */
+    fun `forgetKey`(`name`: kotlin.String)
     
     fun `sha256`(`bytes`: kotlin.ByteArray): kotlin.ByteArray
     
@@ -2208,7 +2340,7 @@ open class DeviceToolsImpl: Disposable, AutoCloseable, DeviceTools
 
     
     /**
-     * A new P-256 key pair. The bridge asks once for each room.
+     * A new P-256 key pair in memory, for the coach's device. The bridge asks once for each room.
      */
     @Throws(ToolException::class)override fun `newKey`(): RoomKey {
             return FfiConverterTypeRoomKey.lift(
@@ -2221,6 +2353,60 @@ open class DeviceToolsImpl: Disposable, AutoCloseable, DeviceTools
     }
     )
     }
+    
+
+    
+    /**
+     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name, so the bridge
+     * first looks with `kept_key`, and never asks for one that is there.
+     */
+    @Throws(ToolException::class)override fun `newKeptKey`(`name`: kotlin.String): RoomKey {
+            return FfiConverterTypeRoomKey.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ToolException) { _status ->
+    UniffiLib.uniffi_duck_core_fn_method_devicetools_new_kept_key(
+        it,
+        
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The key pair with this name, also after the app was closed. Nothing if there is none.
+     */
+    @Throws(ToolException::class)override fun `keptKey`(`name`: kotlin.String): RoomKey? {
+            return FfiConverterOptionalTypeRoomKey.lift(
+    callWithHandle {
+    uniffiRustCallWithError(ToolException) { _status ->
+    UniffiLib.uniffi_duck_core_fn_method_devicetools_kept_key(
+        it,
+        
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Not an error if there is none.
+     */
+    @Throws(ToolException::class)override fun `forgetKey`(`name`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(ToolException) { _status ->
+    UniffiLib.uniffi_duck_core_fn_method_devicetools_forget_key(
+        it,
+        
+        FfiConverterString.lower(`name`),_status)
+}
+    }
+    
     
 
     
@@ -2308,7 +2494,58 @@ internal object uniffiCallbackInterfaceDeviceTools {
             )
         }
     }
-    internal object `sha256`: UniffiCallbackInterfaceDeviceToolsMethod1 {
+    internal object `newKeptKey`: UniffiCallbackInterfaceDeviceToolsMethod1 {
+        override fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: LongByReference,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeDeviceTools.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`newKeptKey`(
+                    FfiConverterString.lift(`name`),
+                )
+            }
+            val writeReturn = { value: RoomKey -> uniffiOutReturn.setValue(FfiConverterTypeRoomKey.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: ToolException -> FfiConverterTypeToolError.lower(e) }
+            )
+        }
+    }
+    internal object `keptKey`: UniffiCallbackInterfaceDeviceToolsMethod2 {
+        override fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeDeviceTools.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`keptKey`(
+                    FfiConverterString.lift(`name`),
+                )
+            }
+            val writeReturn = { value: RoomKey? -> uniffiOutReturn.setValue(FfiConverterOptionalTypeRoomKey.lower(value)) }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: ToolException -> FfiConverterTypeToolError.lower(e) }
+            )
+        }
+    }
+    internal object `forgetKey`: UniffiCallbackInterfaceDeviceToolsMethod3 {
+        override fun callback(`uniffiHandle`: Long,`name`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeDeviceTools.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`forgetKey`(
+                    FfiConverterString.lift(`name`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: ToolException -> FfiConverterTypeToolError.lower(e) }
+            )
+        }
+    }
+    internal object `sha256`: UniffiCallbackInterfaceDeviceToolsMethod4 {
         override fun callback(`uniffiHandle`: Long,`bytes`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
             val uniffiObj = FfiConverterTypeDeviceTools.handleMap.get(uniffiHandle)
             val makeCall = { ->
@@ -2325,7 +2562,7 @@ internal object uniffiCallbackInterfaceDeviceTools {
             )
         }
     }
-    internal object `verify`: UniffiCallbackInterfaceDeviceToolsMethod2 {
+    internal object `verify`: UniffiCallbackInterfaceDeviceToolsMethod5 {
         override fun callback(`uniffiHandle`: Long,`key`: RustBuffer.ByValue,`bytes`: RustBuffer.ByValue,`signature`: RustBuffer.ByValue,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,) {
             val uniffiObj = FfiConverterTypeDeviceTools.handleMap.get(uniffiHandle)
             val makeCall = { ->
@@ -2344,7 +2581,7 @@ internal object uniffiCallbackInterfaceDeviceTools {
             )
         }
     }
-    internal object `random`: UniffiCallbackInterfaceDeviceToolsMethod3 {
+    internal object `random`: UniffiCallbackInterfaceDeviceToolsMethod6 {
         override fun callback(`uniffiHandle`: Long,`count`: Int,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
             val uniffiObj = FfiConverterTypeDeviceTools.handleMap.get(uniffiHandle)
             val makeCall = { ->
@@ -2378,6 +2615,9 @@ internal object uniffiCallbackInterfaceDeviceTools {
         uniffiFree,
         uniffiClone,
         `newKey`,
+        `newKeptKey`,
+        `keptKey`,
+        `forgetKey`,
         `sha256`,
         `verify`,
         `random`,
@@ -2535,6 +2775,17 @@ public interface PhoneRoomInterface {
     fun `connected`(): PhoneState
     
     /**
+     * Call this when the player lifts the finger, with the contract's `Draft`. Nothing is sent. It is there again if the app is closed.
+     */
+    fun `draw`(`draftJson`: kotlin.String): PhoneState
+    
+    /**
+     * The player leaves this room, or it is over. The store is cleared and then the key is forgotten, so nothing can come back
+     * from an old copy. If this fails, call it again. If the app was closed first, call `forget_room` at the next start.
+     */
+    fun `end`()
+    
+    /**
      * The coach's device sent this.
      */
     fun `got`(`text`: kotlin.String): PhoneState
@@ -2596,15 +2847,17 @@ open class PhoneRoom: Disposable, AutoCloseable, PhoneRoomInterface
     }
     /**
      * `invite` is the text of the scanned code. This makes a new key for this room, and sends nothing yet.
+     * `AlreadyJoined` if this phone has a key for that seat: then use `come_back`.
      */
-    constructor(`invite`: kotlin.String, `tools`: DeviceTools) :
+    constructor(`invite`: kotlin.String, `tools`: DeviceTools, `store`: RoomStore) :
         this(UniffiWithHandle, 
     uniffiRustCallWithError(DuckException) { _status ->
     UniffiLib.uniffi_duck_core_fn_constructor_phoneroom_new(
     
         
         FfiConverterString.lower(`invite`),
-        FfiConverterTypeDeviceTools.lower(`tools`),_status)
+        FfiConverterTypeDeviceTools.lower(`tools`),
+        FfiConverterTypeRoomStore.lower(`store`),_status)
 }
     )
 
@@ -2709,6 +2962,41 @@ open class PhoneRoom: Disposable, AutoCloseable, PhoneRoomInterface
     }
     )
     }
+    
+
+    
+    /**
+     * Call this when the player lifts the finger, with the contract's `Draft`. Nothing is sent. It is there again if the app is closed.
+     */
+    @Throws(DuckException::class)override fun `draw`(`draftJson`: kotlin.String): PhoneState {
+            return FfiConverterTypePhoneState.lift(
+    callWithHandle {
+    uniffiRustCallWithError(DuckException) { _status ->
+    UniffiLib.uniffi_duck_core_fn_method_phoneroom_draw(
+        it,
+        
+        FfiConverterString.lower(`draftJson`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The player leaves this room, or it is over. The store is cleared and then the key is forgotten, so nothing can come back
+     * from an old copy. If this fails, call it again. If the app was closed first, call `forget_room` at the next start.
+     */
+    @Throws(DuckException::class)override fun `end`()
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(DuckException) { _status ->
+    UniffiLib.uniffi_duck_core_fn_method_phoneroom_end(
+        it,
+        _status)
+}
+    }
+    
     
 
     
@@ -2822,11 +3110,29 @@ open class PhoneRoom: Disposable, AutoCloseable, PhoneRoomInterface
 
 
     
-    
+    companion object {
+        
     /**
-     * @suppress
+     * The room as it was when the app was closed. `state` is the last text `store` was given, and `invite` is the code of the room
+     * and the seat it must be for. Say `connected` when the line is up.
      */
-    companion object
+    @Throws(DuckException::class) fun `comeBack`(`invite`: kotlin.String, `state`: kotlin.String, `tools`: DeviceTools, `store`: RoomStore): PhoneRoom {
+            return FfiConverterTypePhoneRoom.lift(
+    uniffiRustCallWithError(DuckException) { _status ->
+    UniffiLib.uniffi_duck_core_fn_constructor_phoneroom_come_back(
+    
+        
+        FfiConverterString.lower(`invite`),
+        FfiConverterString.lower(`state`),
+        FfiConverterTypeDeviceTools.lower(`tools`),
+        FfiConverterTypeRoomStore.lower(`store`),_status)
+}
+    )
+    }
+    
+
+        
+    }
     
 }
 
@@ -3229,6 +3535,389 @@ public object FfiConverterTypeRoomKey: FfiConverter<RoomKey, Long> {
     override fun allocationSize(value: RoomKey) = 8UL
 
     override fun write(value: RoomKey, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * Where the app keeps the one text a player's phone needs to come back. The app writes this.
+ * The text holds the arrow and its secret, so only this app may read it, and it may not go into a backup.
+ * The room waits for each call, so do not call the room from here.
+ */
+public interface RoomStore {
+    
+    /**
+     * Put this in the place of the last one, whole or not at all. Come back only when it is safely stored: right after this the
+     * phone sends what it signed. If it cannot be stored, fail, and nothing is sent.
+     */
+    fun `save`(`state`: kotlin.String)
+    
+    /**
+     * The room ended. Not an error if there is nothing.
+     */
+    fun `clear`()
+    
+    companion object
+}
+
+/**
+ * Where the app keeps the one text a player's phone needs to come back. The app writes this.
+ * The text holds the arrow and its secret, so only this app may read it, and it may not go into a backup.
+ * The room waits for each call, so do not call the room from here.
+ */
+open class RoomStoreImpl: Disposable, AutoCloseable, RoomStore
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+    /**
+     * @suppress
+     */
+    @Volatile
+    public var reachabilityFenceWorkaround: Boolean = false
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_duck_core_fn_free_roomstore(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_duck_core_fn_clone_roomstore(handle, status).also {
+                // We want to ensure this object isn't finalized while `handle` is "in-flight" to the Rust side of things. 
+                // However, the `java_8_compatible` flag is set, so we can't use `reachabilityFence`.
+                // Mutate a volatile variable instead, which achieves the same thing at the cost of some performance
+                reachabilityFenceWorkaround = !reachabilityFenceWorkaround
+            }
+        }
+    }
+
+    
+    /**
+     * Put this in the place of the last one, whole or not at all. Come back only when it is safely stored: right after this the
+     * phone sends what it signed. If it cannot be stored, fail, and nothing is sent.
+     */
+    @Throws(ToolException::class)override fun `save`(`state`: kotlin.String)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(ToolException) { _status ->
+    UniffiLib.uniffi_duck_core_fn_method_roomstore_save(
+        it,
+        
+        FfiConverterString.lower(`state`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * The room ended. Not an error if there is nothing.
+     */
+    @Throws(ToolException::class)override fun `clear`()
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(ToolException) { _status ->
+    UniffiLib.uniffi_duck_core_fn_method_roomstore_clear(
+        it,
+        _status)
+}
+    }
+    
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+
+// Put the implementation in an object so we don't pollute the top-level namespace
+internal object uniffiCallbackInterfaceRoomStore {
+    internal object `save`: UniffiCallbackInterfaceRoomStoreMethod0 {
+        override fun callback(`uniffiHandle`: Long,`state`: RustBuffer.ByValue,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeRoomStore.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`save`(
+                    FfiConverterString.lift(`state`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: ToolException -> FfiConverterTypeToolError.lower(e) }
+            )
+        }
+    }
+    internal object `clear`: UniffiCallbackInterfaceRoomStoreMethod1 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeRoomStore.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`clear`(
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCallWithError(
+                uniffiCallStatus,
+                makeCall,
+                writeReturn,
+                { e: ToolException -> FfiConverterTypeToolError.lower(e) }
+            )
+        }
+    }
+
+    internal object uniffiFree: UniffiCallbackInterfaceFree {
+        override fun callback(handle: Long) {
+            FfiConverterTypeRoomStore.handleMap.remove(handle)
+        }
+    }
+
+    internal object uniffiClone: UniffiCallbackInterfaceClone {
+        override fun callback(handle: Long): Long {
+            return FfiConverterTypeRoomStore.handleMap.clone(handle)
+        }
+    }
+
+    internal var vtable = UniffiVTableCallbackInterfaceRoomStore.UniffiByValue(
+        uniffiFree,
+        uniffiClone,
+        `save`,
+        `clear`,
+    )
+
+    // Registers the foreign callback with the Rust side.
+    // This method is generated for each callback interface.
+    internal fun register(lib: UniffiLib) {
+        lib.uniffi_duck_core_fn_init_callback_vtable_roomstore(vtable)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeRoomStore: FfiConverter<RoomStore, Long> {
+    internal val handleMap = UniffiHandleMap<RoomStore>()
+
+    override fun lower(value: RoomStore): Long {
+        if (value is RoomStoreImpl) {
+             // Rust-implemented object.  Clone the handle and return it
+            return value.uniffiCloneHandle()
+         } else {
+            // Kotlin object, generate a new vtable handle and return that.
+            return handleMap.insert(value)
+         }
+    }
+
+    override fun lift(value: Long): RoomStore {
+        if ((value and 1.toLong()) == 0.toLong()) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return RoomStoreImpl(UniffiWithHandle, value)
+        } else {
+            // Kotlin-generated handle, get the object from the handle map
+            return handleMap.remove(value)
+        }
+    }
+
+    override fun read(buf: ByteBuffer): RoomStore {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: RoomStore) = 8UL
+
+    override fun write(value: RoomStore, buf: ByteBuffer) {
         buf.putLong(lower(value))
     }
 }
@@ -3754,6 +4443,11 @@ data class PhoneState (
      */
     val `roundJson`: kotlin.String?
     , 
+    /**
+     * This player's own arrow, the contract's `Draft`: the locked one, or else the last one given to `draw`.
+     */
+    val `drawingJson`: kotlin.String?
+    , 
     val `locked`: kotlin.Boolean
     , 
     /**
@@ -3812,6 +4506,7 @@ public object FfiConverterTypePhoneState: FfiConverterRustBuffer<PhoneState> {
             FfiConverterOptionalInt.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterOptionalSequenceInt.read(buf),
             FfiConverterOptionalSequenceTypeSeatState.read(buf),
@@ -3830,6 +4525,7 @@ public object FfiConverterTypePhoneState: FfiConverterRustBuffer<PhoneState> {
             FfiConverterOptionalInt.allocationSize(value.`phonesIn`) +
             FfiConverterOptionalString.allocationSize(value.`digits`) +
             FfiConverterOptionalString.allocationSize(value.`roundJson`) +
+            FfiConverterOptionalString.allocationSize(value.`drawingJson`) +
             FfiConverterBoolean.allocationSize(value.`locked`) +
             FfiConverterOptionalSequenceInt.allocationSize(value.`missing`) +
             FfiConverterOptionalSequenceTypeSeatState.allocationSize(value.`seats`) +
@@ -3847,6 +4543,7 @@ public object FfiConverterTypePhoneState: FfiConverterRustBuffer<PhoneState> {
             FfiConverterOptionalInt.write(value.`phonesIn`, buf)
             FfiConverterOptionalString.write(value.`digits`, buf)
             FfiConverterOptionalString.write(value.`roundJson`, buf)
+            FfiConverterOptionalString.write(value.`drawingJson`, buf)
             FfiConverterBoolean.write(value.`locked`, buf)
             FfiConverterOptionalSequenceInt.write(value.`missing`, buf)
             FfiConverterOptionalSequenceTypeSeatState.write(value.`seats`, buf)
@@ -4243,6 +4940,46 @@ sealed class DuckException: kotlin.Exception() {
             get() = "why=${ `why` }"
     }
     
+    /**
+     * The app could not store the room's state, so nothing was sent. Come back from what is stored.
+     */
+    class NotSaved(
+        
+        val `why`: kotlin.String
+        ) : DuckException() {
+        override val message
+            get() = "why=${ `why` }"
+    }
+    
+    /**
+     * This phone has a key for that seat of that room already. Nothing changed, so it can still come back.
+     */
+    class AlreadyJoined(
+        ) : DuckException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
+     * This phone cannot come back from that text.
+     */
+    class CannotComeBack(
+        
+        val `why`: Unusable
+        ) : DuckException() {
+        override val message
+            get() = "why=${ `why` }"
+    }
+    
+    /**
+     * The app ended this room.
+     */
+    class RoomOver(
+        ) : DuckException() {
+        override val message
+            get() = ""
+    }
+    
 
     
 
@@ -4269,6 +5006,14 @@ public object FfiConverterTypeDuckError : FfiConverterRustBuffer<DuckException> 
             3 -> DuckException.ToolsFailed(
                 FfiConverterString.read(buf),
                 )
+            4 -> DuckException.NotSaved(
+                FfiConverterString.read(buf),
+                )
+            5 -> DuckException.AlreadyJoined()
+            6 -> DuckException.CannotComeBack(
+                FfiConverterTypeUnusable.read(buf),
+                )
+            7 -> DuckException.RoomOver()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -4289,6 +5034,24 @@ public object FfiConverterTypeDuckError : FfiConverterRustBuffer<DuckException> 
                 4UL
                 + FfiConverterString.allocationSize(value.`why`)
             )
+            is DuckException.NotSaved -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterString.allocationSize(value.`why`)
+            )
+            is DuckException.AlreadyJoined -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
+            is DuckException.CannotComeBack -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+                + FfiConverterTypeUnusable.allocationSize(value.`why`)
+            )
+            is DuckException.RoomOver -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
+            )
         }
     }
 
@@ -4306,6 +5069,24 @@ public object FfiConverterTypeDuckError : FfiConverterRustBuffer<DuckException> 
             is DuckException.ToolsFailed -> {
                 buf.putInt(3)
                 FfiConverterString.write(value.`why`, buf)
+                Unit
+            }
+            is DuckException.NotSaved -> {
+                buf.putInt(4)
+                FfiConverterString.write(value.`why`, buf)
+                Unit
+            }
+            is DuckException.AlreadyJoined -> {
+                buf.putInt(5)
+                Unit
+            }
+            is DuckException.CannotComeBack -> {
+                buf.putInt(6)
+                FfiConverterTypeUnusable.write(value.`why`, buf)
+                Unit
+            }
+            is DuckException.RoomOver -> {
+                buf.putInt(7)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -4552,6 +5333,48 @@ public object FfiConverterTypeToolError : FfiConverterRustBuffer<ToolException> 
 
 
 
+/**
+ * Why a phone cannot come back from a stored text.
+ */
+
+enum class Unusable {
+    
+    DAMAGED,
+    OTHER_ROOM,
+    OTHER_SEAT,
+    /**
+     * The room ended, or the text came from another phone or an earlier install.
+     */
+    KEY_GONE;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUnusable: FfiConverterRustBuffer<Unusable> {
+    override fun read(buf: ByteBuffer) = try {
+        Unusable.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: Unusable) = 4UL
+
+    override fun write(value: Unusable, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 
 /**
  * @suppress
@@ -4610,6 +5433,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeRoomKey: FfiConverterRustBuffer<RoomKey?> {
+    override fun read(buf: ByteBuffer): RoomKey? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeRoomKey.read(buf)
+    }
+
+    override fun allocationSize(value: RoomKey?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeRoomKey.allocationSize(value)
+        }
+    }
+
+    override fun write(value: RoomKey?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeRoomKey.write(value, buf)
         }
     }
 }
@@ -4905,6 +5760,24 @@ public object FfiConverterSequenceTypeSeatState: FfiConverterRustBuffer<List<Sea
         }
     }
 }
+        /**
+         * For a room that cannot come back: its key is gone, or the app was closed halfway through `end`. It clears the store and forgets
+         * the key that `invite` belongs to. After this the phone can join again, with a new key. Never call it for a room that is still
+         * open on this phone.
+         */
+    @Throws(DuckException::class) fun `forgetRoom`(`invite`: kotlin.String, `tools`: DeviceTools, `store`: RoomStore)
+        = 
+    uniffiRustCallWithError(DuckException) { _status ->
+    UniffiLib.uniffi_duck_core_fn_func_forget_room(
+    
+        
+        FfiConverterString.lower(`invite`),
+        FfiConverterTypeDeviceTools.lower(`tools`),
+        FfiConverterTypeRoomStore.lower(`store`),_status)
+}
+    
+    
+
         /**
          * `ok`, `empty`, `too-short`, `scribble` or `too-far`.
          */ fun `checkDraft`(`draftJson`: kotlin.String, `limitsJson`: kotlin.String): kotlin.String {

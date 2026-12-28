@@ -1,6 +1,7 @@
 package com.stephensookra.isaidduck.core
 
 import kotlinx.serialization.json.*
+import java.nio.file.Files
 import kotlin.test.*
 
 /** Whole rounds with no server, with the system's real hashing and signing, played by the classes in Example.kt. */
@@ -22,12 +23,21 @@ class RoundTest {
             val seat = lineOf.indexOf(line)
             if (seat > 0) waiting.add { phones[seat - 1].lineSays(text) }
         }, { coachAt = it })
-        val phones: List<Player> = coach.invites.take(count).mapIndexed { i, invite ->
-            Player(invite, { text ->
-                sent += text
-                val line = lineOf[i + 1]
-                if (line >= 0) waiting.add { coach.lineSays(line, text) }
-            }, { phoneAt[i] = it })
+        val files = List(count) { RoomFile(Files.createTempDirectory("duck").toFile().apply { deleteOnExit() }) }
+        val phones: MutableList<Player> = (0 until count).map(::open).toMutableList()
+
+        private fun open(i: Int) = Player(coach.invites[i], files[i], { text ->
+            sent += text
+            val line = lineOf[i + 1]
+            if (line >= 0) waiting.add { coach.lineSays(line, text) }
+        }, { phoneAt[i] = it })
+
+        /** The app is gone, with its line and everything in memory. Then it opens again on a new line. */
+        fun closeAndOpen(seat: Int, line: Long) {
+            drop(seat)
+            phoneAt[seat - 1] = null
+            phones[seat - 1] = open(seat - 1)
+            back(seat, line)
         }
 
         fun run(step: () -> Unit) {
@@ -92,9 +102,97 @@ class RoundTest {
     }
 
     @Test
+    fun `an app closed before the lock, after it and after the reveal is still in the room`() {
+        val t = Table(4)
+        t.startDrawing()
+        t.run { t.phones[1].drew(draft(2)) }
+        t.closeAndOpen(2, 12)
+        assertEquals(same(json(draft(2))), same(json(t.phoneAt[1]!!.drawingJson!!)), "the drawing is gone")
+        t.run { t.phones[1].lock(t.phoneAt[1]!!.drawingJson!!) }
+        val lock = t.sent.last()
+        t.closeAndOpen(2, 13)
+        assertEquals(lock, t.sent.last(), "another lock went out")
+        assertTrue(t.phoneAt[1]!!.locked && t.coachAt.lockedCount == 1)
+        t.run { t.phones[1].lock(draft(3)) }
+        assertNotNull(t.phoneAt[1]!!.fault)
+        assertTrue(t.sent.none { ".701" in it })
+        for (seat in listOf(1, 3, 4)) t.run { t.phones[seat - 1].lock(draft(seat)) }
+        val before = t.phoneAt[1]!!
+        assertEquals(SeatState.ANSWERED, before.seats!![1])
+        t.closeAndOpen(2, 14)
+        // Its arrow goes out once more, because it cannot know that it arrived. Everything on the screen is the same.
+        assertEquals(before, t.phoneAt[1]!!.copy(send = before.send))
+
+        val copy = t.files[1].text()!!
+        assertEquals(Unusable.OTHER_SEAT, assertFailsWith<DuckException.CannotComeBack> { comeBack(t.coach.invites[0], copy, t.files[1]) }.why)
+        t.phones[1].leave()
+        assertNull(t.files[1].text())
+        assertFailsWith<DuckException.RoomOver> { t.phones[1].lineIsUp() }
+        assertEquals(Unusable.KEY_GONE, assertFailsWith<DuckException.CannotComeBack> { comeBack(t.coach.invites[1], copy, t.files[1]) }.why)
+    }
+
+    @Test
+    fun `an app closed halfway through leaving starts again`() {
+        val folder = Files.createTempDirectory("duck").toFile()
+        val file = RoomFile(folder)
+        val stored = folder.resolve("room.json")
+        val invite = newCoachRoom().invites()[0]
+        fun open(): Player {
+            var at: PhoneState? = null
+            return Player(invite, file, {}, { at = it }).also { it.lineIsUp(); assertFalse(at!!.locked) }
+        }
+        open()
+        // The text was cleared, and the key was not forgotten yet.
+        assertTrue(stored.delete())
+        open()
+        val copy = file.text()!!
+        // The key is gone, and the text is still there.
+        forgetRoom(invite, file)
+        stored.writeText(copy)
+        val last = open()
+        assertNotEquals(copy, file.text())
+        last.leave()
+        assertEquals(emptyList(), folder.list()!!.toList())
+    }
+
+    @Test
+    fun `leaving also takes what a save left that stopped halfway`() {
+        val folder = Files.createTempDirectory("duck").toFile()
+        val file = RoomFile(folder)
+        // Something that cannot be replaced stops the save after the new text was written.
+        val inTheWay = folder.resolve("room.json/x").apply { mkdirs() }
+        assertFails { file.save(draft(1)) }
+        assertTrue(folder.resolve("room.new").readText() == draft(1), "the save did not stop halfway")
+        inTheWay.parentFile.deleteRecursively()
+        file.clear()
+        assertEquals(emptyList(), folder.list()!!.toList(), "the arrow is still on the phone")
+        file.save("whole")
+        folder.resolve("room.new").writeText(draft(1))
+        file.clear()
+        assertEquals(emptyList(), folder.list()!!.toList())
+        file.clear()
+    }
+
+    /** No test here can cut the power. This one shows that a save fails when the folder cannot be synced, so it is not left out. */
+    @Test
+    fun `a save is not done before its folder is synced`() {
+        val folder = Files.createTempDirectory("duck").toFile()
+        val file = RoomFile(folder)
+        file.save("first")
+        // Files can still be made and renamed in it, but nobody can open the folder itself.
+        assertTrue(folder.setReadable(false))
+        try {
+            assertFails { file.save("second") }
+            assertFails { file.clear() }
+        } finally {
+            folder.setReadable(true)
+        }
+    }
+
+    @Test
     fun `a bad drawing or a bad code is said out loud`() {
-        assertFailsWith<DuckException.BadInvite> { joinRoom("https://example.com") }
         val t = Table(3)
+        assertFailsWith<DuckException.BadInvite> { joinRoom("https://example.com", t.files[0]) }
         t.run { t.phones[0].lock(draft(1)) }
         assertNotNull(t.phoneAt[0]!!.fault, "locked before the digits were compared")
         t.startDrawing()

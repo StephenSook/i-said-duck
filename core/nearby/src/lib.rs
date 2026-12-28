@@ -1,19 +1,26 @@
 //! A room with no server, as TEAM.PLAN.md section 20 says. `Coach` is the coach's device and `Phone` is one player's.
 //! Neither has a line, a clock, a random number or any crypto of its own: they are told what happened, and say what to send.
 //! A phone trusts nothing the coach's device says that it can check itself.
-//! Not here: keeping a phone's key and drawing when the app is closed. The app must do that, or the phone cannot come back.
+//! A phone whose app was closed comes back from the text `Phone::save` gave. Its private key is not in there: the phone's own key
+//! store keeps that. Whoever holds the phone must store the text before anything in `send` leaves. The bridge in core/ffi does.
+//! Not here: a coach's device whose app was closed.
 mod coach;
 mod line;
 mod phone;
+mod saved;
 mod text;
 
 pub use coach::{Coach, CoachEvent, CoachState, Sender, To};
 pub use phone::{Goals, Own, Phone, PhoneEvent, PhoneState, Warning};
+pub use saved::{Saved, Unusable};
 pub use text::{base64url, from_base64url};
 
 use protocol::{Answer, Draft, OpenedArrow, Places, Round, Seat, SeatState, code_bytes, commit_bytes};
 use serde::{Deserialize, Serialize};
-use std::sync::LazyLock;
+use std::{borrow::Cow, sync::LazyLock};
+
+/// One of our own sentences, or the same one read back from what was saved.
+pub type Text = Cow<'static, str>;
 
 /// The system's own hashing and signing. The key pair stays inside the system, one new pair for each room.
 pub trait Tools {
@@ -123,21 +130,21 @@ struct Constants {
 static C: LazyLock<Constants> = LazyLock::new(|| serde_json::from_str(include_str!("../../../contracts/constants.json")).expect("constants.json"));
 
 /// An arrow that is the one its player locked, but not a drawing we can use. It is not in `answers`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RefusedArrow {
     pub seat: Seat,
-    pub why: &'static str,
+    pub why: Text,
 }
 
 /// An arrow that came, and whether it is the one that was locked.
-#[derive(Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct Came {
     answer: Answer,
     secret: String,
     late: bool,
     fits: bool,
     /// Why it cannot be used, though it fits.
-    refused: Option<&'static str>,
+    refused: Option<Text>,
 }
 impl Came {
     fn check(tools: &impl Tools, room: &str, round: &Round, keys: &Places, hashes: &Places, arrow: OpenedArrow) -> Self {
@@ -150,7 +157,7 @@ impl Came {
             _ => false,
         };
         // A changed arrow is called changed, whatever it looks like. Only a real one can be refused.
-        let refused = if fits { drawing_fault(&draft, answer.seat, round) } else { None };
+        let refused = if fits { drawing_fault(&draft, answer.seat, round).map(Into::into) } else { None };
         Self { answer, secret, late, fits, refused }
     }
 }
@@ -158,7 +165,7 @@ fn usable_answers(came: &[Option<Came>; 5]) -> Vec<Answer> {
     came.iter().flatten().filter(|c| c.fits && c.refused.is_none()).map(|c| c.answer.clone()).collect()
 }
 fn refused_arrows(came: &[Option<Came>; 5]) -> Vec<RefusedArrow> {
-    came.iter().flatten().filter_map(|c| Some(RefusedArrow { seat: c.answer.seat, why: c.refused? })).collect()
+    came.iter().flatten().filter_map(|c| Some(RefusedArrow { seat: c.answer.seat, why: c.refused.clone()? })).collect()
 }
 
 fn seat_state(hash: &Option<String>, came: &Option<Came>) -> SeatState {

@@ -888,9 +888,25 @@ public func FfiConverterTypeCoachRoom_lift(_ handle: UInt64) throws -> CoachRoom
 public protocol DeviceTools: AnyObject, Sendable {
     
     /**
-     * A new P-256 key pair. The bridge asks once for each room.
+     * A new P-256 key pair in memory, for the coach's device. The bridge asks once for each room.
      */
     func newKey() throws  -> RoomKey
+    
+    /**
+     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name, so the bridge
+     * first looks with `kept_key`, and never asks for one that is there.
+     */
+    func newKeptKey(name: String) throws  -> RoomKey
+    
+    /**
+     * The key pair with this name, also after the app was closed. Nothing if there is none.
+     */
+    func keptKey(name: String) throws  -> RoomKey?
+    
+    /**
+     * Not an error if there is none.
+     */
+    func forgetKey(name: String) throws 
     
     func sha256(bytes: Data) throws  -> Data
     
@@ -961,7 +977,7 @@ open class DeviceToolsImpl: DeviceTools, @unchecked Sendable {
 
     
     /**
-     * A new P-256 key pair. The bridge asks once for each room.
+     * A new P-256 key pair in memory, for the coach's device. The bridge asks once for each room.
      */
 open func newKey()throws  -> RoomKey  {
     return try  FfiConverterTypeRoomKey_lift(try rustCallWithError(FfiConverterTypeToolError_lift) {
@@ -970,6 +986,45 @@ open func newKey()throws  -> RoomKey  {
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
+}
+    
+    /**
+     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name, so the bridge
+     * first looks with `kept_key`, and never asks for one that is there.
+     */
+open func newKeptKey(name: String)throws  -> RoomKey  {
+    return try  FfiConverterTypeRoomKey_lift(try rustCallWithError(FfiConverterTypeToolError_lift) {
+        uniffiCallStatus in
+    uniffi_duck_core_fn_method_devicetools_new_kept_key(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(name),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The key pair with this name, also after the app was closed. Nothing if there is none.
+     */
+open func keptKey(name: String)throws  -> RoomKey?  {
+    return try  FfiConverterOptionTypeRoomKey.lift(try rustCallWithError(FfiConverterTypeToolError_lift) {
+        uniffiCallStatus in
+    uniffi_duck_core_fn_method_devicetools_kept_key(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(name),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Not an error if there is none.
+     */
+open func forgetKey(name: String)throws   {try rustCallWithError(FfiConverterTypeToolError_lift) {
+        uniffiCallStatus in
+    uniffi_duck_core_fn_method_devicetools_forget_key(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(name),uniffiCallStatus
+    )
+}
 }
     
 open func sha256(bytes: Data)throws  -> Data  {
@@ -1053,6 +1108,87 @@ fileprivate struct UniffiCallbackInterfaceDeviceTools {
 
             
             let writeReturn = { uniffiOutReturn.pointee = FfiConverterTypeRoomKey_lower($0) }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeToolError_lower
+            )
+        },
+        newKeptKey: { (
+            uniffiHandle: UInt64,
+            name: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<UInt64>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            nonisolated(unsafe) let name = name
+
+            let makeCall: @Sendable () throws -> RoomKey = {
+                () throws -> RoomKey in
+                guard let uniffiObj = try? FfiConverterTypeDeviceTools.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.newKeptKey(
+                     name: try FfiConverterString.lift(name)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterTypeRoomKey_lower($0) }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeToolError_lower
+            )
+        },
+        keptKey: { (
+            uniffiHandle: UInt64,
+            name: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            nonisolated(unsafe) let name = name
+
+            let makeCall: @Sendable () throws -> RoomKey? = {
+                () throws -> RoomKey? in
+                guard let uniffiObj = try? FfiConverterTypeDeviceTools.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.keptKey(
+                     name: try FfiConverterString.lift(name)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterOptionTypeRoomKey.lower($0) }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeToolError_lower
+            )
+        },
+        forgetKey: { (
+            uniffiHandle: UInt64,
+            name: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            nonisolated(unsafe) let name = name
+
+            let makeCall: @Sendable () throws -> () = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeDeviceTools.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.forgetKey(
+                     name: try FfiConverterString.lift(name)
+                )
+            }
+
+            
+            let writeReturn = { () }
             uniffiTraitInterfaceCallWithError(
                 callStatus: uniffiCallStatus,
                 makeCall: makeCall,
@@ -1236,6 +1372,17 @@ public protocol PhoneRoomProtocol: AnyObject, Sendable {
     func connected() throws  -> PhoneState
     
     /**
+     * Call this when the player lifts the finger, with the contract's `Draft`. Nothing is sent. It is there again if the app is closed.
+     */
+    func draw(draftJson: String) throws  -> PhoneState
+    
+    /**
+     * The player leaves this room, or it is over. The store is cleared and then the key is forgotten, so nothing can come back
+     * from an old copy. If this fails, call it again. If the app was closed first, call `forget_room` at the next start.
+     */
+    func end() throws 
+    
+    /**
      * The coach's device sent this.
      */
     func got(text: String) throws  -> PhoneState
@@ -1310,14 +1457,16 @@ open class PhoneRoom: PhoneRoomProtocol, @unchecked Sendable {
     }
     /**
      * `invite` is the text of the scanned code. This makes a new key for this room, and sends nothing yet.
+     * `AlreadyJoined` if this phone has a key for that seat: then use `come_back`.
      */
-public convenience init(invite: String, tools: DeviceTools)throws  {
+public convenience init(invite: String, tools: DeviceTools, store: RoomStore)throws  {
     let handle =
         try rustCallWithError(FfiConverterTypeDuckError_lift) {
         uniffiCallStatus in
     uniffi_duck_core_fn_constructor_phoneroom_new(
         FfiConverterString.lower(invite),
-        FfiConverterTypeDeviceTools_lower(tools),uniffiCallStatus
+        FfiConverterTypeDeviceTools_lower(tools),
+        FfiConverterTypeRoomStore_lower(store),uniffiCallStatus
     )
 }
     self.init(unsafeFromHandle: handle)
@@ -1333,6 +1482,22 @@ public convenience init(invite: String, tools: DeviceTools)throws  {
     }
 
     
+    /**
+     * The room as it was when the app was closed. `state` is the last text `store` was given, and `invite` is the code of the room
+     * and the seat it must be for. Say `connected` when the line is up.
+     */
+public static func comeBack(invite: String, state: String, tools: DeviceTools, store: RoomStore)throws  -> PhoneRoom  {
+    return try  FfiConverterTypePhoneRoom_lift(try rustCallWithError(FfiConverterTypeDuckError_lift) {
+        uniffiCallStatus in
+    uniffi_duck_core_fn_constructor_phoneroom_come_back(
+        FfiConverterString.lower(invite),
+        FfiConverterString.lower(state),
+        FfiConverterTypeDeviceTools_lower(tools),
+        FfiConverterTypeRoomStore_lower(store),uniffiCallStatus
+    )
+})
+}
+    
 
     
     /**
@@ -1345,6 +1510,31 @@ open func connected()throws  -> PhoneState  {
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
+}
+    
+    /**
+     * Call this when the player lifts the finger, with the contract's `Draft`. Nothing is sent. It is there again if the app is closed.
+     */
+open func draw(draftJson: String)throws  -> PhoneState  {
+    return try  FfiConverterTypePhoneState_lift(try rustCallWithError(FfiConverterTypeDuckError_lift) {
+        uniffiCallStatus in
+    uniffi_duck_core_fn_method_phoneroom_draw(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(draftJson),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The player leaves this room, or it is over. The store is cleared and then the key is forgotten, so nothing can come back
+     * from an old copy. If this fails, call it again. If the app was closed first, call `forget_room` at the next start.
+     */
+open func end()throws   {try rustCallWithError(FfiConverterTypeDuckError_lift) {
+        uniffiCallStatus in
+    uniffi_duck_core_fn_method_phoneroom_end(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
 }
     
     /**
@@ -1720,6 +1910,265 @@ public func FfiConverterTypeRoomKey_lift(_ handle: UInt64) throws -> RoomKey {
 #endif
 @Sendable public func FfiConverterTypeRoomKey_lower(_ value: RoomKey) -> UInt64 {
     return FfiConverterTypeRoomKey.lower(value)
+}
+
+
+
+
+
+
+/**
+ * Where the app keeps the one text a player's phone needs to come back. The app writes this.
+ * The text holds the arrow and its secret, so only this app may read it, and it may not go into a backup.
+ * The room waits for each call, so do not call the room from here.
+ */
+public protocol RoomStore: AnyObject, Sendable {
+    
+    /**
+     * Put this in the place of the last one, whole or not at all. Come back only when it is safely stored: right after this the
+     * phone sends what it signed. If it cannot be stored, fail, and nothing is sent.
+     */
+    func save(state: String) throws 
+    
+    /**
+     * The room ended. Not an error if there is nothing.
+     */
+    func clear() throws 
+    
+}
+/**
+ * Where the app keeps the one text a player's phone needs to come back. The app writes this.
+ * The text holds the arrow and its secret, so only this app may read it, and it may not go into a backup.
+ * The room waits for each call, so do not call the room from here.
+ */
+open class RoomStoreImpl: RoomStore, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_duck_core_fn_clone_roomstore(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_duck_core_fn_free_roomstore(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Put this in the place of the last one, whole or not at all. Come back only when it is safely stored: right after this the
+     * phone sends what it signed. If it cannot be stored, fail, and nothing is sent.
+     */
+open func save(state: String)throws   {try rustCallWithError(FfiConverterTypeToolError_lift) {
+        uniffiCallStatus in
+    uniffi_duck_core_fn_method_roomstore_save(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(state),uniffiCallStatus
+    )
+}
+}
+    
+    /**
+     * The room ended. Not an error if there is nothing.
+     */
+open func clear()throws   {try rustCallWithError(FfiConverterTypeToolError_lift) {
+        uniffiCallStatus in
+    uniffi_duck_core_fn_method_roomstore_clear(
+            self.uniffiCloneHandle(),uniffiCallStatus
+    )
+}
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceRoomStore {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceRoomStore = UniffiVTableCallbackInterfaceRoomStore(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeRoomStore.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface RoomStore: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeRoomStore.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface RoomStore: handle missing in uniffiClone")
+            }
+        },
+        save: { (
+            uniffiHandle: UInt64,
+            state: RustBuffer,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            nonisolated(unsafe) let state = state
+
+            let makeCall: @Sendable () throws -> () = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeRoomStore.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.save(
+                     state: try FfiConverterString.lift(state)
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeToolError_lower
+            )
+        },
+        clear: { (
+            uniffiHandle: UInt64,
+            uniffiOutReturn: UnsafeMutableRawPointer,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+
+            let makeCall: @Sendable () throws -> () = {
+                () throws -> () in
+                guard let uniffiObj = try? FfiConverterTypeRoomStore.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return try uniffiObj.clear(
+                )
+            }
+
+            
+            let writeReturn = { () }
+            uniffiTraitInterfaceCallWithError(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn,
+                lowerError: FfiConverterTypeToolError_lower
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceRoomStore> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceRoomStore>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitRoomStore() {
+    uniffi_duck_core_fn_init_callback_vtable_roomstore(UniffiCallbackInterfaceRoomStore.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeRoomStore: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<RoomStore>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = RoomStore
+
+    public static func lift(_ handle: UInt64) throws -> RoomStore {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return RoomStoreImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: RoomStore) -> UInt64 {
+         if let rustImpl = value as? RoomStoreImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> RoomStore {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: RoomStore, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeRoomStore_lift(_ handle: UInt64) throws -> RoomStore {
+    return try FfiConverterTypeRoomStore.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeRoomStore_lower(_ value: RoomStore) -> UInt64 {
+    return FfiConverterTypeRoomStore.lower(value)
 }
 
 
@@ -2114,6 +2563,10 @@ public struct PhoneState: Equatable, Hashable {
      * The contract's `Round`.
      */
     public let roundJson: String?
+    /**
+     * This player's own arrow, the contract's `Draft`: the locked one, or else the last one given to `draw`.
+     */
+    public let drawingJson: String?
     public let locked: Bool
     /**
      * Fewer than three signed. Name these seats, and let the player tap to open.
@@ -2155,7 +2608,10 @@ public struct PhoneState: Equatable, Hashable {
          */digits: String?, 
         /**
          * The contract's `Round`.
-         */roundJson: String?, locked: Bool, 
+         */roundJson: String?, 
+        /**
+         * This player's own arrow, the contract's `Draft`: the locked one, or else the last one given to `draw`.
+         */drawingJson: String?, locked: Bool, 
         /**
          * Fewer than three signed. Name these seats, and let the player tap to open.
          */missing: [Int32]?, 
@@ -2177,6 +2633,7 @@ public struct PhoneState: Equatable, Hashable {
         self.phonesIn = phonesIn
         self.digits = digits
         self.roundJson = roundJson
+        self.drawingJson = drawingJson
         self.locked = locked
         self.missing = missing
         self.seats = seats
@@ -2209,6 +2666,7 @@ public struct FfiConverterTypePhoneState: FfiConverterRustBuffer {
                 phonesIn: FfiConverterOptionInt32.read(from: &buf), 
                 digits: FfiConverterOptionString.read(from: &buf), 
                 roundJson: FfiConverterOptionString.read(from: &buf), 
+                drawingJson: FfiConverterOptionString.read(from: &buf), 
                 locked: FfiConverterBool.read(from: &buf), 
                 missing: FfiConverterOptionSequenceInt32.read(from: &buf), 
                 seats: FfiConverterOptionSequenceTypeSeatState.read(from: &buf), 
@@ -2227,6 +2685,7 @@ public struct FfiConverterTypePhoneState: FfiConverterRustBuffer {
         FfiConverterOptionInt32.write(value.phonesIn, into: &buf)
         FfiConverterOptionString.write(value.digits, into: &buf)
         FfiConverterOptionString.write(value.roundJson, into: &buf)
+        FfiConverterOptionString.write(value.drawingJson, into: &buf)
         FfiConverterBool.write(value.locked, into: &buf)
         FfiConverterOptionSequenceInt32.write(value.missing, into: &buf)
         FfiConverterOptionSequenceTypeSeatState.write(value.seats, into: &buf)
@@ -2736,6 +3195,24 @@ enum DuckError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
      */
     case ToolsFailed(why: String
     )
+    /**
+     * The app could not store the room's state, so nothing was sent. Come back from what is stored.
+     */
+    case NotSaved(why: String
+    )
+    /**
+     * This phone has a key for that seat of that room already. Nothing changed, so it can still come back.
+     */
+    case AlreadyJoined
+    /**
+     * This phone cannot come back from that text.
+     */
+    case CannotComeBack(why: Unusable
+    )
+    /**
+     * The app ended this room.
+     */
+    case RoomOver
 
     
 
@@ -2772,6 +3249,14 @@ public struct FfiConverterTypeDuckError: FfiConverterRustBuffer {
         case 3: return .ToolsFailed(
             why: try FfiConverterString.read(from: &buf)
             )
+        case 4: return .NotSaved(
+            why: try FfiConverterString.read(from: &buf)
+            )
+        case 5: return .AlreadyJoined
+        case 6: return .CannotComeBack(
+            why: try FfiConverterTypeUnusable.read(from: &buf)
+            )
+        case 7: return .RoomOver
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -2797,6 +3282,24 @@ public struct FfiConverterTypeDuckError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(3))
             FfiConverterString.write(why, into: &buf)
             
+        
+        case let .NotSaved(why):
+            writeInt(&buf, Int32(4))
+            FfiConverterString.write(why, into: &buf)
+            
+        
+        case .AlreadyJoined:
+            writeInt(&buf, Int32(5))
+        
+        
+        case let .CannotComeBack(why):
+            writeInt(&buf, Int32(6))
+            FfiConverterTypeUnusable.write(why, into: &buf)
+            
+        
+        case .RoomOver:
+            writeInt(&buf, Int32(7))
+        
         }
     }
 }
@@ -3149,6 +3652,92 @@ public func FfiConverterTypeToolError_lift(_ buf: RustBuffer) throws -> ToolErro
     return FfiConverterTypeToolError.lower(value)
 }
 
+
+/**
+ * Why a phone cannot come back from a stored text.
+ */
+
+public enum Unusable: Equatable, Hashable {
+    
+    case damaged
+    case otherRoom
+    case otherSeat
+    /**
+     * The room ended, or the text came from another phone or an earlier install.
+     */
+    case keyGone
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension Unusable: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeUnusable: FfiConverterRustBuffer {
+    typealias SwiftType = Unusable
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Unusable {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .damaged
+        
+        case 2: return .otherRoom
+        
+        case 3: return .otherSeat
+        
+        case 4: return .keyGone
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: Unusable, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .damaged:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .otherRoom:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .otherSeat:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .keyGone:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeUnusable_lift(_ buf: RustBuffer) throws -> Unusable {
+    return try FfiConverterTypeUnusable.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+@Sendable public func FfiConverterTypeUnusable_lower(_ value: Unusable) -> RustBuffer {
+    return FfiConverterTypeUnusable.lower(value)
+}
+
+
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -3192,6 +3781,30 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterString.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypeRoomKey: FfiConverterRustBuffer {
+    typealias SwiftType = RoomKey?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeRoomKey.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeRoomKey.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -3444,6 +4057,20 @@ fileprivate struct FfiConverterSequenceTypeSeatState: FfiConverterRustBuffer {
     }
 }
 /**
+ * For a room that cannot come back: its key is gone, or the app was closed halfway through `end`. It clears the store and forgets
+ * the key that `invite` belongs to. After this the phone can join again, with a new key. Never call it for a room that is still
+ * open on this phone.
+ */
+public func forgetRoom(invite: String, tools: DeviceTools, store: RoomStore)throws   {try rustCallWithError(FfiConverterTypeDuckError_lift) {
+        uniffiCallStatus in
+    uniffi_duck_core_fn_func_forget_room(
+        FfiConverterString.lower(invite),
+        FfiConverterTypeDeviceTools_lower(tools),
+        FfiConverterTypeRoomStore_lower(store),uniffiCallStatus
+    )
+}
+}
+/**
  * `ok`, `empty`, `too-short`, `scribble` or `too-far`.
  */
 public func checkDraft(draftJson: String, limitsJson: String) -> String  {
@@ -3545,6 +4172,9 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
+    if (uniffi_duck_core_checksum_func_forget_room() != 15306) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_duck_core_checksum_func_check_draft() != 30478) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3590,6 +4220,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_duck_core_checksum_method_phoneroom_connected() != 51806) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_duck_core_checksum_method_phoneroom_draw() != 9249) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_duck_core_checksum_method_phoneroom_end() != 63055) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_duck_core_checksum_method_phoneroom_got() != 25118) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -3623,16 +4259,25 @@ private let initializationResult: InitializationResult = {
     if (uniffi_duck_core_checksum_method_serverroom_room_gone() != 16988) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_duck_core_checksum_method_devicetools_new_key() != 65332) {
+    if (uniffi_duck_core_checksum_method_devicetools_new_key() != 57566) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_duck_core_checksum_method_devicetools_sha256() != 5159) {
+    if (uniffi_duck_core_checksum_method_devicetools_new_kept_key() != 22088) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_duck_core_checksum_method_devicetools_verify() != 5771) {
+    if (uniffi_duck_core_checksum_method_devicetools_kept_key() != 19871) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_duck_core_checksum_method_devicetools_random() != 11161) {
+    if (uniffi_duck_core_checksum_method_devicetools_forget_key() != 48322) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_duck_core_checksum_method_devicetools_sha256() != 9209) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_duck_core_checksum_method_devicetools_verify() != 57737) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_duck_core_checksum_method_devicetools_random() != 60045) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_duck_core_checksum_method_roomkey_public_key() != 15685) {
@@ -3641,10 +4286,19 @@ private let initializationResult: InitializationResult = {
     if (uniffi_duck_core_checksum_method_roomkey_sign() != 39778) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_duck_core_checksum_method_roomstore_save() != 52144) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_duck_core_checksum_method_roomstore_clear() != 36187) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_duck_core_checksum_constructor_coachroom_new() != 18320) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_duck_core_checksum_constructor_phoneroom_new() != 34389) {
+    if (uniffi_duck_core_checksum_constructor_phoneroom_come_back() != 61828) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_duck_core_checksum_constructor_phoneroom_new() != 31548) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_duck_core_checksum_constructor_serverroom_new() != 34961) {
@@ -3653,6 +4307,7 @@ private let initializationResult: InitializationResult = {
 
     uniffiCallbackInitDeviceTools()
     uniffiCallbackInitRoomKey()
+    uniffiCallbackInitRoomStore()
     return InitializationResult.ok
 }()
 
