@@ -8,8 +8,9 @@ import { BigScreen } from '../routes/Screen.tsx'
 import { GOALS } from '../ui/words.ts'
 import { CardView } from './CardView.tsx'
 import { Compare } from './Compare.tsx'
+import { ResultSummary } from './Picture.tsx'
 import { Reveal } from './Reveal.tsx'
-import { extraWalkers, goalLine, requestLine, seatState, spotResult } from './say.ts'
+import { extraWalkers, goalLine, requestLine, resultLines, seatState, spotResult, summary } from './say.ts'
 
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 beforeAll(() => vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } }))
@@ -22,6 +23,8 @@ const moves = ['stay', 'away', 'elsewhere', 'walk', 'late', 'clear', 'remote', '
 type Move = typeof moves[number] | 'refused' | 'empty'
 const goals: Goal[] = [...GOALS.map(g => g.goal), { how: 'clear-with-ability', who: 'any', grade: 'fine' }]
 const choices = goals.flatMap(g => [[g], ...goals.filter(h => g !== h).map(h => [g, h])])
+// Words put before a sentence. Only a comma right after one seat names it here; the rest must change nothing.
+const calls = ['', 'Seat 1, ', 'Seat 2, ', 'Seat 3, ', 'Seat 4, ', 'seat 5, ', 'Seats 1 and 2, ', 'Wait 2 seconds. ', 'Seat 2 meters along. ']
 
 function draft(start: Point, move: Move): Draft {
   const end = move === 'elsewhere' || move === 'away' ? point(29) : move === 'remote' || move === 'late cast' ? point(36) : point(40)
@@ -87,16 +90,20 @@ function facts(s: Shown) {
   const short = n < 5 && s.goals.some(g => g.how !== 'clear-with-ability') && !met.some(g => g.how === 'clear-with-ability')
   const sure = n > 0 && r.sure && !short
   const count = n ? `${n} arrow${n === 1 ? '' : 's'}, ${r.groups.length} plan${r.groups.length === 1 ? '' : 's'}.` : 'Nobody answered.'
-  const job = sure && !still && met[0]?.how
-  const title = still ? n === 5 ? 'Nobody moved.' : `${n} stayed put.`
+  // A clear met the answer, and the one seat the call named is not among those who cleared.
+  const called = Number(/^seat ([1-5]), /i.exec(s.wording)?.[1]) as Seat
+  const elsewhere = sure && met[0]?.how === 'clear-with-ability' && !!called && !clears.includes(called)
+  const call = elsewhere ? `The call named Seat ${called}.` : ''
+  const job = sure && (!still || elsewhere) && met[0]?.how
+  const title = still && !elsewhere ? n === 5 ? 'Nobody moved.' : `${n} stayed put.`
     : job === 'ignore' ? 'Nobody spent anything here.' : job === 'go-around' ? 'Everybody kept clear.' : job ? 'job' : count
   const answered = n ? `${n} seat${n === 1 ? '' : 's'} answered.` : count
-  return { n, still, clears, walkers, met, short, sure, title, count, answered }
+  return { n, still, clears, walkers, met, short, sure, title, count, answered, called, elsewhere, call }
 }
 
 function checkMap(html: string, s: Shown) {
   const { reading: r, answers } = s
-  const { n, sure, clears, count, title, still, answered } = facts(s)
+  const { n, sure, clears, count, title, still, answered, elsewhere, call } = facts(s)
   const words = text(html)
   const paths = html.match(/aria-label="Paths">(.*?)<\/ul>/s)![1]!
   check((paths.match(/<li>/g) ?? []).length === n, 'spoken paths')
@@ -110,8 +117,10 @@ function checkMap(html: string, s: Shown) {
   check(drawn.length === n && answers.every(a => drawn.some(m => Number(m[1]) === a.seat && !!m[2] === !!a.hold)), 'drawn seats')
   check(words.includes(answered), 'answer count')
   check(still || words.includes(count), 'plan count')
-  const job = words.match(/Seats? [\d, and]+ ha(?:s|ve) the job\./)?.[0]
+  const job = words.match(elsewhere ? /Seats? [\d, and]+ cleared it\./ : /Seats? [\d, and]+ ha(?:s|ve) the job\./)?.[0]
   check(title === 'job' ? !!job && named(job) === clears.join('') : !job && words.includes(title), 'job title')
+  check(words.includes('The call named') === elsewhere && words.includes(call), 'call line')
+  check(!elsewhere || !/ha(s|ve) the job\./.test(words), 'job beside a call')
   const open = sure && r.uncoveredFor > 0
   check(html.includes('data-spot="open"') === open && words.includes('The spot stays open') === open, 'open spot')
   check(words.includes('The spot is covered') === (sure && !open) && !(open && words.includes('Covered')), 'covered spot')
@@ -119,7 +128,7 @@ function checkMap(html: string, s: Shown) {
   const stayedInstead = still && n === 5 && !r.usedAbility.length && s.goals.some(g => g.how === 'go-around') &&
     !s.goals.some(g => g.how === 'ignore')
   if (stayedInstead && html.includes('compare-words')) check(words.includes('All five stayed put, so nobody went around it.'), 'stayed instead')
-  else if (label.line && (title === count || still)) check(words.includes(label.line), 'spot sentence')
+  else if (label.line && (title === count || still && !elsewhere)) check(words.includes(label.line), 'spot sentence')
   check(html.includes('>' + label.word + '<'), 'spot word')
   const lit = sure ? [...new Set([...clears, ...r.seats])].sort().join('') : ''
   check(label.lit.join('') === lit && (!lit || named(label.line) === lit), 'spot seats')
@@ -145,7 +154,7 @@ function checkMap(html: string, s: Shown) {
 
 function checkReveal(html: string, s: Shown, big: boolean) {
   checkMap(html, s)
-  const { n, title, count, still, walkers, clears, met, sure, short } = facts(s)
+  const { n, title, count, still, walkers, clears, met, sure, short, elsewhere, call } = facts(s)
   const words = text(html)
   const heading = text(html.match(/<h1.*?<\/h1>/s)![0])
   check(title === 'job' ? named(heading) === clears.join('') : heading === title, 'heading')
@@ -167,8 +176,11 @@ function checkReveal(html: string, s: Shown, big: boolean) {
   if (!n) check(!words.includes('Too close to call'), 'empty clock')
   const number = ['Nobody', 'One', 'Two', 'Three', 'Four', 'Five']
   const request = requestLine(s, false)
-  if (sure && !big && (title === count || still)) check(words.includes(request), 'request')
+  if (sure && !big && (title === count || still && !elsewhere)) check(words.includes(request), 'request')
   const goal = goalLine(s)
+  for (const [where, line] of [['request', request], ['goal', goal], ['summary', summary(s)], ['short result', text(render(<ResultSummary shown={s} verdict />))]] as const) {
+    check(line.includes('The call named') === elsewhere && line.includes(call), 'call in the ' + where)
+  }
   const extra = extraWalkers(s)
   const claims = [words, request, goal].join(' ')
   check(!claims.includes('This matches') || sure && met.length > 0, 'false match')
@@ -206,7 +218,7 @@ function checkReveal(html: string, s: Shown, big: boolean) {
 
 function checkCard(html: string, s: Shown, card: Card) {
   const words = text(html)
-  const { clears, sure, answered } = facts(s)
+  const { clears, sure, answered, called, elsewhere } = facts(s)
   check(words.includes(answered), 'card answer count')
   const seat = Number(card.who.at(-1)) as Seat
   if (s.habit.state === 'dead') check(words.includes('Skip this check unless you see it.'), 'old notes')
@@ -220,6 +232,7 @@ function checkCard(html: string, s: Shown, card: Card) {
     if (s.answers.length === 1) check(!line!.includes(' too.'), 'second arrow invented: ' + line)
     if (s.seats.find(row => row.seat === who)!.state === 'refused') check(line!.includes('Your arrow was refused.'), 'refused called missing')
     if (assigned && clears.includes(who)) check(line!.includes('Leave the check') && line!.includes(card.who), 'old clearer told no change')
+    if (assigned && elsewhere && who === called) check(!line!.includes('No change for you.'), 'named seat told no change')
   }
   if (s.answers.length && !sure) check(words.includes('too few to tell') || words.includes('The drawing did not settle it.'), 'uncertain card')
   if (!card.leftOpen) {
@@ -263,6 +276,45 @@ it('separates a path through the spot from the ability that covers it', () => {
 })
 
 const reveal = (s: Shown) => render(<Reveal world={world} shown={s} />)
+
+const any = goals[3]!
+it.each<[string, string, Move[], Goal, string, string]>([
+  ['the named seat clears', 'Seat 2, ', ['away', 'clear'], goals[0]!, 'Seat 2 has the job.', ''],
+  ['another seat clears alone', 'Seat 2, ', ['empty', 'away', 'clear'], goals[0]!, 'Seat 3 cleared it.', 'The call named Seat 2.'],
+  ['the named seat walks in and another clears', 'Seat 2, ', ['empty', 'walk', 'remote'], goals[0]!, 'Seat 3 cleared it.', 'The call named Seat 2.'],
+  ['the named seat does not answer', 'Seat 2, ', ['empty', 'empty', 'clear'], goals[0]!, 'Seat 3 cleared it.', 'The call named Seat 2.'],
+  ['the named seat and another both clear', 'Seat 2, ', ['empty', 'clear', 'remote'], any, 'Seats 2 and 3 have the job.', ''],
+  ['two others clear', 'Seat 2, ', ['remote', 'away', 'remote'], any, 'Seats 1 and 3 cleared it.', 'The call named Seat 2.'],
+  ['two others clear and one was asked for', 'Seat 2, ', ['remote', 'away', 'remote'], goals[0]!, '3 arrows, 2 plans.', ''],
+  ['the call names two seats', 'Seat 2 and seat 4, ', ['empty', 'away', 'clear'], goals[0]!, 'Seat 3 has the job.', ''],
+  ['the call names two seats in the plural', 'Seats 2 and 4, ', ['empty', 'away', 'clear'], goals[0]!, 'Seat 3 has the job.', ''],
+  ['the call names no seat', '', ['empty', 'away', 'clear'], goals[0]!, 'Seat 3 has the job.', ''],
+  ['the number counts seconds', 'Wait 2 seconds. ', ['empty', 'away', 'clear'], goals[0]!, 'Seat 3 has the job.', ''],
+  ['the number counts meters', 'Seat 2 meters back. ', ['empty', 'away', 'clear'], goals[0]!, 'Seat 3 has the job.', ''],
+  ['nobody clears', 'Seat 2, ', ['empty', 'away', 'walk'], goals[0]!, '2 arrows, 2 plans.', ''],
+  ['the clear is late', 'Seat 2, ', ['empty', 'away', 'late cast'], goals[0]!, '2 arrows, 2 plans.', ''],
+])('says whom the call named when %s', (_name, before, actions, goal, title, call) => {
+  const room = play(start(0), actions, [goal], before + 'check the corner.')
+  const s = room.shown[0]!
+  expect(resultLines(s).title).toBe(title)
+  const big = render(<BigScreen slot="test" view={viewFor('screen', room)} />)
+  for (const page of [text(reveal(s)), text(big), summary(s), text(render(<ResultSummary shown={s} />))]) {
+    expect(page.includes('The call named')).toBe(!!call)
+    expect(page).toContain(call)
+  }
+  checkReveal(reveal(s), s, false)
+  checkReveal(big, s, true)
+  for (const who of [2, 3] as const) finish(room, who, !s.reading.goalsMet[0])
+})
+
+it('rejects a planted clash in the call line', () => {
+  const s = play(start(0), ['empty', 'away', 'clear'], [goals[0]!], 'Seat 2, check the corner.').shown[0]!
+  const clean = reveal(s)
+  checkReveal(clean, s, false)
+  expect(() => checkReveal(clean.replaceAll('The call named Seat 2.', ''), s, false)).toThrow('call line')
+  expect(() => checkReveal(clean.replaceAll('The call named Seat 2.', 'The call named Seat 4.'), s, false)).toThrow('call line')
+})
+
 it.each([
   ['plan count', '>1 arrow, 1 plan.<', '>1 arrow, 2 plans.<'],
   ['answer count', '1 seat answered.', '2 seats answered.'],
@@ -290,12 +342,15 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
   const pick = <T,>(a: readonly T[]) => a[Math.floor(next() * a.length)]!
   const seen = new Set<string>()
   let rounds = 0
+  let passed = 0
   for (let i = 0; i < 700; i++) {
     const control = i % 40 === 15
     const change = i % 4
     const words = ['Check the corner.', 'Check the corner now.', 'Stay back.', 'Check the corner now.'][change]!
     let room = start(index)
     const attempts = i % 5 ? 1 : control ? 3 : 2
+    // Words both rounds share would turn a whole new sentence into one change, so that comparison names nobody.
+    const call = change === 2 && attempts > 1 ? '' : calls[i % calls.length]!
     for (let j = 0; j < attempts; j++) {
       const n = Math.floor(next() * 6)
       const offset = pick(SEATS)
@@ -303,7 +358,7 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
         if ((seat + offset) % 5 >= n) return next() < 0.3 ? 'refused' : 'empty'
         return i % 17 === 0 ? 'stay' : pick(moves)
       })
-      room = play(room, actions, pick(choices), j === (control ? 2 : 1) ? words : undefined, pick(SEATS))
+      room = play(room, actions, pick(choices), call + (j === (control ? 2 : 1) ? words : 'Check the corner.'), pick(SEATS))
       const s = room.shown[j]!
       const page = reveal(s)
       seen.add(text(page))
@@ -311,7 +366,8 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
       try {
         checkReveal(page, s, false)
         checkReveal(render(<BigScreen slot="test" view={viewFor('screen', room)} />), s, true)
-        const { met, sure } = facts(s)
+        const { met, sure, elsewhere } = facts(s)
+        if (elsewhere) passed++
         finish(room, pick(SEATS), !met.length || !sure && next() < 0.5)
       } catch (cause) {
         throw Error(JSON.stringify({ i, j, actions, goals: s.goals, reading: s.reading }), { cause })
@@ -330,6 +386,7 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
     if (change % 2) check(html.includes('One thing changed.') && html.includes('Added </span>now.'), 'new word')
   }
   for (const screen of seen) screens.add(screen)
-  console.log(state, rounds, 'rounds,', seen.size, 'different result screens')
+  console.log(state, rounds, 'rounds,', seen.size, 'different result screens,', passed, 'cleared by another seat than the call named')
   expect(seen.size).toBeGreaterThanOrEqual(700)
+  expect(passed).toBeGreaterThanOrEqual(20)
 }, 20000)

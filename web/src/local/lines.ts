@@ -21,7 +21,7 @@ export const finalLine = (card: Card): string =>
 const goneLine = (later: Habit['later']): string =>
   `We rarely saw it set from this spot: ${share(later)}, ${dates(later)}. Skip this check unless you see it.`
 
-export type Evidence = Pick<Shown, 'reading' | 'goals'> & Partial<Pick<Shown, 'answers'>>
+export type Evidence = Pick<Shown, 'reading' | 'goals'> & Partial<Pick<Shown, 'answers' | 'wording'>>
 type Verdict = { status: 'uncertain' | 'met' | 'missed'; canAssign: boolean; reason?: string }
 
 // A single clear can settle the round even when another marked answer needs all five.
@@ -44,6 +44,26 @@ export function goalResult({ reading, goals, answers }: Evidence): Verdict {
     return { status: 'missed', canAssign, reason: 'All five stayed put, so nobody went around it.' }
   }
   return { status: !reading.sure ? 'uncertain' : canAssign ? 'met' : 'missed', canAssign }
+}
+
+// A number with a distance or a time after it is a measure, not a seat.
+const NUMBER = String.raw`[1-5]\b(?![.,]\d| ?(?:m|meters?|metres?|s|secs?|seconds?)\b)`
+const ONE_SEAT = new RegExp(String.raw`\b[Ss]eat (${NUMBER})`, 'g')
+const MORE_SEATS = new RegExp(String.raw`\b[Ss]eats [1-5]\b|\b[Ss]eat [1-5](?:,? (?:and|or|to) | ?[,&/+-] ?)${NUMBER}`)
+
+/** The one seat a call names, written as our own pages write it: "Seat 2" or "seat 2". */
+export function calledSeat(wording: string): Seat | undefined {
+  if (MORE_SEATS.test(wording)) return undefined
+  const seats = new Set([...wording.matchAll(ONE_SEAT)].map(m => Number(m[1]) as Seat))
+  return seats.size === 1 ? [...seats][0] : undefined
+}
+
+/** The seat the call named, when a clear met a marked answer and that seat was not among those who cleared. */
+export function calledNotClearing(shown: Evidence): Seat | undefined {
+  const { reading, goals, wording = '' } = shown
+  const seat = calledSeat(wording)
+  if (!seat || goalResult(shown).status !== 'met' || !goals.some((g, i) => g.how === 'clear-with-ability' && reading.goalsMet[i])) return undefined
+  return reading.arrivals.some(a => a.seat === seat && a.cleared) ? undefined : seat
 }
 
 type Plan = Extract<ClientMsg, { type: 'finish' }>
@@ -109,5 +129,7 @@ export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[])
   if (!named) return `Ask the coach who checks ${spot}.`
   if (there) return `You drew ${spot}. Leave the check to ${card.who}.`
   if (shown.reading.arrivals?.some(a => a.seat === seat && a.cleared)) return `Leave the check at ${spot} to ${card.who}. ${go}`
-  return `No change for you. ${go} ${card.who} checks ${spot}.`
+  // The call gave this seat the job, so a different seat on the card is a change for them.
+  const same = calledNotClearing(shown) === seat ? '' : 'No change for you. '
+  return `${same}${go} ${card.who} checks ${spot}.`
 }

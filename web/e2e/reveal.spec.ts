@@ -96,6 +96,32 @@ test('a coach can give the next check to a different seat', async ({ page }) => 
   }
 })
 
+test('a call that names a seat says when another seat cleared it', async ({ page }) => {
+  await begin(page, 'Seat 2, clear the alarm box before we go in.')
+  await reveal(page, 'The corner')
+  const title = page.locator('.reveal h1')
+  const call = page.locator('.reveal .big-line')
+  await expect(title).toHaveText('Seat 1 cleared it.')
+  await expect(call).toHaveText('The call named Seat 2.')
+  await expect(page.locator('main')).not.toContainText('has the job')
+  for (const width of [320, 390, 1366]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(title).toBeVisible()
+    await expect(call).toBeVisible()
+    await fits(page)
+  }
+  await press(page, 'Finish with these words')
+  await page.getByLabel('Who checks it?').fill('Seat 3')
+  await press(page, 'Make the card')
+  const lines = page.locator('.print section li')
+  await expect(lines.nth(1)).toHaveText('Seat 2. You did not draw this one. Seat 3 checks the corner.')
+  await expect(lines.nth(3)).toContainText('No change for you.')
+  for (const width of [320, 390, 1366]) {
+    await page.setViewportSize({ width, height: 800 })
+    await fits(page)
+  }
+})
+
 test('an uncertain positive needs a coach choice that prints with the card', async ({ page }) => {
   await begin(page)
   await reveal(page, 'Far shed')
