@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ internal class Notices {
 internal class WordStore(private val context: Context) {
     private val prefs get() = context.getSharedPreferences("practice", Context.MODE_PRIVATE)
     fun read() = prefs.getString("sentence", null)
+    @SuppressLint("UseKtx") // The short form does not say whether the save worked.
     fun write(text: String?) = prefs.edit().putString("sentence", text).commit()
 }
 

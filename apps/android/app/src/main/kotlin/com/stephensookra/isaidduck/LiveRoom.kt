@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -106,6 +107,7 @@ internal class SeatStore(private val context: Context) {
         null
     }
 
+    @SuppressLint("UseKtx") // The short form does not say whether the save worked.
     private fun warn(key: String, reason: String) {
         notices.show(reason) {
             val removed = runCatching { prefs.edit().remove(key).commit() }.getOrDefault(false)
@@ -119,6 +121,7 @@ internal class SeatStore(private val context: Context) {
         save(repaired, backup = damagedDrawing)
     }
 
+    @SuppressLint("UseKtx") // The short form does not say whether the save worked.
     fun save(value: SavedSeat?, dragging: Boolean = false, backup: String? = null) {
         val write = CompletableFuture.supplyAsync({
             runCatching {
