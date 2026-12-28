@@ -24,6 +24,9 @@ import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.*
 
 private val main by lazy { Handler(Looper.getMainLooper()) }
@@ -86,41 +89,72 @@ internal data class Instructions(val seat: Seat, val line: String, val mine: Str
 private const val DAY = 86_400_000L
 
 internal class SeatStore(private val context: Context, private val now: () -> Long = System::currentTimeMillis) {
-    private companion object {
-        // A retry can outlive the activity that scheduled it. All stores write the same file.
+    private data class Backup(val text: String, val savedAt: Long)
+
+    // A new activity can arrive before a failed save has reached disk.
+    private class Memory {
+        var loaded = false
+        var seats = emptyList<SavedSeat>()
+        var last: Instructions? = null
+        val backups = mutableMapOf<String, Backup>()
         var latest: CompletableFuture<Boolean>? = null
+        var retry: Cancel? = null
+        var failed by mutableStateOf(false)
+        val notices = Notices()
     }
 
+    private companion object {
+        val stores = java.util.WeakHashMap<Context, Memory>()
+    }
+
+    private val memory = stores.getOrPut(context.applicationContext) { Memory() }
+    private var seats by memory::seats
+    private var last by memory::last
+    private val backups = memory.backups
+    val failed get() = memory.failed
+
     private val prefs get() = context.getSharedPreferences("live-seat", Context.MODE_PRIVATE)
-    val notices = Notices()
+    val notices = memory.notices
     val readFailed = "Could not restore your seat. Ask the coach for a new link."
     private val writeFailed = "Could not save your seat. Keep the app open. We will try again."
     private val damagedSeat = "damagedSeat"
     private val damagedDrawing = "damagedDrawing"
-    private var retry: Cancel? = null
-    var failed by mutableStateOf(false)
-        private set
+    private val warnings = mapOf(damagedSeat to readFailed, damagedDrawing to DRAWING_LOST)
 
-    private var seats = emptyList<SavedSeat>()
-    private var last: Instructions? = null
-    private var loaded = false
+    private fun savedAt(text: String) = runCatching {
+        Json.parseToJsonElement(text).jsonObject["savedAt"]?.jsonPrimitive?.longOrNull
+    }.getOrNull()
 
     private fun load() {
-        if (loaded) return
+        if (memory.loaded) return
         val entries = runCatching { CompletableFuture.supplyAsync({ prefs.all }, seatWrites).join() }.getOrElse {
             notices.show(readFailed)
             return
         }
-        loaded = true
-        if (damagedSeat in entries) warn(damagedSeat, readFailed)
-        if (damagedDrawing in entries) warn(damagedDrawing, DRAWING_LOST)
+        memory.loaded = true
+        var changed = false
+        for (key in warnings.keys) {
+            val text = entries[key] as? String ?: continue
+            val stamp = entries["${key}At"] as? Long
+            val date = stamp ?: savedAt(text)
+            if (date == null || now() - date >= DAY) {
+                changed = true
+                continue
+            }
+            // Older drawing copies also contained the invite and seat key.
+            if (key == damagedDrawing && stamp == null) {
+                changed = true
+                val sketch = Json.parseToJsonElement(text).jsonObject["sketch"] ?: continue
+                backup(key, sketch.toString(), date)
+            } else backup(key, text, date)
+        }
         last = (entries["line"] as? String)?.let {
             runCatching { Json.decodeFromString<Instructions>(it) }.getOrElse {
+                changed = true
                 notices.show("Could not read your last line.")
                 null
             }
         }
-        var damaged: String? = null
         seats = (0..3).mapNotNull { index ->
             val text = entries[slot(index)]?.toString() ?: return@mapNotNull null
             runCatching {
@@ -128,15 +162,16 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
                 require(seat.token.isNotBlank() && invite(seat.link, seat.link.substringBefore("/play#"), debug = true) != null)
                 seat
             }.getOrElse {
-                damaged = text
-                warn(damagedSeat, readFailed)
+                changed = true
+                val date = savedAt(text) ?: now()
+                if (now() - date < DAY) backup(damagedSeat, text, date)
                 null
             }
         }.distinctBy { it.room }
         // The previous version kept one seat without a date. Give it one day on first read.
-        if (damaged != null || seats.any { it.savedAt == 0L }) {
+        if (changed || seats.any { it.savedAt == 0L }) {
             seats = seats.map { if (it.savedAt == 0L) it.copy(savedAt = now()) else it }
-            write(backup = damaged?.let { damagedSeat to it })
+            write()
         }
     }
 
@@ -147,7 +182,12 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
         val time = now()
         val fresh = seats.filter { time - it.savedAt < DAY }
         val line = last?.takeIf { time - it.savedAt < DAY }
-        if (fresh.size == seats.size && last == line) return
+        val expired = backups.filterValues { time - it.savedAt >= DAY }.keys
+        if (fresh.size == seats.size && last == line && expired.isEmpty()) return
+        for (key in expired) {
+            backups.remove(key)
+            notices.resolve(warnings.getValue(key))
+        }
         seats = fresh
         last = line
         write()
@@ -169,17 +209,17 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
         write()
     }
 
-    @SuppressLint("UseKtx")
-    private fun warn(key: String, reason: String) {
-        notices.show(reason) {
-            val removed = runCatching { prefs.edit().remove(key).commit() }.getOrDefault(false)
-            if (!removed) notices.show(SAVE_FAILED)
+    private fun backup(key: String, text: String, date: Long) {
+        backups[key] = Backup(text, date)
+        notices.show(warnings.getValue(key)) {
+            if (backups.remove(key) != null) write()
         }
     }
 
     fun repairDrawing(seat: SavedSeat) {
-        warn(damagedDrawing, DRAWING_LOST)
-        save(seat.copy(sketch = Sketch()), backup = damagedDrawing to Json.encodeToString(seat))
+        backup(damagedDrawing, Json.encodeToString(seat.sketch), seat.savedAt)
+        seats = seats.map { if (it == seat) it.copy(sketch = Sketch()) else it }
+        write()
     }
 
     fun forget(link: String, finished: View.Finished? = null) {
@@ -190,40 +230,45 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
         write()
     }
 
-    fun save(value: SavedSeat, dragging: Boolean = false, backup: Pair<String, String>? = null) {
+    fun save(value: SavedSeat, dragging: Boolean = false) {
         load()
         val time = now()
         val others = seats.filter { it.room != value.room && time - it.savedAt < DAY }
         seats = listOf(value.copy(savedAt = time)) + others.take(3)
-        write(dragging, backup)
+        write(dragging)
     }
 
     @SuppressLint("UseKtx") // commit reports whether the snapshot made it to disk.
-    private fun write(dragging: Boolean = false, backup: Pair<String, String>? = null) {
-        retry?.invoke()
-        retry = null
+    private fun write(dragging: Boolean = false) {
+        memory.retry?.invoke()
+        memory.retry = null
+        val copies = backups.toMap()
         val rooms = seats
         val instructions = last
         val write = CompletableFuture.supplyAsync({
             runCatching {
                 val edit = prefs.edit()
-                if (backup != null) edit.putString(backup.first, backup.second)
+                for (key in warnings.keys) {
+                    val copy = copies[key]
+                    edit.putString(key, copy?.text)
+                    if (copy == null) edit.remove("${key}At") else edit.putLong("${key}At", copy.savedAt)
+                }
                 for (index in 0..3) edit.putString(slot(index), rooms.getOrNull(index)?.let { Json.encodeToString(it) })
                 edit.putString("line", instructions?.let { Json.encodeToString(it) })
                 edit.commit()
             }.getOrDefault(false)
         }, seatWrites)
-        latest = write
+        memory.latest = write
         fun result(kept: Boolean) {
-            if (latest !== write) return
+            if (memory.latest !== write) return
             if (!kept) {
                 if (!failed) notices.show(if (rooms.isEmpty()) SAVE_FAILED else writeFailed)
-                retry = after(2000) { if (latest === write) this.write(backup = backup) }
+                memory.retry = after(2000) { if (memory.latest === write) this.write() }
             } else if (failed) {
                 notices.resolve(writeFailed)
                 notices.resolve(SAVE_FAILED)
             }
-            failed = !kept
+            memory.failed = !kept
         }
         if (dragging) write.thenAccept { kept -> main.post { result(kept) } }
         else result(write.join())

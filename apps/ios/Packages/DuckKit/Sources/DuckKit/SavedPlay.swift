@@ -1,9 +1,10 @@
+import CryptoKit
 import Foundation
 import Observation
 
 public enum SaveFile: String, Sendable {
     case solo, soloDrawing, liveDrawing, locks, instructions
-    case damagedSolo, damagedSoloDrawing, damagedLiveDrawing, damagedRoundDrawing
+    case damagedSolo, damagedSoloDrawing, damagedLiveDrawing, damagedRoundDrawing, damagedLiveDate
 }
 
 public protocol PlayStore: AnyObject, Sendable {
@@ -120,15 +121,17 @@ public struct DrawingID: Codable, Equatable {
         var boot: String? = Self.started
         let id: DrawingID
         let draft: Draft
+        var inviteTag: Data?
 
         // This clock runs through sleep and ignores changes to the date.
         static var elapsed: Double { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 }
         /// A new text after each restart, because the clock above starts again from zero.
-        static let started: String? = {
+        static let started: String = {
+            // If the boot ID is private, trust elapsed time only within this process.
             var size = 0
-            guard sysctlbyname("kern.bootsessionuuid", nil, &size, nil, 0) == 0, size > 1 else { return nil }
+            guard sysctlbyname("kern.bootsessionuuid", nil, &size, nil, 0) == 0, size > 1 else { return UUID().uuidString }
             var text = [UInt8](repeating: 0, count: size)
-            guard sysctlbyname("kern.bootsessionuuid", &text, &size, nil, 0) == 0 else { return nil }
+            guard sysctlbyname("kern.bootsessionuuid", &text, &size, nil, 0) == 0 else { return UUID().uuidString }
             return String(decoding: text.prefix { $0 != 0 }, as: UTF8.self)
         }()
         var expired: Bool {
@@ -144,11 +147,25 @@ public struct DrawingID: Codable, Equatable {
     private var pendingBackups: [SaveFile: (key: SaveFile, bytes: Data)] = [:]
     public init(store: any PlayStore) {
         self.store = store
-        for backup in Self.backups where read(backup.key) != nil { tell(backup.reason) }
+        for backup in Self.backups {
+            guard let bytes = read(backup.key) else { continue }
+            if backup.file == .liveDrawing, recoveryExpired(bytes) {
+                write(nil, to: backup.key)
+                write(nil, to: .damagedLiveDate)
+                continue
+            }
+            tell(backup.reason)
+        }
         // The room may have expired while the app was closed, even if nobody tries to rejoin.
         _ = readDrawing(.liveDrawing)
         _ = locks()
         _ = instructions()
+    }
+
+    private func recoveryExpired(_ bytes: Data) -> Bool {
+        if let drawing = try? JSONDecoder().decode(Drawing.self, from: bytes) { return drawing.expired }
+        guard let data = read(.damagedLiveDate), let date = try? JSONDecoder().decode(Date.self, from: data) else { return true }
+        return -date.timeIntervalSinceNow >= 86_400
     }
 
     private static let roundLost = "Could not read your saved round."
@@ -169,7 +186,7 @@ public struct DrawingID: Codable, Equatable {
 
     public func clearRooms() {
         pendingBackups[.liveDrawing] = nil
-        for file in [SaveFile.liveDrawing, .damagedLiveDrawing, .locks] { write(nil, to: file) }
+        for file in [SaveFile.liveDrawing, .damagedLiveDrawing, .damagedLiveDate, .locks] { write(nil, to: file) }
     }
 
     public func resolve(_ line: String) { notices.removeAll { $0 == line } }
@@ -188,6 +205,7 @@ public struct DrawingID: Codable, Equatable {
         notices.removeFirst()
         for backup in Self.backups where backup.reason == notice && pendingBackups[backup.file]?.key != backup.key {
             write(nil, to: backup.key)
+            if backup.file == .liveDrawing { write(nil, to: .damagedLiveDate) }
         }
         cleanup.removeValue(forKey: notice)?()
     }
@@ -205,6 +223,12 @@ public struct DrawingID: Codable, Equatable {
     private func canReplace(_ file: SaveFile) -> Bool {
         guard let backup = pendingBackups[file] else { return true }
         do {
+            if file == .liveDrawing, (try? JSONDecoder().decode(Drawing.self, from: backup.bytes)) == nil {
+                // Keep undecodable bytes for the warning, even when the date itself was lost.
+                struct Header: Decodable { let savedAt: Date }
+                let date = (try? JSONDecoder().decode(Header.self, from: backup.bytes))?.savedAt ?? Date()
+                try store.write(JSONEncoder().encode(date), to: .damagedLiveDate)
+            }
             try store.write(backup.bytes, to: backup.key)
             pendingBackups[file] = nil
             failed.remove(file)
@@ -280,7 +304,11 @@ public struct DrawingID: Codable, Equatable {
     public func saveSolo(_ room: Room, page: Page, line: LastLine) {
         endDrafts()
         let save = Solo(map: room.content.world.name, room: Room.Snapshot(room), page: page, line: line, sentence: nil)
-        if write(try JSONEncoder().encode(save), to: .solo) { keepOnly(room.drawingID) }
+        guard write(try JSONEncoder().encode(save), to: .solo) else { return }
+        keepOnly(room.drawingID)
+        if case .writing(let writing) = room.view, writing.before == nil {
+            for backup in Self.backups where backup.file != .liveDrawing { write(nil, to: backup.key) }
+        }
     }
 
     public func solo(_ content: Content) -> (room: Room, page: Page, line: LastLine, sentence: String?)? {
@@ -330,6 +358,7 @@ public struct DrawingID: Codable, Equatable {
         guard let bytes = read(.instructions) else { return nil }
         guard let line = try? JSONDecoder().decode(Instructions.self, from: bytes) else {
             tell("Could not read your last line.")
+            removeInstructions()
             return nil
         }
         guard now.timeIntervalSince(line.savedAt) < 86_400 else { removeInstructions(); return nil }
@@ -342,6 +371,7 @@ public struct DrawingID: Codable, Equatable {
         guard let data = read(.locks) else { return [] }
         guard let saved = try? JSONDecoder().decode([Drawing].self, from: data) else {
             tell(Self.drawingLost)
+            keepLocks([])
             return []
         }
         let active = saved.filter { !$0.expired && $0.version == 1 && $0.id.guessingAbout == nil }
@@ -353,17 +383,28 @@ public struct DrawingID: Codable, Equatable {
         write(rows.isEmpty ? nil : try JSONEncoder().encode(rows), to: .locks)
     }
 
+    // Match the invite before the welcome without storing a seat code outside the Keychain.
+    private func tag(_ invite: Invite) -> Data { Data(SHA256.hash(data: Data(invite.code.utf8))) }
+
     public func resume(_ invite: Invite, token: String?) -> LiveSeat {
         var player = LiveSeat(code: invite.code, token: token)
-        if token != nil, let lock = locks().first(where: { $0.id.room == invite.socket }) {
+        guard token != nil else { return player }
+        let room = locks().filter { $0.id.room == invite.socket }
+        let code = tag(invite)
+        if let lock = room.first(where: { $0.inviteTag == code }) ?? room.first(where: { $0.inviteTag == nil }) {
             player.restoreLock(seat: lock.id.seat, round: lock.id.round, draft: lock.draft)
         }
         return player
     }
 
-    public func forgetLock(_ invite: Invite) {
+    public func forgetLock(_ invite: Invite, seat: Seat? = nil, closed: Bool = false) {
         let saved = locks()
-        let others = saved.filter { $0.id.room != invite.socket }
+        let others = saved.filter { lock in
+            if lock.id.room != invite.socket { return true }
+            if closed { return false }
+            if let seat { return lock.id.seat != seat }
+            return lock.inviteTag != tag(invite)
+        }
         if others.count != saved.count { keepLocks(others) }
     }
 
@@ -372,12 +413,21 @@ public struct DrawingID: Codable, Equatable {
             let id = DrawingID(round: round, seat: seat, invite: invite)
             let saved = locks()
             if !saved.contains(where: { $0.id == id && $0.draft == draft }) {
-                keepLocks(saved.filter { $0.id.room != invite.socket }.suffix(3) + [Drawing(id: id, draft: draft)])
+                let others = saved.filter { $0.id.room != invite.socket || $0.id.seat != seat }
+                let updated = others + [Drawing(id: id, draft: draft, inviteTag: tag(invite))]
+                var rooms = Set<URL>()
+                let kept = updated.reversed().filter { row in
+                    guard let room = row.id.room else { return false }
+                    if rooms.count < 4 { rooms.insert(room) }
+                    return rooms.contains(room)
+                }
+                keepLocks(kept.reversed())
             }
             return
         }
+        guard let seat = player.seat else { return }
         if player.status == .online || player.status == .finished || player.fault != nil && !player.canRejoin {
-            forgetLock(invite)
+            forgetLock(invite, seat: seat)
         }
         // Sending is not a lock. Wait for a view, including the first one after a reconnect.
         guard !player.canRejoin else { return }

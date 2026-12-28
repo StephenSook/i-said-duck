@@ -67,10 +67,12 @@ public struct LiveSeat: Sendable {
         var personal = plan.newPlan ? nil : mine
         if let shown = finishedRound {
             let facts = shown.reveal(in: content)
+            let changedSeat = facts.result == .met && !shown.reading.arrivals.isEmpty &&
+                plan.assignedSeat.map { !facts.clears.contains($0) } == true
             // The room already includes any correction the coach made.
             if shown.coachReading == nil, let habit = shown.habit, habit.id != "teapots-courtyard-defence-turret",
-               facts.result == .uncertain || facts.reason != nil {
-                team = Card(line: plan, habit: habit, result: facts.result, reason: facts.reason).text
+               plan.newPlan || changedSeat || facts.result == .uncertain || facts.reason != nil {
+                team = Card(line: plan, habit: habit, result: facts.result, reason: facts.reason).text(clears: facts.clears)
             }
             if personal == nil, let seat {
                 personal = plan.playerLine(seat, shown: shown, world: content.world, facts: facts)
@@ -211,6 +213,10 @@ public struct LiveSeat: Sendable {
         case .drawing(let current, _, _), .guessing(let current, _, _):
             if id == current.round.id { return nil }
             return Refusal(field: "roundId", why: "The words changed.", fix: "Read the new words and draw again.")
+        case .finished:
+            if case .lock = action {
+                return Refusal(field: "phase", why: "We could not confirm your arrow.", fix: "Ask the coach if it counted.")
+            }
         case .revealed(let now, let before, let control):
             if case .lock = action, [now, before, control].contains(where: { shown in
                 shown?.answers.contains { $0.roundId == id && $0.seat == seat } == true

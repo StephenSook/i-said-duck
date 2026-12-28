@@ -46,7 +46,7 @@ import Testing
                     guard case .finished(let line, _, let mine) = player.display(in: content) else {
                         Issue.record("Missing card"); return
                     }
-                    #expect(line == row.raw)
+                    #expect(line == (reload ? row.raw : row.line))
                     #expect(c.text == row.line)
                     #expect(mine == (reload ? nil : row.mine[seat.rawValue - 1]))
                 }

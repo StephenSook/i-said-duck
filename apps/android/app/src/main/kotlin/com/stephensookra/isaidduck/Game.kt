@@ -74,10 +74,13 @@ internal class WordStore(private val context: Context) {
 
     fun session(): String? = CompletableFuture.supplyAsync({ prefs.getString("session", null) }, wordWrites).join()
 
-    fun write(draft: Desk?, session: String?, onFailure: () -> Unit) = enqueue(onFailure) {
+    fun write(draft: Desk?, session: String?, reset: Boolean, onFailure: () -> Unit) = enqueue(onFailure) {
         putString("session", session)
         val goals = draft?.let { Json.encodeToString(it.goals) }
-        damaged?.let {
+        if (reset) {
+            remove("damagedSentence")
+            remove("damagedGoals")
+        } else damaged?.let {
             putString("damagedSentence", it["sentence"]?.toString())
             putString("damagedGoals", it["goals"]?.toString())
         }
@@ -170,10 +173,11 @@ class Game private constructor(val first: Content, private var pending: String?,
     internal fun keep() {
         if (words == null || pending != null) return
         val writing = coach as? View.Writing
-        val opening = content === first && writing != null && writing.before == null && open.isEmpty() && damaged == null
+        val fresh = writing != null && writing.before == null && open.isEmpty() && damaged == null
+        val opening = content === first && fresh
         val draft = desk.takeIf { opening && it.sentence != null }
         val session = if (opening) null else snapshot()
-        if (session != SAVE_FAILED) words.write(draft, session) { notices.show(SAVE_FAILED) }
+        if (session != SAVE_FAILED) words.write(draft, session, reset = fresh && desk == Desk()) { notices.show(SAVE_FAILED) }
     }
 
     fun editWords(text: String) {
@@ -276,6 +280,8 @@ class Game private constructor(val first: Content, private var pending: String?,
     }
 
     fun startAgain() {
+        damaged = null
+        drawingLost = false
         room = Room(content)
         show(emptyList(), Desk())
     }

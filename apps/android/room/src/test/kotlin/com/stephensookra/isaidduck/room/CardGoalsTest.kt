@@ -21,12 +21,12 @@ class CardGoalsTest {
             val view = LiveView.Finished(row.raw, row.card, row.raw)
             val player = SeatState(seat = seat, view = view, finishedRound = examples.shown)
             val page = assertIs<LiveView.Finished>(player.display(madeUp))
-            assertEquals(row.raw, page.line)
+            assertEquals(row.line, page.line)
             assertEquals(row.line, row.card.text)
             assertEquals(row.mine[seat.number - 1], page.mine)
             for (round in listOf(null, examples.shown.copy(scene = examples.shown.scene.copy(map = "Elsewhere")))) {
                 val reload = assertIs<LiveView.Finished>(player.copy(finishedRound = round).display(madeUp))
-                assertEquals(row.raw, reload.line)
+                assertEquals(if (round == null) row.raw else row.line, reload.line)
                 assertNull(reload.mine)
             }
         }
