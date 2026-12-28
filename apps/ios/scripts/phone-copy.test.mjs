@@ -9,6 +9,24 @@ const kit = '../Packages/DuckKit/Sources/DuckKit/'
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const web = read('../../../web/src/local/room.ts')
 
+test('Android sends goal-only edits to the draft store', () => {
+  assert.ok(read(app + 'screens/Start.kt').includes('game.editGoals('))
+  assert.ok(read(app + 'Game.kt').includes('putString("goals"'))
+})
+
+test('Android queues draft writes and waits at stop', () => {
+  const game = read(app + 'Game.kt')
+  assert.ok(game.includes('val write = CompletableFuture.supplyAsync'))
+  assert.ok(game.includes('main.post'))
+  assert.ok(read(app + 'MainActivity.kt').includes('Lifecycle.Event.ON_STOP) words.flush()'))
+})
+
+test('Android keeps unreadable draft fields in the same edit as their replacement', () => {
+  const game = read(app + 'Game.kt')
+  assert.ok(game.includes('putString("damagedSentence"'))
+  assert.ok(game.includes('putString("damagedGoals"'))
+})
+
 test('Android distinguishes a dropped seat from a failed join', () => {
   assert.match(read(app + 'screens/LivePages.kt'), /Status\.Failed -> if \(state\.seat == null\) "Could not join" else "Disconnected"/)
 })

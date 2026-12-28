@@ -35,13 +35,113 @@ import Testing
         #expect(seat.step(.opened, at: 5) == [.send(.key("made-up-key"))])
     }
 
-    @Test func firstWordsSurviveReopening() throws {
+    @MainActor @Test func firstWordsSurviveReopeningWithoutGoalField() throws {
         let content = try madeUp()
         let files = MemoryStore()
         let saved = SavedPlay(store: files)
         let room = Room(content: content)
-        saved.saveSolo(room, page: .arrows, line: LastLine(), sentence: "Wait here.")
-        #expect(SavedPlay(store: files).solo(content)?.sentence == "Wait here.")
+        saved.saveDraft(room, sentence: "Wait here.")
+        saved.flushDrafts()
+        let bytes = try #require(files[.solo])
+        var json = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        var snapshot = try #require(json["room"] as? [String: Any])
+        snapshot["draftGoals"] = nil
+        json["room"] = snapshot
+        files[.solo] = try JSONSerialization.data(withJSONObject: json)
+        let restored = try #require(SavedPlay(store: files).solo(content))
+        #expect(restored.sentence == "Wait here.")
+        guard case .writing(let writing) = restored.room.view else { Issue.record("Lost draft"); return }
+        #expect(writing.goals == [.oneClears])
+    }
+
+    @MainActor @Test func restoredDraftUsesItsOwnGoals() throws {
+        let content = try madeUp()
+        let files = MemoryStore()
+        let saved = SavedPlay(store: files)
+        var room = Room(content: content)
+        for goals: [Goal] in [[.goAround, .ignore], []] {
+            room.markGoals(goals)
+            saved.saveDraft(room, sentence: "Wait here.")
+            saved.flushDrafts()
+            let restored = try #require(SavedPlay(store: files).solo(content))
+            #expect(restored.sentence == "Wait here.")
+            guard case .writing(let writing) = restored.room.view else { Issue.record("Lost draft"); return }
+            #expect(writing.goals == goals)
+            var reopened = restored.room
+            if !goals.isEmpty {
+                try reopened.send(try #require(restored.sentence))
+                try reopened.lock(.staying(at: reopened.scene.start(of: .one)), seat: .one, round: reopened.roundID)
+                try reopened.reveal()
+                guard case .revealed(let shown, _) = reopened.view else { Issue.record("Lost reveal"); return }
+                #expect(shown.goals == goals)
+            }
+        }
+    }
+
+    @MainActor @Test func typingWritesOffMainAndKeepsTheLastEdit() throws {
+        let content = try madeUp()
+        let files = MemoryStore()
+        let saved = SavedPlay(store: files)
+        for words in ["Wait", "Wait here."] {
+            saved.saveDraft(Room(content: content), sentence: words)
+        }
+        #expect(saved.solo(content)?.sentence == "Wait here.")
+        #expect(!files.soloOnMain)
+    }
+
+    @MainActor @Test func failedBackupIsRetriedBeforeReplacingTheRound() throws {
+        let content = try madeUp()
+        let files = MemoryStore()
+        let broken = Data("broken".utf8)
+        files[.solo] = broken
+        files.blocked = .damagedSolo
+        let saved = SavedPlay(store: files)
+        #expect(saved.solo(content) == nil)
+        #expect(files[.solo] == broken)
+        files.blocked = nil
+        saved.saveDraft(Room(content: content), sentence: "Go.")
+        saved.flushDrafts()
+        #expect(files[.damagedSolo] == broken)
+        #expect(SavedPlay(store: files).solo(content)?.sentence == "Go.")
+    }
+
+    @MainActor @Test func blockedRoundBackupWarnsBeforeAnyMoreWorkIsLost() throws {
+        let content = try madeUp()
+        let files = MemoryStore()
+        let broken = Data("broken".utf8)
+        files[.solo] = broken
+        files.blocked = .damagedSolo
+        let saved = SavedPlay(store: files)
+        #expect(saved.solo(content) == nil)
+        let room = Room(content: content)
+        saved.saveDraft(room, sentence: "Wait.")
+        saved.flushDrafts()
+        #expect(saved.notice == "Saving is off. Keep the app open.")
+        #expect(files[.solo] == broken)
+        saved.clearSolo()
+        saved.saveSolo(room, page: .arrows, line: LastLine())
+        #expect(files[.solo] == broken)
+    }
+
+    @Test func blockedBackupStopsDrawingWritesEvenAfterOK() throws {
+        let room = Room(content: try madeUp())
+        let files = MemoryStore()
+        let broken = Data("broken".utf8)
+        files[.liveDrawing] = broken
+        files.blocked = .damagedLiveDrawing
+        let saved = SavedPlay(store: files)
+        saved.dismiss()
+        saved.dismiss()
+        let invite = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)
+        let id = DrawingID(round: room.roundID, seat: .one, invite: invite)
+        let stay = Draft.staying(at: room.scene.start(of: .one))
+        saved.save(stay, for: id)
+        #expect(files[.liveDrawing] == broken)
+        #expect(saved.notice == "Saving is off. Keep the app open.")
+        files.blocked = nil
+        saved.save(stay, for: id)
+        #expect(files[.damagedLiveDrawing] == broken)
+        #expect(files[.liveDrawing] != broken)
     }
 
     @Test func brokenSaveStaysUntilNotice() throws {
@@ -95,14 +195,15 @@ import Testing
         #expect(play.notice == nil)
     }
 
-    @Test func aReplacementSurvivesClosingBeforeOK() throws {
+    @MainActor @Test func aReplacementSurvivesClosingBeforeOK() throws {
         let files = MemoryStore()
         let content = try madeUp()
         let broken = Data("broken".utf8)
         files[.solo] = broken
         let saved = SavedPlay(store: files)
         #expect(saved.solo(content) == nil)
-        saved.saveSolo(Room(content: content), page: .arrows, line: LastLine(), sentence: "Go.")
+        saved.saveDraft(Room(content: content), sentence: "Go.")
+        saved.flushDrafts()
         let reopened = SavedPlay(store: files)
         #expect(reopened.solo(content)?.sentence == "Go.")
         #expect(reopened.notice == "Could not read your saved round.")

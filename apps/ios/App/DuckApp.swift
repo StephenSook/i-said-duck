@@ -75,6 +75,12 @@ extension Content {
         sentence = restored?.sentence
     }
 
+    func edit(_ words: String, goals: [Goal]? = nil) {
+        sentence = words
+        if let goals { room.markGoals(goals) }
+        saved.saveDraft(room, sentence: words)
+    }
+
     /// Every button goes through here. A refused action leaves the room as it was and says why.
     func act(_ change: (inout Room) throws(Refusal) -> Void) {
         do {
@@ -147,9 +153,7 @@ struct Loop: View {
     @State var game: Game
     @State private var prompt: LinkPrompt?
     @State private var roomPrompt: LinkPrompt?
-    #if DEBUG
     @Environment(\.scenePhase) private var phase
-    #endif
     @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
@@ -170,6 +174,7 @@ struct Loop: View {
         }
         .animation(still ? nil : .easeOut(duration: 0.15), value: key)
         .onOpenURL(perform: receive)
+        .onChange(of: phase) { if phase != .active { game.saved.flushDrafts() } }
         #if DEBUG
         .onAppear { testLink("DUCK_TEST_OPEN") }
         .onChange(of: phase) { old, _ in

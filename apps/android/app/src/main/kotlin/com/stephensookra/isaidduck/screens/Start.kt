@@ -102,8 +102,7 @@ internal fun Goals(game: Game) {
         for (goal in Goal.entries) {
             val on = goal in picked
             ChoiceRow(on, Modifier.toggleable(on, role = Role.Checkbox) { checked ->
-                game.desk = game.desk.copy(goals = Goal.entries.filter { if (it == goal) checked else it in picked })
-                game.refusal = null
+                game.editGoals(Goal.entries.filter { if (it == goal) checked else it in picked })
             }) {
                 Checkbox(on, null, colors = CheckboxDefaults.colors(checkedColor = Paint.ink, uncheckedColor = Paint.ink))
                 Text(goal.say)

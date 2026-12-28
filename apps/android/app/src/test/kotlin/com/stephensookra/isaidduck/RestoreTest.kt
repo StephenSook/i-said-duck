@@ -1,6 +1,10 @@
 package com.stephensookra.isaidduck
 
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import android.os.Looper
 import androidx.compose.runtime.saveable.SaverScope
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
 import kotlinx.coroutines.runBlocking
@@ -35,11 +39,79 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
     @Test fun wordsSurviveANewGameUntilSent() {
         val content = page.activity.bundled()
         val words = WordStore(page.activity)
-        Game(content, words).editWords("Wait here.")
+        val typing = Game(content, words)
+        typing.editWords("Wait")
+        typing.editGoals(listOf(Goal.Ignore))
+        typing.editWords("Wait here.")
         val game = Game(content, words)
         assertEquals("Wait here.", game.desk.sentence)
-        assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, "Wait here.", listOf(Goal.OneClears)) })
+        assertEquals(listOf(Goal.Ignore), game.desk.goals)
+        assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, "Wait here.", game.desk.goals) })
         assertNull(Game(content, words).desk.sentence)
+        assertFalse(page.activity.getSharedPreferences("practice", 0).contains("goals"))
+    }
+
+    @Test fun oldWordsAndAnEmptyChoiceAreDifferent() {
+        val content = page.activity.bundled()
+        val words = WordStore(page.activity)
+        val prefs = page.activity.getSharedPreferences("practice", 0)
+        assertTrue(prefs.edit().putString("sentence", "Wait here.").remove("goals").commit())
+        val game = Game(content, words)
+        assertEquals("Wait here.", game.desk.sentence)
+        assertEquals(listOf(Goal.OneClears), game.desk.goals)
+        game.editGoals(emptyList())
+        words.flush()
+        assertTrue(Game(content, words).desk.goals.isEmpty())
+    }
+
+    @Test fun anUnreadableDraftIsKeptWithItsReplacement() {
+        val prefs = page.activity.getSharedPreferences("practice", 0)
+        assertTrue(prefs.edit().putString("sentence", "Wait.").putString("goals", "broken").commit())
+        val words = WordStore(page.activity)
+        val game = Game(page.activity.bundled(), words)
+        assertEquals(ROUND_LOST, game.notices.line)
+        game.editWords("Go.")
+        words.flush()
+        assertEquals("Wait.", prefs.getString("damagedSentence", null))
+        assertEquals("broken", prefs.getString("damagedGoals", null))
+        assertEquals("Go.", prefs.getString("sentence", null))
+    }
+
+    @Test fun goalOnlyChangesSurviveStoppingAndStartingFresh() {
+        val activity = page.activity
+        val content = activity.bundled()
+        press("Use my words")
+        press(Goal.OneClears.say)
+        press(Goal.GoAround.say)
+        press(Goal.Ignore.say)
+        page.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        val prefs = activity.getSharedPreferences("practice", 0)
+        assertEquals("[\"GoAround\",\"Ignore\"]", prefs.getString("goals", null))
+        val reopened = Game(content, WordStore(activity))
+        assertNotNull(reopened.desk.sentence)
+        assertEquals(listOf(Goal.GoAround, Goal.Ignore), reopened.desk.goals)
+    }
+
+    @Test fun writingDoesNotCommitOnMainAndReportsFailure() {
+        val prefs = page.activity.getSharedPreferences("practice", 0)
+        val threads = java.util.concurrent.CopyOnWriteArrayList<Thread>()
+        val context = object : ContextWrapper(page.activity) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = object : SharedPreferences by prefs {
+                override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor by prefs.edit() {
+                    override fun putString(key: String, value: String?): SharedPreferences.Editor = this
+                    override fun commit(): Boolean {
+                        threads.add(Thread.currentThread())
+                        return false
+                    }
+                }
+            }
+        }
+        val game = Game(page.activity.bundled(), WordStore(context))
+        page.runOnIdle { game.editWords("Wait here.") }
+        page.waitUntil { game.notices.line == SAVE_FAILED }
+        assertEquals(1, threads.size)
+        assertNotSame(Looper.getMainLooper().thread, threads.single())
+        assertEquals("Wait here.", game.desk.sentence)
     }
 
     @Test fun damagedSeatIsNotAnEmptySeat() {

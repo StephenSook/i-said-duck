@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,6 +101,16 @@ fun Context.bundled() = Content.read(::shared)
 fun App(content: Content) {
     val activity = LocalActivity.current as ComponentActivity
     val words = remember(activity) { WordStore(activity.applicationContext) }
+    DisposableEffect(activity, words) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) words.flush()
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose {
+            activity.lifecycle.removeObserver(observer)
+            words.flush()
+        }
+    }
     val game = rememberSaveable(saver = Game.saver(content, words)) { Game(content, words) }
     if (game.busy) {
         LaunchedEffect(game) { game.readPending() }

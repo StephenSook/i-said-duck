@@ -5,13 +5,7 @@ struct Start: View {
     let writing: Room.Writing
     @Environment(Game.self) private var game
     private var sentence: String { game.sentence ?? writing.firstWords }
-    @State private var goals: [Goal]
     @Environment(\.horizontalSizeClass) private var width
-
-    init(writing: Room.Writing) {
-        self.writing = writing
-        _goals = State(initialValue: writing.goals)
-    }
 
     var body: some View {
         Page(tone: Look.sun) {
@@ -35,7 +29,7 @@ struct Start: View {
         } footer: {
             VStack(spacing: 0) {
                 if game.site.canJoin { Button("Join a room") { game.joining = true }.buttonStyle(.quiet) }
-                Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence, goals: goals) } }.buttonStyle(.main)
+                Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence) } }.buttonStyle(.main)
             }
         }
     }
@@ -56,19 +50,14 @@ struct Start: View {
         }
     }
 
-    private func edit(_ text: String) {
-        game.sentence = text
-        game.saved.saveSolo(game.room, page: game.page, line: game.lastLine, sentence: text)
-    }
-
     private var words: some View {
         VStack(alignment: .leading, spacing: 12) {
             if game.sentence != nil {
-                SentenceField(name: "Your sentence", text: Binding(get: { sentence }, set: edit))
-                GoalChoices(goals: $goals, sentence: sentence)
+                SentenceField(name: "Your sentence", text: Binding(get: { sentence }, set: { game.edit($0) }))
+                GoalChoices(goals: Binding(get: { writing.goals }, set: { game.edit(sentence, goals: $0) }), sentence: sentence)
             } else {
                 Text("The coach says: \"\(sentence)\"").font(.quote)
-                Button("Use my words") { edit(sentence) }.buttonStyle(.quiet).foregroundStyle(Look.deepSky)
+                Button("Use my words") { game.edit(sentence) }.buttonStyle(.quiet).foregroundStyle(Look.deepSky)
                 if let refusal = game.refusal { Fault(why: refusal.why, fix: refusal.fix) }
             }
         }
