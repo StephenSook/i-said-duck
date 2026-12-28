@@ -378,7 +378,7 @@ test('an old note is checked here, and what she types goes nowhere', async ({ pa
   }
   await form.getByLabel('Opponent').selectOption('Lanterns')
   await form.getByRole('button', { name: 'Show it on the map' }).click()
-  await expect(page.locator('.hb-who')).toContainText('Lanterns used the trapwire')
+  await expect(page.locator('.hb-who')).toContainText('Lanterns set the trapwire')
   expect(sent.filter((s) => s.includes('quackword'))).toEqual([])
   const kept = await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href, document.cookie]))
   expect(kept).not.toContain('quackword')
