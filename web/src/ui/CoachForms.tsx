@@ -2,8 +2,8 @@
 import { ourTurret } from '../us.ts'
 import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { assignedSeat, cardJob, goalResult, teamPlans } from '../local/lines.ts'
-import { SEATS } from '../local/room.ts'
+import { assignedSeat, cardJob, clearedSeats, goalResult, teamPlans } from '../local/lines.ts'
+import { SEATS, type LocalShown } from '../local/room.ts'
 import { keep, kept } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
 import { Paths } from '../reveal/Paths.tsx'
@@ -60,11 +60,13 @@ const Last = ({ world, shown }: { world: World; shown: Shown }) => (
   </>
 )
 
-function rewords({ habit, reading, answers }: Shown) {
+function rewords(shown: LocalShown) {
+  const { habit, reading, answers } = shown
+  const clears = clearedSeats(shown)
   const thing = habit.ability.toLowerCase()
   const rank = (a: Shown['reading']['arrivals'][number]) =>
-    a.cleared ? 0 : reading.usedAbility.includes(a.seat) ? 1 : answers.some(x => x.seat === a.seat && x.stamp) ? 2 : 3
-  const who = reading.arrivals.filter(a => a.at !== null || rank(a) < 3)
+    clears.includes(a.seat) ? 0 : reading.usedAbility.includes(a.seat) ? 1 : answers.some(x => x.seat === a.seat && x.stamp) ? 2 : 3
+  const who = shown.coachReading === 'unsure' ? [] : reading.arrivals.filter(a => a.at !== null || rank(a) < 3)
     .sort((a, b) => rank(a) - rank(b) || (a.at ?? Infinity) - (b.at ?? Infinity) || a.seat - b.seat)
     .map(({ seat }) => ({ seat, words: `Seat ${seat}, clear the ${thing} before we go in.` }))
   return { who, when: `Somebody clear the ${thing} in the first five seconds.` }
@@ -114,12 +116,12 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
 
 export type Line = Pick<Card, 'who' | 'withWhat' | 'when' | 'skipIf' | 'leftOpen'>
 
-export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; redo?: Line; recorded?: boolean; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
+export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo, onBack }: { world: World; slot: string; shown: LocalShown; redo?: Line; recorded?: boolean; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
   const id = useId()
   const { status: result, reason, canAssign: allowed, team } = goalResult(shown)
   const uncertain = result === 'uncertain'
   const canAssign = allowed && !(recorded && uncertain)
-  const lineSlot = redo ? slot + '-redo' : slot
+  const lineSlot = shown.coachReading ? slot + '-coach-' + JSON.stringify(shown.coachReading) : redo ? slot + '-redo' : slot
   const pickSlot = lineSlot + '-pick'
   const [pick, setPick] = useState(() => kept(pickSlot) === true)
   const [line, setLine] = useState<Line>(() => {
@@ -132,9 +134,9 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
       return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: result !== 'met' && old.leftOpen === true }
     }
     if (team) return { who: '', withWhat: 'a drone', when: 'when we go in', skipIf: 'they move it', leftOpen: false }
-    const clears = shown.reading.arrivals.filter(a => a.cleared)
+    const clears = clearedSeats(shown)
     return {
-      who: !uncertain && clears.length === 1 ? `Seat ${clears[0]!.seat}` : '', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
+      who: !uncertain && clears.length === 1 ? `Seat ${clears[0]}` : '', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
     }
   })
   const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(lineSlot, next) }

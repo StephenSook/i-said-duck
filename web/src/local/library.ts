@@ -80,10 +80,19 @@ function updateBoth(edit: (rows: Tried[]) => Tried[]) {
   })
 }
 
+function sentenceResult(shown: Shown) {
+  const spot = spotResult(shown)
+  return spot.outline ? `${resultTitle(shown)} ${spot.word}` : summary(shown)
+}
+
+// Do not bring a deleted sentence back when the coach changes the reading.
+export function reviseSentence(shown: Shown) {
+  return updateBoth(rows => rows.map(row => row.id === shown.sealHash ? { ...row, result: sentenceResult(shown) } : row))
+}
+
 export function rememberSentence(room: string, shown: Shown, id = shown.sealHash) {
   const { habit, wording, sealedAt: date, scene } = shown
-  const spot = spotResult(shown)
-  const result = spot.outline ? `${resultTitle(shown)} ${spot.word}` : summary(shown)
+  const result = sentenceResult(shown)
   const row = { id, room, date, wording, habit: [habit.team, habit.map, habit.ability].join(', '), result, madeUp: scene.madeUp }
   return change(() => {
     const store = keepingSentences() ? localStorage : sessionStorage

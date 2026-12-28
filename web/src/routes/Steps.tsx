@@ -4,7 +4,7 @@ import { Five, Head } from '../art/Figures.tsx'
 import { madeUp } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
-import { MAX_ROUNDS, SEATS, viewFor, type apply, type Room } from '../local/room.ts'
+import { MAX_ROUNDS, SEATS, viewFor, type apply, type ReadRound, type Room } from '../local/room.ts'
 import { countLine, matchingRecordings, recordingFor, runLabel } from '../local/recorded.ts'
 import { RecordedResult } from '../local/RecordedResult.tsx'
 import { Sentences } from '../local/Sentences.tsx'
@@ -23,7 +23,8 @@ type Of<P extends View['phase']> = Extract<View, { phase: P }>
 type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown
 
 /** Every step after the first page, for one person who plays the coach and all five seats. */
-export function Steps({ room, mine = null, waiting, side, seat, coach, fault, saved, tell, show, restart, chooseRecording }: {
+export function Steps({ room, mine = null, waiting, side, seat, coach, fault, saved, tell, show, restart, onRead, chooseRecording }: {
+  onRead: ReadRound
   chooseRecording: (id: string) => void
   room: Room; mine?: Draft | null; waiting?: boolean; side: Side; seat: Seat | null; coach: View; fault: string | null; saved: boolean; tell: Tell; show: (page: Side) => void; restart: (habitId?: string | null) => void
 }) {
@@ -97,6 +98,7 @@ export function Steps({ room, mine = null, waiting, side, seat, coach, fault, sa
         : <button type="button" className="button main-button" onClick={next}>Change the words</button>}
     </>
     const more = <>
+      {!saved && <p role="status" className="fault m-0">Not saved. Keep this page open.</p>}
       {before && <p className="m-0">You marked these answers. {now.goals.map(g => GOALS.find(x => x.goal.who === g.who && x.goal.how === g.how)?.say ?? g.how).join('. ')}.</p>}
       <p className="m-0">{habitLine(context ? { ...now.habit, team: 'We' } : now.habit)}</p>
       <button type="button" className="toggle justify-self-start" onClick={() => show('last')}>Finish with these words</button>
@@ -106,7 +108,7 @@ export function Steps({ room, mine = null, waiting, side, seat, coach, fault, sa
       <Shell context={context} tone="night" title="The arrows" loops>
         {source
           ? <RecordedResult world={world} shown={now} source={source} mine={mine}>{action}{more}</RecordedResult>
-          : <Reveal key={now.sealHash} world={world} shown={now} alone={alone} sawBefore={room.shown.slice(0, -1).some((s) => s.scene.id === now.scene.id)} action={action}>{more}</Reveal>}
+          : <Reveal onRead={onRead} key={now.sealHash} world={world} shown={now} alone={alone} sawBefore={room.shown.slice(0, -1).some((s) => s.scene.id === now.scene.id)} action={action}>{more}</Reveal>}
       </Shell>
     )
   }

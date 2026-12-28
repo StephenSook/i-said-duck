@@ -10,6 +10,7 @@ import { openTicket } from '../local/ticket.ts'
 import { demoReveal, firstTurn, prepareTogether, readTogether, saveTogether, type Turn } from '../local/together.ts'
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
+import { CoachRead } from '../reveal/CoachRead.tsx'
 import { Retrying } from '../ui/Broken.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { RoomWait } from '../ui/Join.tsx'
@@ -203,6 +204,9 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
             <BigScreen view={link.view} slot={slot} demo={demo} />
           </section>}
         </On>
+        {view.phase === 'revealed' && !turn.side && view.now.answers.length > 0 && <div className="card lg:col-span-full print:hidden">
+          <CoachRead shown={view.now} onRead={room.read} />
+        </div>}
       </div>
     </>
   )

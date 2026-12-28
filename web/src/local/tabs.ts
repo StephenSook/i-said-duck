@@ -3,14 +3,14 @@ import { seasonId } from '../source/index.ts'
 // Every other tab has a channel of its own, so one tab never even receives what was meant for another.
 import type { RoomCreated, ServerMsg } from '@duck/contracts'
 import type { Content } from '../content.ts'
-import { createHost, type LocalRoom, type SavedRoom } from './host.ts'
+import { createHost, type Host, type LocalRoom, type SavedRoom } from './host.ts'
 import { keep, kept } from './keep.ts'
 import type { Dial } from './link.ts'
 import { channel, dialTab } from './wire.ts'
 import { secret } from './seal.ts'
 
 export { dialTab }
-export type OpenRoom = { dial: Dial; close: () => void }
+export type OpenRoom = { read: Host['read']; dial: Dial; close: () => void }
 
 const roomSlot = (id: string) => `duck-room-${id}-${seasonId}`
 
@@ -77,6 +77,7 @@ export async function openRoom({ ticket, content, revealAfter, tabs, onSave, loc
     bell.close()
   }
   return {
+    read: host.read,
     /** A screen on this same page. */
     dial: (_roomId, heard) => {
       const client = `here-${secret(4)}`

@@ -1,4 +1,5 @@
 import { seasonId } from '../source/index.ts'
+import type { LocalShown } from './room.ts'
 import type { Card, Shown, View } from '@duck/contracts'
 import { useEffect, useState } from 'react'
 import { keep, kept } from './keep.ts'
@@ -19,8 +20,14 @@ export function useSeen(view: View | null, name: string): Shown[] {
     setSeen(kept<Shown[]>(slot) ?? [])
   }
   if (previous === slot && view?.phase === 'revealed') {
-    const missing = [view.before, view.control, view.now].filter((s) => s !== null).filter((s) => !seen.some((x) => x.id === s.id))
-    if (missing.length) setSeen([...seen, ...missing])
+    const next: LocalShown[] = [...seen]
+    for (const s of [view.before, view.control, view.now] as (LocalShown | null)[]) {
+      if (!s) continue
+      const i = next.findIndex(x => x.id === s.id)
+      if (i < 0) next.push(s)
+      else if (JSON.stringify(next[i]!.coachReading) !== JSON.stringify(s.coachReading)) next[i] = s
+    }
+    if (next.some((s, i) => s !== seen[i])) setSeen(next)
   }
   useEffect(() => { if (seen.length) keep(slot, seen) }, [seen, slot])
   if (view?.phase === 'finished') {

@@ -3,9 +3,9 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { useLocation } from 'react-router'
 import { madeUp, type Content } from '../content.ts'
 import { ourTurret } from '../us.ts'
-import { SEATS, apply, newRoom, viewFor } from '../local/room.ts'
+import { SEATS, apply, newRoom, readRound, viewFor, type ReadRound } from '../local/room.ts'
 import { afterLock, recordedRoom, recordingFor } from '../local/recorded.ts'
-import { rememberSentence } from '../local/library.ts'
+import { rememberSentence, reviseSentence } from '../local/library.ts'
 import { needsOpen } from '../local/lines.ts'
 import { sealHash, secret } from '../local/seal.ts'
 import { readLink, useSteps, type Side, type StepLink } from '../local/useSteps.ts'
@@ -123,6 +123,12 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
     }
     await tell('coach', { type: 'seal', roundId, wording, goals })
   }
+  const onRead: ReadRound = (id, choice) => {
+    const next = readRound(room, id, choice)
+    if (next === room) return
+    reviseSentence(next.shown.at(-1)!)
+    setSaved(go({ ...step, room: next }, 'replace'))
+  }
   const show = (page: Side) => go({ room, side: page, mine: step.mine })
 
   // A link with words in it opens on the drawing. Arrows never travel in a link.
@@ -141,7 +147,7 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
       {opening
         ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
-        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} chooseRecording={chooseRecording} /></Suspense>}
+        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} onRead={onRead} show={show} restart={restart} chooseRecording={chooseRecording} /></Suspense>}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
 import type { Card, ClientMsg, Habit, Point, Seat, Shown } from '@duck/contracts'
 import { sameWords, words } from '@duck/contracts/words'
+import type { LocalShown } from './room.ts'
 import { dates, share } from '../ui/words.ts'
 
 type Spot = { name: string; at: Point }
@@ -51,12 +52,24 @@ export function finalLine(card: Card): string {
 const goneLine = (later: Habit['later']): string =>
   `We rarely saw it set from this spot: ${share(later)}, ${dates(later)}. Skip this check unless you see it.`
 
-export type Evidence = Pick<Shown, 'reading' | 'goals'> & Partial<Pick<Shown, 'answers' | 'wording'>>
+export type Evidence = Pick<LocalShown, 'reading' | 'goals' | 'coachReading'> & Partial<Pick<Shown, 'answers' | 'wording'>>
 type Verdict = { status: 'uncertain' | 'met' | 'missed'; canAssign: boolean; reason?: string; team?: TeamGoal }
 
+export function clearedSeats({ reading, coachReading }: Pick<LocalShown, 'reading' | 'coachReading'>): Seat[] {
+  return coachReading === 'unsure' ? [] : coachReading ?? reading.arrivals?.filter(a => a.cleared).map(a => a.seat) ?? []
+}
+
 // A single clear can settle the round even when another marked answer needs all five.
-export function goalResult({ reading, goals, answers }: Evidence): Verdict {
-  const met = (i: number) => reading.goalsMet[i] === true
+export function goalResult({ reading, goals, answers, coachReading }: Evidence): Verdict {
+  if (coachReading === 'unsure') return { status: 'uncertain', canAssign: false, reason: 'The coach cannot tell.' }
+  const sure = !!coachReading || reading.sure
+  const met = (i: number) => {
+    if (!coachReading) return reading.goalsMet[i] === true
+    const goal = goals[i]!
+    if (goal.how === 'clear-with-ability') return goal.who === 'one' ? coachReading.length === 1 : coachReading.length > 0
+    // Nobody clearing does not tell us whether everyone went around or saved an ability.
+    return !coachReading.length && reading.goalsMet[i] === true
+  }
   const clear = goals.some((g, i) => g.how === 'clear-with-ability' && met(i))
   const n = answers?.length ?? reading.arrivals.length
   if (!clear && n < 5 && goals.some(g => g.how !== 'clear-with-ability')) {
@@ -74,8 +87,8 @@ export function goalResult({ reading, goals, answers }: Evidence): Verdict {
   if (!canAssign && stayed && goals.some(g => g.how === 'go-around')) {
     return { status: 'missed', canAssign, reason: 'All five stayed put, so nobody went around it.' }
   }
-  if (reading.sure && !clear && first && first !== 'clear-with-ability') return { status: 'met', canAssign, team: first }
-  return { status: !reading.sure ? 'uncertain' : canAssign ? 'met' : 'missed', canAssign }
+  if (sure && !clear && first && first !== 'clear-with-ability') return { status: 'met', canAssign, team: first }
+  return { status: !sure ? 'uncertain' : canAssign ? 'met' : 'missed', canAssign }
 }
 
 // A number with a distance or a time after it is a measure, not a seat.
@@ -92,15 +105,17 @@ export function calledSeat(wording: string): Seat | undefined {
 
 /** The seat the call named, when a clear met a marked answer and that seat was not among those who cleared. */
 export function calledNotClearing(shown: Evidence): Seat | undefined {
-  const { reading, goals, wording = '' } = shown
+  const { wording = '' } = shown
   const seat = calledSeat(wording)
-  if (!seat || goalResult(shown).status !== 'met' || !goals.some((g, i) => g.how === 'clear-with-ability' && reading.goalsMet[i])) return undefined
-  return reading.arrivals.some(a => a.seat === seat && a.cleared) ? undefined : seat
+  const result = goalResult(shown)
+  if (!seat || result.status !== 'met' || result.team) return undefined
+  return clearedSeats(shown).includes(seat) ? undefined : seat
 }
 
 type Plan = Extract<ClientMsg, { type: 'finish' }>
 
-export function needsOpen(plan: Plan, shown: Shown) {
+export function needsOpen(plan: Plan, shown: LocalShown) {
+  if (!plan.leftOpen && shown.coachReading === 'unsure') return 'The coach cannot tell. Leave the job open.'
   return !plan.leftOpen && !goalResult(shown).canAssign
     ? 'This plan does not match an answer you marked. Change the words, or tick "leave this open on purpose".' : null
 }
@@ -142,7 +157,7 @@ export function explainLine(line: string, card: Card, shown?: Evidence): string 
   if (status === 'uncertain') return `${choice} The drawing did not settle it. ${line}`
   const seat = assignedSeat(card.who)
   const visits = shown.reading.arrivals
-  if (status === 'met' && !card.leftOpen && seat && visits?.length && !visits.some(a => a.seat === seat && a.cleared)) {
+  if (status === 'met' && !card.leftOpen && seat && visits?.length && !clearedSeats(shown).includes(seat)) {
     return `${choice} ${line}`
   }
   return line
@@ -173,7 +188,7 @@ export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[])
   if (!named) return `Ask the coach who checks ${spot}.`
   const who = choice ?? card.who
   if (there) return `You drew ${spot}. Leave the check to ${who}.`
-  if (shown.reading.arrivals?.some(a => a.seat === seat && a.cleared)) return `Leave the check at ${spot} to ${who}. ${go}`
+  if (clearedSeats(shown).includes(seat)) return `Leave the check at ${spot} to ${who}. ${go}`
   // The call gave this seat the job, so a different seat on the card is a change for them.
   const same = calledNotClearing(shown) === seat ? '' : 'No change for you. '
   return `${same}${go} ${who} checks ${spot}.`

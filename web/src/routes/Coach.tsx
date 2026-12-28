@@ -5,7 +5,7 @@ import type { Card, HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
-import { MAX_ROUNDS } from '../local/room.ts'
+import { MAX_ROUNDS, type ReadRound } from '../local/room.ts'
 import { pageTime } from '../local/clock.ts'
 import { keep, kept } from '../local/keep.ts'
 import { connect, useLink } from '../local/link.ts'
@@ -104,7 +104,7 @@ export function Coach() {
           <p className="m-0">{room === 'broken' ? 'The saved room could not be read. Open a new room to start again.' : lost ? live ? 'Open the room in the browser that made it.' : 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
         </div></Poster>
-      ) : view && ticket ? <InLiveRoom value={live}><CoachScreen key={ticket.roomId} view={view} send={link.send} fault={ended ? null : link.fault} ended={ended} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} onSave={setSaved} /></InLiveRoom>
+      ) : view && ticket ? <InLiveRoom value={live}><CoachScreen onRead={!live && room && typeof room === 'object' ? room.read : undefined} key={ticket.roomId} view={view} send={link.send} fault={ended ? null : link.fault} ended={ended} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} onSave={setSaved} /></InLiveRoom>
         : (link.at === 'joining' || !live) && <RoomWait />}
       {live && roomId && !finished && <SaveSession key={roomId} roomId={roomId} boxed />}
       {live && roomId && <SessionNotice key={'notice-' + roomId} roomId={roomId} />}
@@ -113,9 +113,9 @@ export function Coach() {
 }
 
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
-export function CoachScreen({ view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, initialSide = '', onSide }: ScreenProps & {
+export function CoachScreen({ view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
   ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
-  onSave?: (saved: boolean) => void
+  onRead?: ReadRound; onSave?: (saved: boolean) => void
   view: View & { redo?: Card }; initialSide?: Side; onSide?: (side: Side) => void
 }) {
   const live = useContext(InLiveRoom)
@@ -199,6 +199,7 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
       const main = (!ended || before) && <>{why}{before ? <button type="button" className="button main-button" onClick={() => open('compare')}>Put both side by side</button> : change}</>
       const more = <><p className="m-0">{habitLine(now.habit)}</p>{!ended && <div className="flex flex-wrap gap-2">{before && change}{last}</div>}</>
       const repeat = sawBefore(now, seen)
+      const read = live || ended ? undefined : onRead
       if (small) return <div className="grid gap-3">
         <div className="grid gap-1">
           {now.answers.length > 0 && <SourceTag {...answerSource()} />}
@@ -207,7 +208,7 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
         </div>
         {main}{more}
       </div>
-      return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={repeat} action={main}>{more}</Reveal>
+      return <Reveal onRead={read} key={now.id} world={madeUp.world} shown={now} sawBefore={repeat} action={main}>{more}</Reveal>
     }
     case 'finished': {
       const shown = seen.at(-1)

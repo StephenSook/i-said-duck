@@ -3,7 +3,7 @@ import { Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
 import { Fragment, type ReactNode } from 'react'
 import { runLabel } from '../local/recorded.ts'
-import type { Room } from '../local/room.ts'
+import type { LocalShown, Room } from '../local/room.ts'
 import type { World } from '../map/route.ts'
 import { Peek } from '../ui/Poster.tsx'
 import { answerSource } from '../ui/source.ts'
@@ -35,7 +35,7 @@ export function Compare({ world, now, before, control, alone, recordings, childr
 }) {
   const same = now.kind === 'same-words'
   const pieces = diffWords(before.wording, now.wording)
-  const list = control ? [before, control, now] : [before, now]
+  const list: LocalShown[] = control ? [before, control, now] : [before, now]
   const rounds = now.scene.id === before.scene.id
     ? 'The first and last maps show the same round again.'
     : now.scene.id === control?.scene.id
@@ -53,7 +53,7 @@ export function Compare({ world, now, before, control, alone, recordings, childr
             <p className="compare-words m-0">"{s === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
             <div aria-hidden="true"><Picture world={world} shown={s} /></div>
             <Paths world={world} shown={s} />
-            <p className="sr-only">{goalResult(s).status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
+            <p className="sr-only">{!s.coachReading && goalResult(s).status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
             <div className="grid gap-1">
               {s.answers.length > 0 && <SourceTag {...answerSource(alone && !recordings?.[s.id])} />}
               <ResultSummary shown={s} />

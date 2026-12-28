@@ -1,4 +1,6 @@
 import './result.css'
+import { CoachRead } from './CoachRead.tsx'
+import type { LocalShown, ReadRound } from '../local/room.ts'
 import { Paths } from './Paths.tsx'
 import { ourTurret, attack } from '../us.ts'
 import { TableView } from '../table/TableView.tsx'
@@ -19,7 +21,7 @@ import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
 import { plansOf, type Plan } from './plans.ts'
-import { and, extraWalkers, goalLine, groupLine, openLine, requestLine, resultLines, seatState, seatsSay, spentLine, spotLine, stayedPut } from './say.ts'
+import { and, coachCredit, ourLine, extraWalkers, goalLine, groupLine, openLine, requestLine, resultLines, seatState, seatsSay, spentLine, spotLine, stayedPut } from './say.ts'
 
 export { Picture } from './Picture.tsx'
 
@@ -32,8 +34,8 @@ const between = (t: number, from: number, to: number) => Math.max(0, Math.min(1,
  * `alone` means one person drew for all five. `big` is the screen everybody looks at: it never shows the good answers.
  * Everything keeps its place from the first frame, so nothing jumps when the words come in.
  */
-export function Reveal({ world, shown, action, children, mine, guess, alone = false, big = false, sawBefore = false }: {
-  world: World; shown: Shown; action?: ReactNode; children?: ReactNode; alone?: boolean; big?: boolean; sawBefore?: boolean
+export function Reveal({ world, shown, onRead, action, children, mine, guess, alone = false, big = false, sawBefore = false }: {
+  world: World; shown: LocalShown; onRead?: ReadRound; action?: ReactNode; children?: ReactNode; alone?: boolean; big?: boolean; sawBefore?: boolean
 } & Omit<Extra, 'stood'>) {
   const [keyboard] = useState(() => document.documentElement.hasAttribute('data-keyboard'))
   const still = useStill() || keyboard
@@ -64,9 +66,10 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   const states = new Set(shown.seats.map(s => s.state).filter(state => state !== 'answered'))
   const { title, call, count } = resultLines(shown)
   const spot = count ? '' : spotLine(shown)
-  const headline = count ? [call, extraWalkers(shown)].filter(Boolean).join(' ') : big ? spot : requestLine(shown, alone) || spot
+  const headline = count ? [shown.coachReading && !big ? '' : call, extraWalkers(shown)].filter(Boolean).join(' ') : big ? spot : requestLine(shown, alone) || spot
   const { status } = goalResult(shown)
-  const verdict = status === 'met' || big ? '' : goalLine(shown)
+  const showVerdict = shown.coachReading ? shown.coachReading !== 'unsure' : status !== 'met'
+  const verdict = !big && showVerdict ? goalLine(shown) : ''
   const spent = spentLine(shown)
   const said = t >= AT.words
   const plans = useMemo(() => plansOf(shown, world), [shown, world])
@@ -101,6 +104,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
                   {alone && shown.answers.length === 5 && !us && <p className="tag m-0 justify-self-start">All five are you</p>}
                   {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
                 </div>
+                {shown.coachReading && <p className="m-0 text-base">{coachCredit}</p>}
                 <Title lines={count ? title.split(/ (?=has |have |cleared |kept |anything )/) : title.split(/(?<=,|Nobody|stayed) /)} stack={stayedPut(shown) ? 'narrow' : true} />
               </div>
               {count && <p className="m-0">{count}</p>}
@@ -152,9 +156,11 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
         <div className="card">
           <div {...after(said)}>
             <div className="grid gap-3">
+              {shown.coachReading && <p className="m-0 text-base">{ourLine(shown.reading)}</p>}
+              {onRead && <CoachRead shown={shown} onRead={onRead} />}
               {spot && spot !== headline && <p className="m-0">{spot}</p>}
               {verdict && verdict !== headline && <p className="m-0">{verdict}</p>}
-              {status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
+              {!shown.coachReading && status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
               {spent && !big && <p className="m-0">{spent}</p>}
               <PlayersSaid shown={shown} />
               {guess && <p className="m-0 text-base">The dashed line is your guess for seat {guess.seat}. It is never scored or saved.</p>}

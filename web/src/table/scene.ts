@@ -1,4 +1,5 @@
-import type { Point, Seat, Shown } from '@duck/contracts'
+import type { LocalShown } from '../local/room.ts'
+import type { Point, Seat } from '@duck/contracts'
 import { Matrix4 } from 'three/src/math/Matrix4.js'
 import { Vector3 } from 'three/src/math/Vector3.js'
 import { Vector2 } from 'three/src/math/Vector2.js'
@@ -34,7 +35,7 @@ function strip(points: Vector3[], eye: Vector3, width: number) {
   return vertices
 }
 
-export function buildScene(canvas: HTMLCanvasElement, world: World, shown: Shown, mine?: Seat) {
+export function buildScene(canvas: HTMLCanvasElement, world: World, shown: LocalShown, mine?: Seat) {
   const { w, h } = world.size
   const { start, covered, limit, end, tracks } = timeline(shown)
   const spot = shown.notes.spot
@@ -91,8 +92,8 @@ export function buildScene(canvas: HTMLCanvasElement, world: World, shown: Shown
     }
     // Neutral before entry. Only the reader's window makes a coverage claim.
     band(0, start, '#829cb9')
-    band(covered, limit, ink)
-    if (covered > start) {
+    if (!shown.coachReading) band(covered, limit, ink)
+    if (!shown.coachReading && covered > start) {
       const count = Math.max(2, Math.ceil((covered - start) * height / 3))
       const pitch = (covered - start) / (count - 0.6)
       for (let i = 0; i < count; i++) {
