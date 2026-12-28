@@ -46,3 +46,11 @@ Neither app changed. Both iOS and Android need the local round field, old-save s
 - `pnpm check` stopped when the sandbox denied a local pipe for tsx in the fact check. `pnpm check:server` could not start its local workers. No server tests ran.
 - After the build, `E2E_PORT=4391 pnpm e2e --workers=2 --reporter=line coach-reads.spec.ts whole-recording.spec.ts` stopped before any tests ran. The sandbox denied the preview server permission to listen on 127.0.0.1. Approval requests for all three blocked commands returned "approval request failed".
 - Playwright listed 12 cases. The keyboard tests use reduced motion at 320 and 1366 px and check fit at 390 and 768 px too. Browser layout, touch, actual keyboard use, screen reader output, downloaded image pixels and print pagination remain unverified.
+
+## After the agent
+
+- Claude Code read every line and kept the code. It ran the whole browser suite. The only failures came from the guard that wants a double press test for every new button, so those tests were added.
+- It looked at the form and the corrected result at 390 and 1366 wide.
+- No coach has used it yet.
+
+Commits: d74d5e88e23e 77152bdefc53

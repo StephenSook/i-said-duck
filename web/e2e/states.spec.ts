@@ -174,6 +174,16 @@ test.describe('double press', () => {
         await twice(p, 'Play again')
         await twice(p, 'Show all arrows')
       }
+      const correct = async (p: Page) => {
+        await twice(p, 'I read it differently')
+        await twice(p, 'Cancel')
+        await twice(p, 'I read it differently')
+        await p.locator('label.choice', { hasText: 'Nobody' }).click()
+        await twice(p, 'Use my reading')
+        await expect(p.getByText('The coach read it this way.')).toBeVisible()
+        await twice(p, 'Use our reading')
+        await expect(p.getByText('The coach read it this way.')).toHaveCount(0)
+      }
       const card = async (p: Page, restart: string) => {
         await twice(p, 'Go back')
         await twice(p, p === page ? 'Finish with these words' : 'Write the last line')
@@ -238,6 +248,7 @@ test.describe('double press', () => {
           await twice(page, 'Lock my arrow')
         }
         await play(page)
+        await correct(page)
         await twice(page, 'Change the words')
         await twice(page, 'Try it on a similar round')
         await twice(page, 'Stay here')
@@ -249,7 +260,7 @@ test.describe('double press', () => {
         await page.goBack()
         await twice(page, 'Write the last line')
         await card(page, 'Try another team')
-        solo.check(28)
+        solo.check(32)
         return
       }
 
@@ -286,6 +297,7 @@ test.describe('double press', () => {
       await expect(big!.locator('[data-arrow]')).toHaveCount(5)
       await twice(players[0]!, 'Show it on this phone')
       for (const p of [players[0]!, big!, coach]) await play(p)
+      await correct(coach)
       for (const label of ['Change the words', 'Change the words again']) {
         await twice(coach, label)
         await twice(coach, 'Try it on a similar round')
@@ -301,7 +313,7 @@ test.describe('double press', () => {
       await expect(coach.locator('.doors')).toBeVisible()
       expect(faults).toEqual([])
       for (const p of all) await p.close()
-      room.check(24)
+      room.check(28)
     })
   }
 })
