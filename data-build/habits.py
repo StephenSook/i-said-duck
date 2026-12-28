@@ -121,6 +121,7 @@ class Table:
             ability: {
                 "row": c["row"].to_numpy(), "x": c["x"].to_numpy(), "y": c["y"].to_numpy(),
                 "z": c["z"].to_numpy(), "second": c["round_seconds"].to_numpy(),
+                "player": c["player_id"].to_numpy(),
             }
             for (ability,), c in keyed.group_by(["ability"], maintain_order=True)
         }  # fmt: skip
@@ -262,15 +263,31 @@ def _main_five(t: Table, rows: np.ndarray) -> set[str]:
     return {p for p, _ in sorted(seen.items(), key=lambda kv: (-kv[1], kv[0]))[:5]}
 
 
+def _setter(t: Table, case: Case) -> str:
+    """The player who put it there most often."""
+    c = t.casts[case.ability]
+    hits = np.concatenate([case.rows["hits"][k] for k in ("early", "later")])
+    there = _near(c, case.x, case.y, RADIUS) & t.mark(hits)[c["row"]]
+    seen = Counter(c["player"][there].tolist())
+    return min(seen, key=lambda p: (-seen[p], p))
+
+
 def roster(t: Table, case: Case) -> dict:
-    """Is this still the same team? Counts only, no names."""
+    """Is this still the same team, up to its newest match on any map? Counts only, no names."""
     early, later = (case.rows["base"][k] for k in ("early", "later"))
-    a, b = _main_five(t, early), _main_five(t, later)
-    renamed = len({t.rounds["team_then"][i] for i in np.concatenate([early, later]).tolist()}) > 1
-    kept = len(a & b)
-    known = len(a) == len(b) == 5
-    word = "unknown" if not known else "same-five" if kept == 5 and not renamed else "changed"
-    return {"roster": word, "kept": kept, "renamed": renamed, "oneTeam": known and kept >= 3 and not renamed}
+    team = np.flatnonzero(t.team == case.team_id)
+    newest = team[t.start[team] == t.start[team].max()]
+    a, b, now = (_main_five(t, rows) for rows in (early, later, newest))
+    renamed = len({t.rounds["team_then"][i] for i in np.concatenate([early, later, newest]).tolist()}) > 1
+    kept, still = len(a & b), len(b & now)
+    stays = _setter(t, case) in now
+    known = len(a) == len(b) == len(now) == 5
+    same = kept == still == 5 and not renamed
+    return {
+        "roster": "unknown" if not known else "same-five" if same else "changed",
+        "kept": kept, "now": still, "setterStays": stays, "renamed": renamed,
+        "oneTeam": known and min(kept, still, len(a & now)) >= 3 and stays and not renamed,
+    }  # fmt: skip
 
 
 def window(second: float) -> str:

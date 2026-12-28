@@ -4,6 +4,9 @@ if (process.env.VITEST) {
   const { reading, timeFile, copies, verifyMovie, checkText } = await import('./timing.ts')
   const { options, outside, runAll, pixels, sizes, withSite } = await import('./kit.ts')
   const { parts } = await import('./parts.ts')
+  const { holds } = await import('../../src/habits/say.ts')
+  const { default: madeUp } = await import('../../../content/made-up/habits.json', { with: { type: 'json' } })
+  const { default: season } = await import('../../../content/made-up/season/habits.json', { with: { type: 'json' } })
 
   it('reads only new words, including extra copies of old words', () => {
     expect(reading('the same', 'the same')).toBe(1.5)
@@ -111,6 +114,16 @@ if (process.env.VITEST) {
     expect(part!.steps.map(s => s.name)).toEqual(['First arrow', 'Count the plans', 'Change the words', 'See who has the job'])
     expect(part!.steps.at(-1)).toMatchObject({ holdMs: 2000 })
   })
+  it('keeps the four counts that are spoken in the film', () => {
+    const say = (id: string) => {
+      const h = [...madeUp.habits, ...season.habits].find(h => h.id === id)!
+      return [h.team, `${h.early.hits} of ${h.early.rounds}`, `${h.later.hits} of ${h.later.rounds}`, holds(h as Parameters<typeof holds>[0]).word]
+    }
+    // A film cannot be changed after it is out. If one of these must change, film that part again.
+    expect(say('geese-pondside-alarm')).toEqual(['The Geese', '30 of 50', '12 of 20', 'Still there.'])
+    expect(say('lanterns-courtyard-defence-trapwire')).toEqual(['Lanterns', '29 of 48', '0 of 12', 'Mostly gone.'])
+  })
+
   it('opens the selected habit before going to practice', () => {
     const [part] = options(['--part', 'habit-to-round']).selected
     expect(part!.path).toBe('/habits?habit=geese-pondside-alarm')

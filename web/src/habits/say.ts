@@ -61,8 +61,10 @@ export function action(h: Habit, data: HabitData): string {
   return `${put ? 'set' : 'used'} the ${plain(h.ability)}${place(near(middle(h.spot), h.map, data), 'from ')}`
 }
 
-export function holds(h: Pick<Habit, 'state' | 'early' | 'later'>): { word: string; more: string } {
-  if (h.state === 'alive') return { word: 'Still there.', more: 'They still do it often, and more than other teams.' }
+export function holds(h: Pick<Habit, 'state' | 'early' | 'later' | 'roster'>): { word: string; more: string } {
+  if (h.state === 'alive') return h.roster === 'changed'
+    ? { word: 'It was still there.', more: 'But the team name or the five players changed. Look again before you plan on it.' }
+    : { word: 'Still there.', more: 'They still do it often, and more than other teams.' }
   if (h.state === 'dead') return { word: 'Mostly gone.', more: 'The old number no longer holds.' }
   const less = h.later.hits * h.early.rounds < h.early.hits * h.later.rounds
   return { word: 'Not clear.', more: less ? 'Less often than before, but not gone.' : 'Other teams do it almost as often.' }
@@ -140,7 +142,7 @@ export function sure(h: Habit, later = true): string[] {
     often(h.quality),
     ...(later ? [
       `${checked} ${period(h)}.`,
-      { 'same-five': 'The same five players played the most rounds in both parts.', changed: 'The team name or the five who played the most rounds changed.', unknown: 'We cannot compare the five who played the most rounds.' }[h.roster],
+      { 'same-five': 'The same five played the most rounds in both parts, and played the last match we have.', changed: 'The team name or the five players changed, in these matches or after them.', unknown: 'We cannot compare the five who played the most rounds.' }[h.roster],
     ] : []),
   ]
 }
