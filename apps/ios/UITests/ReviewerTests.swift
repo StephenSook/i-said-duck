@@ -23,12 +23,13 @@ import XCTest
         XCTAssertTrue(item.waitForExistence(timeout: 5))
         // "Join a room" stands above the first page's main button and can cover "Use my words".
         let fixed = ["Join a room", draw, "Lock my arrow", "Change the words", "Back to the arrows"]
-        let footer = app.buttons.matching(NSPredicate(format: "label IN %@", fixed)).firstMatch
+        let footers = app.buttons.matching(NSPredicate(format: "label IN %@", fixed))
         // A control behind the fixed button can still report itself as hittable.
         // A drag that starts near your own dot draws, also from the edge of a small phone. So if the page stays put, try the middle.
         var x = 0.03
         for _ in 0..<24 {
-            let hidden = footer.exists && !fixed.contains(item.label) && item.frame.maxY > footer.frame.minY
+            // The first page can lie under a live room with its buttons still listed. Only a button on top can cover.
+            let hidden = !fixed.contains(item.label) && footers.allElementsBoundByIndex.contains { $0.isHittable && item.frame.maxY > $0.frame.minY }
             if item.isHittable && !hidden { return }
             let before = item.frame.minY
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: back ? 0.25 : 0.55))
