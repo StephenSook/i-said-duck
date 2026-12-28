@@ -12,7 +12,7 @@ if (process.env.VITEST) {
     expect(reading('', Array.from({ length: 96 }, (_, i) => 'word' + i).join(' '))).toBe(5)
   })
 
-  it('sends two players to the same spot first, and only seat 2 after the new words', async () => {
+  it('stops nobody at the spot first, and only seat 2 after the new words', async () => {
     const { stroke } = await import('./timing.ts')
     const { inSpot } = await import('@duck/reader')
     const { default: scenes } = await import('../../../content/made-up/scenes.json')
@@ -22,7 +22,7 @@ if (process.env.VITEST) {
       path.slice(1).forEach((p, j) => expect(p.ms).toBeGreaterThan(path[j]!.ms))
       return inSpot(path.at(-1)!, scenes[i]!.spot) ? [seat] : []
     }))
-    expect(there).toEqual([[2, 4], [2]])
+    expect(there).toEqual([[], [2]])
   })
 
   it('draws all ten made-up arrows clear of walls at both scales', async () => {
@@ -89,9 +89,9 @@ if (process.env.VITEST) {
       'file 3.jpg', 'option framerate 60', '',
     ])
   })
-  it('lists all eight parts and selects a single part at both sizes', () => {
+  it('lists all ten parts and selects a single part at both sizes', () => {
     expect(options(['--list']).list).toBe(true)
-    expect(parts.map(p => p.name)).toEqual(['home', 'arrows', 'reveal', 'compare', 'card', 'habits', 'story', 'demo'])
+    expect(parts.map(p => p.name)).toEqual(['home', 'arrows', 'reveal', 'compare', 'card', 'habits', 'story', 'demo', 'example', 'habit-to-round'])
     expect(options([]).base).toBeUndefined()
     expect(options(['--part', 'reveal', '--base', 'https://example.test', '--out', '../takes'])).toMatchObject({
       selected: [{ name: 'reveal' }], base: 'https://example.test', out: '../takes',
@@ -101,6 +101,19 @@ if (process.env.VITEST) {
       { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 },
       { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
     ])
+  })
+  it('opens the example before filming and holds the second result for two seconds', () => {
+    const [part] = options(['--part', 'example']).selected
+    expect(part).toMatchObject({ path: '/', openingMs: 0 })
+    expect(part!.setup).toHaveLength(1)
+    expect(part!.setup![0]!.name).toBe('Play the example')
+    expect(part!.steps.map(s => s.name)).toEqual(['First arrow', 'Count the plans', 'Change the words', 'See who has the job'])
+    expect(part!.steps.at(-1)).toMatchObject({ holdMs: 2000 })
+  })
+  it('opens the selected habit before going to practice', () => {
+    const [part] = options(['--part', 'habit-to-round']).selected
+    expect(part!.path).toBe('/habits?habit=geese-pondside-alarm')
+    expect(part!.steps.map(s => s.name)).toEqual(['Open the later matches', 'Practise this'])
   })
   it('uses a given address or starts and closes one local preview even on failure', async () => {
     const events: string[] = []
@@ -114,7 +127,7 @@ if (process.env.VITEST) {
   })
   it('totals the uncut seconds separately for each size', async () => {
     expect(await runAll(parts, async (_part, size) => size.viewport.width === 390 ? 18 : 25))
-      .toEqual({ 390: 144, 1920: 200 })
+      .toEqual({ 390: 180, 1920: 250 })
   })
   it('rejects the repo and its children before creating anything', () => {
     for (const dir of ['.', 'web/../takes', 'web/e2e/film/new/folder']) expect(() => outside(dir)).toThrow(/outside/)

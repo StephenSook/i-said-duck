@@ -9,7 +9,7 @@ public enum Sentences {
     }
     public static let first = firstWords("Alarm box")
     public static let intro = "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"
-    public static let rule = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot."
+    public static let rule = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Different places can be right. What counts is that somebody takes the job."
     public static let header = "There at"
     static let seatState = [
         "answered": "", "no-answer": "no answer", "refused": "arrow refused", "opened-late": "late arrow accepted",
@@ -241,18 +241,46 @@ public struct RevealFacts: Equatable, Sendable {
 
     public var stayedPut: Bool { !arrows.isEmpty && arrows.allSatisfy(\.hold) }
 
-    public var title: String {
+    private var jobTitle: String? {
+        guard result == .met, !arrows.isEmpty, !stayedPut,
+              let goal = zip(goals, goalsMet).first(where: { $0.1 })?.0 else { return nil }
+        switch goal {
+        case .ignore: return "Nobody spent anything here."
+        case .goAround: return "Everybody kept clear."
+        case .oneClears:
+            guard !clears.isEmpty else { return nil }
+            return "\(names(clears.sorted())) \(clears.count == 1 ? "has" : "have") the job."
+        }
+    }
+
+    public var title: String { jobTitle ?? planCount }
+    public var countLine: String? { jobTitle == nil ? nil : planCount }
+
+    private var planCount: String {
         let n = arrows.count
         if n == 0 { return "Nobody answered." }
         if stayedPut { return n == 5 ? "Nobody moved." : "\(n) stayed put." }
         return "\(n) \(n == 1 ? "arrow" : "arrows"), \(plans.count) \(plans.count == 1 ? "plan" : "plans")."
     }
 
+    private let number = ["Nobody", "One", "Two", "Three", "Four", "Five"]
+
+    public func headline(alone: Bool) -> String {
+        if countLine != nil { return extraWalkers }
+        let request = requestLine(alone: alone)
+        return request.isEmpty ? spotLine : request
+    }
+
+    private var extraWalkers: String {
+        let others = arrivals.filter { !clears.contains($0) }.count
+        guard !clears.isEmpty, others > 0 else { return "" }
+        return others == arrivals.count ? "\(number[others]) went there." : "\(number[others]) more went too."
+    }
+
     public func requestLine(alone: Bool) -> String {
         if let reason { return reason }
         guard result != .uncertain, !goals.isEmpty else { return "" }
         let asked = alone ? "You asked for" : "The coach asked for"
-        let number = ["Nobody", "One", "Two", "Three", "Four", "Five"]
         let i = goals.indices.first {
             goalsMet.indices.contains($0) && goalsMet[$0] && !(goals[$0] == .goAround && stayedPut)
         } ?? 0
@@ -266,7 +294,7 @@ public struct RevealFacts: Equatable, Sendable {
             let others = arrivals.filter { !clears.contains($0) }.count
             let start = "\(asked) \(want)."
             if !clears.isEmpty {
-                let extra = others == 0 ? "" : " \(number[others]) more went too."
+                let extra = others == 0 ? "" : " " + extraWalkers
                 return "\(start) \(number[clears.count]) cleared it.\(extra)"
             }
             if others == 0 { return "\(start) Nobody went there." }
@@ -279,6 +307,7 @@ public struct RevealFacts: Equatable, Sendable {
         if arrows.isEmpty { return title }
         if result == .uncertain { return TableWords.unsure }
         if covered.count > owners.count { return "Covered" }
+        if result == .met && owners.isEmpty && arrivals.isEmpty && used.isEmpty { return "The spot" }
         if owners.isEmpty { return arrivals.isEmpty && used.isEmpty ? "Nobody took this job." : "Attackers go in first" }
         return owners.count == 1 ? "Seat \(owners[0].rawValue)" : "\(owners.count) arrows"
     }

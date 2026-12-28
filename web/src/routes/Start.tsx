@@ -17,7 +17,9 @@ import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
 import { GOALS, nice, readable } from '../ui/words.ts'
 
-const IdleDemo = lazy(() => import('../reveal/IdleDemo.tsx').catch(() => ({ default: () => <></> })))
+const IdleDemo = lazy(() => import('../reveal/IdleDemo.tsx').catch(() => ({
+  default: ({ open }: { open?: boolean }) => open ? <p role="alert">The example could not load. Reload to try again.</p> : <></>,
+})))
 
 // Match the displayed order when the phone puts the main action below the map.
 const tall = () => matchMedia([
@@ -81,6 +83,8 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   }, [edit])
   // A new size can move the main button. If the keyboard was on it, the keyboard goes with it.
   const main = useRef<HTMLButtonElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [example, setExample] = useState(false)
   const held = useRef(false)
   const resized = useCallback((tell: () => void) => watchSize(() => {
     held.current = !!main.current && document.activeElement === main.current
@@ -92,6 +96,9 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
     held.current = false
   })
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
+  const canPlay = !waiting && !passing && !edit && !typed
+  const play = canPlay && <button type="button" ref={trigger} className="toggle max-sm:px-3 max-sm:text-base" aria-haspopup="dialog"
+    onClick={() => setExample(true)}>Play the example</button>
   const { habit, notes } = view
   const rounds = selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
   const note = readable(notes.text)
@@ -109,7 +116,11 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   }, [opens])
   return (
     <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
-      {!waiting && !passing && !edit && !typed && <Suspense fallback={null}><IdleDemo /></Suspense>}
+      {canPlay && <Suspense fallback={null}><IdleDemo open={example} onClose={tryIt => {
+        setExample(false)
+        const target = tryIt ? main : trigger
+        target.current?.focus()
+      }} /></Suspense>}
       <div className={`start ${opens ? 'opens' : ''}`}>
         <Poster title={<>
           <Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow"
@@ -147,7 +158,10 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
               {!us && <RoundFilters habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />
-              {!edit && <button type="button" className="toggle order-3 self-start" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>}
+              {!edit && <div className="order-3 flex flex-wrap items-center gap-2">
+                <button type="button" className="toggle max-sm:px-3 max-sm:text-base" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>
+                {play}
+              </div>}
             </div>
             {afterMap && draw}
           </form>

@@ -13,7 +13,7 @@ import { PlayScreen } from '../routes/Play.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { seasonId } from '../source/index.ts'
 import { keep } from './keep.ts'
-import { Results } from '../routes/Saved.tsx'
+import { Results, Retry } from '../routes/Saved.tsx'
 import { SaveSession } from '../ui/SaveSession.tsx'
 import { LastLine } from '../ui/CoachForms.tsx'
 import { GOALS } from '../ui/words.ts'
@@ -56,6 +56,24 @@ function savedExample(): SessionOpened {
   return { visitorToken: key, mine: { path, stamp, leaveAt, endLevel },
     session: { id: sessionId, rounds: [shown], line: view.line, card: view.card, savedAt: shown.sealedAt } }
 }
+
+it('compares a retry with the last of two saved rounds', () => {
+  const { session } = savedExample()
+  const last = session.rounds[0]!
+  session.rounds.unshift({ ...last, id: 'earlier', wording: 'Watch the gate.' })
+  const other = unusedRound(session.rounds)!
+  const room = retryRoom(last, other)
+  const roundId = room.now.id
+  const sealed = step(room, { type: 'seal', roundId, wording: 'Go to the shed.', goals: last.goals })
+  const path = placesFor(other.scene)!.find(p => p.name === 'Far shed')!.routeFrom[1]
+  const locked = step(sealed, { type: 'lock', roundId, draft: { path, stamp: null, leaveAt: 0, endLevel: 0 } })
+  const progress = step(locked, { type: 'reveal', roundId })
+  const html = render(<MemoryRouter><Retry session={session} other={other} progress={progress} back={vi.fn()} /></MemoryRouter>)
+  const [, saved, retry] = html.split('<section')
+  expect(retry).toContain('Go to the shed.')
+  expect(saved).toContain(last.wording)
+  expect(saved).not.toContain('Watch the gate.')
+})
 
 it('offers a retry only with an unused round of this habit', () => {
   const reply = savedExample()
@@ -229,7 +247,7 @@ it('replaces the result when Back adds an arrow under the same seal', () => {
   storage()
   const shown = played().shown[0]!
   rememberSentence(roomId, shown)
-  expect(sentences()![0]!.result).toContain('1 arrow')
+  expect(sentences()![0]!.result).toBe('Seat 1 has the job. 1 arrow, 1 plan.')
   rememberSentence(roomId, { ...shown, reading: { ...shown.reading, groups: [[1], [2]] } })
   expect(sentences()).toEqual([expect.objectContaining({ result: expect.stringContaining('2 arrows') })])
 })

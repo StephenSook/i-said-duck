@@ -10,7 +10,7 @@ import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
-import { Picture } from './Picture.tsx'
+import { Picture, ResultSummary } from './Picture.tsx'
 import { seenEarlier } from './history.ts'
 import { KIND, groupLine, openLine, seatState, summary, worstFirst } from './say.ts'
 
@@ -56,7 +56,7 @@ export function Compare({ world, now, before, control, alone, recordings, childr
             <p className="sr-only">{goalResult(s).status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
             <div className="grid gap-1">
               {s.answers.length > 0 && <SourceTag {...answerSource(alone && !recordings?.[s.id])} />}
-              <p className="m-0 text-xl leading-snug font-extrabold">{summary(s)}</p>
+              <ResultSummary shown={s} />
               <p className="m-0 text-base">{recordings?.[s.id] ? runLabel(recordings[s.id]!) : groupLine(s, alone, seenEarlier(s, list))}</p>
             </div>
           </section>

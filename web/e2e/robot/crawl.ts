@@ -137,6 +137,13 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await check('way out', true)
   }
   await visit('/')
+  await press('Play the example')
+  const example = page.getByRole('dialog', { name: 'Example' })
+  await expect(example.locator('[data-arrow]')).toHaveCount(10)
+  await expect(example.locator('.big-words')).toHaveText(['5 arrows, 5 plans.', 'Seat 2 has the job.'])
+  await check('both examples', true)
+  await press('Try it yourself')
+  await expect(page.getByRole('button', { name: start })).toBeFocused()
   await picks()
   await press('Use my words')
   await choices('input[type=checkbox]')
@@ -153,6 +160,12 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     }
     if (all < 5) await press('Show it with ' + all + ' of 5')
     await page.getByRole('button', { name: 'Play it back' }).waitFor()
+    const said = page.locator('.reveal-said')
+    const title = (await said.locator('h1').textContent())?.trim() ?? ''
+    if (/the job\.|kept clear\.|spent anything here\./.test(title)) {
+      const arrows = all === 1 ? '1 arrow' : all + ' arrows'
+      await expect(said.locator(':scope > p').first()).toHaveText(new RegExp('^' + arrows + ', [1-5] plans?\\.$'))
+    }
     await check('reveal', true)
   }
   for (let i = 0; i < teams; i++) {

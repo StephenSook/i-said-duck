@@ -127,6 +127,7 @@ test('the first button works with the weighed files alone, while the fonts and a
   await expect.poll(() => mark(page, 'first-action'), { timeout: 15000, message: 'the button is on the screen and takes the press' }).toBeLessThan(Infinity)
   // The press was taken: the page says so, and waits for the next step, which is held.
   await expect(page.getByRole('button', { name: 'One moment' })).toBeVisible()
+  await expect(button(page, 'Play the example')).toHaveCount(0)
   expect(held.filter(isFont).sort()).toEqual(needed.filter(isFont).sort())
   expect(held.filter(isFont).length).toBeGreaterThan(0)
   expect(held.filter(isText).length, 'the next step was held as well').toBeGreaterThan(0)

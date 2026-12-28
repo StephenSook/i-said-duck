@@ -1,10 +1,11 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+import habits from '../../../content/made-up/habits.json' with { type: 'json' }
 import { hand, scrollStory, type Hand } from './hand.ts'
 
-type Step = { name: string; run: (h: Hand) => Promise<void>; moving?: boolean }
-export type Part = { name: string; path: string; setup?: Step[]; steps: Step[] }
+type Step = { name: string; run: (h: Hand) => Promise<void>; moving?: boolean; holdMs?: number }
+export type Part = { name: string; path: string; setup?: Step[]; steps: Step[]; openingMs?: number }
 
-const step = (name: string, run: Step['run']): Step => ({ name, run })
+const step = (name: string, run: Step['run'], holdMs?: number): Step => ({ name, run, holdMs })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const seat = (page: Page, n: number) => page.getByRole('heading', { name: `Seat ${n} of 5`, exact: true }).waitFor()
 const begin = step('Draw what you would do', async ({ page, press }) => {
@@ -27,7 +28,8 @@ function round(again: boolean) {
     step('Lock seat ' + n, async ({ page, press }) => {
       await press(button(page, 'Lock my arrow'))
       if (n < 5) return seat(page, n + 1)
-      await page.getByRole('heading', { name: /5 arrows,.*plans?/i }).waitFor()
+      await page.getByRole('heading', { name: again ? 'Seat 2 has the job.' : '5 arrows, 5 plans.', exact: true }).waitFor()
+      if (again) await page.locator('.reveal-said').getByText('5 arrows, 5 plans.', { exact: true }).waitFor()
       await button(page, again ? 'Put both side by side' : 'Change the words').waitFor()
     }),
   ])
@@ -54,6 +56,20 @@ const second = [
 const solo = [begin, ...first]
 const together = 'Show all screens side by side'
 const phone = (page: Page) => page.getByRole('region', { name: /Phone, seat 1/i })
+const example = (page: Page) => page.locator('dialog[open][data-made-up="true"]')
+const habit = (page: Page) => page.getByRole('region', { name: 'The habit', exact: true })
+const geese = habits.habits.find(h => h.id === 'geese-pondside-alarm')!
+
+async function checkCount(page: Page, part: 'early' | 'later') {
+  const { hits, rounds, series } = geese[part]
+  const count = `${hits} of ${rounds}`
+  const name = `${part === 'early' ? 'First' : 'Later'} ${series} matches: ${count} rounds`
+  // The named headings are below the map. Check the big number in the shot too.
+  await page.getByRole('heading', { name, exact: true }).waitFor()
+  const number = habit(page).locator(`[data-${part}]`).getByRole('paragraph')
+    .filter({ hasText: new RegExp(`^${count}\\s*rounds$`) })
+  await expect(number).toBeInViewport({ ratio: 1 })
+}
 
 export const parts: Part[] = [
   { name: 'home', path: '/', steps: [
@@ -122,6 +138,46 @@ export const parts: Part[] = [
       await phone(page).getByRole('button', { name: 'Lock my arrow' }).waitFor()
       await phone(page).evaluate(el => el.scrollIntoView({ block: 'start' }))
     }),
+  ] },
+  { name: 'example', path: '/', openingMs: 0, setup: [
+    step('Play the example', async ({ page, press }) => {
+      await press(button(page, 'Play the example'))
+      await example(page).waitFor({ timeout: 30_000 })
+    }),
+  ], steps: [
+    step('First arrow', async ({ page }) => {
+      await example(page).locator('[data-arrow]').first().waitFor()
+    }, 0),
+    step('Count the plans', async ({ page }) => {
+      await example(page).locator('.big-words').filter({ hasText: /^5 arrows, 5 plans\.$/ }).waitFor()
+    }, 0),
+    step('Change the words', async ({ page }) => {
+      const demo = example(page)
+      if (await demo.locator('.example-pair').count()) return
+      await demo.locator('del').filter({ hasText: 'Somebody' }).waitFor()
+      await demo.locator('ins').filter({ hasText: 'Seat 2,' }).waitFor()
+    }, 0),
+    step('See who has the job', async ({ page }) => {
+      const last = example(page).locator('.example-round').last()
+      await last.getByText('Seat 2 has the job.', { exact: true }).waitFor()
+      await last.getByText('5 arrows, 5 plans.', { exact: true }).waitFor()
+      await expect(last.locator('[data-arrow]')).toHaveCount(5)
+    }, 2000),
+  ] },
+  { name: 'habit-to-round', path: `/habits?habit=${geese.id}`, setup: [
+    step('First count', ({ page }) => checkCount(page, 'early')),
+  ], steps: [
+    step('Open the later matches', async ({ page, press }) => {
+      await press(habit(page).getByRole('button', { name: 'Open the later matches', exact: true }))
+      await checkCount(page, 'later')
+      await checkCount(page, 'early')
+    }, 5000),
+    step('Practise this', async ({ page, press }) => {
+      await press(habit(page).getByRole('link', { name: 'Practise this', exact: true }))
+      await button(page, 'Draw what you would do').waitFor()
+      const sentence = page.getByRole('paragraph').filter({ hasText: /The coach says\s*"[^"]+"/ })
+      await expect(sentence).toBeInViewport({ ratio: 1 })
+    }, 1500),
   ] },
 ]
 

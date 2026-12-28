@@ -7,7 +7,7 @@
     "Smoke"
   ],
   "intro": "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?",
-  "rule": "Same place and level, same way in, about the same time and the same choice to use an ability at the spot.",
+  "rule": "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Different places can be right. What counts is that somebody takes the job.",
   "header": "There at",
   "estimate": "Our estimate: 44% to 66% of rounds.",
   "counts": [
@@ -23,6 +23,7 @@
     "locked-not-opened": "arrow still locked",
     "did-not-match": "arrow did not match the lock"
   },
+  "anyClear": { "seats": [2, 4], "title": "Seats 2 and 4 have the job.", "count": "2 arrows, 1 plan." },
   "rounds": [
     {
       "name": "one clear and four walkers",
@@ -44,7 +45,8 @@
         ],
         "when": "Somebody clear the alarm box in the first five seconds.",
         "initial": "Seat 5, clear the alarm box before we go in.",
-        "title": "5 arrows, 2 plans.",
+        "title": "Seat 5 has the job.",
+        "count": "5 arrows, 2 plans.",
         "request": "You asked for one. One cleared it. Four more went too.",
         "live": "The coach asked for one. One cleared it. Four more went too.",
         "times": [6, 5, 6, 4, 4],
@@ -102,7 +104,8 @@
         ],
         "when": "Somebody clear the alarm box in the first five seconds.",
         "initial": "Seat 3, clear the alarm box before we go in.",
-        "title": "5 arrows, 4 plans.",
+        "title": "Seat 3 has the job.",
+        "count": "5 arrows, 4 plans.",
         "request": "You asked for one. One cleared it. Two more went too.",
         "live": "The coach asked for one. One cleared it. Two more went too.",
         "times": [11, 4, 6, 4, 3],
@@ -234,9 +237,35 @@
         "who": [],
         "when": "Somebody clear the alarm box in the first five seconds.",
         "initial": "Somebody clear the alarm box in the first five seconds.",
-        "title": "5 arrows, 2 plans.",
+        "title": "Everybody kept clear.",
+        "count": "5 arrows, 2 plans.",
         "request": "You asked for a way around. They kept clear.",
         "live": "The coach asked for a way around. They kept clear.",
+        "times": [5, 4, 5, 3, 3],
+        "plans": [
+          {"seats": [3, 4, 5], "place": "Long gate", "time": "3 to 5 s", "detail": "From left or bottom left"},
+          {"seats": [1, 2], "place": "Long gate", "time": "4 to 5 s", "detail": "From top left or left"}
+        ]
+      }
+    },
+    {
+      "name": "saved abilities",
+      "moves": [
+        {"seat": 1, "place": "Long gate"},
+        {"seat": 2, "place": "Long gate"},
+        {"seat": 3, "place": "Long gate"},
+        {"seat": 4, "place": "Long gate"},
+        {"seat": 5, "place": "Long gate"}
+      ],
+      "goals": [2],
+      "expected": {
+        "who": [],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "title": "Nobody spent anything here.",
+        "count": "5 arrows, 2 plans.",
+        "request": "You asked for no abilities here. Nobody used one.",
+        "live": "The coach asked for no abilities here. Nobody used one.",
         "times": [5, 4, 5, 3, 3],
         "plans": [
           {"seats": [3, 4, 5], "place": "Long gate", "time": "3 to 5 s", "detail": "From left or bottom left"},

@@ -68,6 +68,11 @@ import Testing
         let first, intro, rule, header, estimate: String
         let abilities, counts: [String]
         let states: [String: String]
+        let anyClear: AnyClear
+        struct AnyClear: Decodable {
+            let seats: [Seat]
+            let title, count: String
+        }
         let rounds: [Case]
         struct Case: Decodable {
             let name: String
@@ -85,6 +90,7 @@ import Testing
         }
         struct Expected: Decodable {
             let initial, title, request, live: String
+            let count: String?
             let who: [String]
             let when: String?
             let times: [Int]
@@ -113,6 +119,20 @@ import Testing
         #expect(cases.header == Sentences.header)
         #expect(cases.states == Sentences.seatState)
         #expect(cases.estimate == habit.estimate)
+        let live = cases.anyClear
+        let round = Round(id: "live", scene: record.scene, notes: notes, wording: cases.first)
+        let answers = try live.seats.map { seat in
+            var draft = try content.walk(seat, to: "The corner", in: record.scene.id)
+            draft.stamp = Stamp(ability: "Drone")
+            return Answer(seat: seat, draft: draft)
+        }
+        let solo = Shown(round: round, kind: .first, answers: answers, goals: [.oneClears], content: content).reveal
+        #expect(solo.title == live.count)
+        let any = RevealFacts(round: round, arrows: solo.arrows, missing: solo.missing, result: .met, goals: solo.goals,
+                              owners: solo.owners, arrivals: solo.arrivals, clears: solo.clears, used: solo.used,
+                              plans: solo.plans, goalsMet: [true], clearOne: [false])
+        #expect(any.title == live.title)
+        #expect(any.countLine == live.count)
         for row in cases.rounds {
             let round = Round(id: row.name, scene: record.scene, notes: notes, wording: row.wording ?? cases.first)
             let answers = try row.moves.map { m -> Answer in
@@ -128,6 +148,7 @@ import Testing
             let facts = shown.reveal
             let want = row.expected
             #expect(facts.title == want.title, "\(row.name)")
+            #expect(facts.countLine == want.count, "\(row.name)")
             #expect(shown.rewords.initial == want.initial)
             #expect(shown.rewords.who.map(\.words) == want.who)
             #expect(shown.rewords.when == want.when)

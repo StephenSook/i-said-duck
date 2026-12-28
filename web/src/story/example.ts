@@ -30,11 +30,10 @@ function example() {
     send('coach', { type: 'reveal', roundId })
     return room.shown.at(-1)!
   }
-  const before = play('Somebody clear the alarm box before we go in.',
-    { 1: 'Back yard', 2: 'Far shed', 3: 'Low road', 4: 'Garden', 5: 'Middle gap' })
+  const routes = { 1: 'Middle gap', 2: 'Top stairs', 3: 'Back yard', 4: 'Far shed', 5: 'Home wall' }
+  const before = play('Somebody clear the alarm box before we go in.', routes)
   send('coach', { type: 'next', roundId: room.now.id })
-  const after = play('Seat 2, clear the alarm box with a drone before we go in. 1 and 4, go to Long gate. 3 and 5, go to Home wall.',
-    { 1: 'Long gate', 2: 'The corner', 3: 'Home wall', 4: 'Long gate', 5: 'Home wall' }, 2)
+  const after = play('Seat 2, clear the alarm box before we go in.', { ...routes, 2: 'The corner' }, 2)
   return { before, after }
 }
 

@@ -1,5 +1,5 @@
 import type { Shown } from '@duck/contracts'
-import { countPlans, spotResult } from '../reveal/say.ts'
+import { resultTitle, spotResult, summary } from '../reveal/say.ts'
 import { keep } from './keep.ts'
 
 const slot = 'duck-sentences'
@@ -83,7 +83,7 @@ function updateBoth(edit: (rows: Tried[]) => Tried[]) {
 export function rememberSentence(room: string, shown: Shown, id = shown.sealHash) {
   const { habit, wording, sealedAt: date, scene } = shown
   const spot = spotResult(shown)
-  const result = [countPlans(shown.reading), spot.outline ? spot.word : spot.line].filter(Boolean).join(' ')
+  const result = spot.outline ? `${resultTitle(shown)} ${spot.word}` : summary(shown)
   const row = { id, room, date, wording, habit: [habit.team, habit.map, habit.ability].join(', '), result, madeUp: scene.madeUp }
   return change(() => {
     const store = keepingSentences() ? localStorage : sessionStorage

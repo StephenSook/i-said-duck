@@ -36,7 +36,9 @@ test('the retry opens after the saved reveal and compares only the arrows drawn'
   const round = { id: shown.id, scene, roundEndsAt, notes, wording, sealHash, sealedAt }
   const { early, later, others } = habit
   const card = { who: 'Seat 1', withWhat: 'a drone', when: 'first', skipIf: 'their box is gone', leftOpen: false, early, later, others }
-  const session = { id, savedAt: sealedAt, rounds: [{ ...shown, ...round, habit }], card, line: 'Seat 1 checks it with a drone, first. Skip it if their box is gone.' }
+  const last = { ...shown, ...round, habit }
+  const earlier = { ...last, id: 'earlier', wording: 'Wait at the gate.' }
+  const session = { id, savedAt: sealedAt, rounds: [earlier, last], card, line: 'Seat 1 checks it with a drone, first. Skip it if their box is gone.' }
   const requests: string[] = []
   await page.route('**/api/sessions/**', route => {
     const req = route.request()
@@ -65,6 +67,11 @@ test('the retry opens after the saved reveal and compares only the arrows drawn'
   await expect(page.getByText('"Go to the shed."')).toBeVisible()
   await press(page, 'Show it with 1 of 5')
   await expect(page.locator('main time')).toHaveCount(2)
+  const saved = page.locator('main section').first()
+  await expect(saved).toContainText(wording)
+  await expect(saved).not.toContainText(earlier.wording)
+  await expect(saved).toContainText('Seat 1 has the job.')
+  await expect(saved).toContainText('1 arrow, 1 plan.')
   await expect(page.locator('main time').first()).toHaveText('Feb 1, 2030')
   await expect(page.locator('main time').last()).not.toHaveText('Feb 1, 2030')
   await expect(page.locator('main section').first().locator('[data-arrow]')).toHaveCount(1)
@@ -182,14 +189,14 @@ test('Back updates one result', async ({ page }) => {
   const title = page.getByText('Sentences tried here', { exact: true })
   const rows = page.locator('.round-row')
   await title.press('Enter')
-  await expect(rows).toContainText('1 arrow')
+  await expect(rows).toContainText('1 stayed put.')
   await page.goBack()
   await press(page, 'Stay here')
   await lock(page).click()
   await press(page, 'Show it with 2 of 5')
   await title.press('Enter')
   await expect(rows).toHaveCount(1)
-  await expect(rows).toContainText('2 arrows')
+  await expect(rows).toContainText('2 stayed put.')
 })
 
 test('the coach can retry a blocked local cleanup after the link is gone', async ({ page }) => {

@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the actual map without a browser
 import { expect, it, vi } from 'vitest'
-import { Example } from './IdleDemo.tsx'
-import { sample } from '../content.ts'
 import { line } from '../map/MapView.tsx'
+import { after, before, world } from '../story/example.ts'
+import { Example, exampleAt } from './IdleDemo.tsx'
+import { requestLine, resultLines } from './say.ts'
 
 const clock = vi.hoisted(() => ({ time: 0, still: false }))
 vi.mock('../ui/motion.ts', () => ({
@@ -10,25 +11,69 @@ vi.mock('../ui/motion.ts', () => ({
   useClock: (_on: boolean, end: number, still: boolean) => [still ? end : clock.time],
 }))
 
-it('shows the bundled map, five separate drawings, then the same result as the still', () => {
-  expect(sample.world.madeUp).toBe(true)
-  expect(sample.scenes[0]!.scene.madeUp).toBe(true)
-  function frame(time: number, still = false) {
-    Object.assign(clock, { time, still })
-    const html = renderToStaticMarkup(<Example />)
-    expect(html).toContain('data-made-up="true" aria-hidden="true"')
-    expect(html).toContain('>Example<')
-    expect(html).toContain('Somebody clear the alarm box before we go in.')
-    expect(html).toContain(line(sample.world.walls[0]!) + 'Z')
-    expect(html).not.toMatch(/You|Recorded|<button|<audio|<input/)
-    return html
+function frame(time: number, still = false) {
+  Object.assign(clock, { time, still })
+  const html = renderToStaticMarkup(<Example />)
+  expect(html).toContain('data-made-up="true" aria-hidden="true"')
+  expect(html).toContain('>Example<')
+  expect(html).toContain(line(world.walls[0]!) + 'Z')
+  expect(html).not.toMatch(/You|Recorded|<button|<audio|<input/)
+  return html
+}
+
+it('draws both sets in order, shows each result, and holds the last picture', () => {
+  for (const start of [0, 8]) {
+    for (let n = 0; n <= 5; n++) {
+      const html = frame(start + (n ? 0.9 + n * 0.8 : 0))
+      expect(html.match(/data-arrow=/g) ?? []).toHaveLength(n)
+      expect(html).not.toContain('5 arrows,')
+      expect(html).not.toContain('has the job.')
+    }
   }
-  for (let n = 0; n <= 5; n++) {
-    const html = frame(n ? 0.9 + n * 0.8 : 0)
-    expect(html.match(/data-arrow=/g) ?? []).toHaveLength(n)
-    expect(html).not.toContain('5 arrows,')
+  expect(frame(0)).toContain(before.wording)
+  expect(frame(6)).toContain(resultLines(before).title)
+  expect(frame(6)).toContain(requestLine(before, false))
+  expect(frame(8)).toMatch(/<del>.*Somebody<\/del>.*<ins>.*Seat 2,<\/ins>/)
+  expect(frame(10)).toContain(after.wording)
+  expect(frame(14)).toMatch(/big-words[^>]*>Seat 2 has the job\.<\/p><p[^>]*>5 arrows, 5 plans\./)
+  expect(frame(60)).toEqual(frame(14))
+  expect(frame(14)).toContain('made up')
+})
+
+it('shows both finished pictures in order immediately with reduced motion', () => {
+  const html = frame(0, true)
+  expect(html.match(/data-arrow=/g)).toHaveLength(10)
+  expect(html).toContain(before.wording)
+  expect(html).toContain(after.wording)
+  expect(html.indexOf(before.wording)).toBeLessThan(html.indexOf(after.wording))
+  for (const time of [6, 14]) {
+    const result = frame(time).match(/<p class="big-words[^>]*>.*?<\/p><p[^>]*>.*?<\/p>/)![0]
+    expect(html).toContain(result)
   }
-  const reveal = frame(6)
-  expect(reveal).toContain('5 arrows, 5 plans.')
-  expect(frame(0, true)).toEqual(reveal)
+})
+
+it('uses the two made-up rounds from the story itself', () => {
+  expect(world.madeUp && before.scene.madeUp && after.scene.madeUp).toBe(true)
+  expect(exampleAt(0).shown).toBe(before)
+  expect(exampleAt(8).shown).toBe(after)
+})
+
+it('gives the dialog one description for the whole example, even on pause', () => {
+  const text = ['Made up.', before.wording, resultLines(before).title, requestLine(before, false),
+    after.wording, resultLines(after).title, resultLines(after).count].join(' ')
+  for (const time of [0, 8, 14]) {
+    Object.assign(clock, { time, still: false })
+    const html = renderToStaticMarkup(<Example onClose={vi.fn()} />)
+    const id = html.match(/<dialog aria-label="Example" aria-describedby="([^"]+)"/)?.[1]
+    expect(id).toBeTruthy()
+    expect(html.includes('id="' + id + '">' + text + '</p>')).toBe(true)
+    expect(html).toContain('aria-hidden="true" class="example-play"')
+    expect(html).not.toContain('aria-live')
+  }
+  clock.time = 0
+  const paused = renderToStaticMarkup(<Example paused onClose={vi.fn()} />)
+  expect(paused.match(/data-arrow=/g)).toHaveLength(10)
+  expect(paused).toContain(text)
+  expect(paused).toContain('Try it yourself')
+  expect(paused).not.toContain('>Pause<')
 })

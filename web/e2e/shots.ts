@@ -12,7 +12,8 @@ export type Shots = { madeUp: true; shots: Shot[] }
 export const SIZE = { width: 448, height: 464 }
 /** The hands on the edge of a card stay out of the picture. */
 const EDGE = 12
-const PLACES = ['Back yard', 'Far shed', 'Low road', 'Garden', 'Middle gap']
+// The same routes as the story's own example.
+const PLACES = ['Middle gap', 'Top stairs', 'Back yard', 'Far shed', 'Home wall']
 
 /**
  * What a screen says and draws, without its pixels. Letters look a little different on each kind of computer. This does not.
@@ -30,7 +31,7 @@ export async function print(part: Locator) {
 
 export const settings = { viewport: { width: 480, height: 1200 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, reducedMotion: 'reduce' } as const
 
-/** The coach's first sentence, five arrows, new words and five arrows again. Calls `take` at the three screens we show. */
+/** The coach's first sentence and five arrows. Calls `take` at the two screens we show. */
 export async function walk(page: Page, take: (name: string, part: Locator, says: string, top: Locator) => Promise<void>) {
   await page.goto('/')
   await press(page, 'Draw what you would do')
@@ -38,17 +39,15 @@ export async function walk(page: Page, take: (name: string, part: Locator, says:
   await page.evaluate(() => document.fonts.ready)
   await pick(page, PLACES[0]!)
   await expect(lock(page)).toBeEnabled()
-  await take('alone', page.locator('main .card').first(), 'You draw one arrow past Long gate. Leave at 0 s, there at 8 s.', page.locator('svg.map').first())
+  // The words come from the page, so a picture can never say what it does not show.
+  const when = (await page.getByText(/^Leave at .+there at/).first().innerText()).replace(/\s+/g, ' ')
+  await take('alone', page.locator('main .card').first(), `You draw one arrow to ${PLACES[0]}. ${when}.`, page.locator('svg.map').first())
   await answerAllFive(page, PLACES)
-  const title = page.getByRole('heading', { name: /5 arrows, \d plans?\./ })
+  const card = page.locator('.reveal-card').first()
+  const title = card.getByRole('heading', { name: '5 arrows, 5 plans.', exact: true })
   await expect(title).toBeVisible()
-  await take('together', page.locator('.reveal-card').first(), 'Five arrows on one map. All five are you. 5 arrows, 5 plans. Too close to call.', page.locator('.reveal-card').first())
-  await press(page, 'Change the words')
-  await press(page, 'Try it on a similar round')
-  await answerAllFive(page, PLACES)
-  await press(page, 'Put both side by side')
-  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'New words' }) }).last()
-  await take('again', card, 'New words replace "Somebody" with "Seat 2" in "Seat 2, clear the alarm box before we go in." Five arrows. 5 arrows, 5 plans. Too close to call.', card)
+  await expect(card.locator('.big-line')).toBeVisible()
+  await take('together', card, `Five arrows on one map. All five are you. 5 arrows, 5 plans. ${await card.locator('.big-line').innerText()}`, card)
 }
 
 async function main(browser: Browser, baseURL: string) {

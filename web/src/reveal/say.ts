@@ -21,10 +21,31 @@ export const countPlans = (r: Reading) => {
   const n = r.groups.reduce((s, g) => s + g.length, 0)
   return n ? `${arrowCount(n)}, ${r.groups.length === 1 ? '1 plan' : `${r.groups.length} plans`}.` : 'Nobody answered.'
 }
-export const stayedPut = (s: Shown) => s.answers.length > 0 && s.answers.every(a => a.hold)
-export function resultTitle(s: Shown) {
-  if (!stayedPut(s)) return countPlans(s.reading)
-  return s.answers.length === 5 ? 'Nobody moved.' : `${s.answers.length} stayed put.`
+export const stayedPut = (s: Pick<Shown, 'answers'>) => s.answers.length > 0 && s.answers.every(a => a.hold)
+
+export function jobTitle(shown: Evidence) {
+  const { answers, reading, goals } = shown
+  if (!reading.groups.length || answers?.every(a => a.hold) || goalResult(shown).status !== 'met') return ''
+  const goal = goals.find((_, i) => reading.goalsMet[i])
+  if (goal?.how === 'ignore') return 'Nobody spent anything here.'
+  if (goal?.how === 'go-around') return 'Everybody kept clear.'
+  const seats = reading.arrivals.filter(a => a.cleared && (!answers || answers.some(b => b.seat === a.seat))).map(a => a.seat).sort()
+  return seats.length ? `${seatsSay(seats)} ${seats.length === 1 ? 'has' : 'have'} the job.` : ''
+}
+
+export function resultLines(s: Pick<Shown, 'answers' | 'reading' | 'goals'>) {
+  if (stayedPut(s)) return { title: s.answers.length === 5 ? 'Nobody moved.' : `${s.answers.length} stayed put.` }
+  const job = jobTitle(s)
+  const count = countPlans(s.reading)
+  return job ? { title: job, count } : { title: count }
+}
+
+export const resultTitle = (s: Shown) => resultLines(s).title
+
+export function extraWalkers({ reading }: Evidence) {
+  const others = reading.arrivals.filter(a => a.at !== null && !a.cleared).length
+  if (!others || !reading.arrivals.some(a => a.cleared)) return ''
+  return reading.arrivals.some(a => a.cleared && a.at !== null) ? `${number[others]} more went too.` : `${number[others]} went there.`
 }
 /** Somebody goes to the right place, but only after the entry is there. */
 export const isLate = ({ reading: r, entryAt }: Pick<Shown, 'reading' | 'entryAt'>) => r.sure && r.owner === 'nobody' && r.arrivals.some((a) => a.at !== null && a.at > entryAt)
@@ -54,6 +75,7 @@ export function spotResult(shown: SpotReading): Result {
     const use = r.usedAbility.length === 1 ? 'uses an ability' : 'use abilities'
     return { word: 'Attackers go in first', line: `${seatsSay(r.usedAbility)} ${use} after the first attacker goes in.`, lit }
   }
+  if (status === 'met') return { word: 'The spot', line: '', lit }
   return { word: 'Nobody took this job.', line: 'Nobody goes to that spot.', lit, outline: true }
 }
 
@@ -80,8 +102,7 @@ export function requestLine(shown: Evidence, alone: boolean) {
     if (!others) return `${asked} ${want}. Nobody went there.`
     return `${asked} ${want}. ${number[others]} went. ${r.usedAbility.length ? 'Nobody cleared it in time.' : 'Nobody used an ability there.'}`
   }
-  const extra = others ? ` ${number[others]} more went too.` : ''
-  return `${asked} ${want}. ${number[clear]} cleared it.${extra}`
+  return [`${asked} ${want}. ${number[clear]} cleared it.`, extraWalkers(shown)].filter(Boolean).join(' ')
 }
 
 export function goalLine(shown: Evidence, big = false): string {
@@ -207,5 +228,6 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
 }
 
 export function summary(s: Shown) {
-  return [resultTitle(s), goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
+  const { title, count } = resultLines(s)
+  return [title, count ?? goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
 }

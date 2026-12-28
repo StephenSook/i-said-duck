@@ -45,16 +45,31 @@ it('introduces the exercise right after the title', () => {
   expect(text(html.split('</h1>')[1]!).trim().slice(0, 160)).toMatch(/^For VALORANT coaches.*one sentence.*five players draw.*plans/i)
 })
 
-it('puts the request, the clear and the extra walkers together, only off the shared screen', () => {
+it('names only the clear and keeps the count and extra walkers', () => {
   const s = round()
   s.answers[3]!.stamp = { ability: 'Drone', at: 1 }
   const html = reveal(s)
   expect(s.reading.goalsMet).toEqual([true])
   expect(s.reading.seats).toHaveLength(5)
-  expect(text(html.split('</h1>')[1]!).trim()).toMatch(/^You asked for one\. One cleared it\. Four more went too\./)
+  for (const page of [html, reveal(s, true)]) {
+    expect(text(page.split('</h1>')[0]!)).toContain('Seat 4 has the job.')
+    expect(text(page.split('</h1>')[1]!).trim()).toMatch(/^5 arrows, 2 plans\./)
+    expect(text(page)).not.toContain('One cleared it.')
+  }
+  expect(text(html)).toContain('Four more went too.')
   expect(html.includes('This matches')).toBe(false)
   expect(goalLine(s)).toContain('Four more went too.')
   expect(reveal(s, true).includes('asked for')).toBe(false)
+})
+
+it.each([[1, 'Everybody kept clear.'], [2, 'Nobody spent anything here.']] as const)('does not call a met goal an empty job, goal %i', (index, title) => {
+  const s = round('Long gate')
+  s.goals = [GOALS[index]!.goal]
+  const html = reveal(s)
+  expect(text(html.split('</h1>')[0]!)).toContain(title)
+  expect(text(html.split('</h1>')[1]!).trim()).toMatch(/^5 arrows, 2 plans\./)
+  expect(html).toContain('>The spot<')
+  expect(html).not.toMatch(/data-empty-uniform|Nobody took this job|They kept clear|Nobody used one|Nobody goes to that spot/)
 })
 
 it('describes the marked alternative when all five stay and save their abilities', () => {

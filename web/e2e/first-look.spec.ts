@@ -80,6 +80,7 @@ test('keyboard focus moves without outlining a heading', async ({ page }) => {
   await expect(page.locator('.solo')).toBeFocused()
   await expect(page.locator('h1')).toHaveCSS('outline-style', 'none')
   await pick(page, 'The corner')
+  await page.getByLabel(/Use an ability/).selectOption('Drone')
   await enter(lock(page))
   await enter(page.getByRole('button', { name: 'Show it with 1 of 5' }))
   await expect(page.locator('h1')).toBeFocused()
@@ -89,6 +90,13 @@ test('keyboard focus moves without outlining a heading', async ({ page }) => {
   await expect(help).toHaveCSS('outline-style', 'solid')
   await enter(help)
   await expect(page.locator('.reveal details[open]')).toContainText('way in')
+  await expect(page.locator('.reveal details[open]')).toContainText('Different places can be right. What counts is that somebody takes the job.')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(page.getByRole('heading', { name: 'Seat 1 has the job.', exact: true })).toBeVisible()
+    await expect(page.locator('.reveal-said > p').first()).toHaveText('1 arrow, 1 plan.')
+    await fits(page)
+  }
 })
 
 test('all named destinations, including extra plans, are on the map', async ({ page }) => {

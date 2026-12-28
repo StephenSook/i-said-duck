@@ -21,12 +21,15 @@ import XCTest
 
     private func reach(_ item: XCUIElement, back: Bool = false) {
         XCTAssertTrue(item.waitForExistence(timeout: 5))
-        let footer = app.buttons.matching(NSPredicate(format: "label IN %@", ["Lock my arrow", "Change the words", "Back to the arrows"])).firstMatch
+        // "Join a room" stands above the first page's main button and can cover "Use my words".
+        let fixed = ["Join a room", draw, "Lock my arrow", "Change the words", "Back to the arrows"]
+        let footers = app.buttons.matching(NSPredicate(format: "label IN %@", fixed))
         // A control behind the fixed button can still report itself as hittable.
         // A drag that starts near your own dot draws, also from the edge of a small phone. So if the page stays put, try the middle.
         var x = 0.03
         for _ in 0..<24 {
-            let hidden = footer.exists && item.label != footer.label && item.frame.maxY > footer.frame.minY
+            // The first page can lie under a live room with its buttons still listed. Only a button on top can cover.
+            let hidden = !fixed.contains(item.label) && footers.allElementsBoundByIndex.contains { $0.isHittable && item.frame.maxY > $0.frame.minY }
             if item.isHittable && !hidden { return }
             let before = item.frame.minY
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: back ? 0.25 : 0.55))
@@ -63,6 +66,15 @@ import XCTest
         reopen()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertEqual(field.value as? String, typed)
+        let first = app.switches["One person clears it with an ability"].firstMatch
+        let other = app.switches["Nobody spends anything on it"].firstMatch
+        press(first)
+        press(other)
+        reopen()
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, typed)
+        XCTAssertEqual(first.value as? String, "0")
+        XCTAssertEqual(other.value as? String, "1")
     }
 
     func testSoloResumesDrawingThenTable() {

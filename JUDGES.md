@@ -1,38 +1,14 @@
 # For the judges
 
-A coach finds out what her players would really do with her words, and fixes them before the match.
-
-<!-- Refresh both task counts with pnpm exec tsx scripts/judges.ts --write -->
-<!-- not-there-yet:start -->
-**This page is a draft. These things do not exist yet, so please do not look for them:**
-
-- **The public site**. Run it from the repo for now.
-- **The film**.
-- **The phone apps to install**. The code for both is here, with no download.
-- **Match data on a screen**. Every team, map and round you can see is made up, so there is no insight for Cloud9 yet.
-- **Sessions with people**. No coach and no team has used it.
-- **Live rooms on several devices**. The pages join the room server, tested with separate browsers on a single computer. A script also played a seat on a real iPhone over home Wi-Fi, in Safari and in our app. Two real Android phones shared one room in our app, by cable and over home Wi-Fi. No person has played a live round on phones yet, and it is not online.
-- **Most of the work in JetBrains tools**. The log shows 15 tasks so far.
-<!-- not-there-yet:end -->
-
-Saved sessions work on a local server only. A coach can save a finished live room for someone new to try.
-
 ## Start here
 
-- [Run it](README.md#run-it)
-- [How we count, and what the counts cannot say](docs/METHOD.md)
-- [How we built it, with what broke](AI_SHOWCASE.md)
-- [Every coding task, with the tool and the agent](docs/JETBRAINS-LOG.md)
-- [What each agent was asked, and what failed](docs/agent-tasks)
+[Run the site locally](README.md#run-it). You can take every seat yourself. All rounds are made up (`madeUp: true`).
 
-## A walk through it
-
-Start the site and open the first page. "The story" in the menu explains the idea first, if you like.
-
-- Read the coach's sentence. Press "Draw what you would do" and answer for all five seats.
-- Look at all the arrows together. The page says how many plans it sees, and if anybody covers the spot.
-- Change the words, try a similar round and put both answers side by side.
-- Open "Habit map" in the menu. That is where the coach's sentence comes from.
+1. **Find the habit.** At `/habits?habit=geese-pondside-alarm`, look for the alarm box on the map. Check the round count and dates. Choose "Practise this".
+2. **Try the call.** At `/`, read the call. Who is "Somebody"? Press "Draw what you would do". Draw or choose a place and lock your answer for all five seats.
+3. **Read the arrows.** Stay on `/`. Look at how many plans the arrows show. Did anyone reach the alarm box in time?
+4. **Change the call.** On `/`, choose "Change the words". Replace "Somebody" with a seat. Try the similar round and answer again. Choose "Put both side by side" to compare the paths.
+5. **Try the coach's view.** At `/together`, mark the answers you would accept and lock the call. Draw and lock an arrow. Tap the word you acted on.
 
 ## What the VALORANT category asks for
 
@@ -59,11 +35,28 @@ The questions come from the [rules](https://cloud9.devpost.com/rules).
 
 | Criterion | Screen | File | Test |
 |---|---|---|---|
-| "How thoroughly and skillfully does the project use JetBrains tools?" | "How it works", `/how`, and the small words that say where a fact came from | `web/src/ui/SourceTag.tsx` and [the log](docs/JETBRAINS-LOG.md), which shows 15 such tasks | `web/e2e/how.spec.ts` |
+| "How thoroughly and skillfully does the project use JetBrains tools?" | "How it works", `/how`, and the small words that say where a fact came from | `web/src/ui/SourceTag.tsx` and [the log](docs/JETBRAINS-LOG.md), which shows 16 such tasks | `web/e2e/how.spec.ts` |
 | "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | The first page, `/` | `web/src/routes/Solo.tsx` | `web/e2e/loop.spec.ts` |
 | "solving a real problem for a real audience" | Coach page and five seats, `/coach` | `web/src/routes/Coach.tsx` | `web/e2e/room.spec.ts` |
 | "How creative and novel is the concept and does the project differ from existing concepts?" | The reveal, after the last arrow | `reader/ts/read.ts` | `web/e2e/look.spec.ts` |
 | "Does the video clearly demonstrate the project working end-to-end?" | None, there is no film yet | None | None |
+
+## What is not there yet
+
+<!-- Refresh both task counts with pnpm exec tsx scripts/judges.ts --write -->
+<!-- not-there-yet:start -->
+This guide is a draft.
+
+- **The public site**. There is no public site for judges yet. Run this copy on your computer.
+- **The film**. There is no demo film yet.
+- **The phone apps to install**. The code for both is here, with no download.
+- **Match data on a screen**. Every team, map and round you can see is made up, so there is no insight for Cloud9 yet.
+- **Sessions with people**. No coach and no team has used it.
+- **Live rooms on several devices**. The pages join the room server. We tested separate browsers on one computer. A script also played a seat on a real iPhone over home Wi-Fi, in Safari and in our app. Two real Android phones shared one room in our app, by cable and over home Wi-Fi. No person has played a live round on phones yet. Live rooms are not online for judges.
+- **Most of the work in JetBrains tools**. The log shows 16 tasks so far in Air or Junie. Most of the work ran outside those tools.
+<!-- not-there-yet:end -->
+
+Saved sessions work on a local server only. A coach can save a finished live room for someone new to try.
 
 ## Check one thing yourself
 
@@ -88,3 +81,11 @@ Want to check the counting? A second program was written from our description, b
 - The part that reads the arrows missed its own bar. It agreed with the marker in 24 of 30 cases, and we wanted 26. The marker was an AI agent, not a person. The made-up cases were drawn, marked and scored on Dec 26, 2026. Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 - No person has checked the pairs of similar rounds, the marks or the floors of the maps.
 - The iPhone app has not run on a real iPad. Nobody has listened to either app with a screen reader.
+
+## More to explore
+
+- See the round in pictures at `/story`.
+- [How we count and what the counts cannot say](docs/METHOD.md)
+- [How we built it and what broke](AI_SHOWCASE.md)
+- [The tool and agent for each task](docs/JETBRAINS-LOG.md)
+- [What we asked each agent and what failed](docs/agent-tasks)

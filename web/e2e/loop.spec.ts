@@ -20,7 +20,11 @@ async function answerAllFive(page: Page, place: string) {
 }
 
 test('one person can finish the whole loop alone', async ({ page }) => {
-  await solo(page, control => control.click(), () => answerAllFive(page, 'The corner'))
+  await solo(page, control => control.click(), async () => {
+    await answerAllFive(page, 'The corner')
+    await expect(page.getByRole('heading', { name: 'Seat 2 has the job.', exact: true })).toBeVisible()
+    await expect(page.locator('.reveal-said > p').first()).toHaveText(/^5 arrows, \d plans?\.$/)
+  })
 })
 
 test('the words come before the map, and the map before the lock button', async ({ page }, info) => {
@@ -141,7 +145,8 @@ test('with reduced motion the finished picture shows at once', async ({ page }) 
   await page.goto('/')
   await page.getByRole('button', { name: 'Draw what you would do' }).click()
   await answerAllFive(page, 'The corner')
-  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible({ timeout: 300 })
+  await expect(page.getByRole('heading', { name: 'Seat 2 has the job.', exact: true })).toBeVisible({ timeout: 300 })
+  await expect(page.locator('.reveal-said > p').first()).toHaveText('5 arrows, 3 plans.', { timeout: 300 })
 })
 
 test('the loop works by keyboard alone', async ({ page }) => {

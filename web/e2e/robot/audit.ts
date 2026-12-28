@@ -64,8 +64,8 @@ export async function audit(page: Page, errors: string[], needsMap = false) {
       if (main && main.scrollWidth > innerWidth) faults.push('overflow content')
       if (!faults.some((f) => f.startsWith('overflow'))) faults.push('overflow')
     }
-    // The table keeps the previous form mounted so Change paths can restore it.
-    const maps = document.querySelectorAll<SVGSVGElement>('svg.map:not(.practice form.hidden svg)')
+    // The table keeps the previous form mounted so Change paths can restore it. A closed dialog stays in the page, unseen, for less than one frame.
+    const maps = document.querySelectorAll<SVGSVGElement>('svg.map:not(.practice form.hidden svg, dialog:not([open]) svg)')
     if (required && !maps.length) faults.push('missing map')
     for (const map of maps) {
       if (
@@ -164,6 +164,13 @@ export async function prove(page: Page) {
     if (key === 'duplicate') faults.push(await twice(page, '0'))
     if (!faults.some((f) => f.startsWith(key))) missed.push(key)
   }
+  const inDialog = async (state: string) => {
+    errors.length = 0
+    await page.setContent('<!doctype html>Made up for testing<dialog ' + state + '>' + plants['empty map'] + '</dialog>')
+    return (await audit(page, errors)).includes('empty map')
+  }
+  if (!(await inDialog('open'))) missed.push('empty map in an open dialog')
+  if (await inDialog('')) missed.push('map in a closed dialog')
   // A slow machine changes the address first and the page later. That is one step, unless the second press took another.
   const late = (steps: string) =>
     '<!doctype html><button onclick="' + steps + ';setTimeout(()=>{document.body.innerText=\'Shown\'},60)">Go</button>'
@@ -178,7 +185,7 @@ export async function prove(page: Page) {
   if (!floor(new Set(routes.slice(1))).length) missed.push('below floor')
   if (!reconcile(new Set(), { '360 old': 'fixed' }, true).length) missed.push('stale known fault')
   if (!reconcile(new Set(['new']), {}, false).length) missed.push('unlisted fault')
-  const count = Object.keys(plants).length + 6
+  const count = Object.keys(plants).length + 8
   console.log(count, 'planted,', count - missed.length, 'caught')
   assert.deepEqual(missed, [])
   await page.close()

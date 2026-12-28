@@ -221,6 +221,41 @@ test('solo reload restores marks even with the example words, a fresh visit clea
   await expect(page.getByLabel('Everyone goes')).not.toBeChecked()
 })
 
+test('a damaged draft survives a blocked backup and the next edit retries', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await write(page, 'Draft')
+  const key = await page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find(k => k.startsWith('duck-words-'))!
+    sessionStorage.setItem(key, '{broken')
+    return key
+  })
+  await page.reload()
+  await press(page, 'Use my words')
+  await page.evaluate(key => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (name, value) {
+      if (name === key + '-damaged') {
+        Storage.prototype.setItem = write
+        throw new DOMException('full', 'QuotaExceededError')
+      }
+      write.call(this, name, value)
+    }
+  }, key)
+  await page.getByLabel('Your sentence').fill('Wait here.')
+  await expect(page.getByText(/Not saved.*sentence/)).toBeVisible()
+  expect(await page.evaluate(key => sessionStorage.getItem(key), key)).toBe('{broken')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 })
+    await fits(page)
+  }
+  await page.getByLabel('Everyone goes').press('Space')
+  await expect(page.getByText(/Not saved.*sentence/)).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByLabel('Your sentence')).toHaveValue('Wait here.')
+  await expect(page.getByLabel('Everyone goes')).toBeChecked()
+  expect(await page.evaluate(key => sessionStorage.getItem(key + '-damaged'), key)).toBe('{broken')
+})
+
 test('a legacy sentence loads safely and invalid saved selections cannot break the form', async ({ page }) => {
   await write(page, 'Draft')
   const restore = async (draft: unknown) => {

@@ -4,9 +4,8 @@ import { Arrow, Dot, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { Paths } from '../reveal/Paths.tsx'
-import { Picture } from '../reveal/Picture.tsx'
+import { Picture, ResultSummary } from '../reveal/Picture.tsx'
 import { PlayBack } from '../reveal/PlayBack.tsx'
-import { goalLine, summary } from '../reveal/say.ts'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
 import { countLine, runLabel, type RunSource } from './recorded.ts'
@@ -26,8 +25,8 @@ export function RecordedResult({ world, shown, source, mine, children }: {
           <h2 className="m-0 text-xl font-black">{runLabel(source)}</h2>
           {playing ? <PlayBack world={world} shown={shown} still={still} alone={false} /> : <Picture world={world} shown={shown} />}
           <Paths world={world} shown={shown} />
-          <p className="m-0">{summary(shown)} {source.sawRoundBefore && 'They saw this round before.'}</p>
-          <p className="m-0">{goalLine(shown)}</p>
+          <ResultSummary shown={shown} verdict />
+          {source.sawRoundBefore && <p className="m-0">They saw this round before.</p>}
           <button type="button" className="toggle justify-self-start" onClick={() => setPlaying(!playing)}>{playing ? 'Show all arrows' : 'Play it back'}</button>
         </section>
         <div className="card grid content-start gap-3">

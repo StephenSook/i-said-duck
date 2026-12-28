@@ -65,5 +65,5 @@ def solo_player():
     a=dict(mood='listening',tilt=-9,at=(10,-174),legs='hips',L=dict(e=(-262,150),w=(-160,-84),h='cup',turn=-62,s=1.1),R=dict(e=(216,280),w=(104,392),h='grip',turn=176,flip=True,s=1.05),held=tablet('translate(-10 350) rotate(-7) scale(1.2)'))
     b=dict(mood='sure',tilt=-9,at=(-4,-178),legs='hips',L=hip(-1),R=dict(e=(262,270),w=(196,96),h='thumb',turn=-112,s=1.15))
     c=dict(mood='caught',tilt=8,at=(4,-150),shrug=30,legs='hips',L=dict(e=(-282,-90),w=(-176,-296),h='over',turn=6,s=1.05),R=dict(e=(250,224),w=(300,44),h='open',turn=-72,s=1.15),top=sweat)
-    return (svg('0 0 2100 1100','One player three times: listening, sure, and caught out',*[person(CURLS,n,p,t=f'translate({x} 540)') for n,p,x in(('player-listening',a,362),('player-sure',b,1030),('player-caught',c,1676))]))
+    return (svg('0 0 2100 1100','One player three times: listening, caught out, and sure',*[person(CURLS,n,p,t=f'translate({x} 540)') for n,p,x in(('player-listening',a,362),('player-sure',b,1676),('player-caught',c,1030))]))
 ALL={'joke-wide':wide,'joke-tall':tall,'coach':solo_coach,'player':solo_player}

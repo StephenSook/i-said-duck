@@ -10,7 +10,7 @@ import { percents } from './src/habits/say.ts'
 import { newRoom, SEATS, viewFor } from './src/local/room.ts'
 import { plansOf } from './src/reveal/plans.ts'
 import { Reveal } from './src/reveal/Reveal.tsx'
-import { cardText, headAt, requestLine, resultTitle, seatState } from './src/reveal/say.ts'
+import { cardText, headAt, requestLine, resultLines, resultTitle, seatState } from './src/reveal/say.ts'
 import { Start } from './src/routes/Start.tsx'
 import { practice } from './src/table/practice.ts'
 import { NewWords } from './src/ui/CoachForms.tsx'
@@ -61,15 +61,27 @@ it('keeps the introduction, plan rule and dated habit counts with both phones', 
   expect(cases.estimate).toBe(`Our estimate: ${percents(s.habit)} of rounds.`)
 })
 
+it('accepts both clears when the live goal allows any number', () => {
+  const { seats, title, count } = cases.anyClear
+  const shown = round(seats.map(seat => ({ seat, place: 'The corner', ability: 'Drone' })), [0])
+  expect(resultTitle(shown)).toBe(count)
+  shown.goals = [{ ...shown.goals[0]!, who: 'any' }]
+  shown.reading = readArrows(shown.answers, shown.notes.spot, shown.goals, shown.entryAt)
+  expect(resultLines(shown)).toEqual({ title, count })
+})
+
 it.each(cases.rounds)('$name', row => {
   const s = round(row.moves, row.goals, row.wording)
   const form = render(<MemoryRouter><NewWords world={sample.world} slot="retry" old={s} rounds={[s]}
     fault={null} busy={false} onGo={vi.fn()} /></MemoryRouter>)
   expect(form.includes('aria-label="Seat to name"')).toBe(row.expected.who.length > 0)
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  const page = render(<MemoryRouter><Reveal world={sample.world} shown={s} alone /></MemoryRouter>)
   const result = {
     who: [...form.matchAll(/<option[^>]*value="(Seat [^"]+)"/g)].map(m => m[1]),
     when: form.match(/Say when\.<\/b> &quot;([^&]+)&quot;/)?.[1] ?? null,
     initial: form.match(/<textarea[^>]*>([^<]*)<\/textarea>/)?.[1],
+    count: page.match(/<\/h1><\/div><p class="m-0">(\d arrows?, \d plans?\.)<\/p>/)?.[1],
     title: resultTitle(s), request: requestLine(s, true), live: requestLine(s, false),
     times: s.answers.map(a => Math.round(headAt(s, a))),
     plans: plansOf(s, sample.world).map(({ seats, place, time, detail }) => ({ seats, place, time, detail })),

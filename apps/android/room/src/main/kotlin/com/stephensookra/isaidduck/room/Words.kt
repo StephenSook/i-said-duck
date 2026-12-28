@@ -30,7 +30,7 @@ object Sentences {
     const val STAYING = "You stay on your dot."
     const val STAYS = "Stays put"
     const val INTRO = "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"
-    const val RULE = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot."
+    const val RULE = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Different places can be right. What counts is that somebody takes the job."
     const val HEADER = "There at"
     val seatState = mapOf(
         "answered" to "", "no-answer" to "no answer", "refused" to "arrow refused", "opened-late" to "late arrow accepted",
@@ -137,17 +137,43 @@ data class RevealDetails(
     private val states: Map<Seat, String> = emptyMap(),
 ) {
     val stayedPut = arrows.isNotEmpty() && arrows.all { it.draft.hold }
-    val title = when {
+    private fun jobTitle(): String? {
+        if (result != GoalResult.Met || arrows.isEmpty() || stayedPut) return null
+        val i = goals.indices.firstOrNull { goalsMet.getOrNull(it) == true } ?: return null
+        return when (goals[i]) {
+            Goal.Ignore -> "Nobody spent anything here."
+            Goal.GoAround -> "Everybody kept clear."
+            Goal.OneClears -> if (clears.isEmpty()) null else
+                "${names(clears.sortedBy { it.number })} ${if (clears.size == 1) "has" else "have"} the job."
+        }
+    }
+
+    private val planCount = when {
         arrows.isEmpty() -> "Nobody answered."
         stayedPut -> if (arrows.size == 5) "Nobody moved." else "${arrows.size} stayed put."
         else -> "${arrows.size} ${if (arrows.size == 1) "arrow" else "arrows"}, ${plans.size} ${if (plans.size == 1) "plan" else "plans"}."
+    }
+
+    private val job = jobTitle()
+    val title = job ?: planCount
+    val countLine = if (job == null) null else planCount
+    private val number = listOf("Nobody", "One", "Two", "Three", "Four", "Five")
+
+    fun headline(alone: Boolean): String {
+        if (job == null) return requestLine(alone).ifEmpty { spotLine }
+        return extraWalkers()
+    }
+
+    private fun extraWalkers(): String {
+        val others = arrivals.count { it !in clears }
+        if (clears.isEmpty() || others == 0) return ""
+        return if (others == arrivals.size) "${number[others]} went there." else "${number[others]} more went too."
     }
 
     fun requestLine(alone: Boolean): String {
         if (reason != null) return reason
         if (result == GoalResult.Uncertain || goals.isEmpty()) return ""
         val asked = if (alone) "You asked for" else "The coach asked for"
-        val number = listOf("Nobody", "One", "Two", "Three", "Four", "Five")
         val i = goals.indices.firstOrNull { goalsMet.getOrNull(it) == true && !(goals[it] == Goal.GoAround && stayedPut) } ?: 0
         return when (goals[i]) {
             Goal.Ignore -> "$asked no abilities here. ${number[used.size]} used one."
@@ -163,8 +189,7 @@ data class RevealDetails(
                 val start = "$asked ${if (clearOne[i]) "one" else "a clear"}."
                 val others = arrivals.count { it !in clears }
                 if (clears.isNotEmpty()) {
-                    val extra = if (others == 0) "" else " ${number[others]} more went too."
-                    return "$start ${number[clears.size]} cleared it.$extra"
+                    return "$start ${number[clears.size]} cleared it. ${extraWalkers()}".trimEnd()
                 }
                 if (others == 0) return "$start Nobody went there."
                 val why = if (used.isEmpty()) "Nobody used an ability there." else "Nobody cleared it in time."
@@ -194,6 +219,7 @@ data class RevealDetails(
         owners.size == 1 -> "Seat ${owners.single().number}"
         owners.size > 1 -> "${owners.size} arrows"
         late.isNotEmpty() || used.isNotEmpty() -> "Attackers go in first"
+        result == GoalResult.Met -> "The spot"
         else -> "Nobody took this job."
     }
     val missing = Seat.all - arrows.map { it.seat }.toSet()

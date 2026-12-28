@@ -6,7 +6,7 @@ public enum SaveFile: String, Sendable {
     case damagedSolo, damagedSoloDrawing, damagedLiveDrawing, damagedRoundDrawing
 }
 
-public protocol PlayStore: AnyObject {
+public protocol PlayStore: AnyObject, Sendable {
     func read(_ file: SaveFile) throws -> Data?
     func write(_ data: Data?, to file: SaveFile) throws
 }
@@ -49,9 +49,9 @@ public struct DrawingID: Codable, Equatable {
 }
 
 @Observable public final class SavedPlay {
-    public enum Page: String, Codable { case arrows, table, compare, lastLine }
+    public enum Page: String, Codable, Sendable { case arrows, table, compare, lastLine }
 
-    private struct Solo: Codable {
+    private struct Solo: Codable, Sendable {
         var version = 1
         let room: Room.Snapshot
         let page: Page
@@ -67,6 +67,9 @@ public struct DrawingID: Codable, Equatable {
     }
 
     private let store: any PlayStore
+    private let drafts = DispatchQueue(label: "practice.drafts")
+    private var draft = 0
+    private var pendingBackups: [SaveFile: (key: SaveFile, bytes: Data)] = [:]
     public init(store: any PlayStore) {
         self.store = store
         for backup in Self.backups where read(backup.key) != nil { tell(backup.reason) }
@@ -77,6 +80,7 @@ public struct DrawingID: Codable, Equatable {
     private static let roundLost = "Could not read your saved round."
     private static let drawingLost = "Could not restore your drawing."
     private static let saveFailed = "Could not save your changes."
+    private static let savingOff = "Saving is off. Keep the app open."
     private var notices: [String] = []
     private var failed: Set<SaveFile> = []
     private var unreadable: Set<SaveFile> = []
@@ -101,7 +105,9 @@ public struct DrawingID: Codable, Equatable {
     public func dismiss() {
         guard let notice else { return }
         notices.removeFirst()
-        for backup in Self.backups where backup.reason == notice { write(nil, to: backup.key) }
+        for backup in Self.backups where backup.reason == notice && pendingBackups[backup.file]?.key != backup.key {
+            write(nil, to: backup.key)
+        }
         cleanup.removeValue(forKey: notice)?()
     }
 
@@ -109,8 +115,24 @@ public struct DrawingID: Codable, Equatable {
         guard let bytes = read(file),
               let backup = Self.backups.first(where: { $0.file == file && $0.reason == line }) else { return }
         tell(line)
-        write(bytes, to: backup.key)
-        if !failed.contains(backup.key) { write(nil, to: file) }
+        pendingBackups[file] = (backup.key, bytes)
+        write(nil, to: file)
+        // Opening the app may warn. The first new work that is not saved warns again.
+        failed.remove(file)
+    }
+
+    private func canReplace(_ file: SaveFile) -> Bool {
+        guard let backup = pendingBackups[file] else { return true }
+        do {
+            try store.write(backup.bytes, to: backup.key)
+            pendingBackups[file] = nil
+            failed.remove(file)
+            if pendingBackups.isEmpty { notices.removeAll { $0 == Self.savingOff } }
+            return true
+        } catch {
+            if failed.insert(file).inserted && !notices.contains(Self.savingOff) { notices.insert(Self.savingOff, at: 0) }
+            return false
+        }
     }
 
     private func read(_ file: SaveFile) -> Data? {
@@ -124,12 +146,15 @@ public struct DrawingID: Codable, Equatable {
         }
     }
 
-    private func write(_ data: @autoclosure () throws -> Data?, to file: SaveFile) {
+    @discardableResult private func write(_ data: @autoclosure () throws -> Data?, to file: SaveFile) -> Bool {
+        guard canReplace(file) else { return false }
         do {
             try store.write(data(), to: file)
             failed.remove(file)
+            return true
         } catch {
             if failed.insert(file).inserted { tell(Self.saveFailed) }
+            return false
         }
     }
 
@@ -148,13 +173,38 @@ public struct DrawingID: Codable, Equatable {
         return saved
     }
 
-    public func saveSolo(_ room: Room, page: Page, line: LastLine, sentence: String? = nil) {
-        let save = Solo(room: Room.Snapshot(room), page: page, line: line, sentence: sentence)
-        write(try JSONEncoder().encode(save), to: .solo)
-        if !failed.contains(.solo) { keepOnly(room.drawingID) }
+    @MainActor public func saveDraft(_ room: Room, sentence: String) {
+        guard canReplace(.solo) else { return }
+        let save = Solo(room: Room.Snapshot(room), page: .arrows, line: LastLine(), sentence: sentence)
+        draft += 1
+        let number = draft
+        // Say it once, not after every letter. Newer work gives its own answer.
+        let done: @MainActor @Sendable (Bool) -> Void = { kept in
+            guard number == self.draft else { return }
+            if kept { self.failed.remove(.solo) } else if self.failed.insert(.solo).inserted { self.tell(Self.saveFailed) }
+        }
+        drafts.async { [store] in
+            let kept = (try? store.write(JSONEncoder().encode(save), to: .solo)) != nil
+            DispatchQueue.main.async { done(kept) }
+        }
+    }
+
+    // A delayed keystroke must never replace a sent round or undo a reset.
+    public func flushDrafts() { drafts.sync {} }
+
+    private func endDrafts() {
+        flushDrafts()
+        draft += 1
+    }
+
+    public func saveSolo(_ room: Room, page: Page, line: LastLine) {
+        endDrafts()
+        let save = Solo(room: Room.Snapshot(room), page: page, line: line, sentence: nil)
+        if write(try JSONEncoder().encode(save), to: .solo) { keepOnly(room.drawingID) }
     }
 
     public func solo(_ content: Content) -> (room: Room, page: Page, line: LastLine, sentence: String?)? {
+        flushDrafts()
         guard let data = read(.solo) else {
             if !unreadable.contains(.solo), read(.soloDrawing) != nil { discard(.soloDrawing, after: Self.drawingLost) }
             return nil
@@ -173,6 +223,7 @@ public struct DrawingID: Codable, Equatable {
     }
 
     public func clearSolo() {
+        endDrafts()
         write(nil, to: .solo)
         write(nil, to: .soloDrawing)
     }

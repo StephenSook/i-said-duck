@@ -34,6 +34,15 @@ it('everyone crosses one doorway but nobody stays to cover it', () => {
   })
 })
 
+it('a different seat clearing the same job changes the advice', () => {
+  const answers = [1, 2].map(n => ({ ...walk(n as Seat, n * 10, 12), stamp: { ability: 'Drone', at: 1 } }))
+  const round: Finished = { ...example, answers, goals: [{ how: 'clear-with-ability', who: 'one', grade: 'best' }] }
+  const read = reader(round)
+  const first = read(box(12, 10)), second = read(box(12, 20))
+  expect([first.goalsMet, second.goalsMet]).toEqual([[true], [true]])
+  expect(compare(first, second, round.goals)).toMatchObject({ advice: 1 })
+})
+
 it('nobody moves and no goal is met, even away from the ring', () => {
   const read = reader({ ...example, answers: seats.map(s => walk(s, 20, 4)) })
   const base = read(example.spot)
@@ -107,6 +116,7 @@ it('repeats both files with one and four workers and labels every line', () => {
         expect(output.trim().split('\n').every(line => line.includes('made-up input, not a result'))).toBe(true)
       }
       expect(files[1]).toContain('All five are you')
+      expect(files[1]).toContain('Everybody kept clear. 5 arrows, 1 plan.')
       expect(JSON.parse(files[0]!).rounds[0].moves.map((m: { total: number }) => m.total)).toEqual([1000, 1000, 1000, 1000])
       return files
     }

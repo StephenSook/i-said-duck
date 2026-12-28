@@ -48,7 +48,7 @@ test('nothing is wider than the screen at any size', async ({ page }, info) => {
   }
 })
 
-test('the new words give a sure answer and fewer plans', async ({ page }) => {
+test('the coach names the seat and the five plans stay', async ({ page }) => {
   await open(page)
   const pictures = page.locator('.screens').getByRole('img')
   await expect(pictures).toHaveCount(3)
@@ -58,12 +58,22 @@ test('the new words give a sure answer and fewer plans', async ({ page }) => {
     expect(match, name ?? 'Missing result').toBeTruthy()
     return Number(match![1])
   }
-  expect.soft(await plans(2)).toBeLessThan(await plans(1))
-  await expect(pictures.nth(2)).toHaveAccessibleName(/Only seat 2 gets there in time\./i)
+  expect(await plans(1)).toBe(5)
+  expect(await plans(2)).toBe(5)
+  await expect(pictures.nth(2)).toHaveAccessibleName('Seat 2 goes to the corner with a drone. Seat 2 has the job. 5 arrows, 5 plans.')
   const again = page.locator('.screens li').last()
   await expect(again.locator('[data-arrow]')).toHaveCount(5)
-  await expect(again).toContainText(/Seat 2.*drone.*Long gate.*Home wall/i)
-  await expect(again).toContainText('This matches an answer the coach marked.')
+  await expect(again).toContainText('Seat 2, clear the alarm box before we go in.')
+  await expect(again).toContainText('One word changed. The other four kept their routes.')
+  const words = await page.locator('.screens li h3 + p').allTextContents()
+  expect(words).toHaveLength(3)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await button(page, 'Play the example').click()
+  const example = page.getByRole('dialog', { name: 'Example' })
+  await expect(example.locator('.sentence')).toHaveText(words.slice(1))
+  await expect(example.locator('.big-words')).toHaveText(['5 arrows, 5 plans.', 'Seat 2 has the job.'])
+  await expect(example.locator('.big-words + p').last()).toHaveText('5 arrows, 5 plans.')
 })
 
 // With motion off, the yellow backing once lay over the third map. Every name and count still passed.
@@ -122,7 +132,7 @@ test('the coach points at the words and never covers them', async ({ page }, inf
     await page.setViewportSize({ width, height })
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
     const lead = page.locator('.open .lead')
-    await expect(lead).toHaveText('A coach says one sentence. Five players each draw what they would do. Then everybody sees how many plans it became.')
+    await expect(lead).toHaveText('A coach says one sentence. Five players each draw what they would do. Who took the job?')
     await expect(lead).toBeInViewport({ ratio: 1 })
     const hit = await page.evaluate(() => {
       const boxes = (css: string) => [...document.querySelectorAll(css)].map((e) => e.getBoundingClientRect())
@@ -157,7 +167,7 @@ test('a drawing that is off the screen stands still', async ({ page }) => {
 
 test('with less motion everything is still, and every fact is there', async ({ page }) => {
   await open(page, true)
-  for (const fact of ['A coach says one sentence.', 'Drawn alone', 'Shown together', 'Said again', 'The words left this open.', 'Who is somebody?', 'Safe for who?', 'How soon is soon?', 'The bird?', 'The round in them is made-up.', 'Four made-up sentences.']) await expect(page.getByText(fact).first()).toBeVisible()
+  for (const fact of ['A coach says one sentence.', 'Drawn alone', 'Shown together', 'Said again', 'Five paths can all be right. But who checks the spot?', 'Who is somebody?', 'Safe for who?', 'How soon is soon?', 'The bird?', 'Two made-up rounds.', 'Four made-up sentences.']) await expect(page.getByText(fact).first()).toBeVisible()
   await expect(page.locator('.plain-list li')).toHaveCount(4)
   await expect(button(page, 'Say it better')).toHaveCount(0)
   // Both pictures are there, one with the knot and one without it.
@@ -589,7 +599,7 @@ test.describe('review: short screens', () => {
   test('picture names match the crops', async ({ page }) => {
     await open(page)
     const images = page.locator('.screens').getByRole('img')
-    for (const [i, words] of [/You.*arrow/i, /Too close to call/i, /Only seat 2 gets there in time/i].entries())
+    for (const [i, words] of [/You.*arrow/i, /5 arrows, 5 plans\. Seats 1 and 2 reach the spot in time\./, /Seat 2 has the job\./].entries())
       await expect.soft(images.nth(i)).toHaveAccessibleName(words, { timeout: 500 })
   })
 })

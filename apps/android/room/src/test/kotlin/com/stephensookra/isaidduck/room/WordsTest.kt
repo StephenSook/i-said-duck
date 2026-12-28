@@ -64,8 +64,9 @@ class WordsTest {
     @Serializable private data class Examples(
         val madeUp: Boolean, val first: String, val abilities: List<String>, val intro: String,
         val rule: String, val header: String, val estimate: String, val counts: List<String>,
-        val states: Map<String, String>, val rounds: List<Case>,
+        val states: Map<String, String>, val anyClear: AnyClear, val rounds: List<Case>,
     )
+    @Serializable private data class AnyClear(val seats: List<Seat>, val title: String, val count: String)
     @Serializable private data class Case(
         val name: String, val moves: List<Move>, val goals: List<Int>, val wording: String? = null, val expected: Expected,
     )
@@ -74,7 +75,7 @@ class WordsTest {
         val ability: String? = null, val leave: Double = 0.0, val level: Int = 0,
     )
     @Serializable private data class Expected(
-        val who: List<String>, val `when`: String?, val initial: String, val title: String,
+        val who: List<String>, val `when`: String?, val initial: String, val title: String, val count: String? = null,
         val request: String, val live: String, val times: List<Int>, val plans: List<Row>,
     )
     @Serializable private data class Row(val seats: List<Seat>, val place: String, val time: String, val detail: String)
@@ -93,6 +94,14 @@ class WordsTest {
         assertEquals(cases.header, Sentences.HEADER)
         assertEquals(cases.states, Sentences.seatState)
         assertEquals(cases.estimate, habit.estimate)
+        val live = cases.anyClear
+        val solo = live.seats.fold(Room(madeUp).sealed()) { room, seat ->
+            room.lock(seat.number, "The corner", stamp = Stamp("Drone", 1.0))
+        }.shown().revealed.now.details
+        assertEquals(live.count, solo.title)
+        val any = solo.copy(result = GoalResult.Met, goalsMet = listOf(true), clearOne = listOf(false))
+        assertEquals(live.title, any.title)
+        assertEquals(live.count, any.countLine)
         for (row in cases.rounds) {
             val arrows = row.moves.map { m ->
                 val draft = when {
@@ -108,6 +117,7 @@ class WordsTest {
             val facts = shown.details
             val want = row.expected
             assertEquals(want.title, facts.title, row.name)
+            assertEquals(want.count, facts.countLine, row.name)
             assertEquals(want.initial, shown.rewords.initial, row.name)
             assertEquals(want.who, shown.rewords.who.map { it.words }, row.name)
             assertEquals(want.`when`, shown.rewords.whenWords, row.name)

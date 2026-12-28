@@ -136,10 +136,15 @@
   .button:not(:disabled):is(:hover, :active), .toggle:active { scale: none; }
 }
 
-/* Narrow box: words, map, controls, in that order. Wide box: words and controls beside the map, all on one screen. */
+/* The seat code. With big letters its example gets smaller before it is cut off. Outside the layers, so it beats text-2xl. */
+.seat-code { container-type: inline-size; }
+.seat-code input { font-size: min(1.5rem, 14cqi); }
+
+/* Narrow box: words, map, controls, in that order. Wide box: words and controls beside the map, all on one screen.
+   Wide is counted in rem, so with big letters the controls stay under the map, next to what it says. */
 .drawpad-wide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .pad-box { container-type: inline-size; }
-@container (min-width: 860px) {
+@container (min-width: 53.75rem) {
   .drawpad-wide { grid-template-columns: minmax(300px, 1fr) minmax(0, 2.200fr); grid-template-rows: auto 1fr; column-gap: 24px; }
   .drawpad-wide .pad { grid-column: 2; grid-row: 1 / 3; }
   .drawpad-wide .pad .map { max-height: calc(100svh - 150px); }

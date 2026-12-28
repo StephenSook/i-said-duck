@@ -6,7 +6,7 @@ import { Scene } from '../art/Scene.tsx'
 import { MotionProvider, useMotion } from '../motion/Motion.tsx'
 import { CardThrow, DoubleFrame, Drift, OpenTitle, SceneWheel } from '../motion/Story.tsx'
 import { Picture as RevealMap } from '../reveal/Picture.tsx'
-import { countPlans, goalLine, spotLine, summary } from '../reveal/say.ts'
+import { resultLines, summary } from '../reveal/say.ts'
 import { usePaused } from '../ui/loops.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -67,6 +67,7 @@ function Picture({ name, src }: { name: 'alone' | 'together'; src: string }) {
 function Page() {
   const { still } = useMotion()
   const wide = useWide()
+  const { title, count } = resultLines(after)
   useWheel(!still)
   return (
     <>
@@ -74,14 +75,14 @@ function Page() {
         <Scene name="coach" className="shouter" />
         <div className="open-say">
           <OpenTitle className="shout">Duck!</OpenTitle>
-          <p className="lead">A coach says one sentence. Five players each draw what they would do. Then everybody sees how many plans it became.</p>
+          <p className="lead">A coach says one sentence. Five players each draw what they would do. Who took the job?</p>
           <Link to="/" className="button big">Play a round</Link>
         </div>
       </section>
 
       <section className="part fall" data-slope="up">
         <Hang />
-        <p className="lead">Everybody followed the words. The words left this open.</p>
+        <p className="lead">Five paths can all be right. But who checks the spot?</p>
       </section>
 
       <Untangle />
@@ -99,7 +100,7 @@ function Page() {
       <section className="part real" data-slope="up">
         <Drift><Cloud /><Cloud /></Drift>
         <h2><Title as="span" lines={['The real thing']} size="lg" /></h2>
-        <p className="lead">Three screens from this site. The round in them is made-up.</p>
+        <p className="lead">Two made-up rounds. Change "Somebody" to "Seat 2".</p>
         <ul className="screens">
           <li>
             <Picture name="alone" src={alone} />
@@ -111,12 +112,12 @@ function Page() {
           </li>
           <li>
             <DoubleFrame>
-              <RevealMap world={world} shown={after} />
-              <Title as="span" lines={countPlans(after.reading).split(/(?<=,) /)} stack />
-              <p>{spotLine(after)}</p>
+              <RevealMap world={world} shown={after} description={`Seat 2 goes to the corner with a drone. ${summary(after)}`} />
+              <Title as="span" lines={title.split(/(?<=,) /)} stack />
+              {count && <p>{count}</p>}
             </DoubleFrame>
             <h3>Said again</h3><p>"{after.wording}"</p>
-            <p><b>{goalLine(after)}</b></p>
+            <p><b>One word changed. The other four kept their routes.</b></p>
           </li>
         </ul>
         <Scene name="player" className="three" />
