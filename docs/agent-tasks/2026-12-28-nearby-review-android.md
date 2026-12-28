@@ -22,3 +22,11 @@ The sandbox blocked the tsx pipe in `pnpm check` and localhost in `pnpm check:se
 Art passed. Separate checks passed for types, lint, words, facts, look, scenes, web build, leaks and size. Root Vitest passed 1,578 tests with one skipped. `git diff --check` passed.
 
 Gradle cannot run here. Kotlin compilation, Android lint and all Android tests remain unchecked. No device, Bluetooth, TalkBack, keyboard, reduced motion or screen width checks ran. No commit.
+
+## After the agent
+
+- Claude Code read every changed line and kept all of it.
+- Run on a Mac after that: 588 unit tests, lint and the release build passed. The round with a coach and five players passed on an Android 17 emulator, and all five players gave a reason. The messages travel in memory there.
+- Not checked: TalkBack, and Bluetooth between real phones.
+
+Commits: 71966616e4ae
