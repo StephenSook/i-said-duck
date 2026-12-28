@@ -180,13 +180,6 @@ jobs:
       # The Rust core for iPhone, and the same bridge tests as on Android.
       - run: ./build-iphone.sh
         working-directory: core/ffi
-        env:
-          DUCK_SIGNATURES_TO: ${{ runner.temp }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: signatures-swift
-          path: ${{ runner.temp }}/signatures-swift.json
       # The app and its screen tests must compile. The screen tests themselves run on our own Mac.
       - run: xcodebuild build-for-testing -quiet -project ISaidDuck.xcodeproj -scheme ISaidDuck -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
   spec:
