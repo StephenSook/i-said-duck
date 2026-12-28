@@ -18,7 +18,7 @@ import { Results, Retry, Saved } from '../routes/Saved.tsx'
 import { SaveSession } from '../ui/SaveSession.tsx'
 import { LastLine } from '../ui/CoachForms.tsx'
 import { GOALS } from '../ui/words.ts'
-import { apply, newRoom, recordOf, SEATS, viewFor, type Room } from './room.ts'
+import { apply, readRound, newRoom, recordOf, SEATS, viewFor, type Room } from './room.ts'
 import { connect, type Heard } from './link.ts'
 import { remove, save, watchCleanup } from './session.ts'
 import { endVisit, forgetSentence, keepingSentences, keepSentences, rememberSentence, sentences } from './library.ts'
@@ -226,6 +226,31 @@ it('names only the early patches in the round notes, including misses', () => {
   if (view.phase !== 'drawing') throw Error('Missing round')
   expect(view.round.notes.text).toContain('2 patches, 0.1 to 0.2')
   expect(view.round.notes.text).not.toContain('9.9')
+})
+
+it('brings a correction from another coach tab into this tab\'s list', () => {
+  storage()
+  let heard!: Heard
+  connect({ roomId, token: key, remember: false, dial: (_, events) => {
+    heard = events
+    return { send: () => {}, close: () => {} }
+  } })
+  heard.open()
+  heard.message({ type: 'welcome', role: 'coach', token: key })
+  const room = played()
+  const see = (now: Room) => {
+    const view = viewFor('coach', now)
+    if (view.phase !== 'revealed') throw Error('Expected a reveal')
+    heard.message({ type: 'view', view })
+    return sentences()!.map(row => row.result)
+  }
+  const [before] = see(room)
+  const roundId = room.now.id
+  const corrected = readRound(room, roundId, [])
+  expect(see(corrected)).not.toEqual([before])
+  expect(see(readRound(corrected, roundId, null))).toEqual([before])
+  forgetSentence(sentences()![0]!.id)
+  expect(see(readRound(room, roundId, []))).toEqual([])
 })
 
 it('keeps saved sentence results on the map where they were tried', () => {
