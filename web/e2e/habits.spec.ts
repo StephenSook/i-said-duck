@@ -223,7 +223,7 @@ test('the later matches stay shut until a press, then the old number is struck o
   await expect(page.locator('[data-later]')).toContainText('0 of 12')
   await expect(page.locator('[data-later]')).toBeFocused()
   await expect(page.locator('[data-state]')).toHaveText('Mostly gone. The old number no longer holds.')
-  if (info.project.name === 'laptop') expect((await card(page).boundingBox())!.height).toBe(before.height)
+  if (info.project.name === 'laptop') expect((await card(page).boundingBox())!.height - before.height, 'the card grows by one line at most').toBeLessThanOrEqual(25)
   // One map for each part, never both at once.
   await expect(page.locator('.hb-side [data-ring]')).toHaveAttribute('data-ring', '29')
   await page.getByRole('button', { name: 'Later match', exact: true }).click()

@@ -173,7 +173,7 @@
 
 /* Space for a keyboard ring even on a very short screen. */
 :focus-visible { scroll-margin-block: 8px; }
-html[data-keyboard] .drawpad-wide .lock-bar[data-follow] { position: static; }
+html[data-keyboard] :is(.drawpad-wide .lock-bar[data-follow], .retry) { position: static; }
 .page { overflow-wrap: anywhere; }
 /* In the base layer, so a control that names its own least width keeps it. */
 @layer base { :where(.page) :where(button, .field, .pick, fieldset, .grid, .pad, .intro, .controls) { min-width: 0; } }
