@@ -454,8 +454,10 @@ import XCTest
     private func underTheMainButton(_ element: XCUIElement) -> Bool {
         if ["Play the example", "Use my words", "Join a room"].contains(element.label) { return false }
         let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Copy for team chat", "Write the last line", "Finish with these words"]
-        let main = app.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
-        return !names.contains(element.label) && main.exists && element.frame.maxY > main.frame.minY
+        // Some of these words are also on a small button higher up. The one that stays at the bottom is the widest.
+        let frames = app.buttons.matching(NSPredicate(format: "label IN %@", names)).allElementsBoundByIndex.map(\.frame)
+        guard let main = frames.max(by: { $0.width < $1.width }) else { return false }
+        return element.frame != main && element.frame.maxY > main.minY
     }
 
     /// Scrolls until this can be pressed.
@@ -799,7 +801,7 @@ import XCTest
     }
 
     private func lock() {
-        app.buttons["Lock my arrow"].tap()
+        reach(app.buttons["Lock my arrow"]).tap()
         wait()
     }
 
@@ -809,7 +811,12 @@ import XCTest
 
     /// In map metres. The made-up map is 76 by 52.
     private func drag(from a: (Double, Double), to b: (Double, Double)) {
-        for _ in 0..<8 where map.frame.maxY > app.frame.height * 0.9 { app.swipeUp(velocity: .slow) }
+        // Exactly as far as needed. A swipe glides on, and on a small phone it takes the first dot off the screen.
+        for _ in 0..<8 where map.frame.maxY > app.frame.height * 0.9 {
+            let far = min(map.frame.maxY / app.frame.height - 0.85, 0.4)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.7 - far)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
         on(a).press(forDuration: 0.05, thenDragTo: on(b), withVelocity: .slow, thenHoldForDuration: 0.05)
     }
 
