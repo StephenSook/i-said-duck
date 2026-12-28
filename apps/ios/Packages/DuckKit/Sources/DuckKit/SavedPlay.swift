@@ -117,14 +117,23 @@ public struct DrawingID: Codable, Equatable {
         var version = 1
         var savedAt = Date()
         var uptime: Double? = Self.elapsed
+        var boot: String? = Self.started
         let id: DrawingID
         let draft: Draft
 
         // This clock runs through sleep and ignores changes to the date.
         static var elapsed: Double { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 }
+        /// A new text after each restart, because the clock above starts again from zero.
+        static let started: String? = {
+            var size = 0
+            guard sysctlbyname("kern.bootsessionuuid", nil, &size, nil, 0) == 0, size > 1 else { return nil }
+            var text = [UInt8](repeating: 0, count: size)
+            guard sysctlbyname("kern.bootsessionuuid", &text, &size, nil, 0) == 0 else { return nil }
+            return String(decoding: text.prefix { $0 != 0 }, as: UTF8.self)
+        }()
         var expired: Bool {
             let now = Self.elapsed
-            if let uptime, now >= uptime { return now - uptime >= 86_400 }
+            if let uptime, let boot, boot == Self.started, now >= uptime { return now - uptime >= 86_400 }
             return -savedAt.timeIntervalSinceNow >= 86_400
         }
     }

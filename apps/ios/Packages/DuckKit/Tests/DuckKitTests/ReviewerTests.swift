@@ -185,6 +185,22 @@ final class MemoryStore: PlayStore {
         #expect(store[.liveDrawing] == nil)
     }
 
+    /// Saved an hour after one start, off for two days, opened two hours after the next start.
+    @Test func aRestartDoesNotMakeAnOldDrawingYoung() throws {
+        let room = Room(content: content)
+        let invite = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)
+        let id = DrawingID(round: room.roundID, seat: .one, invite: invite)
+        saved.save(Draft.staying(at: room.scene.start(of: .one)), for: id)
+        var row = try #require(JSONSerialization.jsonObject(with: try #require(store[.liveDrawing])) as? [String: Any])
+        #expect((row["boot"] as? String)?.isEmpty == false)
+        row["boot"] = "another start"
+        row["uptime"] = 1.0
+        row["savedAt"] = Date().timeIntervalSinceReferenceDate - 172_800
+        store[.liveDrawing] = try JSONSerialization.data(withJSONObject: row)
+        #expect(saved.drawing(id, scene: room.scene, endsAt: room.endsAt, content: content) == nil)
+        #expect(store[.liveDrawing] == nil)
+    }
+
     @Test func filesSurviveANewStoreAndRejectOldVersions() throws {
         let folder = repo.appending(path: "apps/ios/Packages/DuckKit/.build/").appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
