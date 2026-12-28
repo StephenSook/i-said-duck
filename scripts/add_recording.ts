@@ -1,86 +1,126 @@
-// node --import tsx scripts/add_recording.ts saved.json --consent YYYY-MM-DD --people 5 [--room ROOM] [--add]
+// node --import tsx scripts/add_recording.ts saved.json --consent YYYY-MM-DD --people 5 --group "Group 1" [--room ROOM] [--add]
 import { readFileSync, writeFileSync } from 'node:fs'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { pathToFileURL } from 'node:url'
-import { madeUp, type Header, type SavedArrows } from '../web/src/content.ts'
+import type { Shown } from '@duck/contracts'
+import { madeUp, type Header, type RecordedRound, type RecordedSession, type SavedArrows } from '../web/src/content.ts'
 import { ABILITIES } from '../web/src/ground.ts'
-import { validDates } from '../web/src/local/recorded.ts'
-import { apply, newRoom, SEATS } from '../web/src/local/room.ts'
+import { replayRound, validDates } from '../web/src/local/recorded.ts'
+import { SEATS } from '../web/src/local/room.ts'
 import { sealHolds } from '../web/src/local/seal.ts'
 import { opened, sessionId } from '../web/src/local/session.ts'
 import { FIRST_WORDS } from '../web/src/ui/Sentence.tsx'
 
-// Only the site's prepared sentences can pass through. Never copy a coach's free text.
 const known = [FIRST_WORDS, 'Seat 2, clear the alarm box before we go in.', 'Somebody clear the alarm box in the first five seconds.']
+class Refusal extends Error {}
+const incomplete = 'Use a finished session with one answer from each of the same five seats in every round.'
 
-export async function convert(input: unknown, consent: string, people: number, room?: string): Promise<Header & SavedArrows> {
-  if (!validDates({ consent, recordedOn: consent })) throw Error('Use --consent YYYY-MM-DD.')
-  // One person can fill all five seats, so the file cannot say how many played. Whoever ran the round says it.
-  if (people !== SEATS.length) throw Error('Use --people 5, only when five different people drew.')
-  const id = (input as { session?: { id?: unknown } })?.session?.id
-  if (!sessionId(id)) throw Error('Use the session reply after locking.')
-  const { session } = opened(input, id)
-  const round = session.rounds.at(-1)!
-  for (const shown of session.rounds) {
-    if (!known.includes(shown.wording)) throw Error('Unknown words. Use a prepared sentence.')
-    if (!await sealHolds(room ?? id, shown)) throw Error('Wrong seal. Check --room against the original coach page.')
-    if (shown.answers.length !== SEATS.length || shown.seats.length !== SEATS.length ||
-      !SEATS.every(s => shown.answers.some(a => a.seat === s && a.roundId === shown.id)
-        && shown.seats.some(a => a.seat === s && a.state === 'answered'))) throw Error('Each seat must answer once.')
-  }
+function clean(round: Shown, earlier: RecordedRound[]): RecordedRound {
+  if (round.answers.length !== SEATS.length || round.seats.length !== SEATS.length ||
+    !SEATS.every(s => round.answers.some(a => a.seat === s && a.roundId === round.id)
+      && round.seats.some(a => a.seat === s && a.state === 'answered'))) throw new Refusal(incomplete)
   // Live rooms may have a different label. Never move an arrow to a different start.
   const scene = madeUp.scenes.findIndex(s => isDeepStrictEqual(s.scene, { ...round.scene, id: s.scene.id })
     && isDeepStrictEqual(s.spot, round.notes.spot) && s.spotLevel === round.notes.spotLevel
     && s.entryAt === round.entryAt && s.roundEndsAt === round.roundEndsAt)
-  if (scene < 0 || !round.scene.madeUp) throw Error('No matching public practice round.')
-  const recordedOn = round.sealedAt.slice(0, 10)
-  if (!validDates({ consent, recordedOn })) throw Error('Missing recording date.')
-  const practice = newRoom(madeUp, { sceneId: madeUp.scenes[scene]!.scene.id })
-  const roundId = practice.now.id
-  const sealed = apply(practice, 'coach', { type: 'seal', roundId, wording: round.wording, goals: round.goals }, { now: 0 })
-  if ('refused' in sealed) throw Error('Missing goals.')
+  if (scene < 0 || !round.scene.madeUp) throw new Refusal('Use a session played on the public practice maps.')
   const answers = round.answers.map(({ seat, path, leaveAt, stamp, endLevel, hold }) => {
-    if (stamp && !ABILITIES.includes(stamp.ability)) throw Error('Unknown ability.')
-    const draft = {
-      path: path.map(({ x, y }) => ({ x, y })), leaveAt, endLevel, ...(hold && { hold }),
+    if (stamp && !ABILITIES.includes(stamp.ability)) throw new Refusal('Use a session with only the listed abilities.')
+    return {
+      seat, path: path.map(({ x, y }) => ({ x, y })), leaveAt, endLevel, ...(hold !== undefined && { hold }),
       stamp: stamp && { ability: stamp.ability, at: stamp.at },
     }
-    if ('refused' in apply(sealed.room, seat, { type: 'lock', roundId, draft }, { now: 0 })) throw Error('Invalid arrow.')
-    return { seat, ...draft }
   })
-  const reasons = round.reasons.map(({ seat, reason: { word, basis } }) => {
-    if (!round.wording.toLowerCase().split(/\W+/).includes(word.toLowerCase())) throw Error('Unknown reason word.')
-    return { seat, reason: { word, basis } }
-  })
-  return {
-    madeUp: true, scene, consent, recordedOn, people, wording: round.wording, kind: round.kind, answers, reasons,
-    sawRoundBefore: session.rounds.slice(0, -1).some(r => r.scene.id === round.scene.id),
+  const reasons = round.reasons.map(({ seat, reason: { word, basis } }) => ({ seat, reason: { word, basis } }))
+  const goals = round.goals.map(({ who, how, grade }) => ({ who, how, grade }))
+  const result: RecordedRound = {
+    madeUp: true, scene, recordedOn: round.sealedAt.slice(0, 10), wording: round.wording, kind: round.kind,
+    goals, answers, reasons, sawRoundBefore: earlier.some(r => r.scene === scene),
   }
+  try { replayRound(madeUp, result, earlier.length) }
+  catch { throw new Refusal('Check the date, goals, arrows and tapped words on the coach page.') }
+  return result
 }
 
-function add({ answers, reasons, ...header }: Header & SavedArrows) {
+type Options = { group: string; room?: string; approved?: string[]; preview?: (sentence: string) => void }
+
+export async function convert(input: unknown, consent: string, people: number, options: Options): Promise<RecordedSession> {
+  if (!validDates({ consent, recordedOn: consent })) throw new Refusal('Use --consent YYYY-MM-DD.')
+  if (people !== SEATS.length) throw new Refusal('Use --people 5 only if the same five different people drew every round.')
+  const { group, room, approved = [], preview } = options
+  if (!/^Group [1-9]\d*$/.test(group)) throw new Refusal('Use a label like --group "Group 1" for the same five people.')
+  const id = (input as { session?: { id?: unknown } })?.session?.id
+  if (!sessionId(id)) throw new Refusal('Use the session reply after locking.')
+  let session
+  try { session = opened(input, id).session }
+  catch { throw new Refusal(incomplete) }
+  const rounds: RecordedRound[] = []
+  for (const round of session.rounds) {
+    if (!await sealHolds(room ?? id, round)) throw new Refusal('Check the seal with --room from the original coach page.')
+    rounds.push(clean(round, rounds))
+  }
+  const extra = new Set(rounds.map(r => r.wording).filter(w => !known.includes(w)))
+  for (const words of extra) {
+    if (/[\p{C}@\u2013\u2014\u2018-\u201d]|https?:|www\.|\d{6,}|\d:\d\d/iu.test(words))
+      throw new Refusal('Use plain coaching words without links, codes, clock times or private details.')
+    preview?.(words)
+  }
+  if ([...extra].some(w => !approved.includes(w)) || approved.some(w => !extra.has(w)))
+    throw new Refusal('Check each new sentence for names and private details, then repeat it exactly with --approve-words.')
+  return { madeUp: true, group, people, consent, rounds }
+}
+
+type Row = SavedArrows | RecordedSession
+
+export function append(index: Header[], rows: Row[], session: RecordedSession) {
+  if (index.length !== rows.length) throw new Refusal('Check that both recording files have the same number of entries.')
+  const { group, consent, people } = session
+  const seen = new Set<number>()
+  for (const row of rows) {
+    if (!('rounds' in row) || row.group !== group) continue
+    const withoutHistory = ({ sawRoundBefore: _, ...rest }: RecordedRound) => rest
+    if (isDeepStrictEqual(row.rounds.map(withoutHistory), session.rounds.map(withoutHistory)))
+      throw new Refusal('Skip this session because it is already in the file.')
+    for (const round of row.rounds) seen.add(round.scene)
+  }
+  const rounds = session.rounds.map(r => ({ ...r, sawRoundBefore: r.sawRoundBefore || seen.has(r.scene) }))
+  const { scene, wording, kind, recordedOn, sawRoundBefore } = rounds[0]!
+  const header: Header = { madeUp: true, group, consent, people, scene, wording, kind, recordedOn, sawRoundBefore }
+  const headers = [...index, header]
+  return { index: headers, rows: [...rows, { ...session, rounds }], groups: new Set(headers.flatMap(h => h.group ? [h.group] : [])).size }
+}
+
+function add(session: RecordedSession) {
   const file = (name: string) => new URL('../web/src/source/' + name + '.json', import.meta.url)
   const index: Header[] = JSON.parse(readFileSync(file('recordings'), 'utf8'))
-  const rows: SavedArrows[] = JSON.parse(readFileSync(file('recorded-answers'), 'utf8'))
-  if (index.length !== rows.length || index.some(r => r.scene === header.scene && r.wording === header.wording))
-    throw Error('Check existing recordings for a mismatch or a duplicate.')
-  writeFileSync(file('recorded-answers'), JSON.stringify([...rows, { madeUp: true, answers, reasons }], null, 2) + '\n')
-  writeFileSync(file('recordings'), JSON.stringify([...index, header], null, 2) + '\n')
+  const rows: Row[] = JSON.parse(readFileSync(file('recorded-answers'), 'utf8'))
+  const next = append(index, rows, session)
+  writeFileSync(file('recorded-answers'), JSON.stringify(next.rows, null, 2) + '\n')
+  writeFileSync(file('recordings'), JSON.stringify(next.index, null, 2) + '\n')
+  console.log(`Groups with labels: ${next.groups}.`)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const { positionals, values } = parseArgs({ allowPositionals: true, options: {
+    const args = process.argv.slice(2)
+    const { positionals, values } = parseArgs({ allowPositionals: true, args: args.map((arg, i) =>
+      arg === '--approve-words' && (!args[i + 1] || args[i + 1]!.startsWith('--')) ? '--approve-words=' : arg), options: {
       consent: { type: 'string' }, people: { type: 'string' }, room: { type: 'string' }, add: { type: 'boolean' },
+      group: { type: 'string' }, 'approve-words': { type: 'string', multiple: true },
     } })
-    if (positionals.length !== 1 || !values.consent) throw Error('Use saved.json --consent YYYY-MM-DD --people 5.')
+    if (positionals.length !== 1 || !values.consent || !values.group)
+      throw new Refusal('Use saved.json --consent YYYY-MM-DD --people 5 --group "Group 1".')
     const data = JSON.parse(readFileSync(positionals[0]!, 'utf8'))
-    const run = await convert(data, values.consent, Number(values.people), values.room)
-    if (values.add) add(run)
+    const approval = values['approve-words'] ?? []
+    const preview = approval.includes('')
+    const run = await convert(data, values.consent, Number(values.people), {
+      group: values.group, room: values.room, approved: approval.filter(Boolean),
+      preview: preview ? words => console.log(words) : undefined,
+    })
+    if (values.add && !preview) add(run)
     else console.log(JSON.stringify(run, null, 2))
   } catch (error) {
-    // Parser and file errors can quote private input.
-    console.error(error instanceof Error && error.constructor === Error && !('code' in error) ? error.message : 'Check the local session file and flags.')
+    console.error(error instanceof Refusal ? error.message : 'Check the local session file and flags.')
     process.exitCode = 1
   }
 }

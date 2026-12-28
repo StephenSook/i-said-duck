@@ -20,13 +20,15 @@ export const REVEAL_AFTER = 30_000
 export const MAX_ROUNDS = 6
 
 type Live = {
+  recordingId?: string
   id: string; sceneId: string; kind: Shown['kind']; wording: string; goals: Goal[]
   sealHash: string; salt: string; sealedAt: number; revealFrom: number; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[]
   guesses: { seat: Seat; draft: Draft | null }[]      // null = this player skipped. Kept here only until the reveal
 }
+type RecordedSource = Pick<Recording, 'people' | 'recordedOn' | 'sawRoundBefore' | 'group'>
 export type Room = {
   redo?: Card
-  recordings?: Record<string, Pick<Recording, 'people' | 'recordedOn' | 'sawRoundBefore'>>
+  recordings?: Record<string, RecordedSource & { rounds?: (RecordedSource & { shown: Shown })[] }>
   passing?: boolean; id: string; content: Content; habitId: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'
   seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null; revealAfter: number
 }

@@ -1,6 +1,6 @@
 // Keep the original export for the synchronous routes. The source owns the whole selection.
 import { selected } from './source/index.ts'
-import type { Habit, Place, RecordedRun, SceneRecord } from '@duck/contracts'
+import type { Goal, Habit, Place, RecordedRun, SceneRecord } from '@duck/contracts'
 import habits from '../../content/made-up/habits.json' with { type: 'json' }
 import places from '../../content/made-up/places.json' with { type: 'json' }
 import scenes from '../../content/made-up/scenes.json' with { type: 'json' }
@@ -8,7 +8,7 @@ import index from './source/recordings.json' with { type: 'json' }
 import world from '../../content/made-up/world.json' with { type: 'json' }
 import type { World } from './map/route.ts'
 
-export type Recording = RecordedRun & { consent: string }
+export type Recording = RecordedRun & { consent: string; group?: string }
 export type Listing = Omit<Recording, 'answers' | 'reasons'> & { index: number }
 export type Header = Omit<Listing, 'id' | 'index' | 'sceneId'> & { scene: number }
 export type SavedArrows = { madeUp: true; answers: Omit<RecordedRun['answers'][number], 'roundId'>[]; reasons: RecordedRun['reasons'] }
@@ -24,7 +24,11 @@ export function approval(record?: { approvedBy?: string | null; pickedBecause?: 
   return '' // an old file does not say, so we do not either
 }
 
-export type Content = { madeUp: boolean; world: World; habits: Habit[]; scenes: PracticeRecord[]; places: Record<string, Place[]>; recorded: (Listing | Recording)[] }
+export type RecordedRound = SavedArrows & Omit<Header, 'group' | 'consent' | 'people'> & { goals: Goal[] }
+export type RecordedSession = { madeUp: true; group: string; people: number; consent: string; rounds: RecordedRound[] }
+type InlineSession = Omit<Listing, 'index'> & RecordedSession
+
+export type Content = { madeUp: boolean; world: World; habits: Habit[]; scenes: PracticeRecord[]; places: Record<string, Place[]>; recorded: (Listing | Recording | InlineSession)[] }
 
 export const sample = {
   madeUp: habits.madeUp, world, habits: habits.habits, scenes, places,
