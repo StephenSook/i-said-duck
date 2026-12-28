@@ -100,7 +100,10 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
               fault = LATE_LOCK
             }
           } else if (view.phase === 'finished') {
-            if ('roundId' in view && view.roundId && kept(slot) === view.roundId) fault = LATE_LOCK
+            // This view does not name its round. An arrow that never left this phone is not in it.
+            if (outbox.some(m => m.type === 'lock')) keep(slot, 'finished')
+            outbox = outbox.filter(m => m.type !== 'lock')
+            if (kept(slot) === 'finished' || ('roundId' in view && view.roundId && kept(slot) === view.roundId)) fault = LATE_LOCK
           } else if (moved) keep(slot, null)
         }
         if (reading) {

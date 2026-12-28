@@ -1,6 +1,6 @@
 import type { ClientMsg, View } from '@duck/contracts'
 import { expect, it } from 'vitest'
-import { connect, type Heard } from './link.ts'
+import { connect, LATE_LOCK, type Heard } from './link.ts'
 import { parseServerMsg } from '@duck/contracts/parse'
 import { readFileSync } from 'node:fs'
 
@@ -116,6 +116,20 @@ it('accepts the room seat order and lets the coach retry a lost undo', () => {
   events.message(page)
   expect(sent.at(-1)).toEqual(undo)
   expect(link.get()).toMatchObject({ waiting: false, fault: null, view: page.view })
+})
+
+it('says that an arrow locked offline is not counted when the last line is already there', () => {
+  const { sent, events, link, greet } = line()
+  const page = { type: 'view' as const, view: drawing() }
+  greet(1)
+  events.message(page)
+  events.lost('left')
+  link.send({ type: 'lock', roundId: page.view.round.id, draft: { path: [{ x: 1, y: 1 }], leaveAt: 0, stamp: null, endLevel: 0 } })
+  expect(sent).toEqual([])
+  greet(1)
+  events.message(fixture('view-finished'))
+  expect(sent).toEqual([])
+  expect(link.get()).toMatchObject({ held: false, fault: LATE_LOCK })
 })
 
 it.each(['lost', 'saved', 'refused', 'answered', 'new round', 'moved on', 'newer lock', 'other seat'])('a sent lock on return: %s', scenario => {
