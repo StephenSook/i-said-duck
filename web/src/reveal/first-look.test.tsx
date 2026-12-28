@@ -62,7 +62,7 @@ it('introduces the exercise right after the title', () => {
   expect.soft(html.slice(html.indexOf('Draw what you would do'), html.indexOf('Play the example')).includes('<select')).toBe(false)
   expect.soft(text(html)).not.toContain('patches')
   expect.soft(text(html)).toContain('Jan 10, 2030 to Apr 10, 2030')
-  expect.soft(html.includes('>Alarm box 30 rounds</text>')).toBe(true)
+  expect.soft(html.includes('>Alarm box, 30 of 50</text>')).toBe(true)
   expect(text(html.split('</h1>')[1]!).trim().slice(0, 160)).toMatch(/^For VALORANT coaches.*one sentence.*five players draw.*plans/i)
 })
 

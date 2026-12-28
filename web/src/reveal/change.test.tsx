@@ -129,7 +129,7 @@ it.each([
   const visible = text(html)
   expect(visible.match(/Too close to call/g)).toHaveLength(1)
   expect(visible).not.toContain('A small wobble in one arrow')
-  expect(html.match(/class="big-line">([^<]+)/)?.[1]?.replace('&#x27;', "'")).toBe(line)
+  expect(html.match(/class="big-line">([^<]+)/)?.[1]?.replace('&#x27;', "'")).toBe(line + ' So we do not score it.')
   const strip = text(render(<TimeStrip shown={s} />))
   expect(strip).not.toContain('Too close to call')
   if (s.reading.arrivals[1]!.at !== null) expect(strip).toMatch(/filled square.*open circle/i)

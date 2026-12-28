@@ -70,7 +70,7 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
   await open('/')
   await seats(numbers)
   await expect(map.locator('[data-spot] path')).toBeVisible()
-  await expect(map.locator('[data-spot] text')).toHaveText('Alarm box 30 rounds')
+  await expect(map.locator('[data-spot] text')).toHaveText('Alarm box, 30 of 50')
   await expect(map.getByText('E', { exact: true }).first()).toBeVisible()
   await see('first')
   if (large) {
