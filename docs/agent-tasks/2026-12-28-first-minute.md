@@ -23,3 +23,12 @@ Show a judge why the job matters even when both rounds have five plans. Keep the
 ## Not checked
 
 The sandbox blocked the server tests and the Playwright preview on port 4391. Approval requests failed. No browser tests ran. I updated the story test but could not check the live room, keyboard, motion, button sizes or layout at 320, 390, 768 and 1366 px. I did not time a judge.
+
+## After the agent
+
+- Claude Code took the missing picture: both results side by side, as "Play the example" draws them when motion is off. `pnpm shots` makes it, and `story.spec.ts` fails when the site shows something else.
+- The first screen is back at the top of README.md, taken again from the site of today. The old picture showed an earlier coach.
+- Looked at the story page at 1366 and 390 wide. The two results now stand on the second screen.
+- `large-text.spec.ts` failed in Safari's engine in two places. Both were faults of the tests: one read the page a frame too early, one scrolled to the inside of a drawing. Now 75 pass there and in Chromium.
+
+Commits: 2dab0bab87e6 4b6f0d749cf3
