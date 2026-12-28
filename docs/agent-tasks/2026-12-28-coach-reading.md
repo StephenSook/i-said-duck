@@ -24,8 +24,10 @@ Asked, from Stephen in issue 71: solo already lets the coach say who cleared the
 
 **Planted faults:** 22, each caught, then removed. One was first caught for the wrong reason and one did not compile, so both were planted again.
 
-**The first page is 11 bytes under its limit in CI, by our estimate.** The new message put it 78 over, so the push check stopped it. The parser and one refusal nobody sees got shorter, and the limit stayed. Pull request 68 makes that page about 12,000 bytes lighter.
+**The first page.** The new message first put it 78 bytes over its limit, so the push check stopped it. The parser and one refusal nobody sees got shorter, and the limit stayed. Pull request 68 then made that page much lighter.
+
+**Main moved on the way.** Pull request 68 was merged during this task. It says "Still open: nobody has this job." before the skip line on a dead habit. That rule moved into the shared line, so three tests expect it now.
 
 **Not done:** the button and the words on the live pages, and both phone apps. They are Stephen's, and listed on the issue. The room model in `spec/` has no step for this, because it follows arrows and a correction never touches one. No person has reviewed the code, and it is not live.
 
-Commits: b46a4740a933, 9d27a1f61b1c, 9f971d83b550, 35eeed287479
+Commits: b46a4740a933, 9d27a1f61b1c, 9f971d83b550, 35eeed287479, bfcbdbeb912d

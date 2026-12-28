@@ -2,7 +2,7 @@
 
 **Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
 
-**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) covers Dec 26 to Dec 28, 2026. Air or Junie ran **19 of 169 tasks**, all since Dec 27, 2026. Tasks vary in size.
+**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) covers Dec 26 to Dec 28, 2026. Air or Junie ran **19 of 171 tasks**, all since Dec 27, 2026. Tasks vary in size.
 
 None of the 30 rows for Dec 26, 2026 list Air or Junie. 24 rows name Claude Code and 6 rows name Codex.
 

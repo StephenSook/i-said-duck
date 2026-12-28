@@ -21,6 +21,22 @@ private func short(_ raw: Data) -> Bool { raw[raw.startIndex] == 0 || raw[raw.st
     #expect(shortOnes > 0, "no signature had a short number, so this proves too little")
 }
 
+@Test func aKeptKeyIsTheSameOneUntilItIsForgotten() throws {
+    let name = "duck-test-\(UUID().uuidString)"
+    defer { try? tools.forgetKey(name: name) }
+    #expect(try tools.keptKey(name: name) == nil)
+    let first = try tools.newKeptKey(name: name)
+    let again = try #require(try tools.keptKey(name: name))
+    #expect(try again.publicKey() == first.publicKey())
+    #expect(try tools.verify(key: first.publicKey(), bytes: message, signature: again.sign(bytes: message)))
+    let next = try tools.newKeptKey(name: name)
+    #expect(try next.publicKey() != first.publicKey())
+    #expect(try tools.keptKey(name: name)?.publicKey() == next.publicKey(), "a new one takes its place")
+    try tools.forgetKey(name: name)
+    try tools.forgetKey(name: name)
+    #expect(try tools.keptKey(name: name) == nil)
+}
+
 @Test func anythingWrongIsANoAndNeverAnError() throws {
     let key = try tools.newKey()
     let (publicKey, good) = (try key.publicKey(), try key.sign(bytes: message))

@@ -36,7 +36,7 @@ export function finalLine(card: Card): string {
 const goneLine = (later: Count): string =>
   `We rarely saw it set from this spot: ${share(later)}, ${dates(later)}. Skip this check unless you see it.`
 
-/** The plan, or the skip line when the habit is dead. An open job is still said first. It holds the later count, so it is only for after the reveal. */
+/** The plan. When the habit is dead, the skip line takes its place, or follows a job left open. It holds the later count, so it is only for after the reveal. */
 export const endLine = (card: Card, habit: Pick<Habit, 'state' | 'later'>): string =>
   habit.state !== 'dead' || newPlan(card) ? finalLine(card) : (card.leftOpen ? finalLine(card) + ' ' : '') + goneLine(habit.later)
 

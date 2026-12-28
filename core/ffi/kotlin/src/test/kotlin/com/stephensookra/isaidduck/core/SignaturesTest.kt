@@ -28,6 +28,22 @@ class SignaturesTest {
         assertTrue(short > 0, "no signature had a short number, so this proves too little")
     }
 
+    /** Here it is a stand-in in memory. Android's own key store was tried in an emulator. */
+    @Test
+    fun `a kept key is the same one until it is forgotten`() {
+        val name = "duck-test"
+        assertNull(SystemTools.keptKey(name))
+        val first = SystemTools.newKeptKey(name)
+        val again = SystemTools.keptKey(name)!!
+        assertContentEquals(first.publicKey(), again.publicKey())
+        assertTrue(SystemTools.verify(first.publicKey(), message, again.sign(message)))
+        val next = SystemTools.newKeptKey(name)
+        assertFalse(first.publicKey().contentEquals(next.publicKey()))
+        assertContentEquals(next.publicKey(), SystemTools.keptKey(name)!!.publicKey())
+        repeat(2) { SystemTools.forgetKey(name) }
+        assertNull(SystemTools.keptKey(name))
+    }
+
     @Test
     fun `anything wrong is a no and never an error`() {
         val key = SystemTools.newKey()

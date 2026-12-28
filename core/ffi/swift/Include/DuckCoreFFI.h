@@ -252,21 +252,42 @@ typedef void (*UniffiCallbackInterfaceDeviceToolsMethod0)(uint64_t, uint64_t* _N
 #endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD1
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD1
-typedef void (*UniffiCallbackInterfaceDeviceToolsMethod1)(uint64_t, RustBuffer, RustBuffer* _Nonnull, 
+typedef void (*UniffiCallbackInterfaceDeviceToolsMethod1)(uint64_t, RustBuffer, uint64_t* _Nonnull, 
         RustCallStatus *_Nonnull uniffiCallStatus
     );
 
 #endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD2
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD2
-typedef void (*UniffiCallbackInterfaceDeviceToolsMethod2)(uint64_t, RustBuffer, RustBuffer, RustBuffer, int8_t* _Nonnull, 
+typedef void (*UniffiCallbackInterfaceDeviceToolsMethod2)(uint64_t, RustBuffer, RustBuffer* _Nonnull, 
         RustCallStatus *_Nonnull uniffiCallStatus
     );
 
 #endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD3
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD3
-typedef void (*UniffiCallbackInterfaceDeviceToolsMethod3)(uint64_t, int32_t, RustBuffer* _Nonnull, 
+typedef void (*UniffiCallbackInterfaceDeviceToolsMethod3)(uint64_t, RustBuffer, void* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD4
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD4
+typedef void (*UniffiCallbackInterfaceDeviceToolsMethod4)(uint64_t, RustBuffer, RustBuffer* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD5
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD5
+typedef void (*UniffiCallbackInterfaceDeviceToolsMethod5)(uint64_t, RustBuffer, RustBuffer, RustBuffer, int8_t* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD6
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_DEVICE_TOOLS_METHOD6
+typedef void (*UniffiCallbackInterfaceDeviceToolsMethod6)(uint64_t, int32_t, RustBuffer* _Nonnull, 
         RustCallStatus *_Nonnull uniffiCallStatus
     );
 
@@ -285,15 +306,32 @@ typedef void (*UniffiCallbackInterfaceRoomKeyMethod1)(uint64_t, RustBuffer, Rust
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_ROOM_STORE_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_ROOM_STORE_METHOD0
+typedef void (*UniffiCallbackInterfaceRoomStoreMethod0)(uint64_t, RustBuffer, void* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_ROOM_STORE_METHOD1
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_ROOM_STORE_METHOD1
+typedef void (*UniffiCallbackInterfaceRoomStoreMethod1)(uint64_t, void* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_DEVICE_TOOLS
 #define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_DEVICE_TOOLS
 typedef struct UniffiVTableCallbackInterfaceDeviceTools {
     UniffiCallbackInterfaceFree _Nonnull uniffiFree;
     UniffiCallbackInterfaceClone _Nonnull uniffiClone;
     UniffiCallbackInterfaceDeviceToolsMethod0 _Nonnull newKey;
-    UniffiCallbackInterfaceDeviceToolsMethod1 _Nonnull sha256;
-    UniffiCallbackInterfaceDeviceToolsMethod2 _Nonnull verify;
-    UniffiCallbackInterfaceDeviceToolsMethod3 _Nonnull random;
+    UniffiCallbackInterfaceDeviceToolsMethod1 _Nonnull newKeptKey;
+    UniffiCallbackInterfaceDeviceToolsMethod2 _Nonnull keptKey;
+    UniffiCallbackInterfaceDeviceToolsMethod3 _Nonnull forgetKey;
+    UniffiCallbackInterfaceDeviceToolsMethod4 _Nonnull sha256;
+    UniffiCallbackInterfaceDeviceToolsMethod5 _Nonnull verify;
+    UniffiCallbackInterfaceDeviceToolsMethod6 _Nonnull random;
 } UniffiVTableCallbackInterfaceDeviceTools;
 
 #endif
@@ -305,6 +343,16 @@ typedef struct UniffiVTableCallbackInterfaceRoomKey {
     UniffiCallbackInterfaceRoomKeyMethod0 _Nonnull publicKey;
     UniffiCallbackInterfaceRoomKeyMethod1 _Nonnull sign;
 } UniffiVTableCallbackInterfaceRoomKey;
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_ROOM_STORE
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_ROOM_STORE
+typedef struct UniffiVTableCallbackInterfaceRoomStore {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceRoomStoreMethod0 _Nonnull save;
+    UniffiCallbackInterfaceRoomStoreMethod1 _Nonnull clear;
+} UniffiVTableCallbackInterfaceRoomStore;
 
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_CLONE_COACHROOM
@@ -367,14 +415,29 @@ uint64_t uniffi_duck_core_fn_clone_phoneroom(uint64_t handle, RustCallStatus *_N
 void uniffi_duck_core_fn_free_phoneroom(uint64_t handle, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_CONSTRUCTOR_PHONEROOM_COME_BACK
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_CONSTRUCTOR_PHONEROOM_COME_BACK
+uint64_t uniffi_duck_core_fn_constructor_phoneroom_come_back(RustBuffer invite, RustBuffer state, uint64_t tools, uint64_t store, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_CONSTRUCTOR_PHONEROOM_NEW
 #define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_CONSTRUCTOR_PHONEROOM_NEW
-uint64_t uniffi_duck_core_fn_constructor_phoneroom_new(RustBuffer invite, uint64_t tools, RustCallStatus *_Nonnull out_status
+uint64_t uniffi_duck_core_fn_constructor_phoneroom_new(RustBuffer invite, uint64_t tools, uint64_t store, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_PHONEROOM_CONNECTED
 #define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_PHONEROOM_CONNECTED
 RustBuffer uniffi_duck_core_fn_method_phoneroom_connected(uint64_t ptr, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_PHONEROOM_DRAW
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_PHONEROOM_DRAW
+RustBuffer uniffi_duck_core_fn_method_phoneroom_draw(uint64_t ptr, RustBuffer draft_json, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_PHONEROOM_END
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_PHONEROOM_END
+void uniffi_duck_core_fn_method_phoneroom_end(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_PHONEROOM_GOT
@@ -467,6 +530,21 @@ void uniffi_duck_core_fn_init_callback_vtable_devicetools(const UniffiVTableCall
 uint64_t uniffi_duck_core_fn_method_devicetools_new_key(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_DEVICETOOLS_NEW_KEPT_KEY
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_DEVICETOOLS_NEW_KEPT_KEY
+uint64_t uniffi_duck_core_fn_method_devicetools_new_kept_key(uint64_t ptr, RustBuffer name, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_DEVICETOOLS_KEPT_KEY
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_DEVICETOOLS_KEPT_KEY
+RustBuffer uniffi_duck_core_fn_method_devicetools_kept_key(uint64_t ptr, RustBuffer name, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_DEVICETOOLS_FORGET_KEY
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_DEVICETOOLS_FORGET_KEY
+void uniffi_duck_core_fn_method_devicetools_forget_key(uint64_t ptr, RustBuffer name, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_DEVICETOOLS_SHA256
 #define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_DEVICETOOLS_SHA256
 RustBuffer uniffi_duck_core_fn_method_devicetools_sha256(uint64_t ptr, RustBuffer bytes, RustCallStatus *_Nonnull out_status
@@ -505,6 +583,31 @@ RustBuffer uniffi_duck_core_fn_method_roomkey_public_key(uint64_t ptr, RustCallS
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_ROOMKEY_SIGN
 #define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_ROOMKEY_SIGN
 RustBuffer uniffi_duck_core_fn_method_roomkey_sign(uint64_t ptr, RustBuffer bytes, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_CLONE_ROOMSTORE
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_CLONE_ROOMSTORE
+uint64_t uniffi_duck_core_fn_clone_roomstore(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_FREE_ROOMSTORE
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_FREE_ROOMSTORE
+void uniffi_duck_core_fn_free_roomstore(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_INIT_CALLBACK_VTABLE_ROOMSTORE
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_INIT_CALLBACK_VTABLE_ROOMSTORE
+void uniffi_duck_core_fn_init_callback_vtable_roomstore(const UniffiVTableCallbackInterfaceRoomStore* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_ROOMSTORE_SAVE
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_ROOMSTORE_SAVE
+void uniffi_duck_core_fn_method_roomstore_save(uint64_t ptr, RustBuffer state, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_ROOMSTORE_CLEAR
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_METHOD_ROOMSTORE_CLEAR
+void uniffi_duck_core_fn_method_roomstore_clear(uint64_t ptr, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_FN_FUNC_CHECK_DRAFT
@@ -892,6 +995,18 @@ uint16_t uniffi_duck_core_checksum_method_phoneroom_connected(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_PHONEROOM_DRAW
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_PHONEROOM_DRAW
+uint16_t uniffi_duck_core_checksum_method_phoneroom_draw(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_PHONEROOM_END
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_PHONEROOM_END
+uint16_t uniffi_duck_core_checksum_method_phoneroom_end(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_PHONEROOM_GOT
 #define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_PHONEROOM_GOT
 uint16_t uniffi_duck_core_checksum_method_phoneroom_got(void
@@ -964,6 +1079,24 @@ uint16_t uniffi_duck_core_checksum_method_devicetools_new_key(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_DEVICETOOLS_NEW_KEPT_KEY
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_DEVICETOOLS_NEW_KEPT_KEY
+uint16_t uniffi_duck_core_checksum_method_devicetools_new_kept_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_DEVICETOOLS_KEPT_KEY
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_DEVICETOOLS_KEPT_KEY
+uint16_t uniffi_duck_core_checksum_method_devicetools_kept_key(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_DEVICETOOLS_FORGET_KEY
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_DEVICETOOLS_FORGET_KEY
+uint16_t uniffi_duck_core_checksum_method_devicetools_forget_key(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_DEVICETOOLS_SHA256
 #define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_DEVICETOOLS_SHA256
 uint16_t uniffi_duck_core_checksum_method_devicetools_sha256(void
@@ -994,9 +1127,27 @@ uint16_t uniffi_duck_core_checksum_method_roomkey_sign(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_ROOMSTORE_SAVE
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_ROOMSTORE_SAVE
+uint16_t uniffi_duck_core_checksum_method_roomstore_save(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_ROOMSTORE_CLEAR
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_METHOD_ROOMSTORE_CLEAR
+uint16_t uniffi_duck_core_checksum_method_roomstore_clear(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_CONSTRUCTOR_COACHROOM_NEW
 #define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_CONSTRUCTOR_COACHROOM_NEW
 uint16_t uniffi_duck_core_checksum_constructor_coachroom_new(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_CONSTRUCTOR_PHONEROOM_COME_BACK
+#define UNIFFI_FFIDEF_UNIFFI_DUCK_CORE_CHECKSUM_CONSTRUCTOR_PHONEROOM_COME_BACK
+uint16_t uniffi_duck_core_checksum_constructor_phoneroom_come_back(void
     
 );
 #endif
