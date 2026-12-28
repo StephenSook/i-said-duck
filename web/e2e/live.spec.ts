@@ -99,6 +99,46 @@ test.describe('late phones', () => {
 test.describe('live correction', () => {
   test.use({ reducedMotion: 'reduce' })
 
+  test('a second coach tab corrects and undoes while the last line is open', async ({ context }) => {
+    const { coach, big } = await revealedRoom(context)
+    const popup = coach.waitForEvent('popup')
+    await coach.evaluate(() => { window.open(location.href) })
+    const other = await popup
+    const correct = async () => {
+      await press(other, 'I read it differently')
+      await other.getByRole('radio', { name: 'One seat' }).check()
+      await other.getByRole('radio', { name: 'Seat 2' }).check()
+      await press(other, 'Use my reading')
+    }
+    await press(coach, 'Finish with these words')
+    const open = coach.getByLabel(/Leave this open/)
+    await enter(open, 'Space')
+    await expect(open).toBeChecked()
+    await correct()
+    const who = coach.getByLabel('Who checks it?')
+    await who.fill('Seat 2')
+    await coach.getByLabel('With what?').fill('a flash')
+    await coach.getByLabel('When?', { exact: true }).fill('at the gate')
+    await coach.getByLabel('Skip it if').fill('their box is gone')
+    await press(other, 'Use our reading')
+    await expect(open).toBeChecked()
+    await expect(who).toHaveCount(0)
+    await correct()
+    await expect(who).toHaveValue('Seat 2')
+    await expect(coach.getByLabel('With what?')).toHaveValue('a flash')
+    await expect(coach.getByLabel('When?', { exact: true })).toHaveValue('at the gate')
+    await expect(coach.getByLabel('Skip it if')).toHaveValue('their box is gone')
+    await expect(open).toHaveCount(0)
+    for (const width of [320, 390, 768, 1366]) {
+      await coach.setViewportSize({ width, height: 844 })
+      await fits(coach)
+    }
+    await enter(coach.getByRole('button', { name: 'Make the card' }))
+    const line = big.locator('.last-look .big-words')
+    await expect(line).toContainText('Seat 2 cleared it.')
+    await expect(line).not.toContainText('Still open')
+  })
+
   test('every screen follows a correction, reload, undo, finish and save', async ({ context, browser }) => {
     test.setTimeout(90_000)
     const { coach, players, big, faults } = await revealedRoom(context)
