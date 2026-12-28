@@ -192,3 +192,21 @@ it('names the first attacker on both the clock and the late answer', () => {
   expect(summary(shown)).toContain('Seat 3 reaches the spot after the first attacker goes in.')
   expect(render(<TimeStrip shown={shown} />)).toContain('First attacker 10 s')
 })
+
+it('a refused arrow is never called no answer', () => {
+  const shown = show(go(1, 23), go(3, 23))
+  shown.seats[1]!.state = 'refused'
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  try {
+    for (const html of [
+      render(<MemoryRouter><Reveal shown={shown} world={world} /></MemoryRouter>),
+      render(<MemoryRouter><Compare now={{ ...shown, id: 'round-2' }} before={shown} control={null} world={world} alone={false} /></MemoryRouter>),
+      savedResults([shown]),
+    ]) {
+      const text = html.replace(/<[^>]+>/g, '')
+      expect(text).toMatch(/Seat 2(:|,) arrow refused\./)
+      expect(text).not.toMatch(/Seats? 2[^.]*no answer/)
+      expect(text).toMatch(/Seats? 4.*no answer/)
+    }
+  } finally { vi.unstubAllGlobals() }
+})
