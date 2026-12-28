@@ -776,8 +776,9 @@ fn bad_arrows(n: u8) -> Vec<(protocol::Draft, &'static str)> {
         (with(|d| d.leave_at = 19.5), "not a drawing"), // after the round is over
         (with(|d| d.path.truncate(1)), "too short"),
         (with(|d| d.path = d.path.iter().cycle().take(40).cloned().collect()), "loops"),
-        (with(|d| d.path[0].y = 6.0), "own dot"),    // where seat 3 stands
-        (with(|d| d.path[0].x += 0.002), "own dot"), // twice what a rounded number may be off
+        (with(|d| d.path[0].y = 6.0), "own dot"),                                         // where seat 3 stands
+        (with(|d| d.path[0].y = if d.path[0].y == 2.0 { 10.0 } else { 2.0 }), "own dot"), // seat 1, the first in the round, or seat 5
+        (with(|d| d.path[0].x += 0.002), "own dot"),                                      // twice what a rounded number may be off
         (with(|d| stay(d, 0.5, 0)), "own dot"),
         (with(|d| stay(d, 0.0, 1)), "same level"),
     ]
