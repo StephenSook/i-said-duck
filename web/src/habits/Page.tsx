@@ -13,7 +13,7 @@ import { HabitMap, type Mark } from './HabitMap.tsx'
 import { OldNote } from './OldNote.tsx'
 import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
-import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, lastSeen, moves, nice, oldNotes, period, plain, rate, sentence, span, sure, when } from './say.ts'
+import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, lastSeen, moves, nice, oldNotes, percents, period, plain, rate, sentence, span, sure, when } from './say.ts'
 
 const NO_FIRST = 'No first rounds fit these filters.'
 const FEW = 8   // habits in the list before "Show all"
@@ -374,7 +374,7 @@ function AllHabits({ data, now, visit }: { data: HabitData; now: string; visit: 
       <div ref={root} className="grid gap-4" onKeyDown={close}>
         <ol className="hb-all">
           {(all ? list : list.slice(0, FEW)).map((h) => (
-            <li key={h.id}><button type="button" aria-current={h.id === now} onClick={() => visit(h)}><b>{h.team}, {plain(h.ability)}</b><span>{nice(h.map)}, {h.side}</span><span>{rate(h.early)}, {period(h, 'early')}</span></button></li>
+            <li key={h.id}><button type="button" aria-current={h.id === now} onClick={() => visit(h)}><b>{h.team}, {plain(h.ability)}</b><span>{nice(h.map)}, {h.side}</span><span>{rate(h.early)}, {period(h, 'early')}</span><span>Our estimate: {percents(h)} of rounds.</span></button></li>
           ))}
         </ol>
         {list.length > FEW && !all && <button type="button" className="button justify-self-start" data-more="" onClick={expand}>Show all {list.length} habits</button>}

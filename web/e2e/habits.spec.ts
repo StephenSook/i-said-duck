@@ -462,6 +462,8 @@ test('many habits come in one list, the surest first', async ({ page }) => {
   expect(await list.count()).toBeGreaterThanOrEqual(40)
   const mine = (await list.locator('b').allTextContents()).filter((t) => t.startsWith('Team'))
   expect(mine).toEqual(Array.from({ length: 40 }, (_, i) => `Team ${39 - i}, turret`))
+  // The order is by the low end of the estimate, so each row shows it.
+  await expect(list.filter({ hasText: 'Team 39,' })).toContainText('Our estimate: 39% to 90% of rounds.')
 })
 
 test('a count that differs from its own rounds is never shown', async ({ page }) => {
