@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { EXPECTED, faultsIn, joinParts } from './check_jobs.ts'
-import { GRADLE, isGradle, scanText } from './leak_scan.ts'
+import { GRADLE, holdsLiveRound, isGradle, roomRounds, scanText } from './leak_scan.ts'
 
 // Plants are put together here, so this file never holds one whole.
 const ID = ['27', '000', '01'].join('')
@@ -39,6 +39,19 @@ describe('leak_scan_catches_plant', () => {
     const allowed = new Set([LIBRARY])
     expect(scanText('a.js', `e|${LIBRARY}`, [], allowed)).toEqual([])
     expect(scanText('a.js', `e|${LIBRARY},m="${ID}"`, [], allowed)).toHaveLength(1)
+  })
+  it('a key of a room or a session is caught whatever file it lies in, and code that only names it is not', () => {
+    const key = 'k'.repeat(22)
+    for (const text of [`{"coachToken":"${key}"}`, `{"seatCodes": ["${key}"]}`, `deleteKey:"${key}"`, `"{\\"visitorToken\\":\\"${key}\\"}"`])
+      expect(scanText('a.js', text).map((f) => f.rule), text).toEqual(['room or session key'])
+    for (const text of ['coachToken: keys.coach', '{seatCodes:e,screenCode:t}', `{"id":"${key}"}`]) expect(scanText('a.js', text), text).toEqual([])
+  })
+  it('a live round is found under another name, and a round that shares some places is not one', () => {
+    const { scene } = (JSON.parse(readFileSync('server/rounds/made-up.json', 'utf8')) as { scenes: { scene: { id: string; players: { x: number; y: number }[] } }[] }).scenes[0]!
+    const renamed = { ...scene, id: 'next' }
+    expect(holdsLiveRound(JSON.stringify(renamed), roomRounds())).toBe(true)
+    expect(holdsLiveRound(renamed.players.map(({ x, y }) => `{x:${x},y:${y}}`).join(), roomRounds())).toBe(true)
+    expect(holdsLiveRound(JSON.stringify({ ...renamed, players: scene.players.slice(1) }), roomRounds())).toBe(false)
   })
   it('the command turns red on a plant, green without it, and never prints the id', () => {
     mkdirSync(join(dir, 'site'))
