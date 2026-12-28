@@ -29,3 +29,12 @@ Fix the reviewer's eight findings about what the site can say. Give both phones 
 - Android and browser tests were written but did not run. I could not check the layout at 320, 390, 768 or 1366 pixels, keyboard use, reduced motion or button sizes. I did not run either phone app on a device.
 - A live screen that first joins after the reveal can lack the answers. It can only show the supplied line. I left the server and message format alone.
 - No commit or deployment.
+
+## After the agent
+
+- Claude Code ran what the sandbox blocked. All browser tests passed: 1,032 passed and 126 skipped, because each of those is for another screen size. The iPhone code passed 123 tests, and the Android tests passed.
+- Lint now skips the finished backup copy in `web/backup`.
+- After joining this with the last-line rule in the phone apps, one test in each app failed. With one arrow the suggested line now names nobody, so the test picks a seat, as the coach does.
+- No person has reviewed it.
+
+Commits: 65f53ebb60fb

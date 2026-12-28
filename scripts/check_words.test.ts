@@ -24,4 +24,4 @@ test('the word guard catches each planted claim in untracked product copy', () =
   } finally {
     rmSync(cwd, { recursive: true })
   }
-})
+}, 30_000) // it starts other programs

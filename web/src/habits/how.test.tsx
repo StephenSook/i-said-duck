@@ -33,4 +33,4 @@ test('each command prints exactly the result next to it on /how', async () => {
     expect(lines.join('\n')).toBe(output.replaceAll('\r\n', '\n'))
   }
   expect(page).toContain('The same AI agent drew and marked the cases. No person has checked the marks.')
-})
+}, 30_000) // it starts other programs
