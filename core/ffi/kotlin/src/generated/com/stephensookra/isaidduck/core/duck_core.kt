@@ -847,6 +847,8 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_duck_core_checksum_func_forget_room(
+    ): Int
     external fun uniffi_duck_core_checksum_func_check_draft(
     ): Int
     external fun uniffi_duck_core_checksum_func_commit_bytes(
@@ -1059,6 +1061,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_duck_core_fn_method_roomstore_clear(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
+    external fun uniffi_duck_core_fn_func_forget_room(`invite`: RustBuffer.ByValue,`tools`: Long,`store`: Long,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_duck_core_fn_func_check_draft(`draftJson`: RustBuffer.ByValue,`limitsJson`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_duck_core_fn_func_commit_bytes(`room`: RustBuffer.ByValue,`round`: RustBuffer.ByValue,`wording`: RustBuffer.ByValue,`seat`: Int,`key`: RustBuffer.ByValue,`draftJson`: RustBuffer.ByValue,`secret`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -1192,6 +1196,9 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
+    if ((lib.uniffi_duck_core_checksum_func_forget_room() and 0xFFFF) != 15306) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_duck_core_checksum_func_check_draft() and 0xFFFF) != 30478) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1240,7 +1247,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_duck_core_checksum_method_phoneroom_draw() and 0xFFFF) != 9249) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_duck_core_checksum_method_phoneroom_end() and 0xFFFF) != 12861) {
+    if ((lib.uniffi_duck_core_checksum_method_phoneroom_end() and 0xFFFF) != 63055) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_duck_core_checksum_method_phoneroom_got() and 0xFFFF) != 25118) {
@@ -1279,7 +1286,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_duck_core_checksum_method_devicetools_new_key() and 0xFFFF) != 57566) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_duck_core_checksum_method_devicetools_new_kept_key() and 0xFFFF) != 23034) {
+    if ((lib.uniffi_duck_core_checksum_method_devicetools_new_kept_key() and 0xFFFF) != 22088) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_duck_core_checksum_method_devicetools_kept_key() and 0xFFFF) != 19871) {
@@ -1315,7 +1322,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_duck_core_checksum_constructor_phoneroom_come_back() and 0xFFFF) != 61828) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_duck_core_checksum_constructor_phoneroom_new() and 0xFFFF) != 37587) {
+    if ((lib.uniffi_duck_core_checksum_constructor_phoneroom_new() and 0xFFFF) != 31548) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_duck_core_checksum_constructor_serverroom_new() and 0xFFFF) != 34961) {
@@ -2188,7 +2195,8 @@ public interface DeviceTools {
     fun `newKey`(): RoomKey
     
     /**
-     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name.
+     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name, so the bridge
+     * first looks with `kept_key`, and never asks for one that is there.
      */
     fun `newKeptKey`(`name`: kotlin.String): RoomKey
     
@@ -2349,7 +2357,8 @@ open class DeviceToolsImpl: Disposable, AutoCloseable, DeviceTools
 
     
     /**
-     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name.
+     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name, so the bridge
+     * first looks with `kept_key`, and never asks for one that is there.
      */
     @Throws(ToolException::class)override fun `newKeptKey`(`name`: kotlin.String): RoomKey {
             return FfiConverterTypeRoomKey.lift(
@@ -2771,8 +2780,8 @@ public interface PhoneRoomInterface {
     fun `draw`(`draftJson`: kotlin.String): PhoneState
     
     /**
-     * The player leaves this room, or it is over. The key is forgotten and the store is cleared, so nothing can come back from
-     * an old copy. If this fails, call it again.
+     * The player leaves this room, or it is over. The store is cleared and then the key is forgotten, so nothing can come back
+     * from an old copy. If this fails, call it again. If the app was closed first, call `forget_room` at the next start.
      */
     fun `end`()
     
@@ -2838,6 +2847,7 @@ open class PhoneRoom: Disposable, AutoCloseable, PhoneRoomInterface
     }
     /**
      * `invite` is the text of the scanned code. This makes a new key for this room, and sends nothing yet.
+     * `AlreadyJoined` if this phone has a key for that seat: then use `come_back`.
      */
     constructor(`invite`: kotlin.String, `tools`: DeviceTools, `store`: RoomStore) :
         this(UniffiWithHandle, 
@@ -2974,8 +2984,8 @@ open class PhoneRoom: Disposable, AutoCloseable, PhoneRoomInterface
 
     
     /**
-     * The player leaves this room, or it is over. The key is forgotten and the store is cleared, so nothing can come back from
-     * an old copy. If this fails, call it again.
+     * The player leaves this room, or it is over. The store is cleared and then the key is forgotten, so nothing can come back
+     * from an old copy. If this fails, call it again. If the app was closed first, call `forget_room` at the next start.
      */
     @Throws(DuckException::class)override fun `end`()
         = 
@@ -4942,6 +4952,15 @@ sealed class DuckException: kotlin.Exception() {
     }
     
     /**
+     * This phone has a key for that seat of that room already. Nothing changed, so it can still come back.
+     */
+    class AlreadyJoined(
+        ) : DuckException() {
+        override val message
+            get() = ""
+    }
+    
+    /**
      * This phone cannot come back from that text.
      */
     class CannotComeBack(
@@ -4990,10 +5009,11 @@ public object FfiConverterTypeDuckError : FfiConverterRustBuffer<DuckException> 
             4 -> DuckException.NotSaved(
                 FfiConverterString.read(buf),
                 )
-            5 -> DuckException.CannotComeBack(
+            5 -> DuckException.AlreadyJoined()
+            6 -> DuckException.CannotComeBack(
                 FfiConverterTypeUnusable.read(buf),
                 )
-            6 -> DuckException.RoomOver()
+            7 -> DuckException.RoomOver()
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
     }
@@ -5018,6 +5038,10 @@ public object FfiConverterTypeDuckError : FfiConverterRustBuffer<DuckException> 
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
                 4UL
                 + FfiConverterString.allocationSize(value.`why`)
+            )
+            is DuckException.AlreadyJoined -> (
+                // Add the size for the Int that specifies the variant plus the size needed for all fields
+                4UL
             )
             is DuckException.CannotComeBack -> (
                 // Add the size for the Int that specifies the variant plus the size needed for all fields
@@ -5052,13 +5076,17 @@ public object FfiConverterTypeDuckError : FfiConverterRustBuffer<DuckException> 
                 FfiConverterString.write(value.`why`, buf)
                 Unit
             }
-            is DuckException.CannotComeBack -> {
+            is DuckException.AlreadyJoined -> {
                 buf.putInt(5)
+                Unit
+            }
+            is DuckException.CannotComeBack -> {
+                buf.putInt(6)
                 FfiConverterTypeUnusable.write(value.`why`, buf)
                 Unit
             }
             is DuckException.RoomOver -> {
-                buf.putInt(6)
+                buf.putInt(7)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -5732,6 +5760,24 @@ public object FfiConverterSequenceTypeSeatState: FfiConverterRustBuffer<List<Sea
         }
     }
 }
+        /**
+         * For a room that cannot come back: its key is gone, or the app was closed halfway through `end`. It clears the store and forgets
+         * the key that `invite` belongs to. After this the phone can join again, with a new key. Never call it for a room that is still
+         * open on this phone.
+         */
+    @Throws(DuckException::class) fun `forgetRoom`(`invite`: kotlin.String, `tools`: DeviceTools, `store`: RoomStore)
+        = 
+    uniffiRustCallWithError(DuckException) { _status ->
+    UniffiLib.uniffi_duck_core_fn_func_forget_room(
+    
+        
+        FfiConverterString.lower(`invite`),
+        FfiConverterTypeDeviceTools.lower(`tools`),
+        FfiConverterTypeRoomStore.lower(`store`),_status)
+}
+    
+    
+
         /**
          * `ok`, `empty`, `too-short`, `scribble` or `too-far`.
          */ fun `checkDraft`(`draftJson`: kotlin.String, `limitsJson`: kotlin.String): kotlin.String {

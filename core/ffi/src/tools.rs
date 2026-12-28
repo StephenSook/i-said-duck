@@ -27,7 +27,8 @@ impl From<uniffi::UnexpectedUniFFICallbackError> for ToolError {
 pub trait DeviceTools: Send + Sync {
     /// A new P-256 key pair in memory, for the coach's device. The bridge asks once for each room.
     fn new_key(&self) -> Result<Arc<dyn RoomKey>, ToolError>;
-    /// A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name.
+    /// A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name, so the bridge
+    /// first looks with `kept_key`, and never asks for one that is there.
     fn new_kept_key(&self, name: String) -> Result<Arc<dyn RoomKey>, ToolError>;
     /// The key pair with this name, also after the app was closed. Nothing if there is none.
     fn kept_key(&self, name: String) -> Result<Option<Arc<dyn RoomKey>>, ToolError>;

@@ -629,7 +629,7 @@ import XCTest
         knob.press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: -0.1, dy: 0.5)))
         wait()
         XCTAssert(app.staticTexts["Time 0 s"].exists, app.debugDescription)
-        XCTAssert((slider.value as? String ?? "").hasPrefix("0 s, Before they go in. Seat 1. Moving near"))
+        XCTAssert((slider.value as? String ?? "").hasPrefix("0 s, Before they go in. Seat 1. Moving on open ground. Seat 2. Waiting on open ground."))
         shoot("the start")
 
         // Turn it with the button and with a finger.

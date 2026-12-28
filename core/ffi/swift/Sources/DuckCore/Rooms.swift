@@ -1,4 +1,4 @@
-// The three ways into a room with no server. Use these, and not the initialisers: they bring the phone's own system tools.
+// The three ways into a room with no server, and the way to forget one. Use these, and not the initialisers: they bring the phone's own system tools.
 // Every step gives a new state. Show what it says, and send everything in `send`, in order.
 
 /// A new room on the coach's device, with a new key and new seat codes.
@@ -11,3 +11,6 @@ public func joinRoom(invite: String, store: RoomStore) throws -> PhoneRoom { try
 public func comeBack(invite: String, state: String, store: RoomStore) throws -> PhoneRoom {
     try PhoneRoom.comeBack(invite: invite, state: state, tools: SystemTools(), store: store)
 }
+
+/// For a room that cannot come back, and that no object on this phone has open. Clears `store` and forgets the key, so the phone can join again.
+public func forgetRoom(invite: String, store: RoomStore) throws { try forgetRoom(invite: invite, tools: SystemTools(), store: store) }

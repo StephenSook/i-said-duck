@@ -132,6 +132,64 @@ class RoundTest {
     }
 
     @Test
+    fun `an app closed halfway through leaving starts again`() {
+        val folder = Files.createTempDirectory("duck").toFile()
+        val file = RoomFile(folder)
+        val stored = folder.resolve("room.json")
+        val invite = newCoachRoom().invites()[0]
+        fun open(): Player {
+            var at: PhoneState? = null
+            return Player(invite, file, {}, { at = it }).also { it.lineIsUp(); assertFalse(at!!.locked) }
+        }
+        open()
+        // The text was cleared, and the key was not forgotten yet.
+        assertTrue(stored.delete())
+        open()
+        val copy = file.text()!!
+        // The key is gone, and the text is still there.
+        forgetRoom(invite, file)
+        stored.writeText(copy)
+        val last = open()
+        assertNotEquals(copy, file.text())
+        last.leave()
+        assertEquals(emptyList(), folder.list()!!.toList())
+    }
+
+    @Test
+    fun `leaving also takes what a save left that stopped halfway`() {
+        val folder = Files.createTempDirectory("duck").toFile()
+        val file = RoomFile(folder)
+        // Something that cannot be replaced stops the save after the new text was written.
+        val inTheWay = folder.resolve("room.json/x").apply { mkdirs() }
+        assertFails { file.save(draft(1)) }
+        assertTrue(folder.resolve("room.new").readText() == draft(1), "the save did not stop halfway")
+        inTheWay.parentFile.deleteRecursively()
+        file.clear()
+        assertEquals(emptyList(), folder.list()!!.toList(), "the arrow is still on the phone")
+        file.save("whole")
+        folder.resolve("room.new").writeText(draft(1))
+        file.clear()
+        assertEquals(emptyList(), folder.list()!!.toList())
+        file.clear()
+    }
+
+    /** No test here can cut the power. This one shows that a save fails when the folder cannot be synced, so it is not left out. */
+    @Test
+    fun `a save is not done before its folder is synced`() {
+        val folder = Files.createTempDirectory("duck").toFile()
+        val file = RoomFile(folder)
+        file.save("first")
+        // Files can still be made and renamed in it, but nobody can open the folder itself.
+        assertTrue(folder.setReadable(false))
+        try {
+            assertFails { file.save("second") }
+            assertFails { file.clear() }
+        } finally {
+            folder.setReadable(true)
+        }
+    }
+
+    @Test
     fun `a bad drawing or a bad code is said out loud`() {
         val t = Table(3)
         assertFailsWith<DuckException.BadInvite> { joinRoom("https://example.com", t.files[0]) }
