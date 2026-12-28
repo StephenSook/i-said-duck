@@ -108,10 +108,10 @@ export async function saved(p: Page, take: Take) {
   const id = 'v'.repeat(22)
   const api = '**/api/sessions/**'
   await p.goto('/saved')
-  await take(p, 'Missing session', p.getByText('This session is missing or was deleted.'))
+  await take(p, 'Missing session', p.getByRole('heading', { name: 'This session is missing or was deleted.' }))
   const release = await hold(p, api, r => r.fulfill({ status: 500, json: { madeUp: true } }))
   await p.goto('/saved#' + id)
-  try { await take(p, 'Opening session', p.getByText('Opening the session.')) }
+  try { await take(p, 'Opening session', p.getByRole('heading', { name: 'Opening the session.' })) }
   finally { release() }
   await take(p, 'Session error', p.getByText(/The room server could not/))
 

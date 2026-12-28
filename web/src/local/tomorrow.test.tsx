@@ -13,7 +13,7 @@ import { PlayScreen } from '../routes/Play.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { seasonId } from '../source/index.ts'
 import { keep } from './keep.ts'
-import { Results, Retry } from '../routes/Saved.tsx'
+import { Results, Retry, Saved } from '../routes/Saved.tsx'
 import { SaveSession } from '../ui/SaveSession.tsx'
 import { LastLine } from '../ui/CoachForms.tsx'
 import { GOALS } from '../ui/words.ts'
@@ -25,6 +25,7 @@ import { completedRetry, retryRoom, unusedRound } from './retry.ts'
 import { placesFor } from '../ground.ts'
 
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
+vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
 
 const roomId = 'a'.repeat(22)
 const sessionId = 'b'.repeat(22)
@@ -57,13 +58,31 @@ function savedExample(): SessionOpened {
     session: { id: sessionId, rounds: [shown], line: view.line, card: view.card, savedAt: shown.sealedAt } }
 }
 
+it('shows a poster while opening a saved link and a way home for a missing link', () => {
+  storage()
+  const page = (hash: string) => render(<MemoryRouter initialEntries={['/saved' + hash]}><Saved /></MemoryRouter>)
+  const opening = page('#' + sessionId)
+  const missing = page('')
+  for (const html of [opening, missing]) {
+    expect(html).toContain('poster-card')
+    expect(html).toContain('quiet-art')
+    expect(html).toContain('big-title')
+  }
+  expect(opening.match(/Opening/g)).toHaveLength(1)
+  expect(missing).toContain('href="/"')
+})
+
 it('credits the reviewer of the retry and leaves unreviewed practice alone', () => {
   const { session } = savedExample()
   const other = unusedRound(session.rounds)!
   const page = (approvedAt: string) => render(<MemoryRouter>
     <Retry session={session} other={{ ...other, approvedBy: 'agent', approvedAt }} progress={null} back={vi.fn()} />
   </MemoryRouter>)
-  expect(page(other.approvedAt)).toContain('An AI agent approved this pair.')
+  const approved = page(other.approvedAt)
+  expect(approved).toContain('An AI agent approved this pair.')
+  expect(approved).toContain('poster-card')
+  expect(approved).toContain('big-title')
+  expect(approved).toContain('coach-beside')
   expect(page('')).not.toContain('approved this pair')
 })
 

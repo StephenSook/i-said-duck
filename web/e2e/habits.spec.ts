@@ -321,6 +321,24 @@ for (const [why, say] of [
     await open(page, `?${view}`)
     const weapon = ['Odin', 'Operator'].includes(look(view).ability!)
     await expect(page.locator('[data-empty]')).toHaveText(weapon && why === 'few' ? 'We have no count for this weapon.' : say)
+    const below = page.locator('.hb-below')
+    const note = below.locator('section').first()
+    const check = page.getByRole('region', { name: 'Check an old note' })
+    await expect(note).toBeVisible()
+    await expect(check).toBeVisible()
+    for (const width of [320, 390, 768, 1024, 1366]) {
+      await page.setViewportSize({ width, height: 768 })
+      for (const size of ['100%', '200%']) {
+        await page.evaluate(size => { document.documentElement.style.fontSize = size }, size)
+        const box = (await note.boundingBox())!
+        expect(box.x).toBeCloseTo((await below.boundingBox())!.x)
+        const other = (await check.boundingBox())!
+        if (width >= 1024) expect(other.x).toBeGreaterThan(box.x)
+        else expect(other.y).toBeGreaterThan(box.y)
+        await expect.poll(() => tooWide(page)).toEqual([])
+      }
+    }
+    await page.evaluate(() => { document.documentElement.style.fontSize = '' })
     await page.locator('.hb-words').getByRole('button').click()
     await expect(card(page)).toHaveAttribute('data-seen', 'habit')
   })

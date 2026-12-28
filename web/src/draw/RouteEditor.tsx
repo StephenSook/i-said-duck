@@ -2,7 +2,8 @@ import type { Point } from '@duck/contracts'
 import { useRef } from 'react'
 import { hitsWall, inWorld, type World } from '../map/route.ts'
 
-export const coordinates = (p: Point) => `${+p.x.toFixed(2)} across, ${+p.y.toFixed(2)} down`
+const metres = (n: number) => +n.toFixed(2)
+export const coordinates = (p: Point) => `${metres(p.x)} across, ${metres(p.y)} down`
 
 /** Add straight segments to a stored walk or start at the dot. Same walls as the pad. */
 export function RouteEditor({ world, start, path, limit, spot, onChange, warn }: {
@@ -12,6 +13,11 @@ export function RouteEditor({ world, start, path, limit, spot, onChange, warn }:
   const x = useRef<HTMLInputElement>(null)
   const y = useRef<HTMLInputElement>(null)
   const end = path.at(-1) ?? start
+  const across = spot.map(p => p.x)
+  const down = spot.map(p => p.y)
+  const left = Math.min(...across), right = Math.max(...across)
+  const top = Math.min(...down), bottom = Math.max(...down)
+  const middle = { x: (left + right) / 2, y: (top + bottom) / 2 }
   const add = () => {
     const point = { x: x.current!.valueAsNumber, y: y.current!.valueAsNumber }
     if (!inWorld(point, world)) return warn('Choose a point on the map.')
@@ -27,9 +33,8 @@ export function RouteEditor({ world, start, path, limit, spot, onChange, warn }:
       }
     }}>
       <summary className="min-h-12 cursor-pointer py-3 font-black">Edit the route</summary>
-      <p>The list uses a stored route. Add or undo points for other turns. A drag also records pauses for replay.</p>
-      <p>Metres from the top left. The map is {world.size.w} across and {world.size.h} down.</p>
-      <p>The spot runs through {spot.map(coordinates).join('. ')}.</p>
+      <p>From the top left, the map runs {world.size.w} metres across and {world.size.h} down.</p>
+      {spot.length > 0 && <p>The spot spans {metres(left)} to {metres(right)} across and {metres(top)} to {metres(bottom)} down, with its middle at {coordinates(middle)}.</p>}
       <p className="sr-only">Walls. {world.walls.map((wall, i) => `Wall ${i + 1}. ${wall.map(coordinates).join('. ')}.`).join(' ')}</p>
       <p className="sr-only">Current points. {(path.length ? path : [start]).map(coordinates).join('. ')}.</p>
       <div key={coordinates(end)} className="grid grid-cols-2 gap-2">
