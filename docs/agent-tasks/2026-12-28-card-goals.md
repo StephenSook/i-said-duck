@@ -26,3 +26,10 @@ All rooms were made up (`madeUp: true`).
 The sandbox blocked the `pnpm check` pipe and local ports. Approval requests failed. Playwright listed 39 reveal cases. No browser or server suite ran. Keyboard, widths, downloads, print and live rooms remain unchecked.
 
 Both apps need the same form and validation in LastPages and Room, plus matching live, saved and PrintCard lines. Neither app changed.
+
+## After the agent
+
+- Claude Code looked at the team card on the website and kept the code as it was. The whole browser suite ran with it.
+- Both phone apps get the same words in a task of their own, before this goes to main.
+
+Commits: 072512adbc27
