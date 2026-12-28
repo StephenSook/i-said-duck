@@ -212,10 +212,30 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertEquals("made-up-e", open().read()?.token)
     }
 
-    @Test fun aFailedWriteRetriesWithoutSpendingAnotherCode() {
+    private fun saved(room: Char, seat: Int = 1): SavedSeat {
+        val link = "https://duck.example/play#" + room.toString().repeat(22) + "." + seat.toString().repeat(22)
+        return SavedSeat(link, "made-up-$room-$seat", Seat(seat), null, null, Sketch())
+    }
+
+    @Test fun changingSeatsDoesNotCostAnotherRoom() {
+        val store = SeatStore(page.activity)
+        for (room in 'a'..'d') store.save(saved(room))
+        val next = saved('d', 2)
+        assertNull(store.read(next.link))
+        store.save(next)
+        val reopened = SeatStore(page.activity)
+        assertEquals(saved('a').token, reopened.read(saved('a').link)?.token)
+        assertNull(reopened.read(saved('d').link))
+        assertEquals(next.token, reopened.read(next.link)?.token)
+        reopened.save(saved('e'))
+        assertNull(reopened.read(saved('a').link))
+        assertEquals(saved('b').token, reopened.read(saved('b').link)?.token)
+    }
+
+    private fun failFirstSave(): ContextWrapper {
         val prefs = page.activity.getSharedPreferences("live-seat", 0)
         var attempts = 0
-        val context = object : ContextWrapper(page.activity) {
+        return object : ContextWrapper(page.activity) {
             override fun getSharedPreferences(name: String, mode: Int) = object : SharedPreferences by prefs {
                 override fun edit(): SharedPreferences.Editor {
                     if (++attempts > 1) return prefs.edit()
@@ -225,7 +245,28 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
                 }
             }
         }
-        val store = SeatStore(context)
+    }
+
+    @Test fun retryFromPreviousActivityCannotUndoForgetAndSave() {
+        val a = saved('a')
+        val b = saved('b')
+        SeatStore(page.activity).save(a)
+        val old = SeatStore(failFirstSave())
+        old.save(a)
+        assertTrue(old.failed)
+        val reopened = SeatStore(page.activity)
+        reopened.forget(a.link)
+        reopened.save(b)
+        assertFalse(reopened.failed)
+        assertEquals(b.token, SeatStore(page.activity).read()?.token)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+        val disk = SeatStore(page.activity)
+        assertNull(disk.read(a.link))
+        assertEquals(b.token, disk.read(b.link)?.token)
+    }
+
+    @Test fun aFailedWriteRetriesWithoutSpendingAnotherCode() {
+        val store = SeatStore(failFirstSave())
         val link = "https://duck.example/play#aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbb"
         store.save(SavedSeat(link, "made-up", Seat(1), null, null, Sketch()))
         assertTrue(store.failed)

@@ -1,6 +1,7 @@
 package com.stephensookra.isaidduck.room.live
 
 import com.stephensookra.isaidduck.room.*
+import com.stephensookra.isaidduck.room.View as SoloView
 
 interface Line {
     fun send(text: String): Boolean
@@ -30,12 +31,22 @@ data class SeatState(
 
     fun display(content: Content): View? {
         if (view !is View.Finished) return view
-        // Only the room has the complete team line. A reconnect can also miss the last round.
+        var team = view.line
         var personal = view.mine.takeUnless { view.card.newPlan }
-        if (personal == null && finishedRound != null && seat != null) {
-            personal = view.card.playerLine(seat, finishedRound, content.world, finishedRound.details(content))
+        if (finishedRound != null) {
+            val facts = finishedRound.details(content)
+            val habit = finishedRound.habit
+            // The room already includes any correction the coach made.
+            if (finishedRound.coachReading == null && habit != null && habit.id != "teapots-courtyard-defence-turret" &&
+                (facts.result == GoalResult.Uncertain || facts.reason != null)
+            ) {
+                team = SoloView.Finished(view.card, habit, facts.result, reason = facts.reason).text
+            }
+            if (personal == null && seat != null) {
+                personal = view.card.playerLine(seat, finishedRound, content.world, facts)
+            }
         }
-        return view.copy(mine = personal?.takeUnless { it == view.line })
+        return view.copy(line = team, mine = personal?.takeUnless { it == view.line || it == team })
     }
 }
 

@@ -2,12 +2,15 @@ import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disa
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { readArrows } from '@duck/reader'
-import type { Point } from '@duck/contracts'
+import type { Point, Shown } from '@duck/contracts'
+import { roomEnd } from '@duck/contracts/lines'
+import openJob from '../content/made-up/open-job.json' with { type: 'json' }
 import cases from '../content/made-up/phone-rounds.json' with { type: 'json' }
 import { sample } from './src/content.ts'
 import { ABILITIES } from './src/ground.ts'
 import { percents } from './src/habits/say.ts'
 import { newRoom, SEATS, viewFor } from './src/local/room.ts'
+import { roomLine } from './src/local/useSeen.ts'
 import { plansOf } from './src/reveal/plans.ts'
 import { Reveal } from './src/reveal/Reveal.tsx'
 import { cardText, headAt, requestLine, resultLines, resultTitle, seatState, spotResult } from './src/reveal/say.ts'
@@ -61,6 +64,15 @@ it('keeps the introduction, plan rule and dated habit counts with both phones', 
   const card = { ...s.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
   for (const count of cases.counts) expect(cardText('', card, s)).toContain(count)
   expect(cases.estimate).toBe(`Our estimate: ${percents(s.habit)} of rounds.`)
+})
+
+it('explains the open job with the same reveal as both phones', () => {
+  expect(openJob.madeUp).toBe(true)
+  const shown = openJob.reveal.now as unknown as Shown
+  expect(readArrows(shown.answers, shown.notes.spot, shown.goals, shown.entryAt)).toMatchObject(shown.reading)
+  expect(roomEnd(openJob.finish.card, shown)).toBe(openJob.finish.line)
+  expect(roomLine(openJob.finish, shown)).toBe(openJob.expected)
+  expect(roomLine(openJob.finish)).toBe(openJob.finish.line)
 })
 
 it('counts on-time arrivals separately from the number of answers', () => {

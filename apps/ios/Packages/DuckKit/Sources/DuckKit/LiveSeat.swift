@@ -32,6 +32,7 @@ public struct LiveSeat: Sendable {
     private var retryAt: Double?
     // A player can do only one thing at a time. The next step needs the room's reply.
     private(set) var pending: ClientMsg?
+    private var restoredSeat: Seat?
     // The view consumes pending before SavedPlay sees the transition.
     private(set) var pendingLockRound: String?
     private var lockSends = 0
@@ -42,7 +43,7 @@ public struct LiveSeat: Sendable {
     }
 
     mutating func restoreLock(seat: Seat, round: String, draft: Draft) {
-        self.seat = seat
+        restoredSeat = seat
         pending = .lock(round, draft)
         lockSends = 1
     }
@@ -62,12 +63,20 @@ public struct LiveSeat: Sendable {
     public func display(in content: Content) -> ServerMsg.View? {
         guard case .finished(let line, let card, let mine) = view else { return view }
         let plan = LastLine(who: card.who, withWhat: card.withWhat, when: card.when, skipIf: card.skipIf, leftOpen: card.leftOpen)
-        // Only the room has the complete team line. A reconnect can also miss the last round.
+        var team = line
         var personal = plan.newPlan ? nil : mine
-        if personal == nil, let shown = finishedRound, let seat {
-            personal = plan.playerLine(seat, shown: shown, world: content.world, facts: shown.reveal(in: content))
+        if let shown = finishedRound {
+            let facts = shown.reveal(in: content)
+            // The room already includes any correction the coach made.
+            if shown.coachReading == nil, let habit = shown.habit, habit.id != "teapots-courtyard-defence-turret",
+               facts.result == .uncertain || facts.reason != nil {
+                team = Card(line: plan, habit: habit, result: facts.result, reason: facts.reason).text
+            }
+            if personal == nil, let seat {
+                personal = plan.playerLine(seat, shown: shown, world: content.world, facts: facts)
+            }
         }
-        return .finished(line, card, personal == line ? nil : personal)
+        return .finished(team, card, personal == line || personal == team ? nil : personal)
     }
 
     public mutating func step(_ event: Event, at now: Double) -> [Effect] {
@@ -130,6 +139,9 @@ public struct LiveSeat: Sendable {
                 return stop(Refusal(field: "seatCode", why: "That code is not for a player.", fix: "Ask for a player link."))
             case .welcome(let role, let key):
                 guard !welcomed, seat == nil || seat == role, !key.isEmpty else { return [] }
+                // A saved arrow can predate the current seat key for this room.
+                if let restoredSeat, restoredSeat != role { pending = nil }
+                restoredSeat = nil
                 seat = role
                 token = key
                 welcomed = true
@@ -152,7 +164,7 @@ public struct LiveSeat: Sendable {
                    mine.seat != seat || mine.roundId != round.round.id { return [] }
                 missed = false
                 let greeting = status == .joining
-                if greeting { fault = nil }
+                if greeting || view?.roundID != next.roundID { fault = nil }
                 // The finish has no round ID. A reconnect could have missed a new round.
                 if !greeting, case .finished = next, case .revealed(let shown, _, _) = view {
                     finishedRound = shown
@@ -231,7 +243,7 @@ public struct LiveSeat: Sendable {
         }
         clearLine()
         tries += 1
-        if seat == nil && tries >= 6 {
+        if seat == nil && restoredSeat == nil && tries >= 6 {
             return stop(Refusal(field: "room", why: "The room did not answer.", fix: "Check your connection and try again."))
         }
         status = .retrying
@@ -246,6 +258,16 @@ public struct LiveSeat: Sendable {
         fault = reason
         if forget { token = nil }
         return forget ? [.forget, .disconnect] : [.disconnect]
+    }
+}
+
+private extension ServerMsg.View {
+    var roundID: String? {
+        switch self {
+        case .drawing(let current, _, _), .guessing(let current, _, _): current.round.id
+        case .revealed(let now, _, _): now.round.id
+        case .lobby, .waiting, .finished: nil
+        }
     }
 }
 

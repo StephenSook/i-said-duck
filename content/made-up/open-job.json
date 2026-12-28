@@ -1,0 +1,54 @@
+{
+  "madeUp": true,
+  "reveal": {
+    "phase": "revealed", "before": null, "control": null,
+    "now": {
+      "id": "round-1", "wording": "Go around the low road.", "roundEndsAt": 19, "entryAt": 8,
+      "scene": {
+        "id": "pond-room-1", "map": "Pondside", "madeUp": true,
+        "players": [
+          {"seat": 1, "ours": true, "x": 20, "y": 48},
+          {"seat": 2, "ours": true, "x": 28, "y": 47},
+          {"seat": 3, "ours": true, "x": 36, "y": 48},
+          {"seat": 4, "ours": true, "x": 50, "y": 20},
+          {"seat": 5, "ours": true, "x": 51, "y": 12}
+        ]
+      },
+      "habit": {
+        "id": "herons-pondside-alarm", "team": "The Herons", "ability": "Alarm box", "state": "alive",
+        "map": "Pondside", "side": "attack", "boxes": [],
+        "early": {"hits": 26, "rounds": 48, "series": 4, "from": "2030-01-10", "to": "2030-04-10"},
+        "later": {"hits": 12, "rounds": 21, "series": 2, "from": "2030-05-10", "to": "2030-06-10"},
+        "others": {"hits": 19, "rounds": 380, "series": 38, "from": "2030-01-10", "to": "2030-06-10"}
+      },
+      "notes": {
+        "text": "Look by Low road.", "spot": [{"x": 43, "y": 35}, {"x": 45, "y": 35}, {"x": 44, "y": 38}],
+        "early": {"hits": 26, "rounds": 48, "series": 4, "from": "2030-01-10", "to": "2030-04-10"}
+      },
+      "goals": [{"how": "go-around", "who": "any", "grade": "best"}],
+      "answers": [
+        {"seat": 1, "roundId": "round-1", "path": [{"x": 20, "y": 48}, {"x": 40, "y": 47}], "stamp": null, "leaveAt": 0, "endLevel": 0}
+      ],
+      "reading": {
+        "owner": "nobody", "seats": [], "usedAbility": [], "groups": [[1]],
+        "arrivals": [{"seat": 1, "at": null, "cleared": false}],
+        "goalsMet": [true], "sure": true, "uncoveredFor": 10
+      },
+      "seats": [
+        {"seat": 1, "state": "answered"}, {"seat": 2, "state": "no-answer"},
+        {"seat": 3, "state": "no-answer"}, {"seat": 4, "state": "no-answer"}, {"seat": 5, "state": "no-answer"}
+      ],
+      "reasons": []
+    }
+  },
+  "finish": {
+    "phase": "finished", "line": "Still open: nobody has this job.", "mine": null,
+    "card": {
+      "who": "", "withWhat": "", "when": "", "skipIf": "", "leftOpen": true,
+      "early": {"hits": 26, "rounds": 48, "series": 4, "from": "2030-01-10", "to": "2030-04-10"},
+      "later": {"hits": 12, "rounds": 21, "series": 2, "from": "2030-05-10", "to": "2030-06-10"},
+      "others": {"hits": 19, "rounds": 380, "series": 38, "from": "2030-01-10", "to": "2030-06-10"}
+    }
+  },
+  "expected": "1 of 5 answered, too few to tell. Still open: nobody has this job."
+}

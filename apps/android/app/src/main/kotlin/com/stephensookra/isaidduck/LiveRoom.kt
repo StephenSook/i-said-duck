@@ -72,7 +72,10 @@ private class Socket(invite: Invite, events: Events) : Line {
 internal data class SavedSeat(
     val link: String, val token: String, val seat: Seat, val pending: ClientMsg?,
     val drawing: View.Drawing?, val sketch: Sketch, val savedAt: Long = 0,
-)
+) {
+    // /play#room.code identifies the seat. Only the part before the last dot counts toward the room limit.
+    val room get() = link.substringBeforeLast('.')
+}
 
 // Keep writes in order. A drag should not wait for the disk at every point.
 private val seatWrites = Dispatchers.IO.limitedParallelism(1).asExecutor()
@@ -83,13 +86,17 @@ internal data class Instructions(val seat: Seat, val line: String, val mine: Str
 private const val DAY = 86_400_000L
 
 internal class SeatStore(private val context: Context, private val now: () -> Long = System::currentTimeMillis) {
+    private companion object {
+        // A retry can outlive the activity that scheduled it. All stores write the same file.
+        var latest: CompletableFuture<Boolean>? = null
+    }
+
     private val prefs get() = context.getSharedPreferences("live-seat", Context.MODE_PRIVATE)
     val notices = Notices()
     val readFailed = "Could not restore your seat. Ask the coach for a new link."
     private val writeFailed = "Could not save your seat. Keep the app open. We will try again."
     private val damagedSeat = "damagedSeat"
     private val damagedDrawing = "damagedDrawing"
-    private var latest: CompletableFuture<Boolean>? = null
     private var retry: Cancel? = null
     var failed by mutableStateOf(false)
         private set
@@ -125,7 +132,7 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
                 warn(damagedSeat, readFailed)
                 null
             }
-        }
+        }.distinctBy { it.room }
         // The previous version kept one seat without a date. Give it one day on first read.
         if (damaged != null || seats.any { it.savedAt == 0L }) {
             seats = seats.map { if (it.savedAt == 0L) it.copy(savedAt = now()) else it }
@@ -186,7 +193,7 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
     fun save(value: SavedSeat, dragging: Boolean = false, backup: Pair<String, String>? = null) {
         load()
         val time = now()
-        val others = seats.filter { it.link != value.link && time - it.savedAt < DAY }
+        val others = seats.filter { it.room != value.room && time - it.savedAt < DAY }
         seats = listOf(value.copy(savedAt = time)) + others.take(3)
         write(dragging, backup)
     }
@@ -211,7 +218,7 @@ internal class SeatStore(private val context: Context, private val now: () -> Lo
             if (latest !== write) return
             if (!kept) {
                 if (!failed) notices.show(if (rooms.isEmpty()) SAVE_FAILED else writeFailed)
-                retry = after(2000) { this.write(backup = backup) }
+                retry = after(2000) { if (latest === write) this.write(backup = backup) }
             } else if (failed) {
                 notices.resolve(writeFailed)
                 notices.resolve(SAVE_FAILED)

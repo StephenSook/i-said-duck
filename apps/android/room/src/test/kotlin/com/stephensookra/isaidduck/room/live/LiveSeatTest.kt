@@ -43,6 +43,26 @@ class LiveSeatTest {
     private val lines = mutableListOf<Fake>()
     private val line get() = lines.last()
 
+    @Test fun openJobUsesTheRevealOnce() {
+        val file = repo.resolve("content/made-up/open-job.json")
+        val row = Json.parseToJsonElement(file.readText()).jsonObject
+        assertTrue(row.getValue("madeUp").jsonPrimitive.boolean)
+        val finish = row.getValue("finish").jsonObject
+        val expected = row.getValue("expected")
+        for (sent in listOf(finish.getValue("line"), expected)) {
+            val player = LiveSeat("made-up", ::after, { Fake(it).also(lines::add) })
+            player.start()
+            line.welcome()
+            line.events.message("""{"type":"view","view":${row["reveal"]}}""")
+            assertIs<View.Revealed>(player.state.view)
+            val end = JsonObject(finish + ("line" to sent))
+            line.events.message("""{"type":"view","view":$end}""")
+            val page = assertIs<View.Finished>(player.state.display(madeUp))
+            assertEquals(expected.jsonPrimitive.content, page.line)
+            assertEquals("You did not draw this one.", page.mine)
+        }
+    }
+
     @Test fun liveLines() {
         val file = repo.resolve("apps/android/room/src/test/resources/last-line.json")
         val table = Json.parseToJsonElement(file.readText()).jsonObject
