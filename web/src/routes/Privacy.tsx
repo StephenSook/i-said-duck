@@ -44,7 +44,7 @@ export function Privacy() {
         <p>Android keeps links and seat keys for up to four rooms. They expire 24 hours after their last save.</p>
         <p>On iPhone and iPad, seat keys have no time limit. "Forget rooms" clears keys, codes and the last link. The camera scans room codes.</p>
         <p>Both apps remove seats when they see rooms close.</p>
-        <p className="mb-0"><a className="underline" href="https://github.com/StephenSook/i-said-duck/issues" rel="noreferrer" target="_blank">GitHub Issues</a></p>
+        <p className="mb-0">Contact us on <a className="underline" href="https://github.com/StephenSook/i-said-duck/issues" rel="noreferrer" target="_blank">GitHub Issues</a>.</p>
       </div>
     </Shell>
   )
