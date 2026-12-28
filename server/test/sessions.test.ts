@@ -8,7 +8,8 @@ import { MAX_VISITORS } from '../src/sessions.ts'
 import { Phone, SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, web } from './help.ts'
 
 const CARD = { who: 'Seat 1', withWhat: 'a drone', when: 'before we go', skipIf: 'you see it is gone' }
-const LINE = 'Still open: nobody has this job.'
+// The made-up habit is dead, so a job left open still ends with the skip line.
+const LINE = 'We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.'
 const ask = (method: string, path: string, key?: string, body?: unknown) =>
   web(path, { method, headers: key ? { authorization: `Bearer ${key}` } : {}, ...(body !== undefined && { body: JSON.stringify(body) }) })
 const at = (id: string) => `/api/sessions/${id}`

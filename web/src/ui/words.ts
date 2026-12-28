@@ -1,14 +1,13 @@
-import type { Count, Goal, Habit, RoundBox } from '@duck/contracts'
+import type { Goal, Habit, RoundBox } from '@duck/contracts'
+import { dates, day, share } from '@duck/contracts/lines'
+
+export { dates, day, share }
 
 /** "recon-bolt" becomes "Recon bolt". Names people gave stay as they are. */
 export const nice = (name: string) => (name && name === name.toLowerCase() ? name[0]!.toUpperCase() + name.slice(1).replaceAll('-', ' ') : name)
 
-const calendar = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-export const day = (iso: string) => calendar.format(new Date(`${iso}T12:00:00Z`))
-export const dates = (c: Count) => (c.from === c.to ? day(c.from) : `${day(c.from)} to ${day(c.to)}`)
 /** Notes are written with dates like 2030-01-10. People read Jan 10, 2030. */
 export const readable = (text: string) => text.replace(/\b\d{4}-\d\d-\d\d\b/g, day)
-export const share = (c: Count) => `${c.hits} of ${c.rounds} rounds`
 
 export function patchNames(rows: RoundBox[], includeSingle = false) {
   const patches = [...new Set(rows.map(b => b.patch).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))

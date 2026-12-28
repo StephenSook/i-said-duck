@@ -1,8 +1,10 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
 import type { Card, ClientMsg, Habit, Point, Seat, Shown } from '@duck/contracts'
+import { endLine, finalLine, newPlan, picked, teamGoal, teamPlans, type TeamGoal } from '@duck/contracts/lines'
 import { sameWords, words } from '@duck/contracts/words'
 import type { LocalShown } from './room.ts'
-import { dates, share } from '../ui/words.ts'
+
+export { finalLine, newPlan, teamGoal, teamPlans }
 
 type Spot = { name: string; at: Point }
 
@@ -16,41 +18,12 @@ export function landmark(at: Point, places: Spot[]): string {
 }
 export const spotName = (spot: Point[], places: Spot[]) => landmark(middle(spot), places)
 
-// A finished live view can have no round. Keep the plan in the four nonempty card fields.
-export const teamPlans = {
-  ignore: { withWhat: 'no ability here', line: 'Nobody uses an ability here' },
-  'go-around': { withWhat: 'a way around', line: 'Everybody goes around it' },
-}
-type TeamGoal = keyof typeof teamPlans
-type Job = Pick<Card, 'leftOpen' | 'who' | 'withWhat'>
-
-export function teamGoal(card: Job): TeamGoal | undefined {
-  if (card.leftOpen || card.who !== 'Everyone') return
-  if (card.withWhat === teamPlans.ignore.withWhat) return 'ignore'
-  if (card.withWhat === teamPlans['go-around'].withWhat) return 'go-around'
-}
-
 export function cardJob(team: TeamGoal | undefined, { who, withWhat }: Pick<Card, 'who' | 'withWhat'>, pick: boolean) {
   if (!team) return { who, withWhat }
   if (!pick) return { who: 'Everyone', withWhat: teamPlans[team].withWhat }
   const seat = assignedSeat(who)
   return { who: seat ? `Coach's pick: Seat ${seat}` : '', withWhat }
 }
-
-const picked = (who: string) => /^Coach's pick: (Seat [1-5])$/.exec(who)?.[1]
-export const newPlan = (card: Job) => !card.leftOpen && !!(teamGoal(card) || picked(card.who))
-
-export function finalLine(card: Card): string {
-  if (card.leftOpen) return 'Still open: nobody has this job.'
-  const team = teamGoal(card)
-  if (team) return `${teamPlans[team].line} ${card.when.trim()} unless ${card.skipIf.trim()}.`
-  const choice = picked(card.who)
-  const who = choice ? `The coach chose ${choice}. ${choice}` : card.who
-  return `${who} checks it with ${card.withWhat}, ${card.when}. Skip it if ${card.skipIf}.`
-}
-
-const goneLine = (later: Habit['later']): string =>
-  `We rarely saw it set from this spot: ${share(later)}, ${dates(later)}. Skip this check unless you see it.`
 
 export type Evidence = Pick<LocalShown, 'reading' | 'goals' | 'coachReading'> & Partial<Pick<Shown, 'answers' | 'wording'>>
 type Verdict = { status: 'uncertain' | 'met' | 'missed'; canAssign: boolean; reason?: string; team?: TeamGoal }
@@ -142,8 +115,7 @@ export function planFault(plan: Plan, shown: Shown) {
 
 /** The shared line goes to the card, print, picture, team chat and every phone. */
 export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, shown: Evidence): string {
-  const line = habit.state === 'dead' ? goneLine(habit.later) : finalLine(card)
-  return explainLine(line, card, shown)
+  return explainLine(endLine(card, habit), card, shown)
 }
 
 // A saved or live line can arrive without the explanation, or already include it.

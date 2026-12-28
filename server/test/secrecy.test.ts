@@ -1,4 +1,5 @@
-import type { Role, Seat } from '@duck/contracts'
+import type { Card, Role, Seat } from '@duck/contracts'
+import { endLine } from '@duck/contracts/lines'
 import { describe, expect, it } from 'vitest'
 import { MADE_UP } from '../src/rounds.ts'
 import type { viewFor } from '../src/view.ts'
@@ -11,6 +12,7 @@ function leaks(role: Role | null, text: string): string[] {
   if (role !== 'coach' && /clear-with-ability|"goals"|"salt"/.test(text)) found.push('goals')
   if (role !== 'coach' && /lockedCount|reasonCount/.test(text)) found.push('how many are locked')
   if (/"later"|"state":"(alive|unclear|dead)"/.test(text)) found.push('later count')
+  if (/2 of 21|Skip this check|checks it with/.test(text)) found.push('the last line')
   if (/"(entryAt|similarId|pickedBecause|approvedBy)"/.test(text)) found.push('the saved scene')
   if (role !== 'coach' && /took-it-this-way/.test(text) && role !== 1) found.push('a reason')
   return found
@@ -57,6 +59,16 @@ describe('no_early_answers', () => {
     // The phone in help.ts reads strictly too, so this only counts what was sent.
     await t.coach.ask({ type: 'pick', habitId: MADE_UP.habits[0]!.id }).catch(() => {})
     expect(leaks('coach', t.coach.heard.join())).toEqual(['the saved scene'])
+  })
+  it('catches the skip line if a view sends it too soon', async () => {
+    const t = await sitDown()
+    const { later } = MADE_UP.habits[0]!
+    const line = endLine({ leftOpen: true } as Card, { state: 'dead', later })
+    await plant(t, (real) => (role, state, rounds) => {
+      const view = real(role, state, rounds)
+      return view.phase === 'drawing' ? { ...view, round: { ...view.round, notes: { ...view.round.notes, text: line } } } : view
+    })
+    expect(await attack(t)).toContain('screen got the last line')
   })
   it('finds nothing in the real room', async () => expect(await attack(await sitDown())).toEqual([]))
 })
