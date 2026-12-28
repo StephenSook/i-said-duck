@@ -45,6 +45,9 @@ async function screens(page: Page) {
     // The walk picks the example route again before locking this seat.
     await draw(page, 16, 0)
     await expect(lock(page)).toBeEnabled()
+    // The hint "Set when" goes away once this player has set a time.
+    await page.getByRole('slider').first().press('ArrowRight')
+    await expect(card.getByText('Set when', { exact: true })).toHaveCount(0)
     await expect(card.locator('.pad [data-arrow] [data-head]')).toHaveCount(1)
     pad = await capture(card.locator('.pad'))
   })

@@ -115,7 +115,7 @@
     {"id": "tool-vitest", "kind": "tool", "say": "Vitest", "proof": [{"file": "package.json", "find": "\"vitest\""}]},
     {"id": "tool-sql", "kind": "tool", "say": "SQL", "proof": [{"file": "data-build/checks.sql", "find": "<="}]},
     {"id": "jetbrains-judges", "kind": "number", "say": "The log shows 19 tasks so far", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-(?!.*\\| Outside Air \\|)", "is": 19}]},
-    {"id": "jetbrains-ai", "kind": "number", "say": "19 of 160 tasks", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-.*\\| (Air, from the command line|Junie) \\|", "is": 19}, {"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-", "is": 160}]},
+    {"id": "jetbrains-ai", "kind": "number", "say": "19 of 161 tasks", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-.*\\| (Air, from the command line|Junie) \\|", "is": 19}, {"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-", "is": 161}]},
     {"id": "log-dates", "kind": "number", "say": "Dec 26 to Dec 28, 2026", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-26 |"}, {"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-28 |"}]},
     {"id": "jetbrains-start", "kind": "number", "say": "all since Dec 27, 2026", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-27 |"}, {"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| 2026-12-26 .*\\| (Air, from the command line|Junie) \\|", "is": 0}]},
     {"id": "live-runs", "kind": "number", "say": "18 runs in three engines", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "seven separate browsers, 18 runs in three engines, all passed"}, {"file": "web/e2e/live.spec.ts", "test": "seven devices play one live round and keep their own seats through a drop and reload"}]},
