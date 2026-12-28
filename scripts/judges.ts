@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 export function unfinished(guide: string) {
@@ -52,26 +51,9 @@ export function judgeTasks(log: string, records: Record<string, string>, showcas
 const root = resolve(import.meta.dirname, '..')
 const read = (file: string) => readFileSync(join(root, file), 'utf8')
 
-export function checkHistory(tasks: { commit: string }[], history: string[]) {
-  for (const { commit } of tasks) {
-    if (history.filter(id => id.startsWith(commit)).length !== 1)
-      throw Error(`${commit} must identify one commit in HEAD history. Use a full checkout.`)
-  }
-}
-
 export function judgeGuide() {
   const records = Object.fromEntries(readdirSync(join(root, 'docs/agent-tasks')).filter(file => file.endsWith('.md'))
     .map(file => [file, read('docs/agent-tasks/' + file)]))
   const log = judgeTasks(read('docs/JETBRAINS-LOG.md'), records, read('AI_SHOWCASE.md'))
   return { ...log, missing: unfinished(read('JUDGES.md')) }
-}
-
-if (resolve(process.argv[1] ?? '') === import.meta.filename) {
-  const guide = judgeGuide()
-  const history = execFileSync('git', ['rev-list', 'HEAD'], { cwd: root, encoding: 'utf8' })
-  checkHistory(guide.tasks, history.trim().split('\n'))
-  const file = join(root, 'web/src/judges/guide.json')
-  writeFileSync(file, JSON.stringify(guide, null, 2) + '\n')
-  console.log(`${guide.tasks.length} of ${guide.total} tasks in Air or Junie. Wrote ${file}`)
-  if (process.argv.includes('--build')) execFileSync('pnpm', ['build'], { cwd: root, stdio: 'inherit' })
 }

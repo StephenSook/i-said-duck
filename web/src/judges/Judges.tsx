@@ -2,11 +2,14 @@ import { Link } from 'react-router'
 import { Head } from '../art/Figures.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
-import guide from './guide.json'
 import './judges.css'
 
+// Read from the log, the records and JUDGES.md when the site is built.
+declare const __JUDGE_GUIDE__: ReturnType<typeof import('../../../scripts/judges.ts')['judgeGuide']>
+const guide = __JUDGE_GUIDE__
+
 const points = [
-  [1, 'Use of JetBrains tools', 'Codex added the counts in JetBrains Air.', '/how', 'See the counts'],
+  [1, 'Use of JetBrains tools', `${guide.tasks.length} coding tasks ran in Air or Junie. Each one links to its record.`, '#built', 'See the tasks'],
   [2, 'Product experience', 'You can play a whole round alone.', '/', 'Play a round'],
   [3, 'Real problem and audience', 'A coach can give five players one sentence to act on.', '/coach', 'Try coaching'],
   [4, 'Creativity and originality', 'The table shows where each arrow goes as time passes.', '/table', 'Try the table'],

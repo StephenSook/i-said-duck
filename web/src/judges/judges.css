@@ -1,4 +1,7 @@
 .judges main { max-width: calc(72rem + 2 * var(--side)); margin-inline: auto; }
+/* The sentence and the first card need air under the big title. */
+.judges main > p { margin: 16px 0 24px; }
+.judges section > p { margin: 8px 0 16px; }
 .judges .card { display: grid; gap: 24px; margin: 0; list-style: none; }
 .judges .card li { display: grid; gap: 12px; }
 .judges ol li { grid-template-columns: auto 1fr; align-items: center; }

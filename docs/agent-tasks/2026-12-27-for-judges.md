@@ -26,3 +26,12 @@ Asked for a three-minute guide with five judging points, the JetBrains task reco
 The sandbox blocked the tsx pipe in `pnpm check`, local server tests and Playwright preview on port 4391. Requests to run outside the sandbox failed. Playwright listed six cases. None ran before or after the change. Chromium also failed to start offline. Layout, keyboard use and reduced motion remain unchecked in a browser. I checked the record paths locally only.
 
 No commit. The task required the changes to stay in the working tree.
+
+## After the agent
+
+- The task list was a saved file that could go stale. The site now reads the log, the records and JUDGES.md each time it is built. The check of the commits was already in `scripts/check_history.sh`, so the second one is gone.
+- The first button led to a page that never names JetBrains. It now goes to the tasks themselves.
+- `/judges` has its row in the list of page states, and one browser test waits out the double-press guard.
+- Claude Code ran the browser tests and looked at the page at 390 and 1440 wide. No person has reviewed it.
+
+Commits: 72297b40df9e

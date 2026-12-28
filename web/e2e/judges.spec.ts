@@ -1,5 +1,6 @@
 import { expect, test, type Response } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { enter } from './help.ts'
 
 const read = (path: string) => readFileSync(new URL('../../' + path, import.meta.url), 'utf8')
 const rows = read('docs/JETBRAINS-LOG.md').split('\n').filter(line => /^\| \d{4}-/.test(line))
@@ -29,13 +30,13 @@ test('the footer opens the five judging points by keyboard and only then loads t
   ])
   await expect(points.last()).toContainText('No film yet')
   const destinations = [
-    ['/how', 'How it works | I Said Duck'], ['/', 'I Said Duck'], ['/coach', 'Coach | I Said Duck'],
+    ['/judges#built', 'For judges | I Said Duck'], ['/', 'I Said Duck'], ['/coach', 'Coach | I Said Duck'],
     ['/table', 'Table view | I Said Duck'], ['/story', 'The story | I Said Duck'],
   ] as const
   for (const [index, [path, title]] of destinations.entries()) {
     const action = points.nth(index).getByRole('link')
     await expect(action).toHaveAttribute('href', path)
-    await action.press('Enter')
+    await enter(action)
     await expect(page).toHaveURL(path)
     await expect(page).toHaveTitle(title)
     await page.goBack()
