@@ -227,6 +227,28 @@ class RoomsTest {
         assertEquals(Unusable.KEY_GONE, error.why)
     }
 
+    @Test fun aDamagedRoomCanBeLeftAndThePhoneJoinsAgain() {
+        fun damage(how: String) = java.io.File(folders[0], "nearby.json").run {
+            if (how == "file") writeText("{") else files[0].save(files[0].read()!!.invite, "{}")
+        }
+        phones[0].join(desk.state.codes[0])
+        loop.advance()
+        for ((i, how) in listOf("file", "state").withIndex()) {
+            phones[0].close()
+            damage(how)
+            phones[0] = PlayerRoom(loop, lines[0], files[0])
+            phones[0].comeBack()
+            assertNotNull(phones[0].state.fault, how)
+            phones[0].leave()
+            assertNull(phones[0].state.fault, how)
+            assertNull(files[0].read(), how)
+            phones[0].join(desk.state.codes[i + 1])
+            loop.advance()
+            assertNull(phones[0].state.fault, how)
+            assertEquals(i + 2, phones[0].state.seat, how)
+        }
+    }
+
     @Test fun firstSaveFailsBeforeTheLineOpens() {
         val file = files[0]
         phones[0] = PlayerRoom(loop, lines[0], object : RoomStorage by file {

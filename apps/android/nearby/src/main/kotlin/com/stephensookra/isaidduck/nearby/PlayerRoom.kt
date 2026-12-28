@@ -149,17 +149,30 @@ class PlayerRoom(
         link.stop()
     }
 
-    /** Leave forgets the key. Closing just releases the handle for a later comeBack. */
+    // A room that nobody can open again must not keep this phone out of the next one.
+    private fun openToEnd() {
+        val saved = try {
+            file.read() ?: return
+        } catch (_: IllegalArgumentException) {
+            return file.clear()
+        } catch (_: NoSuchElementException) {
+            return file.clear()
+        } catch (_: java.nio.charset.CharacterCodingException) {
+            return file.clear()
+        }
+        try {
+            core = restorePhone(saved.invite, saved.text, file.store(saved.invite))
+        } catch (_: DuckException.CannotComeBack) {
+            file.clear()
+        } catch (_: DuckException.BadInvite) {
+            file.clear()
+        }
+    }
+
+    /** Leave forgets the key, unless the saved room is too damaged to reach it. Closing just releases the handle for a later comeBack. */
     fun leave() {
         try {
-            if (core == null) file.read()?.let { saved ->
-                try {
-                    core = restorePhone(saved.invite, saved.text, file.store(saved.invite))
-                } catch (error: DuckException.CannotComeBack) {
-                    if (error.why != Unusable.KEY_GONE) throw error
-                    file.clear()
-                }
-            }
+            if (core == null) openToEnd()
             core?.end()
         } catch (_: Exception) {
             stopped = true

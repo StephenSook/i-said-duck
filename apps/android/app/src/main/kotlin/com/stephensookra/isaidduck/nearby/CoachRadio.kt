@@ -73,7 +73,7 @@ internal class CoachRadio(app: Context, loop: RoomLoop, service: UUID, events: L
             if (phones[device] !== this) return
             phones.remove(device)
             waiting.cancel()
-            if (cancel) runCatching { server?.cancelConnection(device) }
+            if (cancel) quietly { server?.cancelConnection(device) }
             pipe?.let {
                 it.close()
                 events.gone(it)
@@ -147,8 +147,8 @@ internal class CoachRadio(app: Context, loop: RoomLoop, service: UUID, events: L
     }
 
     override fun stop() {
-        runCatching { advertiser?.stopAdvertising(advertising) }
+        quietly { advertiser?.stopAdvertising(advertising) }
         phones.values.toList().forEach { it.drop() }
-        runCatching { server?.close() }
+        quietly { server?.close() }
     }
 }

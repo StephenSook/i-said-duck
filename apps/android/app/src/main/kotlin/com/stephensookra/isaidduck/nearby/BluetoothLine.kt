@@ -50,6 +50,15 @@ class BluetoothLine(context: Context, private val loop: RoomLoop, private val co
     }
 }
 
+// Closing a radio that the system already closed is not a fault.
+internal fun quietly(block: () -> Unit) {
+    try {
+        block()
+    } catch (_: SecurityException) {
+    } catch (_: IllegalStateException) {
+    }
+}
+
 /** Each open owns its callbacks. Work already posted by a retired radio cannot reach its successor. */
 @SuppressLint("MissingPermission")
 internal abstract class Radio(

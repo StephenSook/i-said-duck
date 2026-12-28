@@ -135,8 +135,8 @@ internal class PlayerRadio(app: Context, loop: RoomLoop, service: UUID, events: 
     override fun stop() {
         pipe?.close()
         pipe = null
-        runCatching { scanner?.stopScan(found) }
-        runCatching { gatt?.disconnect() }
-        runCatching { gatt?.close() }
+        quietly { scanner?.stopScan(found) }
+        quietly { gatt?.disconnect() }
+        quietly { gatt?.close() }
     }
 }

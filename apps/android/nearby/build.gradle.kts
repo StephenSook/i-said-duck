@@ -17,7 +17,7 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.serialization.json)
     testImplementation(kotlin("test"))
-    testImplementation("net.java.dev.jna:jna:5.19.1")
+    testImplementation(libs.jna)
 }
 
 val repo = rootDir.resolve("../..").canonicalFile

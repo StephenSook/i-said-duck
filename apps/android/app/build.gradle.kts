@@ -85,6 +85,8 @@ android {
         versionName = "0.1.0"
         buildConfigField("String", "ROOM_SITE", JsonOutput.toJson(roomSite))
         manifestPlaceholders["roomHost"] = roomHost ?: "unused.invalid"
+        // The core is built for these three.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -219,7 +221,7 @@ dependencies {
     implementation(project(":room"))
     implementation(project(":nearby"))
     implementation(project(":core"))
-    implementation("net.java.dev.jna:jna:5.19.1@aar")
+    implementation(variantOf(libs.jna) { artifactType("aar") })
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
