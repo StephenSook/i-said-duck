@@ -1,9 +1,10 @@
-import constants from '@duck/contracts/constants.json'
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Point, Seat, Shown } from '@duck/contracts'
-import { pathLength } from '@duck/reader'
+import { pathLength, pointAlong } from '@duck/reader'
 import type { World } from '../map/route.ts'
+import { stopsAt } from './replay.ts'
 
-export type Plan = { place: string; seats: Seat[]; second: number }
+export type Plan = { place: string; label: World['places'][number] | undefined; seats: Seat[]; second: number; time: string; detail: string }
 // A line that stops this close, in metres, is at the place. A little further away is only near it.
 const [AT, NEAR] = [4, 9]
 const OPEN_GROUND = 'Open ground'
@@ -22,14 +23,52 @@ function nameOf(ends: Point[], places: World['places']): string {
   return far < NEAR ? `Near ${name}` : OPEN_GROUND
 }
 
-/** One row for each plan: who went, where it ends, and when the last of them gets there. The last point somebody drew counts, never the curve. */
+function direction(from: Point, end: Point) {
+  const angle = Math.atan2(from.y - end.y, from.x - end.x)
+  return ['right', 'bottom right', 'below', 'bottom left', 'left', 'top left', 'above', 'top right'][(Math.round(angle * 4 / Math.PI) + 8) % 8]!
+}
+
+function approach(path: Point[]) {
+  const length = pathLength(path)
+  const { wayIn } = constants.samePlan
+  return length > wayIn ? direction(pointAlong(path, 1 - wayIn / length), path.at(-1)!) : ''
+}
+
+/** The reader supplies the groups. Describe only differences at the same named place. */
 export function plansOf(shown: Pick<Shown, 'answers' | 'reading'>, world: World): Plan[] {
-  return shown.reading.groups.map((seats) => {
+  const rows = shown.reading.groups.map((seats) => {
     const group = shown.answers.filter((a) => seats.includes(a.seat))
+    const stops = group.map(a => a.hold ? 0 : stopsAt(a))
+    const first = Math.round(Math.min(...stops))
+    const second = Math.max(...stops)
+    const last = Math.round(second)
+    const tools = group.flatMap(a => a.stamp && shown.reading.usedAbility.includes(a.seat) ? [a.stamp.ability] : [])
+    const ends = group.map(a => a.path.at(-1)!)
     return {
-      seats,
-      place: group.every((a) => a.hold) ? 'Stays put' : nameOf(group.map((a) => a.path.at(-1)!), world.places),
-      second: Math.max(...group.map((a) => (a.hold ? 0 : a.leaveAt + pathLength(a.path) / constants.runSpeed))),
+      seats, second, group, tools, ends,
+      place: group.every((a) => a.hold) ? 'Stays put' : nameOf(ends, world.places),
+      time: first === last ? `${last} s` : `${first} to ${last} s`,
     }
+  })
+  return rows.map(({ seats, place, time, second, tools, group, ends }) => {
+    const peers = rows.filter(r => r.place === place && r.seats !== seats)
+    const detail: string[] = []
+    if (tools.length) detail.push([...new Set(tools)].join(', ') + ' at spot')
+    else if (peers.some(r => r.tools.length)) detail.push('No ability at spot')
+    const level = group[0]!.endLevel
+    const label = place === OPEN_GROUND ? { name: place, at: ends[0]!, level }
+      : world.places.find(p => p.name === place || 'Near ' + p.name === place)
+    if (peers.some(r => r.group[0]!.endLevel !== level)) detail.push(`Level ${level}`)
+    if (!group[0]!.hold && peers.some(r => r.group[0]!.endLevel === level && !!r.tools.length === !!tools.length
+      && Math.abs(r.second - second) <= constants.samePlan.seconds)) {
+      const apart = peers.flatMap(r => r.ends).find(p =>
+        ends.some(e => Math.hypot(e.x - p.x, e.y - p.y) > constants.samePlan.metres))
+      if (apart) detail.push('Stops ' + direction(ends[0]!, apart))
+      else {
+        const ways = new Set(group.map(a => approach(a.path)).filter(Boolean))
+        if (ways.size) detail.push('From ' + [...ways].join(' or '))
+      }
+    }
+    return { seats, place, label, second, time, detail: detail.join(' · ') }
   })
 }

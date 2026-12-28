@@ -1,0 +1,84 @@
+import { expect, test, type Page } from '@playwright/test'
+import { answerAllFive, draw, enter, fits, lock, pick, press } from './help.ts'
+
+test.use({ reducedMotion: 'reduce' })
+
+const start = async (page: Page) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+}
+
+test('the pitch and first action fit above the footer', async ({ page }) => {
+  await page.goto('/')
+  for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => document.fonts.ready)
+    await expect(page.locator('h1 + p')).toHaveText(/VALORANT coaches.*one sentence.*five players draw.*plans/i)
+    await expect(page.locator('.main-button')).toBeInViewport({ ratio: 1 })
+    expect(await page.locator('.page-first').evaluate(e => e.clientHeight)).toBeLessThanOrEqual(height)
+    await fits(page)
+  }
+})
+
+test('lock stays below the map on each seat, even during hints', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page)
+  for (let seat = 1; seat <= 5; seat++) {
+    await expect(page.getByRole('heading', { name: `Seat ${seat} of 5` })).toBeVisible()
+    await expect(lock(page)).toBeInViewport({ ratio: 1 })
+    await draw(page, 3, 0)
+    const map = (await page.locator('.drawing').boundingBox())!
+    expect((await lock(page).boundingBox())!.y).toBeGreaterThanOrEqual(map.y + map.height)
+    await expect(lock(page)).toBeInViewport({ ratio: 1 })
+    await lock(page).click()
+  }
+})
+
+test('the next try fits on a laptop and the second round is a new look', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 })
+  await start(page)
+  await answerAllFive(page, Array(5).fill('The corner'))
+  await press(page, 'Change the words')
+  const again = page.getByRole('button', { name: 'Try it on a similar round' })
+  await expect(again).toBeInViewport({ ratio: 1 })
+  await expect(page.getByLabel('New sentence')).toHaveValue(/^Seat 4, clear/)
+  await expect(page.getByRole('radio', { name: 'Say who' })).toBeChecked()
+  await page.getByLabel('Seat to name').selectOption({ label: 'Seat 2' })
+  await expect(page.getByLabel('New sentence')).toHaveValue(/^Seat 2, clear/)
+  await again.click()
+  await answerAllFive(page, Array(5).fill('stay'))
+  await expect(page.locator('.reveal')).toContainText('Nobody moved.')
+  await expect(page.locator('.reveal')).not.toContainText('Your first look in this session.')
+})
+
+test('keyboard focus moves without outlining a heading', async ({ page }) => {
+  await page.goto('/')
+  await enter(page.locator('.main-button'))
+  await expect(page.locator('.solo')).toBeFocused()
+  await expect(page.locator('h1')).toHaveCSS('outline-style', 'none')
+  await pick(page, 'The corner')
+  await enter(lock(page))
+  await enter(page.getByRole('button', { name: 'Show it with 1 of 5' }))
+  await expect(page.locator('h1')).toBeFocused()
+  await expect(page.locator('h1')).toHaveCSS('outline-style', 'none')
+  const help = page.locator('summary').filter({ hasText: 'What counts as one plan?' })
+  await help.focus()
+  await expect(help).toHaveCSS('outline-style', 'solid')
+  await help.press('Enter')
+  await expect(page.locator('.reveal details[open]')).toContainText('way in')
+})
+
+test('all named destinations, including extra plans, are on the map', async ({ page }) => {
+  await start(page)
+  const places = ['The corner', 'Back yard', 'Middle gap', 'Home wall', 'Garden']
+  await answerAllFive(page, places)
+  await page.getByText('2 more plans').click()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const place of places) {
+      await expect(page.locator('.reveal-said')).toContainText(place)
+      await expect(page.locator('.reveal-map svg').getByText(place, { exact: true })).toBeVisible()
+    }
+    await fits(page)
+  }
+})

@@ -163,7 +163,7 @@ test('a wall clock rollback cannot extend the reveal delay', async ({ context })
   await coach.clock.fastForward(31_000)
   await expect(coach.getByRole('button', { name: 'Show it with 1 of 5' })).toBeEnabled()
   await press(coach, 'Show it with 1 of 5')
-  await expect(coach.getByText(/1 arrow, 1 plan/).first()).toBeVisible()
+  await expect(coach.getByText(/1 stayed put/).first()).toBeVisible()
 })
 
 test('lifting another finger leaves the drawing finger in control', async ({ page }, info) => {
