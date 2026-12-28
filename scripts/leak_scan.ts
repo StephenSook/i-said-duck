@@ -19,6 +19,8 @@ const RULES: [string, RegExp][] = [
   ['seven-digit id', /(?<![\w#]|\d\.)\d{7}(?!\w|\.\d)/],
   ['exact time', /\d{4}-\d\d-\d\d[T ]\d\d:\d\d|(?<!\d)\d\d:\d\d:\d\d\.\d{3}|(?<![\w.])1[5-9]\d{11}(?![\w.])/],
   ['raw field name', /\b(series_?id|game_?id|player_?id|team_?id|occurred_?at|correlation_?id|sequence_?number|series_?state|game_?state)\b/i],
+  // A saved reply that opened a room or a session. Code names these fields too, but never with a whole key beside them.
+  ['room or session key', /\b(coachToken|screenCode|visitorToken|deleteKey|seatCodes)\\?["']?\s*:\s*\[?\s*\\?["'`][\w-]{22}\\?["'`]/],
   ['answers not marked made up', /["']?madeUp["']?\s*:\s*false\b/],
 ]
 /** Made-up examples need times too. They all use this one invented day. */
@@ -56,6 +58,20 @@ const libraryNumbers = () => new Set(LIBRARIES.map((f) => join('web/node_modules
 export const roomRounds = (): string[] => {
   const { habits, scenes } = JSON.parse(readFileSync('server/rounds/made-up.json', 'utf8')) as { habits: { id: string }[]; scenes: { scene: { id: string } }[] }
   return [...habits.map((h) => h.id), ...scenes.map((s) => s.scene.id)]
+}
+
+type Spot = { x: number; y: number }
+/** Where everybody stands in each live round. A round under another name still has these places. */
+const roomPlaces = () => (JSON.parse(readFileSync('server/rounds/made-up.json', 'utf8')) as { scenes: { scene: { players: Spot[] } }[] })
+  .scenes.map(({ scene }) => scene.players.map(({ x, y }) => `${x},${y}`))
+let places: string[][] | undefined
+/** Any live round in this text, by its id or by where its players stand. With no ids there is nothing to look for. */
+export function holdsLiveRound(text: string, ids: string[]): boolean {
+  if (!ids.length) return false
+  if (ids.some((id) => text.includes(id))) return true
+  const found = new Set([...text.matchAll(/\bx\\?["']?\s*:\s*(-?[\d.]+)\s*,\s*\\?["']?y\\?["']?\s*:\s*(-?[\d.]+)/g)].map(([, x, y]) => `${Number(x)},${Number(y)}`))
+  places ??= roomPlaces()
+  return places.some((all) => all.every((place) => found.has(place)))
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -236,7 +252,7 @@ export function scanPacked(file: string, bytes: Buffer, names: string[] = [], ro
       // A line number means nothing in a binary member, so each rule is said once.
       if (binary) for (const rule of new Set(hits.map((f) => f.rule))) fault(place, rule)
       else for (const hit of hits) fault(place, hit.rule, hit.line)
-      if (rounds.some((id) => blocks.some((text) => text.includes(id)))) fault(place, room)
+      if (blocks.some((text) => holdsLiveRound(text, rounds))) fault(place, room)
       if (content.length) read++
     } catch {
       fault(place, 'member that cannot be read')
@@ -299,7 +315,7 @@ function main(args: string[]): number {
       if (!text.trim()) continue
       read++
       faults.push(...scanText(file, text, names, kind === '.js' ? allowed : undefined))
-      if (secret.some((id) => text.includes(id))) faults.push({ file, line: 0, rule: 'a live room round in a public file' })
+      if (holdsLiveRound(text, secret)) faults.push({ file, line: 0, rule: 'a live room round in a public file' })
     }
     if (!read) { say(`no files read in ${root}, so this check proves nothing`); return 1 }
     say(`${root === '--repo' ? 'repo' : root}: ${read} files read${unpacked ? `, ${unpacked} members of packed files read` : ''}${names.length ? `, ${names.length} names checked` : ''}`)
