@@ -4,8 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -15,9 +17,19 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,6 +50,7 @@ import com.stephensookra.isaidduck.Paint
 import com.stephensookra.isaidduck.QuietButton
 import com.stephensookra.isaidduck.SentenceField
 import com.stephensookra.isaidduck.Type
+import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
@@ -62,6 +75,20 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
     val desk = game.desk
     val wording = desk.sentence ?: writing.firstWords
     val wide = twoColumns()
+    var playing by rememberSaveable { mutableStateOf(false) }
+    val draw = remember { FocusRequester() }
+    val play = remember { FocusRequester() }
+    var returnTo by remember { mutableStateOf<FocusRequester?>(null) }
+    if (playing) ExampleDialog(game.content) { tryIt ->
+        playing = false
+        returnTo = if (tryIt) draw else play
+    }
+    LaunchedEffect(returnTo) {
+        val target = returnTo ?: return@LaunchedEffect
+        withFrameNanos { }
+        target.requestFocus()
+        returnTo = null
+    }
     val map: @Composable ColumnScope.() -> Unit = {
         MapPicture(
             world, writing.scene, notes.spot, notes.early,
@@ -70,7 +97,18 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
     }
     Page(
         "I Said Duck", Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
-        footer = { MainButton("Draw what you would do") { game.send(Coach) { ClientMsg.Seal(it, wording, desk.goals) } } },
+        footer = {
+            // The example stands here, so somebody who opens the app sees it without scrolling.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
+                    if (desk.sentence == null) QuietButton("Play the example", Modifier.focusRequester(play).focusProperties { canFocus = true }, Paint.ink) { playing = true }
+                    if (BuildConfig.DEBUG || BuildConfig.ROOM_SITE.isNotBlank()) QuietButton("Join a room", colour = Paint.ink, onClick = join)
+                }
+                Box(Modifier.focusRequester(draw).focusProperties { canFocus = true }) {
+                    MainButton("Draw what you would do") { game.send(Coach) { ClientMsg.Seal(it, wording, desk.goals) } }
+                }
+            }
+        },
     ) {
         CoachCard(listOf("Same words.", "Five", "ways."), 48.sp, wire = true) {
             Text(Sentences.INTRO)
@@ -88,7 +126,6 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
                 Goals(game)
             }
             Fault(game.refusal)
-            if (BuildConfig.DEBUG || BuildConfig.ROOM_SITE.isNotBlank()) QuietButton("Join a room", onClick = join)
         }
     }
 }

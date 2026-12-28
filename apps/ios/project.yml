@@ -38,6 +38,8 @@ targets:
         buildPhase: resources
       - path: ../../content/made-up/places.json
         buildPhase: resources
+      - path: ../../content/made-up/example.json
+        buildPhase: resources
       - path: ../../content/made-up/habits.json
         buildPhase: resources
       - path: ../../contracts/constants.json
