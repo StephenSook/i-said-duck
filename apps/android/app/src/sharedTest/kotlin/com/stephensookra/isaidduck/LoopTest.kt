@@ -13,6 +13,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.core.content.getSystemService
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -206,6 +208,71 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     private fun stay(on: Boolean) = page.onNode(hasText("Stay here") and hasClickAction()).performScrollTo().assert(if (on) isOn() else isOff())
+
+    @Test fun coachReading() {
+        start(2f)
+        press("Draw what you would do")
+        repeat(2) {
+            pick("Go to", "The corner")
+            press("Lock my arrow")
+        }
+        press("Show it now, with 2 of 5")
+        val edit = "I read it differently"
+        press(edit)
+        sees("Who clears the spot?")
+        press("Nobody")
+        press("Cancel")
+        doesNotSee("Use our reading")
+        press(edit)
+        press("Two or more seats")
+        sees("Which seats?")
+        press("Seat 2")
+        page.onNode(hasText("Use my reading") and hasClickAction()).assertIsNotEnabled()
+        page.onNode(hasText("Seat 3") and hasClickAction()).assertDoesNotExist()
+        checkButtons()
+        press("Seat 1")
+        press("Use my reading")
+        sees("Seats 1 and 2 cleared it.")
+        press("Use our reading")
+        sees("You asked for one. Two went.")
+        press(edit)
+        press("One seat")
+        sees("Which seat?")
+        press("Seat 1")
+        press("Use my reading")
+        sees("Seat 1 cleared it.")
+        sees("The coach read it this way.")
+        sees("Our reading was that nobody cleared it.")
+        press("Open table")
+        sees("Times follow the drawn paths.")
+        doesNotSee("The spot stays open")
+        press("Back to arrows")
+        press("Change the words")
+        sees("Seat to name, Seat 1")
+        press("Try it on a similar round")
+        press("Stay here")
+        press("Lock my arrow")
+        press("Show it now, with 1 of 5")
+        doesNotSee("Use our reading")
+        press(edit)
+        press("I cannot tell")
+        press("Use my reading")
+        press("Put both side by side")
+        sees("Seat 1 cleared it.")
+        sees("The coach cannot tell.")
+        press("Write the last line")
+        doesNotSee("With what?")
+        press("Leave this open on purpose.")
+        press("Make the card")
+        sees("The coach cannot tell. The coach left the job open. Still open: nobody has this job.")
+        sees("Share as picture")
+        press("Copy for team chat")
+        page.runOnIdle {
+            val clip = page.activity.getSystemService<android.content.ClipboardManager>()?.primaryClip
+            assertTrue(requireNotNull(clip).getItemAt(0).text.toString().contains("The coach read it this way. The coach cannot tell."))
+        }
+        press("Start again")
+    }
 
     @Test fun teamPlanAndSeatChoice() {
         start()

@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     private val content get() = page.activity.bundled()
 
-    private fun finish(sentence: String, line: LastLine, all: Boolean): View.Finished {
+    private fun finish(sentence: String, line: LastLine, all: Boolean, choice: CoachReading? = null): View.Finished {
         val data = content
         var room = Room(data)
         fun send(msg: ClientMsg, role: Role = Role.Coach) {
@@ -31,6 +31,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             send(ClientMsg.Lock(room.roundId, stayOn(scene.dot(Seat(1)))), Role.Player(Seat(1)))
         }
         send(ClientMsg.Reveal(room.roundId))
+        if (choice != null) send(ClientMsg.ReadRound(room.roundId, choice))
         send(ClientMsg.Finish(room.roundId, line))
         return room.viewFor(Role.Coach) as View.Finished
     }
@@ -65,6 +66,14 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             val pixel = image.getPixel((dot.x * 4).toInt(), (dot.y * 4).toInt())
             assertEquals(seat in answered, Color.alpha(pixel) > 0)
         }
+    }
+
+    @Test fun coachReadingOnPaper() {
+        val card = finish(Sentences.FIRST, LastLine(leftOpen = true), false, CoachReading(null))
+        val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
+        assertTrue("The coach read it this way. The coach cannot tell." in words)
+        assertTrue("Our reading was that nobody cleared it." in words)
+        assertFalse("Too close to call" in words)
     }
 
     @Test fun teamAndCoachChoice() {

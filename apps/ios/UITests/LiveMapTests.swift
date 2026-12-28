@@ -116,6 +116,7 @@ import XCTest
         let slider = app.sliders["Replay time"]
         XCTAssertTrue(slider.waitForExistence(timeout: 5))
         let play = app.buttons["Play it back"]
+        XCTAssertFalse(app.buttons["I read it differently"].exists)
         if !play.isHittable { app.swipeUp() }
         play.tap()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 2))

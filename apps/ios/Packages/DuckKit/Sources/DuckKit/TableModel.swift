@@ -21,12 +21,12 @@ public struct Ribbon: Identifiable, Sendable {
     public var end: Moment { moments[moments.count - 1] }
 
     private let speed: Double
-    init(_ arrow: Shown.Arrow, visit: SpotReading.Visit, speed: Double, tableEnd: Double) {
+    init(_ arrow: Shown.Arrow, visit: SpotReading.Visit, speed: Double, tableEnd: Double, timed: Bool = true) {
         self.arrow = arrow
         self.speed = speed
         atSpot = visit.arrival
         used = visit.used
-        clears = visit.clears
+        clears = timed && visit.clears
         var moments = [Moment(point: arrow.path[0], second: 0)]
         if arrow.path.metres == 0 {
             moments.append(Moment(point: arrow.path[0], second: tableEnd))
@@ -73,6 +73,7 @@ public struct TableModel: Sendable {
     public let end: Double
     public let result: GoalResult
     public let ribbons: [Ribbon]
+    public let coachWord: String?
 
     public init(content: Content, shown: Shown) {
         self.init(content: content, reveal: shown.reveal, entry: content.record(shown.round.scene.id).entryAt,
@@ -99,19 +100,28 @@ public struct TableModel: Sendable {
         self.end = end
         self.covered = covered
         result = reveal.result
+        coachWord = reveal.coachReading == nil ? nil : reveal.spotWord
         ribbons = zip(reveal.arrows, visits).map {
-            Ribbon($0, visit: $1, speed: content.constants.runSpeed, tableEnd: end)
+            Ribbon($0, visit: $1, speed: content.constants.runSpeed, tableEnd: end, timed: reveal.coachReading == nil)
         }
     }
 
-    public enum Status: String, Sendable { case before = "Before they go in", open = "Open", covered = "Covered", after = "After the check", unsure = "Too close to call." }
+    public struct Status: Equatable, Sendable {
+        public let rawValue: String
+        public static let before = Status(rawValue: "Before they go in")
+        public static let open = Status(rawValue: "Open")
+        public static let covered = Status(rawValue: "Covered")
+        public static let after = Status(rawValue: "After the check")
+        public static let unsure = Status(rawValue: TableWords.unsure)
+    }
 
     public func status(at second: Double) -> Status {
-        second < start ? .before : second >= limit ? .after : second < covered ? .open : .covered
+        if let coachWord { return Status(rawValue: coachWord) }
+        return second < start ? .before : second >= limit ? .after : second < covered ? .open : .covered
     }
 
     /// The replay stands on the map, where a close call is never called open or covered.
-    public func replayStatus(at second: Double) -> Status { result == .uncertain ? .unsure : status(at: second) }
+    public func replayStatus(at second: Double) -> Status { coachWord == nil && result == .uncertain ? .unsure : status(at: second) }
 
     public func ribbon(of seat: Seat?) -> Ribbon? { ribbons.first { $0.id == seat } }
 }

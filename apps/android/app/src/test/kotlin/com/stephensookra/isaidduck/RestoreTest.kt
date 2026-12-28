@@ -18,6 +18,24 @@ import org.junit.runner.RunWith
 class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
     private val cases = Json.parseToJsonElement(requireNotNull(javaClass.getResource("/round.json")).readText()).jsonObject
 
+    @Test fun coachChoiceSurvivesFreshLaunch() {
+        val content = page.activity.bundled()
+        fun launch() = Game(content, WordStore(page.activity)).also { runBlocking { it.readPending() } }
+        val game = launch()
+        assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, Sentences.FIRST, listOf(Goal.OneClears)) })
+        val dot = requireNotNull(game.player).second.round.scene.dot(Seat(1))
+        assertTrue(game.send(Role.Player(Seat(1))) { ClientMsg.Lock(it, stayOn(dot)) })
+        game.reveal()
+        runBlocking { game.readPending() }
+        assertTrue(game.send(Role.Coach) { ClientMsg.ReadRound(it, CoachReading(null)) })
+        val restored = launch()
+        assertEquals("The coach cannot tell.", (restored.coach as View.Revealed).now.details.title)
+        assertTrue(restored.send(Role.Coach) { ClientMsg.ReadRound(it, null) })
+        assertEquals("1 stayed put.", (launch().coach as View.Revealed).now.details.title)
+        restored.startAgain()
+        assertTrue(launch().coach is View.Writing)
+    }
+
     @Test fun invalidSavesReturnToWriting() {
         val saver = Game.saver(page.activity.bundled())
         val inputs = cases.getValue("restore").jsonObject.getValue("android").jsonArray

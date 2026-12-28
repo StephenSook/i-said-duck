@@ -318,6 +318,7 @@ class AndroidLiveScreenTest : Hands<MainActivity>(MainActivity::class.java) {
             events.message(raw)
         }
         sees("Play it back")
+        doesNotSee("I read it differently")
         sees("Seat 5: no answer.")
         val slider = page.onNodeWithContentDescription("Replay time")
         fun progress() = slider.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current

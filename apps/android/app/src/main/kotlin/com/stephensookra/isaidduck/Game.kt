@@ -2,6 +2,7 @@ package com.stephensookra.isaidduck
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -70,17 +71,26 @@ internal class WordStore(private val context: Context) {
         }.onFailure { damaged = fields }.getOrThrow()
     }, wordWrites).join()
 
+    fun session(): String? = CompletableFuture.supplyAsync({ prefs.getString("session", null) }, wordWrites).join()
+
+    fun saveSession(text: String?, onFailure: () -> Unit) = enqueue(onFailure) {
+        putString("session", text)
+    }
+
+    fun write(draft: Desk?, onFailure: () -> Unit) = enqueue(onFailure) {
+        val goals = draft?.let { Json.encodeToString(it.goals) }
+        damaged?.let {
+            putString("damagedSentence", it["sentence"]?.toString())
+            putString("damagedGoals", it["goals"]?.toString())
+        }
+        putString("sentence", draft?.sentence).putString("goals", goals)
+    }
+
     @SuppressLint("UseKtx") // The short form does not say whether the save worked.
-    fun write(draft: Desk?, onFailure: () -> Unit) {
+    private fun enqueue(onFailure: () -> Unit, change: SharedPreferences.Editor.() -> Unit) {
         val write = CompletableFuture.supplyAsync({
             runCatching {
-                val goals = draft?.let { Json.encodeToString(it.goals) }
-                val edit = prefs.edit()
-                damaged?.let {
-                    edit.putString("damagedSentence", it["sentence"]?.toString())
-                    edit.putString("damagedGoals", it["goals"]?.toString())
-                }
-                val kept = edit.putString("sentence", draft?.sentence).putString("goals", goals).commit()
+                val kept = prefs.edit().apply(change).commit()
                 if (kept) damaged = null
                 kept
             }.getOrDefault(false)
@@ -148,7 +158,7 @@ class Game private constructor(val content: Content, private var pending: String
         val damaged: String? = null, val drawingLost: Boolean = false,
     )
 
-    internal constructor(content: Content, words: WordStore? = null) : this(content, null, words)
+    internal constructor(content: Content, words: WordStore? = null) : this(content, runCatching { words?.session() }.getOrElse { SAVE_FAILED }, words)
 
     internal val notices = Notices()
     private var damaged: String? = null
@@ -213,6 +223,10 @@ class Game private constructor(val content: Content, private var pending: String
             room = step.room
             val before = (coach as? View.Writing)?.before
             show(emptyList(), if (before == null) Desk() else Desk(goals = before.goals))
+            if (room.coachReads > 0) {
+                val text = Json.encodeToString(Saved(room.save(), desk))
+                words?.saveSession(text) { notices.show(SAVE_FAILED) }
+            }
             true
         }
         is Step.Refused -> {
@@ -238,6 +252,7 @@ class Game private constructor(val content: Content, private var pending: String
     fun startAgain() {
         saveWords(null)
         room = Room(content)
+        words?.saveSession(null) { notices.show(SAVE_FAILED) }
         show(emptyList(), Desk())
     }
 

@@ -19,7 +19,7 @@ struct TableScreen: View {
         self.table = table
         self.solo = solo
         self.back = back
-        _second = State(initialValue: (table.start + table.covered) / 2)
+        _second = State(initialValue: table.coachWord == nil ? (table.start + table.covered) / 2 : table.start)
     }
 
     /// On its side the picture has its own column, so it stays when the words scroll. Very large buttons go to the words, or they would push it away.
@@ -49,7 +49,7 @@ struct TableScreen: View {
                     if !wide { picture.frame(height: min(width, height * 0.5)).padding(.horizontal, -16) }
                     clock
                     Text(TableWords.window(table)).font(.strong)
-                    Text(TableWords.ring(table)).font(.small)
+                    if table.coachWord == nil { Text(TableWords.ring(table)).font(.small) }
                 }
                 seats
             } footer: {

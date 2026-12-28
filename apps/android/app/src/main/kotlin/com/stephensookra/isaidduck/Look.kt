@@ -251,7 +251,7 @@ fun Card(content: @Composable ColumnScope.() -> Unit) {
 
 /** The one main button on a page. */
 @Composable
-fun MainButton(text: String, fill: Color = Paint.ink, colour: Color = Color.White, onClick: () -> Unit) {
+fun MainButton(text: String, fill: Color = Paint.ink, colour: Color = Color.White, enabled: Boolean = true, onClick: () -> Unit) {
     val awake = LocalAwake.current
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
@@ -262,7 +262,7 @@ fun MainButton(text: String, fill: Color = Paint.ink, colour: Color = Color.Whit
             Modifier.widthIn(max = 520.dp).fillMaxWidth().graphicsLayer {
                 scaleX = size
                 scaleY = size
-            }.clip(shape).background(fill).clickable(touch, ripple(), role = Role.Button) { if (awake()) onClick() }
+            }.clip(shape).background(if (enabled) fill else Paint.night).clickable(touch, ripple(), enabled = enabled, role = Role.Button) { if (awake()) onClick() }
                 .heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 8.dp),
             Alignment.Center,
         ) { Text(text, textAlign = TextAlign.Center, style = Type.button) }
@@ -281,11 +281,11 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, colour: Color = Pai
 
 /** A button that stays on until it is pressed again. */
 @Composable
-fun Toggle(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+fun Toggle(text: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val shape = RoundedCornerShape(28.dp)
     Box(
         Modifier.fillMaxWidth().clip(shape).background(if (on) Paint.ink else Color.White).border(2.dp, Paint.ink, shape)
-            .toggleable(on, role = Role.Button, onValueChange = onChange).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            .toggleable(on, enabled = enabled, role = Role.Button, onValueChange = onChange).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         Alignment.Center,
     ) { Text(text, color = if (on) Color.White else Paint.ink, style = Type.strong) }
 }

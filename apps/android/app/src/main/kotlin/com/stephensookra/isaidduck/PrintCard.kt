@@ -93,8 +93,9 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
         blocks.clear()
         height = 0f
         add("I Said Duck   /   ${world.name}   /   $title", 12, bold = true, gap = 10)
-        if (card.result == GoalResult.Uncertain) add(TableWords.UNSURE, 14, bold = true)
+        if (shown.coachReading == null && card.result == GoalResult.Uncertain) add(TableWords.UNSURE, 14, bold = true)
         add(card.text, points, bold = true, gap = 10)
+        for (line in shown.details.caption) add(line)
         if (habit.state == Habit.State.Dead && !card.line.newPlan) add(if (card.line.leftOpen) card.line.text else "The plan was: ${card.line.text}")
         add("Coach: ${shown.wording}", 14, gap = 10)
         add("$group $seen", 11)

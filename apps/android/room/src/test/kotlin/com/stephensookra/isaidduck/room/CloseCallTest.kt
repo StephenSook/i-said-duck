@@ -41,6 +41,14 @@ class CloseCallTest {
         assertTrue(TableWords.window(Table(madeUp, now)).startsWith("Too close to call. "))
         if (goal == Goal.OneClears) {
             assertEquals("leftOpen", room.refusal(coach, ClientMsg.Finish(room.roundId, line)).field)
+            val read = ClientMsg.ReadRound(now.id, CoachReading(listOf(seat(3))))
+            val restored = Room.open(madeUp, room.after(coach, read).save())
+            assertNull(assertNotNull(restored.revealed.before).coachReading)
+            val corrected = restored.revealed.now
+            assertEquals(GoalResult.Met, corrected.result)
+            assertEquals("Seat 3", corrected.suggestedLine.who)
+            assertEquals("Our reading was too close to call.", corrected.details.ourLine)
+            assertEquals(now.details, restored.after(coach, read.copy(choice = null)).revealed.now.details)
             return
         }
         assertEquals(seatFault, room.refusal(coach, ClientMsg.Finish(room.roundId, LastLine())))

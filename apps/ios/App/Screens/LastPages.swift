@@ -124,6 +124,7 @@ struct CardPage: View {
             VStack(alignment: .leading, spacing: 16) {
                 Title(text: title, size: 48)
                 Text(card.text).font(.quote)
+                ForEach(card.shown?.reveal.caption ?? [], id: \.self) { Text($0) }
                 ForEach(card.playerLines(in: game.content.world), id: \.self) { Text($0) }
                 Text(card.habit.stillTrue)
                 VStack(alignment: .leading, spacing: 8) {
