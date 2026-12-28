@@ -32,3 +32,13 @@ I used Codex outside Air because Stephen assigned this task to this copy of the 
 - `pnpm check` stopped because the sandbox blocked the tsx pipe. I used `node --import tsx` for the individual script checks. The separate server suite could not start its workers on localhost. No server tests ran.
 - After the build, `E2E_PORT=4391 pnpm e2e --workers=2 --reporter=line whole-recording.spec.ts` stopped at the local port with EPERM. Approval requests for the blocked commands failed. Playwright listed 15 cases. No browser ran. Layout, map sizes, keyboard, touch, reload, shared links and reduced motion remain unverified in a browser at 320, 390, 768 and 1366.
 - The older arrows-only format lacks the original goals. All three views label the default with "Using the practice goal." The visitor's choices still apply to their own practice. Sessions with recorded goals use those for each group result.
+
+## After the agent
+
+Claude Code read the change and ran what the sandbox could not.
+
+- A typed sentence that shared no word with any recording still got "Is this what you mean?". Now the page says that nobody has answered it. The test failed first.
+- `pnpm check` passed. The eight browser files that touch this work passed, 153 tests.
+- Side by side now asks for an arrow for each seat, as the plan says. After one arrow the coach can still press "Show it with 1 of 5".
+
+Commits: 379599d2095d, fae2daffde37
