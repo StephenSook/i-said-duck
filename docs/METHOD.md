@@ -23,7 +23,7 @@ It is a habit when all of these are true:
 
 A match starts when its series starts. A series can hold more than one map.
 
-**Made-up example.** The Teapots set a turret by the pond in 30 of 60 early rounds. Other teams did it in 20 of 400. That is 50% against 5%, so it is a habit.
+**Made-up example.** From Jan 10 to Apr 10, 2030, the Teapots set a turret by the pond in 30 of 60 early rounds. Other teams did it in 20 of 400 rounds over the same dates. That is 50% against 5%, so it is a habit.
 
 ## Does it still hold?
 
@@ -31,7 +31,7 @@ A match starts when its series starts. A series can hold more than one map.
 - **Dead:** the later rate is 10% or less.
 - **Unclear:** everything else.
 
-If the Teapots did it in 0 of 20 later rounds, the habit is dead. The page strikes out the old number and shows the new one.
+If the Teapots did it in 0 of 20 later rounds from May 10 to Jun 10, 2030, the habit is dead. The page strikes out the old number and shows the new one.
 
 ## Setups that come late in a round
 

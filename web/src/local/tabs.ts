@@ -12,12 +12,19 @@ import { secret } from './seal.ts'
 export { dialTab }
 export type OpenRoom = { dial: Dial; close: () => void }
 
+const roomSlot = (id: string) => `duck-room-${id}-${seasonId}`
+
+export function joinedHere(id: string) {
+  const seats = kept<SavedRoom>(roomSlot(id))?.room?.seats
+  return Array.isArray(seats) ? seats.filter(s => s?.joined).map(s => s.seat) : null
+}
+
 /** Hold a room in this tab. `tabs` lets other tabs in, and starts in the lobby so they can. Resolves to null when another tab already holds this room. */
 export async function openRoom({ ticket, content, revealAfter, tabs, onSave, local }: {
   ticket: RoomCreated; content: Content; revealAfter?: number; tabs: boolean; onSave?: (saved: boolean) => void; local?: LocalRoom
 }): Promise<OpenRoom | null> {
   const { roomId } = ticket
-  const slot = `duck-room-${roomId}-${seasonId}`
+  const slot = roomSlot(roomId)
   let letGo = () => {}
   if (tabs) {
     const got = await new Promise<boolean>((answer) => {

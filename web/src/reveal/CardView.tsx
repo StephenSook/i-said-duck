@@ -10,7 +10,7 @@ import { Poster } from '../ui/Poster.tsx'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
-import { clock, dates, share } from '../ui/words.ts'
+import { clock, share } from '../ui/words.ts'
 import { seenEarlier } from './history.ts'
 import { cardCaption, cardText, habitCounts, lineSource, type CardRecording } from './say.ts'
 import { pictureName, savePicture } from './save.ts'
@@ -58,8 +58,8 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
       <div className="grid gap-1">
         <SourceTag from="counted" madeUp={madeUp} />
         <ul className="counts">
-          {habitCounts(habit, card).map(([name, what, c]) => (
-            <li key={name}><b>{name}</b><span>{what && what + ' in '}{gone && c === card.early ? <s>{share(c)}</s> : share(c)}</span><span>{dates(c)}</span></li>
+          {habitCounts(habit, card).map(([name, what, c, period]) => (
+            <li key={name}><b>{name}</b><span>{what && what + ' in '}{gone && c === card.early ? <s>{share(c)}</s> : share(c)}</span><span>{period}</span></li>
           ))}
         </ul>
       </div>

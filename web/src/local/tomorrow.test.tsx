@@ -14,6 +14,7 @@ import { Reveal } from '../reveal/Reveal.tsx'
 import { seasonId } from '../source/index.ts'
 import { keep } from './keep.ts'
 import { Results } from '../routes/Saved.tsx'
+import { SaveSession } from '../ui/SaveSession.tsx'
 import { LastLine } from '../ui/CoachForms.tsx'
 import { GOALS } from '../ui/words.ts'
 import { apply, newRoom, viewFor, type Room } from './room.ts'
@@ -139,6 +140,45 @@ function storage() {
   }
   return () => JSON.stringify([sessionStorage, localStorage])
 }
+
+it('keeps unreadable rows through another save, opt-in and a single deletion', () => {
+  storage()
+  const shown = played().shown[0]!
+  const damaged = [null, { id: shown.sealHash, wording: 'Still here.', madeUp: true }]
+  sessionStorage.setItem('duck-sentences', JSON.stringify(damaged))
+  expect(rememberSentence(roomId, shown)).toBe(true)
+  expect(sentences()).toHaveLength(1)
+  expect(JSON.parse(sessionStorage.getItem('duck-sentences')!)).toEqual(expect.arrayContaining(damaged))
+  expect(keepSentences(true)).toBe(true)
+  expect(rememberSentence(roomId, shown)).toBe(true)
+  expect(forgetSentence(shown.sealHash)).toBe(true)
+  expect(JSON.parse(localStorage.getItem('duck-sentences')!).rows).toEqual(damaged)
+})
+
+it('distinguishes missing and broken delete details and makes no promise of five answers', () => {
+  storage()
+  vi.stubGlobal('location', { origin: 'https://example.test' })
+  const page = () => render(<SaveSession roomId={roomId} />)
+  expect(page()).toBe('')
+  localStorage.setItem('duck-saved-' + roomId, JSON.stringify({ id: sessionId, deleteKey: key }))
+  expect(page()).toContain('Delete this session')
+  expect.soft(page()).toContain('then see the saved answers')
+  for (const bad of ['{', JSON.stringify({ id: sessionId })]) {
+    localStorage.setItem('duck-saved-' + roomId, bad)
+    expect.soft(page()).toContain('could not read the saved details')
+    expect(page()).not.toContain('Delete this session')
+  }
+})
+
+it('names only the early patches in the round notes, including misses', () => {
+  const room = played()
+  const habit = structuredClone(room.shown[0]!.habit)
+  for (const box of habit.boxes) box.patch = box.part === 'later' ? '9.9' : box.hit ? '0.2' : '0.1'
+  const view = viewFor(1, { ...room, phase: 'drawing', content: { ...room.content, habits: [habit] } })
+  if (view.phase !== 'drawing') throw Error('Missing round')
+  expect(view.round.notes.text).toContain('2 patches, 0.1 to 0.2')
+  expect(view.round.notes.text).not.toContain('9.9')
+})
 
 it('keeps new wording in the tab and drops old history that had no consent', () => {
   storage()
