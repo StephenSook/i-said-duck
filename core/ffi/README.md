@@ -6,7 +6,7 @@ One Rust crate, and UniFFI 0.33.0 writes the Swift and the Kotlin from it. It co
 - Swift: [Example.swift](swift/Tests/DuckCoreTests/Example.swift)
 - Kotlin: [Example.kt](kotlin/src/test/kotlin/com/stephensookra/isaidduck/core/Example.kt)
 
-In both, every step gives a new state. Show what it says, and send everything in `send`, in order. That is all an app does.
+In both, every step gives a new state. Show what it says, and send everything in `send`, in order. The app also gives the core one place to store a text, so a player's phone can come back after the app was closed.
 
 ## iPhone: what to run on the Mac
 
@@ -58,18 +58,39 @@ Without `duck-core.pro` the release build starts and then stops at the first cal
 
 ## What an app must do
 
-- **Use `newCoachRoom` and `joinRoom`.** They bring the phone's own hashing, signing and random bytes. Do not write other tools: the room's key would then be in the app's hands. The core asks for each signature itself, and there is no function to ask for one.
+- **Use `newCoachRoom`, `joinRoom` and `comeBack`.** They bring the phone's own hashing, signing and random bytes. Do not write other tools: the room's key would then be in the app's hands. The core asks for each signature itself, and there is no function to ask for one.
 - **Give each new connection a new line number** on the coach's device, and say `lost` when one ends. The bridge then knows which phone gets what.
 - **Say `connected` each time the line comes up,** also after a drop.
 - **Say `tick` once a second** while a round is open. The bridge has its own clock.
 - **Ask the player before `sameDigits` and `openAnyway`.**
 - **After `ToolsFailed`, start a new room.** Nothing was sent, and this room stays closed.
+- **Give a verdict only when the round stored in the app matches the signed round exactly.** See below.
 - Use one thread for a room.
+
+## Coming back after the app was closed
+
+A player's phone comes back to its room with its drawing, its lock and its key. `RoomFile` in the two examples is all the app needs.
+
+- **The app writes a `RoomStore`:** `save` puts one text in the place of the last one, and `clear` takes it away. The core calls both. `save` may come back only when the text is safely stored.
+- **The order is not up to the app.** The core stores the new state first, and only then gives the app anything to send. If `save` fails, the step gives `NotSaved` and nothing to send, and that room object stops. Open the room again with `comeBack`. What was not stored never left the phone.
+- **Keep the invite too.** When the app opens, or a code is scanned, and a text is stored: call `comeBack` with the invite and that text. Then say `connected` when the line is up. Use one room object at a time.
+- **Call `draw` each time the player lifts the finger.** Then a drawing that is not locked is there again too, in `drawingJson`.
+- **`comeBack` refuses** a text that is damaged, or from another room or seat, or whose key is gone. It throws nothing away, so the app can tell the player first.
+- **Call `end` when the room is over or the player leaves.** It forgets the key and clears the store. After that no old copy can come back.
+- **The private key is never in the text.** It is in Android's key store or the iPhone's keychain. The text does hold the arrow and the secret of its lock, so keep it where only this app can read it, and out of every backup. On Android that is `noBackupFilesDir`.
+- **What this cannot stop:** a player who puts back an old text on purpose. That phone can sign a second lock. An honest coach's device keeps the first. The plan's section 20 says what happens when the coach's device helps.
+- **The 30 seconds start again** when the app opens again, so a wait can be longer and never shorter.
+
+## When a phone may give a verdict
+
+A verdict needs the second the entry comes (`deadline` in `readArrows`), and no message between phones carries it. The app has it only for rounds in its own files. So:
+
+- **A phone gives a verdict only when the round stored in the app matches the signed round exactly.** The signed round is `roundJson`. The same name is not enough: `scene`, `roundEndsAt` and `notes` must all be equal. The sentence, the seal and the time are made in the room, so no stored round has them.
+- **Otherwise it shows the arrows and the leave times, with no verdict.**
 
 ## What the core does not offer yet
 
-- **Coming back after the app was closed.** The key and the locked arrow live in memory only. If the system ends the app in the middle of a room, that phone cannot come back to it. A drop of the line is fine.
-- **The second the entry comes, on a player's phone.** `readArrows` needs `deadline`, and no message between phones carries it. The app has it only for rounds in its own files.
+- **The coach's device coming back after its app was closed.** Its key and the room live in memory only. If that app is closed, start a new room.
 
 ## Files
 
