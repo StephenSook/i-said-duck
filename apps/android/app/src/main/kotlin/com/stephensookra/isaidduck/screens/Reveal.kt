@@ -108,6 +108,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         },
     ) {
         Title(title)
+        now.details.countLine?.let { Text(it) }
         if (!wide) CrowdCard { map() }
         Card {
             if (now.missing.isEmpty()) Tag(TableWords.ALL)
@@ -139,15 +140,15 @@ internal fun ShownMap(
 @Composable
 internal fun Results(details: RevealDetails, alone: Boolean, me: Seat? = null) {
     if (details.arrows.isNotEmpty()) {
-        val headline = details.requestLine(alone).ifEmpty { details.spotLine }
-        Text(headline, style = Type.quote)
+        val headline = details.headline(alone)
+        if (headline.isNotEmpty()) Text(headline, style = Type.quote)
         if (!details.stayedPut) {
             val explain = rememberSaveable { mutableStateOf(false) }
             QuietButton("What counts as one plan?") { explain.value = !explain.value }
             if (explain.value) Text(Sentences.RULE, style = Type.small)
         }
         PlanTable(details, me)
-        if (details.spotLine != headline) Text(details.spotLine, style = Type.strong)
+        if (details.countLine == null && details.spotLine != headline) Text(details.spotLine, style = Type.strong)
         if (details.result != GoalResult.Met && details.goalLine != headline) Text(details.goalLine)
     }
     details.missingLine?.let { Text(it) }
@@ -264,6 +265,6 @@ private fun Side(game: Game, shown: Shown) {
     ShownMap(game.content.world, shown.scene, shown.notes.spot, shown.details)
     Text(shown.details.groupLine(alone = true), style = Type.small)
     Text(shown.details.title, style = Type.strong)
-    Text(shown.details.requestLine(true).ifEmpty { shown.details.spotLine })
+    Text(shown.details.countLine ?: shown.details.headline(true))
     shown.missingLine?.let { Text(it) }
 }

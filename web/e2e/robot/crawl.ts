@@ -153,6 +153,12 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     }
     if (all < 5) await press('Show it with ' + all + ' of 5')
     await page.getByRole('button', { name: 'Play it back' }).waitFor()
+    const said = page.locator('.reveal-said')
+    const title = (await said.locator('h1').textContent())?.trim() ?? ''
+    if (/the job\.|kept clear\.|spent anything here\./.test(title)) {
+      const arrows = all === 1 ? '1 arrow' : all + ' arrows'
+      await expect(said.locator(':scope > p').first()).toHaveText(new RegExp('^' + arrows + ', [1-5] plans?\\.$'))
+    }
     await check('reveal', true)
   }
   for (let i = 0; i < teams; i++) {

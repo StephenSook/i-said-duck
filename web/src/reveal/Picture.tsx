@@ -6,12 +6,23 @@ import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } from '../m
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { bestPlace } from '../map/place.ts'
-import { arrowCount, headAt, spotResult, summary } from './say.ts'
+import { arrowCount, goalLine, headAt, resultLines, spotResult, summary } from './say.ts'
+
+export function ResultSummary({ shown, verdict = false }: { shown: Shown; verdict?: boolean }) {
+  const { title, count } = resultLines(shown)
+  if (count) return <><p className="m-0 text-xl leading-snug font-extrabold">{title}</p><p className="m-0">{count}</p></>
+  const line = verdict && goalLine(shown)
+  const text = summary(shown)
+  return <>
+    <p className="m-0 text-xl leading-snug font-extrabold">{text}</p>
+    {line && !text.endsWith(line) && <p className="m-0">{line}</p>}
+  </>
+}
 
 export type Extra = { mine?: Seat | undefined; stood?: Cell[] | undefined; guess?: { seat: Seat; draft: Draft } | undefined }
 
 /** All arrows on one map. `seen` (the dots) and `drawn` go from 0 to 1 during the reveal. */
-export function Picture({ world, shown, places, seen = 1, drawn = 1, inOrder = false, settled = true, mine, stood, guess }: { world: World; shown: Shown; places?: World['places']; seen?: number; drawn?: number; inOrder?: boolean; settled?: boolean } & Extra) {
+export function Picture({ world, shown, description, places, seen = 1, drawn = 1, inOrder = false, settled = true, mine, stood, guess }: { world: World; shown: Shown; description?: string; places?: World['places']; seen?: number; drawn?: number; inOrder?: boolean; settled?: boolean } & Extra) {
   const { answers, reading } = shown
   const progress = (i: number) => inOrder ? Math.max(0, Math.min(1, drawn * answers.length - i)) : drawn
   const spot = shown.notes.spot
@@ -26,7 +37,7 @@ export function Picture({ world, shown, places, seen = 1, drawn = 1, inOrder = f
   const lines = useMemo(() => answers.filter((a) => !a.hold).flatMap((a) => stepsOf(curves.get(a.seat)!.points)), [answers, curves])
   const dots = shown.scene.players.filter((p) => p.seat)
   return (
-    <MapView world={world} markers={dots} me={mine} label={(us ? 'Attackers against our turret. ' : '') + (settled ? summary(shown) : answers.length ? `${arrowCount(answers.length)} coming in.` : 'Nobody answered.')} showNames={false}>
+    <MapView world={world} markers={dots} me={mine} label={description ?? (us ? 'Attackers against our turret. ' : '') + (settled ? summary(shown) : answers.length ? `${arrowCount(answers.length)} coming in.` : 'Nobody answered.')} showNames={false}>
       {settled && places?.length ? <Destinations places={places} size={world.size} lines={lines} /> : null}
       <Spot part="ring" points={spot} word={word} open={open} />
       {settled && outline && <EmptyUniform shown={shown} />}

@@ -28,7 +28,7 @@ test('a coach, five players and the big screen finish two rounds, each in its ow
   await everyScreenFits()
   await sayIt(coach, SENTENCE)
 
-  const round = async (places: string[]) => {
+  const round = async (places: string[], plans: number) => {
     for (const [i, page] of players.entries()) {
       await pick(page, places[i]!)
       if (i === 1) await page.getByLabel(/Use an ability/).selectOption('Drone')
@@ -40,7 +40,8 @@ test('a coach, five players and the big screen finish two rounds, each in its ow
     await expect(big.locator('[data-arrow]')).toHaveCount(0)
     await press(coach, 'Show all five')
     await expect(big.locator('[data-arrow]')).toHaveCount(5)
-    await expect(big.getByRole('heading', { name: /^5 arrows, \d plans?\.$/ })).toBeVisible()
+    await expect(big.getByRole('heading', { name: 'Seat 2 has the job.', exact: true })).toBeVisible()
+    await expect(big.locator('.reveal-said > p').first()).toHaveText(`5 arrows, ${plans} plans.`)
     await expect(big.locator('.reveal-said .source-tag')).toHaveText('Answers from seats')
     await expect(big.locator('.reveal')).toContainText('5 seats answered.')
     // The headline takes two lines at most, so it never runs into the sentence under it.
@@ -49,13 +50,14 @@ test('a coach, five players and the big screen finish two rounds, each in its ow
     await expect(players[0]!.getByRole('heading', { name: 'Look up' })).toBeVisible()
     await press(players[0]!, 'Show it on this phone')
     await expect(players[0]!.locator('[data-arrow]')).toHaveCount(5)
+    await expect(players[0]!.getByRole('heading', { name: 'Seat 2 has the job.', exact: true })).toBeVisible()
     await everyScreenFits()
   }
-  await round(['The corner', 'The corner', 'Back yard', 'Low road', 'Low road'])
+  await round(['The corner', 'The corner', 'Back yard', 'Low road', 'Low road'], 4)
   await press(coach, 'Change the words')
   await expect(players[2]!.getByText("Waiting for the coach's words.")).toBeVisible()
   await press(coach, 'Try it on a similar round')
-  await round(['Low road', 'The corner', 'Low road', 'Low road', 'Low road'])
+  await round(['Low road', 'The corner', 'Low road', 'Low road', 'Low road'], 3)
 
   await press(coach, 'Put both side by side')
   await expect(coach.getByRole('heading', { name: 'New words' })).toBeVisible()

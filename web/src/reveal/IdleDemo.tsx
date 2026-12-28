@@ -6,14 +6,15 @@ import { useClock, useStill } from '../ui/motion.ts'
 import { firstWords } from '../ui/Sentence.tsx'
 import { idlePlayback } from './idle.ts'
 import { Picture } from './Picture.tsx'
-import { countPlans } from './say.ts'
+import { GOALS } from '../ui/words.ts'
+import { resultLines } from './say.ts'
 
 // Only the bundled map and its saved walks, even when another season is open.
 const example = { madeUp: true, places: ['Back yard', 'The corner', 'Long gate', 'Top stairs', 'Garden'] }
 function exampleRound() {
   const choices = new FormData()
   example.places.forEach((place, i) => choices.set('place' + (i + 1), place))
-  const round = practice(choices, sample)
+  const round = practice(choices, sample, sample.scenes[0], { seat: 2, ability: 'Drone', goal: GOALS[0]!.goal })
   return { ...round, wording: firstWords(round.habit) }
 }
 
@@ -24,14 +25,16 @@ export function Example() {
   const [time] = useClock(true, revealAt, still)
   const drawn = Math.min(1, Math.max(0, (time - 1.5) / 4))
   const revealed = time >= revealAt
+  const { title, count } = resultLines(round)
   return (
     <div data-idle-demo="" data-made-up={example.madeUp} aria-hidden="true"
       className="fixed inset-0 z-50 grid touch-none place-items-center bg-night p-2 select-none print:hidden">
-      <div className="card grid w-full max-w-4xl gap-3 [&_.map]:max-h-[min(60svh,100svh-240px)]">
+      <div className="card grid w-full max-w-4xl gap-3 [&_.map]:max-h-[min(60svh,100svh-280px)]">
         <div className="flex items-center gap-3 font-bold"><span className="tag">Example</span>The coach says</div>
         <p className="sentence">"{round.wording}"</p>
         <Picture world={sample.world} shown={round} drawn={drawn} inOrder settled={revealed} />
-        <p className="big-words text-night">{revealed ? countPlans(round.reading) : '\u00a0'}</p>
+        <p className="big-words text-night">{revealed ? title : '\u00a0'}</p>
+        {count && <p className="m-0">{revealed ? count : '\u00a0'}</p>}
       </div>
     </div>
   )

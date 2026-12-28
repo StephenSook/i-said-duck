@@ -27,8 +27,10 @@ it('shows the bundled map, five separate drawings, then the same result as the s
     const html = frame(n ? 0.9 + n * 0.8 : 0)
     expect(html.match(/data-arrow=/g) ?? []).toHaveLength(n)
     expect(html).not.toContain('5 arrows,')
+    expect(html).not.toContain('has the job.')
   }
   const reveal = frame(6)
   expect(reveal).toContain('5 arrows, 5 plans.')
+  expect(reveal).toMatch(/big-words[^>]*>Seat 2 has the job\.<\/p><p[^>]*>5 arrows, 5 plans\./)
   expect(frame(0, true)).toEqual(reveal)
 })

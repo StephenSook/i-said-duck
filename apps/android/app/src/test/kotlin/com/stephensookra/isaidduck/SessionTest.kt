@@ -458,7 +458,11 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         doesNotSee("Seat 1 leaves")
         page.runOnIdle { events.message(message("view-revealed").toString()) }
         sees("Seat 5: no answer.")
-        sees("The coach asked for one.")
+        val reading = (second.state.view as View.Revealed).now.reading
+        val clear = reading.arrivals.single { it.cleared }
+        sees("Seat ${clear.seat.number} has the job.")
+        sees("4 arrows, ${reading.groups.size} plans.")
+        doesNotSee("The coach asked for one.")
         doesNotSee("This matches an answer the coach marked.")
         page.runOnIdle {
             val finish = message("view-finished")

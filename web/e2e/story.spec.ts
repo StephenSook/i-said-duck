@@ -48,7 +48,7 @@ test('nothing is wider than the screen at any size', async ({ page }, info) => {
   }
 })
 
-test('the new words give a sure answer and fewer plans', async ({ page }) => {
+test('the coach names the seat and the five plans stay', async ({ page }) => {
   await open(page)
   const pictures = page.locator('.screens').getByRole('img')
   await expect(pictures).toHaveCount(3)
@@ -58,12 +58,13 @@ test('the new words give a sure answer and fewer plans', async ({ page }) => {
     expect(match, name ?? 'Missing result').toBeTruthy()
     return Number(match![1])
   }
-  expect.soft(await plans(2)).toBeLessThan(await plans(1))
-  await expect(pictures.nth(2)).toHaveAccessibleName(/Only seat 2 gets there in time\./i)
+  expect(await plans(1)).toBe(5)
+  expect(await plans(2)).toBe(5)
+  await expect(pictures.nth(2)).toHaveAccessibleName(/Seat 2.*drone.*Too close to call\./i)
   const again = page.locator('.screens li').last()
   await expect(again.locator('[data-arrow]')).toHaveCount(5)
-  await expect(again).toContainText(/Seat 2.*drone.*Long gate.*Home wall/i)
-  await expect(again).toContainText('This matches an answer the coach marked.')
+  await expect(again).toContainText('Seat 2, clear the alarm box with a drone before we go in.')
+  await expect(again).toContainText('The coach gave Seat 2 the job. The other four kept their routes.')
 })
 
 // With motion off, the yellow backing once lay over the third map. Every name and count still passed.
@@ -122,7 +123,7 @@ test('the coach points at the words and never covers them', async ({ page }, inf
     await page.setViewportSize({ width, height })
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
     const lead = page.locator('.open .lead')
-    await expect(lead).toHaveText('A coach says one sentence. Five players each draw what they would do. Then everybody sees how many plans it became.')
+    await expect(lead).toHaveText('A coach says one sentence. Five players each draw what they would do. Who took the job?')
     await expect(lead).toBeInViewport({ ratio: 1 })
     const hit = await page.evaluate(() => {
       const boxes = (css: string) => [...document.querySelectorAll(css)].map((e) => e.getBoundingClientRect())
@@ -589,7 +590,7 @@ test.describe('review: short screens', () => {
   test('picture names match the crops', async ({ page }) => {
     await open(page)
     const images = page.locator('.screens').getByRole('img')
-    for (const [i, words] of [/You.*arrow/i, /Too close to call/i, /Only seat 2 gets there in time/i].entries())
+    for (const [i, words] of [/You.*arrow/i, /Too close to call/i, /Seat 2.*drone.*Too close to call/i].entries())
       await expect.soft(images.nth(i)).toHaveAccessibleName(words, { timeout: 500 })
   })
 })

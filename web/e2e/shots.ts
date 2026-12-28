@@ -40,7 +40,7 @@ export async function walk(page: Page, take: (name: string, part: Locator, says:
   await expect(lock(page)).toBeEnabled()
   await take('alone', page.locator('main .card').first(), 'You draw one arrow past Long gate. Leave at 0 s, there at 8 s.', page.locator('svg.map').first())
   await answerAllFive(page, PLACES)
-  const title = page.getByRole('heading', { name: /5 arrows, \d plans?\./ })
+  const title = page.getByRole('heading', { name: '5 arrows, 5 plans.', exact: true })
   await expect(title).toBeVisible()
   await take('together', page.locator('.reveal-card').first(), 'Five arrows on one map. All five are you. 5 arrows, 5 plans. Too close to call.', page.locator('.reveal-card').first())
   await press(page, 'Change the words')

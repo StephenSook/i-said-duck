@@ -13,7 +13,7 @@ import { Compare } from './Compare.tsx'
 import { Paths } from './Paths.tsx'
 import { Picture, PlayersSaid, Reveal } from './Reveal.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
-import { goalLine, summary } from './say.ts'
+import { extraWalkers, goalLine, resultTitle, spotLine, summary } from './say.ts'
 
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 
@@ -62,8 +62,32 @@ it('a drone can cover the spot even if the arrow stops short', () => {
   const shown = show({ ...go(2, 18), stamp: { ability: 'Drone', at: 1 } })
   expect(shown.reading).toMatchObject({ sure: true, owner: 'nobody', uncoveredFor: 0, goalsMet: [true] })
   expect(picture(shown)).not.toContain('data-empty-uniform')
-  expect(summary(shown)).toContain('Seat 2 covers the spot with an ability.')
+  expect(spotLine(shown)).toBe('Seat 2 covers the spot with an ability.')
+  expect(summary(shown)).toBe('Seat 2 has the job. 1 arrow, 1 plan.')
+  const before = { ...show(go(3, 12)), id: 'before' }
+  const compare = render(<MemoryRouter><Compare world={world} before={before} now={shown} control={null} alone /></MemoryRouter>)
+  for (const page of [compare, savedResults([before, shown])]) {
+    expect(page).toMatch(/>Seat 2 has the job\.<\/p><p[^>]*>1 arrow, 1 plan\.<\/p>/)
+    expect(page).not.toContain('covers the spot with an ability')
+  }
   expect(lit(picture(shown))).toEqual(['2'])
+})
+
+it('does not say the drone user walked into the spot too', () => {
+  const shown = show({ ...go(2, 18), stamp: { ability: 'Drone', at: 1 } }, go(1, 23))
+  expect(resultTitle(shown)).toBe('Seat 2 has the job.')
+  expect(extraWalkers(shown)).toBe('One went there.')
+})
+
+it('names multiple clears only for a sure match, never an empty seat or a walker', () => {
+  const shown = show(...([4, 2, 1] as const).map(seat => ({ ...go(seat, 23), stamp: seat === 1 ? null : { ability: 'Drone', at: 1 } })))
+  expect(resultTitle(shown)).toBe('3 arrows, 2 plans.')
+  shown.goals[0]!.who = 'any'
+  shown.reading = readArrows(shown.answers, spot, shown.goals, 10)
+  expect(shown.reading.goalsMet).toEqual([true])
+  expect(resultTitle(shown)).toBe('Seats 2 and 4 have the job.')
+  shown.reading.sure = false
+  expect(resultTitle(shown)).toBe('3 arrows, 2 plans.')
 })
 
 it('lights every seat there in time, leaving the late and missing seats alone', () => {

@@ -119,7 +119,8 @@ import Testing
             #expect(changed.missingLine?.contains("Seat 1: late arrow accepted.") == true)
             #expect(changed.missingLine?.contains("Seat 5: arrow refused.") == true)
         } else {
-            #expect(changed.title == "5 arrows, 3 plans.")
+            #expect(changed.title == (leave == 0 ? "Seat 2 has the job." : "5 arrows, 3 plans."))
+            #expect(changed.countLine == (leave == 0 ? "5 arrows, 3 plans." : nil))
             #expect(changed.plans.last?.seats == [.five, .four, .three])
         }
         #expect(shown.spotWord == (leave == nil ? "Nobody took this job." : leave == 0 ? "Seat 2" : "Attackers go in first"))
@@ -140,7 +141,8 @@ import Testing
             #expect(result(clears: [.two], used: [.two]).spotLine == "Seat 2 covers the spot with an ability.")
             #expect(result(owners: [.one], clears: [.two]).spotLine == "Seats 1 and 2 cover the spot by moving there or using an ability.")
             #expect(result(used: [.two]).spotLine == "Seat 2 uses an ability after the first attacker goes in.")
-            #expect(shown.title == "5 arrows, 2 plans.")
+            #expect(shown.title == (leave == 0 ? "Seat 2 has the job." : "5 arrows, 2 plans."))
+            #expect(shown.countLine == (leave == 0 ? "5 arrows, 2 plans." : nil))
             #expect(shown.missingLine == nil)
             return
         }

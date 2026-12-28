@@ -96,6 +96,10 @@ private func reply(_ name: String) throws -> ServerMsg {
                 #expect(now.answers.map(\.seat) == [.one, .two, .three, .four])
                 #expect(now.missing == [.five])
                 #expect(now.reading.goalsMet == [true, false])
+                let clear = try #require(now.reading.arrivals.first { $0.cleared == true })
+                let facts = now.reveal(in: try madeUp())
+                #expect(facts.title == "Seat \(clear.seat.rawValue) has the job.")
+                #expect(facts.countLine == "4 arrows, \(now.reading.groups.count) plans.")
             }
         case .view(.finished(let line, _, _)): #expect(line.contains("kettle"))
         default: Issue.record("Unexpected reply in \(name)")

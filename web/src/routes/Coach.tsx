@@ -22,7 +22,8 @@ import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
-import { goalLine, groupLine, summary } from '../reveal/say.ts'
+import { ResultSummary } from '../reveal/Picture.tsx'
+import { groupLine } from '../reveal/say.ts'
 import { FirstWords, LastLine } from '../ui/CoachForms.tsx'
 import { Reword } from '../local/Reword.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
@@ -201,10 +202,10 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
       if (small) return <div className="grid gap-3">
         <div className="grid gap-1">
           {now.answers.length > 0 && <SourceTag {...answerSource()} />}
-          <p className="m-0 text-xl font-extrabold">{summary(now)}</p>
+          <ResultSummary shown={now} verdict />
           <p className="m-0 text-base">{groupLine(now, false, repeat)}</p>
         </div>
-        <p className="m-0">{goalLine(now)}</p>{main}{more}
+        {main}{more}
       </div>
       return <Reveal key={now.id} world={madeUp.world} shown={now} sawBefore={repeat} action={main}>{more}</Reveal>
     }

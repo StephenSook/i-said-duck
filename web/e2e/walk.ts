@@ -1,18 +1,19 @@
 import { expect, type BrowserContext, type BrowserContextOptions, type Locator, type Page, type WebSocketRoute } from '@playwright/test'
 import { answerAllFive, finish, fits, lock, press, sayIt, whole } from './help.ts'
 
+// Old live builds counted five holds as arrows.
+export const oldHolds = /^(5 arrows, \d plans?\.|Nobody moved\.)$/
+
 export async function solo(page: Page, activate: (control: Locator) => Promise<void>, playRound?: () => Promise<void>) {
   const choose = (name: string) => activate(page.getByRole('button', { name, exact: true }))
-  // Everybody stays put here. The live site may still run the build before "Nobody moved."
-  const result = page.getByRole('heading', { name: /^(5 arrows, \d plans?\.|Nobody moved\.)$/ })
   const round = playRound ?? (async () => {
     await answerAllFive(page, Array(5).fill('stay'), activate)
+    await expect(page.getByRole('heading', { name: 'Nobody moved.', exact: true })).toBeVisible()
   })
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeInViewport()
   await choose('Draw what you would do')
   await round()
-  await expect(result).toBeVisible()
   await choose('Change the words')
   await choose('Try it on a similar round')
   await round()

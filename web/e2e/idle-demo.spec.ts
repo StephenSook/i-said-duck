@@ -32,10 +32,12 @@ test('one silent example draws five paths in turn without changing the page', as
   await page.clock.runFor(1700)
   for (let n = 1; n <= 5; n++) {
     await expect(layer.locator('[data-arrow]')).toHaveCount(n)
+    await expect(layer).not.toContainText('has the job.')
     await expect(layer).not.toContainText('5 arrows,')
     await page.clock.runFor(800)
   }
   await page.clock.runFor(400)
+  await expect(layer.locator('.big-words')).toHaveText('Seat 2 has the job.')
   await expect(layer).toContainText(/5 arrows, \d+ plans\./)
   expect(await layer.locator('.map').boundingBox()).toEqual(map)
   expect(await button.boundingBox()).toEqual(box)
@@ -55,6 +57,7 @@ test('the big screen repeats after a full pause and announces once', async ({ pa
   await page.clock.fastForward(20_000)
   await expect(layer.locator('[data-arrow]')).toHaveCount(5)
   await expect(layer).toContainText(/5 arrows, \d+ plans\./)
+  await expect(layer.locator('.big-words')).toHaveText('Seat 2 has the job.')
   const status = page.getByRole('status').filter({ hasText: 'example' })
   await expect(status).toHaveCount(1)
   await expect(layer.getByText('Example', { exact: true })).toBeVisible()

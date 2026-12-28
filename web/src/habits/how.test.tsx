@@ -23,6 +23,8 @@ test('each command prints exactly the result next to it on /how', async () => {
   for (const [name, value] of Object.entries(define!)) vi.stubGlobal(name, JSON.parse(value))
   const { How } = await import('../routes/More.tsx')
   const page = renderToStaticMarkup(<MemoryRouter><How /></MemoryRouter>)
+  expect(page).toContain('On your own, you draw every seat.')
+  expect(page).not.toContain('Nobody has answered these rounds yet except you.')
   const commands = [...page.matchAll(/<code>pnpm ([^<]+)<\/code>/g)]
   expect(commands).toHaveLength(3)
   for (const [code, args] of commands) {

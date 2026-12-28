@@ -54,14 +54,16 @@ async function liveWalk(build: string): Promise<{ solo: Walk['solo'], remove: ()
     git('cat-file', '-e', build + ':web/e2e/walk.ts')
   } catch {
     // Builds from before this walk have one more button after the fifth lock.
-    const { solo } = await import('../web/e2e/walk.ts')
+    const { solo, oldHolds } = await import('../web/e2e/walk.ts')
     const { answerAllFive } = await import('../web/e2e/help.ts')
     return {
       remove, solo: (page, activate) => solo(page, activate, async () => {
         await answerAllFive(page, Array(5).fill('stay'), activate)
         const show = page.getByRole('button', { name: 'Show all five' })
-        await show.or(page.getByRole('heading', { name: /5 arrows, \d plans?\.|Nobody moved\./ })).first().waitFor()
+        const held = page.getByRole('heading', { name: oldHolds })
+        await show.or(held).first().waitFor()
         if (await show.isVisible()) await activate(show)
+        await held.waitFor()
       }),
     }
   }

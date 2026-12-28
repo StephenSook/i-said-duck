@@ -52,6 +52,7 @@ struct RevealBoard<Actions: View>: View {
 
     var body: some View {
         Title(text: now.title)
+        if let count = now.countLine { Text(count) }
         SideBySide(share: 0.62) {
             VStack(alignment: .leading, spacing: 12) {
                 if let clock, !now.arrows.isEmpty {
@@ -68,11 +69,10 @@ struct RevealBoard<Actions: View>: View {
                 if me == nil && now.missing.isEmpty { Tag(TableWords.all) }
                 else { Text(now.groupLine(alone: me == nil)).font(.small) }
                 if !now.arrows.isEmpty {
-                    let request = now.requestLine(alone: me == nil)
-                    let headline = request.isEmpty ? now.spotLine : request
-                    Text(headline).font(.quote)
+                    let headline = now.headline(alone: me == nil)
+                    if !headline.isEmpty { Text(headline).font(.quote) }
                     PlanTable(now: now, me: me)
-                    if now.spotLine != headline { Text(now.spotLine).font(.strong) }
+                    if now.countLine == nil && now.spotLine != headline { Text(now.spotLine).font(.strong) }
                     if now.result != .met && now.goalLine != headline { Text(now.goalLine) }
                 }
                 if let line = now.missingLine { Text(line) }

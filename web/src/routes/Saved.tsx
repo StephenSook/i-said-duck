@@ -16,9 +16,9 @@ import { lock, open, SessionError, sessionId } from '../local/session.ts'
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Paths } from '../reveal/Paths.tsx'
-import { Picture } from '../reveal/Picture.tsx'
+import { Picture, ResultSummary } from '../reveal/Picture.tsx'
 import { nameAt } from '../reveal/plans.ts'
-import { groupLine, seatState, summary } from '../reveal/say.ts'
+import { groupLine, seatState } from '../reveal/say.ts'
 import { useRoomFocus } from '../ui/focus.ts'
 import { SessionNotice } from '../local/SessionNotice.tsx'
 import { findSaved, MissingDelete, savedHere, SaveSession } from '../ui/SaveSession.tsx'
@@ -203,12 +203,12 @@ function Group({ shown, alone = false }: { shown: Shown; alone?: boolean }) {
     <Picture world={world} shown={shown} />
     <Paths world={world} shown={shown} />
     <p className="m-0 text-base">{groupLine(shown, alone, undefined, !alone)}</p>
-    {shown.answers.length > 0 && <p className="m-0">{summary(shown)}</p>}
+    {shown.answers.length > 0 && <ResultSummary shown={shown} />}
     {shown.seats.filter(s => s.state !== 'answered').map(s => <p className="m-0" key={s.seat}>Seat {s.seat}: {seatState[s.state]}.</p>)}
   </>
 }
 
-function Retry({ session, other, progress, back }: { session: SavedSession; other: SceneRecord; progress: Room | null; back: (room: Room) => void }) {
+export function Retry({ session, other, progress, back }: { session: SavedSession; other: SceneRecord; progress: Room | null; back: (room: Room) => void }) {
   const last = session.rounds.at(-1)!
   const [room, setRoom] = useState(() => progress?.now.sceneId === other.scene.id ? progress : retryRoom(last, other))
   const [wording, setWording] = useState(last.wording)
@@ -258,7 +258,7 @@ function Retry({ session, other, progress, back }: { session: SavedSession; othe
   return <div className="grid gap-4">
     <Title lines={['Side by side']} />
     <div className="grid gap-4 md:grid-cols-2">
-      {[session.rounds[0]!, now].map(s => <section key={s.scene.id} className="card grid content-start gap-3">
+      {[last, now].map(s => <section key={s.scene.id} className="card grid content-start gap-3">
         <h2 className="m-0 text-2xl font-black">{s === now ? 'Your new arrows' : 'Saved answers'}</h2>
         <time dateTime={s.sealedAt}>{localDate(s.sealedAt)}</time>
         <p className="typed m-0">"{s.wording}"</p>

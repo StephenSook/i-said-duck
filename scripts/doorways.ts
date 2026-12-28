@@ -8,7 +8,7 @@ import type { Answer, Point, Reading, RecordedRun, SceneRecord, Shown } from '@d
 import C from '@duck/contracts/constants.json' with { type: 'json' }
 import { inSpot, random, readArrows } from '@duck/reader'
 import { hitsWall, inWorld, route, type World } from '../web/src/map/route.ts'
-import { goalLine } from '../web/src/reveal/say.ts'
+import { goalLine, jobTitle, resultLines } from '../web/src/reveal/say.ts'
 
 export type Finished = Pick<RecordedRun, 'madeUp' | 'recordedOn' | 'answers' | 'people'>
   & Pick<SceneRecord, 'spot' | 'entryAt'> & Pick<Shown, 'goals'>
@@ -103,9 +103,13 @@ function counts(goals: Finished['goals']) {
   }
 }
 
-export function compare(base: Reading, moved: Reading, goals: Finished['goals'], out = counts(goals)) {
+export function compare(base: Reading, moved: Reading, goals: Finished['goals'], out = counts(goals), answers?: Answer[]) {
   const owner = base.seats.join() !== moved.seats.join()
-  const advice = goalLine({ reading: base, goals }) !== goalLine({ reading: moved, goals })
+  const adviceFor = (reading: Reading) => {
+    const shown = { reading, goals, ...(answers && { answers }) }
+    return jobTitle(shown) || goalLine(shown)
+  }
+  const advice = adviceFor(base) !== adviceFor(moved)
   out.total++
   if (owner) out.owner++
   if (advice) out.advice++
@@ -154,11 +158,12 @@ function run({ round, index }: Job) {
   const base = read(round.spot)
   const moves = distances.map(metres => {
     const changes = counts(round.goals)
-    for (let i = 0; i < 1000; i++) compare(base, read(sample(metres)), round.goals, changes)
+    for (let i = 0; i < 1000; i++) compare(base, read(sample(metres)), round.goals, changes, round.answers)
     return { metres: metres || null, ...changes }
   })
   const { recordedOn, people, goals } = round
-  return { index, seed, recordedOn, people, goals, base, moves }
+  const { title, count } = resultLines({ reading: base, goals, answers: round.answers })
+  return { index, seed, recordedOn, people, goals, base, moves, result: [title, count].filter(Boolean).join(' ') }
 }
 
 type Result = ReturnType<typeof run>
@@ -198,9 +203,9 @@ function overview(rounds: Result[]) {
   return lines
 }
 
-function describe({ index, recordedOn, people, base, moves, goals }: Result) {
-  const lines = [`Round ${index + 1} on ${recordedOn}. ${people === 1 && base.arrivals.length === 5 ? 'All five are you.' : base.arrivals.length + ' arrows.'}`,
-    `Original ring. Seats in time: ${base.seats.join(', ') || 'none'}. ${base.groups.length === 1 ? '1 plan' : base.groups.length + ' plans'}. Open for ${base.uncoveredFor.toFixed(2)} s. ${base.sure ? 'Sure.' : 'Too close to call.'}`]
+function describe({ index, recordedOn, people, base, moves, goals, result }: Result) {
+  const lines = [`Round ${index + 1} on ${recordedOn}. ${people === 1 && base.arrivals.length === 5 ? 'All five are you.' : ''}`, result,
+    `Original ring. Seats in time: ${base.seats.join(', ') || 'none'}. Open for ${base.uncoveredFor.toFixed(2)} s. ${base.sure ? 'Sure.' : 'Too close to call.'}`]
   for (const m of moves) {
     const rate = (n: number) => share(n, m.total)
     const visited = m.total - m.unvisited
@@ -232,8 +237,7 @@ function main() {
       ...(rounds.length > 1 ? overview(rounds) : []),
       '[ How to read this ]',
       'Seats are the people who arrive by entry time.',
-      'The coach writes the sentence. We compare three readings.',
-      'A marked goal matches. The words left this open. Too close to call.',
+      'Advice includes who took the job. We count changes in plans separately.',
       'A high share of changes can make the words look fragile.',
       'A low share can hide changes if most rings miss every path.',
       'Moving off every path can remove a job entirely. Compare visited places and short moves near the original ring.',

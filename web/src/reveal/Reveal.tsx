@@ -19,7 +19,7 @@ import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
 import { plansOf, type Plan } from './plans.ts'
-import { and, goalLine, groupLine, openLine, requestLine, resultTitle, seatState, seatsSay, spentLine, spotLine, stayedPut } from './say.ts'
+import { and, extraWalkers, goalLine, groupLine, openLine, requestLine, resultLines, seatState, seatsSay, spentLine, spotLine, stayedPut } from './say.ts'
 
 export { Picture } from './Picture.tsx'
 
@@ -62,8 +62,9 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   const look = (to: typeof side) => { setSide(to); if (!document.documentElement.hasAttribute('data-keyboard')) map.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
   const states = new Set(shown.seats.map(s => s.state).filter(state => state !== 'answered'))
-  const spot = spotLine(shown)
-  const headline = big ? spot : requestLine(shown, alone) || spot
+  const { title, count } = resultLines(shown)
+  const spot = count ? '' : spotLine(shown)
+  const headline = count ? extraWalkers(shown) : big ? spot : requestLine(shown, alone) || spot
   const { status } = goalResult(shown)
   const verdict = status === 'met' || big ? '' : goalLine(shown)
   const spent = spentLine(shown)
@@ -100,12 +101,13 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
                   {alone && shown.answers.length === 5 && !us && <p className="tag m-0 justify-self-start">All five are you</p>}
                   {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
                 </div>
-                <Title lines={resultTitle(shown).split(/(?<=,|Nobody|stayed) /)} stack={stayedPut(shown) ? 'narrow' : true} />
+                <Title lines={count ? title.split(/ (?=has |have |kept |anything )/) : title.split(/(?<=,|Nobody|stayed) /)} stack={stayedPut(shown) ? 'narrow' : true} />
               </div>
-              {shown.answers.length > 0 && <p className="big-line">{headline}</p>}
+              {count && <p className="m-0">{count}</p>}
+              {shown.answers.length > 0 && headline && <p className="big-line">{headline}</p>}
               {plans.length > 0 && !stayedPut(shown) && <details className="text-base">
                 <summary className="min-h-12 cursor-pointer py-3 font-bold text-deep-sky">What counts as one plan?</summary>
-                <p className="m-0">Same place and level, same way in, about the same time and the same choice to use an ability at the spot.</p>
+                <p className="m-0">Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Different places can be right. What counts is that somebody takes the job.</p>
               </details>}
               {plans.length > 0 && (
                 <table className="plans">

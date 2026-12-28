@@ -241,6 +241,7 @@ private fun LiveReveal(
 ) {
     val details = remember(now, content) { now.details(content) }
     Title(details.title)
+    details.countLine?.let { Text(it) }
     Card {
         Text("\"${readable(now.wording)}\"", style = Type.quote)
         val dashed = guess?.takeUnless { it.aboutSeat in details.missing }?.let { MapArrow(it.aboutSeat, it.draft.path, null, hold = it.draft.hold, guess = true) }
