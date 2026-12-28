@@ -13,7 +13,7 @@ export type Wire = { send: (msg: ClientMsg) => boolean | void; close: () => void
 export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room') => void }
 export type Dial = (roomId: string, heard: Heard) => Wire
 export const LATE_LOCK = 'Your answer came too late. It is not in this round.'
-export const OTHER_LOCK = 'Another screen locked a different arrow for this seat.'
+export const OTHER_LOCK = 'The room kept a different arrow for this seat.'
 export const UNSURE_LOCK = 'We could not confirm your arrow. Ask the coach if it counted.'
 const CHANGED = 'The reading changed. Check it again.'
 
@@ -93,6 +93,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         if (state.role === 'coach' && decisionFor(view) !== decisionFor(state.view)) {
           // The coach may have changed an older round while this tab was away.
           if ('before' in view && view.before) reviseSentence(view.before)
+          if ('control' in view && view.control) reviseSentence(view.control)
           if (view.phase === 'revealed') {
             // Reopening an old reveal must not bring back a line the coach erased.
             const tried = 'duck-last-tried-' + roomId
@@ -107,18 +108,19 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         let fault = greeting || moved ? null : state.fault
         if (lockSlot) {
           // A text is a round this arrow surely missed. Anything else waits until the room shows what became of it.
-          const saved = kept<string | { roundId: string; arrow: string }>(lockSlot)
+          const saved = kept<string | { roundId: string; arrow?: string; other?: true }>(lockSlot)
           const roundId = typeof saved === 'string' ? saved : saved?.roundId
           const same = roundId === (view.phase === 'drawing' ? view.round.id : view.phase === 'revealed' ? view.now.id : null)
           const mine = view.phase === 'drawing' ? view.mine : view.phase === 'revealed' ? view.now.answers.find(a => a.seat === state.role) : null
           if (mine || ['guessing', 'revealed', 'finished'].includes(view.phase)) outbox = outbox.filter(m => m.type !== 'lock')
           if (view.phase === 'finished') {
             // The last line does not name its round.
-            if (typeof saved === 'object' && saved) fault = UNSURE_LOCK
+            if (typeof saved === 'object' && saved) fault = saved.other ? OTHER_LOCK : UNSURE_LOCK
             else if (saved && 'roundId' in view && saved === view.roundId) fault = LATE_LOCK
           } else if (same && mine) {
-            if (typeof saved === 'object' && saved && saved.arrow !== arrowOf(mine)) fault = OTHER_LOCK
-            keep(lockSlot, null)
+            const other = typeof saved === 'object' && saved?.arrow && saved.arrow !== arrowOf(mine)
+            if (other) fault = OTHER_LOCK
+            keep(lockSlot, other ? { ...saved, other } : null)
           } else if (same && view.phase === 'revealed') {
             keep(lockSlot, roundId)
             fault = LATE_LOCK

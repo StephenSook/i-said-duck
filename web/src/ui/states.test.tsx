@@ -10,6 +10,7 @@ import { packRoom } from '../local/pack.ts'
 import { connect, useLink, type Heard } from '../local/link.ts'
 import { SEATS, apply, newRoom, recordOf, viewFor } from '../local/room.ts'
 import { seasonId } from '../source/index.ts'
+import { OTHER_LOCK } from '../local/link.ts'
 import { Play, PlayScreen } from '../routes/Play.tsx'
 import { Picture } from '../reveal/Picture.tsx'
 import { Coach, CoachScreen } from '../routes/Coach.tsx'
@@ -178,6 +179,12 @@ it('keeps the words and hides answers and counts from the shared screen while wa
     expect(html).toContain(wording)
     expect(html).not.toMatch(/data-arrow|of 5 locked/)
     expect(html).toContain('Getting the five answers')
+  }
+  const own = viewFor(1, drawing)
+  if (own.phase !== 'drawing' || !own.mine) throw Error('Expected a locked arrow')
+  for (const fault of [OTHER_LOCK, null]) {
+    const html = renderToStaticMarkup(<PlayScreen view={{ ...own, myReason: { word: 'stay', basis: 'chose-it' } }} seat={1} slot={room.id} send={vi.fn()} fault={fault} busy={false} />)
+    expect(html.includes(OTHER_LOCK)).toBe(!!fault)
   }
   const result = apply(drawing, 'coach', { type: 'reveal', roundId }, { now: Date.now() })
   if ('refused' in result) throw Error(result.refused.why)
