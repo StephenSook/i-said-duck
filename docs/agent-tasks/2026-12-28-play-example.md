@@ -26,3 +26,13 @@ Show both rounds from the story in about 15 seconds from one button on the first
 ## Not checked
 
 Playwright listed the cases. The sandbox denied the preview on port 4391 before and after the change. Approval requests failed. No browser tests ran. Keyboard and touch, focus, layout at 320, 390, 768 and 1366 wide, and pause timing still need browser checks. No screen reader session, film capture, robot walk, separate server suite or deployment. No commit.
+
+## After the agent
+
+- Claude Code took the repeat on `/table` out again. The written task asked for it by mistake.
+- Looking at pictures at 320, 390 and 1366 wide showed two faults: "Seat 2," broke over two lines on a small phone, and the button looked like a link. Both are changed.
+- Then the browser tests ran. Four failed on touch screens. The site was right: it takes two presses on one button within 0.4 seconds as one, and the test was faster than that. The test now waits.
+- One older test for How it works could count before the page had loaded. It now waits for the page.
+- No person has used the button yet.
+
+Commits: 5f2bc15c3daa, 0c91251c7e36
