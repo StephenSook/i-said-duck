@@ -38,6 +38,7 @@ public struct Room: Sendable {
     private var phase = Phase.writing
     private var record: SceneRecord
     private var wording = ""
+    private var lockedAt: Date?
     private var goals: [Goal] = [.oneClears]
     private var answers: [Answer] = []
     private var shown: [Shown] = []
@@ -57,6 +58,11 @@ public struct Room: Sendable {
     }
 
     private var baseline: Shown? { shown.last { $0.kind != .sameWords } }
+
+    public var control: Shown? {
+        guard shown.last?.kind == .newWords, let previous = shown.dropLast().last, previous.kind == .sameWords else { return nil }
+        return previous
+    }
 
     public var canChangeWords: Bool {
         guard case .revealed = phase else { return false }
@@ -104,6 +110,7 @@ public struct Room: Sendable {
             throw Refusal(field: "goals", why: "Mark at least one answer you would be happy with.", fix: "Tick one below the sentence.")
         }
         self.goals = goals
+        lockedAt = Date()
         wording = sentence
         phase = .drawing
     }
@@ -171,7 +178,7 @@ public struct Room: Sendable {
         if !line.leftOpen, let fault = line.planFault(shown: last, habit: habit) { throw fault }
         let repeatScene = shown.dropLast().contains { $0.round.scene.id == last.round.scene.id }
         needsNewCard = false
-        phase = .finished(Card(line: line, habit: habit, result: last.result, shown: last, seenBefore: repeatScene, reason: last.reason))
+        phase = .finished(Card(line: line, habit: habit, result: last.result, shown: last, seenBefore: repeatScene, reason: last.reason, lockedAt: lockedAt))
     }
 
     private var isRevealed: Bool {
@@ -278,6 +285,8 @@ public struct Shown: Sendable, Identifiable {
         let skip = team == nil && words(round.wording) == words(cue) ? habit.skipExample : cue
         return LastLine(who: who, withWhat: "a drone", when: team == nil ? "before anyone goes in" : "when we go in", skipIf: skip)
     }
+    public var lastAction: String { canAssign ? Sentences.lastLine : Sentences.finish }
+    let explanation: String?
     public let arrows: [Arrow]
     fileprivate(set) var plans: [Plan] = []
     var used: [Seat] { zip(answers, reading.visits).compactMap { $1.reaches ? $0.seat : nil } }
@@ -297,6 +306,14 @@ public struct Shown: Sendable, Identifiable {
         habit = content.habit(record.habitId)
         arrows = zip(answers, reading.visits).compactMap { answer, visit in
             content.arrow(seat: answer.seat, draft: answer.draft, arrival: visit.arrival, spot: record.spot)
+        }
+        if sure {
+            explanation = nil
+        } else {
+            var times: [Seat: Double] = [:]
+            for (answer, visit) in zip(answers, reading.visits) { times[answer.seat] = visit.arrival }
+            explanation = closeCall(arrows, spot: record.spot, level: record.spotLevel, entry: record.entryAt,
+                                    goals: goals, owners: reading.owners, arrivals: times, constants: content.constants)
         }
         plans = content.plans(arrows, used: used)
     }
@@ -425,6 +442,7 @@ public struct Card: Sendable {
     public internal(set) var shown: Shown?
     public internal(set) var seenBefore = false
     var reason: String? = nil
+    var lockedAt: Date?
 }
 
 extension Room {
@@ -471,6 +489,7 @@ extension Room {
                 let goals = turn.goals.compactMap(Goal.init(rawValue:))
                 guard turn.scene == room.scene.id, goals.count == turn.goals.count else { throw CocoaError(.fileReadCorruptFile) }
                 try room.send(turn.words, goals: goals)
+                room.lockedAt = nil // Replaying a save is not a new lock.
                 for (seat, draft) in turn.answers { try room.lock(draft, seat: seat, round: room.roundID) }
             }
             for turn in revealed {

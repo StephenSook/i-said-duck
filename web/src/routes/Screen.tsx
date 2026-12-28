@@ -15,7 +15,7 @@ import { Peek, Poster } from '../ui/Poster.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
-import { readable } from '../ui/words.ts'
+import { CARD_USE, readable } from '../ui/words.ts'
 
 /** The screen everybody in the room looks at. Until the reveal it hides the good answers, later counts and lock count. */
 export function Screen() {
@@ -52,7 +52,7 @@ export function BigScreen({ view, slot, demo = false, ended = false }: { view: V
       </div>
     )
     case 'revealed': return <Reveal key={view.now.id} world={world} shown={view.now} big alone={demo} sawBefore={sawBefore(view.now, seen)} />
-    case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-8"><Title lines={['The last line']} size="xl" /><p className="big-words">{roomLine(view, seen.at(-1))}</p><p className="m-0">For the day before. Players may not bring it into an official match.</p></div></div>
+    case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-8"><Title lines={['The last line']} size="xl" /><p className="big-words">{roomLine(view, seen.at(-1))}</p><p className="m-0">{CARD_USE}</p></div></div>
     default: return <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach="rewrites"><p className="big-words" role="status">Waiting for the coach's words.</p></Poster>
   }
 }

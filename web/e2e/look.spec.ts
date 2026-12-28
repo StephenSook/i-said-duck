@@ -142,8 +142,8 @@ test('the answer and the next step fit one screen', async ({ page }, info) => {
   // Five plans need the most rows.
   await toReveal(page, { places: ['Back yard', 'Far shed', 'Home wall', 'stay', 'Middle gap'] })
   const parts = [page.locator('.reveal svg.map'), page.locator('.reveal h1'), ...(info.project.name === 'laptop' ? [page.locator('.plans'), button(page, 'Change the words')] : [])]
-  await expect(page.locator('.plans tbody tr')).toHaveCount(3)
-  await expect(page.getByText('2 more plans')).toBeVisible()
+  await expect(page.locator('.plans tbody tr')).toHaveCount(5)
+  await expect(page.getByText('2 more plans')).toHaveCount(0)
   if (info.project.name !== 'small-phone') for (const part of parts) await expect(part).toBeInViewport({ ratio: 1 })
 })
 
@@ -286,7 +286,7 @@ test('no drawing covers a word or a control, on every step alone', async ({ page
   await clear(page, 'second reveal', sizes)
   await press(page, 'Put both side by side')
   await clear(page, 'side by side', sizes)
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   await clear(page, 'last line', sizes)
   await finish(page)
   await clear(page, 'card', sizes)

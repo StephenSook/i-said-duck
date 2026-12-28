@@ -59,7 +59,7 @@ function Menu() {
         const box = e.currentTarget.getBoundingClientRect()
         if (e.clientX < box.left || e.clientY > box.bottom) close()
       }}>
-        <div className="menu-top"><button type="button" className="pill" onClick={close}>Close</button></div>
+        <div className="menu-top"><button type="button" className="toggle" onClick={close}>Close</button></div>
         <nav aria-label="Main">{LINKS.map(([to, name]) => <Link key={to} to={to} onClick={close}><Title as="span" lines={[name]} /></Link>)}</nav>
       </dialog>
     </>

@@ -30,6 +30,8 @@ export function habitLine(h: Pick<Habit, 'team' | 'ability' | 'state' | 'later' 
   return `Too few rounds to say if ${h.team} still do this. ${count}`
 }
 
+export const CARD_USE = 'Use this card the day before. Keep it out of the match.'
+
 export const GOALS: { goal: Goal; say: string }[] = [
   { goal: { who: 'one', how: 'clear-with-ability', grade: 'best' }, say: 'One person clears it with an ability' },
   { goal: { who: 'any', how: 'go-around', grade: 'best' }, say: 'Everyone goes around it' },

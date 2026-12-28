@@ -31,11 +31,12 @@ import Testing
         try room.reveal()
         guard case .revealed(let now, _) = room.view else { Issue.record("Expected reveal"); return }
         #expect(now.reading.goalsMet == [goal == .ignore])
+        #expect(now.lastAction == (goal == .ignore ? "Write the last line" : "Finish with these words"))
         #expect(now.result == .uncertain)
         #expect(now.suggestedLine.who.isEmpty)
         #expect(!now.suggestedLine.leftOpen)
         #expect(TableWords.window(TableModel(content: content, shown: now)).hasPrefix("Too close to call. "))
-        #expect(now.goalLine == "A small wobble in one arrow would change this, so we do not score it.")
+        #expect(now.goalLine == "A small wobble could change who reaches the spot in time. So we do not score it.")
         if goal == .oneClears {
             #expect(throws: Refusal.self) { try room.finish(line) }
             try room.readRound(now.id, .seats([.three]))
@@ -59,7 +60,7 @@ import Testing
         var open = room
         try open.finish(LastLine(leftOpen: true))
         guard case .finished(let unassigned) = open.view else { Issue.record("Expected open card"); return }
-        #expect(unassigned.shareText.hasPrefix("The coach left the job open. The drawing did not settle it. Still open: nobody has this job."))
+        #expect(unassigned.shareText.hasPrefix("The drawing did not settle it. Still open: nobody has this job."))
         try room.finish(line)
         guard case .finished(let chosen) = room.view else { Issue.record("Expected assigned card"); return }
         #expect(chosen.shareText.hasPrefix("The coach chose Seat 3. The drawing did not settle it. Seat 3 checks it with a drone, now. Skip it if it is gone."))
@@ -90,7 +91,7 @@ import Testing
             #expect(form.contains(text))
         }
         let say = try web("reveal/say.ts")
-        for text in [Sentences.wobble, TableWords.unsure, Sentences.matches, Sentences.leftOpen] {
+        for text in [TableWords.unsure, Sentences.matches, Sentences.leftOpen] {
             #expect(say.contains(text))
         }
         for n in [1, 2] {
@@ -103,16 +104,14 @@ import Testing
         for open in [true, false] {
             var job = line
             job.leftOpen = open
-            let choice = open ? "The coach left the job open." : "The coach chose ${card.who}."
-            #expect(lines.contains(choice))
+            #expect(lines.contains("The coach chose ${card.who}."))
             for habit in habits.prefix(2) {
                 let body = Card(line: job, habit: habit, result: .met).text
-                let expected = "${choice} The drawing did not settle it. ${line}"
-                #expect(lines.contains(expected))
-                let full = expected.replacing("${choice}", with: choice).replacing("${card.who}", with: line.who).replacing("${line}", with: body)
-                #expect(Card(line: job, habit: habit, result: .uncertain).text == full)
+                let choice = open ? "" : "The coach chose \(job.who). "
+                #expect(Card(line: job, habit: habit, result: .uncertain).text == choice + "The drawing did not settle it. " + body)
                 if habit.state == .dead {
-                    #expect(lines.replacing("${share(later)}", with: habit.later.share).replacing("${dates(later)}", with: habit.later.dates).contains(body))
+                    let warning = body.replacing("Still open: nobody has this job. ", with: "")
+                    #expect(lines.replacing("${share(later)}", with: habit.later.share).replacing("${dates(later)}", with: habit.later.dates).contains(warning))
                 }
             }
         }

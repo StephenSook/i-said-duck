@@ -46,7 +46,7 @@ test('the Courtyard pair keeps its AI credit on the map, in practice and on the 
     await page.setViewportSize({ width, height: 844 })
     for (const path of ['/habits?view=us', '/?habit=teapots-courtyard-defence-turret', '/table?habit=teapots-courtyard-defence-turret']) {
       await page.goto(path)
-      await expect(page.getByText('An AI agent approved this pair.', { exact: true })).toBeVisible()
+      await expect(page.getByText('An AI agent judged these rounds alike enough to compare. No person has checked them.', { exact: true })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     }
   }

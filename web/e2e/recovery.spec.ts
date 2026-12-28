@@ -27,7 +27,7 @@ test('Try again keeps the Together round opened from a link', async ({ page }) =
       throw Error('Test failure opening the last line')
     }
   })
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   await press(page, 'Try again')
   await expect(arrow).toHaveAttribute('d', path!)
   await page.reload()
@@ -113,7 +113,7 @@ async function join(page: Page, role: 'coach' | 'screen' | 1, view: Awaited<Retu
 test('a closed room keeps the result on all three screens and offers only working actions', async ({ context, page }) => {
   const view = await reveal(page)
   const close = await join(page, 'coach', view)
-  await expect(page.getByRole('button', { name: 'Write the last line' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Finish with these words' })).toBeEnabled()
   for (const role of [1, 'screen'] as const) {
     const tab = await context.newPage()
     const end = await join(tab, role, view)
@@ -128,7 +128,7 @@ test('a closed room keeps the result on all three screens and offers only workin
     await tab.close()
   }
   await close()
-  const work = page.getByRole('button', { name: /Write the last line|Change the words/ })
+  const work = page.getByRole('button', { name: /Write the last line|Finish with these words|Change the words/ })
   await expect.soft(work).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Open a new room' })).toBeEnabled()
   await press(page, 'Put both side by side')
@@ -143,7 +143,7 @@ test('a closed room keeps the result on all three screens and offers only workin
 test('closing during the last line returns the coach to the result', async ({ page }) => {
   const view = await reveal(page)
   const close = await join(page, 'coach', view)
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   const card = page.getByRole('button', { name: 'Make the card' })
   await expect(card).toBeVisible()
   await close()

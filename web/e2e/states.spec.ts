@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { fits, lock, openTabs, pick, press, sayIt, watch, whole } from './help.ts'
+import { fits, lock, openTabs, pick, press, sayIt, sayWhy, watch, whole } from './help.ts'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
@@ -136,6 +136,34 @@ function walk() {
 
 test.describe('double press', () => {
   test.use({ hasTouch: true })
+  for (const how of ['Enter', 'touch', 'mouse']) {
+    test('play modes and seat buttons act once by ' + how, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const { twice } = walk()
+      await page.goto('/together')
+      for (const mode of ['Show all screens side by side', 'Pass the laptop']) {
+        await twice(page, mode, how)
+        await expect(button(page, mode)).toHaveAttribute('aria-pressed', 'true')
+      }
+      await page.getByLabel('One sentence for tomorrow').fill('Wait here.')
+      await press(page, /Lock the words/)
+      await press(page, 'Stay here')
+      await lock(page).click()
+      await sayWhy(page, 'Wait')
+      await twice(page, 'Take seat 2', how)
+      await expect(button(page, 'Seat 1 taken')).toBeDisabled()
+      await expect(button(page, 'Seat 2')).toHaveAttribute('aria-pressed', 'true')
+
+      await page.goto('/table')
+      for (let seat = 1; seat <= 5; seat++) await page.getByLabel('Seat ' + seat + ' destination').selectOption('Stay here')
+      await twice(page, 'Open table', how)
+      for (let seat = 1; seat <= 5; seat++) {
+        const name = 'Follow ' + seat
+        await twice(page, name, how)
+        await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
+      }
+    })
+  }
   // Solo and the room are two tests, because each one takes most of a minute with the pauses between presses.
   for (const how of ['Enter', 'touch', 'mouse']) for (const where of ['solo', 'the room']) {
     test('every button in ' + where + ' acts once by ' + how, async ({ context, page }) => {
@@ -186,7 +214,7 @@ test.describe('double press', () => {
       }
       const card = async (p: Page, restart: string) => {
         await twice(p, 'Go back')
-        await twice(p, p === page ? 'Finish with these words' : 'Write the last line')
+        await twice(p, 'Finish with these words')
         const open = p.getByLabel(/Leave this open/)
         if (await open.isVisible()) await open.check()
         await twice(p, 'Make the card')
@@ -258,7 +286,7 @@ test.describe('double press', () => {
         await twice(page, 'Change the words again')
         await expect(page.getByLabel('New sentence')).toBeVisible()
         await page.goBack()
-        await twice(page, 'Write the last line')
+        await twice(page, 'Finish with these words')
         await card(page, 'Another team')
         solo.check(32)
         return
@@ -298,6 +326,13 @@ test.describe('double press', () => {
       await twice(players[0]!, 'Show it on this phone')
       for (const p of [players[0]!, big!, coach]) await play(p)
       await correct(coach)
+      await twice(coach, 'I read it differently')
+      await coach.getByLabel('One seat', { exact: true }).check()
+      await coach.getByRole('radio', { name: 'Seat 1', exact: true }).check()
+      await twice(coach, 'Use my reading')
+      await twice(coach, 'Write the last line')
+      await twice(coach, 'Go back')
+      await twice(coach, 'Use our reading')
       for (const label of ['Change the words', 'Change the words again']) {
         await twice(coach, label)
         await twice(coach, 'Try it on a similar round')
@@ -308,7 +343,7 @@ test.describe('double press', () => {
         await twice(coach, 'Show all five')
         await twice(coach, 'Put both side by side')
       }
-      await twice(coach, 'Write the last line')
+      await twice(coach, 'Finish with these words')
       await card(coach, 'Open a new room')
       await expect(coach.locator('.doors')).toBeVisible()
       expect(faults).toEqual([])

@@ -64,11 +64,11 @@ function Gate({ address, choose, wanted }: Props) {
             <div className="flex flex-wrap gap-2">
               {wanted ? failed && <>
                 <button className="button" onClick={tryAgain}>Try again</button>
-                <a className="button quiet" href="/coach">Open a new room</a>
+                <a className="toggle" href="/coach">Open a new room</a>
               </> : ready ? <button className="button" onClick={() => finish(ready)}>See the round</button> : <>
-                {!failed && !editing && location.pathname === '/' && <button className="button" onClick={() => edit(true)}>Use my words</button>}
-                <button className={failed ? 'button' : 'button quiet'} onClick={() => finish(null)}>Use the made-up season</button>
-                {failed && <button className="button quiet" onClick={tryAgain}>Try again</button>}
+                {!failed && !editing && location.pathname === '/' && <button className="toggle" onClick={() => edit(true)}>Use my words</button>}
+                <button className="button quiet" onClick={() => finish(null)}>Use the made-up season</button>
+                {failed && <button className="button" onClick={tryAgain}>Try again</button>}
               </>}
             </div>
           </div>

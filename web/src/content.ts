@@ -18,7 +18,7 @@ export type PracticeRecord = Omit<SceneRecord, 'approvedBy'> & { approvedBy: Sce
 
 export function approval(record?: { approvedBy?: string | null; pickedBecause?: string }) {
   if (!record) return ''
-  if (record.approvedBy === 'agent' || /approved by an AI agent/i.test(record.pickedBecause ?? '')) return 'An AI agent approved this pair.'
+  if (record.approvedBy === 'agent' || /approved by an AI agent/i.test(record.pickedBecause ?? '')) return 'An AI agent judged these rounds alike enough to compare. No person has checked them.'
   if (record.approvedBy === 'coach') return 'A coach approved this pair.'
   if (record.approvedBy === 'person') return 'A person approved this pair.'
   return '' // an old file does not say, so we do not either

@@ -1,6 +1,6 @@
 import type { Cell, Point, PublicScene, Seat } from '@duck/contracts'
 import { pathLength, pointAlong } from '@duck/reader'
-import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type SVGProps } from 'react'
+import { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type SVGProps } from 'react'
 import { asDrawn, cutBack, endOf, pointOn, upTo, type Drawn } from './curve.ts'
 import { bestPlace, gather, overlap, seatLabels, type Box } from './place.ts'
 import { touchesWall, type World } from './route.ts'
@@ -39,18 +39,24 @@ export const stepsOf = (path: Point[]): Point[] => { const n = Math.ceil(pathLen
 const stepBox = (p: Point): Box => ({ ...p, w: 1.2, h: 1.2 })
 
 /** Under the ring first. Then wherever it covers no player and no arrowhead, and as little as possible of any line. */
-function wordBox(points: Point[], word: string, avoid: Point[], lines: Point[], { size, w, h, wide }: ReturnType<typeof useLetters>): Box {
+function wordBox(points: Point[], word: string, avoid: Point[], lines: Point[], { size, w, h, wide, px }: ReturnType<typeof useLetters>, near = false): Box {
   const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)]
   const [left, right, top, low] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
   const box = { w: wide(word), h: size * 1.6 }
   const [x, y] = [(left + right) / 2, (top + low) / 2]
-  const [under, over, aside] = [low + 1 + box.h / 2, top - 1 - box.h / 2, box.w / 2 - 2]
+  const narrow = near && px < 6
+  const [under, over, aside] = [low + 1 + box.h / 2, top - 1 - box.h / 2, narrow ? size * 1.5 : box.w / 2 - 2]
   const at = (bx: number, by: number) => ({ x: bx, y: by, ...box })
-  return bestPlace([
-    at(x, under), at(x, over), at(x + aside, under), at(x - aside, under), at(x + aside, over), at(x - aside, over),
-    at(right + 1 + box.w / 2, y), at(left - 1 - box.w / 2, y),
-    ...[1, 2, 3].flatMap((row) => [0, aside, -aside].flatMap((dx) => [at(x + dx, under + box.h * row), at(x + dx, over - box.h * row)])),
-  ], [{ x, y, w: right - left, h: low - top }, ...avoid.map((p) => dotBox(p, size)), ...lines.map(stepBox)], { w, h })
+  const rows = (...by: number[]) => by.flatMap((row) => [0, aside, -aside].flatMap((dx) => [at(x + dx, under + box.h * row), at(x + dx, over - box.h * row)]))
+  // Ends of arrows are bare points. Seats and their moved labels say more, and a number must stay readable.
+  const numbers = avoid.filter((p) => 'seat' in p || 'w' in p).map((p) => dotBox(p, size * 0.7))
+  const best = (options: Box[]) => bestPlace(options, [
+    { x, y, w: right - left, h: low - top }, ...avoid.map((p) => dotBox(p, size)), ...lines.map(stepBox), ...Array(9).fill(numbers).flat(),
+  ], { w, h })
+  // On a phone a long pill stays at the ring, even across a line, unless every place there covers a number.
+  const close = best(rows(0))
+  return narrow && !numbers.some((n) => overlap(close, n)) ? close
+    : best([...rows(0), at(right + 1 + box.w / 2, y), at(left - 1 - box.w / 2, y), ...rows(1, 2, 3)])
 }
 
 /** The head of an arrow, in map units: how long, and half as wide. Its tip is the point 0 0. */
@@ -131,9 +137,29 @@ function ShortStart({ at, path, seat, mine, lit, size }: { at: Point; path: Poin
  * A paper gap keeps it readable where lines cross. `drawn` is 0 to 1. Somebody who stays put gets a ring, not an arrow.
  * `curve` is a smooth drawing of the same path. Without it the line is the path itself, point by point.
  */
-export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true, hold = false, guess = false }: {
+type ArrowProps = {
   path: Point[]; curve?: Drawn; seat: Seat; mine?: boolean; drawn?: number; label?: boolean; hold?: boolean | undefined; guess?: boolean
-}) {
+}
+
+// Define each path once beside its head. Paint both strokes of every path underneath all the heads.
+export function Arrows({ arrows }: { arrows: ArrowProps[] }) {
+  const prefix = useId()
+  const id = (a: ArrowProps) => prefix + (a.guess ? 'guess' : a.seat)
+  return <>
+    {arrows.map(a => {
+      if (a.hold || a.path.length < 2 || a.drawn === 0) return null
+      const shape = { href: '#' + id(a), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+      const width = a.mine ? 1.7 : 0.85
+      return <g key={id(a)} data-line={a.guess ? undefined : a.seat}>
+        <use {...shape} stroke={PAPER} strokeWidth={width + 0.7} />
+        <use {...shape} stroke={a.mine ? INK : TEAM} strokeWidth={width} strokeDasharray={a.guess ? '1.6 1.8' : undefined} />
+      </g>
+    })}
+    {arrows.map(a => <Arrow key={id(a)} {...a} label={false} pathId={id(a)} />)}
+  </>
+}
+
+export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true, hold = false, guess = false, pathId }: ArrowProps & { pathId?: string }) {
   const { px, w, h, walls } = useContext(Glass)
   if (!path.length || drawn <= 0) return null
   const wide = mine ? 1.7 : 0.85
@@ -150,8 +176,10 @@ export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true
   const shape = { d: under.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(''), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
   return (
     <g data-arrow={guess ? undefined : seat} data-guess={guess ? seat : undefined}>
-      <path {...shape} stroke={PAPER} strokeWidth={wide + 0.7} />
-      <path {...shape} strokeDasharray={guess ? '1.6 1.8' : undefined} stroke={colour} strokeWidth={wide} />
+      {pathId ? <defs><path id={pathId} d={shape.d} /></defs> : <>
+        <path {...shape} stroke={PAPER} strokeWidth={wide + 0.7} />
+        <path {...shape} strokeDasharray={guess ? '1.6 1.8' : undefined} stroke={colour} strokeWidth={wide} />
+      </>}
       <Head tip={tip} turn={turn} long={long} half={half} colour={colour} data-head="" />
       {label && <Dot at={path[0]!} name={mine && !guess ? 'You' : String(seat)} mine={mine} seat={seat} goes={path} />}
     </g>
@@ -222,12 +250,12 @@ export function Dot({ at: start, name, mine = false, lit = false, empty = false,
  * The ring and its word. `bare` leaves what is inside the ring clear. `part` draws one of the two, so arrows can go between them.
  * `room` is the longest word this spot will show, so the word does not jump when it changes.
  */
-export function Spot({ points, word, open = false, bare = false, part, avoid, lines = [], room = word }: {
-  points: Point[]; word: string; open?: boolean; bare?: boolean; part?: 'ring' | 'word'; avoid?: Point[]; lines?: Point[]; room?: string
+export function Spot({ points, word, open = false, bare = false, part, avoid, lines = [], room = word, near = false }: {
+  points: Point[]; word: string; open?: boolean; bare?: boolean; part?: 'ring' | 'word'; avoid?: Point[]; lines?: Point[]; room?: string; near?: boolean
 }) {
   const letters = useLetters(2.1)
   const { size, wide: widthOf } = letters
-  const box = wordBox(points, room.length > word.length ? room : word, [...(avoid ?? letters.players), ...letters.labels.values()], lines, letters)
+  const box = wordBox(points, room.length > word.length ? room : word, [...(avoid ?? letters.players), ...letters.labels.values()], lines, letters, near)
   const wide = widthOf(word)
   return (
     <g {...(part === 'ring' ? { 'data-ring': '' } : { 'data-spot': open ? 'open' : 'shut' })}>

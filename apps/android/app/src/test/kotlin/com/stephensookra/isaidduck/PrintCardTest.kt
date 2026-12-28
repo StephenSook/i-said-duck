@@ -118,9 +118,9 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         val card = room.viewFor(Role.Coach) as View.Finished
         assertEquals("You drew the corner. Leave the check to Seat 1.", card.handOff("the corner"))
         val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
-        assertTrue("Seat 2. Leave the check at the corner to Seat 1. Go to Middle gap." in words)
-        assertTrue("Seat 3. Stay where you start." in words)
-        assertTrue("Seat 4. No change for you. Stay where you start." in words)
+        assertTrue("Seat 2. Leave the check at the corner to Seat 1. Go to Middle gap, as you drew it." in words)
+        assertTrue("Seat 3. Stay where you start, as you chose." in words)
+        assertTrue("Seat 4. No change for you. Stay where you start, as you chose." in words)
     }
 
     @Test fun allFiveAndLongestWords() {
@@ -133,7 +133,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             val words = printPage(card, size)
             val h = card.habit
             for (fact in listOf(card.text, sentence, h.stillTrue, "Made-up", "All five are you.", "Long gate",
-                "Early: The Geese set the alarm box here in", "Later: The Geese set the alarm box here in", "Other teams", "official match")) assertTrue(fact, fact in words)
+                "Early: The Geese set the alarm box here in", "Later: The Geese set the alarm box here in", "Other teams", Sentences.CARD_GUIDE, "Do they still do this?")) assertTrue(fact, fact in words)
             for (seat in Seat.all) assertTrue("Seat ${seat.number}." in words)
             for (count in listOf(h.early, h.later, h.others)) assertTrue("${count.share}, ${count.dates}" in words)
             assertFalse("No answer" in words)
@@ -152,18 +152,20 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         checkMap(card, listOf(Seat(1)))
         val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
         assertTrue("Still open: nobody has this job." in words)
-        assertTrue("Seat 1. Stay" in words)
-        for (n in 2..5) assertTrue("Seat $n. No answer." in words)
+        assertTrue("Seat 1. Stay where you start." in words)
+        for (n in 2..5) assertTrue("Seat $n. You did not draw this one." in words)
         assertFalse("unused" in words)
         val close = printPage(card.copy(result = GoalResult.Uncertain), PrintAttributes.MediaSize.ISO_A4)
-        assertTrue("Too close to call." in close)
-        assertTrue("The coach left the job open." in close)
-        // The coach may give the job to somebody who drew nothing. Their row must say so.
+        assertTrue("The drawing did not settle it. Still open: nobody has this job." in close)
+        assertTrue("Round recap" in words)
+        assertFalse("locked at" in words)
+        assertTrue(card.playerLines(content.world).all { it in words })
+        // The coach may give the job to somebody who drew nothing. The assignment is separate from their arrow.
         val job = LastLine("Seat 2", "a drone", "before anyone goes in", "their alarm box is gone")
         val given = printPage(card.copy(line = job, result = GoalResult.Met), PrintAttributes.MediaSize.NA_LETTER)
-        assertTrue("Seat 2. No answer. Check The corner as the plan says.".lowercase() in given.lowercase())
-        assertTrue("Seat 3. No answer." in given)
-        assertFalse("Seat 3. No answer. Check" in given)
+        assertTrue("Seat 2. No answer. This is your job. Check the corner with a drone".lowercase() in given.lowercase())
+        assertTrue("Seat 3. No change for you. You did not draw this one." in given)
+        assertFalse("Seat 3. No change for you. You did not draw this one. Check" in given)
         val gone = content.habits.first { it.state == Habit.State.Dead }
         val old = printPage(card.copy(habit = gone, seenBefore = true), PrintAttributes.MediaSize.NA_LETTER)
         assertTrue("Still open: nobody has this job." in old)

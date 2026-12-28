@@ -63,7 +63,7 @@ test('a new room starts with no old words', async ({ context }) => {
   await sayIt(coach, 'Somebody clear the alarm box before we go in.')
   for (const page of players) { await pick(page, 'The corner'); await lock(page).click(); await sayWhy(page, 'clear') }
   await press(coach, 'Show all five')
-  await press(coach, 'Write the last line')
+  await press(coach, 'Finish with these words')
   await finish(coach)
   await press(coach, 'Open a new room')
   await press(coach, 'Write the sentence')
@@ -90,7 +90,7 @@ test('the page with every screen prints the card alone, on one page', async ({ p
   await pick(page, 'The corner')
   await lock(page).click()
   await press(page, 'Show it with 1 of 5')
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   await finish(page)
   await expect(page.getByLabel('Coach screen').locator('.print')).toBeVisible()
   await page.emulateMedia({ media: 'print' })

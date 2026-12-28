@@ -21,7 +21,7 @@ test('the sixth comparison lets the coach finish', async ({ page }) => {
   await expect(page.getByText('That was the last round.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Change the words again' })).toHaveCount(0)
   await fits(page)
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   await finish(page)
   await expect(page.getByRole('button', { name: 'Print it' })).toBeVisible()
   expect(errors).toEqual([])

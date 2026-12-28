@@ -3,7 +3,9 @@ package com.stephensookra.isaidduck
 import android.Manifest
 import android.os.Build
 import android.util.Log
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -64,6 +66,8 @@ class LiveRoomTest : Hands<MainActivity>(MainActivity::class.java) {
         waitFor("Offline. Will send when back.", 5)
         tell("held")
         waitFor("Which word did you act on?", 40)
+        page.onNode(hasClickAction() and hasText("I took it this way") and hasText("I thought the words meant this.")).assertExists()
+        page.onNode(hasClickAction() and hasText("I chose this") and hasText("I picked the move myself.")).assertExists()
         press("clear")
         press("I took it this way")
         waitFor("Waiting for the others.", 10)

@@ -3,9 +3,11 @@ import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disa
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import { madeUp } from '../content.ts'
-import { LastLine } from '../ui/CoachForms.tsx'
+import { lastAction, LastLine } from '../ui/CoachForms.tsx'
 import { GOALS } from '../ui/words.ts'
+import { closeCall } from '../reveal/closeCall.ts'
 import { goalLine } from '../reveal/say.ts'
+import { goalResult } from './lines.ts'
 import { packRoom, unpackRoom } from './pack.ts'
 import { roomLine } from './useSeen.ts'
 import { apply, newRoom, SEATS, viewFor } from './room.ts'
@@ -34,10 +36,18 @@ it.each(cases.cases)('shared goals $goals with $count answers and $first', row =
   const result = apply(room, 'coach', { type: 'reveal', roundId: room.now.id }, { now: 1 })
   if ('refused' in result) throw Error(result.refused.why)
   const shown = result.room.shown[0]!
-  expect(goalLine(shown)).toBe(row.line)
+  const { status, reason } = goalResult(shown)
+  expect(status).toBe(row.result)
+  expect(status === 'uncertain' && !reason ? closeCall(shown) + ' So we do not score it.' : goalLine(shown)).toBe(row.line)
+  const open = row.result === 'missed' || row.canAssign === false
+  expect(lastAction(shown)).toBe(open ? 'Finish with these words' : 'Write the last line')
+  expect(lastAction(shown, true)).toBe(row.result === 'met' ? 'Write the last line' : 'Finish with these words')
   const done = apply(result.room, 'coach', { ...finish, who: row.walks ? 'Seat 3' : finish.who }, { now: 2 })
   if (row.canAssign === false) {
-    expect(form(shown)).not.toContain('Which seat?')
+    const page = form(shown).replace(/<[^>]+>/g, '')
+    expect(page).not.toContain('Which seat?')
+    expect(page).toContain('Finish with these words')
+    expect(page).toContain('Use this card the day before. Keep it out of the match.')
     expect(done).toHaveProperty('refused.field', 'leftOpen')
     expect(apply(result.room, 'coach', { ...finish, leftOpen: true }, { now: 2 })).toHaveProperty('room.card.leftOpen', true)
     return

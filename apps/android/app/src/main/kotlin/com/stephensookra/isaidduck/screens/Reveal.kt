@@ -71,6 +71,7 @@ import com.stephensookra.isaidduck.Toggle
 import com.stephensookra.isaidduck.room.CoachReading
 import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.World
+import com.stephensookra.isaidduck.room.jobChange
 import com.stephensookra.isaidduck.room.whatChanged
 import com.stephensookra.isaidduck.room.missingLine
 import com.stephensookra.isaidduck.room.nearestPlace
@@ -126,7 +127,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
             Results(now.details, alone = true)
         }
         CoachRead(game, now)
-        if (first) QuietButton("Finish with these words") { game.open(Extra.LastLine) }
+        if (first) QuietButton(now.lastAction) { game.open(Extra.LastLine) }
     }
 }
 
@@ -225,7 +226,7 @@ internal fun Results(details: RevealDetails, alone: Boolean, me: Seat? = null) {
             if (explain.value) Text(Sentences.RULE, style = Type.small)
         }
         PlanTable(details, me)
-        if (details.countLine == null && details.spotLine != headline) Text(details.spotLine, style = Type.strong)
+        if (details.closeCall == null && details.countLine == null && details.spotLine != headline) Text(details.spotLine, style = Type.strong)
         if (details.showVerdict && details.goalLine != headline) Text(details.goalLine)
         details.ourLine?.let { Text(it, style = Type.small) }
     }
@@ -313,21 +314,26 @@ private fun SentenceChoice(label: String, picked: Boolean, words: String? = null
 fun Compare(game: Game, before: Shown, now: Shown) {
     val wide = twoColumns()
     Page(
-        "Side by side", Paint.paleSky, onAbout = { game.open(Extra.About) }, widest = 1240.dp,
-        footer = { MainButton("Write the last line") { game.open(Extra.LastLine) } },
+        if (now.kind == Kind.SameWords) "Same words again" else "Side by side", Paint.paleSky, onAbout = { game.open(Extra.About) }, widest = 1240.dp,
+        footer = { MainButton(now.lastAction) { game.open(Extra.LastLine) } },
     ) {
+        val control = game.control
+        Text(jobChange(before.details, now.details, control?.details), style = Type.quote)
+        val attempts = listOfNotNull(before, control, now)
         if (wide) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.weight(1f)) { Card { Side(game, before) } }
-                Box(Modifier.weight(1f)) { Card { Side(game, now) } }
+                for (attempt in attempts) Box(Modifier.weight(1f)) { Card { Side(game, attempt) } }
             }
         } else {
-            Card { Side(game, before) }
-            Card { Side(game, now) }
+            for (attempt in attempts) Card { Side(game, attempt) }
         }
-        val rounds = if (before.scene.id == now.scene.id) "The first and last maps show the same round again." else "Two similar rounds, not the same one."
+        val rounds = when (now.scene.id) {
+            before.scene.id -> "The first and last maps show the same round again."
+            control?.scene?.id -> "The last two maps show the same round again."
+            else -> "Two similar rounds, not the same one."
+        }
         val change = if (now.kind == Kind.SameWords) Sentences.UNCHANGED else Sentences.NO_CLAIM
-        Text("$rounds All ${before.arrows.size + now.arrows.size} arrows were you. This shows how the test works. $change")
+        Text("$rounds This shows how the test works. $change")
     }
 }
 
@@ -341,10 +347,11 @@ private fun Side(game: Game, shown: Shown) {
         Modifier.semantics { heading() },
     )
     ShownMap(game.content.world, shown.scene, shown.notes.spot, shown.details)
-    Text(shown.details.groupLine(alone = true), style = Type.small)
+    Text(shown.details.planCount, style = Type.strong)
     if (shown.coachReading != null) Text(Sentences.COACH_CREDIT, style = Type.small)
-    Text(shown.details.title, style = Type.strong)
     shown.details.callLine?.let { Text(it) }
-    Text(shown.details.ourLine ?: shown.details.countLine ?: shown.details.headline(true))
+    shown.details.ourLine?.let { Text(it) }
+    if (shown.details.closeCall != null) Text(shown.details.goalLine)
+    Text(shown.details.groupLine(alone = true), style = Type.small)
     shown.missingLine?.let { Text(it) }
 }

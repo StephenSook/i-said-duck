@@ -141,7 +141,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
   await press('Play the example')
   const example = page.getByRole('dialog', { name: 'Example' })
   await expect(example.locator('[data-arrow]')).toHaveCount(10)
-  await expect(example.locator('.big-words')).toHaveText(['5 arrows, 5 plans.', 'Seat 2 has the job.'])
+  await expect(example.locator('.big-words')).toHaveText(['Nobody has the job.', 'Seat 2 has the job.'])
   await check('both examples', true)
   await press('Try it yourself')
   await expect(page.getByRole('button', { name: start })).toBeFocused()
@@ -190,7 +190,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await press('Try it on a similar round')
       await round(5)
       await press('Put both side by side')
-      await press('Write the last line')
+      await press('Finish with these words')
     }
     await choices('input[type=checkbox]')
     await press('Make the card')
@@ -198,7 +198,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await press('Copy for team chat')
     if (short) break
     await press('Another team')
-    await expect(opponent).toHaveValue(roof.scenes[0]!.habitId)
+    await expect(page.getByLabel('Round filters').getByText('Kettles', { exact: true })).toBeVisible()
     if (i + 1 < teams) await visit('/')
   }
   if (!short) {
@@ -221,7 +221,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await page.locator('textarea').fill('Clear it')
       await press('Lock the words and send them')
       for (let i = 1; i <= n; i++) {
-        if (i !== 1) await press('Seat ' + i)
+        if (i !== 1) await press('Take seat ' + i)
         await page.locator('.drawing').waitFor()
         await picks()
         await press('Lock my arrow')

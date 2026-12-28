@@ -6,7 +6,7 @@ import { Scene } from '../art/Scene.tsx'
 import { MotionProvider, useMotion } from '../motion/Motion.tsx'
 import { CardThrow, DoubleFrame, Drift, OpenTitle, SceneWheel } from '../motion/Story.tsx'
 import { Picture as RevealMap } from '../reveal/Picture.tsx'
-import { resultLines, summary } from '../reveal/say.ts'
+import { countPlans, jobLine, summary } from '../reveal/say.ts'
 import { usePaused } from '../ui/loops.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -67,7 +67,6 @@ function Picture({ name, src }: { name: 'alone' | 'together'; src: string }) {
 function Page() {
   const { still } = useMotion()
   const wide = useWide()
-  const { title, count } = resultLines(after)
   useWheel(!still)
   return (
     <>
@@ -96,16 +95,14 @@ function Page() {
           </li>
           <li>
             <Picture name="together" src={together} />
-            <h3>Shown together</h3><p>"{before.wording}"</p>
-            <p><b>Nobody clears the box.</b></p>
+            <h3>{jobLine(before)}</h3><p>"{before.wording}"</p>
           </li>
           <li>
             <DoubleFrame>
               <RevealMap world={world} shown={after} description={`Seat 2 goes to the corner with a drone. ${summary(after)}`} />
-              <Title as="span" lines={title.split(/(?<=,) /)} stack />
-              {count && <p>{count}</p>}
+              <p>{countPlans(after.reading)}</p>
             </DoubleFrame>
-            <h3>Said again</h3><p>"{after.wording}"</p>
+            <h3>{jobLine(after)}</h3><p>"{after.wording}"</p>
             <p><b>In our made-up example, we also gave Seat 2 a new path and a drone.</b></p>
           </li>
         </ul>

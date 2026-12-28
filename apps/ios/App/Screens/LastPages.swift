@@ -47,7 +47,7 @@ struct WriteLastLine: View {
 
     var body: some View {
         Page(tone: Look.paleSky, maxWidth: 760, refusalTarget: target) {
-            CoachTitle(lines: ["The last", "line"]) {
+            CoachTitle(lines: shown.canAssign ? ["Write the", "last line"] : ["Finish with", "these words"]) {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(game.room.needsNewCard ? "The card rules changed. Make this card again." : Sentences.cardGuide)
                     if !shown.canAssign {
@@ -112,27 +112,25 @@ struct CardPage: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var copied = false
 
-    private var title: String {
-        if card.line.leftOpen { return "Still open" }
-        if !card.line.newPlan { return "One job, one person" }
-        if card.habit.state == .dead { return "These notes are old" }
-        return card.line.team != nil ? "Team plan" : "One job. One person."
-    }
-
     var body: some View {
         Page(tone: Look.night, maxWidth: 760) {
             VStack(alignment: .leading, spacing: 16) {
-                Title(text: title, size: 48)
+                Title(text: card.title, size: 48)
                 Text(card.text).font(.quote)
-                ForEach(card.shown?.reveal.caption ?? [], id: \.self) { Text($0) }
-                ForEach(card.playerLines(in: game.room.content.world), id: \.self) { Text($0) }
+                ForEach(card.caption, id: \.self) { Text($0) }
+                if let old = card.oldPlan { Text(old) }
+                Text(Sentences.counts).font(.strong).accessibilityAddTraits(.isHeader)
                 Text(card.habit.stillTrue)
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(card.habit.counts, id: \.name) { count in
                         row(count.name, count.words, count.dates)
                     }
                 }
-                Text("Made up, like every team and count in this copy.").font(.small)
+                Text(Sentences.players).font(.strong).accessibilityAddTraits(.isHeader)
+                ForEach(card.playerLines(in: game.room.content.world), id: \.self) { Text($0) }
+                Text(Sentences.cardGuide).font(.small)
+                Text(card.lockLine).font(.small)
+                Text(Sentences.madeUp).font(.small)
                 VStack(alignment: .leading, spacing: 4) { actions }
                     .buttonStyle(.quiet)
                     .foregroundStyle(Look.deepSky)
@@ -141,18 +139,18 @@ struct CardPage: View {
             .card()
             .lookedOver(by: card.line.assignedSeat)
         } footer: {
-            Button("Start again") { game.startAgain() }.buttonStyle(.mainOnNight)
+            Button("Copy for team chat") {
+                UIPasteboard.general.string = card.shareText
+                copied = true
+                AccessibilityNotification.Announcement("Copied.").post()
+            }.buttonStyle(.mainOnNight)
         }
     }
 
     @ViewBuilder private var actions: some View {
+        Button("Start again") { game.startAgain() }
         if let next = game.room.nextPractice(in: game.content) {
             Button("Another team") { game.startAgain(next) }
-        }
-        Button("Copy for team chat") {
-            UIPasteboard.general.string = card.shareText
-            copied = true
-            AccessibilityNotification.Announcement("Copied.").post()
         }
         ShareLink("Share this card", item: card.shareText)
         if card.shown != nil {

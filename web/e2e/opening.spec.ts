@@ -7,6 +7,7 @@ import { dates, share } from '../src/ui/words.ts'
 
 const habit = madeUp.habits[0]!
 const { early } = habit
+const ring = `Alarm box, ${early.hits} of ${early.rounds}`
 
 // Test data only. The practice scenes are not linked to the dated boxes in the shipped sample.
 async function withPictures(page: Page) {
@@ -26,6 +27,7 @@ async function withPictures(page: Page) {
 async function expectOneCount(page: Page) {
   const tree = await page.locator('main').ariaSnapshot()
   expect(tree).toContain(`${share(early)}, ${dates(early)}`)
+  expect(tree).not.toContain('patches')
   expect(tree.split(share(early))).toHaveLength(2)
 }
 
@@ -52,7 +54,7 @@ test('each picture shows the given positions in order, even when the device move
     await expect(opening.locator('[data-spot]')).toHaveCount(0)
     await page.clock.runFor(400)
   }
-  await expect(opening.locator('[data-spot] text')).toHaveText(share(early))
+  await expect(opening.locator('[data-spot] text')).toHaveText(ring)
   expect(await opening.ariaSnapshot()).toEqual(before)
   await expectOneCount(page)
   expect(before).not.toContain('First')
@@ -70,7 +72,7 @@ test('the map and button stay put and a return visit starts still', async ({ pag
   const before = await layout()
   await expect(opening).toHaveAttribute('data-opening', 'still', { timeout: 3900 })
   expect(await layout()).toEqual(before)
-  await expect(opening.locator('[data-spot] text')).toHaveText(share(early))
+  await expect(opening.locator('[data-spot] text')).toHaveText(ring)
   await page.reload()
   await expect(map).toBeVisible()
   expect(await opening.getAttribute('data-opening')).toBe('still')
@@ -90,7 +92,7 @@ for (const event of ['key', 'scroll', 'press']) test(`one ${event} skips the pic
   if (event === 'key') await page.keyboard.press('Tab')
   else await page.evaluate(() => window.scrollBy(0, 100))
   await expect(opening).toHaveAttribute('data-opening', 'still', { timeout: 500 })
-  await expect(opening.locator('[data-spot] text')).toHaveText(share(early))
+  await expect(opening.locator('[data-spot] text')).toHaveText(ring)
   await expectOneCount(page)
 })
 
@@ -104,7 +106,7 @@ test('reduced motion starts on the full dated result at every width', async ({ p
   await expect(opening.locator('[data-device]')).toHaveAttribute('transform', `translate(${last.x} ${last.y})`)
   for (const width of [320, 390, 768, 1366]) {
     await page.setViewportSize({ width, height: 844 })
-    await expect(opening.locator('[data-spot] text')).toHaveText(share(early))
+    await expect(opening.locator('[data-spot] text')).toHaveText(ring)
     await expect(page.locator('.note')).toContainText(`${share(early)}, ${dates(early)}`)
     await expectOneCount(page)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)

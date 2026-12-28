@@ -2,8 +2,48 @@ import type { LocalShown } from '../local/room.ts'
 import { goalResult } from '../local/lines.ts'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
-import { clockEnd } from './replay.ts'
-import { firstLine, ticks, whenLine } from './say.ts'
+import { clockEnd, stopsAt } from './replay.ts'
+import { seatsSay } from './say.ts'
+import type { HabitEarly, Seat, Shown } from '@duck/contracts'
+import { inSpot } from '@duck/reader'
+import { ourTurret } from '../us.ts'
+import { dates, mixedPatches } from '../ui/words.ts'
+
+export type Tick = { seat: Seat; at: number; there: boolean }
+/** One tick for each player who answered: when they reach the spot, or when they stop somewhere else. */
+export const ticks = (s: Pick<Shown, 'answers' | 'reading'>): Tick[] =>
+  s.answers.map((a) => {
+    const at = s.reading.arrivals.find((x) => x.seat === a.seat)?.at ?? null
+    return { seat: a.seat, at: at ?? stopsAt(a), there: at !== null }
+  }).sort((a, b) => a.at - b.at || a.seat - b.seat)
+
+const sec = (n: number) => `${Math.round(n)} s`
+/** Who reaches the spot first, and the gap to the next one or to the entry. */
+export function firstLine(s: Pick<Shown, 'answers' | 'reading' | 'entryAt'> & Partial<Pick<Shown, 'notes'>>): string {
+  if (!s.answers.length) return 'Nobody answered.'
+  const arrivals = ticks(s).filter((t) => t.there)
+  const first = arrivals[0]
+  if (!first) return 'Nobody reaches the spot.'
+  const tied = arrivals.filter((t) => t.at - first.at < 0.05)
+  const next = arrivals[tied.length]
+  const lead = s.entryAt - first.at
+  const gapWords = (seconds: number) => seconds < 1 ? 'less than 1 s' : sec(seconds)
+  const entry = lead === 0 ? 'as the first attacker goes in' : `${gapWords(Math.abs(lead))} ${lead > 0 ? 'before' : 'after'} the first attacker goes in`
+  const passes = (t: Tick) => s.notes && !inSpot(s.answers.find(a => a.seat === t.seat)!.path.at(-1)!, s.notes.spot)
+  const gap = next ? ` Seat ${next.seat} ${passes(next) ? 'passes the spot' : 'comes'} ${gapWords(next.at - first.at)} later.` : ''
+  const through = tied.filter(passes).map(t => t.seat)
+  const who = tied.length === 1 ? `Seat ${first.seat} ${passes(first) ? 'passes the spot' : 'is there'} first`
+    : `${seatsSay(tied.map(t => t.seat))} ${through.length === tied.length ? 'pass' : 'reach'} the spot together`
+  const onward = through.length && through.length < tied.length ? ` ${seatsSay(through)} ${through.length === 1 ? 'passes' : 'pass'} the spot.` : ''
+  return `${who}, at ${sec(first.at)}, ${entry}.${onward}${gap}`
+}
+
+const WHEN = { buy: 'before the round started', s0to20: 'in the first 20 seconds', s20to40: 'between second 20 and second 40', after: 'after second 40' } as const
+/** When they set it in the early rounds. Always with the count and the dates. */
+export function whenLine({ timing, early, ability, id, boxes }: HabitEarly): string {
+  const [when, hits] = (Object.keys(WHEN) as (keyof typeof WHEN)[]).map((k) => [k, timing[k]] as const).reduce((best, x) => (x[1] > best[1] ? x : best))
+  return `${id === ourTurret ? 'We' : 'They'} set the ${ability.toLowerCase()} ${WHEN[when]} in ${hits} of ${early.rounds} rounds, ${dates(early)}${mixedPatches(boxes, 'early')}.`
+}
 
 const LEAST_GAP = 18 // Leave room for 40px ticks on a phone with double-size text.
 
@@ -29,9 +69,13 @@ export function TimeStrip({ shown, at, alone = false }: { shown: LocalShown; at?
         {at !== undefined && <span className="strip-now" style={{ left: `${left(at)}%` }} />}
         {placed.map((t) => <span key={t.seat} className="strip-tick" data-there={t.there} style={{ left: `${t.x}%`, '--row': t.row } as React.CSSProperties}>{t.seat}</span>)}
       </div>
+      <span className="text-sm font-bold">0 s</span>
       <figcaption className="grid gap-1 text-base">
         {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
-        <span><b>{shown.coachReading ? 'Times follow the drawn paths.' : sure ? firstLine(shown) : 'Too close to call.'}</b>{sure && all.some((t) => !t.there) && ' A white circle shows when a path stops outside the spot.'}</span>
+        <b>{shown.coachReading || !sure ? 'Times follow the drawn paths.' : firstLine(shown)}</b>
+        {all.some(t => !t.there) && <span>{all.some(t => t.there)
+          ? 'A filled square marks a visit to the spot. An open circle marks a stop outside it.'
+          : 'A white circle shows when a path stops outside the spot.'}</span>}
         <SourceTag from="counted" madeUp={shown.scene.madeUp} />
         <span>{whenLine(shown.habit)}</span>
       </figcaption>

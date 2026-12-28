@@ -79,11 +79,11 @@ it('credits the reviewer of the retry and leaves unreviewed practice alone', () 
     <Retry session={session} other={{ ...other, approvedBy: 'agent', approvedAt }} progress={null} back={vi.fn()} />
   </MemoryRouter>)
   const approved = page(other.approvedAt)
-  expect(approved).toContain('An AI agent approved this pair.')
+  expect(approved).toContain('An AI agent judged these rounds alike enough to compare. No person has checked them.')
   expect(approved).toContain('poster-card')
   expect(approved).toContain('big-title')
   expect(approved).toContain('coach-beside')
-  expect(page('')).not.toContain('approved this pair')
+  expect(page('')).not.toMatch(/approved this pair|AI agent|No person has checked them/)
 })
 
 it('compares a retry with the last of two saved rounds', () => {
@@ -472,24 +472,25 @@ it.each(table.live)('finishes on the same line on all three screens: $name', row
   if (row.alive) shown.habit = { ...shown.habit, state: 'alive' }
   if (row.map) shown.scene = { ...shown.scene, map: row.map }
   const card = { ...table.card, leftOpen: !!row.leftOpen }
+  const { mine, line } = row
   const roundId = row.gap || row.reload ? undefined : shown.id
   const view = { phase: 'finished' as const, roundId, line: finalLine(card), card, mine: row.sent ?? null }
   if (!row.reload) {
     for (const role of ['coach', 'screen', seat]) keep('duck-seen-test-' + role + '-' + seasonId, [shown])
   }
   if (roundId) {
-    expect(lastLine(card, shown.habit, shown)).toBe(row.line)
-    if (!row.map) expect(view.mine ?? playerLine(seat, card, shown, madeUp.world.places)).toBe(row.mine)
+    expect(lastLine(card, shown.habit, shown)).toBe(line)
+    if (!row.map) expect(view.mine ?? playerLine(seat, card, shown, madeUp.world.places)).toBe(mine)
   }
   const props = { view, slot: 'test', send: vi.fn(), fault: null, busy: false }
   const text = (screen: React.ReactNode) => render(<MemoryRouter>{screen}</MemoryRouter>).replace(/<[^>]*>/g, '')
   const coach = text(<CoachScreen {...props} ticket={null} onNew={vi.fn()} />)
-  expect.soft(coach).toContain(row.line)
+  expect.soft(coach).toContain(line)
   expect(coach.includes('What each player takes away')).toBe(!!roundId && !row.map)
-  expect.soft(text(<BigScreen {...props} />)).toContain(row.line)
+  expect.soft(text(<BigScreen {...props} />)).toContain(line)
   const phone = text(<PlayScreen {...props} seat={seat} />)
-  expect.soft(phone).toContain(row.mine ? row.mine + 'For everyone: ' + row.line : row.line)
-  if (!row.mine) expect(phone).not.toContain('For everyone')
+  expect.soft(phone).toContain(mine ? mine + 'For everyone: ' + line : line)
+  if (!mine) expect(phone).not.toContain('For everyone')
 })
 
 it('uses only the finished round to explain the line', () => {

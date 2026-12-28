@@ -63,17 +63,6 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
     require(!area.isEmpty)
     val width = maxOf(520, area.width().toInt())
     val habit = card.habit
-    fun place(name: String) = if (name.startsWith("The ")) "the " + name.drop(4) else name
-    val spot = place(world.nearestPlace(shown.notes.spot.middle))
-    val group = if (shown.missing.isEmpty()) "1 person alone. ${TableWords.ALL} 1 round." else shown.details.groupLine(alone = true)
-    val seen = if (card.seenBefore) "You saw this round before." else "Your first look in this session."
-    val title = when {
-        card.line.leftOpen -> "Still open"
-        habit.state == Habit.State.Dead -> "These notes are old"
-        card.line.team != null -> "Team plan"
-        else -> "One job. One person."
-    }
-
     val playerLines = card.playerLines(world)
     val blocks = mutableListOf<Pair<StaticLayout, Float>>()
     var height = 0f
@@ -92,43 +81,24 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
     for (points in listOf(24, 20, 17, 15)) {
         blocks.clear()
         height = 0f
-        add("I Said Duck   /   ${world.name}   /   $title", 12, bold = true, gap = 10)
-        if (shown.coachReading == null && card.result == GoalResult.Uncertain) add(TableWords.UNSURE, 14, bold = true)
+        add("I Said Duck   /   ${world.name}   /   ${card.title}", 12, bold = true, gap = 10)
         add(card.text, points, bold = true, gap = 10)
-        for (line in shown.details.caption) add(line)
-        if (habit.state == Habit.State.Dead && !card.line.newPlan) add(if (card.line.leftOpen) card.line.text else "The plan was: ${card.line.text}")
+        for (line in card.caption) add(line)
+        card.oldPlan?.let { add(it) }
         add("Coach: ${shown.wording}", 14, gap = 10)
-        add("$group $seen", 11)
         val wide = if (points >= 20) 300f else 240f
         map.set((width - wide) / 2, height + 8, (width + wide) / 2, height + 8 + (wide * world.size.h / world.size.w).toFloat())
         height = map.bottom + 12
-        for (row in playerLines) add(row)
-        if (!card.line.newPlan) for (seat in Seat.all) {
-            val arrow = shown.arrows.find { it.seat == seat }
-            val job = "Check $spot as the plan says."
-            val hasJob = card.line.assignedSeat == seat && habit.state != Habit.State.Dead
-            val action = if (arrow == null) (if (hasJob) "No answer. $job" else "No answer.") else {
-                val there = !arrow.draft.hold && place(arrow.endsNear) == spot
-                val go = if (arrow.draft.hold) "Stay where you start." else "Go to ${place(arrow.endsNear)}."
-                when {
-                    habit.state == Habit.State.Dead && there -> "You drew $spot. Skip that check unless you see it."
-                    habit.state == Habit.State.Dead -> "Skip the check at $spot unless you see it. $go"
-                    card.line.leftOpen -> go
-                    hasJob -> job
-                    there -> card.handOff(spot)
-                    seat in shown.details.clears -> card.handOff(spot, go)
-                    seat == shown.details.calledNotClearing -> go
-                    else -> "No change for you. $go"
-                }
-            }
-            add("Seat ${seat.number}. $action")
-        }
-        height += 10
-        add(habit.stillTrue, bold = true)
+        add(Sentences.COUNTS, bold = true)
+        add(habit.stillTrue)
         for (line in habit.countLines) add(line)
         height += 10
-        add("For the day before. Players may not bring it into an official match.", 11)
-        add("Made-up teams, map, counts and dates. The coach locked the choices before anyone drew.", 10)
+        add(Sentences.PLAYERS, bold = true)
+        for (row in playerLines) add(row)
+        height += 10
+        add(Sentences.CARD_GUIDE, 11)
+        add(card.lockLine, 10)
+        add(Sentences.MADE_UP, 10)
         if (height <= area.height()) break
     }
 
@@ -169,16 +139,16 @@ internal fun Canvas.drawCardMap(shown: Shown, unit: Double, world: World) {
     line.color = Color.BLACK
     line.strokeWidth = 1.5f
     drawPath(path(shown.notes.spot), line)
+    val walks = shown.arrows.filterNot { it.draft.hold }
+    val length = 3.3 / unit
+    for (arrow in walks) drawPath(path(arrow.draft.path.shortBy(length), closed = false), line)
+    for (arrow in walks) drawPath(path(arrow.draft.path.arrowhead(length)), label)
     for (arrow in shown.arrows) {
         val draft = arrow.draft
         val start = shown.scene.dot(arrow.seat)
         val x = (start.x * unit).toFloat()
         val y = (start.y * unit).toFloat()
-        if (draft.hold) drawCircle(x, y, 9f, line) else {
-            val length = 3.3 / unit
-            drawPath(path(draft.path.shortBy(length), closed = false), line)
-            drawPath(path(draft.path.arrowhead(length)), label)
-        }
+        if (draft.hold) drawCircle(x, y, 9f, line)
         label.color = Color.WHITE
         drawCircle(x, y, 6f, label)
         drawCircle(x, y, 6f, line)

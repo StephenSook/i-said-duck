@@ -1,10 +1,10 @@
 import type { Shown } from '@duck/contracts'
 import type { World } from '../map/route.ts'
 import { nameAt } from './plans.ts'
-import { stopsAt } from './replay.ts'
+import { hundredths, stopsAt } from './replay.ts'
 
 const time = (seconds: number) => {
-  const value = +seconds.toFixed(2)
+  const value = hundredths(seconds)
   return `${value} ${value === 1 ? 'second' : 'seconds'}`
 }
 

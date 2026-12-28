@@ -35,7 +35,8 @@ class CloseCallTest {
         assertEquals("pond-2", now.scene.id)
         assertSame(now, room.revealed.now)
         assertEquals(GoalResult.Uncertain, now.result)
-        assertEquals(Sentences.WOBBLE, now.goalLine)
+        assertEquals(if (goal == Goal.Ignore) "Write the last line" else "Finish with these words", now.lastAction)
+        assertEquals("A small wobble could change who reaches the spot in time. So we do not score it.", now.goalLine)
         assertEquals("", now.suggestedLine.who)
         assertFalse(now.suggestedLine.leftOpen)
         assertTrue(TableWords.window(Table(madeUp, now)).startsWith("Too close to call. "))
@@ -55,7 +56,7 @@ class CloseCallTest {
         assertEquals(seatFault, room.refusal(coach, ClientMsg.Finish(room.roundId, line.copy(who = "After 3 seconds"))))
         assertEquals("skipIf", room.refusal(coach, ClientMsg.Finish(room.roundId, line.copy(skipIf = " "))).field)
         val open = room.finish(LastLine(leftOpen = true))
-        assertTrue(open.shareText.startsWith("The coach left the job open. The drawing did not settle it. Still open: nobody has this job."))
+        assertTrue(open.shareText.startsWith("The drawing did not settle it. Still open: nobody has this job."))
         val chosen = room.finish(line)
         assertTrue(chosen.shareText.startsWith("The coach chose Seat 3. The drawing did not settle it. Seat 3 checks it with a drone, now. Skip it if it is gone."))
     }
@@ -98,9 +99,10 @@ class CloseCallTest {
         fun web(name: String) = repo.resolve("web/src/$name").readText()
         val form = web("ui/CoachForms.tsx")
         for (text in listOf(Sentences.CHOOSE_JOB, Sentences.WHICH_SEAT, Sentences.CHOOSE_SEAT,
-            Sentences.LEAVE_OPEN, Sentences.CARD_GUIDE, TableWords.UNSURE)) assertContains(form, text)
+            Sentences.LEAVE_OPEN, Sentences.FINISH, Sentences.WRITE, TableWords.UNSURE)) assertContains(form, text)
+        assertContains(web("ui/words.ts"), Sentences.CARD_GUIDE)
         val say = web("reveal/say.ts")
-        for (text in listOf(Sentences.WOBBLE, TableWords.UNSURE, Sentences.MATCHES, Sentences.LEFT_OPEN)) assertContains(say, text)
+        for (text in listOf(TableWords.UNSURE, Sentences.MATCHES, Sentences.LEFT_OPEN)) assertContains(say, text)
         for (n in 1..2) {
             val template = "\${goals.length === 1 ? 'the answer' : 'any answer'}"
             assertContains(say.replace(template, if (n == 1) "the answer" else "any answer"), GoalResult.Missed.goalLine(n))
@@ -108,16 +110,15 @@ class CloseCallTest {
         val lines = web("local/lines.ts")
         assertContains(lines, "{ field: 'who', why: '${seatFault.why}', fix: '${seatFault.fix}' }")
         for (open in listOf(true, false)) {
-            val choice = if (open) "The coach left the job open." else "The coach chose \${card.who}."
-            assertContains(lines, choice)
+            assertContains(lines, "The coach chose \${card.who}.")
             for (habit in madeUp.habits.take(2)) {
                 val card = View.Finished(line.copy(leftOpen = open), habit, GoalResult.Uncertain)
                 val body = card.copy(result = GoalResult.Met).text
-                val template = "\${choice} The drawing did not settle it. \${line}"
-                assertContains(lines, template)
-                assertEquals(template.replace("\${choice}", choice).replace("\${card.who}", line.who).replace("\${line}", body), card.text)
+                val choice = if (open) "" else "The coach chose ${line.who}. "
+                assertEquals("${choice}The drawing did not settle it. $body", card.text)
                 if (habit.state == Habit.State.Dead) {
-                    assertContains(lines.replace("\${share(later)}", habit.later.share).replace("\${dates(later)}", habit.later.dates), body)
+                    val warning = body.removePrefix("Still open: nobody has this job. ")
+                    assertContains(lines.replace("\${share(later)}", habit.later.share).replace("\${dates(later)}", habit.later.dates), warning)
                 }
             }
         }

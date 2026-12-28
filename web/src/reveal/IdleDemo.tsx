@@ -9,7 +9,7 @@ import { Reworded } from './Compare.tsx'
 import { diffWords } from './diff.ts'
 import { idlePlayback } from './idle.ts'
 import { Picture, RecordedSummary } from './Picture.tsx'
-import { requestLine, resultLines } from './say.ts'
+import { countPlans, jobLine } from './say.ts'
 import './example.css'
 
 const changeAt = 8
@@ -30,8 +30,7 @@ export function exampleAt(time: number) {
 }
 
 function lines(shown: typeof before) {
-  const { title, count } = resultLines(shown)
-  return [title, count ?? requestLine(shown, false)] as const
+  return [jobLine(shown), countPlans(shown.reading)] as const
 }
 
 const transcript = [before, after].map(s => [s.wording, ...lines(s)].join(' ')).join(' ')
