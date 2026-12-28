@@ -42,6 +42,15 @@ extension Content {
     var lastLine = LastLine()
     var sentence: String?
     var line: RoomLine?
+
+    /// An open room would save its key again, so leave it first.
+    func forgetRooms() {
+        line?.leave()
+        line = nil
+        LastRoom.clear(saved)
+        forgets += 1
+    }
+    private(set) var forgets = 0
     #if DEBUG
     var joining = JoinRoom.testLink != nil
     #else

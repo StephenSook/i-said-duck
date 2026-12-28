@@ -205,6 +205,7 @@ private struct Locked {
                 old?.cancel(with: .goingAway, reason: nil)
                 session?.invalidateAndCancel()
                 session = nil
+            case .save where left: break
             case .save(let token):
                 LastRoom.writes.save(invite.socket, saved: saved) { [key, link] latest in
                     key.save(token) && (!latest || LastRoom.save(link))

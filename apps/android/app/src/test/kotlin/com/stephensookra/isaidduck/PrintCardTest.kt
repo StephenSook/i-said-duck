@@ -118,7 +118,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         val card = room.viewFor(Role.Coach) as View.Finished
         assertEquals("You drew the corner. Leave the check to Seat 1.", card.handOff("the corner"))
         val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
-        assertTrue("Seat 2. Leave the check at the corner to Seat 1. Go to Middle gap, as you drew it." in words)
+        assertTrue("Seat 2. Leave the check at the corner to Seat 1. Go near Middle gap, as you drew it." in words)
         assertTrue("Seat 3. Stay where you start, as you chose." in words)
         assertTrue("Seat 4. No change for you. Stay where you start, as you chose." in words)
     }

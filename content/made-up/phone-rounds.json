@@ -312,7 +312,7 @@
       "goals": [0],
       "wording": "Look here.",
       "expected": {
-        "ring": "1 reaches it",
+        "ring": "Seat 4",
         "who": [],
         "when": null,
         "initial": "Look here.",

@@ -69,6 +69,7 @@ struct JoinRoom: View {
                 guard game.site.canJoin else { return }
                 last = LastRoom.link(site: game.site, saved: game.saved)
             }
+            .onChange(of: game.forgets) { last = nil }
             .sheet(isPresented: $scanning) {
                 VStack {
                     Button("Cancel") { scanning = false }.buttonStyle(.quiet)

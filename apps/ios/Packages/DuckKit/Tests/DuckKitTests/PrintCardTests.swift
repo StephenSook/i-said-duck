@@ -94,7 +94,7 @@ import Testing
         guard case .finished(let card) = room.view else { Issue.record("Expected card"); return }
         #expect(card.handOff("the corner") == "You drew the corner. Leave the check to Seat 1.")
         let words = try printPage(card, on: letter)
-        #expect(words.contains("Seat2.LeavethecheckatthecornertoSeat1.GotoMiddlegap,asyoudrewit."))
+        #expect(words.contains("Seat2.LeavethecheckatthecornertoSeat1.GonearMiddlegap,asyoudrewit."))
         #expect(words.contains("Seat3.Staywhereyoustart,asyouchose."))
         #expect(words.contains("Seat4.Nochangeforyou.Staywhereyoustart,asyouchose."))
     }

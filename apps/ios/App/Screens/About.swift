@@ -18,7 +18,7 @@ struct About: View {
                 Button("Forget rooms") { forgetting = true }.buttonStyle(.quiet)
                     .alert("Remove all seats and waiting arrows?", isPresented: $forgetting) {
                         Button("Cancel", role: .cancel) {}
-                        Button("Forget rooms", role: .destructive) { LastRoom.clear(game.saved) }
+                        Button("Forget rooms", role: .destructive) { game.forgetRooms() }
                     } message: { Text("You may not get these seats back.") }
                 if let privacy = game.site.privacy {
                     Link("Privacy policy", destination: privacy).buttonStyle(.quiet).foregroundStyle(Look.deepSky)
