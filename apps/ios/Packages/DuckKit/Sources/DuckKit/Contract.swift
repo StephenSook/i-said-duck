@@ -68,6 +68,7 @@ public struct Habit: Codable, Hashable, Sendable {
     public let later: Count
     public let others: Count
     public let state: State
+    public let range: [Double]?
 }
 
 public struct Place: Codable, Hashable, Sendable {
@@ -130,6 +131,10 @@ public struct Constants: Codable, Hashable, Sendable {
         public let turns: Double
         public let ratio: Double
     }
+    struct SamePlan: Codable, Hashable, Sendable {
+        let metres, seconds, wayIn: Double
+    }
+    let samePlan: SamePlan
     public let runSpeed: Double
     public let topSpeed: Double
     public let tolerance: Double

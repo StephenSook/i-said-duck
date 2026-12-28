@@ -93,9 +93,9 @@ struct CardPage: View {
                 Text(card.text).font(.quote)
                 Text(card.habit.stillTrue)
                 VStack(alignment: .leading, spacing: 8) {
-                    row("Early matches", card.habit.early)
-                    row("Later matches", card.habit.later)
-                    row("Other teams", card.habit.others)
+                    ForEach(card.habit.counts, id: \.name) { count in
+                        row(count.name, count.words, count.dates)
+                    }
                 }
                 Text("Made up, like every team and count in this copy.").font(.small)
                 (textSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 16))) { actions }
@@ -116,13 +116,13 @@ struct CardPage: View {
         }
     }
 
-    private func row(_ name: String, _ count: Count) -> some View {
+    private func row(_ name: String, _ words: String, _ dates: String) -> some View {
         let layout = textSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         return layout {
-            Text(name).font(.strong).frame(minWidth: 120, alignment: .leading)
+            Text(name).font(.strong).frame(minWidth: 74, alignment: .leading)
             VStack(alignment: .leading, spacing: 0) {
-                Text(count.share).font(.strong).monospacedDigit()
-                Text(count.dates).font(.small)
+                Text(words).font(.strong).monospacedDigit()
+                Text(dates).font(.small)
             }
         }
         .accessibilityElement(children: .combine)

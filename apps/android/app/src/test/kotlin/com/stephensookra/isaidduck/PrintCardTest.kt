@@ -77,7 +77,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             val words = printPage(card, size)
             val h = card.habit
             for (fact in listOf(card.text, sentence, h.stillTrue, "Made-up", "All five are you.", "Long gate",
-                "Before", "After", "Other teams", "official match")) assertTrue(fact, fact in words)
+                "Early: The Geese set the alarm box here in", "Later: The Geese set the alarm box here in", "Other teams", "official match")) assertTrue(fact, fact in words)
             for (seat in Seat.all) assertTrue("Seat ${seat.number}." in words)
             for (count in listOf(h.early, h.later, h.others)) assertTrue("${count.share}, ${count.dates}" in words)
             assertFalse("No answer" in words)

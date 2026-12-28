@@ -1,0 +1,430 @@
+{
+  "madeUp": true,
+  "first": "Somebody clear the alarm box before we go in.",
+  "abilities": [
+    "Drone",
+    "Flash",
+    "Smoke"
+  ],
+  "intro": "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?",
+  "rule": "Same place and level, same way in, about the same time and the same choice to use an ability at the spot.",
+  "header": "There at",
+  "estimate": "Our estimate: 44% to 66% of rounds.",
+  "counts": [
+    "Early: The Geese set the alarm box here in 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030",
+    "Later: The Geese set the alarm box here in 12 of 20 rounds, May 10, 2030 to Jun 10, 2030",
+    "Other teams: 20 of 400 rounds, Jan 10, 2030 to May 4, 2030"
+  ],
+  "states": {
+    "answered": "",
+    "no-answer": "no answer",
+    "refused": "arrow refused",
+    "opened-late": "late arrow accepted",
+    "locked-not-opened": "arrow still locked",
+    "did-not-match": "arrow did not match the lock"
+  },
+  "rounds": [
+    {
+      "name": "one clear and four walkers",
+      "moves": [
+        {"seat": 1, "place": "The corner"},
+        {"seat": 2, "place": "The corner"},
+        {"seat": 3, "place": "The corner"},
+        {"seat": 4, "place": "The corner"},
+        {"seat": 5, "place": "The corner", "ability": "Drone"}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 5, clear the alarm box before we go in.",
+          "Seat 4, clear the alarm box before we go in.",
+          "Seat 2, clear the alarm box before we go in.",
+          "Seat 3, clear the alarm box before we go in.",
+          "Seat 1, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Seat 5, clear the alarm box before we go in.",
+        "title": "5 arrows, 2 plans.",
+        "request": "You asked for one. One cleared it. Four more went too.",
+        "live": "The coach asked for one. One cleared it. Four more went too.",
+        "times": [6, 5, 6, 4, 4],
+        "plans": [
+          {"seats": [1, 2, 3, 4], "place": "The corner", "time": "4 to 6 s", "detail": "No ability at spot"},
+          {"seats": [5], "place": "The corner", "time": "4 s", "detail": "Drone at spot"}
+        ]
+      }
+    },
+    {
+      "name": "walkers only",
+      "moves": [
+        {"seat": 1, "place": "The corner"},
+        {"seat": 2, "place": "The corner"},
+        {"seat": 3, "place": "The corner"},
+        {"seat": 4, "place": "The corner"},
+        {"seat": 5, "place": "The corner"}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 4, clear the alarm box before we go in.",
+          "Seat 5, clear the alarm box before we go in.",
+          "Seat 2, clear the alarm box before we go in.",
+          "Seat 3, clear the alarm box before we go in.",
+          "Seat 1, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Seat 4, clear the alarm box before we go in.",
+        "title": "5 arrows, 1 plan.",
+        "request": "You asked for one. Five went. Nobody used an ability there.",
+        "live": "The coach asked for one. Five went. Nobody used an ability there.",
+        "times": [6, 5, 6, 4, 4],
+        "plans": [
+          {"seats": [1, 2, 3, 4, 5], "place": "The corner", "time": "4 to 6 s", "detail": ""}
+        ]
+      }
+    },
+    {
+      "name": "clear, late use, stamp away, walker and no visit",
+      "moves": [
+        {"seat": 1, "place": "The corner", "ability": "Drone", "leave": 5},
+        {"seat": 2, "place": "Long gate", "ability": "Smoke", "leave": 0},
+        {"seat": 3, "place": "The corner", "ability": "Flash", "leave": 0},
+        {"seat": 4, "place": "The corner", "leave": 0},
+        {"seat": 5, "place": "Long gate", "leave": 0}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 3, clear the alarm box before we go in.",
+          "Seat 1, clear the alarm box before we go in.",
+          "Seat 2, clear the alarm box before we go in.",
+          "Seat 4, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Seat 3, clear the alarm box before we go in.",
+        "title": "5 arrows, 4 plans.",
+        "request": "You asked for one. One cleared it. Two more went too.",
+        "live": "The coach asked for one. One cleared it. Two more went too.",
+        "times": [11, 4, 6, 4, 3],
+        "plans": [
+          {"seats": [2, 5], "place": "Long gate", "time": "3 to 4 s", "detail": ""},
+          {"seats": [1], "place": "The corner", "time": "11 s", "detail": "Drone at spot"},
+          {"seats": [3], "place": "The corner", "time": "6 s", "detail": "Flash at spot"},
+          {"seats": [4], "place": "The corner", "time": "4 s", "detail": "No ability at spot"}
+        ]
+      }
+    },
+    {
+      "name": "too late",
+      "moves": [
+        {"seat": 2, "place": "The corner", "ability": "Drone", "leave": 6}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 2, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Seat 2, clear the alarm box before we go in.",
+        "title": "1 arrow, 1 plan.",
+        "request": "You asked for one. One went. Nobody cleared it in time.",
+        "live": "The coach asked for one. One went. Nobody cleared it in time.",
+        "times": [11],
+        "plans": [
+          {"seats": [2], "place": "The corner", "time": "11 s", "detail": "Drone at spot"}
+        ]
+      }
+    },
+    {
+      "name": "no visitor",
+      "moves": [
+        {"seat": 3, "place": "Long gate", "leave": 0}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "title": "1 arrow, 1 plan.",
+        "request": "You asked for one. Nobody went there.",
+        "live": "The coach asked for one. Nobody went there.",
+        "times": [5],
+        "plans": [
+          {"seats": [3], "place": "Long gate", "time": "5 s", "detail": ""}
+        ]
+      }
+    },
+    {
+      "name": "nobody moved",
+      "moves": [
+        {"seat": 1, "place": "Stay here"},
+        {"seat": 2, "place": "Stay here"},
+        {"seat": 3, "place": "Stay here"},
+        {"seat": 4, "place": "Stay here"},
+        {"seat": 5, "place": "Stay here"}
+      ],
+      "goals": [1],
+      "expected": {
+        "who": [],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "title": "Nobody moved.",
+        "request": "All five stayed put, so nobody went around it.",
+        "live": "All five stayed put, so nobody went around it.",
+        "times": [0, 0, 0, 0, 0],
+        "plans": [
+          {"seats": [1, 2, 3, 4, 5], "place": "Stays put", "time": "", "detail": ""}
+        ]
+      }
+    },
+    {
+      "name": "another marked answer",
+      "moves": [
+        {"seat": 1, "place": "Stay here"},
+        {"seat": 2, "place": "Stay here"},
+        {"seat": 3, "place": "Stay here"},
+        {"seat": 4, "place": "Stay here"},
+        {"seat": 5, "place": "Stay here"}
+      ],
+      "goals": [1, 2],
+      "expected": {
+        "who": [],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "title": "Nobody moved.",
+        "request": "You asked for no abilities here. Nobody used one.",
+        "live": "The coach asked for no abilities here. Nobody used one.",
+        "times": [0, 0, 0, 0, 0],
+        "plans": [
+          {"seats": [1, 2, 3, 4, 5], "place": "Stays put", "time": "", "detail": ""}
+        ]
+      }
+    },
+    {
+      "name": "some stayed",
+      "moves": [
+        {"seat": 1, "place": "Stay here", "leave": 0},
+        {"seat": 5, "place": "Stay here", "leave": 0}
+      ],
+      "goals": [1],
+      "expected": {
+        "who": [],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "title": "2 stayed put.",
+        "request": "2 of 5 answered, too few to tell.",
+        "live": "2 of 5 answered, too few to tell.",
+        "times": [0, 0],
+        "plans": [
+          {"seats": [1, 5], "place": "Stays put", "time": "", "detail": ""}
+        ]
+      }
+    },
+    {
+      "name": "around",
+      "moves": [
+        {"seat": 1, "place": "Long gate"},
+        {"seat": 2, "place": "Long gate"},
+        {"seat": 3, "place": "Long gate"},
+        {"seat": 4, "place": "Long gate"},
+        {"seat": 5, "place": "Long gate"}
+      ],
+      "goals": [1],
+      "expected": {
+        "who": [],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "title": "5 arrows, 2 plans.",
+        "request": "You asked for a way around. They kept clear.",
+        "live": "The coach asked for a way around. They kept clear.",
+        "times": [5, 4, 5, 3, 3],
+        "plans": [
+          {"seats": [3, 4, 5], "place": "Long gate", "time": "3 to 5 s", "detail": "From left or bottom left"},
+          {"seats": [1, 2], "place": "Long gate", "time": "4 to 5 s", "detail": "From top left or left"}
+        ]
+      }
+    },
+    {
+      "name": "ability spent",
+      "moves": [
+        {"seat": 1, "place": "The corner", "ability": "Smoke"},
+        {"seat": 2, "place": "The corner", "ability": "Smoke"},
+        {"seat": 3, "place": "The corner", "ability": "Smoke"},
+        {"seat": 4, "place": "The corner", "ability": "Smoke"},
+        {"seat": 5, "place": "The corner", "ability": "Smoke"}
+      ],
+      "goals": [2],
+      "expected": {
+        "who": [
+          "Seat 4, clear the alarm box before we go in.",
+          "Seat 5, clear the alarm box before we go in.",
+          "Seat 2, clear the alarm box before we go in.",
+          "Seat 3, clear the alarm box before we go in.",
+          "Seat 1, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Seat 4, clear the alarm box before we go in.",
+        "title": "5 arrows, 1 plan.",
+        "request": "You asked for no abilities here. Five used one.",
+        "live": "The coach asked for no abilities here. Five used one.",
+        "times": [6, 5, 6, 4, 4],
+        "plans": [
+          {"seats": [1, 2, 3, 4, 5], "place": "The corner", "time": "4 to 6 s", "detail": "Smoke at spot"}
+        ]
+      }
+    },
+    {
+      "name": "custom words",
+      "moves": [
+        {"seat": 4, "place": "The corner", "leave": 0}
+      ],
+      "goals": [0],
+      "wording": "Look here.",
+      "expected": {
+        "who": [],
+        "when": null,
+        "initial": "Look here.",
+        "title": "1 arrow, 1 plan.",
+        "request": "You asked for one. One went. Nobody used an ability there.",
+        "live": "The coach asked for one. One went. Nobody used an ability there.",
+        "times": [4],
+        "plans": [
+          {"seats": [4], "place": "The corner", "time": "4 s", "detail": ""}
+        ]
+      }
+    },
+    {
+      "name": "no answer",
+      "moves": [],
+      "goals": [0],
+      "expected": {
+        "who": [],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Somebody clear the alarm box in the first five seconds.",
+        "title": "Nobody answered.",
+        "request": "You asked for one. Nobody went there.",
+        "live": "The coach asked for one. Nobody went there.",
+        "times": [],
+        "plans": []
+      }
+    },
+    {
+      "name": "two ways in",
+      "moves": [
+        {"seat": 1, "path": [{"x": 24.8, "y": 19.3}, {"x": 39.8, "y": 19.3}]},
+        {"seat": 2, "path": [{"x": 54.8, "y": 19.3}, {"x": 39.8, "y": 19.3}]}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 2, clear the alarm box before we go in.",
+          "Seat 1, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Seat 2, clear the alarm box before we go in.",
+        "title": "2 arrows, 2 plans.",
+        "request": "You asked for one. Two went. Nobody used an ability there.",
+        "live": "The coach asked for one. Two went. Nobody used an ability there.",
+        "times": [2, 2],
+        "plans": [
+          {"seats": [1], "place": "The corner", "time": "2 s", "detail": "From left"},
+          {"seats": [2], "place": "The corner", "time": "2 s", "detail": "From right"}
+        ]
+      }
+    },
+    {
+      "name": "pass through",
+      "moves": [
+        {"seat": 1, "path": [{"x": 7, "y": 21}, {"x": 39.8, "y": 19.3}, {"x": 55, "y": 19.3}]}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 1, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Seat 1, clear the alarm box before we go in.",
+        "title": "1 arrow, 1 plan.",
+        "request": "You asked for one. One went. Nobody used an ability there.",
+        "live": "The coach asked for one. One went. Nobody used an ability there.",
+        "times": [9],
+        "plans": [
+          {"seats": [1], "place": "Near Middle gap", "time": "9 s", "detail": ""}
+        ]
+      }
+    },
+    {
+      "name": "nearby stops",
+      "moves": [
+        {"seat": 1, "path": [{"x": 37, "y": 16}, {"x": 37, "y": 19}]},
+        {"seat": 2, "path": [{"x": 43, "y": 16}, {"x": 43, "y": 19}]},
+        {"seat": 3, "path": [{"x": 7, "y": 16}, {"x": 7, "y": 19}]}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 1, clear the alarm box before we go in.",
+          "Seat 2, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Seat 1, clear the alarm box before we go in.",
+        "title": "3 arrows, 3 plans.",
+        "request": "",
+        "live": "",
+        "times": [0, 0, 1],
+        "plans": [
+          {"seats": [1], "place": "The corner", "time": "0 s", "detail": "Stops left"},
+          {"seats": [2], "place": "The corner", "time": "0 s", "detail": "Stops right"},
+          {"seats": [3], "place": "Open ground", "time": "1 s", "detail": ""}
+        ]
+      }
+    },
+    {
+      "name": "different levels",
+      "moves": [
+        {"seat": 2, "place": "The corner", "leave": 0},
+        {"seat": 4, "place": "The corner", "leave": 0, "level": 1}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 2, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Seat 2, clear the alarm box before we go in.",
+        "title": "2 arrows, 2 plans.",
+        "request": "You asked for one. One went. Nobody used an ability there.",
+        "live": "The coach asked for one. One went. Nobody used an ability there.",
+        "times": [5, 5],
+        "plans": [
+          {"seats": [2], "place": "The corner", "time": "5 s", "detail": "Level 0"},
+          {"seats": [4], "place": "The corner", "time": "5 s", "detail": "Level 1"}
+        ]
+      }
+    },
+    {
+      "name": "different times",
+      "moves": [
+        {"seat": 2, "place": "The corner", "leave": 0},
+        {"seat": 4, "place": "The corner", "ability": null, "leave": 6}
+      ],
+      "goals": [0],
+      "expected": {
+        "who": [
+          "Seat 2, clear the alarm box before we go in.",
+          "Seat 4, clear the alarm box before we go in."
+        ],
+        "when": "Somebody clear the alarm box in the first five seconds.",
+        "initial": "Seat 2, clear the alarm box before we go in.",
+        "title": "2 arrows, 2 plans.",
+        "request": "You asked for one. Two went. Nobody used an ability there.",
+        "live": "The coach asked for one. Two went. Nobody used an ability there.",
+        "times": [5, 10],
+        "plans": [
+          {"seats": [2], "place": "The corner", "time": "5 s", "detail": ""},
+          {"seats": [4], "place": "The corner", "time": "10 s", "detail": ""}
+        ]
+      }
+    }
+  ]
+}

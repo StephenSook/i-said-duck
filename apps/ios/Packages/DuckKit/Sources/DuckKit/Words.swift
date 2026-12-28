@@ -4,10 +4,16 @@ import Foundation
 
 /// The website keeps the sentences in web/src/ui/Sentence.tsx and CoachForms.tsx, and the abilities in web/src/ground.ts. The words for staying are in web/src/draw and web/src/table. A test fails if they stop matching.
 public enum Sentences {
-    public static let first = "Somebody clear the alarm box before we go in."
-    public static let rewords = [
-        (say: "Say who", text: "Seat 2, clear the alarm box before we go in."),
-        (say: "Say when", text: "Somebody clear the alarm box in the first five seconds."),
+    public static func firstWords(_ ability: String) -> String {
+        "Somebody clear the \(ability.lowercased()) before we go in."
+    }
+    public static let first = firstWords("Alarm box")
+    public static let intro = "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"
+    public static let rule = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot."
+    public static let header = "There at"
+    static let seatState = [
+        "answered": "", "no-answer": "no answer", "refused": "arrow refused", "opened-late": "late arrow accepted",
+        "locked-not-opened": "arrow still locked", "did-not-match": "arrow did not match the lock",
     ]
     public static let abilities = ["Drone", "Flash", "Smoke"]
     public static let goals = "Answers you would be happy with"
@@ -66,7 +72,7 @@ public func riotNotice(in notice: String) -> String? {
 }
 
 extension Double {
-    public var whole: String { formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "en_US"))) }
+    public var whole: String { String(format: "%.0f", rounded()) }
 }
 
 private func seconds(_ n: Double) -> String { n.whole == "1" ? "1 second" : "\(n.whole) seconds" }
@@ -85,10 +91,23 @@ public func readable(_ text: String) -> String {
 
 extension Count {
     public var share: String { "\(hits) of \(rounds) \(rounds == 1 ? "round" : "rounds")" }
-    public var dates: String { "\(day(from)) to \(day(to))" }
+    public var dates: String { from == to ? day(from) : "\(day(from)) to \(day(to))" }
 }
 
 extension Habit {
+    public var estimate: String? {
+        guard let range, range.count == 2 else { return nil }
+        return "Our estimate: \((range[0] * 100).whole)% to \((range[1] * 100).whole)% of rounds."
+    }
+
+    public var counts: [(name: String, words: String, dates: String)] {
+        let what = "\(team) set the \(ability.lowercased()) here in "
+        return [("Early", what + early.share, early.dates), ("Later", what + later.share, later.dates),
+                ("Other teams", others.share, others.dates)]
+    }
+
+    public var countLines: [String] { counts.map { "\($0.name): \($0.words), \($0.dates)" } }
+
     /// Are the old notes still true? The state comes with the made-up season, not from these arrows.
     /// Show it beside the later count and its dates.
     public var stillTrue: String {
@@ -104,7 +123,7 @@ extension Shown.Arrow {
     public var spoken: String {
         let tool = stamp.map { ", with a \($0.ability.lowercased())" } ?? ""
         if hold { return "Seat \(seat.rawValue) \(Sentences.stays.lowercased()) near \(endsNear)\(tool)." }
-        return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends near \(endsNear) at \(seconds(thereAt))\(tool)."
+        return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends near \(endsNear) at \(seconds(headAt))\(tool)."
     }
 }
 
@@ -129,13 +148,34 @@ extension GoalResult {
     }
 }
 
+public struct Rewords {
+    public let who: [(seat: Seat, words: String)]
+    public let when: String?
+    public let initial: String
+}
+
 extension Shown {
+    public var rewords: Rewords {
+        let thing = habit.ability.lowercased()
+        guard habit.id != "teapots-courtyard-defence-turret", round.wording == Sentences.firstWords(thing)
+        else { return Rewords(who: [], when: nil, initial: round.wording) }
+        let when = "Somebody clear the \(thing) in the first five seconds."
+        let ranked = zip(answers, reading.visits).compactMap { answer, visit -> (Int, Double, Seat)? in
+            let rank = visit.clears ? 0 : visit.reaches ? 1 : answer.draft.stamp != nil ? 2 : 3
+            guard rank < 3 || visit.arrival != nil else { return nil }
+            return (rank, visit.arrival ?? .infinity, answer.seat)
+        }.sorted(by: <)
+        let who = ranked.map { (seat: $0.2, words: "Seat \($0.2.rawValue), clear the \(thing) before we go in.") }
+        return Rewords(who: who, when: when, initial: who.first?.words ?? when)
+    }
+
     public var reveal: RevealFacts {
         let visits = zip(answers, reading.visits)
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
                            owners: reading.owners, arrivals: visits.compactMap { $1.arrival != nil ? $0.seat : nil },
                            clears: visits.compactMap { $1.clears ? $0.seat : nil },
-                           used: visits.compactMap { $1.reaches ? $0.seat : nil }, reason: reason)
+                           used: visits.compactMap { $1.reaches ? $0.seat : nil }, reason: reason,
+                           plans: plans, goalsMet: reading.goalsMet, clearOne: goals.map { _ in true })
     }
     public var goalLine: String { reveal.goalLine }
     public var missingLine: String? { reveal.missingLine }
@@ -144,13 +184,21 @@ extension Shown {
 
 extension LiveShown {
     public func reveal(in content: Content) -> RevealFacts {
-        let arrows = answers.sorted { $0.seat < $1.seat }.compactMap { content.arrow(seat: $0.seat, draft: $0.draft) }
+        let arrows = answers.sorted { $0.seat < $1.seat }.compactMap { answer in
+            let at = reading.arrivals.first { $0.seat == answer.seat }?.at
+            return content.arrow(seat: answer.seat, draft: answer.draft, arrival: at, spot: round.notes.spot)
+        }
+        let answered = Set(arrows.map(\.seat))
+        let used = Set(reading.usedAbility ?? []).intersection(answered).sorted()
+        let visits = reading.arrivals.filter { answered.contains($0.seat) }
         let (result, reason) = goalResult(goals, reading.goalsMet, reading.sure, answers.map(\.draft.hold))
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
-                           owners: reading.seats.sorted(),
-                           arrivals: reading.arrivals.filter { $0.at != nil }.map(\.seat).sorted(),
-                           clears: reading.arrivals.filter { $0.cleared == true }.map(\.seat).sorted(),
-                           used: (reading.usedAbility ?? []).sorted(), reason: reason)
+                           owners: Set(reading.seats).intersection(answered).sorted(),
+                           arrivals: Set(visits.filter { $0.at != nil }.map(\.seat)).sorted(),
+                           clears: Set(visits.filter { $0.cleared == true }.map(\.seat)).sorted(),
+                           used: used, reason: reason, plans: content.plans(arrows, used: used, groups: reading.groups),
+                           goalsMet: reading.goalsMet, clearOne: clearOne,
+                           states: Dictionary(seats.map { ($0.seat, $0.state) }, uniquingKeysWith: { _, last in last }))
     }
 }
 
@@ -165,6 +213,10 @@ public struct RevealFacts: Equatable, Sendable {
     let clears: [Seat]
     let used: [Seat]
     var reason: String? = nil
+    public private(set) var plans: [Plan] = []
+    var goalsMet: [Bool] = []
+    var clearOne: [Bool] = []
+    var states: [Seat: String] = [:]
 
     public func groupLine(alone: Bool) -> String {
         let n = arrows.count
@@ -183,12 +235,39 @@ public struct RevealFacts: Equatable, Sendable {
 
     private var covered: [Seat] { Set(owners + clears).sorted() }
 
+    public var stayedPut: Bool { !arrows.isEmpty && arrows.allSatisfy(\.hold) }
+
     public var title: String {
-        switch arrows.count {
-        case 0: "Nobody answered"
-        case 1: "One arrow"
-        case 5: "All five arrows"
-        default: "\(arrows.count) arrows"
+        let n = arrows.count
+        if n == 0 { return "Nobody answered." }
+        if stayedPut { return n == 5 ? "Nobody moved." : "\(n) stayed put." }
+        return "\(n) \(n == 1 ? "arrow" : "arrows"), \(plans.count) \(plans.count == 1 ? "plan" : "plans")."
+    }
+
+    public func requestLine(alone: Bool) -> String {
+        if let reason { return reason }
+        guard result != .uncertain, !goals.isEmpty else { return "" }
+        let asked = alone ? "You asked for" : "The coach asked for"
+        let number = ["Nobody", "One", "Two", "Three", "Four", "Five"]
+        let i = goals.indices.first {
+            goalsMet.indices.contains($0) && goalsMet[$0] && !(goals[$0] == .goAround && stayedPut)
+        } ?? 0
+        switch goals[i] {
+        case .ignore: return "\(asked) no abilities here. \(number[used.count]) used one."
+        case .goAround:
+            let what = result == .met ? "They kept clear." : used.isEmpty ? "Someone went in." : "An ability was used here."
+            return "\(asked) a way around. \(what)"
+        case .oneClears:
+            let want = clearOne.indices.contains(i) && !clearOne[i] ? "a clear" : "one"
+            let others = arrivals.filter { !clears.contains($0) }.count
+            let start = "\(asked) \(want)."
+            if !clears.isEmpty {
+                let extra = others == 0 ? "" : " \(number[others]) more went too."
+                return "\(start) \(number[clears.count]) cleared it.\(extra)"
+            }
+            if others == 0 { return "\(start) Nobody went there." }
+            let why = used.isEmpty ? "Nobody used an ability there." : "Nobody cleared it in time."
+            return "\(start) \(number[others]) went. \(why)"
         }
     }
 
@@ -219,14 +298,24 @@ public struct RevealFacts: Equatable, Sendable {
         return "Nobody goes to that spot."
     }
 
-    public var goalLine: String { reason ?? result.goalLine(count: goals.count) }
-    /// What the coach marked, so a miss explains itself.
-    public var hopedLine: String {
-        "The coach hoped for: \(goals.map { $0.rawValue.prefix(1).lowercased() + $0.rawValue.dropFirst() }.joined(separator: ", or "))."
+    public var goalLine: String {
+        if let reason { return reason }
+        if arrows.isEmpty { return "" }
+        if result == .met, goals.indices.contains(where: {
+            goals[$0] == .oneClears && goalsMet.indices.contains($0) && goalsMet[$0] && clearOne[$0]
+        }), arrivals.contains(where: { !clears.contains($0) }) { return requestLine(alone: false) }
+        return result.goalLine(count: goals.count)
     }
 
     public var missingLine: String? {
-        missing.isEmpty ? nil : "No answer from \(missing.map { "seat \($0.rawValue)" }.joined(separator: ", "))."
+        let groups = Dictionary(grouping: Seat.allCases) { seat in
+            states[seat] ?? (missing.contains(seat) ? "no-answer" : "answered")
+        }
+        let lines = groups.sorted { $0.value[0] < $1.value[0] }.compactMap { key, seats -> String? in
+            guard let label = Sentences.seatState[key], !label.isEmpty else { return nil }
+            return "\(names(seats)): \(label)."
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: " ")
     }
 
     /// The whole picture as one piece of speech.
@@ -252,6 +341,6 @@ extension Card {
     }
 
     public var shareText: String {
-        "\(text) \(habit.team): \(habit.early.share), \(habit.early.dates). Then \(habit.later.share), \(habit.later.dates). This is a practice round. The team and the counts are made up."
+        ([text] + habit.countLines + ["This is a practice round. The team and the counts are made up."]).joined(separator: "\n")
     }
 }

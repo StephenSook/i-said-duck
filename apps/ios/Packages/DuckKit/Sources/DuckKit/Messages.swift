@@ -134,6 +134,9 @@ public struct LiveShown: Decodable, Sendable {
         let seats: [Seat]
         let arrivals: [Arrival]
     }
+    struct Status: Decodable, Sendable { let seat: Seat; let state: String }
+    let seats: [Status]
+    let clearOne: [Bool]
     public struct Why: Decodable, Sendable { public let seat: Seat; public let reason: Reason }
     public let round: Round
     let entryAt: Double
@@ -154,8 +157,9 @@ public struct LiveShown: Decodable, Sendable {
             let reading: Reading
             let reasons: [Why]
             let goals: [Mark]
+            let seats: [Status]?
         }
-        struct Mark: Decodable { let how: How }
+        struct Mark: Decodable { let how: How; let who: String? }
         enum How: String, Decodable {
             case clear = "clear-with-ability", around = "go-around", ignore
             var goal: Goal { switch self { case .clear: .oneClears; case .around: .goAround; case .ignore: .ignore } }
@@ -167,6 +171,8 @@ public struct LiveShown: Decodable, Sendable {
         answers = result.answers
         reading = result.reading
         reasons = result.reasons
+        seats = result.seats ?? []
+        clearOne = result.goals.map { ($0.who ?? "one") == "one" }
         goals = result.goals.map(\.how.goal)
         let id = round.id
         guard answers.allSatisfy({ $0.roundId == id }), Set(answers.map(\.seat)).count == answers.count else {

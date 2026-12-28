@@ -56,14 +56,12 @@ import com.stephensookra.isaidduck.Title
 import com.stephensookra.isaidduck.Type
 import com.stephensookra.isaidduck.bigText
 import com.stephensookra.isaidduck.room.ClientMsg
-import com.stephensookra.isaidduck.room.Count
+import com.stephensookra.isaidduck.room.counts
 import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.View
-import com.stephensookra.isaidduck.room.dates
 import com.stephensookra.isaidduck.room.riotNotice
-import com.stephensookra.isaidduck.room.share
 import com.stephensookra.isaidduck.room.shareText
 import com.stephensookra.isaidduck.room.GoalResult
 import com.stephensookra.isaidduck.room.Sentences
@@ -156,9 +154,7 @@ fun CardPage(game: Game, page: View.Finished) {
             Title(if (page.line.leftOpen) "Still open" else "One job, one person", 48.sp)
             Text(page.text, style = Type.quote)
             Text(habit.stillTrue)
-            CountRow("Early matches", habit.early)
-            CountRow("Later matches", habit.later)
-            CountRow("Other teams", habit.others)
+            for (count in habit.counts) CountRow(count.name, count.words, count.dates)
             Text("Made up, like every team and count in this copy.", style = Type.small)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 QuietButton("Share this card") {
@@ -180,16 +176,16 @@ fun CardPage(game: Game, page: View.Finished) {
 
 /** A count is never shown without its dates. */
 @Composable
-private fun CountRow(name: String, count: Count) {
+private fun CountRow(name: String, words: String, dates: String) {
     val numbers = @Composable {
         Column {
-            Text(count.share, style = Type.strong)
-            Text(count.dates, style = Type.small)
+            Text(words, style = Type.strong)
+            Text(dates, style = Type.small)
         }
     }
     val together = Modifier.semantics(mergeDescendants = true) {}
     if (bigText()) Column(together) { Text(name, style = Type.strong); numbers() }
-    else Row(together, Arrangement.spacedBy(12.dp)) { Text(name, Modifier.widthIn(min = 132.dp), style = Type.strong); numbers() }
+    else Row(together, Arrangement.spacedBy(12.dp)) { Text(name, Modifier.widthIn(min = 74.dp), style = Type.strong); numbers() }
 }
 
 @Composable

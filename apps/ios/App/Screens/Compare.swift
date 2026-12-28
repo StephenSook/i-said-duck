@@ -25,13 +25,15 @@ struct Compare: View {
     }
 
     private func round(_ shown: Shown) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let facts = shown.reveal
+        let request = facts.requestLine(alone: true)
+        return VStack(alignment: .leading, spacing: 8) {
             Text("\(Text(shown.kind.rawValue).font(.button)). \"\(shown.round.wording)\"").accessibilityAddTraits(.isHeader)
-            ShownMap(shown: shown.reveal)
-            Text(shown.reveal.groupLine(alone: true)).font(.small)
-            Text(shown.reveal.spotLine)
-            Text(shown.goalLine).font(.strong)
-            if let missing = shown.missingLine { Text(missing) }
+            ShownMap(shown: facts)
+            Text(facts.groupLine(alone: true)).font(.small)
+            Text(facts.title).font(.strong)
+            Text(request.isEmpty ? facts.spotLine : request)
+            if let missing = facts.missingLine { Text(missing) }
         }
         .card(padding: width == .regular ? 16 : 12)
     }

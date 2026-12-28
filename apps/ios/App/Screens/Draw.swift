@@ -58,7 +58,9 @@ struct Draw: View {
                         Text("Where will seat \(seat.rawValue) go? Only you see this guess.")
                         Button("Skip") { live?.handle(.submit(.skipGuess(round.id))) }.buttonStyle(.quiet)
                     } else if live != nil {
-                        Text(readable(round.notes.text))
+                        let note = readable(round.notes.text)
+                        Text(note)
+                        if !note.contains(round.notes.early.dates) { Text(round.notes.early.dates).font(.small) }
                     } else {
                         Text("All five are you. Nobody else has answered.")
                     }

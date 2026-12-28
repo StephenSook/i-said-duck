@@ -49,7 +49,7 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         seat.performScrollTo().performClick().assertIsOn()
         seat.performClick().assertIsOff()
         press("Back to arrows")
-        sees("All five arrows")
+        sees("Nobody moved.")
         press("Change the words")
         closed()
     }

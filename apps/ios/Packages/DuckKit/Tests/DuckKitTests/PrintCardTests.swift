@@ -52,7 +52,7 @@ import Testing
             let words = try printPage(card, on: paper)
             let h = card.habit
             for fact in [card.text, sentence, h.stillTrue, "Made-up", "All five are you.", "Long gate",
-                         "Before", "After", "Other teams", "official match"] + Seat.allCases.map({ "Seat \($0.rawValue)." }) {
+                         "Early: The Geese set the alarm box here in", "Later: The Geese set the alarm box here in", "Other teams", "official match"] + Seat.allCases.map({ "Seat \($0.rawValue)." }) {
                 #expect(words.contains(fact.filter { !$0.isWhitespace }))
             }
             for count in [h.early, h.later, h.others] {
