@@ -32,3 +32,11 @@ The list shows the first sentence. After lock or skip, the second file supplies 
 ## Phones
 
 Leave both apps unchanged. Each needs a reader for both formats, a group and date choice for matching runs, and loading after lock or skip. Keep the visitor outside the five. Feed each map and its own goals to the iPhone comparison in `Compare.swift` and Android comparison in `Reveal.kt`. Check missed goals, repeat labels, reload and screen readers on both phones.
+
+## After the agent
+
+- Claude Code read every line, ran the browser tests at 320, 390, 768 and 1366 with the keyboard, and looked at the pictures.
+- On a phone the big title touched the menu button. It has room now, and a test measures it.
+- No real session has gone through the tool yet.
+
+Commits: 2d24433d7d0c 4797f0f07377
