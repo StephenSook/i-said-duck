@@ -29,3 +29,9 @@ Make the first round clear to someone new. Fix the judges page and the four smal
 ## Not checked
 
 Playwright listed 1,503 tests in 49 files. No browser tests ran. The sandbox denied the preview on port 4391 and the separate server test workers could not open local ports. Approval requests failed. Layout at 320, 390, 768 and 1366 wide, large text, keyboard, touch and reduced motion still need browser checks. No deployment or commit.
+
+## After the agent
+
+Claude Code read the change and took the pictures of all 152 states. They showed a title that lay on itself on a phone. The map label had lost half of its count, so it says 30 of 50 again. One test had accepted that the phones say something else. The next task gives the phones the same words.
+
+Commits: 4af2d533cb61

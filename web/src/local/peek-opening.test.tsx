@@ -42,7 +42,7 @@ test('a still opening shows the last picture with the whole count', () => {
   const html = render(<Opening {...props} play={false} rounds={rounds} />)
   expect(html).toContain('data-opening="still"')
   expect(html).toContain('translate(40 19)')
-  expect(html).toContain(`>${nice(habit.ability)} ${habit.early.hits} rounds</text>`)
+  expect(html).toContain(`>${nice(habit.ability)}, ${habit.early.hits} of ${habit.early.rounds}</text>`)
   expect(html).toContain('aria-hidden="true"')
 })
 
@@ -51,7 +51,7 @@ test('missing pictures leave the practice scene and the full result', () => {
   expect(moving).toContain('data-stood=')
   expect(moving).not.toMatch(/data-device|First \d|of \d+ rounds/)
   const html = render(<Opening {...props} play={false} rounds={[]} />)
-  expect(html).toContain(`>${nice(habit.ability)} ${habit.early.hits} rounds</text>`)
+  expect(html).toContain(`>${nice(habit.ability)}, ${habit.early.hits} of ${habit.early.rounds}</text>`)
   expect(html).toContain('>E<')
   expect(html).not.toMatch(/data-device|First \d/)
 })

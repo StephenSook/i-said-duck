@@ -24,3 +24,9 @@ Say what changed above the maps. Match the story and Example headings. Explain c
 ## Not checked
 
 After the build, `E2E_PORT=4391 pnpm e2e --workers=2 --reporter=line clear-change.spec.ts` could not bind the preview port. The approval request failed. Playwright listed three cases. No browser opened. Keyboard use, reduced motion, pill placement and layout at 320, 390, 768 and 1366 remain unchecked. I did not run the separate server suite, robot or film capture. No deployment or commit.
+
+## After the agent
+
+Claude Code read the change and took the pictures of all 152 states. They showed the coach's face over the new line on a phone. The line now leaves room for it. "So we do not score it" came back beside the reason.
+
+Commits: c71a06765024

@@ -4,20 +4,20 @@
     {
       "name": "alone",
       "says": "You draw one arrow to Middle gap. Leave at 0 s, there at 9 s.",
-      "print": "6fe45a5746742e49747a26d78e704d89f77dc75f845952e80d7b05be2f3babba",
+      "print": "84e6f58d071d05041162dd457b106d744db43e76eb5f3cca7a6cd848d7211273",
       "width": 896,
       "height": 928,
-      "bytes": 36070,
-      "sha256": "97edd185ea7dbbd03d0306812318cad5732d2466b88728bda2ef628050d80d48"
+      "bytes": 35188,
+      "sha256": "714d94755555fdd0e913c24efc1b5aaef083cf3721a4fe8647602b5311915aa5"
     },
     {
       "name": "together",
       "says": "Five arrows on one map. All five are you. 5 arrows, 5 plans. You asked for one. Two went. Nobody used an ability there.",
-      "print": "eb230a2a974e054e91fd4ba82ea0dde5b825dae4f8a8607284ab89d4dd358ead",
+      "print": "30d9c5c2a443a0bd7bf6fad094d089b969a0989fcdd3fffa9dd2329c5e6cc747",
       "width": 896,
       "height": 928,
-      "bytes": 58220,
-      "sha256": "740268648dc0bf3505544d49a7856475c84645243bac2611d7460175c98d96f9"
+      "bytes": 57866,
+      "sha256": "699178cf1092b8c0ce63d605b036476f8b13687dbeb42b5bbe0993715e402819"
     }
   ]
 }

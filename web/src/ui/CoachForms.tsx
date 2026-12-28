@@ -185,7 +185,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
     onGo({ ...line, ...cardJob(team, line, pick) })
   }
   return (
-    <form className="contents" onSubmit={submit}><Poster form coach="listens" title={<Title lines={canAssign ? ['The last', 'line'] : [FINISH]} />}>
+    <form className="contents" onSubmit={submit}><Poster form coach="listens" title={<Title lines={canAssign ? ['The last', 'line'] : ['Finish with', 'these words']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
         <Paths world={world} shown={shown} />
         {redo ? <p className="m-0 font-bold" role="status">The card rules changed. Make this card again.</p>
