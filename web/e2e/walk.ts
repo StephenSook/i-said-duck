@@ -5,13 +5,17 @@ import { answerAllFive, finish, fits, lock, press, sayIt, whole } from './help.t
 export const oldHolds = /^(5 arrows, \d plans?\.|Nobody moved\.)$/
 
 export async function solo(page: Page, activate: (control: Locator) => Promise<void>, playRound?: () => Promise<void>) {
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeInViewport()
+  await soloFromStart(page, activate, playRound)
+}
+
+export async function soloFromStart(page: Page, activate: (control: Locator) => Promise<void>, playRound?: () => Promise<void>) {
   const choose = (name: string) => activate(page.getByRole('button', { name, exact: true }))
   const round = playRound ?? (async () => {
     await answerAllFive(page, Array(5).fill('stay'), activate)
     await expect(page.getByRole('heading', { name: 'Nobody moved.', exact: true })).toBeVisible()
   })
-  await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Draw what you would do' })).toBeInViewport()
   await choose('Draw what you would do')
   await round()
   await choose('Change the words')

@@ -187,8 +187,9 @@ describe('the leak scan opens packed files', () => {
     expect(found([{ name: 'list.gz', data: gzipSync('words') }, { name: 'b.txt', data: 'words' }])).toEqual(['app.apk!list.gz:0 packed file this scan cannot open'])
   })
 
-  it('an empty zip, or one with folders only, has zero members read', () => {
-    for (const members of [[], [{ name: 'assets/', stored: true }]]) expect(scan(members)).toEqual({ faults: [{ file: 'app.apk', line: 0, rule: 'packed file with zero members read' }], read: 0 })
+  it('a zip without any data has zero members read', () => {
+    for (const members of [[], [{ name: 'assets/', stored: true }], [{ name: 'empty.txt' }]])
+      expect(scan(members)).toEqual({ faults: [{ file: 'app.apk', line: 0, rule: 'packed file with zero members read' }], read: 0 })
   })
 
   it('the command counts the members, turns red on a plant and never prints the name', () => {
@@ -201,6 +202,16 @@ describe('the leak scan opens packed files', () => {
       const green = run()
       expect(green.stdout).toContain('4 files read, 8 members of packed files read')
       expect(green.status).toBe(0)
+      for (const kind of ['apk', 'aab']) {
+        const path = join(dir, 'site', 'app.' + kind)
+        const original = readFileSync(path)
+        writeFileSync(path, zip([{ name: 'assets/a.json', data: JSON.stringify({ madeUp: true, value: 2_700_001 }) }]))
+        const planted = run()
+        expect(planted.status).toBe(1)
+        expect(planted.stdout).toContain('app.' + kind + '!assets/a.json:1 seven-digit id')
+        expect(planted.stdout).not.toContain(String(2_700_001))
+        writeFileSync(path, original)
+      }
       writeFileSync(join(dir, 'site', 'app.ipa'), zip([{ name: 'Payload/zork_example.txt', data: 'then Quillfeather went left' }]))
       const red = run()
       expect(red.status).toBe(1)
