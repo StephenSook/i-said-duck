@@ -94,8 +94,8 @@ internal class SeatStore(private val context: Context) {
         val text = entries["seat"]?.toString() ?: return null
         runCatching {
             val seat = Json.decodeFromString<SavedSeat>(text)
-            // A whole link to another site is not damaged. Joining says that it is for another site.
-            require(seat.token.isNotBlank() && invite(seat.link, seat.link.substringBefore("/play#"), BuildConfig.DEBUG) != null)
+            // Only the shape counts here. A whole link that this app may not open is not damaged. Joining says why.
+            require(seat.token.isNotBlank() && invite(seat.link, seat.link.substringBefore("/play#"), debug = true) != null)
             seat
         }.getOrElse {
             warn(damagedSeat, readFailed)

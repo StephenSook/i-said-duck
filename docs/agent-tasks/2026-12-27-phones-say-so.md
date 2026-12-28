@@ -57,6 +57,7 @@ I did not test real Keychain or phone storage, live connections, app kills, UI w
 
 - A second reviewer read the first version and traced faults: arrows lost on rotation, a sound drawing called damaged, a seat key that could be lost, and warnings with no cause. The agent repaired them, with a failing test for each.
 - Claude Code joined this with the shared last line and ran all the Android and Swift tests that the sandbox blocked. One Android test failed: a whole link to another site was called damaged. It is no longer.
-- Not tried on a real phone.
+- GitHub also tests the release build, and there four tests failed: a link to a room on home Wi-Fi was still called damaged. Only the shape of the link counts now. Claude Code had run the debug build alone.
+- On a real Pixel 10 a script played a whole live round with a lost line. An arrow stayed when the phone was turned, and after Android closed the app. No person played.
 
 Commits: 95a779f5e563, a1bdddd6c421, 19e04bb747ae

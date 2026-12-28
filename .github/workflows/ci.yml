@@ -36,7 +36,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # No --with-deps: this system has what Chrome needs, and the package server was twice too slow for a job.
+      - run: pnpm exec playwright install chromium
       - run: pnpm build
       - run: pnpm e2e --shard=${{ matrix.part }}/6
       - name: seven browsers play one round on the real room server
@@ -64,7 +65,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # No --with-deps: this system has what Chrome needs, and the package server was twice too slow for a job.
+      - run: pnpm exec playwright install chromium
       - run: pnpm build
       - run: pnpm look:pages --project=${{ matrix.size }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -101,7 +103,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # No --with-deps: this system has what Chrome needs, and the package server was twice too slow for a job.
+      - run: pnpm exec playwright install chromium
       # The whole journey at three sizes and 300 random presses. It takes about 4 minutes on a laptop.
       - run: pnpm robot
       - name: the page where a person marks the 40 test cases
