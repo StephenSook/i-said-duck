@@ -32,7 +32,7 @@ class ExampleScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java
 
     @Test fun backgroundStopsPlaybackAndReplayStartsFresh() {
         start(1f)
-        page.onNodeWithText("Play the example").assertIsDisplayed() // when the app opens, without scrolling
+        page.onNodeWithContentDescription("Play the example").assertIsDisplayed() // when the app opens, without scrolling
         page.mainClock.autoAdvance = false
         try {
             press("Play the example")
