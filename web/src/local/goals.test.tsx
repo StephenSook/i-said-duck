@@ -6,6 +6,8 @@ import { madeUp } from '../content.ts'
 import { LastLine } from '../ui/CoachForms.tsx'
 import { GOALS } from '../ui/words.ts'
 import { goalLine } from '../reveal/say.ts'
+import { packRoom, unpackRoom } from './pack.ts'
+import { roomLine } from './useSeen.ts'
 import { apply, newRoom, SEATS, viewFor } from './room.ts'
 import cases from './goal-cases.json'
 
@@ -24,7 +26,7 @@ it.each(cases.cases)('shared goals $goals with $count answers and $first', row =
     const walk = row.walks?.[seat - 1]
     const stay = row.walks ? !walk : seat !== 1 || row.first === 'stay'
     const place = row.first === 'clear' ? 'The corner' : 'Back yard'
-    const path = stay ? [start] : madeUp.places[scene.id]!.find(p => p.name === (walk?.place ?? place))!.routeFrom[seat]
+    const path = stay ? [{ x: start.x, y: start.y }] : madeUp.places[scene.id]!.find(p => p.name === (walk?.place ?? place))!.routeFrom[seat]
     const draft: Draft = { path, ...(stay && { hold: true }), leaveAt: walk?.leave ?? 0, endLevel: start.level,
       stamp: !stay && row.first === 'clear' ? { ability: 'Drone', at: 1 } : null }
     room.now.answers.push({ ...draft, seat, roundId: room.now.id })
@@ -41,7 +43,23 @@ it.each(cases.cases)('shared goals $goals with $count answers and $first', row =
     return
   }
   expect('refused' in done).toBe(row.result === 'missed')
-  if (row.result === 'met' && row.first !== 'clear') expect(form(shown)).toContain('Choose one seat')
+  if (row.result === 'met' && row.first !== 'clear') {
+    if ('refused' in done) throw Error(done.refused.why)
+    const old = unpackRoom(packRoom(done.room), madeUp)
+    expect(viewFor('coach', old)).toMatchObject({ line: 'The coach chose Seat 2. Seat 2 checks it with a drone, now. Skip it if their box is gone.' })
+    expect(viewFor(2, old)).toMatchObject({ mine: expect.stringContaining('This is your job.') })
+    const html = form(shown)
+    expect(html).not.toMatch(/Who checks|Which seat|With what|a drone|Skip it if/)
+    expect(html).toContain(row.first === 'stay' ? 'Nobody uses an ability here' : 'Everybody goes around it')
+    expect(html).toContain('Give one player the job')
+    expect(html).toContain('Change this if')
+    const plan = { ...finish, who: 'Everyone', withWhat: row.first === 'stay' ? 'no ability here' : 'a way around' }
+    expect(apply(result.room, 'coach', plan, { now: 2 })).toHaveProperty('room.phase', 'finished')
+    const other = row.first === 'stay' ? 'a way around' : 'no ability here'
+    for (const change of [{ when: ' ' }, { skipIf: ' ' }, { withWhat: 'a drone' }, { withWhat: other }]) {
+      expect(apply(result.room, 'coach', { ...plan, ...change }, { now: 2 })).toHaveProperty('refused')
+    }
+  }
   if (row.result === 'uncertain') {
     expect(form(shown)).toContain(row.line)
     expect(form(shown)).toContain('Which seat?')
@@ -53,6 +71,13 @@ it.each(cases.cases)('shared goals $goals with $count answers and $first', row =
       expect(view).toMatchObject({ line: expect.stringContaining('The coach chose Seat 2.') })
     }
   }
+})
+
+it('keeps the coach choice on a live screen without the round', () => {
+  const { early, later, others } = madeUp.habits[0]!
+  const card = { ...finish, early, later, others, who: "Coach's pick: Seat 2" }
+  const line = "Coach's pick: Seat 2 checks it with a drone, now. Skip it if their box is gone."
+  expect(roomLine({ line, card })).toBe('The coach chose Seat 2. Seat 2 checks it with a drone, now. Skip it if their box is gone.')
 })
 
 it('suggests only the one seat that cleared, even from outside the spot', () => {

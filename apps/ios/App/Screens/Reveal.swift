@@ -47,6 +47,7 @@ struct ResultHeading: View {
 
     var body: some View {
         Title(text: facts.title)
+        if facts.callLine != nil { Text(facts.headline(alone: false)).font(.quote) }
         if let line = facts.countLine ?? detail { Text(line) }
     }
 }
@@ -79,7 +80,7 @@ struct RevealBoard<Actions: View>: View {
                 else { Text(now.groupLine(alone: me == nil)).font(.small) }
                 if !now.arrows.isEmpty {
                     let headline = now.headline(alone: me == nil)
-                    if !headline.isEmpty { Text(headline).font(.quote) }
+                    if now.callLine == nil && !headline.isEmpty { Text(headline).font(.quote) }
                     PlanTable(now: now, me: me)
                     if now.countLine == nil && now.spotLine != headline { Text(now.spotLine).font(.strong) }
                     if now.result != .met && now.goalLine != headline { Text(now.goalLine) }

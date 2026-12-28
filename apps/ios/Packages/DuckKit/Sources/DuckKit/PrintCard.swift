@@ -9,7 +9,9 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
     let habit = card.habit
     func place(_ name: String) -> String { name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name }
     let spot = place(world.nearestPlace(to: shown.round.notes.middle))
-    let group = shown.missing.isEmpty ? "1 person alone. \(TableWords.all) 1 round." : shown.reveal.groupLine(alone: true)
+    let facts = shown.reveal
+    let called = facts.calledNotClearing
+    let group = shown.missing.isEmpty ? "1 person alone. \(TableWords.all) 1 round." : facts.groupLine(alone: true)
     let seen = card.seenBefore ? "You saw this round before." : "Your first look in this session."
     let title = card.line.leftOpen ? "Still open" : habit.state == .dead ? "These notes are old" : "One job. One person."
 
@@ -59,7 +61,8 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
                 else if card.line.leftOpen { action = go }
                 else if hasJob { action = job }
                 else if there { action = card.handOff(spot) }
-                else if shown.reveal.clears.contains(seat) { action = card.handOff(spot, go: go) }
+                else if facts.clears.contains(seat) { action = card.handOff(spot, go: go) }
+                else if called == seat { action = go }
                 else { action = "No change for you. \(go)" }
             } else { action = hasJob ? "No answer. \(job)" : "No answer." }
             add("Seat \(seat.rawValue). \(action)")

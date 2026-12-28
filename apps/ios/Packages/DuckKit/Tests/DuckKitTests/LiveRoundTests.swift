@@ -60,7 +60,7 @@ import Testing
     func sameAnswersGiveTheSameReveal(leave: Double?) throws {
         let content = try madeUp()
         var room = Room(content: content)
-        try room.send(Sentences.first)
+        try room.send("Seat 1, clear it.")
         try room.lock(.staying(at: room.scene.start(of: .one)), seat: .one, round: room.roundID)
         if let leave {
             var walk = try content.walk(.two, to: "The corner", in: room.scene.id, leaveAt: leave)
@@ -113,13 +113,15 @@ import Testing
         }
         let shown = try live(answers)
         #expect(shown == solo.reveal)
+        #expect(shown.spoken.contains("The call named Seat 1.") == (leave == 0))
+        #expect(try !live(answers, sure: false).spoken.contains("The call named"))
         #expect(shown.requestLine(alone: false).hasPrefix("The coach asked for one."))
         let changed = try live(answers, special: true)
         if leave == nil {
             #expect(changed.missingLine?.contains("Seat 1: late arrow accepted.") == true)
             #expect(changed.missingLine?.contains("Seat 5: arrow refused.") == true)
         } else {
-            #expect(changed.title == (leave == 0 ? "Seat 2 has the job." : "5 arrows, 3 plans."))
+            #expect(changed.title == (leave == 0 ? "Seat 2 cleared it." : "5 arrows, 3 plans."))
             #expect(changed.countLine == (leave == 0 ? "5 arrows, 3 plans." : nil))
             #expect(changed.plans.last?.seats == [.five, .four, .three])
         }
@@ -141,7 +143,7 @@ import Testing
             #expect(result(clears: [.two], used: [.two]).spotLine == "Seat 2 covers the spot with an ability.")
             #expect(result(owners: [.one], clears: [.two]).spotLine == "Seat 2 covers the spot with an ability. Seat 1 reaches the spot in time.")
             #expect(result(used: [.two]).spotLine == "Seat 2 uses an ability after the first attacker goes in.")
-            #expect(shown.title == (leave == 0 ? "Seat 2 has the job." : "5 arrows, 2 plans."))
+            #expect(shown.title == (leave == 0 ? "Seat 2 cleared it." : "5 arrows, 2 plans."))
             #expect(shown.countLine == (leave == 0 ? "5 arrows, 2 plans." : nil))
             #expect(shown.missingLine == nil)
             return

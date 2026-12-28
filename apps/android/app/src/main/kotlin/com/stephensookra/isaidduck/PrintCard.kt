@@ -80,6 +80,7 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
                     hasJob -> job
                     there -> card.handOff(spot)
                     seat in shown.details.clears -> card.handOff(spot, go)
+                    seat == shown.details.calledNotClearing -> go
                     else -> "No change for you. $go"
                 }
             }

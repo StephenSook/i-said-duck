@@ -136,8 +136,9 @@ function walk() {
 
 test.describe('double press', () => {
   test.use({ hasTouch: true })
-  for (const how of ['Enter', 'touch', 'mouse']) {
-    test('every button in solo and the room acts once by ' + how, async ({ context, page }) => {
+  // Solo and the room are two tests, because each one takes most of a minute with the pauses between presses.
+  for (const how of ['Enter', 'touch', 'mouse']) for (const where of ['solo', 'the room']) {
+    test('every button in ' + where + ' acts once by ' + how, async ({ context, page }) => {
       test.setTimeout(90_000)
       await context.addInitScript(() => {
         window.print = () => { document.body.dataset.printed = (document.body.dataset.printed ?? '') + '1' }
@@ -188,66 +189,69 @@ test.describe('double press', () => {
         expect((await saved).suggestedFilename()).toMatch(/\.png$/)
         await twice(p, restart)
       }
-      await page.setViewportSize({ width: 390, height: 844 })
-      await page.emulateMedia({ reducedMotion: 'no-preference' })
-      await page.goto('/')
-      await twice(page, 'Menu')
-      await expect(page.getByRole('dialog')).toBeVisible()
-      await twice(page, 'Close')
-      await expect(page.getByRole('dialog')).toHaveCount(0) // the menu slides shut first
-      await twice(page, 'Pause the small moves')
-      await twice(page, 'Play the small moves')
-      for (const name of ['Play the example', 'Pause', 'Resume', 'Close']) await twice(page, name)
-      await expect(page.getByRole('dialog')).toHaveCount(0)
-      await page.emulateMedia({ reducedMotion: 'reduce' })
-      for (const name of ['Play the example', 'Try it yourself']) await twice(page, name)
-      await expect(page.locator('.main-button')).toBeFocused()
-      await twice(page, 'Use my words')
-      await page.getByLabel('Your sentence').fill('Watch the corner.')
-      await twice(page, 'Draw what you would do')
-      for (let n = 1; n <= 5; n++) {
-        await expect(page.getByRole('heading', { name: 'Seat ' + n + ' of 5' })).toBeVisible()
-        if (n > 1) {
-          await twice(page, 'Show it with ' + (n - 1) + ' of 5')
-          await expect(page.locator('[data-arrow]')).toHaveCount(n - 1)
-          await page.goBack()
+      if (where === 'solo') {
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
+        await page.goto('/')
+        await twice(page, 'Menu')
+        await expect(page.getByRole('dialog')).toBeVisible()
+        await twice(page, 'Close')
+        await expect(page.getByRole('dialog')).toHaveCount(0) // the menu slides shut first
+        await twice(page, 'Pause the small moves')
+        await twice(page, 'Play the small moves')
+        for (const name of ['Play the example', 'Pause', 'Resume', 'Close']) await twice(page, name)
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        for (const name of ['Play the example', 'Try it yourself']) await twice(page, name)
+        await expect(page.locator('.main-button')).toBeFocused()
+        await twice(page, 'Use my words')
+        await page.getByLabel('Your sentence').fill('Watch the corner.')
+        await twice(page, 'Draw what you would do')
+        for (let n = 1; n <= 5; n++) {
           await expect(page.getByRole('heading', { name: 'Seat ' + n + ' of 5' })).toBeVisible()
+          if (n > 1) {
+            await twice(page, 'Show it with ' + (n - 1) + ' of 5')
+            await expect(page.locator('[data-arrow]')).toHaveCount(n - 1)
+            await page.goBack()
+            await expect(page.getByRole('heading', { name: 'Seat ' + n + ' of 5' })).toBeVisible()
+          }
+          if (n === 1) {
+            await pick(page, 'The corner')
+            await page.getByText('Edit the route').click()
+            const x = page.getByLabel('Across', { exact: true })
+            const y = page.getByLabel('Down', { exact: true })
+            const end = [await x.inputValue(), await y.inputValue()] as const
+            const points = page.getByText(/^Current points\./)
+            const count = async () => (await points.innerText()).match(/ across,/g)?.length ?? 0
+            const before = await count()
+            expect(before).toBeGreaterThan(1)
+            await twice(page, 'Undo point')
+            expect(await count()).toBe(before - 1)
+            await x.fill(end[0])
+            await y.fill(end[1])
+            await twice(page, 'Add point')
+            expect(await count()).toBe(before)
+            await page.getByText('Edit the route').click()
+          }
+          await twice(page, 'Stay here')
+          await expect(button(page, 'Stay here')).toHaveAttribute('aria-pressed', 'true')
+          await twice(page, 'Lock my arrow')
         }
-        if (n === 1) {
-          await pick(page, 'The corner')
-          await page.getByText('Edit the route').click()
-          const x = page.getByLabel('Across', { exact: true })
-          const y = page.getByLabel('Down', { exact: true })
-          const end = [await x.inputValue(), await y.inputValue()] as const
-          const points = page.getByText(/^Current points\./)
-          const count = async () => (await points.innerText()).match(/ across,/g)?.length ?? 0
-          const before = await count()
-          expect(before).toBeGreaterThan(1)
-          await twice(page, 'Undo point')
-          expect(await count()).toBe(before - 1)
-          await x.fill(end[0])
-          await y.fill(end[1])
-          await twice(page, 'Add point')
-          expect(await count()).toBe(before)
-          await page.getByText('Edit the route').click()
-        }
+        await play(page)
+        await twice(page, 'Change the words')
+        await twice(page, 'Try it on a similar round')
         await twice(page, 'Stay here')
-        await expect(button(page, 'Stay here')).toHaveAttribute('aria-pressed', 'true')
         await twice(page, 'Lock my arrow')
+        await twice(page, 'Show it with 1 of 5')
+        await twice(page, 'Put both side by side')
+        await twice(page, 'Change the words again')
+        await expect(page.getByLabel('New sentence')).toBeVisible()
+        await page.goBack()
+        await twice(page, 'Write the last line')
+        await card(page, 'Try another team')
+        solo.check(28)
+        return
       }
-      await play(page)
-      await twice(page, 'Change the words')
-      await twice(page, 'Try it on a similar round')
-      await twice(page, 'Stay here')
-      await twice(page, 'Lock my arrow')
-      await twice(page, 'Show it with 1 of 5')
-      await twice(page, 'Put both side by side')
-      await twice(page, 'Change the words again')
-      await expect(page.getByLabel('New sentence')).toBeVisible()
-      await page.goBack()
-      await twice(page, 'Write the last line')
-      await card(page, 'Try another team')
-      solo.check(28)
 
       await context.route('**/api/rooms', route => route.fulfill({ status: 200, body: '' }))
       const { coach, players, big, all, faults } = await openTabs(context, { seats: 4 })
