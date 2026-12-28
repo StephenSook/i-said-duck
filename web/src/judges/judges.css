@@ -12,7 +12,7 @@
 .judges li:nth-child(5) .head { background: var(--color-sky); }
 .judges section { margin-top: 48px; }
 .judges section > p { max-width: 72ch; }
-.judges pre { margin: 0; padding: 16px; white-space: pre-wrap; overflow-wrap: break-word; background: var(--color-pale-night); }
+.judges pre { margin: 0; padding: 16px; white-space: normal; overflow-wrap: break-word; background: var(--color-pale-night); }
 .judges section h2 { margin: 0; line-height: 1.2; }
 .judges ul.card li > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .judges ul.card b { display: block; color: var(--color-deep-sky); }
