@@ -71,7 +71,7 @@ export async function habits(page: Page, check: Check, picks: (selector: string)
       await click(table)
       await click(button('Show as boxes'))
     }
-    const practice = page.locator('main a[href*="habit="]')
+    const practice = page.locator('main a.hb-go[href^="/?habit="]').first()
     if (await practice.isVisible()) await follow(practice, 'practise')
   }
 
