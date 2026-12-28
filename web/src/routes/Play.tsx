@@ -7,7 +7,7 @@ import { Why } from '../draw/Why.tsx'
 import { Head, Standing, type Doing } from '../art/Figures.tsx'
 import { ABILITIES, placesFor, world } from '../ground.ts'
 import { keep } from '../local/keep.ts'
-import { LATE_LOCK, UNSENT_LOCK, type Send } from '../local/link.ts'
+import { LATE_LOCK, OTHER_LOCK, UNSURE_LOCK, type Send } from '../local/link.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { playerLine } from '../local/lines.ts'
@@ -56,7 +56,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
   // One laptop goes round: every step starts at the top for the next pair of hands.
   useEffect(() => { if (small && handoff) scrollTo({ top: 0 }) }, [step, small, handoff])
 
-  const late = (fault === LATE_LOCK || fault === UNSENT_LOCK) && <p className="fault mb-3" role="alert">{fault}</p>
+  const late = fault && [LATE_LOCK, OTHER_LOCK, UNSURE_LOCK].includes(fault) && <p className="fault mb-3" role="alert">{fault}</p>
   switch (view.phase) {
     case 'drawing': case 'guessing': {
       const { round } = view
@@ -86,6 +86,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
       const mine = view.phase === 'drawing' ? view.mine : null
       return (
         <Waiting seat={seat} doing="draws" title={['Locked in']} line={ended ? '' : 'Getting the five answers. Waiting for the others.'}>
+          {late}
           {guess?.round === round.id && <p className="m-0">Your guess is kept on this page.</p>}
           {!handoff && mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} curve={curveOf(mine.path, world, round.notes.spot)} hold={mine.hold} seat={seat} mine /></MapView>}
           <p className="typed m-0">"{round.wording}"</p>

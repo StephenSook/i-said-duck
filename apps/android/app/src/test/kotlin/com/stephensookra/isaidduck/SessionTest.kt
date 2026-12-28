@@ -213,6 +213,30 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
 
     private fun back() = page.runOnIdle { page.activity.onBackPressedDispatcher.onBackPressed() }
 
+    @Test fun finishAfterADropCannotConfirmTheLock() {
+        for (sentFirst in listOf(false, true)) page.runOnIdle {
+            val session = start()
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString())
+            val view = session.state.view as View.Drawing
+            val dot = view.round.scene.dot(requireNotNull(session.state.seat))
+            if (!sentFirst) events.lost()
+            session.player.submit(ClientMsg.Lock(view.round.id, Move(Sketch(hold = true).draft(dot))))
+            if (sentFirst) events.lost()
+            assertTrue(session.state.held)
+            session.player.close()
+            val back = start()
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-finished").toString())
+            assertEquals(Status.Finished, back.state.status)
+            assertNull(back.state.pending)
+            assertEquals("We could not confirm your arrow.", back.state.fault?.why)
+            assertNotNull(SeatStore(page.activity).instructions())
+        }
+    }
+
     @Test fun lastLineExpiresEvenWhenTheSeatIsGone() {
         page.runOnIdle {
             val session = start()

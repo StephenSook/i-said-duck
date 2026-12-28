@@ -42,7 +42,7 @@ it('each player gets their own line, with a place in it', () => {
   expect(line(2)).toBe('This is your job. Check the corner with a drone, before anyone goes in. Skip it if you see it is gone.')
   expect(line(1)).toBe('No change for you. Go to Back yard, as you drew it. Seat 2 checks the corner.')
   expect(line(3)).toBe('No change for you. Stay where you start, as you chose. Seat 2 checks the corner.')
-  expect(line(4)).toBe('No change for you. You did not draw this one. Seat 2 checks the corner.')
+  expect(line(4)).toBe('No change for you. No arrow from you in this one. Seat 2 checks the corner.')
 })
 
 it.each(calls.cases)('finds the seat, if any, in "$wording"', ({ wording, seat }) => {
@@ -69,7 +69,7 @@ it('a plan left open says so, and a habit that has gone prints its own line with
   expect(finalLine({ ...card, leftOpen: true })).toBe('Still open: nobody has this job.')
   expect(line(1, { leftOpen: true })).toBe('Go to Back yard.')
   expect(line(3, { leftOpen: true })).toBe('Stay where you start.')
-  expect(line(4, { leftOpen: true })).toBe('You did not draw this one.')
+  expect(line(4, { leftOpen: true })).toBe('No arrow from you in this one.')
   expect(lastLine(card, { ...dead, later: count }, shown)).toBe('We rarely saw it set from this spot: 2 of 22 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.')
   expect(lastLine({ ...card, leftOpen: true }, dead, shown)).toContain('Still open: nobody has this job. We rarely saw it')
   expect(line(1, {}, dead)).toBe('Skip the check at the corner unless you see it. Go to Back yard, as you drew it.')

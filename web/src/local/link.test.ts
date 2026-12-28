@@ -1,6 +1,8 @@
+import { seasonId } from '../source/index.ts'
 import type { ClientMsg, View } from '@duck/contracts'
 import { expect, it } from 'vitest'
-import { connect, LATE_LOCK, type Heard } from './link.ts'
+import { connect, LATE_LOCK, OTHER_LOCK, UNSURE_LOCK, type Heard } from './link.ts'
+import { keep } from './keep.ts'
 import { parseServerMsg } from '@duck/contracts/parse'
 import { readFileSync } from 'node:fs'
 
@@ -208,7 +210,78 @@ it('drops the waiting arrow when another tab has already locked the seat', () =>
   expect(link.get()).toMatchObject({ held: false, waiting: false, fault: null })
 })
 
-it('only reports the unsent arrow from this tab when the last line has no round ID', () => {
+const locking = (change: Partial<Extract<ClientMsg, { type: 'lock' }>['draft']> = {}) => {
+  const { path, leaveAt, stamp, endLevel } = drawing(true).mine!
+  return { type: 'lock' as const, roundId: drawing().round.id, draft: { path, leaveAt, stamp, endLevel, ...change } }
+}
+
+it.each(['drawing', 'reveal'])('says so when another screen locked a different arrow, first seen in the %s', seen => {
+  for (const other of [false, true]) {
+    const { link, events, sent, greet } = line(`made-up-two-arrows-${seen}-${other}`)
+    greet()
+    events.message({ type: 'view', view: drawing() })
+    events.lost('left')
+    link.send(locking(other ? { path: [locking().draft.path[0]!], hold: true } : {}))
+    greet()
+    if (seen === 'drawing') events.message({ type: 'view', view: drawing(true) })
+    else {
+      const reveal = fixture('view-revealed')
+      if (reveal.type !== 'view' || reveal.view.phase !== 'revealed') throw Error('Expected a reveal')
+      const { now } = reveal.view
+      now.id = drawing().round.id
+      now.answers = [...now.answers.filter(a => a.seat !== 3), { ...locking().draft, seat: 3, roundId: now.id }]
+      events.message(reveal)
+    }
+    expect(sent).toEqual([])
+    expect(link.get()).toMatchObject({ held: false, waiting: false, fault: other ? OTHER_LOCK : null })
+  }
+})
+
+it('keeps saying that the room has a different arrow until that round is over', () => {
+  const { link, events, greet } = line('made-up-two-arrows-stay')
+  greet()
+  events.message({ type: 'view', view: drawing() })
+  link.send(locking())
+  events.lost('left')
+  // One screen only: the room has its first arrow, and this is a second one.
+  link.send(locking({ leaveAt: locking().draft.leaveAt + 1 }))
+  greet()
+  const reveal = fixture('view-revealed')
+  if (reveal.type !== 'view' || reveal.view.phase !== 'revealed') throw Error('Expected a reveal')
+  const { now } = reveal.view
+  now.id = drawing().round.id
+  now.answers = [...now.answers.filter(a => a.seat !== 3), { ...locking().draft, seat: 3, roundId: now.id }]
+  for (const page of [{ type: 'view' as const, view: drawing(true) }, reveal, fixture('view-finished')]) {
+    events.message(page)
+    expect(link.get().fault).toBe(OTHER_LOCK)
+  }
+  expect(OTHER_LOCK).not.toMatch(/screen|tab|phone/i)
+})
+
+it('does not compare with a note that has no arrow in it', () => {
+  const id = 'made-up-old-note'
+  keep(`duck-late-${id}-${seasonId}-3`, { roundId: drawing().round.id })
+  const { link, events, greet } = line(id)
+  greet()
+  events.message({ type: 'view', view: drawing(true) })
+  expect(link.get().fault).toBeNull()
+})
+
+it.each(['sent, then pressed again', 'reloaded'])('does not guess at the last line about an arrow that was %s', how => {
+  const id = 'made-up-unsure-' + how
+  let tab = line(id)
+  tab.greet()
+  tab.events.message({ type: 'view', view: drawing() })
+  if (how === 'reloaded') tab.events.lost('left')
+  tab.link.send(locking())
+  if (how === 'reloaded') { tab.link.close(); tab = line(id) }
+  else { tab.events.lost('left'); tab.link.send(locking()) }
+  tab.greet()
+  tab.events.message(fixture('view-finished'))
+  expect(tab.link.get()).toMatchObject({ held: false, fault: UNSURE_LOCK })
+})
+
+it('is not sure about an unsent arrow when the last line has no round ID', () => {
   const roomId = 'made-up-finished'
   const { sent, events, link, greet } = line(roomId)
   const page = { type: 'view' as const, view: drawing() }
@@ -220,12 +293,12 @@ it('only reports the unsent arrow from this tab when the last line has no round 
   greet(3)
   events.message(fixture('view-finished'))
   expect(sent).toEqual([])
-  expect.soft(link.get()).toMatchObject({ held: false, fault: 'This tab did not send that arrow.' })
+  expect.soft(link.get()).toMatchObject({ held: false, fault: UNSURE_LOCK })
   link.close()
   const back = line(roomId)
   back.greet()
   back.events.message(fixture('view-finished'))
-  expect(back.link.get().fault).toBeNull()
+  expect(back.link.get().fault).toBe(UNSURE_LOCK)
 })
 
 it.each(['lost', 'saved', 'refused', 'answered', 'new round', 'moved on', 'newer lock', 'other seat'])('a sent lock on return: %s', scenario => {

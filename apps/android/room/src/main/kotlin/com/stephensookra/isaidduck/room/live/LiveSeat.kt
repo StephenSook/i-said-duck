@@ -36,11 +36,13 @@ data class SeatState(
         if (finishedRound != null) {
             val facts = finishedRound.details(content)
             val habit = finishedRound.habit
+            val changedSeat = facts.result == GoalResult.Met && finishedRound.reading.arrivals.isNotEmpty() &&
+                view.card.assignedSeat?.let { it !in facts.clears } == true
             // The room already includes any correction the coach made.
             if (finishedRound.coachReading == null && habit != null && habit.id != "teapots-courtyard-defence-turret" &&
-                (facts.result == GoalResult.Uncertain || facts.reason != null)
+                (view.card.newPlan || changedSeat || facts.result == GoalResult.Uncertain || facts.reason != null)
             ) {
-                team = SoloView.Finished(view.card, habit, facts.result, reason = facts.reason).text
+                team = SoloView.Finished(view.card, habit, facts.result, reason = facts.reason).text(facts.clears)
             }
             if (personal == null && seat != null) {
                 personal = view.card.playerLine(seat, finishedRound, content.world, facts)
@@ -233,8 +235,11 @@ class LiveSeat(
                     if (page is View.Finished) {
                         // A finish received on reconnect could belong to another round.
                         val shown = if (greeting) null else (state.view as? View.Revealed)?.now
+                        val fault = if (state.pending is ClientMsg.Lock) {
+                            ServerMsg.Refused("phase", "We could not confirm your arrow.", "Ask the coach if it counted.")
+                        } else null
                         close()
-                        state = SeatState(Status.Finished, state.seat, view = page, finishedRound = shown)
+                        state = SeatState(Status.Finished, state.seat, view = page, fault = fault, finishedRound = shown)
                         return
                     }
                     val action = state.pending

@@ -212,7 +212,7 @@ private struct Locked {
                 }
             case .forget:
                 LastRoom.writes.forget(invite.socket)
-                saved.forgetLock(invite)
+                saved.forgetLock(invite, seat: player.seat, closed: player.fault?.field != "token")
                 if player.status == .finished { saved.finish(player, content: content) }
                 if player.fault?.field == "token" { saved.tell(LastRoom.readFailed) }
                 saved.leave(key.invite)

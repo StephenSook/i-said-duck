@@ -4,6 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { readArrows } from '@duck/reader'
 import type { Point, Shown } from '@duck/contracts'
 import { roomEnd } from '@duck/contracts/lines'
+import { readFileSync } from 'node:fs'
+import { explainLine } from './src/local/lines.ts'
+import lines from '../content/made-up/finish-lines.json' with { type: 'json' }
 import openJob from '../content/made-up/open-job.json' with { type: 'json' }
 import cases from '../content/made-up/phone-rounds.json' with { type: 'json' }
 import { sample } from './src/content.ts'
@@ -64,6 +67,24 @@ it('keeps the introduction, plan rule and dated habit counts with both phones', 
   const card = { ...s.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
   for (const count of cases.counts) expect(cardText('', card, s)).toContain(count)
   expect(cases.estimate).toBe(`Our estimate: ${percents(s.habit)} of rounds.`)
+})
+
+const revealed = JSON.parse(readFileSync(new URL('../contracts/fixtures/server/view-revealed.json', import.meta.url), 'utf8')) as {
+  madeUp: boolean; msg: { view: { now: Shown } }
+}
+
+it.each(lines.cases)('ends $round with the same $card line as both phones', row => {
+  expect(lines.madeUp && revealed.madeUp).toBe(true)
+  const changes = lines.rounds[row.round as keyof typeof lines.rounds]
+  const shown = { ...revealed.msg.view.now, ...changes } as unknown as Shown
+  const { early, later, others } = shown.habit
+  const card = { ...lines.cards[row.card as keyof typeof lines.cards], early, later, others }
+  expect(roomEnd(card, shown)).toBe(row.line)
+  for (const line of [row.line, row.expected]) {
+    expect(explainLine(line, card, shown)).toBe(row.expected)
+    expect(roomLine({ card, line }, shown)).toBe(row.expected)
+    expect(roomLine({ card, line })).toBe(line)
+  }
 })
 
 it('explains the open job with the same reveal as both phones', () => {

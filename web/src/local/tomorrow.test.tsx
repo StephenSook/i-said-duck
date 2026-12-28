@@ -253,6 +253,34 @@ it('brings a correction from another coach tab into this tab\'s list', () => {
   expect(see(readRound(room, roundId, []))).toEqual([])
 })
 
+it.each(['the next round', 'a group with the same words'])('brings a correction into the list when this tab first sees it in %s', where => {
+  storage()
+  let heard!: Heard
+  connect({ roomId, token: key, remember: false, dial: (_, events) => {
+    heard = events
+    return { send: () => {}, close: () => {} }
+  } })
+  const join = () => { heard.open(); heard.message({ type: 'welcome', role: 'coach', token: key }) }
+  const result = () => sentences()!.map(row => row.result)
+  join()
+  const room = played()
+  const view = viewFor('coach', room)
+  heard.message({ type: 'view', view })
+  const [before] = result()
+  heard.lost('left')
+  const corrected = readRound(room, room.now.id, [])
+  join()
+  if (where === 'the next round') heard.message({ type: 'view', view: viewFor('coach', step(corrected, { type: 'next', roundId: room.now.id })) })
+  else {
+    if (view.phase !== 'revealed') throw Error('Expected a reveal')
+    const now = { ...view.now, id: 'made-up-later', sealHash: 'made-up-later' }
+    heard.message({ type: 'view', view: { ...view, now, before: null, control: corrected.shown.at(-1)! } })
+  }
+  const row = sentences()!.find(r => r.id === room.shown.at(-1)!.sealHash)
+  expect(row).toBeDefined()
+  expect(row!.result).not.toBe(before)
+})
+
 it('keeps saved sentence results on the map where they were tried', () => {
   storage()
   const shown = played().shown[0]!

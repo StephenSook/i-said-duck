@@ -212,7 +212,7 @@
         "Save your abilities at Low road. Stay where you start, as you chose.",
         "Save your abilities at Low road. Go to Low corner, as you drew it.",
         "Save your abilities at Low road. Your arrow was refused.",
-        "Save your abilities at Low road. You did not draw this one."
+        "Save your abilities at Low road. No arrow from you in this one."
       ]
     },
     {
@@ -230,7 +230,7 @@
         "Stay clear of Low road. Stay where you start, as you chose.",
         "Stay clear of Low road. Go to Low corner, as you drew it.",
         "Stay clear of Low road. Your arrow was refused.",
-        "Stay clear of Low road. You did not draw this one."
+        "Stay clear of Low road. No arrow from you in this one."
       ]
     },
     {
@@ -248,7 +248,7 @@
         "This is your job. Check Low road with a drone, when we go in. Skip it if they move it.",
         "No change for you. Go to Low corner, as you drew it. Seat 2 checks Low road.",
         "No change for you. Your arrow was refused. Seat 2 checks Low road.",
-        "No change for you. You did not draw this one. Seat 2 checks Low road."
+        "No change for you. No arrow from you in this one. Seat 2 checks Low road."
       ]
     }
   ],

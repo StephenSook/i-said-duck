@@ -43,6 +43,34 @@ class LiveSeatTest {
     private val lines = mutableListOf<Fake>()
     private val line get() = lines.last()
 
+    @Test fun sharedFinishLines() {
+        val table = Json.parseToJsonElement(repo.resolve("content/made-up/finish-lines.json").readText()).jsonObject
+        val cases = table.getValue("cases").jsonArray
+        assertTrue(table.getValue("madeUp").jsonPrimitive.boolean && cases.isNotEmpty())
+        val base = Json.parseToJsonElement(fixture("view-revealed")).jsonObject.getValue("view").jsonObject.getValue("now").jsonObject
+        for (item in cases) {
+            fun field(name: String) = item.jsonObject.getValue(name).jsonPrimitive.content
+            val changes = table.getValue("rounds").jsonObject.getValue(field("round")).jsonObject
+            val now = wireCard.decodeFromJsonElement<LiveShown>(JsonObject(base + changes))
+            val card = wireCard.decodeFromJsonElement<LastLine>(table.getValue("cards").jsonObject.getValue(field("card")))
+            for (sent in listOf(field("line"), field("expected"))) for (gap in listOf(false, true)) {
+                val player = LiveSeat("made-up", ::after, { Fake(it).also(lines::add) })
+                player.start()
+                line.welcome()
+                line.events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(View.Revealed(now, null, null))))
+                assertIs<View.Revealed>(player.state.view)
+                if (gap) {
+                    line.events.lost()
+                    advance(1000)
+                    line.welcome()
+                }
+                line.events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(View.Finished(sent, card, null))))
+                val end = assertIs<View.Finished>(player.state.display(madeUp))
+                assertEquals(if (gap) sent else field("expected"), end.line, field("round"))
+            }
+        }
+    }
+
     @Test fun openJobUsesTheRevealOnce() {
         val file = repo.resolve("content/made-up/open-job.json")
         val row = Json.parseToJsonElement(file.readText()).jsonObject
@@ -59,7 +87,7 @@ class LiveSeatTest {
             line.events.message("""{"type":"view","view":$end}""")
             val page = assertIs<View.Finished>(player.state.display(madeUp))
             assertEquals(expected.jsonPrimitive.content, page.line)
-            assertEquals("You did not draw this one.", page.mine)
+            assertEquals("No arrow from you in this one.", page.mine)
         }
     }
 
