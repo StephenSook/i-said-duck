@@ -169,7 +169,7 @@ test('counted pages agree on names, visible labels, accessible labels and a sing
       await expect(page.locator('.how').getByText(/made[- ]up/i)).toHaveText(/agreed with \d+ out of \d+ made-up drawings/)
       const checks = page.getByRole('region', { name: 'What we tested' })
       await expect(checks.getByText(/made[- ]up/i)).toHaveText([
-        'These examples are made up.', /of \d+ made-up habits/, /AI.*of \d+ made-up drawings/,
+        'The numbers below come from made-up examples.', /of \d+ made-up habits/, /AI.*of \d+ made-up drawings/,
       ])
     } else await expect(page.locator('body')).not.toContainText(/made[- ]up/i)
     await expect(page.locator('body')).not.toContainText('The Geese')

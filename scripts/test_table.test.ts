@@ -40,14 +40,16 @@ test('the AI result needs the score, date and marker together', () => {
   }
 })
 
-test('no results still gives six questions and what each needs', () => {
+test('no results still gives six questions, and tells a private result from no test', () => {
   for (const file of [null, {}, { facts: [] }, { tests: [] }, { tests: { ...tests, madeUp: false } }]) {
     const { rows } = testTable(file)
     expect(rows).toHaveLength(6)
-    for (const [question, answer, next, date] of rows) {
+    for (const [i, [question, answer, next, date]] of rows.entries()) {
       expect(question).toMatch(/\?$/)
-      expect(answer).toBe('Not tested yet')
-      expect(next).toMatch(/^Needs /)
+      // The method test and the luck check ran on match data, so they never say "not tested".
+      const ran = i === 1 || i === 2
+      expect(answer).toBe(ran ? 'Tested, not shown yet' : 'Not tested yet')
+      expect(next).toMatch(ran ? /^We ran it on match data\./ : /^Needs /)
       expect(date).toBe('')
     }
   }

@@ -74,7 +74,7 @@ export function How() {
       </div>
       <section className="card mt-12" aria-labelledby="tested">
         <h2 id="tested" className="m-0 text-2xl font-black">What we tested</h2>
-        <p className="note">These examples are made up.</p>
+        <p className="note">The numbers below come from made-up examples.</p>
         <table className="how-tests" aria-labelledby="tested">
           <thead><tr>{headings.map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
           <tbody>

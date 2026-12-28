@@ -11,7 +11,7 @@ const date = (s: unknown): s is string =>
   && new Date(s).toISOString().startsWith(s)
 
 // The published mark is a separate check. It cannot answer the question about people.
-function aiCheck(facts: unknown): [string, string] | undefined {
+function aiCheck(facts: unknown): [string, string, string] | undefined {
   if (!Array.isArray(facts)) return
   const say = (id: string) => {
     const matches = facts.filter(f => fields(f).id === id)
@@ -25,8 +25,11 @@ function aiCheck(facts: unknown): [string, string] | undefined {
   const iso = new Date(when + ' UTC').toISOString().slice(0, 10)
   const agreed = Number(score[1]), total = Number(score[2]), target = Number(score[3])
   if (day(iso) !== when || !Number.isSafeInteger(total) || !count(agreed, total) || !count(target, total) || agreed >= target) return
-  return [`AI marks only. We missed our goal. ${agreed} of ${total} made-up drawings matched. We aimed for ${target}.`, when]
+  return ['Not tested yet with people', `AI marks only. We missed our goal. ${agreed} of ${total} made-up drawings matched. We aimed for ${target}.`, when]
 }
+
+// These two ran on match data. Saying "not tested" would hide that, and the numbers need a yes first.
+const PRIVATE: [string, string, string] = ['Tested, not shown yet', 'We ran it on match data. We need a yes from Cloud9 to show the numbers.', '']
 
 export function testTable(source: unknown, example?: unknown) {
   const file = fields(source)
@@ -35,7 +38,7 @@ export function testTable(source: unknown, example?: unknown) {
   const rows: Row[] = []
   function row(question: string, needs: string, value: unknown,
     result: (data: Fields, total: number) => [string, string] | undefined,
-    alternative?: [string, string]) {
+    otherwise?: [string, string, string]) {
     const data = fields(value)
     const { from, to, total } = data
     if (date(from) && date(to) && from <= to && typeof total === 'number' && Number.isSafeInteger(total) && total > 0) {
@@ -45,25 +48,24 @@ export function testTable(source: unknown, example?: unknown) {
         return
       }
     }
-    rows.push(alternative ? [question, 'Not tested yet with people', ...alternative]
-      : [question, 'Not tested yet', 'Needs ' + needs, ''])
+    rows.push([question, ...otherwise ?? ['Not tested yet', 'Needs ' + needs, ''] as const])
   }
 
   row('Do habits come back in later matches?', 'later matches.', 'habits' in tests ? tests.habits : example, ({ held }, total) => {
     if (count(held, total)) return [held === 0 ? 'None held' : held === total ? 'All held' : 'Some held',
       `${held} of ${total} made-up habits`]
   })
-  row('Does the simple count beat the other methods?', 'scores for all methods on later matches.', tests.methods, ({ simple, raw, model }, total) => {
+  row('Does the simple count beat the other methods?', '', tests.methods, ({ simple, raw, model }, total) => {
     if (typeof simple !== 'number' || typeof raw !== 'number' || typeof model !== 'number'
       || ![simple, raw, model].every(n => Number.isFinite(n) && n <= 0)) return
     const best = Math.max(raw, model)
     return [simple > best ? 'Yes, it scored highest' : simple === best ? 'It tied for first' : 'No, it lost',
       `${total} cases. Simple ${simple}, plain ${raw}, model ${model}.`]
-  })
-  row('Could it be luck?', 'a check against other teams.', tests.luck, ({ round, team, match }, total) => {
+  }, PRIVATE)
+  row('Could it be luck?', '', tests.luck, ({ round, team, match }, total) => {
     if (count(round, total) && count(team, total) && count(match, total))
       return ['Habits that passed the luck check', `Of ${total} habits, ${round} by round, ${team} by team per match, ${match} by match.`]
-  })
+  }, PRIVATE)
   row('Do our words change if we move the doorway a little?', 'the same paths with the doorway moved.', tests.doorway, ({ advice, metres }, total) => {
     if (count(advice, total) && typeof metres === 'number' && [1, 2, 4].includes(metres))
       return [advice ? 'Yes, the advice changed' : 'No change', `${advice} of ${total} moves by ${metres} m`]

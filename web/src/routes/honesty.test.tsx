@@ -19,7 +19,7 @@ it('says what we compare and names the shake limit and cutoff', async () => {
     expect(html).toContain(`more than 1 time in ${1 / constants.unsureAbove}`)
     expect(html).toContain(readerReport().range)
     expect(html).toContain('The first report gave away some answers.')
-    expect(html.match(/Not tested yet/g)).toHaveLength(6)
+    expect(html.match(/Not tested yet/g)).toHaveLength(4)
   } finally { vi.unstubAllGlobals() }
 })
 
