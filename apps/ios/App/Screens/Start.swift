@@ -7,6 +7,7 @@ struct Start: View {
     private var sentence: String { game.sentence ?? writing.firstWords }
     @Environment(\.horizontalSizeClass) private var width
     @State private var playing = false
+    @State private var recordings: [Recording]? = []
     @State private var tryIt = false
     private enum Target { case play, draw }
     @AccessibilityFocusState private var spoken: Target?
@@ -31,6 +32,7 @@ struct Start: View {
                     .card()
                 }
             }
+            RecordingChoices(runs: recordings)
         } footer: {
             VStack(spacing: 0) {
                 // The example stands here, so somebody who opens the app sees it without scrolling.
@@ -44,6 +46,7 @@ struct Start: View {
                     .accessibilityFocused($spoken, equals: .draw)
             }
         }
+        .task { recordings = try? Recording.list(game.content, recordingFile("recordings")) }
         .sheet(isPresented: $playing, onDismiss: {
             focus = tryIt ? .draw : .play
             spoken = tryIt ? .draw : .play

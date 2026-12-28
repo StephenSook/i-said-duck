@@ -198,7 +198,7 @@ data class LastLine(
     }
 }
 
-private fun Content.notes(record: SceneRecord): Notes {
+internal fun Content.notes(record: SceneRecord): Notes {
     val habit = habit(record.habitId)
     return Notes("${habit.team} set the ${habit.ability.lowercase()} here in ${habit.early.share}.", habit.early.share, habit.early.dates, record.spot)
 }

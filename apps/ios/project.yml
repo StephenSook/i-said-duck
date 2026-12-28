@@ -42,6 +42,10 @@ targets:
         buildPhase: resources
       - path: ../../content/made-up/habits.json
         buildPhase: resources
+      - path: ../../web/src/source/recordings.json
+        buildPhase: resources
+      - path: ../../web/src/source/recorded-answers.json
+        buildPhase: resources
       - path: ../../contracts/constants.json
         buildPhase: resources
       - path: ../../NOTICE.md
@@ -90,6 +94,8 @@ targets:
     platform: iOS
     sources:
       - path: UITests
+      - path: ../../content/made-up/recorded-session.json
+        buildPhase: resources
       - path: ../../reader/cases/shared/round.json
         buildPhase: resources
     dependencies:

@@ -31,6 +31,12 @@ abstract class CopyShared : DefaultTask() {
         check("world.json", json("world.json"))
         check("habits.json", json("habits.json"))
         check("example.json", json("example.json"))
+        for (name in listOf("recordings.json", "recorded-answers.json")) {
+            for (run in json(name) as List<*>) {
+                check(name, run)
+                ((run as Map<*, *>)["rounds"] as? List<*>)?.forEach { check(name, it) }
+            }
+        }
         val rounds = json("scenes.json") as List<*>
         if (rounds.isEmpty()) throw GradleException("scenes.json has no round, so this check read nothing")
         rounds.map { (it as Map<*, *>)["scene"] }.forEach { check("scenes.json, round ${(it as Map<*, *>)["id"]}", it) }
@@ -130,6 +136,7 @@ androidComponents.onVariants { variant ->
     val copy = tasks.register<CopyShared>("copyShared${variant.name.replaceFirstChar(Char::uppercase)}") {
         texts.from(listOf("world", "habits", "scenes", "places").map { repo.resolve("content/made-up/$it.json") })
         texts.from(repo.resolve("content/made-up/example.json"))
+        texts.from(repo.resolve("web/src/source/recordings.json"), repo.resolve("web/src/source/recorded-answers.json"))
         texts.from(repo.resolve("contracts/constants.json"), repo.resolve("NOTICE.md"))
         texts.from(repo.resolve("web/public/fonts/OFL-GoogleSansFlex.txt"), repo.resolve("web/public/fonts/OFL-Nunito.txt"))
     }

@@ -106,7 +106,7 @@ public struct Room: Sendable {
         guard case .drawing = phase else { throw Refusal(field: "phase", why: "The coach has not sent the words yet.", fix: "Wait for the sentence.") }
         // The first lock stands. A second one changes nothing.
         guard !answers.contains(where: { $0.seat == seat }) else { return }
-        try check(draft, start: record.scene.start(of: seat))
+        try content.check(draft, start: record.scene.start(of: seat), endsAt: endsAt)
         answers.append(Answer(seat: seat, draft: draft))
         answers.sort { $0.seat < $1.seat }
     }
@@ -175,12 +175,14 @@ public struct Room: Sendable {
     }
     private var habit: Habit { content.habit(record.habitId) }
     private var round: Round { Round(id: roundID, scene: record.scene, notes: Notes(habit: habit, spot: record.spot), wording: wording) }
+}
 
-    private func check(_ draft: Draft, start: Point) throws(Refusal) {
-        if let fault = content.constants.fault(in: draft, roundEndsAt: endsAt) { throw fault }
+extension Content {
+    func check(_ draft: Draft, start: Point, endsAt: Double) throws(Refusal) {
+        if let fault = constants.fault(in: draft, roundEndsAt: endsAt) { throw fault }
         let path = draft.path
-        guard metres(path[0], start) <= content.constants.tolerance else { throw .notAtTheDot }
-        guard !zip(path, path.dropFirst()).contains(where: { content.world.blocks(from: $0, to: $1) }) else { throw .wall }
+        guard metres(path[0], start) <= constants.tolerance else { throw .notAtTheDot }
+        guard !zip(path, path.dropFirst()).contains(where: { world.blocks(from: $0, to: $1) }) else { throw .wall }
     }
 }
 
