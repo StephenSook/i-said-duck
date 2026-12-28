@@ -47,14 +47,16 @@ function wordBox(points: Point[], word: string, avoid: Point[], lines: Point[], 
   const narrow = near && px < 6
   const [under, over, aside] = [low + 1 + box.h / 2, top - 1 - box.h / 2, narrow ? size * 1.5 : box.w / 2 - 2]
   const at = (bx: number, by: number) => ({ x: bx, y: by, ...box })
-  const beside = [
-    at(x, under), at(x, over), at(x + aside, under), at(x - aside, under), at(x + aside, over), at(x - aside, over),
-    at(right + 1 + box.w / 2, y), at(left - 1 - box.w / 2, y),
-  ]
-  // On a phone a long pill must stay anchored to the ring, even across a line.
-  return bestPlace(narrow ? beside.slice(0, 6) : [
-    ...beside, ...[1, 2, 3].flatMap((row) => [0, aside, -aside].flatMap((dx) => [at(x + dx, under + box.h * row), at(x + dx, over - box.h * row)])),
-  ], [{ x, y, w: right - left, h: low - top }, ...avoid.map((p) => dotBox(p, size)), ...lines.map(stepBox)], { w, h })
+  const rows = (...by: number[]) => by.flatMap((row) => [0, aside, -aside].flatMap((dx) => [at(x + dx, under + box.h * row), at(x + dx, over - box.h * row)]))
+  // Ends of arrows are bare points. Seats and their moved labels say more, and a number must stay readable.
+  const numbers = avoid.filter((p) => 'seat' in p || 'w' in p).map((p) => dotBox(p, size * 0.7))
+  const best = (options: Box[]) => bestPlace(options, [
+    { x, y, w: right - left, h: low - top }, ...avoid.map((p) => dotBox(p, size)), ...lines.map(stepBox), ...Array(9).fill(numbers).flat(),
+  ], { w, h })
+  // On a phone a long pill stays at the ring, even across a line, unless every place there covers a number.
+  const close = best(rows(0))
+  return narrow && !numbers.some((n) => overlap(close, n)) ? close
+    : best([...rows(0), at(right + 1 + box.w / 2, y), at(left - 1 - box.w / 2, y), ...rows(1, 2, 3)])
 }
 
 /** The head of an arrow, in map units: how long, and half as wide. Its tip is the point 0 0. */
