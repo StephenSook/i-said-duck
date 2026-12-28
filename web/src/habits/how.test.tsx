@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- render the page without a browser
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import config from '../../vite.config.ts'
 import { here } from '../../../scripts/check_facts.ts'
+import { pnpm } from '../../../scripts/pnpm.ts'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
@@ -27,7 +27,7 @@ test('each command prints exactly the result next to it on /how', async () => {
   expect(commands).toHaveLength(3)
   for (const [code, args] of commands) {
     expect(args).toMatch(/^-s (reader|habits|peek):count$/)
-    const output = execFileSync(process.execPath, [process.env.npm_execpath!, ...args!.split(' ')], { encoding: 'utf8' }).trim()
+    const output = pnpm(args!.split(' ')).trim()
     const block = page.split(code)[0]!.split('<div class="mt-2">').at(-1)!
     const lines = [...block.matchAll(/<p class="m-0[^"]*">([^<]+)<\/p>/g)].map(m => m[1])
     expect(lines.join('\n')).toBe(output.replaceAll('\r\n', '\n'))

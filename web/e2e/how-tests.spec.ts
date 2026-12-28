@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
+import { pnpm } from '../../scripts/pnpm.ts'
 import { enter } from './help.ts'
 
 test('short answers come first, scores stay visible and print shows all the tests', async ({ page }) => {
@@ -16,7 +16,7 @@ test('short answers come first, scores stay visible and print shows all the test
     await expect(command).toBeVisible()
     const name = await command.innerText()
     expect(name).toMatch(/^pnpm -s (reader|peek|habits):count$/)
-    const lines = execFileSync(process.execPath, [process.env.npm_execpath!, ...name.split(' ').slice(1)], { encoding: 'utf8' }).trim().split(/\r?\n/)
+    const lines = pnpm(name.split(' ').slice(1)).trim().split(/\r?\n/)
     await expect(block.locator('p:not(.note)')).toHaveText(lines)
     const score = lines[0]!.match(/\d+ (?:out of \d+|of \d+|screens)/)![0].replace('out of', 'of')
     await expect(summary).toContainText('See the test: ' + score)

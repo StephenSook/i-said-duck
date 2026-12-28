@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { execFileSync } from 'node:child_process'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
+import { pnpm } from '../../scripts/pnpm.ts'
 
 test('the shake limit and cutoff match the reader', async ({ page }) => {
   await page.goto('/how')
@@ -49,7 +49,7 @@ test('every result matches the command printed beside it at every width', async 
   for (const command of await commands.all()) {
     const name = await command.innerText()
     expect(name).toMatch(/^pnpm -s (reader|habits|peek):count$/)
-    const lines = execFileSync(process.execPath, [process.env.npm_execpath!, ...name.split(' ').slice(1)], { encoding: 'utf8' }).trim().split(/\r?\n/)
+    const lines = pnpm(name.split(' ').slice(1)).trim().split(/\r?\n/)
     expect(lines).toHaveLength(name.includes('reader') ? 3 : 1)
     const block = command.locator('xpath=../..')
     const results = block.locator('p:not(.note)')
