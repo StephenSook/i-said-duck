@@ -1,5 +1,6 @@
 import type { Card, Seat, Shown } from '@duck/contracts'
 import { expect, it } from 'vitest'
+import calls from '../../../content/made-up/called-seat.json' with { type: 'json' }
 import { madeUp } from '../content.ts'
 import { world } from '../ground.ts'
 import { calledSeat, finalLine, landmark, lastLine, playerLine } from './lines.ts'
@@ -27,17 +28,10 @@ it('each player gets their own line, with a place in it', () => {
   expect(line(3)).toBe('No change for you. Stay where you start, as you chose. Seat 2 checks the corner.')
   expect(line(4)).toBe('No change for you. You did not draw this one. Seat 2 checks the corner.')
 })
-it.each<[string, Seat]>([
-  ['Seat 2, clear the alarm box before we go in.', 2], ['Somebody, or seat 4, clear it.', 4], ['Clear it, Seat 5', 5],
-  ['Seat 2, clear it. Then seat 2 stays.', 2], ['Seat 2, wait 2 seconds, then clear it.', 2], ['Seat 2, 3 seconds after me, clear it.', 2],
-])('finds the one seat named in "%s"', (wording, seat) => expect(calledSeat(wording)).toBe(seat))
 
-it.each([
-  'Somebody clear the alarm box before we go in.', 'Wait 2 seconds.', 'Seat 2 meters back.', 'Seat 2 metres back.', 'Seat 2m back.',
-  'Seat 2.5 back.', 'Seat two, clear it.', 'SEAT 2, clear it.', 'Player 2, clear it.', 'Backseat 2 clears it.', 'Seat 12, clear it.', 'Seat 6, clear it.',
-  'Seat 2 and seat 3, clear it.', 'Seats 2 and 3, clear it.', 'Seat 2 and 3, clear it.', 'Seat 2 or 3 clears it.', 'Seat 1, 2 and 4 go.',
-  'Seat 2/3 clears it.', 'Seat 2-3 clear it.', 'Seat 1 waits. Seats 3 and 4 go.',
-])('finds no one seat in "%s"', (wording) => expect(calledSeat(wording)).toBeUndefined())
+it.each(calls.cases)('finds the seat, if any, in "$wording"', ({ wording, seat }) => {
+  expect(calledSeat(wording)).toBe(seat ?? undefined)
+})
 
 it('does not tell the seat the call named that nothing changed for it', () => {
   const passed = {

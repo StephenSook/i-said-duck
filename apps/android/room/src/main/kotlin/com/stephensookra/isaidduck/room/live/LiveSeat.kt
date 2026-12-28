@@ -35,13 +35,13 @@ data class SeatState(
         if (view !is View.Finished || seat == null) return view
         val facts = shown.details(content)
         val shared = Card(view.card, habit, facts.result, reason = facts.reason)
-        val mine = view.mine ?: shared.playerLine(seat, shown, content.world)
+        val mine = view.mine ?: shared.playerLine(seat, shown, content.world, facts.calledNotClearing)
         val clears = facts.clears.takeIf { shown.reading.arrivals.isNotEmpty() }
         return view.copy(line = shared.text(clears), mine = mine)
     }
 }
 
-private fun Card.playerLine(seat: Seat, shown: LiveShown, world: World): String? {
+private fun Card.playerLine(seat: Seat, shown: LiveShown, world: World, called: Seat?): String? {
     if (shown.scene.map != world.name || world.places.isEmpty()) return null
     fun place(point: Point) = world.nearestPlace(point).replaceFirst(Regex("^The "), "the ")
     val spot = place(shown.notes.spot.middle)
@@ -54,6 +54,7 @@ private fun Card.playerLine(seat: Seat, shown: LiveShown, world: World): String?
         answer.hold -> "Stay where you start, as you chose."
         else -> "Go to $end, as you drew it."
     }
+    val same = if (called == seat) "" else "No change for you. "
     return when {
         habit.state == Habit.State.Dead && there -> "You drew $spot. Skip that check unless you see it."
         habit.state == Habit.State.Dead -> "Skip the check at $spot unless you see it. $go"
@@ -62,7 +63,7 @@ private fun Card.playerLine(seat: Seat, shown: LiveShown, world: World): String?
         line.assignedSeat == null -> "Ask the coach who checks $spot."
         there -> handOff(spot)
         shown.reading.arrivals.any { it.seat == seat && it.cleared } -> handOff(spot, go)
-        else -> "No change for you. $go ${line.who} checks $spot."
+        else -> "$same$go ${line.who} checks $spot."
     }
 }
 

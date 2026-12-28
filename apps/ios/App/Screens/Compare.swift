@@ -31,6 +31,7 @@ struct Compare: View {
             ShownMap(shown: facts)
             Text(facts.groupLine(alone: true)).font(.small)
             Text(facts.title).font(.strong)
+            if let call = facts.callLine { Text(call) }
             Text(facts.countLine ?? facts.headline(alone: true))
             if let missing = facts.missingLine { Text(missing) }
         }

@@ -72,7 +72,10 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         fun send(msg: ClientMsg, role: Role = Role.Coach) {
             room = (room.apply(role, msg) as Step.Done).room
         }
-        send(ClientMsg.Seal(room.roundId, "Clear it.", listOf(Goal.OneClears)))
+        send(ClientMsg.Seal(room.roundId, "Seat 3, clear it.", listOf(Goal.OneClears)))
+        for (seat in listOf(Seat(3), Seat(4))) {
+            send(ClientMsg.Lock(room.roundId, stayOn(content.scenes.first().scene.dot(seat))), Role.Player(seat))
+        }
         val path = listOf(Point(7.0, 21.0), Point(40.0, 19.0), Point(50.0, 19.0))
         send(ClientMsg.Lock(room.roundId, Draft(path, stamp = Stamp("Drone", 0.75))), Role.Player(Seat(2)))
         send(ClientMsg.Reveal(room.roundId))
@@ -81,6 +84,8 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertEquals("You drew the corner. Leave the check to Seat 1.", card.handOff("the corner"))
         val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
         assertTrue("Seat 2. Leave the check at the corner to Seat 1. Go to Middle gap." in words)
+        assertTrue("Seat 3. Stay where you start." in words)
+        assertTrue("Seat 4. No change for you. Stay where you start." in words)
     }
 
     @Test fun allFiveAndLongestWords() {

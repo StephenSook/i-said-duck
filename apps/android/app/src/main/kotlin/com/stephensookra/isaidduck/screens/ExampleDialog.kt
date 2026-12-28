@@ -87,7 +87,8 @@ internal fun ExampleDialog(content: Content, close: (Boolean) -> Unit) {
                     Row(size.clearAndSetSemantics {
                         heading()
                         contentDescription = "Made up. " + listOf(story.before, story.after).joinToString(" ") {
-                            "${it.wording} ${it.details.title} ${it.details.countLine ?: it.details.requestLine(false)}"
+                            listOfNotNull(it.wording, it.details.title, it.details.callLine, it.details.countLine ?: it.details.requestLine(false))
+                                .joinToString(" ")
                         }
                     }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                         Tag("Example")
