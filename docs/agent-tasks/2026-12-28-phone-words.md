@@ -27,3 +27,9 @@ Give iPhone and Android the site's words and order. Use one set of made-up cases
 ## Not checked
 
 The sandbox blocked `swift test` and the server test workers' local ports. Approval requests failed. I did not run Xcode, Gradle, Android lint, Android debug or release tests, phone UI tests or a browser. Layout at 320, 390, 768 and 1366 wide, large text, screen readers, keyboard, touch and reduced motion still need device checks. No commit.
+
+## After the agent
+
+Claude Code read the change and ran both phone test sets. They found that the shared card no longer said its counts are made up. The phones and the site say so now. The changing message had moved above the map on both phones, so a warning would have moved the map under a finger. One fixed line sits there now, and the message is below the map again. The site had the same fault, and the browser tests found it. All Android tasks and 168 Swift tests passed after that.
+
+Commits: b22ef65179a1
