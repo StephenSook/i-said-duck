@@ -57,12 +57,12 @@ struct SpotReading: Sendable {
         covered = cover
     }
 
-    func result(record: SceneRecord, constants: Constants, answers: [Answer], goals: [Goal]) -> GoalResult {
+    func isSure(record: SceneRecord, constants: Constants, answers: [Answer], goals: [Goal]) -> Bool {
         let deadline = record.entryAt + 1e-9
         let plain = min(2, owners.count)
         for grow in [constants.spotSlack, -constants.spotSlack] {
             let other = SpotReading(record: record, constants: constants, answers: answers, goals: goals, grow: grow)
-            if min(2, other.owners.count) != plain || other.goalsMet != goalsMet { return .uncertain }
+            if min(2, other.owners.count) != plain || other.goalsMet != goalsMet { return false }
         }
         var random = Shake(seed: constants.seed)
         let changed = (0..<constants.shakes).count { _ in
@@ -72,8 +72,7 @@ struct SpotReading: Sendable {
             }
             return min(2, count) != plain
         }
-        if Double(changed) / Double(constants.shakes) > constants.unsureAbove { return .uncertain }
-        return goalsMet.contains(true) ? .met : .missed
+        return Double(changed) / Double(constants.shakes) <= constants.unsureAbove
     }
 }
 

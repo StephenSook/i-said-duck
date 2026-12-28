@@ -49,6 +49,8 @@ for (const live of [false, true]) test('change and seal the second set of answer
     await lock(page).click()
     await press(page, 'Show it with 1 of 5')
   }
+  await expect(page.locator('.reveal')).toContainText(live
+    ? 'All five stayed put, so nobody went around it.' : '1 of 5 answered, too few to tell.')
   await press(page, 'Change the words')
   await expect(clear).not.toBeChecked()
   await expect(around).toBeChecked()
@@ -72,7 +74,9 @@ for (const live of [false, true]) test('change and seal the second set of answer
   await expect(page.locator('.reveal')).toContainText('Nobody spends anything on it')
   await expect(page.locator('.reveal')).not.toContainText('Everyone goes around it')
   await press(page, 'Finish with these words')
+  await expect(page.getByLabel('Which seat?')).toHaveValue('')
   await finish(page)
+  await expect(page.locator('.print')).toContainText('1 of 5 answered, too few to tell.')
   await expect(page.getByText(/The good answers were locked/)).toBeVisible()
 })
 

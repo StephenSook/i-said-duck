@@ -1,3 +1,5 @@
+import constants from '@duck/contracts/constants.json'
+import { range } from './reader-range.json'
 import { world } from '../ground.ts'
 import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
@@ -10,7 +12,7 @@ declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
 
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
-  { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'Each arrow has a path and a leave time. We turn the path into seconds at a normal running speed, then check who stands in the spot before the entry comes. We shake every arrow by a finger\'s width 1,000 times. If that changes the answer, we say "Too close to call".' },
+  { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: `We use each path and start time to check who gets there in time. We test small shifts in the paths up to ${constants.shakes.toLocaleString('en-US')} times. If the answer changes more than 1 time in ${1 / constants.unsureAbove}, we say "Too close to call".` },
   { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'In this browser, one function decides what each screen may see. Tests read every screen before the reveal and look for another player\'s arrow, the coach\'s good answers and the later count.' },
   { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count one team, on one map, on one side, in every round where they could have done it. Then we count again in later matches.' + (world.madeUp ? ' This copy uses made-up counts to show how that works.' : '') },
   { seat: 4, doing: 'waits', ground: 'bg-sun', ask: 'What we do not claim', say: 'Arrows show what a player would do, not what a player understood. We test the words, not the movement. Nobody has answered these rounds yet except you.' },
@@ -44,7 +46,8 @@ export function How() {
                   <div className="mt-2">
                     <p className="m-0 font-bold">{result.text}</p>
                     {result.guesses && <p className="m-0">{result.guesses}</p>}
-                    {result.guesses && <p className="note">The same AI agent drew and marked the cases. No person has checked the marks.</p>}
+                    {result.guesses && <p className="m-0">{range}</p>}
+                    {result.guesses && <p className="note">The same AI agent drew and marked the cases. No person has checked the marks. The first report gave away some answers.</p>}
                     <p className="note"><code>{result.command}</code></p>
                   </div>
                 )}

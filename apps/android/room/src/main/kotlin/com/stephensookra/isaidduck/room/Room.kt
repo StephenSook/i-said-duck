@@ -27,7 +27,7 @@ sealed interface View {
     data class Drawing(val round: Round, val mine: Draft?) : View
     data class CoachWaiting(val round: Round, val lockedCount: Int, val goals: List<Goal>) : View
     data class Revealed(val now: Shown, val before: Shown?) : View
-    data class Finished(val line: LastLine, val habit: Habit, val result: GoalResult) : View
+    data class Finished(val line: LastLine, val habit: Habit, val result: GoalResult, val reason: String? = null) : View
 }
 
 sealed interface Step {
@@ -59,7 +59,7 @@ data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val not
     val details = RevealDetails(
         arrows, goals, result, reading.owners,
         late = seatsWhere { it.arrival != null } - reading.owners.toSet(),
-        clears = seatsWhere { it.clears }, used = seatsWhere { it.reaches },
+        clears = seatsWhere { it.clears }, used = seatsWhere { it.reaches }, reason = reading.reason,
     )
     val missing get() = details.missing
 }
@@ -194,7 +194,7 @@ class Room private constructor(private val content: Content, private val state: 
             is Role.Player -> View.Drawing(round(), now.answers.find { it.seat == role.seat }?.draft)
         }
         Phase.Revealed -> View.Revealed(shown.last(), before)
-        Phase.Finished -> View.Finished(state.line!!, habit, shown.last().result)
+        Phase.Finished -> View.Finished(state.line!!, habit, shown.last().result, shown.last().reading.reason)
     }
 
     companion object {

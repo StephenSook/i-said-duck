@@ -1,4 +1,5 @@
 import type { Shown } from '@duck/contracts'
+import { goalResult } from '../local/lines.ts'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { clockEnd } from './replay.ts'
@@ -8,6 +9,7 @@ const LEAST_GAP = 18 // Leave room for 40px ticks on a phone with double-size te
 
 /** One clock for all five: when each one reaches the spot, or stops somewhere else, and when the first attacker goes in. */
 export function TimeStrip({ shown, at, alone = false }: { shown: Shown; at?: number; alone?: boolean }) {
+  const sure = goalResult(shown).status !== 'uncertain'
   const all = ticks(shown)
   const end = clockEnd(shown) + 0.5
   const left = (second: number) => (Math.min(second, end) / end) * 90 + 5
@@ -29,7 +31,7 @@ export function TimeStrip({ shown, at, alone = false }: { shown: Shown; at?: num
       </div>
       <figcaption className="grid gap-1 text-base">
         {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
-        <span><b>{shown.reading.sure ? firstLine(shown) : 'Too close to call.'}</b>{shown.reading.sure && all.some((t) => !t.there) && ' A white circle shows when a path stops outside the spot.'}</span>
+        <span><b>{sure ? firstLine(shown) : 'Too close to call.'}</b>{sure && all.some((t) => !t.there) && ' A white circle shows when a path stops outside the spot.'}</span>
         <SourceTag from="counted" madeUp={shown.scene.madeUp} />
         <span>{whenLine(shown.habit)}</span>
       </figcaption>

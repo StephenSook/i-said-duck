@@ -6,10 +6,12 @@ import Testing
     private let line = LastLine(who: "Seat 3", withWhat: "a drone", when: "now", skipIf: "it is gone")
     private let seatFault = Refusal(field: "who", why: "One person needs the job.", fix: "Choose one seat.")
 
-    private func stay(_ goal: Goal) throws -> Room {
+    private func stay(_ goal: Goal, count: Int = 1) throws -> Room {
         var room = Room(content: try madeUp())
         try room.send(Sentences.first, goals: [goal])
-        try room.lock(.staying(at: room.scene.start(of: .one)), seat: .one, round: room.roundID)
+        for seat in Seat.allCases.prefix(count) {
+            try room.lock(.staying(at: room.scene.start(of: seat)), seat: seat, round: room.roundID)
+        }
         try room.reveal()
         return room
     }
@@ -88,7 +90,7 @@ import Testing
     }
 
     @Test func metAndMissed() throws {
-        var met = try stay(.ignore)
+        var met = try stay(.ignore, count: 5)
         for who in ["", "3", "Seat 2 or Seat 3", "Seat 6", "Seat  1", "at 3"] {
             var bad = line
             bad.who = who

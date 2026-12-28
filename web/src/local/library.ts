@@ -1,12 +1,15 @@
 import type { Shown } from '@duck/contracts'
 import { countPlans, spotResult } from '../reveal/say.ts'
-import { keep, kept } from './keep.ts'
+import { keep } from './keep.ts'
 
 const slot = 'duck-sentences'
-const consent = 'duck-keep-sentences'
 type Tried = { id: string; room: string; date: string; wording: string; habit: string; result: string; madeUp: boolean }
 
-export const keepingSentences = () => kept(consent) === true
+// Only the opted-in format has a rows field. The tick and the data live together.
+export function keepingSentences() {
+  try { return Array.isArray(JSON.parse(localStorage.getItem(slot) ?? 'null')?.rows) }
+  catch { return false }
+}
 
 function read(store: Storage): Tried[] {
   const text = store?.getItem(slot)
@@ -45,24 +48,19 @@ function change(edit: () => void) {
 }
 
 export function keepSentences(on: boolean) {
+  if (!on) return change(() => {
+    localStorage.removeItem(slot)
+    sessionStorage.removeItem(slot)
+  })
   const rows = sentences()
-  if (!on) keep(consent, null)
-  if (!rows && on) return false
+  if (!rows) return false
   return change(() => {
-    if (on && rows) {
-      write(localStorage, rows)
-      keep(consent, true)
-      sessionStorage.removeItem(slot)
-    } else {
-      // Even a full tab must not prevent withdrawal of consent.
-      localStorage.removeItem(slot)
-      if (rows) write(sessionStorage, rows)
-    }
+    localStorage.setItem(slot, JSON.stringify({ rows }))
+    sessionStorage.removeItem(slot)
   })
 }
 
 export function endVisit() {
-  if (!keep(consent, null)) keep(consent, false)
   if (!keep(slot, null)) keep(slot, [])
 }
 
@@ -90,7 +88,7 @@ export function rememberSentence(room: string, shown: Shown, id = shown.sealHash
 // A room has its own id until the coach saves it. Only the public session id replaces it.
 export const savedSentences = (room: string, id: string) => updateBoth(rows => rows.map(r => r.room === room ? { ...r, room: id } : r))
 export const forgetSession = (id: string, room: string | null) => updateBoth(rows => rows.filter(r => r.room !== id && r.room !== room))
-export const forgetSentence = (id?: string) => updateBoth(rows => id === undefined ? [] : rows.filter(r => r.id !== id))
+export const forgetSentence = (id?: string) => id === undefined ? keepSentences(false) : updateBoth(rows => rows.filter(r => r.id !== id))
 
 export function watchSentences(refresh: () => void) {
   window.addEventListener(slot, refresh)

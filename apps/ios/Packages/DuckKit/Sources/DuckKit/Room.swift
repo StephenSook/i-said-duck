@@ -130,7 +130,7 @@ public struct Room: Sendable {
             throw Refusal(field: "who", why: "One person needs the job.", fix: "Choose one seat.")
         }
         guard line.isComplete else { throw Refusal(field: "who", why: "The line needs who, with what, when, and when to skip it.", fix: "Fill in all four.") }
-        phase = .finished(Card(line: line, habit: habit, result: last.result))
+        phase = .finished(Card(line: line, habit: habit, result: last.result, reason: last.reason))
     }
 
     private var isRevealed: Bool {
@@ -193,6 +193,7 @@ public struct Shown: Sendable, Identifiable {
     public let goals: [Goal]
     let reading: SpotReading
     public let result: GoalResult
+    let reason: String?
     public let suggestedLine: LastLine
     public let arrows: [Arrow]
     public var id: String { round.id }
@@ -206,7 +207,8 @@ public struct Shown: Sendable, Identifiable {
         let record = content.record(round.scene.id)
         let reading = SpotReading(record: record, constants: content.constants, answers: answers, goals: goals)
         self.reading = reading
-        result = reading.result(record: record, constants: content.constants, answers: answers, goals: goals)
+        let sure = reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
+        (result, reason) = goalResult(goals, reading.goalsMet, sure, answers.map(\.draft.hold))
         let owners = reading.owners
         let who = result == .uncertain ? "" : "Seat \(owners.count == 1 ? owners[0].rawValue : 2)"
         suggestedLine = LastLine(who: who, withWhat: "a drone", when: "before anyone goes in", skipIf: "you see it is not there")
@@ -253,6 +255,7 @@ public struct Card: Sendable {
     public let line: LastLine
     public let habit: Habit
     public let result: GoalResult
+    var reason: String? = nil
 }
 
 extension Room {

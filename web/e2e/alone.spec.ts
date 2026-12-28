@@ -627,7 +627,7 @@ test('the card prints on one page, copies as text and saves as a picture', async
   expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/)
   const [file] = await Promise.all([page.waitForEvent('download'), press(page, 'Save as picture')])
   expect(file.suggestedFilename()).toMatch(/^last-line-[a-z0-9-]+-the-[a-z]+\.png$/)
-  await expect(page.getByText(`Saved as ${file.suggestedFilename()}.`)).toBeVisible()
+  await expect(page.getByText(`Asked your browser to download ${file.suggestedFilename()}.`)).toBeVisible()
   const bytes = await (await file.createReadStream()).toArray().then((parts) => Buffer.concat(parts as Buffer[]))
   expect(bytes.subarray(1, 4).toString()).toBe('PNG')
   expect(bytes.length).toBeGreaterThan(20_000)

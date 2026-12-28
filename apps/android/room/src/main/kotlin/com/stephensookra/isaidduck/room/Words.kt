@@ -90,7 +90,7 @@ val Shown.Arrow.spoken: String get() {
 data class RevealDetails(
     val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
     private val owners: List<Seat>, private val late: List<Seat>,
-    private val clears: List<Seat>, private val used: List<Seat>,
+    private val clears: List<Seat>, private val used: List<Seat>, private val reason: String?,
 ) {
     val title = when (arrows.size) {
         0 -> "Nobody answered"
@@ -137,7 +137,7 @@ data class RevealDetails(
         used.isNotEmpty() -> "${names(used)} ${if (used.size == 1) "uses an ability" else "use abilities"} after the first attacker goes in."
         else -> "Nobody goes to that spot."
     }
-    val goalLine = result.goalLine(goals.size)
+    val goalLine = reason ?: result.goalLine(goals.size)
     val spoken get() = (listOf(if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") +
         arrows.map { it.spoken } + listOfNotNull(spotWord, missingLine)).joinToString(" ")
 }
@@ -157,8 +157,10 @@ val View.Finished.text: String get() {
     val body = if (habit.state == Habit.State.Dead) {
         "We rarely saw it set from this spot: ${habit.later.share}, ${habit.later.dates}. Skip this check unless you see it."
     } else line.text
+    if (reason != null && result == GoalResult.Missed) return "$reason $body"
     if (result != GoalResult.Uncertain) return body
     val choice = if (line.leftOpen) "The coach left the job open." else "The coach chose ${line.who}."
+    if (reason != null) return "$reason $choice $body"
     return "$choice The drawing did not settle it. $body"
 }
 

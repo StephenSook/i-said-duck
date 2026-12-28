@@ -11,6 +11,7 @@ import { SourceTag } from '../ui/SourceTag.tsx'
 import { introduce } from '../ui/focus.ts'
 import { Title } from '../ui/Title.tsx'
 import { useClock, useStill } from '../ui/motion.ts'
+import { goalResult } from '../local/lines.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
 import { liveParts, reasonParts } from '../local/words.ts'
 import { dates, share } from '../ui/words.ts'
@@ -61,6 +62,8 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   const look = (to: typeof side) => { setSide(to); if (!document.documentElement.hasAttribute('data-keyboard')) map.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
   const missing = shown.seats.filter((s) => s.state !== 'answered').map((s) => s.seat)
+  const headline = spotLine(shown)
+  const verdict = goalLine(shown, big)
   const spent = spentLine(shown)
   const said = t >= AT.words
   const plans = plansOf(shown, world)
@@ -96,7 +99,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
                 </div>
                 <Title lines={countPlans(shown.reading).split(/(?<=,) /)} stack />
               </div>
-              {shown.answers.length > 0 && <p className="big-line">{spotLine(shown)}</p>}
+              {shown.answers.length > 0 && <p className="big-line">{headline}</p>}
               {plans.length > 0 && (
                 <table className="plans">
                   <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There by</th></tr></thead>
@@ -132,8 +135,8 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
         <div className="card">
           <div {...after(said)}>
             <div className="grid gap-3">
-              {!big && shown.answers.length > 0 && <p className="m-0">{goalLine(shown)}</p>}
-              {shown.reading.sure && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
+              {verdict && verdict !== headline && <p className="m-0">{verdict}</p>}
+              {goalResult(shown).status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
               {spent && !big && <p className="m-0">{spent}</p>}
               <PlayersSaid shown={shown} />
               {guess && <p className="m-0 text-base">The dashed line is your guess for seat {guess.seat}. It is never scored or saved.</p>}

@@ -7,7 +7,7 @@ import { cardText, countPlans, firstLine, goalLine, groupLine, headAt, isLate, o
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
 const go = (seat: Seat, x: number, y: number, leaveAt = 0): Answer => ({ seat, roundId: 'r', path: [{ x: 2, y: 3 }, { x, y }], leaveAt, stamp: null, endLevel: 0 })
-const read = (list: Answer[], entryAt: number) => ({ reading: readArrows(list, spot, [], entryAt), entryAt, goals: [] })
+const read = (list: Answer[], entryAt: number) => ({ answers: list, reading: readArrows(list, spot, [], entryAt), entryAt, goals: [] })
 
 it('says who gets there, and why not', () => {
   expect(spotLine(read([go(1, 23, 3), go(2, 2, 30)], 10))).toBe('Only seat 1 gets there in time.')
@@ -79,7 +79,7 @@ it('lists the widest split first, and does not change the list it was given', ()
 it('nobody answered is said as it is', () => expect(countPlans(read([], 10).reading)).toBe('Nobody answered.'))
 it('the text for a team chat keeps every date, says it is made up, and is not for the match', () => {
   const card = { who: 'Seat 2', withWhat: 'a drone', when: 'first', skipIf: 'you see it is gone', leftOpen: false, early: gone.early, later: gone.later, others: gone.others }
-  const text = cardText(lastLine(card, gone, read([], 10).reading), card, { habit: gone, answers: [go(2, 23, 3)], scene: madeUp.scenes[0]!.scene })
+  const text = cardText(lastLine(card, gone, read([], 10)), card, { habit: gone, answers: [go(2, 23, 3)], scene: madeUp.scenes[0]!.scene })
   expect(text.split('\n')).toEqual([
     'The Swans on Pondside, defence. For the day before, not for the match.',
     'Counted in made-up rounds',
@@ -95,7 +95,7 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
 it('the text for a team chat tags a line the coach wrote as answered, and counts from matches as that', () => {
   const card = { who: 'Seat 2', withWhat: 'a drone', when: 'first', skipIf: 'you see it is gone', leftOpen: false, early: gone.early, later: gone.later, others: gone.others }
   const alive = { ...gone, state: 'alive' as const }
-  const text = cardText(lastLine(card, alive, read([], 10).reading), card, { habit: alive, answers: [go(2, 23, 3)], scene: { ...madeUp.scenes[0]!.scene, madeUp: false } }, true).split('\n')
+  const text = cardText(lastLine(card, alive, read([], 10)), card, { habit: alive, answers: [go(2, 23, 3)], scene: { ...madeUp.scenes[0]!.scene, madeUp: false } }, true).split('\n')
   expect(text.slice(1, 3)).toEqual(['Answered by you', 'Seat 2 checks it with a drone, first. Skip it if you see it is gone.'])
   expect(text[3]).toContain('1 person alone. 1 seat answered. 1 round.')
   expect(text[4]).toBe('Counted in matches')

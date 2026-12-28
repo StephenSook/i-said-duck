@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
+
+test('the shake limit and cutoff match the reader', async ({ page }) => {
+  await page.goto('/how')
+  const section = page.locator('section').filter({ hasText: 'Who reaches the spot?' })
+  await expect(section).toContainText(`up to ${constants.shakes.toLocaleString('en-US')} times`)
+  await expect(section).toContainText(`more than 1 time in ${1 / constants.unsureAbove}`)
+  await expect(section).toContainText('The first report gave away some answers.')
+})
 
 for (const { heading, text, command } of [
   {
@@ -39,7 +48,7 @@ test('every result matches the command printed beside it at every width', async 
     const name = await command.innerText()
     expect(name).toMatch(/^pnpm -s (reader|habits|peek):count$/)
     const lines = execFileSync(process.execPath, [process.env.npm_execpath!, ...name.split(' ').slice(1)], { encoding: 'utf8' }).trim().split(/\r?\n/)
-    expect(lines).toHaveLength(name.includes('reader') ? 2 : 1)
+    expect(lines).toHaveLength(name.includes('reader') ? 3 : 1)
     const block = command.locator('xpath=../..')
     const results = block.locator('p:not(.note)')
     await expect(results).toHaveText(lines)

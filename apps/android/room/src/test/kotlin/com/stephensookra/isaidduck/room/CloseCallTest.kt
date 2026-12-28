@@ -7,9 +7,11 @@ class CloseCallTest {
     private val line = LastLine("Seat 3", "a drone", "now", "it is gone")
     private val seatFault = Step.Refused("who", "One person needs the job.", "Choose one seat.")
 
-    private fun stay(goal: Goal): Room {
+    private fun stay(goal: Goal, count: Int = 1): Room {
         val room = Room(madeUp).after(coach, ClientMsg.Seal("round-1", "Go", listOf(goal)))
-        return room.after(Role.Player(seat(1)), ClientMsg.Lock(room.roundId, stayOn(room.drawing.scene.dot(seat(1))))).shown()
+        return Seat.all.take(count).fold(room) { current, seat ->
+            current.after(Role.Player(seat), ClientMsg.Lock(current.roundId, stayOn(current.drawing.scene.dot(seat))))
+        }.shown()
     }
 
     private fun Room.finish(line: LastLine): View.Finished {
@@ -86,7 +88,7 @@ class CloseCallTest {
     }
 
     @Test fun metAndMissed() {
-        val met = stay(Goal.Ignore)
+        val met = stay(Goal.Ignore, 5)
         assertEquals(GoalResult.Met, met.revealed.now.result)
         for (who in listOf("", "3", "Seat 2 or Seat 3", "Seat 6", "Seat  1", "at 3")) {
             assertEquals(seatFault, met.refusal(coach, ClientMsg.Finish(met.roundId, line.copy(who = who))))

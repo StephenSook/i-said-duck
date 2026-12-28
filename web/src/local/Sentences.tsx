@@ -19,6 +19,7 @@ export function Sentences() {
     {open && <div className="grid gap-3">
       <label className="choice"><input type="checkbox" checked={keepingSentences()}
         onChange={e => { const on = e.target.checked; update(() => keepSentences(on)) }} />Keep these on this computer</label>
+      <p className="note m-0">This saves future sentences too. Untick to delete them all.</p>
       {rows === null || retry ? <p role="alert" className="fault m-0">This browser could not update your sentences.</p>
         : !rows.length && <p className="m-0">No sentences saved here.</p>}
       {retry && <button type="button" className="toggle justify-self-start" onClick={() => update(retry)}>Try again</button>}

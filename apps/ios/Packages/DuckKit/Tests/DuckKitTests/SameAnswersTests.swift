@@ -235,8 +235,8 @@ private func point(_ xy: [Double]) -> Point { Point(x: xy[0], y: xy[1]) }
             try room.send(Sentences.first, goals: goals)
             let now = try reveal(&room, .staying(at: page.scene.start(of: seat)), seat)
             #expect(now.goals == goals)
-            #expect(now.result == (goals == [.oneClears] ? .missed : .met))
-            #expect(now.goalLine.hasSuffix(now.result == .met ? Sentences.matches : Sentences.leftOpen))
+            #expect(now.result == (goals == [.oneClears] ? .missed : .uncertain))
+            #expect(now.goalLine.hasSuffix(now.result == .uncertain ? "too few to tell." : Sentences.leftOpen))
             try room.next()
             last = goals
         }
