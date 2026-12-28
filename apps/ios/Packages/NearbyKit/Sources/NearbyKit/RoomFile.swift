@@ -17,6 +17,7 @@ final class RoomFile: RoomStore {
     private let flags = Mutex((closed: false, shown: false))
     var roundFlags: (closed: Bool, shown: Bool) { flags.withLock { $0 } }
 
+    /// If a newer core saves this in another way, the page shows what came. It must not wait forever.
     func readFlags(_ saved: String) {
         struct Envelope: Decodable { let state: String }
         struct Snapshot: Decodable { let now: Progress? }
@@ -29,7 +30,7 @@ final class RoomFile: RoomStore {
         let envelope: Envelope? = try? decode(saved)
         let snapshot: Snapshot? = envelope.flatMap { try? decode($0.state) }
         let round = snapshot?.now
-        flags.withLock { $0 = (round?.waiting != nil || round?.signed.isEmpty == false, round?.shown == true) }
+        flags.withLock { $0 = (round?.waiting != nil || round?.signed.isEmpty == false, snapshot == nil || round?.shown == true) }
     }
 
     init(folder: URL, invite: String) throws {

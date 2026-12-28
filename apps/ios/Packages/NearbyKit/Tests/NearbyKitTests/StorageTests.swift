@@ -23,6 +23,17 @@ private func testFolder() -> URL {
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
 }
 
+@Test func aSaveWeCannotReadShowsWhatCameAndNeverWaits() throws {
+    let folder = testFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let invite = try #require(try newCoachRoom().invites().first)
+    let store = try RoomFile(folder: folder, invite: invite)
+    try store.save(state: #"{"state":"{\"now\":null}","madeUp":true}"#)
+    #expect(!store.roundFlags.shown)
+    try store.save(state: #"{"madeUp":true,"another":"shape"}"#)
+    #expect(store.roundFlags.shown)
+}
+
 @Test func failedReplacementKeepsTheLastWholeRoom() throws {
     let folder = testFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
