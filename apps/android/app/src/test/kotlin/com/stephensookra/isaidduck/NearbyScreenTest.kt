@@ -152,11 +152,12 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         var room by mutableStateOf(PhoneState(2, "023456", signed, null, false, null, null, "[]",
             emptyList(), OwnArrow.FINE, CoachGoals.NotOpened, false, null, emptyList(), emptyList()))
         var confirmed by mutableStateOf(false)
+        var closed by mutableStateOf(false)
         var actions = 0
         var left = false
         page.setContent {
             Look {
-                PlayerScreen(rounds, PlayerView(1, room, LinkState.READY, null, false, confirmed),
+                PlayerScreen(rounds, PlayerView(1, room, LinkState.READY, null, false, confirmed, closed = closed),
                     { actions++ }, { left = true })
             }
         }
@@ -181,6 +182,11 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
         press("Lock without a reason")
         assertEquals(before + 1, actions)
         doesNotSee("Locked in")
+        page.runOnIdle { closed = true }
+        doesNotSee("One question, then it locks")
+        doesNotSee("Lock my arrow")
+        sees("Waiting for the others.")
+        page.runOnIdle { closed = false }
         page.runOnIdle { room = room.copy(locked = true, missing = listOf(2)) }
         doesNotSee("One question, then it locks")
         press("Open mine now")

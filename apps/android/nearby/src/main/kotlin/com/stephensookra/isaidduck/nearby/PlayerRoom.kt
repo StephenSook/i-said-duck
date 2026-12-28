@@ -16,6 +16,8 @@ class PlayerView(
     /** Nothing signed came. Only the player can see whether the coach's screen counts them. */
     val unsure: Boolean = false,
     val savedConflict: Boolean = false,
+    /** The coach closed the round, so an arrow that is not locked stays out. */
+    val closed: Boolean = false,
 )
 
 class LeaveTarget internal constructor(internal val saved: SavedRoom?, val seat: Int?)
@@ -39,6 +41,18 @@ internal fun inviteDetails(invite: String): Pair<String, Int> {
     return data.getValue("room").jsonPrimitive.content to data.getValue("seat").jsonPrimitive.int
 }
 
+/** The core saves the list of the closed round here as soon as it comes, before anybody has signed it. */
+private fun roundClosed(text: String): Boolean = try {
+    // The core puts its state in the envelope as a text.
+    val state = Json.parseToJsonElement(text).jsonObject.getValue("state").jsonPrimitive.content
+    val now = Json.parseToJsonElement(state).jsonObject["now"] as? JsonObject
+    now?.get("waiting") is JsonArray || (now?.get("signed") as? JsonArray).orEmpty().isNotEmpty()
+} catch (_: IllegalArgumentException) {
+    false
+} catch (_: NoSuchElementException) {
+    false
+}
+
 class PlayerRoom(
     private val loop: RoomLoop,
     line: Line,
@@ -58,11 +72,12 @@ class PlayerRoom(
     private var digitsConfirmed = false
     private var unsure = false
     private var savedConflict = false
+    private var closed = false
     var state = PlayerView(null, null, LinkState.CLOSED, null, false, false)
         private set
 
     private fun publish() {
-        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure, savedConflict)
+        state = PlayerView(seat, phone, link.state, fault ?: link.fault ?: phone?.fault, stopped, digitsConfirmed, unsure, savedConflict, closed)
         show(state)
     }
 
@@ -86,7 +101,12 @@ class PlayerRoom(
                 fault = "This phone has a different room or seat saved."
                 return publish()
             }
-            val store = file.store(invite)
+            val disk = file.store(invite)
+            val store = object : RoomStore {
+                override fun save(state: String) = disk.save(state).also { closed = roundClosed(state) }
+                override fun clear() = disk.clear().also { closed = false }
+            }
+            closed = saved != null && roundClosed(saved.text)
             core?.close()
             core = null
             core = saved?.let {

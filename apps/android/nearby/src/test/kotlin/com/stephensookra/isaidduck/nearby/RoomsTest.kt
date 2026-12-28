@@ -291,6 +291,25 @@ class RoomsTest {
         assertTrue(phones.take(4).all { it.state.room!!.seats == seats })
     }
 
+    @Test fun aPlayerWhoDidNotLockSeesThatTheRoundIsClosed() {
+        start()
+        lines.first().stallIncoming = true
+        for (i in 0..3) phones[i].lock(draft(i))
+        loop.advance()
+        assertFalse(phones.last().state.closed)
+        Thread.sleep(30000)
+        loop.advance(30000)
+        desk.closeRound()
+        loop.advance()
+        assertEquals(DeskPhase.OPENING, desk.state.phase)
+        val late = phones.last().state
+        assertTrue(late.closed && !late.room!!.locked && late.room.seats == null)
+        phones.last().close()
+        phones[4] = PlayerRoom(loop, lines[4], files[4])
+        phones.last().comeBack()
+        assertTrue(phones.last().state.closed)
+    }
+
     @Test fun silentPhoneDoesNotBlockTheOtherFour() {
         start()
         phones.forEachIndexed { i, phone -> phone.lock(draft(i)) }

@@ -298,7 +298,7 @@ internal fun PlayerScreen(
         QuietButton("Leave it", colour = Paint.ink) { leaving = true }
     }
     if (!view.stopped && view.digitsConfirmed && round != null && room != null &&
-        !room.locked && room.seats == null && room.missing == null
+        !room.locked && !view.closed && room.seats == null && room.missing == null
     ) {
         val content = rounds.content
         val pad = remember(round.id, seat) {
@@ -392,12 +392,12 @@ internal fun PlayerScreen(
                             dismissButton = { QuietButton("Wait") { ask = false } },
                         )
                     }
-                    if (room.locked) {
-                        Title("Locked in")
+                    if (room.locked || missing == null) {
+                        Title(if (room.locked) "Locked in" else "Round closed")
                         Text("\"${readable(round.wording)}\"", style = Type.quote)
                         Text("Waiting for the others.")
                         val draft = savedSketch(room.drawingJson).draft(round.scene.dot(seat))
-                        if (draft.path.isNotEmpty()) MapPicture(rounds.content.world, round.scene, round.notes.spot, "They set up here",
+                        if (room.locked && draft.path.isNotEmpty()) MapPicture(rounds.content.world, round.scene, round.notes.spot, "They set up here",
                             Modifier.picture("Your own arrow"), me = seat,
                             arrows = listOf(MapArrow(seat, draft.path, draft.stamp, hold = draft.hold)))
                     }
