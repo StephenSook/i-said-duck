@@ -29,3 +29,13 @@ Match the website's "Another team" button on iPhone and Android. Keep each solo 
 - Xcode could not resolve the packages and lost its simulator connection. The iOS build and UI tests remain unchecked.
 - Automatic approval review rejected retries of Gradle, Xcode, `pnpm check` and Playwright without giving a reason.
 - I did not run either app on a device or simulator. Screen layout at the requested widths, large text, keyboard use, reduced motion, VoiceOver and TalkBack still need a device check.
+
+## After the agent
+
+Claude Code read the change and ran what the sandbox could not.
+
+- All Android tasks passed the first time, debug and release, with lint.
+- Played both maps on an Android emulator. The app was closed on the first page and on seat 3 of the second map. Both times it came back to the same place.
+- Android now keeps every practice round, not only a corrected one. The privacy page said less, so it changed.
+
+Commits: fa459fc3c796
