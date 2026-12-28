@@ -73,7 +73,7 @@ class LiveRoundTest {
 
     @Test fun theRevealKeepsTheRoomsReading() {
         val details = now.details(madeUp)
-        assertEquals("1 reaches it", details.spotWord)
+        assertEquals("Seat 1", details.spotWord)
         assertEquals("4 seats answered. 1 live round. We do not know how many people played or who saw it before.", details.groupLine(false))
         assertEquals("1 person alone. 4 seats answered. 1 round.", details.groupLine(true))
         val website = repo.resolve("web/src/reveal")

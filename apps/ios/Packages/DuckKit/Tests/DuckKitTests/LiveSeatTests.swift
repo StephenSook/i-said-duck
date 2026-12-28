@@ -120,7 +120,7 @@ private func reply(_ name: String) throws -> ServerMsg {
         guard case .revealed(let now, _, _) = player.view else { Issue.record("Missing reveal"); return }
         let facts = now.reveal(in: content)
         let corrected = name == "view-revealed-corrected"
-        #expect(facts.spotWord == (corrected ? "Seat 2" : "1 reaches it"))
+        #expect(facts.spotWord == (corrected ? "Seat 2" : "Seat 1"))
         #expect(facts.missingLine == "Seat 5: no answer.")
         if corrected {
             #expect(facts.clears == [.two])

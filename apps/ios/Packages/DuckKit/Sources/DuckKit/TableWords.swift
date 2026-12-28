@@ -35,16 +35,16 @@ public enum TableWords {
 
     /// Where a seat is at this second.
     public static func position(of ribbon: Ribbon, at second: Double, in world: World) -> String {
-        let place = world.nearestPlace(to: ribbon.at(second).point)
-        if ribbon.arrow.hold { return "\(Sentences.stays) near \(place)" }
-        if second < ribbon.arrow.leavesAt { return "Waiting near \(place)" }
-        return "\(second >= ribbon.arrow.thereAt ? "Stopped" : "Moving") near \(place)"
+        let place = world.location(ribbon.at(second).point)
+        if ribbon.arrow.hold { return "\(Sentences.stays) \(place)" }
+        if second < ribbon.arrow.leavesAt { return "Waiting \(place)" }
+        return "\(second >= ribbon.arrow.thereAt ? "Stopped" : "Moving") \(place)"
     }
 
     /// What does not change when the time does.
     public static func facts(of ribbon: Ribbon) -> String {
         let arrow = ribbon.arrow
-        let run = arrow.hold ? "" : "Leaves at \(seconds(arrow.leavesAt)). Ends near \(arrow.endsNear) at \(seconds(arrow.thereAt)). "
+        let run = arrow.hold ? "" : "Leaves at \(seconds(arrow.leavesAt)). Ends \(arrow.end) at \(seconds(arrow.thereAt)). "
         return run + (ribbon.atSpot.map { "At the spot by \(seconds($0))." } ?? "Never reaches the spot.")
     }
 

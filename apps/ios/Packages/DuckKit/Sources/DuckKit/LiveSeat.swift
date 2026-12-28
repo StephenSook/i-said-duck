@@ -257,7 +257,7 @@ private extension LastLine {
             return name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name
         }
         let draft = shown.answers.first { $0.seat == seat }?.draft
-        return playerLine(seat, spot: place(shown.round.notes.middle), end: draft?.path.last.map(place),
+        return playerLine(seat, spot: place(shown.round.notes.middle), end: draft?.path.last.map(world.stop),
                           hold: draft?.hold == true, refused: shown.seats.contains { $0.seat == seat && $0.state == "refused" },
                           dead: shown.habit?.state == .dead, called: facts.calledNotClearing,
                           cleared: facts.clears.contains(seat))

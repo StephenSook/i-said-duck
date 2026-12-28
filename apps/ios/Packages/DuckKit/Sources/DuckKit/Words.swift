@@ -142,8 +142,8 @@ extension Habit {
 extension Shown.Arrow {
     public var spoken: String {
         let tool = stamp.map { ", with a \($0.ability.lowercased())" } ?? ""
-        if hold { return "Seat \(seat.rawValue) \(Sentences.stays.lowercased()) near \(endsNear)\(tool)." }
-        return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends near \(endsNear) at \(seconds(thereAt))\(tool)."
+        if hold { return "Seat \(seat.rawValue) \(Sentences.stays.lowercased()) \(end)\(tool)." }
+        return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends \(end) at \(seconds(thereAt))\(tool)."
     }
 }
 
@@ -424,7 +424,7 @@ public struct RevealFacts: Equatable, Sendable {
         if covered.count > owners.count { return "Covered" }
         if result == .met && owners.isEmpty && arrivals.isEmpty && used.isEmpty { return "The spot" }
         if owners.isEmpty { return arrivals.isEmpty && used.isEmpty ? "Nobody took this job." : "Attackers go in first" }
-        return owners.count == 1 ? "1 reaches it" : "\(owners.count) reach it"
+        return owners.count == 1 ? "Seat \(owners[0].rawValue)" : "\(owners.count) reach it"
     }
 
     /// Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there.
@@ -541,7 +541,7 @@ extension Card {
         let facts = shown.reveal
         return Seat.allCases.map { seat in
             let arrow = shown.arrows.first { $0.seat == seat }
-            let action = line.playerLine(seat, spot: spot, end: arrow.map { place($0.endsNear) }, hold: arrow?.hold == true,
+            let action = line.playerLine(seat, spot: spot, end: arrow?.path.last.map(world.stop), hold: arrow?.hold == true,
                                          dead: habit.state == .dead, called: facts.calledNotClearing, cleared: facts.clears.contains(seat))
             return "Seat \(seat.rawValue). \(action)"
         }
@@ -556,14 +556,15 @@ extension LastLine {
     func playerLine(_ seat: Seat, spot: String, end: String?, hold: Bool, refused: Bool = false,
                     dead: Bool, called: Seat?, cleared: Bool) -> String {
         let there = !hold && end == spot
+        func move(_ end: String) -> String { end.hasPrefix("near ") ? "Go \(end)" : "Go to \(end)" }
         let go: String
         if hold { go = "Stay where you start, as you chose." }
-        else if let end { go = "Go to \(end), as you drew it." }
+        else if let end { go = "\(move(end)), as you drew it." }
         else if refused { go = "Your arrow was refused." }
         else { go = "You did not draw this one." }
         if leftOpen {
             guard let end else { return go }
-            return hold ? "Stay where you start." : "Go to \(end)."
+            return hold ? "Stay where you start." : "\(move(end))."
         }
         if team == .ignore { return "Save your abilities at \(spot). \(go)" }
         if team == .goAround { return "Stay clear of \(spot). \(there ? "Follow the path you drew." : go)" }

@@ -44,7 +44,7 @@ private fun LastLine.playerLine(seat: Seat, shown: LiveShown, world: World, fact
     fun place(point: Point) = world.nearestPlace(point).replaceFirst(Regex("^The "), "the ")
     val spot = place(shown.notes.spot.middle)
     val answer = shown.answers.find { it.seat == seat }
-    val end = answer?.path?.last()?.let(::place)
+    val end = answer?.path?.last()?.let(world::stop)
     return playerLine(seat, spot, end, answer?.hold == true, shown.habit?.state == Habit.State.Dead, facts.calledNotClearing,
         seat in facts.clears, shown.seats.any { it.seat == seat && it.state == "refused" })
 }

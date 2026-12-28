@@ -55,8 +55,8 @@ import Testing
         guard case .revealed(let now, _) = room.view else { Issue.record("not revealed"); return }
         #expect(now.arrows.map(\.hold) == [true, true, false])
         #expect(now.arrows[0].path == [room.scene.start(of: .one)])
-        #expect(now.arrows[0].spoken == "Seat 1 stays put near \(now.arrows[0].endsNear), with a drone.")
-        #expect(now.arrows[1].spoken == "Seat 2 stays put near \(now.arrows[1].endsNear).")
+        #expect(now.arrows[0].spoken == "Seat 1 stays put \(now.arrows[0].end), with a drone.")
+        #expect(now.arrows[1].spoken == "Seat 2 stays put \(now.arrows[1].end).")
         #expect(now.missing == [.four, .five])
     }
 

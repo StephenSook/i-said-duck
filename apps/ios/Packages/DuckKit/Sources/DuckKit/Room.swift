@@ -254,7 +254,7 @@ public struct Shown: Sendable, Identifiable {
         public let thereAt: Double
         public let headAt: Double
         let level: Int
-        public let endsNear: String
+        public let end: String
         /// They stayed on their dot, so there is a ring and no arrow.
         public let hold: Bool
         public var id: Seat { seat }
@@ -329,7 +329,7 @@ extension Content {
         return Shown.Arrow(
             seat: seat, path: draft.path, stamp: draft.stamp, leavesAt: draft.leaveAt,
             thereAt: stop, headAt: spot.containsSpotPoint(end) ? arrival ?? stop : stop, level: draft.endLevel,
-            endsNear: world.nearestPlace(to: end), hold: draft.hold
+            end: world.location(end), hold: draft.hold
         )
     }
 }

@@ -15,7 +15,7 @@ import Testing
         guard case .revealed(let now, _) = room.view else { Issue.record("not revealed"); return }
         let rows = now.arrows
         #expect(rows.map(\.seat) == [.one, .two])
-        #expect(rows.map(\.endsNear) == ["The corner", "Long gate"])
+        #expect(rows.map(\.end) == ["near The corner", "near Long gate"])
         #expect(rows[1].leavesAt == 2)
         #expect(abs(rows[1].thereAt - (2 + ability2Metres(content, room) / 5.4)) < 0.001)
         #expect(rows[0].spoken == "Seat 1 leaves at 0 seconds and ends near The corner at \(rows[0].thereAt.whole) seconds, with a drone.")

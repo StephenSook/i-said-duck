@@ -39,11 +39,11 @@ extension Notes {
 
 extension Round {
     public func mapLabel(world: World, seat: Seat) -> String {
-        let start = world.nearestPlace(to: scene.start(of: seat))
-        var label = "Map of \(world.name). You are seat \(seat.rawValue), near \(start). "
+        let start = world.location(scene.start(of: seat))
+        var label = "Map of \(world.name). You are seat \(seat.rawValue), \(start). "
         let opponents = scene.players.filter { !$0.ours && $0.seat == nil }
         if opponents.count == 1, let opponent = opponents.first {
-            label += "You know about one opponent, near \(world.nearestPlace(to: opponent.at)). "
+            label += "You know about one opponent, \(world.location(opponent.at)). "
         } else if !opponents.isEmpty {
             label += "You know about \(opponents.count) opponents. "
         }
