@@ -25,8 +25,14 @@ impl From<uniffi::UnexpectedUniFFICallbackError> for ToolError {
 /// The core calls these. An app never has to.
 #[uniffi::export(foreign)]
 pub trait DeviceTools: Send + Sync {
-    /// A new P-256 key pair. The bridge asks once for each room.
+    /// A new P-256 key pair in memory, for the coach's device. The bridge asks once for each room.
     fn new_key(&self) -> Result<Arc<dyn RoomKey>, ToolError>;
+    /// A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name.
+    fn new_kept_key(&self, name: String) -> Result<Arc<dyn RoomKey>, ToolError>;
+    /// The key pair with this name, also after the app was closed. Nothing if there is none.
+    fn kept_key(&self, name: String) -> Result<Option<Arc<dyn RoomKey>>, ToolError>;
+    /// Not an error if there is none.
+    fn forget_key(&self, name: String) -> Result<(), ToolError>;
     fn sha256(&self, bytes: Vec<u8>) -> Result<Vec<u8>, ToolError>;
     /// ECDSA P-256 over SHA-256. `key` is 65 raw bytes and `signature` is 64, r then s.
     /// False for a bad signature and for a key that is not on the curve. Never an error, or a stranger could stop the room.
@@ -43,6 +49,18 @@ pub trait RoomKey: Send + Sync {
     fn sign(&self, bytes: Vec<u8>) -> Result<Vec<u8>, ToolError>;
 }
 
+/// Where the app keeps the one text a player's phone needs to come back. The app writes this.
+/// The text holds the arrow and its secret, so only this app may read it, and it may not go into a backup.
+/// The room waits for each call, so do not call the room from here.
+#[uniffi::export(foreign)]
+pub trait RoomStore: Send + Sync {
+    /// Put this in the place of the last one, whole or not at all. Come back only when it is safely stored: right after this the
+    /// phone sends what it signed. If it cannot be stored, fail, and nothing is sent.
+    fn save(&self, state: String) -> Result<(), ToolError>;
+    /// The room ended. Not an error if there is nothing.
+    fn clear(&self) -> Result<(), ToolError>;
+}
+
 /// What the core gets: the phone's tools with this room's key, and a clock nobody can set.
 /// The core cannot be told that a tool failed, so that is kept here, and `check` stops everything before it is sent.
 #[derive(Clone)]
@@ -57,6 +75,9 @@ impl Bound {
     /// Makes the room's key. Also gives its public half, for the core only.
     pub fn new(tools: Arc<dyn DeviceTools>) -> Result<(Self, [u8; 65]), DuckError> {
         let key = tools.new_key().map_err(stop)?;
+        Self::with(tools, key)
+    }
+    pub fn with(tools: Arc<dyn DeviceTools>, key: Arc<dyn RoomKey>) -> Result<(Self, [u8; 65]), DuckError> {
         let public = sized(key.public_key())?;
         Ok((Self(Arc::new(Inner { tools, key, failed: Mutex::new(None) })), public))
     }
@@ -79,10 +100,10 @@ impl Bound {
         })
     }
 }
-fn stop(e: ToolError) -> DuckError {
+pub fn stop(e: ToolError) -> DuckError {
     DuckError::ToolsFailed { why: e.to_string() }
 }
-fn sized<const N: usize>(got: Result<Vec<u8>, ToolError>) -> Result<[u8; N], DuckError> {
+pub fn sized<const N: usize>(got: Result<Vec<u8>, ToolError>) -> Result<[u8; N], DuckError> {
     let bytes = got.map_err(stop)?;
     let length = bytes.len();
     bytes.try_into().map_err(|_| DuckError::ToolsFailed { why: format!("{length} bytes came back instead of {N}") })

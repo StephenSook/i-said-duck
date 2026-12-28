@@ -3,19 +3,29 @@ package com.stephensookra.isaidduck.core
 import java.math.BigInteger
 import java.security.GeneralSecurityException
 import java.security.KeyFactory
+import java.security.KeyPair
 import java.security.KeyPairGenerator
+import java.security.KeyStore
 import java.security.MessageDigest
+import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.Signature
+import java.security.spec.AlgorithmParameterSpec
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.X509EncodedKeySpec
+import java.util.concurrent.ConcurrentHashMap
 
 // Hashing, signing and random bytes from the system. None of the crypto is ours. What is ours is the packing: Java packs a
 // signature as DER and a key as X.509, and the room sends 64 and 65 raw bytes, the way Apple gives them.
 // An app cannot reach any of this. Only the core asks for a signature.
 
 internal object SystemTools : DeviceTools {
-    override fun newKey(): RoomKey = SystemKey()
+    private val kept: KeptKeys = if (System.getProperty("java.vm.name") == "Dalvik") AndroidKeys else DesktopKeys
+
+    override fun newKey(): RoomKey = SystemKey(newPair())
+    override fun newKeptKey(name: String): RoomKey = SystemKey(kept.make(name))
+    override fun keptKey(name: String): RoomKey? = kept.find(name)?.let(::SystemKey)
+    override fun forgetKey(name: String) = kept.forget(name)
 
     override fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 
@@ -36,13 +46,53 @@ internal object SystemTools : DeviceTools {
     override fun random(count: Int): ByteArray = ByteArray(count).also(SecureRandom()::nextBytes)
 }
 
-/** One room's key pair. It lives in memory only, and is gone when the room is. */
-private class SystemKey : RoomKey {
-    private val pair = KeyPairGenerator.getInstance("EC").run {
-        initialize(ECGenParameterSpec("secp256r1"))
+private val P256 = ECGenParameterSpec("secp256r1")
+private fun newPair(): KeyPair = KeyPairGenerator.getInstance("EC").run {
+    initialize(P256)
+    generateKeyPair()
+}
+
+private interface KeptKeys {
+    fun make(name: String): KeyPair
+    fun find(name: String): KeyPair?
+    fun forget(name: String)
+}
+
+/** Android's key store. It signs, and gives the private half to nobody, not even to this app. It is not in any backup. */
+private object AndroidKeys : KeptKeys {
+    private const val STORE = "AndroidKeyStore"
+    private const val PURPOSE_SIGN = 4
+    private val store get() = KeyStore.getInstance(STORE).apply { load(null) }
+
+    override fun make(name: String): KeyPair = KeyPairGenerator.getInstance("EC", STORE).run {
+        initialize(wanted(name))
         generateKeyPair()
     }
+    override fun find(name: String): KeyPair? = store.run {
+        val private = getKey(name, null) as? PrivateKey ?: return null
+        KeyPair(getCertificate(name).publicKey, private)
+    }
+    override fun forget(name: String) = store.deleteEntry(name)
 
+    /** KeyGenParameterSpec, by name, because this module builds and tests without Android. */
+    private fun wanted(name: String): AlgorithmParameterSpec {
+        val type = Class.forName("android.security.keystore.KeyGenParameterSpec\$Builder")
+        val builder = type.getConstructor(String::class.java, Int::class.javaPrimitiveType).newInstance(name, PURPOSE_SIGN)
+        type.getMethod("setAlgorithmParameterSpec", AlgorithmParameterSpec::class.java).invoke(builder, P256)
+        type.getMethod("setDigests", Array<String>::class.java).invoke(builder, arrayOf("SHA-256"))
+        return type.getMethod("build").invoke(builder) as AlgorithmParameterSpec
+    }
+}
+
+/** For the tests on a computer. It lasts as long as the program, which is enough to close a room and come back. */
+private object DesktopKeys : KeptKeys {
+    private val all = ConcurrentHashMap<String, KeyPair>()
+    override fun make(name: String) = newPair().also { all[name] = it }
+    override fun find(name: String) = all[name]
+    override fun forget(name: String) { all.remove(name) }
+}
+
+private class SystemKey(private val pair: KeyPair) : RoomKey {
     override fun publicKey(): ByteArray {
         val packed = pair.public.encoded
         check(packed.size == KEY_START.size + 65 && packed.copyOf(KEY_START.size).contentEquals(KEY_START)) { "This is not a P-256 key" }

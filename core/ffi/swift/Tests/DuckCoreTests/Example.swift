@@ -1,7 +1,39 @@
 import DuckCore
+import Foundation
 
-// How to join, lock and open. Copy this. RoundTests plays whole rounds with these two classes, so it cannot go stale.
+// How to join, lock, open and come back. Copy this. RoundTests plays whole rounds with these two classes, so it cannot go stale.
 // Call everything on one thread. `send` is the app's own Bluetooth code. It may not call back in before it returns.
+
+/// The one text a room needs to come back after the app was closed. In an app, `folder` is a folder of its own in Application Support.
+final class RoomFile: RoomStore {
+    private let file: URL
+    private let next: URL
+
+    init(folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Never in a backup: an old copy that comes back could sign a second lock.
+        var folder = folder
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        file = folder.appending(path: "room.json")
+        next = folder.appending(path: "room.new")
+    }
+    func text() throws -> String? {
+        FileManager.default.fileExists(atPath: file.path) ? try String(contentsOf: file, encoding: .utf8) : nil
+    }
+    // The new text is on the disk before it takes the old one's place, so there is always a whole one.
+    func save(state: String) throws {
+        try Data(state.utf8).write(to: next)
+        let written = try FileHandle(forWritingTo: next)
+        try written.synchronize()
+        try written.close()
+        guard rename(next.path, file.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
+    }
+    func clear() throws {
+        if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+    }
+}
 
 /// One player's phone.
 final class Player {
@@ -9,9 +41,9 @@ final class Player {
     private let send: (String) -> Void
     private let show: (PhoneState) -> Void
 
-    /// `invite` is the text of the scanned code.
-    init(invite: String, send: @escaping (String) -> Void, show: @escaping (PhoneState) -> Void) throws {
-        room = try joinRoom(invite: invite)
+    /// `invite` is the text of the scanned code. Keep it too, because the app needs it to come back.
+    init(invite: String, file: RoomFile, send: @escaping (String) -> Void, show: @escaping (PhoneState) -> Void) throws {
+        room = if let state = try file.text() { try comeBack(invite: invite, state: state, store: file) } else { try joinRoom(invite: invite, store: file) }
         self.send = send
         self.show = show
     }
@@ -23,6 +55,9 @@ final class Player {
     // The player compares `digits` on the screen with the ones read aloud, and taps "They match".
     func digitsMatch() throws { then(try room.sameDigits()) }
 
+    // Each time the player lifts the finger. If the app is closed, `drawingJson` has it again.
+    func drew(_ draftJson: String) throws { then(try room.draw(draftJson: draftJson)) }
+
     // Lock. If `fault` says something, the arrow is not locked and the player draws again.
     func lock(_ draftJson: String) throws { then(try room.lock(draftJson: draftJson)) }
     func because(_ reasonJson: String) throws { then(try room.reason(reasonJson: reasonJson)) }
@@ -31,6 +66,9 @@ final class Player {
     // Only when `missing` names seats, show them, and let the player tap.
     func everySecond() throws { then(try room.tick()) }
     func openAnyway() throws { then(try room.openAnyway()) }
+
+    // The room is over, or the player leaves. Nothing of it is left on the phone.
+    func leave() throws { try room.end() }
 
     private func then(_ state: PhoneState) {
         state.send.forEach(send)
