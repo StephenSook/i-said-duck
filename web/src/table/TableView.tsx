@@ -204,7 +204,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
         const arrival = shown.reading.arrivals.find(a => a.seat === n)?.at
         return <tr key={n} className={seat === n ? 'bg-pale-sun' : 'odd:bg-white'}>
           <th>{answer ? <>
-            <button className="toggle min-w-12 px-2" aria-pressed={seat === n} onClick={() => follow(n)}>Follow {n}</button>
+            <button className="toggle min-w-12 px-2" aria-pressed={seat === n} onClick={() => follow(n)}><span className="max-sm:sr-only">Follow </span>{n}</button>
             {mine === n && ' (You)'}
           </> : n}</th>
           {answer ? <>
