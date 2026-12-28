@@ -697,14 +697,16 @@ import XCTest
         XCTAssertFalse(app.switches["Leave this open on purpose."].exists)
         try look("last line", audit)
         lookFurther("last line")
-        // No seat cleared the spot alone, so the coach picks one.
+        // Nobody used an ability, as she asked, so the card is for the whole team until she picks one player.
+        XCTAssert(app.staticTexts["Nobody uses an ability here."].exists)
+        press(app.switches["Give one player the job instead"].firstMatch)
         reach(app.buttons["Which seat?"].firstMatch, up: false).tap()
         let two = app.buttons["Seat 2"].firstMatch
         XCTAssert(two.waitForExistence(timeout: 3))
         two.tap()
         wait()
         press(app.buttons["Make the card"])
-        XCTAssert(app.staticTexts["One job, one person"].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["One job. One person."].waitForExistence(timeout: 3))
         wait()
         try look("card", audit)
         lookFurther("card")
