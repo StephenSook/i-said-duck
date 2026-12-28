@@ -87,7 +87,7 @@ test('keyboard focus moves without outlining a heading', async ({ page }) => {
   const help = page.locator('summary').filter({ hasText: 'What counts as one plan?' })
   await help.focus()
   await expect(help).toHaveCSS('outline-style', 'solid')
-  await help.press('Enter')
+  await enter(help)
   await expect(page.locator('.reveal details[open]')).toContainText('way in')
 })
 
