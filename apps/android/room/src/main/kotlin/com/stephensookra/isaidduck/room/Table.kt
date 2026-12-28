@@ -8,12 +8,12 @@ import kotlin.math.sqrt
 data class Moment(val point: Point, val second: Double)
 
 /** A ribbon starts on the floor, waits until leaveAt, then follows the original vertices. */
-class Ribbon internal constructor(val arrow: Shown.Arrow, speed: Double, end: Double, visit: Visit) {
+class Ribbon internal constructor(val arrow: Shown.Arrow, speed: Double, end: Double, visit: Visit, timed: Boolean = true) {
     private val draft = arrow.draft
     private val path = draft.path
     val arrival = visit.arrival
     val usedAt = visit.usedAt
-    val clears = visit.clears
+    val clears = timed && visit.clears
     val vertices = buildList {
         add(Moment(path.first(), 0.0))
         if (path.metres == 0.0) {
@@ -63,10 +63,11 @@ class Table private constructor(
     val limit = start + content.constants.openWindow
     val end = maxOf(limit, details.arrows.maxOfOrNull { it.thereAt } ?: limit)
     val result = details.result
-    val ribbons = details.arrows.zip(visits) { arrow, visit -> Ribbon(arrow, content.constants.runSpeed, end, visit) }
+    val coachWord = if (details.coachReading == null) null else details.spotWord
+    val ribbons = details.arrows.zip(visits) { arrow, visit -> Ribbon(arrow, content.constants.runSpeed, end, visit, coachWord == null) }
     val covered = ribbons.mapNotNull { it.cover(start, spot) }.fold(limit, ::minOf)
 
-    fun replayStatus(second: Double) = when {
+    fun replayStatus(second: Double) = coachWord ?: when {
         ribbons.isEmpty() -> "Nobody answered"
         result == GoalResult.Uncertain -> TableWords.UNSURE
         else -> status(second)
@@ -74,7 +75,7 @@ class Table private constructor(
 
     fun tickAt(second: Double) = replayStatus(second) == "Covered"
 
-    fun status(second: Double) = when {
+    fun status(second: Double) = coachWord ?: when {
         second < start -> "Before they go in"
         second >= limit -> "After the check"
         second < covered -> "Open"

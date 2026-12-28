@@ -16,6 +16,7 @@ sealed interface ClientMsg {
     data class Seal(override val roundId: String, val wording: String, val goals: List<Goal>) : ClientMsg
     data class Lock(override val roundId: String, val draft: Draft) : ClientMsg
     data class Reveal(override val roundId: String) : ClientMsg
+    data class ReadRound(override val roundId: String, val choice: CoachReading?) : ClientMsg
     data class Next(override val roundId: String) : ClientMsg
     data class Finish(override val roundId: String, val line: LastLine) : ClientMsg
 }
@@ -46,14 +47,34 @@ data class Round(val id: String, val scene: PublicScene, val notes: Notes, val w
 
 enum class Kind(val say: String) { First("First words"), NewWords("New words"), SameWords("Same words again") }
 
+/** No choice uses our reading. A null seat list means unsure, an empty one means nobody. */
+@Serializable
+data class CoachReading(val seats: List<Seat>?) {
+    val unsure get() = seats == null
+
+    internal fun apply(original: SpotReading, goals: List<Goal>, arrows: List<Shown.Arrow>): SpotReading {
+        if (seats == null) return original.copy(result = GoalResult.Uncertain, reason = Sentences.CANNOT_TELL,
+            canAssign = false, goalsMet = goals.map { false })
+        val met = goals.mapIndexed { index, goal ->
+            if (goal == Goal.OneClears) seats.size == 1 else seats.isEmpty() && original.goalsMet[index]
+        }
+        val (result, reason) = goalResult(goals, met, true, arrows)
+        return original.copy(result = result, reason = reason, canAssign = result != GoalResult.Missed && met.any { it }, goalsMet = met)
+    }
+}
+
 /** A round after the reveal. */
 data class Shown(
     val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String,
-    val goals: List<Goal>, private val paths: List<Arrow>, val reading: SpotReading, private val content: Content,
+    val goals: List<Goal>, private val paths: List<Arrow>, private val original: SpotReading, private val content: Content,
+    val coachReading: CoachReading? = null,
 ) {
     private val habit = content.habit(content.record(scene.id).habitId)
+    val reading = coachReading?.apply(original, goals, paths) ?: original
     val arrows = paths.zip(reading.visits) { arrow, visit -> arrow.timed(visit.arrival, notes.spot) }
-    val rewords: Rewords = rewords(wording, habit, arrows, reading.visits)
+    private val originalClears = seatsWhere { it.clears }
+    private val clears = if (coachReading == null) originalClears else coachReading.seats.orEmpty()
+    val rewords = rewords(wording, habit, arrows, reading.visits, clears, coachReading?.unsure == true)
     val result get() = reading.result
     val team: TeamPlan? = run {
         val matches = goals.filterIndexed { i, _ -> reading.goalsMet.getOrNull(i) == true }
@@ -63,7 +84,7 @@ data class Shown(
     }
     val suggestedLine: LastLine get() {
         if (team != null) return LastLine("", "a drone", "when we go in", "they move it")
-        val who = if (result == GoalResult.Uncertain) "" else seatsWhere { it.clears }.singleOrNull()?.let { "Seat ${it.number}" }.orEmpty()
+        val who = if (result == GoalResult.Uncertain) "" else clears.singleOrNull()?.let { "Seat ${it.number}" }.orEmpty()
         val cue = "you see it is not there"
         val skip = if (words(wording) == words(cue)) skipExample(habit.ability) else cue
         return LastLine(who, "a drone", "before anyone goes in", skip)
@@ -83,8 +104,9 @@ data class Shown(
         wording, arrows, goals, result, reading.owners,
         arrivals = seatsWhere { it.arrival != null },
         late = seatsWhere { it.arrival != null } - reading.owners.toSet(),
-        clears = seatsWhere { it.clears }, used = used, reason = reading.reason,
-        goalsMet = reading.goalsMet, plans = content.plans(arrows, used),
+        clears = clears, used = used, reason = reading.reason,
+        goalsMet = reading.goalsMet, plans = content.plans(arrows, used, corrected = coachReading != null),
+        coachReading = coachReading, original = if (coachReading != null && original.sure) originalClears else null,
     )
     val missing get() = details.missing
 }
@@ -193,16 +215,20 @@ class Room private constructor(private val content: Content, private val state: 
     private enum class Phase { Writing, Drawing, Revealed, Finished }
 
     @Serializable
-    private data class Play(val id: String, val sceneId: String, val wording: String = "", val goals: List<Goal> = emptyList(), val answers: List<Answer> = emptyList())
+    private data class Play(
+        val id: String, val sceneId: String, val wording: String = "", val goals: List<Goal> = emptyList(),
+        val answers: List<Answer> = emptyList(), val coachReading: CoachReading? = null,
+    )
 
     /** `plays` holds every round so far. The last one is the round on screen. */
     @Serializable
-    private data class State(val phase: Phase, val plays: List<Play>, val line: LastLine? = null)
+    private data class State(val phase: Phase, val plays: List<Play>, val line: LastLine? = null, val coachReads: Int = 0)
 
     constructor(content: Content) : this(content, State(Phase.Writing, listOf(Play("round-1", content.scenes.first().scene.id))))
 
     private val now get() = state.plays.last()
     val roundId get() = now.id
+    val coachReads get() = state.coachReads
 
     fun save(): String = Json.encodeToString(state)
 
@@ -213,12 +239,13 @@ class Room private constructor(private val content: Content, private val state: 
             is ClientMsg.Seal -> seal(msg)
             is ClientMsg.Lock -> if (role is Role.Player) lock(role.seat, msg.draft) else Step.Refused("role", "Only a player can lock an arrow.", "Open a player seat.")
             is ClientMsg.Reveal -> reveal()
+            is ClientMsg.ReadRound -> correct(msg.choice)
             is ClientMsg.Next -> next()
             is ClientMsg.Finish -> finish(msg.line)
         }
     }
 
-    private fun with(phase: Phase, play: Play = now, line: LastLine? = null) = Step.Done(Room(content, State(phase, state.plays.dropLast(1) + play, line), shown))
+    private fun with(phase: Phase, play: Play = now, line: LastLine? = null) = Step.Done(Room(content, state.copy(phase = phase, plays = state.plays.dropLast(1) + play, line = line), shown))
 
     private fun seal(msg: ClientMsg.Seal): Step {
         val wording = msg.wording.trim()
@@ -246,17 +273,35 @@ class Room private constructor(private val content: Content, private val state: 
         else -> Step.Done(Room(content, state.copy(phase = Phase.Revealed), shown + readRound(now)))
     }
 
+    private fun correct(choice: CoachReading?): Step {
+        if (state.phase != Phase.Revealed || now.answers.isEmpty()) {
+            return Step.Refused("phase", "That round is not showing.", "Check the round again.")
+        }
+        if (choice == null && now.coachReading == null) return Step.Done(this)
+        val seats = choice?.seats.orEmpty()
+        if (seats.distinct().size != seats.size || !now.answers.map { it.seat }.containsAll(seats)) {
+            return Step.Refused("seat", "Choose only seats that answered.", "Pick each seat once.")
+        }
+        val checked = choice?.copy(seats = choice.seats?.sortedBy { it.number })
+        val plays = state.plays.dropLast(1) + now.copy(coachReading = checked)
+        val rounds = shown.dropLast(1) + shown.last().copy(coachReading = checked)
+        return Step.Done(Room(content, state.copy(plays = plays, coachReads = if (choice == null) coachReads else coachReads + 1), rounds))
+    }
+
     private fun next(): Step {
         if (state.phase != Phase.Revealed) return Step.Refused("phase", "Show this round first.", "Then change the words.")
         if (state.plays.size >= MAX_ROUNDS) return Step.Refused("phase", "This room has used all its rounds.", "Write the last line, or open a new room.")
         val similar = Play("round-${state.plays.size + 1}", content.record(now.sceneId).similarId)
-        return Step.Done(Room(content, State(Phase.Writing, state.plays + similar), shown))
+        return Step.Done(Room(content, state.copy(phase = Phase.Writing, plays = state.plays + similar), shown))
     }
 
     private fun finish(line: LastLine): Step {
         if (state.phase != Phase.Revealed) return Step.Refused("phase", "Reveal this round first.", "Then write the last line.")
         val result = shown.last().result
         val card = line.copy(leftOpen = result != GoalResult.Met && line.leftOpen)
+        if (!card.leftOpen && now.coachReading?.unsure == true) {
+            return Step.Refused("leftOpen", Sentences.CANNOT_TELL, "Leave the job open.")
+        }
         if (!card.leftOpen && !shown.last().reading.canAssign) {
             return Step.Refused("leftOpen", "This plan does not match an answer you marked.", "Change the words, or tick \"leave this open on purpose\".")
         }
@@ -313,7 +358,10 @@ class Room private constructor(private val content: Content, private val state: 
                 send(ClientMsg.Seal(play.id, play.wording, play.goals))
                 for (answer in play.answers) send(ClientMsg.Lock(play.id, answer.draft), Role.Player(answer.seat))
                 if (!last || state.phase != Phase.Drawing) send(ClientMsg.Reveal(play.id))
+                play.coachReading?.let { send(ClientMsg.ReadRound(play.id, it)) }
             }
+            require(state.coachReads in room.coachReads until Int.MAX_VALUE)
+            room = Room(content, room.state.copy(coachReads = state.coachReads), room.shown)
             state.line?.let { line ->
                 require(state.phase == Phase.Finished && room.state == state.copy(phase = Phase.Revealed, line = null))
                 when (val step = room.finish(line)) {

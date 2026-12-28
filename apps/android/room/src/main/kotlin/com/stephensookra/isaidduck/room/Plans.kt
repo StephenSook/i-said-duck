@@ -26,7 +26,7 @@ private fun World.place(ends: List<Point>): String {
     return ends.map { closest(listOf(it), false) }.distinct().singleOrNull() ?: closest(ends, true)
 }
 
-internal fun Content.plans(arrows: List<Arrow>, used: List<Seat>, groups: List<List<Seat>> = emptyList()): List<Plan> {
+internal fun Content.plans(arrows: List<Arrow>, used: List<Seat>, groups: List<List<Seat>> = emptyList(), corrected: Boolean = false): List<Plan> {
     val rule = constants.samePlan
     fun approach(a: Arrow): Point? {
         val path = a.draft.path
@@ -67,7 +67,7 @@ internal fun Content.plans(arrows: List<Arrow>, used: List<Seat>, groups: List<L
         val peers = rows.filter { it !== row && it.place == row.place }
         val detail = mutableListOf<String>()
         if (row.tools.isNotEmpty()) detail.add(row.tools.joinToString() + " at spot")
-        else if (peers.any { it.tools.isNotEmpty() }) detail.add("No ability at spot")
+        else if (peers.any { it.tools.isNotEmpty() }) detail.add(if (corrected) "No ability marked here" else "No ability at spot")
         if (peers.any { it.level != row.level }) detail.add("Level ${row.level}")
         if (!row.group.first().draft.hold && peers.any {
                 it.level == row.level && it.tools.isEmpty() == row.tools.isEmpty() && abs(it.stop - row.stop) <= rule.seconds

@@ -41,6 +41,7 @@ test('keyboard keeps your arrow beside the first five and shows a worse retry', 
     expect(top, `title at ${width}`).toBeGreaterThanOrEqual(16)
     const comparison = page.getByRole('region', { name: 'They tried again' })
     await expect(comparison).toBeVisible()
+    await expect(page.getByRole('button', { name: 'I read it differently' })).toHaveCount(0)
     const cards = comparison.locator('section')
     await expect(cards).toHaveCount(2)
     await expect(cards.first()).toContainText(FIRST_WORDS)

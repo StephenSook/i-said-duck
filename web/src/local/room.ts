@@ -26,12 +26,32 @@ type Live = {
   guesses: { seat: Seat; draft: Draft | null }[]      // null = this player skipped. Kept here only until the reveal
 }
 type RecordedSource = Pick<Recording, 'people' | 'recordedOn' | 'sawRoundBefore' | 'group'>
+export type CoachReading = Seat[] | 'unsure'
+export type ReadRound = (roundId: string, choice: CoachReading | null) => void
+export type LocalShown = Shown & { coachReading?: CoachReading }
 export type Room = {
+  coachReads?: number
   redo?: Card
   recordings?: Record<string, RecordedSource & { rounds?: (RecordedSource & { shown: Shown })[] }>
   passing?: boolean; id: string; content: Content; habitId: string; phase: 'lobby' | 'writing' | 'drawing' | 'revealed' | 'finished'
-  seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: Shown[]; card: Card | null; revealAfter: number
+  seats: { seat: Seat; joined: boolean; code: string }[]; now: Live; shown: LocalShown[]; card: Card | null; revealAfter: number
 }
+export function validReading(s: Pick<Shown, 'answers'>, choice: CoachReading) {
+  return s.answers.length > 0 && (choice === 'unsure' || Array.isArray(choice) &&
+    new Set(choice).size === choice.length && choice.every(n => s.answers.some(a => a.seat === n)))
+}
+
+// Only the local coach holds this action. It never travels on a room connection.
+export function readRound(room: Room, roundId: string, choice: CoachReading | null): Room {
+  const last = room.shown.at(-1)
+  if (room.phase !== 'revealed' || last?.id !== roundId || room.recordings?.[roundId]) return room
+  const { coachReading, ...original } = last
+  if (choice === null ? !coachReading : !validReading(last, choice)) return room
+  const now: LocalShown = choice === null ? original : { ...original, coachReading: choice === 'unsure' ? choice : choice.toSorted() }
+  return { ...room, redo: undefined, shown: [...room.shown.slice(0, -1), now],
+    coachReads: (room.coachReads ?? 0) + (choice === null ? 0 : 1) }
+}
+
 export type Tools = { now: number; salt?: string; hash?: string }
 type Step = { room: Room } | { refused: Fault }
 
@@ -170,6 +190,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       }
       const { status: result, canAssign } = goalResult(last)
       const leftOpen = result !== 'met' && msg.leftOpen
+      if (!leftOpen && last.coachReading === 'unsure') return refuse('leftOpen', 'The coach cannot tell.', 'Leave the job open.')
       if (!leftOpen && (!canAssign || (room.recordings?.[last.id] && result !== 'met'))) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
       const refused = !leftOpen && planFault(msg, last)
       if (refused) return { refused }

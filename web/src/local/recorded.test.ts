@@ -118,7 +118,7 @@ vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] })
 const inRouter = (node: ReactNode) => renderToStaticMarkup(createElement(MemoryRouter, null, node))
 const page = (room: Room, mine: Draft | null = null) => inRouter(createElement(Steps, {
   room, side: '', seat: room.phase === 'drawing' ? 1 : null, coach: viewFor('coach', room), saved: true,
-  fault: null, tell: vi.fn(), show: vi.fn(), restart: vi.fn(), chooseRecording: vi.fn(), mine,
+  fault: null, tell: vi.fn(), show: vi.fn(), restart: vi.fn(), onRead: vi.fn(), chooseRecording: vi.fn(), mine,
 }))
 
 it('shows the option to skip only with a recording', () => {
@@ -133,6 +133,8 @@ it('shows the option to skip only with a recording', () => {
 it('labels both maps and never presents a recording as live', async () => {
   const room = await recordedRoom(drawing([run]), run)
   const html = page(room, draft(1))
+  expect(html).not.toContain('I read it differently')
+  expect(page(room)).not.toContain('I read it differently')
   expect(html.match(/data-arrow=/g)).toHaveLength(6)
   for (const text of ['Recorded run', '5 people', 'Jan 2, 2030', 'You', 'Three of the five went this way too.']) expect(html.replace(/<[^>]+>/g, '').includes(text), text).toBe(true)
   expect(html.includes('played live')).toBe(false)

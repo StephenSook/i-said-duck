@@ -3,11 +3,18 @@ import { parseClientMsg } from '@duck/contracts/parse'
 import { random } from '@duck/reader'
 import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the finished pages
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { sealHash, sealHolds } from '../local/seal.ts'
+import { InLiveRoom } from '../local/inLiveRoom.ts'
+import { CoachScreen } from '../routes/Coach.tsx'
+import { TableView } from '../table/TableView.tsx'
+import { PlayBack } from './PlayBack.tsx'
+import { LastLine } from '../ui/CoachForms.tsx'
+import { drawCard } from './save.ts'
 import { sample } from '../content.ts'
-import { cardJob, goalResult } from '../local/lines.ts'
+import { cardJob, goalResult, needsOpen } from '../local/lines.ts'
 import { packRoom, unpackRoom } from '../local/pack.ts'
 import { roomLine } from '../local/useSeen.ts'
-import { apply, compared, newRoom, recordOf, SEATS, viewFor, type Room } from '../local/room.ts'
+import { apply, compared, newRoom, readRound, recordOf, SEATS, viewFor, type Room } from '../local/room.ts'
 import { BigScreen } from '../routes/Screen.tsx'
 import { GOALS } from '../ui/words.ts'
 import { CardView } from './CardView.tsx'
@@ -404,6 +411,23 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
       rounds++
       try {
         checkReveal(page, s, false)
+        if (n && i % 7 === 0) {
+          const seats = s.answers.map(a => a.seat)
+          for (const choice of ['unsure', [], seats.slice(0, 1), seats] as const) {
+            const changed = readRound(room, s.id, choice === 'unsure' ? choice : [...choice]).shown[j]!
+            const html = reveal(changed)
+            const heading = text(html.match(/<h1.*?<\/h1>/s)![0])
+            const lit = [...html.matchAll(/data-dot="(\d)".*?<\/g>/gs)].filter(m => m[0].includes('fill="#ffc93c"'))
+            const expected = choice === 'unsure' ? '' : choice.join('')
+            check(named(heading) === expected && lit.map(m => m[1]).sort().join('') === expected, 'coach seats')
+            check((html.match(/data-arrow=/g) ?? []).length === n, 'changed arrows')
+            if (choice === 'unsure') check(!/matches an answer|does not match|has the job|have the job/.test(html), 'scored an unknown')
+            else {
+              const walkers = s.reading.arrivals.filter(a => a.at !== null && !expected.includes(String(a.seat)))
+              check(named(extraWalkers(changed)) === walkers.map(a => a.seat).join(''), 'coach walkers')
+            }
+          }
+        }
         checkReveal(render(<BigScreen slot="test" view={viewFor('screen', room)} />), s, true)
         const { met, sure, elsewhere } = facts(s)
         if (elsewhere) passed++
@@ -431,3 +455,104 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
   expect(seen.size).toBeGreaterThanOrEqual(700)
   expect(passed).toBeGreaterThanOrEqual(20)
 }, 20000)
+
+const coachCases: ['unsure' | Seat[], string, string][] = [
+  [[2], 'Seat 2 cleared it.', 'met'],
+  [[2, 3], 'Seats 2 and 3 cleared it.', 'missed'],
+  [[], 'Nobody cleared it.', 'missed'],
+  ['unsure', 'The coach cannot tell.', 'uncertain'],
+]
+
+it.each(coachCases)('keeps the coach reading %j across the sweep', async (choice, title, status) => {
+  const room = play(start(0), ['clear', 'walk', 'through', 'away', 'stay'])
+  const first = room.shown[0]!
+  first.sealHash = await sealHash(room.id, first.id, first.wording, first.goals, first.salt)
+  const original = structuredClone(first)
+  const corrected = readRound(room, room.now.id, choice)
+  const reload = (r: Room) => unpackRoom(JSON.parse(JSON.stringify(packRoom(r))), r.content)
+  const back = reload(corrected)
+  expect(back.coachReads).toBe(1)
+  const s = back.shown[0]!
+  expect(await sealHolds(back.id, s)).toBe(true)
+  expect(s).toEqual({ ...original, coachReading: choice })
+  expect(room.shown[0]).toEqual(original)
+  expect(goalResult(s)).toMatchObject({ status, canAssign: status === 'met' })
+  expect(spotResult(s).lit).toEqual(choice === 'unsure' ? [] : choice)
+  const page = reveal(s)
+  if (status === 'met') expect(page).not.toContain('No ability at spot')
+  expect(text(page.match(/<h1.*?<\/h1>/s)![0])).toBe(title)
+  expect(page).not.toMatch(/data-spot="open"|The spot stays open|The spot is covered/)
+  const replay = render(<PlayBack world={world} shown={s} alone still />)
+  const table = render(<TableView world={world} shown={s} at={s.entryAt} onAt={vi.fn()} still />)
+  for (const timed of [table, replay]) {
+    expect(text(timed)).toContain(spotResult(s).word)
+    expect(timed).not.toMatch(/Time open|The spot is covered|The spot stays open/)
+  }
+  expect(goalLine(s).includes('This matches')).toBe(status === 'met')
+  expect(goalLine(s).includes('does not match')).toBe(status === 'missed')
+  const form = render(<LastLine shown={s} slot="test" world={world} fault={null} busy={false} onBack={vi.fn()} onGo={vi.fn()} />)
+  if (status === 'met') expect(form).toContain('value="Seat 2"')
+  else expect(form).not.toContain('Who checks it?')
+  const msg = { type: 'finish', roundId: s.id, who: 'Seat 2', withWhat: 'a drone', when: 'now', skipIf: 'their box is gone', leftOpen: false } as const
+  if (status !== 'met') expect(apply(back, 'coach', msg, { now: 0 })).toHaveProperty('refused')
+  if (choice === 'unsure') {
+    expect(needsOpen(msg, s)).toContain('cannot tell')
+    expect(apply(back, 'coach', msg, { now: 0 })).toMatchObject({ refused: { why: 'The coach cannot tell.' } })
+  }
+  const end = reload(step(back, { ...msg, leftOpen: status !== 'met' }))
+  const view = viewFor('coach', end)
+  if (view.phase !== 'finished') throw Error(view.phase)
+  const card = render(<CardView world={world} roomId={room.id} shown={s} card={view.card} line={view.line} />)
+  expect(card.includes('This is your job.')).toBe(status === 'met')
+  expect(roomLine(view, end.shown[0])).toBe(view.line)
+  for (const seat of SEATS) {
+    const player = viewFor(seat, end)
+    expect(player.phase === 'finished' && card.includes('<b>Seat ' + seat + '.</b> ' + player.mine)).toBe(true)
+  }
+  const next = play(back, ['away'], [goals[0]!], 'Try again.')
+  expect(next.shown[1]).not.toHaveProperty('coachReading')
+  const comparison = render(<Compare world={world} {...compared(next.shown)} before={s} alone />)
+  expect(text(comparison).split('The coach read it this way.')).toHaveLength(2)
+  const picture: string[] = []
+  const g = new Proxy({ measureText: () => ({ width: 1 }), fillText: (line: string) => picture.push(line) },
+    { get: (target, key) => Reflect.get(target, key) ?? vi.fn() })
+  Object.assign(document, { fonts: { ready: Promise.resolve() }, createElement: () => ({ getContext: () => g }) })
+  await drawCard(world, 'Card', view.line, view.card, s)
+  for (const line of [text(page), text(render(<BigScreen slot="test" view={viewFor('screen', back)} />)),
+    text(render(<ResultSummary shown={s} verdict />)), summary(s), text(comparison.split('</section>')[0]!), text(card),
+    cardText(view.line, view.card, s), picture.join(' ')]) {
+    expect(line).toContain(title)
+    expect(line).toContain('The coach read it this way.')
+    expect(line).toContain('Our reading was that Seat 1 cleared it.')
+    expect(line).not.toContain('Seat 1 has the job')
+    if (choice === 'unsure') expect(line).not.toMatch(/matches an answer|does not match|This is your job/)
+  }
+  const undone = reload(readRound(back, s.id, null))
+  expect(undone.shown).toEqual([original])
+  expect(undone.coachReads).toBe(1)
+  checkReveal(reveal(undone.shown[0]!), original, false)
+  expect(reload(room).shown).toEqual([original])
+})
+
+it('only offers the coach a reading in local practice and only accepts answering seats', () => {
+  const r = play(start(0), ['refused', 'walk'])
+  const screen = (live: boolean) => render(<InLiveRoom value={live}><CoachScreen slot="test" ticket={null}
+    view={viewFor('coach', r)} send={vi.fn()} onRead={vi.fn()} busy={false} fault={null} onNew={vi.fn()} /></InLiveRoom>)
+  expect(screen(false)).toContain('I read it differently')
+  expect(screen(true)).not.toContain('I read it differently')
+  expect(reveal(r.shown[0]!)).not.toContain('I read it differently')
+  for (const seats of [[1], [2, 2], [3]] as Seat[][]) expect(readRound(r, r.now.id, seats)).toBe(r)
+  expect(readRound(r, 'round-2', [2])).toBe(r)
+  const recorded = { ...r, recordings: { [r.now.id]: { group: 'Test', people: 5, sawRoundBefore: false, recordedOn: '2030-01-02' } } }
+  expect(readRound(recorded, r.now.id, [2])).toBe(recorded)
+})
+
+it('checks the marked answers, including team plans and any number of clears', () => {
+  for (const goal of goals.slice(1)) {
+    const r = play(start(0), SEATS.map(() => 'away'), [goal])
+    const result = (choice: Seat[] | 'unsure') => goalResult(readRound(r, r.now.id, choice).shown[0]!)
+    expect(result([1, 2]).status).toBe(goal.how === 'clear-with-ability' ? 'met' : 'missed')
+    expect(result([]).status).toBe(goal.how === 'clear-with-ability' ? 'missed' : 'met')
+    expect(result('unsure')).toMatchObject({ status: 'uncertain', canAssign: false })
+  }
+})

@@ -37,11 +37,11 @@ it('the shared host saves before the coach sees a change and reopens a locked se
         await expect.poll(() => messages.at(-1)?.type, { interval: 1 }).toBe('view')
         return messages.splice(0).at(-1)
       }
-      return { send, first: await send(hello) }
+      return { send, messages, first: await send(hello) }
     }
     const coach = await join({ type: 'hello', token: ticket.coachToken })
     const seat = await join({ type: 'hello', seatCode: ticket.seatCodes[0]! })
-    return { coach, seat, close: table!.close }
+    return { coach, seat, read: table!.read, close: table!.close }
   }
 
   const first = await open()
@@ -55,7 +55,20 @@ it('the shared host saves before the coach sees a change and reopens a locked se
   const second = await open()
   expect(second.coach.first).toMatchObject({ view: { phase: 'coach-waiting', lockedCount: 1 } })
   expect(second.seat.first).toMatchObject({ view: { phase: 'drawing', round: { wording }, mine: draft } })
+  await second.coach.send({ type: 'reveal', roundId: seal.roundId })
+  phases.length = 0
+  second.read(seal.roundId, [1])
+  await expect.poll(() => phases).toEqual(['saved revealed', 'revealed', 'revealed'])
+  for (const link of [second.coach, second.seat]) {
+    expect(link.messages.at(-1)).toMatchObject({ view: { now: { coachReading: [1] } } })
+  }
   second.close()
+  const third = await open()
+  expect(third.coach.first).toMatchObject({ view: { now: { coachReading: [1] } } })
+  third.read(seal.roundId, null)
+  await expect.poll(() => third.seat.messages.at(-1)).toMatchObject({ view: { phase: 'revealed' } })
+  expect(third.seat.messages.at(-1)).not.toHaveProperty('view.now.coachReading')
+  third.close()
 })
 
 function storage() {

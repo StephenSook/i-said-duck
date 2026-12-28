@@ -65,8 +65,9 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
             height += gap
         }
         add("I Said Duck   /   \(world.name)   /   \(title)", 12, bold: true, gap: 10)
-        if card.result == .uncertain { add(TableWords.unsure, 14, bold: true) }
+        if facts.coachReading == nil && card.result == .uncertain { add(TableWords.unsure, 14, bold: true) }
         add(card.text, size, bold: true, gap: 10)
+        for line in facts.caption { add(line) }
         if habit.state == .dead && !card.line.newPlan { add(card.line.leftOpen ? card.line.text : "The plan was: \(card.line.text)") }
         add("Coach: \(shown.round.wording)", 14, gap: 10)
         add("\(group) \(seen)", 11)

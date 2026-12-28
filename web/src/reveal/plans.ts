@@ -1,5 +1,6 @@
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
-import type { Point, Seat, Shown } from '@duck/contracts'
+import type { Point, Seat } from '@duck/contracts'
+import type { LocalShown } from '../local/room.ts'
 import { pathLength, pointAlong } from '@duck/reader'
 import type { World } from '../map/route.ts'
 import { stopsAt } from './replay.ts'
@@ -36,7 +37,7 @@ function approach(path: Point[]) {
 }
 
 /** The reader supplies the groups. Describe only differences at the same named place. */
-export function plansOf(shown: Pick<Shown, 'answers' | 'reading' | 'notes'>, world: World): Plan[] {
+export function plansOf(shown: Pick<LocalShown, 'answers' | 'reading' | 'notes' | 'coachReading'>, world: World): Plan[] {
   const rows = shown.reading.groups.map((seats) => {
     const group = shown.answers.filter((a) => seats.includes(a.seat))
     // The reader groups by when a path stops. A person reads when it gets there.
@@ -55,7 +56,7 @@ export function plansOf(shown: Pick<Shown, 'answers' | 'reading' | 'notes'>, wor
     const peers = rows.filter(r => r.place === place && r.seats !== seats)
     const detail: string[] = []
     if (tools.length) detail.push([...new Set(tools)].join(', ') + ' at spot')
-    else if (peers.some(r => r.tools.length)) detail.push('No ability at spot')
+    else if (peers.some(r => r.tools.length)) detail.push(shown.coachReading ? 'No ability marked here' : 'No ability at spot')
     const level = group[0]!.endLevel
     const label = place === OPEN_GROUND ? { name: place, at: ends[0]!, level }
       : world.places.find(p => p.name === place || 'Near ' + p.name === place)

@@ -22,7 +22,7 @@ extension Content {
         return names.count == 1 ? names.first! : closest(ends, nearOnly: true)
     }
 
-    func plans(_ arrows: [Shown.Arrow], used: [Seat], groups: [[Seat]] = []) -> [Plan] {
+    func plans(_ arrows: [Shown.Arrow], used: [Seat], groups: [[Seat]] = [], corrected: Bool = false) -> [Plan] {
         typealias Arrow = Shown.Arrow
         let rule = constants.samePlan
         func approach(_ a: Arrow) -> Point? {
@@ -71,7 +71,7 @@ extension Content {
             let peers = rows.filter { $0.place == row.place && $0.group[0].seat != row.group[0].seat }
             var detail: [String] = []
             if !row.tools.isEmpty { detail.append(unique(row.tools, ", ") + " at spot") }
-            else if peers.contains(where: { !$0.tools.isEmpty }) { detail.append("No ability at spot") }
+            else if peers.contains(where: { !$0.tools.isEmpty }) { detail.append(corrected ? "No ability marked here" : "No ability at spot") }
             if peers.contains(where: { $0.level != row.level }) { detail.append("Level \(row.level)") }
             if !row.group[0].hold && peers.contains(where: {
                 $0.level == row.level && $0.tools.isEmpty == row.tools.isEmpty && abs($0.stop - row.stop) <= rule.seconds

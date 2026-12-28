@@ -3,7 +3,8 @@ import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { runLabel, SKIPPED, type RunSource } from '../local/recorded.ts'
-import { calledNotClearing, finalLine, goalResult, newPlan, type Evidence } from '../local/lines.ts'
+import type { CoachReading, LocalShown } from '../local/room.ts'
+import { calledNotClearing, clearedSeats, finalLine, goalResult, newPlan, type Evidence } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, mixedPatches, nice, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
@@ -29,7 +30,21 @@ export function callLine(shown: Evidence) {
   return seat ? `The call named Seat ${seat}.` : ''
 }
 
+export const coachCredit = 'The coach read it this way.'
+
+function coachTitle(choice: CoachReading) {
+  if (choice === 'unsure') return 'The coach cannot tell.'
+  return choice.length ? seatsSay(choice) + ' cleared it.' : 'Nobody cleared it.'
+}
+
+export function ourLine(reading: Reading) {
+  if (!reading.sure) return 'Our reading was too close to call.'
+  const seats = clearedSeats({ reading })
+  return 'Our reading was that ' + (seats.length ? seatsSay(seats) : 'nobody') + ' cleared it.'
+}
+
 export function jobTitle(shown: Evidence) {
+  if (shown.coachReading) return coachTitle(shown.coachReading)
   const { answers, reading, goals } = shown
   const call = callLine(shown)
   if (!reading.groups.length || answers?.every(a => a.hold) && !call || goalResult(shown).status !== 'met') return ''
@@ -40,9 +55,9 @@ export function jobTitle(shown: Evidence) {
   return seats.length ? `${seatsSay(seats)} ${call ? 'cleared it' : seats.length === 1 ? 'has the job' : 'have the job'}.` : ''
 }
 
-export function resultLines(s: Pick<Shown, 'answers' | 'reading' | 'goals'> & Partial<Pick<Shown, 'wording'>>) {
+export function resultLines(s: Evidence & Pick<Shown, 'answers'>) {
   const call = callLine(s)
-  if (stayedPut(s) && !call) return { title: s.answers.length === 5 ? 'Nobody moved.' : `${s.answers.length} stayed put.` }
+  if (!s.coachReading && stayedPut(s) && !call) return { title: s.answers.length === 5 ? 'Nobody moved.' : `${s.answers.length} stayed put.` }
   const job = jobTitle(s)
   const count = countPlans(s.reading)
   return job ? { title: job, call: call || undefined, count } : { title: count }
@@ -50,7 +65,12 @@ export function resultLines(s: Pick<Shown, 'answers' | 'reading' | 'goals'> & Pa
 
 export const resultTitle = (s: Shown) => resultLines(s).title
 
-export function extraWalkers({ reading }: Evidence) {
+export function extraWalkers({ reading, coachReading }: Evidence) {
+  if (coachReading === 'unsure') return ''
+  if (coachReading) {
+    const seats = reading.arrivals.filter(a => a.at !== null && !coachReading.includes(a.seat)).map(a => a.seat)
+    return seats.length ? seatsSay(seats) + ' went there without clearing it.' : ''
+  }
   const others = reading.arrivals.filter(a => a.at !== null && !a.cleared).length
   if (!others || !reading.arrivals.some(a => a.cleared)) return ''
   return reading.arrivals.some(a => a.cleared && a.at !== null) ? `${number[others]} more went too.` : `${number[others]} went there.`
@@ -63,7 +83,12 @@ type Result = { word: string; line: string; lit: Seat[]; outline?: boolean }
 /** A clear can come from an ability without anyone walking into the spot. */
 type SpotReading = Evidence & Pick<Shown, 'entryAt'>
 export function spotResult(shown: SpotReading): Result {
-  const { reading: r, entryAt } = shown
+  const { reading: r, entryAt, coachReading } = shown
+  if (coachReading) {
+    const lit = clearedSeats(shown)
+    const word = coachReading === 'unsure' ? 'Not sure' : !lit.length ? 'No clear' : lit.length === 1 ? seatsSay(lit) : lit.length + ' cleared'
+    return { word, line: coachTitle(coachReading), lit }
+  }
   if (!r.groups.length) return { word: 'Nobody answered.', line: '', lit: [] }
   const { status, reason } = goalResult(shown)
   if (status === 'uncertain') return { word: 'Too close to call', line: reason ?? 'Too close to call.', lit: [] }
@@ -95,6 +120,7 @@ const number = ['Nobody', 'One', 'Two', 'Three', 'Four', 'Five']
 
 /** Walking into the spot and clearing it with an ability are separate facts. */
 export function requestLine(shown: Evidence, alone: boolean) {
+  if (shown.coachReading) return coachTitle(shown.coachReading)
   const { reading: r, goals } = shown
   const { status, reason } = goalResult(shown)
   if (reason || status === 'uncertain' || !goals.length) return reason ?? ''
@@ -121,7 +147,7 @@ export function goalLine(shown: Evidence, big = false): string {
   if (reason) return reason
   if (big || !shown.reading.groups.length) return ''
   if (result === 'uncertain') return 'A small wobble in one arrow would change this, so we do not score it.'
-  if (result === 'met' && goals.some((g, i) => g.how === 'clear-with-ability' && g.who === 'one' && shown.reading.goalsMet[i])
+  if (!shown.coachReading && result === 'met' && goals.some((g, i) => g.how === 'clear-with-ability' && g.who === 'one' && shown.reading.goalsMet[i])
     && shown.reading.arrivals.some(a => !a.cleared && a.at !== null)) return requestLine(shown, false)
   if (result === 'met') return ['This matches an answer the coach marked.', callLine(shown)].filter(Boolean).join(' ')
   return `This does not match ${goals.length === 1 ? 'the answer' : 'any answer'} the coach marked. The words left this open.`
@@ -197,12 +223,16 @@ export function groupLine({ answers, kind }: Pick<Shown, 'answers'> & Partial<Pi
 export const worstFirst = <T extends Pick<Shown, 'reading'>>(rounds: T[]): T[] =>
   rounds.toSorted((a, b) => b.reading.groups.length - a.reading.groups.length || b.reading.uncoveredFor - a.reading.uncoveredFor)
 
-type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'>
+type CardRound = Pick<Shown, 'habit' | 'scene' | 'answers'> & Partial<Pick<LocalShown, 'coachReading' | 'reading'>>
 
 export type CardRecording = RunSource & { wording: string; comparison: string | null }
 
 export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, recording?: CardRecording) {
-  if (!recording) return groupLine(s, alone, sawBefore)
+  if (!recording) {
+    const group = groupLine(s, alone, sawBefore)
+    if (!s.coachReading || !s.reading) return group
+    return [coachCredit + ' ' + coachTitle(s.coachReading), ourLine(s.reading), group].join('\n')
+  }
   const seen = recording.sawRoundBefore ? ' They saw this round before.' : ''
   const visitor = recording.comparison ? `You\n${recording.comparison}` : SKIPPED
   return `${runLabel(recording)} "${recording.wording}"${seen}\n${visitor}`
@@ -238,7 +268,8 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
   ].join('\n')
 }
 
-export function summary(s: Shown) {
+export function summary(s: LocalShown) {
+  if (s.coachReading) return [coachCredit, coachTitle(s.coachReading), callLine(s), ourLine(s.reading)].filter(Boolean).join(' ')
   const { title, call, count } = resultLines(s)
   return [title, call, count ?? goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
 }

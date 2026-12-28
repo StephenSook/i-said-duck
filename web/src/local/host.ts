@@ -5,13 +5,14 @@ import { ParseError, parseClientMsg } from '@duck/contracts/parse'
 import type { Content } from '../content.ts'
 import { pageTime } from './clock.ts'
 import { packRoom, unpackRoom, type PackedRoom } from './pack.ts'
-import { SEATS, apply, newRoom, viewFor, type Room } from './room.ts'
+import { reviseSentence } from './library.ts'
+import { SEATS, apply, newRoom, readRound, viewFor, type ReadRound, type Room } from './room.ts'
 import { sealHash, secret } from './seal.ts'
 
 type Keys = { screen: string; seats: { token: string | null; proven: boolean }[] }   // seat 1 first
 export type SavedRoom = { room: PackedRoom; keys: Keys }
 export type LocalRoom = { room: Room; save: (room: Room) => void }
-export type Host = { hear: (client: string, raw: unknown) => Promise<void>; leave: (client: string) => void }
+export type Host = { read: ReadRound; hear: (client: string, raw: unknown) => Promise<void>; leave: (client: string) => void }
 
 export function createHost({ ticket, content, lobby = true, revealAfter, saved, local, tell, save, view = viewFor, clock = pageTime }: {
   ticket: RoomCreated; content: Content; lobby?: boolean; revealAfter?: number; saved?: SavedRoom | null
@@ -103,6 +104,16 @@ export function createHost({ ticket, content, lobby = true, revealAfter, saved, 
   // One message at a time, in the order they came.
   let line = Promise.resolve()
   return {
+    read: (roundId, choice) => {
+      line = line.then(() => {
+        const next = readRound(room, roundId, choice)
+        if (next === room) return
+        put(next)
+        local?.save(next)
+        reviseSentence(next.shown.at(-1)!)
+        for (const client of clients.keys()) show(client)
+      })
+    },
     hear: (client, raw) => (line = line.then(() => handle(client, raw))),
     leave: (client) => { clients.delete(client) },
   }

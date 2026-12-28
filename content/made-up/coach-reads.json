@@ -1,0 +1,90 @@
+{
+  "madeUp": true,
+  "words": "Seat 1, clear the box.",
+  "credit": "The coach read it this way.",
+  "cases": [
+    {
+      "count": 2,
+      "drone": true,
+      "ignore": false,
+      "ours": "Our reading was that Seat 1 cleared it.",
+      "walkers": "Seat 1 went there without clearing it.",
+      "goal": "This matches an answer the coach marked. The call named Seat 1.",
+      "line": "Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is not there.",
+      "assign": true,
+      "seats": [
+        2
+      ],
+      "title": "Seat 2 cleared it.",
+      "spot": "Seat 2"
+    },
+    {
+      "count": 2,
+      "drone": true,
+      "ignore": false,
+      "ours": "Our reading was that Seat 1 cleared it.",
+      "walkers": "",
+      "goal": "This does not match the answer the coach marked. The words left this open.",
+      "line": "Still open: nobody has this job.",
+      "assign": false,
+      "seats": [
+        2,
+        1
+      ],
+      "title": "Seats 1 and 2 cleared it.",
+      "spot": "2 cleared"
+    },
+    {
+      "count": 2,
+      "drone": true,
+      "ignore": false,
+      "ours": "Our reading was that Seat 1 cleared it.",
+      "walkers": "Seat 1 went there without clearing it.",
+      "goal": "This does not match the answer the coach marked. The words left this open.",
+      "line": "Still open: nobody has this job.",
+      "assign": false,
+      "seats": [],
+      "title": "Nobody cleared it.",
+      "spot": "No clear"
+    },
+    {
+      "count": 2,
+      "drone": true,
+      "ignore": false,
+      "ours": "Our reading was that Seat 1 cleared it.",
+      "walkers": "",
+      "goal": "The coach cannot tell.",
+      "line": "The coach cannot tell. The coach left the job open. Still open: nobody has this job.",
+      "assign": false,
+      "seats": null,
+      "title": "The coach cannot tell.",
+      "spot": "Not sure"
+    },
+    {
+      "count": 5,
+      "drone": true,
+      "ignore": true,
+      "ours": "Our reading was that Seat 1 cleared it.",
+      "walkers": "Seat 1 went there without clearing it.",
+      "goal": "This does not match the answer the coach marked. The words left this open.",
+      "line": "Still open: nobody has this job.",
+      "assign": false,
+      "seats": [],
+      "title": "Nobody cleared it.",
+      "spot": "No clear"
+    },
+    {
+      "count": 5,
+      "drone": false,
+      "ignore": true,
+      "ours": "Our reading was that nobody cleared it.",
+      "walkers": "Seat 1 went there without clearing it.",
+      "goal": "This matches an answer the coach marked.",
+      "line": "Nobody uses an ability here when we go in unless they move it.",
+      "assign": true,
+      "seats": [],
+      "title": "Nobody cleared it.",
+      "spot": "No clear"
+    }
+  ]
+}

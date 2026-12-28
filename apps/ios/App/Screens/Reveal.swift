@@ -12,6 +12,7 @@ struct Reveal: View {
     var body: some View {
         Page(tone: Look.paleSky) {
             RevealBoard(now: now.reveal, drawn: drawn) {
+                CoachRead(now: now).id(now.id)
                 let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 24))
                 side {
                     Button(TableWords.open) { game.open(.table) }
@@ -41,13 +42,88 @@ struct Reveal: View {
     }
 }
 
+private struct CoachRead: View {
+    private enum Choice: String, CaseIterable {
+        case one = "One seat", many = "Two or more seats", nobody = "Nobody", unsure = "I cannot tell"
+    }
+
+    let now: Shown
+    @Environment(Game.self) private var game
+    @State private var open = false
+    @State private var choice: Choice?
+    @State private var seats: Set<Seat> = []
+
+    private var ready: Bool {
+        switch choice {
+        case .one: seats.count == 1
+        case .many: seats.count >= 2
+        case .nobody, .unsure: true
+        case nil: false
+        }
+    }
+
+    private func close() {
+        open = false
+        choice = nil
+        seats.removeAll()
+    }
+
+    private func save(_ reading: CoachReading?) {
+        game.act { room throws(Refusal) in try room.readRound(now.id, reading) }
+        close()
+        if case .revealed(let shown, _) = game.room.view {
+            AccessibilityNotification.Announcement(shown.reveal.title).post()
+        }
+    }
+
+    var body: some View {
+        if now.coachReading != nil {
+            Button("Use our reading") { save(nil) }.buttonStyle(.quiet)
+        } else {
+            Button("I read it differently") { if open { close() } else { open = true } }
+                .buttonStyle(.quiet)
+                .accessibilityValue(open ? "Expanded" : "Collapsed")
+            if open {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Who clears the spot?").font(.strong).accessibilityAddTraits(.isHeader)
+                    ForEach(Choice.allCases, id: \.self) { item in
+                        let enabled = item != .many || now.answers.count >= 2
+                        Toggle(item.rawValue, isOn: Binding(get: { choice == item }, set: { _ in
+                            if choice != item { choice = item; seats.removeAll() }
+                        }))
+                        .disabled(!enabled).opacity(enabled ? 1 : 0.5)
+                    }
+                    if choice == .one || choice == .many {
+                        Text(choice == .one ? Sentences.whichSeat : "Which seats?").font(.strong).accessibilityAddTraits(.isHeader)
+                        ForEach(now.arrows) { arrow in
+                            let seat = arrow.seat
+                            Toggle("Seat \(seat.rawValue)", isOn: Binding(get: { seats.contains(seat) }, set: { on in
+                                if choice == .one { seats = [seat] }
+                                else if on { seats.insert(seat) }
+                                else { seats.remove(seat) }
+                            }))
+                        }
+                    }
+                    Button("Use my reading") { save(choice == .unsure ? .unsure : .seats(seats.sorted())) }
+                        .buttonStyle(.main).disabled(!ready).opacity(ready ? 1 : 0.5)
+                    Button("Cancel", action: close).buttonStyle(.quiet).keyboardShortcut(.cancelAction)
+                }
+                .toggleStyle(CheckStyle())
+                .card()
+                .accessibilityAction(.escape, close)
+            }
+        }
+    }
+}
+
 struct ResultHeading: View {
     let facts: RevealFacts
     var detail: String?
 
     var body: some View {
+        if facts.coachReading != nil { Text(Sentences.coachCredit).font(.small) }
         Title(text: facts.title)
-        if facts.callLine != nil { Text(facts.headline(alone: false)).font(.quote) }
+        if facts.coachReading == nil && facts.callLine != nil { Text(facts.headline(alone: false)).font(.quote) }
         if let line = facts.countLine ?? detail { Text(line) }
     }
 }
@@ -80,10 +156,11 @@ struct RevealBoard<Actions: View>: View {
                 else { Text(now.groupLine(alone: me == nil)).font(.small) }
                 if !now.arrows.isEmpty {
                     let headline = now.headline(alone: me == nil)
-                    if now.callLine == nil && !headline.isEmpty { Text(headline).font(.quote) }
+                    if (now.callLine == nil || now.coachReading != nil) && !headline.isEmpty { Text(headline).font(.quote) }
                     PlanTable(now: now, me: me)
                     if now.countLine == nil && now.spotLine != headline { Text(now.spotLine).font(.strong) }
-                    if now.result != .met && now.goalLine != headline { Text(now.goalLine) }
+                    if now.showVerdict && now.goalLine != headline { Text(now.goalLine) }
+                    if let original = now.ourLine { Text(original).font(.small) }
                 }
                 if let line = now.missingLine { Text(line) }
                 if !reasons.isEmpty { Text(Sentences.playersSaid).font(.strong) }

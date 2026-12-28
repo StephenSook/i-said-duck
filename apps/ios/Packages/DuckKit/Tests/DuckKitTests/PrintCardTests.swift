@@ -35,6 +35,20 @@ import Testing
         return words.filter { !$0.isWhitespace }
     }
 
+    @Test func coachReadingOnPaper() throws {
+        var room = Room(content: content)
+        try room.send(Sentences.first)
+        try room.lock(.staying(at: room.scene.start(of: .one)), seat: .one, round: room.roundID)
+        try room.reveal()
+        try room.readRound(room.roundID, .unsure)
+        try room.finish(LastLine(leftOpen: true))
+        guard case .finished(let card) = room.view else { Issue.record("Missing card"); return }
+        let words = try printPage(card, on: letter)
+        #expect(words.contains("Thecoachreaditthisway.Thecoachcannottell."))
+        #expect(words.contains("Ourreadingwasthatnobodyclearedit."))
+        #expect(!words.contains("Tooclosetocall"))
+    }
+
     @Test func teamAndCoachChoice() throws {
         var start = Room(content: content)
         try start.send("Keep watch.", goals: [.ignore])

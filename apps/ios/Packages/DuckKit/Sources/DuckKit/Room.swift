@@ -42,6 +42,7 @@ public struct Room: Sendable {
     private var answers: [Answer] = []
     private var shown: [Shown] = []
     public private(set) var needsNewCard = false
+    public private(set) var coachReads = 0
 
     public init(content: Content) {
         self.content = content
@@ -118,6 +119,24 @@ public struct Room: Sendable {
         phase = .revealed
     }
 
+    public mutating func readRound(_ id: String, _ choice: CoachReading?) throws(Refusal) {
+        guard case .revealed = phase, let last = shown.last, last.id == id, !last.answers.isEmpty else {
+            throw Refusal(field: "roundId", why: "That round is not showing.", fix: "Check the round again.")
+        }
+        if choice == nil && last.coachReading == nil { return }
+        var checked = choice
+        if case .seats(let seats) = choice {
+            guard Set(seats).count == seats.count, Set(seats).isSubset(of: last.answers.map(\.seat)) else {
+                throw Refusal(field: "seat", why: "Choose only seats that answered.", fix: "Pick each seat once.")
+            }
+            checked = .seats(seats.sorted())
+        }
+        if checked != nil { coachReads += 1 }
+        shown[shown.count - 1].coachReading = checked
+        shown[shown.count - 1].plans = content.plans(last.arrows, used: last.used, corrected: checked != nil)
+        needsNewCard = false
+    }
+
     public mutating func next() throws(Refusal) {
         guard case .revealed = phase else { throw Refusal(field: "phase", why: "Reveal this round first.", fix: "Then change the words.") }
         guard canChangeWords else {
@@ -136,6 +155,9 @@ public struct Room: Sendable {
         }
         var line = line
         if last.result == .met { line.leftOpen = false }
+        if !line.leftOpen && last.coachReading == .unsure {
+            throw Refusal(field: "leftOpen", why: Sentences.cannotTell, fix: "Leave the job open.")
+        }
         if !line.leftOpen && !last.canAssign {
             throw Refusal(field: "leftOpen", why: "This plan does not match an answer you marked.", fix: #"Change the words, or tick "leave this open on purpose"."#)
         }
@@ -184,6 +206,11 @@ public struct Round: Decodable, Hashable, Sendable {
 
 public enum GoalResult: Sendable { case uncertain, met, missed }
 
+public enum CoachReading: Codable, Equatable, Sendable {
+    case seats([Seat])
+    case unsure
+}
+
 /// A round after the reveal.
 public struct Shown: Sendable, Identifiable {
     public enum Kind: String, Sendable { case first = "First words", newWords = "New words", sameWords = "Same words again" }
@@ -206,13 +233,45 @@ public struct Shown: Sendable, Identifiable {
     public let answers: [Answer]
     public let goals: [Goal]
     let reading: SpotReading
-    public let result: GoalResult
-    public var canAssign: Bool { result != .missed && reading.goalsMet.contains(true) }
-    public let reason: String?
-    public let team: TeamPlan?
-    public let suggestedLine: LastLine
+    let sure: Bool
+    public fileprivate(set) var coachReading: CoachReading?
+    var originalClears: [Seat] { zip(answers, reading.visits).compactMap { $1.clears ? $0.seat : nil } }
+    var clears: [Seat] {
+        switch coachReading {
+        case .unsure: []
+        case .seats(let seats): seats
+        case nil: originalClears
+        }
+    }
+    var goalsMet: [Bool] {
+        guard let coachReading else { return reading.goalsMet }
+        guard case .seats(let seats) = coachReading else { return goals.map { _ in false } }
+        return zip(goals, reading.goalsMet).map { goal, met in
+            goal == .oneClears ? seats.count == 1 : seats.isEmpty && met
+        }
+    }
+    private var verdict: (GoalResult, String?) {
+        if coachReading == .unsure { return (.uncertain, Sentences.cannotTell) }
+        return goalResult(goals, goalsMet, coachReading != nil || sure, answers.map(\.draft.hold))
+    }
+    public var result: GoalResult { verdict.0 }
+    public var reason: String? { verdict.1 }
+    public var canAssign: Bool { result != .missed && goalsMet.contains(true) }
+    public var team: TeamPlan? {
+        let matches = zip(goals, goalsMet).compactMap { $1 ? $0 : nil }
+        let stayed = answers.allSatisfy { $0.draft.hold }
+        let first = matches.first { $0 != .goAround || !stayed }
+        return result == .met && !matches.contains(.oneClears) ? first.flatMap(TeamPlan.init) : nil
+    }
+    public var suggestedLine: LastLine {
+        let who = team == nil && result != .uncertain && clears.count == 1 ? "Seat \(clears[0].rawValue)" : ""
+        let cue = team == nil ? "you see it is not there" : "they move it"
+        let skip = team == nil && words(round.wording) == words(cue) ? habit.skipExample : cue
+        return LastLine(who: who, withWhat: "a drone", when: team == nil ? "before anyone goes in" : "when we go in", skipIf: skip)
+    }
     public let arrows: [Arrow]
-    let plans: [Plan]
+    fileprivate(set) var plans: [Plan] = []
+    var used: [Seat] { zip(answers, reading.visits).compactMap { $1.reaches ? $0.seat : nil } }
     let habit: Habit
     public var id: String { round.id }
     public var missing: [Seat] { Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } } }
@@ -225,22 +284,11 @@ public struct Shown: Sendable, Identifiable {
         let record = content.record(round.scene.id)
         let reading = SpotReading(record: record, constants: content.constants, answers: answers, goals: goals)
         self.reading = reading
-        let sure = reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
-        (result, reason) = goalResult(goals, reading.goalsMet, sure, answers.map(\.draft.hold))
-        let matches = zip(goals, reading.goalsMet).compactMap { $1 ? $0 : nil }
-        let stayed = answers.allSatisfy { $0.draft.hold }
-        let first = matches.first { $0 != .goAround || !stayed }
-        team = result == .met && !matches.contains(.oneClears) ? first.flatMap(TeamPlan.init) : nil
-        let clears = zip(answers, reading.visits).compactMap { $1.clears ? $0.seat : nil }
-        let who = team == nil && result != .uncertain && clears.count == 1 ? "Seat \(clears[0].rawValue)" : ""
-        let cue = team == nil ? "you see it is not there" : "they move it"
-        let skip = team == nil && words(round.wording) == words(cue) ? content.habit(record.habitId).skipExample : cue
-        suggestedLine = LastLine(who: who, withWhat: "a drone", when: team == nil ? "before anyone goes in" : "when we go in", skipIf: skip)
+        sure = reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
         habit = content.habit(record.habitId)
         arrows = zip(answers, reading.visits).compactMap { answer, visit in
             content.arrow(seat: answer.seat, draft: answer.draft, arrival: visit.arrival, spot: record.spot)
         }
-        let used = zip(answers, reading.visits).compactMap { $1.reaches ? $0.seat : nil }
         plans = content.plans(arrows, used: used)
     }
 }
@@ -378,8 +426,10 @@ extension Room {
             let words: String
             let goals: [String]
             let answers: [Seat: Draft]
+            let coachReading: CoachReading?
 
-            init(_ round: Round, _ goals: [Goal], _ answers: [Answer]) {
+            init(_ round: Round, _ goals: [Goal], _ answers: [Answer], _ choice: CoachReading? = nil) {
+                coachReading = choice
                 scene = round.scene.id
                 words = round.wording
                 self.goals = goals.map(\.rawValue)
@@ -393,10 +443,12 @@ extension Room {
         let draftGoals: [String]?
         let card: LastLine?
         let needsNewCard: Bool?
+        let coachReads: Int?
 
         init(_ room: Room) {
             needsNewCard = room.needsNewCard
-            revealed = room.shown.map { Turn($0.round, $0.goals, $0.answers) }
+            coachReads = room.coachReads == 0 ? nil : room.coachReads
+            revealed = room.shown.map { Turn($0.round, $0.goals, $0.answers, $0.coachReading) }
             if case .drawing = room.phase { drawing = Turn(room.round, room.goals, room.answers) } else { drawing = nil }
             if case .writing = room.phase { writing = true } else { writing = false }
             draftGoals = writing ? room.goals.map(\.rawValue) : nil
@@ -415,8 +467,16 @@ extension Room {
             for turn in revealed {
                 try play(turn)
                 try room.reveal()
+                if let choice = turn.coachReading { try room.readRound(room.roundID, choice) }
             }
-            if let drawing { try play(drawing) }
+            if let coachReads {
+                guard coachReads >= room.coachReads, coachReads < Int.max else { throw CocoaError(.fileReadCorruptFile) }
+                room.coachReads = coachReads
+            }
+            if let drawing {
+                guard drawing.coachReading == nil else { throw CocoaError(.fileReadCorruptFile) }
+                try play(drawing)
+            }
             if writing, !revealed.isEmpty { try room.next() }
             if case .writing = room.phase, let draftGoals {
                 room.goals = try draftGoals.map {

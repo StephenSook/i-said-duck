@@ -30,9 +30,11 @@ struct Compare: View {
             Text("\(Text(shown.kind.rawValue).font(.button)). \"\(shown.round.wording)\"").accessibilityAddTraits(.isHeader)
             ShownMap(shown: facts)
             Text(facts.groupLine(alone: true)).font(.small)
+            if facts.coachReading != nil { Text(Sentences.coachCredit).font(.small) }
             Text(facts.title).font(.strong)
             if let call = facts.callLine { Text(call) }
-            Text(facts.countLine ?? facts.headline(alone: true))
+            if let original = facts.ourLine { Text(original).font(.small) }
+            else { Text(facts.countLine ?? facts.headline(alone: true)) }
             if let missing = facts.missingLine { Text(missing) }
         }
         .card(padding: width == .regular ? 16 : 12)

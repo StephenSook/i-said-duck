@@ -18,6 +18,8 @@ public enum Sentences {
     public static let abilities = ["Drone", "Flash", "Smoke"]
     public static let goals = "Answers you would be happy with"
     public static let pointLimit = "Point limit reached. Start a shorter line."
+    public static let coachCredit = "The coach read it this way."
+    public static let cannotTell = "The coach cannot tell."
     public static let wobble = "A small wobble in one arrow would change this, so we do not score it."
     public static let chooseJob = "Choose who has the job or leave it open."
     public static let whichSeat = "Which seat?"
@@ -164,8 +166,10 @@ extension Shown {
         guard habit.id != "teapots-courtyard-defence-turret", round.wording == Sentences.firstWords(thing)
         else { return Rewords(who: [], when: nil, initial: round.wording) }
         let when = "Somebody clear the \(thing) in the first five seconds."
+        if coachReading == .unsure { return Rewords(who: [], when: when, initial: when) }
+        let cleared = clears
         let ranked = zip(answers, reading.visits).compactMap { answer, visit -> (Int, Double, Seat)? in
-            let rank = visit.clears ? 0 : visit.reaches ? 1 : answer.draft.stamp != nil ? 2 : 3
+            let rank = cleared.contains(answer.seat) ? 0 : visit.reaches ? 1 : answer.draft.stamp != nil ? 2 : 3
             guard rank < 3 || visit.arrival != nil else { return nil }
             return (rank, visit.arrival ?? .infinity, answer.seat)
         }.sorted(by: <)
@@ -177,9 +181,10 @@ extension Shown {
         let visits = zip(answers, reading.visits)
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
                            owners: reading.owners, arrivals: visits.compactMap { $1.arrival != nil ? $0.seat : nil },
-                           clears: visits.compactMap { $1.clears ? $0.seat : nil },
-                           used: visits.compactMap { $1.reaches ? $0.seat : nil }, reason: reason,
-                           plans: plans, goalsMet: reading.goalsMet, clearOne: goals.map { _ in true })
+                           clears: clears,
+                           used: used, reason: reason,
+                           plans: plans, goalsMet: goalsMet, clearOne: goals.map { _ in true },
+                           coachReading: coachReading, original: coachReading != nil && sure ? originalClears : nil)
     }
     public var goalLine: String { reveal.goalLine }
     public var missingLine: String? { reveal.missingLine }
@@ -240,6 +245,21 @@ public struct RevealFacts: Equatable, Sendable {
     var goalsMet: [Bool] = []
     var clearOne: [Bool] = []
     var states: [Seat: String] = [:]
+    public private(set) var coachReading: CoachReading?
+    var original: [Seat]?
+
+    public var ourLine: String? {
+        guard coachReading != nil else { return nil }
+        guard let original else { return "Our reading was too close to call." }
+        return "Our reading was that \(original.isEmpty ? "nobody" : names(original)) cleared it."
+    }
+
+    public var caption: [String] {
+        guard let ourLine else { return [] }
+        return ["\(Sentences.coachCredit) \(title)", ourLine]
+    }
+
+    public var showVerdict: Bool { coachReading == nil ? result != .met : coachReading != .unsure }
 
     public func groupLine(alone: Bool) -> String {
         let n = arrows.count
@@ -270,6 +290,8 @@ public struct RevealFacts: Equatable, Sendable {
     public var callLine: String? { calledNotClearing.map { "The call named Seat \($0.rawValue)." } }
 
     private var jobTitle: String? {
+        if coachReading == .unsure { return Sentences.cannotTell }
+        if coachReading != nil { return clears.isEmpty ? "Nobody cleared it." : "\(names(clears)) cleared it." }
         guard result == .met, !arrows.isEmpty, !stayedPut || callLine != nil,
               let goal = zip(goals, goalsMet).first(where: { $0.1 })?.0 else { return nil }
         switch goal {
@@ -288,13 +310,18 @@ public struct RevealFacts: Equatable, Sendable {
     private var planCount: String {
         let n = arrows.count
         if n == 0 { return "Nobody answered." }
-        if stayedPut && callLine == nil { return n == 5 ? "Nobody moved." : "\(n) stayed put." }
+        if coachReading == nil && stayedPut && callLine == nil { return n == 5 ? "Nobody moved." : "\(n) stayed put." }
         return "\(n) \(n == 1 ? "arrow" : "arrows"), \(plans.count) \(plans.count == 1 ? "plan" : "plans")."
     }
 
     private let number = ["Nobody", "One", "Two", "Three", "Four", "Five"]
 
     public func headline(alone: Bool) -> String {
+        if coachReading == .unsure { return "" }
+        if coachReading != nil {
+            let walkers = arrivals.filter { !clears.contains($0) }
+            return walkers.isEmpty ? "" : "\(names(walkers)) went there without clearing it."
+        }
         if countLine != nil { return [callLine, extraWalkers].compactMap { $0 }.joined(separator: " ") }
         let request = requestLine(alone: alone)
         return request.isEmpty ? spotLine : request
@@ -307,6 +334,7 @@ public struct RevealFacts: Equatable, Sendable {
     }
 
     public func requestLine(alone: Bool) -> String {
+        if coachReading != nil { return title }
         if let reason { return reason }
         guard result != .uncertain, !goals.isEmpty else { return "" }
         let asked = alone ? "You asked for" : "The coach asked for"
@@ -333,6 +361,11 @@ public struct RevealFacts: Equatable, Sendable {
     }
 
     public var spotWord: String {
+        if coachReading == .unsure { return "Not sure" }
+        if coachReading != nil {
+            if clears.isEmpty { return "No clear" }
+            return clears.count == 1 ? names(clears) : "\(clears.count) cleared"
+        }
         if arrows.isEmpty { return title }
         if result == .uncertain { return TableWords.unsure }
         if covered.count > owners.count { return "Covered" }
@@ -343,6 +376,7 @@ public struct RevealFacts: Equatable, Sendable {
 
     /// Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there.
     public var spotLine: String {
+        if coachReading != nil { return title }
         if arrows.isEmpty { return "" }
         if result == .uncertain { return TableWords.unsure }
         if covered.count > owners.count {
@@ -364,7 +398,7 @@ public struct RevealFacts: Equatable, Sendable {
     public var goalLine: String {
         if let reason { return reason }
         if arrows.isEmpty { return "" }
-        if result == .met, goals.indices.contains(where: {
+        if coachReading == nil, result == .met, goals.indices.contains(where: {
             goals[$0] == .oneClears && goalsMet.indices.contains($0) && goalsMet[$0] && clearOne[$0]
         }), arrivals.contains(where: { !clears.contains($0) }) { return requestLine(alone: false) }
         return [result.goalLine(count: goals.count), callLine].compactMap { $0 }.joined(separator: " ")
@@ -384,7 +418,9 @@ public struct RevealFacts: Equatable, Sendable {
     /// The whole picture as one piece of speech.
     public var spoken: String {
         var lines = arrows.isEmpty ? [] : [arrows.count == 1 ? "1 arrow." : "\(arrows.count) arrows."]
-        if let callLine { lines.insert(contentsOf: [title, callLine], at: 0) }
+        if coachReading != nil {
+            lines.insert(contentsOf: [Sentences.coachCredit, title, callLine, ourLine].compactMap { $0 }, at: 0)
+        } else if let callLine { lines.insert(contentsOf: [title, callLine], at: 0) }
         lines += arrows.map(\.spoken)
         lines.append(spotWord.hasSuffix(".") ? spotWord : spotWord + ".")
         if let missingLine { lines.append(missingLine) }
@@ -426,7 +462,7 @@ extension Card {
     }
 
     public var shareText: String {
-        ([text] + habit.countLines + ["This is a practice round. The team and the counts are made up."]).joined(separator: "\n")
+        ([text] + (shown?.reveal.caption ?? []) + habit.countLines + ["This is a practice round. The team and the counts are made up."]).joined(separator: "\n")
     }
 }
 

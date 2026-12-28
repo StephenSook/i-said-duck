@@ -1,15 +1,23 @@
+import type { LocalShown } from '../local/room.ts'
 import { goalResult } from '../local/lines.ts'
 import { ourTurret } from '../us.ts'
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import type { Cell, Draft, Point, Seat, Shown } from '@duck/contracts'
+import type { Cell, Draft, Point, Seat } from '@duck/contracts'
 import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { bestPlace } from '../map/place.ts'
-import { arrowCount, goalLine, headAt, resultLines, spotResult, summary } from './say.ts'
+import { arrowCount, coachCredit, goalLine, ourLine, headAt, resultLines, spotResult, summary } from './say.ts'
 
-export function ResultSummary({ shown, verdict = false }: { shown: Shown; verdict?: boolean }) {
+export function ResultSummary({ shown, verdict = false }: { shown: LocalShown; verdict?: boolean }) {
   const { title, call, count } = resultLines(shown)
+  if (shown.coachReading) return <>
+    <p className="m-0 text-base">{coachCredit}</p>
+    <p className="m-0 text-xl leading-snug font-extrabold">{title}</p>
+    <p className="m-0 text-base">{ourLine(shown.reading)}</p>
+    <p className="m-0">{count}</p>
+    {shown.coachReading !== 'unsure' && <p className="m-0">{goalLine(shown)}</p>}
+  </>
   if (count) return <><p className="m-0 text-xl leading-snug font-extrabold">{title}</p>{call && <p className="m-0">{call}</p>}<p className="m-0">{count}</p></>
   const line = verdict && goalLine(shown)
   const text = summary(shown)
@@ -22,14 +30,14 @@ export function ResultSummary({ shown, verdict = false }: { shown: Shown; verdic
 export type Extra = { mine?: Seat | undefined; stood?: Cell[] | undefined; guess?: { seat: Seat; draft: Draft } | undefined }
 
 /** All arrows on one map. `seen` (the dots) and `drawn` go from 0 to 1 during the reveal. */
-export function Picture({ world, shown, description, places, seen = 1, drawn = 1, inOrder = false, settled = true, mine, stood, guess }: { world: World; shown: Shown; description?: string; places?: World['places']; seen?: number; drawn?: number; inOrder?: boolean; settled?: boolean } & Extra) {
+export function Picture({ world, shown, description, places, seen = 1, drawn = 1, inOrder = false, settled = true, mine, stood, guess }: { world: World; shown: LocalShown; description?: string; places?: World['places']; seen?: number; drawn?: number; inOrder?: boolean; settled?: boolean } & Extra) {
   const { answers, reading } = shown
   const progress = (i: number) => inOrder ? Math.max(0, Math.min(1, drawn * answers.length - i)) : drawn
   const spot = shown.notes.spot
   const us = shown.habit.id === ourTurret
   const setup = us ? 'Our turret' : SET_UP
   const { word, lit, outline } = spotResult(shown)
-  const open = settled && answers.length > 0 && goalResult(shown).status !== 'uncertain' && reading.uncoveredFor > 0
+  const open = settled && !shown.coachReading && answers.length > 0 && goalResult(shown).status !== 'uncertain' && reading.uncoveredFor > 0
   const room = word.length > SET_UP.length ? word : SET_UP
   const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: headAt(shown, a) }))
   // Worked out once for these answers, not again for every frame of the reveal.
@@ -97,7 +105,7 @@ function Destinations({ places, size, lines }: Pick<World, 'places' | 'size'> & 
 }
 
 /** A dashed outline of a player where nobody took the job. */
-function EmptyUniform({ shown }: { shown: Shown }) {
+function EmptyUniform({ shown }: { shown: LocalShown }) {
   const spot = shown.notes.spot
   const x = spot.reduce((s, p) => s + p.x, 0) / spot.length
   const y = spot.reduce((s, p) => s + p.y, 0) / spot.length

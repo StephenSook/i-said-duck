@@ -154,6 +154,8 @@ We estimate the floor from the height of an ability use. Without a height or a f
 
 **24 agree out of 30. We wanted 26, so the reader missed its bar.** Drawn, marked and scored on Dec 26, 2026.
 
+So the coach has the last word. In solo and practice rounds, on the website and both phone apps, "I read it differently" replaces our reading. Our own reading stays on the page beside it. Live rooms do not have this yet.
+
 Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 
 Both guesses use only the ten tuning marks to pick an answer. The most common mark appeared three times, with no tie. If marks tie, we report the lower score on the sealed drawings. For the random guess, we compared each of the ten marks with all 30 sealed marks. We counted 21 matching pairs and divided by ten. Run `pnpm reader:count` to repeat the count.

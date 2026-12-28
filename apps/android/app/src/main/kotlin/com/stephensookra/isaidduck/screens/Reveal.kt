@@ -17,12 +17,19 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -60,7 +67,8 @@ import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.Shown
-import com.stephensookra.isaidduck.room.GoalResult
+import com.stephensookra.isaidduck.Toggle
+import com.stephensookra.isaidduck.room.CoachReading
 import com.stephensookra.isaidduck.room.TableWords
 import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.whatChanged
@@ -114,14 +122,73 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
             else Text(now.details.groupLine(alone = true), style = Type.small)
             Results(now.details, alone = true)
         }
+        CoachRead(game, now)
         if (first) QuietButton("Finish with these words") { game.open(Extra.LastLine) }
+    }
+}
+
+private enum class Choice(val label: String) {
+    One("One seat"), Many("Two or more seats"), Nobody("Nobody"), Unsure("I cannot tell"),
+}
+
+@Composable
+private fun CoachRead(game: Game, now: Shown) {
+    if (now.coachReading != null) {
+        QuietButton("Use our reading") { game.send(Coach) { ClientMsg.ReadRound(now.id, null) } }
+        return
+    }
+    var open by remember { mutableStateOf(false) }
+    QuietButton("I read it differently") { open = !open }
+    if (!open) return
+    BackHandler { open = false }
+    var choice by remember { mutableStateOf<Choice?>(null) }
+    var seats by remember { mutableStateOf(emptyList<Seat>()) }
+    val ready = when (choice) {
+        Choice.One -> seats.size == 1
+        Choice.Many -> seats.size >= 2
+        Choice.Nobody, Choice.Unsure -> true
+        null -> false
+    }
+    Column(Modifier.onPreviewKeyEvent {
+        if (it.key == Key.Escape) { open = false; true } else false
+    }) {
+        Card {
+            Text("Who clears the spot?", Modifier.semantics { heading() }, style = Type.strong)
+            for (item in Choice.entries) {
+                Toggle(item.label, choice == item, enabled = item != Choice.Many || now.arrows.size >= 2) {
+                    if (item != choice) {
+                        choice = item
+                        seats = emptyList()
+                    }
+                }
+            }
+            if (choice == Choice.One || choice == Choice.Many) {
+                Text(if (choice == Choice.One) Sentences.WHICH_SEAT else "Which seats?", Modifier.semantics { heading() }, style = Type.strong)
+                for (arrow in now.arrows) {
+                    val seat = arrow.seat
+                    Toggle("Seat ${seat.number}", seat in seats) { on ->
+                        seats = when {
+                            choice == Choice.One -> listOf(seat)
+                            on -> seats + seat
+                            else -> seats - seat
+                        }
+                    }
+                }
+            }
+            MainButton("Use my reading", enabled = ready) {
+                val reading = CoachReading(if (choice == Choice.Unsure) null else seats)
+                game.send(Coach) { ClientMsg.ReadRound(now.id, reading) }
+            }
+            QuietButton("Cancel") { open = false }
+        }
     }
 }
 
 @Composable
 internal fun ResultHeading(details: RevealDetails, detail: String? = null) {
-    Title(details.title)
-    if (details.callLine != null) Text(details.headline(false), style = Type.quote)
+    if (details.coachReading != null) Text(Sentences.COACH_CREDIT, style = Type.small)
+    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) { Title(details.title) }
+    if (details.coachReading == null && details.callLine != null) Text(details.headline(false), style = Type.quote)
     (details.countLine ?: detail)?.let { Text(it) }
 }
 
@@ -148,7 +215,7 @@ internal fun ShownMap(
 internal fun Results(details: RevealDetails, alone: Boolean, me: Seat? = null) {
     if (details.arrows.isNotEmpty()) {
         val headline = details.headline(alone)
-        if (details.callLine == null && headline.isNotEmpty()) Text(headline, style = Type.quote)
+        if ((details.callLine == null || details.coachReading != null) && headline.isNotEmpty()) Text(headline, style = Type.quote)
         if (!details.stayedPut) {
             val explain = rememberSaveable { mutableStateOf(false) }
             QuietButton("What counts as one plan?") { explain.value = !explain.value }
@@ -156,7 +223,8 @@ internal fun Results(details: RevealDetails, alone: Boolean, me: Seat? = null) {
         }
         PlanTable(details, me)
         if (details.countLine == null && details.spotLine != headline) Text(details.spotLine, style = Type.strong)
-        if (details.result != GoalResult.Met && details.goalLine != headline) Text(details.goalLine)
+        if (details.showVerdict && details.goalLine != headline) Text(details.goalLine)
+        details.ourLine?.let { Text(it, style = Type.small) }
     }
     details.missingLine?.let { Text(it) }
 }
@@ -271,8 +339,9 @@ private fun Side(game: Game, shown: Shown) {
     )
     ShownMap(game.content.world, shown.scene, shown.notes.spot, shown.details)
     Text(shown.details.groupLine(alone = true), style = Type.small)
+    if (shown.coachReading != null) Text(Sentences.COACH_CREDIT, style = Type.small)
     Text(shown.details.title, style = Type.strong)
     shown.details.callLine?.let { Text(it) }
-    Text(shown.details.countLine ?: shown.details.headline(true))
+    Text(shown.details.ourLine ?: shown.details.countLine ?: shown.details.headline(true))
     shown.missingLine?.let { Text(it) }
 }

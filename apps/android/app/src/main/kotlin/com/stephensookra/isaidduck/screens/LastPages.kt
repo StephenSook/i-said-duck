@@ -182,6 +182,7 @@ fun CardPage(game: Game, page: View.Finished) {
             }
             Title(title, 48.sp)
             Text(page.text, style = Type.quote)
+            for (line in page.shown?.details?.caption.orEmpty()) Text(line)
             for (row in page.playerLines(game.content.world)) Text(row)
             Text(habit.stillTrue)
             for (count in habit.counts) CountRow(count.name, count.words, count.dates)

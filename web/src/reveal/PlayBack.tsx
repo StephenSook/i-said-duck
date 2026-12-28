@@ -1,5 +1,6 @@
 import { goalResult } from '../local/lines.ts'
-import type { Shown } from '@duck/contracts'
+import type { LocalShown } from '../local/room.ts'
+import { spotResult } from './say.ts'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Arrow, Dot, MapView, Spot } from '../map/MapView.tsx'
 import { curveOf, pointOn } from '../map/curve.ts'
@@ -14,7 +15,7 @@ const STEPS = 24
 const KEYS: Record<string, number> = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5, PageUp: 3, PageDown: -3 }
 
 /** All five on one clock. The spot shows stripes and the word Open while nobody covers it. */
-export function PlayBack({ world, shown, still, alone }: { world: World; shown: Shown; still: boolean; alone: boolean }) {
+export function PlayBack({ world, shown, still, alone }: { world: World; shown: LocalShown; still: boolean; alone: boolean }) {
   const id = useId()
   const end = clockEnd(shown)
   const [playing, setPlaying] = useState(!still)
@@ -49,7 +50,7 @@ export function PlayBack({ world, shown, still, alone }: { world: World; shown: 
     return { seat: a.seat, share, ...(a.hold ? a.path[0]! : pointOn(lines.get(a.seat)!, share)) }
   })
   const second = Math.floor(at + 1e-6)
-  const status = !shown.answers.length ? 'Nobody answered.' : goalResult(shown).status === 'uncertain' ? 'Too close to call' : coverageAt(shown, at)
+  const status = shown.coachReading ? spotResult(shown).word : !shown.answers.length ? 'Nobody answered.' : goalResult(shown).status === 'uncertain' ? 'Too close to call' : coverageAt(shown, at)
   const open = status === 'Open'
   // The dots move, so the word keeps clear of every place they pass.
   const ways = useMemo(() => shown.answers.flatMap((a) => (a.hold ? [a.path[0]!] : Array.from({ length: STEPS + 1 }, (_, i) => pointOn(lines.get(a.seat)!, i / STEPS)))), [shown, lines])

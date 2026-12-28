@@ -9,6 +9,8 @@ import kotlin.math.roundToInt
 // Every sentence that comes from numbers. A count never goes out without its dates.
 
 object Sentences {
+    const val COACH_CREDIT = "The coach read it this way."
+    const val CANNOT_TELL = "The coach cannot tell."
     const val WOBBLE = "A small wobble in one arrow would change this, so we do not score it."
     const val PLAYERS_SAID = "Players said"
     const val UNCHANGED = "The words did not change."
@@ -42,15 +44,16 @@ object Sentences {
 data class NamedSeat(val seat: Seat, val words: String)
 data class Rewords(val who: List<NamedSeat>, val whenWords: String?, val initial: String)
 
-internal fun rewords(wording: String, habit: Habit, arrows: List<Shown.Arrow>, visits: List<Visit>): Rewords {
+internal fun rewords(wording: String, habit: Habit, arrows: List<Shown.Arrow>, visits: List<Visit>, clears: List<Seat>, unsure: Boolean): Rewords {
     val thing = habit.ability.lowercase()
     if (habit.id == "teapots-courtyard-defence-turret" || wording != Sentences.firstWords(thing)) {
         return Rewords(emptyList(), null, wording)
     }
     val whenWords = "Somebody clear the $thing in the first five seconds."
+    if (unsure) return Rewords(emptyList(), whenWords, whenWords)
     val who = arrows.zip(visits).mapNotNull { (arrow, visit) ->
         val rank = when {
-            visit.clears -> 0
+            arrow.seat in clears -> 0
             visit.reaches -> 1
             arrow.draft.stamp != null -> 2
             visit.arrival != null -> 3
@@ -147,6 +150,7 @@ data class RevealDetails(
     val clears: List<Seat>, private val used: List<Seat>, internal val reason: String?,
     val plans: List<Plan>, private val goalsMet: List<Boolean>, private val clearOne: List<Boolean> = goals.map { true },
     private val states: Map<Seat, String> = emptyMap(),
+    val coachReading: CoachReading? = null, private val original: List<Seat>? = null,
 ) {
     val stayedPut = arrows.isNotEmpty() && arrows.all { it.draft.hold }
     val calledNotClearing = if (result == GoalResult.Met && clears.isNotEmpty() &&
@@ -155,6 +159,8 @@ data class RevealDetails(
     val callLine = calledNotClearing?.let { "The call named Seat ${it.number}." }
 
     private fun jobTitle(): String? {
+        if (coachReading?.unsure == true) return Sentences.CANNOT_TELL
+        if (coachReading != null) return if (clears.isEmpty()) "Nobody cleared it." else "${names(clears)} cleared it."
         if (result != GoalResult.Met || arrows.isEmpty() || (stayedPut && callLine == null)) return null
         val i = goals.indices.firstOrNull { goalsMet.getOrNull(it) == true } ?: return null
         return when (goals[i]) {
@@ -170,16 +176,28 @@ data class RevealDetails(
 
     private val planCount = when {
         arrows.isEmpty() -> "Nobody answered."
-        stayedPut && callLine == null -> if (arrows.size == 5) "Nobody moved." else "${arrows.size} stayed put."
+        coachReading == null && stayedPut && callLine == null -> if (arrows.size == 5) "Nobody moved." else "${arrows.size} stayed put."
         else -> "${arrows.size} ${if (arrows.size == 1) "arrow" else "arrows"}, ${plans.size} ${if (plans.size == 1) "plan" else "plans"}."
     }
 
     private val job = jobTitle()
     val title = job ?: planCount
+    val ourLine = when {
+        coachReading == null -> null
+        original == null -> "Our reading was too close to call."
+        else -> "Our reading was that ${if (original.isEmpty()) "nobody" else names(original)} cleared it."
+    }
+    val caption = if (ourLine == null) emptyList() else listOf("${Sentences.COACH_CREDIT} $title", ourLine)
+    val showVerdict = if (coachReading == null) result != GoalResult.Met else !coachReading.unsure
     val countLine = if (job == null) null else planCount
     private val number = listOf("Nobody", "One", "Two", "Three", "Four", "Five")
 
     fun headline(alone: Boolean): String {
+        if (coachReading?.unsure == true) return ""
+        if (coachReading != null) {
+            val walkers = arrivals.filter { it !in clears }
+            return if (walkers.isEmpty()) "" else "${names(walkers)} went there without clearing it."
+        }
         if (job == null) return requestLine(alone).ifEmpty { spotLine }
         return listOfNotNull(callLine, extraWalkers()).joinToString(" ")
     }
@@ -191,6 +209,7 @@ data class RevealDetails(
     }
 
     fun requestLine(alone: Boolean): String {
+        if (coachReading != null) return title
         if (reason != null) return reason
         if (result == GoalResult.Uncertain || goals.isEmpty()) return ""
         val asked = if (alone) "You asked for" else "The coach asked for"
@@ -234,6 +253,9 @@ data class RevealDetails(
 
     private val covered = (owners + clears).distinct().sortedBy { it.number }
     val spotWord = when {
+        coachReading?.unsure == true -> "Not sure"
+        coachReading != null && clears.isEmpty() -> "No clear"
+        coachReading != null -> if (clears.size == 1) names(clears) else "${clears.size} cleared"
         arrows.isEmpty() -> title
         result == GoalResult.Uncertain -> TableWords.UNSURE
         covered.size > owners.size -> "Covered"
@@ -251,6 +273,7 @@ data class RevealDetails(
 
     /** Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there. */
     val spotLine = when {
+        coachReading != null -> title
         arrows.isEmpty() -> ""
         result == GoalResult.Uncertain -> TableWords.UNSURE
         covered.size > owners.size -> {
@@ -267,12 +290,14 @@ data class RevealDetails(
     val goalLine = when {
         reason != null -> reason
         arrows.isEmpty() -> ""
-        result == GoalResult.Met && goals.indices.any {
+        coachReading == null && result == GoalResult.Met && goals.indices.any {
             goals[it] == Goal.OneClears && goalsMet.getOrNull(it) == true && clearOne[it]
         } && arrivals.any { it !in clears } -> requestLine(false)
         else -> listOfNotNull(result.goalLine(goals.size), callLine).joinToString(" ")
     }
-    val spoken get() = (listOfNotNull(callLine?.let { "$title $it" }, if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") +
+    private val summary = if (coachReading == null) callLine?.let { "$title $it" }
+        else listOfNotNull(Sentences.COACH_CREDIT, title, callLine, ourLine).joinToString(" ")
+    val spoken get() = (listOfNotNull(summary, if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") +
         arrows.map { it.spoken } + listOfNotNull(spotWord, missingLine)).joinToString(" ")
 }
 
@@ -346,4 +371,4 @@ internal fun View.Finished.text(clears: List<Seat>?): String {
 }
 
 val View.Finished.shareText get() =
-    (listOf(text) + habit.countLines + "This is a practice round. The team and the counts are made up.").joinToString("\n")
+    (listOf(text) + shown?.details?.caption.orEmpty() + habit.countLines + "This is a practice round. The team and the counts are made up.").joinToString("\n")

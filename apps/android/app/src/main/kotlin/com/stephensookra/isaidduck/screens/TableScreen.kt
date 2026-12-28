@@ -43,7 +43,7 @@ internal fun TableScreen(content: Content, shown: Shown, close: () -> Unit) {
 @Composable
 internal fun TableScreen(table: Table, solo: Boolean, close: () -> Unit) {
     var angle by rememberSaveable { mutableDoubleStateOf(-0.55) }
-    var second by rememberSaveable { mutableDoubleStateOf((table.start + table.covered) / 2) }
+    var second by rememberSaveable { mutableDoubleStateOf(if (table.coachWord == null) (table.start + table.covered) / 2 else table.start) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     fun follow(seat: Seat) {
         selected = if (selected == seat.number) 0 else seat.number
@@ -95,7 +95,7 @@ internal fun TableScreen(table: Table, solo: Boolean, close: () -> Unit) {
             }
             Spacer(Modifier.height(8.dp))
             Text(TableWords.window(table), style = Type.strong)
-            Text("Stripes mean open. Solid means covered. The check ends at ${seconds(table.limit)}.", style = Type.small)
+            if (table.coachWord == null) Text("Stripes mean open. Solid means covered. The check ends at ${seconds(table.limit)}.", style = Type.small)
         }
         Card {
             if (table.ribbons.isNotEmpty()) Text("Tap a path or a seat to follow it.", style = Type.strong)
@@ -192,19 +192,21 @@ private fun TablePicture(
             polygon(front.map { view.project(it, low) } + front.asReversed().map { view.project(it, high) }, color)
         }
         band(0.0, table.start, Color(0xFF829CB9))
-        band(table.covered, table.limit, Paint.ink)
-        val open = table.covered - table.start
-        if (open > 0) {
-            val count = ceil(open * view.perSecond / 10).toInt().coerceAtLeast(2)
-            val pitch = open / (count - 0.5)
-            repeat(count) {
-                val from = table.start + pitch * it
-                band(from, from + pitch / 2, Paint.deepCoral)
+        if (table.coachWord == null) {
+            band(table.covered, table.limit, Paint.ink)
+            val open = table.covered - table.start
+            if (open > 0) {
+                val count = ceil(open * view.perSecond / 10).toInt().coerceAtLeast(2)
+                val pitch = open / (count - 0.5)
+                repeat(count) {
+                    val from = table.start + pitch * it
+                    band(from, from + pitch / 2, Paint.deepCoral)
+                }
             }
+            val edge = if (table.covered == table.limit) Paint.deepCoral else Paint.ink
+            val top = table.spot.map { view.project(it, table.limit) }
+            for (i in top.indices) line(top[i], top[(i + 1) % top.size], edge, 3f)
         }
-        val edge = if (table.covered == table.limit) Paint.deepCoral else Paint.ink
-        val top = table.spot.map { view.project(it, table.limit) }
-        for (i in top.indices) line(top[i], top[(i + 1) % top.size], edge, 3f)
         val order = table.ribbons.indices.sortedBy { table.ribbons[it].arrow.seat.number == selected }
         fun colour(i: Int) = when {
             selected == 0 -> Paint.deepSky

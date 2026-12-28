@@ -1,7 +1,8 @@
 import { Paths } from '../reveal/Paths.tsx'
-import type { Seat, Shown } from '@duck/contracts'
+import { spotResult } from '../reveal/say.ts'
+import type { Seat } from '@duck/contracts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { SEATS } from '../local/room.ts'
+import { SEATS, type LocalShown } from '../local/room.ts'
 import { Arrow, Dot, line, MapView, Spot } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
 import { coverageAt, finish, position, timeline } from './model.ts'
@@ -9,7 +10,7 @@ import type { buildScene, Projection } from './scene.ts'
 
 type Props = {
   world: World
-  shown: Shown
+  shown: LocalShown
   at: number
   onAt: (second: number) => void
   still: boolean
@@ -18,7 +19,7 @@ type Props = {
 const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, useGrouping: false })
 export const seconds = (value: number) => decimal.format(value) + ' s'
 
-function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; shown: Shown }) {
+function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; shown: LocalShown }) {
   const { paths, gap, width, size } = picture
   const open = shown.reading.uncoveredFor
   const left = gap.x > width - 148
@@ -75,7 +76,7 @@ function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; sh
         <text textAnchor="middle" y="5" fill="white" fontSize="14" fontWeight="1000">{mine === seat ? 'You' : seat}</text>
       </g>
     })}
-    {open > 0 && <g fill="#c2321a" pointerEvents="none" data-open={open}>
+    {!shown.coachReading && open > 0 && <g fill="#c2321a" pointerEvents="none" data-open={open}>
       <path d={`M${gap.x} ${gap.y}l${left ? -40 : 40} -48v28z`} />
       <rect x={x} y={gap.y - 56} width="116" height="40" rx="12" />
       <text x={x + 58} y={gap.y - 30} fontWeight="1000" fontSize="17" fill="white" textAnchor="middle">Open {seconds(open)}</text>
@@ -149,7 +150,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
     return () => window.removeEventListener('keydown', key)
   }, [shown, flat])
   const dots = flat ? shown.answers.map(a => ({ ...position(a, at), seat: a.seat })) : []
-  const status = coverageAt(shown, at)
+  const status = shown.coachReading ? spotResult(shown).word : coverageAt(shown, at)
   return <section className="grid gap-4">
     {flat ? <>
       <p>3D is unavailable. Follow the dots on the flat map.</p>
@@ -191,9 +192,9 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
       <b aria-live="polite">{status}</b>
       <span role="status" className="sr-only">{seat ? `Following seat ${seat}.` : 'Showing all paths.'}</span>
     </div>
-    <p className="text-xl font-extrabold">{!shown.reading.sure && 'Too close to call. '}{open > 0
+    {!shown.coachReading && <p className="text-xl font-extrabold">{!shown.reading.sure && 'Too close to call. '}{open > 0
       ? `The spot stays open for ${seconds(open)} after the first attacker goes in at ${seconds(start)}.`
-      : `The spot is covered when the first attacker goes in at ${seconds(start)}.`}</p>
+      : `The spot is covered when the first attacker goes in at ${seconds(start)}.`}</p>}
     <Paths shown={shown} world={world} />
     <table className="w-full text-left text-base [&_td]:px-1 [&_th]:px-1 [&_tbody_th]:py-1">
       <caption className="pb-2 text-left">Tap a path or press 1 to 5 to follow a seat.</caption>
@@ -209,7 +210,7 @@ export function TableView({ world, shown, at, onAt, mine }: Props) {
           </> : <td colSpan={3}>No answer</td>}
         </tr>
       })}</tbody>
-      <tfoot><tr><th colSpan={3}>Time open after the first attacker goes in</th><td>{seconds(open)}</td></tr></tfoot>
+      {!shown.coachReading && <tfoot><tr><th colSpan={3}>Time open after the first attacker goes in</th><td>{seconds(open)}</td></tr></tfoot>}
     </table>
   </section>
 }

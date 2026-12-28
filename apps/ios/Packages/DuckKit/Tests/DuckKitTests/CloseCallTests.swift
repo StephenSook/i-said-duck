@@ -38,6 +38,15 @@ import Testing
         #expect(now.goalLine == "A small wobble in one arrow would change this, so we do not score it.")
         if goal == .oneClears {
             #expect(throws: Refusal.self) { try room.finish(line) }
+            try room.readRound(now.id, .seats([.three]))
+            let restored = try Room.Snapshot(room).restore(content)
+            guard case .revealed(let corrected, let before) = restored.view else { Issue.record("Expected reveal"); return }
+            #expect(before != nil && before?.coachReading == nil)
+            #expect(corrected.result == .met && corrected.suggestedLine.who == "Seat 3")
+            #expect(corrected.reveal.ourLine == "Our reading was too close to call.")
+            try room.readRound(now.id, nil)
+            guard case .revealed(let undo, _) = room.view else { Issue.record("Missing undo"); return }
+            #expect(undo.reveal == now.reveal)
             return
         }
         #expect(throws: seatFault) { try room.finish(LastLine()) }

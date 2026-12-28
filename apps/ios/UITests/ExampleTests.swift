@@ -46,6 +46,7 @@ import XCTest
             format: "label BEGINSWITH 'Example' AND label CONTAINS '5 arrows, 5 plans.' AND label CONTAINS 'Seat 2 has the job.'"
         ))
         XCTAssertTrue(story.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["I read it differently"].exists)
         XCTAssertFalse(app.buttons["Pause"].exists)
         XCTAssertFalse(app.buttons["Play again"].exists)
         press("Try it yourself")

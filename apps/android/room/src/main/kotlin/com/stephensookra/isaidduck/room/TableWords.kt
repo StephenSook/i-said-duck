@@ -15,6 +15,7 @@ object TableWords {
     fun seconds(value: Double) = "%.2f".format(Locale.ROOT, value).trimEnd('0').trimEnd('.') + " s"
 
     fun window(table: Table): String {
+        if (table.coachWord != null) return "Times follow the drawn paths."
         val start = seconds(table.start)
         val open = seconds(table.covered - table.start)
         val said = if (table.covered > table.start) "The spot stays open for $open after the first attacker goes in at $start."

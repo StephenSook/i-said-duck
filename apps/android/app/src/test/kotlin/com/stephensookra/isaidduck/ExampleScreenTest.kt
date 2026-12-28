@@ -74,6 +74,7 @@ class ExampleScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java
         doesNotSee("Pause")
         doesNotSee("Play again")
         checkButtons()
+        doesNotSee("I read it differently")
         press("Try it yourself")
         shadowOf(Looper.getMainLooper()).idle()
         page.onNodeWithText("Draw what you would do").assertIsFocused()

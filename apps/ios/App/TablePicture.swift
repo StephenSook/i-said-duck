@@ -137,6 +137,7 @@ private struct SidewaysDrag: UIGestureRecognizerRepresentable {
         band(back, 0, table.start, Self.early.opacity(0.35))
         band(front, 0, table.start, Self.early.opacity(0.55))
 
+        guard table.coachWord == nil else { return }
         let open = table.covered - table.start
         if open > 0 {
             let count = max(2, (open * picture.perSecond / 10).rounded(.up))
