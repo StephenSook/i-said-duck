@@ -43,3 +43,11 @@ Tool: Junie. Everything on the site is made up, and so are the longer words the 
 - No pictures from before the fix.
 - No line in `docs/JETBRAINS-LOG.md` yet, though `AGENTS.md` asks for one, and no `Commits:` line here, because this task allowed no commit.
 - No person has reviewed it.
+
+## After the agent
+
+- Claude Code kept all of it.
+- The open question was speed, because the fix reads the page after each change. Measured in Chromium with the processor slowed six times: 3 to 9 ms for a usual pass, 20 ms for the slowest one, on the first page. Drawing one line made 37 passes, 3 ms each, 10 ms at worst.
+- Not measured on a real slow phone.
+
+Commits: 60a8a57f0024
