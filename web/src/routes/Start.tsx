@@ -143,7 +143,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
               {!afterMap && draw}
             </div>
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
-              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)]'}>
+              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-528px)))]'}>
               {!us && <RoundFilters habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />

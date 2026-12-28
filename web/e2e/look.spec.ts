@@ -233,7 +233,7 @@ async function clear(page: Page, where: string, sizes: readonly (readonly [numbe
     await page.setViewportSize({ width, height })
     await page.evaluate(() => document.fonts.ready)
     const wrong = await page.evaluate(() => {
-      const boxed = (css: string) => [...document.querySelectorAll(css)].filter((e) => !e.closest('clipPath')).map((e) => ({ e, r: e.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && r.height > 0)
+      const boxed = (css: string) => [...document.querySelectorAll(css)].filter((e) => !e.closest('clipPath') && e.checkVisibility()).map((e) => ({ e, r: e.getBoundingClientRect() })).filter(({ r }) => r.width > 0 && r.height > 0)
       const named = (e: Element) => `${e.closest('[data-part]')?.getAttribute('data-part') ?? e.tagName} "${e.textContent?.trim().slice(0, 20)}"`
       // A turned shape is smaller than the box round it, so ask the shape itself about points inside the word.
       const covers = (e: Element, r: DOMRect, w: DOMRect) => {

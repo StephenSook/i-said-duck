@@ -219,7 +219,6 @@ h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outli
   .start .poster:has(.start-about) { gap: 8px; }
   /* Her wires start halfway across. */
   .start-about { max-width: 46%; }
-  .start .poster:has(.start-about) .start-in .map { max-height: max(180px, calc(100svh - 340px - min(6.45vw, 11.4svh, 88px) * 2.1)); }
 }
 /* Four links reach over her wire on the smallest wide screen, so she stands a little lower there. */
 @media (min-width: 1024px) and (max-width: 1199px) { .start .coach { top: 8px; } }
