@@ -111,12 +111,16 @@ async function record(h: Hand, part: Part, size: Size, dir: string, faults: stri
     maxWidth: width * size.deviceScaleFactor, maxHeight: height * size.deviceScaleFactor,
   })
   let madeUp = false, before = ''
-  const hold = async (name: string, started?: number) => {
+  const hold = async (name: string, holdMs?: number, started?: number) => {
     const { at, words, madeUp: example } = await snapshot(page)
     if (!words) throw Error('Blank screen at ' + name)
     madeUp ||= example
-    steps.push({ name, started, at, words })
-    await wait(Math.ceil(reading(before, words) * 1000))
+    // The first picture can be stamped a few ms ahead of the clock, like the last one.
+    const early = frames[0]! - at
+    if (early > 100) throw Error(`${name} came ${early} ms before the first picture`)
+    const from = Math.max(frames[0]!, steps.at(-1)?.at ?? 0)
+    steps.push({ name, started: started && Math.max(started, from), at: Math.max(at, from), words })
+    await wait(holdMs ?? Math.ceil(reading(before, words) * 1000))
     before = words
   }
   const expected = ['Opening', ...part.steps.map(s => s.name)]
@@ -125,12 +129,12 @@ async function record(h: Hand, part: Part, size: Size, dir: string, faults: stri
     await first
     clearTimeout(timer)
     if (!frames.length) throw Error('Chromium sent no frames')
-    await hold('Opening')
+    await hold('Opening', part.openingMs)
     for (const step of part.steps) {
       const started = Date.now()
       await step.run(h)
       if (step.moving) motion.push([started, Date.now()])
-      await hold(step.name, started)
+      await hold(step.name, step.holdMs, started)
     }
   } finally {
     await cdp.send('Page.stopScreencast')
