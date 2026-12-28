@@ -37,7 +37,7 @@ The questions come from the [rules](https://cloud9.devpost.com/rules).
 
 | Criterion | Screen | File | Test |
 |---|---|---|---|
-| "How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` | `web/src/local/liveTicket.ts` and [the log](docs/JETBRAINS-LOG.md), which shows 18 such tasks | `pnpm build && pnpm e2e:live` (`web/e2e/live.spec.ts`) |
+| "How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` | `web/src/local/liveTicket.ts` and [the log](docs/JETBRAINS-LOG.md), which shows 19 such tasks | `pnpm build && pnpm e2e:live` (`web/e2e/live.spec.ts`) |
 | "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | The first page, `/` | `web/src/routes/Solo.tsx` | `web/e2e/loop.spec.ts` |
 | "solving a real problem for a real audience" | Coach page and five seats, `/coach` | `web/src/routes/Coach.tsx` | `web/e2e/room.spec.ts` |
 | "How creative and novel is the concept and does the project differ from existing concepts?" | The reveal, after the last arrow | `reader/ts/read.ts` | `web/e2e/look.spec.ts` |
@@ -55,7 +55,7 @@ This guide is a draft.
 - **Match data on a screen**. Every team, map and round you can see is made up, so there is no insight for Cloud9 yet.
 - **Sessions with people**. No coach and no team has used it.
 - **Live rooms on several devices**. The pages join the room server. We tested separate browsers on one computer. A script also played a seat on a real iPhone over home Wi-Fi, in Safari and in our app. Two real Android phones shared one room in our app, by cable and over home Wi-Fi. No person has played a live round on phones yet. Live rooms are not online for judges.
-- **Most of the work in JetBrains tools**. The log shows 18 tasks so far in Air or Junie. Most of the work ran outside those tools.
+- **Most of the work in JetBrains tools**. The log shows 19 tasks so far in Air or Junie. Most of the work ran outside those tools.
 <!-- not-there-yet:end -->
 
 ## Check one thing yourself

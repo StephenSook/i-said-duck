@@ -48,3 +48,10 @@ All rooms here are made up (`madeUp: true`).
 - "Seat 2 and 1 drone" counts as two seats, so nothing changes there.
 - The Swift and Kotlin files were read in part, not built or run.
 - No line in `docs/JETBRAINS-LOG.md` yet, though `AGENTS.md` asks for one. It needs a commit, and this task allowed none.
+
+## After the agent
+
+- Claude Code read the change and kept all of it.
+- The phone apps get the same rule in a task of their own.
+
+Commits: c03854191ff9

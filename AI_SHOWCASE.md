@@ -24,7 +24,7 @@ The test used separate browsers on one computer. No person has reviewed this tas
 
 Most tasks ran outside JetBrains tools. None of the 30 rows for Dec 26, 2026 lists Air or Junie.
 
-**The [log](docs/JETBRAINS-LOG.md) shows 18 tasks in JetBrains tools, all since Dec 27, 2026.**
+**The [log](docs/JETBRAINS-LOG.md) shows 19 tasks in JetBrains tools, all since Dec 27, 2026.**
 
 <details>
 <summary>All Air and Junie tasks, with code and tests</summary>
@@ -56,6 +56,7 @@ Each commit below shows the agent's own work before later fixes.
 | Nothing is cut off or split when the text is very large | Junie | [`c3997e6e34f8`](https://github.com/StephenSook/i-said-duck/commit/c3997e6e34f8) | `/play`, `/habits` and the drawing page, with large text | `web/src/habits/habits.css` | `web/e2e/large-text.spec.ts` |
 | Headlines, tables and the drawing map fit when the text is very large | Junie | [`a0de73f2d58c`](https://github.com/StephenSook/i-said-duck/commit/a0de73f2d58c) | `/habits` and the drawing page, with large text | `web/src/habits/habits.css` | `web/e2e/large-text.spec.ts` |
 | A long word gets smaller letters before it splits | Junie | [`60a8a57f0024`](https://github.com/StephenSook/i-said-duck/commit/60a8a57f0024) | Every page, on a small phone or with large text | `web/src/ui/fit.ts` | `web/e2e/large-text.spec.ts` |
+| The result says when the call named another seat | Junie | [`c03854191ff9`](https://github.com/StephenSook/i-said-duck/commit/c03854191ff9) | The coach names a player, and somebody else does the job | `web/src/local/lines.ts` | `web/src/reveal/no-clash.test.tsx` |
 
 </details>
 
