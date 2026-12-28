@@ -68,6 +68,7 @@ for (const [name, url] of Object.entries(habitMap)) {
 
 test('words stay whole on How it works with big text', async ({ page }) => {
   await page.goto('/how')
+  await expect(page.locator('.how summary').first()).toBeVisible()
   for (const summary of await page.locator('.how summary').all()) await summary.click()
   await double(page)
   for (const width of WIDTHS) {

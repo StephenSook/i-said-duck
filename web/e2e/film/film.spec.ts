@@ -42,7 +42,8 @@ test('the browser sends timestamped JPEGs as the pointer moves', async ({ page, 
   h.cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
     expect(data.startsWith('/9j/')).toBe(true)
     times.push(Number(metadata.timestamp))
-    void h.cdp.send('Page.screencastFrameAck', { sessionId })
+    // The last frame can arrive while the page closes.
+    h.cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
   })
   await h.cdp.send('Page.startScreencast', { format: 'jpeg', quality: 96 })
   await h.aim(page.getByRole('button', { name: 'Draw what you would do' }))
