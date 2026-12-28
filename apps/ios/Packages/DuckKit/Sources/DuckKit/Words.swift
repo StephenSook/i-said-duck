@@ -24,6 +24,10 @@ public enum Sentences {
     public static let chooseSeat = "Choose one seat"
     public static let matches = "This matches an answer the coach marked."
     public static let leftOpen = "The words left this open."
+    /// Why nobody can have the job yet, and what the coach can do.
+    public static func unassigned(_ result: GoalResult, _ reason: String?) -> String {
+        "\(reason ?? (result == .uncertain ? TableWords.unsure : leftOpen)) Change the words or leave the job open."
+    }
     public static let leaveOpen = "Leave this open on purpose."
     public static let cardGuide = "One line for the day before. Players may not bring it into an official match."
     public static let newSentence = "New sentence"

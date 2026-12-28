@@ -394,8 +394,8 @@ class KeepTest : Hands<MainActivity>(MainActivity::class.java) {
         drawFive()
         press("Show all five")
         press("Finish with these words")
-        // Nobody used an ability, so there is no seat to give the job to.
-        sees("The words left this open.")
+        // No answer the coach marked was met, so there is no seat to give the job to.
+        sees("Too close to call. Change the words or leave the job open.")
         doesNotSee("Which seat?")
         press("Leave this open on purpose.")
         page.activityRule.scenario.recreate()

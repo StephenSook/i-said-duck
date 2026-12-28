@@ -201,7 +201,7 @@ public struct Shown: Sendable, Identifiable {
     let reading: SpotReading
     public let result: GoalResult
     public var canAssign: Bool { result != .missed && reading.goalsMet.contains(true) }
-    let reason: String?
+    public let reason: String?
     public let suggestedLine: LastLine
     public let arrows: [Arrow]
     let plans: [Plan]

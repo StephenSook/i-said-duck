@@ -106,7 +106,7 @@ fun WriteLastLine(game: Game) {
             Text(if (game.desk.needsNewCard) "The card rules changed. Make this card again." else Sentences.CARD_GUIDE)
             if (!now.reading.canAssign) {
                 if (game.desk.needsNewCard) Text(line.text)
-                Text(Sentences.LEFT_OPEN, style = Type.strong)
+                Text(Sentences.unassigned(now.result, now.reading.reason), style = Type.strong)
             } else if (now.result == GoalResult.Uncertain) {
                 Text("${TableWords.UNSURE} ${Sentences.CHOOSE_JOB}", style = Type.strong)
             }

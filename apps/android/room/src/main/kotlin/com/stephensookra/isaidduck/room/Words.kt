@@ -18,6 +18,9 @@ object Sentences {
     const val CHOOSE_JOB = "Choose who has the job or leave it open."
     const val WHICH_SEAT = "Which seat?"
     const val CHOOSE_SEAT = "Choose one seat"
+    /** Why nobody can have the job yet, and what the coach can do. */
+    fun unassigned(result: GoalResult, reason: String?) =
+        "${reason ?: if (result == GoalResult.Uncertain) TableWords.UNSURE else LEFT_OPEN} Change the words or leave the job open."
     const val LEAVE_OPEN = "Leave this open on purpose."
     const val CARD_GUIDE = "One line for the day before. Players may not bring it into an official match."
     fun firstWords(ability: String) = "Somebody clear the ${ability.lowercase()} before we go in."

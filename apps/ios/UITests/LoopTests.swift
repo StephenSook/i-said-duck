@@ -97,6 +97,8 @@ import XCTest
 
     func testLastLineEditStaysOnlyForThisRound() throws {
         app.launch()
+        press(app.buttons["Use my words"])
+        press(app.switches["Everyone goes around it"].firstMatch)
         press(app.buttons["Draw what you would do"])
         press(app.switches["Stay here"].firstMatch)
         lock()
@@ -160,21 +162,18 @@ import XCTest
         press(app.buttons["Back to the arrows"])
         press(app.buttons["Put both side by side"])
         press(app.buttons["Write the last line"])
-        let seat = app.buttons["Which seat?"]
-        XCTAssertEqual(seat.value as? String, "Choose one seat")
-        XCTAssertEqual(app.switches["Leave this open on purpose."].firstMatch.value as? String, "0")
+        // Nobody cleared the spot, so there is no seat to choose. The page gives the reason and the two ways on.
+        XCTAssert(app.staticTexts["Too close to call. Change the words or leave the job open."].exists)
+        XCTAssertFalse(app.buttons["Which seat?"].exists)
+        let open = app.switches["Leave this open on purpose."].firstMatch
+        XCTAssertEqual(open.value as? String, "0")
         press(app.buttons["Make the card"])
-        XCTAssert(app.staticTexts["One person needs the job. Choose one seat."].exists)
-        reach(seat, up: false).tap()
-        let three = app.buttons["Seat 3"].firstMatch
-        XCTAssert(three.waitForExistence(timeout: 3))
-        three.tap()
+        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'This plan does not match'")).exists)
+        reach(open, up: false).tap()
         wait()
-        XCTAssertEqual(seat.value as? String, "Seat 3")
+        XCTAssertEqual(open.value as? String, "1")
         press(app.buttons["Make the card"])
-        // A name longer than 128 letters cannot be looked up by itself.
-        let card = "The coach chose Seat 3. The drawing did not settle it. Seat 3 checks it with a drone, before anyone goes in. Skip it if you see it is not there."
-        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label == %@", card)).exists)
+        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label CONTAINS 'Still open: nobody has this job.'")).exists)
     }
 
     func testADotAndAWallAreRefusedAndALockedSeatIsNotShown() {
@@ -657,7 +656,13 @@ import XCTest
         XCTAssertFalse(app.switches["Leave this open on purpose."].exists)
         try look("last line", audit)
         lookFurther("last line")
-        app.buttons["Make the card"].tap()
+        // No seat cleared the spot alone, so the coach picks one.
+        reach(app.buttons["Which seat?"].firstMatch, up: false).tap()
+        let two = app.buttons["Seat 2"].firstMatch
+        XCTAssert(two.waitForExistence(timeout: 3))
+        two.tap()
+        wait()
+        press(app.buttons["Make the card"])
         XCTAssert(app.staticTexts["One job, one person"].waitForExistence(timeout: 3))
         wait()
         try look("card", audit)

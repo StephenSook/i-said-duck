@@ -34,7 +34,7 @@ struct WriteLastLine: View {
                     Text(game.room.needsNewCard ? "The card rules changed. Make this card again." : Sentences.cardGuide)
                     if !shown.canAssign {
                         if game.room.needsNewCard { Text(line.text) }
-                        Text(Sentences.leftOpen).font(.strong)
+                        Text(Sentences.unassigned(shown.result, shown.reason)).font(.strong)
                     } else if shown.result == .uncertain {
                         Text("\(TableWords.unsure) \(Sentences.chooseJob)").font(.strong)
                     } else {
