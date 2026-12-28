@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.stephensookra.isaidduck.BuildConfig
 import com.stephensookra.isaidduck.Card
 import com.stephensookra.isaidduck.CoachCard
 import com.stephensookra.isaidduck.Extra
@@ -72,7 +71,7 @@ fun Modifier.picture(words: String) = clearAndSetSemantics {
 }
 
 @Composable
-fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
+fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit) {
     val context = LocalContext.current
     val runs = remember(game.content, context) {
         if (game.content !== game.first) emptyList()
@@ -119,7 +118,6 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
                     if (desk.sentence == null) QuietButton("Play the example", Modifier.focusRequester(play).focusProperties { canFocus = true }, Paint.ink) { playing = true }
                     if (desk.sentence == null) QuietButton("Use my words", colour = Paint.ink) { game.editWords(wording) }
-                    if (BuildConfig.DEBUG || BuildConfig.ROOM_SITE.isNotBlank()) QuietButton("Join a room", colour = Paint.ink, onClick = join)
                 }
             }
         },
@@ -140,6 +138,10 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
             }
             Fault(game.refusal)
         }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            QuietButton("Join a room", colour = Paint.ink, onClick = join)
+            QuietButton("Play with no internet", colour = Paint.ink, onClick = host)
+        }
         if (runs == null) Text(Recording.REFUSAL)
         else if (runs.isNotEmpty()) {
             Text("Choose a recording", style = Type.strong)
@@ -150,14 +152,16 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
 
 /** What the coach marks before anyone draws. No player sees it before the reveal. */
 @Composable
-internal fun Goals(game: Game) {
-    val picked = game.desk.goals
+internal fun Goals(game: Game) = Goals(game.desk.goals, game::editGoals)
+
+@Composable
+internal fun Goals(picked: List<Goal>, edit: (List<Goal>) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Answers you would be happy with", style = Type.strong)
         for (goal in Goal.entries) {
             val on = goal in picked
             ChoiceRow(on, Modifier.toggleable(on, role = Role.Checkbox) { checked ->
-                game.editGoals(Goal.entries.filter { if (it == goal) checked else it in picked })
+                edit(Goal.entries.filter { if (it == goal) checked else it in picked })
             }) {
                 Checkbox(on, null, colors = CheckboxDefaults.colors(checkedColor = Paint.ink, uncheckedColor = Paint.ink))
                 Text(goal.say)

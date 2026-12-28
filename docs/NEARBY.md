@@ -42,4 +42,11 @@ The coach's phone or tablet is the room. The players' phones talk to it over Blu
 - The first message carries the seat code, and nothing encrypts it. A stranger's device in range could copy the room's id, pose as the coach and take that code.
 - That does not let them read or change an arrow. The phone believes only what the key from the coach's screen has signed, and it stops when the coach's list holds another key for its seat: "The coach's device has another key for this phone. Start a new room."
 - So a stranger can spoil the start of a room, but not in secret. The answer is a new room.
-- A phone that reached a wrong device must not wait there. If nothing signed by the coach comes within a few seconds, it lets go and looks for another one. **To do, before the screens.**
+- Android waits 6 seconds from each new line for the core to accept the coach's signed list. It then drops a silent or unsigned device, skips it for 60 seconds and looks for another one. The same device can answer again after that.
+- The coach first sends that list on "Everyone is in". A real coach who is still showing codes can time out too. Before joining closes, an Android coach holds a dropped phone's place for 75 seconds. The count includes these places. The coach still needs each phone's own key for the digits. If someone left for good, wait for their place to expire before closing joining.
+
+## Android privacy
+
+- The app asks for Bluetooth access when you start or join a room with no internet. Older Android phones ask for location to find the room.
+- The scanner asks for the camera when you tap "Scan code". It reads frames in memory and saves none. You can paste the code instead.
+- The coach keeps the room in memory. The player's private room file holds the invite and the saved round, including the drawing. It stays when the app closes. "Leave it" removes the file. If the file is damaged, the phone can remove it even if it cannot find the old key.

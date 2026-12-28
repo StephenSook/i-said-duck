@@ -16,6 +16,9 @@ class JoinTest : Hands<MainActivity>(MainActivity::class.java) {
         sees("The room makes your key. This phone sends it back each time you rejoin.")
         sees("The room gets your seat number, arrow, times and the word you tap.")
         sees("Nobody types a name.")
+        sees("Bluetooth links the phones.")
+        sees("The app reads camera frames in memory and does not save them.")
+        sees("Leave it to erase the file.")
         sees("The room empties 24 hours after it opens.")
         sees("four rooms")
         sees("Remove last line")
@@ -30,9 +33,20 @@ class JoinTest : Hands<MainActivity>(MainActivity::class.java) {
         }
     }
 
-    @Test fun joinOnlyAppearsWhenAvailableAndRejectsOtherSites() {
+    @Test fun oneScannerRejectsOtherVersionsBeforeBluetooth() {
+        sees("Play with no internet")
+        press("Join a room")
+        sees("Scan code")
+        page.onNode(hasContentDescription("Invite link")).performTextReplacement("isaidduck-nearby:2:e30")
+        press("Join")
+        sees("This code is from another version of the app.")
+        doesNotSee("isaidduck-nearby:")
+        press("Back")
+    }
+
+    @Test fun joinRejectsOtherSites() {
         if (!BuildConfig.DEBUG && BuildConfig.ROOM_SITE.isBlank()) {
-            doesNotSee("Join a room")
+            sees("Join a room")
         } else {
             press("Join a room")
             page.onNode(hasContentDescription("Invite link")).performTextReplacement(

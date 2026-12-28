@@ -33,6 +33,8 @@ class RoomFile(folder: File) : RoomStorage {
     private val file = File(folder, "nearby.json")
     private val next = File(folder, "nearby.new")
 
+    fun exists() = !Files.notExists(file.toPath())
+
     override fun read(): SavedRoom? {
         if (Files.notExists(file.toPath())) return null
         val saved = Json.parseToJsonElement(file.readBytes().decodeToString(throwOnInvalidSequence = true)).jsonObject

@@ -40,8 +40,9 @@ class PlayerRoom(
     private val show: (PlayerView) -> Unit = {},
 ) : AutoCloseable {
     private var number: Long? = null
-    private val link = RoomLink(loop, line, false, ::publish, ::connected, ::received, { number = null })
+    private val link = RoomLink(loop, line, false, ::publish, ::connected, ::received, { lost() })
     private var core: PhoneRoom? = null
+    private var deadline: Cancel? = null
     private var clock: Cancel? = null
     private var seat: Int? = null
     private var phone: PhoneState? = null
@@ -100,11 +101,33 @@ class PlayerRoom(
 
     private fun connected(id: Long) {
         number = id
+        deadline = loop.later(6000) { if (number == id) link.tryAnother(id) }
         step { this.connected() }
     }
 
+    private fun lost() {
+        deadline?.cancel()
+        deadline = null
+        number = null
+    }
+
     private fun received(id: Long, text: String) {
-        if (id == number) step { got(text) }
+        if (id != number) return
+        step {
+            val next = got(text)
+            // Only a signed list makes the core send our key, including on reconnect.
+            // Old digits survive a drop. A clock tick can send other messages.
+            if (deadline != null && (next.phonesIn != phone?.phonesIn ||
+                    next.warnings.any { it.round == null && it !in phone?.warnings.orEmpty() } ||
+                    next.send.any { envelope ->
+                        val msg = Json.parseToJsonElement(envelope).jsonObject.getValue("msg").jsonPrimitive.content
+                        Json.parseToJsonElement(msg).jsonObject["type"] == JsonPrimitive("key")
+                    })) {
+                deadline?.cancel()
+                deadline = null
+            }
+            next
+        }
     }
 
     fun active(foreground: Boolean) = link.active(foreground)
@@ -145,7 +168,7 @@ class PlayerRoom(
     private fun disconnect() {
         clock?.cancel()
         clock = null
-        number = null
+        lost()
         link.stop()
     }
 

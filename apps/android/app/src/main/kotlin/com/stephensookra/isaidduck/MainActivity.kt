@@ -48,6 +48,7 @@ import com.stephensookra.isaidduck.screens.ChangeWords
 import com.stephensookra.isaidduck.screens.Compare
 import com.stephensookra.isaidduck.screens.Draw
 import com.stephensookra.isaidduck.screens.LivePages
+import com.stephensookra.isaidduck.screens.NearbyPages
 import com.stephensookra.isaidduck.screens.Reveal
 import com.stephensookra.isaidduck.screens.Start
 import com.stephensookra.isaidduck.screens.WriteLastLine
@@ -122,6 +123,9 @@ fun App(content: Content) {
     }
     var joining by rememberSaveable { mutableStateOf(false) }
     val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
+    val nearby = remember(activity) { ViewModelProvider(activity)[NearbyModel::class.java] }
+    nearby.session?.let { return NearbyPages(content, it) }
+    var remind by rememberSaveable { mutableStateOf(true) }
     val next = room.incoming
     val problem = room.invalid
     if (problem != null) {
@@ -147,7 +151,20 @@ fun App(content: Content) {
             )
         } else LaunchedEffect(next) { join() }
     }
-    if (joining) return LivePages(content) { joining = false }
+    if (nearby.saved && remind && next == null && problem == null && room.session == null) {
+        AlertDialog(
+            onDismissRequest = { remind = false },
+            title = { Text("Room with no internet") },
+            text = { Text("Leave it to erase your saved room.") },
+            confirmButton = { QuietButton("Go back to your room") { nearby.join() } },
+            dismissButton = { QuietButton("Leave it", onClick = nearby::discard) },
+        )
+    }
+    if (joining) return LivePages(content, { code ->
+        joining = false
+        remind = true
+        nearby.join(code)
+    }) { joining = false }
     val back = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
@@ -178,7 +195,10 @@ fun App(content: Content) {
                     clip = away > 0
                     shape = RoundedCornerShape(32.dp)
                 },
-            ) { Screen(game, game.open) { joining = true } }
+            ) { Screen(game, game.open, nearby::host) {
+                remind = true
+                joining = true
+            } }
         }
     }
 }
@@ -199,7 +219,7 @@ internal fun SaveNotice(notices: Notices) {
 
 /** One page at a time, in the order of the loop. */
 @Composable
-private fun Screen(game: Game, open: List<Extra>, join: () -> Unit) {
+private fun Screen(game: Game, open: List<Extra>, host: () -> Unit = {}, join: () -> Unit) {
     val coach = game.coach
     val player = game.player
     when (open.lastOrNull()) {
@@ -209,7 +229,7 @@ private fun Screen(game: Game, open: List<Extra>, join: () -> Unit) {
         null -> Unit
     }
     when (coach) {
-        is View.Writing -> key(coach.roundId) { coach.before.let { if (it == null) Start(game, coach, join) else ChangeWords(game, it) } }
+        is View.Writing -> key(coach.roundId) { coach.before.let { if (it == null) Start(game, coach, host, join) else ChangeWords(game, it) } }
         is View.CoachWaiting -> if (player == null) AllLocked(game) else key(coach.round.id, player.first) { Draw(game, player.first, player.second, coach.lockedCount) }
         is View.Revealed -> key(coach.now.id) { Reveal(game, coach.now, first = coach.before == null) }
         is View.Finished -> CardPage(game, coach)
