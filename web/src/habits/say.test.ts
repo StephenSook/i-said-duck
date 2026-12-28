@@ -56,6 +56,9 @@ test('alive, unclear and dead each have their own words', () => {
     holds({ ...habit([[30, 50]], [[1, 20]]), state: 'dead' }),
   ].map((w) => w.word)
   expect(words).toEqual(['Still there.', 'Not clear.', 'Mostly gone.'])
+  // The people who did it may have left, so the page must not say that they still do it.
+  const left = holds({ ...habit([[30, 50]], [[12, 20]]), state: 'alive', roster: 'changed' })
+  expect(left).toEqual({ word: 'It was still there.', more: 'But the team name or the five players changed. Look again before you plan on it.' })
 })
 
 test('who, where and how often, in the right words for placed and for thrown abilities', () => {

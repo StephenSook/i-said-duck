@@ -314,6 +314,62 @@ def test_roster():
     assert only(habits.find_habits(*s.loaded()))["roster"] == "changed"
 
 
+def test_roster_looks_at_the_newest_match_too():
+    def words(s):
+        casts, rounds = s.loaded()
+        t = habits.Table(casts, rounds, "defence")
+        return habits.roster(t, only([c for c in habits.count_cases(casts, rounds) if c.is_habit]))
+
+    # The same five in every counted match. Then the team plays another map, and we count nothing there.
+    s = season((6, 6, 6, 6, 6), (5, 5))
+    s.match(T, L, 30, map_name="harbour")
+    assert words(s) == {
+        "roster": "same-five",
+        "kept": 5,
+        "now": 5,
+        "setterStays": True,
+        "renamed": False,
+        "oneTeam": True,
+    }
+
+    # Four new players there: these numbers are about people who left.
+    s = season((6, 6, 6, 6, 6), (5, 5))
+    s.players[T] = [*s.five(T)[:1], *[f"new {i}" for i in range(4)]]
+    s.match(T, L, 30, map_name="harbour")
+    after = words(s)
+    assert (after["roster"], after["kept"], after["now"], after["oneTeam"]) == ("changed", 5, 1, False)
+
+    # One new player only, but it is the one who set the device.
+    s = season((6, 6, 6, 6, 6), (5, 5))
+    setter = AGENTS.index("killjoy")
+    s.players[T] = [f"new {i}" if i == setter else p for i, p in enumerate(s.five(T))]
+    s.match(T, L, 30, map_name="harbour")
+    after = words(s)
+    assert (after["roster"], after["now"], after["setterStays"], after["oneTeam"]) == (
+        "changed",
+        4,
+        False,
+        False,
+    )
+
+    # Somebody else left. It is marked, and it still counts as one team.
+    s = season((6, 6, 6, 6, 6), (5, 5))
+    s.players[T] = [f"new {i}" if i == (setter + 1) % 5 else p for i, p in enumerate(s.five(T))]
+    s.match(T, L, 30, map_name="harbour")
+    after = words(s)
+    assert (after["roster"], after["now"], after["setterStays"], after["oneTeam"]) == (
+        "changed",
+        4,
+        True,
+        True,
+    )
+
+    # A new name in the newest match.
+    s = season((6, 6, 6, 6, 6), (5, 5))
+    s.match(T, L, 30, map_name="harbour", names={T: "New Teapots"})
+    assert (words(s)["roster"], words(s)["renamed"]) == ("changed", True)
+
+
 def test_checks_recount_at_other_sizes_and_an_earlier_cut():
     casts, rounds = season((6, 6, 6, 6, 6), (0, 0)).loaded()
     case = only([c for c in habits.count_cases(casts, rounds) if c.is_habit])
