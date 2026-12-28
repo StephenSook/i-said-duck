@@ -7,11 +7,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.test.*
 
+private val looseJson = Json { ignoreUnknownKeys = true }
+
 class CardGoalsTest {
     @Serializable private data class Live(val card: LastLine, val raw: String, val line: String, val mine: List<String>)
     @Serializable private data class Solo(val goals: List<String>, val count: Int, val first: String, val team: String?)
     @Serializable private data class Examples(val madeUp: Boolean, val shown: LiveShown, val live: List<Live>, val solo: List<Solo>)
-    private val examples = Json { ignoreUnknownKeys = true }.decodeFromString<Examples>(shared("card-goals.json"))
+    private val examples = looseJson.decodeFromString<Examples>(shared("card-goals.json"))
 
     @Test fun liveCards() {
         assertTrue(examples.madeUp && examples.live.size == 3)

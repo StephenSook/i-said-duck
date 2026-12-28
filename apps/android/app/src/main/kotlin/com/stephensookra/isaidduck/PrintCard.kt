@@ -14,6 +14,7 @@ import android.print.PrintAttributes
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withTranslation
 import java.io.File
 import java.io.IOException
@@ -28,7 +29,7 @@ internal fun cardPicture(context: Context, card: View.Finished, world: World): I
     folder.listFiles()?.filter { it.lastModified() < yesterday }?.forEach { it.delete() }
     val file = File.createTempFile("card-", ".png", folder)
     val paper = Paper(PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.NA_LETTER).build())
-    val bitmap = Bitmap.createBitmap(paper.width * 2, paper.height * 2, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(paper.width * 2, paper.height * 2)
     try {
         bitmap.eraseColor(Color.WHITE)
         drawCard(Canvas(bitmap).apply { scale(2f, 2f) }, paper.area, card, world)
