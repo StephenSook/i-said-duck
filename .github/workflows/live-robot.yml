@@ -1,9 +1,11 @@
 name: live robot
-# Opens the live site once an hour and after every deploy, and finishes the solo path.
+# Opens the live site a few times an hour and after every deploy, and finishes the solo path.
 # The address is a repository secret. Nothing here may print it.
 on:
   schedule:
-    - cron: '17 * * * *'
+    # GitHub skips many timed starts, most of all near the full hour. So there are three, away from it, and one is enough.
+    # They are further apart than the longest run, and `concurrency` makes a late one wait for the one before.
+    - cron: '8,28,48 * * * *'
   workflow_dispatch:
   push:
     branches: [main]
