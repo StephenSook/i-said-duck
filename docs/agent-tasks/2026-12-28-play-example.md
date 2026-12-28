@@ -13,7 +13,7 @@ Show both rounds from the story in about 15 seconds from one button on the first
 - Five arrows appear in order. The first result appears at 5.8 seconds. At 8 seconds the compare view's word change replaces "Somebody" with "Seat 2,". The second result appears at 13.8 seconds and stays until replay or close.
 - The title and count come from `resultLines`. The first title is the count, so `requestLine` explains what went unchecked. Screen readers get the label and both sentences and results in one description.
 - Pause stops only this example. Resume continues from the same spot. Neither changes the site's `usePaused` setting. That setting blocks automatic play. With it on, or with reduced motion, the button shows both finished pictures at once.
-- Automatic play waits for 20 quiet seconds, then runs for up to 16 seconds. Input ends it. Home plays once per visit. The existing repeat was on `/screen`. I kept it and added repeats on `/table` until someone makes a choice.
+- Automatic play waits for 20 quiet seconds, then runs for up to 16 seconds. Input ends it. Home plays once per visit. The existing repeat was on `/screen`. I kept it and added repeats on `/table` until someone makes a choice (taken out again, see below).
 - The film tool opens the dialog and waits for the second result. The robot checks both pictures and the return to Draw.
 
 ## Checks
