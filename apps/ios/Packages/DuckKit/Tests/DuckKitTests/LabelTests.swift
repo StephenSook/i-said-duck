@@ -6,6 +6,29 @@ import DuckKit
     let map = CGRect(x: 0, y: 0, width: 360, height: 246)
     let size = CGSize(width: 52, height: 24)
 
+    @Test func largeSetupLabelFitsBothMaps() throws {
+        let examples = try madeUp().examples
+        #expect(examples.count == 2)
+        for example in examples {
+            for width in [320.0, 390, 768, 1366] {
+                let unit = (width - 80) / example.world.size.w
+                let bounds = CGRect(x: 0, y: 0, width: width - 80, height: example.world.size.h * unit).insetBy(dx: 4, dy: 4)
+                for round in example.scenes.prefix(2) {
+                    let people = round.scene.players.map {
+                        CGRect(x: $0.x * unit - 26, y: $0.y * unit - 17, width: 52, height: 34)
+                    }
+                    let ring = round.spot.reduce(CGRect.null) { $0.union(CGRect(x: $1.x * unit, y: $1.y * unit, width: 0, height: 0)) }
+                    for size in [CGSize(width: 176, height: 28), CGSize(width: 340, height: 46)] {
+                        let box = spotLabel(by: ring, size: size, in: bounds, people: people)
+                        #expect(box.width > 0)
+                        #expect(bounds.contains(box))
+                        #expect(!people.contains(where: { $0.intersects(box) }))
+                    }
+                }
+            }
+        }
+    }
+
     @Test func fiveArrowsToOnePlaceStillGetFiveReadableLabels() {
         let ends = Array(repeating: CGPoint(x: 188, y: 91), count: 5)
         let spots = placeLabels(at: ends, size: size, in: map, avoiding: [CGRect(x: 130, y: 113, width: 116, height: 20)])

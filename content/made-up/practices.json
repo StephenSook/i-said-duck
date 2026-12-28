@@ -1,0 +1,69 @@
+{
+  "madeUp": true,
+  "examples": [
+    {
+      "map": "Pondside",
+      "team": "The Geese",
+      "habitId": "geese-pondside-alarm",
+      "rounds": [
+        "pond-1",
+        "pond-2",
+        "pond-3",
+        "pond-4"
+      ],
+      "words": "Somebody clear the alarm box before we go in.",
+      "early": {
+        "hits": 30,
+        "rounds": 50,
+        "series": 4,
+        "from": "2030-01-10",
+        "to": "2030-04-10"
+      },
+      "later": {
+        "hits": 12,
+        "rounds": 20,
+        "series": 2,
+        "from": "2030-05-10",
+        "to": "2030-06-10"
+      },
+      "others": {
+        "hits": 20,
+        "rounds": 400,
+        "series": 40,
+        "from": "2030-01-10",
+        "to": "2030-05-04"
+      }
+    },
+    {
+      "map": "rooftops",
+      "team": "Kettles",
+      "habitId": "kettles-rooftops-defence-alarmbot",
+      "rounds": [
+        "roof-1",
+        "roof-2"
+      ],
+      "words": "Somebody clear the alarmbot before we go in.",
+      "early": {
+        "hits": 28,
+        "rounds": 48,
+        "series": 4,
+        "from": "2031-03-11",
+        "to": "2031-03-14"
+      },
+      "later": {
+        "hits": 3,
+        "rounds": 12,
+        "series": 1,
+        "from": "2031-03-15",
+        "to": "2031-03-15"
+      },
+      "others": {
+        "hits": 10,
+        "rounds": 264,
+        "series": 13,
+        "from": "2031-03-11",
+        "to": "2031-03-15"
+      }
+    }
+  ]
+}

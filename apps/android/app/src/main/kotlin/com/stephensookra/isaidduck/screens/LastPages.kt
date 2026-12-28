@@ -92,6 +92,7 @@ fun WriteLastLine(game: Game) {
     var attempt by remember { mutableIntStateOf(0) }
     fun put(new: LastLine) {
         game.desk = game.desk.copy(line = new)
+        game.keep()
         game.refusal = null
     }
     @Composable
@@ -188,6 +189,7 @@ fun CardPage(game: Game, page: View.Finished) {
             for (count in habit.counts) CountRow(count.name, count.words, count.dates)
             Text("Made up, like every team and count in this copy.", style = Type.small)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                if (game.canSwitch) QuietButton("Another team", onClick = game::anotherTeam)
                 QuietButton("Copy for team chat") {
                     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("I Said Duck", page.shareText))
                     if (android.os.Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied.", Toast.LENGTH_SHORT).show()

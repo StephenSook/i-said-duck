@@ -52,6 +52,7 @@ public struct Answer: Hashable, Sendable {
 }
 
 public struct Count: Codable, Hashable, Sendable {
+    var series: Int?
     public let hits: Int
     public let rounds: Int
     public let from: String
@@ -62,6 +63,9 @@ public struct Count: Codable, Hashable, Sendable {
 public struct Habit: Codable, Hashable, Sendable {
     public enum State: String, Codable, Sendable { case alive, unclear, dead }
     public let id: String
+    let map: String?
+    let spot: [Point]?
+    let spotLevel: Int?
     public let team: String
     public let ability: String
     public let early: Count
@@ -74,6 +78,7 @@ public struct Habit: Codable, Hashable, Sendable {
 public struct Place: Codable, Hashable, Sendable {
     public let name: String
     public let at: Point
+    var level: Int?
     public let routeFrom: [Seat: [Point]]
 }
 
@@ -89,6 +94,7 @@ public struct PublicScene: Codable, Hashable, Sendable {
     public let id: String
     public let madeUp: Bool
     public let players: [Player]
+    var map: String?
 
     /// Every scene is checked for five seats when it is read, so a dot is always there.
     public func start(of seat: Seat) -> Point { players.first { $0.seat == seat }!.at }
@@ -115,6 +121,7 @@ public struct World: Codable, Hashable, Sendable {
     public struct Name: Codable, Hashable, Sendable {
         public let name: String
         public let at: Point
+        var level: Int?
     }
     public let madeUp: Bool
     public let name: String
