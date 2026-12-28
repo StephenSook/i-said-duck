@@ -16,6 +16,7 @@ import { EARLY_ROUNDS } from './rule.ts'
 import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, lastSeen, moves, nice, oldNotes, percents, period, plain, rate, sentence, span, sure, when } from './say.ts'
 
 const NO_FIRST = 'No first rounds fit these filters.'
+const noFirstRounds = (narrowed: boolean) => narrowed ? NO_FIRST : 'No first matches yet.'
 const FEW = 8   // habits in the list before "Show all"
 
 export function Page({ data }: { data: HabitData }) {
@@ -139,7 +140,7 @@ function HabitFloor({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   return (
     <div className="hb-side">
       <HabitMap world={world} marks={[...marks, ...loose]} ring={{ spot: habit.spot, word: nice(habit.ability), count: count.hits }} label={`${nice(look.map)}, ${on === 'early' ? 'first' : 'later'} matches. ${count.rounds ? `${rate(count)}, ${period(seen, on)}.` : NO_FIRST}`} />
-      <div className="hb-foot"><SourceTag from="drawn" />{!seen.early.rounds ? <p className="hb-legend">{look.later ? partName(seen.later, 'later') : NO_FIRST}</p> : look.later && seen.later.rounds > 0 ? (
+      <div className="hb-foot"><SourceTag from="drawn" />{!seen.early.rounds ? <p className="hb-legend">{look.later ? partName(seen.later, 'later') : noFirstRounds(seen.narrowed)}</p> : look.later && seen.later.rounds > 0 ? (
         <div className="hb-swap" role="group" aria-label="What the map shows">
           {(['early', 'later'] as Part[]).map((p) => <button key={p} type="button" aria-pressed={on === p} onClick={() => go({ ...look, on: p })}>{partName(seen[p], p)}</button>)}
         </div>
@@ -187,7 +188,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
             {look.later && <b>First</b>}
             <Big count={early} beside={look.later ? later : early} gone={look.later && later.rounds > 0 && habit.state === 'dead' && !narrowed} />
             <p>{period(seen, 'early')}</p>
-          </> : <p>{NO_FIRST}</p>}
+          </> : <p>{noFirstRounds(narrowed)}</p>}
         </div>
         {look.later ? (
           <div ref={after} tabIndex={-1} data-later={`${later.hits}/${later.rounds}`}>
@@ -301,7 +302,7 @@ function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'emp
       <div className="grid gap-1">
         {/* What the data does not record was not counted, so it gets no tag. */}
         {seen.why !== 'unrecorded' && <SourceTag from="counted" madeUp={seen.habit ? data.habitMadeUp[seen.habit.id]! : data.triedMadeUp} />}
-        <h2 className="hb-who" data-empty={seen.why}>{noFirst ? NO_FIRST : say}</h2>
+        <h2 className="hb-who" data-empty={seen.why}>{noFirst ? noFirstRounds(extra) : say}</h2>
       </div>
       {!noFirst && <p className="m-0">{more}</p>}
       {seen.habit && seen.count && <WhichRounds habit={seen.habit} data={data} later={false} counts={{ early: seen.count, later: seen.habit.later }} />}

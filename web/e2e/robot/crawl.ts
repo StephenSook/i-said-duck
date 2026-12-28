@@ -261,7 +261,7 @@ export async function data(page: Page, report: Report) {
     await card.locator(':not(option)').getByText(name).filter({ visible: true }).first().waitFor()
     const words = (await card.innerText()).replace(/\s+/g, ' ')
     if (counts[i]) assert.match(words, new RegExp('1 of ' + counts[i]!.toLocaleString('en-US').replace(',', ',?') + ' round'))
-    else assert.match(words, /No matches in the data/)
+    else assert.match(words, /No (matches in the data|first matches yet)/)
     assert.equal(await page.locator('.hb-box').count(), counts[i])
     for (const fault of await audit(page, errors, true))
       report(fault === 'overflow navigation' ? fault : name + ' ' + fault)
