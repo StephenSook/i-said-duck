@@ -117,15 +117,21 @@ class Season:
                 for tag in ("team1", "team2"):
                     self.names[k, row[tag + "_id"]] = row[tag + "_name"]
                 self.dates[k] = starts[k[:2]]
-            else:
-                self.omitted["invalid"] += 1
         self.rounds = {}
         self.duration = {}
         for r in tables["rounds"]:
-            if game(r) not in maps:
+            if game(r)[:2] not in starts:
+                self.omitted["invalid"] += 1
                 continue
             if not r["side_schedule_ok"]:
                 self.omitted["schedule"] += 1
+                continue
+            if game(r) not in maps:
+                self.omitted["no map"] += 1
+                continue
+            teams = {r["attacker_id"], r["defender_id"]}
+            if len(teams) != 2 or None in teams or any((game(r), t) not in self.names for t in teams):
+                self.omitted["unknown team"] += 1
                 continue
             i = rid(r)
             self.rounds[i] = r
@@ -138,7 +144,8 @@ class Season:
         self.games = defaultdict(set)
         for r in tables["player_round"]:
             i, t = rid(r), r["team_id"]
-            if i not in self.rounds:
+            if i not in self.rounds or (game(r), t) not in self.names:
+                self.omitted["player outside"] += 1
                 continue
             self.games[t, maps[game(r)]].add(game(r))
             self.players[i, r["player_id"]] = r
@@ -151,7 +158,7 @@ class Season:
         self.attack = defaultdict(list)
         for r in tables["ability_casts"]:
             i = rid(r)
-            if i not in self.rounds:
+            if (i, r["team_id"]) not in self.people:
                 self.omitted["outside"] += 1
                 continue
             if r.get("reverted"):
@@ -184,7 +191,8 @@ class Season:
         tracks = defaultdict(dict)
         for r in positions:
             i, p = rid(r), r["player_id"]
-            if i not in self.rounds:
+            if (i, p) not in self.players:
+                self.omitted["position outside"] += 1
                 continue
             events = timeline.get((game(r), p))
             alive = r.get("alive", True)
