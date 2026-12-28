@@ -128,7 +128,7 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
             SaveNotice(store.notices)
             if (saved != null) QuietButton("Return to room", colour = Paint.ink) { join(saved) }
             SentenceField("Invite link", room.link) { room.link = it; fault = null }
-            Text("Paste the player link from your coach.", style = Type.small)
+            Text("Point your camera app at the coach's code, or paste your player link here.", style = Type.small)
             fault?.let { Fault(it, "Ask the coach for the player link.") }
         }
         QuietButton("Back", colour = Paint.ink, onClick = back)
