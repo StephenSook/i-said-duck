@@ -20,4 +20,11 @@ Check 13 reports and the privacy text. Examples use `madeUp: true`.
 - Unchecked Android compilation, device restarts, keyboard, motion, touch, screen readers and layouts at all requested widths.
 - Untouched web source differs on staying, ring labels and key lifetime. Server retention came from the web notice, unchecked against server code.
 
-Commits:
+## After the agent
+
+- Android compiled, but its tests found a fault in this work. A player who drew to open ground read "You did not draw this one." Both apps now use the website's distances: at a place, near it, or on open ground.
+- We put the seat's name back by the ring when one arrow gets there. Two or more still say "2 reach it".
+- An automatic security review found that Forget rooms left an open room running, so the room could save its key again. The app now leaves the room first.
+- The website now also says that everyone who stays put counts as one plan. One shared test compares the ring word with the real page.
+
+Commits: a0e1346a71ae
