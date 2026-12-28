@@ -79,7 +79,8 @@ import XCTest
         wait()
         let field = app.textFields["Skip it if"]
         let original = try XCTUnwrap(field.value as? String)
-        reach(field).tap()
+        // At its end, so deleting takes all of the old words.
+        reach(field).coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.9)).tap()
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: original.count) + "we leave\n")
         wait()
         press(app.buttons["Make the card"])

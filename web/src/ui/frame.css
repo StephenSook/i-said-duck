@@ -163,7 +163,7 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outline: none !important; }
 @media (max-width: 1023px) {
   .solo .intro { gap: 4px !important; }
-  .solo .drawpad-wide .pad .map { max-height: 40svh; }
+  .solo .drawpad-wide .pad .map { max-height: max(40svh, 220px); }
   /* The controls start below the drawing. Sticky stays inside that row.
      In a window lower than 28 lines of text the bar would cover what you set, so there it scrolls with the page. */
   .solo .drawpad-wide .lock-bar {

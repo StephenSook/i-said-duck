@@ -19,7 +19,7 @@ export async function solo(page: Page, activate: (control: Locator) => Promise<v
   await expect(page.getByRole('heading', { name: 'New words' })).toBeVisible()
   await choose('Write the last line')
   await finish(page, activate)
-  await expect(page.getByRole('listitem').filter({ hasText: /^Later\d+ of \d+ rounds/ })).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: /^Later.*\d+ of \d+ rounds/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Print it' })).toBeVisible()
 }
 

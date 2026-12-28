@@ -354,7 +354,7 @@ function Answers({ habit, data, say }: { habit: Habit; data: HabitData; say: str
               {list.map((a, i) => { const l = answerLine(a, habit, data); return (
                 <li key={i} className="flex gap-3"><Tag>{letter(i)}</Tag><div>
                   <b className="text-xl">{l.what}</b><p className="m-0">{l.often}</p><p className="m-0">{l.where}</p>
-                  {l.teams && <details><summary className="min-h-12 cursor-pointer py-3 font-bold">Teams counted</summary>{l.teams.join(', ')}</details>}
+                  {l.teams && <details><summary className="min-h-12 cursor-pointer py-3 font-bold">Teams counted</summary><p className="m-0">{l.teams.join(', ')}</p></details>}
                 </div></li>
               ) })}
             </ol>
