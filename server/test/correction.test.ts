@@ -2,6 +2,7 @@
 import { evictDurableObject } from 'cloudflare:test'
 import { env } from 'cloudflare:workers'
 import type { ClientMsg, Goal, Seat, SessionCreated, SessionOpened, Shown, View } from '@duck/contracts'
+import { teamPlans } from '@duck/contracts/lines'
 import { describe, expect, it } from 'vitest'
 import { MADE_UP } from '../src/rounds.ts'
 import { GOALS, Phone, SEATS, type Table, arrow, inside, lock, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
@@ -18,14 +19,14 @@ const without = ({ coachReading: _, ...rest }: Shown) => rest
 const again = (t: Table, phone: Phone) => Phone.join(t.room.roomId, { token: phone.token })
 const nowOf = (view: View) => { if (view.phase !== 'revealed') throw new Error(view.phase); return view.now }
 
-/** Seat 1 really clears the spot when `clears` is set. Otherwise nobody goes near it. */
-async function revealed({ answered = SEATS, clears = false, goals = GOALS }: { answered?: Seat[]; clears?: boolean; goals?: Goal[] } = {}) {
+/** Seat 1 really clears the spot when `clears` is set. Otherwise nobody goes near it. With `hold`, all five stay put. */
+async function revealed({ answered = SEATS, clears = false, hold = false, goals = GOALS }: { answered?: Seat[]; clears?: boolean; hold?: boolean; goals?: Goal[] } = {}) {
   const t = await sitDown()
   await t.coach.ask({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
   await t.coach.ask({ type: 'seal', roundId: 'round-1', wording: 'Somebody clear the low road first.', goals })
   for (const seat of answered) {
     const from = arrow(seat).path[0]!
-    const more = clears && seat === 1 ? { path: [from, { x: 44, y: 36 }], leaveAt: 0, stamp: { ability: 'drone', at: 1 } } : {}
+    const more = clears && seat === 1 ? { path: [from, { x: 44, y: 36 }], leaveAt: 0, stamp: { ability: 'drone', at: 1 } } : hold ? { path: [from], leaveAt: 0, hold } : {}
     expect((await lock(t, seat, more)).refused).toBeNull()
   }
   if (answered.length < 5) await waitThirtySeconds(t)
@@ -184,6 +185,31 @@ describe('the last line and the saved session', () => {
     expect((await t.coach.ask(finish(true))).refused).toBeNull()
     const usual = await revealed({ clears: true })
     expect((await usual.coach.ask(finish(false))).refused).toBeNull()
+  })
+  it('a plan for the whole team must be the one the round gives, before a correction, with one, and after an undo', async () => {
+    const goals: Goal[] = [...GOALS, { who: 'any', how: 'ignore', grade: 'fine' }]
+    const team = (withWhat: string): ClientMsg => ({ type: 'finish', roundId: 'round-1', ...JOB, who: 'Everyone', withWhat, leftOpen: false })
+    const [ignore, around] = [team(teamPlans.ignore.withWhat), team(teamPlans['go-around'].withWhat)]
+    const stay = () => revealed({ goals, hold: true })
+    const refused = { refused: 'who', view: { phase: 'revealed' } }
+
+    const plain = await stay()
+    expect(await plain.coach.ask(around), 'an answer nobody marked').toMatchObject(refused)
+    expect(await plain.coach.ask(ignore)).toMatchObject({ refused: null, view: { phase: 'finished', card: { who: 'Everyone' } } })
+
+    const fixed = await stay()
+    await fixed.coach.ask(correct([2]))
+    const before = await stored(fixed)
+    for (const plan of [ignore, around]) expect(await fixed.coach.ask(plan), 'Seat 2 cleared it').toMatchObject(refused)
+    expect(await stored(fixed)).toEqual(before)
+    expect((await fixed.coach.ask(finish(false))).refused).toBeNull()
+
+    const undone = await stay()
+    await undone.coach.ask(correct([2]))
+    expect(await undone.coach.ask(ignore)).toMatchObject(refused)
+    await undone.coach.ask(correct(null))
+    expect(await undone.coach.ask(around)).toMatchObject(refused)
+    expect((await undone.coach.ask(ignore)).refused).toBeNull()
   })
   it('says so on every finished screen and in the saved session, and not in its first reply', async () => {
     const t = await revealed()

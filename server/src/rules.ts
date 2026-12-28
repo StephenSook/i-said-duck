@@ -2,7 +2,7 @@
 // Nothing here changes the state it is given. It returns a new one, so the room can save first and show after.
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, Reason, Role, Round, SceneRecord, Seat, Shown } from '@duck/contracts'
-import { goalResult } from '@duck/contracts/lines'
+import { goalResult, teamGoal } from '@duck/contracts/lines'
 import { MAX } from '@duck/contracts/parse'
 import { offers, reasonParts, sameWords, words } from '@duck/contracts/words'
 import { isUsable, readArrows, type Usable } from '@duck/reader'
@@ -130,6 +130,8 @@ export function apply(state: RoomState, role: Role, msg: ClientMsg, tools: Tools
       const last = state.shown.at(-1)!
       if (!msg.leftOpen && last.coachReading === 'unsure') return refuse('leftOpen', 'The coach cannot tell.', 'Leave the job open.')
       if (!msg.leftOpen && !goalResult(last).canAssign) return refuse('leftOpen', 'This plan does not match an answer you marked.', 'Change the words, or tick "leave this open on purpose".')
+      const team = teamGoal(msg)
+      if (team && team !== goalResult(last).team) return refuse('who', 'That plan does not match this round.', 'Choose the plan again.')
       if (!msg.leftOpen && ![msg.who, msg.withWhat, msg.when, msg.skipIf].every((s) => s.trim())) return refuse('who', 'The line needs who, with what, when, and when to skip it.', 'Fill in all four.')
       const { early, later, others } = last.habit
       const { who, withWhat, when, skipIf, leftOpen } = msg
