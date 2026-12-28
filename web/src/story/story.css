@@ -125,8 +125,9 @@
 /* 5. Pictures of the site in two tilted frames each. */
 .tale .real { padding-bottom: 0; background: var(--color-mint); overflow-x: clip; }
 :where(.tale) .screens { position: relative; z-index: 1; display: grid; gap: 64px 48px; max-width: 1680px; margin: 64px auto 0; padding: 0; list-style: none; }
-:where(.tale) .screens li { display: grid; align-content: start; }
-.tale .double-frame { width: min(100%, 460px); margin: 0 auto 32px; }
+:where(.tale) .screens li { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+/* The tilted back corners extend past the width of the photo. */
+.tale .double-frame { width: min(88%, 460px); margin: 0 auto 32px; }
 .tale .double-frame > div { border-radius: 24px; background: var(--color-coral); }
 .tale .double-frame > div + div { overflow: hidden; border: 12px solid #ffffff; background: #ffffff; }
 .tale .double-frame img { display: block; width: 100%; height: auto; border-radius: 12px; }
@@ -158,7 +159,7 @@
 .tale .throw b { font: 900 clamp(1.5rem, 1.2rem + 1vw, 2.25rem)/1.2 var(--font-body); }
 :where(.tale) .throw li svg { position: absolute; right: 24px; bottom: 16px; width: 46%; max-width: calc(100% - 184px); }
 .tale .plain-list { display: grid; gap: 24px; width: auto; margin: 32px 0; padding: 0; list-style: none; }
-.tale .plain-list li { rotate: none !important; min-height: 220px; }
+.tale .plain-list li { max-width: 100%; rotate: none !important; min-height: 220px; }
 :where(.tale) .three { width: calc(100% + 2 * var(--side)); max-width: 1280px; margin: 24px calc(-1 * var(--side)) 0; }
 @media (min-width: 1280px) { :where(.tale) .three { margin-inline: auto; } }
 @media (min-width: 1024px) {
@@ -170,25 +171,26 @@
   .tale .stack { margin-left: 0; }
   .tale .throw li { width: min(46vw, 760px); min-height: 380px; }
 }
-@media (max-height: 639px) { :where(.tale) .throw-head { position: static; } }
+@media (max-height: 639px), (prefers-reduced-motion: reduce) { :where(.tale) .throw-head { position: static; } }
 
 /* 7. Next stop. Five people look over the edge of the last block. */
 .tale .next { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 24px; padding-bottom: 0; background: var(--color-mint); overflow-x: clip; }
 :where(.tale) .next .big-title { --cap: clamp(48px, 10vw, 180px); }
 :where(.tale) .next .button { position: relative; z-index: 1; }
 :where(.tale) .peekers { justify-self: center; width: 100vw; max-width: 1800px; margin: 32px calc(-1 * var(--side)) 0; }
-@media (max-width: 699px) { :where(.tale) .peekers { width: 112vw; } }
 
-/* The clouds drift with the page. */
-.tale .drift { position: absolute; inset: 34% 0; width: 100%; pointer-events: none; }
+/* Even at full drift the clouds above Your words stay in the top padding. */
+.tale .drift { position: absolute; inset: 0 0 auto; height: 64px; width: 100%; pointer-events: none; }
 .tale .drift div { display: block; height: 100%; }
-.tale .drift svg { position: absolute; width: clamp(120px, 17vw, 320px); }
+.tale .drift svg { position: absolute; width: 144px; }
 .tale .drift svg:first-child { top: 0; left: 4%; } .tale .drift svg:last-child { bottom: 0; right: 3%; }
 /* Here the empty place is beside the title. */
-.tale .real .drift { inset: 8% 0 auto; height: 160px; }
-.tale .real .drift svg:first-child { left: 52%; }
-/* On a phone the words need the width, so the clouds stay in the empty band above them. */
-@media (max-width: 899px) { .tale .drift, .tale .real .drift { inset: 0 0 auto; height: 64px; } .tale .real .drift svg:first-child { left: 4%; } .tale .drift svg { width: 104px; } .tale .drift svg:last-child { right: 8%; } }
+@media (min-width: 900px) {
+  .tale .real .drift { inset: 8% 0 auto; height: 160px; }
+  .tale .real .drift svg { width: clamp(120px, 17vw, 320px); }
+  .tale .real .drift svg:first-child { left: 52%; }
+}
+@media (max-width: 899px) { .tale .drift svg { width: 104px; } .tale .drift svg:last-child { right: 8%; } }
 
 /* 8. The end: the name, as wide as the page. */
 .tale .foot { background: var(--color-coral); overflow-x: clip; }
@@ -204,7 +206,7 @@
   .tale .throw b { font-size: 1.25rem; }
   .tale .throw li svg { width: 64px; right: 12px; bottom: 8px; }
 }
-.tale .plain-list ol { display: grid; gap: 24px; justify-items: center; }
+.tale .plain-list ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; justify-items: center; }
 
 /* Landscape and zoom leave much less room above the fold. */
 @media (max-height: 639px), (min-width: 600px) and (max-width: 1023px) and (max-height: 759px) {

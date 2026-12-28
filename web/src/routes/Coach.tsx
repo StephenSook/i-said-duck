@@ -25,7 +25,7 @@ import { Compare } from '../reveal/Compare.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { ResultSummary } from '../reveal/Picture.tsx'
 import { groupLine } from '../reveal/say.ts'
-import { FirstWords, LastLine } from '../ui/CoachForms.tsx'
+import { FirstWords, lastAction, LastLine } from '../ui/CoachForms.tsx'
 import { Reword } from '../local/Reword.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { SessionNotice } from '../local/SessionNotice.tsx'
@@ -98,7 +98,7 @@ export function Coach() {
     <Shell tone={view?.phase === 'finished' || view?.phase === 'revealed' && !aside ? 'night' : 'sky'} title="Coach" loops={view?.phase !== 'coach-waiting'}>
       {!opening && ticket && live && (view || link.at !== 'joining') && <LineNote link={link} live />}
       {!saved && !ended && <p className="fault mt-0 mb-3" role="status">Not saved. Keep this page open to keep your place.</p>}
-      {!opening && ended && !finished && <button type="button" className="button mb-4 self-start" onClick={fresh}>Open a new room</button>}
+      {!opening && ended && !finished && <button type="button" className="toggle mb-4 self-start" onClick={fresh}>Open a new room</button>}
       {opening ? <RoomWait />
         : mismatch ? <SeasonChange wanted={mismatch} /> : lost || room === 'elsewhere' ? (
         <Poster coach="listens" title={<Title lines={room === 'broken' ? ["Can't load", 'room'] : lost ? ['That room', 'is not here'] : ['Open in', 'another tab']} size="xl" stack />}><div className="grid gap-4">
@@ -188,7 +188,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
       const open = (to: typeof page) => { setSide({ round: now.id, page: to }); onSide?.(to); scrollTo({ top: 0 }) }
       const full = seen.length >= MAX_ROUNDS || now.id === `round-${MAX_ROUNDS}`
       const next = () => send({ type: 'next', roundId: now.id })
-      const last = !ended && <button type="button" className={page === 'compare' ? 'button' : 'toggle'} onClick={() => open('last')}>Write the last line</button>
+      const last = !ended && <button type="button" className={page === 'compare' ? 'button' : 'toggle'} onClick={() => open('last')}>{lastAction(now)}</button>
       const change = !ended && !full && <button type="button" className={before ? 'toggle' : 'button main-button'} disabled={busy} onClick={next}>{before ? 'Change the words again' : 'Change the words'}</button>
       if (page === 'last') return <LastLine world={madeUp.world} slot={`duck-line-${slot}-${now.id}`} shown={now} redo={view.redo} fault={fault} busy={busy} onBack={() => open('')} onGo={(line) => send({ type: 'finish', roundId: now.id, ...line })} />
       if (page === 'compare' && before) return (
@@ -216,7 +216,7 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
       const shown = seen.at(-1)
       return shown
         ? <CardView alone={alone} world={madeUp.world} roomId={slot} line={roomLine(view, shown)} card={view.card} shown={shown} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} />}>
-          <button type="button" className="button" onClick={onNew}>Open a new room</button>
+          <button type="button" className="toggle" onClick={onNew}>Open a new room</button>
         </CardView>
         : <div className="grid gap-4"><p className="card typed m-0 text-2xl font-black">{roomLine(view)}</p>
           {live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} boxed />}

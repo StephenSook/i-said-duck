@@ -53,6 +53,7 @@
     "check:scenes": "tsx scripts/scenes.ts --check",
     "pictures": "pnpm build && pnpm look && PICTURES=1 pnpm look:pages --project=phone --project=laptop --workers=2",
     "shots": "pnpm --filter web exec tsx e2e/shots.ts",
+    "gallery": "node --experimental-strip-types web/e2e/gallery.ts",
     "map:svg": "tsx scripts/map_svg.ts",
     "map:card": "tsx scripts/map_card.ts"
   },

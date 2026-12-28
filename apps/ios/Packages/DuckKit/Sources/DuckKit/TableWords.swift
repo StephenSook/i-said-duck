@@ -14,11 +14,8 @@ public enum TableWords {
     public static let follow = "Tap a path or a seat to follow it."
 
     public static func seconds(_ value: Double) -> String {
-        // Round the shortest decimal spelling before binary floating point can break a tie.
-        guard var decimal = Decimal(string: String(value), locale: Locale(identifier: "en_US_POSIX")) else { return "" }
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &decimal, 2, .plain)
-        return rounded.description + " s"
+        let rounded = ((value + 1e-9) * 100).rounded() / 100
+        return (rounded == rounded.rounded() ? rounded.whole : String(rounded)) + " s"
     }
 
     public static func time(_ second: Double) -> String { "Time \(seconds(second))" }

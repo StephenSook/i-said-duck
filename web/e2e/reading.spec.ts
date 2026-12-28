@@ -70,13 +70,14 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
   await open('/')
   await seats(numbers)
   await expect(map.locator('[data-spot] path')).toBeVisible()
-  await expect(map.locator('[data-spot] text')).toHaveText(/\d+ of \d+ rounds/)
+  await expect(map.locator('[data-spot] text')).toHaveText('Alarm box, 30 of 50')
   await expect(map.getByText('E', { exact: true }).first()).toBeVisible()
   await see('first')
   if (large) {
+    await expect(page.locator('.start-in .main-button')).toHaveCSS('border-top-left-radius', '24px')
     const filters = page.getByRole('group', { name: 'Round filters' })
     await expect(filters.getByLabel('Opponent')).toBeVisible()
-    if (page.viewportSize()!.width >= 390) await expect(filters.getByLabel('Map')).toBeVisible()
+    if (page.viewportSize()!.width >= 390) await expect(filters.getByText('Pondside', { exact: true })).toBeVisible()
   }
   await press(page, 'Draw what you would do')
   await pick(page, 'The corner')
@@ -127,6 +128,10 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
   await see('new-words')
   await press(page, 'Try it on a similar round')
   await answerAllFive(page, Array(5).fill('stay'))
+  if (!forced && page.viewportSize()!.width === 1366) {
+    const jumper = page.locator('.reveal .five > :nth-child(3) [fill="#2b2a7c"]').first()
+    await expect(jumper).toHaveCSS('fill', 'rgb(0, 103, 184)')
+  }
   await expect(map.locator('[data-empty-uniform]')).toHaveAttribute('stroke-dasharray', /\d/)
   await expect(map.locator('[data-spot=open] text')).toHaveText('Nobody took this job.')
   await expect(map.locator('[data-ring] path')).toHaveAttribute('fill', /stripes/)
@@ -150,11 +155,11 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
   await expect(page.locator('[data-diff] del').first()).toHaveCSS('text-decoration-line', 'line-through')
   await expect(page.locator('[data-diff] ins').first()).toHaveCSS('text-decoration-line', 'underline')
   await see('compare')
-  await press(page, 'Write the last line')
-  await expect(page.getByRole('heading', { name: 'The last line' })).toBeVisible()
+  await press(page, 'Finish with these words')
+  await expect(page.getByRole('heading', { name: 'Finish with these words' })).toBeVisible()
   await see('last-line')
   await finish(page)
-  await expect(page.locator('.print h1')).toContainText('Still open')
+  await expect(page.locator('.print')).toContainText('Still open')
   await expect(page.locator('.print .counts b')).toHaveText(['Early', 'Later', 'Other teams'])
   for (const line of await page.locator('.print .counts li').all()) {
     await expect(line.locator('span').first()).toHaveText(/\d+ of \d+ rounds/)
@@ -202,6 +207,8 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
   await see('us')
   await open('/how')
   await expect(page.locator('.how h2')).toHaveText(['Who reaches the spot?', 'Can anyone peek early?', 'Is this habit real?', 'What we do not claim'])
+  const table = page.locator('.how-tests').first()
+  await expect(table.locator('thead')).toHaveCSS('color', await table.evaluate(e => getComputedStyle(e).color))
   await see('how')
   await open('/story')
   await expect(page.locator('.wheel [role=status]')).toHaveText(/^1\. \S/)
@@ -216,16 +223,18 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
     }
   }
   await open('/together')
-  await selected(page.locator('main div:has(> button.word)').first())
+  const modes = page.getByRole('group', { name: 'How to play' })
+  await expect(modes.locator('.toggle')).toHaveCount(3)
+  await selected(modes)
   await see('together-coach')
   await page.getByLabel('One sentence for tomorrow').fill('Please wait')
   await press(page, /Lock the words/)
   await press(page, 'Stay here')
   await lock(page).click()
   await sayWhy(page, 'wait')
-  await press(page, 'Seat 2')
+  await press(page, 'Take seat 2')
   const phone = page.locator('[data-viewer=phone]')
-  await expect(phone.getByRole('button', { name: 'Seat 1' })).toHaveCSS('text-decoration-line', /line-through/)
+  await expect(phone.getByRole('button', { name: 'Seat 1 taken' })).toHaveCSS('text-decoration-line', /line-through/)
   await expect(phone.getByRole('button', { name: 'Seat 3' })).not.toHaveCSS('text-decoration-line', /line-through/)
   await selected(phone.locator('div:has(> button[data-done])'))
   await see('together')
@@ -345,4 +354,21 @@ test('the map check distinguishes a visible number from a white one on white', a
   const shot = { fullPage: true, scale: 'css' } as const
   const result = await paint(page, await page.screenshot(shot), 'marks', await page.screenshot({ ...shot, style: hideMarks }))
   expect(result).toEqual({ checked: 2, faults: ['missing ink 2'] })
+})
+
+test('the map check sees that one arrow lost its line', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await answerAllFive(page, ['Long gate', 'Back yard', 'Home wall', 'Middle gap', 'The corner'])
+  const lines = page.locator('.reveal [data-line]')
+  await expect(lines).toHaveCount(5)
+  const shot = { fullPage: true, scale: 'css', animations: 'disabled' } as const
+  const look = async () => {
+    await page.evaluate(() => scrollTo(0, 0))
+    return paint(page, await page.screenshot(shot), 'marks', await page.screenshot({ ...shot, style: hideMarks }))
+  }
+  const whole = await look()
+  expect(whole.faults).toEqual([])
+  await lines.first().locator('use').last().evaluate(e => e.setAttribute('stroke', 'none'))
+  expect(await look()).toEqual({ checked: whole.checked, faults: [expect.stringContaining('missing line <g data-line="1"')] })
 })

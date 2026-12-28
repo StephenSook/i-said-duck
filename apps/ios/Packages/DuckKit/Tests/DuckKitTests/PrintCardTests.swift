@@ -94,9 +94,9 @@ import Testing
         guard case .finished(let card) = room.view else { Issue.record("Expected card"); return }
         #expect(card.handOff("the corner") == "You drew the corner. Leave the check to Seat 1.")
         let words = try printPage(card, on: letter)
-        #expect(words.contains("Seat2.LeavethecheckatthecornertoSeat1.GotoMiddlegap."))
-        #expect(words.contains("Seat3.Staywhereyoustart."))
-        #expect(words.contains("Seat4.Nochangeforyou.Staywhereyoustart."))
+        #expect(words.contains("Seat2.LeavethecheckatthecornertoSeat1.GotoMiddlegap,asyoudrewit."))
+        #expect(words.contains("Seat3.Staywhereyoustart,asyouchose."))
+        #expect(words.contains("Seat4.Nochangeforyou.Staywhereyoustart,asyouchose."))
     }
 
     @Test func allFiveAndLongestWords() throws {
@@ -117,7 +117,7 @@ import Testing
             let words = try printPage(card, on: paper)
             let h = card.habit
             for fact in [card.text, sentence, h.stillTrue, "Made-up", "All five are you.", "Long gate",
-                         "Early: The Geese set the alarm box here in", "Later: The Geese set the alarm box here in", "Other teams", "official match"] + Seat.allCases.map({ "Seat \($0.rawValue)." }) {
+                         "Early: The Geese set the alarm box here in", "Later: The Geese set the alarm box here in", "Other teams", Sentences.cardGuide, "Do they still do this?"] + Seat.allCases.map({ "Seat \($0.rawValue)." }) {
                 #expect(words.contains(fact.filter { !$0.isWhitespace }))
             }
             for count in [h.early, h.later, h.others] {
@@ -146,18 +146,21 @@ import Testing
         #expect(card.shown?.arrows.map(\.hold) == [true])
         let words = try printPage(card, on: letter)
         #expect(words.contains("Stillopen:nobodyhasthisjob."))
-        #expect(words.contains("Seat1.Stay"))
-        for n in 2...5 { #expect(words.contains("Seat\(n).Noanswer.")) }
+        #expect(words.contains("Seat1.Staywhereyoustart."))
+        for n in 2...5 { #expect(words.contains("Seat\(n).Youdidnotdrawthisone.")) }
         #expect(!words.contains("unused"))
         let close = Card(line: card.line, habit: card.habit, result: .uncertain, shown: card.shown)
         let closeWords = try printPage(close, on: a4)
-        #expect(closeWords.contains("Tooclosetocall."))
-        #expect(closeWords.contains("Thecoachleftthejobopen."))
-        // The coach may give the job to somebody who drew nothing. Their row must say so.
+        #expect(closeWords.contains("Thedrawingdidnotsettleit.Stillopen:nobodyhasthisjob."))
+        #expect(words.contains("Roundrecap"))
+        #expect(words.contains("Answersyouwouldbehappywithwerelockedat"))
+        guard case .finished(let saved) = try Room.Snapshot(room).restore(content).view else { Issue.record("Missing card"); return }
+        #expect(!saved.lockLine.contains("locked at"))
+        // The coach may give the job to somebody who drew nothing. The assignment is separate from their arrow.
         let job = LastLine(who: "Seat 2", withWhat: "a drone", when: "before anyone goes in", skipIf: "their alarm box is gone")
         let given = try printPage(Card(line: job, habit: card.habit, result: .met, shown: card.shown), on: letter).lowercased()
-        #expect(given.contains("seat2.noanswer.checkthecornerastheplansays."))
-        #expect(given.contains("seat3.noanswer.") && !given.contains("seat3.noanswer.check"))
+        #expect(given.contains("seat2.noanswer.thisisyourjob.checkthecornerwithadrone"))
+        #expect(given.contains("seat3.nochangeforyou.youdidnotdrawthisone.") && !given.contains("seat3.nochangeforyou.youdidnotdrawthisone.check"))
         let gone = try #require(content.habits.first { $0.state == .dead })
         let old = Card(line: card.line, habit: gone, result: .missed, shown: card.shown, seenBefore: true)
         let oldWords = try printPage(old, on: letter)

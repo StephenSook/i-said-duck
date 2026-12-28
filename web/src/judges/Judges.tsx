@@ -10,19 +10,19 @@ declare const __BUILD_ID__: string | null
 const guide = __JUDGE_GUIDE__
 const repo = 'https://github.com/StephenSook/i-said-duck'
 
+const date = (day: string) => new Date(day).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
+const { tasks, total, dates, missing } = guide
+
 const points = [
-  [1, 'Use of JetBrains tools', `${guide.tasks.length} coding tasks ran in Air or Junie. Each one links to its record.`, '/judges#built', 'See the tasks'],
+  [1, 'Use of JetBrains tools', `Air or Junie ran ${tasks.length} of ${total} tasks logged from ${date(dates[0]!)} to ${date(dates.at(-1)!)}.`, '/judges#built', 'See the tasks'],
   [2, 'Product experience', 'You can play a whole round alone.', '/', 'Play a round'],
   [3, 'Real problem and audience', 'A coach can give five players one sentence to act on.', '/coach', 'Try coaching'],
   [4, 'Creativity and originality', 'The table shows where each arrow goes as time passes.', '/table', 'Try the table'],
   [5, 'Video demonstration', 'No film yet. The story shows the round in pictures.', '/story', 'See the story'],
 ] as const
 
-const date = (day: string) => new Date(day).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' })
-
 export function Judges() {
   const ref = __BUILD_ID__ && __BUILD_ID__ !== 'dirty' ? __BUILD_ID__ : 'main'
-  const { tasks, total, dates, missing } = guide
   return (
     <Shell tone="paper" title="For judges" className="judges">
       <Title lines={['For judges']} size="xl" />
@@ -41,7 +41,6 @@ export function Judges() {
       </ol>
       <section aria-labelledby="built">
         <h2 id="built" tabIndex={-1} className="text-3xl font-black">Built with JetBrains tools</h2>
-        <p>Air or Junie ran {tasks.length} of {total} tasks logged from {date(dates[0]!)} to {date(dates.at(-1)!)}.</p>
         <ul className="card">
           {tasks.map(({ tool, ask, result, change, commit, record, date: day }) => (
             <li key={commit}>

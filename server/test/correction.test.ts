@@ -163,6 +163,8 @@ describe('the compare step', () => {
 
 describe('the last line and the saved session', () => {
   const NOTE = 'The coach read it this way. Seat 2 cleared it. Our reading was that nobody cleared it.'
+  // The made-up habit is dead, so every line ends with this.
+  const SKIP = 'We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.'
   it('a job needs a marked answer that her reading meets', async () => {
     const t = await revealed()
     expect((await t.coach.ask(finish(false))).refused).toBe('leftOpen')
@@ -189,10 +191,8 @@ describe('the last line and the saved session', () => {
     await t.coach.ask(finish(false))
     const plain = await revealed()
     await plain.coach.ask(finish(true))
-    const usual = await plain.coach.now()
-    if (usual.phase !== 'finished') throw new Error(usual.phase)
-    expect(usual.line).not.toContain('The coach read it')
-    const line = `${NOTE} ${usual.line}` // the made-up habit is dead, so both end with the skip line
+    expect(await plain.coach.now()).toMatchObject({ phase: 'finished', line: `Still open: nobody has this job. ${SKIP}` })
+    const line = `${NOTE} ${SKIP}`
     for (const phone of [...everyone(t), await again(t, t.players[1]!)]) expect(await phone.now()).toMatchObject({ phase: 'finished', line })
 
     const headers = { authorization: `Bearer ${t.room.coachToken}` }

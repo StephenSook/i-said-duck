@@ -75,7 +75,7 @@ struct LiveRoom: View {
                     Title(text: "Seat \(seat.rawValue), your line")
                     Text(readable(mine ?? all)).font(.quote)
                     if mine != nil { Text("For everyone: \(readable(all))") }
-                    Text("For the day before. Players may not bring it into an official match.").font(.small)
+                    Text(Sentences.cardGuide).font(.small)
                 }.card().lookedOver(by: seat)
             } footer: { EmptyView() }
         }
@@ -161,12 +161,25 @@ private struct OneWord: View {
                 }
             }
             VStack(spacing: 8) {
-                Button("I took it this way") { say(.took) }
-                Button("I chose this") { say(.chose) }
+                reason("I took it this way", "I thought the words meant this.", .took)
+                reason("I chose this", "I picked the move myself.", .chose)
             }
             .buttonStyle(.main)
             .disabled(word == nil || line.player.held || line.player.waiting)
         } footer: { EmptyView() }
+    }
+
+    private func reason(_ title: String, _ detail: String, _ basis: Reason.Basis) -> some View {
+        Button {
+            say(basis)
+        } label: {
+            VStack {
+                Text(title)
+                Text(detail).font(.small)
+            }
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(detail)
     }
 
     private func say(_ basis: Reason.Basis) {

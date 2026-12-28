@@ -141,7 +141,7 @@ export async function drawCard(world: World, title: string, line: string, card: 
     g.fillText(`${name}: ${what && what + ' in '}${share(c)}, ${period}`, EDGE, mapTop + mapTall + TAG + 60 + i * 46, width)
   })
   font(26, 700)
-  g.fillText(`${shown.scene.madeUp ? 'Made-up teams on a made-up map. ' : ''}For the day before, not for the match.`, EDGE, mapTop + mapTall + TAG + 214)
+  g.fillText(`${shown.scene.madeUp ? 'Made-up teams, map and counts. ' : ''}For the day before, not for the match.`, EDGE, mapTop + mapTall + TAG + 214)
   return canvas
 }
 

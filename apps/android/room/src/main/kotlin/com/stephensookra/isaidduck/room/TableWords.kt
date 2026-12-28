@@ -1,6 +1,6 @@
 package com.stephensookra.isaidduck.room
 
-import java.util.Locale
+import kotlin.math.roundToInt
 
 object TableWords {
     const val UNSURE = "Too close to call."
@@ -12,7 +12,10 @@ object TableWords {
     const val MISSING = "No answer"
     const val ALL = "All five are you."
 
-    fun seconds(value: Double) = "%.2f".format(Locale.ROOT, value).trimEnd('0').trimEnd('.') + " s"
+    fun seconds(value: Double): String {
+        val rounded = ((value + 1e-9) * 100).roundToInt() / 100.0
+        return rounded.toString().removeSuffix(".0") + " s"
+    }
 
     fun window(table: Table): String {
         if (table.coachWord != null) return "Times follow the drawn paths."

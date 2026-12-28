@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-const marks = `svg.map text, [data-arrow] > :nth-child(2), [data-head], [data-spot] > path,
+const marks = `svg.map text, [data-line] > :nth-child(2), [data-arrow] > :nth-child(2), [data-head], [data-spot] > path,
   [data-ring] > :is(path,circle:last-of-type), .seats li > [aria-hidden], svg [data-seat] text`
 // A head is drawn once more above the dots, so both go.
 export const hideMarks = `${marks}, [data-over] { visibility:hidden!important } .strip-tick { color:transparent!important }`
@@ -56,11 +56,25 @@ export async function paint(page: Page, picture: Buffer, layer: 'edges' | 'marks
       }
     } else {
       const behind = await pixels(hidden!)
+      // A number, its disc and a head sit on the ends of a line, so their ink says nothing about the line.
+      const ends = [...root.querySelectorAll('svg.map text, [data-dot] :is(rect,circle), [data-head]')].map(e => e.getBoundingClientRect())
       for (const mark of root.querySelectorAll(marks + ', .strip-tick')) {
         const r = mark.getBoundingClientRect()
         if (!mark.getClientRects().length) continue
+        // A line on a map with several arrows is a copy of the path beside its head.
+        const line = mark instanceof SVGUseElement ? document.getElementById(mark.getAttribute('href')!.slice(1)) : mark
         // Somebody who hardly moves has a line of a few pixels, all of it under its own number and head. The head is checked by itself.
-        if (mark instanceof SVGGeometryElement && !mark.matches('[data-head]') && Math.hypot(r.width, r.height) < 20) continue
+        if (line instanceof SVGGeometryElement && !mark.matches('[data-head]') && Math.hypot(r.width, r.height) < 20) continue
+        if (line instanceof SVGPathElement && mark.matches('[data-line] > *, [data-arrow] > :not([data-head])')) {
+          const to = (mark as SVGGraphicsElement).getScreenCTM()!
+          const points = Array.from({ length: 41 }, (_, i) => line.getPointAtLength(line.getTotalLength() * i / 40).matrixTransform(to))
+            .filter(p => !ends.some(b => p.x > b.left - 2 && p.x < b.right + 2 && p.y > b.top - 2 && p.y < b.bottom + 2))
+          if (points.length < 4) continue
+          checked++
+          // Another arrow may cross it and a label may lie over it, so not every point must be its own.
+          if (points.filter(p => ratio(light(p.x, p.y), behind(p.x, p.y)) >= 3).length < points.length / 3) faults.push('missing line ' + mark.parentElement!.outerHTML.slice(0, 48))
+          continue
+        }
         checked++
         let ink = 0
         // Only count changed pixels on the line itself, not other arrows inside its bounding box.

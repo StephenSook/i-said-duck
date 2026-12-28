@@ -28,6 +28,8 @@ it.each([true, false])('shows just one usable button for repeated words, live = 
   const html = renderToStaticMarkup(createElement(InLiveRoom.Provider, { value: live }, form))
   expect(html.match(/class="word"/g)).toHaveLength(1)
   expect(html).toContain('>Go-around,</button>')
+  expect(html).toMatch(/I took it this way<\/button>[^>]*>I thought the words meant this\./)
+  expect(html).toMatch(/I chose this<\/button>[^>]*>I picked the move myself\./)
 })
 
 it.each(samples.cases)('offers only keys the room takes for $sentence', ({ sentence, keys, flexible, words: comparison }) => {

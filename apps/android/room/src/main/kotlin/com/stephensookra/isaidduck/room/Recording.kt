@@ -47,6 +47,14 @@ private data class Session(
 
 data class RecordedResult(val heading: String, val rounds: List<Part>, val mine: Draft?) {
     data class Part(val shown: Shown, val title: String, val label: String, val seen: Boolean, val reasons: List<LiveShown.Why>)
+
+    val comparison: String? get() {
+        val older = rounds.dropLast(1)
+        val before = older.lastOrNull { it.shown.kind != Kind.SameWords }?.shown ?: return null
+        val now = rounds.last().shown
+        val control = older.last().shown.takeIf { now.kind == Kind.NewWords && it.kind == Kind.SameWords }
+        return jobChange(before.details, now.details, control?.details)
+    }
 }
 
 /** Only the index is needed to choose a group and draw. The answers wait for lock or skip. */

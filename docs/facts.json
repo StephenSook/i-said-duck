@@ -8,6 +8,7 @@
     {"id": "two-android-phones", "kind": "number", "say": "Two real Android phones shared one room", "proof": [{"file": "docs/agent-tasks/2026-12-27-android-live-room.md", "find": "Then both phones played seats 1 and 2 of one room, first by cable and then over home Wi-Fi."}]},
     {"id": "five-players", "kind": "number", "say": "Five players", "proof": [{"file": "contracts/src/types.ts", "find": "export type Seat = 1 | 2 | 3 | 4 | 5"}]},
     {"id": "five-arrows", "kind": "number", "say": "All five arrows", "proof": [{"file": "contracts/src/types.ts", "find": "export type Seat = 1 | 2 | 3 | 4 | 5"}]},
+    {"id": "coach-goal", "kind": "promise", "say": "The coach picks the goal before anyone draws", "proof": [{"file": "web/src/ui/Sentence.tsx", "find": "Answers you would be happy with"}, {"file": "web/src/ui/CoachForms.tsx", "find": "onGo(text, picked.map((i) => GOALS[i]!.goal))"}, {"file": "web/src/routes/Coach.tsx", "find": "before anyone drew:"}]},
     {"id": "example-goal", "kind": "promise", "say": "one player must clear the alarm box before entry", "proof": [{"file": "web/src/ui/words.ts", "find": "One person clears it with an ability"}, {"file": "web/src/story/example.ts", "find": "Somebody clear the alarm box before we go in."}]},
     {"id": "five-map", "kind": "number", "say": "Two maps, each with five arrows", "proof": [{"file": "web/e2e/shots.ts", "find": "await expect(pair.locator('svg.map')).toHaveCount(2)"}, {"file": "web/src/story/example.test.tsx", "find": "expect(before.reading.groups).toHaveLength(5)"}]},
     {"id": "five-ways", "kind": "quote", "say": "Same words. Five ways.", "proof": [{"file": "web/src/routes/Start.tsx", "find": "['Same words.', 'Five', 'ways.']"}]},
@@ -20,7 +21,7 @@
     {"id": "example-play", "kind": "promise", "say": "About 14 seconds, no drawing", "proof": [{"file": "web/src/reveal/IdleDemo.test.tsx", "find": "expect(frame(14)).toMatch"}, {"file": "web/src/reveal/IdleDemo.tsx", "find": "const end = changeAt + revealAt"}, {"file": "web/e2e/idle-demo.spec.ts", "find": "await activate('Play the example')"}]},
     {"id": "example-return", "kind": "quote", "say": "Try it yourself", "proof": [{"file": "web/e2e/idle-demo.spec.ts", "find": "await activate('Try it yourself') await expect(box).toHaveCount(0) await expect(draw).toBeFocused()"}]},
     {"id": "similar-round", "kind": "quote", "say": "Try it on a similar round", "proof": [{"file": "web/e2e/walk.ts", "find": "await choose('Try it on a similar round')"}]},
-    {"id": "last-line", "kind": "promise", "say": "Check the job or leave it open if asked", "proof": [{"file": "web/src/routes/Steps.tsx", "find": "Write the last line"}, {"file": "web/src/ui/CoachForms.tsx", "find": "Leave this open on purpose."}, {"file": "web/src/ui/CoachForms.tsx", "find": "Make the card"}]},
+    {"id": "last-line", "kind": "promise", "say": "Check the job or leave it open if asked", "proof": [{"file": "web/src/routes/Steps.tsx", "find": "lastAction(now, !!source)"}, {"file": "web/src/ui/CoachForms.tsx", "find": "Write the last line"}, {"file": "web/src/ui/CoachForms.tsx", "find": "Leave this open on purpose."}, {"file": "web/src/ui/CoachForms.tsx", "find": "Make the card"}]},
     {"id": "copy-line", "kind": "quote", "say": "Copy for team chat", "proof": [{"file": "web/src/reveal/CardView.tsx", "find": "onClick={copy}>Copy for team chat"}, {"file": "web/src/reveal/CardView.tsx", "find": "navigator.clipboard.writeText(cardText(line,"}]},
     {"id": "substitute", "kind": "promise", "say": "A substitute can try the same saved round later", "proof": [{"file": "web/e2e/walk.ts", "find": "await press(coach, 'Save for someone new')"}, {"file": "web/src/routes/Saved.tsx", "find": "Draw what you would do. Then see the saved answers."}, {"file": "web/e2e/live.spec.ts", "test": "a saved session waits for a new arrow, opens again and can be deleted"}]},
     {"id": "air-room", "kind": "promise", "say": "Codex in Air connected the live room", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "Our screens join the live room | Air, from the command line | Codex"}, {"file": "web/e2e/live.spec.ts", "test": "seven devices play one live round and keep their own seats through a drop and reload", "command": "pnpm e2e:live"}]},
@@ -71,7 +72,7 @@
     {"id": "scored-on", "kind": "number", "say": "drawn, marked and scored on Dec 26, 2026", "proof": [{"file": "docs/METHOD.md", "find": "Drawn, marked and scored on Dec 26, 2026"}]},
     {"id": "forty", "kind": "number", "say": "40 made-up cases", "proof": [{"file": "docs/METHOD.md", "find": "It drew 40 made-up situations in our marking page and marked each one from the picture"}]},
     {"id": "ten", "kind": "number", "say": "Ten were for tuning", "proof": [{"file": "docs/METHOD.md", "find": "the lowest ten are for tuning"}]},
-    {"id": "thirty", "kind": "number", "say": "The other thirty were sealed", "proof": [{"file": "docs/METHOD.md", "find": "The other thirty were sealed before we compared them"}]},
+    {"id": "thirty", "kind": "number", "say": "The other thirty were sealed, but the marker's first report gave away some answers", "proof": [{"file": "docs/METHOD.md", "find": "The other thirty were sealed before we compared them"}, {"file": "docs/METHOD.md", "find": "The marker's first report named its unsure cases and some of its answers. So the thirty were not fully sealed from us."}]},
     {"id": "marker", "kind": "promise", "say": "The marker was an AI agent, not a person", "proof": [{"file": "docs/METHOD.md", "find": "An AI agent did the drawing and the marking, not a person"}]},
     {"id": "four-answers", "kind": "number", "say": "Four of the marker's answers", "proof": [{"file": "docs/METHOD.md", "find": "Four answers changed"}]},
     {"id": "two-questions", "kind": "number", "say": "two questions that the page does not have", "proof": [{"file": "docs/METHOD.md", "find": "Two questions were asked a second time. Our first instructions added words that the page does not have"}]},
@@ -86,6 +87,7 @@
     {"id": "button-draw", "kind": "quote", "say": "Draw what you would do", "proof": [{"file": "web/src/routes/Start.tsx", "find": "Draw what you would do"}]},
     {"id": "read-on", "kind": "quote", "say": "read on Dec 25, 2026", "proof": [{"url": "https://cloud9.devpost.com/details/submission-specifics", "read": "2026-12-25"}]},
     {"id": "event", "kind": "quote", "say": "Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1", "proof": [{"url": "https://cloud9.devpost.com/details/submission-specifics", "read": "2026-12-25"}]},
+    {"id": "category-counts", "kind": "number", "say": "9 work, 2 partly work, 1 not done", "proof": [{"file": "JUDGES.md", "lines": "^\".*\" \\| Works\\.", "is": 9}, {"file": "JUDGES.md", "lines": "^\".*\" \\| Partly\\.", "is": 2}, {"file": "JUDGES.md", "lines": "^\".*\" \\| Not done\\.", "is": 1}]},
     {"id": "official-1", "kind": "quote", "say": "Analyze opponent data to visualize where specific abilities are used", "proof": [{"url": "https://cloud9.devpost.com/details/submission-specifics", "read": "2026-12-25"}]},
     {"id": "official-2", "kind": "quote", "say": "followed by recon, smokes, reactive stall, and flashes", "proof": [{"url": "https://cloud9.devpost.com/details/submission-specifics", "read": "2026-12-25"}]},
     {"id": "official-3", "kind": "quote", "say": "how often a team buys or possesses the weapon", "proof": [{"url": "https://cloud9.devpost.com/details/submission-specifics", "read": "2026-12-25"}]},
@@ -113,8 +115,9 @@
     {"id": "tool-vitest", "kind": "tool", "say": "Vitest", "proof": [{"file": "package.json", "find": "\"vitest\""}]},
     {"id": "tool-sql", "kind": "tool", "say": "SQL", "proof": [{"file": "data-build/checks.sql", "find": "<="}]},
     {"id": "jetbrains-judges", "kind": "number", "say": "The log shows 19 tasks so far", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-(?!.*\\| Outside Air \\|)", "is": 19}]},
-    {"id": "jetbrains-row", "kind": "number", "say": "which shows 19 such tasks", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-(?!.*\\| Outside Air \\|)", "is": 19}]},
-    {"id": "jetbrains-ai", "kind": "number", "say": "19 tasks in JetBrains tools, all since Dec 27, 2026", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-(?!.*\\| Outside Air \\|)", "is": 19}, {"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-27 |"}]},
+    {"id": "jetbrains-ai", "kind": "number", "say": "19 of 164 tasks", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-.*\\| (Air, from the command line|Junie) \\|", "is": 19}, {"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| \\d{4}-", "is": 164}]},
+    {"id": "log-dates", "kind": "number", "say": "Dec 26 to Dec 28, 2026", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-26 |"}, {"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-28 |"}]},
+    {"id": "jetbrains-start", "kind": "number", "say": "all since Dec 27, 2026", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "| 2026-12-27 |"}, {"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| 2026-12-26 .*\\| (Air, from the command line|Junie) \\|", "is": 0}]},
     {"id": "live-runs", "kind": "number", "say": "18 runs in three engines", "proof": [{"file": "docs/JETBRAINS-LOG.md", "find": "seven separate browsers, 18 runs in three engines, all passed"}, {"file": "web/e2e/live.spec.ts", "test": "seven devices play one live round and keep their own seats through a drop and reload"}]},
     {"id": "compare-button", "kind": "quote", "say": "Put both side by side", "proof": [{"file": "web/src/routes/Steps.tsx", "find": ">Put both side by side</button>"}]},
     {"id": "air-twice", "kind": "number", "say": "ran Codex for 12 of them", "proof": [{"file": "docs/JETBRAINS-LOG.md", "lines": "^\\| .*\\| Air, from the command line \\| Codex \\|", "is": 12}]},
@@ -130,6 +133,6 @@
     {"id": "real-data", "say": "Match data on a screen"},
     {"id": "people", "say": "Sessions with people"},
     {"id": "live-rooms", "say": "Live rooms on several devices"},
-    {"id": "jetbrains", "say": "Most of the work in JetBrains tools"}
+    {"id": "jetbrains", "say": "Most work ran outside JetBrains tools"}
   ]
 }

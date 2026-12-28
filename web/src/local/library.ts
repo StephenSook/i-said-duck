@@ -1,8 +1,8 @@
 import type { Shown } from '@duck/contracts'
 import { resultTitle, spotResult, summary } from '../reveal/say.ts'
-import { keep } from './keep.ts'
+import { sentenceSlot as slot } from './keep.ts'
+export { endVisit } from './keep.ts'
 
-const slot = 'duck-sentences'
 type Tried = { id: string; room: string; date: string; wording: string; habit: string; map?: string; result: string; madeUp: boolean }
 const label = (h: Shown['habit']) => [h.team, h.map, h.ability].join(', ')
 
@@ -66,10 +66,6 @@ export function keepSentences(on: boolean) {
     write(localStorage, [...rows, ...unreadable])
     sessionStorage.removeItem(slot)
   })
-}
-
-export function endVisit() {
-  if (!keep(slot, null)) keep(slot, [])
 }
 
 function updateBoth(edit: (rows: Tried[]) => Tried[]) {

@@ -251,7 +251,10 @@ fun Card(content: @Composable ColumnScope.() -> Unit) {
 
 /** The one main button on a page. */
 @Composable
-fun MainButton(text: String, fill: Color = Paint.ink, colour: Color = Color.White, enabled: Boolean = true, onClick: () -> Unit) {
+fun MainButton(
+    text: String, fill: Color = Paint.ink, colour: Color = Color.White, enabled: Boolean = true,
+    detail: String? = null, onClick: () -> Unit,
+) {
     val awake = LocalAwake.current
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
@@ -265,7 +268,12 @@ fun MainButton(text: String, fill: Color = Paint.ink, colour: Color = Color.Whit
             }.clip(shape).background(if (enabled) fill else Paint.night).clickable(touch, ripple(), enabled = enabled, role = Role.Button) { if (awake()) onClick() }
                 .heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 8.dp),
             Alignment.Center,
-        ) { Text(text, textAlign = TextAlign.Center, style = Type.button) }
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text, textAlign = TextAlign.Center, style = Type.button)
+                if (detail != null) Text(detail, textAlign = TextAlign.Center, style = Type.small)
+            }
+        }
     }
 }
 

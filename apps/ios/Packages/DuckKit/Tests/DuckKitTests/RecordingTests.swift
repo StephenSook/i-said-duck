@@ -35,6 +35,20 @@ import Testing
         #expect(result.rounds.last?.shown.goalLine.contains(Sentences.leftOpen) == true)
     }
 
+    @Test func comparisonIncludesRepeat() throws {
+        let list = try Recording.list(madeUp(), Data(index.utf8))
+        let run = try #require(list.first)
+        let json = try JSONSerialization.jsonObject(with: Data(rows().utf8))
+        var session = try #require((json as? [[String: Any]])?.first)
+        var rounds = try #require(session["rounds"] as? [[String: Any]])
+        var retry = rounds[0]
+        retry["kind"] = "same-words"
+        rounds.insert(retry, at: 1)
+        session["rounds"] = rounds
+        let result = try run.play(JSONSerialization.data(withJSONObject: [session]), mine: nil)
+        #expect(result.comparison?.contains(" Same words again: nobody spent anything here. After:") == true)
+    }
+
     @Test func sameWordsThenMissingSeat() throws {
         let list = try Recording.list(madeUp(), Data(index.utf8))
         let run = try #require(list.first)
@@ -48,6 +62,7 @@ import Testing
         let data = try JSONSerialization.data(withJSONObject: [session])
         let result = try run.play(data, mine: nil)
         #expect(result.rounds.map(\.title) == ["First words", "New words: now", "Same words again"])
+        #expect(result.comparison?.contains("Same words again:") == false)
         var answers = try #require(retry["answers"] as? [[String: Any]])
         answers.removeLast()
         rounds[2]["answers"] = answers

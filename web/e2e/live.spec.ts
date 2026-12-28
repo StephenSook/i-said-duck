@@ -72,7 +72,7 @@ async function finishedRoom(context: BrowserContext) {
     await lock(page).click()
   }))
   await press(coach, 'Show all five')
-  await press(coach, 'Write the last line')
+  await press(coach, 'Finish with these words')
   await finish(coach)
   return coach
 }

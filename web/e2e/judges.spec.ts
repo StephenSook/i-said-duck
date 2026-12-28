@@ -48,7 +48,8 @@ test('every record and open item stays visible from phone to desktop', async ({ 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/judges')
   const built = page.getByRole('region', { name: 'Built with JetBrains tools' })
-  await expect(built).toContainText(`${tools.length} of ${rows.length} tasks`)
+  await expect(page.locator('main ol > li').first()).toContainText(`Air or Junie ran ${tools.length} of ${rows.length} tasks`)
+  await expect(page.getByText(/Air or Junie/)).toHaveCount(1)
   const links = built.getByRole('link')
   await expect(links).toHaveCount(tools.length)
   for (const [i, row] of tools.entries()) {

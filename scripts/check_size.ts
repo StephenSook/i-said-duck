@@ -116,6 +116,7 @@ export function excess(bytes: Partial<typeof budgets>) {
 if (resolve(process.argv[1] ?? '') === import.meta.filename) {
   const { critical, fonts, files, faults } = measure('web/dist')
   const errors = [...faults, ...excess({ critical, fonts })]
+  if (critical > 140_000) errors.push('Keep the first button within 140000 bytes to leave room for later work.')
   if (!fonts) errors.push('no font was found')
   console.log(`Before the first button: ${critical} of ${budgets.critical} bytes, in ${files.filter(isText).length} files`)
   console.log(`Fonts, which the button does not wait for: ${fonts} of ${budgets.fonts} bytes, in ${files.filter(isFont).length} files`)

@@ -68,6 +68,7 @@ internal fun PlayRecording(content: Content, run: Recording, answers: () -> Stri
         if (session == null) Text(Recording.REFUSAL)
         else {
             Text(session.heading, Modifier.semantics { heading() }, style = Type.quote)
+            session.comparison?.let { Text(it, style = Type.quote) }
             session.rounds.forEachIndexed { i, part ->
                 RoundPicture(content.world, part)
                 if (i == 0) {

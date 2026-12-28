@@ -31,14 +31,6 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
     guard let shown = card.shown, !area.isEmpty else { return }
     let width = max(520, area.width)
     let habit = card.habit
-    func place(_ name: String) -> String { name.hasPrefix("The ") ? "the " + name.dropFirst(4) : name }
-    let spot = place(world.nearestPlace(to: shown.round.notes.middle))
-    let facts = shown.reveal
-    let called = facts.calledNotClearing
-    let group = shown.missing.isEmpty ? "1 person alone. \(TableWords.all) 1 round." : facts.groupLine(alone: true)
-    let seen = card.seenBefore ? "You saw this round before." : "Your first look in this session."
-    let title = card.line.leftOpen ? "Still open" : habit.state == .dead ? "These notes are old"
-        : card.line.team != nil ? "Team plan" : "One job. One person."
     let playerLines = card.playerLines(in: world)
 
     // Measure first. Keep the map and small type readable when the plan is long.
@@ -64,43 +56,24 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
             }
             height += gap
         }
-        add("I Said Duck   /   \(world.name)   /   \(title)", 12, bold: true, gap: 10)
-        if facts.coachReading == nil && card.result == .uncertain { add(TableWords.unsure, 14, bold: true) }
+        add("I Said Duck   /   \(world.name)   /   \(card.title)", 12, bold: true, gap: 10)
         add(card.text, size, bold: true, gap: 10)
-        for line in facts.caption { add(line) }
-        if habit.state == .dead && !card.line.newPlan { add(card.line.leftOpen ? card.line.text : "The plan was: \(card.line.text)") }
+        for line in card.caption { add(line) }
+        if let old = card.oldPlan { add(old) }
         add("Coach: \(shown.round.wording)", 14, gap: 10)
-        add("\(group) \(seen)", 11)
         let wide: CGFloat = size >= 20 ? 300 : 240
         map = CGRect(x: (width - wide) / 2, y: height + 8, width: wide, height: wide * world.size.h / world.size.w)
         height = map.maxY + 12
-        for row in playerLines { add(row) }
-        for seat in Seat.allCases where !card.line.newPlan {
-            let arrow = shown.arrows.first { $0.seat == seat }
-            let action: String
-            let job = "Check \(spot) as the plan says."
-            let hasJob = card.line.assignedSeat == seat && habit.state != .dead
-            if let arrow {
-                let there = !arrow.hold && place(arrow.endsNear) == spot
-                let go = arrow.hold ? "Stay where you start." : "Go to \(place(arrow.endsNear))."
-                if habit.state == .dead {
-                    action = there ? "You drew \(spot). Skip that check unless you see it." : "Skip the check at \(spot) unless you see it. \(go)"
-                }
-                else if card.line.leftOpen { action = go }
-                else if hasJob { action = job }
-                else if there { action = card.handOff(spot) }
-                else if facts.clears.contains(seat) { action = card.handOff(spot, go: go) }
-                else if called == seat { action = go }
-                else { action = "No change for you. \(go)" }
-            } else { action = hasJob ? "No answer. \(job)" : "No answer." }
-            add("Seat \(seat.rawValue). \(action)")
-        }
-        height += 10
-        add(habit.stillTrue, 12, bold: true)
+        add(Sentences.counts, 12, bold: true)
+        add(habit.stillTrue)
         for line in habit.countLines { add(line) }
         height += 10
-        add("For the day before. Players may not bring it into an official match.", 11)
-        add("Made-up teams, map, counts and dates. The coach locked the choices before anyone drew.", 10)
+        add(Sentences.players, 12, bold: true)
+        for row in playerLines { add(row) }
+        height += 10
+        add(Sentences.cardGuide, 11)
+        add(card.lockLine, 10)
+        add(Sentences.madeUp, 10)
         if height <= area.height { break }
     }
     context.saveGState()
@@ -138,21 +111,20 @@ private func drawMap(_ shown: Shown, _ world: World, _ c: CGContext, _ unit: CGF
     c.addLines(between: shown.round.notes.spot.map(at))
     c.closePath()
     c.strokePath()
+    let shapes = shown.arrows.filter { !$0.hold }.map { ArrowShape(path: $0.path, wide: 1.5, unit: unit, world: world) }
+    for shape in shapes where !shape.line.isEmpty {
+        c.addLines(between: shape.line)
+        c.strokePath()
+    }
+    c.setFillColor(gray: 0, alpha: 1)
+    for shape in shapes {
+        c.addLines(between: shape.head)
+        c.fillPath()
+    }
     for arrow in shown.arrows {
         let start = at(shown.round.scene.start(of: arrow.seat))
         let dot = CGRect(x: start.x - 6, y: start.y - 6, width: 12, height: 12)
-        if arrow.hold {
-            c.strokeEllipse(in: dot.insetBy(dx: -3, dy: -3))
-        } else {
-            let shape = ArrowShape(path: arrow.path, wide: 1.5, unit: unit, world: world)
-            if !shape.line.isEmpty {
-                c.addLines(between: shape.line)
-                c.strokePath()
-            }
-            c.setFillColor(gray: 0, alpha: 1)
-            c.addLines(between: shape.head)
-            c.fillPath()
-        }
+        if arrow.hold { c.strokeEllipse(in: dot.insetBy(dx: -3, dy: -3)) }
         c.setFillColor(gray: 1, alpha: 1)
         c.fillEllipse(in: dot)
         c.strokeEllipse(in: dot)

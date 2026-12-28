@@ -11,7 +11,7 @@ const OPEN = 'Still open: nobody has this job.'
 
 it.each([
   ['alive', false, PLAN], ['unclear', false, PLAN], ['dead', false, SKIP],
-  ['alive', true, OPEN], ['unclear', true, OPEN], ['dead', true, SKIP],
+  ['alive', true, OPEN], ['unclear', true, OPEN], ['dead', true, `${OPEN} ${SKIP}`],
 ] as const)('a habit that is %s, left open %s', (state, leftOpen, line) => {
   expect(endLine({ ...card, leftOpen }, { state, later: count })).toBe(line)
 })

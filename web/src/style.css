@@ -129,6 +129,10 @@
 /* The ghost finger: from the dot, along one short line, and gone again. */
 .ghost circle { animation: ghost-go var(--turn) var(--ease-pop) both; }
 .ghost path { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0.45; animation: ghost-line var(--turn) var(--ease-pop) both; }
+/* No script has run while the root is empty. This is a wait, not a move, so it stays with reduced motion. */
+.late { display: none; }
+#root:empty + .late { position: fixed; inset: 16px 16px auto; max-width: 34rem; display: grid; gap: 16px; justify-items: start; margin: 0; visibility: hidden; animation: late 60ms linear 8s forwards !important; }
+@keyframes late { to { visibility: visible; } }
 @keyframes ghost-go { 0%, 12% { transform: translate(0, 0); opacity: 1; } 70%, 85% { transform: translate(var(--gx), var(--gy)); opacity: 1; } 100% { transform: translate(var(--gx), var(--gy)); opacity: 0; } }
 @keyframes ghost-line { 0%, 12% { stroke-dashoffset: 1; } 70%, 100% { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
@@ -195,9 +199,8 @@ html[data-keyboard] :is(.drawpad-wide .lock-bar[data-follow], .retry) { position
 /* A button of one line keeps its round ends. With two lines they would cut the first and last letters. */
 @media (max-width: 480px) { .page :is(.toggle, .button):not(.big) { border-radius: 24px; } }
 /* Keep a visible edge without moving the words or changing the hit area. */
-.page :is(button.pill, .button.quiet, .button:disabled, .word, select:disabled, .result-options .toggle, th button),
+.page :is(button.pill, .button.quiet, .button:disabled, .word, select:disabled, .result-options .toggle),
 .kit .bounce { box-shadow: inset 0 0 0 2px var(--color-ink); }
-.page th button { border-radius: 12px; padding-inline: 8px; }
 .page.on-night .bar-end > button.pill { box-shadow: none; }
 .choice input { outline: 2px solid var(--color-ink); outline-offset: 0; }
 .choice input:focus-visible { outline: 3px solid var(--color-deep-sky); outline-offset: 3px; }

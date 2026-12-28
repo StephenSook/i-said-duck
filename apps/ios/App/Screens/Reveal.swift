@@ -17,7 +17,7 @@ struct Reveal: View {
                 side {
                     Button(TableWords.open) { game.open(.table) }
                     if before == nil {
-                        Button("Finish with these words") { game.open(.lastLine) }
+                        Button(now.lastAction) { game.open(.lastLine) }
                     } else if game.room.canChangeWords {
                         Button(Sentences.again) { game.act { room throws(Refusal) in try room.next() } }
                     } else {
@@ -28,7 +28,7 @@ struct Reveal: View {
             }
         } footer: {
             if !game.room.canChangeWords {
-                Button(Sentences.lastLine) { game.open(.lastLine) }.buttonStyle(.main)
+                Button(now.lastAction) { game.open(.lastLine) }.buttonStyle(.main)
             } else if before == nil {
                 Button("Change the words") { game.act { room throws(Refusal) in try room.next() } }.buttonStyle(.main)
             } else {
@@ -158,7 +158,7 @@ struct RevealBoard<Actions: View>: View {
                     let headline = now.headline(alone: me == nil)
                     if (now.callLine == nil || now.coachReading != nil) && !headline.isEmpty { Text(headline).font(.quote) }
                     PlanTable(now: now, me: me)
-                    if now.countLine == nil && now.spotLine != headline { Text(now.spotLine).font(.strong) }
+                    if now.closeCall == nil && now.countLine == nil && now.spotLine != headline { Text(now.spotLine).font(.strong) }
                     if now.showVerdict && now.goalLine != headline { Text(now.goalLine) }
                     if let original = now.ourLine { Text(original).font(.small) }
                 }

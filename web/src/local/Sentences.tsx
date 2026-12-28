@@ -30,7 +30,7 @@ export function Sentences({ habit }: { habit?: Shown['habit'] }) {
       {rows === null || retry ? <p role="alert" className="fault m-0">This browser could not update your sentences.</p>
         : !rows.length && !skipped && <p className="m-0">No sentences saved here.</p>}
       {skipped > 0 && <p role="alert" className="fault m-0">We could not read {skipped} saved {skipped === 1 ? 'line' : 'lines'}. We kept {skipped === 1 ? 'it' : 'them'}.</p>}
-      {retry && <button type="button" className="toggle justify-self-start" onClick={() => update(retry)}>Try again</button>}
+      {retry && <button type="button" className="button justify-self-start" onClick={() => update(retry)}>Try again</button>}
       {!!rows?.length && (
         <ol className="m-0 grid list-none gap-2 p-0">
           {rows.map(r => <li key={r.id} className="round-row">

@@ -17,6 +17,13 @@ const render = (query: string, data = shipped()) => renderToStaticMarkup(
 )
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
+test('the habit map uses secondary buttons for other views and a main button for practice', () => {
+  const page = render(geese)
+  expect(page).toMatch(/class="toggle"[^>]*>Open the later match/)
+  expect(page).toMatch(/class="toggle"[^>]*>Show as a table/)
+  expect(page).toMatch(/class="button hb-go"[^>]*>Practise this/)
+})
+
 test('the notes take the first column when there are no rounds to show', () => {
   const page = render('team=Acorns&map=courtyard&side=defence&ability=trademark')
   expect(page).toContain('data-seen="never"')
@@ -130,7 +137,7 @@ test('an empty first period says nothing about whether a later filter matches', 
 })
 
 test.each([
-  ['agent', 'An AI agent approved this pair.'],
+  ['agent', 'An AI agent judged these rounds alike enough to compare. No person has checked them.'],
   ['person', 'A person approved this pair.'],
   ['coach', 'A coach approved this pair.'],
 ] as const)('practice shows %s on both habit views', (approvedBy, line) => {
@@ -146,13 +153,13 @@ test('an old file that does not say who approved a pair claims nothing', () => {
   for (const s of raw.pond.scenes) s.approvedBy = 'us'
   const page = text(render(geese, join(raw)))
   expect(page).toContain('Practise this')
-  expect(page).not.toContain('approved this pair')
+  expect(page).not.toMatch(/approved this pair|AI agent|No person has checked them/)
 })
 
 test('old agent credit in the reason survives the old us field', () => {
   const raw = files()
   for (const s of raw.pond.scenes) s.pickedBecause = 'Approved by an AI agent, no human review.'
-  expect(text(render(geese, join(raw)))).toContain('An AI agent approved this pair.')
+  expect(text(render(geese, join(raw)))).toContain('An AI agent judged these rounds alike enough to compare. No person has checked them.')
 })
 
 test('one weapon map covers both periods, with separate counts and no purchase claim', () => {

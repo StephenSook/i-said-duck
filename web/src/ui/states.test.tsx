@@ -64,7 +64,7 @@ it('keeps the last view on all three routes when a live room closes', () => {
     const html = renderToStaticMarkup(<MemoryRouter>
       <CoachScreen {...props} view={viewFor('coach', result.room)} initialSide={initialSide} />
     </MemoryRouter>)
-    expect.soft(html.match(/Make the card|Write the last line|Change the words again/g)).toBeNull()
+    expect.soft(html.match(/Make the card|Finish with these words|Write the last line|Change the words again/g)).toBeNull()
     expect.soft(html.includes(initialSide === 'compare' ? 'First words' : 'Play it back')).toBe(true)
   }
   const waiting = renderToStaticMarkup(<MemoryRouter>
@@ -89,7 +89,7 @@ it('keeps the last view on all three routes when a live room closes', () => {
     wire.message({ type: 'view', view: viewFor(role, role === 1 ? skipped.room : shown.room) })
     const open = render()
     expect(open.replace(/<[^>]+>/g, '')).toContain(wording)
-    if (role === 'coach') expect(open).toContain('Write the last line')
+    if (role === 'coach') expect(open).toContain('Finish with these words')
     expect(open).toContain('data-arrow="1"')
     wire.lost('no-room')
     const html = render()
@@ -98,7 +98,7 @@ it('keeps the last view on all three routes when a live room closes', () => {
     expect(html).toContain('data-arrow="1"')
     if (role === 'coach') {
       expect(html).toContain('Open a new room')
-      expect(html.match(/Write the last line|Change the words/g)).toBeNull()
+      expect(html.match(/Finish with these words|Write the last line|Change the words/g)).toBeNull()
     } else {
       expect(html).toContain('href="' + path + '"')
       expect(html).toContain('target="_blank"')

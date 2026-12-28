@@ -40,7 +40,8 @@ for (const bundled of [true, false]) test('two full solo practices, reload and s
     await reload(page, draw)
     await expect(page.locator('.note')).toContainText(habit.team)
     await expect(page.locator('.note')).toContainText(count('early'))
-    await expect(page.getByLabel('Opponent')).toHaveValue(habit.id)
+    if (i) await expect(page.getByLabel('Round filters').getByText(habit.team, { exact: true })).toBeVisible()
+    else await expect(page.getByLabel('Opponent')).toHaveValue(habit.id)
     await expect(another(page)).toHaveCount(0)
     await press(page, draw)
     for (const round of example.scenes.slice(0, 2)) {
@@ -77,8 +78,8 @@ for (const bundled of [true, false]) test('two full solo practices, reload and s
         await press(page, 'Try it on a similar round')
       }
     }
-    await reload(page, 'Write the last line')
-    await press(page, 'Write the last line')
+    await reload(page, 'Finish with these words')
+    await press(page, 'Finish with these words')
     await reload(page, 'Make the card')
     await finish(page)
     await reload(page, 'Another team')
