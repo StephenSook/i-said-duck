@@ -30,7 +30,9 @@ function prepare(args: string[]) {
   const list = madeUp && names === undefined ? [] : privateNames(names)
   if (typeof list === 'string') throw new Refusal('Use --names with a nonempty list outside the repo.')
   const rounds = roomRounds()
-  if (scanText('version', version, list).length || rounds.some(id => version.includes(id))) throw new Refusal('Choose a neutral version name.')
+  // The folder name becomes part of a public address. Read it with its joins open too, the way the leak scan reads a file name.
+  if ([version, version.replace(/[_-]/g, ' ')].some(name => scanText('version', name, list).length) || rounds.some(id => version.includes(id)))
+    throw new Refusal('Choose a neutral version name.')
   for (const [name, bytes] of files) {
     const raw = new TextDecoder().decode(bytes)
     // Check both the uploaded text and what a browser reads after decoding escapes.

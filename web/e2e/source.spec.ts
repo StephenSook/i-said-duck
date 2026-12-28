@@ -120,8 +120,7 @@ test.describe('solo to the last card', () => {
       }
       await soloFromStart(page, async control => {
         await expect(control).toBeEnabled()
-        if (await control.evaluate(el => el.matches('input[type=checkbox]'))) await control.press('Space')
-        else await enter(control)
+        await enter(control, await control.evaluate(el => el.matches('input[type=checkbox]')) ? 'Space' : 'Enter')
       })
       if (fault !== 'storage') expect(blocked).toBeGreaterThan(0)
       await fits(page)

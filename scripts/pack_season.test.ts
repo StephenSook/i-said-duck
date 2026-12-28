@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -169,6 +169,20 @@ test('a missing or unclear destination or mode cannot send', () => {
     expect(pushSeason(['--from', from, ...options], { run, say: vi.fn() })).toBe(1)
   }
   expect(run).not.toHaveBeenCalled()
+})
+
+test.each(['Paper_Boats-v2', 'paper-boats', 'v_Paper_Boats', 'series_' + String(2_700_001)])('a version folder called %s is refused, because its name becomes the public address', version => {
+  const run = vi.fn()
+  const say = vi.fn()
+  const list = join(root, 'names.txt')
+  writeFileSync(list, 'Paper Boats\n')
+  const send = (folder: string) => pushSeason(['--from', folder, '--bucket', 'made-up', '--names', list, '--send'], { run, say })
+  expect(send(from)).toBe(0)
+  run.mockClear()
+  cpSync(from, join(root, version), { recursive: true })
+  expect(send(join(root, version))).toBe(1)
+  expect(run).not.toHaveBeenCalled()
+  expect(say).toHaveBeenLastCalledWith('Choose a neutral version name.')
 })
 
 test('a failed send stops the rest and keeps child output private', () => {
