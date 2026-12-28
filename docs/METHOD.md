@@ -217,7 +217,7 @@ Three of the tests fit the model on made-up rows. They need the Stan program, ve
 
 `content/made-up/season/season.json` is a made-up season with five planted habits and three traps. `planted.json` beside it says what they are. The tests must find those five and nothing else.
 
-To build from match data you need your own licence for it. Set three variables: `DUCK_RAW` for the match files, `DUCK_DATA` for the tables built from them, and `DUCK_OUT` for a private folder outside this repo. The build refuses to write inside the repo. This repo does not make the tables. `data-build/made_up.py` lists the columns they need. Then run these in order:
+To build from match data you need your own licence for it. Set three variables: `DUCK_RAW` for the match files, `DUCK_DATA` for the tables built from them, and `DUCK_OUT` for a private folder outside this repo. The build refuses to write inside the repo. This repo does not make the tables. `data-build/made_up.py` lists the columns they need. Before `scenes.py`, save which habits to review in `$DUCK_OUT/examples.json` ([the form](SEASON-PAGE.md)). Run these in order:
 
 ```
 uv run python replay.py
@@ -235,4 +235,4 @@ uv run python contract.py
 uv run python facts.py
 ```
 
-`fit.py` needs the plan and its fingerprint in the private folder, and it scores only once. Leave both lines out and the simple range is used. `contract.py` checks every file against `contracts/src/types.ts`. `facts.py` writes one private file with every number the page needs, each with its count, dates, patch and matches.
+`fit.py` needs the plan and its fingerprint in the private folder, and it scores only once. Leave both lines out and the simple range is used. `contract.py` checks the files against `contracts/src/types.ts`. For `weapons-main-player.json` it checks only the number of rows. `facts.py` writes one private file with every number the page needs, each with its count, dates, patch and matches.

@@ -10,7 +10,7 @@ None of the 30 rows for Dec 26, 2026 list Air or Junie. 24 rows name Claude Code
 
 In [`15ccccda2c0b`](https://github.com/StephenSook/i-said-duck/commit/15ccccda2c0b), Codex added `web/src/local/liveTicket.ts` to request rooms and check invites. It changed `web/src/local/useSeat.ts` so phones and the big screen could join.
 
-**Air's sandbox stops local servers.** Codex wrote [the test](web/e2e/live.spec.ts) and told us it could not run it. Claude Code ran it in separate browsers on one Mac. The test reloaded the coach's page and cut a simulated phone's connection. The phone kept its seat when it rejoined. Players saw only their own arrows until reveal. All 18 runs in three engines passed.
+**Air's sandbox stops local servers.** Codex wrote [the test](web/e2e/live.spec.ts) and told us it could not run it. Claude Code ran it in separate browser sessions on one Mac. The test reloaded the coach's page and cut a simulated phone's connection. The phone kept its seat when it rejoined. Players saw only their own arrows until reveal. All 18 runs in three engines passed.
 
 **What slipped through?** A bad room link stopped saying no room was open. Claude Code [fixed useSeat.ts](https://github.com/StephenSook/i-said-duck/commit/7f81292925d8). A script on a real iPhone found that swiping up to lock could redraw the arrow. [DrawPad.tsx](https://github.com/StephenSook/i-said-duck/commit/5207c4ab9a04) now requires a start near the player's dot.
 
@@ -59,7 +59,7 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | Long words that shrink before splitting | Junie [`60a8a57f0024`](https://github.com/StephenSook/i-said-duck/commit/60a8a57f0024) | `web/src/ui/fit.ts` | `web/e2e/large-text.spec.ts` |
 | Results when another seat does the job | Junie [`c03854191ff9`](https://github.com/StephenSook/i-said-duck/commit/c03854191ff9) | `web/src/local/lines.ts` | `web/src/reveal/no-clash.test.tsx` |
 
-See **What attackers used nearby** at `/habits`. Pack seasons with `pnpm season:pack`.
+See **What attackers used nearby** at `/habits`. Pack seasons with `pnpm season:pack --from <private folder> --to <private folder>`.
 
 </details>
 
