@@ -31,3 +31,13 @@ The three web checks failed before the file and both build entries existed. Swif
 - Playwright could not start its preview on port 4391. Requests for wider permissions failed.
 - No live check of 320, 390, 768 or 1366 widths, largest text, button sizes, keyboard, rotation, backgrounding, device motion settings, VoiceOver or TalkBack. Android requests Compose focus. Whether TalkBack follows it needs a phone.
 - No browser, emulator or simulator opened. No commit.
+
+## After the agent
+
+- Claude Code ran the Android tests on both builds and the iPhone screen tests on a small and a large simulator. All passed.
+- Then it looked at pictures. The button stood under the map, behind the bar, so nobody would see it when the app opens. The written task asked for that place, and it was a mistake. The button now stands in the bar beside "Join a room". On Android, "Join a room" moved there too, as on the iPhone. Both apps have a test that the button shows without scrolling.
+- The whole example was watched on an Android emulator. It played as on the website.
+- On a real Pixel 10 it showed the still pictures. That phone tells apps that animations are off, so the app did what it should. It has not been seen playing on a real phone.
+- Not checked: VoiceOver and TalkBack by a person, and turning the phone while it plays.
+
+Commits: 87631478819c, 324da60eb866
