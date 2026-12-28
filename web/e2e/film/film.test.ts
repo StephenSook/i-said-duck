@@ -102,10 +102,12 @@ if (process.env.VITEST) {
       { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
     ])
   })
-  it('waits for the example before filming and holds its count for two seconds', () => {
+  it('opens the example before filming and holds the second result for two seconds', () => {
     const [part] = options(['--part', 'example']).selected
     expect(part).toMatchObject({ path: '/', openingMs: 0 })
     expect(part!.setup).toHaveLength(1)
+    expect(part!.setup![0]!.name).toBe('Play the example')
+    expect(part!.steps.map(s => s.name)).toEqual(['First arrow', 'Count the plans', 'Change the words', 'See who has the job'])
     expect(part!.steps.at(-1)).toMatchObject({ holdMs: 2000 })
   })
   it('opens the selected habit before going to practice', () => {

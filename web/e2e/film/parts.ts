@@ -56,7 +56,7 @@ const second = [
 const solo = [begin, ...first]
 const together = 'Show all screens side by side'
 const phone = (page: Page) => page.getByRole('region', { name: /Phone, seat 1/i })
-const example = (page: Page) => page.locator('[data-idle-demo][data-made-up="true"]')
+const example = (page: Page) => page.locator('dialog[open][data-made-up="true"]')
 const habit = (page: Page) => page.getByRole('region', { name: 'The habit', exact: true })
 const geese = habits.habits.find(h => h.id === 'geese-pondside-alarm')!
 
@@ -140,7 +140,8 @@ export const parts: Part[] = [
     }),
   ] },
   { name: 'example', path: '/', openingMs: 0, setup: [
-    step('Wait for the example', async ({ page }) => {
+    step('Play the example', async ({ page, press }) => {
+      await press(button(page, 'Play the example'))
       await example(page).waitFor({ timeout: 30_000 })
     }),
   ], steps: [
@@ -148,7 +149,19 @@ export const parts: Part[] = [
       await example(page).locator('[data-arrow]').first().waitFor()
     }, 0),
     step('Count the plans', async ({ page }) => {
-      await example(page).getByText(/^5 arrows, \d+ plans?\.$/).waitFor()
+      await example(page).locator('.big-words').filter({ hasText: /^5 arrows, 5 plans\.$/ }).waitFor()
+    }, 0),
+    step('Change the words', async ({ page }) => {
+      const demo = example(page)
+      if (await demo.locator('.example-pair').count()) return
+      await demo.locator('del').filter({ hasText: 'Somebody' }).waitFor()
+      await demo.locator('ins').filter({ hasText: 'Seat 2,' }).waitFor()
+    }, 0),
+    step('See who has the job', async ({ page }) => {
+      const last = example(page).locator('.example-round').last()
+      await last.getByText('Seat 2 has the job.', { exact: true }).waitFor()
+      await last.getByText('5 arrows, 5 plans.', { exact: true }).waitFor()
+      await expect(last.locator('[data-arrow]')).toHaveCount(5)
     }, 2000),
   ] },
   { name: 'habit-to-round', path: `/habits?habit=${geese.id}`, setup: [

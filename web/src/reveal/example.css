@@ -1,0 +1,37 @@
+.example-dialog {
+  margin: auto;
+  width: min(896px, 100% - 16px);
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  overscroll-behavior: contain;
+  border-radius: 24px;
+}
+.example-dialog::backdrop { background: var(--color-night); }
+.example-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; max-width: 896px; }
+.example-card > :first-child { position: sticky; top: 0; background: white; z-index: 1; }
+.example-round { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+/* Keep the map in place while the words change and the result appears. */
+.example-play .sentence { min-height: 2lh; }
+.example-play .map { max-height: max(140px, min(56svh, 100svh - 400px)); }
+.example-play .example-round > div { min-height: 116px; }
+.example-pair { display: grid; gap: 16px; }
+.example-pair .sentence { font-size: 1.25rem; }
+.example-pair .big-words { font-size: 1.5rem; }
+@media (min-width: 768px) {
+  .example-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .example-card { padding: 12px; gap: 8px; }
+  .example-play .sentence { font-size: 1.25rem; min-height: 3lh; }
+  .example-play .map { max-height: max(128px, 100svh - 352px); }
+  .example-play .big-words { font-size: 1.5rem; }
+  .example-play .example-round > div { min-height: 100px; line-height: 1.25; }
+  .example-pair { gap: 12px; }
+  .example-pair .map { max-height: max(144px, 50svh - 220px); }
+  .example-pair .sentence { font-size: 1.0625rem; }
+  .example-pair .big-words { font-size: 1.25rem; }
+  .example-pair .example-round { gap: 4px; font-size: 1rem; line-height: 1.2; }
+  /* A touch ends the automatic example, so both pictures must fit without scrolling. */
+  [data-idle-demo] .example-pair .map { max-height: max(88px, 50svh - 168px); }
+  [data-idle-demo] .example-pair :is(.sentence, .example-round) { font-size: 0.875rem; }
+}
