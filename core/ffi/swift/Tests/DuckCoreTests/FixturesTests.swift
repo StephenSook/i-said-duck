@@ -25,7 +25,8 @@ private func drafts(in file: String) throws -> [String] {
         func word(_ name: String) throws -> String { try #require(c[name] as? String) }
         let seat = Int32(try #require(c["seat"] as? Int))
         let made = try commitBytes(room: word("room"), round: word("round"), wording: word("wording"), seat: seat, key: word("key"), draftJson: draft, secret: word("secret"))
-        #expect(made.map { String(format: "%02x", $0) }.joined() == (try word("hex")), "\(try word("about"))")
+        let (hex, about) = (try word("hex"), try word("about"))
+        #expect(made.map { String(format: "%02x", $0) }.joined() == hex, "\(about)")
     }
     #expect(throws: DuckError.self) { try commitBytes(room: "r", round: "r", wording: "w", seat: 6, key: "k", draftJson: drafts[0], secret: "s") }
 }
