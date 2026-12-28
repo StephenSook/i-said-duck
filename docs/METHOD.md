@@ -64,7 +64,7 @@ A spot is flat, as seen from above. On a map with floors above each other, one s
 - **Thin.** A habit is thin when it stops being a habit without the early match that gave it most hits.
 - **Counted again.** We count each habit again with a spot of 2 and of 4 metres, and with the cut moved one match earlier. The private file records all three checks. When supplied, the map flags a change from the earlier cut after you open the later matches.
 - **Luck.** We test many cases, so some look special by luck. We ask how likely each count is if the team were like the others. Then we correct for every case we tested, with the Benjamini-Hochberg method at 5%. We do this three times: by round, by team in each match, and by match. We report separate totals for each way of counting. A second script does the whole check again from the SQL count, with no shared code. If one case differs, it fails.
-- **Same team?** We compare the five players who played most in the early rounds with those in the later rounds. A new name or a changed five is marked.
+- **Same team?** We compare the five players who played most in the early rounds, those in the later rounds, and those in the team's newest match on any map. A new name or a changed five is marked, and the page then no longer says that they still do it. An example for a drill also needs the player who set the device to be in that newest match.
 - **Two counts.** The same rule is written twice, once in Python and once in SQL, with no shared code. If one case differs, the build stops.
 - **No comparison, no number.** For a tested spot, the build stops if no eligible comparison rounds remain.
 

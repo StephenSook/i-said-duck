@@ -189,8 +189,8 @@ test('one weapon map covers both periods, with separate counts and no purchase c
 
 test('the first five are ranked by rounds and a rename alone sets changed', () => {
   for (const [roster, line] of [
-    ['same-five', 'The same five players played the most rounds in both parts.'],
-    ['changed', 'The team name or the five who played the most rounds changed.'],
+    ['same-five', 'The same five played the most rounds in both parts, and played the last match we have.'],
+    ['changed', 'The team name or the five players changed, in these matches or after them.'],
     ['unknown', 'We cannot compare the five who played the most rounds.'],
   ] as const) {
     const h = habit([[20, 40]], [[6, 10]], { roster, quality: '1hz' })

@@ -72,7 +72,8 @@ def habit_fact(habit: dict, check: dict, method: str) -> dict:
         "events": list(dict.fromkeys(b["event"] for b in habit["boxes"])),
         "range": habit["range"], "rangeFrom": method, "timing": habit["timing"],
         "again": check["again"], "sameAnswerEachWay": check["sameAnswerEachWay"],
-        "playersKept": check["roster"]["kept"], "newName": check["roster"]["renamed"],
+        "playersKept": check["roster"]["kept"], "playersNow": check["roster"]["now"],
+        "setterStays": check["roster"]["setterStays"], "newName": check["roster"]["renamed"],
     }  # fmt: skip
 
 
