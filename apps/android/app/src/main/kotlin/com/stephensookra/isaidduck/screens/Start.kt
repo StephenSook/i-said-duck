@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -97,8 +98,15 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
     Page(
         "I Said Duck", Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
         footer = {
-            Box(Modifier.focusRequester(draw).focusProperties { canFocus = true }) {
-                MainButton("Draw what you would do") { game.send(Coach) { ClientMsg.Seal(it, wording, desk.goals) } }
+            // The example stands here, so somebody who opens the app sees it without scrolling.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
+                    if (desk.sentence == null) QuietButton("Play the example", Modifier.focusRequester(play).focusProperties { canFocus = true }, Paint.ink) { playing = true }
+                    if (BuildConfig.DEBUG || BuildConfig.ROOM_SITE.isNotBlank()) QuietButton("Join a room", colour = Paint.ink, onClick = join)
+                }
+                Box(Modifier.focusRequester(draw).focusProperties { canFocus = true }) {
+                    MainButton("Draw what you would do") { game.send(Coach) { ClientMsg.Seal(it, wording, desk.goals) } }
+                }
             }
         },
     ) {
@@ -112,18 +120,12 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
             }
             if (desk.sentence == null) {
                 Text("The coach says: \"$wording\"", style = Type.quote)
-                val choices: @Composable (Modifier) -> Unit = { size ->
-                    QuietButton("Use my words", size) { game.editWords(wording) }
-                    QuietButton("Play the example", size.focusRequester(play).focusProperties { canFocus = true }) { playing = true }
-                }
-                if (bigText()) Column { choices(Modifier) }
-                else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { choices(Modifier.weight(1f, fill = false)) }
+                QuietButton("Use my words") { game.editWords(wording) }
             } else {
                 SentenceField("Your sentence", wording, game::editWords)
                 Goals(game)
             }
             Fault(game.refusal)
-            if (BuildConfig.DEBUG || BuildConfig.ROOM_SITE.isNotBlank()) QuietButton("Join a room", onClick = join)
         }
     }
 }

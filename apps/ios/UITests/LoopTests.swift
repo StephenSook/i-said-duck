@@ -356,9 +356,10 @@ import XCTest
     private func underTheMainButton(_ element: XCUIElement) -> Bool {
         let write = app.buttons["Write the last line"]
         if write.exists { return element.label != write.label && element.frame.maxY > write.frame.minY }
-        // The first page has a second button above the main one, and a small phone shows words behind both.
-        let join = app.buttons["Join a room"]
-        if join.exists, element.label != join.label, element.label != "Draw what you would do", element.frame.maxY > join.frame.minY { return true }
+        // The first page has small buttons above the main one, and a small phone shows words behind them all.
+        let small = ["Play the example", "Join a room"]
+        if !small.contains(element.label), element.label != "Draw what you would do",
+           small.map({ app.buttons[$0] }).contains(where: { $0.exists && element.frame.maxY > $0.frame.minY }) { return true }
         let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Start again"]
         let main = app.buttons.matching(NSPredicate(format: "label IN %@", names)).firstMatch
         return !names.contains(element.label) && main.exists && element.frame.maxY > main.frame.minY

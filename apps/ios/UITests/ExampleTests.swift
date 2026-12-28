@@ -15,6 +15,9 @@ import XCTest
         continueAfterFailure = false
         app.launchEnvironment["DUCK_FRESH"] = "1"
         app.launch()
+        let play = app.buttons["Play the example"]
+        XCTAssertTrue(play.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(play.frame.maxY, app.buttons["Draw what you would do"].frame.minY, "Seen when the app opens, without scrolling")
         press("Play the example")
         press("Close")
         press("Play the example")
