@@ -317,7 +317,7 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
   await see('last-line')
   await finish(page)
   await expect(page.locator('.print h1')).toContainText('Still open')
-  await expect(page.locator('.print .counts b')).toHaveText(['Before', 'After', 'Other teams'])
+  await expect(page.locator('.print .counts b')).toHaveText(['Early', 'Later', 'Other teams'])
   for (const line of await page.locator('.print .counts li').all()) {
     await expect(line.locator('span').first()).toHaveText(/\d+ of \d+ rounds/)
     await expect(line.locator('span').last()).toHaveText(/\w+ \d+, \d{4}/)

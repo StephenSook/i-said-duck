@@ -173,10 +173,9 @@ h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outli
 @media (max-width: 479px) and (max-height: 700px) {
   .solo .intro .typed { font-size: 1.125rem !important; }
   .solo .intro p, .solo .guide { line-height: 1.25 !important; }
-  .solo .drawpad-wide .pad .map { max-height: 26svh; }
 }
 @media (min-width: 1024px) {
-  .retry { position: sticky; bottom: 0; padding-block: 28px 12px; background: linear-gradient(transparent, #fff 24px); }
+  .retry { position: sticky; bottom: 0; padding-block: 12px; border-top: 2px solid var(--color-paper); background: #fff; }
   .beside:has(.retry) .choice { font-size: 1rem; line-height: 1.25; }
   .beside:has(.retry) :is(input, textarea, select) { scroll-margin-bottom: 96px !important; }
 }
@@ -219,6 +218,7 @@ h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outli
   .start .poster:has(.start-about) { gap: 8px; }
   /* Her wires start halfway across. */
   .start-about { max-width: 46%; }
+  .start .poster:has(.start-about) .start-in .map { max-height: max(180px, calc(100svh - 300px - min(6.45vw, 11.4svh, 88px) * 2.1)); }
 }
 /* Four links reach over her wire on the smallest wide screen, so she stands a little lower there. */
 @media (min-width: 1024px) and (max-width: 1199px) { .start .coach { top: 8px; } }

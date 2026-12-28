@@ -194,6 +194,6 @@
 @container (width < 44rem) {
   .hb-table table { table-layout: fixed; }
   .hb-table:not(.hb-two) tr { display: block; padding-block: 8px; }
-  .hb-table:not(.hb-two) td { display: grid; grid-template-columns: minmax(5rem, 36%) 1fr; gap: 8px; padding-block: 4px; }
+  .hb-table:not(.hb-two) td { display: grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr); gap: 8px; padding-block: 4px; overflow-wrap: anywhere; }
   .hb-column { display: block; font-weight: 900; }
 }

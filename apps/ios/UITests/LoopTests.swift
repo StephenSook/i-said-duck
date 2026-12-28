@@ -71,6 +71,12 @@ import XCTest
         lock()
         press(app.buttons["Show it now, with 1 of 5"])
         press(app.buttons["Finish with these words"])
+        // One arrow is too few to name a seat, so the coach picks one first.
+        press(app.buttons["Which seat?"].firstMatch)
+        let seat = app.buttons["Seat 2"].firstMatch
+        XCTAssert(seat.waitForExistence(timeout: 3))
+        seat.tap()
+        wait()
         let field = app.textFields["Skip it if"]
         let original = try XCTUnwrap(field.value as? String)
         reach(field).tap()
