@@ -94,7 +94,13 @@ test('a tap or Enter over Draw only dismisses, then Draw works', async ({ page }
   await visit(page)
   const button = page.locator('.main-button')
   await button.focus()
-  await page.evaluate(() => scrollBy(0, 32))
+  // The browser reports a scroll a moment later, and that starts the wait again.
+  await page.evaluate(() => new Promise<void>(done => {
+    const from = scrollY
+    addEventListener('scroll', () => done(), { once: true })
+    scrollBy(0, 32)
+    if (scrollY === from) done()
+  }))
   await page.clock.runFor(100)
   const y = await page.evaluate(() => scrollY)
   const box = (await button.boundingBox())!
