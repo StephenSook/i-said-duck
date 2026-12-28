@@ -40,3 +40,9 @@ Count missing maps and unknown teams. Check every row total. Tell the reviewer w
 The sandbox blocked localhost for the server tests and stopped Chromium at launch. Approval requests failed. The six Playwright tests passed type and lint checks only. Keyboard use, reduced motion and widths of 320, 390, 768 and 1366 pixels still need a browser run.
 
 I used no private data. Position counts start at the earliest available input. With only a mapped file, earlier losses are unknown. Matching totals cannot detect a cache with different rows of the same count.
+
+## After the agent
+
+- Claude Code rebuilt the private season on this computer with the old and the new code. Every result file was the same, except the file of totals, which now has the new lines. Neither new kind of loss happened there.
+
+Commits: 0d931d8d4671

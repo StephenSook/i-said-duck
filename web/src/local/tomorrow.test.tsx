@@ -412,6 +412,8 @@ it.each(table.live)('finishes on the same line on all three screens: $name', row
   expect(table.madeUp).toBe(true)
   const seat = row.seat as Seat
   const shown = { ...played().shown[0], ...table.now } as unknown as Shown
+  // The phones' case file leaves the round boxes out. A real room always sends them.
+  shown.habit = { ...shown.habit, boxes: [] }
   if (row.alive) shown.habit = { ...shown.habit, state: 'alive' }
   if (row.map) shown.scene = { ...shown.scene, map: row.map }
   const card = { ...table.card, leftOpen: !!row.leftOpen }

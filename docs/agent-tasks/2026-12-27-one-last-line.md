@@ -22,3 +22,10 @@ All nine cases in `last-line.json` (madeUp: true) now pass on web and DuckKit. T
 - `pnpm check` stopped at a blocked tsx pipe after art passed. Types, lint, build, facts, words, look, scenes, leaks, size and `git diff --check` passed separately.
 - Gradle could not lock its cache or open a local socket. Android tests were written first but never ran. The sandbox also blocked the server tests and Playwright on localhost. Approval requests failed.
 - No app builds, device runs or browser checks of keyboard, reduced motion or layout at 320, 390, 768 and 1366 px.
+
+## After the agent
+
+- Claude Code read the change and ran the Android and Swift tests that the sandbox blocked. They passed: 130 in DuckKit.
+- After a reload at the very end a player has no revealed round, so the page still shows the server's sentence. That needs a change in `server/src/view.ts`.
+
+Commits: e0dbfb89e128

@@ -27,3 +27,11 @@ I saw tests fail before the fixes for damaged rows, saved details, room fallback
 Local sockets were denied. Approval requests failed. Server tests and Playwright on port 4391 did not run. Retry navigation, reload, keyboard, reduced motion, button sizes and layout at 320, 390, 768 and 1366 remain unverified in a browser.
 
 Live joins unseen after the lobby need server support. Live or saved notes without patch details and totals without round records need data from the server or contract. Neither changed.
+
+## After the agent
+
+- Claude Code took the patch names back out of the shared last line, because both phones say it without them. The counts below it still name the patches.
+- The new line about the robot was hard to read, and one example had lost its conclusion. Both are fixed.
+- One new test pressed an arrow key on a closed list. On a Mac that opens the list, so the test now picks the time.
+
+Commits: aea8b4381263, ac81e8d6ce8c
