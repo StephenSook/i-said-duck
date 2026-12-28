@@ -89,6 +89,34 @@ import Testing
         #expect(!files.soloOnMain)
     }
 
+    /// Full storage must not put a message in front of every letter.
+    @MainActor @Test(arguments: [false, true]) func aFailedDraftWarnsOnceUntilSavingWorks(brokenBackup: Bool) async throws {
+        let content = try madeUp()
+        let files = MemoryStore()
+        if brokenBackup { files[.solo] = Data("broken".utf8) }
+        files.fail = true
+        let saved = SavedPlay(store: files)
+        _ = saved.solo(content)
+        while saved.notice != nil { saved.dismiss() }
+        func type(_ words: String) async {
+            saved.saveDraft(Room(content: content), sentence: words)
+            saved.flushDrafts()
+            await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+        }
+        let line = brokenBackup ? "Saving is off. Keep the app open." : "Could not save your changes."
+        await type("W")
+        #expect(saved.notice == line)
+        saved.dismiss()
+        await type("Wa")
+        #expect(saved.notice == nil)
+        files.fail = false
+        await type("Wai")
+        #expect(SavedPlay(store: files).solo(content)?.sentence == "Wai")
+        files.fail = true
+        await type("Wait")
+        #expect(saved.notice == "Could not save your changes.")
+    }
+
     @MainActor @Test func failedBackupIsRetriedBeforeReplacingTheRound() throws {
         let content = try madeUp()
         let files = MemoryStore()

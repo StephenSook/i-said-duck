@@ -58,6 +58,7 @@ internal class WordStore(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private var latest: CompletableFuture<Boolean>? = null
     private var damaged: Map<String, *>? = null
+    private var failing = false
 
     fun read(): Desk = CompletableFuture.supplyAsync({
         val fields = prefs.all
@@ -86,7 +87,13 @@ internal class WordStore(private val context: Context) {
         }, wordWrites)
         latest = write
         write.thenAccept { kept ->
-            if (!kept) main.post { if (latest === write) onFailure() }
+            main.post {
+                if (latest === write) {
+                    // Say it once, not after every letter.
+                    if (!kept && !failing) onFailure()
+                    failing = !kept
+                }
+            }
         }
     }
 
