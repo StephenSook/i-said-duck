@@ -11,7 +11,7 @@ test('lock five opens the reveal once and Back returns to seat five', async ({ p
   await answerAllFive(page, Array(4).fill('stay'))
   await press(page, 'Stay here')
   await lock(page).dblclick()
-  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nobody moved.' })).toBeVisible()
   await expect(page.getByText('Show all five')).toHaveCount(0)
   await page.reload()
   await expect(page.locator('[data-arrow]')).toHaveCount(5)

@@ -159,6 +159,27 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .tile .big-title { --cap: 34px; }
 
 .seat-head { display: flex; align-items: center; gap: 12px; }
+/* Screen readers start here. Only controls need a visible focus ring. */
+h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outline: none !important; }
+@media (max-width: 1023px) {
+  .solo .intro { gap: 4px !important; }
+  .solo .drawpad-wide .pad .map { max-height: 40svh; }
+  /* The controls start below the drawing. Sticky stays inside that row. */
+  .solo .drawpad-wide .lock-bar {
+    position: sticky; bottom: 0; z-index: 5; margin: -12px 0;
+    padding: 12px 0 max(12px, env(safe-area-inset-bottom)); background: #fff;
+  }
+}
+@media (max-width: 479px) and (max-height: 700px) {
+  .solo .intro .typed { font-size: 1.125rem !important; }
+  .solo .intro p, .solo .guide { line-height: 1.25 !important; }
+  .solo .drawpad-wide .pad .map { max-height: 26svh; }
+}
+@media (min-width: 1024px) {
+  .retry { position: sticky; bottom: 0; padding-block: 28px 12px; background: linear-gradient(transparent, #fff 24px); }
+  .beside:has(.retry) .choice { font-size: 1rem; line-height: 1.25; }
+  .beside:has(.retry) :is(input, textarea, select) { scroll-margin-bottom: 96px !important; }
+}
 /* Words at the left, five people along the bottom. */
 .ready { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 16px; padding-top: 8px; }
 .ready > .seats { margin-top: 4px; }
@@ -182,6 +203,23 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 /* The first page */
 .start { flex: 1; }
 .start .poster { justify-content: safe center; padding-bottom: 0; }
+.start-about { margin: 0; max-width: 60%; line-height: 1.25; font-weight: 800; }
+@media (max-width: 1023px) {
+  .start .poster:has(.start-about) { gap: 8px; padding-top: 4px; }
+  .start .poster:has(.start-about) .big-title .line:not(:first-child) { flex-basis: auto; }
+  .start .poster:has(.start-about) .look-over { width: min(34vw, 244px); }
+  .start-about { font-size: 1rem; }
+  .page main:has(.start-about) { padding-bottom: 8px; }
+}
+@media (max-width: 479px) {
+  .start-about { font-size: 0.9375rem; }
+  .start .sentence small { margin-bottom: 0; }
+}
+@media (min-width: 1024px) {
+  .start .poster:has(.start-about) { gap: 8px; }
+  /* Her wires start halfway across. */
+  .start-about { max-width: 46%; }
+}
 /* Four links reach over her wire on the smallest wide screen, so she stands a little lower there. */
 @media (min-width: 1024px) and (max-width: 1199px) { .start .coach { top: 8px; } }
 .start-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }

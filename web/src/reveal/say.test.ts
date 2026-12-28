@@ -3,6 +3,7 @@ import { readArrows } from '@duck/reader'
 import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { lastLine } from '../local/lines.ts'
+import { stopsAt } from './replay.ts'
 import { cardText, countPlans, firstLine, goalLine, groupLine, headAt, isLate, openLine, spentLine, spotLine, ticks, whenLine, worstFirst } from './say.ts'
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
@@ -88,7 +89,8 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
     'Answers from seats',
     'Our plan was: Seat 2 checks it with a drone, first. Skip it if you see it is gone.',
     'Counted in made-up rounds',
-    'Before: 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030', 'After: 1 of 20 rounds, May 10, 2030 to Jun 10, 2030',
+    'Early: The Swans set the alarm box here in 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030',
+    'Later: The Swans set the alarm box here in 1 of 20 rounds, May 10, 2030 to Jun 10, 2030',
     'Other teams: 20 of 400 rounds, Jan 10, 2030 to Jun 10, 2030', 'Made-up teams on a made-up map.',
   ])
 })
@@ -119,6 +121,13 @@ it('the time beside an arrowhead is when they get there, and for an arrow that o
   const reached = (seat: number) => s.reading.arrivals.find((a) => a.seat === seat)!.at!
   expect(headAt(s, ends)).toBe(reached(1))
   expect(headAt(s, through)).toBeGreaterThan(reached(2) + 3)
+})
+
+it('the strip shows entry before the stop, even for a path that ends inside', () => {
+  const [ends, through] = [go(1, 23, 3), go(2, 60, 3)]
+  const strip = ticks(read([ends, through], 10))
+  expect(stopsAt(ends)).toBeGreaterThan(strip[0]!.at)
+  expect(stopsAt(through)).toBeGreaterThan(strip[1]!.at + 3)
 })
 
 it('names all seats tied for first without picking a winner', () => {

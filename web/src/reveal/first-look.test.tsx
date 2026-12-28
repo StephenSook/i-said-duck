@@ -1,0 +1,181 @@
+import { readFileSync } from 'node:fs'
+import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the pages without a browser
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, it, vi } from 'vitest'
+import { readArrows } from '@duck/reader'
+import type { Shown } from '@duck/contracts'
+import { sample } from '../content.ts'
+import { newRoom, SEATS, viewFor } from '../local/room.ts'
+import { Start } from '../routes/Start.tsx'
+import { practice } from '../table/practice.ts'
+import { NewWords } from '../ui/CoachForms.tsx'
+import { FIRST_WORDS } from '../ui/Sentence.tsx'
+import { GOALS } from '../ui/words.ts'
+import { CardView } from './CardView.tsx'
+import { Reveal } from './Reveal.tsx'
+import { goalLine, summary } from './say.ts'
+import { drawCard } from './save.ts'
+
+vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
+vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
+afterEach(() => vi.unstubAllGlobals())
+
+function round(place = 'The corner') {
+  const data = new FormData()
+  for (const seat of SEATS) data.set('place' + seat, place)
+  const s = practice(data, sample)
+  expect(s.scene.madeUp).toBe(true)
+  s.wording = FIRST_WORDS
+  s.goals = [GOALS[0]!.goal]
+  return s
+}
+
+function reveal(s: Shown, big = false) {
+  s.reading = readArrows(s.answers, s.notes.spot, s.goals, s.entryAt)
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  return render(<MemoryRouter><Reveal world={sample.world} shown={s} alone big={big} /></MemoryRouter>)
+}
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+it('introduces the exercise right after the title', () => {
+  const view = viewFor('coach', newRoom(sample))
+  if (view.phase !== 'writing') throw Error(view.phase)
+  const html = render(<MemoryRouter><Start content={sample} slot="test" passing={false} onPass={vi.fn()}
+    onGo={vi.fn()} onHabit={vi.fn()} view={view} fault={null} waiting={false} /></MemoryRouter>)
+  expect(text(html.split('</h1>')[1]!).trim().slice(0, 160)).toMatch(/^For VALORANT coaches.*one sentence.*five players draw.*plans/i)
+})
+
+it('puts the request, the clear and the extra walkers together, only off the shared screen', () => {
+  const s = round()
+  s.answers[3]!.stamp = { ability: 'Drone', at: 1 }
+  const html = reveal(s)
+  expect(s.reading.goalsMet).toEqual([true])
+  expect(s.reading.seats).toHaveLength(5)
+  expect(text(html.split('</h1>')[1]!).trim()).toMatch(/^You asked for one\. One cleared it\. Four more went too\./)
+  expect(html.includes('This matches')).toBe(false)
+  expect(goalLine(s)).toContain('Four more went too.')
+  expect(reveal(s, true).includes('asked for')).toBe(false)
+})
+
+it('describes the marked alternative when all five stay and save their abilities', () => {
+  const s = round('Stay here')
+  s.goals = [GOALS[1]!.goal, GOALS[2]!.goal]
+  const html = reveal(s)
+  expect(text(html.split('</h1>')[1]!).trim()).toMatch(/^You asked for no abilities here. Nobody used one./)
+})
+
+it('distinguishes walking in from clearing, and keeps the shared reason for missing seats', () => {
+  const s = round()
+  // They were all in time. What was missing is the ability.
+  expect(text(reveal(s))).toContain('You asked for one. Five went. Nobody used an ability there.')
+  s.answers.pop()
+  s.goals = [GOALS[1]!.goal]
+  expect(text(reveal(s).split('</h1>')[1]!).trim()).toMatch(/^4 of 5 answered, too few to tell\./)
+})
+
+it('uses the worried drawings and no arrow count for five holds', () => {
+  const s = round('Stay here')
+  const html = reveal(s)
+  expect(summary(s)).toMatch(/^Nobody moved\./)
+  expect(text(html.split('</h1>')[0]!)).toContain('Nobody moved.')
+  expect(html.includes('class="five"')).toBe(true)
+  expect(html.includes('class="crowd"')).toBe(false)
+  expect(html.includes('Nobody took this job.')).toBe(true)
+})
+
+it('explains the split by ability beside the count and in the rows', () => {
+  const s = round()
+  s.answers[3]!.stamp = { ability: 'Drone', at: 1 }
+  const html = reveal(s)
+  expect(s.reading.groups).toHaveLength(2)
+  expect(text(html.split('</h1>')[1]!.split('<table')[0]!)).toMatch(/What counts as one plan\?.*way in.*time.*ability/)
+  expect(text(html.split('<tbody>')[1]!.split('</tbody>')[0]!)).toMatch(/No ability.*Drone/)
+})
+
+it('names opposite ways in even when place and finish time agree', () => {
+  const s = round()
+  s.answers = s.answers.slice(0, 2)
+  for (const a of s.answers) {
+    const end = a.path.at(-1)!
+    a.path = [{ x: end.x + (a.seat === 1 ? -15 : 15), y: end.y }, end]
+  }
+  const html = reveal(s)
+  expect(s.reading.groups).toHaveLength(2)
+  expect(text(html.split('<tbody>')[1]!.split('</tbody>')[0]!)).toMatch(/from left.*from right/i)
+})
+
+it('gives each arrow one time: the map, the table and the strip agree', () => {
+  const html = reveal(round())
+  expect(text(html.split('class="reveal-map')[1]!.split('</svg>')[0]!)).toContain('4 at 4 s')
+  expect(text(html.split('<table')[1]!.split('</table>')[0]!)).toMatch(/There at.*4 to 6 s/)
+  expect(text(html)).toContain('Seat 4 is there first, at 4 s')
+})
+
+it('labels the place on the map even at the spot', () => {
+  const html = reveal(round())
+  expect(html.split('class="reveal-map')[1]!.split('</svg>')[0]!.includes('>The corner</text>')).toBe(true)
+})
+
+it('labels open ground and distinguishes nearby stops with the same name', () => {
+  const s = round()
+  s.answers = s.answers.slice(0, 3)
+  for (const a of s.answers) {
+    const x = a.seat === 1 ? 37 : a.seat === 2 ? 43 : 7
+    a.path = [{ x, y: 16 }, { x, y: 19 }]
+  }
+  const html = reveal(s)
+  expect(s.reading.groups).toHaveLength(3)
+  expect.soft(html.split('class="reveal-map')[1]!.split('</svg>')[0]!).toContain('>Open ground</text>')
+  expect(text(html.split('<tbody>')[1]!.split('</tbody>')[0]!)).toMatch(/The corner.*left.*The corner.*right/)
+})
+
+it('does not call a new scene the first round', () => {
+  const s = round()
+  s.kind = 'new-words'
+  expect(reveal(s).includes('Your first look in this session.')).toBe(false)
+})
+
+it('suggests an answering seat with an ability, then the first arrival', () => {
+  const s = round()
+  const words = () => {
+    s.reading = readArrows(s.answers, s.notes.spot, s.goals, s.entryAt)
+    const html = render(<MemoryRouter><NewWords world={sample.world} slot="test" old={s} rounds={[s]}
+      fault={null} busy={false} onGo={vi.fn()} /></MemoryRouter>)
+    if (s.answers.length) expect(html).toMatch(/type="radio"[^>]*checked[^<]*<[^>]+>Say who/)
+    return html.split('<textarea')[1]!.split('</textarea>')[0]!
+  }
+  s.answers[4]!.stamp = { ability: 'Drone', at: 1 }
+  expect(words()).toContain('Seat 5, clear')
+  s.answers.pop()
+  expect(words()).toContain('Seat 4, clear')
+  s.answers = []
+  expect(words()).not.toMatch(/Seat \d/)
+})
+
+const css = readFileSync(new URL('../ui/frame.css', import.meta.url), 'utf8')
+it('keeps the solo lock sticky during the drawing hint', () => {
+  expect(css.match(/\.solo [^{]*\.lock-bar[^{]*\{[^}]*position: sticky/)?.[0]).toBeTruthy()
+})
+it('gives the retry action a visible place on laptop screens', () => {
+  expect(css.match(/\.retry[^{]*\{[^}]*position: sticky/)?.[0]).toBeTruthy()
+})
+it('labels the habit beside both counts and signs the saved canvas', async () => {
+  const s = round()
+  const card = { ...s.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  const html = render(<CardView world={sample.world} roomId="test" shown={s} line="Still open." card={card} />)
+  const lines: string[] = []
+  const g = new Proxy({ measureText: () => ({ width: 1 }), fillText: (line: string) => lines.push(line) },
+    { get: (target, key) => Reflect.get(target, key) ?? vi.fn() })
+  vi.stubGlobal('document', { fonts: { ready: Promise.resolve() }, createElement: () => ({ getContext: () => g }) })
+  await drawCard(sample.world, 'Still open', 'Still open.', card, s)
+  for (const c of [card.early, card.later]) {
+    const count = c.hits + ' of ' + c.rounds
+    const row = html.split('<li>').find(row => row.includes(count))?.split('</li>')[0]
+    expect.soft(row).toContain(s.habit.team)
+    expect.soft(lines.find(line => line.includes(count))).toContain(s.habit.team)
+  }
+  expect(lines.join(' ')).toContain('I Said Duck')
+})
+it('removes the ring only from passive heading targets', () => {
+  expect(css.match(/h1\[tabindex="-1"\][^{]*\{[^}]*outline: none/)?.[0]).toBeTruthy()
+})

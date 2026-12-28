@@ -3,8 +3,8 @@ import { Paths } from './Paths.tsx'
 import { ourTurret, attack } from '../us.ts'
 import { TableView } from '../table/TableView.tsx'
 import type { Shown } from '@duck/contracts'
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Crowd } from '../art/Figures.tsx'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Crowd, Five } from '../art/Figures.tsx'
 import type { World } from '../map/route.ts'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
@@ -19,7 +19,7 @@ import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
 import { plansOf, type Plan } from './plans.ts'
-import { and, countPlans, goalLine, groupLine, openLine, seatsSay, spentLine, spotLine } from './say.ts'
+import { and, goalLine, groupLine, openLine, requestLine, resultTitle, seatsSay, spentLine, spotLine, stayedPut } from './say.ts'
 
 export { Picture } from './Picture.tsx'
 
@@ -63,11 +63,14 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
   const refused = shown.seats.filter((s) => s.state === 'refused').map((s) => s.seat)
   const missing = shown.seats.filter((s) => s.state !== 'answered' && s.state !== 'refused').map((s) => s.seat)
-  const headline = spotLine(shown)
-  const verdict = goalLine(shown, big)
+  const spot = spotLine(shown)
+  const headline = big ? spot : requestLine(shown, alone) || spot
+  const { status } = goalResult(shown)
+  const verdict = status === 'met' || big ? '' : goalLine(shown)
   const spent = spentLine(shown)
   const said = t >= AT.words
-  const plans = plansOf(shown, world)
+  const plans = useMemo(() => plansOf(shown, world), [shown, world])
+  const places = useMemo(() => [...new Set(plans.flatMap(p => p.label ? [p.label] : []))], [plans])
   const who = (p: Plan) => and(p.seats.map(s => s === mine ? `${s} (you)` : String(s)))
   const more = plans.slice(3)
   const after = (on: boolean) => ({ className: 'reveal-part', 'data-on': on, inert: !on })
@@ -83,11 +86,11 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
         setSide('')
       }
     }} className="reveal" data-side={side || 'arrows'} style={{ '--rows': Math.max(1, plans.length) } as CSSProperties}>
-      {shown.answers.length === 5 && <Crowd up={skipped ? 'still' : t >= AT.spot} />}
+      {shown.answers.length === 5 && (stayedPut(shown) ? <Five doing="sees" /> : <Crowd up={skipped ? 'still' : t >= AT.spot} />)}
       <div className="card reveal-card" ref={map}>
         <div className="reveal-map result-options">
           {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} />
-            : <div aria-hidden="true"><Picture world={world} shown={shown} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>}
+            : <div aria-hidden="true"><Picture world={world} shown={shown} places={places} seen={between(t, 0, AT.dots)} drawn={eased} settled={t >= AT.spot} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>}
           {side === 'stood' && <p className="m-0" data-stood-note="">{us ? 'Our defender' : 'The player'} stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}.</p>}
         </div>
         <div className="reveal-facts">
@@ -98,18 +101,28 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
                   {alone && shown.answers.length === 5 && !us && <p className="tag m-0 justify-self-start">All five are you</p>}
                   {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
                 </div>
-                <Title lines={countPlans(shown.reading).split(/(?<=,) /)} stack />
+                <Title lines={resultTitle(shown).split(/(?<=,|Nobody|stayed) /)} stack={stayedPut(shown) ? 'narrow' : true} />
               </div>
               {shown.answers.length > 0 && <p className="big-line">{headline}</p>}
+              {plans.length > 0 && !stayedPut(shown) && <details className="text-base">
+                <summary className="min-h-12 cursor-pointer py-3 font-bold text-deep-sky">What counts as one plan?</summary>
+                Same place and level, same way in, about the same time and the same choice to use an ability at the spot.
+              </details>}
               {plans.length > 0 && (
                 <table className="plans">
-                  <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There by</th></tr></thead>
-                  <tbody>{plans.slice(0, 3).map((p) => <tr key={p.seats.join()}><th scope="row"><span className="seat-label">{p.seats.length === 1 ? 'Seat ' : 'Seats '}</span>{who(p)}</th><td>{p.place}</td><td className="num">{Math.round(p.second)} s</td></tr>)}</tbody>
+                  <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There at</th></tr></thead>
+                  <tbody>{plans.slice(0, 3).map(p => (
+                    <tr key={p.seats.join()}>
+                      <th scope="row"><span className="seat-label">{p.seats.length === 1 ? 'Seat ' : 'Seats '}</span>{who(p)}</th>
+                      <td>{p.place}{p.detail && <span className="block text-sm">{p.detail}</span>}</td>
+                      <td className="num">{p.time}</td>
+                    </tr>
+                  ))}</tbody>
                 </table>
               )}
               {more.length > 0 && <details>
                 <summary className="min-h-12 cursor-pointer py-3 font-bold text-deep-sky">{more.length} more {more.length === 1 ? 'plan' : 'plans'}</summary>
-                {more.map(p => <p key={p.seats.join()} className="m-0"><b>{who(p)}</b> · {p.place} · {Math.round(p.second)} s</p>)}
+                {more.map(p => <p key={p.seats.join()} className="m-0"><b>{who(p)}</b> · {[p.place, p.detail, p.time].filter(Boolean).join(' · ')}</p>)}
               </details>}
               <Paths world={world} shown={shown} />
               {missing.length > 0 && <p className="m-0"><b>{seatsSay(missing)}:</b> no answer.</p>}
@@ -137,8 +150,9 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
         <div className="card">
           <div {...after(said)}>
             <div className="grid gap-3">
+              {spot && spot !== headline && <p className="m-0">{spot}</p>}
               {verdict && verdict !== headline && <p className="m-0">{verdict}</p>}
-              {goalResult(shown).status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
+              {status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
               {spent && !big && <p className="m-0">{spent}</p>}
               <PlayersSaid shown={shown} />
               {guess && <p className="m-0 text-base">The dashed line is your guess for seat {guess.seat}. It is never scored or saved.</p>}

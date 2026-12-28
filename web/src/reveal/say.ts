@@ -1,7 +1,7 @@
 // Every sentence the reveal can say. Each one comes from the reading, never from a guess.
 import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
-import type { Answer, Card, Count, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
+import type { Answer, Card, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { runLabel, SKIPPED, type RunSource } from '../local/recorded.ts'
 import { finalLine, goalResult, type Evidence } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
@@ -15,6 +15,11 @@ export const seatsSay = (seats: Seat[]) => `${seats.length === 1 ? 'Seat' : 'Sea
 export const countPlans = (r: Reading) => {
   const n = r.groups.reduce((s, g) => s + g.length, 0)
   return n ? `${arrowCount(n)}, ${r.groups.length === 1 ? '1 plan' : `${r.groups.length} plans`}.` : 'Nobody answered.'
+}
+export const stayedPut = (s: Shown) => s.answers.length > 0 && s.answers.every(a => a.hold)
+export function resultTitle(s: Shown) {
+  if (!stayedPut(s)) return countPlans(s.reading)
+  return s.answers.length === 5 ? 'Nobody moved.' : `${s.answers.length} stayed put.`
 }
 /** Somebody goes to the right place, but only after the entry is there. */
 export const isLate = ({ reading: r, entryAt }: Pick<Shown, 'reading' | 'entryAt'>) => r.sure && r.owner === 'nobody' && r.arrivals.some((a) => a.at !== null && a.at > entryAt)
@@ -49,12 +54,39 @@ export function spotResult(shown: SpotReading): Result {
 
 export const spotLine = (s: SpotReading) => spotResult(s).line
 
+const number = ['Nobody', 'One', 'Two', 'Three', 'Four', 'Five']
+
+/** Walking into the spot and clearing it with an ability are separate facts. */
+export function requestLine(shown: Evidence, alone: boolean) {
+  const { reading: r, goals } = shown
+  const { status, reason } = goalResult(shown)
+  if (reason || status === 'uncertain' || !goals.length) return reason ?? ''
+  const asked = alone ? 'You asked for' : 'The coach asked for'
+  const goal = goals.find((g, i) => r.goalsMet[i] && !(g.how === 'go-around' && shown.answers?.every(a => a.hold))) ?? goals[0]!
+  if (goal.how === 'ignore') return `${asked} no abilities here. ${number[r.usedAbility.length]} used one.`
+  if (goal.how === 'go-around') {
+    if (status === 'met') return `${asked} a way around. They kept clear.`
+    return `${asked} a way around. ${r.usedAbility.length ? 'An ability was used here.' : 'Someone went in.'}`
+  }
+  const clear = r.arrivals.filter(a => a.cleared).length
+  const others = r.arrivals.filter(a => a.at !== null && !a.cleared).length
+  const want = goal.who === 'one' ? 'one' : 'a clear'
+  if (!clear) {
+    if (!others) return `${asked} ${want}. Nobody went there.`
+    return `${asked} ${want}. ${number[others]} went. ${r.usedAbility.length ? 'Nobody cleared it in time.' : 'Nobody used an ability there.'}`
+  }
+  const extra = others ? ` ${number[others]} more went too.` : ''
+  return `${asked} ${want}. ${number[clear]} cleared it.${extra}`
+}
+
 export function goalLine(shown: Evidence, big = false): string {
   const { goals } = shown
   const { status: result, reason } = goalResult(shown)
   if (reason) return reason
   if (big || !shown.reading.groups.length) return ''
   if (result === 'uncertain') return 'A small wobble in one arrow would change this, so we do not score it.'
+  if (result === 'met' && goals.some((g, i) => g.how === 'clear-with-ability' && g.who === 'one' && shown.reading.goalsMet[i])
+    && shown.reading.arrivals.some(a => !a.cleared && a.at !== null)) return requestLine(shown, false)
   return result === 'met' ? 'This matches an answer the coach marked.' : `This does not match ${goals.length === 1 ? 'the answer' : 'any answer'} the coach marked. The words left this open.`
 }
 
@@ -81,7 +113,7 @@ export const ticks = (s: Pick<Shown, 'answers' | 'reading'>): Tick[] =>
     return { seat: a.seat, at: at ?? stopsAt(a), there: at !== null }
   }).sort((a, b) => a.at - b.at || a.seat - b.seat)
 
-/** The second beside an arrowhead. An arrow that ends in the spot says when it got there. One that only runs through it says when it stops. */
+/** The one time a page gives an arrow. If it ends in the spot, when it got there. If not, when it stops. */
 export const headAt = (s: Pick<Shown, 'reading' | 'notes'>, a: Answer) =>
   (inSpot(a.path.at(-1)!, s.notes.spot) ? s.reading.arrivals.find((x) => x.seat === a.seat)?.at : null) ?? stopsAt(a)
 
@@ -109,12 +141,13 @@ export function whenLine({ timing, early, ability, id }: Pick<HabitEarly, 'timin
   return `${id === ourTurret ? 'We' : 'They'} set the ${ability.toLowerCase()} ${WHEN[when]} in ${hits} of ${early.rounds} rounds, ${dates(early)}.`
 }
 
-export function groupLine({ answers }: Pick<Shown, 'answers'>, alone: boolean, sawBefore?: boolean, recorded = false): string {
+export function groupLine({ answers, kind }: Pick<Shown, 'answers'> & Partial<Pick<Shown, 'kind'>>, alone: boolean, sawBefore?: boolean, recorded = false): string {
   const n = answers.length
   const mode = recorded ? 'recorded' : 'live'
   const seats = `${n} ${n === 1 ? 'seat' : 'seats'} answered.`
   if (alone) {
-    const seen = sawBefore === undefined ? 'We do not know if you saw it before.' : sawBefore ? 'You saw this round before.' : 'Your first look in this session.'
+    const seen = sawBefore === undefined ? 'We do not know if you saw it before.' : sawBefore ? 'You saw this round before.'
+      : kind && kind !== 'first' ? 'A different round.' : 'Your first look in this session.'
     if (!n) return `Nobody answered. 1 round alone. ${seen}`
     return `1 person alone. ${n === 5 ? 'All five are you.' : seats} 1 round. ${seen}`
   }
@@ -144,7 +177,10 @@ export function lineSource({ habit, scene, answers }: CardRound, alone: boolean)
   return answerSource(alone, answers.length)
 }
 
-const count = (name: string, c: Count) => `${name}: ${share(c)}, ${dates(c)}`
+export function habitCounts({ team, ability }: HabitEarly, card: Card) {
+  const habit = `${team} set the ${ability.toLowerCase()} here`
+  return [['Early', habit, card.early], ['Later', habit, card.later], ['Other teams', '', card.others]] as const
+}
 /** The card as plain text for a team chat. Every count keeps its dates. */
 export function cardText(line: string, card: Card, s: CardRound, alone = false, sawBefore?: boolean, recording?: CardRecording): string {
   const { habit } = s
@@ -156,11 +192,11 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
     `${habit.team} on ${nice(habit.map)}, ${habit.side}. For the day before, not for the match.`,
     sourceWords(lineSource(s, alone)), line, cardCaption(s, alone, sawBefore, recording),
     ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
-    counted, count('Before', card.early), count('After', card.later), count('Other teams', card.others),
+    counted, ...habitCounts(habit, card).map(([name, what, c]) => `${name}: ${what && what + ' in '}${share(c)}, ${dates(c)}`),
     ...(s.scene.madeUp ? ['Made-up teams on a made-up map.'] : []),
   ].join('\n')
 }
 
 export function summary(s: Shown) {
-  return [countPlans(s.reading), goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
+  return [resultTitle(s), goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
 }

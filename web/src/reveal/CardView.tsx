@@ -12,7 +12,7 @@ import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { clock, dates, share } from '../ui/words.ts'
 import { seenEarlier } from './history.ts'
-import { cardCaption, cardText, lineSource, type CardRecording } from './say.ts'
+import { cardCaption, cardText, habitCounts, lineSource, type CardRecording } from './say.ts'
 import { pictureName, savePicture } from './save.ts'
 
 export const downloadNotice = (name: string) => `Asked your browser to download ${name}.`
@@ -58,8 +58,8 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
       <div className="grid gap-1">
         <SourceTag from="counted" madeUp={madeUp} />
         <ul className="counts">
-          {([['Before', card.early], ['After', card.later], ['Other teams', card.others]] as const).map(([name, c]) => (
-            <li key={name}><b>{name}</b><span>{gone && name === 'Before' ? <s>{share(c)}</s> : share(c)}</span><span>{dates(c)}</span></li>
+          {habitCounts(habit, card).map(([name, what, c]) => (
+            <li key={name}><b>{name}</b><span>{what && what + ' in '}{gone && c === card.early ? <s>{share(c)}</s> : share(c)}</span><span>{dates(c)}</span></li>
           ))}
         </ul>
       </div>

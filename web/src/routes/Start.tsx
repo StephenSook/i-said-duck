@@ -111,9 +111,12 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
     <Shell tone="sun" title={us ? "Coach the attackers" : "I Said Duck"} loops above={<Link to="/story" className="inline-flex min-h-12 items-center text-lg font-black">New here? See the story</Link>}>
       {!waiting && !passing && !edit && !typed && <Suspense fallback={null}><IdleDemo /></Suspense>}
       <div className={`start ${opens ? 'opens' : ''}`}>
-        <Poster title={<Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow"
-          className="max-[390px]:[--cap:24px] min-[390px]:max-sm:[--cap:40px]" />} coach={edit ? 'rewrites' : 'says'}>
-          <form className="start-in max-lg:gap-2 max-[390px]:gap-1" onKeyDown={e => {
+        <Poster title={<>
+          <Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow"
+            className="max-[390px]:[--cap:24px] min-[390px]:max-sm:[--cap:36px]" />
+          {!us && <p className="start-about">For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?</p>}
+        </>} coach={edit ? 'rewrites' : 'says'}>
+          <form className="start-in max-lg:gap-2 max-[480px]:gap-1" onKeyDown={e => {
             if (e.key === 'Escape' && edit && !us && !waiting) {
               turn(false)
             }
@@ -140,7 +143,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
               {!afterMap && draw}
             </div>
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
-              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,min(26svh,32svh-46px))] sm:[&_.map]:max-h-[max(220px,36svh)]'}>
+              : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)]'}>
               {!us && <RoundFilters habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />

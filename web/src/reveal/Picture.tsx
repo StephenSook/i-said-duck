@@ -1,16 +1,17 @@
 import { goalResult } from '../local/lines.ts'
 import { ourTurret } from '../us.ts'
-import { useMemo } from 'react'
-import type { Cell, Draft, Seat, Shown } from '@duck/contracts'
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import type { Cell, Draft, Point, Seat, Shown } from '@duck/contracts'
 import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } from '../map/MapView.tsx'
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
+import { bestPlace } from '../map/place.ts'
 import { arrowCount, headAt, spotResult, summary } from './say.ts'
 
 export type Extra = { mine?: Seat | undefined; stood?: Cell[] | undefined; guess?: { seat: Seat; draft: Draft } | undefined }
 
 /** All arrows on one map. `seen` (the dots) and `drawn` go from 0 to 1 during the reveal. */
-export function Picture({ world, shown, seen = 1, drawn = 1, inOrder = false, settled = true, mine, stood, guess }: { world: World; shown: Shown; seen?: number; drawn?: number; inOrder?: boolean; settled?: boolean } & Extra) {
+export function Picture({ world, shown, places, seen = 1, drawn = 1, inOrder = false, settled = true, mine, stood, guess }: { world: World; shown: Shown; places?: World['places']; seen?: number; drawn?: number; inOrder?: boolean; settled?: boolean } & Extra) {
   const { answers, reading } = shown
   const progress = (i: number) => inOrder ? Math.max(0, Math.min(1, drawn * answers.length - i)) : drawn
   const spot = shown.notes.spot
@@ -26,6 +27,7 @@ export function Picture({ world, shown, seen = 1, drawn = 1, inOrder = false, se
   const dots = shown.scene.players.filter((p) => p.seat)
   return (
     <MapView world={world} markers={dots} me={mine} label={(us ? 'Attackers against our turret. ' : '') + (settled ? summary(shown) : answers.length ? `${arrowCount(answers.length)} coming in.` : 'Nobody answered.')} showNames={false}>
+      {settled && places?.length ? <Destinations places={places} size={world.size} lines={lines} /> : null}
       <Spot part="ring" points={spot} word={word} open={open} />
       {settled && outline && <EmptyUniform shown={shown} />}
       {guess && <Arrow path={guess.draft.path} curve={curveOf(guess.draft.path, world, spot)} seat={guess.seat} label={false} guess />}
@@ -42,6 +44,45 @@ export function Picture({ world, shown, seen = 1, drawn = 1, inOrder = false, se
       })}
     </MapView>
   )
+}
+
+/** Fit names around the actual sizes of the spot, numbered dots and time labels. */
+function Destinations({ places, size, lines }: Pick<World, 'places' | 'size'> & { lines: Point[] }) {
+  const names = useRef<SVGGElement>(null)
+  useLayoutEffect(() => {
+    const group = names.current!
+    const map = group.ownerSVGElement!
+    const layout = () => {
+      const scale = map.getScreenCTM()?.a
+      if (!scale) return
+      const font = Math.max(2, 14 / scale)
+      group.setAttribute('font-size', String(font))
+      const taken = [...map.querySelectorAll<SVGGraphicsElement>('[data-dot], [data-ring], [data-spot], [data-seconds], [data-stood]')].map(el => {
+        const { x, y, width, height } = el.getBBox()
+        return { x: x + width / 2, y: y + height / 2, w: width + 1, h: height + 1 }
+      })
+      taken.push(...lines.map(p => ({ ...p, w: 1.6, h: 1.6 })))
+      group.querySelectorAll('text').forEach((label, i) => {
+        const { x, y } = places[i]!.at
+        const w = Math.min(size.w - 1, label.getComputedTextLength() + 1)
+        const h = font * 1.4
+        const options = [1, 2, 3].flatMap(r => [0, 1, -1].flatMap(dx => [-1, 1].map(dy =>
+          ({ x: x + dx * w / 2, y: y + dy * (1 + h * r), w, h }))))
+        const box = bestPlace(options, taken, size)
+        taken.push(box)
+        label.setAttribute('x', String(box.x))
+        label.setAttribute('y', String(box.y + font * 0.35))
+      })
+    }
+    layout()
+    const observer = new ResizeObserver(layout)
+    observer.observe(map)
+    observer.observe(map.querySelector('[data-spot]')!)
+    return () => observer.disconnect()
+  }, [places, size, lines])
+  return <g ref={names} textAnchor="middle" fill="#0a1a33" stroke="#f4f1e6" strokeWidth="0.6" paintOrder="stroke">
+    {places.map((p, i) => <text key={i} x={p.at.x} y={p.at.y}>{p.name}</text>)}
+  </g>
 }
 
 /** A dashed outline of a player where nobody took the job. */

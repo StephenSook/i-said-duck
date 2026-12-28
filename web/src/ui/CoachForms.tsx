@@ -60,17 +60,24 @@ const Last = ({ world, shown }: { world: World; shown: Shown }) => (
   </>
 )
 
-const rewords = (thing: string) => [
-  { say: 'Say who', text: `Seat 2, clear the ${thing} before we go in.` },
-  { say: 'Say when', text: `Somebody clear the ${thing} in the first five seconds.` },
-]
+function rewords({ habit, reading, answers }: Shown) {
+  const thing = habit.ability.toLowerCase()
+  const rank = (a: Shown['reading']['arrivals'][number]) =>
+    a.cleared ? 0 : reading.usedAbility.includes(a.seat) ? 1 : answers.some(x => x.seat === a.seat && x.stamp) ? 2 : 3
+  const who = reading.arrivals.filter(a => a.at !== null || rank(a) < 3)
+    .sort((a, b) => rank(a) - rank(b) || (a.at ?? Infinity) - (b.at ?? Infinity) || a.seat - b.seat)
+    .map(({ seat }) => ({ seat, words: `Seat ${seat}, clear the ${thing} before we go in.` }))
+  return { who, when: `Somebody clear the ${thing} in the first five seconds.` }
+}
 
 export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children }: {
   world: World; slot: string; old: Shown; rounds: Shown[]; fault: string | null; busy: boolean; onGo: (wording: string) => void; children?: ReactNode
 }) {
   const id = useId()
-  const ready = old.habit.id !== ourTurret && old.wording === firstWords(old.habit) ? rewords(old.habit.ability.toLowerCase()) : []
-  const [text, setText, saved] = useKept(slot, ready[0]?.text ?? old.wording)
+  const ready = old.habit.id !== ourTurret && old.wording === firstWords(old.habit) ? rewords(old) : null
+  const [text, setText, saved] = useKept(slot, ready?.who[0]?.words ?? ready?.when ?? old.wording)
+  const selected = ready?.who.some(o => o.words === text)
+  const choices = ready ? [{ say: 'Say when', text: ready.when }] : []
   const pieces = diffWords(old.wording, text)
   const submit = (e: FormEvent) => { e.preventDefault(); onGo(text) }
   return (
@@ -78,8 +85,15 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
       <Beside last={<Last world={world} shown={old} />}>
         <Paths world={world} shown={old} />
         <p className="only-narrow m-0">{summary(old)}</p>
-        <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">{ready.length ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
-          {[...ready, { say: 'Same words again', text: old.wording }].map((r) => (
+        <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">{ready ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
+          {ready && ready.who.length > 0 && <div className="flex flex-wrap items-center gap-3">
+            <label className="choice"><input type="radio" name={id} checked={selected} onChange={() => setText(ready.who[0]!.words)} /><b>Say who</b></label>
+            <select className="pick" aria-label="Seat to name" value={selected ? text : ''} onChange={e => setText(e.target.value)}>
+              <option value="" disabled>Pick a seat</option>
+              {ready.who.map(o => <option key={o.seat} value={o.words}>Seat {o.seat}</option>)}
+            </select>
+          </div>}
+          {[...choices, { say: 'Same words again', text: old.wording }].map((r) => (
             <label key={r.say} className="choice"><input type="radio" name={id} checked={text === r.text} onChange={() => setText(r.text)} /><span><b>{r.say}.</b> "{r.text}"</span></label>
           ))}
         </fieldset>
@@ -92,7 +106,7 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
         {children}
         <p className="m-0">{HINT}</p>
         <Fault why={fault} /><NotSaved saved={saved} />
-        <button className="button justify-self-start" disabled={busy}>Try it on a similar round</button>
+        <div className="retry"><button className="button" disabled={busy}>Try it on a similar round</button></div>
       </Beside>
     </Poster></form>
   )
