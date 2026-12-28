@@ -2,7 +2,8 @@ name: live robot watch
 # The second alarm. It asks GitHub when the live robot last finished, and never opens the site.
 on:
   schedule:
-    - cron: '47 * * * *'
+    # Two starts, because GitHub skips many. Each comes after the longest robot run and before the next one.
+    - cron: '23,43 * * * *'
   workflow_dispatch:
   pull_request:
     paths:
