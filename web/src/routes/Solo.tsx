@@ -5,7 +5,7 @@ import { selected } from '../source/index.ts'
 import { exampleFor, madeUp, type Content } from '../content.ts'
 import { ourTurret } from '../us.ts'
 import { SEATS, apply, newRoom, readRound, viewFor, type ReadRound } from '../local/room.ts'
-import { afterLock, recordedRoom, recordingFor } from '../local/recorded.ts'
+import { afterLock, recordingFor } from '../local/recorded.ts'
 import { endVisit, rememberSentence, reviseSentence } from '../local/library.ts'
 import { needsOpen } from '../local/lines.ts'
 import { sealHash, secret } from '../local/seal.ts'
@@ -89,7 +89,7 @@ export function Practice({ choose, together = false }: { together?: boolean; cho
       const from = entry()
       setWaiting(true)
       try {
-        const result = await recordedRoom(room, recording)
+        const result = await (await import('../local/replay.ts')).recordedRoom(room, recording)
         if (entry() === from) {
           const shown = result.shown.at(-1)!
           const original = result.recordings[shown.id]?.rounds?.[0]?.shown

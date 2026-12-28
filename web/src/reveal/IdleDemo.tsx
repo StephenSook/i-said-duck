@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { madeUp, type Content } from '../content.ts'
-import { idleRun, recordingsForScene, type Playback } from '../local/recorded.ts'
+import { recordingsForScene } from '../local/recorded.ts'
+import { idleRun, type Playback } from '../local/replay.ts'
 import { after, before, world } from '../story/example.ts'
 import { usePaused } from '../ui/loops.ts'
 import { useClock, useStill } from '../ui/motion.ts'

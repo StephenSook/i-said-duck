@@ -7,7 +7,8 @@ import { PlayBack } from '../reveal/PlayBack.tsx'
 import { KIND, resultTitle } from '../reveal/say.ts'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
-import { countLine, runFacts, type RunSource } from './recorded.ts'
+import { runFacts, type RunSource } from './recorded.ts'
+import { countLine } from './replay.ts'
 
 export function RecordedResult({ world, shown: practice, source, mine, together, children }: {
   world: World; shown: Shown; source: RunSource; mine: Draft | null; together?: boolean; children: ReactNode
