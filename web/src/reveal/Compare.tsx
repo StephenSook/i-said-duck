@@ -48,7 +48,7 @@ export function Compare({ world, now, before, control, alone, recordings, childr
   return (
     <>
       <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
-      <p className="big-line mb-4 w-fit pe-24 lg:max-w-2xl">{jobChange(first, last, control && displayed(control))}</p>
+      <p className="big-line mb-4 me-32 w-fit lg:max-w-2xl">{jobChange(first, last, control && displayed(control))}</p>
       <div className={`grid gap-4 lg:gap-6 ${control ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
         {list.map((attempt, i) => {
           const source = recordings?.[attempt.id]

@@ -358,8 +358,10 @@ test('keeping the chosen opponent and word editor', async ({ page: p }) => {
   await tab(p, team)
   await jump(p, 'End')
   expect.soft(await team.evaluate(e => e === document.activeElement)).toBe(true)
-  // The three buttons come before the opponent, so go back to them.
-  await tab(p, button(p, 'Use my words'), true)
+  // A tall phone has the buttons after the opponent. Every other screen has them before it.
+  const own = button(p, 'Use my words')
+  const before = await team.evaluate((e, b) => !!(e.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_PRECEDING), await own.elementHandle())
+  await tab(p, own, before)
   await p.keyboard.press('Enter')
   await p.keyboard.press('Escape')
   expect.soft(await button(p, 'Use my words').isVisible()).toBe(true)

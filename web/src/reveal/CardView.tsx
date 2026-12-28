@@ -73,7 +73,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
         {/* The seal takes a moment to check. Its line keeps its place until then, so no button moves. */}
         {holds !== false && <span className={holds ? undefined : 'invisible'}>{recording ? ` You locked your choices at ${clock(shown.sealedAt)}.` : ` Answers you would be happy with were locked at ${clock(shown.sealedAt)}, before anyone drew.`}</span>}
         {holds === false && ' The answers do not match the seal. Do not trust this card.'}
-        {shown.scene.madeUp && ' Made-up teams on a made-up map.'}
+        {shown.scene.madeUp && ' Made-up teams, map and counts.'}
       </p>
       <div className="result-options flex flex-wrap items-center gap-2 print:hidden">
         <button type="button" className="button" onClick={copy}>Copy for team chat</button>

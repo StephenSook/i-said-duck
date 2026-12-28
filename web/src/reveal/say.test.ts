@@ -102,7 +102,7 @@ it('the text for a team chat keeps every date, says it is made up, and is not fo
     'Counted in made-up rounds',
     'Early: The Swans set the alarm box here in 30 of 50 rounds, Jan 10, 2030 to Apr 10, 2030. 2 patches, 0.1 to 0.2',
     'Later: The Swans set the alarm box here in 1 of 20 rounds, May 10, 2030 to Jun 10, 2030',
-    'Other teams: 20 of 400 rounds, Jan 10, 2030 to Jun 10, 2030', 'Made-up teams on a made-up map.',
+    'Other teams: 20 of 400 rounds, Jan 10, 2030 to Jun 10, 2030', 'Made-up teams, map and counts.',
   ])
 })
 it('the text for a team chat tags a line the coach wrote as answered, and counts from matches as that', () => {

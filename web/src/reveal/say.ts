@@ -273,7 +273,7 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
     sourceWords(lineSource(s, alone, card)), line, cardCaption(s, alone, sawBefore, recording),
     ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
     counted, ...habitCounts(habit, card).map(([name, what, c, period]) => `${name}: ${what && what + ' in '}${share(c)}, ${period}`),
-    ...(s.scene.madeUp ? ['Made-up teams on a made-up map.'] : []),
+    ...(s.scene.madeUp ? ['Made-up teams, map and counts.'] : []),
   ].join('\n')
 }
 
