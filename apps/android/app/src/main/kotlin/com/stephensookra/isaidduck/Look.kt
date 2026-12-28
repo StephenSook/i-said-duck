@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -84,6 +85,8 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -319,15 +322,29 @@ fun Fault(refusal: Step.Refused?) {
 
 /** One line of words. Done closes the keyboard. */
 @Composable
-fun SentenceField(name: String, value: String, onChange: (String) -> Unit) {
+fun SentenceField(name: String, value: String, onChange: (String) -> Unit) =
+    SentenceField(name, value, VisualTransformation.None, onChange)
+
+@Composable
+fun SentenceField(name: String, value: String, mask: VisualTransformation, onChange: (String) -> Unit) {
     val focus = LocalFocusManager.current
+    val hidden = mask != VisualTransformation.None
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(name, Modifier.clearAndSetSemantics {}, style = Type.strong)
         BasicTextField(
             value, { onChange(it.lines().joinToString(" ")) },
-            Modifier.fillMaxWidth().semantics { contentDescription = name },
+            Modifier.fillMaxWidth().semantics {
+                contentDescription = name
+                if (hidden) {
+                    val shown = mask.filter(AnnotatedString(value)).text
+                    this[SemanticsProperties.InputText] = shown
+                    this[SemanticsProperties.EditableText] = shown
+                }
+            },
+            visualTransformation = mask,
             textStyle = Type.body.copy(color = Paint.ink),
-            keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardOptions = if (hidden) KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Done)
+                else KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions { focus.clearFocus() },
             cursorBrush = SolidColor(Paint.ink),
             decorationBox = { field ->

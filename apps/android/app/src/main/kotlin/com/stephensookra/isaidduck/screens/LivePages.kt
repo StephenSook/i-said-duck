@@ -19,6 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.stephensookra.isaidduck.*
@@ -100,6 +104,17 @@ internal fun LiveBar(state: SeatState, back: () -> Unit) {
     }
 }
 
+internal val inviteMask = VisualTransformation { text ->
+    if (text.isEmpty()) TransformedText(text, OffsetMapping.Identity)
+    else {
+        val shown = AnnotatedString("Code pasted")
+        TransformedText(shown, object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = (offset.toLong() * shown.length / text.length).toInt()
+            override fun transformedToOriginal(offset: Int) = (offset.toLong() * text.length / shown.length).toInt()
+        })
+    }
+}
+
 @Composable
 private fun Join(room: LiveRoom, content: Content, store: SeatStore, nearby: (String) -> Unit, back: () -> Unit) {
     val activity = LocalActivity.current as ComponentActivity
@@ -147,8 +162,8 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, nearby: (St
         SaveNotice(store.notices)
         if (saved != null) QuietButton("Return to room", colour = Paint.ink) { join(saved) }
         ScanCode { join(it.trim()) }
-        SentenceField("Invite link", if (room.link.isEmpty()) "" else "Code pasted") {
-            room.link = it.removePrefix("Code pasted").removeSuffix("Code pasted").trim()
+        SentenceField("Invite link", room.link, inviteMask) {
+            room.link = it
             fault = null
         }
         Text("Paste your code or player link here.", style = Type.small)

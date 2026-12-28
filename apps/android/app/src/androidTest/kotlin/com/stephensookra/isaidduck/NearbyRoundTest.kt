@@ -88,11 +88,18 @@ class NearbyRoundTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
                 press("They match")
                 if (seat == 1) drag() else press("Stay here")
                 press("Lock my arrow")
-                if (seat < 5) {
+                sees("One question, then it locks")
+                doesNotSee("Locked in")
+                assertTrue(!phones.getValue(seat).state.room!!.locked)
+                if (seat == 1) {
+                    press("Back to my arrow")
+                    press("Lock my arrow")
+                    press("Lock without a reason")
+                } else {
                     press("clear")
                     press("I chose this")
-                    sees("Waiting for the others.")
                 }
+                sees("Locked in")
                 show(0)
                 if (seat < 5) {
                     sees("$seat of 5 locked")
@@ -102,7 +109,7 @@ class NearbyRoundTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
             val result = checkNotNull(desk.state.room)
             assertEquals(5, result.lockedCount)
             assertEquals(5, checkNotNull(result.seats).count { it == SeatState.ANSWERED })
-            assertTrue(result.reasons.isNotEmpty())
+            assertEquals(setOf(2, 3, 4, 5), result.reasons.map { it.seat }.toSet())
             val signed = checkNotNull(desk.state.roundJson)
             assertTrue(mayGiveVerdict(rounds.make(rounds.first, rounds.firstWords), signed))
             for (seat in 1..5) {

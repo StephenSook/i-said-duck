@@ -5,6 +5,8 @@ import kotlinx.serialization.json.*
 
 enum class DeskPhase { JOINING, KEYS, DIGITS, DRAWING, OPENING, SHOWN, CLOSED }
 
+const val NO_PHONE = "No phone is connected. Wait for one to come back."
+
 class DeskView(
     val codes: List<String>,
     val lines: Int,
@@ -28,6 +30,7 @@ class CoachDesk(
     private var coach: CoachState? = null
     private var signedRound: String? = null
     private var fault: String? = null
+    private var warned = false
     private var secondsLeft = 0
     private var clock: Cancel? = null
     var state = DeskView(codes, 0, LinkState.CLOSED, phase, null, null, 0, null)
@@ -57,7 +60,13 @@ class CoachDesk(
     private fun lost(id: Long) = step { this.lost(id) }
 
     fun closeJoining() = step(DeskPhase.KEYS) { this.closeJoining() }
-    fun startRound(round: String, goals: String) = step(DeskPhase.DRAWING) { this.startRound(round, goals) }
+    fun startRound(round: String, goals: String) {
+        if (link.count == 0) {
+            fault = NO_PHONE
+            return publish()
+        }
+        step(DeskPhase.DRAWING) { this.startRound(round, goals) }
+    }
     fun nextRound(round: String, goals: String) = startRound(round, goals)
     fun closeRound() = step(DeskPhase.OPENING) { this.closeRound() }
     fun goOn() {
@@ -75,7 +84,12 @@ class CoachDesk(
         }
         fault = null
         val previous = phase
-        coach = next.copy(send = emptyList())
+        val problem = if (next.fault == "That seat code was used already.") {
+            val first = !warned
+            warned = true
+            if (first) "Another phone tried a seat code that was used already. If a player lost their place, start a new room." else null
+        } else next.fault
+        coach = next.copy(send = emptyList(), fault = problem, digits = next.digits ?: coach?.digits)
         if (next.fault == null && change != null) {
             if (change == DeskPhase.DRAWING) {
                 secondsLeft = 30

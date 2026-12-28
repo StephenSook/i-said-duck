@@ -126,8 +126,8 @@ fun App(content: Content) {
     var joining by rememberSaveable { mutableStateOf(false) }
     val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
     val nearby = remember(activity) { ViewModelProvider(activity, viewModelFactory { initializer { NearbyModel(activity.application) } })[NearbyModel::class.java] }
-    nearby.session?.let { return NearbyPages(content, it) }
     var remind by rememberSaveable { mutableStateOf(true) }
+    nearby.session?.let { return NearbyPages(content, it) }
     val next = room.incoming
     val problem = room.invalid
     if (problem != null) {
@@ -157,9 +157,9 @@ fun App(content: Content) {
         AlertDialog(
             onDismissRequest = { remind = false },
             title = { Text("Room with no internet") },
-            text = { Text("Leave it to erase your saved room.") },
+            text = { Text("You have a saved room.") },
             confirmButton = { QuietButton("Go back to your room") { nearby.join() } },
-            dismissButton = { QuietButton("Leave it", onClick = nearby::discard) },
+            dismissButton = { QuietButton("Leave it") { remind = false; nearby.discard() } },
         )
     }
     if (joining) return LivePages(content, { code ->

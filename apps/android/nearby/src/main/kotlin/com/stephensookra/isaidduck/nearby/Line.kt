@@ -59,6 +59,7 @@ class Pipe(
     private val waiting = ArrayDeque<ByteArray>()
     private var offset = 0
     private var pending = 0
+    private var queued = 0
     private var timeout: Cancel? = null
     private var closed = false
 
@@ -75,6 +76,9 @@ class Pipe(
         } catch (_: CharacterCodingException) {
             return fail()
         }
+        // The message limit counts UTF-8 bytes, excluding the length prefix.
+        queued += bytes.size - Int.SIZE_BYTES
+        if (queued > 4 * LIMIT) return fail()
         waiting.addLast(bytes)
         if (pending == 0) next()
     }
@@ -83,13 +87,15 @@ class Pipe(
         val bytes = waiting.firstOrNull() ?: return
         pending = minOf(pieceSize, bytes.size - offset)
         if (pending <= 0 || !write(bytes.copyOfRange(offset, offset + pending))) return fail()
-        timeout = loop.later(15000, ::fail)
+        timeout = loop.later(10000, ::fail)
     }
 
     fun sent(success: Boolean) {
         if (closed) return
         if (!success || pending == 0) return fail()
         timeout?.cancel()
+        val header = (Int.SIZE_BYTES - offset).coerceIn(0, pending)
+        queued -= pending - header
         offset += pending
         pending = 0
         if (offset == waiting.first().size) {
