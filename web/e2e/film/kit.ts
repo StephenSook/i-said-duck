@@ -4,10 +4,12 @@ import { dirname, relative, resolve, sep } from 'node:path'
 import { parts, type Part } from './parts.ts'
 
 export const sizes = [
-  { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 2 },
+  // A laptop's width, so the small words can be read in a video. The takes have twice the pixels, so a cut can move in closer.
+  { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 },
   { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 ] as const
 export type Size = typeof sizes[number]
+export const pixels = ({ viewport, deviceScaleFactor: d }: Size) => ({ width: viewport.width * d, height: viewport.height * d })
 
 export function options(args: string[]) {
   const { values: { list, base, out, part } } = parseArgs({ args, options: {
