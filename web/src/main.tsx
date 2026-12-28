@@ -18,6 +18,7 @@ const PAGES = {
   '/together': page(() => import('./routes/Together.tsx').then((m) => m.Together)),
   '/story': page(() => import('./story/Story.tsx').then((m) => m.default)),
   '/how': page(() => import('./routes/More.tsx').then((m) => m.How)),
+  '/judges': page(() => import('./judges/Judges.tsx').then((m) => m.Judges)),
   '/privacy': page(() => import('./routes/Privacy.tsx').then((m) => m.Privacy)),
   '*': page(() => import('./routes/More.tsx').then((m) => m.NotFound)),
 }

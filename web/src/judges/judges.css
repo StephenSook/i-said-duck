@@ -1,0 +1,25 @@
+.judges main { max-width: calc(72rem + 2 * var(--side)); margin-inline: auto; }
+.judges .card { display: grid; gap: 24px; margin: 0; list-style: none; }
+.judges .card li { display: grid; gap: 12px; }
+.judges ol li { grid-template-columns: auto 1fr; align-items: center; }
+.judges .button { grid-column: 1 / -1; }
+.judges li:nth-child(2) .head { background: var(--color-sun); }
+.judges li:nth-child(3) .head { background: var(--color-pale-mint); }
+.judges li:nth-child(4) .head { background: var(--color-pale-night); }
+.judges li:nth-child(5) .head { background: var(--color-sky); }
+.judges section { margin-top: 48px; }
+.judges section h2 { margin: 0; line-height: 1.2; }
+.judges ul.card li > div:first-child { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.judges ul.card b { display: block; color: var(--color-deep-sky); }
+.judges section:last-child ul { display: grid; gap: 12px; max-width: 72ch; padding-left: 24px; }
+@media (min-width: 768px) {
+  .judges ol li { grid-template-columns: auto 1fr auto; gap: 24px; }
+  .judges .button { grid-column: auto; }
+  .judges ul.card li { grid-template-columns: 1fr 1.5fr; gap: 16px; }
+  .judges ul.card li > div:first-child { grid-column: 1 / -1; }
+}
+@media (min-width: 1024px) {
+  .judges ul.card li { grid-template-columns: 9rem 2fr 3fr; gap: 24px; }
+  .judges ul.card li > div:first-child { display: block; grid-column: auto; }
+  .judges h3 span { display: block; }
+}
