@@ -1,5 +1,6 @@
 // Validate JSON before it reaches a component. Exact keys also keep private fields out.
-import type { Count, Habit, HabitAnswer, Place, Point, SceneRecord, WeaponView } from '@duck/contracts'
+import type { Count, Habit, HabitAnswer, Place, Point, WeaponView } from '@duck/contracts'
+import type { PracticeRecord } from '../content.ts'
 import type { AbilityInfo, Files, MainPlayer, OldNote, Tried } from '../habits/join.ts'
 import { MAX_OPENING_ROUNDS, type OpeningData } from '../local/peek-opening.ts'
 import type { World } from '../map/route.ts'
@@ -56,10 +57,10 @@ const plain = fields<World>(world)
 const map: Check = v => plain(v) || floor(v)
 const path = list(point, 1, 512)
 const walks = fields<Place>({ ...place, routeFrom: fields({ 1: path, 2: path, 3: path, 4: path, 5: path }) })
-const scene = fields<SceneRecord>({
+const scene = fields<PracticeRecord>({
   schema: one(1), habitId: id, spot: polygon, spotLevel: level, similarId: id, entryAt: number(0, 300), roundEndsAt: number(0, 300),
-  pickedBecause: text, approvedBy: one('us', 'coach'), approvedAt: day, use: one('solo'),
-  scene: fields<SceneRecord['scene']>({
+  pickedBecause: text, approvedBy: one('us', 'coach', 'agent', 'person'), approvedAt: day, use: one('solo'),
+  scene: fields<PracticeRecord['scene']>({
     schema: one(1), madeUp: flag, id, map: text, side, freezeSecond: number(0, 300), quality, floor: one('footsteps', 'hand'),
     players: list(fields({ ...xy, level, seat: nullable(integer(1, 5)), agent: text, ours: flag, ageSeconds: number(0, 2) }), 5, 10),
   }),
@@ -85,7 +86,8 @@ const weapon = fields<WeaponView>({
 const info = fields<AbilityInfo>({ ...ability, kind: one('device', 'recon', 'smoke', 'stall', 'flash'), placed: flag, recorded: flag })
 const tried = fields<Tried>({ ...team, ...ability, used: count, tested: flag })
 const note = fields<OldNote>({ keptBy: text, habitId: id })
-const main = fields<MainPlayer>({ mainPlayerRounds: n, someoneElseRounds: n })
+const holders = { mainPlayerRounds: n, someoneElseRounds: n }
+const main: Check = v => fields(holders)(v) || fields<MainPlayer>({ ...holders, missingMovement: n })(v)
 const maps = { madeUp: flag, maps: list(map) }
 const season = { madeUp: flag, habits: list(habit) }
 const practice = { madeUp: flag, habits: list(habit, 1) }
@@ -100,7 +102,7 @@ const opening = fields<OpeningData>({
 export type Documents = Omit<Files, 'pond' | 'maps'> & {
   world: Floor
   places: { madeUp: boolean; places: Record<string, Place[]> }
-  scenes: SceneRecord[]
+  scenes: PracticeRecord[]
   habits: Omit<Files['season'], 'ownTeam'> & { opening?: OpeningData }
   maps: { madeUp: boolean; maps: Floor[]; note?: string }
 }

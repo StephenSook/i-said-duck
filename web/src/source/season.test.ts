@@ -12,6 +12,22 @@ test('the shipped documents pass every check together', () => {
   expect(seasonOf(sample()).content).toEqual({ ...madeUp, recorded: [] })
 })
 
+test('old seasons still open, new ones keep the reviewer and check missing movement', () => {
+  const doc = sample()
+  for (const item of Object.values(doc.weapons.mainPlayer)) delete item.missingMovement
+  expect(seasonOf(doc).content.scenes[0]!.approvedBy).toBe('us')
+  for (const who of ['agent', 'person', 'coach'] as const) {
+    for (const r of doc.scenes) r.approvedBy = who
+    expect(seasonOf(doc).content.scenes.every(r => r.approvedBy === who)).toBe(true)
+  }
+  doc.scenes[0]!.approvedBy = 'agent'
+  expect(() => seasonOf(doc)).toThrow()
+  doc.scenes[0]!.approvedBy = 'coach'
+  const first = Object.values(doc.weapons.mainPlayer)[0]!
+  first.missingMovement = first.mainPlayerRounds + first.someoneElseRounds
+  expect(() => seasonOf(doc)).toThrow()
+})
+
 test('bad fields anywhere in a set refuse the whole season', () => {
   const changes: ((d: ReturnType<typeof sample>) => void)[] = [
     d => { d.places.madeUp = false },

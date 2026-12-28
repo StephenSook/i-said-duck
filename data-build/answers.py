@@ -1,12 +1,6 @@
-"""What attacking teams did about each setup: which ability, from where, and when.
+"""Nearby attacking ability uses in rounds with a defence setup.
 
-We look at every round where any team had the same device set in the same spot. In those rounds an
-answer is an attacker's ability used after the round goes live and before the plant, by a player within
-25 metres who aims at the spot, or by a player already standing within 6 metres of it.
-
-The data says where a player stood and aimed. It never says where a throw came down, so the page says
-"used from here". Smokes and strikes placed on the map screen have no useful aim, so they are left out.
-An answer says how many teams used it, never whether it worked.
+The position is one example. A use may precede the setup and tells us nothing about intent.
 """
 
 import numpy as np

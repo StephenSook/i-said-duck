@@ -8,6 +8,9 @@ import { sample } from '../content.ts'
 import { newRoom, SEATS, viewFor } from '../local/room.ts'
 import { Start } from '../routes/Start.tsx'
 import { practice } from '../table/practice.ts'
+import Practice from '../table/Practice.tsx'
+import { practice as practiceContent } from '../local/courtyard.ts'
+import { ourTurret } from '../us.ts'
 import { NewWords } from '../ui/CoachForms.tsx'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { GOALS } from '../ui/words.ts'
@@ -36,6 +39,19 @@ function reveal(s: Shown, big = false) {
   return render(<MemoryRouter><Reveal world={sample.world} shown={s} alone big={big} /></MemoryRouter>)
 }
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+
+it('credits the same agent on the practice start and the table', () => {
+  const content = practiceContent(ourTurret)
+  const view = viewFor('coach', newRoom(content))
+  if (view.phase !== 'writing') throw Error(view.phase)
+  expect(content.scenes.map(s => s.approvedBy)).toEqual(['agent', 'agent'])
+  const start = <Start content={content} slot="test" passing={false} onPass={vi.fn()}
+    onGo={vi.fn()} onHabit={vi.fn()} view={view} fault={null} waiting={false} />
+  for (const page of [start, <Practice key="table" />]) {
+    const html = render(<MemoryRouter initialEntries={['/?habit=' + ourTurret]}>{page}</MemoryRouter>)
+    expect(text(html)).toContain('An AI agent approved this pair.')
+  }
+})
 
 it('introduces the exercise right after the title', () => {
   const view = viewFor('coach', newRoom(sample))

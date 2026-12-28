@@ -3,7 +3,7 @@ import { instruction, ourTurret, perspective } from '../us.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
 import { lazy, Suspense, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
-import { madeUp, type Content } from '../content.ts'
+import { approval, madeUp, type Content } from '../content.ts'
 import { keep, kept } from '../local/keep.ts'
 import { spotName } from '../local/lines.ts'
 import { recordingsForScene, runLabel } from '../local/recorded.ts'
@@ -149,6 +149,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
                 </>
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}
               <p className="note">{note}</p>
+              <p className="m-0 text-base">{approval(content.scenes.find(s => s.scene.id === view.scene.id))}</p>
               {fault && <p className="fault m-0" role="alert">{fault}</p>}
               {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
               {!afterMap && draw}

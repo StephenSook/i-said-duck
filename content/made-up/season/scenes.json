@@ -171,7 +171,7 @@
   "entryAt": 8,
   "roundEndsAt": 26,
   "pickedBecause": "Made-up attacks around the two ends of the Bakery wall. One defender seen from the east lane. Approved by an AI agent, no human review.",
-  "approvedBy": "us",
+  "approvedBy": "agent",
   "approvedAt": "2026-12-27",
   "use": "solo"
  },
@@ -347,7 +347,7 @@
   "entryAt": 9,
   "roundEndsAt": 28,
   "pickedBecause": "Made-up attacks around the two ends of the Bakery wall. One defender seen from the east lane. Approved by an AI agent, no human review.",
-  "approvedBy": "us",
+  "approvedBy": "agent",
   "approvedAt": "2026-12-27",
   "use": "solo"
  }

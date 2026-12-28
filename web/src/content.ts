@@ -13,7 +13,18 @@ export type Listing = Omit<Recording, 'answers' | 'reasons'> & { index: number }
 export type Header = Omit<Listing, 'id' | 'index' | 'sceneId'> & { scene: number }
 export type SavedArrows = { madeUp: true; answers: Omit<RecordedRun['answers'][number], 'roundId'>[]; reasons: RecordedRun['reasons'] }
 
-export type Content = { madeUp: boolean; world: World; habits: Habit[]; scenes: SceneRecord[]; places: Record<string, Place[]>; recorded: (Listing | Recording)[] }
+// Solo files can name a reviewer that the live room contract does not carry.
+export type PracticeRecord = Omit<SceneRecord, 'approvedBy'> & { approvedBy: SceneRecord['approvedBy'] | 'agent' | 'person' }
+
+export function approval(record?: { approvedBy?: string | null; pickedBecause?: string }) {
+  if (!record) return ''
+  if (record.approvedBy === 'agent' || /approved by an AI agent/i.test(record.pickedBecause ?? '')) return 'An AI agent approved this pair.'
+  if (record.approvedBy === 'coach') return 'A coach approved this pair.'
+  if (record.approvedBy === 'person') return 'A person approved this pair.'
+  return 'This file does not say who approved the pair.'
+}
+
+export type Content = { madeUp: boolean; world: World; habits: Habit[]; scenes: PracticeRecord[]; places: Record<string, Place[]>; recorded: (Listing | Recording)[] }
 
 export const sample = {
   madeUp: habits.madeUp, world, habits: habits.habits, scenes, places,

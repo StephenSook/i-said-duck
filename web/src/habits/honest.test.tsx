@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- test both pages without a browser
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
+import { RoundMap } from './Rounds.tsx'
+import { HowCounted } from './HowCounted.tsx'
 import { OwnPage, Page } from './Page.tsx'
 import { files, habit, shipped } from './testing.ts'
 import { join } from './join.ts'
@@ -117,4 +119,99 @@ test('an empty first period says nothing about whether a later filter matches', 
   expect(render(geese + '&patch=9.9', data)).toBe(closed)
   expect(text(closed)).toContain('No first rounds fit these filters')
   expect(text(closed)).toContain('Open the later matches')
+})
+
+test.each([
+  ['agent', 'An AI agent approved this pair.'],
+  ['person', 'A person approved this pair.'],
+  ['coach', 'A coach approved this pair.'],
+  ['us', 'This file does not say who approved the pair.'],
+] as const)('practice shows %s on both habit views', (approvedBy, line) => {
+  const raw = files()
+  for (const s of raw.pond.scenes) s.approvedBy = approvedBy
+  const data = join(raw)
+  expect(text(render(geese, data))).toContain(line)
+  expect(text(render('view=us&own=The+Geese&' + geese, data))).toContain(line)
+})
+
+test('old agent credit in the reason survives the old us field', () => {
+  const raw = files()
+  for (const s of raw.pond.scenes) s.pickedBecause = 'Approved by an AI agent, no human review.'
+  expect(text(render(geese, join(raw)))).toContain('An AI agent approved this pair.')
+})
+
+test('one weapon map covers both periods, with separate counts and no purchase claim', () => {
+  const data = shipped()
+  const w = data.weapons.find(w => w.team === 'The Geese')!
+  const main = data.mainPlayer['The Geese/Pondside/defence/operator']!
+  main.missingMovement = 3
+  const query = 'team=The+Geese&map=Pondside&side=defence&ability=Operator'
+  const page = text(render(query, data))
+  expect(page).toContain('Holder positions in the first 40 seconds')
+  expect(page).toContain('Same weapon last round and survived in ' + w.kept + '. Other rounds: ' + w.bought)
+  expect(page).toContain('We saw moves over 5 metres in 13 of 28 rounds.')
+  expect(page).toContain('Both gaps were 5 metres or less in 12. Missing positions left 3 unclear.')
+  expect(page).toContain('At least 3 metres closer to the enemy start ' + w.forward)
+  expect(page).toContain('At least 3 metres farther from the enemy start ' + w.back)
+  expect(page).toContain('Moved in seconds 0 to 20 11 rounds')
+  expect(page).toContain('Moved in seconds 20 to 40 4 rounds')
+  expect(page).toContain('Missing positions, no large move seen 3 rounds')
+  expect(page).toContain('Both gaps at most 5 metres 12 rounds')
+  expect(page).not.toMatch(/bought|handed over|stayed put/i)
+  Object.assign(w, { moved: 0, early: 0, late: 0, forward: 0, back: 0 })
+  delete main.missingMovement
+  const old = text(render(query, data))
+  expect(old).toContain('We saw moves over 5 metres in 0 of 28 rounds.')
+  expect(old).not.toMatch(/stayed put|both gaps|missing positions/i)
+})
+
+test('the first five are ranked by rounds and a rename alone sets changed', () => {
+  for (const [roster, line] of [
+    ['same-five', 'The same five players played the most rounds in both parts.'],
+    ['changed', 'The team name or the five who played the most rounds changed.'],
+    ['unknown', 'We cannot compare the five who played the most rounds.'],
+  ] as const) {
+    const h = habit([[20, 40]], [[6, 10]], { roster, quality: '1hz' })
+    expect(sure(h)).toContain(line)
+    expect(sure(h, false)).not.toContain(line)
+    expect(sure(h)).toContain('In some first rounds, positions were read about once a second.')
+  }
+})
+
+test('one example place cannot describe every use or show intent', () => {
+  const page = text(render(geese))
+  expect(page).toContain('What attackers used nearby')
+  expect(page).toContain('All attacking teams in rounds with this setup.')
+  expect(page).toContain('One example near')
+  expect(page).toContain('Habits by the low end of the estimate')
+  expect(text(render('habit=anchors-courtyard-defence-nanoswarm'))).toContain('No nearby uses met the count rule.')
+  const data = shipped()
+  data.habits.find(h => h.id === 'geese-pondside-alarm')!.side = 'attack'
+  expect(text(render(geese, data))).not.toMatch(/What defenders|No nearby uses/)
+})
+
+test('the rule covers close uses, aim and the two weapon checks', () => {
+  const sheet = text(renderToStaticMarkup(<HowCounted />))
+  expect(sheet).toContain('If the usual first use at the spot is after 40 seconds, we count only rounds that lasted that long.')
+  expect(sheet).toContain('Within 6 metres, any direction counts.')
+  expect(sheet).toContain('Up to 25 metres away, aim must be within 30 degrees.')
+  expect(sheet).toContain('We need 3 rounds across at least 2 matches in the same time group.')
+  expect(sheet).toContain('We compare positions in two parts of the first 40 seconds.')
+  expect(sheet).toContain('A gap over 5 metres counts as a move.')
+  expect(sheet).toContain('Only the first use at the spot sets the time group.')
+  expect(sheet).toContain('Other teams count only before the later matches.')
+  const page = text(render(geese + '&table=1&later=1'))
+  expect(page).toContain('40 seconds or later')
+  expect(page).toContain('Starting weapon')
+  expect(text(render(geese))).toContain('No matching use recorded')
+  expect(page).toContain('No position')
+})
+
+test('the dot is the rounded player position even for a placed device', () => {
+  const data = shipped()
+  const h = data.habits.find(h => h.id === 'geese-pondside-alarm')!
+  const b = h.boxes.find(b => b.hit && b.stood)!
+  const html = renderToStaticMarkup(<RoundMap data={data} box={{ ...b, there: true }} map={h.map} />)
+  expect(html).toContain(`cx="${b.stood!.x}" cy="${b.stood!.y}"`)
+  expect(text(html)).toContain('The dot marks where the player stood when using it, to the nearest metre.')
 })

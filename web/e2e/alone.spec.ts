@@ -318,9 +318,9 @@ test('a path that is too long says so in the exact words, and still lets you try
   await pick(page, 'Far shed')
   await page.getByLabel(/Leave at/).fill('19')
   const guide = page.locator('.guide')
-  await expect(guide).toHaveText(/No recorded player got here this fast\./)
+  await expect(guide).toHaveText(/That takes more than the usual top speed\./)
   await lock(page).click()
-  await expect(page.getByRole('alert')).toContainText('No recorded player got here this fast.')
+  await expect(page.getByRole('alert')).toContainText('That takes more than the usual top speed.')
   await expect(page.getByRole('heading', { name: 'Seat 1 of 5' })).toBeVisible()
 })
 

@@ -14,11 +14,11 @@ const distinct = (keys: string[]) => new Set(keys).size === keys.length
 function checkRounds({ scenes, world, places: { places }, habits }: Documents) {
   const records = new Map(scenes.map(r => [r.scene.id, r]))
   check(records.size === scenes.length && Object.keys(places).length === records.size)
-  for (const { scene, similarId, habitId, entryAt, roundEndsAt, spot, spotLevel } of scenes) {
+  for (const { scene, similarId, approvedBy, habitId, entryAt, roundEndsAt, spot, spotLevel } of scenes) {
     const pair = records.get(similarId)
     const habit = habits.habits.find(h => h.id === habitId)
     check(habit && habit.map === world.name && scene.map === world.name && scene.side !== habit.side)
-    check(pair && pair.scene.id !== scene.id && pair.habitId === habitId && pair.similarId === scene.id)
+    check(pair && pair.approvedBy === approvedBy && pair.scene.id !== scene.id && pair.habitId === habitId && pair.similarId === scene.id)
     check(0 < entryAt && entryAt < roundEndsAt)
     check(spotLevel === habit.spotLevel && spot.length === habit.spot.length && spot.every((p, i) => same(p, habit.spot[i]!)))
     const seats = new Map<Seat, Point>()
@@ -81,6 +81,7 @@ function checkHabits(data: HabitData) {
     const map = worlds[w.map]
     check(map && w.cells.every(c => inWorld(c, map) && c.count <= held))
     check(main && main.mainPlayerRounds + main.someoneElseRounds === held)
+    check((main.missingMovement ?? 0) + w.moved <= held)
     check(w.forward + w.back <= w.moved && w.moved <= held && w.early <= held && w.late <= held)
   })
 }

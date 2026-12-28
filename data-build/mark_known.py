@@ -26,7 +26,6 @@ from pathlib import Path
 FILE = "known.json"
 APPROVED = "approved.json"
 
-# Who looked. The saved scene only knows "us" and "coach", so the private list and the status keep the truth.
 WHO = {"us": "APPROVED BY A PERSON", "coach": "APPROVED BY A PERSON", "agent": "APPROVED BY AN AI AGENT"}
 
 
@@ -116,8 +115,7 @@ def with_approvals(found: list[dict], folder: Path) -> list[dict]:
         if line and line["print"] == _published_print(pair, known):
             pair["status"] = WHO[line["by"]]
             for r in pair["rounds"]:
-                by = "coach" if line["by"] == "coach" else "us"
-                r["record"] |= {"approvedBy": by, "approvedAt": line["at"]}
+                r["record"] |= {"approvedBy": line["by"], "approvedAt": line["at"]}
     return found
 
 

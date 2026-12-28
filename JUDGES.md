@@ -20,14 +20,14 @@ The words in quotes come from the [category page](https://cloud9.devpost.com/det
 |---|---|---|
 | "Analyze opponent data to visualize where specific abilities are used" | Habit map, `/habits` | Works. Pick a team, map, side and ability, and see the spots on the map |
 | "followed by recon, smokes, reactive stall, and flashes" | Habit map, the Ability list | Works. Placed devices come first in the list |
-| "how often a team buys or possesses the weapon" | Habit map, Ability set to Operator or Odin | Works. It shows rounds held, and how many were bought or kept |
-| "visually map where they set up on defense" | The same view | Works. It shows the early part of the round and the part after it |
+| "how often a team buys or possesses the weapon" | Habit map, Ability set to Operator or Odin | It counts rounds held. Purchases are unknown. |
+| "visually map where they set up on defense" | The same view | One map covers both parts. The table counts moves in each part. |
 | "whether Operator possession tends to shift between players or agents" | The same view | Partly. It counts the main holder and the agents, and never names a player |
 | "filter findings by opponent team, map, player, agent, composition, patch, side, weapon, or specific ability" | Habit map, More filters | All but one. There is no player filter, because we count teams and not people |
 | "heatmaps that utilize color gradients" | Habit map | Works. Light to dark, with the number of rounds printed on it |
 | "Surface sample size, number of rounds/matches analyzed, event frequency, or other supporting evidence" | Habit map, "Every round" and "How sure is this" | Ability habits show their rounds, dates and matches. Operator and Odin show totals. |
-| "suggest data-backed ways Cloud9 could respond" | Habit map, "What attackers did about it", then "Practise this" | Works on made-up rounds. It shows what teams tried. It never says that an answer wins |
-| "identify our own recurring or potentially predictable tendencies" | Habit map, the switch from "Them" to "Us" | Works on made-up rounds. It says what the next opponent can read in our rounds, and if we still do it. Nothing in it is about Cloud9 yet |
+| "suggest data-backed ways Cloud9 could respond" | Habit map, "What attackers used nearby", then "Practise this" | Works on made-up rounds. It shows nearby uses. It never says that an answer wins. |
+| "identify our own recurring or potentially predictable tendencies" | Habit map, the switch from "Them" to "Us" | Works on made-up rounds. It shows how often the team used the same spot in each part. Nothing in it is about Cloud9 yet |
 | "at least one useful, data-backed tactical insight for Cloud9 and show supporting evidence" | None yet | Not done. We show made-up data only |
 | "Instead of a chat-bot prompt format" | All of them | Works. There is no chat box. Everything is a map, a filter or a button |
 

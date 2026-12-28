@@ -243,6 +243,17 @@ def habit(h: dict) -> list[str]:
     return out
 
 
+def candidate_faults(record: dict) -> list[str]:
+    # Private candidates can be pending or agent-reviewed. The live room type stays unchanged.
+    fields = _open(types()["SceneRecord"])[1].copy()
+    if record.get("approvedBy") is None and record.get("approvedAt") is None:
+        for key in ("approvedBy", "approvedAt"):
+            fields[key] = (("plain", "null"), False)
+    elif record.get("approvedBy") == "agent":
+        fields["approvedBy"] = (("is", "agent"), False)
+    return _faults(record, ("object", fields), "Candidate")
+
+
 def folder_faults(folder: Path) -> tuple[dict[str, int], Counter]:
     """How many of each thing were checked, and every fault found."""
     read = lambda name: json.loads((folder / f"{name}.json").read_text())  # noqa: E731
@@ -265,11 +276,9 @@ def folder_faults(folder: Path) -> tuple[dict[str, int], Counter]:
         faults["weapons-main-player: not one line for each view"] += 1
     records = [r["record"] for f in sorted((folder / "candidates").glob("*-*.json"))
                for pair in json.loads(f.read_text()) for r in pair["rounds"]]  # fmt: skip
-    # Until a pair is approved, these two are empty on purpose, and the page must not take them.
-    waiting = [
-        {**r, "approvedBy": r["approvedBy"] or "us", "approvedAt": r["approvedAt"] or ""} for r in records
-    ]
-    every("rounds to choose from", waiting, "SceneRecord")
+    seen["rounds to choose from"] = len(records)
+    for record in records:
+        faults.update(candidate_faults(record))
     return seen, faults
 
 

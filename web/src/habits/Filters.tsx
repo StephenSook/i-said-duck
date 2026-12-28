@@ -66,7 +66,7 @@ export function Filters({ look, data, open, onOpen, go }: { look: Look; data: Ha
         </Choose>
         {extra('patch', 'Patch (game version)', 'Any', (v) => `Patch ${v}`)}
         {extra('when', 'Round time', 'Any', (v) => WINDOW_PICK[v as keyof typeof WINDOW_PICK] ?? v)}
-        {extra('weapon', 'Weapon in hand', 'Any', nice)}
+        {extra('weapon', 'Starting weapon', 'Any', nice)}
         {extra('comp', 'Line-up (team characters)', 'Any', (v) => v.split(',').map(nice).join(', '))}
       </div>
     </form>

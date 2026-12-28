@@ -1,12 +1,10 @@
 """How fast players run, measured from real movement. Prints two numbers and how much they can move.
 
 The match data carries the player's own speed in movement samples taken about five times a second around
-each ability use. The game moves a running player at a few fixed speeds, one for each kind of item in
-hand, so the samples pile up in sharp peaks. Normal is the lowest sharp peak, a player with a rifle out.
-Top is the highest, a player with only a knife out.
+each ability use. Normal is the lowest sharp peak. The highest sharp peak is our usual top speed.
+The samples do not identify the item in hand.
 
-Left out: the feeds that record once a second, jumps, falls and stairs, the seconds after a dash,
-teleport or boost, and the one agent who can sprint for as long as her energy lasts.
+We filter on sample rate, vertical speed, agent and time since a listed move.
 """
 
 import csv

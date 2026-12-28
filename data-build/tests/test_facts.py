@@ -63,6 +63,9 @@ def test_every_fact_has_a_count_dates_patch_matches_and_a_tag(built):
             assert fact["from"] <= fact["to"], path
             assert fact["matches"] >= 1
             assert fact["patch"]
+    assert f["weapons"]
+    for row in f["weapons"]:
+        assert row["missingMovement"] + row["moved"] <= row["held"]["hits"]
     assert f["range"]["method"] == "simple"
     assert f["counts"]["defence"]["habits"] == len(ids) == 5
 
@@ -86,6 +89,21 @@ def test_three_rounds_to_look_up(built):
         assert rounds[0]["date"] > rounds[1]["date"]
         assert rounds[2]["date"] > rounds[0]["date"]
         assert all(r["opponent"] and r["map"] and r["round"] and r["pickedBecause"] for r in rounds)
+
+
+def test_two_hits_in_one_match_do_not_claim_another_match(built):
+    h = read(built, "habits-defence")[0]
+    for b in h["boxes"]:
+        if b["part"] == "early":
+            b["match"] = "only"
+    a, b, c = facts.three_rounds(h)
+    assert a["pickedBecause"] == "newest early round with a recorded use near the spot"
+    assert b["pickedBecause"] == "another hit in the same early match"
+    assert c["pickedBecause"] == (
+        "newest later round with a recorded use near the spot"
+        if c["there"]
+        else "newest later round without a recorded use near the spot"
+    )
 
 
 def test_the_filters_are_written_apart(built):

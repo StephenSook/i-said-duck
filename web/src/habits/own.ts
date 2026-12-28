@@ -16,9 +16,8 @@ export function ourHabits(data: HabitData, team = data.ownTeam) {
 }
 
 /** The answer first, in one short sentence. The dates stand in the line under it. */
-export function ourLine(h: Habit, data: HabitData, first: boolean) {
-  const lead = first && h.state === 'alive' ? 'Easiest to read: we'
-    : h.state === 'dead' && strongest(data.habits.filter(x => x.team === h.team && !smallSample(x)))[0] === h
+export function ourLine(h: Habit, data: HabitData) {
+  const lead = h.state === 'dead' && strongest(data.habits.filter(x => x.team === h.team && !smallSample(x)))[0] === h
       ? 'Strongest early habit: we' : 'We'
   return `${lead} ${action(h, data)} in ${rate(h.early)}.`
 }

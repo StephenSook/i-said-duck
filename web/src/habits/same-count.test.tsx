@@ -105,3 +105,16 @@ test('switching to the later map still identifies the first-match answer map', (
   expect(page).toMatch(/Pondside, later matches/)
   expect(page).toContain('All first matches: 30 of 50 rounds, Jan 10 to Apr 10, 2030, 4 matches.')
 })
+
+test('the guide describes the single map and its two movement counts', () => {
+  const guide = readFileSync('JUDGES.md', 'utf8')
+  const page = render('team=The+Geese&map=Pondside&side=defence&ability=Operator')
+  expect(page.match(/class="hb-map"/g)).toHaveLength(1)
+  expect(page).toContain('Moved in seconds 0 to 20')
+  expect(page).toContain('Moved in seconds 20 to 40')
+  expect(guide).toContain('One map covers both parts. The table counts moves in each part.')
+  expect(guide).toContain('It counts rounds held. Purchases are unknown.')
+  expect(guide).toContain('What attackers used nearby')
+  expect(readFileSync('AI_SHOWCASE.md', 'utf8')).toContain('What attackers used nearby')
+  expect(guide).toContain('It shows how often the team used the same spot in each part.')
+})

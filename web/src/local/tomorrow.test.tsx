@@ -57,6 +57,16 @@ function savedExample(): SessionOpened {
     session: { id: sessionId, rounds: [shown], line: view.line, card: view.card, savedAt: shown.sealedAt } }
 }
 
+it('credits the reviewer of the retry and leaves unreviewed practice alone', () => {
+  const { session } = savedExample()
+  const other = unusedRound(session.rounds)!
+  const page = (approvedAt: string) => render(<MemoryRouter>
+    <Retry session={session} other={{ ...other, approvedBy: 'agent', approvedAt }} progress={null} back={vi.fn()} />
+  </MemoryRouter>)
+  expect(page(other.approvedAt)).toContain('An AI agent approved this pair.')
+  expect(page('')).not.toContain('approved this pair')
+})
+
 it('compares a retry with the last of two saved rounds', () => {
   const { session } = savedExample()
   const last = session.rounds[0]!

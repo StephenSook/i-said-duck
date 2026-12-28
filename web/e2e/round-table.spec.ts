@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('with the table open, the parts below it keep their normal gaps', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/habits')
-  const answers = page.getByRole('region', { name: /^What .* did about it$/ })
+  const answers = page.getByRole('region', { name: /^What .* used nearby$/ })
   const before = (await answers.boundingBox())!.height
   await page.getByRole('button', { name: 'Show as a table' }).click()
   const heading = (await answers.getByRole('heading').first().boundingBox())!

@@ -7,7 +7,7 @@ import constants from '@duck/contracts/constants.json'
 import { MAX } from '@duck/contracts/parse'
 import { reasonParts as split } from '@duck/contracts/words'
 import type {
-  Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, HabitEarly, Notes, Reason, Role, Round, SceneRecord, Seat, Shown, View,
+  Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, HabitEarly, Notes, Reason, Role, Round, Seat, Shown, View,
 } from '@duck/contracts'
 import type { Content, Recording } from '../content.ts'
 import { hitsWall } from '../map/route.ts'
@@ -47,7 +47,7 @@ export function newRoom(content: Content, options: { id?: string; habitId?: stri
   }
 }
 
-export const recordOf = (room: Room): SceneRecord => room.content.scenes.find((s) => s.scene.id === room.now.sceneId)!
+export const recordOf = (room: Room) => room.content.scenes.find((s) => s.scene.id === room.now.sceneId)!
 const habitOf = (room: Room): Habit => room.content.habits.find((h) => h.id === room.habitId)!
 const refuse = (field: string, why: string, fix: string) => ({ refused: { field, why, fix } })
 

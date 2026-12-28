@@ -1,7 +1,8 @@
-import type { Draft, SavedSession, SceneRecord, Seat, SessionClosed, SessionOpened, Shown } from '@duck/contracts'
+import type { Draft, SavedSession, Seat, SessionClosed, SessionOpened, Shown } from '@duck/contracts'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { Head } from '../art/Figures.tsx'
+import { approval, type PracticeRecord } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES, placesFor, world } from '../ground.ts'
 import { roomLine } from '../local/useSeen.ts'
@@ -141,7 +142,7 @@ const ability = (draft: Draft) => draft.stamp?.ability ?? 'no ability'
 
 export function Results({ reply: { session, mine }, fault }: { reply: SessionOpened; fault: string | null }) {
   const round = session.rounds.at(-1)!
-  const [retry, setRetry] = useState<SceneRecord | null>(null)
+  const [retry, setRetry] = useState<PracticeRecord | null>(null)
   const [progress, setProgress] = useState<Room | null>(null)
   if (retry) return <Retry session={session} other={retry} progress={progress} back={room => {
     setProgress(room.phase === 'drawing' ? room : null)
@@ -208,7 +209,7 @@ function Group({ shown, alone = false }: { shown: Shown; alone?: boolean }) {
   </>
 }
 
-export function Retry({ session, other, progress, back }: { session: SavedSession; other: SceneRecord; progress: Room | null; back: (room: Room) => void }) {
+export function Retry({ session, other, progress, back }: { session: SavedSession; other: PracticeRecord; progress: Room | null; back: (room: Room) => void }) {
   const last = session.rounds.at(-1)!
   const [room, setRoom] = useState(() => progress?.now.sceneId === other.scene.id ? progress : retryRoom(last, other))
   const [wording, setWording] = useState(last.wording)
@@ -232,6 +233,7 @@ export function Retry({ session, other, progress, back }: { session: SavedSessio
   const close = <button className="toggle justify-self-start" type="button" onClick={() => back(room)}>Back to saved arrows</button>
   if (room.phase === 'writing') return <section className="card grid gap-4">
     <h1 className="m-0 text-2xl font-black">Try a similar round</h1>
+    {other.approvedAt && <p className="m-0 text-base">{approval(other)}</p>}
     <label className="grid gap-1"><b>One sentence for tomorrow</b>
       <textarea className="field" rows={2} maxLength={200} value={wording} onChange={e => setWording(e.target.value)} />
     </label>

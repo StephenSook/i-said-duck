@@ -9,7 +9,8 @@ import { expect, it } from 'vitest'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- React renders the page for this test
 import { MemoryRouter } from 'react-router'
-import type { Draft, Place, SceneRecord } from '@duck/contracts'
+import type { PracticeRecord } from '../content.ts'
+import type { Draft, Place } from '@duck/contracts'
 import { readFileSync } from 'node:fs'
 import { hitsWall, inWorld, insideWall, route } from '../map/route.ts'
 import { files, habit, shipped } from './testing.ts'
@@ -25,6 +26,7 @@ it('shows only the attacking practice for the exact habit on the link', () => {
   const page = (query: string) => renderToStaticMarkup(createElement(MemoryRouter,
     { initialEntries: ['/habits?view=us' + query] }, createElement(OwnPage, { data })))
   expect(page('')).toContain('teapots-courtyard-defence-turret')
+  expect(page('')).toContain('An AI agent approved this pair.')
   const swans = page('&own=The+Swans')
   expect(swans).toContain('href="/?habit=swans-pondside-alarm"')
   expect(swans).toContain('We rarely do now: 1 of 20 rounds, May 10 to Jun 10, 2030.')
@@ -68,12 +70,12 @@ it('two close attacking starts, with a known defender and every walk on the Cour
   const data = shipped()
   const h = ourHabits(data)[0]!
   const world = data.worlds[h.map]!
-  const records: SceneRecord[] = JSON.parse(readFileSync('content/made-up/season/scenes.json', 'utf8'))
+  const records: PracticeRecord[] = JSON.parse(readFileSync('content/made-up/season/scenes.json', 'utf8'))
   const walks: Record<string, Place[]> = JSON.parse(readFileSync('content/made-up/season/places.json', 'utf8'))
   expect(records).toHaveLength(2)
   for (const [i, r] of records.entries()) {
     const other = records[1 - i]!.scene
-    expect(r).toMatchObject({ schema: 1, habitId: h.id, spot: h.spot, spotLevel: 0, similarId: other.id, approvedBy: 'us',
+    expect(r).toMatchObject({ schema: 1, habitId: h.id, spot: h.spot, spotLevel: 0, similarId: other.id, approvedBy: 'agent',
       scene: { madeUp: true, map: h.map, side: 'attack', freezeSecond: other.freezeSecond, floor: 'hand' } })
     expect(r.pickedBecause).toContain('AI agent')
     expect(r.entryAt).toBeGreaterThan(0)
