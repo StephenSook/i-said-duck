@@ -24,7 +24,7 @@ export async function soloFromStart(page: Page, activate: (control: Locator) => 
   await choose('Put both side by side')
   await expect(page.getByRole('heading', { name: 'First words' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'New words' })).toBeVisible()
-  await choose('Write the last line')
+  await activate(page.getByRole('button', { name: /^(Write the last line|Finish with these words)$/ }))
   await finish(page, activate)
   await expect(page.getByRole('listitem').filter({ hasText: /^(Later.*|After)\d+ of \d+ rounds/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Print it' })).toBeVisible()
@@ -134,7 +134,7 @@ export async function liveRound(coach: Page, fresh: (options: BrowserContextOpti
       await press(page, 'Show it on this phone')
       await expect(page.locator('[data-arrow]')).toHaveCount(5)
     }
-    await press(coach, 'Write the last line')
+    await press(coach, 'Finish with these words')
     await finish(coach, testDrop ? control => control.press('Space') : undefined)
     await expect(coach.locator('.print')).toBeVisible()
     const shared = big.locator('.last-look .big-words')
@@ -143,7 +143,7 @@ export async function liveRound(coach: Page, fresh: (options: BrowserContextOpti
     await expect(coach.locator('.print').getByText(line, { exact: true })).toBeVisible()
     for (const [i, page] of players.entries()) {
       await expect(page.getByText(`Seat ${i + 1}, your line`)).toBeVisible()
-      await expect(page.getByRole('heading', { name: /Skip the check at Low road/ })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Stay where you start.' })).toBeVisible()
       await expect(page.getByText('For everyone: ' + line, { exact: true })).toBeVisible()
     }
     if (testDrop) {

@@ -10,7 +10,7 @@ import { Poster } from '../ui/Poster.tsx'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
-import { clock, share } from '../ui/words.ts'
+import { CARD_USE, clock, share } from '../ui/words.ts'
 import { seenEarlier } from './history.ts'
 import { cardCaption, cardText, habitCounts, lineSource, type CardRecording } from './say.ts'
 import { pictureName, savePicture } from './save.ts'
@@ -29,7 +29,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
   const us = habit.id === ourTurret
   const line = us ? supplied : explainLine(supplied, card, shown)
   const words = us ? ['Our change', 'on defence'] : gone && !(recording && card.leftOpen)
-    ? ['These notes', 'are old'] : card.leftOpen ? ['Still open'] : teamGoal(card) ? ['Team plan'] : ['One job.', 'One person.']
+    ? ['These notes', 'are old'] : card.leftOpen ? ['Round recap'] : teamGoal(card) ? ['Team plan'] : ['One job.', 'One person.']
   const title = words.join(' ')
   // The player with the job stands beside it. When no seat has it, or it is still open, the coach does.
   const seat = gone || card.leftOpen ? undefined : assignedSeat(card.who)
@@ -56,7 +56,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
       </div>
       {gone && !card.leftOpen && !newPlan(card) && <div className="grid gap-1"><SourceTag {...answered} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}
       <div className="grid gap-1">
-        <SourceTag from="counted" madeUp={madeUp} />
+        <div className="flex flex-wrap items-center gap-2"><h2 className="m-0 text-xl font-black">Do they still do this?</h2><SourceTag from="counted" madeUp={madeUp} /></div>
         <ul className="counts">
           {habitCounts(habit, card).map(([name, what, c, period]) => (
             <li key={name}><b>{name}</b><span>{what && what + ' in '}{gone && c === card.early ? <s>{share(c)}</s> : share(c)}</span><span>{period}</span></li>
@@ -69,17 +69,17 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
         <ul className="typed m-0 grid list-none gap-1 p-0 text-base">{SEATS.map((seat) => <li key={seat}><b>Seat {seat}.</b> {playerLine(seat, card, shown, world.places)}</li>)}</ul>
       </section>}
       <p className="m-0 text-base">
-        For the day before. Players may not bring it into an official match.
+        {CARD_USE}
         {/* The seal takes a moment to check. Its line keeps its place until then, so no button moves. */}
-        {holds !== false && <span className={holds ? undefined : 'invisible'}>{recording ? ` You locked your choices at ${clock(shown.sealedAt)}.` : ` The good answers were locked at ${clock(shown.sealedAt)}, before anyone drew.`}</span>}
-        {holds === false && ' The seal on the good answers does not match, so do not trust this card.'}
+        {holds !== false && <span className={holds ? undefined : 'invisible'}>{recording ? ` You locked your choices at ${clock(shown.sealedAt)}.` : ` Answers you would be happy with were locked at ${clock(shown.sealedAt)}, before anyone drew.`}</span>}
+        {holds === false && ' The answers do not match the seal. Do not trust this card.'}
         {shown.scene.madeUp && ' Made-up teams on a made-up map.'}
       </p>
       <div className="result-options flex flex-wrap items-center gap-2 print:hidden">
-        {children}
+        <button type="button" className="button" onClick={copy}>Copy for team chat</button>
         <button type="button" className="toggle" onClick={() => print()}>Print it</button>
-        <button type="button" className="toggle" onClick={copy}>Copy for team chat</button>
         <button type="button" className="toggle" onClick={save}>Save as picture</button>
+        {children}
         <span role="status">{told}</span>
       </div>
     </div>

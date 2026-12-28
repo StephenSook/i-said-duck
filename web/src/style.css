@@ -65,7 +65,7 @@
   .toggle[aria-pressed="true"] { background: var(--color-ink); color: #fff; }
   .toggle:disabled { border-color: #46506a; color: #46506a; cursor: not-allowed; }
 
-  /* One line under the map. It keeps its height, so the controls below never move. */
+  /* Reserve the guide line above the map so the controls stay put. */
   .guide { min-height: 1.5em; font-weight: 800; }
   .guide[data-loud] { border-radius: 12px; padding: 8px 12px; background: #fbe3dd; }
   .quiet-wait { display: grid; flex: 1; min-height: calc(100svh - 128px); place-content: center; }

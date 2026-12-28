@@ -37,6 +37,6 @@ it.each(sample.cases)('shares the phone result for $title with $count answers', 
     withWhat: team ? 'no ability here' : 'a drone', when: team ? 'when we go in' : 'before anyone goes in',
     skipIf: team ? 'they move it' : 'you see it is not there' }
   const line = lastLine(card, shown.habit, shown)
-  expect(line).toBe(row.line)
+  expect(line).toBe(row.seats === null ? 'The coach cannot tell. Still open: nobody has this job.' : row.line)
   expect(cardText(line, card, shown, true)).toContain(sample.credit + ' ' + row.title + '\n' + row.ours)
 })

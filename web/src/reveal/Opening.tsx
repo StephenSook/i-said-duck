@@ -4,7 +4,7 @@ import type { Picture } from '../local/peek-opening.ts'
 import { SEATS } from '../local/room.ts'
 import { Dot, MapView, Spot, Stood } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
-import { share } from '../ui/words.ts'
+import { nice } from '../ui/words.ts'
 
 function Device({ at }: { at: Point }) {
   return <g data-device="" transform={`translate(${at.x} ${at.y})`} className="stroke-ink" strokeWidth=".45">
@@ -44,7 +44,7 @@ export function Opening({ world, scene, habit, spot, label, play, rounds }: Prop
       {/* The dated note gives the count from the start. Only the picture changes. */}
       <div role="img" aria-label={label}>
         <MapView world={world} {...(markers ? { markers } : { scene })} label="" aria-hidden="true" showNames={false}>
-          <Spot points={spot} word={share(habit.early)} bare={!!frame || moving} part={moving ? 'ring' : undefined}
+          <Spot points={spot} word={`${nice(habit.ability)} ${habit.early.hits} ${habit.early.hits === 1 ? 'round' : 'rounds'}`} bare={!!frame || moving} part={moving ? 'ring' : undefined}
             avoid={frame ? [...frame.players, ...(frame.device ? [frame.device] : [])] : scene.players} />
           {cell && <Stood cells={[cell]} />}
           {markers?.map(p => <Dot key={p.seat} seat={p.seat} at={p} name={String(p.seat)} />)}

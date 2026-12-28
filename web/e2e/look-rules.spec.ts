@@ -605,13 +605,13 @@ test.describe('with reduced motion', () => {
     }
     await press(page, 'Put both side by side')
     await w.see(page, 'side by side', 'Side by side')
-    await press(page, 'Write the last line')
-    await w.see(page, 'last line', 'The last line')
+    await press(page, 'Finish with these words')
+    await w.see(page, 'last line', 'Finish with these words')
     // The arrows of both walks match no answer the coach marked, so the page asks to leave the line open.
     const leave = page.getByLabel(/Leave this open/)
     await leave.check()
     await press(page, 'Make the card')
-    await w.see(page, 'card', page.getByText('The good answers were locked at'))
+    await w.see(page, 'card', page.getByText('Answers you would be happy with were locked at'))
     // The other team, with four seats that nobody answered.
     await page.goto('/')
     await page.evaluate(() => sessionStorage.clear())

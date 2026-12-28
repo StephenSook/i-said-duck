@@ -51,12 +51,13 @@ export function RoundFilters({ content = madeUp, habit, onHabit, waiting }: {
       // Each option opens a playable round. Keep the current round for shared values.
       const choices = new Map(ready.map(h => [h[field], h.id]))
       choices.set(habit[field], habit.id)
-      const fixed = choices.size === 1
-      return <label key={field} className={`grid min-w-0 flex-auto ${layout}`}>
+      const name = (value: string) => field === 'team' ? value : nice(value)
+      const row = `grid min-w-0 flex-auto ${layout}`
+      if (choices.size === 1) return <div key={field} className={row}><b>{label}</b><span>{name(habit[field])}</span></div>
+      return <label key={field} className={row}>
         <b>{label}</b>
-        <select className={fixed ? 'min-h-12 appearance-none rounded-xl bg-paper px-2 font-extrabold text-ink opacity-100' : 'pick min-w-0 flex-auto'}
-          value={habit.id} disabled={waiting || fixed} onChange={e => onHabit(e.target.value)}>
-          {[...choices].map(([name, id]) => <option key={id} value={id}>{field === 'team' ? name : nice(name)}</option>)}
+        <select className="pick min-w-0 flex-auto" value={habit.id} disabled={waiting} onChange={e => onHabit(e.target.value)}>
+          {[...choices].map(([value, id]) => <option key={id} value={id}>{name(value)}</option>)}
         </select>
       </label>
     })}
@@ -98,11 +99,14 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   })
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
   const canPlay = world.name === madeUp.world.name && !waiting && !passing && !edit && !typed
-  const play = canPlay && <button type="button" ref={trigger} className="toggle max-sm:px-3 max-sm:text-base" aria-haspopup="dialog"
-    onClick={() => setExample(true)}>Play the example</button>
+  const more = !edit && <div className="order-7 flex flex-wrap items-center gap-2">
+    {canPlay && <button type="button" ref={trigger} className="toggle max-sm:px-3 max-sm:text-base" aria-haspopup="dialog"
+      onClick={() => setExample(true)}>Play the example</button>}
+    <button type="button" className="toggle max-sm:px-3 max-sm:text-base" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>
+  </div>
   const { habit, notes } = view
   const rounds = selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
-  const note = readable(notes.text)
+  const note = readable(notes.text.replace(/\. \d+ patches,.*/, '.'))
   const runs = edit && !us && !passing ? recordingsForScene(content, view.scene.id) : []
   // End the title and map together, leaving the event for the control that was pressed.
   useLayoutEffect(() => {
@@ -152,15 +156,13 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
             </div>
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
               : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-528px)))]'}>
+              {!afterMap && more}
               {!us && <RoundFilters content={content} habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />
-              {!edit && <div className="order-3 flex flex-wrap items-center gap-2">
-                <button type="button" className="toggle max-sm:px-3 max-sm:text-base" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>
-                {play}
-              </div>}
+              {afterMap && draw}
+              {afterMap && more}
             </div>
-            {afterMap && draw}
           </form>
         </Poster>
       </div>

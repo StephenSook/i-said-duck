@@ -8,7 +8,7 @@
 
 1. Choose "Try it yourself", then "Draw what you would do". Draw or pick a place. Lock an arrow for each seat.
 2. Choose "Change the words". Name a seat. Press "Try it on a similar round" and answer again. Compare the paths with "Put both side by side".
-3. Choose "Write the last line". Check the job or leave it open if asked. Choose "Make the card", then "Copy for team chat".
+3. Choose "Write the last line" or "Finish with these words". Check the job or leave it open if asked. Choose "Make the card", then "Copy for team chat".
 
 In a finished live room on a local server, choose "Save for someone new". A substitute can try the same saved round later.
 
@@ -37,7 +37,7 @@ The questions come from the [rules](https://cloud9.devpost.com/rules).
 
 | Criterion | Screen | File | Test |
 |---|---|---|---|
-| "How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` | `web/src/local/liveTicket.ts` and [the log](docs/JETBRAINS-LOG.md), which shows 19 such tasks | `pnpm build && pnpm e2e:live` (`web/e2e/live.spec.ts`) |
+| "How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` | `web/src/local/liveTicket.ts` and [the log](docs/JETBRAINS-LOG.md). The log shows 19 tasks so far in Air or Junie | `pnpm build && pnpm e2e:live` (`web/e2e/live.spec.ts`) |
 | "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | The first page, `/` | `web/src/routes/Solo.tsx` | `web/e2e/loop.spec.ts` |
 | "solving a real problem for a real audience" | Coach page and five seats, `/coach` | `web/src/routes/Coach.tsx` | `web/e2e/room.spec.ts` |
 | "How creative and novel is the concept and does the project differ from existing concepts?" | The reveal, after the last arrow | `reader/ts/read.ts` | `web/e2e/look.spec.ts` |
@@ -45,7 +45,7 @@ The questions come from the [rules](https://cloud9.devpost.com/rules).
 
 ## What is not there yet
 
-<!-- Refresh both task counts with pnpm exec tsx scripts/judges.ts --write -->
+<!-- Refresh the task count with pnpm exec tsx scripts/judges.ts --write -->
 <!-- not-there-yet:start -->
 This guide is a draft.
 
@@ -55,7 +55,7 @@ This guide is a draft.
 - **Match data on a screen**. Every team, map and round you can see is made up, so there is no insight for Cloud9 yet.
 - **Sessions with people**. No coach and no team has used it.
 - **Live rooms on several devices**. The pages join the room server. We tested separate browsers on one computer. A script also played a seat on a real iPhone over home Wi-Fi, in Safari and in our app. Two real Android phones shared one room in our app, by cable and over home Wi-Fi. No person has played a live round on phones yet. Live rooms are not online for judges.
-- **Most of the work in JetBrains tools**. The log shows 19 tasks so far in Air or Junie. Most of the work ran outside those tools.
+- **Most work ran outside JetBrains tools**.
 <!-- not-there-yet:end -->
 
 ## Check one thing yourself

@@ -14,7 +14,9 @@ it('renders five destinations, all records and the unfinished list without openi
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
   expect([...html.matchAll(/href="(\/(?!#)[^"]*)"/g)].map(match => match[1])).toEqual(['/judges#built', '/', '/coach', '/table', '/story'])
   expect(html.match(/\/blob\/main\/docs\/agent-tasks\//g)).toHaveLength(guide.tasks.length)
-  expect(html).toContain(`${guide.tasks.length} of ${guide.total} tasks`)
+  expect.soft(html.split('</ol>')[0]!.includes(`Air or Junie ran ${guide.tasks.length} of ${guide.total} tasks`)).toBe(true)
+  expect.soft(html.match(/Air or Junie/g)).toHaveLength(1)
+  expect.soft(guide.missing.join(' ')).toContain('Most work ran outside JetBrains tools')
   expect(html).not.toContain('<details')
   const list = html.split('Not done yet</h2>')[1]
   expect(list?.match(/<li>/g)).toHaveLength(guide.missing.length)
@@ -30,17 +32,17 @@ it('uses the build for records and code, falling back to main', () => {
   }
 })
 
-it('updates the unfinished item when another task is logged', async () => {
+it('updates the guide count when another task is logged', async () => {
   const { readFileSync } = await import('node:fs')
   const log = readFileSync('docs/JETBRAINS-LOG.md', 'utf8')
   const row = log.split('\n').find(line => /^\| \d{4}-/.test(line) && /\| (Air|Junie)\b/.test(line))!
   const next = judgeGuide(log + '\n' + row)
   expect(next.total).toBe(guide.total + 1)
   expect(next.tasks).toHaveLength(guide.tasks.length + 1)
-  expect(next.missing.join(' ')).toContain(next.tasks.length + ' tasks so far')
+  expect(next.missing).toEqual(guide.missing)
   const guideText = readFileSync('JUDGES.md', 'utf8')
   expect(withTaskCounts(guideText, guide.tasks.length)).toBe(guideText)
-  expect(withTaskCounts(guideText, next.tasks.length)).toContain(next.tasks.length + ' such tasks')
+  expect(withTaskCounts(guideText, next.tasks.length)).toContain(next.tasks.length + ' tasks so far')
 })
 
 it('uses a native link to the heading', () => {

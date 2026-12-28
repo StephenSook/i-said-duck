@@ -58,6 +58,11 @@ it('introduces the exercise right after the title', () => {
   if (view.phase !== 'writing') throw Error(view.phase)
   const html = render(<MemoryRouter><Start content={sample} slot="test" passing={false} onPass={vi.fn()}
     onGo={vi.fn()} onHabit={vi.fn()} view={view} fault={null} waiting={false} /></MemoryRouter>)
+  expect.soft(html.match(/<button [^>]*>[^<]+/g)?.map(b => b.split('>')[1])).toEqual(['Draw what you would do', 'Play the example', 'Use my words'])
+  expect.soft(html.slice(html.indexOf('Draw what you would do'), html.indexOf('Play the example')).includes('<select')).toBe(false)
+  expect.soft(text(html)).not.toContain('patches')
+  expect.soft(text(html)).toContain('Jan 10, 2030 to Apr 10, 2030')
+  expect.soft(html.includes('>Alarm box 30 rounds</text>')).toBe(true)
   expect(text(html.split('</h1>')[1]!).trim().slice(0, 160)).toMatch(/^For VALORANT coaches.*one sentence.*five players draw.*plans/i)
 })
 
@@ -184,6 +189,16 @@ it('suggests an answering seat with an ability, then the first arrival', () => {
 })
 
 const css = readFileSync(new URL('../ui/frame.css', import.meta.url), 'utf8')
+it('uses the night palette on the five and the normal text colour on table headings', () => {
+  expect.soft(css).toMatch(/\.on-night :is\([^)]*\.five[^)]*\) \[fill="#2b2a7c"\] \{ fill: var\(--color-deep-sky\)/)
+  expect.soft(css).not.toMatch(/\.how-tests thead \{[^}]*color:/)
+  expect.soft(css).toMatch(/\.start-in \.main-button \{[^}]*border-radius: 24px/)
+})
+it('leaves no stand-alone demonstration label on the shared screen', () => {
+  const page = readFileSync(new URL('../routes/Together.tsx', import.meta.url), 'utf8')
+  expect(page).toContain('Demonstration. Empty seats have no answer.')
+  expect(page.includes("'Demonstration.'")).toBe(false)
+})
 it('keeps the solo lock sticky during the drawing hint', () => {
   expect(css.match(/\.solo [^{]*\.lock-bar[^{]*\{[^}]*position: sticky/)?.[0]).toBeTruthy()
 })
@@ -194,6 +209,11 @@ it('labels the habit beside both counts and signs the saved canvas', async () =>
   const s = round()
   const card = { ...s.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
   const html = render(<CardView world={sample.world} roomId="test" shown={s} line="Still open." card={card} />)
+  expect.soft(text(html).match(/still open|nobody has the job/gi)).toHaveLength(1)
+  expect.soft(text(html)).toContain('Do they still do this?')
+  expect.soft(text(html)).toContain('Answers you would be happy with')
+  expect.soft(html.match(/<button [^>]*class="button"/g)).toHaveLength(1)
+  expect.soft(html).toContain('>Copy for team chat</button>')
   const lines: string[] = []
   const g = new Proxy({ measureText: () => ({ width: 1 }), fillText: (line: string) => lines.push(line) },
     { get: (target, key) => Reflect.get(target, key) ?? vi.fn() })
