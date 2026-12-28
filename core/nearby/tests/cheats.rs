@@ -3,8 +3,9 @@
 mod common;
 use common::*;
 use nearby::{Checks, Own, PhoneEvent, Real, Tools, room_code};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
-use p256::{ProjectivePoint, Scalar};
+use p256::ecdsa::Signature;
+use p256::elliptic_curve::{ops::Reduce, point::DecompressPoint, sec1::ToEncodedPoint};
+use p256::{AffinePoint, ProjectivePoint, Scalar, U256};
 use protocol::{Answer, Five, NearbyMsg, OpenedArrow, Places, SeatState};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
@@ -410,4 +411,43 @@ fn a_refused_arrow_and_a_changed_one_are_not_mixed_up() {
     };
     assert_eq!(show(&mut l, far), (1, 0, SeatState::Refused));
     assert_eq!(show(&mut l, draft(2)), (1, 0, SeatState::Refused), "it stays refused");
+}
+
+/// The two keys that could have made this signature. Anyone who hears a signed message can work them out.
+fn keys_from_a_signature(from: &str, line: &str) -> Vec<String> {
+    let line: serde_json::Value = serde_json::from_str(line).unwrap();
+    let raw = nearby::from_base64url(line["signature"].as_str().unwrap_or("")).unwrap_or_default();
+    let Ok(signature) = Signature::from_slice(&raw) else { return vec![] };
+    let hash = sha256(&protocol::message_bytes(ROOM, from, line["msg"].as_str().unwrap()));
+    let z = <Scalar as Reduce<U256>>::reduce_bytes(&hash.into());
+    let (r, s) = signature.split_scalars();
+    let keys = [0, 1].into_iter().filter_map(|odd| Option::<AffinePoint>::from(AffinePoint::decompress(&signature.r().to_bytes(), odd.into())));
+    keys.map(|point| {
+        let key = (ProjectivePoint::from(point) * *s - ProjectivePoint::GENERATOR * z) * r.invert().unwrap();
+        nearby::base64url(key.to_affine().to_encoded_point(false).as_bytes())
+    })
+    .collect()
+}
+/// What the coach's device learns about key 1 from everything phone 1 sends before the list of who is in.
+fn key_known_before_the_list() -> Option<String> {
+    let mut l = Liar::<Real>::hidden();
+    let mut sent = vec![];
+    for _ in 0..2 {
+        sent.extend(l.act(1, PhoneEvent::Connected).send.clone()); // the second one is after a drop
+    }
+    // Asking in the wrong order gives her nothing more.
+    let round = l.round.clone();
+    for early in [NearbyMsg::Keys { phone_keys: Default::default() }, NearbyMsg::Round { round }, NearbyMsg::Joined { key_hashes: Default::default() }] {
+        sent.extend(l.tell(1, early).send.clone());
+    }
+    let NearbyMsg::Join { key_hash: sealed, .. } = read(&sent[0]) else { panic!() };
+    sent.iter().flat_map(|line| keys_from_a_signature("1", line)).find(|key| key_hash(1, key) == sealed)
+}
+/// Found by Stephen, and NOT FIXED YET. The fingerprint of a key comes before the key, but `join` is signed with that key, and a
+/// signature gives it away. So she can search for keys with the right digits first, and send their fingerprints after.
+/// The fix changes step 1 of the plan, so it waits for Pravin. Then both lines below turn round.
+#[test]
+fn cheat_5_the_first_message_gives_the_key_away() {
+    assert_eq!(key_known_before_the_list(), Some(Device::new(1).key()));
+    assert_eq!(same_digits::<Real>(FAKES), (true, true), "the digits match, and arrow 1 is out");
 }
