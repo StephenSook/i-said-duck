@@ -105,6 +105,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFile(project(":core").file("duck-core.pro"))
             signingConfig = signingConfigs.findByName("upload")
         }
     }
@@ -116,6 +117,7 @@ android {
 
     // The same tests of the whole loop run on this computer and on a real phone.
     sourceSets {
+        named("main") { jniLibs.directories += project(":core").file("jniLibs").path }
         if (roomSite.isEmpty()) {
             named("release") { manifest.srcFile("src/solo/AndroidManifest.xml") }
             named("debug") { manifest.srcFile("src/debugSolo/AndroidManifest.xml") }
@@ -215,6 +217,9 @@ androidComponents.onVariants { variant ->
 
 dependencies {
     implementation(project(":room"))
+    implementation(project(":nearby"))
+    implementation(project(":core"))
+    implementation("net.java.dev.jna:jna:5.19.1@aar")
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
