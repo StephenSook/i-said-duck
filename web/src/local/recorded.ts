@@ -1,7 +1,7 @@
 import type { Draft, Shown } from '@duck/contracts'
 import type { Content, RecordedRound, RecordedSession, SavedArrows } from '../content.ts'
 import { joinsPlan } from '@duck/reader'
-import { day } from '../ui/words.ts'
+import { day, GOALS } from '../ui/words.ts'
 import { apply, newRoom, SEATS, type Room } from './room.ts'
 
 type Run = Content['recorded'][number]
@@ -12,6 +12,11 @@ export const validDates = (run: { consent?: unknown; recordedOn?: unknown }) => 
 
 export type RunSource = NonNullable<Room['recordings']>[string]
 export const runLabel = (source: Pick<RunSource, 'people' | 'recordedOn'>) => `Recorded run, ${source.people} people, ${day(source.recordedOn)}.`
+
+export function runFacts(source: RunSource, count = source.rounds?.length ?? 1) {
+  const seen = source.sawRoundBefore ? 'They saw this round before.' : 'Their first look.'
+  return `${runLabel(source)} ${count} ${count === 1 ? 'round' : 'rounds'}. ${seen}${source.practiceGoal ? ' Using the practice goal.' : ''}`
+}
 
 export function recordingsForScene(content: Content, sceneId: string) {
   return content.recorded.filter(r => r.sceneId === sceneId && r.people === SEATS.length
@@ -68,26 +73,43 @@ export function replayRound(content: Content, round: RecordedRound, index: numbe
   return playFive(sealed.room, round).shown[0]!
 }
 
-// Load only after a lock or skip. The visitor never gets a seat in this room.
-export async function recordedRoom(room: Room, run: Run) {
-  if (recordingFor(room) !== run) throw Error('This recording does not match.')
+export type Playback = { world: Content['world']; rounds: NonNullable<RunSource['rounds']> }
+
+async function loadRecording(content: Content, run: Run) {
   const data = 'index' in run
     ? ((await import('../source/recorded-answers.json', { with: { type: 'json' } })).default as unknown as (SavedArrows | RecordedSession)[])[run.index]
     : run
   if (!data?.madeUp) throw Error('Missing answers.')
   const { recordedOn, people, sawRoundBefore, group } = run
-  const source: RunSource = { recordedOn, people, sawRoundBefore, group }
-  if ('rounds' in data) {
-    const first = data.rounds[0]
-    if (!first || data.group !== group || data.people !== people || data.consent !== run.consent ||
-      first.wording !== run.wording || first.recordedOn !== recordedOn || room.content.scenes[first.scene]?.scene.id !== run.sceneId)
-      throw Error('This recording does not match.')
-    source.rounds = data.rounds.map((round, i) => ({
-      group, people, recordedOn: round.recordedOn, sawRoundBefore: round.sawRoundBefore, shown: replayRound(room.content, round, i),
-    }))
-  }
-  const result = playFive(room, 'rounds' in data ? data.rounds[0]! : data)
+  const source = { recordedOn, people, sawRoundBefore, group, practiceGoal: !('rounds' in data) }
+  // Old files kept only arrows. Use the same practice goal on every screen.
+  const tries: RecordedRound[] = 'rounds' in data ? data.rounds : [{
+    madeUp: data.madeUp, answers: data.answers, reasons: data.reasons, scene: content.scenes.findIndex(s => s.scene.id === run.sceneId),
+    wording: run.wording, kind: run.kind, recordedOn, sawRoundBefore, goals: [GOALS[0]!.goal],
+  }]
+  const first = tries[0]
+  if (!first || first.sawRoundBefore !== sawRoundBefore || first.wording !== run.wording || first.recordedOn !== recordedOn ||
+    content.scenes[first.scene]?.scene.id !== run.sceneId ||
+    ('rounds' in data && (data.group !== group || data.people !== people || data.consent !== run.consent)))
+    throw Error('This recording does not match.')
+  const rounds = tries.map((round, i) => ({
+    ...source, recordedOn: round.recordedOn, sawRoundBefore: round.sawRoundBefore, shown: replayRound(content, round, i),
+  }))
+  return { first, source: { ...source, rounds } }
+}
+
+// Load only after a lock or skip. The visitor never gets a seat in this room.
+export async function recordedRoom(room: Room, run: Run) {
+  if (recordingFor(room) !== run) throw Error('This recording does not match.')
+  const { first, source } = await loadRecording(room.content, run)
+  const result = playFive(room, first)
   return { ...result, recordings: { ...room.recordings, [room.now.id]: source } }
+}
+
+export async function idleRun(content: Content, run: Run): Promise<Playback> {
+  if (!recordingsForScene(content, run.sceneId).includes(run)) throw Error('This recording does not match.')
+  const { source } = await loadRecording(content, run)
+  return { world: content.world, rounds: source.rounds }
 }
 
 export const SKIPPED = 'You skipped this one.'

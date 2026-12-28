@@ -6,6 +6,7 @@ import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } 
 import { Link, useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
 import { MAX_ROUNDS, type ReadRound } from '../local/room.ts'
+import { recordingsForScene } from '../local/recorded.ts'
 import { pageTime } from '../local/clock.ts'
 import { keep, kept } from '../local/keep.ts'
 import { connect, useLink } from '../local/link.ts'
@@ -113,8 +114,8 @@ export function Coach() {
 }
 
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
-export function CoachScreen({ view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
-  ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
+export function CoachScreen({ alone = false, view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, onRead, initialSide = '', onSide }: ScreenProps & {
+  alone?: boolean; ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
   onRead?: ReadRound; onSave?: (saved: boolean) => void
   view: View & { redo?: Card }; initialSide?: Side; onSide?: (side: Side) => void
 }) {
@@ -158,6 +159,7 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
       </div>
     )
     case 'writing': {
+      const runs = alone ? recordingsForScene(madeUp, view.scene.id) : []
       const old = view.before
       const patches = live ? mixedPatches(view.habit.boxes, 'early') : ''
       const note = view.notes.text
@@ -165,7 +167,7 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
         <DraftWords slot={`duck-words-${slot}-${view.roundId}`} />
         {old && <Reveal world={madeUp.world} shown={old} sawBefore={sawBefore(old, seen)} />}
       </>
-      if (old) return <Reword world={madeUp.world} key={view.roundId} slot={`duck-words-${slot}-${view.roundId}`} old={old} rounds={seen} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
+      if (old) return <Reword runs={runs} world={madeUp.world} key={view.roundId} slot={`duck-words-${slot}-${view.roundId}`} old={old} rounds={seen} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
       return (
         <Poster form coach="rewrites" title={!small && <Title lines={['Say it in', 'one sentence']} />} below={!small && codes}><div className={`grid items-start gap-4 ${wide}`}>
           <div className="grid gap-3">
@@ -173,7 +175,7 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
             <p className="m-0">{readable(note)}{patches && !note.includes(patches) && patches.slice(1)}</p>
           </div>
           <div className="grid gap-4">
-            <FirstWords key={view.roundId} example={firstWords(view.habit)} filled={small} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
+            <FirstWords runs={runs} key={view.roundId} example={firstWords(view.habit)} filled={small} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
           </div>
         </div></Poster>
       )
@@ -190,7 +192,7 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
       const change = !ended && !full && <button type="button" className={before ? 'toggle' : 'button main-button'} disabled={busy} onClick={next}>{before ? 'Change the words again' : 'Change the words'}</button>
       if (page === 'last') return <LastLine world={madeUp.world} slot={`duck-line-${slot}-${now.id}`} shown={now} redo={view.redo} fault={fault} busy={busy} onBack={() => open('')} onGo={(line) => send({ type: 'finish', roundId: now.id, ...line })} />
       if (page === 'compare' && before) return (
-        <Compare world={madeUp.world} now={now} before={before} control={control} alone={false}>
+        <Compare world={madeUp.world} now={now} before={before} control={control} alone={alone}>
           {why}
           {full && <p className="m-0 self-center">That was the last round.</p>}
           {last}{change}
@@ -202,9 +204,9 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
       const read = live || ended ? undefined : onRead
       if (small) return <div className="grid gap-3">
         <div className="grid gap-1">
-          {now.answers.length > 0 && <SourceTag {...answerSource()} />}
+          {now.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
           <ResultSummary shown={now} verdict />
-          <p className="m-0 text-base">{groupLine(now, false, repeat)}</p>
+          <p className="m-0 text-base">{groupLine(now, alone, repeat)}</p>
         </div>
         {main}{more}
       </div>
@@ -213,7 +215,7 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
     case 'finished': {
       const shown = seen.at(-1)
       return shown
-        ? <CardView world={madeUp.world} roomId={slot} line={roomLine(view, shown)} card={view.card} shown={shown} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} />}>
+        ? <CardView alone={alone} world={madeUp.world} roomId={slot} line={roomLine(view, shown)} card={view.card} shown={shown} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} />}>
           <button type="button" className="button" onClick={onNew}>Open a new room</button>
         </CardView>
         : <div className="grid gap-4"><p className="card typed m-0 text-2xl font-black">{roomLine(view)}</p>
@@ -273,7 +275,7 @@ function CoachWaiting({ view, busy, small, onShow, children }: { view: Extract<V
     <Poster coach="listens" title={<Title lines={[`${locked} of 5`, 'locked']} size={small ? 'lg' : 'xl'} live />}>
       <div className="grid gap-4">
         <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
-        <p className="m-0 font-black" role="status">{small ? 'One arrow starts the demonstration.' : 'Getting the five answers'}</p>
+        <p className="m-0 font-black" role="status">{small ? 'Draw for each seat.' : 'Getting the five answers'}</p>
         {!small && <p className="m-0">{locked > 0 && `${said} of ${locked} said why. `}{!all && left > 0 && 'You can show it when all five lock, or after 30 seconds.'}{locked === 0 && !left && 'Ask a player to lock an arrow first.'}</p>}
         <div className="sealed"><Lock /><p className="m-0">Locked at {clock(round.sealedAt)}, before anyone drew: {goals.map((g) => GOALS.find((x) => x.goal.how === g.how && x.goal.who === g.who)?.say ?? g.how).join('. ')}.</p></div>
         {children}

@@ -210,6 +210,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await page.locator('.drawing').waitFor()
     await picks()
     await press('Lock my arrow')
+    await press('Show it with 1 of 5')
     await page.locator('[data-viewer=screen] [data-arrow]').first().waitFor()
     await check('demonstration', true)
     for (const n of [5, 1, 2, 3, 4]) {

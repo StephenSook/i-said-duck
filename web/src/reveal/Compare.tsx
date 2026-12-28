@@ -2,7 +2,6 @@ import { goalResult } from '../local/lines.ts'
 import { Paths } from './Paths.tsx'
 import type { Shown } from '@duck/contracts'
 import { Fragment, type ReactNode } from 'react'
-import { runLabel } from '../local/recorded.ts'
 import type { LocalShown, Room } from '../local/room.ts'
 import type { World } from '../map/route.ts'
 import { Peek } from '../ui/Poster.tsx'
@@ -10,7 +9,7 @@ import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
-import { Picture, ResultSummary } from './Picture.tsx'
+import { Picture, RecordedSummary, ResultSummary } from './Picture.tsx'
 import { seenEarlier } from './history.ts'
 import { KIND, groupLine, openLine, seatState, summary, worstFirst } from './say.ts'
 
@@ -45,22 +44,28 @@ export function Compare({ world, now, before, control, alone, recordings, childr
     <>
       <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
       <div className={`grid gap-4 lg:gap-6 ${control ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
-        {list.map((s, i) => (
-          <section key={s.id} className="card relative grid content-start gap-3">
-            {i === 0 && <Peek stay="narrow" />}
-            {i === list.length - 1 && <Peek stay="wide" />}
-            <h2 className="m-0 text-2xl font-black">{s === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[s.kind]}</h2>
-            <p className="compare-words m-0">"{s === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
-            <div aria-hidden="true"><Picture world={world} shown={s} /></div>
-            <Paths world={world} shown={s} />
-            <p className="sr-only">{!s.coachReading && goalResult(s).status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
-            <div className="grid gap-1">
-              {s.answers.length > 0 && <SourceTag {...answerSource(alone && !recordings?.[s.id])} />}
-              <ResultSummary shown={s} />
-              <p className="m-0 text-base">{recordings?.[s.id] ? runLabel(recordings[s.id]!) : groupLine(s, alone, seenEarlier(s, list))}</p>
-            </div>
-          </section>
-        ))}
+        {list.map((attempt, i) => {
+          const source = recordings?.[attempt.id]
+          const s: LocalShown = source?.rounds?.[0]?.shown ?? attempt
+          return (
+            <section key={attempt.id} className="card relative grid content-start gap-3">
+              {i === 0 && <Peek stay="narrow" />}
+              {i === list.length - 1 && <Peek stay="wide" />}
+              <h2 className="m-0 text-2xl font-black">{attempt === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[attempt.kind]}</h2>
+              <p className="compare-words m-0">"{attempt === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
+              <div aria-hidden="true"><Picture world={world} shown={s} /></div>
+              <Paths world={world} shown={s} />
+              <p className="sr-only">{!s.coachReading && goalResult(s).status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
+              <div className="grid gap-1">
+                {s.answers.length > 0 && <SourceTag {...answerSource(alone && !source)} />}
+                {source ? <RecordedSummary shown={s} source={source} /> : <>
+                  <ResultSummary shown={s} />
+                  <p className="m-0 text-base">{groupLine(s, alone, seenEarlier(s, list))}</p>
+                </>}
+              </div>
+            </section>
+          )
+        })}
       </div>
       <div className="card mt-4 grid gap-3 lg:mt-6 lg:flex lg:items-center lg:justify-between lg:gap-6">
         <p className="m-0 max-w-[65ch]">

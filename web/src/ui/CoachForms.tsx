@@ -1,4 +1,6 @@
 // The coach writes here: the first sentence, the new sentence, and the last line. The same forms serve one person alone and a full room.
+import type { Content } from '../content.ts'
+import { RecordingChoice } from '../local/RecordingChoice.tsx'
 import { ourTurret } from '../us.ts'
 import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -21,7 +23,7 @@ const Fault = ({ why }: { why: string | null }) => why && <p className="fault m-
 
 const NotSaved = ({ saved }: { saved: boolean }) => !saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your sentence is gone.</p>
 
-export function FirstWords({ slot, example, filled, fault, busy, onGo }: { slot: string; example: string; filled: boolean; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
+export function FirstWords({ runs, slot, example, filled, fault, busy, onGo }: { runs?: Content['recorded']; slot: string; example: string; filled: boolean; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
   const id = useId()
   const { text, setText, picked, setPicked, saved } = useSentence(slot, filled ? example : '')
   return (
@@ -30,6 +32,7 @@ export function FirstWords({ slot, example, filled, fault, busy, onGo }: { slot:
         <textarea id={id} className="field" rows={2} maxLength={200} value={text} placeholder={HINT} onChange={(e) => setText(e.target.value)} />
       </label>
       {!text && <button type="button" className="toggle justify-self-start" onClick={() => { setText(example); document.getElementById(id)?.focus() }}>Use an example</button>}
+      {!!runs?.length && <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={id} busy={busy} />}
       <PickGoals picked={picked} onChange={setPicked} />
       <Fault why={fault} /><NotSaved saved={saved} />
       <button className="button justify-self-start" disabled={busy}>Lock the words and send them</button>
@@ -72,8 +75,8 @@ function rewords(shown: LocalShown) {
   return { who, when: `Somebody clear the ${thing} in the first five seconds.` }
 }
 
-export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children }: {
-  world: World; slot: string; old: Shown; rounds: Shown[]; fault: string | null; busy: boolean; onGo: (wording: string) => void; children?: ReactNode
+export function NewWords({ runs, world, slot, old, rounds, fault, busy, onGo, children }: {
+  runs?: Content['recorded']; world: World; slot: string; old: Shown; rounds: Shown[]; fault: string | null; busy: boolean; onGo: (wording: string) => void; children?: ReactNode
 }) {
   const id = useId()
   const ready = old.habit.id !== ourTurret && old.wording === firstWords(old.habit) ? rewords(old) : null
@@ -105,6 +108,7 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
         <div className="grid gap-1">
           <p className="typed m-0">{changes(pieces) > 0 && <><Reworded pieces={pieces} />{' '}</>}<b>{changeLine(pieces)}</b></p>
         </div>
+        {!!runs?.length && <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={`${id}-w`} busy={busy} />}
         {children}
         <p className="m-0">{HINT}</p>
         <Fault why={fault} /><NotSaved saved={saved} />

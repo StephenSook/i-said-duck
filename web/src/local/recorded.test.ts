@@ -14,7 +14,7 @@ import { ABILITIES } from '../ground.ts'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { GOALS } from '../ui/words.ts'
 import { apply, newRoom, SEATS, viewFor, type Room } from './room.ts'
-import { afterLock, countLine, recordingFor, recordedRoom, validDates } from './recorded.ts'
+import { afterLock, countLine, idleRun, recordingFor, recordedRoom, validDates } from './recorded.ts'
 import { keep } from './keep.ts'
 import rows from '../source/recorded-answers.json' with { type: 'json' }
 import { packRoom, unpackRoom } from './pack.ts'
@@ -117,8 +117,8 @@ it('never calls another way in or another ability choice the same plan', async (
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 const inRouter = (node: ReactNode) => renderToStaticMarkup(createElement(MemoryRouter, null, node))
-const page = (room: Room, mine: Draft | null = null) => inRouter(createElement(Steps, {
-  room, side: '', seat: room.phase === 'drawing' ? 1 : null, coach: viewFor('coach', room), saved: true,
+const page = (room: Room, mine: Draft | null = null, together = false) => inRouter(createElement(Steps, {
+  together, room, side: '', seat: room.phase === 'drawing' ? 1 : null, coach: viewFor('coach', room), saved: true,
   fault: null, tell: vi.fn(), show: vi.fn(), restart: vi.fn(), onRead: vi.fn(), chooseRecording: vi.fn(), mine,
 }))
 
@@ -217,6 +217,7 @@ it('offers only playable recordings for the current scene, with exact words firs
     expect(html).not.toMatch(/Nobody has answered|Yes, use it|You draw all five/)
   }
   expect(edit('Wait by the wall', [changed])).toContain('Yes, use it')
+  expect(edit('Wait by the wall', [changed]).includes('>No</button>')).toBe(true)
   expect(edit('Wait by the wall.', [{ ...changed, wording: 'Wait by the wall!' }, changed])).not.toContain('Yes, use it')
   expect(edit('Wait by the wall', [{ ...changed, sceneId: 'other' }])).not.toContain('Yes, use it')
   expect(edit(FIRST_WORDS, [other, invalid])).toContain('Nobody has answered this yet.')
@@ -290,4 +291,47 @@ it('lets a visitor pick a later session with the same first words', async () => 
   room.now.recordingId = other.id
   expect(recordingFor(room)).toBe(other)
   expect((await recordedRoom(room, other)).recordings![room.now.id]!.group).toBe('Group 2')
+})
+
+it('keeps the group heading fixed for a match, a different plan and a skip', async () => {
+  const result = await recordedRoom(drawing([run]), run)
+  const heading = (mine: Draft | null) => page(result, mine).match(/<h1[^>]*>(.*?)<\/h1>/)?.[1]?.replace(/<[^>]+>/g, '').trim()
+  expect(heading(null)).toBe('5 arrows, 2 plans.')
+  expect(heading(draft(1))).toBe(heading(null))
+  expect(heading(draft(1, 'Back yard'))).toBe(heading(null))
+  expect(page(result)).toContain('1 round. Their first look.')
+})
+
+it('uses the recorded goals even for a single try and gives the size of the run', async () => {
+  const { answers, reasons, ...header } = run
+  const first = { ...header, madeUp: true as const, scene: 0, goals: [GOALS[2]!.goal], reasons,
+    answers: answers.map(({ roundId: _, ...a }) => a) }
+  for (const rounds of [[first], [first, { ...first, kind: 'same-words' as const, sawRoundBefore: true }]]) {
+    const session = { ...header, madeUp: true as const, group: 'Group 1', rounds }
+    const room = drawing()
+    room.content.recorded = [session]
+    const result = await recordedRoom(room, session)
+    const html = page(result)
+    const idle = await idleRun(room.content, session)
+    expect(idle.rounds).toEqual(result.recordings[room.now.id]!.rounds)
+    const side = page(unpackRoom(packRoom(result), room.content), draft(1), true)
+    const [coach, phone] = side.split('data-viewer="phone"')
+    expect(coach!.match(/data-arrow=/g)).toHaveLength(5)
+    expect(phone!.split('They tried again')[0]!.match(/data-arrow=/g)).toHaveLength(6)
+    expect(phone).toContain('Three of the five went this way too.')
+    expect(html).toContain(rounds.length === 1 ? '1 round. Their first look.' : '2 rounds. Their first look.')
+    expect(html.split('They tried again')[0]).not.toContain('The words left this open.')
+    if (rounds.length > 1) expect(html).toContain('Same words again')
+  }
+})
+
+it('keeps an older recording independent of the goals a visitor marks', async () => {
+  const room = drawing([run])
+  room.now.goals = [GOALS[2]!.goal]
+  const idle = await idleRun(room.content, run)
+  const result = await recordedRoom(room, run)
+  expect(result.shown[0]!.goals).toEqual(room.now.goals)
+  expect(result.recordings[room.now.id]!.rounds?.[0]?.shown.reading.groups).toEqual(idle.rounds[0]!.shown.reading.groups)
+  expect(result.recordings[room.now.id]!.rounds?.[0]?.shown.goals).toEqual(idle.rounds[0]!.shown.goals)
+  expect(page(result)).toContain('Using the practice goal.')
 })

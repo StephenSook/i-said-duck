@@ -36,3 +36,8 @@
   [data-idle-demo] .example-pair .map { max-height: max(88px, 50svh - 168px); }
   [data-idle-demo] .example-pair :is(.sentence, .example-round) { font-size: 0.875rem; }
 }
+
+/* A long recorded sentence needs room above the map, and its source must stay visible below it. */
+.example-card[data-recording] { max-height: calc(100svh - 16px); grid-template-rows: auto minmax(0, 1fr); }
+.example-card[data-recording] .example-round { max-height: 100%; grid-template-rows: auto minmax(0, 1fr) auto; }
+.example-card[data-recording] .map { min-height: 0; height: 100%; }
