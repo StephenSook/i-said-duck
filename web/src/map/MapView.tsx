@@ -150,7 +150,7 @@ export function Arrows({ arrows }: { arrows: ArrowProps[] }) {
       if (a.hold || a.path.length < 2 || a.drawn === 0) return null
       const shape = { href: '#' + id(a), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
       const width = a.mine ? 1.7 : 0.85
-      return <g key={id(a)}>
+      return <g key={id(a)} data-line={a.guess ? undefined : a.seat}>
         <use {...shape} stroke={PAPER} strokeWidth={width + 0.7} />
         <use {...shape} stroke={a.mine ? INK : TEAM} strokeWidth={width} strokeDasharray={a.guess ? '1.6 1.8' : undefined} />
       </g>

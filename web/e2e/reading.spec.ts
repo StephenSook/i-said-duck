@@ -355,3 +355,20 @@ test('the map check distinguishes a visible number from a white one on white', a
   const result = await paint(page, await page.screenshot(shot), 'marks', await page.screenshot({ ...shot, style: hideMarks }))
   expect(result).toEqual({ checked: 2, faults: ['missing ink 2'] })
 })
+
+test('the map check sees that one arrow lost its line', async ({ page }) => {
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await answerAllFive(page, ['Long gate', 'Back yard', 'Home wall', 'Middle gap', 'The corner'])
+  const lines = page.locator('.reveal [data-line]')
+  await expect(lines).toHaveCount(5)
+  const shot = { fullPage: true, scale: 'css', animations: 'disabled' } as const
+  const look = async () => {
+    await page.evaluate(() => scrollTo(0, 0))
+    return paint(page, await page.screenshot(shot), 'marks', await page.screenshot({ ...shot, style: hideMarks }))
+  }
+  const whole = await look()
+  expect(whole.faults).toEqual([])
+  await lines.first().locator('use').last().evaluate(e => e.setAttribute('stroke', 'none'))
+  expect(await look()).toEqual({ checked: whole.checked, faults: [expect.stringContaining('missing line <g data-line="1"')] })
+})
