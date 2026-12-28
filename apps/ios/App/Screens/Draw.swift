@@ -25,6 +25,8 @@ struct Draw: View {
     @State private var stroke: Stroke?
     /// Where the finger came down. The system can end a drag without saying so, so the next one is told apart by this.
     @State private var cameDown: CGPoint?
+    @State private var before: (stroke: Stroke?, place: String?, hold: Bool)?
+    @GestureState private var touching = false
     @State private var began = Date()
     @State private var mapSize = CGSize.zero
     @ScaledMetric(relativeTo: .caption) private var textScale = 1.0
@@ -208,19 +210,33 @@ struct Draw: View {
                     .gesture(SpatialTapGesture().onEnded { tap in begin(at: point(tap.location, on: box.size), tap: true) })
                 Color.clear.contentShape(near).gesture(
                     DragGesture(minimumDistance: 0)
+                        .updating($touching) { _, touching, _ in touching = true }
                         .onChanged { touch in
+                            // The system also hands us a finger that lands a little beside the map.
+                            guard CGRect(origin: .zero, size: box.size).contains(touch.startLocation) else { return }
                             let spot = point(touch.location, on: box.size)
                             if cameDown == touch.startLocation {
                                 let ms = (touch.time.timeIntervalSince(began) * 1000).rounded()
                                 stroke?.move(to: spot, metresPerPixel: world.size.w / box.size.width, ms: ms)
                             } else {
                                 began = touch.time
+                                before = (stroke, place, hold)
                                 begin(at: ownLabel.contains(touch.startLocation) ? path[0] : spot)
                             }
                             cameDown = touch.startLocation
                         }
-                        .onEnded { _ in cameDown = nil }
+                        .onEnded { _ in
+                            cameDown = nil
+                            before = nil
+                        }
                 )
+                // The page took the finger to scroll. Then nothing was drawn, and the last choice comes back.
+                .onChange(of: touching) {
+                    guard !touching, let last = before else { return }
+                    (stroke, place, hold) = last
+                    before = nil
+                    cameDown = nil
+                }
             }
         }
         .accessibilityElement()
