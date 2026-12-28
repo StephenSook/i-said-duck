@@ -1,7 +1,7 @@
 import type { HabitEarly, Point, PublicScene } from '@duck/contracts'
 import { useEffect, useState } from 'react'
 import type { Picture } from '../local/peek-opening.ts'
-import { SEATS } from '../local/room.ts'
+import { SEATS } from '../local/setup.ts'
 import { Dot, MapView, Spot, Stood } from '../map/MapView.tsx'
 import type { World } from '../map/route.ts'
 import { nice } from '../ui/words.ts'

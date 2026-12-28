@@ -1,12 +1,11 @@
-import { describe } from '../map/describe.ts'
+import { describe, spotName } from '../map/describe.ts'
 import { instruction, ourTurret, perspective } from '../us.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
 import { lazy, Suspense, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { approval, madeUp, type Content } from '../content.ts'
 import { keep, kept } from '../local/keep.ts'
-import { spotName } from '../local/lines.ts'
-import { recordingsForScene } from '../local/recorded.ts'
+import { recordingsForScene } from '../local/recordings.ts'
 import { RecordingChoice } from '../local/RecordingChoice.tsx'
 import { Opening } from '../reveal/Opening.tsx'
 import { selected } from '../source/index.ts'
@@ -60,7 +59,7 @@ export function RoundFilters({ content = madeUp, habit, onHabit, waiting }: {
 }
 
 /** The first page: the coach, her sentence, and the map she means. */
-export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fault, waiting }: { content: Content; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean }) {
+export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fault, waiting, retry }: { content: Content; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean; retry?: boolean }) {
   const { world } = content
   const id = useId()
   const editor = useRef<HTMLTextAreaElement>(null)
@@ -150,7 +149,10 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}
               <p className="note">{note}</p>
               {us && <p className="m-0 text-base">{approval(content.scenes.find(s => s.scene.id === view.scene.id))}</p>}
-              {fault && <p className="fault m-0" role="alert">{fault}</p>}
+              {fault && <div className="fault">
+                <p className="m-0" role="alert">{fault}</p>
+                {retry && <button type="submit" className="button mt-2">Try again</button>}
+              </div>}
               {!saved && <p className="fault m-0" role="status">Not saved. If this page closes, your sentence is gone.</p>}
               {!afterMap && draw}
             </div>

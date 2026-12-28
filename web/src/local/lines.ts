@@ -1,20 +1,10 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
-import type { Card, ClientMsg, Habit, Point, Seat, Shown } from '@duck/contracts'
+import type { Card, ClientMsg, Habit, Seat, Shown } from '@duck/contracts'
 import { sameWords, words } from '@duck/contracts/words'
 import type { LocalShown } from './room.ts'
 import { dates, share } from '../ui/words.ts'
-
-type Spot = { name: string; at: Point }
-
-const middle = (points: Point[]): Point => ({
-  x: points.reduce((s, p) => s + p.x, 0) / points.length, y: points.reduce((s, p) => s + p.y, 0) / points.length,
-})
-/** The named place nearest to a point, worded so it fits inside a sentence. */
-export function landmark(at: Point, places: Spot[]): string {
-  const far = (p: Spot) => Math.hypot(p.at.x - at.x, p.at.y - at.y)
-  return places.reduce((best, p) => (far(p) < far(best) ? p : best)).name.replace(/^The /, 'the ')
-}
-export const spotName = (spot: Point[], places: Spot[]) => landmark(middle(spot), places)
+import { landmark, spotName, type Spot } from '../map/describe.ts'
+export { landmark, spotName } from '../map/describe.ts'
 
 // A finished live view can have no round. Keep the plan in the four nonempty card fields.
 export const teamPlans = {

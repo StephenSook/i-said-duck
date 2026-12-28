@@ -38,3 +38,8 @@ export function forgetMatching(pattern: RegExp) {
   try { for (const key of Object.keys(sessionStorage)) keys.add(key) } catch { /* storage is off */ }
   for (const key of keys) if (pattern.test(key)) keep(key, null)
 }
+
+export const sentenceSlot = 'duck-sentences'
+export function endVisit() {
+  if (!keep(sentenceSlot, null)) keep(sentenceSlot, [])
+}

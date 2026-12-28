@@ -3,11 +3,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { Draft } from '@duck/contracts'
-import { parseDraft } from '@duck/contracts/parse'
-import { madeUp, type Content } from '../content.ts'
-import { keep, kept } from './keep.ts'
-import { endVisit } from './library.ts'
-import { packRoom, unpackRoom, type PackedRoom } from './pack.ts'
+import { madeUp } from '../content.ts'
+import { endVisit, keep, kept } from './keep.ts'
+import { packRoom, type PackedRoom } from './snapshot.ts'
 import type { Room } from './room.ts'
 
 export type Side = '' | 'compare' | 'last'
@@ -91,21 +89,26 @@ const navigation = performance.getEntriesByType('navigation')[0] as PerformanceN
 const copiedStep = draft || (navigation?.type === 'navigate' && location.pathname === '/' && !location.hash)
   ? (history.state as { usr?: { step?: string } } | null)?.usr?.step : undefined
 
-export function useSteps(content: (habit: string) => Content, first: (link: StepLink | null, habitId: string | null) => Room) {
+export const stepId = (state: { step?: string } | null) => state?.step === copiedStep ? undefined : state?.step
+
+export function useSteps(
+  steps: Map<string, Step>,
+  restore: (room: PackedRoom, mine?: Draft | null) => Pick<Step, 'room' | 'mine'>,
+  first: (link: StepLink | null, habitId: string | null) => Room,
+) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { step: entry, fresh } = (location.state as { step?: string; fresh?: boolean } | null) ?? {}
-  const id = entry === copiedStep ? undefined : entry
+  const fresh = location.state?.fresh
+  const id = stepId(location.state)
   const [opening] = useState(() => window.duckDraft ? { id: window.duckDraft.id, key: location.key } : null)
-  const steps = useRef(new Map<string, Step>())
   // The logo hands this tab to a new person. Back inside a practice keeps both copies.
   useLayoutEffect(() => {
     if (!fresh) return
     endVisit()
-    steps.current.clear()
+    steps.clear()
     for (const name of savedSteps()) keep(slot(name), null)
     keep('duck-steps', null)
-  }, [fresh, location.key])
+  }, [fresh, location.key, steps])
   const writing = opening?.key === location.key
   const link = useMemo(() => (id || writing ? null : readLink(location.hash)), [id, writing, location.hash])
   // The habit page links here with the habit to practise.
@@ -114,14 +117,12 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
     if (id) {
       const round = readLink(location.hash)?.round
       const matches = (room: PackedRoom | Room) => (!habitId || room.habitId === habitId) && (!round || room.now?.sceneId === round)
-      const live = steps.current.get(id)
+      const live = steps.get(id)
       if (live && matches(live.room)) return live
       const old = kept<{ room: PackedRoom; side: Side; mine?: Draft | null }>(slot(id))
       if (old?.room?.id && old.room.id !== 'practice' && matches(old.room)) {
         try {
-          const room = unpackRoom(old.room, content(old.room.habitId))
-          const mine = old.mine && parseDraft(old.mine, 'mine')
-          if (mine && !mine.path.length) throw Error('Missing path')
+          const { room, mine } = restore(old.room, old.mine)
           return { room, side: room.redo && old.room.phase === 'finished' ? 'last' : old.side, mine }
         }
         catch { /* Fall through to a fresh practice, just as for an expired entry. */ }
@@ -139,7 +140,7 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
   const go = useCallback((next: Step, how: 'push' | 'replace' | 'initial' = 'push') => {
     if (left.current) return left.current.saved
     const name = crypto.randomUUID()
-    steps.current.set(name, next)
+    steps.set(name, next)
     const saved = saveStep(name, next, id, how === 'replace')
     if (how === 'push') left.current = { saved }
     const search = next.room.content.world.name === madeUp.world.name ? '' : '?habit=' + encodeURIComponent(next.room.habitId)
@@ -151,14 +152,14 @@ export function useSteps(content: (habit: string) => Content, first: (link: Step
       void navigate({ pathname: location.pathname, search, hash: linkOf(next) }, { state: { step: name }, replace: how !== 'push' })
     }
     return saved
-  }, [navigate, id, location.pathname])
+  }, [navigate, id, location.pathname, steps])
   // Give the initial form a history entry too, so Back and reload retain its draft.
   // Replace an expired entry once. Only the in-memory step carries the notice.
   useEffect(() => {
-    const expired = id && step.restarted && !steps.current.has(id)
+    const expired = id && step.restarted && !steps.has(id)
     if (!id && !link) delete window.duckDraft
     if (!id && !link) go(step, 'initial')
     else if (expired) go(step, 'replace')
-  }, [id, link, go, step])
+  }, [id, link, go, step, steps])
   return { step, link, go }
 }

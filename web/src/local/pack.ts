@@ -1,15 +1,15 @@
-import { parseClientMsg, parseServerMsg } from '@duck/contracts/parse'
+import type { Draft } from '@duck/contracts'
+import { parseClientMsg, parseDraft, parseServerMsg } from '@duck/contracts/parse'
 import type { Content } from '../content.ts'
 import { apply, MAX_ROUNDS, SEATS, validReading, viewFor, type Room } from './room.ts'
+import { VERSION, type PackedRoom } from './snapshot.ts'
+export { packRoom, type PackedRoom } from './snapshot.ts'
 
-const VERSION = 1
-
-/** A room without the parts that ship with the page, and without any guess. */
-export type PackedRoom = Omit<Room, 'content' | 'shown'> & { version: number; shown: Omit<Room['shown'][number], 'habit'>[] }
-
-export function packRoom(room: Room): PackedRoom {
-  const { content: _content, shown, now, ...rest } = room
-  return { ...rest, version: VERSION, now: { ...now, guesses: [] }, shown: shown.map(({ habit: _habit, ...s }) => s) }
+export function restore(old: PackedRoom, content: Content, draft?: Draft | null) {
+  const room = unpackRoom(old, content)
+  const mine = draft && parseDraft(draft, 'mine')
+  if (mine && !mine.path.length) throw Error('Missing path')
+  return { room, mine }
 }
 
 export function unpackRoom(room: PackedRoom, content: Content): Room {

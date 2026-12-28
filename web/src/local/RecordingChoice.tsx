@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { Content } from '../content.ts'
-import { runLabel } from './recorded.ts'
-import { closest } from './words.ts'
+import { closest, runLabel } from './recordings.ts'
 
 export function RecordingChoice({ runs, text, setText, field, busy }: {
   runs: Content['recorded']; text: string; setText: (words: string) => void; field: string; busy: boolean

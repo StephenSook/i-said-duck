@@ -64,6 +64,58 @@ async function serve(page: Page) {
 
 test.describe('solo to the last card', () => {
   test.use({ reducedMotion: 'reduce' })
+  test('Try again keeps the sentence at the start and all five answers after reload', async ({ page }, info) => {
+    if (info.project.name === 'small-phone') await page.setViewportSize({ width: 320, height: 640 })
+    const errors: string[] = []
+    page.on('pageerror', e => errors.push(e.message))
+    const file = '**/assets/Steps-*.js'
+    const failure = () => page.waitForEvent('requestfailed', r => /\/assets\/Steps-.*\.js/.test(r.url()))
+    const failed = failure()
+    await page.route(file, route => route.abort())
+    await page.goto('/')
+    await enter(page.getByRole('button', { name: 'Use my words' }))
+    const words = 'Wait by the door.'
+    await page.getByLabel('Your sentence').fill(words)
+    await enter(page.getByRole('button', { name: draw }))
+    await expect(page.getByRole('alert')).toContainText('The next page did not load.')
+    expect((await failed).failure()).toBeTruthy()
+    await expect(page.getByLabel('Your sentence')).toHaveValue(words)
+    const retry = page.getByRole('button', { name: 'Try again', exact: true })
+    await expect(retry).toBeVisible()
+    await fits(page)
+    await page.unroute(file)
+    await soloFromStart(page, async control => {
+      const label = await control.textContent()
+      if (label === draw) {
+        await enter(retry)
+        const seat = page.getByRole('group', { name: 'Seat 1 of 5' })
+        await expect(seat).toContainText(words)
+        await expect(seat).toBeFocused()
+        return
+      }
+      if (label === 'Change the words') {
+        const answers = page.locator('[data-arrow][data-hold]')
+        await expect(answers).toHaveCount(5)
+        const missing = failure()
+        await page.route(file, route => route.abort())
+        await page.reload()
+        await expect(page.getByRole('alert')).toContainText('Check your connection.')
+        expect((await missing).failure()).toBeTruthy()
+        if (info.project.name === 'laptop') await page.setViewportSize({ width: 768, height: 1024 })
+        await fits(page)
+        await page.unroute(file)
+        await enter(retry)
+        await expect(answers).toHaveCount(5)
+        await expect(page.locator('main')).toContainText(words)
+      }
+      if (label === 'Try it on a similar round') await page.getByLabel('New sentence').fill('Wait by the door until I call.')
+      await expect(control).toBeEnabled()
+      await enter(control, await control.evaluate(el => el.matches('input[type=checkbox]')) ? 'Space' : 'Enter')
+    })
+    await fits(page)
+    expect(errors).toEqual([])
+  })
+
   const cases = {
     fonts: 'fonts fail', rooms: 'room server is down', storage: 'browser storage is blocked',
     network: 'season file fails', timeout: 'season file never answers',

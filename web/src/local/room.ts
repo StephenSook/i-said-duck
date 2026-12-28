@@ -1,22 +1,21 @@
 // A practice room that lives in one browser. It follows the same contract and the same rules as the live room,
 // so the screens cannot tell them apart. Nothing here changes the room it is given. It returns a new one.
 import { ourTurret } from '../us.ts'
-import { mixedPatches, share } from '../ui/words.ts'
+import { baseline, earlyOnly, fresh, habitOf, recordOf, roundOf, SEATS, writingView } from './setup.ts'
 import { isUsable, readArrows } from '@duck/reader'
 import constants from '@duck/contracts/constants.json'
 import { MAX } from '@duck/contracts/parse'
 import { reasonParts as split } from '@duck/contracts/words'
 import type {
-  Answer, Card, ClientMsg, Draft, Fault, Goal, Habit, HabitEarly, Notes, Reason, Role, Round, Seat, Shown, View,
+  Answer, Card, ClientMsg, Draft, Fault, Goal, Reason, Role, Seat, Shown, View,
 } from '@duck/contracts'
 import type { Content, Recording } from '../content.ts'
 import { hitsWall } from '../map/route.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
 import { explainLine, finalLine, goalResult, lastLine, planFault, playerLine } from './lines.ts'
 import { reasonParts, sameWords } from './words.ts'
+export { newRoom, recordOf, REVEAL_AFTER, SEATS } from './setup.ts'
 
-export const SEATS: Seat[] = [1, 2, 3, 4, 5]
-export const REVEAL_AFTER = 30_000
 export const MAX_ROUNDS = 6
 
 type Live = {
@@ -55,22 +54,6 @@ export function readRound(room: Room, roundId: string, choice: CoachReading | nu
 export type Tools = { now: number; salt?: string; hash?: string }
 type Step = { room: Room } | { refused: Fault }
 
-const fresh = (n: number, sceneId: string): Live => ({
-  id: `round-${n}`, sceneId, kind: 'first', wording: '', goals: [], sealHash: '', salt: '', sealedAt: 0, revealFrom: 0, answers: [], reasons: [], guesses: [],
-})
-
-/** With codes the room opens in its lobby. Without them it opens on the coach's page, for one person alone. */
-export function newRoom(content: Content, options: { id?: string; habitId?: string; sceneId?: string; codes?: string[]; revealAfter?: number } = {}): Room {
-  const { id = crypto.randomUUID(), habitId, sceneId, codes, revealAfter = REVEAL_AFTER } = options
-  const record = content.scenes.find((s) => (sceneId ? s.scene.id === sceneId : s.habitId === habitId)) ?? content.scenes[0]!
-  return {
-    id, content, habitId: record.habitId, phase: codes ? 'lobby' : 'writing', now: fresh(1, record.scene.id), shown: [], card: null, revealAfter,
-    seats: SEATS.map((seat, i) => ({ seat, joined: false, code: codes?.[i] ?? '' })),
-  }
-}
-
-export const recordOf = (room: Room) => room.content.scenes.find((s) => s.scene.id === room.now.sceneId)!
-const habitOf = (room: Room): Habit => room.content.habits.find((h) => h.id === room.habitId)!
 const refuse = (field: string, why: string, fix: string) => ({ refused: { field, why, fix } })
 
 /** The live room refuses the same sentences (seal in server/src/rules.ts). */
@@ -83,8 +66,6 @@ export function checkWording(text: string) {
   return null
 }
 
-// Which round is this one compared with? Always the latest round that brought its own words.
-const baseline = (shown: Shown[]): Shown | null => shown.findLast((s) => s.kind !== 'same-words') ?? null
 const kindOf = (shown: Shown[], wording: string): Shown['kind'] => {
   const base = baseline(shown)
   return !base ? 'first' : sameWords(base.wording, wording) ? 'same-words' : 'new-words'
@@ -204,20 +185,6 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
   }
 }
 
-function earlyOnly(habit: Habit): HabitEarly {
-  const { later: _later, state: _state, ...rest } = habit
-  return { ...rest, boxes: rest.boxes.filter((b) => b.part === 'early') }
-}
-
-function roundOf(room: Room): Round {
-  const { now } = room
-  const { team, ability, early, boxes } = habitOf(room)
-  const { scene, spot, spotLevel, roundEndsAt } = recordOf(room)
-  const text = `${room.habitId === ourTurret ? 'We' : team} set the ${ability.toLowerCase()} here in ${share(early)}, ${early.from} to ${early.to}${mixedPatches(boxes, 'early')}.`
-  const notes: Notes = { habitId: room.habitId, text, early, spot, spotLevel }
-  return { id: now.id, scene, roundEndsAt, notes, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
-}
-
 /** Guesses are left out on purpose. They never reach the reading, the reveal or a saved room. */
 function show(room: Room): Shown {
   const { now } = room
@@ -254,7 +221,7 @@ export function viewFor(role: Role, room: Room): View {
   if (phase === 'revealed') return { phase, ...compared(room.shown) }
   if (phase === 'writing') {
     if (!coach) return { phase: 'waiting-for-coach' }
-    return { phase, roundId: now.id, scene: recordOf(room).scene, notes: roundOf(room).notes, habit: earlyOnly(habitOf(room)), before: baseline(room.shown) }
+    return writingView(room)
   }
   const round = roundOf(room)
   if (coach) {

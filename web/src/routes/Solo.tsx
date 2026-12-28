@@ -1,27 +1,26 @@
 import type { Goal } from '@duck/contracts'
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import { selected } from '../source/index.ts'
 import { exampleFor, madeUp, type Content } from '../content.ts'
+import type { apply, ReadRound } from '../local/room.ts'
+import { SEATS, newRoom, writingView } from '../local/setup.ts'
+import { endVisit } from '../local/keep.ts'
 import { ourTurret } from '../us.ts'
-import { SEATS, apply, newRoom, readRound, viewFor, type ReadRound } from '../local/room.ts'
-import { afterLock, recordingFor } from '../local/recorded.ts'
-import { endVisit, rememberSentence, reviseSentence } from '../local/library.ts'
-import { needsOpen } from '../local/lines.ts'
-import { sealHash, secret } from '../local/seal.ts'
-import { readLink, useSteps, type Side, type StepLink } from '../local/useSteps.ts'
+import { readLink, stepId, useSteps, type Side, type Step, type StepLink } from '../local/useSteps.ts'
 import { later } from '../ui/later.tsx'
 import { GOALS } from '../ui/words.ts'
 import { introduce } from '../ui/focus.ts'
 import { Start } from './Start.tsx'
 
-// Fetch the next step as soon as the first page has loaded, while the browser draws it.
-const Steps = later(() => import('./Steps.tsx').then((m) => m.Steps))
-
-// Fetch as soon as the opening bundle is ready, in parallel with drawing the first page.
-export function warmSteps() {
-  void Steps.first().catch(() => { /* the step asks again when it opens */ })
-}
+type Options = { together?: boolean; choose: (habitId?: string | null, sceneId?: string) => Content }
+type SessionProps = Options & { steps: Map<string, Step> }
+const failed = 'The next page did not load. Check your connection and press again, or reload. Your sentence is kept.'
+let play: typeof import('./Steps.tsx') | undefined
+const Steps = later<SessionProps>(async () => {
+  play = await import('./Steps.tsx')
+  return Session
+})
 
 // Keep the season off the critical path of the ordinary first page.
 const OtherMaps = later(() => import('../local/courtyard.ts').then(({ practice }) =>
@@ -42,23 +41,34 @@ export function Solo() {
 const entry = () => `${location.href} ${(history.state as { key?: string } | null)?.key ?? ''}`
 
 /** One device holds the coach and all five seats. */
-export function Practice({ choose, together = false }: { together?: boolean; choose: (habitId?: string | null, sceneId?: string) => Content }) {
+export function Practice(props: Options) {
+  const { state, hash } = useLocation()
+  const [steps] = useState(() => new Map<string, Step>())
+  // Keep the same wrapper after a reload. Switching it on the first lock would reset focus and save warnings.
+  const id = stepId(state)
+  const needsSteps = !!readLink(hash) || !!(id && !steps.has(id))
+  const [resume] = useState(needsSteps)
+  const Page = (play ? resume : needsSteps) ? Steps.Page : Session
+  return <Page {...props} steps={steps} />
+}
+
+function Session({ choose, together = false, steps }: SessionProps) {
   const navigate = useNavigate()
   const navigation = useNavigationType()
   const start = (link: StepLink | null, habitId?: string | null) => newRoom(choose(habitId, link?.round), {
     revealAfter: 0, ...(habitId ? { habitId } : {}), ...(link ? { sceneId: link.round } : {}),
   })
-  const { step, link, go } = useSteps(choose, start)
+  const { step, link, go } = useSteps(steps, (old, mine) => play!.restore(old, choose(old.habitId), mine), start)
   const { room, side } = step
   const [fault, setFault] = useState<string | null>(null)
   const [saved, setSaved] = useState(true)
   const [waiting, setWaiting] = useState(false)
   const busy = useRef(false)
   const top = useRef<HTMLDivElement>(null)
-  const coach = viewFor('coach', room)
+  const coach = room.phase === 'writing' ? writingView(room) : play!.viewFor('coach', room)
   const seat = SEATS.find((s) => !room.now.answers.some((a) => a.seat === s)) ?? null
   const roundId = room.now.id
-  const recording = recordingFor(room)
+  const recording = play?.recordingFor(room)
   const where = `${coach.phase}-${seat}-${room.shown.length}-${side}`
   const drawing = coach.phase === 'coach-waiting' && seat !== null
   const previous = useRef(navigation === 'PUSH' ? '' : where)
@@ -73,7 +83,8 @@ export function Practice({ choose, together = false }: { together?: boolean; cho
   }, [where, drawing])
 
   const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
-    if (busy.current) return
+    if (busy.current || !play) return
+    const { apply, afterLock, needsOpen, rememberSentence, sealHash, secret } = play
     if (msg.type === 'finish' && room.habitId !== ourTurret && room.phase === 'revealed') {
       const reason = needsOpen(msg, room.shown.at(-1)!)
       if (reason) return setFault(reason)
@@ -127,14 +138,14 @@ export function Practice({ choose, together = false }: { together?: boolean; cho
       // Somebody who left for another page or went Back while waiting is not pulled forward again.
       // The address changes at once, but this page stays on the screen until the other one is loaded. So the address is asked too.
       if (now.current !== room || entry() !== from) return
-      if (!came) return setFault('The next page did not load. Check your connection and press again, or reload. Your sentence is kept.')
+      if (!came) return setFault(failed)
     }
     await tell('coach', { type: 'seal', roundId, wording, goals })
   }
   const onRead: ReadRound = (id, choice) => {
-    const next = readRound(room, id, choice)
+    const next = play!.readRound(room, id, choice)
     if (next === room) return
-    reviseSentence(next.shown.at(-1)!)
+    play!.reviseSentence(next.shown.at(-1)!)
     setSaved(go({ ...step, room: next }, 'replace'))
   }
   const show = (page: Side) => go({ room, side: page, mine: step.mine })
@@ -147,7 +158,10 @@ export function Practice({ choose, together = false }: { together?: boolean; cho
     void tell('coach', { type: 'seal', roundId, wording: link.words, goals: [GOALS[0]!.goal] })
   }, [link, tell, roundId, room.now.sceneId])
 
-  useEffect(() => { if (!Steps.here()) warmSteps() }, [])
+  // Start once the form works. Have the whole round here before seat one can go offline.
+  useEffect(() => {
+    if (!Steps.here()) void Steps.first().catch(() => { /* begin retries with the form still open */ })
+  }, [])
   const restart = (habitId?: string) => {
     if (!habitId) endVisit()
     void navigate(habitId ? '/?habit=' + encodeURIComponent(habitId) : '/together')
@@ -157,8 +171,8 @@ export function Practice({ choose, together = false }: { together?: boolean; cho
   return (
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
       {opening
-        ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
-        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page together={together} key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} onRead={onRead} show={show} restart={restart} chooseRecording={chooseRecording} /></Suspense>}
+        ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} retry={fault === failed} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
+        : play && <play.Steps together={together} key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} onRead={onRead} show={show} restart={restart} chooseRecording={chooseRecording} />}
     </div>
   )
 }

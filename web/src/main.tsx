@@ -8,7 +8,7 @@ import { pressOnce } from './ui/once.ts'
 import './style.css'
 
 const PAGES = {
-  '/': page(() => import('./routes/Solo.tsx').then((m) => { m.warmSteps(); return m.Solo })),
+  '/': page(() => import('./routes/Solo.tsx').then((m) => m.Solo)),
   '/coach': page(() => import('./routes/Coach.tsx').then((m) => m.Coach)),
   '/play': page(() => import('./routes/Play.tsx').then((m) => m.Play)),
   '/saved': page(() => import('./routes/Saved.tsx').then((m) => m.Saved)),

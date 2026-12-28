@@ -20,6 +20,13 @@ import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { day, GOALS, habitLine, readable } from '../ui/words.ts'
 
+export { restore } from '../local/pack.ts'
+export { sealHash, secret } from '../local/seal.ts'
+export { apply, readRound, viewFor } from '../local/room.ts'
+export { afterLock, recordingFor } from '../local/recorded.ts'
+export { rememberSentence, reviseSentence } from '../local/library.ts'
+export { needsOpen } from '../local/lines.ts'
+
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
 type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown
 
