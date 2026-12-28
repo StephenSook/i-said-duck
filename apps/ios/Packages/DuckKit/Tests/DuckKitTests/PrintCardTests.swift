@@ -36,14 +36,20 @@ import Testing
 
     @Test func handOffAfterClearingOnTheWay() throws {
         var room = Room(content: content)
-        try room.send("Clear it.")
+        try room.send("Seat 3, clear it.")
+        for seat in [Seat.three, .four] {
+            try room.lock(.staying(at: room.scene.start(of: seat)), seat: seat, round: room.roundID)
+        }
         let path = [Point(x: 7, y: 21), Point(x: 40, y: 19), Point(x: 50, y: 19)]
         try room.lock(Draft(path: path, stamp: Stamp(ability: "Drone", at: 0.75)), seat: .two, round: room.roundID)
         try room.reveal()
         try room.finish(LastLine(who: "Seat 1", withWhat: "a drone", when: "now", skipIf: "their box is gone"))
         guard case .finished(let card) = room.view else { Issue.record("Expected card"); return }
         #expect(card.handOff("the corner") == "You drew the corner. Leave the check to Seat 1.")
-        #expect(try printPage(card, on: letter).contains("Seat2.LeavethecheckatthecornertoSeat1.GotoMiddlegap."))
+        let words = try printPage(card, on: letter)
+        #expect(words.contains("Seat2.LeavethecheckatthecornertoSeat1.GotoMiddlegap."))
+        #expect(words.contains("Seat3.Staywhereyoustart."))
+        #expect(words.contains("Seat4.Nochangeforyou.Staywhereyoustart."))
     }
 
     @Test func allFiveAndLongestWords() throws {

@@ -59,7 +59,7 @@ public struct LiveSeat: Sendable {
         let plan = LastLine(who: card.who, withWhat: card.withWhat, when: card.when, skipIf: card.skipIf, leftOpen: card.leftOpen)
         let facts = shown.reveal(in: content)
         let shared = Card(line: plan, habit: habit, result: facts.result, reason: facts.reason)
-        let personal = mine ?? shared.playerLine(seat, shown: shown, world: content.world)
+        let personal = mine ?? shared.playerLine(seat, shown: shown, world: content.world, called: facts.calledNotClearing)
         let clears = shown.reading.arrivals.isEmpty ? nil : facts.clears
         return .finished(shared.text(clears: clears), card, personal)
     }
@@ -223,7 +223,7 @@ public struct LiveSeat: Sendable {
 }
 
 private extension Card {
-    func playerLine(_ seat: Seat, shown: LiveShown, world: World) -> String? {
+    func playerLine(_ seat: Seat, shown: LiveShown, world: World, called: Seat?) -> String? {
         guard shown.map == world.name, !world.places.isEmpty else { return nil }
         func place(_ point: Point) -> String {
             let name = world.nearestPlace(to: point)
@@ -246,6 +246,7 @@ private extension Card {
         if assigned == seat { return "This is your job. Check \(spot) with \(line.withWhat), \(line.when). Skip it if \(line.skipIf)." }
         if there { return handOff(spot) }
         if shown.reading.arrivals.contains(where: { $0.seat == seat && $0.cleared == true }) { return handOff(spot, go: go) }
-        return "No change for you. \(go) \(line.who) checks \(spot)."
+        let same = called == seat ? "" : "No change for you. "
+        return "\(same)\(go) \(line.who) checks \(spot)."
     }
 }

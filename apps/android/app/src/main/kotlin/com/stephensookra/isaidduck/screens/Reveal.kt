@@ -121,6 +121,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
 @Composable
 internal fun ResultHeading(details: RevealDetails, detail: String? = null) {
     Title(details.title)
+    if (details.callLine != null) Text(details.headline(false), style = Type.quote)
     (details.countLine ?: detail)?.let { Text(it) }
 }
 
@@ -147,7 +148,7 @@ internal fun ShownMap(
 internal fun Results(details: RevealDetails, alone: Boolean, me: Seat? = null) {
     if (details.arrows.isNotEmpty()) {
         val headline = details.headline(alone)
-        if (headline.isNotEmpty()) Text(headline, style = Type.quote)
+        if (details.callLine == null && headline.isNotEmpty()) Text(headline, style = Type.quote)
         if (!details.stayedPut) {
             val explain = rememberSaveable { mutableStateOf(false) }
             QuietButton("What counts as one plan?") { explain.value = !explain.value }
@@ -271,6 +272,7 @@ private fun Side(game: Game, shown: Shown) {
     ShownMap(game.content.world, shown.scene, shown.notes.spot, shown.details)
     Text(shown.details.groupLine(alone = true), style = Type.small)
     Text(shown.details.title, style = Type.strong)
+    shown.details.callLine?.let { Text(it) }
     Text(shown.details.countLine ?: shown.details.headline(true))
     shown.missingLine?.let { Text(it) }
 }

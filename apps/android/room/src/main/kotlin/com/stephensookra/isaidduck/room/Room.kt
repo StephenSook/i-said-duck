@@ -73,7 +73,7 @@ data class Shown(
 
     private val used = seatsWhere { it.reaches }
     val details = RevealDetails(
-        arrows, goals, result, reading.owners,
+        wording, arrows, goals, result, reading.owners,
         arrivals = seatsWhere { it.arrival != null },
         late = seatsWhere { it.arrival != null } - reading.owners.toSet(),
         clears = seatsWhere { it.clears }, used = used, reason = reading.reason,

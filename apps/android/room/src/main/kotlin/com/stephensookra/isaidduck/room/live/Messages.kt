@@ -173,7 +173,7 @@ data class LiveShown(
         val visits = reading.arrivals.filter { it.seat in answered }.distinctBy { it.seat }.sortedBy { it.seat.number }
         val used = answered.filter { it in reading.usedAbility }
         return RevealDetails(
-            arrows, marked, result, answered.filter { it in reading.seats }, reason = reason,
+            wording, arrows, marked, result, answered.filter { it in reading.seats }, reason = reason,
             arrivals = visits.filter { it.at != null }.map { it.seat },
             late = visits.filter { it.at != null && it.at > entryAt }.map { it.seat },
             clears = visits.filter { it.cleared }.map { it.seat },
