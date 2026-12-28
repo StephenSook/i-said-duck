@@ -1,4 +1,6 @@
-# A VALORANT coach sees how her team would act on a call and rewrites it before the match.
+# I Said Duck
+
+**A VALORANT coach sees how her team would act on a call, and rewrites it before the match.**
 
 1. She writes the call and marks the answers she would accept **before she sees any drawing**.
 2. In the room, each player draws a path in private and taps the word they acted on.

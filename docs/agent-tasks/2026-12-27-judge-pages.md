@@ -36,3 +36,9 @@ I used Node 24. The log has 12 Air tasks and 3 Junie tasks among 126 tasks on De
 - I checked the live room story against code and records. I did not repeat those live runs or test phones.
 - I did not open the external pages behind 19 facts. The site robot record describes a live solo check. This guide has no public judge link.
 - No commit was made. The history check needs this task's commit ID once one exists.
+
+## After the agent
+
+- Claude Code put the name back as the title of README.md. The agent had made the title a sentence.
+
+Commits: 81f0d7e5fb40
