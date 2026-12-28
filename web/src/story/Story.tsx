@@ -5,6 +5,8 @@ import { Duck } from '../art/Duck.tsx'
 import { Scene } from '../art/Scene.tsx'
 import { MotionProvider, useMotion } from '../motion/Motion.tsx'
 import { CardThrow, DoubleFrame, Drift, OpenTitle, SceneWheel } from '../motion/Story.tsx'
+import { Picture as RevealMap } from '../reveal/Picture.tsx'
+import { countPlans, goalLine, spotLine, summary } from '../reveal/say.ts'
 import { usePaused } from '../ui/loops.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -12,17 +14,11 @@ import { Hang } from './Hang.tsx'
 import { Untangle } from './Untangle.tsx'
 import { useWheel } from './useWheel.ts'
 import { useWide } from './wide.ts'
-import again from './shots/again.webp'
+import { after, before, world } from './example.ts'
 import alone from './shots/alone.webp'
 import list from './shots/shots.json' with { type: 'json' }
 import together from './shots/together.webp'
 import './story.css'
-
-const SCREENS = [
-  { name: 'alone', src: alone, head: 'Drawn alone', line: 'Nobody sees another arrow yet.' },
-  { name: 'together', src: together, head: 'Shown together', line: 'Five arrows on one map, at the same time.' },
-  { name: 'again', src: again, head: 'Said again', line: 'New words, a similar round, five new arrows.' },
-]
 
 // Sentences we made up, with the question each one leaves open.
 const Card = ({ say, ask }: { say: string; ask: string }) => <><q>{say}</q><b>{ask}</b></>
@@ -48,7 +44,9 @@ const Ground = () => (
   </svg>
 )
 
-function Picture({ src, shot }: { src: string; shot: typeof list.shots[number] }) {
+function Picture({ name, src }: { name: 'alone' | 'together'; src: string }) {
+  const shot = list.shots.find(s => s.name === name)!
+  const description = name === 'alone' ? shot.says : `All five are you. ${summary(before)}`
   const [failed, setFailed] = useState(false)
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -60,8 +58,8 @@ function Picture({ src, shot }: { src: string; shot: typeof list.shots[number] }
   return (
     <DoubleFrame>
       <img key={attempt} src={src} width={shot.width} height={shot.height} loading="lazy" decoding="async"
-        alt={shot.says} onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
-      {failed && <span className="crop-description" aria-hidden="true">{shot.says}</span>}
+        alt={description} onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
+      {failed && <span className="crop-description" aria-hidden="true">{description}</span>}
     </DoubleFrame>
   )
 }
@@ -103,15 +101,23 @@ function Page() {
         <h2><Title as="span" lines={['The real thing']} size="lg" /></h2>
         <p className="lead">Three screens from this site. The round in them is made-up.</p>
         <ul className="screens">
-          {SCREENS.map(({ name, src, head, line }) => {
-            const shot = list.shots.find((s) => s.name === name)!
-            return (
-              <li key={name}>
-                <Picture src={src} shot={shot} />
-                <h3>{head}</h3><p>{line}</p>
-              </li>
-            )
-          })}
+          <li>
+            <Picture name="alone" src={alone} />
+            <h3>Drawn alone</h3><p>Nobody sees another arrow yet.</p>
+          </li>
+          <li>
+            <Picture name="together" src={together} />
+            <h3>Shown together</h3><p>"{before.wording}"</p>
+          </li>
+          <li>
+            <DoubleFrame>
+              <RevealMap world={world} shown={after} />
+              <Title as="span" lines={countPlans(after.reading).split(/(?<=,) /)} stack />
+              <p>{spotLine(after)}</p>
+            </DoubleFrame>
+            <h3>Said again</h3><p>"{after.wording}"</p>
+            <p><b>{goalLine(after)}</b></p>
+          </li>
         </ul>
         <Scene name="player" className="three" />
       </section>
