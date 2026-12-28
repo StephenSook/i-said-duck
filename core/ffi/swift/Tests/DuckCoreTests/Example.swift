@@ -31,7 +31,7 @@ final class RoomFile: RoomStore {
         guard rename(next.path, file.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
     }
     func clear() throws {
-        if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+        for left in [file] where FileManager.default.fileExists(atPath: left.path) { try FileManager.default.removeItem(at: left) }
     }
 }
 
@@ -43,7 +43,7 @@ final class Player {
 
     /// `invite` is the text of the scanned code. Keep it too, because the app needs it to come back.
     init(invite: String, file: RoomFile, send: @escaping (String) -> Void, show: @escaping (PhoneState) -> Void) throws {
-        room = if let state = try file.text() { try comeBack(invite: invite, state: state, store: file) } else { try joinRoom(invite: invite, store: file) }
+        room = try Self.open(invite, file)
         self.send = send
         self.show = show
     }
@@ -69,6 +69,16 @@ final class Player {
 
     // The room is over, or the player leaves. Nothing of it is left on the phone.
     func leave() throws { try room.end() }
+
+    /// Back into the room, or a new start when nothing can come back. Any other fault is for the player to see, and nothing is thrown away.
+    private static func open(_ invite: String, _ file: RoomFile) throws -> PhoneRoom {
+        if let state = try file.text() {
+            do { return try comeBack(invite: invite, state: state, store: file) } catch DuckError.CannotComeBack(why: .keyGone) {}
+        }
+        // The app may have been closed halfway through `leave`, and then a key or a text is still here.
+        try forgetRoom(invite: invite, store: file)
+        return try joinRoom(invite: invite, store: file)
+    }
 
     private func then(_ state: PhoneState) {
         state.send.forEach(send)

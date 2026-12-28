@@ -132,6 +132,30 @@ class RoundTest {
     }
 
     @Test
+    fun `an app closed halfway through leaving starts again`() {
+        val folder = Files.createTempDirectory("duck").toFile()
+        val file = RoomFile(folder)
+        val stored = folder.resolve("room.json")
+        val invite = newCoachRoom().invites()[0]
+        fun open(): Player {
+            var at: PhoneState? = null
+            return Player(invite, file, {}, { at = it }).also { it.lineIsUp(); assertFalse(at!!.locked) }
+        }
+        open()
+        // The text was cleared, and the key was not forgotten yet.
+        assertTrue(stored.delete())
+        open()
+        val copy = file.text()!!
+        // The key is gone, and the text is still there.
+        forgetRoom(invite, file)
+        stored.writeText(copy)
+        val last = open()
+        assertNotEquals(copy, file.text())
+        last.leave()
+        assertEquals(emptyList(), folder.list()!!.toList())
+    }
+
+    @Test
     fun `a bad drawing or a bad code is said out loud`() {
         val t = Table(3)
         assertFailsWith<DuckException.BadInvite> { joinRoom("https://example.com", t.files[0]) }

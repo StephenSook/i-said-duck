@@ -11,11 +11,11 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 /** The one text a room needs to come back after the app was closed. In an app, `folder` is `context.noBackupFilesDir`. */
 class RoomFile(private val folder: File) : RoomStore {
     private val file = File(folder, "room.json")
+    private val next = File(folder, "room.new")
     fun text(): String? = if (file.exists()) file.readText() else null
 
     // The new text is on the disk before it takes the old one's place, so there is always a whole one.
     override fun save(state: String) {
-        val next = File(folder, "room.new")
         FileOutputStream(next).use {
             it.write(state.encodeToByteArray())
             it.fd.sync()
@@ -29,7 +29,7 @@ class RoomFile(private val folder: File) : RoomStore {
 
 /** One player's phone. `invite` is the text of the scanned code. Keep it too, because the app needs it to come back. */
 class Player(invite: String, file: RoomFile, private val send: (String) -> Unit, private val show: (PhoneState) -> Unit) {
-    private val room = file.text()?.let { comeBack(invite, it, file) } ?: joinRoom(invite, file)
+    private val room = open(invite, file)
 
     // Join. Call it each time the line to the coach's device is up, also after a drop.
     fun lineIsUp() = then(room.connected())
@@ -52,6 +52,20 @@ class Player(invite: String, file: RoomFile, private val send: (String) -> Unit,
 
     // The room is over, or the player leaves. Nothing of it is left on the phone.
     fun leave() = room.end()
+
+    /** Back into the room, or a new start when nothing can come back. Any other fault is for the player to see, and nothing is thrown away. */
+    private fun open(invite: String, file: RoomFile): PhoneRoom {
+        file.text()?.let { text ->
+            try {
+                return comeBack(invite, text, file)
+            } catch (e: DuckException.CannotComeBack) {
+                if (e.why != Unusable.KEY_GONE) throw e
+            }
+        }
+        // The app may have been closed halfway through `leave`, and then a key or a text is still here.
+        forgetRoom(invite, file)
+        return joinRoom(invite, file)
+    }
 
     private fun then(state: PhoneState) {
         state.send.forEach(send)

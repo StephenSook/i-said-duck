@@ -1,6 +1,7 @@
 //! The bridge as an app sees it: texts, lines and screens. The rules themselves are tested in core/nearby.
 use duck_core::{
     CoachGoals, CoachRoom, CoachState, DeviceTools, DuckError, Outgoing, OwnArrow, PhoneRoom, PhoneState, RoomKey, RoomStore, SeatState, ServerRoom, ToolError, Unusable,
+    forget_room,
 };
 use p256::ecdsa::signature::{Signer, Verifier};
 use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
@@ -696,4 +697,120 @@ fn when_the_room_ends_nothing_is_left_and_no_old_copy_comes_back() {
     assert!(other.connected().is_ok());
     let back = PhoneRoom::come_back(t.coach.invites()[0].clone(), copy, Arc::new(t.tools[0].clone()), Arc::new(t.disks[0].clone()));
     assert_eq!(back.err(), Some(DuckError::CannotComeBack { why: Unusable::KeyGone }));
+}
+
+/// What the app does when it opens, as in the two examples. A room that cannot come back is forgotten, and the phone joins again.
+fn opened_again(t: &Table, n: i64) -> PhoneRoom {
+    let i = n as usize - 1;
+    if t.disks[i].text().is_some() {
+        match t.reopened(n) {
+            Err(DuckError::CannotComeBack { why: Unusable::KeyGone }) => {}
+            back => return back.unwrap(),
+        }
+    }
+    let (invite, tools, disk, now) = (t.coach.invites()[i].clone(), Arc::new(t.tools[i].clone()), Arc::new(t.disks[i].clone()), t.phones_now.clone());
+    forget_room(invite.clone(), tools.clone(), disk.clone()).unwrap();
+    assert!(disk.text().is_none() && tools.0.kept.lock().unwrap().is_empty());
+    PhoneRoom::with_clock(invite, tools, disk, Box::new(move || now.load(SeqCst))).expect("it cannot join again")
+}
+
+#[test]
+fn an_app_closed_halfway_through_leaving_can_start_again() {
+    let mut t = Table::drawing(3);
+    t.phone(1, |p| p.lock(draft(1)));
+    let kept = |t: &Table| t.tools[0].0.kept.lock().unwrap().len();
+    // The text cannot be cleared: the key is still there, so nothing is lost, and the room comes back whole.
+    t.disks[0].fail(true);
+    assert!(matches!(t.phones[0].end(), Err(DuckError::NotSaved { .. })));
+    t.disks[0].fail(false);
+    assert_eq!(kept(&t), 1, "the key went first");
+    t.phones[0] = t.reopened(1).unwrap();
+    // The text is cleared, and the app is closed before the key is forgotten.
+    t.tools[0].0.broken.store(true, SeqCst);
+    assert!(matches!(t.phones[0].end(), Err(DuckError::ToolsFailed { .. })));
+    t.tools[0].0.broken.store(false, SeqCst);
+    assert_eq!((t.disks[0].text(), kept(&t)), (None, 1), "the text goes first");
+    opened_again(&t, 1).end().unwrap();
+    assert_eq!((t.disks[0].text(), kept(&t)), (None, 0));
+}
+
+/// Phone 1 loses its key or its text at some moment, and starts again with what is left.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Lost {
+    Key,
+    Text,
+}
+#[test]
+fn a_phone_that_starts_again_never_signs_a_second_lock_or_list_in_that_room() {
+    type Step = fn(&mut Table);
+    let steps: [Step; 6] = [
+        |t| t.coach(|c| c.close_joining()),
+        |t| (1..=3).for_each(|n| t.phone(n, |p| p.same_digits())),
+        |t| t.coach(|c| c.start_round(round("round-1"), goals())),
+        |t| t.phone(1, |p| p.lock(draft(1))),
+        |t| (2..=3).for_each(|n| t.phone(n, |p| p.lock(draft(n)))),
+        |t| {
+            // Whoever is missing, everyone else goes on after 30 seconds.
+            t.now.fetch_add(30_000, SeqCst);
+            t.phones_now.fetch_add(30_000, SeqCst);
+            t.coach(|c| c.close_round());
+            (1..=3).for_each(|n| t.phone(n, |p| p.tick()));
+            // Two signatures are too few to open alone, so the players tap.
+            (2..=3).for_each(|n| t.phone(n, |p| p.open_anyway()));
+            t.coach(|c| c.go_on());
+        },
+    ];
+    let labels: [&[u8]; 2] = [b"duck-lock-1", b"duck-list-1"];
+    for lost in [Lost::Key, Lost::Text] {
+        for at in 0..=steps.len() {
+            let mut t = Table::joining(3);
+            steps[..at].iter().for_each(|step| step(&mut t));
+            let signed = |t: &Table| labels.map(|label| t.tools[0].signed(label).len());
+            let before = signed(&t);
+            assert_eq!(before, [usize::from(at > 3), usize::from(at > 4)], "{at}");
+            match lost {
+                Lost::Key => t.tools[0].0.kept.lock().unwrap().clear(),
+                Lost::Text => t.disks[0].clear().unwrap(),
+            }
+            t.phones[0] = opened_again(&t, 1);
+            t.lose(1);
+            t.connect(1, 11);
+            assert!(t.at.fault.is_some(), "{lost:?} {at}: the coach's device took another key for a seat");
+            // The whole round again, and one more, with another arrow.
+            t.phone(1, |p| p.same_digits());
+            t.phone(1, |p| p.lock(draft(7)));
+            steps.iter().for_each(|step| step(&mut t));
+            t.coach(|c| c.start_round(round("round-2"), goals()));
+            assert_eq!(t.at.fault, None, "{lost:?} {at}: the others cannot go on");
+            steps[3..].iter().for_each(|step| step(&mut t));
+            assert_eq!(signed(&t), before, "{lost:?} {at}: it signed again in the same room");
+            assert!(!t.phone_at[0].locked && t.phone_at[0].digits.is_none(), "{lost:?} {at}");
+            assert_eq!(t.at.seats.as_ref().unwrap()[1..3], [SeatState::Answered; 2], "{lost:?} {at}");
+        }
+    }
+}
+
+#[test]
+fn a_phone_that_never_reached_the_coach_starts_again_and_plays_with_one_lock() {
+    for lost in [Lost::Key, Lost::Text] {
+        let mut t = Table::joining(2);
+        let (tools, disk) = (Device::new(3), Disk::default());
+        PhoneRoom::new(t.coach.invites()[2].clone(), Arc::new(tools.clone()), Arc::new(disk.clone())).unwrap();
+        match lost {
+            Lost::Key => tools.0.kept.lock().unwrap().clear(),
+            Lost::Text => disk.clear().unwrap(),
+        }
+        t.tools.push(tools);
+        t.disks.push(disk);
+        let room = opened_again(&t, 3);
+        t.phone_at.push(room.tick().unwrap());
+        t.phones.push(room);
+        t.connect(3, 3);
+        t.coach(|c| c.close_joining());
+        (1..=3).for_each(|n| t.phone(n, |p| p.same_digits()));
+        t.coach(|c| c.start_round(round("round-1"), goals()));
+        (1..=3).for_each(|n| t.phone(n, |p| p.lock(draft(n))));
+        assert_eq!(t.at.seats.as_ref().unwrap()[2], SeatState::Answered, "{lost:?}");
+        assert_eq!((t.tools[2].signed(b"duck-lock-1").len(), t.tools[2].signed(b"duck-list-1").len()), (1, 1), "{lost:?}");
+    }
 }

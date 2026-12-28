@@ -893,7 +893,8 @@ public protocol DeviceTools: AnyObject, Sendable {
     func newKey() throws  -> RoomKey
     
     /**
-     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name.
+     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name, so the bridge
+     * first looks with `kept_key`, and never asks for one that is there.
      */
     func newKeptKey(name: String) throws  -> RoomKey
     
@@ -988,7 +989,8 @@ open func newKey()throws  -> RoomKey  {
 }
     
     /**
-     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name.
+     * A new P-256 key pair in the phone's own key store, for a player's phone. It takes the place of one with the same name, so the bridge
+     * first looks with `kept_key`, and never asks for one that is there.
      */
 open func newKeptKey(name: String)throws  -> RoomKey  {
     return try  FfiConverterTypeRoomKey_lift(try rustCallWithError(FfiConverterTypeToolError_lift) {
@@ -1375,8 +1377,8 @@ public protocol PhoneRoomProtocol: AnyObject, Sendable {
     func draw(draftJson: String) throws  -> PhoneState
     
     /**
-     * The player leaves this room, or it is over. The key is forgotten and the store is cleared, so nothing can come back from
-     * an old copy. If this fails, call it again.
+     * The player leaves this room, or it is over. The store is cleared and then the key is forgotten, so nothing can come back
+     * from an old copy. If this fails, call it again. If the app was closed first, call `forget_room` at the next start.
      */
     func end() throws 
     
@@ -1455,6 +1457,7 @@ open class PhoneRoom: PhoneRoomProtocol, @unchecked Sendable {
     }
     /**
      * `invite` is the text of the scanned code. This makes a new key for this room, and sends nothing yet.
+     * `AlreadyJoined` if this phone has a key for that seat: then use `come_back`.
      */
 public convenience init(invite: String, tools: DeviceTools, store: RoomStore)throws  {
     let handle =
@@ -1523,8 +1526,8 @@ open func draw(draftJson: String)throws  -> PhoneState  {
 }
     
     /**
-     * The player leaves this room, or it is over. The key is forgotten and the store is cleared, so nothing can come back from
-     * an old copy. If this fails, call it again.
+     * The player leaves this room, or it is over. The store is cleared and then the key is forgotten, so nothing can come back
+     * from an old copy. If this fails, call it again. If the app was closed first, call `forget_room` at the next start.
      */
 open func end()throws   {try rustCallWithError(FfiConverterTypeDuckError_lift) {
         uniffiCallStatus in
@@ -3198,6 +3201,10 @@ enum DuckError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
     case NotSaved(why: String
     )
     /**
+     * This phone has a key for that seat of that room already. Nothing changed, so it can still come back.
+     */
+    case AlreadyJoined
+    /**
      * This phone cannot come back from that text.
      */
     case CannotComeBack(why: Unusable
@@ -3245,10 +3252,11 @@ public struct FfiConverterTypeDuckError: FfiConverterRustBuffer {
         case 4: return .NotSaved(
             why: try FfiConverterString.read(from: &buf)
             )
-        case 5: return .CannotComeBack(
+        case 5: return .AlreadyJoined
+        case 6: return .CannotComeBack(
             why: try FfiConverterTypeUnusable.read(from: &buf)
             )
-        case 6: return .RoomOver
+        case 7: return .RoomOver
 
          default: throw UniffiInternalError.unexpectedEnumCase
         }
@@ -3280,13 +3288,17 @@ public struct FfiConverterTypeDuckError: FfiConverterRustBuffer {
             FfiConverterString.write(why, into: &buf)
             
         
-        case let .CannotComeBack(why):
+        case .AlreadyJoined:
             writeInt(&buf, Int32(5))
+        
+        
+        case let .CannotComeBack(why):
+            writeInt(&buf, Int32(6))
             FfiConverterTypeUnusable.write(why, into: &buf)
             
         
         case .RoomOver:
-            writeInt(&buf, Int32(6))
+            writeInt(&buf, Int32(7))
         
         }
     }
@@ -4045,6 +4057,20 @@ fileprivate struct FfiConverterSequenceTypeSeatState: FfiConverterRustBuffer {
     }
 }
 /**
+ * For a room that cannot come back: its key is gone, or the app was closed halfway through `end`. It clears the store and forgets
+ * the key that `invite` belongs to. After this the phone can join again, with a new key. Never call it for a room that is still
+ * open on this phone.
+ */
+public func forgetRoom(invite: String, tools: DeviceTools, store: RoomStore)throws   {try rustCallWithError(FfiConverterTypeDuckError_lift) {
+        uniffiCallStatus in
+    uniffi_duck_core_fn_func_forget_room(
+        FfiConverterString.lower(invite),
+        FfiConverterTypeDeviceTools_lower(tools),
+        FfiConverterTypeRoomStore_lower(store),uniffiCallStatus
+    )
+}
+}
+/**
  * `ok`, `empty`, `too-short`, `scribble` or `too-far`.
  */
 public func checkDraft(draftJson: String, limitsJson: String) -> String  {
@@ -4146,6 +4172,9 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
+    if (uniffi_duck_core_checksum_func_forget_room() != 15306) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_duck_core_checksum_func_check_draft() != 30478) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -4194,7 +4223,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_duck_core_checksum_method_phoneroom_draw() != 9249) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_duck_core_checksum_method_phoneroom_end() != 12861) {
+    if (uniffi_duck_core_checksum_method_phoneroom_end() != 63055) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_duck_core_checksum_method_phoneroom_got() != 25118) {
@@ -4233,7 +4262,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_duck_core_checksum_method_devicetools_new_key() != 57566) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_duck_core_checksum_method_devicetools_new_kept_key() != 23034) {
+    if (uniffi_duck_core_checksum_method_devicetools_new_kept_key() != 22088) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_duck_core_checksum_method_devicetools_kept_key() != 19871) {
@@ -4269,7 +4298,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_duck_core_checksum_constructor_phoneroom_come_back() != 61828) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_duck_core_checksum_constructor_phoneroom_new() != 37587) {
+    if (uniffi_duck_core_checksum_constructor_phoneroom_new() != 31548) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_duck_core_checksum_constructor_serverroom_new() != 34961) {

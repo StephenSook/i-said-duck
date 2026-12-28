@@ -144,6 +144,39 @@ private final class Table {
     #expect(throws: DuckError.CannotComeBack(why: .keyGone)) { try comeBack(invite: t.coach.invites[1], state: copy, store: t.files[1]) }
 }
 
+/// A new folder for one phone's text, and what is in it.
+private func newFolder() throws -> (folder: URL, file: RoomFile, names: () throws -> [String]) {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "duck-\(UUID().uuidString)")
+    return (folder, try RoomFile(folder: folder), { try FileManager.default.contentsOfDirectory(atPath: folder.path) })
+}
+
+@Test func anAppClosedHalfwayThroughLeavingStartsAgain() throws {
+    let (folder, file, names) = try newFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let stored = folder.appending(path: "room.json")
+    let invite = try newCoachRoom().invites()[0]
+    defer { try? forgetRoom(invite: invite, store: file) }
+    func open() throws -> Player {
+        var at: PhoneState?
+        let player = try Player(invite: invite, file: file, send: { _ in }, show: { at = $0 })
+        try player.lineIsUp()
+        #expect(at?.locked == false)
+        return player
+    }
+    _ = try open()
+    // The text was cleared, and the key was not forgotten yet.
+    try FileManager.default.removeItem(at: stored)
+    _ = try open()
+    let copy = try #require(try file.text())
+    // The key is gone, and the text is still there.
+    try forgetRoom(invite: invite, store: file)
+    try Data(copy.utf8).write(to: stored)
+    let last = try open()
+    #expect(try file.text() != copy)
+    try last.leave()
+    #expect(try names() == [])
+}
+
 @Test func aBadDrawingOrABadCodeIsSaidOutLoud() throws {
     let t = try Table(3)
     #expect(throws: DuckError.BadInvite) { try joinRoom(invite: "https://example.com", store: t.files[0]) }

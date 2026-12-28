@@ -118,14 +118,13 @@ impl PhoneRoom {
         Self::back_with_clock(invite, state, tools, store, clock())
     }
 
-    /// The player leaves this room, or it is over. The key is forgotten and the store is cleared, so nothing can come back from
-    /// an old copy. If this fails, call it again.
+    /// The player leaves this room, or it is over. The store is cleared and then the key is forgotten, so nothing can come back
+    /// from an old copy. If this fails, call it again. If the app was closed first, call `forget_room` at the next start.
     pub fn end(&self) -> Result<(), DuckError> {
         // Also after a panic halfway: leaving must always work.
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         held.closed = Some(DuckError::RoomOver);
-        held.device.forget_key(held.key_name.clone()).map_err(stop)?;
-        held.store.clear().map_err(|e| DuckError::NotSaved { why: e.to_string() })
+        forget(&*held.device, &*held.store, &held.key_name)
     }
 
     /// The line to the coach's device is up, for the first time or again after a drop.
@@ -215,6 +214,20 @@ impl PhoneRoom {
     fn step(&self, event: PhoneEvent) -> Result<PhoneState, DuckError> {
         hold(&self.0)?.apply(event)
     }
+}
+
+/// For a room that cannot come back: its key is gone, or the app was closed halfway through `end`. It clears the store and forgets
+/// the key that `invite` belongs to. After this the phone can join again, with a new key. Never call it for a room that is still
+/// open on this phone.
+#[uniffi::export]
+pub fn forget_room(invite: String, tools: Arc<dyn DeviceTools>, store: Arc<dyn RoomStore>) -> Result<(), DuckError> {
+    let invite: Invite = serde_json::from_str(&invite).map_err(|_| DuckError::BadInvite)?;
+    forget(&*tools, &*store, &key_name(&*tools, &invite)?)
+}
+/// The text goes first. If the app is closed in between, the arrow is gone from the phone, and a key with no text can only be forgotten.
+fn forget(device: &dyn DeviceTools, store: &dyn RoomStore, key_name: &str) -> Result<(), DuckError> {
+    store.clear().map_err(|e| DuckError::NotSaved { why: e.to_string() })?;
+    device.forget_key(key_name.into()).map_err(stop)
 }
 
 /// Each seat of each room has a key of its own. The name says nothing about either.

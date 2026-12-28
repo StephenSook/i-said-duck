@@ -13,7 +13,7 @@ mod server;
 mod tools;
 
 pub use coach::{CoachRoom, CoachState, Outgoing, SeatReason};
-pub use phone::{CoachGoals, OwnArrow, PhoneRoom, PhoneState, Unusable, Warning};
+pub use phone::{CoachGoals, OwnArrow, PhoneRoom, PhoneState, Unusable, Warning, forget_room};
 pub use reader::{check_draft, commit_bytes, encode_client_msg, parse_nearby_msg, parse_server_msg, reach_ring, read_arrows};
 pub use server::{At, Role, ServerRoom, ServerState};
 pub use tools::{DeviceTools, RoomKey, RoomStore, ToolError};
