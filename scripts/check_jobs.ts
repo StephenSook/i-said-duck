@@ -27,7 +27,7 @@ function fromGitHub(commit: string): Record<string, string> {
 export function joinParts(jobs: [string, string][]): Record<string, string> {
   const out: Record<string, string> = {}
   const names = new Set(jobs.map(([name]) => name))
-  for (const [job, parts] of Object.entries({ browser: [1, 2, 3, 4], look: ['laptop', 'phone', 'small-phone'] })) {
+  for (const [job, parts] of Object.entries({ browser: [1, 2, 3, 4, 5, 6, 7, 8], look: ['laptop', 'phone', 'small-phone'] })) {
     for (const part of parts) {
       const name = job + ' (' + part + ')'
       if (!names.has(name)) out[name] = 'missing'
