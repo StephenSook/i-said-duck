@@ -177,7 +177,7 @@ choices! {
     Basis { TookItThisWay, ChoseIt }
     Owner { Nobody, One, Many }
     Kind { First, NewWords, SameWords }
-    SeatState { Answered, NoAnswer, LockedNotOpened, OpenedLate, DidNotMatch }
+    SeatState { Answered, NoAnswer, LockedNotOpened, OpenedLate, DidNotMatch, Refused }
     Watcher { Coach, Screen }
 }
 

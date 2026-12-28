@@ -53,7 +53,7 @@ export function Compare({ world, now, before, control, alone, recordings, childr
             <p className="compare-words m-0">"{s === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
             <div aria-hidden="true"><Picture world={world} shown={s} /></div>
             <Paths world={world} shown={s} />
-            <p className="sr-only">{goalResult(s).status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, no answer. `)}</p>
+            <p className="sr-only">{goalResult(s).status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${a.state === 'refused' ? 'arrow refused' : 'no answer'}. `)}</p>
             <div className="grid gap-1">
               {s.answers.length > 0 && <SourceTag {...answerSource(alone && !recordings?.[s.id])} />}
               <p className="m-0 text-xl leading-snug font-extrabold">{summary(s)}</p>

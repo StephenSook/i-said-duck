@@ -503,9 +503,9 @@ Four things a web page cannot do:
 
 ## 20. How nobody can peek with no server
 
-> Steps 1 to 5 and the list below changed on December 27, after four ways to cheat were found. Pravin approved all of it. Stephen approved the change for the first three. **The signature on each lock, in steps 3 and 4, waits for his yes.**
+> Steps 1 to 5 and the list below changed on December 27, after four ways to cheat were found. Pravin and Stephen approved all of it. The signature on each lock, in steps 3 and 4, is commit df30a6f. **The last sentence of step 1, about `join`, came later. Pravin approved it, and it waits for Stephen's yes.**
 
-1. The coach's code carries the room, her device's key, the seat and a one-use seat code. Every message is signed with its sender's key, so a fake coach nearby cannot copy her.
+1. The coach's code carries the room, her device's key, the seat and a one-use seat code. Every message is signed with its sender's key, so a fake coach nearby cannot copy her. Only a phone's `join` goes without a signature, because a signature would give its key away before the list of who is in.
 2. Each phone makes a new key for each room. First it sends only a fingerprint of the room, its seat and that key. The coach closes joining, and her device sends one list of the five seats: a fingerprint, or "empty". Only then does each phone show its key, and every phone checks each key against that list. Two seats with the same key are refused. A phone that drops keeps its key for that room. Nobody can join after this. For one more player, start a new room, with new keys and new digits.
    Then all six screens show the same six digits, made from the coach's key and all five places, the empty ones too. Someone reads them aloud, and each player says they match before their phone will lock an answer. The screen says how many phones are in, so people can count them. If the digits match, nobody is sitting in the middle, short of a one in a million guess.
 3. When you lock, your phone sends only a sealed fingerprint of your answer. The arrow stays on your phone. With it goes a signature that covers the whole round, your seat and the fingerprint. A phone signs one lock per round. After a drop it sends the same one again.
@@ -521,9 +521,11 @@ Four things a web page cannot do:
 - Phone drops before locking: the drawing is still there when it comes back.
 - Phone drops after locking: the seat says "locked, not opened yet". It can open late, and it says "opened late".
 - A player leaves before the coach closes joining: the room goes on without them, and the coach sees who left. If they leave after it and before their key came, nobody gets the digits. The coach sees who is missing, and waits or starts a new room.
+- Someone nearby copies a player's `join` and sends it after that player dropped: the seat only looks present until its phone sends something signed. The coach may have to press "Go on", or wait for the real phone if no digits are up yet. The copy cannot show a key, lock, sign or open for that seat, and the real phone still gets back in.
 - A player with no answer taps late: they still see the result.
 - A locked answer is not on the list, because it came too late or the coach's device left it out: that phone says so until the room ends. So does a warning that someone may be in the middle.
 - Phone never comes back: "locked, never opened". We never guess an arrow.
+- An arrow matches, but nobody could run it, or it does not start at its player's own dot: every screen says "refused" and why, on time or late. It is not drawn and does not count as an answer. An honest phone checks this before it locks, so its player draws again.
 - Someone sees the others and then refuses to open: we cannot stop that. Everyone sees it, and they cannot change their answer.
 - The coach's device makes up a lock for someone who is still drawing, or shows one from other words or an earlier round: every phone refuses that list and says so until the room ends. No arrow leaves.
 - The coach's device closes the round after 30 seconds and does not tell a player: we cannot stop that. They can still lock, but their answer is on nobody else's list, and their phone names who is missing.

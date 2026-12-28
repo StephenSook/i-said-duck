@@ -61,7 +61,8 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   // The buttons sit below the map, so bring the map back into view.
   const look = (to: typeof side) => { setSide(to); if (!document.documentElement.hasAttribute('data-keyboard')) map.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
-  const missing = shown.seats.filter((s) => s.state !== 'answered').map((s) => s.seat)
+  const refused = shown.seats.filter((s) => s.state === 'refused').map((s) => s.seat)
+  const missing = shown.seats.filter((s) => s.state !== 'answered' && s.state !== 'refused').map((s) => s.seat)
   const headline = spotLine(shown)
   const verdict = goalLine(shown, big)
   const spent = spentLine(shown)
@@ -112,6 +113,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
               </details>}
               <Paths world={world} shown={shown} />
               {missing.length > 0 && <p className="m-0"><b>{seatsSay(missing)}:</b> no answer.</p>}
+              {refused.length > 0 && <p className="m-0"><b>{seatsSay(refused)}:</b> arrow refused.</p>}
               <p className="m-0 text-base">{groupLine(shown, alone, sawBefore)}</p>
             </div>
           </div>

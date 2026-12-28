@@ -653,6 +653,366 @@ fn a_lock_with_a_bad_signature_never_reaches_the_list() {
     assert_eq!(t.at[0].seats, Some([Answered; 5]), "the right one still counts, and nobody is held up");
 }
 
+#[test]
+fn a_new_round_does_not_wipe_the_open_one() {
+    let next = |id: &str| CoachEvent::StartRound { round: round(id), goals: goals("ignore"), salt: secret(98) };
+    let refused = |t: &T| {
+        assert!(t.coach_at.fault.as_ref().is_some_and(|f| f.contains("still open")), "{:?}", t.coach_at.fault);
+        assert!(t.at.iter().all(|p| p.round.as_ref().is_some_and(|r| r.id == "round-1") && p.warnings.is_empty()), "no phone was told of another round");
+    };
+    let mut t = T::drawing(5);
+    t.lock(1);
+    t.coach(next("round-2"));
+    refused(&t);
+    assert_eq!(t.coach_at.locked_count, 1, "the lock is still there");
+    // Closed, but the arrows are not shown yet: phone 5 may still be signing.
+    (2..=4).for_each(|n| t.lock(n));
+    t.up[4] = false;
+    t.now = WAIT_MS;
+    t.coach(CoachEvent::CloseRound);
+    t.coach(next("round-2"));
+    refused(&t);
+    t.coach(CoachEvent::GoOn);
+    assert_eq!(t.at[0].seats, Some([Answered, Answered, Answered, Answered, NoAnswer]), "the round ended as it should");
+    t.coach(next("round-2"));
+    assert!(t.coach_at.fault.is_none() && t.at[0].round.as_ref().is_some_and(|r| r.id == "round-2") && t.at[0].warnings.is_empty());
+}
+#[test]
+fn a_round_that_everyone_left_does_not_hold_up_the_next() {
+    let mut t = T::drawing(5);
+    (1..=5).for_each(|n| t.drop(n));
+    t.now = WAIT_MS;
+    t.coach(CoachEvent::CloseRound);
+    t.coach(CoachEvent::GoOn);
+    t.coach(CoachEvent::StartRound { round: round("round-2"), goals: goals("ignore"), salt: secret(98) });
+    assert_eq!(t.coach_at.fault, None);
+}
+
+/// Seats 1 and 2 signed and are asked to tap. Seats 3 to 5 locked and dropped before the list came.
+fn two_signed() -> T {
+    let mut t = T::drawing(5);
+    (3..=5).for_each(|n| t.lock(n));
+    (3..=5).for_each(|n| t.drop(n));
+    (1..=2).for_each(|n| t.lock(n));
+    for p in &t.at[..2] {
+        assert_eq!((p.seats, p.missing.clone()), (None, Some(vec![seat(3), seat(4), seat(5)])));
+    }
+    t
+}
+#[test]
+fn a_third_signature_that_comes_late_opens_every_phone() {
+    let mut t = two_signed();
+    t.back(3);
+    for p in &t.at[..3] {
+        assert_eq!((p.seats, p.missing.clone()), (Some([Answered, Answered, Answered, LockedNotOpened, LockedNotOpened]), None), "nobody has to tap");
+    }
+    // One that comes after everything was shown counts too.
+    let mut t = two_signed();
+    t.coach(CoachEvent::GoOn);
+    t.back(3);
+    assert!(t.at[..3].iter().all(|p| p.missing.is_none() && p.answers.len() == 3), "{:?}", t.at[0].seats);
+}
+#[test]
+fn a_signature_sent_again_goes_only_to_its_own_phone() {
+    let mut t = two_signed();
+    t.back(3);
+    let before = t.sent.iter().filter(|(n, _)| *n != 3).count();
+    t.drop(3);
+    t.back(3);
+    assert_eq!(t.sent.iter().filter(|(n, _)| *n != 3).count(), before, "the others are not made to send their arrows again");
+}
+#[test]
+fn a_late_signature_for_another_list_is_not_passed_on() {
+    let mut t = two_signed();
+    let mut other = list(&t);
+    other[4] = None;
+    let old = round("round-0");
+    for (seen, hashes) in [(&sealed(), &other), (&old, &list(&t))] {
+        let signature = sign_list(&Device::new(3), &Device::new(100), &keys(5), seen, hashes);
+        t.coach(CoachEvent::Got(Device::new(3).says("3", &NearbyMsg::ListSigned { round_id: "round-1".into(), seat: seat(3), signature })));
+        assert!(t.coach_at.fault.as_ref().is_some_and(|f| f.contains("signed something else")));
+        assert!(t.at[..2].iter().all(|p| p.missing.as_ref().is_some_and(|m| m.len() == 3) && p.warnings.is_empty()));
+    }
+    t.back(3);
+    assert!(t.at[0].seats.is_some(), "its right one still counts");
+}
+
+fn bad_hash(draft: &protocol::Draft) -> String {
+    hex(&sha256(&protocol::commit_bytes(ROOM, "round-1", &sealed().wording, seat(2), &Device::new(2).key(), draft, &secret(2))))
+}
+/// A phone that breaks the rules locks this arrow in seat 2. Its fingerprint is right. Everyone else locks too.
+fn commit_by_a_bad_phone(draft: &protocol::Draft) -> T {
+    let mut t = T::drawing(5);
+    t.up[1] = false;
+    let hash = bad_hash(draft);
+    t.coach(CoachEvent::Got(Device::new(2).says("2", &NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(2), signature: lock_of(2, &hash), hash })));
+    [1, 3, 4, 5].into_iter().for_each(|n| t.lock(n));
+    t
+}
+/// The same phone also signs and opens as it should.
+fn locked_by_a_bad_phone(draft: protocol::Draft) -> T {
+    let mut t = commit_by_a_bad_phone(&draft);
+    let me = Device::new(2);
+    let id = || "round-1".to_string();
+    let mut hashes = list(&t);
+    hashes[1] = Some(bad_hash(&draft));
+    let signature = sign_list(&me, &Device::new(100), &keys(5), &sealed(), &hashes);
+    t.coach(CoachEvent::Got(me.says("2", &NearbyMsg::ListSigned { round_id: id(), seat: seat(2), signature })));
+    t.coach(CoachEvent::Got(me.says("2", &NearbyMsg::Open { round_id: id(), seat: seat(2), draft, secret: secret(2) })));
+    t
+}
+/// Each arrow, and part of what the screens should say about it.
+/// The last ones are about where this player stands. In the example round seats 1 to 5 are at
+/// (2, 2) to (2, 10), all on level 0.
+fn bad_arrows(n: u8) -> Vec<(protocol::Draft, &'static str)> {
+    let with = |change: fn(&mut protocol::Draft)| {
+        let mut d = draft(n);
+        change(&mut d);
+        d
+    };
+    vec![
+        (with(|d| d.path[1].x = 702.0), "that far"), // the 700 metres Stephen found
+        (with(|d| d.leave_at = 18.9), "that far"),
+        (with(|d| d.leave_at = 19.5), "not a drawing"), // after the round is over
+        (with(|d| d.path.truncate(1)), "too short"),
+        (with(|d| d.path = d.path.iter().cycle().take(40).cloned().collect()), "loops"),
+        (with(|d| d.path[0].y = 6.0), "own dot"),                                         // where seat 3 stands
+        (with(|d| d.path[0].y = if d.path[0].y == 2.0 { 10.0 } else { 2.0 }), "own dot"), // seat 1, the first in the round, or seat 5
+        (with(|d| d.path[0].x += 0.002), "own dot"),                                      // twice what a rounded number may be off
+        (with(|d| stay(d, 0.5, 0)), "own dot"),
+        (with(|d| stay(d, 0.0, 1)), "same level"),
+    ]
+}
+/// Stays put, this far from the dot and on this level.
+fn stay(d: &mut protocol::Draft, off: f64, level: i8) {
+    d.path.truncate(1);
+    d.path[0].x += off;
+    (d.leave_at, d.hold, d.end_level) = (0.0, true, level);
+}
+#[test]
+fn an_arrow_nobody_could_run_is_refused_on_every_screen() {
+    for (bad, why) in bad_arrows(2) {
+        let t = locked_by_a_bad_phone(bad);
+        for n in [0, 2, 3, 4] {
+            let p = &t.at[n];
+            assert_eq!(p.answers.iter().map(|a| u8::from(a.seat)).collect::<Vec<_>>(), [1, 3, 4, 5], "{why}: it does not count as an answer");
+            assert!(p.refused.len() == 1 && p.refused[0].seat == seat(2) && p.refused[0].why.contains(why), "{why}: {:?}", p.refused);
+            assert_eq!(p.seats, Some([Answered, Refused, Answered, Answered, Answered]), "it matched, so nobody is told that it was changed");
+        }
+        assert_eq!(t.coach_at.seats, t.at[0].seats);
+        assert_eq!((&t.coach_at.answers, &t.coach_at.refused), (&t.at[0].answers, &t.at[0].refused));
+    }
+}
+#[test]
+fn a_refused_arrow_that_comes_late_is_refused_and_not_late() {
+    let (bad, _) = bad_arrows(2).remove(0);
+    let mut t = commit_by_a_bad_phone(&bad);
+    t.coach(CoachEvent::GoOn); // seat 2 signs nothing, so the others are shown without it
+    t.coach(CoachEvent::GoOn);
+    assert_eq!(t.at[0].seats, Some([Answered, LockedNotOpened, Answered, Answered, Answered]));
+    t.coach(CoachEvent::Got(Device::new(2).says("2", &NearbyMsg::Open { round_id: "round-1".into(), seat: seat(2), draft: bad, secret: secret(2) })));
+    for seats in [t.at[0].seats, t.at[4].seats, t.coach_at.seats] {
+        assert_eq!(seats, Some([Answered, Refused, Answered, Answered, Answered]));
+    }
+    assert_eq!((t.at[0].refused.len(), t.at[0].answers.len()), (1, 4));
+}
+#[test]
+fn an_arrow_the_others_would_refuse_is_never_locked() {
+    for (bad, why) in bad_arrows(1) {
+        let mut t = T::drawing(5);
+        t.phone(1, PhoneEvent::Lock { draft: bad, secret: secret(1) });
+        assert!(!t.at[0].locked && t.at[0].fault.as_ref().is_some_and(|f| f.contains(why)), "{why}: {:?}", t.at[0].fault);
+        t.lock(1);
+        assert!(t.at[0].locked, "the player draws again");
+    }
+    // A player who sprints all the way just gets there: 21 metres in 3.5 seconds.
+    let mut t = T::drawing(5);
+    let mut sprint = draft(1);
+    sprint.leave_at = 15.5;
+    t.phone(1, PhoneEvent::Lock { draft: sprint, secret: secret(1) });
+    assert!(t.at[0].locked, "{:?}", t.at[0].fault);
+    // Staying on your dot is a real answer.
+    let mut t = T::drawing(3);
+    let mut put = draft(1);
+    stay(&mut put, 0.0, 0);
+    t.phone(1, PhoneEvent::Lock { draft: put, secret: secret(1) });
+    // So is a start that is off by a rounded number, and an arrow that ends on another level.
+    let mut up = draft(2);
+    up.path[0].x += 0.0005;
+    up.end_level = 1;
+    t.phone(2, PhoneEvent::Lock { draft: up, secret: secret(2) });
+    t.lock(3);
+    assert_eq!((t.at[1].answers.len(), t.at[1].refused.len()), (3, 0), "{:?} {:?}", t.at[0].fault, t.at[1].fault);
+}
+
+#[test]
+fn a_lock_that_is_not_a_fingerprint_does_not_stop_the_round() {
+    for bad in [String::new(), "0".repeat(63), "0".repeat(65), "A".repeat(64), "g".repeat(64), "é".repeat(32)] {
+        let mut t = T::drawing(5);
+        t.up[1] = false; // seat 2 is a phone that breaks the rules, and signs its lock as it should
+        t.coach(CoachEvent::Got(Device::new(2).says("2", &NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(2), signature: lock_of(2, &bad), hash: bad.clone() })));
+        assert!(t.coach_at.fault.as_ref().is_some_and(|f| f.contains("was not a fingerprint")) && t.coach_at.locked_count == 0, "{bad}: {:?}", t.coach_at.fault);
+        [1, 3, 4, 5].into_iter().for_each(|n| t.lock(n));
+        t.now = WAIT_MS;
+        t.coach(CoachEvent::CloseRound);
+        t.coach(CoachEvent::GoOn);
+        assert_eq!(t.at[0].seats, Some([Answered, NoAnswer, Answered, Answered, Answered]), "{bad}: the others go on");
+        assert!(t.at[0].warnings.is_empty());
+    }
+    // It did not use up the seat's one lock.
+    let mut t = T::drawing(5);
+    t.coach(CoachEvent::Got(Device::new(2).says("2", &NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(2), signature: lock_of(2, "x"), hash: "x".into() })));
+    (1..=5).for_each(|n| t.lock(n));
+    assert_eq!(t.at[0].seats, Some([Answered; 5]));
+}
+
+/// The list of who is in, with these five keys.
+fn joined(of: &Places) -> NearbyMsg {
+    NearbyMsg::Joined { key_hashes: std::array::from_fn(|i| of[i].as_ref().map(|k| key_hash(i as u8 + 1, k))) }
+}
+fn is_signed(line: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(line).unwrap().get("signature").is_some()
+}
+#[test]
+fn nothing_signed_and_no_key_leaves_a_phone_before_the_list_of_who_is_in() {
+    let mut l = Liar::<Real>::hidden();
+    let id = || "round-1".to_string();
+    let none: Places = Default::default();
+    let mut without_me = keys(5);
+    without_me[0] = None;
+    let mut mine_in_seat_2 = without_me.clone();
+    mine_in_seat_2[1] = keys(5)[0].clone();
+    let early = [
+        NearbyMsg::Keys { phone_keys: keys(5) },
+        NearbyMsg::Round { round: round("round-1") },
+        NearbyMsg::List { round_id: id(), hashes: none.clone(), signatures: none.clone() },
+        NearbyMsg::AllSigned { round_id: id(), signatures: none.clone() },
+        NearbyMsg::Opened { round_id: id(), arrows: arrows(&[2]) },
+        NearbyMsg::CoachOpen { round_id: id(), goals: goals("ignore"), salt: secret(99) },
+        joined(&none),
+        joined(&without_me),
+        joined(&mine_in_seat_2),
+        NearbyMsg::Joined { key_hashes: std::array::from_fn(|_| Some("0".repeat(64))) },
+    ];
+    let reason = || serde_json::from_str(r#"{"word":"kettle","basis":"chose-it"}"#).unwrap();
+    let mut sent = vec![];
+    for _ in 0..2 {
+        // The second time round is after a drop.
+        for event in [PhoneEvent::Connected, PhoneEvent::Connected, PhoneEvent::SameDigits, PhoneEvent::Reason(reason()), PhoneEvent::OpenAnyway, PhoneEvent::Clock] {
+            sent.extend(l.act(1, event).send.clone());
+        }
+        sent.extend(l.act(1, PhoneEvent::Lock { draft: draft(1), secret: secret(1) }).send.clone());
+        for msg in &early {
+            sent.extend(l.tell(1, msg.clone()).send.clone());
+        }
+        // The right list, but from a stranger, and from nobody.
+        let right = joined(&keys(5));
+        sent.extend(l.act(1, PhoneEvent::Got(Device::new(70).says("coach", &right))).send.clone());
+        let bare = serde_json::json!({ "msg": protocol::encode_nearby_msg(&right) }).to_string();
+        sent.extend(l.act(1, PhoneEvent::Got(bare)).send.clone());
+    }
+    let mine = Device::new(1).key();
+    assert_eq!(sent.len(), 4, "only what it says when the line comes up");
+    for line in &sent {
+        assert!(matches!(read(line), NearbyMsg::Join { .. }) && !is_signed(line) && !line.contains(&mine), "{line}");
+    }
+    // Then the right one, and the key comes out, signed.
+    let line = l.tell(1, joined(&keys(5))).send.clone();
+    assert!(line.len() == 1 && is_signed(&line[0]) && read(&line[0]) == NearbyMsg::Key { seat: seat(1), phone_key: mine });
+    // A join after that is still without one.
+    assert!(!is_signed(&l.act(1, PhoneEvent::Connected).send[0]));
+}
+#[test]
+fn a_phone_takes_one_list_of_who_is_in() {
+    let mut l = Liar::<Real>::hidden();
+    assert_eq!(l.tell(1, joined(&keys(5))).send.len(), 1, "now she has seen key 1");
+    // Every seat but this one is new, or one is new, or one is gone.
+    let mut others: Vec<Places> = vec![std::array::from_fn(|i| Some(Device::new(if i == 0 { 1 } else { 200 + i as u64 }).key())); 1];
+    others.extend([keys(5), keys(4)]);
+    others[1][4] = Some(Device::new(50).key());
+    for other in others {
+        let state = l.tell(1, joined(&other));
+        assert!(state.send.is_empty() && warned(state, "changed who is in the room"));
+        assert!(l.tell(1, NearbyMsg::Keys { phone_keys: other }).digits.is_none(), "keys for the second list do not fit the first");
+    }
+    l.act(1, PhoneEvent::Connected);
+    assert_eq!(l.tell(1, joined(&keys(5))).send.len(), 1, "the same list again is only a drop");
+    assert!(l.tell(1, NearbyMsg::Keys { phone_keys: keys(5) }).digits.is_some());
+    assert!(warned(&l.at[0], "changed who is in the room"), "it stays on the screen");
+}
+
+/// What phone n said first. Anyone near could have heard it.
+fn heard_join(t: &T, n: u8) -> String {
+    t.sent.iter().find(|(from, l)| *from == n && matches!(read(l), NearbyMsg::Join { .. })).unwrap().1.clone()
+}
+#[test]
+fn a_copied_join_cannot_act_for_the_seat_and_the_real_phone_gets_back_in() {
+    let mut t = T::drawing(5);
+    let copy = heard_join(&t, 2);
+    let digits = t.at[0].digits.clone();
+    t.drop(2);
+    t.coach(CoachEvent::Got(copy.clone()));
+    let thief = Device::new(60);
+    let signature = lock_of(2, &"0".repeat(64));
+    let tries = [
+        NearbyMsg::Key { seat: seat(2), phone_key: thief.key() },
+        NearbyMsg::Key { seat: seat(2), phone_key: Device::new(2).key() },
+        zero_lock(2),
+        NearbyMsg::ListSigned { round_id: "round-1".into(), seat: seat(2), signature },
+        NearbyMsg::Open { round_id: "round-1".into(), seat: seat(2), draft: draft(2), secret: secret(2) },
+        NearbyMsg::Join { seat_code: "code-2".into(), key_hash: key_hash(2, &thief.key()) },
+    ];
+    for msg in &tries {
+        let bare = serde_json::json!({ "msg": protocol::encode_nearby_msg(msg) }).to_string();
+        for line in [thief.says("2", msg), bare] {
+            t.coach(CoachEvent::Got(line));
+            assert!(t.coach_at.fault.is_some() && t.coach_at.locked_count == 0, "{msg:?}");
+        }
+    }
+    t.back(2);
+    (1..=5).for_each(|n| t.lock(n));
+    assert!(t.at.iter().all(|p| p.seats == Some([Answered; 5]) && p.digits == digits && p.warnings.is_empty()));
+
+    // After the seat locked. It looks present, so the coach has to go on without it. Then the real one comes back.
+    let mut t = T::drawing(5);
+    let copy = heard_join(&t, 2);
+    t.lock(2);
+    t.drop(2);
+    t.coach(CoachEvent::Got(copy));
+    [1, 3, 4, 5].into_iter().for_each(|n| t.lock(n));
+    assert_eq!(t.coach_at.seats, None, "she waits for a seat that is not there");
+    t.coach(CoachEvent::GoOn);
+    t.coach(CoachEvent::GoOn);
+    assert_eq!(t.at[0].seats, Some([Answered, LockedNotOpened, Answered, Answered, Answered]));
+    t.back(2);
+    assert_eq!(t.at[0].seats, Some([Answered, OpenedLate, Answered, Answered, Answered]));
+
+    // Before joining closed. The coach sees whose key is missing, and nobody gets digits without the real phone.
+    let mut t = T::joining(5);
+    let copy = heard_join(&t, 2);
+    t.drop(2);
+    t.coach(CoachEvent::Got(copy));
+    t.coach(CoachEvent::CloseJoining);
+    assert_eq!((t.coach_at.digits.clone(), t.coach_at.missing.clone()), (None, vec![seat(2)]));
+    t.back(2);
+    assert!(t.at.iter().all(|p| p.digits.is_some() && p.digits == t.coach_at.digits));
+}
+#[test]
+fn a_key_must_be_signed_with_itself_and_fit_its_join() {
+    let mut t = T::joining(5);
+    t.up[1] = false; // seat 2 is played by hand
+    t.coach(CoachEvent::CloseJoining);
+    let (me, other) = (Device::new(2), Device::new(60));
+    let key = |k: &Device| NearbyMsg::Key { seat: seat(2), phone_key: k.key() };
+    let bare = serde_json::json!({ "msg": protocol::encode_nearby_msg(&key(&me)) }).to_string();
+    for bad in [bare, other.says("2", &key(&me)), me.says("3", &key(&me)), other.says("2", &key(&other)), me.says("2", &key(&other))] {
+        t.coach(CoachEvent::Got(bad.clone()));
+        assert!(t.coach_at.fault.as_ref().is_some_and(|f| f.contains("does not fit")) && t.coach_at.digits.is_none(), "{bad}");
+    }
+    t.coach(CoachEvent::Got(me.says("2", &key(&me))));
+    assert!(t.coach_at.fault.is_none() && t.coach_at.digits.is_some() && t.at[0].digits == t.coach_at.digits);
+}
+
 // Pieces the tests above share.
 /// What this seat would sign for this fingerprint, in the coach's round.
 fn lock_of(n: u8, hash: &str) -> String {

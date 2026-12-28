@@ -1,10 +1,11 @@
-//! The four cheats found on December 27, three of them in the first version of the plan, and the ones we cannot stop.
-//! Each of the four must work on the old steps and fail on the new ones. The old steps are the real phone with one check taken out.
+//! The cheats found on December 27, three of them in the first version of the plan, and the ones we cannot stop.
+//! Cheats 1 to 5 must work on the old steps and fail on the new ones. The old steps are the real phone with one check taken out.
 mod common;
 use common::*;
 use nearby::{Checks, Own, PhoneEvent, Real, Tools, room_code};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
-use p256::{ProjectivePoint, Scalar};
+use p256::ecdsa::Signature;
+use p256::elliptic_curve::{ops::Reduce, point::DecompressPoint, sec1::ToEncodedPoint};
+use p256::{AffinePoint, ProjectivePoint, Scalar, U256};
 use protocol::{Answer, Five, NearbyMsg, OpenedArrow, Places, SeatState};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
@@ -34,6 +35,14 @@ impl Checks for NoSecrets {
 struct NoLockSignatures;
 impl Checks for NoLockSignatures {
     fn locks_are_real(_: bool) -> bool {
+        true
+    }
+}
+
+/// The third version: `join` was signed like every other message.
+struct SignsJoin;
+impl Checks for SignsJoin {
+    fn signs_join() -> bool {
         true
     }
 }
@@ -346,4 +355,149 @@ fn an_answer_after_a_hidden_close_counts_for_nobody() {
 fn the_coachs_device_can_call_an_arrow_late() {
     let l = passed_on::<Real>(|arrows| arrows[1].late = true);
     assert_eq!(l.at[0].seats.unwrap()[1], SeatState::OpenedLate);
+}
+
+/// Now that a late signature opens a phone by itself, the coach's device tries to make up the third one.
+/// Phones 1 and 2 signed the full list. Seat 3 really signed too, but another list, or the full one in another round.
+#[test]
+fn a_late_signature_counts_only_for_the_list_it_was_made_for() {
+    let mut l = Liar::<Real>::new();
+    (1..=5).for_each(|n| l.lock(n));
+    l.now = nearby::WAIT_MS;
+    let all = l.hashes.clone();
+    let without_five = only(&all, &[1, 2, 3, 4]);
+    let two: Places = [l.list(1, &all), l.list(2, &all), None, None, None];
+    let other_list = l.list(3, &without_five).expect("phone 3 cannot know yet");
+    let by_three = |round: &protocol::Round| sign_list(&Device::new(3), &l.key, &l.keys, round, &all);
+    let (earlier_round, right) = (by_three(&round("round-0")), by_three(&l.round));
+    assert!(!l.signatures(1, &two) && l.at[0].missing.as_ref().is_some_and(|m| m.len() == 3));
+    let place = |i: usize, signature: &Option<String>| {
+        let mut out = two.clone();
+        out[i] = signature.clone();
+        out
+    };
+    let tries = [
+        place(2, &Some(other_list)),
+        place(2, &Some(earlier_round)),
+        place(2, &two[0]),              // seat 1's own, once more
+        place(3, &Some(right.clone())), // seat 3's, shown as seat 4's
+        place(2, &l.locks[2].clone()),  // seat 3's lock
+    ];
+    for signatures in tries {
+        assert!(!l.signatures(1, &signatures) && l.at[0].fault.is_some());
+        // Nothing of it was kept, so two are still two.
+        assert!(!l.signatures(1, &two) && l.at[0].missing == Some(vec![seat(3), seat(4), seat(5)]));
+    }
+    assert!(!l.signatures(1, &[two[0].clone(), None, None, None, None]) && l.at[0].missing.as_ref().is_some_and(|m| m.len() == 3), "the same seat is not counted twice");
+    assert!(l.signatures(1, &place(2, &Some(right))), "the right one opens it, with no tap");
+}
+
+/// The coach's device cannot use the check on the arrow itself. A changed arrow is still called changed, and not refused,
+/// and a refused one that its player really locked cannot be swapped for a better one.
+#[test]
+fn a_refused_arrow_and_a_changed_one_are_not_mixed_up() {
+    let changed = passed_on::<Real>(|arrows| arrows[1].answer.path[1].x = 702.0);
+    assert!(changed.at.iter().all(|p| p.seats.unwrap()[1] == SeatState::DidNotMatch && p.refused.is_empty()));
+    assert_eq!(changed.at[1].own, Own::Changed);
+
+    let mut l = Liar::<Real>::new();
+    (1..=5).for_each(|n| l.lock(n));
+    let mut far = draft(2);
+    far.path[1].x = 702.0;
+    let hash = hex(&sha256(&protocol::commit_bytes(ROOM, "round-1", &l.round.wording, seat(2), &Device::new(2).key(), &far, &secret(2))));
+    l.locks[1] = Some(sign_lock(&Device::new(2), &l.key, &l.keys, &l.round, 2, &hash));
+    l.hashes[1] = Some(hash);
+    let all = l.hashes.clone();
+    l.list(1, &all).expect("the lock is real");
+    let signatures: Places = std::array::from_fn(|i| Some(sign_list(&Device::new(i as u64 + 1), &l.key, &l.keys, &l.round, &all)));
+    assert!(l.signatures(1, &signatures));
+    let show = |l: &mut Liar<Real>, d: protocol::Draft| {
+        let answer =
+            Answer { path: d.path, leave_at: d.leave_at, stamp: d.stamp, end_level: d.end_level, stroke_ms: d.stroke_ms, hold: d.hold, seat: seat(2), round_id: "round-1".into() };
+        l.tell(1, NearbyMsg::Opened { round_id: "round-1".into(), arrows: Five(vec![OpenedArrow { answer, secret: secret(2), late: false }]) });
+        (l.at[0].refused.len(), l.at[0].answers.len(), l.at[0].seats.unwrap()[1])
+    };
+    assert_eq!(show(&mut l, far), (1, 0, SeatState::Refused));
+    assert_eq!(show(&mut l, draft(2)), (1, 0, SeatState::Refused), "it stays refused");
+}
+
+/// The two keys that could have made this signature. Anyone who hears a signed message can work them out.
+fn keys_from_a_signature(from: &str, line: &str) -> Vec<String> {
+    let line: serde_json::Value = serde_json::from_str(line).unwrap();
+    let raw = nearby::from_base64url(line["signature"].as_str().unwrap_or("")).unwrap_or_default();
+    let Ok(signature) = Signature::from_slice(&raw) else { return vec![] };
+    let hash = sha256(&protocol::message_bytes(ROOM, from, line["msg"].as_str().unwrap()));
+    let z = <Scalar as Reduce<U256>>::reduce_bytes(&hash.into());
+    let (r, s) = signature.split_scalars();
+    let keys = [0, 1].into_iter().filter_map(|odd| Option::<AffinePoint>::from(AffinePoint::decompress(&signature.r().to_bytes(), odd.into())));
+    keys.map(|point| {
+        let key = (ProjectivePoint::from(point) * *s - ProjectivePoint::GENERATOR * z) * r.invert().unwrap();
+        nearby::base64url(key.to_affine().to_encoded_point(false).as_bytes())
+    })
+    .collect()
+}
+/// What the coach's device learns about key 1 from everything phone 1 sends before the list of who is in.
+fn key_known_before_the_list<C: Checks>() -> Option<String> {
+    let mut l = Liar::<C>::hidden();
+    let mut sent = vec![];
+    for _ in 0..2 {
+        sent.extend(l.act(1, PhoneEvent::Connected).send.clone()); // the second one is after a drop
+    }
+    // Asking in the wrong order gives her nothing more.
+    let round = l.round.clone();
+    for early in [NearbyMsg::Keys { phone_keys: Default::default() }, NearbyMsg::Round { round }, NearbyMsg::Joined { key_hashes: Default::default() }] {
+        sent.extend(l.tell(1, early).send.clone());
+    }
+    let NearbyMsg::Join { key_hash: sealed, .. } = read(&sent[0]) else { panic!() };
+    sent.iter().flat_map(|line| keys_from_a_signature("1", line)).find(|key| key_hash(1, key) == sealed)
+}
+/// Found by Stephen. The fingerprint of a key comes before the key, but `join` was signed with that key, and a signature gives it
+/// away. So she could search for keys with the right digits first, and send their fingerprints after.
+fn searched_before_the_list<C: Checks>() -> (bool, bool) {
+    // Without key 1 she has nothing to search with, so she has to choose her keys first.
+    let before = if key_known_before_the_list::<C>().is_some() { FAKES } else { [201, 202, 203, 204] };
+    same_digits::<C>(before)
+}
+#[test]
+fn cheat_5_the_first_message_gives_the_key_away() {
+    assert_eq!(key_known_before_the_list::<SignsJoin>(), Some(Device::new(1).key()));
+    assert_eq!(searched_before_the_list::<SignsJoin>(), (true, true), "the digits match, and arrow 1 is out");
+    assert_eq!(key_known_before_the_list::<Real>(), None);
+    assert_eq!(searched_before_the_list::<Real>(), (false, false));
+}
+
+/// Found by Stephen. The others are shown first, then a wrong arrow comes for seat 2, then the right one. The wrong one took the
+/// place, so the right one no longer looked late. Its close cousin: the wrong one comes together with the others.
+#[test]
+fn cheat_6_a_wrong_arrow_first_does_not_hide_that_the_right_one_was_late() {
+    for wrong_comes_with_the_others in [false, true] {
+        let mut right = None;
+        let mut l = passed_on::<Real>(|arrows| {
+            if wrong_comes_with_the_others {
+                arrows[1].answer.leave_at = 2.0;
+            } else {
+                arrows.remove(1);
+            }
+        });
+        let mut show = |change: fn(&mut OpenedArrow)| {
+            let d = draft(2);
+            let answer = Answer {
+                path: d.path,
+                leave_at: d.leave_at,
+                stamp: d.stamp,
+                end_level: d.end_level,
+                stroke_ms: d.stroke_ms,
+                hold: d.hold,
+                seat: seat(2),
+                round_id: "round-1".into(),
+            };
+            let mut arrow = OpenedArrow { answer, secret: secret(2), late: false }; // she says it was on time
+            change(&mut arrow);
+            l.tell(1, NearbyMsg::Opened { round_id: "round-1".into(), arrows: Five(vec![arrow]) }).seats.unwrap()[1]
+        };
+        assert_eq!(show(|a| a.answer.leave_at = 3.0), SeatState::DidNotMatch);
+        assert_eq!(*right.insert(show(|_| ())), SeatState::OpenedLate);
+        assert_eq!(show(|a| a.answer.leave_at = 3.0), SeatState::OpenedLate, "a right arrow is never replaced");
+        assert_eq!(show(|_| ()), right.unwrap(), "sent again, it stays late");
+    }
 }
