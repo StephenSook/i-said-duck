@@ -38,16 +38,16 @@ test('a filtered last hit is independent of order, the last miss and the later m
   expect(text(render('habit=old', data))).not.toContain('Not seen in later matches')
 })
 
-test('later information stays shut, including answer rows, notes, roster and later-only filters', () => {
+test('the later count stays shut, and each answer row says which teams and dates it covers', () => {
   const data = shipped()
   const h = data.habits.find(h => h.id === 'geese-pondside-alarm')!
   for (const b of h.boxes) if (b.part === 'later') b.patch = '9.9'
   const first = render(geese, data)
-  expect(first).not.toMatch(/Jun 10, 2030|14 of 42|Patch 9\.9|same five players|out of date|watched by eye/)
-  const open = text(render(geese + '&later=1', data))
+  expect(first).not.toMatch(/12 of 20|Patch 9\.9|same five players|watched by eye/)
+  const open = text(first)
   expect(open).toMatch(/The Geese.*All first matches: 30 of 50 rounds, Jan 10 to Apr 10, 2030/)
   expect(open).toMatch(/All attacking teams.*14 of 42 rounds with Scout.*3 teams.*Jan 10 to Jun 10, 2030/)
-  expect(open).toMatch(/14 of 42 rounds with Scout[^]*Last date unknown/)
+  expect(open).not.toContain('unknown')
   expect(open).toContain('One round can be in more than one row')
 })
 
@@ -117,9 +117,4 @@ test('an empty first period says nothing about whether a later filter matches', 
   expect(render(geese + '&patch=9.9', data)).toBe(closed)
   expect(text(closed)).toContain('No first rounds fit these filters')
   expect(text(closed)).toContain('Open the later matches')
-})
-
-test('checking a saved note opens the later count before giving a verdict', () => {
-  expect(render(geese)).toContain('Open later matches to check this note')
-  expect(render(geese + '&later=1')).toContain('Check this note')
 })

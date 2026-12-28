@@ -157,7 +157,7 @@ export function answerLine(a: HabitAnswer, h: Pick<Habit, 'map' | 'side'>, data:
   return {
     what: `${nice(a.ability)}, ${nice(a.agent)}`,
     where: `Used from here${at && `, near ${at}`}${a.window ? `, ${WINDOW[a.window as NonNullable<RoundBox['window']>]}` : ''}.`,
-    often: `All ${who} teams facing this setup. ${rate(a.count)} with ${nice(a.agent)}.${counted} Used by ${many(a.teams, 'team')}. ${when(a.count)}. ${lastDate(group?.last)}.`,
+    often: `All ${who} teams facing this setup. ${rate(a.count)} with ${nice(a.agent)}.${counted} Used by ${many(a.teams, 'team')}. ${when(a.count)}.${group?.last ? ` ${lastDate(group.last)}.` : ''}`,
     teams: group?.teams,
   }
 }

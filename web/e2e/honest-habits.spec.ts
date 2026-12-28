@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { enter } from './help.ts'
 
 test('open the round rules and reveal the two groups by keyboard', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -6,17 +7,17 @@ test('open the round rules and reveal the two groups by keyboard', async ({ page
   const main = page.locator('main')
   const answers = page.getByRole('region', { name: 'What attackers did about it' })
   await expect(main.locator('[data-early]')).toContainText('Last seen Apr 10, 2030')
-  await expect(main).not.toContainText(/Jun 10, 2030|14 of 42|out of date/)
+  await expect(main).not.toContainText(/12 of 20/)
   const rules = main.locator('.hb-words summary')
   await expect(rules).toContainText('with Fixer')
   await rules.press('Enter')
   await expect(main.locator('.hb-words details')).toContainText('0 without Fixer')
-  await main.locator('.hb-words').getByRole('button', { name: /Open the later/ }).press('Space')
+  await enter(main.locator('.hb-words').getByRole('button', { name: /Open the later/ }))
   await expect(main.locator('[data-later]')).toBeFocused()
   await expect(answers).toContainText(/The Geese.*30 of 50.*Jan 10 to Apr 10, 2030/)
   await expect(answers.locator('li').first()).toContainText(/All attacking teams.*14 of 42.*3 teams.*Jan 10 to Jun 10, 2030/)
   await expect(answers).toContainText('One round can be in more than one row')
-  await main.getByRole('button', { name: 'Show as a table' }).press('Enter')
+  await enter(main.getByRole('button', { name: 'Show as a table' }))
   await expect(main.getByRole('heading', { name: /newest first/ })).toBeVisible()
   await expect(main.locator('tbody tr').first()).toContainText('Jun 10, 2030')
   for (const width of [320, 390, 768, 1366]) {

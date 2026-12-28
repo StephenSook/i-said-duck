@@ -351,7 +351,7 @@ test('the Operator and the Odin say how often, how kept and who, without a name'
 test('answers say how many teams used them, and never that they win', async ({ page }) => {
   await open(page, DEAD)
   const part = page.getByRole('region', { name: 'What attackers did about it' })
-  await expect(part).toContainText(/\d+ of \d+ rounds with \w+\. Used by \d+ teams\. \w+ \d+ to \w+ \d+, 2031, \d+ matches\./)
+  await expect(part).toContainText(/All attacking teams facing this setup\. \d+ of \d+ rounds with \w+\.( \d+ teams counted\.)? Used by \d+ teams\. \w+ \d+ to \w+ \d+, 2031, \d+ matches\./)
   await expect(part).not.toContainText(/\bwins?\b|\bwon\b|\bbeats?\b/i)
   await open(page, '?habit=anchors-courtyard-defence-nanoswarm')
   await expect(part).toContainText('No ability was used against it often enough to count.')
@@ -386,7 +386,7 @@ test("a team's own old note is a finished sentence, marked made up", async ({ pa
   await open(page)
   const slot = page.getByRole('region', { name: 'For Teapots' })
   await expect(slot).toContainText('Your notes on Lanterns are out of date: 29 of 48 rounds, then 0 of 12.')
-  await expect(slot).toContainText('Mar 1 to Mar 4, 2031, 4 matches. Made-up Cup. 2 patches, 0.1 to 0.2. Then Mar 5, 2031, 1 match. Made-up Cup. Patch 0.2.')
+  await expect(slot).toContainText('Mar 1 to Mar 4, 2031, 4 matches. Made-up Cup. 2 patches, 0.1 to 0.2. Last seen Mar 4, 2031. Then Mar 5, 2031, 1 match. Made-up Cup. Patch 0.2. Not seen in later matches.')
   await expect(slot).toContainText('Made up')
   await slot.getByRole('button', { name: 'Show it on the map' }).click()
   await expect(page.locator('[data-early] s')).toHaveText('29 of 48')

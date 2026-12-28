@@ -30,3 +30,12 @@ Explain which rounds count and when the habit last appeared. Keep later results 
 - Playwright listed six cases in `web/e2e/honest-habits.spec.ts`. None ran. Widths of 320, 390, 768 and 1366 pixels, keyboard use, target sizes and reduced motion still need browser checks.
 - Some existing cases in `web/e2e/habits.spec.ts` expect answers or notes before opening later matches, or the old row order. Only new browser tests were in scope.
 - Pondside answer and comparison totals lack individual hit dates and a list of teams. The page labels the group and shows the available count and dates. It cannot recover those missing details from the selected team's boxes. Older files without exclusion totals say so.
+
+## After the agent
+
+- Claude Code ran the habit pages in a real browser: 13 of 171 cases failed. The agent had hidden "What attackers did about it", the check of an old note and the team's own note until the later matches were open. Those are what a coach comes for, so they are back in view. Each row still says which teams and dates it covers.
+- "Last date unknown" is gone from rows with no date. The list says "surest first", because it is sorted by the low end of the range.
+- The card no longer grows when the later matches open.
+- Claude Code looked at two habits at 1440 wide. No person has reviewed it.
+
+Commits: 7b9db97bcf5f

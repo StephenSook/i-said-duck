@@ -34,7 +34,8 @@ export function Page({ data }: { data: HabitData }) {
   const to = (v: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => ({ ...look, team: v.team, map: v.map, side: v.side, ability: v.ability, agent: '', patch: '', when: '', weapon: '', comp: '', later: false, on: 'early', table: false }) as Look
   const say = look.side === 'defence' ? 'attackers' : 'defenders'
   const now = seen.kind === 'weapon' ? '' : seen.habit?.id ?? ''
-  const notes = look.later ? oldNotes(data) : []
+  // A note tells both numbers, so it waits while its own later matches are still shut.
+  const notes = oldNotes(data).filter((n) => n.habit.id !== now || look.later)
 
   return (
     <>
@@ -74,7 +75,7 @@ export function Page({ data }: { data: HabitData }) {
               </> : <EveryRound look={look} seen={seen} data={data} go={go} />}
             </section>
           )}
-          {seen.kind === 'habit' && <Answers habit={seen.habit} data={data} say={say} look={look} go={go} />}
+          {seen.kind === 'habit' && <Answers habit={seen.habit} data={data} say={say} />}
         </div>
         <div className="grid content-start gap-12">
           {notes.map((n) => (
@@ -193,7 +194,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
           </div>
         ) : (
           <div className="grid content-start gap-2">
-            <button type="button" className={`button ${ready ? 'hb-soft' : ''}`} onClick={open}>Open the later matches</button>
+            <button type="button" className={`button ${ready ? 'hb-soft' : ''}`} onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>
             {practise || <p>Do they still do it?</p>}
           </div>
         )}
@@ -248,7 +249,7 @@ function Facts({ look, seen: { habit, early, narrowed }, data }: { look: Look; s
   return (
     <div className="hb-facts">
       <SourceTag from="counted" madeUp={data.habitMadeUp[habit.id]!} />
-      <p><b>Other teams{narrowed && ', all rounds'}:</b> {rate(habit.others)}, {when(habit.others)}. With {nice(habit.agent)}.{habit.others.hits > 0 && ` ${lastDate(last)}.`}</p>
+      <p><b>Other teams{narrowed && ', all rounds'}:</b> {rate(habit.others)}, {when(habit.others)}. With {nice(habit.agent)}.{habit.others.hits > 0 && last && ` ${lastDate(last)}.`}</p>
       {narrowed && <p><b>Only {only.join(', ')}.</b> In all first rounds: {rate(habit.early)}, {period(habit, 'early')}.</p>}
       {(habit.thin || habit.quality === '1hz' || (narrowed && early.rounds < EARLY_ROUNDS)) && (
         <p className="flex flex-wrap gap-2">
@@ -330,27 +331,23 @@ function EveryRound({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
             <p className="m-0">{period(seen, 'later')}</p>
             <Boxes key={`later ${key}`} boxes={part('later')} map={habit.map} data={data} />
           </>
-        : <button type="button" className="button hb-soft justify-self-start" onClick={open}>Open the later matches</button>}
+        : <button type="button" className="button hb-soft justify-self-start" onClick={open}>{later.series === 1 ? 'Open the later match' : 'Open the later matches'}</button>}
     </>
   )
 }
 
-function Answers({ habit, data, say, look, go }: {
-  habit: Habit; data: HabitData; say: string; look: Look; go: (next: Look, step?: boolean) => void
-}) {
-  const [after, open] = useOpen<HTMLHeadingElement>(look, go)
-  const { later } = look
-  // Answers pool every team that faced this setup, including later matches.
-  const list = later ? data.answers.filter((a) => a.habitId === habit.id).sort((a, b) => b.count.hits / b.count.rounds - a.count.hits / a.count.rounds) : []
+function Answers({ habit, data, say }: { habit: Habit; data: HabitData; say: string }) {
+  // Answers pool every team that faced this setup, in all matches. Each row says which teams and dates.
+  const list = data.answers.filter((a) => a.habitId === habit.id).sort((a, b) => b.count.hits / b.count.rounds - a.count.hits / a.count.rounds)
   const letter = (i: number) => String.fromCharCode(65 + i)
   return (
     <section className="grid gap-4" aria-labelledby="hb-answers">
-      <h2 ref={after} tabIndex={-1} id="hb-answers" className="hb-title">What {say} did about it</h2>
+      <h2 id="hb-answers" className="hb-title">What {say} did about it</h2>
       <p className="m-0"><b>{habit.team} with {nice(habit.agent)}.</b> All first matches: {rate(habit.early)}, {period(habit, 'early')}.</p>
-      {later && !list.length ? <p className="m-0">No ability was used against it often enough to count.</p> : (
+      {!list.length ? <p className="m-0">No ability was used against it often enough to count.</p> : (
         <div className="hb-answers">
-          <HabitMap world={data.worlds[habit.map]!} ring={{ spot: habit.spot, word: nice(habit.ability), count: habit.early.hits }} letters={list.map((a, i) => ({ ...a.from, letter: letter(i) }))} label={later ? `Where ${say} stood: ${list.map((a, i) => `${letter(i)}, ${nice(a.ability)}`).join('. ')}.` : `${habit.team}, first matches.`} />
-          {!later ? <button type="button" className="button hb-soft self-start whitespace-normal" onClick={open}>Open later matches and answers</button> : <div>
+          <HabitMap world={data.worlds[habit.map]!} ring={{ spot: habit.spot, word: nice(habit.ability), count: habit.early.hits }} letters={list.map((a, i) => ({ ...a.from, letter: letter(i) }))} label={`Where ${say} stood: ${list.map((a, i) => `${letter(i)}, ${nice(a.ability)}`).join('. ')}.`} />
+          <div>
             <p className="mt-0 font-bold">One round can be in more than one row.</p>
             <ol className="m-0 grid list-none content-start gap-4 p-0">
               {list.map((a, i) => { const l = answerLine(a, habit, data); return (
@@ -360,7 +357,7 @@ function Answers({ habit, data, say, look, go }: {
                 </div></li>
               ) })}
             </ol>
-          </div>}
+          </div>
         </div>
       )}
     </section>
@@ -373,7 +370,7 @@ function AllHabits({ data, now, visit }: { data: HabitData; now: string; visit: 
   const list = strongest(data.habits)
   return (
     <section className="mt-12 grid gap-4" aria-labelledby="hb-all">
-      <h2 id="hb-all" className="hb-title">All habits, strongest first</h2>
+      <h2 id="hb-all" className="hb-title">All habits, surest first</h2>
       <div ref={root} className="grid gap-4" onKeyDown={close}>
         <ol className="hb-all">
           {(all ? list : list.slice(0, FEW)).map((h) => (
