@@ -81,7 +81,8 @@ test('the judge guide describes the two kinds of evidence', () => {
 })
 
 test('the certainty note names its scope when the patch count changes', () => {
-  expect(render(geese + '&patch=0.1')).toContain('This uses all first and later matches.')
+  expect(render(geese + '&patch=0.1')).toContain('This uses all first matches.')
+  expect(render(geese + '&patch=0.1&later=1')).toContain('This uses all first and later matches.')
 })
 
 test('switching to the later map still identifies the first-match answer map', () => {

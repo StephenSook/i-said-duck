@@ -3,7 +3,7 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { useMore } from './useMore.ts'
 import { countOf, type Box, type Part } from './count.ts'
 import type { HabitData } from './join.ts'
-import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, many, near, nice, rate, roundExamples, span, when } from './say.ts'
+import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, rate, roundExamples, span, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
 
@@ -93,10 +93,12 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
 const columns = ['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Event', 'Patch', 'Weapon', 'Line-up']
 
 export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+  const newest = [...boxes].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') ||
+    b.match.localeCompare(a.match, 'en', { numeric: true }) || (b.roundNumber ?? 0) - (a.roundNumber ?? 0))
   const summary = (['early', 'later'] as const).flatMap(part => {
     const count = countOf(boxes, part)
     if (!count.rounds) return []
-    return [`${part === 'early' ? 'First' : 'Later'} matches: ${rate(count)}`, when(count), eventsAndPatches(boxes, part)]
+    return [`${part === 'early' ? 'First' : 'Later'} matches: ${rate(count)}`, when(count), eventsAndPatches(boxes, part), lastSeen(boxes, part)]
   }).filter(Boolean).join('. ')
   return (
     <div className="hb-table" role="region" aria-label="Every round as a table" tabIndex={0}>
@@ -104,7 +106,7 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
         <caption><span>One row for each round. {summary && summary + '.'}</span></caption>
         <thead className="sr-only @min-[60rem]:not-sr-only"><tr>{columns.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
         <tbody>
-          {boxes.map((b, i) => (
+          {newest.map((b, i) => (
             <tr key={i} data-part={b.part}>
               {[
                 b.date && day(b.date),

@@ -80,6 +80,7 @@
 // What a browser saved is never trusted. It ends up in commands a person runs, so only whole numbers, ids
 // from this page and the two words "use" and "skip" get through, both when read and when printed.
 const RULES = {
+  entry: r => r.entry === 'usual' ? `Entry time estimated from earlier matches: ${r.entryAt} s.` : `First arrival: ${r.entryAt} s.`,
   nameOf: (p) => [p.habitId, ...p.rounds.map((r) => r.id)].join(' '),
   // null means nobody answered. A list with nothing good left in it is not the answer "nobody" either.
   marks(list, round) {
@@ -254,7 +255,7 @@ function card(round, pair, group, box) {
   const nobody = el('button', { className: 'none', id: `${round.id}-none`, textContent: 'They know about nobody' })
   nobody.setAttribute('aria-pressed', String(mine()?.length === 0))
   nobody.addEventListener('click', () => { if (mine()?.length === 0) delete state.marks[round.id]; else state.marks[round.id] = []; keep(); show() })
-  return el('section', {}, el('h2', { textContent: round.name }), el('p', { textContent: about }), map(round, group, box, toggle), list, nobody)
+  return el('section', {}, el('h2', { textContent: round.name }), el('p', { textContent: about + ' ' + RULES.entry(round) }), map(round, group, box, toggle), list, nobody)
 }
 
 const answered = (p) => RULES.answered(state, p)

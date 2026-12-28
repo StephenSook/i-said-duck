@@ -14,11 +14,19 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
   const [text, setText] = useState('')
   const [asked, setAsked] = useState(false)
   const note: Note = { team: look.team, map: look.map, side: look.side, ability: look.ability, place: '', ...picked }
-  const set = (key: keyof Note) => (value: string) => setPicked({ ...note, ...(key === 'map' && { place: '' }), [key]: value })
+  const set = (key: keyof Note) => (value: string) => {
+    setAsked(false)
+    setPicked({ ...note, ...(key === 'map' && { place: '' }), [key]: value })
+  }
   const list = menu({ map: note.map, agent: '' }, data)
   const { word, habit, elsewhere } = check(note, data)
+  const open = word !== 'no-count' && !look.later
   return (
-    <form className="grid gap-3" aria-label="Check an old note" onSubmit={(e) => { e.preventDefault(); setAsked(true) }}>
+    <form className="grid gap-3" aria-label="Check an old note" onSubmit={(e) => {
+      e.preventDefault()
+      setAsked(true)
+      if (open) onShow(note)
+    }}>
       <label htmlFor={id} className="grid gap-1"><span>Your note, if you want it beside you. It stays in this browser.</span>
         <textarea id={id} className="field" rows={2} value={text} maxLength={500} autoComplete="off" onChange={(e) => setText(e.target.value)} />
       </label>
@@ -31,9 +39,9 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
         </Choose>
         <Choose name="Near" value={note.place} onPick={set('place')}><option value="">Any place</option>{data.worlds[note.map]?.places.map((p) => <option key={p.name}>{p.name}</option>)}</Choose>
       </div>
-      <button type="submit" className="button justify-self-start">Check this note</button>
+      <button type="submit" className="button justify-self-start whitespace-normal">{open ? 'Open later matches to check this note' : 'Check this note'}</button>
       <div aria-live="polite">
-        {asked && (
+        {asked && !open && (
           <div className="hb-open" data-note={word}>
             <b className="text-xl">{WORD[word]}</b>
             {word === 'no-count'

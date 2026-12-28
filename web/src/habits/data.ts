@@ -1,4 +1,5 @@
 import { selected } from '../source/index.ts'
+import recounts from './recounts.json' with { type: 'json' }
 import answersUrl from '../../../content/made-up/answers.json?url&no-inline'
 import mapsUrl from '../../../content/made-up/maps.json?url&no-inline'
 import seasonUrl from '../../../content/made-up/season/habits.json?url&no-inline'
@@ -19,5 +20,5 @@ export async function loadHabits(signal?: AbortSignal): Promise<HabitData> {
     get<Files['season']>(seasonUrl, signal), get<Files['answers']>(answersUrl, signal), get<Files['weapons']>(weaponsUrl, signal),
     get<Files['tried']>(triedUrl, signal), get<Files['maps']>(mapsUrl, signal),
   ])
-  return join({ pond: madeUp, season, answers, weapons, tried, maps })
+  return join({ pond: madeUp, season, answers, weapons, tried, maps }, recounts)
 }
