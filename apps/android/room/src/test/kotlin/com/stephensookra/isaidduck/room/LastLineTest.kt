@@ -38,6 +38,7 @@ class LastLineTest {
         val room = revealed("You see it is NOT there!")
         val line = room.revealed.now.suggestedLine
         assertEquals("their alarm box is gone", line.skipIf)
-        room.after(Role.Coach, ClientMsg.Finish(room.roundId, line))
+        // One arrow is too few to name a seat, so the coach picks one.
+        room.after(Role.Coach, ClientMsg.Finish(room.roundId, line.copy(who = line.who.ifEmpty { "Seat 2" })))
     }
 }

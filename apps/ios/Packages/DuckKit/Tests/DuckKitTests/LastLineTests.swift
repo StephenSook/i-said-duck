@@ -43,6 +43,9 @@ import Testing
         var room = try revealed("You see it is NOT there!")
         guard case .revealed(let now, _) = room.view else { Issue.record("Expected reveal"); return }
         #expect(now.suggestedLine.skipIf == "their alarm box is gone")
-        try room.finish(now.suggestedLine)
+        // One arrow is too few to name a seat, so the coach picks one.
+        var line = now.suggestedLine
+        if line.who.isEmpty { line.who = "Seat 2" }
+        try room.finish(line)
     }
 }
