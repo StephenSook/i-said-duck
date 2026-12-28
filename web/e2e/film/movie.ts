@@ -115,7 +115,11 @@ async function record(h: Hand, part: Part, size: Size, dir: string, faults: stri
     const { at, words, madeUp: example } = await snapshot(page)
     if (!words) throw Error('Blank screen at ' + name)
     madeUp ||= example
-    steps.push({ name, started, at, words })
+    // The first picture can be stamped a few ms ahead of the clock, like the last one.
+    const early = frames[0]! - at
+    if (early > 100) throw Error(`${name} came ${early} ms before the first picture`)
+    const from = Math.max(frames[0]!, steps.at(-1)?.at ?? 0)
+    steps.push({ name, started: started && Math.max(started, from), at: Math.max(at, from), words })
     await wait(holdMs ?? Math.ceil(reading(before, words) * 1000))
     before = words
   }
