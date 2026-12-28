@@ -22,3 +22,12 @@ Fix the home page and results after a judge's first three minutes. Keep the draw
 - Direct Node runs passed for words, facts, look, scenes, leaks and size. The facts list has 19 manual checks and seven missing items.
 - The sandbox blocked the tsx socket during `pnpm check`, the server tests, preview port 4391 and Chromium startup. Approval requests failed. Playwright listed 15 cases and ran none.
 - Screen fit, label overlap, keyboard use, reduced motion, the idle example and saved image appearance remain unchecked in a browser. No browser or server stayed open.
+
+## After the agent
+
+- Claude Code looked at the pages. The coach's wires covered part of the new pitch, "Nobody moved." covered the line above it, and one page gave seat 4 two different times. All fixed, each with a test.
+- The result said "Nobody cleared it in time" when all five were in time and none used an ability. It now says what was missing.
+- An arrow has one time again: when it reaches the spot, or when it stops if it never does.
+- No person has reviewed it.
+
+Commits: 1d4405723d12

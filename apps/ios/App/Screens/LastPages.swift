@@ -94,10 +94,7 @@ struct CardPage: View {
                     row("Other teams", card.habit.others)
                 }
                 Text("Made up, like every team and count in this copy.").font(.small)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 16) { actions }
-                    VStack(alignment: .leading, spacing: 4) { actions }
-                }
+                (textSize >= .xxLarge ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 16))) { actions }
                 .buttonStyle(.quiet)
                 .foregroundStyle(Look.deepSky)
             }
