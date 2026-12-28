@@ -6,25 +6,27 @@ import android.graphics.Paint as Ink
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.pdf.PdfDocument
 import android.print.PrintAttributes
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.core.graphics.withTranslation
 import com.stephensookra.isaidduck.room.*
 import kotlin.math.roundToInt
 
 internal class CardSheet(val bounds: RectF, val blocks: List<StaticLayout>)
 
-internal fun drawCard(pdf: PdfDocument, attributes: PrintAttributes, card: View.Finished, world: World): CardSheet {
+/** The sheet in the printer, in points of 1/72 inch. Printers give thousandths of an inch. */
+internal class Paper(attributes: PrintAttributes) {
+    private val size = attributes.mediaSize ?: PrintAttributes.MediaSize.NA_LETTER
+    private val margins = attributes.minMargins ?: PrintAttributes.Margins.NO_MARGINS
+    val width = (size.widthMils * 0.072).roundToInt()
+    val height = (size.heightMils * 0.072).roundToInt()
+    val area = RectF(margin(margins.leftMils), margin(margins.topMils), width - margin(margins.rightMils), height - margin(margins.bottomMils))
+    private fun margin(mils: Int) = maxOf(36f, mils * 0.072f) + 3f
+}
+
+internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: World): CardSheet {
     val shown = requireNotNull(card.shown)
-    val size = attributes.mediaSize ?: PrintAttributes.MediaSize.NA_LETTER
-    val margins = attributes.minMargins ?: PrintAttributes.Margins.NO_MARGINS
-    // Printers give thousandths of an inch. PDF uses 72 points per inch.
-    val paperWidth = (size.widthMils * 0.072).roundToInt()
-    val paperHeight = (size.heightMils * 0.072).roundToInt()
-    fun margin(mils: Int) = maxOf(36f, mils * 0.072f) + 3f
-    val area = RectF(margin(margins.leftMils), margin(margins.topMils),
-        paperWidth - margin(margins.rightMils), paperHeight - margin(margins.bottomMils))
     require(!area.isEmpty)
     val width = maxOf(520, area.width().toInt())
     val habit = card.habit
@@ -94,22 +96,12 @@ internal fun drawCard(pdf: PdfDocument, attributes: PrintAttributes, card: View.
     val scale = minOf(1f, area.width() / width, area.height() / height)
     val left = area.centerX() - width * scale / 2
     val bounds = RectF(left, area.top, left + width * scale, area.top + height * scale)
-    val page = pdf.startPage(PdfDocument.PageInfo.Builder(paperWidth, paperHeight, 1).create())
-    try {
-        with(page.canvas) {
-            translate(left, area.top)
-            scale(scale, scale)
-            for ((block, y) in blocks) {
-                save()
-                translate(0f, y)
-                block.draw(this)
-                restore()
-            }
-            translate(map.left, map.top)
-            drawCardMap(shown, map.width() / world.size.w, world)
-        }
-    } finally {
-        pdf.finishPage(page)
+    with(canvas) {
+        translate(left, area.top)
+        scale(scale, scale)
+        for ((block, y) in blocks) withTranslation(0f, y) { block.draw(this) }
+        translate(map.left, map.top)
+        drawCardMap(shown, map.width() / world.size.w, world)
     }
     return CardSheet(bounds, blocks.map { it.first })
 }

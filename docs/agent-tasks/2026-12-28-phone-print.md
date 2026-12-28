@@ -22,3 +22,14 @@ Tests first. Swift failed on the old code because drawCard and the final reveal 
 - Gradle's lock and socket were blocked before Android compilation or tests, both before and after implementation.
 - Local ports blocked server tests and the website print test. Approval requests failed.
 - No device, app launch, printer, dialog, cancellation, iPad anchor, visibility, keyboard, reduced motion or layout checks at 320, 390, 768 or 1366.
+
+## After the agent
+
+- The Android part did not compile. A PDF file on Android is no `Closeable`, and the code used it as one.
+- The Android tests then failed, because the desktop test machine cannot make an Android PDF. The drawing no longer knows about the file, so the tests draw the same page on a picture. Claude Code looked at the normal, the longest, the empty-seat and the old-notes pages.
+- A new test makes the file on a real phone. It passed on a Pixel 10: one Letter page, and the page was read.
+- Android unit tests, the release lint and 126 Swift tests passed.
+
+Not checked: the print screen itself on any phone, cancelling, a page on paper, the iPad popover, and a second Android phone. No person has reviewed the agent's code.
+
+Commits: cda366aa8f7d

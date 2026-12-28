@@ -3,12 +3,11 @@ package com.stephensookra.isaidduck
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.pdf.PdfDocument
 import android.print.PrintAttributes
 import androidx.activity.ComponentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
-import java.io.ByteArrayOutputStream
+import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,23 +36,22 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     }
 
     private fun printPage(card: View.Finished, size: PrintAttributes.MediaSize): String {
-        val attributes = PrintAttributes.Builder().setMediaSize(size).build()
-        return PdfDocument().use { pdf ->
-            val sheet = drawCard(pdf, attributes, card, content.world)
-            val info = pdf.pages.single()
-            val letter = size == PrintAttributes.MediaSize.NA_LETTER
-            assertEquals(if (letter) 612 else 595, info.pageWidth)
-            assertEquals(if (letter) 792 else 842, info.pageHeight)
-            assertTrue(sheet.bounds.left >= 35 && sheet.bounds.top >= 35)
-            assertTrue(sheet.bounds.right <= info.pageWidth - 35 && sheet.bounds.bottom <= info.pageHeight - 35)
-            val bytes = ByteArrayOutputStream()
-            pdf.writeTo(bytes)
-            assertTrue(bytes.size() > 0)
-            sheet.blocks.joinToString("\n") { block ->
-                assertEquals(block.text.length, block.getLineEnd(block.lineCount - 1))
-                for (i in 0 until block.lineCount) assertTrue(block.getLineMax(i) <= block.width + 1)
-                block.text
-            }
+        val paper = Paper(PrintAttributes.Builder().setMediaSize(size).build())
+        val letter = size == PrintAttributes.MediaSize.NA_LETTER
+        assertEquals(if (letter) 612 else 595, paper.width)
+        assertEquals(if (letter) 792 else 842, paper.height)
+        val image = Bitmap.createBitmap(paper.width * 2, paper.height * 2, Bitmap.Config.ARGB_8888)
+        image.eraseColor(Color.WHITE)
+        val sheet = drawCard(Canvas(image).apply { scale(2f, 2f) }, paper.area, card, content.world)
+        System.getenv("PRINT_PICTURES")?.let { folder ->
+            File(folder, "card-${paper.width}-${card.text.length}.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        assertTrue(sheet.bounds.left >= 35 && sheet.bounds.top >= 35)
+        assertTrue(sheet.bounds.right <= paper.width - 35 && sheet.bounds.bottom <= paper.height - 35)
+        return sheet.blocks.joinToString("\n") { block ->
+            assertEquals(block.text.length, block.getLineEnd(block.lineCount - 1))
+            for (i in 0 until block.lineCount) assertTrue(block.getLineMax(i) <= block.width + 1)
+            block.text
         }
     }
 

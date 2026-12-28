@@ -11,6 +11,7 @@ import android.print.PrintDocumentInfo
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.World
 import java.io.IOException
+import java.io.OutputStream
 import kotlin.concurrent.thread
 
 internal class CardPrintAdapter(private val card: View.Finished, private val world: World) : PrintDocumentAdapter() {
@@ -31,16 +32,13 @@ internal class CardPrintAdapter(private val card: View.Finished, private val wor
         pages: Array<out PageRange>, destination: ParcelFileDescriptor, cancellation: CancellationSignal,
         callback: WriteResultCallback,
     ) {
-        val paper = attributes
+        val paper = Paper(attributes)
         thread(name = "Print card") {
             val requested = pages.any { it.start == 0 }
             try {
                 ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
                     if (cancellation.isCanceled || !requested) return@use
-                    PdfDocument().use { pdf ->
-                        drawCard(pdf, paper, card, world)
-                        if (!cancellation.isCanceled) pdf.writeTo(output)
-                    }
+                    writeCard(output, paper, card, world, cancellation)
                 }
             } catch (_: IllegalArgumentException) {
                 callback.onWriteFailed("Choose a larger sheet of paper.")
@@ -51,5 +49,17 @@ internal class CardPrintAdapter(private val card: View.Finished, private val wor
             }
             if (cancellation.isCanceled || !requested) callback.onWriteCancelled() else callback.onWriteFinished(arrayOf(PageRange(0, 0)))
         }
+    }
+}
+
+internal fun writeCard(output: OutputStream, paper: Paper, card: View.Finished, world: World, cancellation: CancellationSignal) {
+    val pdf = PdfDocument()
+    try {
+        val sheet = pdf.startPage(PdfDocument.PageInfo.Builder(paper.width, paper.height, 1).create())
+        drawCard(sheet.canvas, paper.area, card, world)
+        pdf.finishPage(sheet)
+        if (!cancellation.isCanceled) pdf.writeTo(output)
+    } finally {
+        pdf.close()
     }
 }
