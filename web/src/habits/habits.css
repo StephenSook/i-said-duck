@@ -62,7 +62,8 @@
 .hb-soft { background: var(--color-pale-sun); color: var(--color-ink); }
 .hb-list { margin: 0; padding-left: 20px; list-style: disc; display: grid; gap: 8px; line-height: 1.4; }
 
-.hb-below { display: grid; gap: 48px; margin-top: 48px; }
+/* Without a named column the browser measures every row of the long table many times: 230 ms a layout against 5. */
+.hb-below { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; margin-top: 48px; }
 .hb-title { margin: 0; font-size: 1.75rem; line-height: 1.1; font-weight: 900; text-wrap: balance; }
 .hb-part { margin: 8px 0 0; font-size: 1.25rem; font-weight: 900; }
 .hb-boxes { display: flex; flex-wrap: wrap; }
