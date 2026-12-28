@@ -4,8 +4,10 @@ import com.stephensookra.isaidduck.core.RoomStore
 import com.stephensookra.isaidduck.core.ToolException
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardOpenOption.READ
 import kotlinx.serialization.json.*
 
 class SavedRoom(val invite: String, val text: String)
@@ -29,9 +31,11 @@ internal fun RoomStorage.store(invite: String): RoomStore = object : RoomStore {
     }
 }
 
-class RoomFile(folder: File) : RoomStorage {
+class RoomFile(private val folder: File) : RoomStorage {
     private val file = File(folder, "nearby.json")
     private val next = File(folder, "nearby.new")
+
+    fun exists() = !Files.notExists(file.toPath())
 
     override fun read(): SavedRoom? {
         if (Files.notExists(file.toPath())) return null
@@ -50,6 +54,7 @@ class RoomFile(folder: File) : RoomStorage {
                 it.fd.sync()
             }
             Files.move(next.toPath(), file.toPath(), ATOMIC_MOVE)
+            syncFolder()
         } finally {
             Files.deleteIfExists(next.toPath())
         }
@@ -58,5 +63,9 @@ class RoomFile(folder: File) : RoomStorage {
     override fun clear() {
         Files.deleteIfExists(next.toPath())
         Files.deleteIfExists(file.toPath())
+        syncFolder()
     }
+
+    // The new name is in the folder, and the folder is written on its own. Without this a power cut can bring the old text back.
+    private fun syncFolder() = FileChannel.open(folder.toPath(), READ).use { it.force(true) }
 }

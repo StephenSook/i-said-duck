@@ -2,7 +2,7 @@
 
 The coach's phone or tablet is the room. The players' phones talk to it over Bluetooth. Nothing goes to a server. The rules that stop anyone from peeking are in [core/nearby](../core/nearby) and section 20 of [the plan](../TEAM.PLAN.md). This page is only about how the bytes travel, so that iPhone and Android do the same.
 
-**State: being built. Not tried on real phones yet, so we claim nothing about it.**
+**State: a coach and five players finish a round in our tests, on an Android emulator and two iPhone simulators. Those tests carry the messages in memory. Bluetooth between real phones is not tried yet, so we claim nothing about it.**
 
 ## The code on the coach's screen
 
@@ -56,3 +56,9 @@ The coach's device first signs the seat list when the coach taps "Everyone is in
 The camera scans a seat code. You can paste it instead. Only starting or joining this kind of room needs Bluetooth. The coach keeps the room in memory. Each player keeps a room file on the device, outside backups, with the invite, round and drawing. The coach reads the final line aloud.
 
 "Leave room" and "Leave it" remove both the saved file and any unfinished copy. The app also removes the Keychain key if it can read the invite for that seat. If the phone loses its key, scanning the code starts a fresh join. If the coach already counted the old key, start a new room.
+
+## Android privacy
+
+- The app asks for Bluetooth access when you start or join a room with no internet. Older Android phones ask for location to find the room.
+- The scanner asks for the camera when you tap "Scan code". It reads frames in memory and saves none. You can paste the code instead.
+- The coach keeps the room in memory. The player's private room file holds the invite and the saved round, including the drawing. It stays when the app closes. "Leave it" removes the file. If the file is damaged, the phone can remove it even if it cannot find the old key.

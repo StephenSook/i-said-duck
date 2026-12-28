@@ -127,7 +127,10 @@ android {
         named("test") { kotlin.directories += "src/sharedTest/kotlin" }
         named("test") { resources.directories += rootDir.resolve("../../reader/cases/shared").path }
         named("test") { resources.directories += rootDir.resolve("../../contracts/fixtures").path }
-        named("androidTest") { kotlin.directories += "src/sharedTest/kotlin" }
+        named("androidTest") {
+            kotlin.directories += "src/sharedTest/kotlin"
+            kotlin.directories += project(":nearby").file("src/sharedTest/kotlin").path
+        }
     }
     testOptions.unitTests.isIncludeAndroidResources = true
 
@@ -225,6 +228,10 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.activity.compose)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.compose)
+    implementation(libs.zxing.core)
     implementation(libs.serialization.json)
     implementation(libs.okhttp)
 

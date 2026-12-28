@@ -15,6 +15,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
+import android.bluetooth.BluetoothDevice
 import android.provider.Settings
 import java.util.UUID
 
@@ -37,9 +39,20 @@ class BluetoothLine(context: Context, private val loop: RoomLoop, private val co
     private val app = context.applicationContext
     private var radio: Radio? = null
 
+    private val avoided = mutableMapOf<BluetoothDevice, Long>()
+
+    override fun avoidCurrent(ms: Long) {
+        val device = (radio as? PlayerRadio)?.device ?: return
+        avoided[device] = SystemClock.elapsedRealtime() + ms
+    }
+
     override fun open(service: UUID, events: Line.Events) {
         close()
-        val next = if (coach) CoachRadio(app, loop, service, events) else PlayerRadio(app, loop, service, events)
+        val next = if (coach) CoachRadio(app, loop, service, events) else PlayerRadio(app, loop, service, events) { device ->
+            val now = SystemClock.elapsedRealtime()
+            avoided.values.removeAll { it <= now }
+            device !in avoided
+        }
         radio = next
         next.start(coach)
     }

@@ -35,6 +35,7 @@ class RoomThread : RoomLoop, AutoCloseable {
 interface Line {
     fun open(service: UUID, events: Events)
     fun close()
+    fun avoidCurrent(ms: Long) {}
     fun send(peer: Pipe, text: String) = peer.send(text)
 
     interface Events {
@@ -153,6 +154,12 @@ internal class RoomLink(
 
     fun send(number: Long, text: String) {
         peers.entries.firstOrNull { it.value == number }?.let { line.send(it.key, text) }
+    }
+
+    fun tryAnother(number: Long, skipFor: Long) {
+        if (coach || number !in peers.values) return
+        line.avoidCurrent(skipFor)
+        attempt?.failed("Looking for the coach.")
     }
 
     fun stop() {

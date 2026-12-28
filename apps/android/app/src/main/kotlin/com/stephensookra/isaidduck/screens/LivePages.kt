@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.stephensookra.isaidduck.*
+import com.stephensookra.isaidduck.nearby.BadCode
+import com.stephensookra.isaidduck.nearby.readCode
 import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.Place
 import com.stephensookra.isaidduck.room.RevealDetails
@@ -35,7 +37,7 @@ import com.stephensookra.isaidduck.room.live.*
 import com.stephensookra.isaidduck.room.readable
 
 @Composable
-internal fun LivePages(content: Content, back: () -> Unit) {
+internal fun LivePages(content: Content, nearby: (String) -> Unit = {}, back: () -> Unit) {
     val activity = LocalActivity.current as ComponentActivity
     val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
     val store = room.store(activity)
@@ -46,7 +48,7 @@ internal fun LivePages(content: Content, back: () -> Unit) {
     }
     if (session == null) {
         BackHandler { leave() }
-        return Join(room, content, store, ::leave)
+        return Join(room, content, store, nearby, ::leave)
     }
     val state = session.state
     val drawing = state.view as? View.Drawing
@@ -90,7 +92,7 @@ internal fun LiveBar(state: SeatState, back: () -> Unit) {
     val large = bigText()
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (large) Text(seat ?: "Live room", Modifier.weight(1f), style = Type.strong)
+            if (large) Text(listOfNotNull("Live room", seat).joinToString(" / "), Modifier.weight(1f), style = Type.strong)
             else Text(listOfNotNull("Live room", status, seat).joinToString(" / "), announce.weight(1f), style = Type.strong)
             QuietButton("Back", colour = Paint.ink, onClick = back)
         }
@@ -99,7 +101,7 @@ internal fun LiveBar(state: SeatState, back: () -> Unit) {
 }
 
 @Composable
-private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () -> Unit) {
+private fun Join(room: LiveRoom, content: Content, store: SeatStore, nearby: (String) -> Unit, back: () -> Unit) {
     val activity = LocalActivity.current as ComponentActivity
     val closed = !BuildConfig.DEBUG && BuildConfig.ROOM_SITE.isEmpty()
     var instructions by remember(store) { mutableStateOf(store.instructions()) }
@@ -112,6 +114,20 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { connect(room.link, it) }
     fun join(link: String) {
+        if (link.startsWith("isaidduck-nearby:")) {
+            room.link = ""
+            try {
+                if (readCode(link).isBlank()) throw BadCode()
+                nearby(link)
+            } catch (bad: BadCode) {
+                fault = bad.message
+            }
+            return
+        }
+        if (closed) {
+            fault = "Live rooms are not open yet."
+            return
+        }
         val ticket = invite(link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG)
         if (ticket == null) {
             fault = linkError(link, BuildConfig.ROOM_SITE)
@@ -124,16 +140,19 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
         else connect(link, true)
     }
     Page("Join a room", Paint.sun, null, footer = {
-        if (!closed) MainButton("Join") { join(room.link.trim()) }
+        MainButton("Join") { join(room.link.trim()) }
     }) {
         Title("Join a room")
-        if (closed) Text("Rooms are not open yet.") else {
-            SaveNotice(store.notices)
-            if (saved != null) QuietButton("Return to room", colour = Paint.ink) { join(saved) }
-            SentenceField("Invite link", room.link) { room.link = it; fault = null }
-            Text("Point your camera app at the coach's code, or paste your player link here.", style = Type.small)
-            fault?.let { Fault(it, "Ask the coach for the player link.") }
+        Text(if (closed) "Room with no internet" else "Live room or room with no internet")
+        SaveNotice(store.notices)
+        if (saved != null) QuietButton("Return to room", colour = Paint.ink) { join(saved) }
+        ScanCode { join(it.trim()) }
+        SentenceField("Invite link", if (room.link.isEmpty()) "" else "Code pasted") {
+            room.link = it.removePrefix("Code pasted").removeSuffix("Code pasted").trim()
+            fault = null
         }
+        Text("Paste your code or player link here.", style = Type.small)
+        fault?.let { Fault(it, "Scan or paste the code again.") }
         instructions?.let { line ->
             Card {
                 Text("Seat ${line.seat.number}, your last line", style = Type.strong)
@@ -207,7 +226,7 @@ internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
                     Title(if (view.mine == null) "Arrow ready" else "Locked in")
                     Text("\"${readable(view.round.wording)}\"", style = Type.quote)
                     if (state.pending != null) Text("Waiting for the room to confirm.")
-                    else if (view.myReason == null) OneWord(view.round, send)
+                    else if (view.myReason == null) OneWord(view.round) { send(ClientMsg.Say(view.round.id, it)) }
                     else {
                         Text("Waiting for the others.")
                         view.mine?.let { mine ->
@@ -237,17 +256,17 @@ internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
 }
 
 @Composable
-private fun OneWord(round: LiveRound, send: (ClientMsg) -> Unit) {
+internal fun OneWord(round: LiveRound, send: (Reason) -> Unit) {
     var word by rememberSaveable(round.id) { mutableStateOf("") }
     Text("Which word did you act on?", style = Type.strong)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (choice in round.choices) Toggle(choice, word == choice) { word = choice }
     }
     MainButton("I took it this way", enabled = word.isNotEmpty(), detail = "I thought the words meant this.") {
-        send(ClientMsg.Say(round.id, Reason(word, "took-it-this-way")))
+        send(Reason(word, "took-it-this-way"))
     }
     MainButton("I chose this", enabled = word.isNotEmpty(), detail = "I picked the move myself.") {
-        send(ClientMsg.Say(round.id, Reason(word, "chose-it")))
+        send(Reason(word, "chose-it"))
     }
 }
 

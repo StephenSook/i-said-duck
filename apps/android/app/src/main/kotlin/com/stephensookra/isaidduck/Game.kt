@@ -259,6 +259,7 @@ class Game private constructor(val first: Content, private var pending: String?,
     fun back() = show(open.dropLast(1))
     fun backToArrows() = show(emptyList())
 
+    var onLift: ((Sketch) -> Unit)? = null
     var onSketch: ((Sketch) -> Unit)? = null
 
     fun sketch(dragging: Boolean = false, change: Sketch.() -> Sketch) {
@@ -267,7 +268,12 @@ class Game private constructor(val first: Content, private var pending: String?,
         desk = desk.copy(sketch = ready.change())
         onSketch?.invoke(desk.sketch)
         refusal = null
-        if (!dragging) keep()
+        if (!dragging) lifted()
+    }
+
+    fun lifted() {
+        onLift?.invoke(desk.sketch)
+        keep()
     }
 
     val canSwitch get() = coach is View.Finished && first.examples.size > 1

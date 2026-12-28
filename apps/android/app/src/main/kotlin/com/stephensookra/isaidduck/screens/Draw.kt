@@ -100,7 +100,7 @@ private val uses = listOf("At the start" to 0.0, "Halfway" to 0.5, "Near the end
 fun Draw(
     game: Game, seat: Seat, page: View.Drawing, locked: Int,
     places: List<Place> = game.content.places.getValue(page.round.scene.id), skipGuess: (() -> Unit)? = null,
-    recorded: (@Composable () -> Unit)? = null, onLock: ((Draft) -> Unit)? = null,
+    recorded: (@Composable () -> Unit)? = null, notice: (@Composable () -> Unit)? = null, onLock: ((Draft) -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val round = page.round
@@ -131,6 +131,7 @@ fun Draw(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            notice?.invoke()
             if (!guessing && recorded == null) SeatTitle(seat, locked, game::reveal)
             Text("\"${round.wording}\"", style = Type.quote)
             if (recorded != null) recorded()
@@ -225,7 +226,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
                     touch.consume()
                     if (up) break
                 }
-                game.keep()
+                game.lifted()
             }
         },
         me = seat.takeUnless { guessing },

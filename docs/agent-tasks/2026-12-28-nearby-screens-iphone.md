@@ -39,4 +39,12 @@ I wrote the tests first. The old code dropped the early player and failed the re
 - Swift 6 typechecked the app for the simulator and device with warnings as errors. The sandbox blocked the tsx pipe in pnpm check. Art, types, lint, facts, words, look and scenes passed separately.
 - No real Keychain check passed. I did not test a power cut, Bluetooth, keyboard, reduced motion or the four screen widths on a device or simulator.
 
-Commits:
+
+## After the agent
+
+- The six seconds in the brief were wrong, and the agent built what the brief said. A real coach is quiet until everyone is in. "The six seconds" above is the corrected rule.
+- Claude Code built the core again, and then all 36 NearbyKit tests passed with the real Keychain.
+- The round with a coach and five players passed on an iPhone SE and an iPhone 17 Pro simulator, with normal and with the largest text. It took four tries. Each failure was the test: it grabbed the dot while scrolling, tapped under the main button, and did not wait for a menu.
+- The messages travel in memory there. No real phone has tried Bluetooth.
+
+Commits: 864c2312de95 6ed431a76fb9 5695b414f7d5

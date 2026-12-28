@@ -7,6 +7,7 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 kotlin {
+    sourceSets.named("test") { kotlin.srcDir("src/sharedTest/kotlin") }
     compilerOptions {
         jvmTarget = JvmTarget.JVM_17
         allWarningsAsErrors = true

@@ -11,8 +11,11 @@ import android.os.ParcelUuid
 import java.util.UUID
 
 @SuppressLint("MissingPermission")
-internal class PlayerRadio(app: Context, loop: RoomLoop, service: UUID, events: Line.Events) :
-    Radio(app, loop, service, events) {
+internal class PlayerRadio(
+    app: Context, loop: RoomLoop, service: UUID, events: Line.Events,
+    private val allowed: (BluetoothDevice) -> Boolean,
+) : Radio(app, loop, service, events) {
+    val device get() = gatt?.device
     private var scanner: BluetoothLeScanner? = null
     private var gatt: BluetoothGatt? = null
     private var pipe: Pipe? = null
@@ -31,7 +34,7 @@ internal class PlayerRadio(app: Context, loop: RoomLoop, service: UUID, events: 
     private val found = object : ScanCallback() {
         override fun onScanFailed(errorCode: Int) = post { if (scanner != null) events.failed(RETRY) }
         override fun onScanResult(callbackType: Int, result: ScanResult) = post {
-            if (scanner == null) return@post
+            if (scanner == null || !allowed(result.device)) return@post
             scanner?.stopScan(this)
             scanner = null
             waitForSystem()
