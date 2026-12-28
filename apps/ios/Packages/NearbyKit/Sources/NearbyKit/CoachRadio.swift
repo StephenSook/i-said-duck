@@ -8,7 +8,7 @@ import Foundation
     private var phones: [UUID: CBCentral] = [:]
     private var queue = Notifications()
     private var writable = true
-    private var heard: Set<UUID> = []
+    private var spoken: Set<UUID> = []
     private var restarted: ContinuousClock.Instant?
     private var again: Task<Void, Never>?
 
@@ -40,7 +40,7 @@ import Foundation
     private func drop(_ device: UUID) {
         guard let line = lines.removeValue(forKey: device) else { return }
         phones[line.id] = nil
-        heard.remove(line.id)
+        spoken.remove(line.id)
         queue.remove(line.id)
         emit(.gone(line.id))
     }
@@ -50,7 +50,7 @@ import Foundation
     /// This touches everybody. A phone that never said anything cannot cause it, and it happens at most every 30 seconds.
     private func stalled(_ device: UUID) {
         guard let line = lines[device] else { return }
-        let spoke = heard.contains(line.id)
+        let spoke = spoken.contains(line.id)
         drop(device)
         guard spoke, again == nil else { return }
         let at = restarted.map { $0 + .seconds(30) } ?? .now
@@ -126,7 +126,7 @@ import Foundation
         for request in requests where !line.ended {
             guard let data = request.value else { continue }
             for text in line.receive(data) {
-                heard.insert(line.id)
+                spoken.insert(line.id)
                 emit(.got(line.id, text))
             }
         }
