@@ -332,6 +332,11 @@ public struct RevealFacts: Equatable, Sendable {
         if let reason { return reason }
         if result == .uncertain { return TableWords.unsure }
         if let jobTitle { return jobTitle }
+        if result == .met && goals.contains(.ignore) && used.isEmpty { return "Nobody spent anything here." }
+        if !goals.contains(.oneClears) {
+            if !used.isEmpty { return "\(names(used)) used \(used.count == 1 ? "an ability" : "abilities") here." }
+            return arrivals.isEmpty ? "Nobody went in." : "\(names(arrivals)) went in."
+        }
         if !clears.isEmpty { return "\(names(clears.sorted())) \(clears.count == 1 ? "has" : "have") the job." }
         let stops = owners.filter { seat in
             arrows.first { $0.seat == seat }?.path.last.map { round.notes.spot.containsSpotPoint($0) } == true
@@ -557,7 +562,10 @@ extension LastLine {
             return there ? "You drew \(spot). Skip that check unless you see it." : "Skip the check at \(spot) unless you see it. \(go)"
         }
         guard let assigned = assignedSeat else { return "Ask the coach who checks \(spot)." }
-        if assigned == seat { return "This is your job. Check \(spot) with \(withWhat), \(when). Skip it if \(skipIf)." }
+        if assigned == seat {
+            let missing = end != nil ? "" : refused ? "\(go) " : "No answer. "
+            return "\(missing)This is your job. Check \(spot) with \(withWhat), \(when). Skip it if \(skipIf)."
+        }
         if there { return handOff(spot) }
         if cleared { return handOff(spot, go: go) }
         let same = called == seat ? "" : "No change for you. "

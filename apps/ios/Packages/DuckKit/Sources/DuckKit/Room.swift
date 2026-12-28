@@ -60,8 +60,8 @@ public struct Room: Sendable {
     private var baseline: Shown? { shown.last { $0.kind != .sameWords } }
 
     public var control: Shown? {
-        guard shown.last?.kind == .newWords, let before = shown.dropLast().last(where: { $0.kind != .sameWords }) else { return nil }
-        return shown.last { $0.kind == .sameWords && words($0.round.wording) == words(before.round.wording) }
+        guard shown.last?.kind == .newWords, let previous = shown.dropLast().last, previous.kind == .sameWords else { return nil }
+        return previous
     }
 
     public var canChangeWords: Bool {

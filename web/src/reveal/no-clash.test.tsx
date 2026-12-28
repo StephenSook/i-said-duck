@@ -22,7 +22,8 @@ import { closeCall } from './closeCall.ts'
 import { Compare } from './Compare.tsx'
 import { ResultSummary } from './Picture.tsx'
 import { Reveal } from './Reveal.tsx'
-import { cardText, extraWalkers, goalLine, jobChange, requestLine, resultLines, seatState, spotResult, summary } from './say.ts'
+import * as say from './say.ts'
+import { cardText, extraWalkers, goalLine, requestLine, resultLines, seatState, spotResult, summary } from './say.ts'
 
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 beforeAll(() => vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } }))
@@ -123,13 +124,13 @@ function checkMap(html: string, s: Shown) {
     const row = paths.match(new RegExp('<li>Seat ' + a.seat + ' (.*?)</li>'))![1]!
     const at = r.arrivals.find(t => t.seat === a.seat)!.at
     check(row.startsWith('stays put') === !!a.hold && row.includes('Uses ') === !!a.stamp, 'spoken move')
-    check(at === null ? !row.includes('At the spot') : row.includes('At the spot at ' + Number(at.toFixed(2)) + ' second'), 'spoken arrival')
+    check(at === null ? !row.includes('At the spot') : row.includes('At the spot at ' + Number((at + 1e-9).toFixed(2)) + ' second'), 'spoken arrival')
   }
   const drawn = [...html.matchAll(/data-arrow="(\d)"( data-hold)?/g)]
   check(drawn.length === n && answers.every(a => drawn.some(m => Number(m[1]) === a.seat && !!m[2] === !!a.hold)), 'drawn seats')
   check(words.includes(answered), 'answer count')
   check(still || words.includes(count), 'plan count')
-  const job = words.match(elsewhere ? /Seats? [\d, and]+ cleared it\./ : /Seats? [\d, and]+ ha(?:s|ve) the job\./)?.[0]
+  const job = words.match(/Seats? [\d, and]+ (?:cleared it|ha(?:s|ve) the job)\./)?.[0]
   const comparing = html.includes('compare-words')
   if (comparing) check(!job && words.includes(count), 'plan count without a second job title')
   else check(title === 'job' ? !!job && named(job) === clears.join('') : !job && words.includes(title), 'job title')
@@ -305,7 +306,10 @@ it.each([goals[1]!, goals[2]!])('rejects a planted check on the $how card', goal
   finish(room, 2, false, true)
 })
 
-it('explains a change of seat after a clear', () => finish(play(start(0), ['clear']), 2, false))
+it('prints the new job and the missing answer together', () => {
+  const { html } = finish(play(start(0), ['clear']), 2, false)
+  expect(text(html)).toContain('Seat 2. No answer. This is your job. Check the corner with a drone')
+})
 it('does not suggest another seat drew the same place with only one arrow', () => finish(play(start(0), ['walk'], [goals[2]!]), 2, false))
 it('explains a new job after everyone kept clear', () => finish(play(start(0), SEATS.map(() => 'away'), [goals[1]!]), 1, false))
 
@@ -377,6 +381,41 @@ it.each([
   expect(() => checkReveal(changed, s, false)).toThrow(claim)
 })
 
+function checkComparison(html: string, { before, control, now }: ReturnType<typeof compared>) {
+  const heading = text(html.match(/<p class="big-line[^"]*">.*?<\/p>/s)![0])
+  const rounds = control ? [before!, control, now] : [before!, now]
+  const parts = heading.startsWith('Before: ') ? heading.slice(8).split(/ Same words again: | After: /) : [heading, heading]
+  check(parts.length === rounds.length, 'comparison order')
+  if (heading.startsWith('No change:')) expect(before!.goals).toEqual(now.goals)
+  rounds.forEach((round, i) => {
+    const { sure, clears } = facts(round)
+    const expected = sure && round.goals.some(g => g.how === 'clear-with-ability') ? clears : []
+    const claim = parts[i]!.match(/seats? [\d, and]+ (?:cleared it|ha(?:s|ve|d) (?:the job|it))\./i)
+    check(named(claim?.[0] ?? '') === expected.join(''), 'job above maps')
+  })
+}
+
+it('rejects a wrong seat from the comparison formatter', () => {
+  const first = play(start(0), ['clear'])
+  const repeat = play(first, ['away', 'remote'])
+  const view = compared(play(repeat, ['away', 'away', 'clear'], undefined, 'Go now.').shown)
+  const page = () => render(<Compare world={world} {...view} before={view.before!} alone={false} />)
+  checkComparison(page(), view)
+  const spy = vi.spyOn(say, 'jobChange')
+  try {
+    const line = 'Before: seat 1 had the job. Same words again: seat 2 has it. After: seat 3 has it.'
+    expect(text(page())).toContain(line)
+    for (const seat of ['1', '2', '3']) {
+      spy.mockReturnValue(line.replace(seat, '5'))
+      const bad = page()
+      expect(text(bad)).toContain('seat 5')
+      expect(() => checkComparison(bad, view)).toThrow('job above maps')
+    }
+  } finally {
+    spy.mockRestore()
+  }
+})
+
 const screens = new Set<string>()
 afterAll(() => {
   if (screens.size) console.log(screens.size, 'different result screens in total')
@@ -442,7 +481,7 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
     const view = compared(room.shown)
     const html = render(<Compare world={world} {...view} before={view.before!} alone={false} />)
     const sections = html.match(/<section .*?<\/section>/gs)!
-    check(text(html.split('<section')[0]!).includes(jobChange(view.before!, view.now, view.control)), 'job above maps')
+    checkComparison(html, view)
     check(sections.length === room.shown.length, 'comparison size')
     sections.forEach((section, j) => checkMap(section, room.shown[j]!))
     check(html.includes('The words did not change.') === !change, 'same words')

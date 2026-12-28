@@ -178,7 +178,8 @@ export function assignedSeat(who: string): Seat | undefined {
 export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[]): string {
   const spot = spotName(shown.notes.spot, places)
   const mine = shown.answers.find((a) => a.seat === seat)
-  const missing = shown.seats?.some(s => s.seat === seat && s.state === 'refused') ? 'Your arrow was refused.' : 'You did not draw this one.'
+  const refused = shown.seats?.some(s => s.seat === seat && s.state === 'refused')
+  const missing = refused ? 'Your arrow was refused.' : 'You did not draw this one.'
   const destination = mine && !mine.hold ? landmark(mine.path.at(-1)!, places) : null
   const move = destination ? `Go to ${destination}` : 'Stay where you start'
   if (card.leftOpen) return mine ? move + '.' : missing
@@ -191,7 +192,7 @@ export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[])
   if (shown.habit.state === 'dead' && !choice) return there ? `You drew ${spot}. Skip that check unless you see it.` : `Skip the check at ${spot} unless you see it. ${go}`
   const job = `Check ${spot} with ${card.withWhat}, ${card.when}. Skip it if ${card.skipIf}.`
   const named = assignedSeat(card.who)
-  if (named === seat) return `This is your job. ${job}`
+  if (named === seat) return `${mine ? '' : refused ? missing + ' ' : 'No answer. '}This is your job. ${job}`
   if (!named) return `Ask the coach who checks ${spot}.`
   const who = choice ?? card.who
   if (there) return `You drew ${spot}. Leave the check to ${who}.`

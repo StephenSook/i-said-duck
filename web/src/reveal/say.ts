@@ -51,12 +51,10 @@ function clearTitle(shown: Evidence) {
 
 export function jobTitle(shown: Evidence) {
   if (shown.coachReading) return coachTitle(shown.coachReading)
-  const { answers, reading, goals } = shown
-  const call = callLine(shown)
-  if (!reading.groups.length || answers?.every(a => a.hold) && !call || goalResult(shown).status !== 'met') return ''
-  const goal = goals.find((_, i) => reading.goalsMet[i])
-  if (goal?.how === 'ignore') return 'Nobody spent anything here.'
-  if (goal?.how === 'go-around') return 'Everybody kept clear.'
+  const { status, team } = goalResult(shown)
+  if (!shown.reading.groups.length || status !== 'met') return ''
+  if (team === 'ignore') return 'Nobody spent anything here.'
+  if (team === 'go-around') return 'Everybody kept clear.'
   return clearTitle(shown)
 }
 
@@ -121,6 +119,8 @@ export function spotResult(shown: SpotReading): Result {
 
 export const spotLine = (s: SpotReading) => spotResult(s).line
 
+const usedHere = (seats: Seat[]) => `${seatsSay(seats)} used ${seats.length === 1 ? 'an ability' : 'abilities'} here.`
+
 // A path can cross the spot on its way somewhere else. Only a clear takes the posted job.
 export function jobLine(s: LocalShown) {
   const { answers, reading, coachReading } = s
@@ -130,7 +130,14 @@ export function jobLine(s: LocalShown) {
   const { status, reason } = goalResult(s)
   if (reason) return reason
   if (status === 'uncertain') return 'Too close to call.'
-  const title = jobTitle(s) || clearTitle(s)
+  if (status === 'met') return jobTitle(s)
+  const used = reading.usedAbility
+  if (!s.goals.some(g => g.how === 'clear-with-ability')) {
+    if (used.length) return usedHere(used)
+    const went = reading.arrivals.filter(a => a.at !== null).map(a => a.seat)
+    return went.length ? `${seatsSay(went)} went in.` : 'Nobody went in.'
+  }
+  const title = clearTitle(s)
   if (title) return title
   const stops = reading.seats.filter(seat => answers.some(a => a.seat === seat && inSpot(a.path.at(-1)!, s.notes.spot)))
   if (stops.length) return `${seatsSay(stops)} ${stops.length === 1 ? 'goes' : 'go'} to the spot without clearing it.`
@@ -138,7 +145,6 @@ export function jobLine(s: LocalShown) {
     const late = reading.arrivals.filter(a => a.at !== null && a.at > s.entryAt).map(a => a.seat)
     return `${seatsSay(late)} ${late.length === 1 ? 'gets' : 'get'} there late.`
   }
-  const used = reading.usedAbility
   if (used.length) return `${seatsSay(used)} ${used.length === 1 ? 'uses an ability' : 'use abilities'} late.`
   return answers.length === 5 ? 'Nobody has the job.' : 'Nobody who answered has the job.'
 }
@@ -149,8 +155,12 @@ export function jobChange(before: LocalShown, after: LocalShown, control?: Local
   const last = clause(after)
   if (!control && first === last) {
     if (!before.answers.length) return 'Nobody answered either time.'
-    if (goalResult(before).status !== 'uncertain') return 'No change: ' + last
-    if (first === 'too close to call.') return 'Neither round tells us who has the job.'
+    const same = before.goals.length === after.goals.length && before.goals.every((g, i) => {
+      const other = after.goals[i]!
+      return g.how === other.how && g.who === other.who && g.grade === other.grade
+    })
+    if (same && goalResult(before).status !== 'uncertain') return 'No change: ' + last
+    if (first === 'too close to call.' && same && before.goals.some(g => g.how === 'clear-with-ability')) return 'Neither round tells us who has the job.'
   }
   const past = first.replace(/ (has|have) the job\./, ' had the job.')
   const next = (line: string) => first.endsWith(' the job.') ? line.replace(' the job.', ' it.') : line
@@ -206,8 +216,7 @@ export const KIND = { first: 'First words', 'new-words': 'New words', 'same-word
 /** An ability used at a spot the habit has left. It says where it went, never that anybody did something wrong. */
 export function spentLine({ reading: r, habit }: Pick<Shown, 'reading' | 'habit'>): string | null {
   if (!r.sure || habit.state !== 'dead' || !r.usedAbility.length) return null
-  return r.usedAbility.length === 1 ? `Seat ${r.usedAbility[0]} used an ability here. It was spent where this habit has stopped.`
-    : `${seatsSay(r.usedAbility)} used abilities here. They were spent where this habit has stopped.`
+  return `${usedHere(r.usedAbility)} ${r.usedAbility.length === 1 ? 'It was' : 'They were'} spent where this habit has stopped.`
 }
 
 /** The one time a page gives an arrow. If it ends in the spot, when it got there. If not, when it stops. */

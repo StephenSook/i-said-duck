@@ -8,8 +8,9 @@ public func jobChange(_ before: RevealFacts, _ after: RevealFacts, control: Reve
     let first = clause(before), last = clause(after)
     if control == nil && first == last {
         if before.arrows.isEmpty { return "Nobody answered either time." }
-        if before.result != .uncertain { return "No change: " + last }
-        if first == "too close to call." { return "Neither round tells us who has the job." }
+        let same = before.goals == after.goals && before.clearOne == after.clearOne
+        if same && before.result != .uncertain { return "No change: " + last }
+        if same && first == "too close to call." && before.goals.contains(.oneClears) { return "Neither round tells us who has the job." }
     }
     let past = first.replacing(" has the job.", with: " had the job.").replacing(" have the job.", with: " had the job.")
     func next(_ line: String) -> String {
@@ -44,8 +45,7 @@ func closeCall(_ arrows: [Shown.Arrow], spot: [Point], level: Int, entry: Double
         }
         let seat = arrow.seat.rawValue
         if timing, let at = arrivals[arrow.seat], abs(at - entry) <= c.spotSlack / c.runSpeed {
-            let deadline = entry == entry.rounded() ? entry.whole : String(entry)
-            return "Seat \(seat) reaches the spot at \(TableWords.seconds(at)), close to when the first attacker goes in at \(deadline) s."
+            return "Seat \(seat) reaches the spot at \(TableWords.seconds(at)), close to when the first attacker goes in at \(TableWords.seconds(entry))."
         }
         if arrow.hold { return "Seat \(seat) stands near the edge of the spot." }
         let near = spot.containsSpotPoint(end, grow: c.spotSlack) && !spot.containsSpotPoint(end, grow: -c.spotSlack)

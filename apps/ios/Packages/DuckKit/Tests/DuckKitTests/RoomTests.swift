@@ -123,6 +123,20 @@ import DuckKit
         #expect(now.kind == .sameWords)
     }
 
+    @Test func repeatMustFollowTheStartingRound() throws {
+        var room = Room(content: content)
+        for (i, words) in ["Clear it.", "Clear it.", "Go around.", "Clear it.", "Wait."].enumerated() {
+            if i > 0 { try room.next() }
+            try room.send(words)
+            try lockAll(&room)
+            try room.reveal()
+            if i == 2 { #expect(room.control?.id == "round-2") }
+        }
+        guard case .revealed(_, let before) = room.view else { Issue.record("not revealed"); return }
+        #expect(before?.id == "round-4")
+        #expect(room.control == nil)
+    }
+
     @Test func stepsOutOfOrderAreRefused() throws {
         var room = Room(content: content)
         #expect(throws: Refusal.self) { try room.reveal() }

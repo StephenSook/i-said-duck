@@ -323,9 +323,8 @@ class Room private constructor(private val content: Content, private val state: 
     }
 
     val control: Shown? get() {
-        val base = before ?: return null
         if (shown.lastOrNull()?.kind != Kind.NewWords) return null
-        return shown.lastOrNull { it.kind == Kind.SameWords && words(it.wording) == words(base.wording) }
+        return shown.getOrNull(shown.size - 2)?.takeIf { it.kind == Kind.SameWords }
     }
 
     private val before get() = shown.lastOrNull { it.id != now.id && it.kind != Kind.SameWords }

@@ -1,7 +1,7 @@
 import type { Shown } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import { inSpot, metresToSpot, pointAlong } from '@duck/reader'
-import { runTime } from './replay.ts'
+import { hundredths, runTime } from './replay.ts'
 
 // The reader returns a flag, not a cause. Check the same two spot sizes before naming an arrow.
 export function closeCall({ answers, notes, reading, entryAt, goals }: Shown) {
@@ -25,7 +25,7 @@ export function closeCall({ answers, notes, reading, entryAt, goals }: Shown) {
     const { path, seat, hold } = changed[0]!
     const at = reading.arrivals.find(a => a.seat === seat)?.at
     if (timing && at != null && Math.abs(at - entryAt) <= spotSlack / runSpeed) {
-      return `Seat ${seat} reaches the spot at ${+at.toFixed(2)} s, close to when the first attacker goes in at ${entryAt} s.`
+      return `Seat ${seat} reaches the spot at ${hundredths(at)} s, close to when the first attacker goes in at ${hundredths(entryAt)} s.`
     }
     const end = path.at(-1)!
     const near = inSpot(end, spot, spotSlack) && !inSpot(end, spot, -spotSlack)

@@ -1,4 +1,5 @@
 import { Paths } from '../reveal/Paths.tsx'
+import { hundredths } from '../reveal/replay.ts'
 import { spotResult } from '../reveal/say.ts'
 import type { Seat } from '@duck/contracts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -16,8 +17,7 @@ type Props = {
   still: boolean
   mine?: Seat
 }
-const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, useGrouping: false })
-export const seconds = (value: number) => decimal.format(value) + ' s'
+export const seconds = (value: number) => hundredths(value) + ' s'
 
 function Labels({ picture, mine, shown }: { picture: Projection; mine?: Seat; shown: LocalShown }) {
   const { paths, gap, width, size } = picture

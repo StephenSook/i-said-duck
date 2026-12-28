@@ -163,7 +163,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         // The coach may give the job to somebody who drew nothing. The assignment is separate from their arrow.
         val job = LastLine("Seat 2", "a drone", "before anyone goes in", "their alarm box is gone")
         val given = printPage(card.copy(line = job, result = GoalResult.Met), PrintAttributes.MediaSize.NA_LETTER)
-        assertTrue("Seat 2. This is your job. Check the corner with a drone".lowercase() in given.lowercase())
+        assertTrue("Seat 2. No answer. This is your job. Check the corner with a drone".lowercase() in given.lowercase())
         assertTrue("Seat 3. No change for you. You did not draw this one." in given)
         assertFalse("Seat 3. No change for you. You did not draw this one. Check" in given)
         val gone = content.habits.first { it.state == Habit.State.Dead }

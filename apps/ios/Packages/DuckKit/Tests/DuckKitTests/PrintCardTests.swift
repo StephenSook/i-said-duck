@@ -159,7 +159,7 @@ import Testing
         // The coach may give the job to somebody who drew nothing. The assignment is separate from their arrow.
         let job = LastLine(who: "Seat 2", withWhat: "a drone", when: "before anyone goes in", skipIf: "their alarm box is gone")
         let given = try printPage(Card(line: job, habit: card.habit, result: .met, shown: card.shown), on: letter).lowercased()
-        #expect(given.contains("seat2.thisisyourjob.checkthecornerwithadrone"))
+        #expect(given.contains("seat2.noanswer.thisisyourjob.checkthecornerwithadrone"))
         #expect(given.contains("seat3.nochangeforyou.youdidnotdrawthisone.") && !given.contains("seat3.nochangeforyou.youdidnotdrawthisone.check"))
         let gone = try #require(content.habits.first { $0.state == .dead })
         let old = Card(line: card.line, habit: gone, result: .missed, shown: card.shown, seenBefore: true)

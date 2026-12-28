@@ -5,7 +5,8 @@ import Testing
 private struct Changes: Decodable {
     struct Attempt: Decodable {
         let moves: [String]
-        let goal, close: String?
+        let goals: [String]?
+        let close: String?
     }
     struct Change: Decodable {
         let before, after, line: String
@@ -26,14 +27,15 @@ private struct Changes: Decodable {
     let record = content.record(sample.scene)
     let notes = Notes(habit: content.habit(record.habitId), spot: record.spot)
     var rounds: [String: RevealFacts] = [:]
+    let choices: [String: Goal] = ["ignore": .ignore, "go-around": .goAround, "clear-with-ability": .oneClears]
     for (name, row) in sample.rounds {
         let round = Round(id: name, scene: record.scene, notes: notes, wording: "Check it.")
         let answers = try row.moves.enumerated().compactMap { index, move -> Answer? in
             if move == "empty" { return nil }
             return Answer(seat: Seat.allCases[index], draft: try #require(sample.moves[move]))
         }
-        let goal: Goal = row.goal == "ignore" ? .ignore : row.goal == "go-around" ? .goAround : .oneClears
-        let shown = Shown(round: round, kind: .first, answers: answers, goals: [goal], content: content)
+        let goals = try (row.goals ?? ["clear-with-ability"]).map { key in try #require(choices[key]) }
+        let shown = Shown(round: round, kind: .first, answers: answers, goals: goals, content: content)
         rounds[name] = shown.reveal
         #expect(shown.reveal.closeCall == row.close, "\(name)")
         if let close = row.close { #expect(shown.goalLine == close + " So we do not score it.") }

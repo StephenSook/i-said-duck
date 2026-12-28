@@ -32,7 +32,6 @@ import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.World
-import com.stephensookra.isaidduck.room.jobChange
 import com.stephensookra.isaidduck.room.nearestPlace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,9 +68,7 @@ internal fun PlayRecording(content: Content, run: Recording, answers: () -> Stri
         if (session == null) Text(Recording.REFUSAL)
         else {
             Text(session.heading, Modifier.semantics { heading() }, style = Type.quote)
-            if (session.rounds.size > 1) {
-                Text(jobChange(session.rounds.first().shown.details, session.rounds.last().shown.details), style = Type.quote)
-            }
+            session.comparison?.let { Text(it, style = Type.quote) }
             session.rounds.forEachIndexed { i, part ->
                 RoundPicture(content.world, part)
                 if (i == 0) {

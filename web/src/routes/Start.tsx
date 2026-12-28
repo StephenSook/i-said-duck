@@ -28,11 +28,6 @@ const tall = () => matchMedia([
   '(480px <= width < 780px) and (height >= 970px)',
   '(780px <= width < 1024px) and (height >= 1140px)',
 ].join(', '))
-function watchSize(tell: () => void) {
-  const size = tall()
-  size.addEventListener('change', tell)
-  return () => size.removeEventListener('change', tell)
-}
 
 const filters = [
   ['map', 'Map', 'max-[390px]:hidden'],
@@ -83,19 +78,24 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
     if (turned.current) (edit ? editor.current : editButton.current)?.focus()
     turned.current = false
   }, [edit])
-  // A new size can move the main button. If the keyboard was on it, the keyboard goes with it.
+  // Keep the buttons together in tab order. A resize can replace all three nodes.
   const main = useRef<HTMLButtonElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const [example, setExample] = useState(false)
-  const held = useRef(false)
-  const resized = useCallback((tell: () => void) => watchSize(() => {
-    held.current = !!main.current && document.activeElement === main.current
-    tell()
-  }), [])
+  const held = useRef<typeof main | undefined>(undefined)
+  const resized = useCallback((tell: () => void) => {
+    const size = tall()
+    const move = () => {
+      held.current = [main, trigger, editButton].find(button => button.current === document.activeElement)
+      tell()
+    }
+    size.addEventListener('change', move)
+    return () => size.removeEventListener('change', move)
+  }, [])
   const afterMap = useSyncExternalStore(resized, () => tall().matches, () => false) && !edit
   useLayoutEffect(() => {
-    if (held.current) main.current?.focus({ preventScroll: true })
-    held.current = false
+    held.current?.current?.focus({ preventScroll: true })
+    held.current = undefined
   })
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
   const canPlay = world.name === madeUp.world.name && !waiting && !passing && !edit && !typed

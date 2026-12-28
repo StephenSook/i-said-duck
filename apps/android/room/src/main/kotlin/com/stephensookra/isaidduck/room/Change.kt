@@ -8,8 +8,9 @@ fun jobChange(before: RevealDetails, after: RevealDetails, control: RevealDetail
     val last = clause(after)
     if (control == null && first == last) {
         if (before.arrows.isEmpty()) return "Nobody answered either time."
-        if (before.result != GoalResult.Uncertain) return "No change: $last"
-        if (first == "too close to call.") return "Neither round tells us who has the job."
+        val same = before.goals == after.goals && before.clearOne == after.clearOne
+        if (same && before.result != GoalResult.Uncertain) return "No change: $last"
+        if (same && first == "too close to call." && Goal.OneClears in before.goals) return "Neither round tells us who has the job."
     }
     val past = first.replace(" has the job.", " had the job.").replace(" have the job.", " had the job.")
     fun next(line: String) = if (first.endsWith(" the job.")) line.replace(" the job.", " it.") else line
@@ -40,8 +41,7 @@ internal fun closeCall(
         val seat = arrow.seat.number
         val at = arrivals[arrow.seat]
         if (timing && at != null && abs(at - entry) <= c.spotSlack / c.runSpeed) {
-            val deadline = entry.toString().removeSuffix(".0")
-            return "Seat $seat reaches the spot at ${TableWords.seconds(at)}, close to when the first attacker goes in at $deadline s."
+            return "Seat $seat reaches the spot at ${TableWords.seconds(at)}, close to when the first attacker goes in at ${TableWords.seconds(entry)}."
         }
         if (arrow.draft.hold) return "Seat $seat stands near the edge of the spot."
         val end = arrow.draft.path.last()

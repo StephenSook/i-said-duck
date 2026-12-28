@@ -30,6 +30,16 @@ class RecordingTest {
         assertContains(result.rounds.last().shown.goalLine, Sentences.LEFT_OPEN)
     }
 
+    @Test fun comparisonIncludesRepeat() {
+        val run = Recording.list(madeUp, index).single()
+        val session = Json.parseToJsonElement(rows).jsonArray.single().jsonObject
+        val rounds = session.getValue("rounds").jsonArray
+        val retry = rounds.first().jsonObject + ("kind" to JsonPrimitive("same-words"))
+        val parts = JsonArray(listOf(rounds.first(), JsonObject(retry), rounds.last()))
+        val result = run.play(JsonArray(listOf(JsonObject(session + ("rounds" to parts)))).toString(), null)
+        assertContains(assertNotNull(result.comparison), " Same words again: nobody spent anything here. After:")
+    }
+
     @Test fun sameWordsThenMissingSeat() {
         val run = Recording.list(madeUp, index).single()
         val session = Json.parseToJsonElement(rows).jsonArray.single().jsonObject
@@ -41,6 +51,7 @@ class RecordingTest {
         }
         val result = run.play(withRetry(retry), null)
         assertEquals(listOf("First words", "New words: now", "Same words again"), result.rounds.map { it.title })
+        assertFalse("Same words again:" in assertNotNull(result.comparison))
         val partial = JsonArray(retry.getValue("answers").jsonArray.dropLast(1))
         assertFails { run.play(withRetry(retry + ("answers" to partial)), null) }
     }

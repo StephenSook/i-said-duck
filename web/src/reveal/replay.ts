@@ -3,6 +3,9 @@ import constants from '@duck/contracts/constants.json' with { type: 'json' }
 import type { Answer, Shown } from '@duck/contracts'
 import { pathLength } from '@duck/reader'
 
+// All three clients add 1e-9 seconds before rounding half up to a hundredth.
+export const hundredths = (seconds: number) => Math.round((seconds + 1e-9) * 100) / 100
+
 export const runTime = (a: Pick<Answer, 'path'>) => pathLength(a.path) / constants.runSpeed
 export const stopsAt = (a: Pick<Answer, 'path' | 'leaveAt'>) => a.leaveAt + runTime(a)
 

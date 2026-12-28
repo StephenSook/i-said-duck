@@ -157,7 +157,7 @@ data class RevealDetails(
     private val wording: String, val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
     private val owners: List<Seat>, private val late: List<Seat>, private val arrivals: List<Seat>,
     val clears: List<Seat>, private val used: List<Seat>, internal val reason: String?,
-    val plans: List<Plan>, private val goalsMet: List<Boolean>, private val clearOne: List<Boolean> = goals.map { true },
+    val plans: List<Plan>, private val goalsMet: List<Boolean>, internal val clearOne: List<Boolean> = goals.map { true },
     private val spot: List<Point>, val closeCall: String?,
     private val states: Map<Seat, String> = emptyMap(),
     val coachReading: CoachReading? = null, private val original: List<Seat>? = null,
@@ -191,6 +191,11 @@ data class RevealDetails(
         if (reason != null) return reason
         if (result == GoalResult.Uncertain) return TableWords.UNSURE
         if (job != null) return job
+        if (result == GoalResult.Met && Goal.Ignore in goals && used.isEmpty()) return "Nobody spent anything here."
+        if (Goal.OneClears !in goals) {
+            if (used.isNotEmpty()) return "${names(used)} used ${if (used.size == 1) "an ability" else "abilities"} here."
+            return if (arrivals.isEmpty()) "Nobody went in." else "${names(arrivals)} went in."
+        }
         if (clears.isNotEmpty()) return "${names(clears.sortedBy { it.number })} ${if (clears.size == 1) "has" else "have"} the job."
         val stops = owners.filter { seat -> arrows.any { it.seat == seat && it.draft.path.last().insideRing(spot) } }
         if (stops.isNotEmpty()) return "${names(stops)} ${if (stops.size == 1) "goes" else "go"} to the spot without clearing it."
@@ -387,7 +392,10 @@ internal fun LastLine.playerLine(seat: Seat, spot: String, end: String?, hold: B
         team == TeamPlan.GoAround -> "Stay clear of $spot. ${if (there) "Follow the path you drew." else go}"
         dead && !newPlan && there -> "You drew $spot. Skip that check unless you see it."
         dead && !newPlan -> "Skip the check at $spot unless you see it. $go"
-        assignedSeat == seat -> "This is your job. Check $spot with $withWhat, ${`when`}. Skip it if $skipIf."
+        assignedSeat == seat -> {
+            val missing = if (end != null) "" else if (refused) "$go " else "No answer. "
+            "${missing}This is your job. Check $spot with $withWhat, ${`when`}. Skip it if $skipIf."
+        }
         assignedSeat == null -> "Ask the coach who checks $spot."
         there -> handOff(spot)
         cleared -> handOff(spot, go)

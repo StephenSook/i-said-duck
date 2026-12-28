@@ -159,6 +159,17 @@ class RoomTest {
         assertEquals(Kind.SameWords, play(" somebody clear it. ").now.kind)
     }
 
+    @Test fun repeatMustFollowTheStartingRound() {
+        var room = Room(madeUp)
+        for ((i, words) in listOf("Clear it.", "Clear it.", "Go around.", "Clear it.", "Wait.").withIndex()) {
+            if (i > 0) room = room.after(coach, ClientMsg.Next(room.roundId))
+            room = room.sealed(words).allLocked().shown()
+            if (i == 2) assertEquals("round-2", room.control?.id)
+        }
+        assertEquals("round-4", room.revealed.before?.id)
+        assertNull(room.control)
+    }
+
     @Test fun `the coach reads her last sentence again before she changes it`() {
         val room = Room(madeUp).sealed().allLocked().shown()
         val writing = assertIs<View.Writing>(room.after(coach, ClientMsg.Next(room.roundId)).viewFor(coach))

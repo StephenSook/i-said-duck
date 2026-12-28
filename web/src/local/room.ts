@@ -94,7 +94,8 @@ export function compared(shown: Shown[]): { now: Shown; before: Shown | null; co
   const now = shown.at(-1)!
   const older = shown.slice(0, -1)
   const before = baseline(older)
-  const control = now.kind === 'new-words' && before ? older.findLast((s) => s.kind === 'same-words' && sameWords(s.wording, before.wording)) ?? null : null
+  const previous = older.at(-1)
+  const control = now.kind === 'new-words' && previous?.kind === 'same-words' ? previous : null
   return { now, before, control }
 }
 
