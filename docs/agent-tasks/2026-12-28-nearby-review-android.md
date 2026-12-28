@@ -29,4 +29,6 @@ Gradle cannot run here. Kotlin compilation, Android lint and all Android tests r
 - Run on a Mac after that: 588 unit tests, lint and the release build passed. The round with a coach and five players passed on an Android 17 emulator, and all five players gave a reason. The messages travel in memory there.
 - Not checked: TalkBack, and Bluetooth between real phones.
 
-Commits: 71966616e4ae
+- Greptile found one more on the pull request: a player who had not locked could keep drawing after the coach closed the round. Now the phone says "Round closed", also after a restart. Two tests failed first.
+
+Commits: 71966616e4ae, 6bc44a5ee84b
