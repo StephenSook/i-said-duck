@@ -228,6 +228,7 @@ name = "nearby"
 version = "0.1.0"
 dependencies = [
  "geometry",
+ "libm",
  "p256",
  "protocol",
  "serde",

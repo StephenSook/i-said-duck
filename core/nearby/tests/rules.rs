@@ -762,9 +762,11 @@ fn locked_by_a_bad_phone(draft: protocol::Draft) -> T {
     t
 }
 /// Each arrow, and part of what the screens should say about it.
-fn bad_arrows() -> Vec<(protocol::Draft, &'static str)> {
+/// The last ones are about where this player stands. In the example round seats 1 to 5 are at
+/// (2, 2) to (2, 10), all on level 0.
+fn bad_arrows(n: u8) -> Vec<(protocol::Draft, &'static str)> {
     let with = |change: fn(&mut protocol::Draft)| {
-        let mut d = draft(2);
+        let mut d = draft(n);
         change(&mut d);
         d
     };
@@ -774,11 +776,21 @@ fn bad_arrows() -> Vec<(protocol::Draft, &'static str)> {
         (with(|d| d.leave_at = 19.5), "not a drawing"), // after the round is over
         (with(|d| d.path.truncate(1)), "too short"),
         (with(|d| d.path = d.path.iter().cycle().take(40).cloned().collect()), "loops"),
+        (with(|d| d.path[0].y = 6.0), "own dot"),    // where seat 3 stands
+        (with(|d| d.path[0].x += 0.002), "own dot"), // twice what a rounded number may be off
+        (with(|d| stay(d, 0.5, 0)), "own dot"),
+        (with(|d| stay(d, 0.0, 1)), "same level"),
     ]
+}
+/// Stays put, this far from the dot and on this level.
+fn stay(d: &mut protocol::Draft, off: f64, level: i8) {
+    d.path.truncate(1);
+    d.path[0].x += off;
+    (d.leave_at, d.hold, d.end_level) = (0.0, true, level);
 }
 #[test]
 fn an_arrow_nobody_could_run_is_refused_on_every_screen() {
-    for (bad, why) in bad_arrows() {
+    for (bad, why) in bad_arrows(2) {
         let t = locked_by_a_bad_phone(bad);
         for n in [0, 2, 3, 4] {
             let p = &t.at[n];
@@ -792,7 +804,7 @@ fn an_arrow_nobody_could_run_is_refused_on_every_screen() {
 }
 #[test]
 fn a_refused_arrow_that_comes_late_is_refused_and_not_late() {
-    let (bad, _) = bad_arrows().remove(0);
+    let (bad, _) = bad_arrows(2).remove(0);
     let mut t = commit_by_a_bad_phone(&bad);
     t.coach(CoachEvent::GoOn); // seat 2 signs nothing, so the others are shown without it
     t.coach(CoachEvent::GoOn);
@@ -805,7 +817,7 @@ fn a_refused_arrow_that_comes_late_is_refused_and_not_late() {
 }
 #[test]
 fn an_arrow_the_others_would_refuse_is_never_locked() {
-    for (bad, why) in bad_arrows() {
+    for (bad, why) in bad_arrows(1) {
         let mut t = T::drawing(5);
         t.phone(1, PhoneEvent::Lock { draft: bad, secret: secret(1) });
         assert!(!t.at[0].locked && t.at[0].fault.as_ref().is_some_and(|f| f.contains(why)), "{why}: {:?}", t.at[0].fault);
@@ -820,12 +832,16 @@ fn an_arrow_the_others_would_refuse_is_never_locked() {
     assert!(t.at[0].locked, "{:?}", t.at[0].fault);
     // Staying on your dot is a real answer.
     let mut t = T::drawing(3);
-    let mut stay = draft(1);
-    stay.path.truncate(1);
-    (stay.leave_at, stay.hold) = (0.0, serde_json::from_str("true").unwrap());
-    t.phone(1, PhoneEvent::Lock { draft: stay, secret: secret(1) });
-    (2..=3).for_each(|n| t.lock(n));
-    assert_eq!((t.at[1].answers.len(), t.at[1].refused.len()), (3, 0), "{:?}", t.at[0].fault);
+    let mut put = draft(1);
+    stay(&mut put, 0.0, 0);
+    t.phone(1, PhoneEvent::Lock { draft: put, secret: secret(1) });
+    // So is a start that is off by a rounded number, and an arrow that ends on another level.
+    let mut up = draft(2);
+    up.path[0].x += 0.0005;
+    up.end_level = 1;
+    t.phone(2, PhoneEvent::Lock { draft: up, secret: secret(2) });
+    t.lock(3);
+    assert_eq!((t.at[1].answers.len(), t.at[1].refused.len()), (3, 0), "{:?} {:?}", t.at[0].fault, t.at[1].fault);
 }
 
 // Pieces the tests above share.

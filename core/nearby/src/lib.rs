@@ -90,22 +90,30 @@ fn fingerprint(tools: &impl Tools, room: &str, round: &Round, seat: Seat, key: &
     hex(&tools.sha256(&commit_bytes(room, &round.id, &round.wording, seat, key, draft, secret)))
 }
 
-/// What is wrong with a drawing, or nothing. The words are the ones the room server uses. Everyone checks with the round they
-/// signed, so every screen says the same.
-fn drawing_fault(draft: &Draft, round: &Round) -> Option<&'static str> {
-    let limits = serde_json::json!({ "topSpeed": *TOP_SPEED, "roundEndsAt": round.round_ends_at });
+/// What is wrong with this seat's drawing, or nothing. The rules are the room server's, `drawingFault` in server/src/rules.ts, in
+/// the same order. Everyone checks with the round they signed, so every screen says the same.
+fn drawing_fault(draft: &Draft, seat: Seat, round: &Round) -> Option<&'static str> {
+    let limits = serde_json::json!({ "topSpeed": C.top_speed, "roundEndsAt": round.round_ends_at });
     match geometry::check_draft(&serde_json::to_string(draft).unwrap_or_default(), &limits.to_string()).as_str() {
-        "ok" => None,
-        "too-short" => Some("That path is too short to read."),
-        "scribble" => Some("That path loops too much to read."),
-        "too-far" => Some("Nobody runs that far in this time."),
-        _ => Some("That is not a drawing we can read."),
+        "ok" => {}
+        "too-short" => return Some("That path is too short to read."),
+        "scribble" => return Some("That path loops too much to read."),
+        "too-far" => return Some("Nobody runs that far in this time."),
+        _ => return Some("That is not a drawing we can read."),
     }
+    let dot = round.scene.players.iter().find(|p| p.seat == Some(seat));
+    let Some(dot) = dot.filter(|p| draft.path.first().is_some_and(|start| libm::hypot(start.x - p.x, start.y - p.y) <= C.tolerance)) else {
+        return Some("The path must start at the player's own dot.");
+    };
+    (draft.hold && draft.end_level != dot.level).then_some("Staying put means staying on the same level.")
 }
-static TOP_SPEED: LazyLock<f64> = LazyLock::new(|| {
-    let constants: serde_json::Value = serde_json::from_str(include_str!("../../../contracts/constants.json")).expect("constants.json");
-    constants["topSpeed"].as_f64().expect("a top speed")
-});
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Constants {
+    top_speed: f64,
+    tolerance: f64,
+}
+static C: LazyLock<Constants> = LazyLock::new(|| serde_json::from_str(include_str!("../../../contracts/constants.json")).expect("constants.json"));
 
 /// An arrow that is the one its player locked, but not a drawing we can use. It is not in `answers`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -135,7 +143,7 @@ impl Came {
             _ => false,
         };
         // A changed arrow is called changed, whatever it looks like. Only a real one can be refused.
-        let refused = if fits { drawing_fault(&draft, round) } else { None };
+        let refused = if fits { drawing_fault(&draft, answer.seat, round) } else { None };
         Self { answer, secret, late, fits, refused }
     }
 }

@@ -371,7 +371,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
         let round_id = open.round.id.clone();
         let msg = NearbyMsg::Open { round_id: round_id.clone(), seat: self.invite.seat, draft: draft.clone(), secret: secret.clone() };
         parse_nearby_msg(&encode_nearby_msg(&msg)).map_err(|_| "This arrow cannot be sent. Draw it again.")?;
-        if let Some(why) = drawing_fault(&draft, &open.round) {
+        if let Some(why) = drawing_fault(&draft, self.invite.seat, &open.round) {
             return Err(why.into());
         }
         let hash = fingerprint(&self.tools, &self.invite.room, &open.round, self.invite.seat, &self.key, &draft, &secret);
