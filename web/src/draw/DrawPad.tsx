@@ -146,13 +146,13 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
   </div>
   const ghost = hints.show ? ghostEnd(start, round.notes.spot, world, round.scene.players) : null
   const levels = [...new Set(world.places.map((p) => p.level))].sort((a, b) => a - b)
-  const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || (ghost && !hints.still ? '' : hints.hint)
+  const guide = path.length >= MOST_POINTS ? 'Point limit reached. Start a shorter line.' : hint || tooFar || hints.hint
 
   return (
     <div className="pad-box"><div className={children ? 'drawpad-wide' : 'grid gap-4'}>
       {children && <div className="intro grid content-start gap-3">{children}</div>}
       <div className="pad grid content-start gap-2">
-        <p className="guide m-0" role="status" data-loud={hint || tooFar ? '' : undefined}>{guide}</p>
+        <p className="m-0 font-extrabold">Drag where {guess ? 'they' : 'you'} go</p>
         <MapView
           world={world} scene={scene} {...(guess ? {} : { me: seat })} mover={seat} svgRef={svg} className="drawing" clear={round.notes.spot} under={hold ? [] : path}
           label={`Map of ${nice(world.name)}. ${round.notes.habitId === ourTurret ? 'Attack our turret near Bakery door. ' : ''}${guess ? `Guess for seat ${seat}. Drag from their dot` : `You are seat ${seat}. Drag from your dot`}, or use the list below. Start near ${landmark(start, world.places)}, ${coordinates(start)}. ${describe(world, round.scene, round.notes.spot)}`}
@@ -188,6 +188,7 @@ export function DrawPad({ world, round, seat, places, roundEndsAt, abilities, on
             </g>
           )}
         </MapView>
+        <p className="guide m-0" role="status" data-loud={hint || tooFar ? '' : undefined}>{guide}</p>
       </div>
 
       <div className="controls grid content-start gap-3 lg:gap-2">

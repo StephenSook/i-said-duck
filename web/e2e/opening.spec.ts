@@ -7,7 +7,7 @@ import { dates, share } from '../src/ui/words.ts'
 
 const habit = madeUp.habits[0]!
 const { early } = habit
-const ring = `Alarm box ${early.hits} rounds`
+const ring = `Alarm box, ${early.hits} of ${early.rounds}`
 
 // Test data only. The practice scenes are not linked to the dated boxes in the shipped sample.
 async function withPictures(page: Page) {

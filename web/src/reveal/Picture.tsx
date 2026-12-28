@@ -71,7 +71,7 @@ export function Picture({ world, shown, description, places, seen = 1, drawn = 1
         ...answers.map((a, i) => ({ ...a, curve: curves.get(a.seat)!, mine: a.seat === mine, drawn: progress(i) })),
       ]} />
       {settled && !stood && <Seconds ends={ends} spot={spot} word={room} dots={dots} lines={lines} />}
-      <Spot part="word" points={spot} word={settled ? word : setup} room={room} open={open} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} lines={lines} />
+      <Spot near part="word" points={spot} word={settled ? word : setup} room={room} open={open} avoid={[...dots, ...ends.map((e) => e.path.at(-1)!)]} lines={lines} />
       {stood && <Stood cells={stood} />}
       {dots.map((p) => {
         const seat = p.seat!

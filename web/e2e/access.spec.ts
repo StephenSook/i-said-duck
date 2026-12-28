@@ -358,7 +358,9 @@ test('keeping the chosen opponent and word editor', async ({ page: p }) => {
   await tab(p, team)
   await jump(p, 'End')
   expect.soft(await team.evaluate(e => e === document.activeElement)).toBe(true)
-  await press(p, 'Use my words')
+  // The three buttons come before the opponent, so go back to them.
+  await tab(p, button(p, 'Use my words'), true)
+  await p.keyboard.press('Enter')
   await p.keyboard.press('Escape')
   expect.soft(await button(p, 'Use my words').isVisible()).toBe(true)
 })
@@ -667,6 +669,7 @@ test('a tap right after a key press is not lost when the lock bar moves', async 
   await pick(page, { index: 1 })
   await page.getByLabel(/Leave at/).press('Home')
   const stay = button(page, 'Stay here')
+  await stay.scrollIntoViewIfNeeded()
   const box = (await stay.boundingBox())!
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.mouse.down()

@@ -28,6 +28,6 @@ export function useHints(guess: boolean, ready: boolean, hold: boolean) {
       window.removeEventListener('keydown', stop, true)
     }
   }, [show])
-  const hint = !first || hold ? '' : !drawn ? 'Drag where you go' : ready && !timed ? 'Set when' : ''
+  const hint = first && !hold && drawn && ready && !timed ? 'Set when' : ''
   return { show, still, hint, stop: () => setStopped(true), setTime: () => setTimed(true) }
 }

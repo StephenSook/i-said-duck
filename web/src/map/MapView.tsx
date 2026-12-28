@@ -39,12 +39,12 @@ export const stepsOf = (path: Point[]): Point[] => { const n = Math.ceil(pathLen
 const stepBox = (p: Point): Box => ({ ...p, w: 1.2, h: 1.2 })
 
 /** Under the ring first. Then wherever it covers no player and no arrowhead, and as little as possible of any line. */
-function wordBox(points: Point[], word: string, avoid: Point[], lines: Point[], { size, w, h, wide, px }: ReturnType<typeof useLetters>, reveal = true): Box {
+function wordBox(points: Point[], word: string, avoid: Point[], lines: Point[], { size, w, h, wide, px }: ReturnType<typeof useLetters>, near = false): Box {
   const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)]
   const [left, right, top, low] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
   const box = { w: wide(word), h: size * 1.6 }
   const [x, y] = [(left + right) / 2, (top + low) / 2]
-  const narrow = reveal && px < 6
+  const narrow = near && px < 6
   const [under, over, aside] = [low + 1 + box.h / 2, top - 1 - box.h / 2, narrow ? size * 1.5 : box.w / 2 - 2]
   const at = (bx: number, by: number) => ({ x: bx, y: by, ...box })
   const beside = [
@@ -248,12 +248,12 @@ export function Dot({ at: start, name, mine = false, lit = false, empty = false,
  * The ring and its word. `bare` leaves what is inside the ring clear. `part` draws one of the two, so arrows can go between them.
  * `room` is the longest word this spot will show, so the word does not jump when it changes.
  */
-export function Spot({ points, word, open = false, bare = false, part, avoid, lines = [], room = word }: {
-  points: Point[]; word: string; open?: boolean; bare?: boolean; part?: 'ring' | 'word'; avoid?: Point[]; lines?: Point[]; room?: string
+export function Spot({ points, word, open = false, bare = false, part, avoid, lines = [], room = word, near = false }: {
+  points: Point[]; word: string; open?: boolean; bare?: boolean; part?: 'ring' | 'word'; avoid?: Point[]; lines?: Point[]; room?: string; near?: boolean
 }) {
   const letters = useLetters(2.1)
   const { size, wide: widthOf } = letters
-  const box = wordBox(points, room.length > word.length ? room : word, [...(avoid ?? letters.players), ...letters.labels.values()], lines, letters, part === 'word')
+  const box = wordBox(points, room.length > word.length ? room : word, [...(avoid ?? letters.players), ...letters.labels.values()], lines, letters, near)
   const wide = widthOf(word)
   return (
     <g {...(part === 'ring' ? { 'data-ring': '' } : { 'data-spot': open ? 'open' : 'shut' })}>
@@ -271,7 +271,7 @@ function Names({ world, scene, clear, under }: { world: World; scene: PublicScen
   const letters = useLetters(2.1)
   const players = [...(scene?.players ?? []), ...letters.labels.values()]
   const taken: Box[] = players.map((p) => ({ x: p.x, y: p.y, w: size * 3.2, h: size * 2 }))
-  if (clear) taken.push({ ...middle(clear), w: 9, h: 9 }, wordBox(clear, SET_UP, players, [], letters, false))
+  if (clear) taken.push({ ...middle(clear), w: 9, h: 9 }, wordBox(clear, SET_UP, players, [], letters))
   const steps = under.length > 1 ? Math.ceil(pathLength(under)) : 0
   const arrow: Box[] = steps ? Array.from({ length: steps + 1 }, (_, i) => ({ ...pointAlong(under, i / steps), w: 2.4, h: 2.4 })) : []
   return world.places.map((p) => {
