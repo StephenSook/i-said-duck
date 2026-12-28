@@ -28,3 +28,6 @@
   .judges ul.card li > div:first-child { display: block; grid-column: auto; }
   .judges h3 span { display: block; }
 }
+
+/* A link to a part of this page leaves some room above its title. */
+.judges h2[id] { scroll-margin-top: 24px; }
