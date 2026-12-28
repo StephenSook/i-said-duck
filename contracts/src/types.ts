@@ -62,8 +62,8 @@ export type ClientMsg = { type: 'hello'; seatCode: string } | { type: 'hello'; t
   | { type: 'finish'; roundId: string; who: string; withWhat: string; when: string; skipIf: string; leftOpen: boolean }
 export type ServerMsg = { type: 'welcome'; role: Role; token: string } | { type: 'view'; view: View }
   | { type: 'refused'; field: string; why: string; fix: string }
-// A room with no server. Changed on December 27 to close four ways to cheat. Pravin approved all of it.
-// Stephen approved the change for the first three. The two `signature` fields for the fourth, in commit and list, wait for his yes.
+// A room with no server. Changed on December 27 to close four ways to cheat. Pravin and Stephen approved all of it.
+// The two `signature` fields for the fourth, in commit and list, are commit de6ff33.
 export type NearbyMsg = { type: 'join'; seatCode: string; keyHash: string }                    // keyHash covers the room, the seat and the key, and comes before any key is shown
   | { type: 'joined'; keyHashes: (string | null)[] }                                           // five places, null = an empty seat. Joining is closed for good
   | { type: 'key'; seat: Seat; phoneKey: string } | { type: 'keys'; phoneKeys: (string | null)[] }   // five places
