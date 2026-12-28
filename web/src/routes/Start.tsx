@@ -97,7 +97,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   })
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
   const canPlay = !waiting && !passing && !edit && !typed
-  const play = canPlay && <button type="button" ref={trigger} className="button quiet order-1 text-base" aria-haspopup="dialog"
+  const play = canPlay && <button type="button" ref={trigger} className="toggle order-1 max-sm:px-3 max-sm:text-base" aria-haspopup="dialog"
     onClick={() => setExample(true)}>Play the example</button>
   const { habit, notes } = view
   const rounds = selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
@@ -159,8 +159,8 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
               {!us && <RoundFilters habit={habit} onHabit={onHabit} waiting={waiting} />}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />
-              {!edit && <div className="order-3 flex items-center gap-2">
-                <button type="button" className="toggle" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>
+              {!edit && <div className="order-3 flex flex-wrap items-center gap-2">
+                <button type="button" className="toggle max-sm:px-3 max-sm:text-base" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>
                 {afterMap && play}
               </div>}
             </div>

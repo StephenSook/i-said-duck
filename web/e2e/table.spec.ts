@@ -7,27 +7,6 @@ import places from '../../content/made-up/places.json' with { type: 'json' }
 
 if (process.env.TABLE_CHROMIUM) test.use({ launchOptions: { executablePath: process.env.TABLE_CHROMIUM } })
 
-test('the example repeats on an empty table and leaves chosen paths alone', async ({ page }) => {
-  await page.clock.install({ time: 0 })
-  await page.clock.pauseAt(10_000)
-  await page.goto('/table', { waitUntil: 'networkidle' })
-  const demo = page.locator('[data-idle-demo]')
-  for (let i = 0; i < 2; i++) {
-    await page.clock.fastForward(19_999)
-    await expect(demo).toHaveCount(0)
-    await page.clock.fastForward(1)
-    await expect(demo).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(demo).toHaveCount(0)
-  }
-  const first = page.getByLabel('Seat 1 destination')
-  await first.selectOption('Back yard')
-  await first.blur()
-  await page.clock.fastForward(20_000)
-  await expect(demo).toHaveCount(0)
-  await expect(first).toHaveValue('Back yard')
-})
-
 const choices = ['Back yard', 'The corner', 'Low road', 'Middle gap', 'Stay here']
 const leaves = [0, 6, 2, 4, 0]
 async function choose(page: Page) {

@@ -12,6 +12,7 @@
 .example-round { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 /* Keep the map in place while the words change and the result appears. */
 .example-play .sentence { min-height: 2lh; }
+.example-play .sentence :is(ins, mark) { white-space: nowrap; }
 .example-play .map { max-height: max(140px, min(56svh, 100svh - 400px)); }
 .example-play .example-round > div { min-height: 116px; }
 .example-pair { display: grid; gap: 16px; }

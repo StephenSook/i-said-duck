@@ -7,7 +7,6 @@ import { practice as practiceContent } from '../local/courtyard.ts'
 import { keep, kept } from '../local/keep.ts'
 import { SEATS } from '../local/room.ts'
 import { MapView, Spot } from '../map/MapView.tsx'
-import IdleDemo from '../reveal/IdleDemo.tsx'
 import { introduce } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -64,8 +63,7 @@ function PracticeRound({ content, record }: { content: Content; record: SceneRec
     setShown(undefined)
     introduce(document.querySelector('main')!)
   }
-  return <Shell tone="sky" title="Table view" loops>
-    {!shown && !warning && !Object.keys(choices).length && <IdleDemo repeat />}
+  return <Shell tone="sky" title="Table view">
     <div className="practice mx-auto w-full max-w-5xl" onKeyDown={e => { if (shown && e.key === 'Escape') change() }}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Title lines={['Table view']} size="md" />

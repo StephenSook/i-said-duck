@@ -22,8 +22,10 @@ for (const width of [320, 1366]) test('play the example and return to Draw at ' 
   const box = dialog(page)
   const activate = async (name: string) => {
     const control = page.getByRole('button', { name, exact: true })
-    if (info.project.use.hasTouch) await control.tap()
-    else {
+    if (info.project.use.hasTouch) {
+      await page.waitForTimeout(450) // the site takes two quick presses on one button as one
+      await control.tap()
+    } else {
       await tab(page, control)
       await enter(control)
     }
