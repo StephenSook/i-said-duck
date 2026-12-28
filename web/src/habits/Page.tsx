@@ -13,7 +13,7 @@ import { HabitMap, type Mark } from './HabitMap.tsx'
 import { OldNote } from './OldNote.tsx'
 import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
-import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, lastSeen, moves, nice, oldNotes, percents, period, plain, rate, sentence, span, sure, when } from './say.ts'
+import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, moves, nice, oldNotes, percents, period, plain, rate, sentence, sure, when } from './say.ts'
 
 const NO_FIRST = 'No first rounds fit these filters.'
 const noFirstRounds = (narrowed: boolean) => narrowed ? NO_FIRST : 'No first matches yet.'
@@ -422,7 +422,7 @@ export function OwnPage({ data }: { data: HabitData }) {
         <h2 className="hb-who" aria-live="polite" aria-atomic="true">
           {few ? 'Too few rounds to say.' : ourLine(h, data, h === list[0])}
         </h2>
-        {!few && <p className="m-0">{span(h.early)}. {lastSeen(h.boxes, 'early')}.</p>}
+        {!few && <p className="m-0">{period(h, 'early')}.</p>}
         {!few && <p className="m-0 text-xl font-bold">{ourNow(h)} <span className="text-base font-normal">{eventsAndPatches(h.boxes, 'later')}</span></p>}
         {few && <p className="m-0">{sentence(h, data)} First: {rate(h.early)}, {period(h, 'early')}. Later: {rate(h.later)}, {period(h, 'later')}.</p>}
         <WhichRounds habit={h} data={data} later />

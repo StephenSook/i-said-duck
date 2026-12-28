@@ -11,9 +11,9 @@ export function keepingSentences() {
   catch { return false }
 }
 
-function read(store: Storage): Tried[] {
+function read(store: Storage, unreadable: unknown[]): Tried[] {
   const text = store?.getItem(slot)
-  if (!text) return []
+  if (text == null) return []
   const data = JSON.parse(text)
   // The old local array was written without asking.
   if (store === localStorage && Array.isArray(data)) {
@@ -21,18 +21,22 @@ function read(store: Storage): Tried[] {
     return []
   }
   const rows = store === localStorage ? data.rows : data
-  return rows.filter((r: Tried) => r && [r.id, r.room, r.date, r.wording, r.habit, r.result].every(v => typeof v === 'string')
-    && Number.isFinite(Date.parse(r.date)) && typeof r.madeUp === 'boolean')
+  return rows.filter((r: Tried) => {
+    if (r && [r.id, r.room, r.date, r.wording, r.habit, r.result].every(v => typeof v === 'string')
+      && Number.isFinite(Date.parse(r.date)) && typeof r.madeUp === 'boolean') return true
+    unreadable.push(r)
+    return false
+  })
 }
 
-function write(store: Storage, rows: Tried[]) {
+function write(store: Storage, rows: unknown[]) {
   if (rows.length || store === localStorage) store.setItem(slot, JSON.stringify(store === localStorage ? { rows } : rows))
   else store.removeItem(slot)
 }
 
-export function sentences(): Tried[] | null {
+export function sentences(unreadable: unknown[] = []): Tried[] | null {
   try {
-    const rows = [...read(globalThis.localStorage), ...read(globalThis.sessionStorage)]
+    const rows = [...read(globalThis.localStorage, unreadable), ...read(globalThis.sessionStorage, unreadable)]
     return [...new Map(rows.map(r => [r.id, r])).values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
   } catch { return null }
 }
@@ -52,10 +56,11 @@ export function keepSentences(on: boolean) {
     localStorage.removeItem(slot)
     sessionStorage.removeItem(slot)
   })
-  const rows = sentences()
+  const unreadable: unknown[] = []
+  const rows = sentences(unreadable)
   if (!rows) return false
   return change(() => {
-    localStorage.setItem(slot, JSON.stringify({ rows }))
+    write(localStorage, [...rows, ...unreadable])
     sessionStorage.removeItem(slot)
   })
 }
@@ -67,9 +72,10 @@ export function endVisit() {
 function updateBoth(edit: (rows: Tried[]) => Tried[]) {
   return change(() => {
     for (const store of [globalThis.sessionStorage, globalThis.localStorage]) {
-      const rows = read(store)
+      const unreadable: unknown[] = []
+      const rows = read(store, unreadable)
       const next = edit(rows)
-      if (next.length !== rows.length || next.some((row, i) => row !== rows[i])) write(store, next)
+      if (next.length !== rows.length || next.some((row, i) => row !== rows[i])) write(store, [...next, ...unreadable])
     }
   })
 }
@@ -81,7 +87,9 @@ export function rememberSentence(room: string, shown: Shown, id = shown.sealHash
   const row = { id, room, date, wording, habit: [habit.team, habit.map, habit.ability].join(', '), result, madeUp: scene.madeUp }
   return change(() => {
     const store = keepingSentences() ? localStorage : sessionStorage
-    write(store, [row, ...read(store).filter(r => r.id !== id)])
+    const unreadable: unknown[] = []
+    const rest = read(store, unreadable).filter(r => r.id !== id)
+    write(store, [row, ...rest, ...unreadable])
   })
 }
 

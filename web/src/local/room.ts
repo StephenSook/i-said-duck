@@ -1,6 +1,7 @@
 // A practice room that lives in one browser. It follows the same contract and the same rules as the live room,
 // so the screens cannot tell them apart. Nothing here changes the room it is given. It returns a new one.
 import { ourTurret } from '../us.ts'
+import { mixedPatches, share } from '../ui/words.ts'
 import { isUsable, readArrows } from '@duck/reader'
 import constants from '@duck/contracts/constants.json'
 import { MAX } from '@duck/contracts/parse'
@@ -186,9 +187,9 @@ function earlyOnly(habit: Habit): HabitEarly {
 
 function roundOf(room: Room): Round {
   const { now } = room
-  const { team, ability, early } = habitOf(room)
+  const { team, ability, early, boxes } = habitOf(room)
   const { scene, spot, spotLevel, roundEndsAt } = recordOf(room)
-  const text = `${room.habitId === ourTurret ? 'We' : team} set the ${ability.toLowerCase()} here in ${early.hits} of ${early.rounds} rounds, ${early.from} to ${early.to}.`
+  const text = `${room.habitId === ourTurret ? 'We' : team} set the ${ability.toLowerCase()} here in ${share(early)}, ${early.from} to ${early.to}${mixedPatches(boxes, 'early')}.`
   const notes: Notes = { habitId: room.habitId, text, early, spot, spotLevel }
   return { id: now.id, scene, roundEndsAt, notes, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
 }

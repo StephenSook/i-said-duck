@@ -1,7 +1,7 @@
 // The sentences a finished session ends with. Pure text from contract types, so any room can use them.
 import type { Card, ClientMsg, Habit, Point, Seat, Shown } from '@duck/contracts'
 import { sameWords, words } from '@duck/contracts/words'
-import { dates, share } from '../ui/words.ts'
+import { dates, mixedPatches, share } from '../ui/words.ts'
 
 type Spot = { name: string; at: Point }
 
@@ -18,8 +18,8 @@ export const spotName = (spot: Point[], places: Spot[]) => landmark(middle(spot)
 export const finalLine = (card: Card): string =>
   card.leftOpen ? 'Still open: nobody has this job.' : `${card.who} checks it with ${card.withWhat}, ${card.when}. Skip it if ${card.skipIf}.`
 
-export const goneLine = (later: Habit['later']): string =>
-  `We rarely saw it set from this spot: ${share(later)}, ${dates(later)}. Skip this check unless you see it.`
+const goneLine = ({ later, boxes }: Pick<Habit, 'later' | 'boxes'>): string =>
+  `We rarely saw it set from this spot: ${share(later)}, ${dates(later)}${mixedPatches(boxes, 'later')}. Skip this check unless you see it.`
 
 export type Evidence = Pick<Shown, 'reading' | 'goals'> & Partial<Pick<Shown, 'answers'>>
 type Verdict = { status: 'uncertain' | 'met' | 'missed'; canAssign: boolean; reason?: string }
@@ -67,8 +67,8 @@ export function planFault({ who, withWhat, when, skipIf }: Plan, shown: Shown) {
 }
 
 /** The shared line goes to the card, print, picture, team chat and every phone. */
-export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, shown: Evidence): string {
-  const line = habit.state === 'dead' ? goneLine(habit.later) : finalLine(card)
+export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later' | 'boxes'>, shown: Evidence): string {
+  const line = habit.state === 'dead' ? goneLine(habit) : finalLine(card)
   return explainLine(line, card, shown)
 }
 

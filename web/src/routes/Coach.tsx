@@ -9,7 +9,7 @@ import { MAX_ROUNDS } from '../local/room.ts'
 import { pageTime } from '../local/clock.ts'
 import { keep, kept } from '../local/keep.ts'
 import { connect, useLink } from '../local/link.ts'
-import { openRoom, type OpenRoom } from '../local/tabs.ts'
+import { joinedHere, openRoom, type OpenRoom } from '../local/tabs.ts'
 import { requestLiveTicket } from '../local/liveTicket.ts'
 import { roomKind } from '../local/roomKind.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
@@ -35,7 +35,7 @@ import { Shell } from '../ui/Shell.tsx'
 import { answerSource } from '../ui/source.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
-import { GOALS, clock, dates, habitLine, nice, readable, share } from '../ui/words.ts'
+import { GOALS, clock, dates, habitLine, mixedPatches, nice, readable, share } from '../ui/words.ts'
 import type { ScreenProps } from './Play.tsx'
 
 /** Opens a live room if a server answers. A practice room lives in this tab. */
@@ -103,7 +103,7 @@ export function Coach() {
           <p className="m-0">{room === 'broken' ? 'The saved room could not be read. Open a new room to start again.' : lost ? live ? 'Open the room in the browser that made it.' : 'A practice room lives in the tab that opened it.' : 'This room is already open in another tab of this browser.'}</p>
           <button type="button" className="button justify-self-start" onClick={fresh}>Open a new room</button>
         </div></Poster>
-      ) : view && ticket ? <InLiveRoom value={live}><CoachScreen key={ticket.roomId} view={view} send={link.send} fault={ended ? null : link.fault} ended={ended} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} /></InLiveRoom>
+      ) : view && ticket ? <InLiveRoom value={live}><CoachScreen key={ticket.roomId} view={view} send={link.send} fault={ended ? null : link.fault} ended={ended} busy={link.waiting || link.held} slot={ticket.roomId} ticket={ticket} onNew={fresh} onAside={setAside} onSave={setSaved} /></InLiveRoom>
         : (link.at === 'joining' || !live) && <RoomWait />}
       {live && roomId && !finished && <SaveSession key={roomId} roomId={roomId} boxed />}
       {live && roomId && <SessionNotice key={'notice-' + roomId} roomId={roomId} />}
@@ -112,18 +112,28 @@ export function Coach() {
 }
 
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
-export function CoachScreen({ view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, initialSide = '', onSide }: ScreenProps & {
+export function CoachScreen({ view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, onSave, initialSide = '', onSide }: ScreenProps & {
   ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
+  onSave?: (saved: boolean) => void
   view: View & { redo?: Card }; initialSide?: Side; onSide?: (side: Side) => void
 }) {
   const live = useContext(InLiveRoom)
   const seen = useSeen(view, `duck-seen-${slot}-coach`)
   const [side, setSide] = useState({ round: view.phase === 'revealed' ? view.now.id : '', page: view.redo ? 'last' as const : initialSide })
-  const [joined, setJoined] = useState<Seat[] | null>(null)
+  const seatSlot = 'duck-joined-' + slot
+  const [joined, setJoined] = useState<Seat[] | null>(() => {
+    if (!ticket || view.phase === 'lobby') return null
+    if (!live) return joinedHere(ticket.roomId)
+    const seats = kept<Seat[]>(seatSlot)
+    return Array.isArray(seats) ? seats : null
+  })
   if (view.phase === 'lobby') {
     const now = view.seats.filter((s) => s.joined).map((s) => s.seat)
     if (joined?.join() !== now.join()) setJoined(now)
   }
+  useEffect(() => {
+    if (live && joined && view.phase === 'lobby' && !keep(seatSlot, joined)) onSave?.(false)
+  }, [live, joined, seatSlot, view.phase, onSave])
   const page = view.phase === 'revealed' && side.round === view.now.id && !(ended && side.page === 'last') ? side.page : ''
   const aside = page !== ''
   useEffect(() => onAside?.(aside), [aside, onAside])
@@ -142,12 +152,14 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
     case 'lobby': return ended ? null : (
       <div className={`grid items-start gap-4 ${wide}`}>
         <Title lines={['Open the', 'five seats']} className="title-row lg:col-span-2" />
-        <div className="card">{ticket && <SeatCodes ticket={ticket} joined={joined} />}</div>
+        <div className="card">{ticket && <SeatCodes ticket={ticket} joined={joined} fallback={liveSeason && !live} />}</div>
         <PickHabit habits={view.habits ?? []} busy={busy} onPick={(habitId) => send({ type: 'pick', habitId })}>{why}</PickHabit>
       </div>
     )
     case 'writing': {
       const old = view.before
+      const patches = live ? mixedPatches(view.habit.boxes, 'early') : ''
+      const note = view.notes.text
       if (ended) return <>
         <DraftWords slot={`duck-words-${slot}-${view.roundId}`} />
         {old && <Reveal world={madeUp.world} shown={old} sawBefore={sawBefore(old, seen)} />}
@@ -157,7 +169,7 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
         <Poster form coach="rewrites" title={!small && <Title lines={['Say it in', 'one sentence']} />} below={!small && codes}><div className={`grid items-start gap-4 ${wide}`}>
           <div className="grid gap-3">
             <MapView world={madeUp.world} scene={view.scene} label={describe(madeUp.world, view.scene, view.notes.spot)} showNames={false}><Spot points={view.notes.spot} word={SET_UP} /></MapView>
-            <p className="m-0">{readable(view.notes.text)}</p>
+            <p className="m-0">{readable(note)}{patches && !note.includes(patches) && patches.slice(1)}</p>
           </div>
           <div className="grid gap-4">
             <FirstWords key={view.roundId} example={firstWords(view.habit)} filled={small} slot={`duck-words-${slot}-${view.roundId}`} fault={fault} busy={busy} onGo={(wording, goals) => send({ type: 'seal', roundId: view.roundId, wording, goals })} />
@@ -225,7 +237,7 @@ function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; b
       <fieldset className="m-0 space-y-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
         {habits.map((h) => (
           <label key={h.id} className="choice"><input type="radio" name={name} checked={h.id === id} onChange={() => setId(h.id)} />
-            <span><b>{h.team}</b>, {nice(h.map)}, {h.side}, {h.ability.toLowerCase()}<span className="block text-base">{share(h.early)}, {dates(h.early)}</span></span></label>
+            <span><b>{h.team}</b>, {nice(h.map)}, {h.side}, {h.ability.toLowerCase()}<span className="block text-base">{share(h.early)}, {dates(h.early)}{mixedPatches(h.boxes, 'early')}</span></span></label>
         ))}
       </fieldset>
       {children}

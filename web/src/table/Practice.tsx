@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import type { Content } from '../content.ts'
 import { practice as practiceContent } from '../local/courtyard.ts'
+import { keep, kept } from '../local/keep.ts'
 import { SEATS } from '../local/room.ts'
 import { MapView, Spot } from '../map/MapView.tsx'
 import { introduce } from '../ui/focus.ts'
@@ -32,9 +33,32 @@ function PracticeRound({ content, record }: { content: Content; record: SceneRec
   const habit = content.habits.find(h => h.id === record.habitId)!
   const places = content.places[record.scene.id]!
   const [shown, setShown] = useState<Shown>()
-  const [holding, setHolding] = useState<Record<number, boolean>>({})
+  const slot = 'duck-table-' + record.scene.id
+  const times = Array.from({ length: record.entryAt + 1 }, (_, i) => String(i))
+  const [{ choices, warning }, setChoices] = useState(() => {
+    const old = kept<Record<string, string> | false>(slot, false) ?? {}
+    const choices: Record<string, string> = {}
+    const warning = 'Some choices could not be read.'
+    if (!old || typeof old !== 'object' || Array.isArray(old)) return { choices, warning }
+    let damaged = false
+    for (const n of SEATS) {
+      const place = old['place' + n]
+      const time = old['leave' + n]
+      if (place !== undefined) {
+        if (place === 'Stay here' || places.some(p => p.name === place)) choices['place' + n] = place
+        else damaged = true
+      }
+      if (time !== undefined && times.includes(time)) choices['leave' + n] = time
+      else if (time !== undefined) damaged = true
+    }
+    return { choices, warning: damaged ? warning : '' }
+  })
   const [at, setAt] = useState(0)
   const still = useStill()
+  function choose({ currentTarget: { name, value } }: React.ChangeEvent<HTMLSelectElement>) {
+    const next = { ...choices, [name]: value }
+    setChoices({ choices: next, warning: keep(slot, next) ? '' : 'Not saved. Keep this page open to keep your choices.' })
+  }
   const change = () => {
     setShown(undefined)
     introduce(document.querySelector('main')!)
@@ -46,6 +70,7 @@ function PracticeRound({ content, record }: { content: Content; record: SceneRec
         <p className="tag m-0">{world.madeUp ? 'Made-up round. All five are you.' : 'All five are you.'}</p>
       </div>
       <p className="mb-3 font-bold">{habit.team}, {nice(habit.map)}, {nice(habit.ability)}</p>
+      {warning && <p className="fault" role="alert">{warning}</p>}
       <form className={shown ? 'hidden' : 'card'} onSubmit={e => {
         e.preventDefault()
         const round = practice(new FormData(e.currentTarget), content, record)
@@ -63,14 +88,15 @@ function PracticeRound({ content, record }: { content: Content; record: SceneRec
             <b>Seat</b><div className="destination-labels"><b>Destination</b><b>Leave at</b></div>
             {SEATS.map(n => <div className="contents" key={n}>
               <b>{n}</b>
-              <select className="pick min-w-0" name={'place' + n} aria-label={'Seat ' + n + ' destination'} required defaultValue=""
-                onChange={e => setHolding({ ...holding, [n]: e.target.value === 'Stay here' })}>
+              <select className="pick min-w-0" name={'place' + n} aria-label={'Seat ' + n + ' destination'} required
+                value={choices['place' + n] ?? ''} onChange={choose}>
                 <option value="" disabled>Choose</option>
                 {places.map(p => <option key={p.name}>{p.name}</option>)}
                 <option>Stay here</option>
               </select>
-              {holding[n] ? <span>Stays</span> : <select className="pick" name={'leave' + n} aria-label={'Seat ' + n + ' leave at'}>
-                {Array.from({ length: record.entryAt + 1 }, (_, i) => <option value={i} key={i}>{i} s</option>)}
+              {choices['place' + n] === 'Stay here' ? <span>Stays</span> : <select className="pick" name={'leave' + n} aria-label={'Seat ' + n + ' leave at'}
+                value={choices['leave' + n] ?? '0'} onChange={choose}>
+                {times.map(time => <option value={time} key={time}>{time} s</option>)}
               </select>}
             </div>)}
             <button className="button col-span-full mt-2">Open table</button>

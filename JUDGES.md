@@ -67,7 +67,7 @@ The questions come from the [rules](https://cloud9.devpost.com/rules).
 
 ## Check one thing yourself
 
-We say that nobody sees an arrow before the coach shows them all. This command joins a real room as every seat, looks at everything the server sends and hunts for a leak. First it plants a leak, to show that it can find one.
+We say that nobody sees another player's arrow before the coach shows them all. This command joins a real room as every seat, looks at everything the server sends and hunts for a leak. First it plants a leak, to show that it can find one.
 
     pnpm install
     pnpm --filter server exec vitest run test/secrecy.test.ts
