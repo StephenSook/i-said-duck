@@ -6,9 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PLANTS, type Plant } from './list.ts'
 
-const COPIES = 3
+// More copies at once make tests run out of time, and a slow test must not count as a catch.
+const COPIES = 2
 type Check = [name: string, command: string]
-const SERVER: Check[] = [['server tests', 'pnpm --filter server exec vitest run --reporter=json --outputFile=out.json'], ['room rules', 'pnpm exec vitest run spec --reporter=json --outputFile=out.json']]
+const SERVER: Check[] = [['server tests', 'pnpm --filter server exec vitest run --testTimeout=30000 --reporter=json --outputFile=out.json'], ['room rules', 'pnpm exec vitest run spec --reporter=json --outputFile=out.json']]
 const SITE: Check[] = [['lint', 'pnpm exec eslint web/src/main.tsx'], ['leak scan', 'pnpm build && pnpm leaks']]
 const TYPES: Check = ['types', 'pnpm typecheck']
 
