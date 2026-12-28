@@ -191,7 +191,8 @@ final class MemoryStore: PlayStore {
         let invite = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)
         let id = DrawingID(round: room.roundID, seat: .one, invite: invite)
         saved.save(Draft.staying(at: room.scene.start(of: .one)), for: id)
-        var row = try #require(JSONSerialization.jsonObject(with: try #require(store[.liveDrawing])) as? [String: Any])
+        let data = try #require(store[.liveDrawing])
+        var row = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect((row["boot"] as? String)?.isEmpty == false)
         row["boot"] = "another start"
         row["uptime"] = 1.0
