@@ -26,4 +26,8 @@ The sandbox blocked the tsx pipe in `pnpm check`, the server test sockets and Pl
 
 Playwright listed five new cases in three projects. No browser tests ran. Reload, keyboard focus, reduced motion and layout at 320, 390, 768 and 1366 still need a browser check.
 
-Commits:
+## After the agent
+
+Claude Code read every line and kept the four fixes. One new browser test failed when it first ran. It asked for a "Try again" page when the first script itself never comes, and no script can show that page. The site stayed blank there, also before this change. Now the page holds a short message that needs no script. It shows after eight seconds, with a way to open the page again. The test checks that.
+
+Commits: 58264d527209
