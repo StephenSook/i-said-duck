@@ -15,55 +15,110 @@ async function layout(page: Page) {
     const root = document.querySelector('dialog[open]') ?? document.body
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     const range = document.createRange()
-    const lines: { name: string; r: DOMRect; e: Element }[] = []
+    const pen = document.createElement('canvas').getContext('2d')!
+    type Glyph = { left: number; right: number; top: number; bottom: number; x: number; y: number }
+    // The box of a line has empty space above and below the letters. The font says where each letter really has ink.
+    const glyphs = (node: Node, e: Element) => {
+      const css = getComputedStyle(e)
+      pen.font = css.fontWeight + ' 100px ' + css.fontFamily
+      const spacing = (parseFloat(css.letterSpacing) || 0) / parseFloat(css.fontSize) * 100
+      const out: Glyph[] = []
+      const words = node.textContent!
+      for (let i = 0; i < words.length; i++) {
+        if (!words[i]!.trim()) continue
+        range.setStart(node, i)
+        range.setEnd(node, i + 1)
+        const r = range.getBoundingClientRect()
+        const m = pen.measureText(css.textTransform === 'uppercase' ? words[i]!.toUpperCase() : words[i]!)
+        const tall = r.height / (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)
+        const wide = r.width / (m.width + spacing)
+        const base = r.top + m.fontBoundingBoxAscent * tall
+        out.push({ left: r.left - m.actualBoundingBoxLeft * wide, right: r.left + m.actualBoundingBoxRight * wide,
+          top: base - m.actualBoundingBoxAscent * tall, bottom: base + m.actualBoundingBoxDescent * tall,
+          x: r.left + r.width / 2, y: r.top + r.height / 2 })
+      }
+      return out
+    }
+    const lines: { name: string; r: DOMRect; e: Element; again: () => DOMRect; ink: () => Glyph[] }[] = []
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const here = node
       const e = node.parentElement!
       const name = node.textContent!.trim().slice(0, 40)
       if (!name || e.closest('script, style, select, textarea, .sr-only, [inert], svg:not(.map)')) continue
       if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
       const heading = e.closest('thead')
       if (heading && getComputedStyle(heading).clipPath === 'inset(50%)') continue
+      let all: Glyph[] | undefined
       range.selectNodeContents(node)
-      for (const r of range.getClientRects()) {
+      for (const [i, r] of [...range.getClientRects()].entries()) {
         if (!r.width || !r.height) continue
         if (r.left < -1 || r.right > innerWidth + 1) faults.add('outside ' + name)
-        // Range includes the empty space above capitals and below the baseline.
-        const ink = new DOMRect(r.left, r.top + r.height * 0.18, r.width, r.height * 0.64)
+        const ink = () => (all ??= glyphs(here, e)).filter(g => g.x > r.left && g.x < r.right && g.y > r.top && g.y < r.bottom)
+        const again = () => {
+          range.selectNodeContents(here)
+          return range.getClientRects()[i]!
+        }
         for (const other of lines) {
           const b = other.r
-          if (Math.min(ink.right, b.right) - Math.max(ink.left, b.left) > 1 &&
-              Math.min(ink.bottom, b.bottom) - Math.max(ink.top, b.top) > 1)
+          // Ink can stand a little outside its line box, so look closer whenever the boxes are near.
+          const near = Math.max(r.height, b.height) * 0.25
+          if (Math.min(r.right, b.right) - Math.max(r.left, b.left) <= -near || Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) <= -near) continue
+          const theirs = other.ink()
+          if (ink().some(p => theirs.some(q => Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1)))
             faults.add('text overlap ' + name + ' / ' + other.name)
         }
-        lines.push({ name, r: ink, e })
+        lines.push({ name, r, e, again, ink })
         for (let p: Element | null = e; p && p !== document.body; p = p.parentElement) {
           const css = getComputedStyle(p)
           if (css.display === 'inline' || !p.getClientRects().length) continue
           const b = p.getBoundingClientRect()
           if (/auto|scroll/.test(css.overflowX) && p.scrollWidth > p.clientWidth + 1 && !p.closest('svg.map'))
             faults.add('sideways scroll inside ' + name)
-          if ((/hidden|clip/.test(css.overflowX) && (r.left < b.left - 1 || r.right > b.right + 1)) ||
-              (/hidden|clip/.test(css.overflowY) && (r.top < b.top - 1 || r.bottom > b.bottom + 1)))
+          const [cutX, cutY] = [/hidden|clip/.test(css.overflowX), /hidden|clip/.test(css.overflowY)]
+          if (((cutX && (r.left < b.left - 1 || r.right > b.right + 1)) || (cutY && (r.top < b.top - 1 || r.bottom > b.bottom + 1))) &&
+              ink().some(g => (cutX && (g.left < b.left - 1 || g.right > b.right + 1)) || (cutY && (g.top < b.top - 1 || g.bottom > b.bottom + 1))))
             faults.add('clipped ' + name)
         }
       }
     }
     if (!lines.length) faults.add('no visible words')
-    // A plain panel can hide a line without overlapping it with another word.
-    const top = scrollY
-    for (const { name, r, e } of lines) {
-      if (e instanceof SVGElement) continue
-      const y = top + r.top + r.height / 2
-      if (y < scrollY || y > scrollY + innerHeight) scrollTo({ top: y - innerHeight / 2, behavior: 'instant' })
-      for (const cover of document.elementsFromPoint(r.left + r.width / 2, y - scrollY)) {
-        if (cover.contains(e) || e.contains(cover)) break
-        const css = getComputedStyle(cover)
-        if (cover.checkVisibility({ opacityProperty: true }) && (css.backgroundColor.startsWith('rgb(') || cover.matches('img, canvas'))) {
-          faults.add('covered ' + name)
-          break
-        }
-      }
+    // White words on a dark pill cannot be read where they stick out of it.
+    for (const { name, e, ink } of lines) {
+      const pill = e.matches('svg.map text') && e.previousElementSibling
+      if (!pill || !pill.matches('rect')) continue
+      const b = pill.getBoundingClientRect()
+      if (ink().some(g => g.left < b.left - 1 || g.right > b.right + 1)) faults.add('off its pill ' + name)
     }
+    // A plain panel can hide a line without overlapping it with another word. So can a drawing, even one that lets presses through.
+    const top = scrollY
+    const solid = document.createElement('style')
+    solid.textContent = '* { pointer-events: auto !important }'
+    document.head.append(solid)
+    for (const { name, r: first, e, again } of lines) {
+      const drawing = e.closest('svg')
+      const y = top + first.top + first.height / 2
+      // A sticky card moves less than the page, and the next card may slide over it later. Words are covered when none of these places on the way shows the whole line.
+      const clear = () => {
+        const r = again()
+        return [0.1, 0.5, 0.9].every(part => {
+          for (const cover of document.elementsFromPoint(r.left + r.width * part, r.top + r.height / 2)) {
+            if (cover.contains(e)) return true
+            // Lines and dots of the same map may cross a name. A tag from outside may not lie on it.
+            if (drawing?.contains(cover)) continue
+            const css = getComputedStyle(cover)
+            const art = cover instanceof SVGGeometryElement && css.fill !== 'none' && !css.fill.startsWith('rgba(')
+            if (cover.checkVisibility({ opacityProperty: true }) && (art || css.backgroundColor.startsWith('rgb(') || cover.matches('img, canvas'))) return false
+          }
+          return false // Nothing of the line is on the screen here.
+        })
+      }
+      const seen = y >= scrollY && y <= scrollY + innerHeight && clear()
+      if (!seen && ![0.5, 0.3, 0.7, 0.15, 0.85].some(part => {
+        scrollTo({ top: y - innerHeight * part, behavior: 'instant' })
+        return clear()
+      })) faults.add('covered ' + name)
+    }
+    solid.remove()
     scrollTo({ top, behavior: 'instant' })
     const controls = Array.from(root.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, summary, [role=button], [tabindex="0"]'))
       .filter(e => !e.closest('[inert]') && e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width)
@@ -189,6 +244,10 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
   await pick(page, 'The corner')
   await expect(lock(page)).toBeEnabled()
   await see('arrow ready')
+  await page.getByText('Edit the route').click()
+  await expect(page.getByRole('button', { name: 'Add point' })).toBeVisible()
+  await see('route editor')
+  await page.getByText('Edit the route').click()
   await lock(page).click()
   await expect(page.getByRole('heading', { name: 'Seat 2 of 5' })).toBeVisible()
   await seats(['1', 'You', '3', '4', '5'])
@@ -392,6 +451,55 @@ for (const width of [320, 390, 768, 1366]) {
 test('the layout check catches hidden text, overlap and a blocked button', async ({ page }) => {
   await page.setContent('<style>button{position:absolute;left:10px;top:50px;width:90px;background:white}</style><div style="width:10px;overflow:hidden">Clipped</div><button>Blocked</button><button>Other</button>')
   expect(await layout(page)).toEqual(expect.arrayContaining(['clipped Clipped', 'text overlap Other / Blocked', 'covered Blocked', 'overlap Other / Blocked', 'unreachable Blocked']))
+})
+
+test('the layout check asks where the letters have ink', async ({ page }) => {
+  const words = (gap: number) => page.setContent('<button style="height:48px">Go</button><style>.a{position:absolute;left:10px;font:100px/1 Arial;color:black}</style><div class="a" style="top:100px">HOME</div><div class="a" style="top:' + (100 + gap) + 'px">HOME</div>')
+  // A capital of Arial is about 72 px high here, in a line box of more than 110.
+  await words(76)
+  expect(await layout(page), 'the boxes overlap, the letters do not').toEqual([])
+  await words(68)
+  expect(await layout(page), 'four pixels of letters on letters').toEqual(['text overlap HOME / HOME'])
+  const cut = (high: number) => page.setContent('<button style="height:48px">Go</button><div style="overflow:hidden;height:' + high + 'px;font:100px/0.8 Arial">HOME</div>')
+  await cut(80)
+  expect(await layout(page), 'only empty space is cut').toEqual([])
+  await cut(60)
+  expect(await layout(page), 'the feet of the letters are cut').toEqual(['clipped HOME'])
+})
+
+test('the layout check follows a sticky card, and sees a drawing on the words', async ({ page }) => {
+  const cards = (second: string) => page.setContent('<style>body{margin:0}section{position:sticky;height:200px;background:white}</style><button style="height:48px">Go</button><div style="height:900px"></div><section style="top:0">First</section><div style="height:900px"></div>' +
+    '<section style="' + second + '">Second</section><div style="height:900px"></div>')
+  await cards('top:0')
+  expect(await layout(page), 'each card can be read on its way').toEqual([])
+  await cards('top:0;margin-top:-1100px')
+  expect(await layout(page), 'the second card lies on the first for good').toEqual(['text overlap Second / First', 'covered First'])
+  await page.setContent('<button style="height:48px">Go</button><p style="position:relative;width:200px">Some words here<svg style="position:absolute;left:60px;top:0;pointer-events:none" width="60" height="30"><rect width="60" height="30" fill="red"/></svg></p>')
+  expect(await layout(page)).toEqual(['covered Some words here'])
+  const tag = (top: number) => page.setContent('<button style="height:48px">Go</button><div style="position:relative"><svg class="map" width="200" height="60" style="font:20px Arial"><text x="90" y="40">3</text></svg><span style="position:absolute;left:80px;top:' + top + 'px;width:90px;height:30px;background:yellow"></span></div>')
+  await tag(80)
+  expect(await layout(page)).toEqual([])
+  await tag(20)
+  expect(await layout(page), 'a tag on a number of the map').toEqual(['covered 3'])
+})
+
+test('the layout check sees words that stick out of their pill', async ({ page }) => {
+  const label = (width: number) => page.setContent('<button style="height:48px">Go</button><svg class="map" width="300" height="60" style="font:20px Arial"><rect x="50" y="10" width="' + width + '" height="30"/><text x="60" y="32" fill="white">They set up here</text></svg>')
+  await label(180)
+  expect(await layout(page)).toEqual([])
+  await label(120)
+  expect(await layout(page)).toEqual(['off its pill They set up here'])
+})
+
+test('the edge check looks at what a person sees', async ({ page }) => {
+  const edges = async (body: string) => {
+    await page.setContent('<style>body{background:#2b2a7c}button{width:120px;height:48px;border:3px solid black;background:white}</style>' + body)
+    return paint(page, await page.screenshot({ fullPage: true, scale: 'css' }), 'edges')
+  }
+  expect(await edges('<button>White on night</button>')).toEqual({ checked: 1, faults: [] })
+  expect(await edges('<button style="background:#2b2a7c;color:white">Night on night</button>')).toEqual({ checked: 1, faults: ['edge Night on night'] })
+  expect(await edges('<button>One</button><details><summary>More</summary><button style="background:#2b2a7c">Shut</button></details>')).toEqual({ checked: 1, faults: [] })
+  expect(await edges('<button>One</button><details open><summary>More</summary><button style="background:#2b2a7c">Open</button></details>')).toEqual({ checked: 2, faults: ['edge Open'] })
 })
 
 test('the map check distinguishes a visible number from a white one on white', async ({ page }) => {

@@ -32,16 +32,19 @@ export async function paint(page: Page, picture: Buffer, layer: 'edges' | 'marks
     let checked = 0
     if (layer === 'edges') {
       for (const e of root.querySelectorAll('button, a.button, a.toggle, input:not([type=hidden]), select, textarea')) {
-        if (!e.getClientRects().length || e.closest('[inert]')) continue
+        // What is inside a closed details still has a box, but nobody sees it.
+        if (!e.checkVisibility({ visibilityProperty: true }) || !e.getClientRects().length || e.closest('[inert]')) continue
         // A filter shows its wrapping label over the native select. A round has a 40px face in a 48px button.
         const face = e.closest('.hb-pick') ?? e.querySelector('.hb-box > span') ?? e
         const r = face.getBoundingClientRect()
         const x = r.left + r.width / 2, y = r.top + r.height / 2
         const range = e.matches('input[type=range]')
+        // A dark border on a dark page is no edge by itself. The fill just inside it can be one.
+        const deep = parseFloat(getComputedStyle(face).borderTopWidth) || 0
         const across = (x: number, y: number, dx: number, dy: number) => {
           const offset = e.matches('input[type=radio],input[type=checkbox],.hb-box[aria-expanded=true]') ? 4 : 2
           const outside = light(x - offset * dx, y - offset * dy)
-          return [-1, 0, 1, 2].some(d => ratio(light(x + dx * d, y + dy * d), outside) >= 3)
+          return [-1, 0, 1, 2, deep + 1].some(d => ratio(light(x + dx * d, y + dy * d), outside) >= 3)
         }
         // Sliders draw their track through the middle of the input box.
         const sides = range
