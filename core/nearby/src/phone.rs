@@ -1,6 +1,6 @@
 use crate::{
-    Came, Checks, Invite, Real, RefusedArrow, Tools, WAIT_MS, base64url, drawing_fault, fingerprint, hex, index, line, refused_arrows, room_code, seat_state, seats,
-    secret_is_long_enough, text, usable_answers,
+    Came, Checks, Invite, Real, RefusedArrow, Tools, WAIT_MS, base64url, drawing_fault, fingerprint, hex, index, is_fingerprint, line, refused_arrows, room_code, seat_state,
+    seats, secret_is_long_enough, text, usable_answers,
 };
 use protocol::{
     Answer, Draft, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, encode_nearby_msg, key_bytes, list_bytes, lock_bytes, parse_nearby_msg, seal_bytes,
@@ -250,7 +250,7 @@ impl<T: Tools, C: Checks> Phone<T, C> {
             NearbyMsg::Round { round } => self.start(now, round)?,
             NearbyMsg::List { round_id, hashes, signatures } => {
                 // Without this, an empty text and "no answer" would give the same signature and show different things.
-                if !hashes.iter().flatten().all(|h| h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))) {
+                if !hashes.iter().flatten().all(|h| is_fingerprint(h)) {
                     return Err(Refused::Round("The list has something that is not a fingerprint, so this phone does not sign it."));
                 }
                 self.round(&round_id)?;

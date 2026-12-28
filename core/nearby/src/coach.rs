@@ -1,4 +1,6 @@
-use crate::{Came, RefusedArrow, Tools, WAIT_MS, base64url, hex, index, line, refused_arrows, room_code, seat_state, seats, secret_is_long_enough, text, usable_answers};
+use crate::{
+    Came, RefusedArrow, Tools, WAIT_MS, base64url, hex, index, is_fingerprint, line, refused_arrows, room_code, seat_state, seats, secret_is_long_enough, text, usable_answers,
+};
 use protocol::{Answer, Five, Goal, NearbyMsg, OpenedArrow, Places, Reason, Round, Seat, SeatState, key_bytes, list_bytes, lock_bytes, seal_bytes};
 
 #[allow(clippy::large_enum_variant)] // one event is held at a time
@@ -182,7 +184,10 @@ impl<T: Tools> Coach<T> {
             NearbyMsg::Commit { round_id, seat, hash, signature } => {
                 self.from(seat, &round_id, signed)?;
                 let (Some(open), Some(keys), Some(key)) = (&self.now, &self.keys, self.key(seat)) else { return Ok(()) };
-                // One bad signature in the list would make every phone refuse it.
+                // Every phone refuses a list with one of these in it, or with one bad signature.
+                if !is_fingerprint(&hash) {
+                    return Err("A lock was not a fingerprint, so it does not count.");
+                }
                 if !line::verify(&self.tools, key, &lock_bytes(&self.room, &self.room_key, keys, &open.round, seat, &hash), &signature) {
                     return Err("A lock was not signed for this round, so it does not count.");
                 }

@@ -845,6 +845,27 @@ fn an_arrow_the_others_would_refuse_is_never_locked() {
     assert_eq!((t.at[1].answers.len(), t.at[1].refused.len()), (3, 0), "{:?} {:?}", t.at[0].fault, t.at[1].fault);
 }
 
+#[test]
+fn a_lock_that_is_not_a_fingerprint_does_not_stop_the_round() {
+    for bad in [String::new(), "0".repeat(63), "0".repeat(65), "A".repeat(64), "g".repeat(64), "é".repeat(32)] {
+        let mut t = T::drawing(5);
+        t.up[1] = false; // seat 2 is a phone that breaks the rules, and signs its lock as it should
+        t.coach(CoachEvent::Got(Device::new(2).says("2", &NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(2), signature: lock_of(2, &bad), hash: bad.clone() })));
+        assert!(t.coach_at.fault.as_ref().is_some_and(|f| f.contains("was not a fingerprint")) && t.coach_at.locked_count == 0, "{bad}: {:?}", t.coach_at.fault);
+        [1, 3, 4, 5].into_iter().for_each(|n| t.lock(n));
+        t.now = WAIT_MS;
+        t.coach(CoachEvent::CloseRound);
+        t.coach(CoachEvent::GoOn);
+        assert_eq!(t.at[0].seats, Some([Answered, NoAnswer, Answered, Answered, Answered]), "{bad}: the others go on");
+        assert!(t.at[0].warnings.is_empty());
+    }
+    // It did not use up the seat's one lock.
+    let mut t = T::drawing(5);
+    t.coach(CoachEvent::Got(Device::new(2).says("2", &NearbyMsg::Commit { round_id: "round-1".into(), seat: seat(2), signature: lock_of(2, "x"), hash: "x".into() })));
+    (1..=5).for_each(|n| t.lock(n));
+    assert_eq!(t.at[0].seats, Some([Answered; 5]));
+}
+
 // Pieces the tests above share.
 /// What this seat would sign for this fingerprint, in the coach's round.
 fn lock_of(n: u8, hash: &str) -> String {

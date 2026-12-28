@@ -79,6 +79,10 @@ fn secret_is_long_enough(secret: &str) -> bool {
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
+/// SHA-256 the one way `hex` writes it. The coach's device and the phones must agree, or one odd lock spoils the list for everyone.
+fn is_fingerprint(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
 fn index(seat: Seat) -> usize {
     usize::from(u8::from(seat)) - 1
 }
