@@ -79,11 +79,11 @@ it('credits the reviewer of the retry and leaves unreviewed practice alone', () 
     <Retry session={session} other={{ ...other, approvedBy: 'agent', approvedAt }} progress={null} back={vi.fn()} />
   </MemoryRouter>)
   const approved = page(other.approvedAt)
-  expect(approved).toContain('An AI agent approved this pair.')
+  expect(approved).toContain('An AI agent judged these rounds alike enough to compare. No person has checked them.')
   expect(approved).toContain('poster-card')
   expect(approved).toContain('big-title')
   expect(approved).toContain('coach-beside')
-  expect(page('')).not.toContain('approved this pair')
+  expect(page('')).not.toMatch(/approved this pair|AI agent|No person has checked them/)
 })
 
 it('compares a retry with the last of two saved rounds', () => {

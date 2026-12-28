@@ -26,7 +26,7 @@ it('shows only the attacking practice for the exact habit on the link', () => {
   const page = (query: string) => renderToStaticMarkup(createElement(MemoryRouter,
     { initialEntries: ['/habits?view=us' + query] }, createElement(OwnPage, { data })))
   expect(page('')).toContain('teapots-courtyard-defence-turret')
-  expect(page('')).toContain('An AI agent approved this pair.')
+  expect(page('')).toContain('An AI agent judged these rounds alike enough to compare. No person has checked them.')
   const swans = page('&own=The+Swans')
   expect(swans).toContain('href="/?habit=swans-pondside-alarm"')
   expect(swans).toContain('We rarely do now: 1 of 20 rounds, May 10 to Jun 10, 2030.')

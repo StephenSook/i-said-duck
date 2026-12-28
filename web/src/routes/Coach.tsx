@@ -98,7 +98,7 @@ export function Coach() {
     <Shell tone={view?.phase === 'finished' || view?.phase === 'revealed' && !aside ? 'night' : 'sky'} title="Coach" loops={view?.phase !== 'coach-waiting'}>
       {!opening && ticket && live && (view || link.at !== 'joining') && <LineNote link={link} live />}
       {!saved && !ended && <p className="fault mt-0 mb-3" role="status">Not saved. Keep this page open to keep your place.</p>}
-      {!opening && ended && !finished && <button type="button" className="button mb-4 self-start" onClick={fresh}>Open a new room</button>}
+      {!opening && ended && !finished && <button type="button" className="toggle mb-4 self-start" onClick={fresh}>Open a new room</button>}
       {opening ? <RoomWait />
         : mismatch ? <SeasonChange wanted={mismatch} /> : lost || room === 'elsewhere' ? (
         <Poster coach="listens" title={<Title lines={room === 'broken' ? ["Can't load", 'room'] : lost ? ['That room', 'is not here'] : ['Open in', 'another tab']} size="xl" stack />}><div className="grid gap-4">

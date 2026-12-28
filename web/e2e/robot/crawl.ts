@@ -221,7 +221,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await page.locator('textarea').fill('Clear it')
       await press('Lock the words and send them')
       for (let i = 1; i <= n; i++) {
-        if (i !== 1) await press('Seat ' + i)
+        if (i !== 1) await press('Take seat ' + i)
         await page.locator('.drawing').waitFor()
         await picks()
         await press('Lock my arrow')

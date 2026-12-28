@@ -83,7 +83,6 @@ button.pill-round { justify-content: center; width: 48px; padding: 0; }
 .menu nav { display: grid; gap: 8px; margin-top: 24px; }
 .menu a { display: flex; align-items: center; min-height: 64px; color: inherit; text-decoration: none; }
 .menu-top { display: flex; justify-content: flex-end; }
-.menu .pill { background: var(--color-paper); }
 
 /* Giant title. Letters are stretched 1.35 times tall. --cap is the height of a capital on the screen. */
 .big-title { --cap: 40px; display: flex; flex-wrap: wrap; column-gap: 8px; margin: 0; font-family: var(--font-title); font-weight: 400; text-transform: uppercase; font-size: calc(var(--cap) / 0.972); line-height: 1; }
