@@ -40,7 +40,7 @@ export function Privacy() {
       </div>
       <div className="mt-16 pt-6">
         <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">Phone apps</h2>
-        <p className="mt-0">Both keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Apps clear expired saves when reading them.</p>
+        <p className="mt-0">Both keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Opening the app clears them.</p>
         <p>Android keeps links and seat keys for up to four rooms. They expire 24 hours after their last save.</p>
         <p>On iPhone and iPad, seat keys have no time limit. "Forget rooms" clears keys, codes and the last link. The camera scans room codes.</p>
         <p>Both apps remove seats when they see rooms close.</p>
