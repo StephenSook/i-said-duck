@@ -1,7 +1,7 @@
 /* The habit map. A big clear page a coach reads from across a table: the map and the counts never move. */
 .hb-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-bottom: 8px; min-height: 48px; }
 .hb-head .title { margin: 0 0 12px; }
-.hb-head > .button { margin-left: auto; padding-inline: 0; }
+.hb-head > .button { margin-left: auto; }
 .hb-wide { display: none; }
 .hb-small { justify-self: end; align-self: center; }
 
@@ -15,13 +15,12 @@
 .hb-pick:has(select)::after { content: ""; position: absolute; right: 14px; top: calc(50% - 6px); width: 10px; height: 10px; border: solid currentColor; border-width: 0 3px 3px 0; rotate: 45deg; pointer-events: none; }
 @media (forced-colors: active) {
   .hb-head { row-gap: 12px; }
-  .hb-head > .button, .hb-filters .button.hb-more { padding-inline: 12px; }
   .hb-pick { border: 3px solid ButtonText; }
   .hb-pick:has(:focus-visible) { outline-color: Highlight; }
 }
 .hb-pick:has(:disabled) { color: #46506a; }
 .hb-pick select:disabled { cursor: not-allowed; }
-.hb-filters .hb-more { justify-self: start; padding-inline: 0; min-height: 48px; white-space: nowrap; }
+.hb-filters .hb-more { justify-self: start; padding-inline: 12px; min-height: 48px; }
 .hb-extra { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .hb-extra[hidden] { display: none; }
 .hb-extra > :last-child { grid-column: 1 / -1; }
@@ -67,7 +66,7 @@
 .hb-title { margin: 0; font-size: 1.75rem; line-height: 1.1; font-weight: 900; text-wrap: balance; }
 .hb-part { margin: 8px 0 0; font-size: 1.25rem; font-weight: 900; }
 .hb-boxes { display: flex; flex-wrap: wrap; }
-.hb-box { width: 48px; height: 48px; padding: 4px; border: 0; background: transparent; cursor: pointer; }
+.hb-box { min-width: 48px; min-height: 48px; padding: 4px; border: 0; background: transparent; cursor: pointer; }
 .hb-box span { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 8px; background: #fff; font-size: 1rem; font-weight: 900; }
 .hb-box[data-hit="true"] span { background: var(--color-deep-sky); color: #fff; }
 .hb-box[aria-expanded="true"] span { box-shadow: 0 0 0 3px var(--color-ink); }
@@ -115,7 +114,7 @@
 
 @media (min-width: 768px) {
   .hb-filters { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
-  .hb-filters .hb-more { min-height: 56px; padding-inline: 12px; }
+  .hb-filters .hb-more { min-height: 56px; }
   .hb-wide { display: inline-block; }
   .hb-small { display: none; }
   .hb-extra { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.6fr); }
@@ -164,7 +163,13 @@
 .hb-box[data-hit="true"] span { text-decoration: underline 3px; text-underline-offset: 4px; }
 .hb-key[data-hit="true"]::before { border-bottom: 4px solid var(--color-ink); }
 .hb-box:focus-visible { position: relative; z-index: 1; }
-.hb-table th, .hb-table td, .hb-big, .hb-swap button, .hb-filters .hb-more { white-space: normal; }
+.hb-pick, .hb-soft, .hb-swap button, .hb-all button, .hb-box span { border: 2px solid var(--color-ink); }
+.hb-box span { min-width: 40px; min-height: 40px; padding-inline: 4px; }
+.hb-below [data-match] span { white-space: normal; }
+@container (width < 18rem) {
+  .hb-counts { grid-template-columns: minmax(0, 1fr); }
+}
+.hb-table th, .hb-table td, .hb-big, .hb-swap button { white-space: normal; }
 .hb-swap { flex-wrap: wrap; }
 .hb-table { max-height: min(480px, 75dvh); }
 .hb-table table { table-layout: fixed; }
@@ -177,6 +182,9 @@
   .hb-filters, .hb-counts { grid-template-columns: minmax(0, 1fr); }
 }
 @media (forced-colors: active) {
+  .page .hb-all button[aria-current="true"] { border: 6px double ButtonText; }
+  .page .hb-box { border: 0; }
+  .hb-gone::after { background: CanvasText; }
   .hb-box[aria-expanded="true"] span { border: 3px solid Highlight; }
   .hb-key::before { border: 3px solid CanvasText; }
   .hb-key[data-hit="true"]::before { border-bottom-width: 8px; }

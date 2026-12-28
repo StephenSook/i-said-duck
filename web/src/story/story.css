@@ -37,6 +37,9 @@
 /* The word is 2.64 times as wide as its capitals are tall. */
 .tale .shout { --cap: calc((100vw - 2 * var(--side)) / 2.7); min-width: 0; display: block; height: var(--cap); max-width: none; margin: 0; font: 400 calc(var(--cap) / 0.972) / 0.72 var(--font-title); text-transform: uppercase; white-space: nowrap; transform: scaleY(1.35); transform-origin: left top; }
 .tale .shout .glyph { transform-origin: 0 100%; }
+/* Leave room for wider letters when the reader increases line and letter spacing. */
+.tale .shout > span, .tale .goodbye span { font-size: clamp(1rem, 1.25em - 0.35lh, 1em); }
+.tale .shout, .tale .goodbye { min-height: 1lh; }
 :where(.tale) .shouter { justify-self: center; align-self: end; width: 100%; max-width: 640px; margin-top: 24px; }
 @media (max-width: 1023px) { :where(.tale) .open-say { order: -1; } }
 @media (min-width: 1024px) {
@@ -51,7 +54,7 @@
 /* 2. Five letters on five wires. */
 :where(.tale) .fall { background: var(--color-coral); overflow-x: clip; }
 :where(.tale) .fall .lead { margin-top: 48px !important; max-width: none !important; }
-:where(.tale) .hang { --drop: min(11vw, 13svh); --cap: min(34vw, 38svh); }
+:where(.tale) .hang { --drop: min(11vw, 13svh); --cap: min(28vw, 38svh); }
 :where(.tale) .hang h2 { margin: 0; }
 :where(.tale) .hang-row { position: relative; display: flex; justify-content: center; gap: 4px; height: calc(var(--drop) * 2.75 + var(--cap) * 1.1); }
 @media (min-width: 400px) { :where(.tale) .hang-row { gap: 8px; } }
