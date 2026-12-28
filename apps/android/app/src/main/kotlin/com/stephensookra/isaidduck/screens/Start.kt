@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -55,7 +56,9 @@ import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Goal
+import com.stephensookra.isaidduck.room.Recording
 import com.stephensookra.isaidduck.room.Role.Coach
+import com.stephensookra.isaidduck.shared
 import com.stephensookra.isaidduck.room.Sentences
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.middle
@@ -70,6 +73,15 @@ fun Modifier.picture(words: String) = clearAndSetSemantics {
 
 @Composable
 fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
+    val context = LocalContext.current
+    val runs = remember(game, context) {
+        runCatching { Recording.list(game.content, context.shared("recordings.json")) }.getOrNull()
+    }
+    var selected by remember(game) { mutableStateOf<Recording?>(null) }
+    selected?.let { run ->
+        PlayRecording(game.content, run, { context.shared("recorded-answers.json") }) { selected = null }
+        return
+    }
     val world = game.content.world
     val notes = writing.notes
     val desk = game.desk
@@ -126,6 +138,11 @@ fun Start(game: Game, writing: View.Writing, join: () -> Unit) {
                 Goals(game)
             }
             Fault(game.refusal)
+        }
+        if (runs == null) Text(Recording.REFUSAL)
+        else if (runs.isNotEmpty()) {
+            Text("Choose a recording", style = Type.strong)
+            for (run in runs) QuietButton(run.label + " \"" + run.round.wording + "\"") { selected = run }
         }
     }
 }

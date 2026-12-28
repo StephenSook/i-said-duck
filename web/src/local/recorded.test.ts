@@ -8,7 +8,8 @@ import { Steps } from '../routes/Steps.tsx'
 import { CoachScreen } from '../routes/Coach.tsx'
 import type { Draft, Seat, Shown } from '@duck/contracts'
 import { expect, it, vi } from 'vitest'
-import { madeUp, type Recording } from '../content.ts'
+import { madeUp, type RecordedSession, type Recording } from '../content.ts'
+import sample from '../../../content/made-up/recorded-session.json' with { type: 'json' }
 import { ABILITIES } from '../ground.ts'
 import { FIRST_WORDS } from '../ui/Sentence.tsx'
 import { GOALS } from '../ui/words.ts'
@@ -255,12 +256,13 @@ it('puts the same sources on the picture and in chat', async () => {
 })
 
 it('keeps the visitor beside round one and shows a missed goal on the retry, even after reload', async () => {
-  const { answers, reasons, ...header } = run
-  const first = { ...header, madeUp: true as const, scene: 0, goals: [GOALS[2]!.goal], reasons,
-    answers: answers.map(({ roundId: _, ...a }) => a) }
-  const second = { ...first, kind: 'new-words' as const, wording: 'Clear the box now.', goals: [GOALS[0]!.goal],
-    sawRoundBefore: true, recordedOn: '2030-01-03' }
-  const session = { ...header, madeUp: true as const, group: 'Group 1', rounds: [first, second] }
+  const recording = sample as unknown as RecordedSession
+  const first = recording.rounds[0]!
+  const second = recording.rounds[1]!
+  expect(first.goals).toEqual([GOALS[2]!.goal])
+  expect(second.goals).toEqual([GOALS[0]!.goal])
+  const session = { ...recording, id: run.id, sceneId: scene.id, wording: first.wording, kind: first.kind,
+    recordedOn: first.recordedOn, sawRoundBefore: first.sawRoundBefore }
   const room = drawing()
   room.content.recorded = [session]
   const result = await recordedRoom(room, session)

@@ -9,8 +9,11 @@ struct Draw: View {
     let endsAt: Double
     var live: RoomLine?
     var guessing = false
+    var recording: Recording?
+    var play: ((Draft?) -> Void)?
+    @Environment(\.dismiss) private var dismiss
     @State private var localFault: Refusal?
-    private var refusal: Refusal? { live == nil ? game.refusal : localFault }
+    private var refusal: Refusal? { live == nil && recording == nil ? game.refusal : localFault }
     private var busy: Bool { live?.player.held == true || live?.player.waiting == true }
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize
@@ -52,11 +55,16 @@ struct Draw: View {
         Page(tone: Look.sun) {
             SideBySide(share: 0.6) {
                 VStack(alignment: .leading, spacing: 8) {
-                    titleRow
+                    if let recording {
+                        Button { dismiss() } label: { Text("Back").frame(minWidth: 48) }.buttonStyle(.quiet)
+                        Text(recording.label).font(.strong).accessibilityAddTraits(.isHeader)
+                    } else { titleRow }
                     Text("\"\(live == nil ? round.wording : readable(round.wording))\"").font(.quote)
                     if guessing {
                         Text("Where will seat \(seat.rawValue) go? Only you see this guess.")
                         Button("Skip") { live?.handle(.submit(.skipGuess(round.id))) }.buttonStyle(.quiet)
+                    } else if let play {
+                        Button("Skip drawing, show the five") { play(nil) }.buttonStyle(.quiet)
                     } else if live != nil {
                         let note = readable(round.notes.text)
                         Text(note)
@@ -76,7 +84,15 @@ struct Draw: View {
             if textSize.isAccessibilitySize, let refusal { Fault(why: refusal.why, fix: refusal.fix) }
         } footer: {
             Button(guessing ? "Keep my guess" : "Lock my arrow") {
-                if let live {
+                if let recording, let play {
+                    do throws(Refusal) {
+                        try recording.check(draft)
+                        play(draft)
+                    } catch {
+                        localFault = error
+                        AccessibilityNotification.Announcement("\(error.why) \(error.fix)").post()
+                    }
+                } else if let live {
                     localFault = game.content.constants.fault(in: draft, roundEndsAt: endsAt)
                     if localFault == nil {
                         live.handle(.submit(guessing ? .guess(round.id, seat, draft) : .lock(round.id, draft)))
@@ -101,7 +117,7 @@ struct Draw: View {
         }
         .onChange(of: draft) { _, next in
             clearFault()
-            guard drawingID == (live == nil ? game.room.drawingID : live?.drawingID) else { return }
+            guard recording == nil, drawingID == (live == nil ? game.room.drawingID : live?.drawingID) else { return }
             var drawing = next
             if drawing.path.isEmpty { drawing.path = [scene.start(of: seat)] }
             game.saved.save(drawing, for: drawingID)
@@ -114,7 +130,7 @@ struct Draw: View {
     }
 
     private func restore() {
-        guard let drawing = game.saved.drawing(drawingID, scene: scene, endsAt: endsAt, content: game.content) else { return }
+        guard recording == nil, let drawing = game.saved.drawing(drawingID, scene: scene, endsAt: endsAt, content: game.content) else { return }
         hold = drawing.hold
         leaveAt = Int(drawing.leaveAt)
         ability = drawing.stamp?.ability
@@ -195,7 +211,7 @@ struct Draw: View {
     private var newLine: Stroke { Stroke(start: scene.start(of: seat), world: world, most: game.content.constants.maxPoints) }
 
     private func clearFault() {
-        if live == nil { game.forgetRefusal() }
+        if live == nil && recording == nil { game.forgetRefusal() }
         localFault = nil
     }
 
