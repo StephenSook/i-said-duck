@@ -6,7 +6,7 @@ import { ourTurret } from '../us.ts'
 import { useMore } from './useMore.ts'
 import { countOf, find, read, type Box, type Part } from './count.ts'
 import type { HabitData } from './join.ts'
-import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, rate, roundExamples, span, when } from './say.ts'
+import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, plain, rate, roundExamples, span, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
 
@@ -20,11 +20,11 @@ function RoundDetails({ line }: { line: ReturnType<typeof boxLine> | null }) {
   return <div aria-live="polite">{line && <div className="hb-open"><b>{line.title}</b>{line.more.map((m) => <span key={m}>{m}</span>)}</div>}</div>
 }
 
-function RoundMap({ box, map, data, placed }: { box: Box; map: string; data: HabitData; placed: boolean }) {
+function RoundMap({ box, map, data, placed, ability }: { box: Box; map: string; data: HabitData; placed: boolean; ability: string }) {
   const world = data.worlds[map]
   const at = box.stood
   if (!at || !world) return <p className="m-0">No position to show for this round.</p>
-  const label = placed ? 'The dot shows the device only.' : 'The dot shows where the player stood.'
+  const label = placed ? `The dot is the ${plain(ability)}.` : 'The dot shows where the player stood.'
   const place = near(at, map, data)
   return (
     <figure className="m-0 mt-2 max-w-sm">
@@ -60,7 +60,7 @@ export function RoundExamples({ boxes, map, data }: { boxes: Box[]; map: string;
             {exampleLine(box, map)}
           </button>
           <RoundDetails line={open === i ? boxLine(box, map, data) : null} />
-          {open === i && <RoundMap box={box} map={map} data={data} placed={placed} />}
+          {open === i && <RoundMap box={box} map={map} data={data} placed={placed} ability={ability} />}
         </div>
       ))}
       {practice}

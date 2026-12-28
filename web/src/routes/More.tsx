@@ -59,9 +59,9 @@ export function How() {
                       <p className="m-0 font-bold">{result.text}</p>
                       {result.guesses && <p className="m-0">{result.guesses}</p>}
                       {result.guesses && <p className="m-0">{range}</p>}
+                      <p className="note"><code>{result.command}</code></p>
                       {result.guesses && <p className="note">The same AI agent drew and marked the cases. No person has checked the marks. The first report gave away some answers.</p>}
                       <p className="note">{result.method}</p>
-                      <p className="note"><code>{result.command}</code></p>
                     </div>
                   </details>
                 )}
