@@ -145,7 +145,7 @@ test('an arrow that is too short stays on the pad, also when a recording is read
   }
   const content = { madeUp: true, world: orchard, habits: [habit], scenes: [{ ...scenes[0]!, habitId: habit.id, scene }], places: { [scene.id]: [] }, recorded: [recorded] }
   await page.addInitScript(data => {
-    Object.assign(window, { duckSeason: { address: '/solo/orchard/', season: { content: data, data: { madeUp: true } } } })
+    Object.assign(window, { duckSeason: { address: '/solo/orchard/', season: { content: data, examples: [data], data: { madeUp: true } } } })
   }, content)
   await page.goto('/')
   await press(page, 'Draw what you would do')

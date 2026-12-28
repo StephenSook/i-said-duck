@@ -104,3 +104,20 @@ for (const bundled of [true, false]) test('two full solo practices, reload and s
   await expect(page.locator('.note')).toContainText('The Geese')
   expect(faults).toEqual([])
 })
+
+test('the round tag never covers the spot, its count or a player', async ({ page }) => {
+  for (const { habits: [habit], world } of seasonOf(soloFiles(true)).examples) for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto(`/?habit=${habit!.id}`)
+    const opening = page.locator('[data-opening="still"]')
+    await expect(opening).toBeVisible()
+    const covered = await opening.evaluate(el => {
+      const a = el.querySelector('.map-tag')!.getBoundingClientRect()
+      return [...el.querySelectorAll('[data-spot], [data-dot]')].filter(m => {
+        const b = m.getBoundingClientRect()
+        return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      }).map(m => m.textContent)
+    })
+    expect(covered, `${world.name} at ${width}`).toEqual([])
+  }
+})

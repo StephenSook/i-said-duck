@@ -19,7 +19,7 @@ test('keyboard keeps your arrow beside the first five and shows a worse retry', 
   const faults = watch(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(content => {
-    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, data: { madeUp: true } } } })
+    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true } } } })
   }, { ...sample, recorded: [run] })
   const press = async (name: string) => {
     await tab(page, page.getByRole('button', { name, exact: true }))
