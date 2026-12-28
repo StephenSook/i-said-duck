@@ -12,9 +12,9 @@ declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
 
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
-  { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: `We use each path and start time to check who gets there in time. We test small shifts in the paths up to ${constants.shakes.toLocaleString('en-US')} times. If the answer changes more than 1 time in ${1 / constants.unsureAbove}, we say "Too close to call".` },
-  { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'In this browser, one function decides what each screen may see. Tests read every screen before the reveal and look for another player\'s arrow, the coach\'s good answers and the later count.' },
-  { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count one team, on one map, on one side, in every round where they could have done it. Then we count again in later matches.' + (world.madeUp ? ' This copy uses made-up counts to show how that works.' : '') },
+  { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'We use each path and start time to check who gets there in time.' },
+  { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'Each player sees only their own arrow until the coach shows them all.' },
+  { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count how often the team uses the same spot. Then we check again in later matches.' + (world.madeUp ? ' These counts are made up.' : '') },
   { seat: 4, doing: 'waits', ground: 'bg-sun', ask: 'What we do not claim', say: 'Arrows show what a player would do, not what a player understood. We test the words, not the movement. Nobody has answered these rounds yet except you.' },
 ]
 
@@ -22,17 +22,27 @@ declare const __MARKED_READER_RESULT__: string
 declare const __READER_GUESSES__: string
 declare const __PEEK_SCREEN_RESULT__: string
 
-const RESULTS: Partial<Record<Seat, { text: string; guesses?: string; command: string }>> = {
-  1: { text: __MARKED_READER_RESULT__, guesses: __READER_GUESSES__, command: 'pnpm -s reader:count' },
-  5: { text: __PEEK_SCREEN_RESULT__, command: 'pnpm -s peek:count' },
+const RESULTS: Partial<Record<Seat, { text: string; guesses?: string; command: string; method: string }>> = {
+  1: { text: __MARKED_READER_RESULT__, guesses: __READER_GUESSES__, command: 'pnpm -s reader:count',
+    method: `We test small shifts in the paths up to ${constants.shakes.toLocaleString('en-US')} times. If the answer changes more than 1 time in ${1 / constants.unsureAbove}, we say "Too close to call".` },
+  5: { text: __PEEK_SCREEN_RESULT__, command: 'pnpm -s peek:count',
+    method: "In this browser, we check each screen for another player's arrow, the coach's good answers and the later count." },
   // This counts the made-up habits, so it only stands beside them.
-  ...(world.madeUp && { 3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm -s habits:count' } }),
+  ...(world.madeUp && { 3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm -s habits:count',
+    method: 'We count one team, on one map, on one side, in every round where they could have done it.' } }),
+}
+
+function score(text: string) {
+  const count = text.match(/\d+ (?:(?:out )?of \d+|screens)/)?.[0]
+  const dates = text.match(/(?: on |matches, )([^.]+)/)?.[1]
+  return count ? count.replace('out of', 'of') + (dates ? ', ' + dates : '') : text
 }
 
 export function How() {
   return (
     <Shell tone="paper" title="How it works" loops>
       <Title lines={['How it works']} size="xl" />
+      <p className="mt-4 mb-0 text-xl font-bold">The coach writes one sentence. Players draw where they would go, then compare paths.</p>
       <div className="how">
         {ANSWERS.map(({ seat, doing, ground, ask, say }) => {
           const result = RESULTS[seat]
@@ -43,13 +53,17 @@ export function How() {
                 <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{ask}</h2>
                 <p className="m-0">{say}</p>
                 {result && (
-                  <div className="mt-2">
-                    <p className="m-0 font-bold">{result.text}</p>
-                    {result.guesses && <p className="m-0">{result.guesses}</p>}
-                    {result.guesses && <p className="m-0">{range}</p>}
-                    {result.guesses && <p className="note">The same AI agent drew and marked the cases. No person has checked the marks. The first report gave away some answers.</p>}
-                    <p className="note"><code>{result.command}</code></p>
-                  </div>
+                  <details className="print:[&::details-content]:[content-visibility:visible]">
+                    <summary className="min-h-12 cursor-pointer py-3 font-bold print:hidden">See the test: {score(result.text)}</summary>
+                    <div className="mt-2">
+                      <p className="m-0 font-bold">{result.text}</p>
+                      {result.guesses && <p className="m-0">{result.guesses}</p>}
+                      {result.guesses && <p className="m-0">{range}</p>}
+                      {result.guesses && <p className="note">The same AI agent drew and marked the cases. No person has checked the marks. The first report gave away some answers.</p>}
+                      <p className="note">{result.method}</p>
+                      <p className="note"><code>{result.command}</code></p>
+                    </div>
+                  </details>
                 )}
               </div>
             </section>
