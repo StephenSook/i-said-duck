@@ -96,7 +96,7 @@ export async function answerAllFive(page: Page, places: string[], activate = cli
 
 /** Writes the last line. Leaves the job open when nobody covered it. */
 export async function finish(page: Page, activate = click) {
-  await expect(page.getByRole('heading', { name: 'The last line' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^(The last line|Finish with these words)$/ })).toBeVisible()
   const open = page.getByLabel(/Leave this open/)
   if (await open.count() && !await open.isChecked()) await activate(open)
   await activate(page.getByRole('button', { name: 'Make the card' }))

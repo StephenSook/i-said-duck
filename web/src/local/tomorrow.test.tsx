@@ -472,24 +472,27 @@ it.each(table.live)('finishes on the same line on all three screens: $name', row
   if (row.alive) shown.habit = { ...shown.habit, state: 'alive' }
   if (row.map) shown.scene = { ...shown.scene, map: row.map }
   const card = { ...table.card, leftOpen: !!row.leftOpen }
+  // Open cards on the web give the job status once, above the seat lines.
+  const mine = row.leftOpen ? (row.seat === 4 ? 'Your arrow was refused.' : 'Stay where you start.') : row.mine
+  const line = row.leftOpen && !row.alive ? 'Still open: nobody has this job. ' + row.line : row.line
   const roundId = row.gap || row.reload ? undefined : shown.id
   const view = { phase: 'finished' as const, roundId, line: finalLine(card), card, mine: row.sent ?? null }
   if (!row.reload) {
     for (const role of ['coach', 'screen', seat]) keep('duck-seen-test-' + role + '-' + seasonId, [shown])
   }
   if (roundId) {
-    expect(lastLine(card, shown.habit, shown)).toBe(row.line)
-    if (!row.map) expect(view.mine ?? playerLine(seat, card, shown, madeUp.world.places)).toBe(row.mine)
+    expect(lastLine(card, shown.habit, shown)).toBe(line)
+    if (!row.map) expect(view.mine ?? playerLine(seat, card, shown, madeUp.world.places)).toBe(mine)
   }
   const props = { view, slot: 'test', send: vi.fn(), fault: null, busy: false }
   const text = (screen: React.ReactNode) => render(<MemoryRouter>{screen}</MemoryRouter>).replace(/<[^>]*>/g, '')
   const coach = text(<CoachScreen {...props} ticket={null} onNew={vi.fn()} />)
-  expect.soft(coach).toContain(row.line)
+  expect.soft(coach).toContain(line)
   expect(coach.includes('What each player takes away')).toBe(!!roundId && !row.map)
-  expect.soft(text(<BigScreen {...props} />)).toContain(row.line)
+  expect.soft(text(<BigScreen {...props} />)).toContain(line)
   const phone = text(<PlayScreen {...props} seat={seat} />)
-  expect.soft(phone).toContain(row.mine ? row.mine + 'For everyone: ' + row.line : row.line)
-  if (!row.mine) expect(phone).not.toContain('For everyone')
+  expect.soft(phone).toContain(mine ? mine + 'For everyone: ' + line : line)
+  if (!mine) expect(phone).not.toContain('For everyone')
 })
 
 it('uses only the finished round to explain the line', () => {

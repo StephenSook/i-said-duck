@@ -125,7 +125,7 @@ test('both sentences and ten choices by keyboard', async ({ page: p }) => {
   const comparison = await story(p, 'comparison')
   expect.soft(comparison.match(/Seat 1 leaves/g)).toHaveLength(2)
   await shot(p, 'compare')
-  await press(p, 'Write the last line')
+  await press(p, 'Finish with these words')
   await heading(p)
   expect.soft(await story(p, 'line')).toContain('Seat 1 leaves')
   await expect(p.getByLabel('Who checks it?')).toHaveCount(0)
@@ -541,15 +541,15 @@ test('phone controls follow the displayed order', async ({ page: p }) => {
   await p.goto('/')
   await p.locator('h1').waitFor()
   const tree = await story(p, 'tall phone')
-  expect.soft(tree.indexOf('Use my words')).toBeLessThan(tree.indexOf('Draw what you would do'))
+  expect.soft(tree.indexOf('Draw what you would do')).toBeLessThan(tree.indexOf('Play the example'))
   const team = p.getByLabel('Opponent')
   await tab(p, team)
   await p.keyboard.press(TAB)
-  await expect(button(p, 'Use my words')).toBeFocused()
+  await expect(button(p, 'Draw what you would do')).toBeFocused()
   await p.keyboard.press(TAB)
   await expect(button(p, 'Play the example')).toBeFocused()
   await p.keyboard.press(TAB)
-  await expect(button(p, 'Draw what you would do')).toBeFocused()
+  await expect(button(p, 'Use my words')).toBeFocused()
 })
 
 test('spacing keeps the start button, route help and comparison clear', async ({ page: p }) => {
@@ -577,7 +577,7 @@ test('spacing keeps the start button, route help and comparison clear', async ({
   const r = (await title.boundingBox())!
   const peek = (await p.locator('.look-over:visible').first().boundingBox())!
   expect.soft(r.x + r.width <= peek.x || r.y + r.height <= peek.y).toBe(true)
-  await press(p, 'Write the last line')
+  await press(p, 'Finish with these words')
   await story(p, 'narrow line')
   if (await p.getByRole('checkbox').count()) {
     await tab(p, p.getByRole('checkbox'))
@@ -653,6 +653,8 @@ test('shorter phone layouts put the draw button before the opponent', async ({ p
       const [first, second] = [await draw.boundingBox(), await opponent.boundingBox()]
       return !!first && !!second && first.y < second.y
     }, { message: 'button above the opponent at ' + width }).toBe(true)
+    await draw.press(TAB)
+    await expect(button(p, 'Play the example')).toBeFocused()
     const tree = await story(p, 'order at ' + width)
     expect.soft(tree.indexOf('Draw what you would do')).toBeLessThan(tree.indexOf('Opponent'))
   }

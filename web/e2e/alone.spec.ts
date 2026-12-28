@@ -242,6 +242,13 @@ test('a still drag leaves on the first key and stays gone after reload', async (
   const finger = page.locator('[data-finger]')
   await expect(finger).toBeVisible()
   expect(await finger.evaluate(e => e.getAnimations().length)).toBe(0)
+  expect(await finger.evaluate(e => {
+    const box = e.getBoundingClientRect()
+    return [...e.closest('svg')!.querySelectorAll('[data-dot] rect')].some(dot => {
+      const r = dot.getBoundingClientRect()
+      return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top
+    })
+  })).toBe(false)
   await expect(page.locator('.guide')).toHaveText('Drag where you go')
   await page.keyboard.press('Tab')
   await expect(finger).toHaveCount(0)
@@ -293,7 +300,8 @@ test('playable filters share a row above the map and leave the first move in vie
     const row = page.getByRole('group', { name: 'Round filters' })
     await expect(row).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    const fields = row.locator('select:visible')
+    await expect(row.getByRole('combobox')).toHaveCount(1)
+    const fields = row.locator(':scope > :visible')
     await expect(fields).toHaveCount(width >= 768 ? 4 : width === 390 ? 2 : 1)
     const boxes = await fields.evaluateAll(all => all.map(e => {
       const { top, bottom } = e.getBoundingClientRect()
@@ -380,7 +388,7 @@ test('the whole loop works with no connection', async ({ page, context }) => {
   await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
   await press(page, 'Finish with these words')
   await finish(page)
-  await expect(page.getByRole('heading', { name: /One job|Still open/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /One job|Round recap/ })).toBeVisible()
   await context.setOffline(false)
   await expect(page.getByText(/offline|No connection/i)).toHaveCount(0)
 })
@@ -658,7 +666,7 @@ test('the reveal, the compare page and the share card say where each fact came f
   await answerAllFive(page, FIVE.map(() => 'stay'))
   await press(page, 'Put both side by side')
   await expect(page.locator('main .source-tag')).toHaveText(['Answered by you', 'Answered by you'])
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   await finish(page)
   await expect(page.locator('.print .source-tag')).toHaveText(['Answered by you', 'Counted in made-up rounds', 'Answered by you'])
   await press(page, 'Copy for team chat')

@@ -77,7 +77,7 @@ for (const live of [false, true]) test('change and seal the second set of answer
   await expect(page.getByLabel('Which seat?')).toHaveValue('')
   await finish(page)
   await expect(page.locator('.print')).toContainText('1 of 5 answered, too few to tell.')
-  await expect(page.getByText(/The good answers were locked/)).toBeVisible()
+  await expect(page.getByText(/Answers you would be happy with were locked/)).toBeVisible()
 })
 
 test('the compact coach keeps the seat count and clock at every width', async ({ page }) => {

@@ -179,9 +179,9 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
         <button className="word" aria-pressed={demo} disabled={coach.busy} onClick={() => move({ demo: true })}>Show all screens side by side</button>
         <Link className="toggle" to="/coach">Open separate tabs</Link>
       </div>}
-      {demo && <p className="print:hidden">{view.phase === 'revealed' || view.phase === 'finished'
+      {demo && view.phase !== 'writing' && <p className="print:hidden">{view.phase === 'revealed' || view.phase === 'finished'
         ? 'Demonstration. Empty seats have no answer.'
-        : view.phase === 'writing' ? 'Demonstration.' : 'Demonstration. Draw one arrow for each seat. All five are you.'}</p>}
+        : 'Demonstration. Draw one arrow for each seat. All five are you.'}</p>}
       <div className={`grid items-start gap-4 print:block ${layout}`} onFocus={e => {
         e.currentTarget.querySelector('[data-active]')?.removeAttribute('data-active')
         e.target.closest('[data-viewer]')?.setAttribute('data-active', '')

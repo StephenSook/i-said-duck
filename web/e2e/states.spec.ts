@@ -186,7 +186,7 @@ test.describe('double press', () => {
       }
       const card = async (p: Page, restart: string) => {
         await twice(p, 'Go back')
-        await twice(p, p === page ? 'Finish with these words' : 'Write the last line')
+        await twice(p, 'Finish with these words')
         const open = p.getByLabel(/Leave this open/)
         if (await open.isVisible()) await open.check()
         await twice(p, 'Make the card')
@@ -258,7 +258,7 @@ test.describe('double press', () => {
         await twice(page, 'Change the words again')
         await expect(page.getByLabel('New sentence')).toBeVisible()
         await page.goBack()
-        await twice(page, 'Write the last line')
+        await twice(page, 'Finish with these words')
         await card(page, 'Another team')
         solo.check(32)
         return
@@ -298,6 +298,13 @@ test.describe('double press', () => {
       await twice(players[0]!, 'Show it on this phone')
       for (const p of [players[0]!, big!, coach]) await play(p)
       await correct(coach)
+      await twice(coach, 'I read it differently')
+      await coach.getByLabel('One seat', { exact: true }).check()
+      await coach.getByRole('radio', { name: 'Seat 1', exact: true }).check()
+      await twice(coach, 'Use my reading')
+      await twice(coach, 'Write the last line')
+      await twice(coach, 'Go back')
+      await twice(coach, 'Use our reading')
       for (const label of ['Change the words', 'Change the words again']) {
         await twice(coach, label)
         await twice(coach, 'Try it on a similar round')
@@ -308,7 +315,7 @@ test.describe('double press', () => {
         await twice(coach, 'Show all five')
         await twice(coach, 'Put both side by side')
       }
-      await twice(coach, 'Write the last line')
+      await twice(coach, 'Finish with these words')
       await card(coach, 'Open a new room')
       await expect(coach.locator('.doors')).toBeVisible()
       expect(faults).toEqual([])

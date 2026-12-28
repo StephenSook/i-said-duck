@@ -50,7 +50,7 @@ test('the sixth single answer leaves only the last line', async ({ page }) => {
   for (let n = 2; n <= 6; n++) await retry(page, 'Go ' + n, n > 2)
   await expect(page.getByText('That was the last round.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Change the words again' })).toHaveCount(0)
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   await expect(page.getByRole('button', { name: 'Make the card' })).toBeVisible()
 })
 
@@ -209,7 +209,7 @@ test('the coach can also leave an uncertain job open', async ({ page }) => {
   await press(page, 'Finish with these words')
   await page.getByLabel('Leave this open on purpose.').check()
   await press(page, 'Make the card')
-  await expect(page.locator('.print')).toContainText('The coach left the job open. The drawing did not settle it.')
+  await expect(page.locator('.print')).toContainText('The drawing did not settle it. Still open: nobody has this job.')
   await expect(page.locator('.print')).not.toContainText('This is your job.')
 })
 
@@ -281,7 +281,7 @@ test('five plans keep every destination with large text and a keyboard', async (
   await reveal(page)
   await press(page, 'Put both side by side')
   await check('main section, main button, main p')
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   await finish(page)
   await check('.print :is(li, span, button, p)')
 })

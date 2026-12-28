@@ -190,7 +190,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await press('Try it on a similar round')
       await round(5)
       await press('Put both side by side')
-      await press('Write the last line')
+      await press('Finish with these words')
     }
     await choices('input[type=checkbox]')
     await press('Make the card')
@@ -198,7 +198,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await press('Copy for team chat')
     if (short) break
     await press('Another team')
-    await expect(opponent).toHaveValue(roof.scenes[0]!.habitId)
+    await expect(page.getByLabel('Round filters').getByText('Kettles', { exact: true })).toBeVisible()
     if (i + 1 < teams) await visit('/')
   }
   if (!short) {

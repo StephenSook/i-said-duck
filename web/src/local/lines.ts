@@ -142,7 +142,8 @@ export function planFault(plan: Plan, shown: Shown) {
 
 /** The shared line goes to the card, print, picture, team chat and every phone. */
 export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, shown: Evidence): string {
-  const line = habit.state === 'dead' ? goneLine(habit.later) : finalLine(card)
+  let line = finalLine(card)
+  if (habit.state === 'dead') line = (card.leftOpen ? line + ' ' : '') + goneLine(habit.later)
   return explainLine(line, card, shown)
 }
 
@@ -151,13 +152,17 @@ export function explainLine(line: string, card: Card, shown?: Evidence): string 
   if (newPlan(card)) return finalLine(card)
   if (!shown) return line
   const { status, reason } = goalResult(shown)
-  const choice = card.leftOpen ? 'The coach left the job open.' : `The coach chose ${card.who}.`
+  if (card.leftOpen) {
+    const why = reason ?? (status === 'uncertain' ? 'The drawing did not settle it.' : '')
+    return why && !line.startsWith(why) ? `${why} ${line}` : line
+  }
+  const choice = `The coach chose ${card.who}.`
   if (reason && !line.startsWith(reason)) return status === 'missed' ? `${reason} ${line}` : `${reason} ${choice} ${line}`
   if (reason || line.startsWith(choice)) return line
   if (status === 'uncertain') return `${choice} The drawing did not settle it. ${line}`
   const seat = assignedSeat(card.who)
   const visits = shown.reading.arrivals
-  if (status === 'met' && !card.leftOpen && seat && visits?.length && !clearedSeats(shown).includes(seat)) {
+  if (status === 'met' && seat && visits?.length && !clearedSeats(shown).includes(seat)) {
     return `${choice} ${line}`
   }
   return line
@@ -174,14 +179,16 @@ export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[])
   const spot = spotName(shown.notes.spot, places)
   const mine = shown.answers.find((a) => a.seat === seat)
   const missing = shown.seats?.some(s => s.seat === seat && s.state === 'refused') ? 'Your arrow was refused.' : 'You did not draw this one.'
-  const go = !mine ? missing : mine.hold ? 'Stay where you start, as you chose.' : `Go to ${landmark(mine.path.at(-1)!, places)}, as you drew it.`
-  const there = mine && !mine.hold && landmark(mine.path.at(-1)!, places) === spot
+  const destination = mine && !mine.hold ? landmark(mine.path.at(-1)!, places) : null
+  const move = destination ? `Go to ${destination}` : 'Stay where you start'
+  if (card.leftOpen) return mine ? move + '.' : missing
+  const go = !mine ? missing : move + (mine.hold ? ', as you chose.' : ', as you drew it.')
+  const there = destination === spot
   const team = teamGoal(card)
   if (team === 'ignore') return `Save your abilities at ${spot}. ${go}`
   if (team === 'go-around') return `Stay clear of ${spot}. ${there ? 'Follow the path you drew.' : go}`
   const choice = picked(card.who)
   if (shown.habit.state === 'dead' && !choice) return there ? `You drew ${spot}. Skip that check unless you see it.` : `Skip the check at ${spot} unless you see it. ${go}`
-  if (card.leftOpen) return `Nobody has the job at ${spot} yet. ${go}`
   const job = `Check ${spot} with ${card.withWhat}, ${card.when}. Skip it if ${card.skipIf}.`
   const named = assignedSeat(card.who)
   if (named === seat) return `This is your job. ${job}`

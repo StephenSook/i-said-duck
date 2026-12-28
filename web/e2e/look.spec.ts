@@ -286,7 +286,7 @@ test('no drawing covers a word or a control, on every step alone', async ({ page
   await clear(page, 'second reveal', sizes)
   await press(page, 'Put both side by side')
   await clear(page, 'side by side', sizes)
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   await clear(page, 'last line', sizes)
   await finish(page)
   await clear(page, 'card', sizes)

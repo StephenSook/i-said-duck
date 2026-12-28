@@ -311,7 +311,7 @@ test('who answered in a shared browser with empty seats, in copy, print and the 
     await page.setViewportSize({ width, height: 900 })
     await fits(page)
   }
-  await press(page, 'Write the last line')
+  await press(page, 'Finish with these words')
   await finish(page)
   const card = page.locator('.print')
   await page.emulateMedia({ media: 'print' })

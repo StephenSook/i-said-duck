@@ -13,7 +13,7 @@ import type { Side } from '../local/useSteps.ts'
 import { CardView } from '../reveal/CardView.tsx'
 import { Compare } from '../reveal/Compare.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
-import { LastLine } from '../ui/CoachForms.tsx'
+import { FINISH, lastAction, LastLine } from '../ui/CoachForms.tsx'
 import { Reword } from '../local/Reword.tsx'
 import { Seats } from '../ui/Seats.tsx'
 import { Shell } from '../ui/Shell.tsx'
@@ -93,12 +93,13 @@ export function Steps({ together = false, room, mine = null, waiting, side, seat
     const { now, before, control } = coach
     const full = room.shown.length >= MAX_ROUNDS
     const next = () => tell('coach', { type: 'next', roundId })
-    if (side === 'last') return <Shell context={source ? runLabel(source) : context} tone="sky" title="The last line" loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
+    const last = lastAction(now, !!source)
+    if (side === 'last') return <Shell context={source ? runLabel(source) : context} tone="sky" title={last === FINISH ? FINISH : 'The last line'} loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
     if (side === 'compare' && before) return (
       <Shell context={context} tone="sky" title="Side by side" loops>
         <Compare world={world} now={now} before={before} control={control} alone={!room.passing} recordings={room.recordings}>
           {full && <p className="m-0 self-center">That was the last round.</p>}
-          <button type="button" className="button" onClick={() => show('last')}>Write the last line</button>
+          <button type="button" className="button" onClick={() => show('last')}>{last}</button>
           {!full && <button type="button" className="toggle" onClick={next}>Change the words again</button>}
         </Compare>
       </Shell>
@@ -113,7 +114,7 @@ export function Steps({ together = false, room, mine = null, waiting, side, seat
       {!saved && <p role="status" className="fault m-0">Not saved. Keep this page open.</p>}
       {before && <p className="m-0">You marked these answers. {now.goals.map(g => GOALS.find(x => x.goal.who === g.who && x.goal.how === g.how)?.say ?? g.how).join('. ')}.</p>}
       <p className="m-0">{habitLine(context ? { ...now.habit, team: 'We' } : now.habit)}</p>
-      <button type="button" className="toggle justify-self-start" onClick={() => show('last')}>Finish with these words</button>
+      <button type="button" className="toggle justify-self-start" onClick={() => show('last')}>{FINISH}</button>
       <Sentences habit={now.habit} />
     </>
     return (
@@ -132,7 +133,7 @@ export function Steps({ together = false, room, mine = null, waiting, side, seat
       <Shell tone="night" title="The answer" loops>
         <CardView world={world} roomId={room.id} line={coach.line} card={coach.card} shown={shown} alone={alone}
           recording={source && { ...source, wording: shown.wording, comparison: mine ? countLine(shown, mine) : null }}>
-          {together ? <button type="button" className="button" onClick={() => restart()}>Start over</button>
+          {together ? <button type="button" className="toggle" onClick={() => restart()}>Start over</button>
             : examples.length > 1 && <button type="button" className="toggle" onClick={() => restart(other)}>Another team</button>}
         </CardView>
       </Shell>

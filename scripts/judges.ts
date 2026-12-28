@@ -66,14 +66,13 @@ if (process.argv[1] === import.meta.filename && process.argv.includes('--tests')
 
 export function withTaskCounts(guide: string, count: number) {
   return guide.replace(/The log shows \d+ tasks so far/, `The log shows ${count} tasks so far`)
-    .replace(/which shows \d+ such tasks/, `which shows ${count} such tasks`)
 }
 
 export function judgeGuide(logText = read('docs/JETBRAINS-LOG.md')) {
   const records = Object.fromEntries(readdirSync(join(root, 'docs/agent-tasks')).filter(file => file.endsWith('.md'))
     .map(file => [file, read('docs/agent-tasks/' + file)]))
   const log = judgeTasks(logText, records, read('AI_SHOWCASE.md'))
-  return { ...log, missing: unfinished(withTaskCounts(read('JUDGES.md'), log.tasks.length)) }
+  return { ...log, missing: unfinished(read('JUDGES.md')) }
 }
 
 if (process.argv[1] === import.meta.filename && process.argv.includes('--write')) {
