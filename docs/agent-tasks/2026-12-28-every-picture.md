@@ -30,3 +30,15 @@ Allow 2 to 4 minutes on a laptop. This is an estimate.
 - No browser case ran. I could not inspect pictures, see the planted screen faults fail or measure the run. Layout at 320, 390, 768 and 1366, keyboard use, print and reduced motion remain unchecked. I confirmed no screen defect and made no product changes.
 - New states within an existing route still need a list entry and a walk. The tests check selected paint values and sample where words can be seen. A person still needs to look at the sheets.
 - No hosted room was used. No browser or preview stayed open. No commit.
+
+## After the agent
+
+Claude Code ran the command, which the sandbox could not. All 152 states came out at both sizes, in under a minute.
+
+- It found a real fault at once. On the shared screen at phone width, the title "Same words. Five ways." wrapped and lay on itself. Fixed.
+- The example box had plain black text instead of our ink colour. Fixed.
+- Two reports were wrong. Drawings may use skin and cloth tones in any drawing that is not a map. The menu button of the story stays on top while the page scrolls under it. The rules now know both.
+- The sheets were too small to judge a screen. A phone sheet now shows 6 pictures and a laptop sheet 9.
+- Looked at by eye: the pages of a missing or failed saved session are almost empty, the route list is a wall of numbers, and a habit map without a result leaves half the page empty. The next task fixes them.
+
+Commits: 71b2883, 983b04bcc132
