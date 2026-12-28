@@ -218,6 +218,8 @@ async function audit(page: Page, { first = false, zoom = false } = {}) {
     for (const a of document.getAnimations()) if (a.playState === 'running') moved.push('runs ' + ((a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty ?? 'an animation'))
     return moved.length ? moved.length + ' parts, ' + moved.slice(0, 3).join(' | ') : ''
   })
+  // A picture of the whole page moves a bar that sticks to the window, so for the paint checks it lies in its own place.
+  await page.addStyleTag({ content: '.lock-bar, .retry { position: static !important }' })
   const normal = await page.screenshot({ fullPage: true, scale: 'css' })
   const edges = await checkPaint(page, normal, 'edges')
   // Keep backgrounds, borders, SVG strokes and art in place. Only remove glyph fills.
@@ -539,7 +541,7 @@ function coverage(opened: Set<string>) {
   const missed = pages().filter((path) => !opened.has(path))
   if (missed.length) throw Error('unvisited route ' + missed.join(', '))
 }
-const WALKED = { alone: ['/'], room: ['/coach', '/play', '/screen', '/together'], rest: ['/habits', '/story', '/table', '/look/kit', '/how', '/privacy', '/saved', '*'] }
+const WALKED = { alone: ['/'], room: ['/coach', '/play', '/screen', '/together'], rest: ['/habits', '/story', '/table', '/look/kit', '/how', '/privacy', '/judges', '/saved', '*'] }
 test('every page belongs to a walk', () => coverage(new Set(Object.values(WALKED).flat())))
 
 test.describe('with reduced motion', () => {
@@ -710,6 +712,7 @@ test.describe('with reduced motion', () => {
     await open('/look/kit', 'Motion kit')
     await open('/how', 'How it works')
     await open('/privacy', page.locator('h1'))
+    await open('/judges', page.locator('h1').first())
     await open('/saved', 'This session is missing or was deleted.')
     await open('/story', page.locator('h1').first())
     for (const [i, part] of (await page.locator('main section').all()).entries()) {

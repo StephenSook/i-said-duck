@@ -68,7 +68,9 @@
 @media (min-width: 1868px) { :where(.tale) .hang-row { gap: 32px; } }
 :where(.tale) .hang-row::before { content: ''; position: absolute; z-index: 1; top: -16px; left: 50%; width: min(96%, var(--cap) * 2.7); height: 32px; translate: -50% 0; border-radius: 999px; background: var(--color-ink); }
 :where(.tale) .strand { position: relative; display: block; transform-origin: 50% 0; }
-:where(.tale) .strand .line { position: absolute; top: 0; left: 50%; width: 24px; height: calc(var(--drop) + 24px); margin-left: -12px; border: solid var(--color-ink); border-width: 0 5px; background: var(--wire); transform-origin: 50% 0; }
+:where(.tale) .strand .line { position: absolute; top: 0; left: 50%; width: 24px; height: calc(var(--drop) + 8px); margin-left: -12px; border: solid var(--color-ink); border-width: 0 5px; background: var(--wire); transform-origin: 50% 0; }
+/* An L has nothing in the middle to hang from. */
+:where(.tale) .strand:nth-child(3) .line { left: 28%; }
 :where(.tale) .strand .load { display: block; position: relative; top: var(--drop); height: var(--drop); }
 :where(.tale) .strand b { display: block; height: var(--cap); font: 400 calc(var(--cap) / 0.972) / 0.72 var(--font-title); transform: scaleY(1.35); transform-origin: left top; }
 :where(.tale) .strand:nth-child(1) { --wire: #ffffff; } :where(.tale) .strand:nth-child(2) { --wire: var(--color-sun); } :where(.tale) .strand:nth-child(3) { --wire: var(--color-sky); } :where(.tale) .strand:nth-child(4) { --wire: var(--color-mint); } :where(.tale) .strand:nth-child(5) { --wire: var(--color-night); }
