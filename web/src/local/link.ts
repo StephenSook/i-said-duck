@@ -87,7 +87,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         const moved = !justRefused && pageOf(view) !== pageOf(state.view)
         justRefused = false
         const greeting = welcomed
-        if (state.role === 'coach' && view.phase === 'revealed' && (moved || reading || greeting)) {
+        if (state.role === 'coach' && view.phase === 'revealed' && decisionFor(view) !== decisionFor(state.view)) {
           // Reopening an old reveal must not bring back a line the coach erased.
           const tried = 'duck-last-tried-' + roomId
           const shown = view.now
