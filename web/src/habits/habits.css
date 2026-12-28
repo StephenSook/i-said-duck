@@ -82,7 +82,8 @@
 .hb-table tbody tr:nth-child(even) { background: #eef7fd; }
 .hb-answers { display: grid; gap: 24px; }
 .hb-letter { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: var(--color-ink); color: #fff; font-weight: 900; }
-.hb-note { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+/* Two boxes side by side, or one when the letters are too big for two. */
+.hb-note { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(8rem, (100% - 8px) / 2)), 1fr)); gap: 8px; }
 .hb-note .hb-pick { background: #fff; }
 .hb-note > :last-child { grid-column: 1 / -1; }
 .hb-all { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -196,4 +197,24 @@
   .hb-table:not(.hb-two) tr { display: block; padding-block: 8px; }
   .hb-table:not(.hb-two) td { display: grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr); gap: 8px; padding-block: 4px; overflow-wrap: anywhere; }
   .hb-column { display: block; font-weight: 900; }
+}
+
+/* Big letters. The sizes in rem grow with the text, so text at its normal size never meets these rules. */
+@container (width < 16rem) {
+  .hb-table:not(.hb-two) td { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+/* Only big letters make a box over 960px that is still under 60rem. Words stay whole, and the table scrolls if it must. */
+@container (width >= 44rem) and (width > 960px) and (width < 60rem) {
+  .hb-table:not(.hb-two) table { display: block; overflow-x: auto; }
+  .hb-table:not(.hb-two) :is(th, td) { overflow-wrap: normal; }
+}
+.card:has(> .hb-filters) { container-type: inline-size; }
+@container (width < 16rem) {
+  .hb-filters, .hb-extra { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 768px) {
+  @container (width < 36rem) {
+    .hb-filters, .hb-extra { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hb-extra > :last-child { grid-column: 1 / -1; }
+  }
 }
