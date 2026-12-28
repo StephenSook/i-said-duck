@@ -33,7 +33,7 @@ it('six screens finish the whole loop', async () => {
 
   const card = { who: 'Seat 1', withWhat: 'a drone', when: 'before we go', skipIf: 'you see it is gone' }
   expect((await t.coach.ask({ type: 'finish', roundId: 'round-2', ...card, leftOpen: false })).refused).toBe('leftOpen')
-  expect((await t.coach.ask({ type: 'finish', roundId: 'round-2', ...card, leftOpen: true })).view).toMatchObject({ phase: 'finished', line: 'Still open: nobody has this job.' })
+  expect((await t.coach.ask({ type: 'finish', roundId: 'round-2', ...card, leftOpen: true })).view).toMatchObject({ phase: 'finished', line: 'Still open: nobody has this job. We rarely saw it set from this spot: 2 of 21 rounds, May 10, 2030 to Jun 10, 2030. Skip this check unless you see it.' })
   expect((await t.screen.now()).phase).toBe('finished')
 })
 

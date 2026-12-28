@@ -1,0 +1,9 @@
+{
+ "madeUp": true,
+ "about": "The coach takes her correction away.",
+ "msg": {
+  "type": "coach-reading",
+  "roundId": "made-up-round-1",
+  "coachReading": null
+ }
+}

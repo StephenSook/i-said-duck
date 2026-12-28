@@ -1,0 +1,12 @@
+{
+ "madeUp": true,
+ "about": "The coach says seats 1 and 2 cleared the spot. Our own reading stays beside it.",
+ "msg": {
+  "type": "coach-reading",
+  "roundId": "made-up-round-1",
+  "coachReading": [
+   1,
+   2
+  ]
+ }
+}

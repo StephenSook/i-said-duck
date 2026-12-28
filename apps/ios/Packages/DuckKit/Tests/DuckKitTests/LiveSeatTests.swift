@@ -57,7 +57,7 @@ private func reply(_ name: String) throws -> ServerMsg {
     ]
     let folder = repo.appending(path: "contracts/fixtures/client")
     let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-    let coach = ["pick", "seal", "reveal", "next", "finish"]
+    let coach = ["pick", "seal", "reveal", "next", "finish", "coach-reading", "coach-reading-nobody", "coach-reading-undo", "coach-reading-unsure"]
     let names = files.filter { $0.pathExtension == "json" }.map { $0.deletingPathExtension().lastPathComponent }
     #expect(Set(names).subtracting(coach) == Set(messages.keys))
     for (name, message) in messages {
