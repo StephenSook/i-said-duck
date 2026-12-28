@@ -168,10 +168,10 @@ final class MemoryStore: PlayStore {
             stale[field] = 0
             try files.write(JSONSerialization.data(withJSONObject: stale), to: .liveDrawing)
             let play = SavedPlay(store: files)
-            #expect(play.notice == "Could not restore your drawing.")
-            #expect(try files.read(.liveDrawing) != nil)
-            play.dismiss()
+            #expect(play.notice == (field == "savedAt" ? nil : "Could not restore your drawing."))
             #expect(try files.read(.liveDrawing) == nil)
+            play.dismiss()
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
         }
         try files.write(Data("bad".utf8), to: .liveDrawing)
         let play = SavedPlay(store: files)
@@ -189,7 +189,8 @@ final class MemoryStore: PlayStore {
             let play = saved
             #expect(play.solo(content) == nil)
             #expect(play.notice == "Could not read your saved round.")
-            #expect(store[.solo] == bytes && store[.soloDrawing] == bytes)
+            #expect(store[.solo] == nil && store[.soloDrawing] == nil)
+            #expect(store.files.values.filter { $0 == bytes }.count == 2)
             play.dismiss()
             #expect(store.files.isEmpty)
         }

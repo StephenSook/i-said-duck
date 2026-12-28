@@ -1,7 +1,10 @@
 import Foundation
 import Observation
 
-public enum SaveFile: String { case solo, soloDrawing, liveDrawing }
+public enum SaveFile: String, Sendable {
+    case solo, soloDrawing, liveDrawing
+    case damagedSolo, damagedSoloDrawing, damagedLiveDrawing, damagedRoundDrawing
+}
 
 public protocol PlayStore: AnyObject {
     func read(_ file: SaveFile) throws -> Data?
@@ -66,6 +69,7 @@ public struct DrawingID: Codable, Equatable {
     private let store: any PlayStore
     public init(store: any PlayStore) {
         self.store = store
+        for backup in Self.backups where read(backup.key) != nil { tell(backup.reason) }
         // The room may have expired while the app was closed, even if nobody tries to rejoin.
         _ = readDrawing(.liveDrawing)
     }
@@ -76,31 +80,40 @@ public struct DrawingID: Codable, Equatable {
     private var notices: [String] = []
     private var failed: Set<SaveFile> = []
     private var unreadable: Set<SaveFile> = []
-    // The old bytes stay on disk until OK, even if the person starts another round.
-    private var damaged: [SaveFile: String] = [:]
-    private var replacements: [SaveFile: Data] = [:]
+    private static let backups: [(file: SaveFile, key: SaveFile, reason: String)] = [
+        (.solo, .damagedSolo, roundLost),
+        (.soloDrawing, .damagedRoundDrawing, roundLost),
+        (.soloDrawing, .damagedSoloDrawing, drawingLost),
+        (.liveDrawing, .damagedLiveDrawing, drawingLost)
+    ]
+    private var cleanup: [String: () -> Void] = [:]
     public var notice: String? { notices.first }
 
     public func tell(_ line: String) {
         if !notices.contains(line) { notices.append(line) }
     }
 
+    public func onDismiss(_ line: String, perform action: @escaping () -> Void) {
+        tell(line)
+        cleanup[line] = action
+    }
+
     public func dismiss() {
         guard let notice else { return }
         notices.removeFirst()
-        for (file, reason) in damaged where reason == notice {
-            damaged[file] = nil
-            write(replacements.removeValue(forKey: file), to: file)
-        }
+        for backup in Self.backups where backup.reason == notice { write(nil, to: backup.key) }
+        cleanup.removeValue(forKey: notice)?()
     }
 
     private func discard(_ file: SaveFile, after line: String) {
-        damaged[file] = line
+        guard let bytes = read(file),
+              let backup = Self.backups.first(where: { $0.file == file && $0.reason == line }) else { return }
         tell(line)
+        write(bytes, to: backup.key)
+        if !failed.contains(backup.key) { write(nil, to: file) }
     }
 
     private func read(_ file: SaveFile) -> Data? {
-        if damaged[file] != nil { return replacements[file] }
         do {
             let bytes = try store.read(file)
             unreadable.remove(file)
@@ -113,9 +126,7 @@ public struct DrawingID: Codable, Equatable {
 
     private func write(_ data: @autoclosure () throws -> Data?, to file: SaveFile) {
         do {
-            let bytes = try data()
-            if damaged[file] != nil { replacements[file] = bytes }
-            else { try store.write(bytes, to: file) }
+            try store.write(data(), to: file)
             failed.remove(file)
         } catch {
             if failed.insert(file).inserted { tell(Self.saveFailed) }
@@ -126,8 +137,12 @@ public struct DrawingID: Codable, Equatable {
         guard let data = read(file) else { return nil }
         guard let saved = try? JSONDecoder().decode(Drawing.self, from: data),
               saved.version == 1, saved.id.file == file,
-              file != .liveDrawing || (0...86_400).contains(-saved.savedAt.timeIntervalSinceNow) else {
+              file != .liveDrawing || saved.savedAt <= Date() else {
             discard(file, after: Self.drawingLost)
+            return nil
+        }
+        if file == .liveDrawing && -saved.savedAt.timeIntervalSinceNow > 86_400 {
+            write(nil, to: file)
             return nil
         }
         return saved
@@ -172,8 +187,17 @@ public struct DrawingID: Codable, Equatable {
         if player.status == .finished || player.status == .stopped { leave(invite); return }
         guard player.status == .online, player.drawingID(in: invite) == nil,
               let id = readDrawing(.liveDrawing)?.id, id.room == invite.socket else { return }
+        if id.guessingAbout == nil && player.seat == id.seat && player.pendingLockRound == id.round {
+            write(nil, to: .liveDrawing)
+            return
+        }
         switch player.view {
-        case .drawing(_, let mine?, _) where mine.roundId == id.round && mine.seat == id.seat:
+        case .revealed(let now, let before, let control) where id.guessingAbout == nil &&
+            [now, before, control].contains(where: { shown in
+                shown?.answers.contains { $0.roundId == id.round && $0.seat == id.seat } == true
+            }):
+            write(nil, to: .liveDrawing)
+        case .drawing(_, let mine?, _) where id.guessingAbout == nil && mine.roundId == id.round && mine.seat == id.seat:
             write(nil, to: .liveDrawing)
         case .guessing(let round, let about, .some) where round.round.id == id.round && about == id.guessingAbout:
             write(nil, to: .liveDrawing)

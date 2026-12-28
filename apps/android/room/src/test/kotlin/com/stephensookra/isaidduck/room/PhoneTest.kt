@@ -4,6 +4,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class PhoneTest {
+    @Test fun longSentenceUsesTheWebsiteHint() {
+        val room = Room(madeUp)
+        val fault = room.refusal(Role.Coach, ClientMsg.Seal(room.roundId, "Go ".repeat(68), goals))
+        assertEquals("Say who, when, and what to do if it changes.", fault.fix)
+    }
+
     @Test fun wordLimitUsesTheWordOnTheButton() {
         val room = Room(madeUp)
         val limit = "a".repeat(140)

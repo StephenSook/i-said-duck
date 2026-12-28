@@ -80,7 +80,7 @@ internal fun LiveBar(state: SeatState, back: () -> Unit) {
         Status.Retrying -> if (state.held) "Offline. Will send when back." else "Reconnecting"
         Status.Closed -> "Room closed"
         Status.Elsewhere -> "This seat is open elsewhere."
-        Status.Failed -> "Could not join"
+        Status.Failed -> if (state.seat == null) "Could not join" else "Disconnected"
         Status.Finished -> "Finished"
     }
     val seat = state.seat?.let { "Seat ${it.number}" }

@@ -80,33 +80,51 @@ internal class SeatStore(private val context: Context) {
     private val prefs get() = context.getSharedPreferences("live-seat", Context.MODE_PRIVATE)
     val notices = Notices()
     val readFailed = "Could not restore your seat. You can type the seat code again."
-    private var reported = false
-    private var protectedBy = readFailed
+    private val damagedSeat = "damagedSeat"
+    private val damagedDrawing = "damagedDrawing"
     private var latest: CompletableFuture<Boolean>? = null
     var failed by mutableStateOf(false)
         private set
 
     fun read(): SavedSeat? = runCatching {
-        val text = CompletableFuture.supplyAsync({ prefs.getString("seat", null) }, seatWrites).join() ?: return null
-        val seat = Json.decodeFromString<SavedSeat>(text)
-        require(seat.token.isNotBlank() && invite(seat.link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG) != null)
-        seat
+        val entries = CompletableFuture.supplyAsync({ prefs.all }, seatWrites).join()
+        if (damagedSeat in entries) warn(damagedSeat, readFailed)
+        if (damagedDrawing in entries) warn(damagedDrawing, DRAWING_LOST)
+        val text = entries["seat"]?.toString() ?: return null
+        runCatching {
+            val seat = Json.decodeFromString<SavedSeat>(text)
+            require(seat.token.isNotBlank() && invite(seat.link, BuildConfig.ROOM_SITE, BuildConfig.DEBUG) != null)
+            seat
+        }.getOrElse {
+            warn(damagedSeat, readFailed)
+            save(null, backup = damagedSeat)
+            null
+        }
     }.getOrElse {
-        if (!reported) notices.show(readFailed)
-        reported = true
+        notices.show(readFailed)
         null
     }
 
-    fun damagedDrawing() {
-        protectedBy = DRAWING_LOST
-        notices.show(DRAWING_LOST)
+    private fun warn(key: String, reason: String) {
+        notices.show(reason) {
+            val removed = runCatching { prefs.edit().remove(key).commit() }.getOrDefault(false)
+            if (!removed) result(false)
+        }
     }
 
-    fun save(value: SavedSeat?, dragging: Boolean = false) = notices.afterNotice(protectedBy) {
+    fun repairDrawing(seat: SavedSeat) {
+        warn(damagedDrawing, DRAWING_LOST)
+        val repaired = SavedSeat(seat.link, seat.token, seat.seat, seat.pending, seat.drawing, Sketch())
+        save(repaired, backup = damagedDrawing)
+    }
+
+    fun save(value: SavedSeat?, dragging: Boolean = false, backup: String? = null) {
         val write = CompletableFuture.supplyAsync({
             runCatching {
                 val text = value?.let { Json.encodeToString(it) }
-                prefs.edit().putString("seat", text).commit()
+                val edit = prefs.edit()
+                if (backup != null) edit.putString(backup, prefs.all["seat"]?.toString())
+                edit.putString("seat", text).commit()
             }.getOrDefault(false)
         }, seatWrites)
         latest = write
@@ -117,10 +135,6 @@ internal class SeatStore(private val context: Context) {
 
     private fun result(kept: Boolean) {
         if (!kept && !failed) notices.show("Could not save your seat. You can type the seat code again.")
-        if (kept) {
-            reported = false
-            protectedBy = readFailed
-        }
         failed = !kept
     }
 }
@@ -169,7 +183,7 @@ internal class Session(
     private val code = invite.code
     val pad = Game(content)
     val notices get() = store.notices
-    val saveFailed get() = store.failed || notices.waiting
+    val saveFailed get() = store.failed
     private val walks = ConcurrentHashMap<Pair<PublicScene, Seat>, List<Place>>()
 
     suspend fun places(scene: PublicScene, seat: Seat) = withContext(Dispatchers.Default) {
@@ -189,7 +203,7 @@ internal class Session(
             state = SeatState(seat = saved.seat, token = saved.token, view = saved.drawing, pending = saved.pending)
             val dot = saved.drawing?.round?.scene?.dot(saved.seat)
             if (saved.sketch.fits(content, dot)) pad.desk = Desk(sketch = saved.sketch)
-            else store.damagedDrawing()
+            else store.repairDrawing(saved)
         }
         pad.onSketch = { if (state.view is View.Drawing) keep(dragging = true) }
         player = LiveSeat(invite.code, ::after, dial, state, ::update)
@@ -203,7 +217,8 @@ internal class Session(
             val drawing = next.view as? View.Drawing
             val sameTurn = old != null && drawing != null && drawing.round == old.round && drawing.mine == null
             if (!sameTurn) {
-                if (old != null && old.mine == null && drawing?.mine == null && pad.desk.sketch != Sketch()) {
+                val page = next.view
+                if (page != null && pad.desk.sketch != Sketch() && lostDraft(previous, page)) {
                     notices.show(DRAWING_LOST)
                 }
                 pad.desk = Desk()
@@ -220,6 +235,18 @@ internal class Session(
             if (next.fault?.field == "token") notices.show(store.readFailed)
             store.save(null)
         }
+    }
+
+    private fun lostDraft(previous: SeatState, page: View): Boolean = when (val old = previous.view) {
+        is View.Drawing -> old.mine == null && previous.pending !is ClientMsg.Lock && when (page) {
+            is View.Drawing -> page.mine == null || page.round.id != old.round.id
+            is View.Revealed -> listOfNotNull(page.now, page.before, page.control).none { shown ->
+                shown.id == old.round.id && shown.answers.any { it.seat == previous.seat }
+            }
+            else -> true
+        }
+        is View.Guessing -> old.myGuess == null && page is View.Revealed && previous.pending !is ClientMsg.Skip
+        else -> false
     }
 
     private fun keep(dragging: Boolean = false) {

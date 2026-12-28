@@ -9,13 +9,22 @@ const kit = '../Packages/DuckKit/Sources/DuckKit/'
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const web = read('../../../web/src/local/room.ts')
 
+test('Android distinguishes a dropped seat from a failed join', () => {
+  assert.match(read(app + 'screens/LivePages.kt'), /Status\.Failed -> if \(state\.seat == null\) "Could not join" else "Disconnected"/)
+})
+
+test('Join passes the notice queue to the protected seat store for cleanup on OK', () => {
+  assert.ok(read('../App/Screens/JoinRoom.swift').includes('LastRoom.link(site: game.site, saved: game.saved)'))
+  assert.ok(read('../App/RoomLine.swift').includes('saved.onDismiss(LastRoom.readFailed)'))
+})
+
 for (const [phone, files] of Object.entries({
   iPhone: [kit + 'Room.swift', kit + 'SavedPlay.swift', kit + 'LiveSeat.swift', '../App/RoomLine.swift', '../App/Screens/LiveRoom.swift'],
   Android: [room + 'Room.kt', app + 'Game.kt', room + 'live/LiveSeat.kt', app + 'LiveRoom.kt', app + 'screens/LivePages.kt'],
 })) {
   const source = files.map(read).join('\n')
   test(phone + ' uses the website word limit and fix', () => {
-    for (const line of ['One word is longer than 140 characters.', 'Shorten it or split it into smaller words.']) {
+    for (const line of ['Say who, when, and what to do if it changes.', 'One word is longer than 140 characters.', 'Shorten it or split it into smaller words.']) {
       assert.ok(web.includes(line) && source.includes(line), line)
     }
   })

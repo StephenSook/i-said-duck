@@ -53,10 +53,12 @@ import Testing
         let content = try madeUp()
         let saved = SavedPlay(store: files)
         #expect(saved.solo(content) == nil)
-        #expect(try files.read(.solo) == broken)
+        #expect(try files.read(.solo) == nil)
+        #expect(try files.read(.damagedSolo) == broken)
         #expect(saved.notice == "Could not read your saved round.")
         saved.dismiss()
         #expect(saved.notice == nil)
+        #expect(try files.read(.damagedSolo) == nil)
         #expect(try files.read(.solo) == nil)
     }
 
@@ -73,12 +75,27 @@ import Testing
         _ = player.step(.message(.view(.waiting)), at: 2)
         saved.sync(player, in: invite)
         #expect(saved.notice == "Could not restore your drawing.")
-        #expect(files[.liveDrawing] != nil)
+        #expect(files[.liveDrawing] == nil)
+        #expect(files.files.count == 1)
         saved.dismiss()
         #expect(files[.liveDrawing] == nil)
     }
 
-    @Test func aReplacementWaitsForTheWarning() throws {
+    @Test func reopeningJoinBeforeOKCleansUpOnce() {
+        let play = SavedPlay(store: MemoryStore())
+        var removed = 0
+        play.tell("Could not save your changes.")
+        for _ in 0..<2 {
+            play.onDismiss("Could not restore your seat.") { removed += 1 }
+        }
+        play.dismiss()
+        #expect(removed == 0)
+        play.dismiss()
+        #expect(removed == 1)
+        #expect(play.notice == nil)
+    }
+
+    @Test func aReplacementSurvivesClosingBeforeOK() throws {
         let files = MemoryStore()
         let content = try madeUp()
         let broken = Data("broken".utf8)
@@ -86,9 +103,38 @@ import Testing
         let saved = SavedPlay(store: files)
         #expect(saved.solo(content) == nil)
         saved.saveSolo(Room(content: content), page: .arrows, line: LastLine(), sentence: "Go.")
-        #expect(files[.solo] == broken)
-        saved.dismiss()
+        let reopened = SavedPlay(store: files)
+        #expect(reopened.solo(content)?.sentence == "Go.")
+        #expect(reopened.notice == "Could not read your saved round.")
+        #expect(files.files.values.contains(broken))
+        reopened.dismiss()
+        #expect(!files.files.values.contains(broken))
         #expect(SavedPlay(store: files).solo(content)?.sentence == "Go.")
+    }
+
+    @Test func drawingsSurviveClosingBeforeOK() throws {
+        let content = try madeUp()
+        let room = Room(content: content)
+        let invite = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)
+        let files = MemoryStore()
+        let broken = Data("broken".utf8)
+        files[.soloDrawing] = broken
+        files[.liveDrawing] = broken
+        let play = SavedPlay(store: files)
+        let ids = [DrawingID(round: room.roundID, seat: .one), DrawingID(round: room.roundID, seat: .one, invite: invite)]
+        let stay = Draft.staying(at: room.scene.start(of: .one))
+        for id in ids {
+            #expect(play.drawing(id, scene: room.scene, endsAt: room.endsAt, content: content) == nil)
+            play.save(stay, for: id)
+        }
+        let reopened = SavedPlay(store: files)
+        for id in ids {
+            #expect(reopened.drawing(id, scene: room.scene, endsAt: room.endsAt, content: content) == stay)
+        }
+        #expect(files.files.values.filter { $0 == broken }.count == 2)
+        reopened.dismiss()
+        #expect(files.files.count == 2)
+        #expect(!files.files.values.contains(broken))
     }
 
     @Test func failedWritesLeaveGoodDataAlone() throws {

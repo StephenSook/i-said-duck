@@ -48,10 +48,12 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         val store = SeatStore(page.activity)
         assertNull(store.read())
         assertEquals("Could not restore your seat. You can type the seat code again.", store.notices.line)
-        store.save(null)
-        assertEquals("broken", prefs.getString("seat", null))
+        assertTrue("broken" in prefs.all.values)
         store.notices.dismiss()
-        assertFalse(prefs.contains("seat"))
+        assertFalse("broken" in prefs.all.values)
+        val reopened = SeatStore(page.activity)
+        assertNull(reopened.read())
+        assertNull(reopened.notices.line)
     }
 
     @Test fun aBadDrawingKeepsTheRoundAndAnEncodingFailureIsVisible() {
@@ -67,12 +69,39 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertEquals(DRAWING_LOST, restored.notices.line)
         assertEquals(Sketch(), restored.desk.sketch)
         assertNotNull(restored.player)
-        assertEquals(raw, with(saver) { scope.save(restored) })
+        val current = requireNotNull(with(saver) { scope.save(restored) })
+        assertEquals(raw, Json.parseToJsonElement(current).jsonObject["damaged"]?.jsonPrimitive?.content)
         restored.notices.dismiss()
         assertNotEquals(raw, with(saver) { scope.save(restored) })
         game.desk = Desk(sketch = Sketch(useAt = Double.NaN))
         assertEquals(SAVE_FAILED, with(saver) { scope.save(game) })
         assertEquals(SAVE_FAILED, game.notices.line)
+    }
+
+    @Test fun rotationKeepsNewLocksAndTheOldNoticeUntilOK() {
+        val saver = Game.saver(page.activity.bundled())
+        val scope = object : SaverScope { override fun canBeSaved(value: Any) = true }
+        fun open(text: String) = requireNotNull(saver.restore(text)).also { runBlocking { it.readPending() } }
+        val game = open("broken")
+        assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, "Go", listOf(Goal.OneClears)) })
+        val (seat, view) = requireNotNull(game.player)
+        assertTrue(game.send(Role.Player(seat)) { ClientMsg.Lock(it, stayOn(view.round.scene.dot(seat), null)) })
+        val back = open(requireNotNull(with(saver) { scope.save(game) }))
+        assertEquals(Seat(2), back.player?.first)
+        assertEquals(ROUND_LOST, back.notices.line)
+        back.notices.dismiss()
+        val clean = requireNotNull(with(saver) { scope.save(back) })
+        assertFalse("broken" in clean)
+        assertNull(open(clean).notices.line)
+    }
+
+    @Test fun aBlockedTapDoesNotAddAWalkToStay() {
+        val content = page.activity.bundled()
+        val dot = content.scenes.first().scene.dot(Seat(1))
+        val stay = Sketch(ability = "Drone").stay(true)
+        val tapped = stay.tap(Stroke(listOf(dot), touchedWall = true))
+        assertEquals(stay, tapped)
+        assertTrue(tapped.fits(content, dot))
     }
 
     @Test fun untouchedSketchClearsTheCorner() {

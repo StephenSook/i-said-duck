@@ -33,13 +33,10 @@ internal const val DRAWING_LOST = "Could not restore your drawing."
 internal class Notices {
     private var lines by mutableStateOf(emptyList<String>())
     val line get() = lines.firstOrNull()
-    val waiting get() = after.isNotEmpty()
-    fun show(text: String) {
-        if (text !in lines) lines = lines + text
-    }
     private val after = mutableMapOf<String, () -> Unit>()
-    fun afterNotice(text: String, action: () -> Unit) {
-        if (text in lines) after[text] = action else action()
+    fun show(text: String, onDismiss: (() -> Unit)? = null) {
+        if (text !in lines) lines = lines + text
+        if (onDismiss != null) after[text] = onDismiss
     }
     fun dismiss() {
         val shown = line ?: return
@@ -71,7 +68,11 @@ data class Sketch(val stroke: Stroke? = null, val place: String? = null, val lea
     /** Staying and walking are two answers, so one takes the place of the other. The ability is kept. */
     fun stay(on: Boolean) = Sketch(ability = ability, useAt = useAt, hold = on)
     fun walk(line: Stroke, to: String? = null) = copy(stroke = line, place = to, hold = false)
-    fun tap(line: Stroke) = if (line.touchedWall) copy(stroke = line) else walk(line)
+    fun tap(line: Stroke) = when {
+        hold && line.touchedWall -> this
+        line.touchedWall -> copy(stroke = line)
+        else -> walk(line)
+    }
 }
 
 /** Everything a person has started on this page. It is thrown away when the page is done. */
@@ -93,12 +94,16 @@ enum class Extra { Compare, LastLine, About }
 /** The solo game. A live seat shares only the drawing desk. */
 class Game private constructor(val content: Content, private var pending: String?, private val words: WordStore?) {
     @Serializable
-    private data class Saved(val room: String, val desk: Desk = Desk(), val open: List<Extra> = emptyList(), val revealing: Boolean = false)
+    private data class Saved(
+        val room: String, val desk: Desk = Desk(), val open: List<Extra> = emptyList(), val revealing: Boolean = false,
+        val damaged: String? = null, val drawingLost: Boolean = false,
+    )
 
     internal constructor(content: Content, words: WordStore? = null) : this(content, null, words)
 
     internal val notices = Notices()
     private var damaged: String? = null
+    private var drawingLost = false
     private var wordSaveFailed = false
 
     private fun saveWords(text: String?) {
@@ -196,7 +201,7 @@ class Game private constructor(val content: Content, private var pending: String
                 val saved = Json.decodeFromString<Saved>(text)
                 saved to Room.open(content, saved.room)
             }.getOrNull()
-        } ?: return lost(text, if (text == SAVE_FAILED) SAVE_FAILED else ROUND_LOST)
+        } ?: return lost(text, ROUND_LOST)
         room = restored
         val valid = runCatching {
             for (page in saved.open) when (page) {
@@ -209,6 +214,7 @@ class Game private constructor(val content: Content, private var pending: String
             room = Room(content)
             return lost(text, ROUND_LOST)
         }
+        saved.damaged?.let { lost(it, if (saved.drawingLost) DRAWING_LOST else ROUND_LOST) }
         val dot = player?.let { (seat, page) -> page.round.scene.dot(seat) }
         val restoredDesk = if (saved.desk.sketch.fits(content, dot)) saved.desk else {
             lost(text, DRAWING_LOST)
@@ -222,15 +228,17 @@ class Game private constructor(val content: Content, private var pending: String
 
     private fun lost(text: String, reason: String): Boolean {
         damaged = text
-        notices.show(reason)
-        notices.afterNotice(reason) { damaged = null }
+        drawingLost = reason == DRAWING_LOST
+        notices.show(if (text == SAVE_FAILED) SAVE_FAILED else reason) {
+            damaged = null
+            drawingLost = false
+        }
         return false
     }
 
     private fun snapshot(): String {
         pending?.let { return it }
-        damaged?.let { return it }
-        return runCatching { Json.encodeToString(Saved(room.save(), desk, open, busy)) }.getOrElse {
+        return runCatching { Json.encodeToString(Saved(room.save(), desk, open, busy, damaged, drawingLost)) }.getOrElse {
             notices.show(SAVE_FAILED)
             SAVE_FAILED
         }

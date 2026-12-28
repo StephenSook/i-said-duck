@@ -31,6 +31,8 @@ public struct LiveSeat: Sendable {
     private var retryAt: Double?
     // A player can do only one thing at a time. The next step needs the room's reply.
     private var pending: ClientMsg?
+    // The view consumes pending before SavedPlay sees the transition.
+    private(set) var pendingLockRound: String?
     private var lockSends = 0
 
     public init(code: String, token: String? = nil) {
@@ -137,6 +139,8 @@ public struct LiveSeat: Sendable {
                 view = next
                 deadline = nil
                 let action = pending
+                if case .lock(let round, _) = action { pendingLockRound = round }
+                else { pendingLockRound = nil }
                 pending = nil
                 if case .finished = next {
                     clearLine()

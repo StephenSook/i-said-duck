@@ -54,8 +54,7 @@ struct JoinRoom: View {
             }
             .onAppear {
                 guard game.site.canJoin else { return }
-                do { last = try LastRoom.link(site: game.site) }
-                catch { game.saved.tell(LastRoom.readFailed) }
+                last = LastRoom.link(site: game.site, saved: game.saved)
             }
             .sheet(isPresented: $scanning) {
                 VStack {

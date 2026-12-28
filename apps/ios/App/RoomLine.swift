@@ -6,7 +6,7 @@ import Security
 /// The account names the server and room. Keep the one-use code inside the protected value too.
 private struct SeatKey {
     let invite: Invite
-    private var item: Locked { Locked(name: invite.socket.absoluteString) }
+    var item: Locked { Locked(name: invite.socket.absoluteString) }
 
     func load() throws -> String? {
         guard let pair = try item.read() else { return nil }
@@ -25,12 +25,43 @@ enum LastRoom {
     static let readFailed = "Could not restore your seat. You can type the seat code again."
     static let writeFailed = "Could not save your seat. You can type the seat code again."
 
-    static func link(site: RoomSite) throws -> String? {
-        guard let list = try item.read() else { return nil }
-        guard list.count == 1 else { throw CocoaError(.fileReadCorruptFile) }
-        let invite = try Invite(list[0], site: site.origin, local: site.local)
-        guard try SeatKey(invite: invite).load() != nil else { throw CocoaError(.fileReadCorruptFile) }
-        return list[0]
+    private static let damagedLink = Locked(name: "damaged link")
+    private static let damagedKey = Locked(name: "damaged seat")
+
+    private static func warn(_ saved: SavedPlay) {
+        saved.onDismiss(LastRoom.readFailed) { [weak saved] in
+            let removed = damagedLink.remove()
+            if !damagedKey.remove() || !removed { saved?.tell(writeFailed) }
+        }
+    }
+
+    // Rename only malformed entries. A temporary Keychain error leaves the seat alone.
+    fileprivate static func token(for key: SeatKey, link: String, saved: SavedPlay) throws -> String? {
+        do { return try key.load() }
+        catch CocoaError.fileReadCorruptFile {
+            warn(saved)
+            if !key.item.move(to: damagedKey) { saved.tell(writeFailed) }
+            if try item.read() == [link], !item.move(to: damagedLink) { saved.tell(writeFailed) }
+            return nil
+        }
+    }
+
+    static func link(site: RoomSite, saved: SavedPlay) -> String? {
+        if damagedLink.exists || damagedKey.exists { warn(saved) }
+        do {
+            guard let list = try item.read() else { return nil }
+            if list.count == 1, let invite = try? Invite(list[0], site: site.origin, local: site.local) {
+                let key = SeatKey(invite: invite)
+                if try token(for: key, link: list[0], saved: saved) != nil { return list[0] }
+                if !item.exists { return nil }
+            }
+        } catch {
+            saved.tell(readFailed)
+            return nil
+        }
+        warn(saved)
+        if !item.move(to: damagedLink) { saved.tell(writeFailed) }
+        return nil
     }
 
     static func save(_ link: String) -> Bool { item.write([link]) }
@@ -48,6 +79,13 @@ private struct Locked {
          kSecAttrAccount as String: name]
     }
 
+    var exists: Bool { SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess }
+
+    func move(to backup: Locked) -> Bool {
+        let change = [kSecAttrAccount as String: backup.name]
+        return SecItemUpdate(query as CFDictionary, change as CFDictionary) == errSecSuccess
+    }
+
     func read() throws -> [String]? {
         var find = query
         find[kSecReturnData as String] = true
@@ -55,7 +93,9 @@ private struct Locked {
         let result = SecItemCopyMatching(find as CFDictionary, &value)
         if result == errSecItemNotFound { return nil }
         guard result == errSecSuccess, let data = value as? Data else { throw CocoaError(.fileReadUnknown) }
-        return try JSONDecoder().decode([String].self, from: data)
+        // A malformed value is distinct from a Keychain read failure.
+        guard let words = try? JSONDecoder().decode([String].self, from: data) else { return [] }
+        return words
     }
 
     func write(_ words: [String]) -> Bool {
@@ -110,7 +150,7 @@ private struct Locked {
         let key = SeatKey(invite: invite)
         self.link = link
         self.key = key
-        do { player = LiveSeat(code: invite.code, token: try key.load()) }
+        do { player = LiveSeat(code: invite.code, token: try LastRoom.token(for: key, link: link, saved: saved)) }
         catch {
             saved.tell(LastRoom.readFailed)
             player = LiveSeat(code: invite.code)
