@@ -48,10 +48,10 @@ it('updates the guide count when another task is logged', async () => {
 it('gives the privacy check with the same command as JUDGES.md', async () => {
   const { readFileSync } = await import('node:fs')
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
-  const command = /<code>([^<]+)<\/code>/.exec(html)![1]!
-  expect(readFileSync('JUDGES.md', 'utf8')).toContain(command.split('\n').map(line => '    ' + line).join('\n'))
+  const lines = [...html.matchAll(/<code class="block">([^<]+)<\/code>/g)].map(match => match[1]!)
+  expect(readFileSync('JUDGES.md', 'utf8')).toContain(lines.map(line => '    ' + line).join('\n'))
   const test = html.match(/\/blob\/main\/(server\/[^"]+)"/)![1]!
-  expect(command).toContain(test.replace('server/', ''))
+  expect(lines[1]).toContain(test.replace('server/', ''))
   expect(readFileSync(test, 'utf8')).toContain('catches a planted leak first')
 })
 
