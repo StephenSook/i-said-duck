@@ -121,12 +121,12 @@ it('accepts the room seat order and lets the coach retry a lost undo', () => {
 it('says that an arrow locked offline is not counted when the last line is already there', () => {
   const { sent, events, link, greet } = line()
   const page = { type: 'view' as const, view: drawing() }
-  greet(1)
+  greet(3)
   events.message(page)
   events.lost('left')
   link.send({ type: 'lock', roundId: page.view.round.id, draft: { path: [{ x: 1, y: 1 }], leaveAt: 0, stamp: null, endLevel: 0 } })
   expect(sent).toEqual([])
-  greet(1)
+  greet(3)
   events.message(fixture('view-finished'))
   expect(sent).toEqual([])
   expect(link.get()).toMatchObject({ held: false, fault: LATE_LOCK })
