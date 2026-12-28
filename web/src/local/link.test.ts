@@ -32,7 +32,7 @@ function line(roomId = 'made-up') {
   return { sent, events, link, greet }
 }
 
-function correcting() {
+function coachRoom() {
   const room = line()
   const page = fixture('view-revealed')
   if (page.type !== 'view' || page.view.phase !== 'revealed') throw Error('Expected a reveal')
@@ -41,9 +41,47 @@ function correcting() {
   const corrected = { type: 'view' as const, view: { ...page.view, now: { ...now, coachReading: change.coachReading } } }
   room.greet('coach')
   room.events.message(page)
-  room.link.send(change)
   return { ...room, change, page, corrected }
 }
+
+function correcting() {
+  const room = coachRoom()
+  room.link.send(room.change)
+  return room
+}
+
+it.each(['finish', 'next', 'coach-reading'] as const)('checks the reading before a waiting %s', type => {
+  const { link, events, greet, sent, corrected, change } = coachRoom()
+  const { roundId } = change
+  const decision: ClientMsg = type === 'finish'
+    ? { type, roundId, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+    : type === 'next' ? { type, roundId } : { type, roundId, coachReading: [1] }
+  events.lost('left')
+  link.send(decision)
+  expect(sent).toEqual([])
+  greet('coach')
+  events.message(corrected)
+  expect.soft(sent).toEqual([])
+  expect(link.get()).toMatchObject({ waiting: false, held: false, fault: 'The reading changed. Check it again.' })
+  events.lost('left')
+  greet('coach')
+  events.message(corrected)
+  expect(sent).toEqual([])
+  link.send({ type: 'next', roundId })
+  expect(sent).toEqual([{ type: 'next', roundId }])
+})
+
+it.each([true, false])('rechecks a queued next round after a correction, undone = %s', undone => {
+  const { link, events, greet, sent, page, corrected, change } = correcting()
+  events.message(corrected)
+  events.lost('left')
+  const next = { type: 'next' as const, roundId: change.roundId }
+  link.send(next)
+  greet('coach')
+  events.message(undone ? page : structuredClone(corrected))
+  expect(sent).toEqual(undone ? [change] : [change, next])
+  expect(link.get().held).toBe(false)
+})
 
 it('waits for the reading and undo, even across another view of the same round', () => {
   const { link, events, sent, change, page, corrected } = correcting()
@@ -118,8 +156,61 @@ it('accepts the room seat order and lets the coach retry a lost undo', () => {
   expect(link.get()).toMatchObject({ waiting: false, fault: null, view: page.view })
 })
 
-it('says that an arrow locked offline is not counted when the last line is already there', () => {
-  const { sent, events, link, greet } = line()
+it.each(['offline', 'sent', 'still drawing', 'counted', 'refused'] as const)('reload before the reveal: %s', scenario => {
+  const id = 'made-up-reload-' + scenario
+  const first = line(id)
+  const view = drawing()
+  const roundId = view.round.id
+  const { path, leaveAt, stamp, endLevel } = drawing(true).mine!
+  const draft = { path, leaveAt, stamp, endLevel }
+  first.greet()
+  first.events.message({ type: 'view', view })
+  if (scenario !== 'sent' && scenario !== 'refused') first.events.lost('left')
+  first.link.send({ type: 'lock', roundId, draft })
+  if (scenario === 'refused') first.events.message({ type: 'refused', field: 'draft', why: 'Too short.', fix: 'Draw again.' })
+  first.link.close()
+  const reveal = fixture('view-revealed')
+  if (reveal.type !== 'view' || reveal.view.phase !== 'revealed') throw Error('Expected a reveal')
+  reveal.view.now.id = roundId
+  reveal.view.now.answers = reveal.view.now.answers.filter(a => a.seat !== 3)
+  if (scenario === 'counted') reveal.view.now.answers.push({ seat: 3, roundId, ...draft })
+  const back = line(id)
+  back.greet()
+  if (scenario === 'still drawing') back.events.message({ type: 'view', view })
+  back.events.message(reveal)
+  expect(back.sent).toEqual([])
+  const expected = scenario === 'counted' || scenario === 'refused' ? null : LATE_LOCK
+  expect(back.link.get().fault).toBe(expected)
+  const last = fixture('view-finished')
+  if (last.type !== 'view' || last.view.phase !== 'finished') throw Error('Expected a card')
+  // A continuous connection saw which reveal came before the card.
+  Object.assign(last.view, { roundId })
+  back.events.message(last)
+  expect(back.link.get().fault).toBe(expected)
+  back.link.close()
+  const again = line(id)
+  again.greet()
+  again.events.message(last)
+  expect(again.link.get().fault).toBe(expected)
+})
+
+it('drops the waiting arrow when another tab has already locked the seat', () => {
+  const { link, events, sent, greet } = line('made-up-other-tab')
+  const view = drawing()
+  greet()
+  events.message({ type: 'view', view })
+  events.lost('left')
+  const { path, leaveAt, stamp, endLevel } = drawing(true).mine!
+  link.send({ type: 'lock', roundId: view.round.id, draft: { path, leaveAt, stamp, endLevel } })
+  greet()
+  events.message({ type: 'view', view: drawing(true) })
+  expect(sent).toEqual([])
+  expect(link.get()).toMatchObject({ held: false, waiting: false, fault: null })
+})
+
+it('only reports the unsent arrow from this tab when the last line has no round ID', () => {
+  const roomId = 'made-up-finished'
+  const { sent, events, link, greet } = line(roomId)
   const page = { type: 'view' as const, view: drawing() }
   greet(3)
   events.message(page)
@@ -129,7 +220,12 @@ it('says that an arrow locked offline is not counted when the last line is alrea
   greet(3)
   events.message(fixture('view-finished'))
   expect(sent).toEqual([])
-  expect(link.get()).toMatchObject({ held: false, fault: LATE_LOCK })
+  expect.soft(link.get()).toMatchObject({ held: false, fault: 'This tab did not send that arrow.' })
+  link.close()
+  const back = line(roomId)
+  back.greet()
+  back.events.message(fixture('view-finished'))
+  expect(back.link.get().fault).toBeNull()
 })
 
 it.each(['lost', 'saved', 'refused', 'answered', 'new round', 'moved on', 'newer lock', 'other seat'])('a sent lock on return: %s', scenario => {

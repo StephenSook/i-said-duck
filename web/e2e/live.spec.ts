@@ -5,6 +5,30 @@ import { liveRound, savedSession, words } from './walk.ts'
 const liveURL = process.env.LIVE_URL
 test.skip(!liveURL, 'Run pnpm e2e:live. It starts the room server on this computer.')
 
+// Copy the tab's seat key, then drop only the copy's connection.
+async function secondTab(page: Page) {
+  const popup = page.waitForEvent('popup')
+  await page.evaluate(() => { window.open('about:blank') })
+  const tab = await popup
+  let wire!: WebSocketRoute
+  let away = false
+  await tab.routeWebSocket('**/api/rooms/*/socket', socket => {
+    if (away) return socket.close()
+    wire = socket
+    socket.connectToServer()
+  })
+  await tab.goto(page.url())
+  return {
+    tab,
+    async drop() {
+      away = true
+      await wire.close()
+      await expect(tab.getByText('Trying to join again.')).toBeVisible()
+    },
+    back() { away = false },
+  }
+}
+
 async function revealedRoom(context: BrowserContext) {
   const { coach, players, big, faults } = await openTabs(context)
   await expect(coach).toHaveURL(/\/coach\?room=[\w-]{22}$/)
@@ -55,6 +79,39 @@ test.describe('late phones', () => {
     await expect(phone.locator('main')).not.toContainText('with a drone')
   })
 
+  test('an old lock in another tab does not mark the second answer late', async ({ context }) => {
+    test.setTimeout(90_000)
+    const { coach, players } = await openTabs(context)
+    await sayIt(coach, words)
+    const copy = await secondTab(players[0]!)
+    await press(copy.tab, 'Stay here')
+    await copy.drop()
+    await enter(lock(copy.tab))
+    await expect(copy.tab.getByText(/has not been sent yet/)).toBeVisible()
+    for (const round of [1, 2]) {
+      if (round === 2) {
+        await press(coach, 'Change the words')
+        await press(coach, 'Try it on a similar round')
+      }
+      await Promise.all(players.map(async phone => {
+        await press(phone, 'Stay here')
+        await lock(phone).click()
+      }))
+      await press(coach, 'Show all five')
+    }
+    await press(coach, 'Put both side by side')
+    await press(coach, 'Finish with these words')
+    await finish(coach)
+    const line = 'Seat 1, your line'
+    await expect(players[0]!.getByText(line)).toBeVisible()
+    copy.back()
+    await expect(copy.tab.getByText(line)).toBeVisible({ timeout: 20_000 })
+    await expect(copy.tab.getByRole('alert')).toHaveText('This tab did not send that arrow.')
+    await copy.tab.reload()
+    await expect(copy.tab.getByText(line)).toBeVisible()
+    await expect(copy.tab.getByRole('alert')).toHaveCount(0)
+  })
+
   test('a late lock stays visible through the reveal and reload until the next round', async ({ context, browser }) => {
     test.setTimeout(90_000)
     const { coach, players } = await openTabs(context, { seats: 1, big: false })
@@ -70,7 +127,12 @@ test.describe('late phones', () => {
       await sayIt(coach, words)
       await press(players[0]!, 'Stay here')
       await lock(players[0]!).click()
+      const copy = await secondTab(phone)
       await press(phone, 'Stay here')
+      await press(copy.tab, 'Stay here')
+      await copy.drop()
+      await enter(lock(copy.tab))
+      await expect(copy.tab.getByText(/has not been sent yet/)).toBeVisible()
       await phone.context().setOffline(true)
       await wire.close()
       await expect(phone.getByText('Trying to join again.')).toBeVisible()
@@ -81,6 +143,9 @@ test.describe('late phones', () => {
       await phone.context().setOffline(false)
       const alert = phone.getByRole('alert')
       const late = 'Your answer came too late. It is not in this round.'
+      await copy.tab.reload()
+      copy.back()
+      await expect(copy.tab.getByRole('alert')).toHaveText(late, { timeout: 20_000 })
       await expect(alert).toHaveText(late, { timeout: 20_000 })
       await enter(phone.getByRole('button', { name: 'Show it on this phone' }))
       await expect(phone.locator('[data-arrow]')).toHaveCount(1)
@@ -100,10 +165,9 @@ test.describe('live correction', () => {
   test.use({ reducedMotion: 'reduce' })
 
   test('a second coach tab corrects and undoes while the last line is open', async ({ context }) => {
-    const { coach, big } = await revealedRoom(context)
-    const popup = coach.waitForEvent('popup')
-    await coach.evaluate(() => { window.open(location.href) })
-    const other = await popup
+    const { coach: other, big } = await revealedRoom(context)
+    const copy = await secondTab(other)
+    const coach = copy.tab
     const correct = async () => {
       await press(other, 'I read it differently')
       await other.getByRole('radio', { name: 'One seat' }).check()
@@ -114,7 +178,13 @@ test.describe('live correction', () => {
     const open = coach.getByLabel(/Leave this open/)
     await enter(open, 'Space')
     await expect(open).toBeChecked()
+    await copy.drop()
+    await enter(coach.getByRole('button', { name: 'Make the card' }))
+    await expect(coach.getByText(/has not been sent yet/)).toBeVisible()
     await correct()
+    await expect(other.locator('h1')).toHaveText('Seat 2 cleared it.')
+    copy.back()
+    await expect(coach.getByRole('alert')).toHaveText('The reading changed. Check it again.', { timeout: 20_000 })
     const who = coach.getByLabel('Who checks it?')
     await who.fill('Seat 2')
     await coach.getByLabel('With what?').fill('a flash')
