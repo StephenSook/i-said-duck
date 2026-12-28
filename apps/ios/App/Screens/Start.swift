@@ -133,7 +133,8 @@ struct SentenceField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(name).font(.strong).accessibilityHidden(true)
-            TextField(name, text: $text, axis: .vertical)
+            // The name stands above the box, so an empty box does not show it again in pale grey.
+            TextField("", text: $text, axis: .vertical)
                 .focused(focus ?? $typing, equals: field)
                 .submitLabel(.done)
                 .textFieldStyle(.plain)
