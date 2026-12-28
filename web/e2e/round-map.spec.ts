@@ -16,7 +16,7 @@ test('each example marks only its own recorded position', async ({ page }) => {
       await button.press('Enter')
       const map = examples.getByRole('img')
       await expect(map).toBeVisible()
-      await expect(examples).toContainText(id.includes('alarm') ? 'device' : 'player stood')
+      await expect(examples).toContainText(id.includes('alarm') ? 'The dot is the alarm box.' : /The dot (is the|shows where the player stood)/)
       await expect(map.locator('circle')).toHaveCount(1)
       await expect(map.locator('circle')).toHaveAttribute('cx', String(round.stood!.x))
       await expect(map.locator('circle')).toHaveAttribute('cy', String(round.stood!.y))
