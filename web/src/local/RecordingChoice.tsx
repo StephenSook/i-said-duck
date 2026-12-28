@@ -10,7 +10,8 @@ export function RecordingChoice({ runs, text, setText, field, busy }: {
   const exact = runs.find(r => r.wording === text.trim())
   if (exact) return <p className="m-0 text-base" role="status">{runLabel(exact)} Draw one arrow or skip.</p>
   const near = !declined && closest(text, runs)
-  if (!near) return <p className="m-0 text-base" role="status">Nobody has answered this yet. You draw all five arrows.</p>
+  // Said aloud only after a No. As a status all the time, it would be read again at every key.
+  if (!near) return <p className="m-0 text-base" role={declined ? 'status' : undefined}>Nobody has answered this yet. You draw all five arrows.</p>
   const answer = (yes: boolean) => {
     if (yes) setText(near.wording)
     else decline(true)

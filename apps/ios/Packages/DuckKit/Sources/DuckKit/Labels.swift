@@ -1,5 +1,20 @@
 import CoreGraphics
 
+/// Try the measured size first. Keep the whole label inside the map and clear of every player.
+public func spotLabel(by ring: CGRect, size: CGSize, in map: CGRect, people: [CGRect],
+                      avoiding: [CGRect] = [], trails: [CGPoint] = []) -> CGRect {
+    let center = CGPoint(x: ring.midX, y: ring.midY)
+    var scale = min(1, (map.width - 1) / size.width, (map.height - 1) / size.height)
+    for _ in 0..<12 {
+        let fit = CGSize(width: size.width * scale, height: size.height * scale)
+        let box = placeLabels(at: [center], size: fit, in: map, avoiding: people + [ring] + avoiding,
+                              trails: trails, gap: ring.height / 2 + 4)[0]
+        if !people.contains(where: { $0.intersects(box) }) { return box }
+        scale *= 0.9
+    }
+    return .zero
+}
+
 /// Finds a free place for one label beside each arrow end, so five arrows to one spot stay readable.
 /// Every label stays on the map, and no label covers another one or an area in `avoiding` unless there is no room left.
 /// `trails` are points along the lines. A label moves off a line when it can. `gap` is the space between a label and its arrow.

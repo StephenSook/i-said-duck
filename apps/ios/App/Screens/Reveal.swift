@@ -184,7 +184,8 @@ struct ShownMap: View {
 
     var body: some View {
         MapPicture(
-            world: game.content.world, scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: spotWord ?? playback?.status.rawValue ?? shown.spotWord,
+            world: game.content.examples.first { $0.places[shown.round.scene.id] != nil }?.world ?? game.content.world,
+            scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: spotWord ?? playback?.status.rawValue ?? shown.spotWord,
             me: me, arrows: shown.arrows.map {
                 MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.hold ? nil : $0.headAt,
                          mine: $0.seat == me, hold: $0.hold)

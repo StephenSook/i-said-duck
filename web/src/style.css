@@ -122,7 +122,8 @@
   /* On a small map, or with big letters, the tag would lie on the seats and the count. It goes under the map. */
   [data-opening] { container-type: inline-size; }
   @container (width < 20rem) { .map-tag { position: static; margin-top: 8px; border-radius: 24px; } }
-  .compare-words { min-height: 3em; }
+  /* Two lines keep the maps level when the cards sit side by side. */
+  @media (width >= 48rem) { .compare-words { min-height: 3em; } }
 }
 
 /* The ghost finger: from the dot, along one short line, and gone again. */

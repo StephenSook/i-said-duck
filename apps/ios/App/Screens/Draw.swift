@@ -7,6 +7,7 @@ struct Draw: View {
     let seat: Seat
     let locked: [Seat]
     let endsAt: Double
+    var soloID: DrawingID?
     var live: RoomLine?
     var guessing = false
     var recording: Recording?
@@ -33,15 +34,16 @@ struct Draw: View {
     @State private var useAt = Stamp.destination
     @State private var endLevel = 0
 
-    private var world: World { game.content.world }
+    private var content: Content { soloID == nil ? game.content : game.room.content }
+    private var world: World { content.world }
     private var scene: PublicScene { round.scene }
     private var path: [Point] { stroke?.path ?? [scene.start(of: seat)] }
 
     private var drawingID: DrawingID {
-        DrawingID(round: round.id, seat: live?.player.seat ?? seat, invite: live?.invite, guessingAbout: guessing ? seat : nil)
+        soloID ?? DrawingID(round: round.id, seat: live?.player.seat ?? seat, invite: live?.invite, guessingAbout: guessing ? seat : nil)
     }
     private func tooFar(_ second: Int) -> Bool {
-        game.content.constants.isTooFar(path, leavingAt: Double(second), roundEndsAt: endsAt)
+        content.constants.isTooFar(path, leavingAt: Double(second), roundEndsAt: endsAt)
     }
     private var draft: Draft {
         var draft = hold ? Draft.staying(at: scene.start(of: seat), using: ability)
@@ -93,7 +95,7 @@ struct Draw: View {
                         AccessibilityNotification.Announcement("\(error.why) \(error.fix)").post()
                     }
                 } else if let live {
-                    localFault = game.content.constants.fault(in: draft, roundEndsAt: endsAt)
+                    localFault = content.constants.fault(in: draft, roundEndsAt: endsAt)
                     if localFault == nil {
                         live.handle(.submit(guessing ? .guess(round.id, seat, draft) : .lock(round.id, draft)))
                     }
@@ -107,7 +109,7 @@ struct Draw: View {
         }
         .onAppear(perform: restore)
         .task(id: scene) {
-            guard let live, game.content.places[scene.id] == nil else { return }
+            guard let live, content.places[scene.id] == nil else { return }
             roomPlaces = nil
             let places = await live.walks.places(in: scene, world: world)
             if !Task.isCancelled {
@@ -130,7 +132,7 @@ struct Draw: View {
     }
 
     private func restore() {
-        guard recording == nil, let drawing = game.saved.drawing(drawingID, scene: scene, endsAt: endsAt, content: game.content) else { return }
+        guard recording == nil, let drawing = game.saved.drawing(drawingID, scene: scene, endsAt: endsAt, content: content) else { return }
         hold = drawing.hold
         leaveAt = Int(drawing.leaveAt)
         ability = drawing.stamp?.ability
@@ -208,7 +210,7 @@ struct Draw: View {
         Point(x: spot.x / size.width * world.size.w, y: spot.y / size.height * world.size.h)
     }
 
-    private var newLine: Stroke { Stroke(start: scene.start(of: seat), world: world, most: game.content.constants.maxPoints) }
+    private var newLine: Stroke { Stroke(start: scene.start(of: seat), world: world, most: content.constants.maxPoints) }
 
     private func clearFault() {
         if live == nil && recording == nil { game.forgetRefusal() }
@@ -236,7 +238,7 @@ struct Draw: View {
         } else if hold {
             Text(Sentences.staying).font(.strong)
         } else if path.count > 1 {
-            Text("You leave at \(leaveAt) s and get there at \(draft.thereAt(running: game.content.constants.runSpeed).whole) s.").font(.strong).monospacedDigit()
+            Text("You leave at \(leaveAt) s and get there at \(draft.thereAt(running: content.constants.runSpeed).whole) s.").font(.strong).monospacedDigit()
         } else {
             Text("Drag from your dot, or choose a place.").font(.strong)
         }
@@ -301,7 +303,7 @@ struct Draw: View {
         leaveAt = 0
     }
 
-    private var places: [Place]? { game.content.places[scene.id] ?? roomPlaces }
+    private var places: [Place]? { content.places[scene.id] ?? roomPlaces }
 
     private func choose(_ name: String?) {
         guard let name, let walk = places?.first(where: { $0.name == name })?.routeFrom[seat] else { return }

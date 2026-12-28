@@ -44,7 +44,7 @@ export function RecordedResult({ world, shown: practice, source, mine, together,
         </section>
       </div>
       {rounds && <>
-        <section aria-label="They tried again" className="grid gap-4">
+        <section aria-label="They tried again" className="grid gap-4 pt-6">
           <h2 className="m-0"><Title as="span" size="md" lines={['They tried again']} /></h2>
           <p className="m-0 font-black">{source.group}. The same five people.</p>
           <div className={rounds.length === 3 ? 'grid gap-4 lg:grid-cols-3' : 'grid gap-4 md:grid-cols-2'}>

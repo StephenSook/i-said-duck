@@ -46,7 +46,11 @@ struct Start: View {
                     .accessibilityFocused($spoken, equals: .draw)
             }
         }
-        .task { recordings = try? Recording.list(game.content, recordingFile("recordings")) }
+        .task {
+            if game.room.content.world.name == game.content.world.name {
+                recordings = try? Recording.list(game.content, recordingFile("recordings"))
+            }
+        }
         .sheet(isPresented: $playing, onDismiss: {
             focus = tryIt ? .draw : .play
             spoken = tryIt ? .draw : .play
@@ -71,9 +75,9 @@ struct Start: View {
     private var habit: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(Sentences.intro)
-            MapPicture(world: game.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: writing.notes.early.share)
+            MapPicture(world: game.room.content.world, scene: writing.scene, spot: writing.notes.spot, spotWord: writing.notes.early.share)
                 .accessibilityElement()
-                .accessibilityLabel("Map of \(game.content.world.name). They set up at \(game.content.world.nearestPlace(to: writing.notes.middle)).")
+                .accessibilityLabel("Map of \(game.room.content.world.name). They set up at \(game.room.content.world.nearestPlace(to: writing.notes.middle)).")
                 .accessibilityAddTraits(.isImage)
             VStack(alignment: .leading, spacing: 0) {
                 Text(writing.notes.text)

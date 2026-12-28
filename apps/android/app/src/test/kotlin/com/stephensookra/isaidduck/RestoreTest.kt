@@ -18,6 +18,54 @@ import org.junit.runner.RunWith
 class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
     private val cases = Json.parseToJsonElement(requireNotNull(javaClass.getResource("/round.json")).readText()).jsonObject
 
+    @Test fun saveNamesMapAndOldSaveStillOpens() {
+        val content = page.activity.bundled()
+        val game = Game(content, WordStore(page.activity))
+        assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, "Wait.", listOf(Goal.OneClears)) })
+        val text = requireNotNull(WordStore(page.activity).session())
+        val saved = Json.parseToJsonElement(text).jsonObject
+        assertEquals(content.world.name, saved["map"]?.jsonPrimitive?.content)
+        val old = requireNotNull(Game.saver(content).restore(JsonObject(saved - "map").toString()))
+        runBlocking { old.readPending() }
+        assertEquals(Seat(1), old.player?.first)
+        assertEquals(content.world.name, old.content.world.name)
+    }
+
+    @Test fun anotherTeamStartsFreshAndRestoresTheDrawing() {
+        val first = page.activity.bundled()
+        fun launch() = Game(first, WordStore(page.activity)).also { runBlocking { it.readPending() } }
+        assertEquals(2, first.examples.size)
+        for (example in first.examples) {
+            val game = launch()
+            assertFalse(game.canSwitch)
+            assertEquals(example.world.name, game.content.world.name)
+            assertEquals(Desk(), game.desk)
+            game.editWords("Wait.")
+            assertEquals("Wait.", launch().desk.sentence)
+            assertTrue(game.send(Role.Coach) { ClientMsg.Seal(it, "Wait.", game.desk.goals) })
+            val dot = requireNotNull(game.player).second.round.scene.dot(Seat(1))
+            assertTrue(game.send(Role.Player(Seat(1))) { ClientMsg.Lock(it, stayOn(dot)) })
+            val start = requireNotNull(game.player).second.round.scene.dot(Seat(2))
+            game.sketch { tap(Stroke(listOf(start))) }
+            assertEquals(listOf(start), launch().desk.sketch.stroke?.path)
+            game.sketch { stay(true) }
+            val resumed = launch()
+            assertEquals(Seat(2), resumed.player?.first)
+            assertTrue(resumed.desk.sketch.hold)
+            assertEquals(example.world.name, resumed.content.world.name)
+            resumed.reveal()
+            runBlocking { resumed.readPending() }
+            assertTrue(resumed.send(Role.Coach) { ClientMsg.ReadRound(it, CoachReading(null)) })
+            assertFalse(resumed.canSwitch)
+            assertTrue(resumed.send(Role.Coach) { ClientMsg.Finish(it, LastLine(leftOpen = true)) })
+            assertTrue(resumed.canSwitch)
+            resumed.anotherTeam()
+            assertNull((resumed.coach as View.Writing).before)
+            assertEquals(Desk(), resumed.desk)
+        }
+        assertEquals(first.world.name, launch().content.world.name)
+    }
+
     @Test fun coachChoiceSurvivesFreshLaunch() {
         val content = page.activity.bundled()
         fun launch() = Game(content, WordStore(page.activity)).also { runBlocking { it.readPending() } }

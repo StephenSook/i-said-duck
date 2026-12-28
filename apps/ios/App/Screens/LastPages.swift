@@ -125,7 +125,7 @@ struct CardPage: View {
                 Title(text: title, size: 48)
                 Text(card.text).font(.quote)
                 ForEach(card.shown?.reveal.caption ?? [], id: \.self) { Text($0) }
-                ForEach(card.playerLines(in: game.content.world), id: \.self) { Text($0) }
+                ForEach(card.playerLines(in: game.room.content.world), id: \.self) { Text($0) }
                 Text(card.habit.stillTrue)
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(card.habit.counts, id: \.name) { count in
@@ -146,6 +146,9 @@ struct CardPage: View {
     }
 
     @ViewBuilder private var actions: some View {
+        if let next = game.room.nextPractice(in: game.content) {
+            Button("Another team") { game.startAgain(next) }
+        }
         Button("Copy for team chat") {
             UIPasteboard.general.string = card.shareText
             copied = true
@@ -153,12 +156,12 @@ struct CardPage: View {
         }
         ShareLink("Share this card", item: card.shareText)
         if card.shown != nil {
-            ShareLink(item: CardPicture(card: card, world: game.content.world), preview: SharePreview(card.text)) {
+            ShareLink(item: CardPicture(card: card, world: game.room.content.world), preview: SharePreview(card.text)) {
                 Text("Share as picture")
             }
         }
         if card.shown != nil && UIPrintInteractionController.isPrintingAvailable {
-            PrintCardButton(card: card, world: game.content.world)
+            PrintCardButton(card: card, world: game.room.content.world)
         }
     }
 
