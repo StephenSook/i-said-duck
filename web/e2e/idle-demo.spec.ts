@@ -35,6 +35,8 @@ for (const width of [320, 1366]) test('play the example and return to Draw at ' 
   await expect(box.getByRole('button', { name: 'Close' })).toBeFocused()
   await expect(box).toHaveAccessibleDescription(/Somebody clear .*5 arrows, 5 plans\..*Seat 2, clear .*Seat 2 has the job\. 5 arrows, 5 plans\./)
   await page.keyboard.press('Escape')
+  // The browser gives the focus back a moment before the page takes the dialog away.
+  await expect(box).toHaveCount(0)
   await expect(play(page)).toBeFocused()
   await activate('Play the example')
   await page.clock.runFor(2000)
