@@ -1,40 +1,63 @@
 # I Said Duck
 
-**A VALORANT coach sees how her team would act on a call, and rewrites it before the match.**
+**I Said Duck lets a VALORANT coach test a call before the match.** She writes one sentence. Five players draw their paths in private and tap the word they acted on. She sees their arrows together, rewrites the call and tries a similar round.
 
-![The first screen. A coach holds up tangled cables beside the words "Same words. Five ways."](docs/pictures/first-screen.png)
+The coach picks the goal before anyone draws. Here, one player must clear the alarm box before entry.
 
-1. She writes the call and sets a goal **before anyone draws**. Here, one player must clear the alarm box before entry.
-2. Five players draw their paths in private and tap the word they acted on.
-3. She shows all the arrows, rewrites the call and tries a similar round.
+All teams, maps and rounds are made up (`madeUp: true`).
 
 ![Two maps, each with five arrows. In the first, nobody clears the box. In the second, Seat 2 clears it.](docs/pictures/both-rounds.png)
 
-Five plans both times. Nobody clears the box in the first round. **Seat 2 clears it in the second.**
+**Five plans both times.** Nobody clears the box in the first round. **Seat 2 clears it in the second.**
 
-Different paths can make a good team plan. We changed the call and gave Seat 2 a new path and a drone.
-
-All teams, maps and rounds here are made up (`madeUp: true`).
+Different paths can make a good team plan when the job gets done. We changed the call and gave Seat 2 a new path and a drone.
 
 ## Run it
 
-You need Node 22.19 or newer and pnpm 10.
+Use Node 22.19 or newer and pnpm 10.
 
     pnpm install
     pnpm dev
 
-Open the address it prints. You can play a whole round alone.
+Open the address it prints. Choose **Play the example**. You can play a whole round alone.
 All five arrows are yours if you fill every seat. An empty seat shows **no answer**.
+Open `/together` to see coach and player on one device.
 
-[Follow the judge's walk](JUDGES.md#start-here) or open `/together` to see the coach and player screens on one device.
+[Try the full round](JUDGES.md#start-here) · [What the agents built and missed](AI_SHOWCASE.md) · [How we count](docs/METHOD.md)
 
-Built for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1.
+## The arrow reader missed its goal
 
-[What the agents built and fixed](AI_SHOWCASE.md) and [the task log](docs/JETBRAINS-LOG.md).
+The reader groups five arrows into plans and checks who arrives in time.
+The same AI agent drew and marked the made-up cases. No person has checked the marks. The cases were drawn, marked and scored on Dec 26, 2026.
+
+**It agreed in 24 of 30. Our bar was 26, so it missed.**
+
+Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
+
+    pnpm -s reader:count
+
+## What works locally
+
+Saved sessions work on a local server only. The Android and iPhone/iPad apps can play a round alone or join a live room on a local server.
+
+<details>
+<summary>First screen, project files and checks</summary>
+
+![The first screen. A coach holds up tangled cables beside the words "Same words. Five ways."](docs/pictures/first-screen.png)
+
+See `/story` for the round in pictures.
+
+| Folder | Contents |
+|---|---|
+| `web` | Practice, habit map and coach's room |
+| `server` | Live rooms and saved sessions |
+| `reader` | Arrow reader |
+| `contracts` | What the parts send each other |
+| `data-build` | Habit counts |
+| `spec` | Room rules in TLA+ |
+| `apps` | Phone and tablet apps |
 
 The shared run configurations are Site, All checks, Browser tests and Habit count.
-
-## Check it
 
     pnpm check
 
@@ -43,30 +66,9 @@ The browser tests run the whole loop at three screen sizes.
     pnpm exec playwright install chromium
     pnpm build && pnpm e2e
 
-## How well the arrow reader does
+</details>
 
-The same AI agent drew and marked the made-up cases. No person has checked the marks. The cases were drawn, marked and scored on Dec 26, 2026.
+Work in progress for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1.
+See `TEAM.PLAN.md` and `docs/JETBRAINS-LOG.md`.
 
-We compared the reader with those marks. **It agreed in 24 of 30. Our bar was 26, so it missed.**
-
-Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
-
-    pnpm -s reader:count
-
-## What is here
-
-| Folder | What it holds |
-|---|---|
-| `web` | The practice round, the habit map and the coach's room |
-| `server` | Live rooms and saved sessions. Saved sessions work on a local server only |
-| `reader` | Turns five arrows into plans, and says who gets there in time |
-| `contracts` | What the parts send each other |
-| `data-build` | Counts habits. [How we count](docs/METHOD.md) |
-| `spec` | The rules of the room in TLA+ |
-| `apps` | An Android app and an iPhone and iPad app. Each plays a round alone, or takes a seat in a live room on a local server |
-
-This is work in progress. The plan is in [TEAM.PLAN.md](TEAM.PLAN.md).
-
-## Licence
-
-[MIT](LICENSE) for our code and drawings. The licence excludes match data, the fonts and Riot Games property. See [NOTICE.md](NOTICE.md).
+Our code and drawings use the MIT licence (`LICENSE`). It excludes match data, fonts and Riot Games property. See `NOTICE.md`.
