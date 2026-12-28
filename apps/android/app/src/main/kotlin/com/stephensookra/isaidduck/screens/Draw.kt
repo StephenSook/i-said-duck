@@ -109,8 +109,10 @@ fun Draw(
 
     val wide = twoColumns()
     val picture: @Composable ColumnScope.() -> Unit = {
-        Status(game, dot, guessing)
+        // This line never changes. A message above the map would move the map under a finger.
+        Text(if (guessing) "Drag where they go" else "Drag where you go", style = Type.strong)
         DrawMap(game, round, seat, dot, guessing, Modifier.mapIn(this, wide))
+        Status(game, dot, guessing)
     }
     Page(
         title, Paint.sun, onAbout = if (onLock == null) ({ game.open(Extra.About) }) else null, beside = if (wide) picture else null,
@@ -253,7 +255,7 @@ private fun Status(game: Game, dot: Point, guessing: Boolean) {
                     val there = sketch.draft(dot).thereAt(game.content.constants.runSpeed)
                     "$who leave at ${sketch.leaveAt} s and get there at ${there.whole} s."
                 }
-                else -> if (guessing) "Drag from their dot, or choose a place." else "Drag where you go"
+                else -> "Or choose a place."
             }
         }
     }.value

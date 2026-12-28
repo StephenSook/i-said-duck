@@ -214,6 +214,8 @@ extension EnvironmentValues {
     @Entry var windowHeight: CGFloat = 0
     /// How far the system's own bar reaches up at the bottom.
     @Entry var windowBottom: CGFloat = 0
+    /// Inside `SideBySide`: whether there are two columns.
+    @Entry var twoColumns = false
 }
 
 /// Two columns when there is room, one above the other when there is not.
@@ -234,5 +236,15 @@ struct SideBySide<Left: View, Right: View>: View {
             VStack(alignment: .leading, spacing: 16) { right }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.twoColumns, two)
     }
+}
+
+/// Something that has one place in one column and another place in two.
+struct When<Content: View>: View {
+    let twoColumns: Bool
+    @ViewBuilder let content: Content
+    @Environment(\.twoColumns) private var two
+
+    var body: some View { if two == twoColumns { content } }
 }

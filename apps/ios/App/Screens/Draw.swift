@@ -74,10 +74,13 @@ struct Draw: View {
                     } else {
                         Text("All five are you. Nobody else has answered.")
                     }
-                    status
+                    // This line never changes. A message above the map would move the map under a finger.
+                    Text(guessing ? "Drag where they go" : "Drag where you go").font(.strong)
                     map
+                    When(twoColumns: false) { status }
                 }
             } right: {
+                When(twoColumns: true) { status }
                 choices
             }
             .disabled(busy)
@@ -239,7 +242,7 @@ struct Draw: View {
         } else if path.count > 1 {
             Text("You leave at \(leaveAt) s and get there at \(draft.thereAt(running: content.constants.runSpeed).whole) s.").font(.strong).monospacedDigit()
         } else {
-            Text("Drag where you go").font(.strong)
+            Text("Or choose a place.").font(.strong)
         }
     }
 
