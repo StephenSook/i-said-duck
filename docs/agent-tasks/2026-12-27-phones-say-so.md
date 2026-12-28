@@ -52,3 +52,11 @@ The reviewer asked about eight faults in the last commit. I traced all eight in 
 - With Node 24, `pnpm check` passed art and stopped at the blocked tsx socket. The approval request failed. Facts, words, look, scenes, leak scan and size passed with `node --import tsx`. Lint, typecheck, web build and `git diff --check` passed. `pnpm test` passed 1,183 tests and skipped one.
 
 I did not test real Keychain or phone storage, live connections, app kills, UI widths, keyboard use or reduced motion. I opened no simulator, emulator or browser. No commit.
+
+## After the agent
+
+- A second reviewer read the first version and traced faults: arrows lost on rotation, a sound drawing called damaged, a seat key that could be lost, and warnings with no cause. The agent repaired them, with a failing test for each.
+- Claude Code joined this with the shared last line and ran all the Android and Swift tests that the sandbox blocked. One Android test failed: a whole link to another site was called damaged. It is no longer.
+- Not tried on a real phone.
+
+Commits: 95a779f5e563, a1bdddd6c421, 19e04bb747ae
