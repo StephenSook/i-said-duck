@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test'
 
 const marks = `svg.map text, [data-arrow] > :nth-child(2), [data-head], [data-spot] > path,
   [data-ring] > :is(path,circle:last-of-type), .seats li > [aria-hidden], svg [data-seat] text`
-export const hideMarks = `${marks} { visibility:hidden!important } .strip-tick { color:transparent!important }`
+// A head is drawn once more above the dots, so both go.
+export const hideMarks = `${marks}, [data-over] { visibility:hidden!important } .strip-tick { color:transparent!important }`
 
 // Work at CSS resolution so each probe uses the same coordinates as the browser.
 export async function paint(page: Page, picture: Buffer, layer: 'edges' | 'marks', hidden?: Buffer) {
@@ -59,7 +60,7 @@ export async function paint(page: Page, picture: Buffer, layer: 'edges' | 'marks
         const r = mark.getBoundingClientRect()
         if (!mark.getClientRects().length) continue
         // Somebody who hardly moves has a line of a few pixels, all of it under its own number and head. The head is checked by itself.
-        if (mark instanceof SVGGeometryElement && !mark.matches('[data-head]') && Math.hypot(r.width, r.height) < 26) continue
+        if (mark instanceof SVGGeometryElement && !mark.matches('[data-head]') && Math.hypot(r.width, r.height) < 20) continue
         checked++
         let ink = 0
         // Only count changed pixels on the line itself, not other arrows inside its bounding box.
