@@ -60,6 +60,7 @@ def _walks(held: pl.DataFrame, positions: pl.DataFrame) -> pl.DataFrame:
     seen = positions.filter(pl.col("second") <= LAST_SECOND).sort("second")
     mine = seen.join(held.select(*who, "weapon", "opponent_id"), on=who, how="inner", maintain_order="left")
     spots = mine.group_by(*who, "weapon").agg(
+        pl.col("second").filter(pl.col("second") <= 20).n_unique().alias("early_points"),
         *(pl.col(c).filter(pl.col("second") <= 2).first().alias(f"{c}0") for c in "xy"),
         *(pl.col(c).filter(pl.col("second") <= 20).last().alias(f"{c}20") for c in "xy"),
         *(pl.col(c).filter(pl.col("second") > 20).last().alias(f"{c}40") for c in "xy"),
@@ -93,9 +94,15 @@ def find_views(
     )
     nearer = _far("0", "_enemy") - _far("_last", "_enemy")
     all_ = all_.with_columns(
-        early=(_far("0", "20") > MOVED).fill_null(False), late=(_far("20", "40") > MOVED).fill_null(False)
-    ).with_columns(moved=pl.col("early") | pl.col("late"))
+        early=_far("0", "20") > MOVED,
+        late=_far("20", "40") > MOVED,
+    ).with_columns(
+        moved=(pl.col("early") | pl.col("late")).fill_null(False),
+    )
+    # A measured move is enough even when the other part is missing.
+    incomplete = pl.col("early").is_null() | pl.col("late").is_null() | (pl.col("early_points") < 2)
     all_ = all_.with_columns(
+        missing=~pl.col("moved") & incomplete,
         forward=(pl.col("moved") & (nearer >= NEARER)).fill_null(False),
         back=(pl.col("moved") & (nearer <= -NEARER)).fill_null(False),
     )
@@ -137,5 +144,6 @@ def find_views(
         })  # fmt: skip
         if extras is not None:
             label = {k: out[-1][k] for k in ("team", "map", "side", "weapon")}
+            label["missingMovement"] = int(g["missing"].sum())
             extras.append(label | main_player(g["player_id"].to_list()))
     return out

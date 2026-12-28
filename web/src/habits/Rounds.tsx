@@ -6,7 +6,7 @@ import { ourTurret } from '../us.ts'
 import { useMore } from './useMore.ts'
 import { countOf, find, read, type Box, type Part } from './count.ts'
 import type { HabitData } from './join.ts'
-import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, plain, rate, roundExamples, span, when } from './say.ts'
+import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, rate, roundExamples, span, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
 
@@ -20,18 +20,17 @@ function RoundDetails({ line }: { line: ReturnType<typeof boxLine> | null }) {
   return <div aria-live="polite">{line && <div className="hb-open"><b>{line.title}</b>{line.more.map((m) => <span key={m}>{m}</span>)}</div>}</div>
 }
 
-function RoundMap({ box, map, data, placed, ability }: { box: Box; map: string; data: HabitData; placed: boolean; ability: string }) {
+export function RoundMap({ box, map, data }: { box: Box; map: string; data: HabitData }) {
   const world = data.worlds[map]
   const at = box.stood
   if (!at || !world) return <p className="m-0">No position to show for this round.</p>
-  const label = placed ? `The dot is the ${plain(ability)}.` : 'The dot shows where the player stood.'
   const place = near(at, map, data)
   return (
     <figure className="m-0 mt-2 max-w-sm">
       <MapView world={world} clear={[at]} label={place ? `${nice(map)}, near ${place}.` : nice(map)}>
         <circle cx={at.x} cy={at.y} r={world.size.w / 42} fill="var(--color-ink)" stroke="white" strokeWidth="2" vectorEffect="non-scaling-stroke" />
       </MapView>
-      <figcaption className="mt-1 text-base">{label}</figcaption>
+      <figcaption className="mt-1 text-base">The dot marks where the player stood when using it, to the nearest metre.</figcaption>
     </figure>
   )
 }
@@ -41,8 +40,7 @@ export function RoundExamples({ boxes, map, data }: { boxes: Box[]; map: string;
   const [query] = useSearchParams()
   const seen = find(read(query, data), data)
   if (seen.kind !== 'habit') return null
-  const { id, ability } = seen.habit
-  const placed = data.abilities.some(a => a.ability === ability && a.placed)
+  const { id } = seen.habit
   const practice = data.ready.includes(id) || id === ourTurret
     ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>Try this habit on the 3D table</Link>
     : <p className="m-0 text-base">No 3D round for this habit.</p>
@@ -60,7 +58,7 @@ export function RoundExamples({ boxes, map, data }: { boxes: Box[]; map: string;
             {exampleLine(box, map)}
           </button>
           <RoundDetails line={open === i ? boxLine(box, map, data) : null} />
-          {open === i && <RoundMap box={box} map={map} data={data} placed={placed} ability={ability} />}
+          {open === i && <RoundMap box={box} map={map} data={data} />}
         </div>
       ))}
       {practice}
@@ -119,7 +117,7 @@ function Match({ name, list, map, data, open, onOpen }: { name: string; list: Bo
   )
 }
 
-const columns = ['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Event', 'Patch', 'Weapon', 'Line-up']
+const columns = ['Date', 'Round', 'Here', 'Against', 'Used near', 'When', 'Event', 'Patch', 'Starting weapon', 'Line-up']
 
 export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
   const newest = [...boxes].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') ||
@@ -140,7 +138,7 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
               {[
                 b.date && day(b.date),
                 b.roundNumber, <b key="hit">{b.hit ? 'Yes' : 'No'}</b>, b.opponent,
-                b.stood ? near(b.stood, map, data) : 'Not used',
+                b.stood ? near(b.stood, map, data) : 'No position',
                 b.window && nice(WINDOW[b.window]).replace(/^\w/, (c) => c.toUpperCase()),
                 b.event, b.patch, b.weapon && nice(b.weapon), b.comp.map(nice).join(', '),
               ].map((value, j) => <td key={columns[j]}><span className="hb-column" aria-hidden="true">{columns[j]}</span>{value}</td>)}
@@ -153,12 +151,17 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
 }
 
 export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData }) {
+  const rest = gaps(view, data)
   const rows: [string, string][] = [
-    ['Held', `${rate(view.held)}, ${when(view.held)}`], ['Kept from the round before', many(view.kept, 'round')], ['Bought or handed over', many(view.bought, 'round')],
+    ['Held', `${rate(view.held)}, ${when(view.held)}`], ['Kept from the round before', many(view.kept, 'round')], ['New that round', many(view.bought, 'round')],
     ...view.agents.map((a): [string, string] => [`Held by ${nice(a.agent)}`, many(a.rounds, 'round')]),
-    ['Moved more than 5 metres', many(view.moved, 'round')], ['Went forward', many(view.forward, 'round')], ['Went back', many(view.back, 'round')],
+    ['Moved more than 5 metres', many(view.moved, 'round')], ['Moved toward the enemy start', many(view.forward, 'round')], ['Moved away from it', many(view.back, 'round')],
     ['Moved in seconds 0 to 20', many(view.early, 'round')], ['Moved in seconds 20 to 40', many(view.late, 'round')],
   ]
+  if (rest) rows.push(
+    ['Stayed close', many(rest.small, 'round')],
+    ['We could not see all of it', many(rest.missing, 'round')],
+  )
   const places = new Map<string, number>()
   for (const c of view.cells) { const n = near(c, view.map, data); places.set(n, Math.max(places.get(n) ?? 0, c.count)) }
   return (

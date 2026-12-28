@@ -62,6 +62,32 @@ import XCTest
         XCTAssert(app.staticTexts["Still open: nobody has this job."].exists)
     }
 
+    func testTeamPlanAndSeatChoice() {
+        app.launch()
+        press(app.buttons["Use my words"])
+        press(app.switches["Nobody spends anything on it"].firstMatch)
+        press(app.buttons["Draw what you would do"])
+        for _ in 1...5 {
+            press(app.switches["Stay here"].firstMatch)
+            lock()
+        }
+        press(app.buttons["Show all five"])
+        press(app.buttons["Finish with these words"])
+        XCTAssert(app.staticTexts["Nobody uses an ability here."].exists)
+        XCTAssert(app.textFields["Change this if"].exists)
+        XCTAssertFalse(app.textFields["With what?"].exists)
+        let pick = app.switches["Give one player the job instead"].firstMatch
+        press(pick)
+        XCTAssert(app.textFields["With what?"].exists)
+        XCTAssert(app.textFields["Skip it if"].exists)
+        press(pick)
+        press(app.buttons["Make the card"])
+        XCTAssert(app.staticTexts["Nobody uses an ability here when we go in unless they move it."].exists)
+        XCTAssert(app.buttons["Share as picture"].exists)
+        press(app.buttons["Copy for team chat"])
+        XCTAssert(app.staticTexts["Copied."].exists)
+    }
+
     func testSkipCueReturnsToTheField() throws {
         app.launch()
         press(app.buttons["Use my words"])
@@ -225,7 +251,7 @@ import XCTest
 
     private func chooseATimeThatIsTooLate(named name: String) {
         prefix = name
-        let why = app.staticTexts["No recorded player got here this fast. Leave earlier or go somewhere closer."].firstMatch
+        let why = app.staticTexts["That takes more than the usual top speed. Leave earlier or go somewhere closer."].firstMatch
         app.launch()
         app.buttons["Draw what you would do"].tap()
         wait()
@@ -671,14 +697,16 @@ import XCTest
         XCTAssertFalse(app.switches["Leave this open on purpose."].exists)
         try look("last line", audit)
         lookFurther("last line")
-        // No seat cleared the spot alone, so the coach picks one.
+        // Nobody used an ability, as she asked, so the card is for the whole team until she picks one player.
+        XCTAssert(app.staticTexts["Nobody uses an ability here."].exists)
+        press(app.switches["Give one player the job instead"].firstMatch)
         reach(app.buttons["Which seat?"].firstMatch, up: false).tap()
         let two = app.buttons["Seat 2"].firstMatch
         XCTAssert(two.waitForExistence(timeout: 3))
         two.tap()
         wait()
         press(app.buttons["Make the card"])
-        XCTAssert(app.staticTexts["One job, one person"].waitForExistence(timeout: 3))
+        XCTAssert(app.staticTexts["One job. One person."].waitForExistence(timeout: 3))
         wait()
         try look("card", audit)
         lookFurther("card")
@@ -731,7 +759,7 @@ import XCTest
         XCTAssert(row.exists, "\(item) is not in \(list)")
         if let picture {
             // The heading is above the late rows, so a swipe can go past it.
-            let heading = app.staticTexts["No recorded player got here this fast."]
+            let heading = app.staticTexts["That takes more than the usual top speed."]
             for _ in 0..<4 where !heading.exists { (open.exists ? open : app).swipeDown(velocity: .slow) }
             shoot(picture)
             XCTAssert(heading.exists, app.debugDescription)

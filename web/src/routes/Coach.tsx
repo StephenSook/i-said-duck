@@ -215,7 +215,7 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
         ? <CardView world={madeUp.world} roomId={slot} line={roomLine(view, shown)} card={view.card} shown={shown} below={live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} />}>
           <button type="button" className="button" onClick={onNew}>Open a new room</button>
         </CardView>
-        : <div className="grid gap-4"><p className="card typed m-0 text-2xl font-black">{view.line}</p>
+        : <div className="grid gap-4"><p className="card typed m-0 text-2xl font-black">{roomLine(view)}</p>
           {live && ticket && <SaveSession roomId={ticket.roomId} coachKey={ended ? undefined : ticket.coachToken} boxed />}
           <button type="button" className="button justify-self-start" onClick={onNew}>Open a new room</button></div>
     }

@@ -6,7 +6,7 @@ extension Refusal {
     static let tooShort = Refusal(why: "That path is too short to read.", fix: "Drag a little further.")
     static let loops = Refusal(why: "That path loops too much to read.", fix: "Draw one line to where you would go.")
     static let notAtTheDot = Refusal(why: "The path must start at your dot.", fix: "Drag from your dot.")
-    public static let tooFar = Refusal(why: "No recorded player got here this fast.", fix: "Leave earlier or go somewhere closer.")
+    public static let tooFar = Refusal(why: "That takes more than the usual top speed.", fix: "Leave earlier or go somewhere closer.")
     public static let wall = Refusal(why: "That is behind a wall.", fix: "Drag from your dot and go around it.")
 }
 

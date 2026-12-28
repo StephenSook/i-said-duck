@@ -9,8 +9,8 @@ import { bestPlace } from '../map/place.ts'
 import { arrowCount, goalLine, headAt, resultLines, spotResult, summary } from './say.ts'
 
 export function ResultSummary({ shown, verdict = false }: { shown: Shown; verdict?: boolean }) {
-  const { title, count } = resultLines(shown)
-  if (count) return <><p className="m-0 text-xl leading-snug font-extrabold">{title}</p><p className="m-0">{count}</p></>
+  const { title, call, count } = resultLines(shown)
+  if (count) return <><p className="m-0 text-xl leading-snug font-extrabold">{title}</p>{call && <p className="m-0">{call}</p>}<p className="m-0">{count}</p></>
   const line = verdict && goalLine(shown)
   const text = summary(shown)
   return <>

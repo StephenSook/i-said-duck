@@ -1,5 +1,6 @@
 // Draws the last line as a picture, in the browser, with nothing but a canvas.
 import { ourTurret, perspective } from '../us.ts'
+import { newPlan } from '../local/lines.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { arrowShape, isShort, shortShape, WALL } from '../map/MapView.tsx'
 import { seatLabels } from '../map/place.ts'
@@ -48,7 +49,7 @@ export async function drawCard(world: World, title: string, line: string, card: 
   font(26, 700)
   const group = cardCaption(shown, alone, sawBefore, recording).split('\n').flatMap(row => wrap(row, width))
   const scale = (WIDE - EDGE * 2) / world.size.w
-  const gone = shown.habit.state === 'dead'
+  const gone = shown.habit.state === 'dead' && !newPlan(card)
   const mapTop = 190 + said.length * 56 + group.length * 36 + TAG + (gone ? TAG : 0)
   const mapTall = world.size.h * scale
   canvas.width = WIDE
@@ -62,7 +63,7 @@ export async function drawCard(world: World, title: string, line: string, card: 
   g.font = '64px Title, Impact, sans-serif'
   g.fillText(title.toUpperCase(), EDGE, 120, WIDE - EDGE * 2)
   const counted: Source = { from: 'counted', madeUp: shown.scene.madeUp }
-  tag(lineSource(shown, alone), 148)
+  tag(lineSource(shown, alone, card), 148)
   font(44, 900)
   said.forEach((row, i) => g.fillText(row, EDGE, 196 + TAG + i * 56))
 

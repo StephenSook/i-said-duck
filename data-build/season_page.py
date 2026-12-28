@@ -224,6 +224,8 @@ def select(data, rules, left):
             key = "/".join([view["team"], view["map"], view["side"], view["weapon"].lower()])
             need(key not in main, "Two weapon rows share one public name.")
             main[key] = {k: extra[k] for k in ("mainPlayerRounds", "someoneElseRounds")}
+            if "missingMovement" in extra:
+                main[key]["missingMovement"] = extra["missingMovement"]
             views.append(view)
     ids = {h["id"] for h in kept}
     replies = [a for a in data["answers"] if a["habitId"] in ids]
@@ -327,7 +329,7 @@ def approved(folder, practice, sample, left):
                     "scene": scene,
                     "use": "solo",
                     "similarId": f"solo-{start + 1 - i}",
-                    "approvedBy": "coach" if line["by"] == "coach" else "us",
+                    "approvedBy": "person" if line["by"] == "us" else line["by"],
                     "approvedAt": datetime.fromisoformat(line["at"]).date().isoformat(),
                 }
             )

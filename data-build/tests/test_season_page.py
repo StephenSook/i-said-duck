@@ -243,6 +243,20 @@ def call(root, capsys, *, success=False, **changes):
     return json.loads(out) if out else {}, err
 
 
+@pytest.mark.parametrize(("by", "label"), [("us", "person"), ("coach", "coach"), ("agent", "agent")])
+def test_pair_credit_comes_from_the_approval_file(copy, capsys, by, label):
+    path = copy / "counts/approved.json"
+    approvals = read(path)
+    (line,) = approvals.values()
+    line["by"] = by
+    save(path, approvals)
+    call(copy, capsys, success=True)
+    assert [r["approvedBy"] for r in read(copy / "output/scenes.json")] == [label, label]
+    main = read(copy / "output/weapons.json")["mainPlayer"]
+    assert main
+    assert all("missingMovement" in m for m in main.values())
+
+
 def test_private_totals_and_limits(copy, capsys):
     totals, _ = call(
         copy, capsys, success=True, maps={"courtyard": ["Gate", "Bench"]}, teams=["Teapots"], opponents=True
@@ -485,3 +499,49 @@ def test_normal_flags_in_memory_only(copy, capsys, monkeypatch):
         else:
             assert doc["madeUp"] is False
     assert capsys.readouterr().err == ""
+
+
+def test_method_and_season_guide_follow_the_count():
+    import answers
+    import speed
+    import weapons
+
+    method = (ROOT / "docs/METHOD.md").read_text()
+    for line in (
+        "where the player stood when using the device",
+        "matches with that agent",
+        "The highest sharp peak is our usual top speed.",
+        f"vertical speed of at least {speed.FLAT:g} metres a second",
+        f"the next {speed.SKIP_AFTER:g} seconds",
+        "We report separate totals for each way of counting.",
+        "The private file records all three checks.",
+        "no eligible comparison rounds remain",
+        "The early rounds ran from Jan 10 to Apr 10, 2030.",
+        "A high count can partly reflect luck.",
+        "Without a height or a floor cut, we use floor 0.",
+        "lists up to ten uses",
+        "The first hit sets the time group.",
+        "The dot rounds that position to the nearest metre.",
+        "The private count records the method.",
+        "the early match that gave it most hits",
+        f"We need {weapons.MIN_HELD} rounds with the weapon across {weapons.MIN_MATCHES} matches.",
+        f"keep entries from {scenes.ENTRY_FIRST} to {scenes.ENTRY_LAST} seconds",
+        "The pair names the reviewer as a person, a coach or an AI agent.",
+        "One seat may get a player farther away than its nearest match.",
+        f"at least {scenes.FULL_MONEY:,} in gear",
+        f"within {scenes.ENTRY_REACH:g} metres after the freeze",
+        "before both this match and the later matches",
+        "only for defence habits",
+        f"within {answers.CLOSE:g} metres even when facing away",
+        "The attacker can use it before the device is set.",
+        "One letter marks one example position.",
+        f"in at least {weapons.MIN_CELL} rounds",
+        "A missing position can hide a move.",
+        "We cannot count purchases.",
+        f"at least {floor.FEWEST_PLAYERS} different players",
+        "The outline skips small holes and islands.",
+    ):
+        assert line in method
+    guide = (ROOT / "docs/SEASON-PAGE.md").read_text()
+    for key in ("missingMovement", "approvedBy", "`person`", "`agent`", "`coach`", "`us`"):
+        assert key in guide

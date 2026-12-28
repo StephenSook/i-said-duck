@@ -225,6 +225,9 @@ def test_pairs_are_never_approved_by_the_code():
         # Attackers start at x 20 and walk a metre a second. The spot is at 60, reach is 6.
         assert a["entryAt"] == 24
         assert p["rounds"][0]["private"]["entry"] == "seen"
+        assert "we first saw an attacker within 6 metres 24 seconds after the freeze" in p["why"]
+        assert "turret use near the spot in both rounds" in p["why"]
+        assert "17,500" in a["pickedBecause"]
 
 
 def test_the_reason_players_read_gives_nothing_away():
@@ -238,7 +241,7 @@ def test_the_reason_players_read_gives_nothing_away():
             assert "set at" not in reason
             assert "reached" not in reason
             assert T not in reason
-        assert "turret" in p["why"]
+        assert "turret use near the spot only in the first round" in p["why"]
 
 
 def test_only_prior_matches_before_the_later_cut_can_supply_a_missing_entry():
@@ -270,7 +273,7 @@ def test_when_nobody_went_there_the_usual_time_is_used_and_said():
     assert usual
     for p, r in usual:
         assert r["record"]["entryAt"] == 24
-        assert "nobody reached the spot" in p["why"]
+        assert "no attacker seen within 6 metres" in p["why"]
         assert "estimated" in p["why"]
         assert "estimated" in r["record"]["pickedBecause"]
 
@@ -278,7 +281,10 @@ def test_when_nobody_went_there_the_usual_time_is_used_and_said():
 def test_review_labels_estimates_next_to_the_time_only_for_missing_arrivals():
     assert "24 s" in rules("entry", {"entry": "usual", "entryAt": 24})
     assert "estimated" in rules("entry", {"entry": "usual", "entryAt": 24})
-    assert "estimated" not in rules("entry", {"entry": "seen", "entryAt": 24})
+    assert (
+        rules("entry", {"entry": "seen", "entryAt": 24})
+        == "First seen within 6 metres after the freeze at 24 s."
+    )
 
 
 def test_a_flip_pair_has_the_device_in_one_round_only():
@@ -310,7 +316,7 @@ def one_pair(folder, known=None, flip=False):
     return pair, habit
 
 
-def test_only_a_person_can_approve_and_only_after_marking(tmp_path, monkeypatch):
+def test_approve_only_after_marking_and_keep_the_reviewer(tmp_path, monkeypatch):
     monkeypatch.setenv("DUCK_OUT", str(tmp_path))
     pair, habit = one_pair(tmp_path)
     a, b = (r["record"]["scene"]["id"] for r in pair["rounds"])
@@ -343,7 +349,7 @@ def test_only_a_person_can_approve_and_only_after_marking(tmp_path, monkeypatch)
     assert mark_known.main([*use, "agent"]) == 0
     looked = mark_known.with_approvals([copy.deepcopy(again)], tmp_path)[0]
     assert looked["status"] == "APPROVED BY AN AI AGENT"  # never told as if a person had looked
-    assert [r["record"]["approvedBy"] for r in looked["rounds"]] == ["us", "us"]
+    assert [r["record"]["approvedBy"] for r in looked["rounds"]] == ["agent", "agent"]
     enemies = [[p for p in r["record"]["scene"]["players"] if not p["ours"]] for r in done["rounds"]]
     assert [len(e) for e in enemies] == [1, 0]
 
@@ -421,6 +427,8 @@ def test_the_review_page_is_offline_and_names_no_player(tmp_path):
     assert (first["marked"], second["marked"]) == ([5], None)  # player 3 has sova, the last by agent name
     assert (first["deviceSet"], second["deviceSet"]) == (True, False)
     assert first["enemies"][0]["nearest"] == 40
+    assert rules("device", "turret", True) == "Recorded turret use near the spot."
+    assert rules("device", "turret", False) == "No recorded turret use near the spot."
 
 
 SETUP = ["cd here"]
@@ -703,3 +711,22 @@ def test_the_funnel_says_which_filter_costs_what():
     assert f["usable with the device set"] == 8 * 9 - 3
     # Alone, the money rule refuses 2 and the death rule 2, because one round fails both.
     assert (f["alone"]["one team had little money"], f["alone"]["someone died before the freeze"]) == (2, 2)
+
+
+def test_review_names_only_the_saved_reviewer():
+    assert rules("credit", "APPROVED BY AN AI AGENT") == "An AI agent approved this pair."
+    assert rules("credit", "APPROVED BY A PERSON") == "A person approved this pair."
+    assert rules("credit", "NOT APPROVED") == "This pair has no approval."
+
+
+def test_candidate_checks_allow_agent_but_do_not_change_room_contract(tmp_path):
+    import contract
+
+    pair, _ = one_pair(tmp_path)
+    record = pair["rounds"][0]["record"]
+    assert not contract.candidate_faults(record)
+    record.update(approvedBy="agent", approvedAt="2031-01-01")
+    assert not contract.candidate_faults(record)
+    assert contract.check(record, "SceneRecord")
+    record["approvedBy"] = "bogus"
+    assert contract.candidate_faults(record)

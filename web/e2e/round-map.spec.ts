@@ -16,7 +16,7 @@ test('each example marks only its own recorded position', async ({ page }) => {
       await button.press('Enter')
       const map = examples.getByRole('img')
       await expect(map).toBeVisible()
-      await expect(examples).toContainText(id.includes('alarm') ? 'The dot is the alarm box.' : /The dot (is the|shows where the player stood)/)
+      await expect(examples).toContainText('The dot marks where the player stood when using it, to the nearest metre.')
       await expect(map.locator('circle')).toHaveCount(1)
       await expect(map.locator('circle')).toHaveAttribute('cx', String(round.stood!.x))
       await expect(map.locator('circle')).toHaveAttribute('cy', String(round.stood!.y))
@@ -38,4 +38,16 @@ test('an example with no position keeps its details without a dot', async ({ pag
   await expect(examples.locator('.hb-open')).toBeVisible()
   await expect(examples).toContainText('No position to show')
   await expect(examples.getByRole('img')).toHaveCount(0)
+})
+
+test('the Courtyard pair keeps its AI credit on the map, in practice and on the table', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 844 })
+    for (const path of ['/habits?view=us', '/?habit=teapots-courtyard-defence-turret', '/table?habit=teapots-courtyard-defence-turret']) {
+      await page.goto(path)
+      await expect(page.getByText('An AI agent approved this pair.', { exact: true })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
+  }
 })

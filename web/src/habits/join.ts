@@ -1,5 +1,6 @@
 // What the habit map needs, and the check that every number matches its own rounds.
-import type { Count, Habit, HabitAnswer, SceneRecord, WeaponView } from '@duck/contracts'
+import type { Count, Habit, HabitAnswer, WeaponView } from '@duck/contracts'
+import type { PracticeRecord } from '../content.ts'
 import type { World } from '../map/route.ts'
 import { countOf } from './count.ts'
 
@@ -8,7 +9,7 @@ export type Kind = 'device' | 'recon' | 'smoke' | 'stall' | 'flash'
 export type AbilityInfo = { ability: string; agent: string; kind: Kind; placed: boolean; recorded: boolean }
 /** How often a team used an ability anywhere, out of the rounds where they had its agent. */
 export type Tried = { team: string; map: string; side: Habit['side']; agent: string; ability: string; used: Count; tested: boolean }
-export type MainPlayer = { mainPlayerRounds: number; someoneElseRounds: number }
+export type MainPlayer = { mainPlayerRounds: number; someoneElseRounds: number; missingMovement?: number }
 export type OldNote = { keptBy: string; habitId: string }
 type Exclusions = Record<'early' | 'later', { noAgent: number; tooShort: number }> & { lateSecond: number | null; otherLast?: string | null }
 type AnswerGroup = Pick<HabitAnswer, 'habitId' | 'ability' | 'agent' | 'count'> & { window: string; last: string; teams: string[] }
@@ -20,11 +21,12 @@ export type HabitData = {
   habitMadeUp: Record<string, boolean>; weaponsMadeUp: boolean; triedMadeUp: boolean   // what each file says about itself, for the source tags
   worlds: Record<string, World>; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[]
   ready: string[]   // ids of habits that have a round to practise
+  practice: Files['pond']['scenes']
   estimated?: string[]
 }
 
 export type Files = {
-  pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: (Pick<SceneRecord, 'habitId'> & { pickedBecause?: string })[] }
+  pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: (Pick<PracticeRecord, 'habitId'> & Partial<Pick<PracticeRecord, 'approvedBy' | 'pickedBecause'>>)[] }
   season: { madeUp: boolean; habits: Habit[]; ownTeam?: string }
   answers: { madeUp: boolean; answers: HabitAnswer[] }
   weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }
@@ -53,6 +55,7 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files, rec
     weaponsMadeUp: weapons.madeUp, triedMadeUp: tried.madeUp,
     worlds: Object.fromEntries([pond.world, ...maps.maps].map((w) => [w.name, w])),
     abilities: tried.abilities, tried: tried.tried, oldNotes: tried.oldNotes,
+    practice: pond.scenes,
     ready: [...new Set(pond.scenes.map((s) => s.habitId))],
     // Scenes have no estimate flag. The builder marks the reason on each estimated round.
     estimated: pond.scenes.filter(s => s.pickedBecause?.endsWith('Entry time estimated.')).map(s => s.habitId),

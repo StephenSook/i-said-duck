@@ -13,6 +13,26 @@ const showcase = [first, second].map(id =>
 const run = (source = log, files: Record<string, string> = records) => judgeTasks(source, files, showcase)
 
 describe('the judge guide', () => {
+  it('pairs the box results before setup and puts playback before drawing', () => {
+    const intro = readFileSync('README.md', 'utf8').split('## Run it')[0]!
+    expect(intro).toMatch(/both-rounds\.png.*Five plans both times.*Nobody clears.*Seat 2 clears it in the second/s)
+    const guide = readFileSync('JUDGES.md', 'utf8')
+    const start = guide.split('## Start here')[1]!.split('\n## ')[0]!
+    expect(start).toMatch(/Play the example.*Draw what you would do.*Copy for team chat.*substitute/s)
+    expect(guide).toMatch(/JetBrains tools\?.*\/coach.*pnpm e2e:live/)
+  })
+
+  it('keeps the live room and the missed target visible when the task table is closed', () => {
+    const page = readFileSync('AI_SHOWCASE.md', 'utf8')
+    const open = page.replace(/<details>.*?<\/details>/gs, '')
+    expect(page).toContain('| What we asked for |')
+    expect(page).toContain('A test that could not fail')
+    expect(open).toContain('pnpm e2e:live')
+    expect(open).toContain('Our bar was 26, so it missed.')
+    expect(open).not.toContain('| What we asked for |')
+    expect(open).not.toContain('A test that could not fail')
+  })
+
   it('reads the log of today, and uses no word that a product page may not have', () => {
     const guide = judgeGuide()
     expect(guide.tasks.length).toBeGreaterThanOrEqual(14)

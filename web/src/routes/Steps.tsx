@@ -5,7 +5,7 @@ import { madeUp } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
 import { MAX_ROUNDS, SEATS, viewFor, type apply, type Room } from '../local/room.ts'
-import { countLine, recordingFor, runLabel } from '../local/recorded.ts'
+import { countLine, matchingRecordings, recordingFor, runLabel } from '../local/recorded.ts'
 import { RecordedResult } from '../local/RecordedResult.tsx'
 import { Sentences } from '../local/Sentences.tsx'
 import type { Side } from '../local/useSteps.ts'
@@ -17,19 +17,21 @@ import { Reword } from '../local/Reword.tsx'
 import { Seats } from '../ui/Seats.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
-import { GOALS, habitLine, readable } from '../ui/words.ts'
+import { day, GOALS, habitLine, readable } from '../ui/words.ts'
 
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
 type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown
 
 /** Every step after the first page, for one person who plays the coach and all five seats. */
-export function Steps({ room, mine = null, waiting, side, seat, coach, fault, saved, tell, show, restart }: {
+export function Steps({ room, mine = null, waiting, side, seat, coach, fault, saved, tell, show, restart, chooseRecording }: {
+  chooseRecording: (id: string) => void
   room: Room; mine?: Draft | null; waiting?: boolean; side: Side; seat: Seat | null; coach: View; fault: string | null; saved: boolean; tell: Tell; show: (page: Side) => void; restart: (habitId?: string | null) => void
 }) {
   const roundId = room.now.id
   const shown = room.shown.at(-1)
   const { world, places } = room.content
-  const run = recordingFor(room)
+  const matches = matchingRecordings(room)
+  const run = recordingFor(room, matches)
   const source = room.recordings?.[roundId]
   const alone = !room.passing && !source && !run
   const context = room.habitId === ourTurret ? perspective(alone, coach.phase === 'revealed' ? coach.now.answers.length : undefined) : ''
@@ -51,6 +53,11 @@ export function Steps({ room, mine = null, waiting, side, seat, coach, fault, sa
               roundEndsAt={me.round.roundEndsAt} abilities={ABILITIES} busy={waiting} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
               <div className="seat-head"><Head seat={seat!} /><Title lines={[run ? 'Your arrow' : `Seat ${seat} of 5`]} size="md" /></div>
               {run ? <b>{runLabel(run)}</b> : <Seats locked={room.now.answers.map((a) => a.seat)} you={seat} />}
+              {run && matches.length > 1 && <label className="grid min-w-0 gap-1">Choose a recording
+                <select className="pick min-w-0" disabled={waiting} value={run.id} onChange={e => chooseRecording(e.target.value)}>
+                  {matches.map((r, i) => <option key={r.id} value={r.id}>{i + 1}. {r.group} {day(r.recordedOn)}</option>)}
+                </select>
+              </label>}
               <p className="typed m-0 text-2xl leading-tight font-black">"{me.round.wording}"</p>
               <p className="m-0 text-base">{readable(me.round.notes.text)} {!context && alone && <b>All five are you.</b>}</p>
             </DrawPad>

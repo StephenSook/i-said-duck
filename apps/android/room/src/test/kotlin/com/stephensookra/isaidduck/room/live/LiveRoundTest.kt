@@ -63,7 +63,7 @@ class LiveRoundTest {
     }
 
     @Test fun sameAnswersGiveTheSameReveal() {
-        val room = Room(madeUp).sealed()
+        val room = Room(madeUp).sealed("Seat 2, clear it.")
         val seat = Seat(2)
         val draft = stayOn(room.drawing.scene.dot(seat))
         val stayed = room.after(Role.Player(seat), Lock(room.roundId, draft))
@@ -92,6 +92,15 @@ class LiveRoundTest {
             assertEquals(solo.reading.visits.map { it.arrival }, table.ribbons.map { it.arrival })
             assertEquals(solo.details, details)
             assertEquals(solo.spoken, details.spoken)
+            assertEquals(play == clear, "The call named Seat 2." in details.spoken)
+            if (play == clear) {
+                assertEquals("Seat 1 cleared it.", details.title)
+                val card = View.Finished("", LastLine("Seat 1", "a drone", "now", "their box is gone"), null)
+                val player = SeatState(seat = seat, view = card, finishedRound = live.copy(habit = madeUp.habit(record.habitId)))
+                val mine = assertIs<View.Finished>(player.display(madeUp)).mine
+                assertEquals("Stay where you start, as you chose. Seat 1 checks the corner.", mine)
+            }
+            assertFalse("The call named" in live.copy(reading = live.reading.copy(sure = false)).details(madeUp).spoken)
             if (play == stayed) assertEquals("Nobody took this job.", details.spotWord)
             if (play == stayed) assertEquals("Nobody goes to that spot.", details.spotLine)
             if (play == late) assertEquals("Seat 1 reaches the spot after the first attacker goes in.", details.spotLine)

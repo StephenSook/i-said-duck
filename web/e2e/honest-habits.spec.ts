@@ -5,7 +5,7 @@ test('open the round rules and reveal the two groups by keyboard', async ({ page
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/habits?habit=geese-pondside-alarm')
   const main = page.locator('main')
-  const answers = page.getByRole('region', { name: 'What attackers did about it' })
+  const answers = page.getByRole('region', { name: 'What attackers used nearby' })
   await expect(main.locator('[data-early]')).toContainText('Last seen Apr 10, 2030')
   await expect(main).not.toContainText(/12 of 20/)
   const rules = main.locator('.hb-words summary')

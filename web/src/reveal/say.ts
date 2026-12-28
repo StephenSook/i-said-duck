@@ -3,7 +3,7 @@ import { ourTurret, perspective } from '../us.ts'
 import { inSpot } from '@duck/reader'
 import type { Answer, Card, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { runLabel, SKIPPED, type RunSource } from '../local/recorded.ts'
-import { finalLine, goalResult, type Evidence } from '../local/lines.ts'
+import { calledNotClearing, finalLine, goalResult, newPlan, type Evidence } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
 import { dates, mixedPatches, nice, share } from '../ui/words.ts'
 import { stopsAt } from './replay.ts'
@@ -23,21 +23,29 @@ export const countPlans = (r: Reading) => {
 }
 export const stayedPut = (s: Pick<Shown, 'answers'>) => s.answers.length > 0 && s.answers.every(a => a.hold)
 
+/** Said beside the title when the call asked for a seat and other seats cleared it. */
+export function callLine(shown: Evidence) {
+  const seat = calledNotClearing(shown)
+  return seat ? `The call named Seat ${seat}.` : ''
+}
+
 export function jobTitle(shown: Evidence) {
   const { answers, reading, goals } = shown
-  if (!reading.groups.length || answers?.every(a => a.hold) || goalResult(shown).status !== 'met') return ''
+  const call = callLine(shown)
+  if (!reading.groups.length || answers?.every(a => a.hold) && !call || goalResult(shown).status !== 'met') return ''
   const goal = goals.find((_, i) => reading.goalsMet[i])
   if (goal?.how === 'ignore') return 'Nobody spent anything here.'
   if (goal?.how === 'go-around') return 'Everybody kept clear.'
   const seats = reading.arrivals.filter(a => a.cleared && (!answers || answers.some(b => b.seat === a.seat))).map(a => a.seat).sort()
-  return seats.length ? `${seatsSay(seats)} ${seats.length === 1 ? 'has' : 'have'} the job.` : ''
+  return seats.length ? `${seatsSay(seats)} ${call ? 'cleared it' : seats.length === 1 ? 'has the job' : 'have the job'}.` : ''
 }
 
-export function resultLines(s: Pick<Shown, 'answers' | 'reading' | 'goals'>) {
-  if (stayedPut(s)) return { title: s.answers.length === 5 ? 'Nobody moved.' : `${s.answers.length} stayed put.` }
+export function resultLines(s: Pick<Shown, 'answers' | 'reading' | 'goals'> & Partial<Pick<Shown, 'wording'>>) {
+  const call = callLine(s)
+  if (stayedPut(s) && !call) return { title: s.answers.length === 5 ? 'Nobody moved.' : `${s.answers.length} stayed put.` }
   const job = jobTitle(s)
   const count = countPlans(s.reading)
-  return job ? { title: job, count } : { title: count }
+  return job ? { title: job, call: call || undefined, count } : { title: count }
 }
 
 export const resultTitle = (s: Shown) => resultLines(s).title
@@ -104,7 +112,7 @@ export function requestLine(shown: Evidence, alone: boolean) {
     if (!others) return `${asked} ${want}. Nobody went there.`
     return `${asked} ${want}. ${number[others]} went. ${r.usedAbility.length ? 'Nobody cleared it in time.' : 'Nobody used an ability there.'}`
   }
-  return [`${asked} ${want}. ${number[clear]} cleared it.`, extraWalkers(shown)].filter(Boolean).join(' ')
+  return [`${asked} ${want}. ${number[clear]} cleared it.`, extraWalkers(shown), callLine(shown)].filter(Boolean).join(' ')
 }
 
 export function goalLine(shown: Evidence, big = false): string {
@@ -115,7 +123,8 @@ export function goalLine(shown: Evidence, big = false): string {
   if (result === 'uncertain') return 'A small wobble in one arrow would change this, so we do not score it.'
   if (result === 'met' && goals.some((g, i) => g.how === 'clear-with-ability' && g.who === 'one' && shown.reading.goalsMet[i])
     && shown.reading.arrivals.some(a => !a.cleared && a.at !== null)) return requestLine(shown, false)
-  return result === 'met' ? 'This matches an answer the coach marked.' : `This does not match ${goals.length === 1 ? 'the answer' : 'any answer'} the coach marked. The words left this open.`
+  if (result === 'met') return ['This matches an answer the coach marked.', callLine(shown)].filter(Boolean).join(' ')
+  return `This does not match ${goals.length === 1 ? 'the answer' : 'any answer'} the coach marked. The words left this open.`
 }
 
 export function openLine(r: Reading) {
@@ -199,9 +208,9 @@ export function cardCaption(s: CardRound, alone: boolean, sawBefore?: boolean, r
   return `${runLabel(recording)} "${recording.wording}"${seen}\n${visitor}`
 }
 
-export function lineSource({ habit, scene, answers }: CardRound, alone: boolean): Source {
+export function lineSource({ habit, scene, answers }: CardRound, alone: boolean, card: Card): Source {
   if (habit.id === ourTurret && !alone && answers.length > 0) return { from: 'answered', by: 'coach' }
-  if (habit.state === 'dead') return { from: 'counted', madeUp: scene.madeUp }
+  if (habit.state === 'dead' && !newPlan(card)) return { from: 'counted', madeUp: scene.madeUp }
   return answerSource(alone, answers.length)
 }
 
@@ -216,13 +225,13 @@ export function habitCounts({ team, ability, boxes }: HabitEarly, card: Card) {
 /** The card as plain text for a team chat. Every count keeps its dates. */
 export function cardText(line: string, card: Card, s: CardRound, alone = false, sawBefore?: boolean, recording?: CardRecording): string {
   const { habit } = s
-  const gone = habit.state === 'dead'
+  const gone = habit.state === 'dead' && !newPlan(card)
   const counted = sourceWords({ from: 'counted', madeUp: s.scene.madeUp })
   const answered = sourceWords(answerSource(alone, s.answers.length))
   return [
     ...(habit.id === ourTurret ? [perspective(alone, s.answers.length), 'Our change near Bakery door'] : []),
     `${habit.team} on ${nice(habit.map)}, ${habit.side}. For the day before, not for the match.`,
-    sourceWords(lineSource(s, alone)), line, cardCaption(s, alone, sawBefore, recording),
+    sourceWords(lineSource(s, alone, card)), line, cardCaption(s, alone, sawBefore, recording),
     ...(gone ? [answered] : []), ...(gone && !card.leftOpen ? [`Our plan was: ${finalLine(card)}`] : []),
     counted, ...habitCounts(habit, card).map(([name, what, c, period]) => `${name}: ${what && what + ' in '}${share(c)}, ${period}`),
     ...(s.scene.madeUp ? ['Made-up teams on a made-up map.'] : []),
@@ -230,6 +239,6 @@ export function cardText(line: string, card: Card, s: CardRound, alone = false, 
 }
 
 export function summary(s: Shown) {
-  const { title, count } = resultLines(s)
-  return [title, count ?? goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
+  const { title, call, count } = resultLines(s)
+  return [title, call, count ?? goalResult(s).reason ?? spotLine(s)].filter(Boolean).join(' ')
 }

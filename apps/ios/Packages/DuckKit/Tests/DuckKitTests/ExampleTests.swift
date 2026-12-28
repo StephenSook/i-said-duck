@@ -13,10 +13,24 @@ import Testing
         #expect(example.after.round.wording == "Seat 2, clear the alarm box before we go in.")
         #expect(example.after.title == "Seat 2 has the job.")
         #expect(example.after.countLine == "5 arrows, 5 plans.")
+        let story = String(decoding: data, as: UTF8.self)
+        for prefix in ["Somebody,", "Seat 3 or 4,"] {
+            let words = story.replacingOccurrences(of: "Seat 2,", with: prefix)
+            let same = try PlayExample(content: content, data: Data(words.utf8)).after
+            #expect(same.title == example.after.title)
+            #expect(same.spoken == example.after.spoken)
+            #expect(same.goalLine == example.after.goalLine)
+        }
+        let other = story.replacingOccurrences(of: "Seat 2,", with: "Seat 3,")
+        let after = try PlayExample(content: content, data: Data(other.utf8)).after
+        #expect(after.title == "Seat 2 cleared it.")
+        #expect(after.headline(alone: false) == "The call named Seat 3. One more went too.")
+        #expect(after.goalLine == "The coach asked for one. One cleared it. One more went too. The call named Seat 3.")
+        #expect(after.spoken.contains("Seat 2 cleared it. The call named Seat 3."))
         for shown in [example.before, example.after] {
             #expect(shown.arrows.map(\.seat) == Seat.allCases)
         }
-        let changed = String(decoding: data, as: UTF8.self).replacing(/"madeUp":\s*true/, with: "\"madeUp\":false")
+        let changed = story.replacing(/"madeUp":\s*true/, with: "\"madeUp\":false")
         #expect(throws: ContentFault.notMadeUp("example.json")) {
             try PlayExample(content: content, data: Data(changed.utf8))
         }

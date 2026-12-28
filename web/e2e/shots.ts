@@ -50,6 +50,17 @@ export async function walk(page: Page, take: (name: string, part: Locator, says:
   await take('together', card, `Five arrows on one map. All five are you. 5 arrows, 5 plans. ${await card.locator('.big-line').innerText()}`, card)
 }
 
+/** Both results of "Play the example", side by side. This is the first picture in README.md. */
+export async function both(page: Page) {
+  await page.goto('/')
+  await press(page, 'Play the example')
+  const pair = page.locator('dialog .example-pair')
+  await expect(pair.locator('svg.map')).toHaveCount(2)
+  await page.evaluate(() => document.fonts.ready)
+  return pair
+}
+export const wide = { viewport: { width: 1366, height: 1000 }, deviceScaleFactor: 1.5, reducedMotion: 'reduce' } as const
+
 async function main(browser: Browser, baseURL: string) {
   const folder = fileURLToPath(new URL('../src/story/shots/', import.meta.url))
   mkdirSync(folder, { recursive: true })
@@ -74,6 +85,15 @@ async function main(browser: Browser, baseURL: string) {
     shots.push({ name, says, print: await print(part), width: SIZE.width * 2, height: SIZE.height * 2, bytes: webp.length, sha256: createHash('sha256').update(webp).digest('hex') })
     console.log(name, says, webp.length)
   })
+  const pictures = fileURLToPath(new URL('../../docs/pictures/', import.meta.url))
+  const first = await browser.newPage({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce', baseURL })
+  await first.goto('/')
+  await expect(first.locator('.main-button')).toBeVisible()
+  await first.evaluate(() => document.fonts.ready)
+  await first.screenshot({ path: `${pictures}first-screen.png` })
+  const pair = await both(await browser.newPage({ ...wide, baseURL }))
+  await pair.screenshot({ path: `${pictures}both-rounds.png` })
+  writeFileSync(`${pictures}both-rounds.json`, JSON.stringify({ madeUp: true, print: await print(pair) }, null, 2) + '\n')
   writeFileSync(`${folder}shots.json`, JSON.stringify({ madeUp: true, shots } satisfies Shots, null, 2) + '\n')
 }
 

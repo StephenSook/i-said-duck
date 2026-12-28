@@ -141,8 +141,12 @@ def pondside() -> dict:
         ],
         "weapons": held,
         "mainPlayer": {
-            "The Geese/Pondside/defence/operator": {"mainPlayerRounds": 21, "someoneElseRounds": 7},
-            "The Swans/Pondside/defence/odin": {"mainPlayerRounds": 17, "someoneElseRounds": 0},
+            "The Geese/Pondside/defence/operator": {
+                "mainPlayerRounds": 21, "someoneElseRounds": 7, "missingMovement": 3,
+            },
+            "The Swans/Pondside/defence/odin": {
+                "mainPlayerRounds": 17, "someoneElseRounds": 0, "missingMovement": 0,
+            },
         },
         "abilities": [dict(zip(("ability", "agent", "kind", "placed", "recorded"), a, strict=True))
                       for a in ABILITIES],
@@ -180,7 +184,7 @@ def page_files() -> dict[str, str]:
     views = weapons.find_views(s.tables()["player_round"], rounds, s.positions(), None, counted)
     main_player = {
         "/".join((c["team"], c["map"], c["side"], c["weapon"].lower())):
-            {k: c[k] for k in ("mainPlayerRounds", "someoneElseRounds")}
+            {k: c[k] for k in ("mainPlayerRounds", "someoneElseRounds", "missingMovement")}
         for c in counted
     }  # fmt: skip
     # The page looks these up by name. Two made-up teams never share one.

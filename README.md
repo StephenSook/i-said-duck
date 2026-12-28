@@ -2,19 +2,19 @@
 
 **A VALORANT coach sees how her team would act on a call, and rewrites it before the match.**
 
-1. She writes the call and marks the answers she would accept **before she sees any drawing**.
-2. In the room, each player draws a path in private and taps the word they acted on.
-3. The coach reveals the arrows together. If nobody covers the spot, she can rewrite the call and try a similar round.
+![The first screen. A coach holds up tangled cables beside the words "Same words. Five ways."](docs/pictures/first-screen.png)
 
-![The coach asks somebody to clear the alarm box before the team goes in. The map shows five players and one enemy.](docs/pictures/first-screen.png)
+1. She writes the call and sets a goal **before anyone draws**. Here, one player must clear the alarm box before entry.
+2. Five players draw their paths in private and tap the word they acted on.
+3. She shows all the arrows, rewrites the call and tries a similar round.
 
-## From match data to practice
+![Two maps, each with five arrows. In the first, nobody clears the box. In the second, Seat 2 clears it.](docs/pictures/both-rounds.png)
 
-On the habit map, find where the other team keeps putting its alarm box.
-Write a call that tells your team who should clear it.
-Five players draw their moves so you can see whether the same words lead to the same plan.
+Five plans both times. Nobody clears the box in the first round. **Seat 2 clears it in the second.**
 
-The picture and this copy of I Said Duck use only made-up teams, maps and rounds (`madeUp: true`).
+Different paths can make a good team plan. We changed the call and gave Seat 2 a new path and a drone.
+
+All teams, maps and rounds here are made up (`madeUp: true`).
 
 ## Run it
 
@@ -24,14 +24,13 @@ You need Node 22.19 or newer and pnpm 10.
     pnpm dev
 
 Open the address it prints. You can play a whole round alone.
-All five arrows are yours if you answer for every seat. An empty seat shows "no answer".
+All five arrows are yours if you fill every seat. An empty seat shows **no answer**.
 
 [Follow the judge's walk](JUDGES.md#start-here) or open `/together` to see the coach and player screens on one device.
 
-I Said Duck is our VALORANT entry for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1.
+Built for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1.
 
-[How we built it with AI agents](AI_SHOWCASE.md) shows what broke and who fixed it. The agents were Claude Code, Codex and Junie.
-[The task log](docs/JETBRAINS-LOG.md) lists the work inside and outside JetBrains Air.
+[What the agents built and fixed](AI_SHOWCASE.md) and [the task log](docs/JETBRAINS-LOG.md).
 
 The shared run configurations are Site, All checks, Browser tests and Habit count.
 

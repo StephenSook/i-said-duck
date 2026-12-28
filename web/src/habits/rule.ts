@@ -7,6 +7,7 @@ export const OFTEN = 40
 export const GONE = 10
 export const ANSWER_ROUNDS = 3
 export const ANSWER_MATCHES = 2
+export const ANSWER_CLOSE = 6
 export const ANSWER_METRES = 25
 export const ANSWER_DEGREES = 30
 export const WEAPON_SECONDS = 40

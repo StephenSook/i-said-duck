@@ -1,5 +1,5 @@
 import type { SceneRecord, Shown } from '@duck/contracts'
-import { madeUp } from '../content.ts'
+import { madeUp, type PracticeRecord } from '../content.ts'
 import { keep, kept } from './keep.ts'
 import { spotName } from './lines.ts'
 import { newRoom } from './room.ts'
@@ -39,6 +39,6 @@ export function unusedRound(rounds: Shown[], sessionId?: string) {
   return practice && unused(practice.scene.id) ? practice : undefined
 }
 
-export function retryRoom(last: Shown, other: SceneRecord) {
+export function retryRoom(last: Shown, other: PracticeRecord) {
   return newRoom({ ...madeUp, scenes: [other], habits: [last.habit], recorded: [] }, { revealAfter: 0 })
 }

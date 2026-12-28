@@ -1,8 +1,8 @@
 import { describe } from '../map/describe.ts'
-import type { SceneRecord, Shown } from '@duck/contracts'
+import type { Shown } from '@duck/contracts'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import type { Content } from '../content.ts'
+import { approval, type Content, type PracticeRecord } from '../content.ts'
 import { practice as practiceContent } from '../local/courtyard.ts'
 import { keep, kept } from '../local/keep.ts'
 import { SEATS } from '../local/room.ts'
@@ -28,7 +28,7 @@ export default function Practice() {
   return <PracticeRound key={record.scene.id} content={content} record={record} />
 }
 
-function PracticeRound({ content, record }: { content: Content; record: SceneRecord }) {
+function PracticeRound({ content, record }: { content: Content; record: PracticeRecord }) {
   const { world } = content
   const habit = content.habits.find(h => h.id === record.habitId)!
   const places = content.places[record.scene.id]!
@@ -70,6 +70,7 @@ function PracticeRound({ content, record }: { content: Content; record: SceneRec
         <p className="tag m-0">{world.madeUp ? 'Made-up round. All five are you.' : 'All five are you.'}</p>
       </div>
       <p className="mb-3 font-bold">{habit.team}, {nice(habit.map)}, {nice(habit.ability)}</p>
+      <p className="mb-3 text-base">{approval(record)}</p>
       {warning && <p className="fault" role="alert">{warning}</p>}
       <form className={shown ? 'hidden' : 'card'} onSubmit={e => {
         e.preventDefault()

@@ -86,7 +86,10 @@
 // What a browser saved is never trusted. It ends up in commands a person runs, so only whole numbers, ids
 // from this page and the two words "use" and "skip" get through, both when read and when printed.
 const RULES = {
-  entry: r => r.entry === 'usual' ? `Entry time estimated from earlier matches: ${r.entryAt} s.` : `First arrival: ${r.entryAt} s.`,
+  device: (name, recorded) => recorded ? `Recorded ${name} use near the spot.` : `No recorded ${name} use near the spot.`,
+  credit: status => status === 'APPROVED BY AN AI AGENT' ? 'An AI agent approved this pair.'
+    : status === 'APPROVED BY A PERSON' ? 'A person approved this pair.' : 'This pair has no approval.',
+  entry: r => r.entry === 'usual' ? `Entry time estimated from earlier matches: ${r.entryAt} s.` : `First seen within 6 metres after the freeze at ${r.entryAt} s.`,
   nameOf: (p) => [p.habitId, ...p.rounds.map((r) => r.id)].join(' '),
   // null means nobody answered. A list with nothing good left in it is not the answer "nobody" either.
   marks(list, round) {
@@ -264,7 +267,7 @@ function card(round, pair, group, box) {
     keep(); show()
   }
   const device = group.habit.ability.replace(/-/g, ' ')
-  const about = `${round.date}, against ${round.opponent}, round ${round.number}, stopped at second ${round.freeze}. The ${device} ${round.deviceSet ? 'was' : 'was not'} set at the spot.`
+  const about = `${round.date}, against ${round.opponent}, round ${round.number}, stopped at second ${round.freeze}. ${RULES.device(device, round.deviceSet)}`
   const list = el('div', { className: 'list' })
   round.enemies.forEach((e, i) => {
     const on = (mine() || []).includes(i + 1)
@@ -309,7 +312,7 @@ function show() {
   const kind = p.kind === 'flip' ? `One round with the ${h.ability} at the spot, one without.` : `The ${h.ability} was at the spot in both rounds.`
   const notes = [
     `${kind} Seats stand ${p.metresApart.toFixed(1)} m apart on average, ${p.worstSeat.toFixed(1)} m at worst. ${p.sameRole} of 5 seats keep the same role.`,
-    p.status === 'APPROVED BY AN AI AGENT' ? 'An AI agent said yes to this pair. No person has yet.' : '',
+    RULES.credit(p.status),
     p.close ? 'This is a close pair.' : 'This is not a close pair.',
     h.thin ? 'The habit rests on one strong match.' : '',
     g.steady ? '' : 'The habit changes when counted another way.',

@@ -118,7 +118,7 @@ class RoomTest {
         assertEquals(short, why(dot))
         assertEquals(short, why(dot, Point(dot.x + 0.5, dot.y)))
         assertEquals("The path must start at your dot. Drag from your dot.", why(Point(40.0, 20.0), Point(45.0, 20.0)))
-        assertEquals("No recorded player got here this fast. Leave earlier or go somewhere closer.", why(dot, Point(dot.x, dot.y + 20), leaveAt = 17.0))
+        assertEquals("That takes more than the usual top speed. Leave earlier or go somewhere closer.", why(dot, Point(dot.x, dot.y + 20), leaveAt = 17.0))
         val loops = (0..80).map { Point(dot.x + if (it % 2 == 0) 0.0 else 3.0, dot.y + (it % 4) * 0.5) }
         assertEquals("That path loops too much to read. Draw one line to where you would go.", why(*loops.toTypedArray()))
         assertEquals(0, assertIs<View.CoachWaiting>(room.viewFor(coach)).lockedCount)

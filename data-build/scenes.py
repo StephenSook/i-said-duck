@@ -1,6 +1,6 @@
 """Real rounds, frozen at a fixed second, and pairs of rounds that look alike.
 
-A round is refused unless both teams have full money, nobody has died yet, and all ten players were seen
+A round is refused unless both teams meet the gear threshold, nobody has died and all ten were seen
 in the last 2 seconds. Only our five attackers leave. An enemy leaves only if somebody marked them as
 known in mark_known.py. The build never approves a pair by itself.
 
@@ -362,20 +362,23 @@ class Scenes:
 
     def _pair(self, habit: dict, p: dict, flip: bool) -> dict:
         what = (
-            f"The {habit['ability']} was set at the spot in the first round and not in the second."
+            f"We recorded {habit['ability']} use near the spot only in the first round."
             if flip
-            else f"The {habit['ability']} was set at the spot in both rounds."
+            else f"We recorded {habit['ability']} use near the spot in both rounds."
         )
         freeze = p["freeze"]
         # Players read this before they draw, so it may not say what was set or when someone went in.
         shown = (
-            f"Both rounds stop at second {freeze}. The five attackers stand {p['metresApart']:.1f} metres "
-            f"apart on average between the two rounds, and {p['worstSeat']:.1f} at most. The rounds are from "
-            "different matches. Both teams had full money, and all ten were alive and seen."
+            f"Both rounds stop at second {freeze} in different matches. Attacker positions differ by "
+            f"about {p['metresApart']:.1f} metres on average and {p['worstSeat']:.1f} at most. "
+            f"Each team had at least {FULL_MONEY:,} in gear. All ten were alive and seen within 2 seconds."
         )
         said = {
-            "seen": "someone reached the spot {} seconds after the freeze",
-            "usual": "nobody reached the spot, so we estimated {} seconds from earlier matches",
+            "seen": f"we first saw an attacker within {ENTRY_REACH:g} metres {{}} seconds after the freeze",
+            "usual": (
+                f"no attacker seen within {ENTRY_REACH:g} metres, "
+                "so we estimated {} seconds from earlier matches"
+            ),
         }
         first, second = (said[how].format(at) for at, how in p["entries"])
         why = f"{shown} {what} In the first round {first}. In the second round {second}."

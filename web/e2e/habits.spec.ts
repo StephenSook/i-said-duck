@@ -159,7 +159,7 @@ for (const team of new Set(views.map((v) => look(v).team))) {
 test('it opens filled in, with filters, sentence, count and main button on the first screen', async ({ page }, info) => {
   await open(page)
   const words = page.locator('.hb-words')
-  await expect(words).toContainText('The Geese set the alarm box near the corner.')
+  await expect(words).toContainText('The Geese set the alarm box from near the corner.')
   await expect(words).toContainText('30 of 50')
   await expect(words).toContainText('Jan 10 to Apr 10, 2030, 4 matches')
   await expect(page.locator('.hb-facts')).toContainText('Other teams: 20 of 400 rounds')
@@ -312,13 +312,15 @@ test('a round leaves out what the data does not have', async ({ page }) => {
 })
 
 for (const [why, say] of [
-  ['never', /^They never did this in \d+ rounds\.$/], ['few', /^Too few rounds to say\.$/], ['none', /^No matches in the data\.$/],
-  ['unrecorded', /^The match data does not record this ability\.$/], ['spread', /^No one spot stands out\.$/],
+  ['never', /^We never saw this in \d+ rounds\.$/], ['few', /^Too few rounds to say\.$/], ['none', /^We have no rounds like that\.$/],
+  ['unrecorded', /^We found no uses of this ability in the season\.$/], ['spread', /^No spot passed the habit test\.$/],
   ['unsearched', /^We do not look for one spot for this ability\.$/],
 ] as const) {
   test(`nothing to show (${why}) has its own sentence and a way out`, async ({ page }) => {
-    await open(page, `?${first(why)}`)
-    await expect(page.locator('[data-empty]')).toHaveText(say)
+    const view = first(why)
+    await open(page, `?${view}`)
+    const weapon = ['Odin', 'Operator'].includes(look(view).ability!)
+    await expect(page.locator('[data-empty]')).toHaveText(weapon && why === 'few' ? 'We have no count for this weapon.' : say)
     await page.locator('.hb-words').getByRole('button').click()
     await expect(card(page)).toHaveAttribute('data-seen', 'habit')
   })
@@ -340,9 +342,9 @@ test('the Operator and the Odin say how often, how kept and who, without a name'
     await open(page, `?${views.find((v) => look(v).ability === gun && expected(v).kind === 'weapon')}`)
     await expect(page.locator('.hb-who')).toContainText(`held the ${gun}`)
     const facts = page.locator('.hb-facts')
-    await expect(facts).toContainText(new RegExp(`Their main ${gun} player held \\d+ of these \\d+ rounds`))
-    await expect(facts).toContainText(/Kept from the round before in \d+\. Bought or handed over in \d+/)
-    await expect(facts).toContainText(/Moved in \d+ of \d+ rounds/)
+    await expect(facts).toContainText(new RegExp(`We counted one ${gun} holder per round. One player held it in \\d+ of \\d+ rounds`))
+    await expect(facts).toContainText(/Kept from the round before in \d+\. New that round in \d+/)
+    await expect(facts).toContainText(/Moved more than 5 metres in \d+ of \d+ rounds/)
     await expect(page.getByRole('region', { name: 'The same as a table' })).toBeVisible()
     await expect(page.getByRole('region', { name: 'The counts' })).toContainText('Only totals are available for this weapon.')
   }
@@ -350,11 +352,11 @@ test('the Operator and the Odin say how often, how kept and who, without a name'
 
 test('answers say how many teams used them, and never that they win', async ({ page }) => {
   await open(page, DEAD)
-  const part = page.getByRole('region', { name: 'What attackers did about it' })
-  await expect(part).toContainText(/All attacking teams facing this setup\. \d+ of \d+ rounds with \w+\.( \d+ teams counted\.)? Used by \d+ teams\. \w+ \d+ to \w+ \d+, 2031, \d+ matches\./)
+  const part = page.getByRole('region', { name: 'What attackers used nearby' })
+  await expect(part).toContainText(/All attacking teams in rounds with this setup\. \d+ of \d+ rounds with \w+\.( \d+ teams counted\.)? Used by \d+ teams\. \w+ \d+ to \w+ \d+, 2031, \d+ matches\./)
   await expect(part).not.toContainText(/\bwins?\b|\bwon\b|\bbeats?\b/i)
   await open(page, '?habit=anchors-courtyard-defence-nanoswarm')
-  await expect(part).toContainText('No ability was used against it often enough to count.')
+  await expect(part).toContainText('No nearby uses met the count rule.')
 })
 
 test('an old note is checked here, and what she types goes nowhere', async ({ page }) => {
@@ -420,13 +422,13 @@ for (const [name, team] of Object.entries(NAMES)) {
   test(`a ${name} team name fits`, async ({ page }) => {
     await season(page, (s) => ({ ...s, habits: [habit([[8, 12], [9, 12], [7, 12]], [[6, 12]], { team })] }))
     await open(page, `${FAKE}&later=1`)
-    await expect(page.locator('.hb-who')).toHaveText(`${team} set the turret near Long hedge.`)
+    await expect(page.locator('.hb-who')).toHaveText(`${team} set the turret from near Long hedge.`)
   })
 }
 
 const many = Array.from({ length: 60 }, (_, i): [number, number] => [i % 3 ? 14 : 20, i < 24 ? 22 : 21])
 for (const [name, early, later, says] of [
-  ['no rounds', [], [], 'No matches in the data.'],
+  ['no rounds', [], [], 'We have no rounds like that.'],
   ['one round', [[1, 1]], [[1, 1]], '1 of 1'],
   ['no later rounds', [[20, 40]], [], 'No later matches yet.'],
   ['1,284 rounds', many, [[1284, 1284]], '960 of 1,284'],
@@ -605,7 +607,7 @@ test('same-count: answers label the full first matches beside a filtered map', a
   await page.getByRole('combobox', { name: 'Patch (game version)' }).selectOption('0.1')
   await expect(card(page).locator('[data-ring="14"]')).toBeVisible()
   await expect(card(page).locator('[data-early]')).toHaveAttribute('data-early', '14/25')
-  const answers = page.getByRole('region', { name: 'What attackers did about it' })
+  const answers = page.getByRole('region', { name: 'What attackers used nearby' })
   await expect(answers.locator('[data-ring="30"]')).toBeVisible()
   await expect(answers).toContainText('All first matches: 30 of 50 rounds, Jan 10 to Apr 10, 2030, 4 matches.')
 })

@@ -128,29 +128,49 @@ val Shown.Arrow.spoken: String get() {
     return "Seat ${seat.number} leaves at ${seconds(draft.leaveAt)} and ends near $endsNear at ${seconds(headAt)}$tool."
 }
 
+// Match JavaScript's ASCII word boundaries, even next to non-English text.
+private const val seatStart = "(?<![A-Za-z0-9_])[Ss]eat"
+private const val seatEnd = "(?![A-Za-z0-9_])"
+private const val seatNumber = "[1-5]$seatEnd(?![.,][0-9]| ?(?:m|meters?|metres?|s|secs?|seconds?)$seatEnd)"
+private val oneSeat = Regex("$seatStart ($seatNumber)")
+private val moreSeats = Regex("$seatStart(?:s [1-5]$seatEnd| [1-5](?:,? (?:and|or|to) | ?[,&/+-] ?)$seatNumber)")
+
+internal fun calledSeat(wording: String): Seat? {
+    if (moreSeats.containsMatchIn(wording)) return null
+    return oneSeat.findAll(wording).map { Seat(it.groupValues[1].toInt()) }.distinct().singleOrNull()
+}
+
 /** The room supplies its reading. Solo works it out on the phone. Both show the same facts. */
 data class RevealDetails(
-    val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
+    private val wording: String, val arrows: List<Shown.Arrow>, val goals: List<Goal>, val result: GoalResult,
     private val owners: List<Seat>, private val late: List<Seat>, private val arrivals: List<Seat>,
     val clears: List<Seat>, private val used: List<Seat>, internal val reason: String?,
     val plans: List<Plan>, private val goalsMet: List<Boolean>, private val clearOne: List<Boolean> = goals.map { true },
     private val states: Map<Seat, String> = emptyMap(),
 ) {
     val stayedPut = arrows.isNotEmpty() && arrows.all { it.draft.hold }
+    val calledNotClearing = if (result == GoalResult.Met && clears.isNotEmpty() &&
+        goals.indices.any { goals[it] == Goal.OneClears && goalsMet.getOrNull(it) == true }
+    ) calledSeat(wording)?.takeUnless { it in clears } else null
+    val callLine = calledNotClearing?.let { "The call named Seat ${it.number}." }
+
     private fun jobTitle(): String? {
-        if (result != GoalResult.Met || arrows.isEmpty() || stayedPut) return null
+        if (result != GoalResult.Met || arrows.isEmpty() || (stayedPut && callLine == null)) return null
         val i = goals.indices.firstOrNull { goalsMet.getOrNull(it) == true } ?: return null
         return when (goals[i]) {
             Goal.Ignore -> "Nobody spent anything here."
             Goal.GoAround -> "Everybody kept clear."
-            Goal.OneClears -> if (clears.isEmpty()) null else
-                "${names(clears.sortedBy { it.number })} ${if (clears.size == 1) "has" else "have"} the job."
+            Goal.OneClears -> {
+                if (clears.isEmpty()) return null
+                val who = names(clears.sortedBy { it.number })
+                if (callLine != null) "$who cleared it." else "$who ${if (clears.size == 1) "has" else "have"} the job."
+            }
         }
     }
 
     private val planCount = when {
         arrows.isEmpty() -> "Nobody answered."
-        stayedPut -> if (arrows.size == 5) "Nobody moved." else "${arrows.size} stayed put."
+        stayedPut && callLine == null -> if (arrows.size == 5) "Nobody moved." else "${arrows.size} stayed put."
         else -> "${arrows.size} ${if (arrows.size == 1) "arrow" else "arrows"}, ${plans.size} ${if (plans.size == 1) "plan" else "plans"}."
     }
 
@@ -161,12 +181,12 @@ data class RevealDetails(
 
     fun headline(alone: Boolean): String {
         if (job == null) return requestLine(alone).ifEmpty { spotLine }
-        return extraWalkers()
+        return listOfNotNull(callLine, extraWalkers()).joinToString(" ")
     }
 
-    private fun extraWalkers(): String {
+    private fun extraWalkers(): String? {
         val others = arrivals.count { it !in clears }
-        if (clears.isEmpty() || others == 0) return ""
+        if (clears.isEmpty() || others == 0) return null
         return if (others == arrivals.size) "${number[others]} went there." else "${number[others]} more went too."
     }
 
@@ -189,7 +209,8 @@ data class RevealDetails(
                 val start = "$asked ${if (clearOne[i]) "one" else "a clear"}."
                 val others = arrivals.count { it !in clears }
                 if (clears.isNotEmpty()) {
-                    return "$start ${number[clears.size]} cleared it. ${extraWalkers()}".trimEnd()
+                    return listOfNotNull("$start ${number[clears.size]} cleared it.", extraWalkers(), callLine)
+                        .joinToString(" ")
                 }
                 if (others == 0) return "$start Nobody went there."
                 val why = if (used.isEmpty()) "Nobody used an ability there." else "Nobody cleared it in time."
@@ -249,9 +270,9 @@ data class RevealDetails(
         result == GoalResult.Met && goals.indices.any {
             goals[it] == Goal.OneClears && goalsMet.getOrNull(it) == true && clearOne[it]
         } && arrivals.any { it !in clears } -> requestLine(false)
-        else -> result.goalLine(goals.size)
+        else -> listOfNotNull(result.goalLine(goals.size), callLine).joinToString(" ")
     }
-    val spoken get() = (listOf(if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") +
+    val spoken get() = (listOfNotNull(callLine?.let { "$title $it" }, if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") +
         arrows.map { it.spoken } + listOfNotNull(spotWord, missingLine)).joinToString(" ")
 }
 
@@ -268,11 +289,50 @@ val Shown.goalLine get() = details.goalLine
 
 val View.Finished.text: String get() = text(shown?.details?.clears)
 
-fun View.Finished.handOff(spot: String, go: String? = null) =
-    if (go == null) "You drew $spot. Leave the check to ${line.who}."
-    else "Leave the check at $spot to ${line.who}. $go"
+fun View.Finished.handOff(spot: String, go: String? = null) = line.handOff(spot, go)
+
+internal fun LastLine.handOff(spot: String, go: String? = null) =
+    if (go == null) "You drew $spot. Leave the check to $seatName."
+    else "Leave the check at $spot to $seatName. $go"
+
+internal fun LastLine.playerLine(seat: Seat, spot: String, end: String?, hold: Boolean, dead: Boolean, called: Seat?,
+                        cleared: Boolean, refused: Boolean = false): String {
+    val there = !hold && end == spot
+    val go = when {
+        end == null -> if (refused) "Your arrow was refused." else "You did not draw this one."
+        hold -> "Stay where you start, as you chose."
+        else -> "Go to $end, as you drew it."
+    }
+    val same = if (called == seat) "" else "No change for you. "
+    return when {
+        team == TeamPlan.Ignore -> "Save your abilities at $spot. $go"
+        team == TeamPlan.GoAround -> "Stay clear of $spot. ${if (there) "Follow the path you drew." else go}"
+        dead && !newPlan && there -> "You drew $spot. Skip that check unless you see it."
+        dead && !newPlan -> "Skip the check at $spot unless you see it. $go"
+        leftOpen -> "Nobody has the job at $spot yet. $go"
+        assignedSeat == seat -> "This is your job. Check $spot with $withWhat, ${`when`}. Skip it if $skipIf."
+        assignedSeat == null -> "Ask the coach who checks $spot."
+        there -> handOff(spot)
+        cleared -> handOff(spot, go)
+        else -> "$same$go $seatName checks $spot."
+    }
+}
+
+fun View.Finished.playerLines(world: World): List<String> {
+    val now = shown ?: return emptyList()
+    if (!line.newPlan) return emptyList()
+    fun place(name: String) = if (name.startsWith("The ")) "the " + name.drop(4) else name
+    val spot = place(world.nearestPlace(now.notes.spot.middle))
+    return Seat.all.map { seat ->
+        val arrow = now.arrows.find { it.seat == seat }
+        val action = line.playerLine(seat, spot, arrow?.endsNear?.let(::place), arrow?.draft?.hold == true,
+            habit.state == Habit.State.Dead, now.details.calledNotClearing, seat in now.details.clears)
+        "Seat ${seat.number}. $action"
+    }
+}
 
 internal fun View.Finished.text(clears: List<Seat>?): String {
+    if (line.newPlan) return line.text
     val body = if (habit.state == Habit.State.Dead) {
         "We rarely saw it set from this spot: ${habit.later.share}, ${habit.later.dates}. Skip this check unless you see it."
     } else line.text

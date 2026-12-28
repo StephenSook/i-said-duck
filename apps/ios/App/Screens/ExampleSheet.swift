@@ -104,7 +104,8 @@ struct ExampleSheet: View {
     // One stable description, like the website. Drawing never changes the spoken words.
     private func transcript(_ story: PlayExample) -> String {
         "Example. Made up. " + [story.before, story.after].map {
-            "\($0.round.wording) \($0.title) \($0.countLine ?? $0.requestLine(alone: false))"
+            [$0.round.wording, $0.title, $0.callLine, $0.countLine ?? $0.requestLine(alone: false)]
+                .compactMap { $0 }.joined(separator: " ")
         }.joined(separator: " ")
     }
 

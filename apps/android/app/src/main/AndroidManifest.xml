@@ -13,6 +13,13 @@
         android:label="@string/app_name"
         android:theme="@style/Duck"
         tools:targetApi="33">
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.cards"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/card_paths" />
+        </provider>
         <activity
             android:name=".InviteActivity"
             android:exported="true"

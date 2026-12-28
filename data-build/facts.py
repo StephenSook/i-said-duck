@@ -41,15 +41,20 @@ def span(rounds: pl.DataFrame) -> dict:
 def three_rounds(habit: dict) -> list[dict]:
     """Three rounds a person can look up in public video, with why we picked each one.
 
-    Always the newest ones: two early rounds where the device was there, from two matches if we can, then
+    Always the newest ones: two early hits near the spot, from two matches if we can, then
     the newest later round that shows how it ended.
     """
     early = [b for b in habit["boxes"] if b["part"] == "early" and b["hit"]][::-1]
     second = next((b for b in early[1:] if b["match"] != early[0]["match"]), early[1])
     gone = habit["state"] == "dead"
     last = [b for b in habit["boxes"] if b["part"] == "later" and b["hit"] != gone][-1:]
-    why = ("newest early round with the device there", "newest one from another early match",
-           "newest later round without it" if gone else "newest later round with it")  # fmt: skip
+    why = (
+        "newest early round with a recorded use near the spot",
+        "another hit in the same early match"
+        if second["match"] == early[0]["match"]
+        else "newest one from another early match",
+        f"newest later round {'without' if gone else 'with'} a recorded use near the spot",
+    )
     return [
         {"date": b["date"], "opponent": b["opponent"], "map": habit["map"], "round": b["roundNumber"],
          "event": b["event"], "patch": b["patch"], "there": b["hit"], "pickedBecause": w}
@@ -75,7 +80,8 @@ def weapon_facts(views: list[dict], main_player: list[dict], shown: list[dict]) 
     """Operator and Odin numbers for the teams and maps the page shows. The squares stay in weapons.json."""
     wanted = {(h["team"], h["map"]) for h in shown}
     return [{"tag": COUNTED, **{k: v for k, v in view.items() if k != "cells"},
-             **{k: main[k] for k in ("mainPlayerRounds", "someoneElseRounds")}}
+             **{k: main[k] for k in ("mainPlayerRounds", "someoneElseRounds")},
+             **({"missingMovement": main["missingMovement"]} if "missingMovement" in main else {})}
             for view, main in zip(views, main_player, strict=True)
             if (view["team"], view["map"]) in wanted]  # fmt: skip
 

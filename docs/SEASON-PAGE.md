@@ -48,4 +48,9 @@ uv run pytest tests/test_season_page.py
    uv run python season_page.py --drawn "$DUCK_OUT/drawn" --settings "$DUCK_OUT/settings.json" --to "$DUCK_OUT/v1"
    ```
 
-Keep the totals private. `own` covers the full season before display limits. `short` counts device uses grouped by map, side and ability with too few rounds or matches. `answered` counts habits with an answer another team used. Only the generator test uses `--made-up`. See [DATA-SOURCE.md](DATA-SOURCE.md) for packing.
+Keep the totals private. `own` covers the full season before display limits. `short` counts groups with too few rounds or matches. `answered` counts habits with an answer another team used. Only the generator test uses `--made-up`. See [DATA-SOURCE.md](DATA-SOURCE.md) for packing.
+
+## Reading old and new files
+
+- In `scenes.json`, both rounds carry the same `approvedBy`. A new export writes `person` for a private human approval (`us`), `coach` for a coach and `agent` for an AI agent. Older exports can say `us` for either a person or an agent. Show an explicit AI credit from the reason if present. Otherwise leave the reviewer unspecified.
+- In `weapons.json`, each `mainPlayer` entry can include `missingMovement`. It counts held rounds with an incomplete position check and no measured gap over 5 metres. Subtract it and `moved` from `held` to get rounds with both gaps at most 5 metres. If the field is absent, report measured moves only.

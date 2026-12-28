@@ -15,7 +15,7 @@ const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: str
   { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'We use each path and start time to check who gets there in time.' },
   { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'Each player sees only their own arrow until the coach shows them all.' },
   { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count how often the team uses the same spot. Then we check again in later matches.' + (world.madeUp ? ' These counts are made up.' : '') },
-  { seat: 4, doing: 'waits', ground: 'bg-sun', ask: 'What we do not claim', say: 'Arrows show what a player would do, not what a player understood. We test the words, not the movement. On your own, you draw every seat.' },
+  { seat: 4, doing: 'waits', ground: 'bg-sun', ask: 'What we do not claim', say: 'We compare the paths players draw. We cannot tell what they understood. On your own, you draw every seat.' },
 ]
 
 declare const __MARKED_READER_RESULT__: string

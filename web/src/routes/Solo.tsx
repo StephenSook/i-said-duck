@@ -135,12 +135,13 @@ function Practice({ choose }: { choose: (habitId?: string | null, sceneId?: stri
 
   useEffect(() => { if (!Steps.here()) warmSteps() }, [])
   const restart = (habitId?: string | null) => go({ room: start(null, habitId), side: '' })
+  const chooseRecording = (recordingId: string) => setSaved(go({ room: { ...room, now: { ...room.now, recordingId } }, side }, 'replace'))
   const opening = coach.phase === 'writing' && !room.shown.length
   return (
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
       {opening
         ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={(id) => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting} />
-        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} /></Suspense>}
+        : <Suspense fallback={<div className={`min-h-screen ${coach.phase === 'coach-waiting' ? 'bg-sun' : 'bg-night'}`} />}><Steps.Page key={room.id} room={room} side={side} mine={step.mine} waiting={waiting} seat={seat} coach={coach} fault={fault} saved={saved} tell={tell} show={show} restart={restart} chooseRecording={chooseRecording} /></Suspense>}
     </div>
   )
 }

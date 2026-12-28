@@ -1,0 +1,177 @@
+{
+  "madeUp": true,
+  "cases": [
+    {
+      "wording": "Seat 2, clear the alarm box before we go in.",
+      "seat": 2
+    },
+    {
+      "wording": "Somebody, or seat 4, clear it.",
+      "seat": 4
+    },
+    {
+      "wording": "Clear it, Seat 5",
+      "seat": 5
+    },
+    {
+      "wording": "Seat 2, clear it. Then seat 2 stays.",
+      "seat": 2
+    },
+    {
+      "wording": "Seat 2, wait 2 seconds, then clear it.",
+      "seat": 2
+    },
+    {
+      "wording": "Seat 2, 3 seconds after me, clear it.",
+      "seat": 2
+    },
+    {
+      "wording": "Seat 1, check the corner.",
+      "seat": 1
+    },
+    {
+      "wording": "Seat 3, wait.",
+      "seat": 3
+    },
+    {
+      "wording": "Seat 2 and 3 metres back.",
+      "seat": 2
+    },
+    {
+      "wording": "(seat 5)",
+      "seat": 5
+    },
+    {
+      "wording": "éSeat 2!",
+      "seat": 2
+    },
+    {
+      "wording": "Somebody clear the alarm box before we go in.",
+      "seat": null
+    },
+    {
+      "wording": "Wait 2 seconds.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2 meters back.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2 metres back.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2m back.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2.5 back.",
+      "seat": null
+    },
+    {
+      "wording": "Seat two, clear it.",
+      "seat": null
+    },
+    {
+      "wording": "SEAT 2, clear it.",
+      "seat": null
+    },
+    {
+      "wording": "Player 2, clear it.",
+      "seat": null
+    },
+    {
+      "wording": "Backseat 2 clears it.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 12, clear it.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 6, clear it.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2 and seat 3, clear it.",
+      "seat": null
+    },
+    {
+      "wording": "Seats 2 and 3, clear it.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2 and 3, clear it.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2 or 3 clears it.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 1, 2 and 4 go.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2/3 clears it.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2-3 clear it.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 1 waits. Seats 3 and 4 go.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2,5 back.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2 secs later.",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2 to 4",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2, or 3",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2+3",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2 & 3",
+      "seat": null
+    },
+    {
+      "wording": "Seat  2",
+      "seat": null
+    },
+    {
+      "wording": "Seat 0",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2a",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2_1",
+      "seat": null
+    },
+    {
+      "wording": "Seat 2 and 1 drone",
+      "seat": null
+    },
+    {
+      "wording": "Check the corner.",
+      "seat": null
+    }
+  ]
+}

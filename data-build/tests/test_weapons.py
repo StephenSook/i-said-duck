@@ -10,7 +10,7 @@ T, L = "Teapots", "Lanterns"
 WHO = f"{T} 5"  # the holder
 
 
-def build(hold, walk, matches=2, defence_rounds=5, dies=()):
+def build(hold, walk, matches=2, defence_rounds=5, dies=(), extras=None):
     """`hold(n)` says who has the weapon in round n. `walk` is {second: (x, y)} for the holder."""
     s = Season()
     for day in range(matches):
@@ -32,10 +32,31 @@ def build(hold, walk, matches=2, defence_rounds=5, dies=()):
     positions = pl.DataFrame(rows, schema=names, orient="row").with_columns(
         pl.col("session").cast(pl.Int32), pl.col("round_number").cast(pl.Int32)
     )
-    return [v for v in weapons.find_views(t["player_round"], rounds, positions) if v["side"] == "defence"]
+    views = weapons.find_views(t["player_round"], rounds, positions, extras=extras)
+    return [v for v in views if v["side"] == "defence"]
 
 
 STILL = {0: (30.0, 40.0), 20: (31.0, 40.0), 40: (31.0, 41.0)}
+
+
+@pytest.mark.parametrize(
+    ("walk", "moved", "missing"),
+    [
+        ({}, 0, 10),
+        ({0: (30.0, 40.0)}, 0, 10),
+        ({0: (30.0, 40.0), 20: (31.0, 40.0)}, 0, 10),
+        (STILL, 0, 0),
+        ({**STILL, 20: (35.0, 40.0)}, 0, 0),
+        ({0: (30.0, 40.0), 20: (36.0, 40.0)}, 10, 0),
+        ({20: (30.0, 40.0), 40: (36.0, 40.0)}, 10, 0),
+    ],
+)
+def test_missing_and_small_moves_are_separate(walk, moved, missing):
+    extras = []
+    view = build(lambda n: [WHO], walk, extras=extras)[0]
+    assert view["held"]["hits"] == 10
+    assert view["moved"] == moved
+    assert extras[0]["missingMovement"] == missing
 
 
 def test_the_shape_and_the_counts():

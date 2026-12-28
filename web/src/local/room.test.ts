@@ -110,7 +110,7 @@ it('empty_is_refused, in the exact words the page shows', () => {
   expect(why({ path: [] })).toBe('There is no path yet. Drag from your dot to where you would go.')
   expect(why({ path: [dot] })).toBe('That path is too short to read. Drag a little further.')
   expect(why({ path: loops })).toBe('That path loops too much to read. Draw one line to where you would go.')
-  expect(why({ path: [dot, { x: dot.x + 60, y: dot.y }], leaveAt: 12 })).toBe('No recorded player got here this fast. Leave earlier or go somewhere closer.')
+  expect(why({ path: [dot, { x: dot.x + 60, y: dot.y }], leaveAt: 12 })).toBe('That takes more than the usual top speed. Leave earlier or go somewhere closer.')
   expect(why({ path: [dot], leaveAt: 0, hold: true })).toBe('taken')
   expect(room.now.answers).toEqual([])
 })

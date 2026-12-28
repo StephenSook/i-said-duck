@@ -4,13 +4,13 @@ This page says how the numbers are made. It holds no real counts, teams or playe
 
 ## What a habit is
 
-A habit is one device that one team keeps putting in one spot on one map. We count devices that stay where they are put, such as a turret, an alarmbot or a trapwire.
+A habit is a team using the same device near the same spot. We count where the player stood when using the device. The dot rounds that position to the nearest metre.
 
 1. Take one team, one map, one side and one device. We always count the whole team, never one player.
 2. Take every round on that side where the team had the agent with that device. A round counts even if the device was never used.
-3. Put the team's matches on that map in order. The newest third, rounded down and at least one, is "later". The rest is "early".
+3. Put the team's matches with that agent on that map and side in order. The newest third, rounded down and at least one, is "later". The rest is "early".
 4. In the early rounds, find the busiest spot. For each use, count the early rounds with a use within 3 metres of it. The highest count wins. A tie goes to the use that came first.
-5. A round is a hit if the team used the device within 3 metres of that spot. Exactly 3 metres counts. Two uses in one round are one hit.
+5. A round is a hit if the team used the device within 3 metres of that spot. Exactly 3 metres counts. Two uses in one round are one hit. The first hit sets the time group.
 6. Count the later rounds with the same spot. The spot never moves.
 7. Count the other teams the same way, with the same spot, in matches that began before our later matches.
 
@@ -23,7 +23,7 @@ It is a habit when all of these are true:
 
 A match starts when its series starts. A series can hold more than one map.
 
-**Made-up example.** From Jan 10 to Apr 10, 2030, the Teapots set a turret by the pond in 30 of 60 early rounds. Other teams did it in 20 of 400 rounds over the same dates. That is 50% against 5%, so it is a habit.
+**Made-up example.** From Jan 10 to Apr 10, 2030, the Teapots used a turret by the pond in 30 of 60 early rounds across 5 matches. Other teams did it in 20 of 400 rounds over the same dates. That is 50% against 5%. With 20 later rounds from May 10 to Jun 10, 2030, this qualifies as a habit.
 
 ## Does it still hold?
 
@@ -35,7 +35,7 @@ If the Teapots did it in 0 of 20 later rounds from May 10 to Jun 10, 2030, the h
 
 ## Setups that come late in a round
 
-Some devices are set after second 40. A round that ended before then never had the chance. If the middle first-hit second of a habit is after 40, we count only rounds that were still being played at that second. This is true for early, later and other teams. Whether there are enough rounds to test is decided before this step. The habit must then pass the limits again.
+Some devices are first used near the spot after second 40. A round that ended before then never had the chance. If the middle first-hit second of a habit is after 40, we count only rounds that were still being played at that second. This is true for early, later and other teams. Whether there are enough rounds to test is decided before this step. The habit must then pass the limits again.
 
 ## Counted twice
 
@@ -60,13 +60,13 @@ A spot is flat, as seen from above. On a map with floors above each other, one s
 
 ## How sure we are
 
-- **Range.** Beside each early rate is a 90% range. It says where the team's early rate sits. It does not say what the team will do next. There are two ways to make it, and each number says which one it used. See "Two ways to make the range" below.
-- **Thin.** A habit is thin when it stops being a habit without the match that gave it most hits.
-- **Counted again.** We count each habit again with a spot of 2 and of 4 metres, and with the cut moved one match earlier. If the answer changes, the page must say so.
-- **Luck.** We test many cases, so some look special by luck. We ask how likely each count is if the team were like the others. Then we correct for every case we tested, with the Benjamini-Hochberg method at 5%. We do this three times: by round, by team in each match, and by match. The last two are stricter. Fewer habits pass them, and those are the honest ones to quote. A second script does the whole check again from the SQL count, with no shared code. If one case differs, it fails.
+- **Range.** The 90% range estimates the early rate. The private count records the method. See "Two ways to make the range" below.
+- **Thin.** A habit is thin when it stops being a habit without the early match that gave it most hits.
+- **Counted again.** We count each habit again with a spot of 2 and of 4 metres, and with the cut moved one match earlier. The private file records all three checks. When supplied, the map flags a change from the earlier cut after you open the later matches.
+- **Luck.** We test many cases, so some look special by luck. We ask how likely each count is if the team were like the others. Then we correct for every case we tested, with the Benjamini-Hochberg method at 5%. We do this three times: by round, by team in each match, and by match. We report separate totals for each way of counting. A second script does the whole check again from the SQL count, with no shared code. If one case differs, it fails.
 - **Same team?** We compare the five players who played most in the early rounds with those in the later rounds. A new name or a changed five is marked.
 - **Two counts.** The same rule is written twice, once in Python and once in SQL, with no shared code. If one case differs, the build stops.
-- **No comparison, no number.** If no other team played that agent on that map before the cut, the build stops.
+- **No comparison, no number.** For a tested spot, the build stops if no eligible comparison rounds remain.
 
 ## Two ways to make the range
 
@@ -84,9 +84,9 @@ A model is easy to fool yourself with, so it had to earn its place:
 
 If it does not win, the simple range stays and this page says so. The scores of all three appear here when the entry opens. The model was made for defence. Attack habits always use the simple range.
 
-**Made-up example.** The Teapots did it in 30 of 60 early rounds. In one match they did it 12 times out of 12, and in another 0 out of 12. The simple way sees 60 separate rounds. The model sees that whole matches differ, so it trusts those 60 rounds less.
+**Made-up example.** The early rounds ran from Jan 10 to Apr 10, 2030. The Teapots did it in 30 of 60 early rounds. In one match they did it 12 times out of 12, and in another 0 out of 12. The simple way sees 60 separate rounds. The model sees that whole matches differ, so it trusts those 60 rounds less.
 
-**A range can sit below the team's own early rate.** Both ways do this. We pick the spots that look busiest, so part of a high early rate is luck, and the range leans back towards what is normal. The page must say this in words when it shows such a range beside the count.
+**A range can sit below the team's own early rate.** We pick the busiest spots. A high count can partly reflect luck. Both methods can pull the estimate towards what other teams did.
 
 **What the model does not know.** It does not know that a team can drop a habit on purpose. That is why we count the later matches and show them.
 
@@ -94,65 +94,61 @@ The fitted model never leaves the Mac it was made on.
 
 ## What the attackers did
 
-For each habit we look at rounds where any team had the same device in the same spot. An answer is an ability used by an attacker who
+We look only for defence habits when counting nearby attacker uses. We include any defending team that used the same device within 3 metres on the selected floor. An attacker must use a listed ability from the start of play until just before the plant. The attacker can use it before the device is set.
 
-- used it after the round went live and before the plant
-- stood within 25 metres and aimed within 30 degrees of the spot, or stood within 6 metres of it
+We count a use when the attacker stood within 25 metres and aimed within 30 degrees of the spot. We also count uses within 6 metres even when facing away.
 
-We need 3 rounds in 2 matches. The rounds we divide by are those where the attacking team had that agent.
+We need 3 rounds in 2 matches for the same ability and time group. We divide by the setup rounds where the attacking team had that agent. One letter marks one example position. The count cannot tell us what the attacker meant to do or where a throw came down.
 
-The data says where a player stood and aimed. It does not say where a throw came down. So the page says "used from here", never "landed here". It says "used by so many teams", never "this wins".
-
-We count an ability only when a player sends it out or places it where they look. We leave out:
-
-- anything placed on the map screen, such as Sky Smoke and Guided Salvo
-- moves of the player's own, such as Tailwind and Gatecrash
-- heals, revives, boosts and weapons
-- areas around the player, such as Lockdown and NULL/cmd
-- Seekers, because they chase the closest enemies by themselves
-- M-pulse, because the data does not say if it was the healing or the stunning kind
+The list in `answers.py` includes Dark Cover. It leaves out Sky Smoke and Guided Salvo.
 
 Some Blast Packs are thrown only to jump. The data does not tell those apart, so they are counted.
 
 ## Operator and Odin
 
-We show where the holder stood in the first 40 seconds, in squares of 1 metre. "Kept" means the same player had the weapon last round and lived. Everything else is "bought", even if a teammate handed it over, because the data does not tell these apart. "Moved" means more than 5 metres between second 0 and 20, or between 20 and 40. No player is named.
+We count one starting holder per team and weapon each round. If several qualify, we take the one who held it most often on that map and side. We need 5 rounds with the weapon across 2 matches. One map combines the first 40 seconds. It shows metre squares visited in at least 2 rounds.
+
+We count a weapon as kept when the same player had it last round and survived. The count resets at half-time and each extra round. Other rounds can include handoffs and pickups. We cannot count purchases.
+
+We compare the first position by second 2 with the last through second 20. Then we compare that last position with the last one after 20 through 40. A gap of more than 5 metres counts the round once, even if both gaps qualify. A missing position can hide a move. We report incomplete checks separately unless we already saw a move.
 
 ## Frozen rounds
 
 A round is frozen at second 8, 10 or 12. We fixed these three before we looked at any pair. Both rounds of a pair stop at the same second. A round is refused unless
 
-- both teams had full money
+- each team had at least 17,500 in gear
 - it was five against five, and nobody had died yet
 - all ten players were seen in the last 2 seconds
 
 Only the five attackers are shown. An enemy is shown only if somebody marked that enemy as known in that round. Positions are rounded to 1 metre. The id of a round is scrambled with a private key, so it does not lead back to the match.
 
-A similar round always comes from another match. We match the five attackers of one round with the five of the other, so that the five distances together are as small as possible. Seat 1 in the second round is the player who stands nearest to where seat 1 stood in the first, and so on. We show the average distance and the worst seat. A pair is "close" when the average is 5 metres or less and no seat is more than 10 metres away. Pairs that are not close are shown with that warning. What people answered plays no part in the choice.
+A similar round always comes from another match. We match the five attackers of one round with the five of the other, so that the five distances together are as small as possible. One seat may get a player farther away than its nearest match. We show the average distance and the worst seat. A pair is "close" when the average is 5 metres or less and no seat is more than 10 metres away. Pairs that are not close are shown with that warning. What people answered plays no part in the choice.
 
-Some pairs show the same place with the device and without it.
+Some pairs compare a recorded use near the spot by the freeze with a round without a recorded use there.
 
 **The build never approves a pair by itself.** `scenes.py` writes one private page that opens from disk and needs no network. Somebody looks at both rounds, ticks the enemies the attackers could know about, and says which pairs are good. The page then writes the commands to run. An approval covers everything that would be published. If one place, time or mark changes, the pair is not approved any more.
 
-The private list keeps who looked: a person, a coach or an AI agent. The first pairs were marked by an AI agent, Claude Code. No person has checked them yet. The match data does not say what a player saw or heard, so the agent followed one careful rule. It marks an enemy as known only when the data shows it. If the data cannot show it, the enemy stays hidden. It said yes only when all of this was true:
+The pair names the reviewer as a person, a coach or an AI agent. An old file may leave this unclear. The first pairs were marked by an AI agent, Claude Code. No person has checked them yet. The match data does not say what a player saw or heard, so the agent followed one careful rule. It marks an enemy as known only when the data shows it. If the data cannot show it, the enemy stays hidden. It said yes only when all of this was true:
 
 - the pair is close, and we are sure which floor every player is on
 - the habit is steady, and does not rest on one strong match
 - no enemy stands within 20 metres of an attacker in either round, so nobody is likely to have been seen
 
-If nobody went to the spot in that round, the entry time is the usual time over all teams, and the suggestion says so. The drawing stops 9 to 12 seconds after the entry. A private key picks the exact number for each round, so nobody can work the entry time out from it before the reveal.
+Entry means the first time we saw an attacker within 6 metres after the freeze. We round to whole seconds and keep entries from 3 to 30 seconds. If we saw none, we use the middle qualifying time on this map from matches before both this match and the later matches. Without an estimate we drop the round. The drawing stops 9 to 12 seconds after entry.
 
 ## Running speed
 
-The feed gives each player's speed about five times a second around each ability use. A running player moves at a few fixed speeds, so the samples pile up in sharp peaks. The lowest peak is the normal speed, with a rifle out. The highest is the top speed, with a knife out. We leave out slower feeds, jumps, falls, stairs, the 5 seconds after a dash or teleport, and the one agent who can sprint.
+We look for speeds that show up much more often than nearby speeds. The lowest sharp peak gives the normal speed. The highest sharp peak is our usual top speed.
+
+We skip slow feeds, the sprinting agent and samples with a vertical speed of at least 0.01 metres a second. After a move listed in `speed.py`, we skip that instant and the next 5 seconds.
 
 ## Maps
 
 One map unit is 1 metre. The point 0,0 is the top left, and y goes down. Every map uses the same turn, and only its box is different. We worked the turn out from the axes of the game. Nobody has checked it by eye against the game yet.
 
-The floor shows only squares of 1 metre where three or more different players walked. Walls, doors and place names are not in the data. They are drawn by hand.
+We start with metre squares where at least 3 different players walked. The outline skips small holes and islands. Walls, doors and place names are not in the data. They are drawn by hand.
 
-On maps with floors above each other, the height of an ability use tells the floor. We look for squares where uses come from two separate heights, and take the height that parts most of them. A player has no height in the data. So we take the floor from uses close by, and mark it when we are not sure. `levels.py` lists ten uses for a person to look up in match video. Nobody has checked these floors by eye yet.
+We estimate the floor from the height of an ability use. Without a height or a floor cut, we use floor 0. We look for squares where uses come from two separate heights, and take the height that parts most of them. A player has no height in the data. So we take the floor from uses close by, and mark it when we are not sure. `levels.py` lists up to ten uses for a person to look up in match video. Nobody has checked these floors by eye yet.
 
 ## Does the reader agree with somebody who only sees the picture
 
@@ -201,7 +197,7 @@ So we do not say that shorter is better, or that naming a seat fixes a sentence.
 
 - We see where a device was used, not whether it worked.
 - Some feeds record once a second. The page marks them.
-- For devices that are thrown, the spot is where the player stood. Our example habits use only devices that are put down close to the player.
+- For every device, the dot shows the player's position. The device may be elsewhere.
 - A habit says what a team did. It does not say what the team will do next. The range is about the early rate. It is not a forecast.
 - We test the words, not the movement.
 

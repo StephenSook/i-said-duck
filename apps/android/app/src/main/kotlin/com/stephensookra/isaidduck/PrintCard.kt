@@ -1,5 +1,9 @@
 package com.stephensookra.isaidduck
 
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint as Ink
@@ -9,9 +13,38 @@ import android.graphics.Typeface
 import android.print.PrintAttributes
 import android.text.StaticLayout
 import android.text.TextPaint
+import androidx.core.content.FileProvider
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withTranslation
+import java.io.File
+import java.io.IOException
 import com.stephensookra.isaidduck.room.*
 import kotlin.math.roundToInt
+
+/** Share a read-only copy of the printed sheet. Each share keeps its own file. */
+internal fun cardPicture(context: Context, card: View.Finished, world: World): Intent {
+    val folder = File(context.cacheDir, "cards")
+    if (!folder.isDirectory && !folder.mkdirs()) throw IOException()
+    val yesterday = System.currentTimeMillis() - 86_400_000L
+    folder.listFiles()?.filter { it.lastModified() < yesterday }?.forEach { it.delete() }
+    val file = File.createTempFile("card-", ".png", folder)
+    val paper = Paper(PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.NA_LETTER).build())
+    val bitmap = createBitmap(paper.width * 2, paper.height * 2)
+    try {
+        bitmap.eraseColor(Color.WHITE)
+        drawCard(Canvas(bitmap).apply { scale(2f, 2f) }, paper.area, card, world)
+        file.outputStream().use { if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) throw IOException() }
+    } finally {
+        bitmap.recycle()
+    }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.cards", file)
+    return Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        clipData = ClipData.newUri(context.contentResolver, card.text, uri)
+        putExtra(Intent.EXTRA_STREAM, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+}
 
 internal class CardSheet(val bounds: RectF, val blocks: List<StaticLayout>)
 
@@ -37,9 +70,11 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
     val title = when {
         card.line.leftOpen -> "Still open"
         habit.state == Habit.State.Dead -> "These notes are old"
+        card.line.team != null -> "Team plan"
         else -> "One job. One person."
     }
 
+    val playerLines = card.playerLines(world)
     val blocks = mutableListOf<Pair<StaticLayout, Float>>()
     var height = 0f
     val map = RectF()
@@ -60,13 +95,14 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
         add("I Said Duck   /   ${world.name}   /   $title", 12, bold = true, gap = 10)
         if (card.result == GoalResult.Uncertain) add(TableWords.UNSURE, 14, bold = true)
         add(card.text, points, bold = true, gap = 10)
-        if (habit.state == Habit.State.Dead) add(if (card.line.leftOpen) card.line.text else "The plan was: ${card.line.text}")
+        if (habit.state == Habit.State.Dead && !card.line.newPlan) add(if (card.line.leftOpen) card.line.text else "The plan was: ${card.line.text}")
         add("Coach: ${shown.wording}", 14, gap = 10)
         add("$group $seen", 11)
         val wide = if (points >= 20) 300f else 240f
         map.set((width - wide) / 2, height + 8, (width + wide) / 2, height + 8 + (wide * world.size.h / world.size.w).toFloat())
         height = map.bottom + 12
-        for (seat in Seat.all) {
+        for (row in playerLines) add(row)
+        if (!card.line.newPlan) for (seat in Seat.all) {
             val arrow = shown.arrows.find { it.seat == seat }
             val job = "Check $spot as the plan says."
             val hasJob = card.line.assignedSeat == seat && habit.state != Habit.State.Dead
@@ -80,6 +116,7 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
                     hasJob -> job
                     there -> card.handOff(spot)
                     seat in shown.details.clears -> card.handOff(spot, go)
+                    seat == shown.details.calledNotClearing -> go
                     else -> "No change for you. $go"
                 }
             }

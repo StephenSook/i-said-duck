@@ -73,7 +73,9 @@ def test_the_big_weapon_counts_add_up(page):
         assert v["forward"] + v["back"] <= v["moved"] <= v["early"] + v["late"]
         assert max(v["moved"], v["early"], v["late"], *(c["count"] for c in v["cells"])) <= held
         key = "/".join((v["team"], v["map"], v["side"], v["weapon"].lower()))
-        assert sum(page["weapons"]["mainPlayer"][key].values()) == held
+        main = page["weapons"]["mainPlayer"][key]
+        assert main["mainPlayerRounds"] + main["someoneElseRounds"] == held
+        assert 0 <= main["missingMovement"] <= held - v["moved"]
 
 
 def test_answers_belong_to_a_habit_and_one_habit_has_none(page, every_habit):
