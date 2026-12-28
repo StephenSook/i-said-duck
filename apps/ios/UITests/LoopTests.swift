@@ -251,7 +251,7 @@ import XCTest
 
     private func chooseATimeThatIsTooLate(named name: String) {
         prefix = name
-        let why = app.staticTexts["No recorded player got here this fast. Leave earlier or go somewhere closer."].firstMatch
+        let why = app.staticTexts["That takes more than the usual top speed. Leave earlier or go somewhere closer."].firstMatch
         app.launch()
         app.buttons["Draw what you would do"].tap()
         wait()
@@ -757,7 +757,7 @@ import XCTest
         XCTAssert(row.exists, "\(item) is not in \(list)")
         if let picture {
             // The heading is above the late rows, so a swipe can go past it.
-            let heading = app.staticTexts["No recorded player got here this fast."]
+            let heading = app.staticTexts["That takes more than the usual top speed."]
             for _ in 0..<4 where !heading.exists { (open.exists ? open : app).swipeDown(velocity: .slow) }
             shoot(picture)
             XCTAssert(heading.exists, app.debugDescription)

@@ -20,3 +20,11 @@ I wrote the tests first. The old Swift code failed the live and solo cases. The 
 - The sandbox blocked `pnpm check` at the tsx pipe. Server tests and Playwright could not open local ports.
 
 I did not run Gradle, Kotlin tests or Xcode screens. I did not check a real room, device layouts, keyboard, reduced motion, screen readers or the copy, print and share controls on devices.
+
+## After the agent
+
+- Claude Code read every line and kept the code. The shared picture sits in a private folder, can only be read, and goes away after a day.
+- Both apps also got the website's new speed warning, "That takes more than the usual top speed."
+- The Android, Swift and iPhone screen tests run on the joined version.
+
+Commits: 646eb7b90ef2

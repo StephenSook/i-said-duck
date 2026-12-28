@@ -73,7 +73,7 @@ enum class DrawingFault(internal val why: String, internal val fix: String) {
     Empty("There is no path yet.", "Drag from your dot to where you would go."),
     TooShort("That path is too short to read.", "Drag a little further."),
     Scribble("That path loops too much to read.", "Draw one line to where you would go."),
-    TooFar("No recorded player got here this fast.", "Leave earlier or go somewhere closer."),
+    TooFar("That takes more than the usual top speed.", "Leave earlier or go somewhere closer."),
 }
 
 /**
