@@ -20,6 +20,29 @@ test('the pitch and first action fit above the footer', async ({ page }) => {
   }
 })
 
+test('the coach and her wires never cover the pitch', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [390, 768, 1024, 1200, 1366, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    const words = page.locator('.start-about')
+    const style = await page.addStyleTag({ content: 'body, body * { background: #fff !important; }' })
+    const both = await words.screenshot()
+    const hide = await page.addStyleTag({ content: '.start svg { visibility: hidden !important; }' })
+    expect(both.equals(await words.screenshot()), `${width} wide`).toBe(true)
+    for (const tag of [style, hide]) await tag.evaluate(e => (e as Element).remove())
+  }
+})
+
+test('on a phone, "Nobody moved." stays clear of the line above it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await start(page)
+  await answerAllFive(page, Array(5).fill('stay'))
+  const tag = (await page.getByText('All five are you', { exact: true }).boundingBox())!
+  const word = (await page.locator('.reveal .big-word').first().boundingBox())!
+  expect(word.y).toBeGreaterThanOrEqual(tag.y + tag.height - 6)
+})
+
 test('lock stays below the map on each seat, even during hints', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await start(page)

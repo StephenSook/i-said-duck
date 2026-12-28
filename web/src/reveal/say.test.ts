@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import { madeUp } from '../content.ts'
 import { lastLine } from '../local/lines.ts'
 import { stopsAt } from './replay.ts'
-import { cardText, countPlans, firstLine, goalLine, groupLine, isLate, openLine, spentLine, spotLine, ticks, whenLine, worstFirst } from './say.ts'
+import { cardText, countPlans, firstLine, goalLine, groupLine, headAt, isLate, openLine, spentLine, spotLine, ticks, whenLine, worstFirst } from './say.ts'
 
 const spot: Point[] = [{ x: 20, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 6 }, { x: 20, y: 6 }]
 const go = (seat: Seat, x: number, y: number, leaveAt = 0): Answer => ({ seat, roundId: 'r', path: [{ x: 2, y: 3 }, { x, y }], leaveAt, stamp: null, endLevel: 0 })
@@ -115,6 +115,14 @@ it('late means the right place after the entry, and never when somebody was ther
   expect(isLate(read([go(1, 23, 3)], 10))).toBe(false)
   expect(isLate(read([go(1, 2, 40)], 5))).toBe(false)
 })
+it('the time beside an arrowhead is when they get there, and for an arrow that only runs through the spot, when it stops', () => {
+  const [ends, through] = [go(1, 23, 3), go(2, 60, 3)]
+  const s = { ...read([ends, through], 10), notes: { spot } as never }
+  const reached = (seat: number) => s.reading.arrivals.find((a) => a.seat === seat)!.at!
+  expect(headAt(s, ends)).toBe(reached(1))
+  expect(headAt(s, through)).toBeGreaterThan(reached(2) + 3)
+})
+
 it('the strip shows entry before the stop, even for a path that ends inside', () => {
   const [ends, through] = [go(1, 23, 3), go(2, 60, 3)]
   const strip = ticks(read([ends, through], 10))

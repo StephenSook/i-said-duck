@@ -78,7 +78,7 @@ test('the reveal shows the five arrows you drew, the plans in a table and five f
   await expect(page.getByRole('heading', { name: '5 arrows, 3 plans.' })).toBeVisible()
   await expect(page.locator('[data-arrow]')).toHaveCount(5)
   await expect(page.locator('[data-spot="open"]')).toContainText('Nobody')
-  await expect(page.locator('.big-line')).toHaveText('You asked for one. Nobody cleared it in time.')
+  await expect(page.locator('.big-line')).toHaveText('You asked for one. Nobody went there.')
   await expect(page.locator('.reveal-more')).toContainText('Nobody goes to that spot.')
   await expect(page.locator('.plans tbody tr')).toHaveCount(3)
   await expect(page.locator('.leaning')).toHaveCount(5)

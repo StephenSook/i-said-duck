@@ -174,7 +174,7 @@ h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outli
   .solo .drawpad-wide .pad .map { max-height: 26svh; }
 }
 @media (min-width: 1024px) {
-  .retry { position: sticky; bottom: 0; padding-block: 12px; background: #fff; }
+  .retry { position: sticky; bottom: 0; padding-block: 28px 12px; background: linear-gradient(transparent, #fff 24px); }
   .beside:has(.retry) .choice { font-size: 1rem; line-height: 1.25; }
   .beside:has(.retry) :is(input, textarea, select) { scroll-margin-bottom: 96px !important; }
 }
@@ -215,6 +215,8 @@ h1[tabindex="-1"]:focus, .solo[role="group"]:focus-visible .seat-head h1 { outli
 }
 @media (min-width: 1024px) {
   .start .poster:has(.start-about) { gap: 8px; }
+  /* Her wires start halfway across. */
+  .start-about { max-width: 46%; }
 }
 /* Four links reach over her wire on the smallest wide screen, so she stands a little lower there. */
 @media (min-width: 1024px) and (max-width: 1199px) { .start .coach { top: 8px; } }

@@ -100,16 +100,16 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
                   {alone && shown.answers.length === 5 && !us && <p className="tag m-0 justify-self-start">All five are you</p>}
                   {shown.answers.length > 0 && <SourceTag {...answerSource(alone)} />}
                 </div>
-                <Title lines={resultTitle(shown).split(/(?<=,) /)} stack />
+                <Title lines={resultTitle(shown).split(/(?<=,|Nobody|stayed) /)} stack={stayedPut(shown) ? 'narrow' : true} />
               </div>
               {shown.answers.length > 0 && <p className="big-line">{headline}</p>}
               {plans.length > 0 && !stayedPut(shown) && <details className="text-base">
                 <summary className="min-h-12 cursor-pointer py-3 font-bold text-deep-sky">What counts as one plan?</summary>
-                Same place and level, same way in, about the same stop time and the same choice to use an ability at the spot.
+                Same place and level, same way in, about the same time and the same choice to use an ability at the spot.
               </details>}
               {plans.length > 0 && (
                 <table className="plans">
-                  <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">Stop time</th></tr></thead>
+                  <thead><tr><th scope="col">Who</th><th scope="col">Goes to</th><th scope="col" className="num">There at</th></tr></thead>
                   <tbody>{plans.slice(0, 3).map(p => (
                     <tr key={p.seats.join()}>
                       <th scope="row"><span className="seat-label">{p.seats.length === 1 ? 'Seat ' : 'Seats '}</span>{who(p)}</th>

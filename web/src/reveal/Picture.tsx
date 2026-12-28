@@ -6,8 +6,7 @@ import { Arrow, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } from '../m
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { bestPlace } from '../map/place.ts'
-import { stopsAt } from './replay.ts'
-import { arrowCount, spotResult, summary } from './say.ts'
+import { arrowCount, headAt, spotResult, summary } from './say.ts'
 
 export type Extra = { mine?: Seat | undefined; stood?: Cell[] | undefined; guess?: { seat: Seat; draft: Draft } | undefined }
 
@@ -21,7 +20,7 @@ export function Picture({ world, shown, places, seen = 1, drawn = 1, inOrder = f
   const { word, lit, outline } = spotResult(shown)
   const open = settled && answers.length > 0 && goalResult(shown).status !== 'uncertain' && reading.uncoveredFor > 0
   const room = word.length > SET_UP.length ? word : SET_UP
-  const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: stopsAt(a) }))
+  const ends = answers.filter((a) => !a.hold).map((a) => ({ seat: a.seat, path: a.path, mine: a.seat === mine, second: headAt(shown, a) }))
   // Worked out once for these answers, not again for every frame of the reveal.
   const curves = useMemo(() => new Map(answers.map((a) => [a.seat, curveOf(a.path, world, spot)])), [answers, world, spot])
   const lines = useMemo(() => answers.filter((a) => !a.hold).flatMap((a) => stepsOf(curves.get(a.seat)!.points)), [answers, curves])

@@ -1,6 +1,7 @@
 // Every sentence the reveal can say. Each one comes from the reading, never from a guess.
 import { ourTurret, perspective } from '../us.ts'
-import type { Card, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
+import { inSpot } from '@duck/reader'
+import type { Answer, Card, HabitEarly, Reading, Seat, Shown } from '@duck/contracts'
 import { runLabel, SKIPPED, type RunSource } from '../local/recorded.ts'
 import { finalLine, goalResult, type Evidence } from '../local/lines.ts'
 import { answerSource, sourceWords, type Source } from '../ui/source.ts'
@@ -70,8 +71,10 @@ export function requestLine(shown: Evidence, alone: boolean) {
   const clear = r.arrivals.filter(a => a.cleared).length
   const others = r.arrivals.filter(a => a.at !== null && !a.cleared).length
   const want = goal.who === 'one' ? 'one' : 'a clear'
-  const went = others ? ` ${number[others]} went.` : ''
-  if (!clear) return `${asked} ${want}.${went} Nobody cleared it in time.`
+  if (!clear) {
+    if (!others) return `${asked} ${want}. Nobody went there.`
+    return `${asked} ${want}. ${number[others]} went. ${r.usedAbility.length ? 'Nobody cleared it in time.' : 'Nobody used an ability there.'}`
+  }
   const extra = others ? ` ${number[others]} more went too.` : ''
   return `${asked} ${want}. ${number[clear]} cleared it.${extra}`
 }
@@ -109,6 +112,10 @@ export const ticks = (s: Pick<Shown, 'answers' | 'reading'>): Tick[] =>
     const at = s.reading.arrivals.find((x) => x.seat === a.seat)?.at ?? null
     return { seat: a.seat, at: at ?? stopsAt(a), there: at !== null }
   }).sort((a, b) => a.at - b.at || a.seat - b.seat)
+
+/** The one time a page gives an arrow. If it ends in the spot, when it got there. If not, when it stops. */
+export const headAt = (s: Pick<Shown, 'reading' | 'notes'>, a: Answer) =>
+  (inSpot(a.path.at(-1)!, s.notes.spot) ? s.reading.arrivals.find((x) => x.seat === a.seat)?.at : null) ?? stopsAt(a)
 
 const sec = (n: number) => `${Math.round(n)} s`
 /** Who reaches the spot first, and the gap to the next one or to the entry. */

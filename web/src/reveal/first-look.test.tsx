@@ -66,7 +66,8 @@ it('describes the marked alternative when all five stay and save their abilities
 
 it('distinguishes walking in from clearing, and keeps the shared reason for missing seats', () => {
   const s = round()
-  expect(text(reveal(s))).toContain('You asked for one. Five went. Nobody cleared it in time.')
+  // They were all in time. What was missing is the ability.
+  expect(text(reveal(s))).toContain('You asked for one. Five went. Nobody used an ability there.')
   s.answers.pop()
   s.goals = [GOALS[1]!.goal]
   expect(text(reveal(s).split('</h1>')[1]!).trim()).toMatch(/^4 of 5 answered, too few to tell\./)
@@ -103,10 +104,11 @@ it('names opposite ways in even when place and finish time agree', () => {
   expect(text(html.split('<tbody>')[1]!.split('</tbody>')[0]!)).toMatch(/from left.*from right/i)
 })
 
-it('uses stop times on the map and shows the group range in the table', () => {
+it('gives each arrow one time: the map, the table and the strip agree', () => {
   const html = reveal(round())
-  expect(text(html.split('class="reveal-map')[1]!.split('</svg>')[0]!)).toContain('4 at 5 s')
-  expect(text(html.split('<table')[1]!.split('</table>')[0]!)).toMatch(/Stop.*5 to 7 s/)
+  expect(text(html.split('class="reveal-map')[1]!.split('</svg>')[0]!)).toContain('4 at 4 s')
+  expect(text(html.split('<table')[1]!.split('</table>')[0]!)).toMatch(/There at.*4 to 6 s/)
+  expect(text(html)).toContain('Seat 4 is there first, at 4 s')
 })
 
 it('labels the place on the map even at the spot', () => {

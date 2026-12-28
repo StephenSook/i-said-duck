@@ -3,6 +3,7 @@ import type { Point, Seat, Shown } from '@duck/contracts'
 import { pathLength, pointAlong } from '@duck/reader'
 import type { World } from '../map/route.ts'
 import { stopsAt } from './replay.ts'
+import { headAt } from './say.ts'
 
 export type Plan = { place: string; label: World['places'][number] | undefined; seats: Seat[]; second: number; time: string; detail: string }
 // A line that stops this close, in metres, is at the place. A little further away is only near it.
@@ -35,19 +36,19 @@ function approach(path: Point[]) {
 }
 
 /** The reader supplies the groups. Describe only differences at the same named place. */
-export function plansOf(shown: Pick<Shown, 'answers' | 'reading'>, world: World): Plan[] {
+export function plansOf(shown: Pick<Shown, 'answers' | 'reading' | 'notes'>, world: World): Plan[] {
   const rows = shown.reading.groups.map((seats) => {
     const group = shown.answers.filter((a) => seats.includes(a.seat))
-    const stops = group.map(a => a.hold ? 0 : stopsAt(a))
-    const first = Math.round(Math.min(...stops))
-    const second = Math.max(...stops)
-    const last = Math.round(second)
+    // The reader groups by when a path stops. A person reads when it gets there.
+    const second = Math.max(...group.map(a => a.hold ? 0 : stopsAt(a)))
+    const there = group.filter(a => !a.hold).map(a => Math.round(headAt(shown, a)))
+    const [first, last] = [Math.min(...there), Math.max(...there)]
     const tools = group.flatMap(a => a.stamp && shown.reading.usedAbility.includes(a.seat) ? [a.stamp.ability] : [])
     const ends = group.map(a => a.path.at(-1)!)
     return {
       seats, second, group, tools, ends,
       place: group.every((a) => a.hold) ? 'Stays put' : nameOf(ends, world.places),
-      time: first === last ? `${last} s` : `${first} to ${last} s`,
+      time: !there.length ? '' : first === last ? `${last} s` : `${first} to ${last} s`,
     }
   })
   return rows.map(({ seats, place, time, second, tools, group, ends }) => {
