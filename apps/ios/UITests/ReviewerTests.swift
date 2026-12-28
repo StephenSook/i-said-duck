@@ -21,12 +21,14 @@ import XCTest
 
     private func reach(_ item: XCUIElement, back: Bool = false) {
         XCTAssertTrue(item.waitForExistence(timeout: 5))
-        let footer = app.buttons.matching(NSPredicate(format: "label IN %@", ["Lock my arrow", "Change the words", "Back to the arrows"])).firstMatch
+        // "Join a room" stands above the first page's main button and can cover "Use my words".
+        let fixed = ["Join a room", draw, "Lock my arrow", "Change the words", "Back to the arrows"]
+        let footer = app.buttons.matching(NSPredicate(format: "label IN %@", fixed)).firstMatch
         // A control behind the fixed button can still report itself as hittable.
         // A drag that starts near your own dot draws, also from the edge of a small phone. So if the page stays put, try the middle.
         var x = 0.03
         for _ in 0..<24 {
-            let hidden = footer.exists && item.label != footer.label && item.frame.maxY > footer.frame.minY
+            let hidden = footer.exists && !fixed.contains(item.label) && item.frame.maxY > footer.frame.minY
             if item.isHittable && !hidden { return }
             let before = item.frame.minY
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: back ? 0.25 : 0.55))
