@@ -41,7 +41,7 @@ public enum Sentences {
     public static let cardGuide = "Use this card the day before. Keep it out of the match."
     public static let counts = "Do they still do this?"
     public static let players = "What each player takes away"
-    public static let madeUp = "Made-up teams on a made-up map."
+    public static let madeUp = "Made-up teams, map and counts."
     public static let newSentence = "New sentence"
     public static let again = "Change the words again"
     public static let lastLine = "Write the last line"

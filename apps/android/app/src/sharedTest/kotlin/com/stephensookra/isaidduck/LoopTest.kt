@@ -192,7 +192,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("One job. One person.")
         sees("The coach chose Seat 2. The drawing did not settle it. Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is not there.")
         sees("The Geese set the alarm box here in 12 of 20 rounds")
-        sees("Made-up teams on a made-up map.")
+        sees("Made-up teams, map and counts.")
         sees("Do they still do this?")
         sees("What each player takes away")
         sees("Use this card the day before. Keep it out of the match.")

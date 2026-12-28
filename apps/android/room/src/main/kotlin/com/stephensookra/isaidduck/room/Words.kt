@@ -33,7 +33,7 @@ object Sentences {
     const val CARD_GUIDE = "Use this card the day before. Keep it out of the match."
     const val COUNTS = "Do they still do this?"
     const val PLAYERS = "What each player takes away"
-    const val MADE_UP = "Made-up teams on a made-up map."
+    const val MADE_UP = "Made-up teams, map and counts."
     fun firstWords(ability: String) = "Somebody clear the ${ability.lowercase()} before we go in."
     val FIRST = firstWords("Alarm box")
     val behindAWall = "That is behind a wall." to "Drag from your dot and go around it."
