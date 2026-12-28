@@ -39,8 +39,9 @@ export const missing = (seen: Set<string>) => Object.values(list).flat().filter(
 export function contactSheets(width: number, seen: Set<string>) {
   const names = Object.values(list).flat()
   const sheets = []
-  for (let i = 0; i < names.length; i += 12) {
-    const cards = names.slice(i, i + 12).map(name => {
+  const sheet = width < 768 ? 6 : 9
+  for (let i = 0; i < names.length; i += sheet) {
+    const cards = names.slice(i, i + sheet).map(name => {
       if (!/^[a-zA-Z0-9 ]+$/.test(name)) throw Error('Unsafe picture name ' + name)
       const picture = seen.has(name)
         ? `<a href="${name}.png"><img src="${name}.png" alt="Open ${name}"></a>`

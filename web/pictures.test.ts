@@ -20,7 +20,7 @@ test('each sheet names each full picture once, with a gap for a missing picture'
   const all = Object.values(list).flat()
   const seen = new Set(all.slice(1))
   const sheets = contactSheets(390, seen)
-  expect(sheets).toHaveLength(Math.ceil(all.length / 12))
+  expect(sheets).toHaveLength(Math.ceil(all.length / 6))
   const html = sheets.join('')
   expect(html).toContain('Missing ' + all[0])
   expect([...html.matchAll(/<img src="([^"]+)"/g)].map(m => m[1])).toEqual([...seen].map(name => name + '.png'))

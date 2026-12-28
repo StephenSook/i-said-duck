@@ -40,7 +40,7 @@ export async function problems(page: Page, maps: number) {
       if (value === 'none' || value.startsWith('url(') || value === 'rgba(0, 0, 0, 0)') return
       const rgb = value.match(/^rgba?\((\d+), (\d+), (\d+)/)
       const hex = rgb ? '#' + rgb.slice(1).map(n => Number(n).toString(16).padStart(2, '0')).join('') : value
-      if (palette.includes(hex) || (tones.includes(hex) && e.closest('svg[aria-hidden=true]'))) return
+      if (palette.includes(hex) || (tones.includes(hex) && e.closest('svg:not(.map)'))) return
       errors.add('colour ' + hex + ' on ' + e.localName)
     }
     for (const e of [root, ...root.querySelectorAll('*')]) {

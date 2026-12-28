@@ -17,15 +17,15 @@ async function sheets(browser: Browser, folder: string, width: number, seen: Set
     <meta name="viewport" content="width=device-width,initial-scale=1"><title>Pictures at ${width} px</title>
     <style>
     body{margin:0;color:#0a1a33;font: bold 16px system-ui}
-    section{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px;background:#f4f1e6;break-after:page}
+    section{display:grid;grid-template-columns:repeat(${width < 768 ? 6 : 3},1fr);gap:12px;padding:16px;background:#f4f1e6;break-after:page}
     h2{grid-column:1/-1;margin:0;font-size:18px}
     figure{margin:0;text-align:center;background:white}
-    img,strong{display:block;width:100%;height:180px;object-fit:contain}
+    img,strong{display:block;width:100%;height:${width < 768 ? 720 : 400}px;object-fit:contain;object-position:top}
     figcaption{padding:4px}
     @media(max-width:768px){section{grid-template-columns:repeat(2,1fr)}}
     @media(max-width:389px){section{grid-template-columns:1fr}}
     </style>${html.join('')}</html>`)
-  const viewer = await browser.newPage({ viewport: { width: 1280, height: 768 } })
+  const viewer = await browser.newPage({ viewport: { width: 1800, height: 900 } })
   try {
     await viewer.goto(pathToFileURL(index).href)
     const widths = await viewer.evaluate(async () => Promise.all([...document.images].map(async img => {

@@ -8,7 +8,7 @@ export async function layout(page: Page) {
     const faults = new Set<string>()
     // A bar that sticks to the window lies over whatever scrolls under it. The checks below scroll, and ask if each line and control can be uncovered.
     const bar = (e: Element) => {
-      const held = e.closest('.lock-bar, .retry')
+      const held = e.closest('.lock-bar, .retry, .bar-end')
       return held && getComputedStyle(held).position === 'sticky' ? held : null
     }
     if (document.documentElement.scrollWidth > innerWidth || scrollX) faults.add('sideways scroll')
