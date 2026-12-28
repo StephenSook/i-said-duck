@@ -23,4 +23,8 @@ The sandbox blocked the local pipe for `pnpm check` and `pnpm check:site`. I ran
 
 Playwright listed the new walk in three projects. No browser walk ran. Layout at 320, 390, 768 and 1366, focus, Back, reload, reduced motion, offline use and timing still need a browser check.
 
-Commits:
+## After the agent
+
+Claude Code read every line and kept all of it. The new walk, the example and the other tests in both files passed in three browser sizes, 177 in all. So did every page look and `pnpm check`. GitHub had measured the version before this one over the limit, because its computers compress a little less than the Mac.
+
+Commits: 471eb11a40d6
