@@ -13,6 +13,8 @@ export default ts.config(
     rules: {
       'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error',
       'no-restricted-imports': ['error', { patterns: [{ group: ['**/server/**', 'server', 'server/*'], message: 'The web build may not import the room code or its rounds.' }] }],
+      // The rule above does not see import(), which is how our pages load each other.
+      'no-restricted-syntax': ['error', { selector: 'ImportExpression[source.value=/(^|\\u002F)server(\\u002F|$)/], ImportExpression > TemplateLiteral', message: 'The web build may not import the room code or its rounds.' }],
     },
   },
   // fast-check 5 answers with a promise. Nobody waits for it here, and a failing test still shows a tick.
