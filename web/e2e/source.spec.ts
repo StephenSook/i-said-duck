@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync, readdirSync } from 'node:fs'
-import { sayIt } from './help.ts'
+import { enter, fits, sayIt } from './help.ts'
+import { soloFromStart } from './walk.ts'
 import type { Documents } from '../src/source/fields.ts'
 
 test.use({ trace: 'off' })
@@ -60,6 +61,77 @@ async function serve(page: Page) {
   })
   return state
 }
+
+test.describe('solo to the last card', () => {
+  test.use({ reducedMotion: 'reduce' })
+  const cases = {
+    fonts: 'fonts fail', rooms: 'room server is down', storage: 'browser storage is blocked',
+    network: 'season file fails', timeout: 'season file never answers',
+    half: 'only half the season file arrives', html: 'season file returns HTML with status 200',
+  }
+  for (const [fault, title] of Object.entries(cases)) {
+    test(title, async ({ page }, info) => {
+      if (info.project.name === 'small-phone') await page.setViewportSize({ width: 320, height: 640 })
+      const errors: string[] = []
+      page.on('pageerror', e => errors.push(e.message))
+      const source = await serve(page)
+      source.files = documents(true)
+      let blocked = 0
+      if (fault === 'fonts') {
+        await page.route('**/fonts/**', route => { blocked++; return route.abort() })
+      } else if (fault === 'storage') {
+        await page.addInitScript(() => {
+          for (const key of ['localStorage', 'sessionStorage']) {
+            Object.defineProperty(window, key, { get() { throw new DOMException('Off', 'SecurityError') } })
+          }
+        })
+      } else if (fault === 'rooms') {
+        await page.route('**/api/**', route => { blocked++; return route.abort() })
+        await page.routeWebSocket('**/api/**', socket => socket.close())
+      } else {
+        await page.route('**/solo/v1/season/habits.json', route => {
+          blocked++
+          if (fault === 'network') return route.abort()
+          if (fault === 'timeout') return
+          const body = JSON.stringify(source.files.season)
+          return route.fulfill({
+            status: 200, headers: { 'X-Season-Version': 'v1' },
+            contentType: fault === 'half' ? 'application/json' : 'text/html',
+            body: fault === 'half' ? body.slice(0, body.length / 2) : '<html><body>Unavailable</body></html>',
+          })
+        })
+      }
+      await page.goto('/')
+      // The solo walk normally makes no room request. Probe the block itself.
+      if (fault === 'rooms') expect(await page.evaluate(() => fetch('/api/health').then(() => true, () => false))).toBe(false)
+      if (fault === 'storage') {
+        for (const key of ['localStorage', 'sessionStorage'] as const)
+          await expect(page.evaluate(k => window[k].length, key)).rejects.toThrow('Off')
+      }
+      if (['fonts', 'storage', 'rooms'].includes(fault)) {
+        await expect(page.getByRole('button', { name: draw })).toBeVisible()
+        expect(source.requests.sort()).toEqual(paths.map(p => '/solo/v1/' + p + '.json').sort())
+        expect(await page.evaluate(() => window.duckSeason?.season.content.madeUp)).toBe(true)
+      } else {
+        await expect(page.getByRole('alert')).toContainText(fault === 'timeout' ? 'took too long' : 'could not load', { timeout: 11_000 })
+        await enter(page.getByRole('button', { name: sample }))
+        await expect(page.locator('footer')).toContainText('made-up')
+        expect(await page.evaluate(() => window.duckSeason)).toBeUndefined()
+      }
+      await soloFromStart(page, async control => {
+        await expect(control).toBeEnabled()
+        await enter(control, await control.evaluate(el => el.matches('input[type=checkbox]')) ? 'Space' : 'Enter')
+      })
+      if (fault !== 'storage') expect(blocked).toBeGreaterThan(0)
+      await fits(page)
+      if (info.project.name === 'laptop') {
+        await page.setViewportSize({ width: 768, height: 1024 })
+        await fits(page)
+      }
+      expect(errors).toEqual([])
+    })
+  }
+})
 
 test('default and empty settings do not request a season', async ({ page }) => {
   const requests: string[] = []

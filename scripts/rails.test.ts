@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -50,6 +50,42 @@ describe('leak_scan_catches_plant', () => {
     expect(red.status).toBe(1)
     expect(red.stdout).toContain('seven-digit id')
     expect(red.stdout).not.toContain(ID)
+  })
+  it('the repo scan catches an untracked file beside a clean tracked file', () => {
+    const scan = () => spawnSync(process.execPath, [join(process.cwd(), 'scripts/leak_scan.ts'), '--repo'], { cwd: dir, encoding: 'utf8' })
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    expect(scan().status).toBe(1)
+    writeFileSync(join(dir, 'sample.json'), clean)
+    execFileSync('git', ['add', 'sample.json'], { cwd: dir })
+    const green = scan()
+    expect(green.status).toBe(0)
+    expect(green.stdout).toContain('repo: 1 files read')
+    writeFileSync(join(dir, 'extra.json'), JSON.stringify({ madeUp: true, value: ID }))
+    const red = scan()
+    expect(red.status).toBe(1)
+    expect(red.stdout).toContain('extra.json:1 seven-digit id')
+    expect(red.stdout).not.toContain(ID)
+  })
+  it('each saved reply folder needs data, even beside a clean site', () => {
+    const site = join(dir, 'site')
+    const replies = join(dir, 'replies')
+    mkdirSync(site)
+    mkdirSync(replies)
+    writeFileSync(join(site, 'index.html'), '<p>Made up</p>')
+    const scan = () => node('scripts/leak_scan.ts', [site, replies])
+    expect(scan().status).toBe(1)
+    const file = join(replies, 'revealed.json')
+    writeFileSync(file, clean)
+    const green = scan()
+    expect(green.status).toBe(0)
+    expect(green.stdout).toContain('replies: 1 files read')
+    writeFileSync(file, JSON.stringify({ madeUp: true, reply: { ...JSON.parse(clean), value: ID } }))
+    const red = scan()
+    expect(red.status).toBe(1)
+    expect(red.stdout).toContain('revealed.json:1 seven-digit id')
+    expect(red.stdout).not.toContain(ID)
+    writeFileSync(file, '')
+    expect(scan().status).toBe(1)
   })
   it('one packed file is allowed: the exact starter that Gradle publishes, in its own place', () => {
     const jar = readFileSync(GRADLE.file)
