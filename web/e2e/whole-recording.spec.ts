@@ -36,6 +36,9 @@ test('keyboard keeps your arrow beside the first five and shows a worse retry', 
     await press('Lock my arrow')
     await expect(page.getByRole('heading', { name: 'None of the five went this way.' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'You', exact: true })).toBeVisible()
+    // The big title keeps clear of the menu button above it.
+    const top = (await page.locator('h1').boundingBox())!.y - (await page.locator('main').boundingBox())!.y
+    expect(top, `title at ${width}`).toBeGreaterThanOrEqual(16)
     const comparison = page.getByRole('region', { name: 'They tried again' })
     await expect(comparison).toBeVisible()
     const cards = comparison.locator('section')
