@@ -90,9 +90,12 @@ struct MessageBuffer {
 struct Outbox {
     private var bytes = Data()
     private var offered = 0
+    var isEmpty: Bool { bytes.isEmpty }
 
     mutating func append(_ message: String) -> Bool {
-        guard let framed = NearbyWire.frame(message) else { return false }
+        // Four full payloads, each with its four-byte length.
+        guard let framed = NearbyWire.frame(message),
+              bytes.count + framed.count <= 4 * (NearbyWire.limit + 4) else { return false }
         bytes.append(framed)
         return true
     }

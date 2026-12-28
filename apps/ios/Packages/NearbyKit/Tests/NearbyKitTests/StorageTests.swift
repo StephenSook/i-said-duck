@@ -142,3 +142,56 @@ private func testFolder() -> URL {
 @Test func alreadyJoinedPointsToTheSavedRoom() {
     #expect(RoomFault.message(DuckError.AlreadyJoined) == "This phone is in that room already. Open your saved room.")
 }
+
+@Test @MainActor func leaveRemovesOnlyTheFileWithTheBadInvite() throws {
+    let folder = testFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let invites = try newCoachRoom().invites()
+    let extra = String(invites[0].dropLast()) + #","madeUp":true}"#
+    let bad = try RoomFile(folder: folder, invite: extra)
+    let other = try RoomFile(folder: folder, invite: invites[1])
+    try bad.save(state: "damaged")
+    try other.save(state: "damaged")
+    let player = PlayerRoom(line: MemoryLine(MemoryAir()), folder: folder)
+    player.tools = MemoryKeys()
+    player.comeBack(bad.id)
+    try #require(player.state.fault == CodeFault.invalid.rawValue)
+    player.leave()
+    #expect(player.state.fault == nil)
+    #expect(try RoomFile.ids(in: folder) == [other.id])
+}
+
+@Test @MainActor func keyReadFailureDoesNotTurnIntoPermissionToClear() throws {
+    let folder = testFolder(), keys = MemoryKeys()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let invite = try newCoachRoom().invites()[0]
+    let file = try RoomFile(folder: folder, invite: invite)
+    _ = try PhoneRoom(invite: invite, tools: keys, store: file)
+    let player = PlayerRoom(line: MemoryLine(MemoryAir()), folder: folder)
+    player.tools = keys
+    keys.failRead.withLock { $0 = true }
+    player.comeBack(file.id, active: false)
+    player.leave()
+    #expect(player.state.fault != nil && keys.hasKey)
+    #expect(try RoomFile.ids(in: folder) == [file.id])
+}
+
+@Test(arguments: [true, false]) @MainActor func keyFailureKeepsTheFileForAnotherTry(damaged: Bool) throws {
+    let folder = testFolder(), keys = MemoryKeys()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let invite = try newCoachRoom().invites()[0]
+    let file = try RoomFile(folder: folder, invite: invite)
+    _ = try PhoneRoom(invite: invite, tools: keys, store: file)
+    if damaged { try file.save(state: "damaged") }
+    let player = PlayerRoom(line: MemoryLine(MemoryAir()), folder: folder)
+    player.tools = keys
+    player.comeBack(file.id)
+    keys.failForget.withLock { $0 = true }
+    player.leave()
+    #expect(player.state.fault != nil && keys.hasKey)
+    #expect(try RoomFile.ids(in: folder) == [file.id])
+    keys.failForget.withLock { $0 = false }
+    player.leave()
+    #expect(!keys.hasKey && player.state.fault == nil)
+    #expect(try RoomFile.ids(in: folder).isEmpty)
+}

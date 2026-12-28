@@ -101,7 +101,7 @@ struct Draw: View {
                 } else if let nearby {
                     guard nearby.state.round?.round.id == round.id else { return }
                     localFault = content.constants.fault(in: draft, roundEndsAt: endsAt)
-                    if localFault == nil { nearby.lock(draft) }
+                    if localFault == nil { nearby.askReason(draft) }
                 } else if let live {
                     localFault = content.constants.fault(in: draft, roundEndsAt: endsAt)
                     if localFault == nil {

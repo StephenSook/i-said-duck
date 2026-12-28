@@ -9,6 +9,7 @@ extension EnvironmentValues {
 struct NearbyBar: View {
     var player: PlayerRoom?
     var desk: CoachDesk?
+    @State private var showingDigits = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
@@ -40,6 +41,19 @@ struct NearbyBar: View {
                 if player.state.own == .changed { Text("This is not the arrow you locked.") }
                 Button("Leave room") { leave(player) }.buttonStyle(.quiet)
             } else if let desk, desk.state.page != .finished && desk.state.page != .mismatch {
+                if let notice = desk.state.codeNotice { Text(notice).font(.strong) }
+                if let digits = desk.state.checkedDigits {
+                    Button("Show the six digits") { showingDigits = true }.buttonStyle(.quiet)
+                        .sheet(isPresented: $showingDigits) {
+                            Page(tone: Look.paleSky, maxWidth: 760) {
+                                DigitCard(digits: digits)
+                                Text(desk.state.phoneCount).font(.quote)
+                            } footer: {
+                                Button("Back") { showingDigits = false }.buttonStyle(.main)
+                            }
+                            .environment(\.nearbyBar, nil)
+                        }
+                }
                 Button("End room") { desk.end(); dismiss() }.buttonStyle(.quiet)
             }
         }
@@ -94,6 +108,18 @@ struct SavedNearbyRooms: View {
     }
 }
 
+private struct DigitCard: View {
+    let digits: String
+
+    var body: some View {
+        Text(verbatim: digits)
+            .font(.system(size: 154, weight: .black, design: .rounded)).monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.2).frame(maxWidth: .infinity)
+            .accessibilityLabel(digits.map(String.init).joined(separator: " "))
+            .card()
+    }
+}
+
 struct RoomDigits: View {
     let digits: String
     var coach = false
@@ -101,11 +127,7 @@ struct RoomDigits: View {
 
     var body: some View {
         Page(tone: coach ? Look.paleSky : Look.sun, maxWidth: 760) {
-            Text(verbatim: digits)
-                .font(.system(size: 154, weight: .black, design: .rounded)).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.2).frame(maxWidth: .infinity)
-                .accessibilityLabel(digits.map(String.init).joined(separator: " "))
-                .card()
+            DigitCard(digits: digits)
             if coach { Text("Read these out loud. Each player checks them.").font(.quote) }
             Button("They do not match", action: mismatch).buttonStyle(.quiet)
         } footer: {
@@ -133,7 +155,13 @@ struct NearbyPlayer: View {
 
     @ViewBuilder private var page: some View {
         if let seat = state.seat {
-            if state.page == .digits, let digits = state.digits {
+            if state.page == .reopen, let id = player.savedID {
+                Page(tone: Look.sun) {
+                    Title(text: "Seat \(seat.rawValue)")
+                } footer: {
+                    Button("Open the room again") { player.comeBack(id) }.buttonStyle(.main)
+                }
+            } else if state.page == .digits, let digits = state.digits {
                 RoomDigits(digits: digits, match: player.sameDigits) {
                     player.leave()
                     if player.state.fault == nil { dismiss() }
@@ -159,9 +187,10 @@ struct NearbyPlayer: View {
         case .draw:
             Draw(round: current.round, seat: seat, locked: [], endsAt: current.roundEndsAt, nearby: player)
         case .reason:
-            OneWord(current: current) { reason in
-                if player.state.round?.round.id == current.round.id { player.reason(reason) }
+            let confirm: (Reason?) -> Void = { reason in
+                if player.state.round?.round.id == current.round.id { player.confirm(reason) }
             }
+            OneWord(current: current, beforeLock: ({ confirm(nil) }, player.backToArrow), submit: confirm)
         case .ask:
             Page(tone: Look.sun, maxWidth: 640) {
                 Title(text: "Fewer than three phones signed.")
@@ -170,10 +199,10 @@ struct NearbyPlayer: View {
                             "Still missing: " + missing.map { "Seat \($0)" }.joined(separator: ", ")).font(.quote)
                 }
             } footer: {
-                Button("Open mine now") { asking = true }.buttonStyle(.main)
-                    .alert("Share your arrow with the coach now?", isPresented: $asking) {
+                Button(state.openLabel) { asking = true }.buttonStyle(.main)
+                    .alert(state.openQuestion, isPresented: $asking) {
                         Button("Wait", role: .cancel) {}
-                        Button("Open mine now") {
+                        Button(state.openLabel) {
                             if player.state.missing != nil, player.state.round?.round.id == current.round.id {
                                 player.openAnyway()
                             }
@@ -182,6 +211,7 @@ struct NearbyPlayer: View {
             }
         case .reveal:
             Page(tone: Look.paleSky) {
+                if state.goals == .notOpened { Text("The coach's answers have not opened.") }
                 NearbyArrows(round: current.round, me: seat, answers: state.answers,
                              rows: state.rows, shown: game.nearbyExample?.read(state))
             } footer: { EmptyView() }

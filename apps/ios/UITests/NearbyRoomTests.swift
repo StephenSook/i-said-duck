@@ -27,7 +27,11 @@ import XCTest
         XCTAssertTrue(app.staticTexts["5 phones are in."].waitForExistence(timeout: 3))
         press("Everyone is in")
         press("They all match")
+        press("Show the six digits")
+        XCTAssertTrue(app.staticTexts["5 phones are in."].waitForExistence(timeout: 3))
+        press("Back")
         press("Start the round")
+        XCTAssertTrue(app.buttons["Show the six digits"].waitForExistence(timeout: 3))
         for seat in 1...5 {
             press("Next screen")
             XCTAssertTrue(app.staticTexts["Room with no internet. Your arrow stays on this phone until the round is closed."].waitForExistence(timeout: 4))
@@ -36,16 +40,25 @@ import XCTest
             XCTAssertTrue(app.staticTexts["Seat \(seat) of 5"].waitForExistence(timeout: 4))
             tap(app.switches["Stay here"].firstMatch)
             press("Lock my arrow")
+            XCTAssertTrue(app.staticTexts["One question, then it locks"].waitForExistence(timeout: 4))
+            XCTAssertFalse(app.staticTexts["Locked in"].exists)
+            XCTAssertTrue(app.buttons["Lock without a reason"].exists)
+            if seat == 1 {
+                press("Back to my arrow")
+                press("Lock my arrow")
+            }
+            press("Word")
+            pick("somebody")
+            press("I chose this")
             if seat < 5 {
-                press("Word")
-                pick("somebody")
-                press("I chose this")
                 XCTAssertTrue(app.staticTexts["Waiting for the others."].waitForExistence(timeout: 4))
             }
         }
         XCTAssertTrue(app.staticTexts["Seat 5. Stays put."].waitForExistence(timeout: 5))
         press("Next screen")
         for seat in 1...5 { XCTAssertTrue(app.staticTexts["Seat \(seat). Stays put."].waitForExistence(timeout: 4)) }
+        XCTAssertTrue(app.staticTexts["Seat 5, \"somebody\". I chose this."].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["Show the six digits"].exists)
         press("Finish")
         XCTAssertTrue(app.staticTexts["Read this out loud."].waitForExistence(timeout: 4))
         press("Done")
@@ -90,7 +103,7 @@ import XCTest
         }
         XCTAssertTrue(element.isHittable && !underTheMainButton(element))
         // Page ignores taps on the main button for its first 400 ms.
-        if ["Everyone is in", "They all match", "They match", "Start the round", "Done"].contains(element.label) {
+        if ["Everyone is in", "They all match", "They match", "Back", "Lock my arrow", "Start the round", "Done"].contains(element.label) {
             Thread.sleep(forTimeInterval: 0.5)
         }
         element.tap()

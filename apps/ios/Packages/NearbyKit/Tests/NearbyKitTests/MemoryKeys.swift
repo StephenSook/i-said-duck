@@ -8,13 +8,17 @@ final class MemoryKeys: DeviceTools {
     private let keys = Mutex<[String: RoomKey]>([:])
     var hasKey: Bool { keys.withLock { !$0.isEmpty } }
     let failForget = Mutex(false)
+    let failRead = Mutex(false)
     func newKey() throws -> RoomKey { try system.newKey() }
     func newKeptKey(name: String) throws -> RoomKey {
         let key = try newKey()
         keys.withLock { $0[name] = key }
         return key
     }
-    func keptKey(name: String) throws -> RoomKey? { keys.withLock { $0[name] } }
+    func keptKey(name: String) throws -> RoomKey? {
+        if failRead.withLock({ $0 }) { throw ToolError.Failed(why: "Phone locked.") }
+        return keys.withLock { $0[name] }
+    }
     func forgetKey(name: String) throws {
         if failForget.withLock({ $0 }) { throw ToolError.Failed(why: "Interrupted leave.") }
         keys.withLock { $0[name] = nil }

@@ -16,7 +16,7 @@ import Observation
     #if DEBUG
     var tools: DeviceTools?
     #endif
-    private var needsReopen = false
+    private var store: RoomFile?
     private var peer: UUID?
     private var service: UUID?
     private var clock: Task<Void, Never>?
@@ -62,7 +62,7 @@ import Observation
     }
 
     private func begin(expected: String? = nil, active: Bool = true, invite: () throws -> String) {
-        guard room == nil || needsReopen else { state.fault = RoomFault.busy.rawValue; return }
+        guard room == nil || state.needsReopen else { state.fault = RoomFault.busy.rawValue; return }
         damagedID = nil
         do {
             let text = try invite()
@@ -70,17 +70,18 @@ import Observation
             let file = try RoomFile(folder: folder, invite: text)
             guard expected == nil || expected == file.id else { throw RoomFault.damaged }
             if let owner = Self.owners.object(forKey: file.id as NSString), owner !== self { throw RoomFault.busy }
-            if needsReopen && savedID != file.id { throw RoomFault.busy }
-            let freshScan = expected == nil && !needsReopen
+            if state.needsReopen && savedID != file.id { throw RoomFault.busy }
+            let freshScan = expected == nil && !state.needsReopen
             do {
                 let saved = try RoomFile.read(file.id, in: folder)
                 room = try open(text, file: file, saved: saved.state)
+                file.readFlags(saved.state)
             } catch CocoaError.fileReadNoSuchFile where freshScan,
                     DuckError.CannotComeBack(why: .keyGone) where freshScan {
                 try forget(file)
                 room = try open(text, file: file, saved: nil)
             }
-            needsReopen = false
+            store = file
             Self.owners.setObject(self, forKey: file.id as NSString)
             savedID = file.id
             state = PlayerState()
@@ -91,7 +92,14 @@ import Observation
             if active { setActive(true) }
         } catch {
             if room == nil, let expected, Self.owners.object(forKey: expected as NSString) == nil {
-                damagedID = expected
+                switch error {
+                case DuckError.BadInvite, DuckError.CannotComeBack, CodeFault.invalid,
+                     RoomFault.damaged, CocoaError.fileReadNoSuchFile:
+                    damagedID = expected
+                default:
+                    state.fault = "Unlock this phone and try opening the room again."
+                    return
+                }
             }
             state.fault = RoomFault.message(error)
         }
@@ -115,30 +123,45 @@ import Observation
     }
 
     public func draw(_ draft: Draft) { apply { try $0.draw(draftJson: encode(draft)) } }
-    public func lock(_ draft: Draft) { apply { try $0.lock(draftJson: encode(draft)) } }
-    public func reason(_ why: Reason) {
-        apply { try $0.reason(reasonJson: encode(why)) }
-        if state.fault == nil { state.gaveReason = true }
+
+    public func askReason(_ draft: Draft) {
+        guard state.page == .draw else { return }
+        if state.drawing != draft { draw(draft) }
+        if state.page == .draw, state.drawing == draft { state.askingReason = true }
+    }
+
+    public func backToArrow() { state.askingReason = false }
+
+    public func confirm(_ reason: Reason?) {
+        guard state.page == .reason, let draft = state.drawing else { return }
+        state.askingReason = false
+        lock(draft, reason: reason)
+    }
+
+    func lock(_ draft: Draft, reason: Reason? = nil) {
+        apply(reason: reason) { try $0.lock(draftJson: encode(draft)) }
     }
     public func openAnyway() { apply { try $0.openAnyway() } }
 
     public func leave() {
+        guard room != nil || damagedID != nil else { return }
         disconnect()
         service = nil
-        needsReopen = false
         do {
             if let damagedID {
                 guard Self.owners.object(forKey: damagedID as NSString) == nil else { throw RoomFault.busy }
                 if let file = try RoomFile.forRemoval(damagedID, in: folder) {
-                    try forget(file)
+                    do { try file.keepingFileOnFailure { try forget(file) } }
+                    catch DuckError.BadInvite { try file.clear() }
                 } else {
                     try RoomFile.remove(damagedID, in: folder)
                 }
                 self.damagedID = nil
             }
-            try room?.end()
+            if let store, let room { try store.keepingFileOnFailure { try room.end() } }
             if let savedID { Self.owners.removeObject(forKey: savedID as NSString) }
             room = nil
+            store = nil
             savedID = nil
             state = PlayerState()
         } catch {
@@ -193,7 +216,7 @@ import Observation
         }
     }
 
-    private static func isKeyReply(_ text: String) -> Bool {
+    static func isKeyReply(_ text: String) -> Bool {
         struct Packet: Decodable { let msg: String }
         struct Reply: Decodable { let type: String }
         guard let packet: Packet = try? decode(text), let reply: Reply = try? decode(packet.msg) else { return false }
@@ -228,13 +251,20 @@ import Observation
         String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
     }
 
-    private func apply(_ action: (PhoneRoom) throws -> PhoneState) {
-        guard let room, service != nil else { return }
+    private func apply(reason: Reason? = nil, _ action: (PhoneRoom) throws -> PhoneState) {
+        guard let room, let store, service != nil else { return }
         do {
-            let step = try action(room)
+            var step = try action(room)
+            var messages = step.send
+            // Save the reason before the last lock can close the round.
+            if let reason, step.locked, step.fault == nil {
+                step = try room.reason(reasonJson: encode(reason))
+                messages += step.send
+            }
+            (state.closed, state.shown) = store.roundFlags
             try state.show(step)
             if let peer {
-                for text in step.send { line.send(text, to: peer) }
+                for text in messages { line.send(text, to: peer) }
             }
             updateClock()
         } catch is EncodingError {
@@ -246,7 +276,7 @@ import Observation
             service = nil
             state.fault = RoomFault.message(error)
             // Keep the stopped object so leave can still erase its key.
-            if case DuckError.NotSaved = error { needsReopen = true }
+            if case DuckError.NotSaved = error { state.needsReopen = true }
         }
     }
 
