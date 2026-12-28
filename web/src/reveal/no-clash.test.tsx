@@ -1,0 +1,335 @@
+import type { Card, ClientMsg, Draft, Goal, Point, Seat, Shown } from '@duck/contracts'
+import { random } from '@duck/reader'
+import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the finished pages
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { sample } from '../content.ts'
+import { apply, compared, newRoom, recordOf, SEATS, viewFor, type Room } from '../local/room.ts'
+import { BigScreen } from '../routes/Screen.tsx'
+import { GOALS } from '../ui/words.ts'
+import { CardView } from './CardView.tsx'
+import { Compare } from './Compare.tsx'
+import { Reveal } from './Reveal.tsx'
+import { extraWalkers, goalLine, requestLine, seatState, spotResult } from './say.ts'
+
+vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
+beforeAll(() => vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } }))
+afterAll(() => vi.unstubAllGlobals())
+
+const { world } = sample
+const point = (x: number, y = 19) => ({ x, y })
+const spot = [point(38, 17), point(42, 17), point(42, 21), point(38, 21)]
+const moves = ['stay', 'away', 'elsewhere', 'walk', 'late', 'clear', 'remote', 'late cast', 'through', 'brush', 'cast and pass'] as const
+type Move = typeof moves[number] | 'refused' | 'empty'
+const goals: Goal[] = [...GOALS.map(g => g.goal), { how: 'clear-with-ability', who: 'any', grade: 'fine' }]
+const choices = goals.flatMap(g => [[g], ...goals.filter(h => g !== h).map(h => [g, h])])
+
+function draft(start: Point, move: Move): Draft {
+  const end = move === 'elsewhere' || move === 'away' ? point(29) : move === 'remote' || move === 'late cast' ? point(36) : point(40)
+  const path = [start, end]
+  if (move === 'through' || move === 'cast and pass') path.push(point(49))
+  if (move === 'brush') path.splice(1, 1, point(38, 17), point(40, 14))
+  const use = ['clear', 'remote', 'late cast', 'elsewhere', 'cast and pass'].includes(move)
+  return { path: move === 'stay' ? [start] : path, ...(move === 'stay' && { hold: true }),
+    leaveAt: move.startsWith('late') ? 10 : 0, endLevel: 0, stamp: use ? { ability: 'Drone', at: move === 'cast and pass' ? 0.45 : 1 } : null }
+}
+
+function step(room: Room, msg: ClientMsg, seat?: Seat) {
+  const result = apply(room, seat ?? 'coach', msg, { now: 0 })
+  if ('refused' in result) throw Error(result.refused.why)
+  return result.room
+}
+
+function start(index: number) {
+  const habit = { ...sample.habits[index]!, spot }
+  const scenes = sample.scenes.slice(0, 2).map((r, i) => ({ ...r, spot, habitId: habit.id, scene: {
+    ...r.scene, madeUp: true, players: r.scene.players.map(p => p.seat ? { ...p, ...point(33, i ? 22 - p.seat : 16 + p.seat) } : p),
+  } }))
+  return newRoom({ ...sample, madeUp: true, habits: [habit], scenes }, { id: 'test', revealAfter: 0 })
+}
+
+// Lock only accepted drafts. The nearby room also tells us which locks opened late or were refused.
+function play(room: Room, actions: Move[], marked = [goals[0]!], wording = 'Check the corner.', openedLate?: Seat) {
+  if (room.phase === 'revealed') room = step(room, { type: 'next', roundId: room.now.id })
+  const roundId = room.now.id
+  room = step(room, { type: 'seal', roundId, goals: marked, wording })
+  for (const seat of SEATS) {
+    const move = actions[seat - 1]
+    if (!move || move === 'empty') continue
+    const { x, y } = recordOf(room).scene.players.find(p => p.seat === seat)!
+    const arrow = draft(point(x, y), move)
+    if (move === 'refused') {
+      arrow.leaveAt = recordOf(room).roundEndsAt
+      const result = apply(room, seat, { type: 'lock', roundId, draft: arrow }, { now: 0 })
+      check('refused' in result && result.refused.field === 'path', 'impossible arrow accepted')
+    } else room = step(room, { type: 'lock', roundId, draft: arrow }, seat)
+  }
+  room = step(room, { type: 'reveal', roundId })
+  for (const row of room.shown.at(-1)!.seats) {
+    if (actions[row.seat - 1] === 'refused') row.state = 'refused'
+    if (row.seat === openedLate && row.state === 'answered') row.state = 'opened-late'
+  }
+  return room
+}
+
+const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+const named = (line: string) => line.match(/[1-5]/g)?.sort().join('') ?? ''
+function check(ok: boolean, claim: string) {
+  if (!ok) throw Error(claim)
+}
+
+function facts(s: Shown) {
+  const { answers, reading: r } = s
+  const n = answers.length
+  const still = n > 0 && answers.every(a => a.hold)
+  const clears = r.arrivals.filter(a => a.cleared).map(a => a.seat)
+  const walkers = r.arrivals.filter(a => a.at !== null && !a.cleared)
+  const met = s.goals.filter((g, i) => r.goalsMet[i] && !(g.how === 'go-around' && still))
+  const short = n < 5 && s.goals.some(g => g.how !== 'clear-with-ability') && !met.some(g => g.how === 'clear-with-ability')
+  const sure = n > 0 && r.sure && !short
+  const count = n ? `${n} arrow${n === 1 ? '' : 's'}, ${r.groups.length} plan${r.groups.length === 1 ? '' : 's'}.` : 'Nobody answered.'
+  const job = sure && !still && met[0]?.how
+  const title = still ? n === 5 ? 'Nobody moved.' : `${n} stayed put.`
+    : job === 'ignore' ? 'Nobody spent anything here.' : job === 'go-around' ? 'Everybody kept clear.' : job ? 'job' : count
+  const answered = n ? `${n} seat${n === 1 ? '' : 's'} answered.` : count
+  return { n, still, clears, walkers, met, short, sure, title, count, answered }
+}
+
+function checkMap(html: string, s: Shown) {
+  const { reading: r, answers } = s
+  const { n, sure, clears, count, title, still, answered } = facts(s)
+  const words = text(html)
+  const paths = html.match(/aria-label="Paths">(.*?)<\/ul>/s)![1]!
+  check((paths.match(/<li>/g) ?? []).length === n, 'spoken paths')
+  for (const a of answers) {
+    const row = paths.match(new RegExp('<li>Seat ' + a.seat + ' (.*?)</li>'))![1]!
+    const at = r.arrivals.find(t => t.seat === a.seat)!.at
+    check(row.startsWith('stays put') === !!a.hold && row.includes('Uses ') === !!a.stamp, 'spoken move')
+    check(at === null ? !row.includes('At the spot') : row.includes('At the spot at ' + Number(at.toFixed(2)) + ' second'), 'spoken arrival')
+  }
+  const drawn = [...html.matchAll(/data-arrow="(\d)"( data-hold)?/g)]
+  check(drawn.length === n && answers.every(a => drawn.some(m => Number(m[1]) === a.seat && !!m[2] === !!a.hold)), 'drawn seats')
+  check(words.includes(answered), 'answer count')
+  check(still || words.includes(count), 'plan count')
+  const job = words.match(/Seats? [\d, and]+ ha(?:s|ve) the job\./)?.[0]
+  check(title === 'job' ? !!job && named(job) === clears.join('') : !job && words.includes(title), 'job title')
+  const open = sure && r.uncoveredFor > 0
+  check(html.includes('data-spot="open"') === open && words.includes('The spot stays open') === open, 'open spot')
+  check(words.includes('The spot is covered') === (sure && !open) && !(open && words.includes('Covered')), 'covered spot')
+  const label = spotResult(s)
+  const stayedInstead = still && n === 5 && !r.usedAbility.length && s.goals.some(g => g.how === 'go-around') &&
+    !s.goals.some(g => g.how === 'ignore')
+  if (stayedInstead && html.includes('compare-words')) check(words.includes('All five stayed put, so nobody went around it.'), 'stayed instead')
+  else if (label.line && (title === count || still)) check(words.includes(label.line), 'spot sentence')
+  check(html.includes('>' + label.word + '<'), 'spot word')
+  const lit = sure ? [...new Set([...clears, ...r.seats])].sort().join('') : ''
+  check(label.lit.join('') === lit && (!lit || named(label.line) === lit), 'spot seats')
+  const dots = [...html.matchAll(/data-dot="(\d)".*?<\/g>/gs)].filter(m => m[0].includes('fill="#ffc93c"'))
+  check(dots.map(m => m[1]).sort().join('') === lit, 'lit dots')
+  check((label.word === 'Too close to call') === (!sure && !!n), 'certainty')
+  if (sure) {
+    if (r.seats.length && clears.every(seat => r.seats.includes(seat))) {
+      check(label.word === (r.seats.length === 1 ? 'Seat ' + r.seats[0] : r.seats.length + ' arrows'), 'on-time seats')
+    }
+    if (clears.some(seat => !r.seats.includes(seat))) check(label.word === 'Covered', 'remote cover')
+    const covers = label.line.match(/Seats? ([\d, and]+) covers? the spot/)
+    if (covers) check(named(covers[1]!) === clears.join(''), 'passer credited with cover')
+    const time = r.uncoveredFor < 1 ? 'less than 1' : Math.round(r.uncoveredFor)
+    if (open) check(words.includes(`open for ${time} s after the first attacker goes in.`), 'open time')
+    check(!words.includes('Nobody took this job.') || !lit && !r.usedAbility.length && !r.arrivals.some(a => a.at !== null), 'empty job')
+    if (label.word === 'Attackers go in first') {
+      const late = r.arrivals.filter(a => a.at !== null && a.at > s.entryAt)
+      check(!lit && named(label.line) === (late.length ? late.map(a => a.seat) : r.usedAbility).join(''), 'late seats')
+    }
+  }
+}
+
+function checkReveal(html: string, s: Shown, big: boolean) {
+  checkMap(html, s)
+  const { n, title, count, still, walkers, clears, met, sure, short } = facts(s)
+  const words = text(html)
+  const heading = text(html.match(/<h1.*?<\/h1>/s)![0])
+  check(title === 'job' ? named(heading) === clears.join('') : heading === title, 'heading')
+  const rows = [...html.matchAll(/<th scope="row">(.*?)<\/th>(.*?)<\/tr>|<p class="m-0"><b>([\d, and]+)<\/b> · (.*?)<\/p>/g)]
+  check(rows.length === s.reading.groups.length, 'plan rows')
+  rows.forEach((row, i) => {
+    const group = s.reading.groups[i]!
+    const detail = text(row[2] ?? row[4]!)
+    check(named(text(row[1] ?? row[3]!)) === group.join(''), 'plan seats')
+    check(detail.includes('Stays put') === s.answers.some(a => group.includes(a.seat) && !!a.hold), 'stationary plan')
+    check(detail.includes('Drone at spot') === group.some(seat => s.reading.usedAbility.includes(seat)), 'ability in plan')
+  })
+  for (const { seat, state } of s.seats) {
+    const label = seatState[state]
+    if (label) check([...words.matchAll(/Seats? ([\d, and]+): ([^.]+)\./g)].some(m => named(m[1]!).includes(String(seat)) && m[2] === label), label)
+  }
+  check(words.includes('too few to tell') === (short && n > 0), 'missing answers')
+  check(!big || !/asked for|coach marked/.test(words), 'big screen goals')
+  if (!n) check(!words.includes('Too close to call'), 'empty clock')
+  const number = ['Nobody', 'One', 'Two', 'Three', 'Four', 'Five']
+  const request = requestLine(s, false)
+  if (sure && !big && (title === count || still)) check(words.includes(request), 'request')
+  const goal = goalLine(s)
+  const extra = extraWalkers(s)
+  const claims = [words, request, goal].join(' ')
+  check(!claims.includes('This matches') || sure && met.length > 0, 'false match')
+  check(!claims.includes('does not match') || sure && !met.length, 'false miss')
+  check(!claims.includes('Nobody cleared it in time') || !clears.length, 'clear denied')
+  const r = s.reading
+  if (sure && clears.length && walkers.length) {
+    check(extra.startsWith(number[walkers.length]!) && extra.includes('more') === r.arrivals.some(a => a.cleared && a.at !== null), 'extra walkers')
+    if (title === 'job') check(words.includes(extra), 'missing walkers')
+  }
+  if (sure && request.includes('no abilities here')) check(request.endsWith(number[r.usedAbility.length] + ' used one.'), 'ability count')
+  if (sure && /asked for (one|a clear)\./.test(request)) {
+    const fact = clears.length ? number[clears.length] + ' cleared it.' : walkers.length ? number[walkers.length] + ' went.' : 'Nobody went there.'
+    check(request.includes(fact), 'clear count')
+  }
+  if (sure && request.includes('a way around.')) check(request.includes('They kept clear.') === !!met.length, 'around')
+  if (sure && title === 'job') check(!r.uncoveredFor && clears.length > 0, 'job without coverage')
+  if (sure && title === 'Everybody kept clear.') check(!r.usedAbility.length && !walkers.length, 'kept clear')
+  if (sure && title === 'Nobody spent anything here.') check(!r.usedAbility.length, 'spent nothing')
+  if (!big && sure && !met.length) check(words.includes(goal), 'missing verdict')
+  if (sure && met.length) check(goal.includes('This matches') || !!extra && goal.includes(extra), 'missing match')
+  const spent = s.habit.state === 'dead' && s.reading.sure && s.reading.usedAbility.length > 0
+  check(words.includes('spent where') === (!big && spent), 'spent ability')
+  if (spent && !big) check(named(words.match(/Seats? [\d, and]+ used abilit(?:ies|y) here\.|Seat \d used an ability here\./)![0]) === r.usedAbility.join(''), 'spent seats')
+  const ticks = [...html.matchAll(/data-there="(true|false)"[^>]*>(\d)<\/span>/g)]
+  check(ticks.length === n && r.arrivals.every(a => ticks.some(m => Number(m[2]) === a.seat && m[1] === String(a.at !== null))), 'clock seats')
+  if (sure) {
+    const first = Math.min(...r.arrivals.map(a => a.at ?? Infinity))
+    const tied = r.arrivals.filter(a => a.at !== null && a.at - first < 0.05)
+    const clock = text(html.match(/<figcaption.*?<b>(.*?)<\/b>/s)![1]!)
+    check(tied.length ? named(clock.split(', at')[0]!) === tied.map(a => a.seat).join('') && clock.includes('at ' + Math.round(first) + ' s,')
+      : clock === 'Nobody reaches the spot.', 'first arrival')
+  }
+}
+
+function checkCard(html: string, s: Shown, card: Card) {
+  const words = text(html)
+  const { clears, sure, answered } = facts(s)
+  check(words.includes(answered), 'card answer count')
+  const seat = Number(card.who.at(-1)) as Seat
+  if (s.habit.state === 'dead') check(words.includes('Skip this check unless you see it.'), 'old notes')
+  const rows = [...html.matchAll(/<li><b>Seat (\d)\.<\/b> (.*?)<\/li>/g)]
+  check(rows.length === 5, 'personal lines')
+  const assigned = !card.leftOpen && s.habit.state !== 'dead'
+  for (const [, id, line] of rows) {
+    const who = Number(id) as Seat
+    check(line!.includes('This is your job.') === (assigned && who === seat), 'personal job')
+    if (assigned && who === seat) continue
+    if (s.answers.length === 1) check(!line!.includes(' too.'), 'second arrow invented: ' + line)
+    if (s.seats.find(row => row.seat === who)!.state === 'refused') check(line!.includes('Your arrow was refused.'), 'refused called missing')
+    if (assigned && clears.includes(who)) check(line!.includes('Leave the check') && line!.includes(card.who), 'old clearer told no change')
+  }
+  if (s.answers.length && !sure) check(words.includes('too few to tell') || words.includes('The drawing did not settle it.'), 'uncertain card')
+  if (!card.leftOpen) {
+    check(words.includes(card.who + ' checks it with'), 'assignment')
+    const choice = 'The coach chose ' + card.who + '.'
+    check(words.split(choice).length === (sure && clears.includes(seat) ? 1 : 2), 'new job without explanation')
+  } else if (s.habit.state !== 'dead') check(words.includes('Still open: nobody has this job.'), 'open card')
+}
+
+function finish(room: Room, who: Seat, leftOpen: boolean) {
+  const s = room.shown.at(-1)!
+  const end = step(room, { type: 'finish', roundId: s.id, who: 'Seat ' + who, leftOpen,
+    withWhat: 'a drone', when: 'now', skipIf: 'their box is gone' })
+  const view = viewFor('coach', end)
+  if (view.phase !== 'finished') throw Error(view.phase)
+  const html = render(<CardView world={world} roomId={room.id} shown={s} card={view.card} line={view.line} />)
+  checkCard(html, s, view.card)
+  check(text(html).includes(view.line), 'coach card')
+  check(text(render(<BigScreen view={viewFor('screen', end)} slot="test" />)).includes(view.line), 'big screen card')
+  for (const seat of SEATS) {
+    const player = viewFor(seat, end)
+    check(player.phase === 'finished' && player.line === view.line && !!player.mine &&
+      html.includes(`<b>Seat ${seat}.</b> ${player.mine}</li>`), 'player card')
+  }
+}
+
+it('explains a change of seat after a clear', () => finish(play(start(0), ['clear']), 2, false))
+it('does not suggest another seat drew the same place with only one arrow', () => finish(play(start(0), ['walk'], [goals[2]!]), 2, false))
+it('explains a new job after everyone kept clear', () => finish(play(start(0), SEATS.map(() => 'away'), [goals[1]!]), 1, false))
+
+it('keeps a refused draft distinct from a missing one on the card', () => finish(play(start(0), ['refused']), 1, true))
+it('tells the previous clearer about a change', () => finish(play(start(0), ['cast and pass']), 2, false))
+it('does not call an empty clock a close call', () => {
+  const s = play(start(0), [], [goals[1]!]).shown[0]!
+  checkReveal(reveal(s), s, false)
+})
+it('separates a path through the spot from the ability that covers it', () => {
+  const s = play(start(0), ['through', 'remote', 'remote']).shown[0]!
+  expect(text(reveal(s))).toContain('Seats 2 and 3 cover the spot with an ability. Seat 1 reaches the spot in time.')
+  checkReveal(reveal(s), s, false)
+})
+
+const reveal = (s: Shown) => render(<Reveal world={world} shown={s} />)
+it.each([
+  ['plan count', '>1 arrow, 1 plan.<', '>1 arrow, 2 plans.<'],
+  ['answer count', '1 seat answered.', '2 seats answered.'],
+  ['open spot', 'The spot is covered when', 'The spot stays open for 3 s after'],
+  ['drawn seats', 'data-arrow="1"', 'data-arrow="2"'],
+  ['spot word', '>Seat 1<', '>Nobody took this job.<'],
+  ['job title', '>1</span>', '>3</span>'],
+])('rejects a planted clash in the %s', (claim, from, to) => {
+  const s = play(start(0), ['clear']).shown[0]!
+  const clean = reveal(s)
+  checkReveal(clean, s, false)
+  const changed = claim === 'job title' ? clean.replace(/<h1.*?<\/h1>/s, h => h.replace(from, to)) : clean.replace(from, to)
+  expect(changed).not.toBe(clean)
+  expect(() => checkReveal(changed, s, false)).toThrow(claim)
+})
+
+const screens = new Set<string>()
+afterAll(() => {
+  if (screens.size) console.log(screens.size, 'different result screens in total')
+})
+
+it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', state => {
+  const index = sample.habits.findIndex(h => h.state === state)
+  const next = random(20261228 + index)
+  const pick = <T,>(a: readonly T[]) => a[Math.floor(next() * a.length)]!
+  const seen = new Set<string>()
+  let rounds = 0
+  for (let i = 0; i < 700; i++) {
+    const control = i % 40 === 15
+    const change = i % 4
+    const words = ['Check the corner.', 'Check the corner now.', 'Stay back.', 'Check the corner now.'][change]!
+    let room = start(index)
+    const attempts = i % 5 ? 1 : control ? 3 : 2
+    for (let j = 0; j < attempts; j++) {
+      const n = Math.floor(next() * 6)
+      const offset = pick(SEATS)
+      const actions = SEATS.map((seat): Move => {
+        if ((seat + offset) % 5 >= n) return next() < 0.3 ? 'refused' : 'empty'
+        return i % 17 === 0 ? 'stay' : pick(moves)
+      })
+      room = play(room, actions, pick(choices), j === (control ? 2 : 1) ? words : undefined, pick(SEATS))
+      const s = room.shown[j]!
+      const page = reveal(s)
+      seen.add(text(page))
+      rounds++
+      try {
+        checkReveal(page, s, false)
+        checkReveal(render(<BigScreen slot="test" view={viewFor('screen', room)} />), s, true)
+        const { met, sure } = facts(s)
+        finish(room, pick(SEATS), !met.length || !sure && next() < 0.5)
+      } catch (cause) {
+        throw Error(JSON.stringify({ i, j, actions, goals: s.goals, reading: s.reading }), { cause })
+      }
+    }
+    if (attempts === 1) continue
+    const view = compared(room.shown)
+    const html = render(<Compare world={world} {...view} before={view.before!} alone={false} />)
+    const sections = html.match(/<section .*?<\/section>/gs)!
+    check(sections.length === room.shown.length, 'comparison size')
+    sections.forEach((section, j) => checkMap(section, room.shown[j]!))
+    check(html.includes('The words did not change.') === !change, 'same words')
+    check(html.includes('same round again') === control, 'same map')
+    if (control) check(html.includes('Same words again'), 'control')
+    if (change === 2) check(html.includes('more than one thing') && html.includes('Removed </span>Check the corner.'), 'new sentence')
+    if (change % 2) check(html.includes('One thing changed.') && html.includes('Added </span>now.'), 'new word')
+  }
+  for (const screen of seen) screens.add(screen)
+  console.log(state, rounds, 'rounds,', seen.size, 'different result screens')
+  expect(seen.size).toBeGreaterThanOrEqual(700)
+}, 20000)

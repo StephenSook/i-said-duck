@@ -78,8 +78,14 @@ export function explainLine(line: string, card: Card, shown?: Evidence): string 
   const { status, reason } = goalResult(shown)
   const choice = card.leftOpen ? 'The coach left the job open.' : `The coach chose ${card.who}.`
   if (reason && !line.startsWith(reason)) return status === 'missed' ? `${reason} ${line}` : `${reason} ${choice} ${line}`
-  if (reason || status !== 'uncertain' || line.startsWith(choice)) return line
-  return `${choice} The drawing did not settle it. ${line}`
+  if (reason || line.startsWith(choice)) return line
+  if (status === 'uncertain') return `${choice} The drawing did not settle it. ${line}`
+  const seat = assignedSeat(card.who)
+  const visits = shown.reading.arrivals
+  if (status === 'met' && !card.leftOpen && seat && visits?.length && !visits.some(a => a.seat === seat && a.cleared)) {
+    return `${choice} ${line}`
+  }
+  return line
 }
 
 // Only a seat label assigns the job. A number in a sentence might be a time or a cue.
@@ -92,7 +98,8 @@ export function assignedSeat(who: string): Seat | undefined {
 export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[]): string {
   const spot = spotName(shown.notes.spot, places)
   const mine = shown.answers.find((a) => a.seat === seat)
-  const go = !mine ? 'You did not draw this one.' : mine.hold ? 'Stay where you start, as you chose.' : `Go to ${landmark(mine.path.at(-1)!, places)}, as you drew it.`
+  const missing = shown.seats?.some(s => s.seat === seat && s.state === 'refused') ? 'Your arrow was refused.' : 'You did not draw this one.'
+  const go = !mine ? missing : mine.hold ? 'Stay where you start, as you chose.' : `Go to ${landmark(mine.path.at(-1)!, places)}, as you drew it.`
   const there = mine && !mine.hold && landmark(mine.path.at(-1)!, places) === spot
   if (shown.habit.state === 'dead') return there ? `You drew ${spot}. Skip that check unless you see it.` : `Skip the check at ${spot} unless you see it. ${go}`
   if (card.leftOpen) return `Nobody has the job at ${spot} yet. ${go}`
@@ -100,6 +107,7 @@ export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[])
   const named = assignedSeat(card.who)
   if (named === seat) return `This is your job. ${job}`
   if (!named) return `Ask the coach who checks ${spot}.`
-  if (there) return `You drew ${spot} too. Leave it to ${card.who}.`
+  if (there) return `You drew ${spot}. Leave the check to ${card.who}.`
+  if (shown.reading.arrivals?.some(a => a.seat === seat && a.cleared)) return `Leave the check at ${spot} to ${card.who}. ${go}`
   return `No change for you. ${go} ${card.who} checks ${spot}.`
 }

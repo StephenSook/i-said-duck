@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { answerAllFive, finish, fits, lock, pick, press } from './help.ts'
+import { answerAllFive, enter, finish, fits, lock, pick, press } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -77,6 +77,23 @@ test('the coach resolves two seat names before anyone gets a job', async ({ page
   await expect(lines).toHaveCount(5)
   await expect(lines.filter({ hasText: 'This is your job.' })).toHaveCount(1)
   await expect(lines.first()).toContainText('This is your job.')
+})
+
+test('a coach can give the next check to a different seat', async ({ page }) => {
+  await begin(page)
+  await reveal(page, 'The corner')
+  await expect(page.locator('.reveal h1')).toHaveText('Seat 1 has the job.')
+  await enter(page.getByRole('button', { name: 'Finish with these words' }))
+  await page.getByLabel('Who checks it?').fill('Seat 2')
+  await enter(page.getByRole('button', { name: 'Make the card' }))
+  const card = page.locator('.print')
+  await expect(card).toContainText('The coach chose Seat 2. Seat 2 checks it with')
+  await expect(card.locator('section li').first()).toContainText('You drew the corner. Leave the check to Seat 2.')
+  await expect(card.locator('section li').nth(1)).toContainText('This is your job.')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 800 })
+    await fits(page)
+  }
 })
 
 test('an uncertain positive needs a coach choice that prints with the card', async ({ page }) => {

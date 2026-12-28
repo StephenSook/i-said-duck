@@ -78,7 +78,8 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
                     habit.state == Habit.State.Dead -> "Skip the check at $spot unless you see it. $go"
                     card.line.leftOpen -> go
                     hasJob -> job
-                    there -> "Leave $spot to ${card.line.who}."
+                    there -> card.handOff(spot)
+                    seat in shown.details.clears -> card.handOff(spot, go)
                     else -> "No change for you. $go"
                 }
             }

@@ -30,6 +30,7 @@ abstract class CopyShared : DefaultTask() {
         }
         check("world.json", json("world.json"))
         check("habits.json", json("habits.json"))
+        check("example.json", json("example.json"))
         val rounds = json("scenes.json") as List<*>
         if (rounds.isEmpty()) throw GradleException("scenes.json has no round, so this check read nothing")
         rounds.map { (it as Map<*, *>)["scene"] }.forEach { check("scenes.json, round ${(it as Map<*, *>)["id"]}", it) }
@@ -128,6 +129,7 @@ androidComponents.beforeVariants(androidComponents.selector().withBuildType("rel
 androidComponents.onVariants { variant ->
     val copy = tasks.register<CopyShared>("copyShared${variant.name.replaceFirstChar(Char::uppercase)}") {
         texts.from(listOf("world", "habits", "scenes", "places").map { repo.resolve("content/made-up/$it.json") })
+        texts.from(repo.resolve("content/made-up/example.json"))
         texts.from(repo.resolve("contracts/constants.json"), repo.resolve("NOTICE.md"))
         texts.from(repo.resolve("web/public/fonts/OFL-GoogleSansFlex.txt"), repo.resolve("web/public/fonts/OFL-Nunito.txt"))
     }

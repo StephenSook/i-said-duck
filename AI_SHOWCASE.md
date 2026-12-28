@@ -41,7 +41,7 @@ Now the two agree on all 29,200 cases of 200 made-up seasons. See the [hand chec
 Most of the logged tasks ran outside JetBrains tools. This is still the weakest part of our entry.
 None of the 30 rows for Dec 26, 2026 lists Air or Junie.
 
-**The [log](docs/JETBRAINS-LOG.md) shows 16 tasks in JetBrains tools, all from Dec 27, 2026.**
+**The [log](docs/JETBRAINS-LOG.md) shows 18 tasks in JetBrains tools, all since Dec 27, 2026.**
 
 - **JetBrains Air** ran Codex for 12 of them from the command line. On "How it works", each count comes with a command to repeat it. When Claude Code checked that page, 2 of the 8 browser tests failed. They scrolled to the count and missed the command below it. We fixed the tests and kept the page.
 - **Junie** reported its own failed edits and tests. We changed how the source labels looked and removed one from a map with the player's own arrows.
@@ -69,6 +69,8 @@ Each commit below shows the agent's own work before later fixes.
 | Look inside the packed phone apps for anything private before they are shared | Junie | [`0c00feec90df`](https://github.com/StephenSook/i-said-duck/commit/0c00feec90df) | In a terminal, before an app is shared | `scripts/leak_scan.ts` | `scripts/leak_scan_packed.test.ts` |
 | A test file that starts `pnpm` can also run by itself | Junie | [`1a5689cc0101`](https://github.com/StephenSook/i-said-duck/commit/1a5689cc0101) | In a terminal, when a developer runs one test file | `scripts/pnpm.ts` | `web/src/habits/how.test.tsx` |
 | Nothing is cut off or split when the text is very large | Junie | [`c3997e6e34f8`](https://github.com/StephenSook/i-said-duck/commit/c3997e6e34f8) | `/play`, `/habits` and the drawing page, with large text | `web/src/habits/habits.css` | `web/e2e/large-text.spec.ts` |
+| Headlines, tables and the drawing map fit when the text is very large | Junie | [`a0de73f2d58c`](https://github.com/StephenSook/i-said-duck/commit/a0de73f2d58c) | `/habits` and the drawing page, with large text | `web/src/habits/habits.css` | `web/e2e/large-text.spec.ts` |
+| A long word gets smaller letters before it splits | Junie | [`60a8a57f0024`](https://github.com/StephenSook/i-said-duck/commit/60a8a57f0024) | Every page, on a small phone or with large text | `web/src/ui/fit.ts` | `web/e2e/large-text.spec.ts` |
 
 ## What people did and what agents did
 

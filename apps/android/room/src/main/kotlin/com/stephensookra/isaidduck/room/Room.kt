@@ -133,6 +133,17 @@ data class LastLine(val who: String = "", val withWhat: String = "", val `when`:
     val text get() = if (leftOpen) "Still open: nobody has this job." else "$who checks it with $withWhat, ${`when`}. Skip it if $skipIf."
 }
 
+private fun Content.notes(record: SceneRecord): Notes {
+    val habit = habit(record.habitId)
+    return Notes("${habit.team} set the ${habit.ability.lowercase()} here in ${habit.early.share}.", habit.early.share, habit.early.dates, record.spot)
+}
+
+internal fun Content.shown(id: String, sceneId: String, wording: String, kind: Kind, goals: List<Goal>, answers: List<Answer>): Shown {
+    val record = record(sceneId)
+    val arrows = answers.map { arrow(it.seat, it.draft) }
+    return Shown(id, kind, record.scene, notes(record), wording, goals, arrows, readSpot(record, constants, arrows, goals), this)
+}
+
 /** Reveals are kept in memory. Opening a save rebuilds them from the locked answers. */
 class Room private constructor(private val content: Content, private val state: State, private val shown: List<Shown> = emptyList(), val redo: LastLine? = null) {
     @Serializable
@@ -212,24 +223,17 @@ class Room private constructor(private val content: Content, private val state: 
 
     private val habit get() = content.habit(content.record(now.sceneId).habitId)
 
-    private fun notes(record: SceneRecord): Notes {
-        val habit = content.habit(record.habitId)
-        return Notes("${habit.team} set the ${habit.ability.lowercase()} here in ${habit.early.share}.", habit.early.share, habit.early.dates, record.spot)
-    }
-
     private fun round(): Round {
         val record = content.record(now.sceneId)
-        return Round(now.id, record.scene, notes(record), now.wording, content.limits(record).roundEndsAt)
+        return Round(now.id, record.scene, content.notes(record), now.wording, content.limits(record).roundEndsAt)
     }
 
     private val before get() = shown.lastOrNull { it.id != now.id && it.kind != Kind.SameWords }
 
     private fun readRound(play: Play): Shown {
-        val record = content.record(play.sceneId)
         val base = before
         val kind = if (base == null) Kind.First else if (words(play.wording) == words(base.wording)) Kind.SameWords else Kind.NewWords
-        val arrows = play.answers.map { content.arrow(it.seat, it.draft) }
-        return Shown(play.id, kind, record.scene, notes(record), play.wording, play.goals, arrows, readSpot(record, content.constants, arrows, play.goals), content)
+        return content.shown(play.id, play.sceneId, play.wording, kind, play.goals, play.answers)
     }
 
     /** The only code that decides what a screen may see. */

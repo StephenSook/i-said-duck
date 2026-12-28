@@ -34,6 +34,8 @@ it('every idle loop uses the visible drawing and lasts 4 to 8 seconds', () => {
     ...['main.tsx', 'net/dial.ts', 'net/dial.ts', 'habits/useHabits.ts', 'local/liveTicket.ts', 'reveal/idle.ts',
       'local/session.ts', 'local/wire.ts', 'motion/Story.tsx', 'reveal/Opening.tsx', 'reveal/save.ts', 'source/season-start.tsx'].map(path => path + ' setTimeout('),
     ...['reveal/PlayBack.tsx', 'ui/motion.ts', 'story/useWheel.ts'].flatMap(path => Array(2).fill(path + ' requestAnimationFrame(')),
+    // One frame after words, room or text size change. What it changes does not ask for another.
+    'ui/fit.ts requestAnimationFrame(',
   ].sort())
   const footer = files.find(file => file.path === 'motion/Story.tsx')!.code.split('function PeekFooter')[1]
   expect(footer).toMatch(/if \(!idle\) return[\s\S]*paused: true[\s\S]*watchVisible\(node,[\s\S]*loop\.pause\(\)/)

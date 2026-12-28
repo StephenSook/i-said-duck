@@ -35,6 +35,10 @@
     ],
     "goals": [{"how": "clear-with-ability", "who": "one", "grade": "best"}],
     "reading": {"seats": [1], "groups": [[1], [2]], "arrivals": [], "goalsMet": [true], "sure": true, "uncoveredFor": 0},
+    "seats": [
+      {"seat": 1, "state": "answered"}, {"seat": 2, "state": "answered"},
+      {"seat": 3, "state": "no-answer"}, {"seat": 4, "state": "refused"}, {"seat": 5, "state": "no-answer"}
+    ],
     "reasons": []
   },
   "card": {
@@ -58,6 +62,11 @@
       "name": "left open", "alive": true, "leftOpen": true, "seat": 2,
       "line": "Still open: nobody has this job.",
       "mine": "Nobody has the job at Low road yet. Stay where you start, as you chose."
+    },
+    {
+      "name": "refused", "alive": true, "leftOpen": true, "seat": 4,
+      "line": "Still open: nobody has this job.",
+      "mine": "Nobody has the job at Low road yet. Your arrow was refused."
     },
     {
       "name": "no answer", "alive": true, "seat": 5,

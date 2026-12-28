@@ -107,8 +107,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
             if (first) MainButton("Change the words") { game.send(Coach) { ClientMsg.Next(it) } } else MainButton("Put both side by side") { game.open(Extra.Compare) }
         },
     ) {
-        Title(title)
-        now.details.countLine?.let { Text(it) }
+        ResultHeading(now.details)
         if (!wide) CrowdCard { map() }
         Card {
             if (now.missing.isEmpty()) Tag(TableWords.ALL)
@@ -120,10 +119,17 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
 }
 
 @Composable
+internal fun ResultHeading(details: RevealDetails, detail: String? = null) {
+    Title(details.title)
+    (details.countLine ?: detail)?.let { Text(it) }
+}
+
+@Composable
 internal fun ShownMap(
     world: World, scene: PublicScene, spot: List<Point>, details: RevealDetails,
     modifier: Modifier = Modifier, me: Seat? = null, guess: MapArrow? = null,
-    spotWord: String = details.spotWord, clock: (() -> Double)? = null, drawn: () -> Float = { 1f },
+    spotWord: String = details.spotWord, clock: (() -> Double)? = null,
+    progress: ((Seat) -> Double)? = null, drawn: () -> Float = { 1f },
 ) {
     val arrows = details.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.headAt, it.draft.hold) }
     val extra = guess?.let {
@@ -133,7 +139,7 @@ internal fun ShownMap(
     MapPicture(
         world, scene, spot, spotWord, modifier.picture(details.spoken + extra), me = me,
         arrows = arrows + listOfNotNull(guess), missing = details.missing.toSet(), drawn = drawn,
-        progress = clock?.let { time -> { who -> details.arrows.first { it.seat == who }.progress(time()) } },
+        progress = progress ?: clock?.let { time -> { who -> details.arrows.first { it.seat == who }.progress(time()) } },
     )
 }
 

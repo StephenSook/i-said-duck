@@ -6,6 +6,11 @@ struct Start: View {
     @Environment(Game.self) private var game
     private var sentence: String { game.sentence ?? writing.firstWords }
     @Environment(\.horizontalSizeClass) private var width
+    @State private var playing = false
+    @State private var tryIt = false
+    private enum Target { case play, draw }
+    @AccessibilityFocusState private var spoken: Target?
+    @FocusState private var focus: Target?
 
     var body: some View {
         Page(tone: Look.sun) {
@@ -28,10 +33,36 @@ struct Start: View {
             }
         } footer: {
             VStack(spacing: 0) {
-                if game.site.canJoin { Button("Join a room") { game.joining = true }.buttonStyle(.quiet) }
+                // The example stands here, so somebody who opens the app sees it without scrolling.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 24) { others }
+                    VStack(spacing: 0) { others }
+                }
+                .buttonStyle(.quiet)
                 Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence) } }.buttonStyle(.main)
+                    .focused($focus, equals: .draw)
+                    .accessibilityFocused($spoken, equals: .draw)
             }
         }
+        .sheet(isPresented: $playing, onDismiss: {
+            focus = tryIt ? .draw : .play
+            spoken = tryIt ? .draw : .play
+        }) {
+            ExampleSheet {
+                tryIt = $0
+                playing = false
+            }
+            .presentationSizing(.page)
+        }
+    }
+
+    @ViewBuilder private var others: some View {
+        if game.sentence == nil {
+            Button("Play the example") { tryIt = false; playing = true }
+                .focused($focus, equals: .play)
+                .accessibilityFocused($spoken, equals: .play)
+        }
+        if game.site.canJoin { Button("Join a room") { game.joining = true } }
     }
 
     private var habit: some View {
