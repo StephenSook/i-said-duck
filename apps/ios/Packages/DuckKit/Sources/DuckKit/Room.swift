@@ -212,7 +212,7 @@ public struct Shown: Sendable, Identifiable {
         let sure = reading.isSure(record: record, constants: content.constants, answers: answers, goals: goals)
         (result, reason) = goalResult(goals, reading.goalsMet, sure, answers.map(\.draft.hold))
         let clears = zip(answers, reading.visits).compactMap { $1.clears ? $0.seat : nil }
-        let who = clears.count == 1 ? "Seat \(clears[0].rawValue)" : ""
+        let who = result != .uncertain && clears.count == 1 ? "Seat \(clears[0].rawValue)" : ""
         let cue = "you see it is not there"
         let skip = words(round.wording) == words(cue) ? content.habit(record.habitId).skipExample : cue
         suggestedLine = LastLine(who: who, withWhat: "a drone", when: "before anyone goes in", skipIf: skip)

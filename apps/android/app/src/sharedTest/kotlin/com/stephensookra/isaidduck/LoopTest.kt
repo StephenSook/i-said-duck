@@ -368,7 +368,9 @@ class KeepTest : Hands<MainActivity>(MainActivity::class.java) {
         drawFive()
         press("Show all five")
         press("Finish with these words")
-        sees("Which seat?, Choose one seat")
+        // Nobody used an ability, so there is no seat to give the job to.
+        sees("The words left this open.")
+        doesNotSee("Which seat?")
         press("Leave this open on purpose.")
         page.activityRule.scenario.recreate()
         page.waitUntil { "Make the card" in everythingSaid }

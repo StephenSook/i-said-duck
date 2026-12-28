@@ -131,7 +131,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
     }
     const clears = shown.reading.arrivals.filter(a => a.cleared)
     return {
-      who: clears.length === 1 ? `Seat ${clears[0]!.seat}` : '', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
+      who: !uncertain && clears.length === 1 ? `Seat ${clears[0]!.seat}` : '', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
     }
   })
   const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(lineSlot, next) }

@@ -49,7 +49,7 @@ enum class Kind(val say: String) { First("First words"), NewWords("New words"), 
 data class Shown(val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String, val goals: List<Goal>, val arrows: List<Arrow>, val reading: SpotReading, private val ability: String) {
     val result get() = reading.result
     val suggestedLine: LastLine get() {
-        val who = seatsWhere { it.clears }.singleOrNull()?.let { "Seat ${it.number}" }.orEmpty()
+        val who = if (result == GoalResult.Uncertain) "" else seatsWhere { it.clears }.singleOrNull()?.let { "Seat ${it.number}" }.orEmpty()
         val cue = "you see it is not there"
         val skip = if (words(wording) == words(cue)) skipExample(ability) else cue
         return LastLine(who, "a drone", "before anyone goes in", skip)
