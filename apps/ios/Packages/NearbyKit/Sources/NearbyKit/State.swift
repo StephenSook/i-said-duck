@@ -40,6 +40,8 @@ public struct PlayerState {
     var askingReason = false
     var closed = false
     var shown = false
+    /// What the core said last.
+    private(set) var step: PhoneState?
     public var openLabel: String { locked ? "Open mine now" : "Show the arrows" }
     public var openQuestion: String {
         locked ? "Open your arrow before three phones sign?" : "Show arrows before three phones sign?"
@@ -93,6 +95,7 @@ public struct PlayerState {
         round = try step.roundJson.map(decode)
         drawing = try step.drawingJson.map(decode)
         answers = try decode(step.answersJson)
+        self.step = step
     }
 }
 

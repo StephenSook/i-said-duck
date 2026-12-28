@@ -1,6 +1,7 @@
 import DuckCore
 import DuckKit
 import Foundation
+import Observation
 import Testing
 @testable import NearbyKit
 
@@ -326,3 +327,21 @@ import Testing
     #expect(state.openLabel == "Open mine now")
     #expect(state.openQuestion == "Open your arrow before three phones sign?")
 }
+
+/// An open menu loses the finger when the page behind it is drawn again.
+@MainActor @Test func aQuietSecondDoesNotRedrawThePage() async throws {
+    let practice = try Practice(5)
+    defer { practice.finish() }
+    try practice.start()
+    let phone = practice.players[0]
+    let changed = Changed()
+    withObservationTracking { _ = phone.state } onChange: { changed.yes = true }
+    try await Task.sleep(for: .seconds(2.5))
+    #expect(!changed.yes)
+    let seat = try #require(phone.state.seat)
+    let round = try #require(phone.state.round?.round)
+    phone.draw(.staying(at: round.scene.start(of: seat)))
+    #expect(changed.yes)
+}
+
+private final class Changed: @unchecked Sendable { var yes = false }

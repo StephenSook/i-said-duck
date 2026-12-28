@@ -251,7 +251,7 @@ import Observation
         String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
     }
 
-    private func apply(reason: Reason? = nil, _ action: (PhoneRoom) throws -> PhoneState) {
+    private func apply(reason: Reason? = nil, quiet: Bool = false, _ action: (PhoneRoom) throws -> PhoneState) {
         guard let room, let store, service != nil else { return }
         do {
             var step = try action(room)
@@ -261,8 +261,12 @@ import Observation
                 step = try room.reason(reasonJson: encode(reason))
                 messages += step.send
             }
-            (state.closed, state.shown) = store.roundFlags
-            try state.show(step)
+            let flags = store.roundFlags
+            // Drawing the page again closes an open menu and clears the last message, so only news does that.
+            if !quiet || step != state.step || flags != (state.closed, state.shown) {
+                (state.closed, state.shown) = flags
+                try state.show(step)
+            }
             if let peer {
                 for text in messages { line.send(text, to: peer) }
             }
@@ -291,7 +295,7 @@ import Observation
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
                 guard let self, !Task.isCancelled else { return }
-                self.apply { try $0.tick() }
+                self.apply(quiet: true) { try $0.tick() }
             }
         }
     }
