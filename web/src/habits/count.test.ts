@@ -6,6 +6,14 @@ const data = shipped()
 const at = (text: string) => read(new URLSearchParams(text), data)
 const seen = (text: string) => find(at(text), data)
 
+test('a weapon total never claims an extra filter that cannot change it', () => {
+  const url = 'team=The+Geese&map=Pondside&side=defence&ability=Operator'
+  const look = at(url + '&weapon=Odin&patch=0.2&when=buy&comp=cypher')
+  expect(find(look, data)).toMatchObject({ kind: 'weapon', view: { weapon: 'Operator' } })
+  expect(look).toEqual(at(url))
+  expect(at('habit=geese-pondside-alarm&weapon=Odin').weapon).toBe('Odin')
+})
+
 test('counts come from boxes, one part at a time', () => {
   const h = habit([[3, 4], [2, 4]], [[1, 5]])
   expect(countOf(h.boxes, 'early')).toEqual({ hits: 5, rounds: 8, series: 2, from: '2031-03-01', to: '2031-03-02' })

@@ -1,8 +1,9 @@
 // Small notes kept in this tab only. Nothing here leaves the browser.
 const memory = new Map<string, string>()
 const brokenDrafts = new Map<string, string>()
-const isDraft = (key: string) => /^duck-(words|draft)-/.test(key)
-export const hasUnsavedDraft = () => [...memory].some(([key, text]) => isDraft(key) && text !== 'null')
+const isDraft = (key: string) => /^duck-(words|draft|line)-/.test(key)
+export const unsaved = (key: string) => memory.has(key) && memory.get(key) !== 'null'
+export const hasUnsavedDraft = () => [...memory.keys()].some(key => isDraft(key) && unsaved(key))
 
 /** Returns false when the browser would not save it, so the page can say so. It still works until the page closes. */
 export function keep(key: string, value: unknown): boolean {
@@ -43,4 +44,6 @@ export function forgetMatching(pattern: RegExp) {
 export const sentenceSlot = 'duck-sentences'
 export function endVisit() {
   if (!keep(sentenceSlot, null)) keep(sentenceSlot, [])
+  // Leave saved visits, live keys and the opt-in library alone.
+  forgetMatching(/^duck-(together$|steps$|step-|words-|line-|draft-|seen-|table-|room-|coach-\w{5}$|visit-[\w-]{22}-draft-)/)
 }

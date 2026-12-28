@@ -9,6 +9,7 @@ import { Broken } from '../ui/Broken.tsx'
 import { apply, newRoom, recordOf, viewFor, type Room } from './room.ts'
 import { openRoom } from './tabs.ts'
 import { openTicket } from './ticket.ts'
+import { endVisit, keep, kept } from './keep.ts'
 import { demoReveal, readTogether, saveTogether, prepareTogether } from './together.ts'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
@@ -95,6 +96,24 @@ function locked() {
   step(1, { type: 'skip-guess', roundId: seal.roundId })
   return room
 }
+
+it('the logo ends the shared turn and clears practice drafts and rooms', () => {
+  storage()
+  const room = locked()
+  const result = apply(room, 'coach', { type: 'reveal', roundId: room.now.id }, { now: room.now.sealedAt })
+  if ('refused' in result) throw Error(result.refused.why)
+  saveTogether(result.room, readTogether(false).turn)
+  expect(readTogether(true).room.now.answers).toHaveLength(1)
+  const visit = 'duck-visit-' + 'v'.repeat(22)
+  const drafts = ['duck-words-' + room.id, 'duck-line-' + room.id, 'duck-draft-alone-test', 'duck-seen-' + room.id,
+    'duck-room-abcde-test', 'duck-coach-abcde', 'duck-table-test', 'duck-step-made-up', visit + '-draft-1']
+  for (const key of drafts) keep(key, wording)
+  keep(visit, 'pending')
+  endVisit()
+  expect(readTogether(true).resumed).toBe(false)
+  expect(drafts.map(key => kept(key))).toEqual(drafts.map(() => null))
+  expect(kept(visit)).toBe('pending')
+})
 
 it('the demo waits for all five unless the coach asks to see a partial round', () => {
   const room = locked()

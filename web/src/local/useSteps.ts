@@ -1,8 +1,9 @@
 // Back, Forward and reload bring back each step of a practice alone.
-// The link names the round, the words and the step. It never holds an arrow, a key or a guess.
+// The link includes the marked goals, never an arrow, a key or a guess.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import type { Draft } from '@duck/contracts'
+import type { Draft, Goal } from '@duck/contracts'
+import { GOALS } from '../ui/words.ts'
 import { madeUp } from '../content.ts'
 import { endVisit, keep, kept } from './keep.ts'
 import { packRoom, type PackedRoom } from './snapshot.ts'
@@ -10,7 +11,7 @@ import type { Room } from './room.ts'
 
 export type Side = '' | 'compare' | 'last'
 export type Step = { room: Room; side: Side; mine?: Draft | null; restarted?: boolean; saved?: boolean }
-export type StepLink = { round: string; words: string; step: string }
+export type StepLink = { round: string; words: string; step: string; goals: Goal[] }
 const MOST = 30
 const slot = (id: string) => `duck-step-${id}`
 type StoredStep = { room: PackedRoom; side: Side; mine?: Draft | null }
@@ -21,8 +22,21 @@ function savedSteps(): string[] {
 }
 
 // Back can point anywhere in the list. Never evict the current step to make room.
-export function saveStep(name: string, next: Step, current?: string, replace = false): boolean {
-  const ids = savedSteps()
+export function saveStep(name: string, next: Step, current?: string, replace = false, steps?: Map<string, Step>): boolean {
+  let ids = savedSteps()
+  // Browser replace keeps Forward. Retire dependent steps even if the new save fails.
+  if (replace && current) {
+    const live = steps ? [...steps.keys()] : []
+    const after = (list: string[]) => list.slice(list.indexOf(current) + 1)
+    const later = new Set([...after(live), ...(ids.includes(current) ? after(ids) : [])])
+    for (const id of later) {
+      if ((steps?.get(id) ?? storedStep(id))?.room?.id !== next.room.id) continue
+      keep(slot(id), null)
+      steps?.delete(id)
+      ids = ids.filter(key => key !== id)
+    }
+    steps?.delete(current)
+  }
   const text = JSON.stringify({ room: packRoom(next.room), side: next.side, mine: next.mine })
   const key = slot(name)
   const save = (evicted?: string) => {
@@ -67,13 +81,20 @@ export function stepName({ room, side }: Step): string {
 export function linkOf(step: Step): string {
   const name = stepName(step)
   if (!name) return ''
-  const words = step.room.now.wording || step.room.shown.at(-1)?.wording || ''
-  return `#${new URLSearchParams({ round: step.room.now.sceneId, step: name, words })}`
+  const { now, shown } = step.room
+  const round = now.wording ? now : shown.at(-1) ?? now
+  const params = new URLSearchParams({ round: now.sceneId, step: name, words: round.wording })
+  const goals = round.goals.map(g => g.how).join(',')
+  if (goals && goals !== GOALS[0]!.goal.how) params.set('goals', goals)
+  return '#' + params
 }
 export function readLink(hash: string): StepLink | null {
   const p = new URLSearchParams(hash.replace(/^#/, ''))
   const [round, words] = [p.get('round'), p.get('words')?.trim().slice(0, 200)]
-  return round && words ? { round, words, step: p.get('step') ?? 'draw' } : null
+  if (!round || !words) return null
+  const marked = p.get('goals')?.split(',')
+  const goals = GOALS.flatMap(({ goal }) => marked?.includes(goal.how) ? [goal] : [])
+  return { round, words, step: p.get('step') ?? 'draw', goals: goals.length ? goals : [GOALS[0]!.goal] }
 }
 
 declare global {
@@ -108,8 +129,6 @@ export function useSteps(
     if (!fresh) return
     endVisit()
     steps.clear()
-    for (const name of savedSteps()) keep(slot(name), null)
-    keep('duck-steps', null)
   }, [fresh, location.key, steps])
   const writing = opening?.key === location.key
   const id = writing ? undefined : stepId(location.state)
@@ -142,7 +161,7 @@ export function useSteps(
   const go = useCallback((next: Step, how: 'push' | 'replace' | 'initial' = 'push') => {
     if (left.current) return
     const name = crypto.randomUUID()
-    const saved = saveStep(name, next, id, how === 'replace')
+    const saved = saveStep(name, next, id, how === 'replace', steps)
     steps.set(name, { ...next, saved })
     if (how === 'push') left.current = true
     const search = next.room.content.world.name === madeUp.world.name ? '' : '?habit=' + encodeURIComponent(next.room.habitId)
