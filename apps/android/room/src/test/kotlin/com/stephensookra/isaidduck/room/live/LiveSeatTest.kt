@@ -87,7 +87,7 @@ class LiveSeatTest {
             line.events.message("""{"type":"view","view":$end}""")
             val page = assertIs<View.Finished>(player.state.display(madeUp))
             assertEquals(expected.jsonPrimitive.content, page.line)
-            assertEquals("You did not draw this one.", page.mine)
+            assertEquals("No arrow from you in this one.", page.mine)
         }
     }
 

@@ -253,6 +253,28 @@ it('brings a correction from another coach tab into this tab\'s list', () => {
   expect(see(readRound(room, roundId, []))).toEqual([])
 })
 
+it('brings a correction into the list when this tab first sees it in the next round', () => {
+  storage()
+  let heard!: Heard
+  connect({ roomId, token: key, remember: false, dial: (_, events) => {
+    heard = events
+    return { send: () => {}, close: () => {} }
+  } })
+  const join = () => { heard.open(); heard.message({ type: 'welcome', role: 'coach', token: key }) }
+  const result = () => sentences()!.map(row => row.result)
+  join()
+  const room = played()
+  const view = viewFor('coach', room)
+  heard.message({ type: 'view', view })
+  const [before] = result()
+  heard.lost('left')
+  const next = step(readRound(room, room.now.id, []), { type: 'next', roundId: room.now.id })
+  join()
+  heard.message({ type: 'view', view: viewFor('coach', next) })
+  expect(result()).toHaveLength(1)
+  expect(result()).not.toEqual([before])
+})
+
 it('keeps saved sentence results on the map where they were tried', () => {
   storage()
   const shown = played().shown[0]!

@@ -71,7 +71,7 @@
     {
       "name": "open missing", "alive": true, "leftOpen": true, "seat": 3,
       "line": "Still open: nobody has this job.",
-      "mine": "You did not draw this one."
+      "mine": "No arrow from you in this one."
     },
     {
       "name": "refused", "alive": true, "leftOpen": true, "seat": 4,
@@ -81,7 +81,7 @@
     {
       "name": "no answer", "alive": true, "seat": 5,
       "line": "Seat 1 checks it with a drone, before we go in. Skip it if their alarm box is gone.",
-      "mine": "No change for you. You did not draw this one. Seat 1 checks Low road."
+      "mine": "No change for you. No arrow from you in this one. Seat 1 checks Low road."
     },
     {
       "name": "server wins", "seat": 2, "sent": "Keep your spot.",

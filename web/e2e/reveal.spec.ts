@@ -176,7 +176,7 @@ test('a call that names a seat says when another seat cleared it', async ({ page
   await page.getByLabel('Who checks it?').fill('Seat 3')
   await press(page, 'Make the card')
   const lines = page.locator('.print section li')
-  await expect(lines.nth(1)).toHaveText('Seat 2. You did not draw this one. Seat 3 checks the corner.')
+  await expect(lines.nth(1)).toHaveText('Seat 2. No arrow from you in this one. Seat 3 checks the corner.')
   await expect(lines.nth(3)).toContainText('No change for you.')
   for (const width of [320, 390, 1366]) {
     await page.setViewportSize({ width, height: 800 })

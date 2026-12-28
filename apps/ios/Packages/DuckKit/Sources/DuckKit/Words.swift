@@ -561,7 +561,7 @@ extension LastLine {
         if hold { go = "Stay where you start, as you chose." }
         else if let end { go = "\(move(end)), as you drew it." }
         else if refused { go = "Your arrow was refused." }
-        else { go = "You did not draw this one." }
+        else { go = "No arrow from you in this one." }
         if leftOpen {
             guard let end else { return go }
             return hold ? "Stay where you start." : "\(move(end))."

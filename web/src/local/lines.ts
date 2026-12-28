@@ -103,7 +103,7 @@ export function playerLine(seat: Seat, card: Card, shown: Shown, places: Spot[])
   const spot = spotName(shown.notes.spot, places)
   const mine = shown.answers.find((a) => a.seat === seat)
   const refused = shown.seats?.some(s => s.seat === seat && s.state === 'refused')
-  const missing = refused ? 'Your arrow was refused.' : 'You did not draw this one.'
+  const missing = refused ? 'Your arrow was refused.' : 'No arrow from you in this one.'
   const destination = mine && !mine.hold ? nameAt(mine.path.at(-1)!, places).replace(/\bThe /, 'the ') : null
   const move = !destination ? 'Stay where you start' : destination === OPEN_GROUND ? 'Go to open ground'
     : destination.startsWith('Near ') ? 'Go near ' + destination.slice(5) : `Go to ${destination}`

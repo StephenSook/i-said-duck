@@ -232,7 +232,7 @@ private func reply(_ name: String) throws -> ServerMsg {
             Issue.record("Missing card"); return
         }
         #expect(text == row.expected)
-        #expect(mine == "You did not draw this one.")
+        #expect(mine == "No arrow from you in this one.")
     }
 }
 

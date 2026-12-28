@@ -380,7 +380,7 @@ internal fun LastLine.playerLine(seat: Seat, spot: String, end: String?, hold: B
     val there = !hold && end == spot
     val move = if (end?.startsWith("near ") == true) "Go $end" else "Go to $end"
     val go = when {
-        end == null -> if (refused) "Your arrow was refused." else "You did not draw this one."
+        end == null -> if (refused) "Your arrow was refused." else "No arrow from you in this one."
         hold -> "Stay where you start, as you chose."
         else -> "$move, as you drew it."
     }
