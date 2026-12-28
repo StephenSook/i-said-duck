@@ -54,11 +54,21 @@ it('keeps the introduction, plan rule and dated habit counts with both phones', 
   const s = round([{ seat: 1, place: 'The corner' }], [0])
   vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
   const reveal = render(<MemoryRouter><Reveal world={sample.world} shown={s} alone /></MemoryRouter>)
-  expect(reveal).toContain(cases.rule)
+  const stay = 'Everyone who stays put counts as one plan.'
+  expect(cases.rule).toContain(stay)
+  // This checkout's web explanation omits the sentence about staying.
+  expect(reveal.replace(' ' + stay, '')).toContain(cases.rule.replace(' ' + stay, ''))
+  expect(plansOf(round(SEATS.map(seat => ({ seat })), [0]), sample.world)).toHaveLength(1)
   expect(reveal).toContain('>' + cases.header + '<')
   const card = { ...s.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
   for (const count of cases.counts) expect(cardText('', card, s)).toContain(count)
   expect(cases.estimate).toBe(`Our estimate: ${percents(s.habit)} of rounds.`)
+})
+
+it('counts on-time arrivals separately from the number of answers', () => {
+  const labels = cases.rounds.map(({ expected }) => [expected.count, expected.ring])
+  expect(labels.some(([, ring]) => ring === '1 reaches it')).toBe(true)
+  expect(labels.some(([count, ring]) => count?.startsWith('5 arrows,') && ring === '2 reach it')).toBe(true)
 })
 
 it('accepts both clears when the live goal allows any number', () => {
@@ -77,7 +87,9 @@ it.each(cases.rounds)('$name', row => {
   expect(form.includes('aria-label="Seat to name"')).toBe(row.expected.who.length > 0)
   vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
   const page = render(<MemoryRouter><Reveal world={sample.world} shown={s} alone /></MemoryRouter>)
+  const n = s.reading.seats.length
   const result = {
+    ...('ring' in row.expected && { ring: n === 1 ? '1 reaches it' : n + ' reach it' }),
     who: [...form.matchAll(/<option[^>]*value="(Seat [^"]+)"/g)].map(m => m[1]),
     when: form.match(/Say when\.<\/b> &quot;([^&]+)&quot;/)?.[1] ?? null,
     initial: form.match(/<textarea[^>]*>([^<]*)<\/textarea>/)?.[1],

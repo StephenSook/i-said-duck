@@ -21,7 +21,13 @@ public struct RoomSite {
 
     The room makes a seat key for you. Your device sends it back each time you rejoin.
 
-    The room empties after 24 hours. A copy stays if the coach saves the session.
+    Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it.
+
+    Keychain holds a code and key for each room and the last link you used. Keys have no time limit. The app removes a seat when it sees the room end. Tap Forget rooms to remove them all.
+
+    This device keeps one live draft, including a guess, and up to four waiting arrows for up to 24 hours. Leave room clears the draft. A fifth arrow replaces the oldest. Forget rooms clears both. Device backups may include these files.
+
+    This device keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired files when it opens or reads them.
     """
 }
 

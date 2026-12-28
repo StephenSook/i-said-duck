@@ -7,7 +7,7 @@
     "Smoke"
   ],
   "intro": "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?",
-  "rule": "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Different places can be right. What counts is that somebody takes the job.",
+  "rule": "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Everyone who stays put counts as one plan. Different places can be right. What counts is that somebody takes the job.",
   "header": "There at",
   "estimate": "Our estimate: 44% to 66% of rounds.",
   "counts": [
@@ -67,6 +67,7 @@
       ],
       "goals": [0],
       "expected": {
+        "ring": "5 reach it",
         "who": [
           "Seat 4, clear the alarm box before we go in.",
           "Seat 5, clear the alarm box before we go in.",
@@ -96,6 +97,7 @@
       ],
       "goals": [0],
       "expected": {
+        "ring": "2 reach it",
         "who": [
           "Seat 3, clear the alarm box before we go in.",
           "Seat 1, clear the alarm box before we go in.",
@@ -310,6 +312,7 @@
       "goals": [0],
       "wording": "Look here.",
       "expected": {
+        "ring": "1 reaches it",
         "who": [],
         "when": null,
         "initial": "Look here.",
@@ -345,6 +348,7 @@
       ],
       "goals": [0],
       "expected": {
+        "ring": "2 reach it",
         "who": [
           "Seat 2, clear the alarm box before we go in.",
           "Seat 1, clear the alarm box before we go in."

@@ -26,7 +26,10 @@ class WordsTest {
         assertEquals(listOf("The corner", "Long gate"), now.arrows.map { it.endsNear })
         val run = madeUp.places.getValue("pond-1").first { it.name == "Long gate" }.routeFrom.getValue(seat(2)).metres / 5.4
         assertEquals(2 + run, now.arrows[1].thereAt, 0.001)
-        assertEquals("Seat 1 leaves at 0 seconds and ends near The corner at ${now.arrows[0].headAt.whole} seconds, with a drone.", now.arrows[0].spoken)
+        assertEquals("Seat 1 leaves at 0 seconds and ends near The corner at ${now.arrows[0].thereAt.whole} seconds, with a drone.", now.arrows[0].spoken)
+        val shorter = now.arrows.first().copy(headAt = 0.0)
+        assertTrue(shorter.thereAt > 1)
+        assertEquals(now.arrows.first().spoken, shorter.spoken)
         assertTrue(now.spoken.startsWith("2 arrows. Seat 1 leaves"))
         assertTrue(now.spoken.endsWith("Seats 3, 4 and 5: no answer."))
     }
@@ -76,7 +79,7 @@ class WordsTest {
     )
     @Serializable private data class Expected(
         val who: List<String>, val `when`: String?, val initial: String, val title: String, val count: String? = null,
-        val request: String, val live: String, val times: List<Int>, val plans: List<Row>,
+        val request: String, val live: String, val times: List<Int>, val plans: List<Row>, val ring: String? = null,
     )
     @Serializable private data class Row(val seats: List<Seat>, val place: String, val time: String, val detail: String)
 
@@ -91,6 +94,7 @@ class WordsTest {
         for (count in cases.counts) assertContains(card.shareText, count)
         assertEquals(cases.intro, Sentences.INTRO)
         assertEquals(cases.rule, Sentences.RULE)
+        assertContains(Sentences.RULE, "Everyone who stays put counts as one plan.")
         assertEquals(cases.header, Sentences.HEADER)
         assertEquals(cases.states, Sentences.seatState)
         assertEquals(cases.estimate, habit.estimate)
@@ -116,6 +120,10 @@ class WordsTest {
                 row.wording ?: cases.first, goals, arrows, readSpot(record, madeUp.constants, arrows, goals), madeUp)
             val facts = shown.details
             val want = row.expected
+            want.ring?.let {
+                assertEquals(it, facts.spotWord)
+                assertContains(facts.spoken, it)
+            }
             assertEquals(want.title, facts.title, row.name)
             assertEquals(want.count, facts.countLine, row.name)
             assertEquals(want.initial, shown.rewords.initial, row.name)

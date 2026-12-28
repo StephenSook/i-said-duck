@@ -69,77 +69,157 @@ private class Socket(invite: Invite, events: Events) : Line {
 }
 
 @Serializable
-internal class SavedSeat(
+internal data class SavedSeat(
     val link: String, val token: String, val seat: Seat, val pending: ClientMsg?,
-    val drawing: View.Drawing?, val sketch: Sketch,
+    val drawing: View.Drawing?, val sketch: Sketch, val savedAt: Long = 0,
 )
 
 // Keep writes in order. A drag should not wait for the disk at every point.
 private val seatWrites = Dispatchers.IO.limitedParallelism(1).asExecutor()
 
-internal class SeatStore(private val context: Context) {
+@Serializable
+internal data class Instructions(val seat: Seat, val line: String, val mine: String?, val savedAt: Long)
+
+private const val DAY = 86_400_000L
+
+internal class SeatStore(private val context: Context, private val now: () -> Long = System::currentTimeMillis) {
     private val prefs get() = context.getSharedPreferences("live-seat", Context.MODE_PRIVATE)
     val notices = Notices()
-    val readFailed = "Could not restore your seat. You can type the seat code again."
+    val readFailed = "Could not restore your seat. Ask the coach for a new link."
+    private val writeFailed = "Could not save your seat. Keep the app open. We will try again."
     private val damagedSeat = "damagedSeat"
     private val damagedDrawing = "damagedDrawing"
     private var latest: CompletableFuture<Boolean>? = null
+    private var retry: Cancel? = null
     var failed by mutableStateOf(false)
         private set
 
-    fun read(): SavedSeat? = runCatching {
-        val entries = CompletableFuture.supplyAsync({ prefs.all }, seatWrites).join()
+    private var seats = emptyList<SavedSeat>()
+    private var last: Instructions? = null
+    private var loaded = false
+
+    private fun load() {
+        if (loaded) return
+        val entries = runCatching { CompletableFuture.supplyAsync({ prefs.all }, seatWrites).join() }.getOrElse {
+            notices.show(readFailed)
+            return
+        }
+        loaded = true
         if (damagedSeat in entries) warn(damagedSeat, readFailed)
         if (damagedDrawing in entries) warn(damagedDrawing, DRAWING_LOST)
-        val text = entries["seat"]?.toString() ?: return null
-        runCatching {
-            val seat = Json.decodeFromString<SavedSeat>(text)
-            // Only the shape counts here. A whole link that this app may not open is not damaged. Joining says why.
-            require(seat.token.isNotBlank() && invite(seat.link, seat.link.substringBefore("/play#"), debug = true) != null)
-            seat
-        }.getOrElse {
-            warn(damagedSeat, readFailed)
-            save(null, backup = damagedSeat)
-            null
+        last = (entries["line"] as? String)?.let {
+            runCatching { Json.decodeFromString<Instructions>(it) }.getOrElse {
+                notices.show("Could not read your last line.")
+                null
+            }
         }
-    }.getOrElse {
-        notices.show(readFailed)
-        null
+        var damaged: String? = null
+        seats = (0..3).mapNotNull { index ->
+            val text = entries[slot(index)]?.toString() ?: return@mapNotNull null
+            runCatching {
+                val seat = Json.decodeFromString<SavedSeat>(text)
+                require(seat.token.isNotBlank() && invite(seat.link, seat.link.substringBefore("/play#"), debug = true) != null)
+                seat
+            }.getOrElse {
+                damaged = text
+                warn(damagedSeat, readFailed)
+                null
+            }
+        }
+        // The previous version kept one seat without a date. Give it one day on first read.
+        if (damaged != null || seats.any { it.savedAt == 0L }) {
+            seats = seats.map { if (it.savedAt == 0L) it.copy(savedAt = now()) else it }
+            write(backup = damaged?.let { damagedSeat to it })
+        }
     }
 
-    @SuppressLint("UseKtx") // The short form does not say whether the save worked.
+    private fun slot(index: Int) = if (index == 0) "seat" else "seat$index"
+
+    private fun expire() {
+        load()
+        val time = now()
+        val fresh = seats.filter { time - it.savedAt < DAY }
+        val line = last?.takeIf { time - it.savedAt < DAY }
+        if (fresh.size == seats.size && last == line) return
+        seats = fresh
+        last = line
+        write()
+    }
+
+    fun read(link: String? = null): SavedSeat? {
+        expire()
+        return seats.firstOrNull { link == null || it.link == link }
+    }
+
+    fun instructions(): Instructions? {
+        expire()
+        return last
+    }
+
+    fun removeInstructions() {
+        load()
+        last = null
+        write()
+    }
+
+    @SuppressLint("UseKtx")
     private fun warn(key: String, reason: String) {
         notices.show(reason) {
             val removed = runCatching { prefs.edit().remove(key).commit() }.getOrDefault(false)
-            if (!removed) result(false)
+            if (!removed) notices.show(SAVE_FAILED)
         }
     }
 
     fun repairDrawing(seat: SavedSeat) {
         warn(damagedDrawing, DRAWING_LOST)
-        val repaired = SavedSeat(seat.link, seat.token, seat.seat, seat.pending, seat.drawing, Sketch())
-        save(repaired, backup = damagedDrawing)
+        save(seat.copy(sketch = Sketch()), backup = damagedDrawing to Json.encodeToString(seat))
     }
 
-    @SuppressLint("UseKtx") // The short form does not say whether the save worked.
-    fun save(value: SavedSeat?, dragging: Boolean = false, backup: String? = null) {
+    fun forget(link: String, finished: View.Finished? = null) {
+        load()
+        val seat = seats.find { it.link == link }
+        if (finished != null && seat != null) last = Instructions(seat.seat, finished.line, finished.mine, now())
+        seats = seats.filterNot { it.link == link }
+        write()
+    }
+
+    fun save(value: SavedSeat, dragging: Boolean = false, backup: Pair<String, String>? = null) {
+        load()
+        val time = now()
+        val others = seats.filter { it.link != value.link && time - it.savedAt < DAY }
+        seats = listOf(value.copy(savedAt = time)) + others.take(3)
+        write(dragging, backup)
+    }
+
+    @SuppressLint("UseKtx") // commit reports whether the snapshot made it to disk.
+    private fun write(dragging: Boolean = false, backup: Pair<String, String>? = null) {
+        retry?.invoke()
+        retry = null
+        val rooms = seats
+        val instructions = last
         val write = CompletableFuture.supplyAsync({
             runCatching {
-                val text = value?.let { Json.encodeToString(it) }
                 val edit = prefs.edit()
-                if (backup != null) edit.putString(backup, prefs.all["seat"]?.toString())
-                edit.putString("seat", text).commit()
+                if (backup != null) edit.putString(backup.first, backup.second)
+                for (index in 0..3) edit.putString(slot(index), rooms.getOrNull(index)?.let { Json.encodeToString(it) })
+                edit.putString("line", instructions?.let { Json.encodeToString(it) })
+                edit.commit()
             }.getOrDefault(false)
         }, seatWrites)
         latest = write
-        if (dragging) {
-            write.thenAccept { kept -> main.post { if (latest === write) result(kept) } }
-        } else result(write.join())
-    }
-
-    private fun result(kept: Boolean) {
-        if (!kept && !failed) notices.show("Could not save your seat. You can type the seat code again.")
-        failed = !kept
+        fun result(kept: Boolean) {
+            if (latest !== write) return
+            if (!kept) {
+                if (!failed) notices.show(if (rooms.isEmpty()) SAVE_FAILED else writeFailed)
+                retry = after(2000) { this.write(backup = backup) }
+            } else if (failed) {
+                notices.resolve(writeFailed)
+                notices.resolve(SAVE_FAILED)
+            }
+            failed = !kept
+        }
+        if (dragging) write.thenAccept { kept -> main.post { result(kept) } }
+        else result(write.join())
     }
 }
 
@@ -151,6 +231,9 @@ internal fun linkError(text: String, site: String) = when {
 
 /** Kept on rotation. Only the private save crosses a process restart. */
 internal class LiveRoom : ViewModel() {
+    private var seats: SeatStore? = null
+    fun store(context: Context) = seats ?: SeatStore(context.applicationContext).also { seats = it }
+
     var session by mutableStateOf<Session?>(null)
     var link by mutableStateOf("")
 
@@ -203,7 +286,7 @@ internal class Session(
     val player: LiveSeat
 
     init {
-        store.read()?.takeIf { it.link == link }?.let { saved ->
+        store.read(link)?.let { saved ->
             state = SeatState(seat = saved.seat, token = saved.token, view = saved.drawing, pending = saved.pending)
             val dot = saved.drawing?.round?.scene?.dot(saved.seat)
             if (saved.sketch.fits(content, dot)) pad.desk = Desk(sketch = saved.sketch)
@@ -234,10 +317,12 @@ internal class Session(
             } else Step.Refused(it.field, readable(it.why), readable(it.fix))
         }
         state = next
-        if (next.token != null) keep()
-        else if (previous.token != null) {
+        if (next.token != null) {
+            // Repeated connection attempts must not renew an idle seat.
+            if (previous.token != next.token || previous.view != next.view || previous.pending != next.pending) keep()
+        } else if (previous.token != null) {
             if (next.fault?.field == "token") notices.show(store.readFailed)
-            store.save(null)
+            store.forget(link, next.display(pad.content) as? View.Finished)
         }
     }
 

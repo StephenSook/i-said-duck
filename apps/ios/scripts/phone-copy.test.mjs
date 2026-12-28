@@ -18,7 +18,7 @@ test('Android queues draft writes and waits at stop', () => {
   const game = read(app + 'Game.kt')
   assert.ok(game.includes('val write = CompletableFuture.supplyAsync'))
   assert.ok(game.includes('main.post'))
-  assert.ok(read(app + 'MainActivity.kt').includes('Lifecycle.Event.ON_STOP) words.flush()'))
+  assert.match(read(app + 'MainActivity.kt'), /Lifecycle\.Event\.ON_STOP\)\s*\{\s*game\.keep\(\)\s*words\.flush\(\)/)
 })
 
 test('Android keeps unreadable draft fields in the same edit as their replacement', () => {
@@ -48,8 +48,8 @@ for (const [phone, files] of Object.entries({
   })
   test(phone + ' tells the player what was lost and how to get back', () => {
     for (const line of ['Could not save your changes.', 'Could not read your saved round.',
-      'Could not restore your drawing.', 'Could not save your seat. You can type the seat code again.',
-      'Could not restore your seat. You can type the seat code again.', 'Could not read the room.', 'Join again']) {
+      'Could not restore your drawing.', 'Could not save your seat. Keep the app open. We will try again.',
+      'Could not restore your seat. Ask the coach for a new link.', 'Could not read the room.', 'Join again']) {
       assert.ok(source.includes(line), line)
     }
   })

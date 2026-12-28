@@ -41,7 +41,7 @@ object Sentences {
     const val STAYING = "You stay on your dot."
     const val STAYS = "Stays put"
     const val INTRO = "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"
-    const val RULE = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Different places can be right. What counts is that somebody takes the job."
+    const val RULE = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Everyone who stays put counts as one plan. Different places can be right. What counts is that somebody takes the job."
     const val HEADER = "There at"
     val seatState = mapOf(
         "answered" to "", "no-answer" to "no answer", "refused" to "arrow refused", "opened-late" to "late arrow accepted",
@@ -137,7 +137,7 @@ val Habit.countLines get() = counts.map { "${it.name}: ${it.words}, ${it.dates}"
 val Shown.Arrow.spoken: String get() {
     val tool = draft.stamp?.let { ", with a ${it.ability.lowercase()}" }.orEmpty()
     if (draft.hold) return "Seat ${seat.number} ${Sentences.STAYS.lowercase()}$tool."
-    return "Seat ${seat.number} leaves at ${seconds(draft.leaveAt)} and ends near $endsNear at ${seconds(headAt)}$tool."
+    return "Seat ${seat.number} leaves at ${seconds(draft.leaveAt)} and ends $end at ${seconds(thereAt)}$tool."
 }
 
 // Match JavaScript's ASCII word boundaries, even next to non-English text.
@@ -290,8 +290,8 @@ data class RevealDetails(
         arrows.isEmpty() -> title
         result == GoalResult.Uncertain -> TableWords.UNSURE
         covered.size > owners.size -> "Covered"
-        owners.size == 1 -> "Seat ${owners.single().number}"
-        owners.size > 1 -> "${owners.size} arrows"
+        owners.size == 1 -> "1 reaches it"
+        owners.size > 1 -> "${owners.size} reach it"
         late.isNotEmpty() || used.isNotEmpty() -> "Attackers go in first"
         result == GoalResult.Met -> "The spot"
         else -> "Nobody took this job."

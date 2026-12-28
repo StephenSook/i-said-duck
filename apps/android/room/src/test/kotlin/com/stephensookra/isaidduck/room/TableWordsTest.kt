@@ -5,6 +5,17 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 
 class TableWordsTest {
+    @Test fun aPlaceNineMetresAwayIsNotNear() {
+        val run = Table(madeUp, Room(madeUp).sealed().lock(1).shown().revealed.now).ribbons.single()
+        val end = run.arrow.draft.path.last()
+        fun at(distance: Double): String {
+            val place = Place("Gate", end.copy(x = end.x + distance))
+            return TableWords.position(madeUp.world.copy(places = listOf(place)), run, run.arrow.thereAt + 1)
+        }
+        assertEquals("Stopped near Gate", at(8.9))
+        assertEquals("Stopped on open ground", at(9.0))
+    }
+
     @Test fun tableWordsMatchTheWebsite() = with(TableWords) {
         val practice = repo.resolve("web/src/table/Practice.tsx").readText()
         for (words in listOf(TITLE, OPEN, GUIDE, ALL)) assertContains(practice, words)

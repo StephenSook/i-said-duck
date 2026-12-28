@@ -73,7 +73,7 @@ class LiveRoundTest {
 
     @Test fun theRevealKeepsTheRoomsReading() {
         val details = now.details(madeUp)
-        assertEquals("Seat 1", details.spotWord)
+        assertEquals("1 reaches it", details.spotWord)
         assertEquals("4 seats answered. 1 live round. We do not know how many people played or who saw it before.", details.groupLine(false))
         assertEquals("1 person alone. 4 seats answered. 1 round.", details.groupLine(true))
         val website = repo.resolve("web/src/reveal")
@@ -93,7 +93,7 @@ class LiveRoundTest {
         assertEquals(TableWords.UNSURE, unsure.spotWord)
         assertEquals(assertNotNull(unsure.closeCall) + " So we do not score it.", unsure.goalLine)
         val many = now.copy(reading = now.reading.copy(seats = listOf(Seat(1), Seat(2))))
-        assertEquals("2 arrows", many.details(madeUp).spotWord)
+        assertEquals("2 reach it", many.details(madeUp).spotWord)
         assertEquals("Seats 1 and 2 reach the spot in time.", many.details(madeUp).spotLine)
         val ability = now.copy(reading = now.reading.copy(
             seats = emptyList(), arrivals = listOf(LiveShown.Arrival(null, Seat(2), true)), usedAbility = listOf(Seat(2)),

@@ -133,7 +133,7 @@ fun App(content: Content) {
         )
     } else if (next != null) {
         fun join() {
-            room.connect(content, SeatStore(activity.applicationContext), next)
+            room.connect(content, room.store(activity), next)
             joining = true
         }
         val coach = game.coach

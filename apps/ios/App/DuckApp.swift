@@ -65,7 +65,8 @@ extension Content {
         #if DEBUG
         if env["DUCK_FRESH"] == "1" {
             saved.clearSolo()
-            try? files.write(nil, to: .liveDrawing)
+            saved.clearRooms()
+            saved.removeInstructions()
         }
         #endif
         let restored = saved.solo(content)
@@ -214,7 +215,7 @@ struct Loop: View {
         do {
             let invite = try game.site.universalLink(url)
             if let current = game.line?.invite, current.socket == invite.socket, current.code == invite.code { return }
-            let next = RoomLine(invite, link: url.absoluteString, saved: game.saved)
+            let next = RoomLine(invite, link: url.absoluteString, saved: game.saved, content: game.content)
             if game.line != nil {
                 incoming = LinkPrompt(title: "Leave this room and join the new one?", next: next)
             } else if case .drawing = game.room.view {

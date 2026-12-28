@@ -138,7 +138,7 @@ struct Draw: View {
         hold = drawing.hold
         leaveAt = Int(drawing.leaveAt)
         ability = drawing.stamp?.ability
-        useAt = drawing.stamp?.at ?? Stamp.destination
+        useAt = drawing.useAtWhenMoving
         endLevel = drawing.endLevel
         if !hold && drawing.path.count > 1 {
             var line = newLine

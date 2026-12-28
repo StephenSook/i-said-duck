@@ -193,12 +193,53 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertNull(game.notices.line)
     }
 
+    @Test fun seatsExpireSeparatelyAndDropTheOldest() {
+        var now = System.currentTimeMillis()
+        fun open() = SeatStore(page.activity) { now }
+        fun link(c: Char) = "https://duck.example/play#" + c.toString().repeat(22) + "." + "b".repeat(22)
+        fun save(c: Char) = open().save(SavedSeat(link(c), "made-up-$c", Seat(1), null, null, Sketch()))
+        save('a')
+        now += 1000
+        save('b')
+        assertEquals("made-up-a", open().read(link('a'))?.token)
+        now += 86_399_000
+        assertNull(open().read(link('a')))
+        assertEquals("made-up-b", open().read(link('b'))?.token)
+        for (c in 'c'..'f') save(c)
+        assertNull(open().read(link('b')))
+        for (c in 'c'..'f') assertEquals("made-up-$c", open().read(link(c))?.token)
+        open().forget(link('f'))
+        assertEquals("made-up-e", open().read()?.token)
+    }
+
+    @Test fun aFailedWriteRetriesWithoutSpendingAnotherCode() {
+        val prefs = page.activity.getSharedPreferences("live-seat", 0)
+        var attempts = 0
+        val context = object : ContextWrapper(page.activity) {
+            override fun getSharedPreferences(name: String, mode: Int) = object : SharedPreferences by prefs {
+                override fun edit(): SharedPreferences.Editor {
+                    if (++attempts > 1) return prefs.edit()
+                    return object : SharedPreferences.Editor by prefs.edit() {
+                        override fun commit() = false
+                    }
+                }
+            }
+        }
+        val store = SeatStore(context)
+        val link = "https://duck.example/play#aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbb"
+        store.save(SavedSeat(link, "made-up", Seat(1), null, null, Sketch()))
+        assertTrue(store.failed)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(3))
+        assertEquals("made-up", SeatStore(page.activity).read()?.token)
+        assertFalse(store.failed)
+    }
+
     @Test fun damagedSeatIsNotAnEmptySeat() {
         val prefs = page.activity.getSharedPreferences("live-seat", 0)
         assertTrue(prefs.edit().putString("seat", "broken").commit())
         val store = SeatStore(page.activity)
         assertNull(store.read())
-        assertEquals("Could not restore your seat. You can type the seat code again.", store.notices.line)
+        assertEquals("Could not restore your seat. Ask the coach for a new link.", store.notices.line)
         assertTrue("broken" in prefs.all.values)
         store.notices.dismiss()
         assertFalse("broken" in prefs.all.values)

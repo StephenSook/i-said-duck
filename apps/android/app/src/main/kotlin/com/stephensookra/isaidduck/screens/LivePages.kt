@@ -38,7 +38,7 @@ import com.stephensookra.isaidduck.room.readable
 internal fun LivePages(content: Content, back: () -> Unit) {
     val activity = LocalActivity.current as ComponentActivity
     val room = remember(activity) { ViewModelProvider(activity)[LiveRoom::class.java] }
-    val store = remember(activity) { SeatStore(activity.applicationContext) }
+    val store = room.store(activity)
     val session = room.session
     fun leave() {
         room.leave()
@@ -63,7 +63,7 @@ internal fun LivePages(content: Content, back: () -> Unit) {
         AlertDialog(
             onDismissRequest = { asking = false },
             title = { Text("Leave the room?", style = Type.quote) },
-            text = { Text(if (session.saveFailed) SAVE_FAILED else "Your drawing is kept on this phone.", style = Type.body) },
+            text = { Text(if (session.saveFailed) SAVE_FAILED else "Use your link to come back to this room.", style = Type.body) },
             confirmButton = { QuietButton("Leave", onClick = ::leave) },
             dismissButton = { QuietButton("Stay") { asking = false } },
         )
@@ -102,6 +102,7 @@ internal fun LiveBar(state: SeatState, back: () -> Unit) {
 private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () -> Unit) {
     val activity = LocalActivity.current as ComponentActivity
     val closed = !BuildConfig.DEBUG && BuildConfig.ROOM_SITE.isEmpty()
+    var instructions by remember(store) { mutableStateOf(store.instructions()) }
     val saved = remember(store) { if (closed) null else store.read()?.link }
     var fault by remember { mutableStateOf<String?>(null) }
     fun connect(link: String, allowed: Boolean) {
@@ -132,6 +133,17 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, back: () ->
             SentenceField("Invite link", room.link) { room.link = it; fault = null }
             Text("Point your camera app at the coach's code, or paste your player link here.", style = Type.small)
             fault?.let { Fault(it, "Ask the coach for the player link.") }
+        }
+        instructions?.let { line ->
+            Card {
+                Text("Seat ${line.seat.number}, your last line", style = Type.strong)
+                Text(line.mine?.let(::readable) ?: line.line, style = Type.quote)
+                if (line.mine != null) Text("For everyone: ${line.line}")
+                QuietButton("Remove last line") {
+                    store.removeInstructions()
+                    instructions = store.instructions()
+                }
+            }
         }
         QuietButton("Back", colour = Paint.ink, onClick = back)
     }
@@ -250,7 +262,7 @@ private fun LiveReveal(
         Text("\"${readable(now.wording)}\"", style = Type.quote)
         val dashed = guess?.takeUnless { it.aboutSeat in details.missing }?.let { MapArrow(it.aboutSeat, it.draft.path, null, hold = it.draft.hold, guess = true) }
         Replay(content, now, details, seat, dashed, position)
-        if (dashed != null) Text("The dashed line is your guess for seat ${dashed.seat.number}. It is never scored or saved.", style = Type.small)
+        if (dashed != null) Text("The dashed line is your guess for seat ${dashed.seat.number}. It does not count toward the result.", style = Type.small)
         QuietButton(TableWords.OPEN, onClick = openTable)
         Text(details.groupLine(alone = false), style = Type.small)
         Results(details, alone = false, me = seat)

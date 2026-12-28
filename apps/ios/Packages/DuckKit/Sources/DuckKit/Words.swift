@@ -11,12 +11,16 @@ extension Content {
 
 /// The website keeps the sentences in web/src/ui/Sentence.tsx and CoachForms.tsx, and the abilities in web/src/ground.ts. The words for staying are in web/src/draw and web/src/table. A test fails if they stop matching.
 public enum Sentences {
+    public static func singleLine(_ text: String) -> String {
+        String(text.map { $0.isNewline ? " " : $0 })
+    }
+
     public static func firstWords(_ ability: String) -> String {
         "Somebody clear the \(ability.lowercased()) before we go in."
     }
     public static let first = firstWords("Alarm box")
     public static let intro = "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"
-    public static let rule = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Different places can be right. What counts is that somebody takes the job."
+    public static let rule = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Everyone who stays put counts as one plan. Different places can be right. What counts is that somebody takes the job."
     public static let header = "There at"
     static let seatState = [
         "answered": "", "no-answer": "no answer", "refused": "arrow refused", "opened-late": "late arrow accepted",
@@ -139,7 +143,7 @@ extension Shown.Arrow {
     public var spoken: String {
         let tool = stamp.map { ", with a \($0.ability.lowercased())" } ?? ""
         if hold { return "Seat \(seat.rawValue) \(Sentences.stays.lowercased()) near \(endsNear)\(tool)." }
-        return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends near \(endsNear) at \(seconds(headAt))\(tool)."
+        return "Seat \(seat.rawValue) leaves at \(seconds(leavesAt)) and ends near \(endsNear) at \(seconds(thereAt))\(tool)."
     }
 }
 
@@ -420,7 +424,7 @@ public struct RevealFacts: Equatable, Sendable {
         if covered.count > owners.count { return "Covered" }
         if result == .met && owners.isEmpty && arrivals.isEmpty && used.isEmpty { return "The spot" }
         if owners.isEmpty { return arrivals.isEmpty && used.isEmpty ? "Nobody took this job." : "Attackers go in first" }
-        return owners.count == 1 ? "Seat \(owners[0].rawValue)" : "\(owners.count) arrows"
+        return owners.count == 1 ? "1 reaches it" : "\(owners.count) reach it"
     }
 
     /// Who gets to the spot, in the website's words. Without it "does not match" looks wrong beside a seat that is there.

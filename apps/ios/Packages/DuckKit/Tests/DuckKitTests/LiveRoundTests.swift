@@ -125,7 +125,7 @@ import Testing
             #expect(changed.countLine == (leave == 0 ? "5 arrows, 3 plans." : nil))
             #expect(changed.plans.last?.seats == [.five, .four, .three])
         }
-        #expect(shown.spotWord == (leave == nil ? "Nobody took this job." : leave == 0 ? "Seat 2" : "Attackers go in first"))
+        #expect(shown.spotWord == (leave == nil ? "Nobody took this job." : leave == 0 ? "1 reaches it" : "Attackers go in first"))
         #expect(shown.spoken.contains(shown.spotWord))
         #expect(shown.spotLine == (leave == nil ? "Nobody goes to that spot." : leave == 0 ? "Only seat 2 gets there in time." : "Seat 2 reaches the spot after the first attacker goes in."))
         #expect(try live(answers, sure: false).spotWord == TableWords.unsure)

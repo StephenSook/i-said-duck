@@ -44,6 +44,7 @@ internal class Notices {
         if (text !in lines) lines = lines + text
         if (onDismiss != null) after[text] = onDismiss
     }
+    fun resolve(text: String) { lines = lines - text }
     fun dismiss() {
         val shown = line ?: return
         lines = lines.drop(1)
@@ -193,6 +194,7 @@ class Game private constructor(val first: Content, private var pending: String?,
     // A save has no lock time. Never substitute the time we opened it.
     private var lockedAt: String? = null
     val control get() = room.control
+    val canChangeWords get() = room.canChangeWords
     val coach get() = when (val page = room.viewFor(Role.Coach)) {
         is View.Finished -> page.copy(lockedAt = lockedAt)
         else -> page

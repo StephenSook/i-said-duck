@@ -120,7 +120,7 @@ private func reply(_ name: String) throws -> ServerMsg {
         guard case .revealed(let now, _, _) = player.view else { Issue.record("Missing reveal"); return }
         let facts = now.reveal(in: content)
         let corrected = name == "view-revealed-corrected"
-        #expect(facts.spotWord == (corrected ? "Seat 2" : "Seat 1"))
+        #expect(facts.spotWord == (corrected ? "Seat 2" : "1 reaches it"))
         #expect(facts.missingLine == "Seat 5: no answer.")
         if corrected {
             #expect(facts.clears == [.two])
@@ -189,6 +189,50 @@ private func reply(_ name: String) throws -> ServerMsg {
     }
 }
 
+@Test func lastInstructionsSurviveWithoutASeatAndCanBeRemoved() throws {
+    let files = MemoryStore()
+    var line = FakeLine()
+    try line.join()
+    guard case .view(.finished(let all, let card, _)) = try reply("view-finished") else { Issue.record("Expected finish"); return }
+    line.give(.message(.view(.finished(all, card, "Wait here."))))
+    SavedPlay(store: files).finish(line.seat, content: try madeUp())
+    let opened = SavedPlay(store: files)
+    #expect(opened.instructions()?.line == all)
+    #expect(opened.instructions()?.mine == "Wait here.")
+    #expect(opened.instructions()?.seat == .three)
+    #expect(opened.instructions(at: Date().addingTimeInterval(86401)) == nil)
+    #expect(files.files.isEmpty)
+    opened.finish(line.seat, content: try madeUp())
+    opened.removeInstructions()
+    #expect(SavedPlay(store: files).instructions() == nil)
+}
+
+@MainActor @Test func failedSeatSaveRetriesAndCannotRestoreAForgottenKey() {
+    let writes = SeatWrites()
+    let room = URL(string: "https://example.org/room")!
+    var tries = 0
+    var links = [URL]()
+    writes.save(room) { latest in
+        tries += 1
+        if tries == 2 && latest { links.append(room) }
+        return tries == 2
+    }
+    #expect(tries == 1)
+    let other = room.appending(path: "other")
+    writes.save(other) { latest in
+        if latest { links.append(other) }
+        return true
+    }
+    writes.retry()
+    #expect(links == [other])
+    writes.retry()
+    #expect(tries == 2)
+    writes.save(room) { _ in tries += 1; return false }
+    writes.forget(room)
+    writes.retry()
+    #expect(tries == 3)
+}
+
 private struct FakeLine {
     var seat = LiveSeat(code: "made-up-code-3")
     var now = 0.0
@@ -233,9 +277,52 @@ func drawingNoticeAtReveal(_ scenario: String) throws {
     }
     line.give(.message(try reply("view-revealed")))
     play.sync(line.seat, in: invite)
+    if scenario == "pending" {
+        #expect(line.seat.fault?.field == "phase")
+        #expect(line.effects.isEmpty)
+    }
     let lost = scenario == "missing" || scenario == "guess"
     #expect(play.notice == (lost ? "Could not restore your drawing." : nil))
     if !lost { #expect(files[.liveDrawing] == nil) }
+}
+
+@Test(arguments: [false, true]) func restartAfterLock(_ accepted: Bool) throws {
+    let invite = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)
+    let other = try Invite("http://localhost/play#zyxwvutsrqponmlkjihgfe.abcdefghijklmnopqrstuw", site: "", local: true)
+    let files = MemoryStore()
+    let play = SavedPlay(store: files)
+    var line = FakeLine()
+    try line.join()
+    let lock = ClientMsg.lock("made-up-round-1", .staying(at: Point(x: 2, y: 6)))
+    line.give(.lost(1006))
+    line.give(.submit(lock))
+    play.sync(line.seat, in: invite)
+    #expect(line.seat.held)
+    let opened = SavedPlay(store: files)
+    #expect(!opened.resume(other, token: "made-up").held)
+    #expect(!opened.resume(invite, token: nil).held)
+    line.seat = opened.resume(invite, token: "made-up-token-3")
+    line.give(.start)
+    line.give(.message(try reply("welcome")))
+    #expect(!line.effects.contains(.send(lock)))
+    line.give(.message(try reply(accepted ? "view-drawing-locked" : "view-drawing")))
+    #expect(line.effects == (accepted ? [] : [.send(lock)]))
+    line.give(.message(try reply("view-drawing-locked")))
+    opened.sync(line.seat, in: invite)
+    #expect(line.effects.isEmpty)
+    #expect(!SavedPlay(store: files).resume(invite, token: "made-up-token-3").held)
+}
+
+@Test func aLateReasonIsNotSentToTheNextPhase() throws {
+    var line = FakeLine()
+    try line.join()
+    line.give(.lost(1006))
+    line.give(.submit(.reason("made-up-round-1", Reason(word: "Someone", basis: .took))))
+    line.advance(1)
+    line.give(.message(try reply("welcome")))
+    line.give(.message(try reply("view-revealed")))
+    #expect(line.effects.isEmpty)
+    #expect(line.seat.fault?.field == "phase")
 }
 
 @Test func silenceAndPong() throws {
@@ -355,6 +442,7 @@ func drawingNoticeAtReveal(_ scenario: String) throws {
             #expect(!line.effects.contains(.send(lock)))
             let page = try reply(scenario == "moved on" ? "view-waiting-for-coach" : "view-drawing")
             line.give(.message(scenario == "new round" ? other : page))
+            if scenario == "new round" && attempt == 1 { #expect(line.seat.fault?.field == "roundId") }
             #expect(line.effects.contains(.send(lock)) == (scenario == "lost" && attempt == 1), "\(scenario) \(attempt)")
         }
     }

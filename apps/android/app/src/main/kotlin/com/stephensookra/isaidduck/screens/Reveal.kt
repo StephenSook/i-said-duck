@@ -74,7 +74,7 @@ import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.jobChange
 import com.stephensookra.isaidduck.room.whatChanged
 import com.stephensookra.isaidduck.room.missingLine
-import com.stephensookra.isaidduck.room.nearestPlace
+import com.stephensookra.isaidduck.room.location
 import com.stephensookra.isaidduck.room.progress
 import com.stephensookra.isaidduck.twoColumns
 
@@ -207,7 +207,7 @@ internal fun ShownMap(
 ) {
     val arrows = details.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.headAt, it.draft.hold) }
     val extra = guess?.let {
-        val move = if (it.hold) "is to stay" else "ends near ${world.nearestPlace(it.path.last())}"
+        val move = if (it.hold) "is to stay" else "ends ${world.location(it.path.last())}"
         " Your guess for seat ${it.seat.number} $move."
     }.orEmpty()
     MapPicture(
@@ -336,6 +336,9 @@ fun Compare(game: Game, before: Shown, now: Shown) {
         }
         val change = if (now.kind == Kind.SameWords) Sentences.UNCHANGED else Sentences.NO_CLAIM
         Text("$rounds This shows how the test works. $change")
+        if (game.canChangeWords) {
+            QuietButton("Change the words again") { game.send(Coach) { ClientMsg.Next(it) } }
+        } else Text("That was the last round.", style = Type.strong)
     }
 }
 

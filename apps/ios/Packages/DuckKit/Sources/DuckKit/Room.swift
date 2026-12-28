@@ -99,7 +99,7 @@ public struct Room: Sendable {
 
     public mutating func send(_ sentence: String, goals: [Goal]) throws(Refusal) {
         guard case .writing = phase else { throw Refusal(field: "phase", why: "The words are already locked.", fix: "Reveal this round first.") }
-        let sentence = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sentence = Sentences.singleLine(sentence).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words(sentence).isEmpty, sentence.utf16.count <= 200 else {
             throw Refusal(field: "wording", why: "Write one sentence first.", fix: "Say who, when, and what to do if it changes.")
         }

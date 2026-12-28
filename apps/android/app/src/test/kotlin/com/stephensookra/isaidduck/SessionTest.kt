@@ -44,7 +44,6 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     private val link = "http://10.0.2.2:8787/play#aaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbb"
-    private val invite = requireNotNull(invite(link, "", debug = true))
     private lateinit var events: Events
     private val sent = mutableListOf<String>()
 
@@ -55,7 +54,9 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         return fixture.getValue("msg").jsonObject
     }
 
-    private fun start() = Session(page.activity.bundled(), SeatStore(page.activity), link, invite) {
+    private fun start(address: String = link) = Session(
+        page.activity.bundled(), SeatStore(page.activity), address, requireNotNull(invite(address, "", debug = true)),
+    ) {
         events = it
         object : Line {
             override fun send(text: String) = sent.add(text)
@@ -108,7 +109,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         doesNotSee("The coach asked for")
         page.runOnIdle { events.message(message("view-revealed").toString()) }
         sees("Seat 2 leaves")
-        sees("The dashed line is your guess for seat 2. It is never scored or saved.")
+        sees("The dashed line is your guess for seat 2. It does not count toward the result.")
         sees("Your guess for seat 2 ends near The corner.")
         sees("Seat 5: no answer.")
         page.runOnIdle { events.message(message("view-revealed-compare").toString()) }
@@ -212,6 +213,40 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
 
     private fun back() = page.runOnIdle { page.activity.onBackPressedDispatcher.onBackPressed() }
 
+    @Test fun lastLineExpiresEvenWhenTheSeatIsGone() {
+        page.runOnIdle {
+            val session = start()
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-finished").toString())
+            assertEquals(Status.Finished, session.state.status)
+            val line = requireNotNull(SeatStore(page.activity).instructions())
+            assertNotNull(SeatStore(page.activity) { line.savedAt + 86_399_999 }.instructions())
+            assertNull(SeatStore(page.activity) { line.savedAt + 86_400_000 }.instructions())
+            assertNull(SeatStore(page.activity).instructions())
+        }
+    }
+
+    @Test fun returningToTheFirstRoomUsesItsOwnKey() {
+        page.runOnIdle {
+            val first = start()
+            events.open()
+            events.message(message("welcome").toString())
+            val token = requireNotNull(first.state.token)
+            first.player.close()
+            val other = start(link.replace("a".repeat(22), "c".repeat(22)))
+            events.open()
+            assertFalse(token in sent.last())
+            events.message(JsonObject(message("welcome") + ("token" to JsonPrimitive("made-up-other"))).toString())
+            assertEquals("made-up-other", other.state.token)
+            other.player.close()
+            val back = start()
+            events.open()
+            assertTrue(token in sent.last())
+            back.player.close()
+        }
+    }
+
     @Test fun welcomeReplacesABrokenSeatBeforeOK() {
         val prefs = page.activity.getSharedPreferences("live-seat", 0)
         assertTrue(prefs.edit().putString("seat", "broken").commit())
@@ -313,7 +348,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertNotNull(sketch.stroke)
         back()
         sees("Leave the room?")
-        sees("Your drawing is kept on this phone.")
+        sees("Use your link to come back to this room.")
         press("Stay")
         assertEquals(sketch, requireNotNull(room.session).pad.desk.sketch)
         press("Back")
@@ -515,6 +550,30 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         page.runOnIdle { session.player.close() }
     }
 
+    @Test fun restartAfterLockSendsOnlyOnAnOpenDrawing() {
+        page.runOnIdle {
+            val first = start()
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString())
+            events.lost()
+            first.pad.sketch { stay(true) }
+            val round = (first.state.view as View.Drawing).round
+            val move = Move(first.pad.desk.sketch.draft(round.scene.dot(requireNotNull(first.state.seat))))
+            first.player.submit(ClientMsg.Lock(round.id, move))
+            first.player.close()
+            val second = start()
+            events.open()
+            events.message(message("welcome").toString())
+            assertEquals(0, sent.count { "\"lock\"" in it })
+            events.message(message("view-drawing").toString())
+            events.message(message("view-drawing-locked").toString())
+            assertEquals(1, sent.count { "\"lock\"" in it })
+            assertNull(SeatStore(page.activity).read()?.pending)
+            second.player.close()
+        }
+    }
+
     @Test fun aNewSessionRestoresTheDrawingAndSendsTheHeldLock() {
         val first = page.runOnIdle { start() }
         page.runOnIdle {
@@ -566,6 +625,10 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Your last line")
         sees("Meet on Jan 10, 2030.")
         sees("For everyone: " + message("view-finished").getValue("view").jsonObject.getValue("line").jsonPrimitive.content)
-        assertNull(SeatStore(page.activity).read())
+        val reopened = SeatStore(page.activity)
+        assertNull(reopened.read())
+        assertEquals("Meet on 2030-01-10.", reopened.instructions()?.mine)
+        reopened.removeInstructions()
+        assertNull(SeatStore(page.activity).instructions())
     }
 }

@@ -107,7 +107,7 @@ internal fun TableScreen(table: Table, solo: Boolean, close: () -> Unit) {
                     val arrow = ribbon.arrow
                     val position = TableWords.position(table.world, ribbon, second)
                     val timing = if (arrow.draft.hold) "" else
-                        "Leaves at ${seconds(arrow.draft.leaveAt)}. Ends near ${arrow.endsNear} at ${seconds(arrow.thereAt)}. "
+                        "Leaves at ${seconds(arrow.draft.leaveAt)}. Ends ${arrow.end} at ${seconds(arrow.thereAt)}. "
                     val arrival = ribbon.arrival?.let { "At the spot by ${seconds(it)}." } ?: "Never reaches the spot."
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))

@@ -248,10 +248,12 @@ fun About(onClose: () -> Unit) {
         Title("I Said Duck")
         Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
         Section("Made-up rounds only", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
-        Section("Play alone", "Draw for all five seats offline.")
+        Section("Play alone", "Draw for all five seats offline. This phone keeps your practice round and drafts until you start again.")
         Section("Live room", "The room gets your seat number, arrow, times and the word you tap. Nobody types a name.")
         Text("The room makes your key. This phone sends it back each time you rejoin.")
-        Text("The room empties after 24 hours. If the coach saves the session, a copy stays.")
+        Text("Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it.")
+        Text("This phone keeps links, keys, drawings and waiting answers for up to four rooms. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
+        Text("This phone keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired saves when it reads them. Clear app storage in Settings to erase all app data.")
         if (BuildConfig.ROOM_SITE.isNotBlank()) {
             QuietButton("Privacy policy") {
                 val url = "${BuildConfig.ROOM_SITE}/privacy"

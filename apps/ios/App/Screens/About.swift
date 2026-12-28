@@ -5,14 +5,21 @@ struct About: View {
     @Environment(Game.self) private var game
     @Environment(\.dismiss) private var dismiss
 
+    @State private var forgetting = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Title(text: "I Said Duck")
                 Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
                 section("Everything here is made up", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
-                section("Play alone", "You draw for all five seats. No internet needed.")
+                section("Play alone", "You draw for all five seats offline. This device keeps your practice round and drafts until you start again.")
                 section("Live room", RoomSite.notice)
+                Button("Forget rooms") { forgetting = true }.buttonStyle(.quiet)
+                    .alert("Remove all seats and waiting arrows?", isPresented: $forgetting) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Forget rooms", role: .destructive) { LastRoom.clear(game.saved) }
+                    } message: { Text("You may not get these seats back.") }
                 if let privacy = game.site.privacy {
                     Link("Privacy policy", destination: privacy).buttonStyle(.quiet).foregroundStyle(Look.deepSky)
                 }

@@ -324,7 +324,7 @@ fun SentenceField(name: String, value: String, onChange: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(name, Modifier.clearAndSetSemantics {}, style = Type.strong)
         BasicTextField(
-            value, { onChange(it.filter { letter -> letter != '\n' }) },
+            value, { onChange(it.lines().joinToString(" ")) },
             Modifier.fillMaxWidth().semantics { contentDescription = name },
             textStyle = Type.body.copy(color = Paint.ink),
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),

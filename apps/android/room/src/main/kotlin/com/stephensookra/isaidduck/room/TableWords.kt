@@ -36,12 +36,12 @@ object TableWords {
 
     fun position(world: World, ribbon: Ribbon, second: Double): String {
         val draft = ribbon.arrow.draft
-        val place = world.nearestPlace(ribbon.at(second).point)
-        return when {
-            draft.hold -> "${Sentences.STAYS} near $place"
-            second < draft.leaveAt -> "Waiting near $place"
-            second >= ribbon.arrow.thereAt -> "Stopped near $place"
-            else -> "Moving near $place"
+        val action = when {
+            draft.hold -> Sentences.STAYS
+            second < draft.leaveAt -> "Waiting"
+            second >= ribbon.arrow.thereAt -> "Stopped"
+            else -> "Moving"
         }
+        return "$action ${world.location(ribbon.at(second).point)}"
     }
 }
