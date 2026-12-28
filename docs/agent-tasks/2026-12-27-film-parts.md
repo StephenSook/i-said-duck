@@ -30,3 +30,10 @@ Sources are `web/src/style.css` (tags, body and big words), `ui/frame.css` (sent
 - A read-only test double ran the example steps with no input methods. It saw waits for the example, first arrow and count. I rendered the habit page to static HTML with later matches closed and open. The headings, big numbers and actions matched.
 - `pnpm check` passed art, then the sandbox blocked the `tsx` pipe for facts and words. The approval request failed. I ran facts, words, look, scenes, leaks and size separately with `node --import tsx`. All passed. Typecheck, lint and build passed. Vitest passed 1,200 tests and skipped one.
 - Playwright listed both parts at both sizes. I did not run browser tests or record a take. Nobody here has seen the cuts, frame gaps, text or pointer in either movie. Layout, keyboard and reduced motion remain unchecked in a browser.
+
+## After the agent
+
+- The first runs failed at the opening, and so did an older part. Chrome can stamp its first picture a few milliseconds ahead of the clock. The tool now allows that at the start, as it did at the end.
+- Claude Code filmed both parts at both sizes and looked at the pictures. In "example" the card is small on a wide screen, so the film has to zoom in.
+
+Commits: 078b39de915c, 5879656a8733

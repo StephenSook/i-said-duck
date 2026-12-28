@@ -43,3 +43,9 @@ Tool: Junie.
 - A code typed into the join box, other than the example. A code with wide letters may still need to slide.
 - No line in `docs/JETBRAINS-LOG.md` yet, though `AGENTS.md` asks for one, and no `Commits:` line here, because this task allowed no commit. `scripts/check_history.sh` will refuse this record until it has one.
 - No person has reviewed it.
+
+## After the agent
+
+- Claude Code read the change and kept all of it. No person has reviewed it.
+
+Commits: c3997e6e34f8
