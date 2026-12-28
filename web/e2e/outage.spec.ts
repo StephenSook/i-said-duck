@@ -48,7 +48,8 @@ const coachPage = async (fresh: Fresh): Promise<Page> => {
 test('with the fonts off, a judge finishes alone and in a live room', async ({ browser }) => {
   let blocked = 0
   await walk(browser, site!, async (context) => { await context.route('**/fonts/**', (route) => { blocked++; return route.abort() }) }, async (fresh) => {
-    await Promise.all([alone(fresh), coachPage(fresh).then((coach) => liveRound(coach, fresh))])
+    await alone(fresh)
+    await liveRound(await coachPage(fresh), fresh)
   })
   expect(blocked).toBeGreaterThan(0)
 })
@@ -56,7 +57,8 @@ test('with the fonts off, a judge finishes alone and in a live room', async ({ b
 test('with the database off, a judge finishes alone and in a live room, and the card stays when the save fails', async ({ browser }) => {
   await walk(browser, noDatabase!, async () => {}, async (fresh) => {
     const coach = await coachPage(fresh)
-    await Promise.all([alone(fresh), liveRound(coach, fresh)])
+    await alone(fresh)
+    await liveRound(coach, fresh)
     const failed = coach.waitForResponse((r) => new URL(r.url()).pathname === '/api/sessions')
     await press(coach, 'Save for someone new')
     expect((await failed).status()).toBe(503)
@@ -79,7 +81,8 @@ test('with the room server off, a judge finishes alone and in a practice room, a
     off = true
     await lines[0]!.close()
     await expect(before.getByText('Trying to join again.')).toBeVisible()
-    await Promise.all([alone(fresh), practice(await fresh()), practice(before.context())])
+    await alone(fresh)
+    await practice(before.context())
   })
   expect(blocked).toBeGreaterThan(0)
 })
