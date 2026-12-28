@@ -6,6 +6,7 @@ import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disa
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { sealHash, sealHolds } from '../local/seal.ts'
 import { InLiveRoom } from '../local/inLiveRoom.ts'
+import { nameLastRound } from '../local/liveRoom.ts'
 import { keep } from '../local/keep.ts'
 import { seasonId } from '../source/index.ts'
 import { CoachScreen } from '../routes/Coach.tsx'
@@ -154,16 +155,14 @@ function checkMap(html: string, s: Shown) {
   check(dots.map(m => m[1]).sort().join('') === lit, 'lit dots')
   check((label.word === 'Too close to call') === (!sure && !!n), 'certainty')
   if (sure) {
-    if (r.seats.length && clears.every(seat => r.seats.includes(seat))) {
-      check(label.word === (r.seats.length === 1 ? 'Seat ' + r.seats[0] : r.seats.length + ' arrows'), 'on-time seats')
-    }
-    if (clears.some(seat => !r.seats.includes(seat))) check(label.word === 'Covered', 'remote cover')
+    check(label.word === (r.seats.length === 1 ? '1 reaches it' : r.seats.length + ' reach it'), 'on-time seats')
     const covers = label.line.match(/Seats? ([\d, and]+) covers? the spot/)
+    if (clears.some(seat => !r.seats.includes(seat))) check(!!covers, 'remote cover')
     if (covers) check(named(covers[1]!) === clears.join(''), 'passer credited with cover')
     const time = r.uncoveredFor < 1 ? 'less than 1' : Math.round(r.uncoveredFor)
     if (open) check(words.includes(`open for ${time} s after the first attacker goes in.`), 'open time')
-    check(!words.includes('Nobody took this job.') || !lit && !r.usedAbility.length && !r.arrivals.some(a => a.at !== null), 'empty job')
-    if (label.word === 'Attackers go in first') {
+    check(!label.outline || !lit && !r.usedAbility.length && !r.arrivals.some(a => a.at !== null), 'empty job')
+    if (!lit && (r.usedAbility.length || r.arrivals.some(a => a.at !== null && a.at > s.entryAt))) {
       const late = r.arrivals.filter(a => a.at !== null && a.at > s.entryAt)
       check(!lit && named(label.line) === (late.length ? late.map(a => a.seat) : r.usedAbility).join(''), 'late seats')
     }
@@ -375,7 +374,7 @@ it.each([
   ['answer count', '1 seat answered.', '2 seats answered.'],
   ['open spot', 'The spot is covered when', 'The spot stays open for 3 s after'],
   ['drawn seats', 'data-arrow="1"', 'data-arrow="2"'],
-  ['spot word', '>Seat 1<', '>Nobody took this job.<'],
+  ['spot word', '>1 reaches it<', '>0 reach it<'],
   ['job title', '>1</span>', '>3</span>'],
 ])('rejects a planted clash in the %s', (claim, from, to) => {
   const s = play(start(0), ['clear']).shown[0]!
@@ -502,6 +501,35 @@ it.each(['alive', 'dead', 'unclear'])('checks 700 rooms when the habit is %s', s
   expect(passed).toBeGreaterThanOrEqual(20)
   // Measured on Pravin's Windows laptop: 20 seconds alone, and up to 107 beside the other tests.
 }, process.platform === 'win32' ? 240_000 : 20_000)
+
+it('after a gap, seat 3 keeps the room line even with an old reveal in the tab', () => {
+  const room = play(start(sample.habits.findIndex(h => h.state === 'dead')), ['stay', 'stay', 'clear', 'stay', 'stay'])
+  const shown = room.shown[0]!
+  expect(shown.scene.madeUp).toBe(true)
+  expect(shown.reading.arrivals.find(a => a.seat === 3)?.cleared).toBe(true)
+  const slot = 'late-phone'
+  keep(`duck-seen-${slot}-3-${seasonId}`, [shown])
+  const { early, later, others } = shown.habit
+  const job = { early, later, others, who: 'Seat 3', withWhat: 'a drone', when: 'now', skipIf: 'their box is gone', leftOpen: false }
+  for (const card of [job, { ...job, leftOpen: true }, { ...job, who: 'Everyone', withWhat: 'a way around' }, { ...job, who: "Coach's pick: Seat 3" }]) {
+    for (const last of [shown, { ...shown, coachReading: [3] as Seat[] }]) {
+      const line = roomEnd(card, last)
+      if (card === job) expect(line).toContain('Skip this check unless you see it.')
+      const view = { phase: 'finished' as const, card, line, mine: null }
+      const receive = vi.fn()
+      const wire = nameLastRound(slot, { open() {}, lost() {}, mismatch() {}, message: receive })
+      wire.open()
+      wire.message({ type: 'view', view: viewFor(3, room) })
+      wire.lost('left')
+      wire.open()
+      wire.message({ type: 'view', view })
+      expect(receive).toHaveBeenLastCalledWith({ type: 'view', view })
+      const page = render(<PlayScreen slot={slot} seat={3} view={view} send={vi.fn()} busy={false} fault={null} />)
+      expect(text(page.match(/<h1.*?<\/h1>/s)![0]).replaceAll('&#x27;', "'")).toBe(line)
+      expect(roomLine(view, last)).toBe(line)
+    }
+  }
+})
 
 const coachCases: ['unsure' | Seat[], string, string][] = [
   [[2], 'Seat 2 cleared it.', 'met'],

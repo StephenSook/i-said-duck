@@ -1,6 +1,9 @@
 import type { ClientMsg, Draft, Goal, Role, RoomCreated, Seat, ServerMsg, View } from '@duck/contracts'
 import { parseServerMsg } from '@duck/contracts/parse'
 import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the returning phone
+import { PlayScreen } from '../routes/Play.tsx'
 import { leaks, mark } from '../../e2e/peek.ts'
 import { madeUp } from '../content.ts'
 import { createHost, type SavedRoom } from './host.ts'
@@ -171,6 +174,36 @@ it('the coach reloads: the room comes back whole, and no guess was ever saved', 
 })
 
 describe('while the room is away', () => {
+  it('shows the missing lock on the reveal and on reload, only for this seat and round', async () => {
+    const t = table()
+    const { coach, players } = await t.full()
+    await start(t, coach)
+    const one = players[0]!, two = players[1]!
+    const roundId = 'round-1'
+    await say(t, one, { type: 'lock', roundId, draft: drawn(one, 1) })
+    t.away('seat-2')
+    await say(t, two, { type: 'lock', roundId, draft: drawn(two, 2) })
+    expect(two.get().held).toBe(true)
+    t.wait(30_000)
+    await say(t, coach, { type: 'reveal', roundId })
+    t.back('seat-2')
+    await t.settle()
+    const phone = (link: RoomLink) => {
+      const { view, fault, role } = link.get()
+      return renderToStaticMarkup(createElement(PlayScreen, { slot: ticket.roomId, seat: role as Seat, view: view!, fault, busy: false, send: link.send }))
+    }
+    const late = 'Your answer came too late. It is not in this round.'
+    expect(two.get().view).toMatchObject({ phase: 'revealed', now: { answers: [{ seat: 1 }] } })
+    expect.soft(phone(two)).toContain(late)
+    expect(phone(one)).not.toContain(late)
+    expect(phone(players[2]!)).not.toContain(late)
+    two.close()
+    const back = await t.join('reload', { token: t.saved()!.keys.seats[1]!.token! })
+    expect.soft(phone(back)).toContain(late)
+    await say(t, coach, { type: 'next', roundId })
+    expect(back.get()).toMatchObject({ view: { phase: 'waiting-for-coach' }, fault: null })
+    expect(phone(back)).not.toContain(late)
+  })
   it('a lock is kept and counts when the room is back', async () => {
     const t = table()
     const { coach, players } = await t.full()

@@ -133,7 +133,7 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
     await expect(jumper).toHaveCSS('fill', 'rgb(0, 103, 184)')
   }
   await expect(map.locator('[data-empty-uniform]')).toHaveAttribute('stroke-dasharray', /\d/)
-  await expect(map.locator('[data-spot=open] text')).toHaveText('Nobody took this job.')
+  await expect(map.locator('[data-spot=open] text')).toHaveText('0 reach it')
   await expect(map.locator('[data-ring] path')).toHaveAttribute('fill', /stripes/)
   await press(page, 'Play it back')
   const clock = page.getByRole('slider', { name: /^Second/ })

@@ -48,7 +48,13 @@ it('shows both results before the wires and says what else changed', () => {
     expect(pictures).toContain('<h3>Seat 2 has the job.</h3>')
     expect(pictures).toContain(after.wording)
     expect(text).toContain('In our made-up example, we also gave Seat 2 a new path and a drone.')
-    expect(pictures.match(/data-arrow=/g)).toHaveLength(5)
+    const maps = pictures.split('<li>').slice(2)
+    expect(maps).toHaveLength(2)
+    for (const map of maps) {
+      expect(map.match(/data-arrow=/g)).toHaveLength(5)
+      expect(map).toContain('>2 reach it<')
+      expect(map).toContain('2 reach it in time.')
+    }
   } finally {
     vi.unstubAllGlobals()
   }

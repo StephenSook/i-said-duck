@@ -12,6 +12,7 @@ import { ourTurret } from '../us.ts'
 export type Wire = { send: (msg: ClientMsg) => boolean | void; close: () => void }
 export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room') => void }
 export type Dial = (roomId: string, heard: Heard) => Wire
+export const LATE_LOCK = 'Your answer came too late. It is not in this round.'
 
 export type LinkState = {
   mismatch: string | null
@@ -85,6 +86,22 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         sentLock = null
         // Another screen joining can repeat the old view. After a drop, the greeting settles the question.
         let fault = greeting || moved ? null : state.fault
+        if (typeof state.role === 'number') {
+          const slot = `duck-late-${roomId}-${seasonId}-${state.role}`
+          const { view } = msg
+          if (view.phase === 'revealed') {
+            // The reveal settles a pending lock. Never send it after the answers are public.
+            const pending = lock ?? outbox.find(m => m.type === 'lock')
+            outbox = outbox.filter(m => m.type !== 'lock')
+            if ((pending?.roundId === view.now.id || kept(slot) === view.now.id) &&
+                !view.now.answers.some(a => a.seat === state.role)) {
+              keep(slot, view.now.id)
+              fault = LATE_LOCK
+            }
+          } else if (view.phase === 'finished') {
+            if ('roundId' in view && view.roundId && kept(slot) === view.roundId) fault = LATE_LOCK
+          } else if (moved) keep(slot, null)
+        }
         if (reading) {
           const now = msg.view.phase === 'revealed' ? msg.view.now : null
           if (now?.id !== reading.roundId || JSON.stringify(now.coachReading ?? null) === JSON.stringify(reading.coachReading)) reading = null
@@ -106,7 +123,7 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         set({ held: outbox.length > 0 })
       }
     },
-    lost(why) { welcomed = false; set({ at: why, waiting: !!reading && why === 'left', fault: null }) },
+    lost(why) { welcomed = false; set({ at: why, waiting: !!reading && why === 'left', fault: state.fault === LATE_LOCK ? LATE_LOCK : null }) },
   })
 
   /** The form keeps a correction for retry. Other messages wait in the outbox while the room is away. */

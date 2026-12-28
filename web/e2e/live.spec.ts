@@ -1,5 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
-import { enter, finish, fits, lock, openTabs, press, sayIt, whole } from './help.ts'
+import { expect, test, type BrowserContext, type Page, type WebSocketRoute } from '@playwright/test'
+import { enter, finish, fits, lock, openTabs, pick, press, sayIt, whole } from './help.ts'
 import { liveRound, savedSession, words } from './walk.ts'
 
 const liveURL = process.env.LIVE_URL
@@ -17,6 +17,78 @@ async function revealedRoom(context: BrowserContext) {
   await expect(coach.locator('h1')).toHaveText('Nobody moved.')
   return { coach, players, big: big!, faults }
 }
+
+test.describe('late phones', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('seat 3 returns after the card and gets the same skip line', async ({ context }) => {
+    const { coach, players, big } = await openTabs(context)
+    await expect(coach).toHaveURL(/\/coach\?room=[\w-]{22}$/)
+    await sayIt(coach, words)
+    const phone = players[2]!
+    for (const page of players) {
+      if (page === phone) {
+        await pick(page, 'Far shed')
+        await page.getByLabel(/Use an ability/).selectOption('Drone')
+      } else await press(page, 'Stay here')
+      await lock(page).click()
+    }
+    await press(coach, 'Show all five')
+    await expect(phone.getByRole('heading', { name: 'Look up' })).toBeVisible()
+    const url = phone.url()
+    await phone.goto('about:blank')
+    await press(coach, 'Write the last line')
+    await expect(coach.getByLabel('Who checks it?')).toHaveValue('Seat 3')
+    await press(coach, 'Make the card')
+    const shared = big!.locator('.last-look .big-words')
+    await expect(shared).toContainText('Skip this check unless you see it.')
+    const line = await shared.innerText()
+    await expect(coach.locator('.result-card').getByText(line, { exact: true })).toBeVisible()
+    await phone.goto(url)
+    await expect(phone.locator('h1')).toHaveText(line)
+    await expect(phone.locator('main')).not.toContainText('with a drone')
+  })
+
+  test('a late lock stays visible through the reveal and reload until the next round', async ({ context, browser }) => {
+    test.setTimeout(90_000)
+    const { coach, players } = await openTabs(context, { seats: 1, big: false })
+    const phone = await browser.newPage({ viewport: { width: 320, height: 844 }, reducedMotion: 'reduce' })
+    try {
+      let wire!: WebSocketRoute
+      await phone.routeWebSocket('**/api/rooms/*/socket', socket => {
+        wire = socket
+        socket.connectToServer()
+      })
+      await phone.goto((await coach.locator('.doors a').nth(1).getAttribute('href'))!)
+      await expect(phone.getByRole('heading', { name: 'You are seat 2' })).toBeVisible()
+      await sayIt(coach, words)
+      await press(players[0]!, 'Stay here')
+      await lock(players[0]!).click()
+      await press(phone, 'Stay here')
+      await phone.context().setOffline(true)
+      await wire.close()
+      await expect(phone.getByText('Trying to join again.')).toBeVisible()
+      await enter(lock(phone))
+      await expect(phone.getByText(/has not been sent yet/)).toBeVisible()
+      await coach.getByRole('button', { name: 'Show it with 1 of 5' }).click({ timeout: 40_000 })
+      await expect(coach.getByRole('button', { name: 'Change the words' })).toBeVisible()
+      await phone.context().setOffline(false)
+      const alert = phone.getByRole('alert')
+      const late = 'Your answer came too late. It is not in this round.'
+      await expect(alert).toHaveText(late, { timeout: 20_000 })
+      await enter(phone.getByRole('button', { name: 'Show it on this phone' }))
+      await expect(phone.locator('[data-arrow]')).toHaveCount(1)
+      await expect(alert).toHaveText(late)
+      await phone.reload()
+      await expect(alert).toHaveText(late)
+      await fits(phone)
+      await press(coach, 'Change the words')
+      await press(coach, 'Try it on a similar round')
+      await expect(lock(phone)).toBeVisible()
+      await expect(alert).toHaveCount(0)
+    } finally { await phone.close() }
+  })
+})
 
 test.describe('live correction', () => {
   test.use({ reducedMotion: 'reduce' })

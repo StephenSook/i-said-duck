@@ -6,7 +6,7 @@ import { Scene } from '../art/Scene.tsx'
 import { MotionProvider, useMotion } from '../motion/Motion.tsx'
 import { CardThrow, DoubleFrame, Drift, OpenTitle, SceneWheel } from '../motion/Story.tsx'
 import { Picture as RevealMap } from '../reveal/Picture.tsx'
-import { countPlans, jobLine, summary } from '../reveal/say.ts'
+import { countPlans, jobLine, mapSummary } from '../reveal/say.ts'
 import { usePaused } from '../ui/loops.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
@@ -17,7 +17,6 @@ import { useWide } from './wide.ts'
 import { after, before, world } from './example.ts'
 import alone from './shots/alone.webp'
 import list from './shots/shots.json' with { type: 'json' }
-import together from './shots/together.webp'
 import './story.css'
 
 // Sentences we made up, with the question each one leaves open.
@@ -44,9 +43,8 @@ const Ground = () => (
   </svg>
 )
 
-function Picture({ name, src }: { name: 'alone' | 'together'; src: string }) {
-  const shot = list.shots.find(s => s.name === name)!
-  const description = name === 'alone' ? shot.says : `All five are you. ${summary(before)}`
+function Drawing() {
+  const shot = list.shots.find(s => s.name === 'alone')!
   const [failed, setFailed] = useState(false)
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -57,9 +55,9 @@ function Picture({ name, src }: { name: 'alone' | 'together'; src: string }) {
   }, [failed])
   return (
     <DoubleFrame>
-      <img key={attempt} src={src} width={shot.width} height={shot.height} loading="lazy" decoding="async"
-        alt={description} onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
-      {failed && <span className="crop-description" aria-hidden="true">{description}</span>}
+      <img key={attempt} src={alone} width={shot.width} height={shot.height} loading="lazy" decoding="async"
+        alt={shot.says} onError={() => setFailed(true)} onLoad={() => setFailed(false)} />
+      {failed && <span className="crop-description" aria-hidden="true">{shot.says}</span>}
     </DoubleFrame>
   )
 }
@@ -90,16 +88,19 @@ function Page() {
         <p className="lead">Two made-up rounds. Five plans each time.</p>
         <ul className="screens">
           <li>
-            <Picture name="alone" src={alone} />
+            <Drawing />
             <h3>Drawn alone</h3><p>Nobody sees another arrow yet.</p>
           </li>
           <li>
-            <Picture name="together" src={together} />
+            <DoubleFrame>
+              <RevealMap world={world} shown={before} description={`All five are you. ${mapSummary(before)}`} />
+              <p>{countPlans(before.reading)}</p>
+            </DoubleFrame>
             <h3>{jobLine(before)}</h3><p>"{before.wording}"</p>
           </li>
           <li>
             <DoubleFrame>
-              <RevealMap world={world} shown={after} description={`Seat 2 goes to the corner with a drone. ${summary(after)}`} />
+              <RevealMap world={world} shown={after} description={`Seat 2 goes to the corner with a drone. ${mapSummary(after)}`} />
               <p>{countPlans(after.reading)}</p>
             </DoubleFrame>
             <h3>{jobLine(after)}</h3><p>"{after.wording}"</p>

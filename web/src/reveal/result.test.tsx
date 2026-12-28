@@ -49,7 +49,7 @@ it('an empty round has no outline, open spot, score or arrival claim', () => {
 it('only an unanswered job gets an outline, never a late or uncertain arrival', () => {
   const miss = show(go(1, 12))
   expect(picture(miss)).toContain('data-empty-uniform')
-  expect(picture(miss)).toContain('>Nobody took this job.<')
+  expect(picture(miss)).toContain('>0 reach it<')
   expect(render(<TimeStrip shown={miss} />)).toContain('A white circle shows when a path stops outside the spot.')
   for (const shown of [show(go(1, 23, 9)), show(go(1, 20.1))]) {
     expect(picture(shown)).not.toContain('data-empty-uniform')
@@ -63,6 +63,7 @@ it('a drone can cover the spot even if the arrow stops short', () => {
   expect(shown.reading).toMatchObject({ sure: true, owner: 'nobody', uncoveredFor: 0, goalsMet: [true] })
   expect(picture(shown)).not.toContain('data-empty-uniform')
   expect(spotLine(shown)).toBe('Seat 2 covers the spot with an ability.')
+  expect(picture(shown)).toContain('>0 reach it<')
   expect(summary(shown)).toBe('Seat 2 has the job. 1 arrow, 1 plan.')
   const before = { ...show(go(3, 12)), id: 'before' }
   const compare = render(<MemoryRouter><Compare world={world} before={before} now={shown} control={null} alone /></MemoryRouter>)
@@ -95,6 +96,10 @@ it('lights every seat there in time, leaving the late and missing seats alone', 
   const shown = show(go(1, 23), go(3, 23), go(5, 23, 9))
   expect(lit(picture(shown))).toEqual(['1', '3'])
   expect(summary(shown)).toContain('Seats 1 and 3 reach the spot in time.')
+  expect(picture(shown)).toMatch(/aria-label="[^"]*2 reach it in time\./)
+  const compare = render(<Compare world={world} before={{ ...shown, id: 'first' }} now={shown} control={null} alone />)
+  expect(compare.match(/>2 reach it</g)).toHaveLength(2)
+  expect(compare.match(/>2 reach it in time\.</g)).toHaveLength(2)
   expect(picture(shown)).not.toContain('data-empty-uniform')
 })
 

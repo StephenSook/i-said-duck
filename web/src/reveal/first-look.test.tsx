@@ -99,7 +99,7 @@ it.each([[1, 'Everybody kept clear.'], [2, 'Nobody spent anything here.']] as co
   const html = reveal(s)
   expect(text(html.split('</h1>')[0]!)).toContain(title)
   expect(text(html.split('</h1>')[1]!).trim()).toMatch(/^5 arrows, 2 plans\./)
-  expect(html).toContain('>The spot<')
+  expect(html).toContain('>0 reach it<')
   expect(html).not.toMatch(/data-empty-uniform|Nobody took this job|They kept clear|Nobody used one|Nobody goes to that spot/)
 })
 
@@ -126,7 +126,8 @@ it('uses the worried drawings and no arrow count for five holds', () => {
   expect(text(html.split('</h1>')[0]!)).toContain('Nobody moved.')
   expect(html.includes('class="five"')).toBe(true)
   expect(html.includes('class="crowd"')).toBe(false)
-  expect(html.includes('Nobody took this job.')).toBe(true)
+  expect(html).toContain('>0 reach it<')
+  expect(html).toContain('data-empty-uniform')
 })
 
 it('explains the split by ability beside the count and in the rows', () => {
@@ -229,6 +230,7 @@ it('labels the habit beside both counts and signs the saved canvas', async () =>
     { get: (target, key) => Reflect.get(target, key) ?? vi.fn() })
   vi.stubGlobal('document', { fonts: { ready: Promise.resolve() }, createElement: () => ({ getContext: () => g }) })
   await drawCard(sample.world, 'Still open', 'Still open.', card, s)
+  for (const copy of [text(html), lines.join(' ')]) expect(copy).toContain('5 reach it in time.')
   for (const c of [card.early, card.later]) {
     const count = c.hits + ' of ' + c.rounds
     const row = html.split('<li>').find(row => row.includes(count))?.split('</li>')[0]

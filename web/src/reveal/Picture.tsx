@@ -8,7 +8,7 @@ import { Arrow, Arrows, Dot, MapView, SET_UP, Seconds, Spot, Stood, stepsOf } fr
 import { curveOf } from '../map/curve.ts'
 import type { World } from '../map/route.ts'
 import { bestPlace } from '../map/place.ts'
-import { arrowCount, coachCredit, goalLine, ourLine, headAt, resultLines, spotResult, summary } from './say.ts'
+import { arrowCount, coachCredit, goalLine, ourLine, headAt, mapSummary, resultLines, spotResult, summary } from './say.ts'
 
 export function ResultSummary({ shown, verdict = false }: { shown: LocalShown; verdict?: boolean }) {
   const { title, call, count } = resultLines(shown)
@@ -62,7 +62,7 @@ export function Picture({ world, shown, description, places, seen = 1, drawn = 1
   const lines = useMemo(() => answers.filter((a) => !a.hold).flatMap((a) => stepsOf(curves.get(a.seat)!.points)), [answers, curves])
   const dots = shown.scene.players.filter((p) => p.seat)
   return (
-    <MapView world={world} markers={dots} me={mine} label={description ?? (us ? 'Attackers against our turret. ' : '') + (settled ? summary(shown) : answers.length ? `${arrowCount(answers.length)} coming in.` : 'Nobody answered.')} showNames={false}>
+    <MapView world={world} markers={dots} me={mine} label={description ?? (us ? 'Attackers against our turret. ' : '') + (settled ? mapSummary(shown) : answers.length ? `${arrowCount(answers.length)} coming in.` : 'Nobody answered.')} showNames={false}>
       {settled && places?.length ? <Destinations places={places} size={world.size} lines={lines} /> : null}
       <Spot part="ring" points={spot} word={word} open={open} />
       {settled && outline && <EmptyUniform shown={shown} />}
