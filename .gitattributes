@@ -2,4 +2,5 @@
 *.svg text
 *.woff2 binary
 *.wasm binary
+*.so binary
 docs/JETBRAINS-LOG.md merge=union

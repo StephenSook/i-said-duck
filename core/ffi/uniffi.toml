@@ -1,0 +1,11 @@
+[bindings.kotlin]
+package_name = "com.stephensookra.isaidduck.core"
+cdylib_name = "duck_core"
+generate_immutable_records = true
+# The app runs on Android 8, and the faster way needs Android 9.
+java_8_compatible = true
+
+[bindings.swift]
+module_name = "DuckCore"
+ffi_module_name = "DuckCoreFFI"
+generate_immutable_records = true
