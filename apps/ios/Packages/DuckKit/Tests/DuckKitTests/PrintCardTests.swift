@@ -147,7 +147,7 @@ import Testing
         let words = try printPage(card, on: letter)
         #expect(words.contains("Stillopen:nobodyhasthisjob."))
         #expect(words.contains("Seat1.Staywhereyoustart."))
-        for n in 2...5 { #expect(words.contains("Seat\(n).Youdidnotdrawthisone.")) }
+        for n in 2...5 { #expect(words.contains("Seat\(n).Noarrowfromyouinthisone.")) }
         #expect(!words.contains("unused"))
         let close = Card(line: card.line, habit: card.habit, result: .uncertain, shown: card.shown)
         let closeWords = try printPage(close, on: a4)
@@ -160,7 +160,7 @@ import Testing
         let job = LastLine(who: "Seat 2", withWhat: "a drone", when: "before anyone goes in", skipIf: "their alarm box is gone")
         let given = try printPage(Card(line: job, habit: card.habit, result: .met, shown: card.shown), on: letter).lowercased()
         #expect(given.contains("seat2.noanswer.thisisyourjob.checkthecornerwithadrone"))
-        #expect(given.contains("seat3.nochangeforyou.youdidnotdrawthisone.") && !given.contains("seat3.nochangeforyou.youdidnotdrawthisone.check"))
+        #expect(given.contains("seat3.nochangeforyou.noarrowfromyouinthisone.") && !given.contains("seat3.nochangeforyou.noarrowfromyouinthisone.check"))
         let gone = try #require(content.habits.first { $0.state == .dead })
         let old = Card(line: card.line, habit: gone, result: .missed, shown: card.shown, seenBefore: true)
         let oldWords = try printPage(old, on: letter)

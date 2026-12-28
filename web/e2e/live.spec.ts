@@ -106,10 +106,10 @@ test.describe('late phones', () => {
     await expect(players[0]!.getByText(line)).toBeVisible()
     copy.back()
     await expect(copy.tab.getByText(line)).toBeVisible({ timeout: 20_000 })
-    await expect(copy.tab.getByRole('alert')).toHaveText('This tab did not send that arrow.')
+    await expect(copy.tab.getByRole('alert')).toHaveText('We could not confirm your arrow. Ask the coach if it counted.')
     await copy.tab.reload()
     await expect(copy.tab.getByText(line)).toBeVisible()
-    await expect(copy.tab.getByRole('alert')).toHaveCount(0)
+    await expect(copy.tab.getByRole('alert')).toHaveText('We could not confirm your arrow. Ask the coach if it counted.')
   })
 
   test('a late lock stays visible through the reveal and reload until the next round', async ({ context, browser }) => {
