@@ -27,3 +27,11 @@ The task was to bring the website's coach reading to solo and practice rounds on
 - Xcode could not use CoreSimulator or the package cache. The Gradle wrapper could not lock its cache. Gradle with a local cache could not open a socket. Android compilation, tests and lint did not run.
 - After the build, `E2E_PORT=4391 pnpm e2e --workers=2 --reporter=line coach-reads.spec.ts` stopped before any browser tests. The sandbox denied the local server a listening port. Approval retries for the blocked checks returned "approval request failed".
 - I added phone screen tests for the full path and checks that live rooms and the example hide the button. I could not run them. Device restart, touch sizes, large text, keyboard, reduced motion, VoiceOver, TalkBack, picture pixels and physical printing remain unchecked. I could not check the layouts at 320, 390, 768 or 1366 pixels.
+
+## After the agent
+
+- Claude Code read every line and kept the code. Swift passed 158 tests. The Android tests, lint and release build passed on the first run.
+- After a correction, Android keeps that round on the phone until "Start again". Phone backups stay off. The privacy page says so now.
+- No coach has used it yet.
+
+Commits: d749c2d2118f 762e279bb640
