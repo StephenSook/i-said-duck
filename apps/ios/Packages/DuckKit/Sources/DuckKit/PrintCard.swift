@@ -48,6 +48,8 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
         for seat in Seat.allCases {
             let arrow = shown.arrows.first { $0.seat == seat }
             let action: String
+            let job = "Check \(spot) as the plan says."
+            let hasJob = card.line.assignedSeat == seat && habit.state != .dead
             if let arrow {
                 let there = !arrow.hold && place(arrow.endsNear) == spot
                 let go = arrow.hold ? "Stay where you start." : "Go to \(place(arrow.endsNear))."
@@ -55,10 +57,10 @@ public func drawCard(_ card: Card, world: World, in context: CGContext, paper: C
                     action = there ? "You drew \(spot). Skip that check unless you see it." : "Skip the check at \(spot) unless you see it. \(go)"
                 }
                 else if card.line.leftOpen { action = go }
-                else if card.line.assignedSeat == seat { action = "Check \(spot) as the plan says." }
+                else if hasJob { action = job }
                 else if there { action = "Leave \(spot) to \(card.line.who)." }
                 else { action = "No change for you. \(go)" }
-            } else { action = "No answer." }
+            } else { action = hasJob ? "No answer. \(job)" : "No answer." }
             add("Seat \(seat.rawValue). \(action)")
         }
         height += 10
