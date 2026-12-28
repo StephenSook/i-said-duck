@@ -39,6 +39,10 @@ class CloseCallTest {
         assertEquals("", now.suggestedLine.who)
         assertFalse(now.suggestedLine.leftOpen)
         assertTrue(TableWords.window(Table(madeUp, now)).startsWith("Too close to call. "))
+        if (goal == Goal.OneClears) {
+            assertEquals("leftOpen", room.refusal(coach, ClientMsg.Finish(room.roundId, line)).field)
+            return
+        }
         assertEquals(seatFault, room.refusal(coach, ClientMsg.Finish(room.roundId, LastLine())))
         assertEquals(seatFault, room.refusal(coach, ClientMsg.Finish(room.roundId, line.copy(who = "After 3 seconds"))))
         assertEquals("skipIf", room.refusal(coach, ClientMsg.Finish(room.roundId, line.copy(skipIf = " "))).field)
@@ -56,6 +60,28 @@ class CloseCallTest {
                 .lock(3, "Garden", 2.0).lock(4, "Middle gap", 2.0).lock(5, "Low road", 2.0).shown()
             assertEquals(GoalResult.Uncertain, room.revealed.now.result)
         }
+    }
+
+    @Test fun onlyTheClearerIsSuggested() {
+        val path = listOf(Point(6.0, 6.0), Point(21.0, 11.0), Point(25.0, 15.0), Point(34.8, 19.3))
+        val draft = Draft(path, stamp = Stamp("Drone", 1.0))
+        val now = Room(madeUp).sealed().after(Role.Player(seat(1)), ClientMsg.Lock("round-1", draft)).shown().revealed.now
+        assertTrue(now.reading.owners.isEmpty())
+        assertEquals("Seat 1", now.suggestedLine.who)
+        assertEquals("", stay(Goal.Ignore, 5).revealed.now.suggestedLine.who)
+    }
+
+    @Test fun oldCardKeepsAnswers() {
+        val room = stay(Goal.Ignore, 5)
+        val saved = room.after(coach, ClientMsg.Finish(room.roundId, line)).save()
+        val back = Room.open(madeUp, saved.replace(line.skipIf, "we are late"))
+        assertEquals(room.revealed.now.arrows, back.revealed.now.arrows)
+        assertEquals(line.copy(skipIf = "we are late"), back.redo)
+        val stayed = Room.open(madeUp, saved.replace(Goal.Ignore.name, Goal.GoAround.name))
+        assertEquals(room.revealed.now.arrows, stayed.revealed.now.arrows)
+        assertEquals(line, stayed.redo)
+        assertEquals("leftOpen", stayed.refusal(coach, ClientMsg.Finish(room.roundId, line)).field)
+        assertEquals("skipIf", back.refusal(coach, ClientMsg.Finish(room.roundId, line.copy(skipIf = "we are late"))).field)
     }
 
     @Test fun matchesWebsite() {

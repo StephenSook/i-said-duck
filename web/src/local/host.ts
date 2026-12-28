@@ -16,7 +16,7 @@ export type Host = { hear: (client: string, raw: unknown) => Promise<void>; leav
 export function createHost({ ticket, content, lobby = true, revealAfter, saved, local, tell, save, view = viewFor, clock = pageTime }: {
   ticket: RoomCreated; content: Content; lobby?: boolean; revealAfter?: number; saved?: SavedRoom | null
   local?: LocalRoom
-  tell: (client: string, msg: ServerMsg) => void; save?: (room: SavedRoom) => void
+  tell: (client: string, msg: ServerMsg, localView?: { roundId?: string; redo?: Room['redo'] }) => void; save?: (room: SavedRoom) => void
   view?: typeof viewFor; clock?: () => number   // tests plant a leak in `view` to prove they would catch one
 }): Host {
   if (saved && (saved.room?.id !== ticket.roomId || typeof saved.keys?.screen !== 'string' ||
@@ -43,7 +43,9 @@ export function createHost({ ticket, content, lobby = true, revealAfter, saved, 
     const text = JSON.stringify(mine)
     if (!always && text === c.seen) return // nothing changed for this screen, so it is not even told that something happened
     c.seen = text
-    tell(client, { type: 'view', view: mine })
+    const localView = mine.phase === 'finished' ? { roundId: room.now.id }
+      : c.role === 'coach' && room.redo ? { redo: room.redo } : undefined
+    tell(client, { type: 'view', view: mine }, localView)
   }
   const showAll = (first: string) => { show(first, true); for (const client of clients.keys()) if (client !== first) show(client) }
   const refuse = (client: string, fault: Fault) => tell(client, { type: 'refused', ...fault })

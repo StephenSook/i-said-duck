@@ -6,7 +6,7 @@ import { InLiveRoom } from './inLiveRoom.ts'
 import samples from '../../../content/made-up/reason-words.json'
 import { expect, it, vi } from 'vitest'
 import { connect } from './link.ts'
-import { dialLive, liveSeason } from './liveRoom.ts'
+import { dialLive, liveSeason, nameLastRound } from './liveRoom.ts'
 import { liveParts, reasonParts, words } from './words.ts'
 
 vi.mock('../source/index.ts', () => ({ seasonId: 'another-season', selected: undefined }))
@@ -43,4 +43,35 @@ it.each(samples.cases)('offers only keys the room takes for $sentence', ({ sente
       expect(sentence.toLowerCase()).toContain(key)
     }
   }
+})
+
+it('names the last round only when this page saw it on the same connection', () => {
+  const talk = (roomId: string) => {
+    const got: (string | undefined)[] = []
+    const heard = nameLastRound(roomId, {
+      open() {}, lost() {}, mismatch() {},
+      message: msg => { if (msg.type === 'view' && msg.view.phase === 'finished') got.push((msg.view as { roundId?: string }).roundId) },
+    } as Parameters<typeof nameLastRound>[1])
+    const view = (view: object) => heard.message({ type: 'view', view } as Parameters<typeof heard.message>[0])
+    return { got, heard, view }
+  }
+  const whole = talk('whole')
+  whole.heard.open()
+  whole.view({ phase: 'revealed', now: { id: 'r1' } })
+  whole.view({ phase: 'writing' })
+  whole.view({ phase: 'revealed', now: { id: 'r2' } })
+  whole.view({ phase: 'finished' })
+  expect(whole.got).toEqual(['r2'])
+  // A reload of the finished page.
+  const again = talk('whole')
+  again.heard.open()
+  again.view({ phase: 'finished' })
+  expect(again.got).toEqual(['r2'])
+  // The line dropped after round one, and the room moved on.
+  const gap = talk('gap')
+  gap.heard.open()
+  gap.view({ phase: 'revealed', now: { id: 'r1' } })
+  gap.heard.open()
+  gap.view({ phase: 'finished' })
+  expect(gap.got).toEqual([undefined])
 })

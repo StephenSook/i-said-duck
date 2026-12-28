@@ -1,7 +1,7 @@
 import { seasonId } from '../source/index.ts'
 import { SeasonChange } from './SeasonChange.tsx'
 import { describe } from '../map/describe.ts'
-import type { HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
+import type { Card, HabitEarly, RoomCreated, Seat, View } from '@duck/contracts'
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { madeUp } from '../content.ts'
@@ -114,11 +114,11 @@ export function Coach() {
 /** `small` is for the page where every screen shows side by side: the big screen there already has the picture. */
 export function CoachScreen({ view, send, fault, busy, ended = false, slot, ticket, small = false, onNew, onAside, initialSide = '', onSide }: ScreenProps & {
   ticket: RoomCreated | null; small?: boolean; onNew: () => void; onAside?: (aside: boolean) => void
-  initialSide?: Side; onSide?: (side: Side) => void
+  view: View & { redo?: Card }; initialSide?: Side; onSide?: (side: Side) => void
 }) {
   const live = useContext(InLiveRoom)
   const seen = useSeen(view, `duck-seen-${slot}-coach`)
-  const [side, setSide] = useState({ round: view.phase === 'revealed' ? view.now.id : '', page: initialSide })
+  const [side, setSide] = useState({ round: view.phase === 'revealed' ? view.now.id : '', page: view.redo ? 'last' as const : initialSide })
   const [joined, setJoined] = useState<Seat[] | null>(null)
   if (view.phase === 'lobby') {
     const now = view.seats.filter((s) => s.joined).map((s) => s.seat)
@@ -175,7 +175,7 @@ export function CoachScreen({ view, send, fault, busy, ended = false, slot, tick
       const next = () => send({ type: 'next', roundId: now.id })
       const last = !ended && <button type="button" className={page === 'compare' ? 'button' : 'toggle'} onClick={() => open('last')}>Write the last line</button>
       const change = !ended && !full && <button type="button" className={before ? 'toggle' : 'button main-button'} disabled={busy} onClick={next}>{before ? 'Change the words again' : 'Change the words'}</button>
-      if (page === 'last') return <LastLine world={madeUp.world} slot={`duck-line-${slot}-${now.id}`} shown={now} fault={fault} busy={busy} onBack={() => open('')} onGo={(line) => send({ type: 'finish', roundId: now.id, ...line })} />
+      if (page === 'last') return <LastLine world={madeUp.world} slot={`duck-line-${slot}-${now.id}`} shown={now} redo={view.redo} fault={fault} busy={busy} onBack={() => open('')} onGo={(line) => send({ type: 'finish', roundId: now.id, ...line })} />
       if (page === 'compare' && before) return (
         <Compare world={madeUp.world} now={now} before={before} control={control} alone={false}>
           {why}

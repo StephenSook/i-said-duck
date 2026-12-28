@@ -105,11 +105,14 @@ fun WriteLastLine(game: Game) {
         } },
     ) {
         CoachCard(listOf("The last", "line")) {
-            Text(Sentences.CARD_GUIDE)
-            if (now.result == GoalResult.Uncertain) {
+            Text(if (game.desk.needsNewCard) "The card rules changed. Make this card again." else Sentences.CARD_GUIDE)
+            if (!now.reading.canAssign) {
+                if (game.desk.needsNewCard) Text(line.text)
+                Text(Sentences.LEFT_OPEN, style = Type.strong)
+            } else if (now.result == GoalResult.Uncertain) {
                 Text("${TableWords.UNSURE} ${Sentences.CHOOSE_JOB}", style = Type.strong)
             }
-            Field("who") {
+            if (now.reading.canAssign) Field("who") {
                 if (now.result != GoalResult.Uncertain) {
                     SentenceField("Who checks it?", line.who) { put(line.copy(who = it)) }
                 }
@@ -120,10 +123,9 @@ fun WriteLastLine(game: Game) {
                     }
                 }
             }
-            Field("withWhat") { SentenceField("With what?", line.withWhat) { put(line.copy(withWhat = it)) } }
-            Field("when") { SentenceField("When?", line.`when`) { put(line.copy(`when` = it)) } }
-            Field("skipIf") { SentenceField("Skip it if", line.skipIf) { put(line.copy(skipIf = it)) } }
-            if (now.result == GoalResult.Missed) Text(Sentences.LEFT_OPEN, style = Type.strong)
+            if (now.reading.canAssign) Field("withWhat") { SentenceField("With what?", line.withWhat) { put(line.copy(withWhat = it)) } }
+            if (now.reading.canAssign) Field("when") { SentenceField("When?", line.`when`) { put(line.copy(`when` = it)) } }
+            if (now.reading.canAssign) Field("skipIf") { SentenceField("Skip it if", line.skipIf) { put(line.copy(skipIf = it)) } }
             if (now.result != GoalResult.Met) Field("leftOpen") {
                 Row(
                     Modifier.fillMaxWidth().toggleable(line.leftOpen, role = Role.Switch) { put(line.copy(leftOpen = it)) }.heightIn(min = 48.dp),

@@ -18,7 +18,7 @@ import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Paths } from '../reveal/Paths.tsx'
 import { Picture } from '../reveal/Picture.tsx'
 import { nameAt } from '../reveal/plans.ts'
-import { groupLine, summary } from '../reveal/say.ts'
+import { groupLine, seatState, summary } from '../reveal/say.ts'
 import { useRoomFocus } from '../ui/focus.ts'
 import { SessionNotice } from '../local/SessionNotice.tsx'
 import { savedHere, SaveSession } from '../ui/SaveSession.tsx'
@@ -167,11 +167,11 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
       <section className="card grid content-start gap-3" aria-label="Saved answers">
         <h2 className="m-0 text-2xl font-black">Saved answers</h2>
         <Group shown={round} />
-        <p className="m-0">{old ? <>
-      Seat {seat} {stop(old)}. Uses {ability(old)}. {movement}{' '}
-      {mine.leaveAt !== old.leaveAt && `You left at ${mine.leaveAt} s. They left at ${old.leaveAt} s. `}
-      {ability(mine) === ability(old) && mine.stamp?.at !== old.stamp?.at && 'You used the ability at different points.'}
-    </> : `Seat ${seat} did not answer.`}</p>
+        {old ? <p className="m-0">
+          Seat {seat} {stop(old)}. Uses {ability(old)}. {movement}{' '}
+          {mine.leaveAt !== old.leaveAt && `You left at ${mine.leaveAt} s. They left at ${old.leaveAt} s. `}
+          {ability(mine) === ability(old) && mine.stamp?.at !== old.stamp?.at && 'You used the ability at different points.'}
+        </p> : round.seats.some(s => s.seat === seat && s.state === 'no-answer') && <p className="m-0">Seat {seat} did not answer.</p>}
       </section>
     </div>
     {session.rounds.length > 1 && <section className="grid gap-3">
@@ -199,7 +199,7 @@ function Group({ shown, alone = false }: { shown: Shown; alone?: boolean }) {
     <Paths world={world} shown={shown} />
     <p className="m-0 text-base">{groupLine(shown, alone, undefined, !alone)}</p>
     {shown.answers.length > 0 && <p className="m-0">{summary(shown)}</p>}
-    {shown.seats.filter(s => s.state !== 'answered').map(s => <p className="m-0" key={s.seat}>Seat {s.seat}: {s.state === 'refused' ? 'arrow refused' : 'no answer'}.</p>)}
+    {shown.seats.filter(s => s.state !== 'answered').map(s => <p className="m-0" key={s.seat}>Seat {s.seat}: {seatState[s.state]}.</p>)}
   </>
 }
 

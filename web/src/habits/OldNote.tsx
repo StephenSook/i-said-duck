@@ -13,6 +13,13 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
   const [picked, setPicked] = useState<Partial<Note>>({})
   const [text, setText] = useState('')
   const [asked, setAsked] = useState(false)
+  const habitKey = JSON.stringify([look.team, look.map, look.side, look.ability])
+  const [previous, setPrevious] = useState(habitKey)
+  if (previous !== habitKey) {
+    setPrevious(habitKey)
+    setPicked({})
+    setAsked(false)
+  }
   const note: Note = { team: look.team, map: look.map, side: look.side, ability: look.ability, place: '', ...picked }
   const set = (key: keyof Note) => (value: string) => setPicked({ ...note, ...(key === 'map' && { place: '' }), [key]: value })
   const list = menu({ map: note.map, agent: '' }, data)

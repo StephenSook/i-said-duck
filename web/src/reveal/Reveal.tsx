@@ -19,7 +19,7 @@ import { Picture, type Extra } from './Picture.tsx'
 import { PlayBack } from './PlayBack.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
 import { plansOf, type Plan } from './plans.ts'
-import { and, goalLine, groupLine, openLine, requestLine, resultTitle, seatsSay, spentLine, spotLine, stayedPut } from './say.ts'
+import { and, goalLine, groupLine, openLine, requestLine, resultTitle, seatState, seatsSay, spentLine, spotLine, stayedPut } from './say.ts'
 
 export { Picture } from './Picture.tsx'
 
@@ -61,8 +61,7 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
   // The buttons sit below the map, so bring the map back into view.
   const look = (to: typeof side) => { setSide(to); if (!document.documentElement.hasAttribute('data-keyboard')) map.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }) }
   const eased = 1 - (1 - between(t, AT.arrows, AT.drawn)) ** 3
-  const refused = shown.seats.filter((s) => s.state === 'refused').map((s) => s.seat)
-  const missing = shown.seats.filter((s) => s.state !== 'answered' && s.state !== 'refused').map((s) => s.seat)
+  const states = new Set(shown.seats.map(s => s.state).filter(state => state !== 'answered'))
   const spot = spotLine(shown)
   const headline = big ? spot : requestLine(shown, alone) || spot
   const { status } = goalResult(shown)
@@ -125,8 +124,9 @@ export function Reveal({ world, shown, action, children, mine, guess, alone = fa
                 {more.map(p => <p key={p.seats.join()} className="m-0"><b>{who(p)}</b> · {[p.place, p.detail, p.time].filter(Boolean).join(' · ')}</p>)}
               </details>}
               <Paths world={world} shown={shown} />
-              {missing.length > 0 && <p className="m-0"><b>{seatsSay(missing)}:</b> no answer.</p>}
-              {refused.length > 0 && <p className="m-0"><b>{seatsSay(refused)}:</b> arrow refused.</p>}
+              {[...states].map(state => <p key={state} className="m-0">
+                <b>{seatsSay(shown.seats.filter(s => s.state === state).map(s => s.seat))}:</b> {seatState[state]}.
+              </p>)}
               <p className="m-0 text-base">{groupLine(shown, alone, sawBefore)}</p>
             </div>
           </div>

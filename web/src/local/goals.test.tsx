@@ -15,16 +15,17 @@ const form = (shown: Shown) => render(<MemoryRouter><LastLine world={madeUp.worl
 
 it.each(cases.cases)('shared goals $goals with $count answers and $first', row => {
   expect(cases.madeUp).toBe(true)
-  const room = newRoom(madeUp, { revealAfter: 0 })
+  const room = newRoom(madeUp, { revealAfter: 0, sceneId: row.scene })
   room.phase = 'drawing'
   room.now.goals = row.goals.map(how => GOALS.find(g => g.goal.how === how)!.goal)
-  const scene = madeUp.scenes[0]!.scene
+  const scene = madeUp.scenes.find(r => r.scene.id === room.now.sceneId)!.scene
   for (const seat of SEATS.slice(0, row.count)) {
     const start = scene.players.find(p => p.seat === seat)!
-    const stay = seat !== 1 || row.first === 'stay'
+    const walk = row.walks?.[seat - 1]
+    const stay = row.walks ? !walk : seat !== 1 || row.first === 'stay'
     const place = row.first === 'clear' ? 'The corner' : 'Back yard'
-    const path = stay ? [start] : madeUp.places[scene.id]!.find(p => p.name === place)!.routeFrom[seat]
-    const draft: Draft = { path, ...(stay && { hold: true }), leaveAt: 0, endLevel: start.level,
+    const path = stay ? [start] : madeUp.places[scene.id]!.find(p => p.name === (walk?.place ?? place))!.routeFrom[seat]
+    const draft: Draft = { path, ...(stay && { hold: true }), leaveAt: walk?.leave ?? 0, endLevel: start.level,
       stamp: !stay && row.first === 'clear' ? { ability: 'Drone', at: 1 } : null }
     room.now.answers.push({ ...draft, seat, roundId: room.now.id })
   }
@@ -32,8 +33,15 @@ it.each(cases.cases)('shared goals $goals with $count answers and $first', row =
   if ('refused' in result) throw Error(result.refused.why)
   const shown = result.room.shown[0]!
   expect(goalLine(shown)).toBe(row.line)
-  const done = apply(result.room, 'coach', finish, { now: 2 })
+  const done = apply(result.room, 'coach', { ...finish, who: row.walks ? 'Seat 3' : finish.who }, { now: 2 })
+  if (row.canAssign === false) {
+    expect(form(shown)).not.toContain('Which seat?')
+    expect(done).toHaveProperty('refused.field', 'leftOpen')
+    expect(apply(result.room, 'coach', { ...finish, leftOpen: true }, { now: 2 })).toHaveProperty('room.card.leftOpen', true)
+    return
+  }
   expect('refused' in done).toBe(row.result === 'missed')
+  if (row.result === 'met' && row.first !== 'clear') expect(form(shown)).toContain('Choose one seat')
   if (row.result === 'uncertain') {
     expect(form(shown)).toContain(row.line)
     expect(form(shown)).toContain('Which seat?')
@@ -45,4 +53,18 @@ it.each(cases.cases)('shared goals $goals with $count answers and $first', row =
       expect(view).toMatchObject({ line: expect.stringContaining('The coach chose Seat 2.') })
     }
   }
+})
+
+it('suggests only the one seat that cleared, even from outside the spot', () => {
+  const room = newRoom(madeUp, { sceneId: 'pond-1', revealAfter: 0 })
+  room.phase = 'drawing'
+  room.now.goals = [GOALS[0]!.goal]
+  room.now.answers = [{ seat: 1, roundId: room.now.id, leaveAt: 0, endLevel: 0, stamp: { ability: 'Drone', at: 1 },
+    path: [{ x: 6, y: 6 }, { x: 21, y: 11 }, { x: 25, y: 15 }, { x: 34.8, y: 19.3 }] }]
+  const result = apply(room, 'coach', { type: 'reveal', roundId: room.now.id }, { now: 1 })
+  if ('refused' in result) throw Error(result.refused.why)
+  const shown = result.room.shown[0]!
+  expect(shown.reading.arrivals).toMatchObject([{ seat: 1, cleared: true }])
+  expect(shown.reading.seats).toEqual([])
+  expect(form(shown).match(/<input[^>]*-who[^>]*>/)?.[0]).toContain('value="Seat 1"')
 })

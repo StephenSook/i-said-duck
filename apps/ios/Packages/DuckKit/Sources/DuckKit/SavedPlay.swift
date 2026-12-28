@@ -87,6 +87,7 @@ public struct SavedPlay {
             return nil
         }
         keepOnly(room.drawingID)
+        if room.needsNewCard, let card = saved.room.card { return (room, .lastLine, card) }
         return (room, saved.page, saved.line)
     }
 

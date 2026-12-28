@@ -31,13 +31,16 @@ struct WriteLastLine: View {
         Page(tone: Look.paleSky, maxWidth: 760, refusalTarget: target) {
             CoachTitle(lines: ["The last", "line"]) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(Sentences.cardGuide)
-                    if shown.result == .uncertain {
+                    Text(game.room.needsNewCard ? "The card rules changed. Make this card again." : Sentences.cardGuide)
+                    if !shown.canAssign {
+                        if game.room.needsNewCard { Text(line.text) }
+                        Text(Sentences.leftOpen).font(.strong)
+                    } else if shown.result == .uncertain {
                         Text("\(TableWords.unsure) \(Sentences.chooseJob)").font(.strong)
                     } else {
                         input("who", "Who checks it?", $line.who)
                     }
-                    if !line.leftOpen && (shown.result == .uncertain || line.assignedSeat == nil) {
+                    if shown.canAssign && !line.leftOpen && (shown.result == .uncertain || line.assignedSeat == nil) {
                         Choice(name: Sentences.whichSeat, value: line.assignedSeat.map { "Seat \($0.rawValue)" } ?? Sentences.chooseSeat) {
                             ForEach(Seat.allCases, id: \.self) { seat in
                                 Button("Seat \(seat.rawValue)") { line.who = "Seat \(seat.rawValue)" }
@@ -48,11 +51,12 @@ struct WriteLastLine: View {
                         .id("seat")
                         message("seat")
                     }
-                    input("withWhat", "With what?", $line.withWhat)
-                    input("when", "When?", $line.when)
-                    input("skipIf", "Skip it if", $line.skipIf)
+                    if shown.canAssign {
+                        input("withWhat", "With what?", $line.withWhat)
+                        input("when", "When?", $line.when)
+                        input("skipIf", "Skip it if", $line.skipIf)
+                    }
                     if shown.result != .met {
-                        if shown.result == .missed { Text(Sentences.leftOpen).font(.strong) }
                         Toggle(Sentences.leaveOpen, isOn: $line.leftOpen).toggleStyle(CheckStyle())
                             .focused($focus, equals: "leftOpen")
                             .accessibilityFocused($spokenFocus, equals: "leftOpen")

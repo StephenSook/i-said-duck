@@ -114,25 +114,27 @@ export function NewWords({ world, slot, old, rounds, fault, busy, onGo, children
 
 export type Line = Pick<Card, 'who' | 'withWhat' | 'when' | 'skipIf' | 'leftOpen'>
 
-export function LastLine({ world, slot, shown, recorded, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; recorded?: boolean; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
+export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo, onBack }: { world: World; slot: string; shown: Shown; redo?: Line; recorded?: boolean; fault: string | null; busy: boolean; onGo: (line: Line) => void; onBack: () => void }) {
   const id = useId()
   const { status: result, reason, canAssign: allowed } = goalResult(shown)
   const uncertain = result === 'uncertain'
   const canAssign = allowed && !(recorded && uncertain)
+  const lineSlot = redo ? slot + '-redo' : slot
   const [line, setLine] = useState<Line>(() => {
-    const old = kept<Line>(slot)
+    const old = kept<Line>(lineSlot) ?? redo
     if (shown.habit.id === ourTurret) return {
       who: '', withWhat: typeof old?.withWhat === 'string' ? old.withWhat.slice(0, 120) : '', when: '', skipIf: '', leftOpen: false,
     }
-    if (!canAssign) return { who: '', withWhat: '', when: '', skipIf: '', leftOpen: old?.leftOpen === true }
+    if (!canAssign && !redo) return { who: '', withWhat: '', when: '', skipIf: '', leftOpen: old?.leftOpen === true }
     if (old && [old.who, old.withWhat, old.when, old.skipIf].every(s => typeof s === 'string' && s.length <= 60)) {
       return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: result !== 'met' && old.leftOpen === true }
     }
+    const clears = shown.reading.arrivals.filter(a => a.cleared)
     return {
-      who: uncertain ? '' : shown.reading.owner === 'one' ? `Seat ${shown.reading.seats[0]}` : 'Seat 2', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
+      who: clears.length === 1 ? `Seat ${clears[0]!.seat}` : '', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
     }
   })
-  const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(slot, next) }
+  const change = (more: Partial<Line>) => { const next = { ...line, ...more }; setLine(next); keep(lineSlot, next) }
   const seat = assignedSeat(line.who)
   const chooseSeat = (
     <label key="who" className="grid gap-1"><b>Which seat?</b>
@@ -161,13 +163,14 @@ export function LastLine({ world, slot, shown, recorded, fault, busy, onGo, onBa
     <form className="contents" onSubmit={(e) => { e.preventDefault(); onGo(line) }}><Poster form coach="listens" title={<Title lines={['The last', 'line']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
         <Paths world={world} shown={shown} />
-        <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>
+        {redo ? <p className="m-0 font-bold" role="status">The card rules changed. Make this card again.</p>
+          : <p className="m-0">One line for the day before. Players may not bring it into an official match.</p>}
         {!canAssign ? <p className="m-0"><b>{reason ?? (uncertain ? 'Too close to call.' : 'The words left this open.')}</b> Change the words or leave the job open.</p>
           : uncertain && <p className="m-0"><b>{reason ?? 'Too close to call.'}</b> Choose who has the job or leave it open.</p>}
-        {canAssign && <div className="grid gap-4 sm:grid-cols-2">
-          {fields.map(([key, name]) => key === 'who' && uncertain ? chooseSeat : (
+        {(canAssign || redo) && <div className="grid gap-4 sm:grid-cols-2">
+          {fields.map(([key, name]) => key === 'who' && uncertain && canAssign ? chooseSeat : (
             <label key={key} className="grid gap-1" htmlFor={`${id}-${key}`}><b>{name}</b>
-              <input id={`${id}-${key}`} className="field" maxLength={60} value={line[key]} onChange={(e) => change({ [key]: e.target.value })} />
+              <input readOnly={!canAssign} id={`${id}-${key}`} className="field" maxLength={60} value={line[key]} onChange={(e) => change({ [key]: e.target.value })} />
             </label>
           ))}
         </div>}
