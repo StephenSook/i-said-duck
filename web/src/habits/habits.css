@@ -62,7 +62,13 @@
 .hb-list { margin: 0; padding-left: 20px; list-style: disc; display: grid; gap: 8px; line-height: 1.4; }
 
 /* Without a named column the browser measures every row of the long table many times: 230 ms a layout against 5. */
-.hb-below { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; margin-top: 48px; }
+.hb-below { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 24px; }
+.hb-actions { margin-top: 12px; }
+.hb-actions .button, .hb-actions .toggle { padding-inline: 12px; }
+.hb-fold > summary { font-size: 1.25rem; font-weight: 900; cursor: pointer; min-height: 48px; padding-block: 8px; }
+.hb-watch { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.hb-matches > [data-match] { margin-top: 16px; }
+.hb-watch .toggle { width: 100%; padding: 8px 12px; border-radius: 12px; line-height: 1.25; }
 .hb-title { margin: 0; font-size: 1.75rem; line-height: 1.1; font-weight: 900; text-wrap: balance; }
 .hb-part { margin: 8px 0 0; font-size: 1.25rem; font-weight: 900; }
 .hb-boxes { display: flex; flex-wrap: wrap; }
@@ -112,9 +118,19 @@
   .hb-words > .grid { gap: 0; }
 }
 
+@media (max-width: 767px) {
+  .hb-filters:not(:has([aria-expanded="true"])) > .hb-pick { display: none; }
+  .hb-filters:not(:has([aria-expanded="true"])) { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+  .hb-main { gap: 8px; grid-template-columns: minmax(0, 1fr); }
+  [data-seen="habit"] .hb-words { display: contents; }
+  [data-seen="habit"] .hb-side { grid-row: 3; }
+  .hb-counts p:last-child { font-size: 0.875rem; }
+  /* On a wide screen the empty row stays, so the card does not jump when the later matches open. */
+  .hb-state:empty { display: none; }
+}
 @media (min-width: 768px) {
-  .hb-filters { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
-  .hb-filters .hb-more { min-height: 56px; }
+  .hb-filters { grid-template-columns: auto repeat(4, minmax(0, 1fr)); }
+  .hb-filters .hb-more { min-height: 56px; order: -1; }
   .hb-wide { display: inline-block; }
   .hb-small { display: none; }
   .hb-extra { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.6fr); }

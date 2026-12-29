@@ -1,12 +1,13 @@
-import type { Count, WeaponView } from '@duck/contracts'
+import type { Count, Habit, WeaponView } from '@duck/contracts'
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { MapView } from '../map/MapView.tsx'
 import { ourTurret } from '../us.ts'
 import { useMore } from './useMore.ts'
-import { countOf, find, read, type Box, type Part } from './count.ts'
+import { countOf, type Box, type Part } from './count.ts'
 import type { HabitData } from './join.ts'
-import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, rate, roundExamples, span, when } from './say.ts'
+import { question, turn } from './film.ts'
+import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, rate, roundExamples, span, totalPeriod, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
 
@@ -35,23 +36,13 @@ export function RoundMap({ box, map, data }: { box: Box; map: string; data: Habi
   )
 }
 
-export function RoundExamples({ boxes, map, data }: { boxes: Box[]; map: string; data: HabitData }) {
+function Watch({ title, boxes, map, data }: { title: string; boxes: Box[]; map: string; data: HabitData }) {
   const [open, setOpen] = useState<number | null>(null)
-  const [query] = useSearchParams()
-  const seen = find(read(query, data), data)
-  if (seen.kind !== 'habit') return null
-  const { id } = seen.habit
-  const practice = data.ready.includes(id) || id === ourTurret
-    ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>Try this habit on the 3D table</Link>
-    : <p className="m-0 text-base">No 3D round for this habit.</p>
-  const examples = roundExamples(boxes)
-  if (!examples.length) return practice
-
   return (
-    <section aria-labelledby="hb-examples" className="grid gap-3">
-      <h2 id="hb-examples" className="hb-title">See it yourself</h2>
-      {examples.map((box, i) => (
-        <div key={`${box.part} ${box.match} ${box.roundNumber}`} className="min-w-0">
+    <div role="group" aria-label={title} className="grid content-start gap-2 wrap-anywhere">
+      <b>{title}</b>
+      {boxes.map((box, i) => (
+        <div key={`${box.part} ${box.match} ${box.roundNumber}`}>
           <button type="button" className="toggle rounded-3xl py-3 wrap-anywhere text-left" aria-expanded={open === i}
             onClick={() => setOpen(open === i ? null : i)}
             onKeyDown={(e) => { if (e.key === 'Escape' && open === i) setOpen(null) }}>
@@ -61,6 +52,29 @@ export function RoundExamples({ boxes, map, data }: { boxes: Box[]; map: string;
           {open === i && <RoundMap box={box} map={map} data={data} />}
         </div>
       ))}
+    </div>
+  )
+}
+
+export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; habit: Habit; later: boolean; data: HabitData }) {
+  const { id, map } = habit
+  const change = later && turn(habit)
+  const practice = data.ready.includes(id) || id === ourTurret
+    ? <Link className="inline-flex min-h-12 items-center justify-self-start font-bold underline" to={`/table?habit=${encodeURIComponent(id)}`}>Try this habit on the 3D table</Link>
+    : <p className="m-0 text-base">No 3D round for this habit.</p>
+  const examples = roundExamples(boxes)
+  const miss = roundExamples(boxes, false)[0]
+  if (!examples.length && !miss && !change) return practice
+
+  return (
+    <section aria-labelledby="hb-examples" className="grid gap-3">
+      <h2 id="hb-examples" className="hb-title">See it yourself</h2>
+      {change && <div>{change.map(line => <p className="m-0" key={line}>{line}</p>)}</div>}
+      <div className="hb-watch">
+        {examples.length > 0 && <Watch title="With it" boxes={examples} map={map} data={data} />}
+        {miss && <Watch title={miss.there ? 'At another time' : 'Without it'} boxes={[miss]} map={map} data={data} />}
+      </div>
+      {(examples.length > 0 || miss) && <p className="m-0 font-bold">{question(habit, data, later && habit.state === 'dead')}</p>}
       {practice}
     </section>
   )
@@ -72,10 +86,17 @@ export function Boxes({ boxes, map, data }: { boxes: Box[]; map: string; data: H
   const { all, expand, close, list: root } = useMore(`[data-match]:nth-child(${SHOWN + 1}) button`)
   const groups = group(boxes)
   const shown = all ? groups : groups.slice(0, SHOWN)
+  const [first, ...rest] = shown.map(([key, list]) => (
+    <Match key={key} name={key} list={list} map={map} data={data} open={open} onOpen={setOpen} />
+  ))
   return (
-    <div ref={root} onKeyDown={close} className="grid gap-6">
-      {shown.map(([key, list]) => <Match key={key} name={key} list={list} map={map} data={data} open={open} onOpen={setOpen} />)}
-      {groups.length > SHOWN && !all && <button type="button" className="button justify-self-start" data-more="" onClick={expand}>Show all {many(groups.length, 'match', 'matches')}</button>}
+    <div ref={root} onKeyDown={close}>
+      {first}
+      {!!rest.length && <details className="hb-fold hb-matches">
+        <summary>More matches</summary>
+        {rest}
+        {groups.length > SHOWN && !all && <button type="button" className="button mt-4" data-more="" onClick={expand}>Show all {many(groups.length, 'match', 'matches')}</button>}
+      </details>}
     </div>
   )
 }
@@ -153,7 +174,7 @@ export function RoundTable({ boxes, map, data }: { boxes: Box[]; map: string; da
 export function WeaponTable({ view, data }: { view: WeaponView; data: HabitData }) {
   const rest = gaps(view, data)
   const rows: [string, string][] = [
-    ['Held', `${rate(view.held)}, ${when(view.held)}`], ['Kept from the round before', many(view.kept, 'round')], ['New that round', many(view.bought, 'round')],
+    ['Held', `${rate(view.held)}, ${totalPeriod(view.held, view.map, data)}`], ['Kept from the round before', many(view.kept, 'round')], ['New that round', many(view.bought, 'round')],
     ...view.agents.map((a): [string, string] => [`Held by ${nice(a.agent)}`, many(a.rounds, 'round')]),
     ['Moved more than 5 metres', many(view.moved, 'round')], ['Moved toward the enemy start', many(view.forward, 'round')], ['Moved away from it', many(view.back, 'round')],
     ['Moved in seconds 0 to 20', many(view.early, 'round')], ['Moved in seconds 20 to 40', many(view.late, 'round')],
