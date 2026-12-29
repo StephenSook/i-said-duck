@@ -61,7 +61,7 @@ Use a new output folder named for the version, such as `v1`, under an existing p
 The site reader checks all nine files before the command puts the folder in place.
 Only a made-up season can go inside this repo. The command writes files locally.
 
-Then run `pnpm --silent data:push --dry-run --from FOLDER --bucket NAME` on the packed folder. It checks every file, prints names and sizes, and sends nothing. Only `--send` sends. Match files also need `--names` with a private list outside this repo.
+Then run `pnpm --silent data:push --dry-run --from FOLDER` on the packed folder. It checks every file, prints names and sizes, and sends nothing. Only `--send` sends. Match files also need `--names` with a private list outside this repo. [MATCH-FILES.md](MATCH-FILES.md) has every step, the rounds for live rooms and the switch.
 
 ## Transport and failure
 
