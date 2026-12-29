@@ -6,11 +6,11 @@ import { isUsable, readArrows } from '@duck/reader'
 import constants from '@duck/contracts/constants.json'
 import { MAX } from '@duck/contracts/parse'
 import { reasonParts as split } from '@duck/contracts/words'
+import { throughWall } from '@duck/contracts/walls'
 import type {
   Answer, Card, ClientMsg, Draft, Fault, Goal, Reason, Role, Seat, Shown, View,
 } from '@duck/contracts'
 import type { Content, Recording } from '../content.ts'
-import { hitsWall } from '../map/route.ts'
 import { DRAWING_FAULTS } from '../draw/faults.ts'
 import { explainLine, finalLine, goalResult, lastLine, planFault, playerLine } from './lines.ts'
 import { reasonParts, sameWords } from './words.ts'
@@ -125,7 +125,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       const fault = isUsable(msg.draft, { topSpeed: constants.topSpeed, roundEndsAt })
       if (fault !== 'ok') return refuse('path', ...DRAWING_FAULTS[fault])
       if (!start || Math.hypot(start.x - me.x, start.y - me.y) > constants.tolerance) return refuse('path', 'The path must start at your dot.', 'Drag from your dot.')
-      if (msg.draft.path.some((p, i, path) => i > 0 && hitsWall(path[i - 1]!, p, room.content.world.walls))) {
+      if (throughWall(msg.draft.path, room.content.world.walls)) {
         return refuse('path', 'That is behind a wall.', 'Drag from your dot and go around it.')
       }
       if (msg.draft.hold && msg.draft.endLevel !== me.level) return refuse('endLevel', 'Staying put means staying on your level.', 'Draw a path to change level.')

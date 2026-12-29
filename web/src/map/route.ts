@@ -1,5 +1,7 @@
 // Finds a walk around the walls. scripts/routes.ts stores them for the packed rounds. A live room works them out on the phone.
 import type { Point } from '@duck/contracts'
+import { hitsWall, insideWall, side } from '@duck/contracts/walls'
+export { hitsWall, insideWall }
 
 export type World = {
   madeUp: boolean
@@ -7,23 +9,6 @@ export type World = {
   size: { w: number; h: number }
   walls: Point[][]
   places: { name: string; at: Point; level: number }[]
-}
-
-const side = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
-const crosses = (a: Point, b: Point, c: Point, d: Point) =>
-  side(a, b, c) > 0 !== side(a, b, d) > 0 && side(c, d, a) > 0 !== side(c, d, b) > 0
-
-export function insideWall(p: Point, wall: Point[]): boolean {
-  let inside = false
-  wall.forEach((a, i) => {
-    const b = wall[(i + 1) % wall.length]!
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside
-  })
-  return inside
-}
-
-export function hitsWall(a: Point, b: Point, walls: Point[][]): boolean {
-  return walls.some((w) => insideWall(b, w) || w.some((c, i) => crosses(a, b, c, w[(i + 1) % w.length]!)))
 }
 
 export const inWorld = (p: Point, world: World) => p.x >= 0 && p.y >= 0 && p.x <= world.size.w && p.y <= world.size.h
