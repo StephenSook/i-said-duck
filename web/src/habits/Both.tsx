@@ -111,8 +111,8 @@ export default function Both({ data }: { data: HabitData }) {
             <b>{place(at)}.</b> They: {t.line} We: {u.line}
           </li>)}
         </ol>}
-        {!!other.length && <ul aria-label="Other spots" className="hb-list mt-2">
-          {other.map((s, i) => <li key={i}>{place(s.at)}. {s.line}</li>)}
+        {!!other.length && <ul aria-label="Other spots" className="m-0 mt-3 grid list-disc gap-3 pl-6">
+          {other.map((s, i) => <li key={i}><b>{place(s.at)}.</b> {s.line}</li>)}
         </ul>}
       </div>
     </section>
