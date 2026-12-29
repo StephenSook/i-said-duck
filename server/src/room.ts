@@ -7,6 +7,7 @@ import { MAX, ParseError, parseClientMsg } from '@duck/contracts/parse'
 import { sealBytes } from '@duck/contracts/seal'
 import type { Env } from './index.ts'
 import { logFailure } from './log.ts'
+import { MATCH_ENDS, matchOn, matchRounds } from './match.ts'
 import { MADE_UP, type Rounds } from './rounds.ts'
 import { SEATS, apply, newRoom, type RoomState, type Tools } from './rules.ts'
 import { keep, type Saving } from './sessions.ts'
@@ -14,8 +15,8 @@ import { viewFor } from './view.ts'
 
 /** `proven` means the phone has used its private key, so its one-use code is spent for good. */
 type Keys = { coach: string; screen: string; screenCode: string; seats: Record<Seat, { token: string | null; proven: boolean }> }
-/** `session` is set once this room has been saved, so saving again gives the same link and the same key. */
-type Saved = { state: RoomState; keys: Keys; expires: number; session?: SessionCreated }
+/** `session` is set once this room has been saved, so saving again gives the same link and the same key. `match` is set when its rounds are match files. */
+type Saved = { state: RoomState; keys: Keys; expires: number; session?: SessionCreated; match?: true }
 type Badge = { role: Role | null; since: number }
 
 const secret = () => randomBytes(16).toString('base64url')
@@ -29,10 +30,12 @@ const PER_SECOND = 5
 const CUT_OFF = 150
 /** Our page uses its key the moment it gets it. One that has not by now never got it. Shorter than the 5 seconds a phone waits before it asks again. */
 const KEY_LOST = 4000
+/** While anybody is connected, a match room looks at the switch this often, even when nobody does anything. */
+export const WATCH = 30_000
 
 export class Room extends DurableObject<Env> {
   private saved: Saved | null
-  private readonly rounds: Rounds = MADE_UP
+  private rounds: Rounds = MADE_UP
   private readonly pace = new Map<WebSocket, { left: number; at: number; over: number }>()
   /** Tests plant a leak here to prove they would catch one. */
   view = viewFor
@@ -40,6 +43,8 @@ export class Room extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     this.saved = ctx.storage.kv.get<Saved>('room') ?? null
+    // A match room keeps its own copy, so an upload in the middle of a session changes nothing.
+    if (this.saved?.match) this.rounds = ctx.storage.kv.get<Rounds>('rounds') ?? { habits: [], scenes: [] }
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
   }
 
@@ -47,16 +52,36 @@ export class Room extends DurableObject<Env> {
   private save(next: Saved) {
     this.ctx.storage.kv.put('room', next)
     this.saved = next
-    const { state } = next
-    const waiting = state.phase === 'drawing' && state.now.revealFrom > Date.now()
-    void this.ctx.storage.setAlarm(waiting ? Math.min(state.now.revealFrom, next.expires) : next.expires)
+    this.setNextAlarm()
+  }
+  private setNextAlarm() {
+    const { state, expires, match } = this.saved!
+    const times = [expires]
+    if (state.phase === 'drawing' && state.now.revealFrom > Date.now()) times.push(state.now.revealFrom)
+    if (match && this.ctx.getWebSockets().some((ws) => ws.readyState === WebSocket.OPEN)) times.push(Date.now() + WATCH)
+    void this.ctx.storage.setAlarm(Math.min(...times))
   }
 
-  create(id: string): RoomCreated {
+  /** True when this room holds match files and the switch is off. Then everybody is sent away, and nothing is shown or saved. */
+  private async stopped(): Promise<boolean> {
+    if (!this.saved?.match || await matchOn(this.env.DB)) return false
+    this.sendAway()
+    return true
+  }
+  private sendAway() {
+    for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'This room has closed.')
+  }
+
+  async create(id: string): Promise<RoomCreated> {
+    const match = await matchRounds(this.env.DB)
     if (this.saved) throw new Error('this room exists')
+    if (match) {
+      this.ctx.storage.kv.put('rounds', match)
+      this.rounds = match
+    }
     const codes = SEATS.map(secret)
     const keys: Keys = { coach: secret(), screen: secret(), screenCode: secret(), seats: Object.fromEntries(SEATS.map((s) => [s, { token: null, proven: false }])) as Keys['seats'] }
-    this.save({ state: newRoom(id, codes), keys, expires: Date.now() + LIFE })
+    this.save({ state: newRoom(id, codes), keys, expires: match ? Math.min(Date.now() + LIFE, MATCH_ENDS) : Date.now() + LIFE, ...(match && { match: true as const }) })
     return { roomId: id, coachToken: keys.coach, screenCode: keys.screenCode, seatCodes: codes }
   }
 
@@ -64,6 +89,10 @@ export class Room extends DurableObject<Env> {
   override async alarm() {
     if (!this.saved) return
     if (Date.now() >= this.saved.expires) return this.empty()
+    if (await this.stopped()) return void this.ctx.storage.setAlarm(this.saved.expires)
+    const { phase, now } = this.saved.state
+    // Most alarms of a match room only look at the switch. The coach needs a new view once, when the 30 seconds are up.
+    if (this.saved.match && (phase !== 'drawing' || now.revealFrom > Date.now() || Date.now() - now.revealFrom > 2 * WATCH)) return this.setNextAlarm()
     this.show(['coach'])
     this.save(this.saved)
   }
@@ -71,7 +100,8 @@ export class Room extends DurableObject<Env> {
   private async empty() {
     await this.ctx.storage.deleteAll() // first, so a failure here leaves the room as it was and it can be done again
     this.saved = null
-    for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'This room has closed.')
+    this.rounds = MADE_UP
+    this.sendAway()
   }
 
   /** Copies this finished room into the database. The arrows come from here and nowhere else. */
@@ -81,11 +111,12 @@ export class Room extends DurableObject<Env> {
       const no = (status: number, field: string, why: string, fix: string) => ({ status, fault: { field, why, fix } })
       if (!this.saved) return no(404, 'roomId', 'This room does not exist.', 'Open a new room.')
       if (key !== this.saved.keys.coach) return no(403, 'authorization', 'Only the coach can save this session.', "Use the coach's own page.")
+      if (await this.stopped()) return no(410, 'session', 'The match files are switched off.', 'Open a new room.')
       if (this.saved.state.phase !== 'finished') return no(409, 'phase', 'This session is not finished.', 'Write the last line first.')
       const made = this.saved.session ?? { id: secret(), deleteKey: secret() }
       if (!this.saved.session) this.save({ ...this.saved, session: made })
       try {
-        if (!(await keep(this.env.DB, this.saved.state, made))) return no(410, 'session', 'This session was deleted.', 'Open a new room.')
+        if (!(await keep(this.env.DB, this.saved.state, made, !!this.saved.match))) return no(410, 'session', 'This session was deleted.', 'Open a new room.')
       } catch (e) {
         logFailure('save, write the rows', e)
         return no(503, 'session', 'The session was not saved.', 'Wait a minute and press save again.')
@@ -106,7 +137,7 @@ export class Room extends DurableObject<Env> {
 
   override async fetch(): Promise<Response> {
     const { 0: client, 1: server } = new WebSocketPair()
-    if (!this.saved) {
+    if (!this.saved || await this.stopped()) {
       // A browser cannot read a 404 here, so a phone would try for ever. It can read why an open line was closed.
       server.accept()
       server.close(4004, 'This room has closed.')
@@ -115,10 +146,16 @@ export class Room extends DurableObject<Env> {
     this.makeWay(null, MAX_STRANGERS)
     this.ctx.acceptWebSocket(server)
     server.serializeAttachment({ role: null, since: Date.now() } satisfies Badge)
+    if (this.saved.match) this.setNextAlarm()
     return new Response(null, { status: 101, webSocket: client })
   }
 
-  override webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+  override webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): void | Promise<void> {
+    if (!this.saved?.match) return this.hear(ws, raw)
+    // The next message waits until this one is done, so asking for the switch never changes their order.
+    return this.ctx.blockConcurrencyWhile(async () => { if (!(await this.stopped())) this.hear(ws, raw) })
+  }
+  private hear(ws: WebSocket, raw: string | ArrayBuffer) {
     if (!this.saved) return ws.close(4004, 'This room has closed.')
     const { role } = ws.deserializeAttachment() as Badge
     const speed = this.tooFast(ws)
