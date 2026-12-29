@@ -64,8 +64,13 @@ fn every_example_reads_back_the_same_and_an_extra_or_missing_field_is_refused() 
             objects(&msg, String::new(), &mut places);
             for at in places {
                 assert!(read(&changed(&msg, &at, |o| drop(o.insert("isCoach".into(), true.into())))).is_err(), "{name} {at} took an extra field");
-                for key in
-                    msg.pointer(&at).unwrap().as_object().unwrap().keys().filter(|k| !["strokeMs", "hold"].contains(&k.as_str()) && !(who == "server" && *k == "coachReading"))
+                for key in msg
+                    .pointer(&at)
+                    .unwrap()
+                    .as_object()
+                    .unwrap()
+                    .keys()
+                    .filter(|k| !["strokeMs", "hold", "feel", "feelCount"].contains(&k.as_str()) && !(who == "server" && *k == "coachReading"))
                 {
                     assert!(read(&changed(&msg, &at, |o| drop(o.remove(key)))).is_err(), "{name} {at} did without {key}");
                 }
@@ -101,6 +106,12 @@ fn values_out_of_range_are_refused() {
         (revealed, "/view/now", "coachReading", json!([1, 1])),
         (revealed, "/view/now", "coachReading", json!([6])),
         (revealed, "/view/now", "coachReading", json!("sure")),
+        (revealed, "/view/now", "feelCount", json!(null)),
+        (revealed, "/view/now", "feelCount", json!({"sure": 6, "guessing": 0})),
+        (revealed, "/view/now", "feelCount", json!({"sure": 1})),
+        (revealed, "/view/now", "feelCount", json!({"sure": 1, "guessing": 0, "seats": [1]})),
+        (drawing, "/view", "myReason", json!({"word": "low", "basis": "chose-it", "feel": "maybe"})),
+        (drawing, "/view", "myReason", json!({"word": "low", "basis": "chose-it", "feel": null})),
         (coach, "/view", "lockedCount", json!(6)),
         (coach, "/view/habit/boxes/0", "part", json!("later")),
     ] {
