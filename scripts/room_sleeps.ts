@@ -55,11 +55,13 @@ async function idle(ms: number) {
   const before = built()
   const heard = pongs
   let asked = 0
-  for (const end = Date.now() + ms; Date.now() + PING_MS <= end;) {
-    await pause(PING_MS)
+  const end = performance.now() + ms
+  for (let left = ms; left > 0; left = end - performance.now()) {
+    await pause(Math.min(PING_MS, left))
     for (const ws of lines) { ws.send('ping'); asked++ }
   }
   await pause(1000)
+  if (performance.now() < end) throw Error('the wait was shorter than it says')
   if (pongs - heard !== asked || lines.some((ws) => ws.readyState !== WebSocket.OPEN)) wrong.push('every phone stays connected and gets its answers')
   return built() - before
 }
