@@ -39,7 +39,9 @@ test('Say when opens one pad, the recorded retry, comparison and card', async ({
     await page.setViewportSize({ width, height: 800 })
     await page.getByRole('radio', { name: /Same words again/ }).press('Space')
     await expect(page.locator('form')).toContainText('Nobody has answered this yet.')
-    const before = await top()
+    // The title fits itself to a new width a moment later. Measure when nothing moves any more.
+    let before = -1
+    await expect.poll(async () => { const last = before; before = await top(); return Math.abs(before - last) }).toBeLessThan(0.5)
     await choice.press('Space')
     await expect(page.getByLabel('New sentence')).toHaveValue(when)
     if (width < 480) expect(await top()).toBeCloseTo(before, 0)
