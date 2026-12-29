@@ -59,7 +59,10 @@ test('Say when opens one pad, the recorded retry, comparison and card', async ({
   await expect(page.getByLabel('They tried again')).toHaveCount(0)
   const url = page.url()
   await page.goBack()
-  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  // The pad keeps the visitor's own drawing. It holds nothing from the group.
+  await expect(page.getByRole('group', { name: 'Your arrow' })).toBeVisible()
+  await expect(page.locator('[data-arrow]')).toHaveCount(1)
+  expect(await page.evaluate(() => JSON.parse(sessionStorage['duck-step-' + history.state.usr.step]).room.now.answers)).toEqual([])
   await page.reload()
   await press(page, 'Skip drawing')
   await expect(page.locator('.reveal-map [data-arrow]')).toHaveCount(5)
