@@ -8,7 +8,7 @@ import { shareable } from '../local/share.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
 import { MAX_ROUNDS, recordOf, scored, SEATS, viewFor, type apply, type ReadRound, type Room } from '../local/room.ts'
-import { matchingRecordings, recordingFor, recordingsForScene, runLabel } from '../local/recorded.ts'
+import { matchingRecordings, recordingFor, rewrites, runLabel } from '../local/recorded.ts'
 import { countLine } from '../local/replay.ts'
 import { Sentences } from '../local/Sentences.tsx'
 import type { Side } from '../local/useSteps.ts'
@@ -82,7 +82,8 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
 
   if (coach.phase === 'writing' && shown) return (
     <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Change the words" loops>
-      <Reword runs={room.passing ? [] : recordingsForScene(room.content, room.now.sceneId)} world={world} slot={`duck-words-${room.id}-${shown.sealHash}`}
+      <Reword recorded={room.recordings?.[shown.id] ? rewrites(room).map(({ wording, sceneId }) => ({ wording, sceneId })) : undefined}
+        world={world} slot={`duck-words-${room.id}-${shown.sealHash}`}
         old={scored(shown, room.recordings?.[shown.id])} rounds={room.shown.map(s => scored(s, room.recordings?.[s.id]))}
         fault={fault} busy={false} onGo={(wording, goals) => tell('coach', { type: 'seal', roundId, wording, goals })} />
     </Shell>
@@ -143,7 +144,7 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
   }
   if (coach.phase === 'revealed') {
     const { now, before, control } = coach
-    const full = room.shown.length >= MAX_ROUNDS || recordOf(room).similarId === now.scene.id
+    const full = room.shown.length >= MAX_ROUNDS || (recordOf(room).similarId === now.scene.id && !rewrites(room).length)
     const next = () => tell('coach', { type: 'next', roundId })
     const last = lastAction(now, !!source)
     if (side === 'last') return <Shell madeUpRound={madeUpRound} context={source ? runLabel(source) : context} tone="sky" title={last === FINISH ? FINISH : 'The last line'} loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>

@@ -81,14 +81,25 @@ function rewords(shown: LocalShown) {
   return { who, when: `Somebody clear the ${thing} in the first five seconds.` }
 }
 
-export function NewWords({ runs, world, slot, old, rounds, fault, busy, onGo, children }: {
+export function NewWords({ runs, recorded, world, slot, old, rounds, fault, busy, onGo, children }: {
+  recorded?: { wording: string; sceneId: string }[]
   runs?: Content['recorded']; world: World; slot: string; old: Shown; rounds: Shown[]; fault: string | null; busy: boolean; onGo: (wording: string) => void; children?: ReactNode
 }) {
   const id = useId()
   const ready = old.habit.id !== ourTurret && old.wording === firstWords(old.habit) ? rewords(old) : null
-  const [text, setText, saved] = useKept(slot, ready?.who[0]?.words ?? ready?.when ?? old.wording)
+  const tried = recorded?.map(r => r.wording)
+  const repeat = recorded?.some(r => r.sceneId === old.scene.id)
+  const who = ready?.who.find(o => tried?.includes(o.words)) ?? ready?.who[0]
+  const [text, setText, saved] = useKept(slot, tried?.[0] ?? who?.words ?? ready?.when ?? old.wording)
   const selected = ready?.who.some(o => o.words === text)
-  const choices = ready ? [{ say: 'Say when', text: ready.when }] : []
+  const choices = new Map<string, string>()
+  if (ready) choices.set(ready.when, 'Say when.')
+  choices.set(old.wording, 'Same words again.')
+  for (const words of tried ?? []) {
+    if (!choices.has(words) && !ready?.who.some(o => o.words === words))
+      choices.set(words, /^Seat [1-5],/.test(words) ? 'Say who.' : '')
+  }
+  const label = (say: string, words: string) => tried?.includes(words) ? (say + ' They tried this.').trim() : say
   const pieces = diffWords(old.wording, text)
   const submit = (e: FormEvent) => { e.preventDefault(); onGo(text) }
   return (
@@ -98,29 +109,30 @@ export function NewWords({ runs, world, slot, old, rounds, fault, busy, onGo, ch
         <Paths world={world} shown={old} />
         <p className="only-narrow m-0">{summary(old)}</p>
         <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="sr-only">{ready ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
-          {ready && ready.who.length > 0 && <div className="flex flex-wrap items-center gap-3">
-            <label className="choice"><input type="radio" name={id} checked={selected} onChange={() => setText(ready.who[0]!.words)} /><b>Say who</b></label>
+          {ready && who && <div className={tried ? 'grid gap-3 sm:flex sm:flex-wrap sm:items-center' : 'flex flex-wrap items-center gap-3'}>
+            <label className="choice"><input type="radio" name={id} checked={selected} onChange={() => setText(who.words)} /><b>Say who</b></label>
             <select className="pick" aria-label="Seat to name" value={selected ? text : ''} onChange={e => setText(e.target.value)}>
               <option value="" disabled>Pick a seat</option>
-              {ready.who.map(o => <option key={o.seat} value={o.words}>Seat {o.seat}</option>)}
+              {ready.who.map(o => <option key={o.seat} value={o.words}>Seat {o.seat}{tried?.includes(o.words) && '. They tried this.'}</option>)}
             </select>
           </div>}
-          {[...choices, { say: 'Same words again', text: old.wording }].map((r) => (
-            <label key={r.say} className="choice"><input type="radio" name={id} checked={text === r.text} onChange={() => setText(r.text)} /><span><b>{r.say}.</b> "{r.text}"</span></label>
+          {[...choices].map(([words, say]) => (
+            <label key={words} className="choice"><input type="radio" name={id} checked={text === words} onChange={() => setText(words)} /><span className="typed"><b>{label(say, words)}</b> "{words}"</span></label>
           ))}
         </fieldset>
         <label className="grid gap-1" htmlFor={`${id}-w`}><b>New sentence</b>
           <textarea id={`${id}-w`} className="field" rows={2} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
-        <div className="grid gap-1">
+        <div className={tried ? 'grid gap-1 max-md:order-last' : 'grid gap-1'}>
           <p className="typed m-0">{changes(pieces) > 0 && <><Reworded pieces={pieces} />{' '}</>}<b>{changeLine(pieces)}</b></p>
         </div>
-        {runs?.length && text.trim()
+        {tried ? <p role="status" className="m-0 text-base max-md:min-h-12">{tried.includes(text.trim()) ? 'Draw one arrow or skip.' : 'Nobody has answered this yet.'}</p>
+          : runs?.length && text.trim()
           ? <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={`${id}-w`} busy={busy} />
           : <p className="m-0">{HINT}</p>}
         {children}
         <Fault why={fault} /><NotSaved saved={saved} />
-        <div className="retry"><button className="button" disabled={busy}>Try it on a similar round</button></div>
+        <div className="retry"><button className="button" disabled={busy}>{repeat ? 'Try these words' : 'Try it on a similar round'}</button></div>
       </Beside>
     </Poster></form>
   )
