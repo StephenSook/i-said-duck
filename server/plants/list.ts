@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 export type Plant = {
   id: string
-  where: 'sockets' | 'web requests' | 'public files' | 'saved sessions' | 'viewFor' | 'match files' | 'walls' | 'sure or guessing'
+  where: 'sockets' | 'web requests' | 'public files' | 'saved sessions' | 'viewFor' | 'match files' | 'walls' | 'sure or guessing' | 'teammate guess'
   what: string
   /** [file, the text that is there once, what takes its place] */
   edits?: [file: string, find: string, put: string][]
@@ -94,7 +94,7 @@ export const PLANTS: Plant[] = [
   { id: 'V6', where: 'viewFor', what: 'A player sees the first reason that was given, whoever gave it',
     edits: [[view, 'now.reasons.find((r) => r.seat === role)?.reason ?? null', 'now.reasons[0]?.reason ?? null']] },
   { id: 'V7', where: 'viewFor', what: 'The end of the round on a phone is the moment the players enter',
-    edits: [[view, "phase: 'drawing', round, mine:", "phase: 'drawing', round: { ...round, roundEndsAt: now.record!.entryAt }, mine:"]] },
+    edits: [[view, "phase: 'drawing', round, mine,", "phase: 'drawing', round: { ...round, roundEndsAt: now.record!.entryAt }, mine,"]] },
   { id: 'V8', where: 'viewFor', what: 'Players see the round while the coach still writes',
     edits: [[view, "if (!coach) return { phase: 'waiting-for-coach' }", "if (role === 'screen') return { phase: 'waiting-for-coach' }"]] },
   { id: 'V9', where: 'viewFor', what: 'The big screen gets the coach\'s view, with her goals and the count of locks',
@@ -234,4 +234,40 @@ export const PLANTS: Plant[] = [
     edits: [[rules, 'now.reasons.filter((r) => r.seat !== seat)', 'now.reasons']] },
   { id: 'SG13', where: 'sure or guessing', what: 'Every screen gets a message the moment somebody says sure or guessing',
     edits: [[room, "|| msg.type === 'reason') this.show", "|| (msg.type === 'reason' && !msg.reason.feel)) this.show"]] },
+
+  // The guess about where one teammate will go. Not the tap that says "sure" or "guessing".
+  { id: 'TM1', where: 'teammate guess', what: 'The coach gets a message the moment somebody guesses about a teammate',
+    edits: [[room, "msg.type === 'skip-guess') this.show([role])", "msg.type === 'skip-guess') this.show([role, 'coach'])"]] },
+  { id: 'TM2', where: 'teammate guess', what: 'The coach\'s count of reasons counts the guesses too',
+    edits: [[view, 'reasonCount: now.reasons.length', 'reasonCount: Math.min(5, now.reasons.length + (now.mateGuesses?.length ?? 0))']] },
+  { id: 'TM3', where: 'teammate guess', what: 'The reveal waits until everybody has guessed or skipped',
+    edits: [[rules, 'if (now.answers.length < SEATS.length && tools.now', 'if ((now.answers.length < SEATS.length || (now.mateGuesses ?? []).length < SEATS.length) && tools.now']] },
+  { id: 'TM4', where: 'teammate guess', what: 'A second guess takes the place of the first',
+    edits: [[rules, 'const made = now.mateGuesses ?? []', 'const made = (now.mateGuesses ?? []).filter((g) => g.seat !== seat)']] },
+  { id: 'TM5', where: 'teammate guess', what: 'A player can guess about themselves',
+    edits: [[rules, 'if (msg.aboutSeat !== guessAbout(seat))', 'if (msg.aboutSeat !== guessAbout(seat) && msg.aboutSeat !== seat)']] },
+  { id: 'TM6', where: 'teammate guess', what: 'A guess after the reveal is taken',
+    edits: [[rules, "if (phase === 'revealed' || phase === 'finished') return refuse('phase', 'The arrows are already showing.', 'Guess", "if (phase === 'finished') return refuse('phase', 'The arrows are already showing.', 'Guess"], [rules, "      if (phase !== 'drawing') return refuse('phase', 'The coach has not sent the words yet.', 'Wait for the sentence.')\n      if (!now.answers", "      if (phase === 'writing') return refuse('phase', 'The coach has not sent the words yet.', 'Wait for the sentence.')\n      if (!now.answers"]] },
+  { id: 'TM7', where: 'teammate guess', what: 'A guess is read in place of the arrow of that teammate',
+    edits: [[rules, 'reading: readArrows(now.answers,', 'reading: readArrows(now.answers.map((a) => ({ ...a, ...now.mateGuesses?.find((g) => g.draft && guessAbout(g.seat) === a.seat)?.draft })),']] },
+  { id: 'TM8', where: 'teammate guess', what: 'A guess becomes the answer of a teammate who did not answer',
+    edits: [[rules, 'kind: now.kind, answers: now.answers,', 'kind: now.kind, answers: [...now.answers, ...(now.mateGuesses ?? []).flatMap((g) => g.draft && !now.answers.some((a) => a.seat === guessAbout(g.seat)) ? [{ ...g.draft, seat: guessAbout(g.seat), roundId: now.id }] : [])],']] },
+  { id: 'TM9', where: 'teammate guess', what: 'A guess is saved with the session',
+    edits: [[rules, 'return update({ mateGuesses: [] }, {', 'return update({}, {'], [saved, 'JSON.stringify(feelCounted(shown))', 'JSON.stringify({ ...feelCounted(shown), mateGuesses: state.now.mateGuesses })']] },
+  { id: 'TM10', where: 'teammate guess', what: 'The room keeps the guesses after the reveal',
+    edits: [[rules, 'return update({ mateGuesses: [] }, {', 'return update({}, {']] },
+  { id: 'TM11', where: 'teammate guess', what: 'A player who has not locked and tries to guess is told how many have guessed',
+    edits: [[rules, "'Lock your arrow first.', 'Then guess.'", "'Lock your arrow first.', `Then guess. ${made.length} have.`"]] },
+  { id: 'TM12', where: 'teammate guess', what: 'After a skip the same guess page comes back',
+    edits: [[view, 'reason && (!guess || guess.draft))', 'reason)']] },
+  { id: 'TM13', where: 'teammate guess', what: 'A room from the older build stops at the first guess',
+    edits: [[rules, 'const made = now.mateGuesses ?? []', 'const made = now.mateGuesses!']] },
+  { id: 'TM14', where: 'teammate guess', what: 'A player sees the first guess that was made, whoever made it',
+    edits: [[view, 'now.mateGuesses?.find((g) => g.seat === role)', 'now.mateGuesses?.[0]']] },
+  { id: 'TM15', where: 'teammate guess', what: 'A guess takes away an answer the coach marked',
+    edits: [[rules, 'goals: now.goals, salt: now.salt, entryAt', 'goals: now.goals.slice(now.mateGuesses?.some((g) => g.draft) ? 1 : 0), salt: now.salt, entryAt']] },
+  { id: 'TM16', where: 'teammate guess', what: 'A guess changes who is on the card',
+    edits: [[rules, 'return update({ mateGuesses: [] }, {', 'return update({}, {'], [rules, 'card: { who, withWhat, when, skipIf, leftOpen, early, later, others } }', "card: { who: state.now.mateGuesses?.some((g) => g.draft) ? 'Seat 2' : who, withWhat, when, skipIf, leftOpen, early, later, others } }"]] },
+  { id: 'TM17', where: 'teammate guess', what: 'A player who has not locked can guess',
+    edits: [[rules, "if (!now.answers.some((a) => a.seat === seat)) return refuse('role', 'Lock your arrow first.', 'Then guess.')", "if (!now.answers.length) return refuse('role', 'Lock your arrow first.', 'Then guess.')"]] },
 ]
