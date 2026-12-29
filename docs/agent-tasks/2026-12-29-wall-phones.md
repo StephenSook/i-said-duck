@@ -31,3 +31,13 @@ All maps and arrows were made up (`madeUp: true`).
 From the repo root, run `swift test --package-path apps/ios/Packages/DuckKit --filter WallRuleTests`. Here I set `CLANG_MODULE_CACHE_PATH` inside the package's `.build` folder and added `--disable-sandbox` to SwiftPM.
 
 From `apps/android`, run `./gradlew :room:test --tests '*WallRuleTest' --info` to see the count.
+
+## After the agent
+
+- The first try stopped on purpose. The brief asked to loosen the shared rule a little for rounding, and the agent found small steps that then crossed a 3 cm wall. The shared rule stayed as it was.
+- The cause was in the iPhone app. It asked "is this inside a wall" with the test made for the target spot, which also counts the edge. Claude Code gave it the website's exact test.
+- Claude Code ran 9,000 random drags, taps and list walks through each app's own drawing code, then through the shared rule. iPhone: 167 of 7,216 refused before the fix, 7 of 7,033 after it. Android: 2 of 7,032. Six maps, three of them tilted, and two of three dots on or beside a wall.
+- Android: all 149 tests of the room module passed, with these two new ones. The agent could not run them.
+- Not checked on a real phone.
+
+Commits: 8560e42cee4c, 755cd6373e49
