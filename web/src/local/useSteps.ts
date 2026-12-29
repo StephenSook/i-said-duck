@@ -43,7 +43,7 @@ function clearPads(room: Room, ids: string[], steps?: Map<string, Step>) {
     const { now } = old.room
     if (!room.shown.some(s => s.id === now?.id && s.sealHash === now.sealHash) ||
       !Array.isArray(now.reasons) || !now.reasons.some(r => r?.reason?.feel)) continue
-    const clean = { ...now, reasons: withoutFeel(now.reasons) }
+    const clean = { ...now, feelGone: true, reasons: withoutFeel(now.reasons) }
     if (live) steps?.set(id, { ...live, room: { ...live.room, now: clean } })
     if (ids.includes(id)) {
       const packed = live ? packRoom(live.room) : old.room

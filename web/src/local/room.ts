@@ -1,6 +1,6 @@
 // A practice room that lives in one browser. It follows the same contract and the same rules as the live room,
 // so the screens cannot tell them apart. Nothing here changes the room it is given. It returns a new one.
-import { feelCounted } from './feel.ts'
+import { feelCounted, withoutFeel } from './feel.ts'
 import { ourTurret } from '../us.ts'
 import { baseline, earlyOnly, fresh, habitOf, recordOf, roundOf, SEATS, writingView } from './setup.ts'
 import { isUsable, readArrows } from '@duck/reader'
@@ -20,6 +20,8 @@ export { newRoom, recordOf, REVEAL_AFTER, SEATS } from './setup.ts'
 export const MAX_ROUNDS = 6
 
 type Live = {
+  /** Back opened a pad whose choices were wiped at a reveal, so a count would be too small. Show none. */
+  feelGone?: boolean
   recordingId?: string
   id: string; sceneId: string; kind: Shown['kind']; wording: string; goals: Goal[]
   sealHash: string; salt: string; sealedAt: number; revealFrom: number; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[]
@@ -155,7 +157,7 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       if (phase !== 'drawing') return refuse('phase', 'There is nothing to reveal yet.', 'Send the words first.')
       if (now.answers.length < SEATS.length && tools.now < now.revealFrom) return refuse('time', 'Some players are still drawing.', 'Wait for all five, or 30 seconds.')
       const shown = feelCounted(show(room))
-      return update({ guesses: [], reasons: shown.reasons }, { phase: 'revealed', shown: [...room.shown, shown] })
+      return update({ guesses: [], feelGone: undefined, reasons: shown.reasons }, { phase: 'revealed', shown: [...room.shown, shown] })
     }
 
     case 'next':
@@ -194,7 +196,7 @@ function show(room: Room): Shown {
   const { now } = room
   const record = recordOf(room)
   return {
-    ...roundOf(room), kind: now.kind, answers: now.answers, goals: now.goals, salt: now.salt, entryAt: record.entryAt, habit: habitOf(room), reasons: now.reasons,
+    ...roundOf(room), kind: now.kind, answers: now.answers, goals: now.goals, salt: now.salt, entryAt: record.entryAt, habit: habitOf(room), reasons: now.feelGone ? withoutFeel(now.reasons) : now.reasons,
     seats: SEATS.map((seat) => ({ seat, state: now.answers.some((a) => a.seat === seat) ? 'answered' : 'no-answer' })),
     reading: readArrows(now.answers, record.spot, now.goals, record.entryAt, { spotLevel: record.spotLevel }),
   }

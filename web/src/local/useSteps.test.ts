@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { readArrows } from '@duck/reader'
 import { madeUp } from '../content.ts'
-import { newRoom, SEATS } from './room.ts'
+import { apply, newRoom, recordOf, SEATS, type Room } from './room.ts'
+import { unpackRoom } from './pack.ts'
 import { practice } from '../table/practice.ts'
 import { goalResult } from './lines.ts'
 import { GOALS } from '../ui/words.ts'
@@ -49,6 +50,49 @@ it('removes choices from earlier pads in Back history at reveal', () => {
     expect(storedStep('pad')?.room.now.reasons[0]?.reason.word).toBe('stay')
     expect(data.get('duck-step-pad')).not.toContain('"feel":')
     expect(live.get('pad')?.room.now.reasons[0]?.reason.feel).toBeUndefined()
+  } finally { vi.unstubAllGlobals() }
+})
+
+it('shows no count after Back into a pad whose choices were wiped, and stores no totals that could name a seat', () => {
+  const data = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+    removeItem: (key: string) => data.delete(key),
+  })
+  const roundId = room.now.id
+  const step = (r: Room, role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => {
+    const next = apply(r, role, msg, { now: 1, hash: 'hash', salt: 'salt' })
+    if ('refused' in next) throw Error(next.refused.why)
+    return next.room
+  }
+  const answer = (r: Room, seat: typeof SEATS[number], feel?: 'sure' | 'guessing') => {
+    const { x, y, level } = recordOf(r).scene.players.find(p => p.seat === seat)!
+    const locked = step(r, seat, { type: 'lock', roundId, draft: { path: [{ x, y }], leaveAt: 0, stamp: null, hold: true, endLevel: level } })
+    return step(locked, seat, { type: 'reason', roundId, reason: { word: 'stay', basis: 'chose-it', ...(feel && { feel }) } })
+  }
+  const reveal = (r: Room) => step(r, 'coach', { type: 'reveal', roundId })
+  const play = (first?: 'guessing') => {
+    data.clear()
+    let pad = step(room, 'coach', { type: 'seal', roundId, wording: 'Stay here.', goals: [GOALS[0]!.goal] })
+    for (const seat of SEATS) {
+      saveStep(String(seat), { room: pad, side: '' })
+      pad = answer(pad, seat, seat === 5 ? 'guessing' : first)
+    }
+    const result = reveal(pad)
+    saveStep('shown', { room: result, side: '' })
+    return result.shown[0]!
+  }
+  const again = () => reveal(answer(unpackRoom(storedStep('5')!.room, madeUp), 5, 'sure')).shown[0]!
+  try {
+    expect(play('guessing').feelCount).toEqual({ sure: 0, guessing: 5 })
+    expect(again().feelCount).toBeUndefined()
+    expect(JSON.stringify(again())).not.toContain('"feel":')
+    const pads = SEATS.map(s => data.get('duck-step-' + s)!).join('')
+    expect(pads).not.toMatch(/guessing|"sure"|feelCount/)
+    // Nothing was wiped when only the last seat was asked, so its new choice still counts.
+    expect(play().feelCount).toEqual({ sure: 0, guessing: 1 })
+    expect(again().feelCount).toEqual({ sure: 1, guessing: 0 })
   } finally { vi.unstubAllGlobals() }
 })
 
