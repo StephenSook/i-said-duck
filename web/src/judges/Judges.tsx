@@ -62,9 +62,9 @@ export function Judges() {
       <section aria-labelledby="secret">
         <h2 id="secret" className="text-3xl font-black">Can a player peek?</h2>
         <p>No player may see another arrow before the coach shows them all. The test first plants a leak and must catch it. Then it plays a real room and reads every message each seat got.</p>
-        <p>The same AI agent chose and ran these leaks with <code>pnpm leaks:plant</code>; all rounds are made up. Only the checks changed; the room and pages did not.</p>
+        <p>We planted {leakCounts.first.overall.total} ways to leak an arrow or a key in copies of the code. The same agent chose the leaks and ran them. We fixed the checks, not the product. Run <code>pnpm leaks:plant</code>.</p>
         <table className="how-tests" aria-label="Planted leak checks">
-          <thead><tr><th scope="col">Count</th><th scope="col">Leaks caught</th><th scope="col">View breaks caught</th><th scope="col">Total caught</th></tr></thead>
+          <thead><tr><th scope="col">Our checks caught</th><th scope="col">Leaks</th><th scope="col">Broken views</th><th scope="col">All</th></tr></thead>
           <tbody>
             <tr>
               <th scope="row">First, {leakCounts.date}</th>
