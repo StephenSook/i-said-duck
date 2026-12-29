@@ -88,7 +88,8 @@ private fun JsonElement.point(): Point = with(jsonObject) {
 private fun JsonElement.place(walk: Boolean): Place = with(jsonObject) {
     val raw = getValue("level").jsonPrimitive
     val level = raw.double
-    require(!raw.isString && level in -9.0..9.0 && level % 1 == 0.0)
+    // The website allows level 10 in the season file. An arrow may not end there.
+    require(!raw.isString && level in -9.0..10.0 && level % 1 == 0.0)
     val paths = if (walk) {
         keysExactly("name", "at", "level", "routeFrom")
         val routes = getValue("routeFrom").jsonObject

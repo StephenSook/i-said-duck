@@ -42,6 +42,11 @@ class SeasonTest {
         assertEquals(-2, read().placesFor(scene, Seat(3)).single().level)
     }
 
+    @Test fun aTenthLevelOnAnotherFloorIsFine() {
+        files["world.json"] = files.getValue("world.json").replace("\"level\":0", "\"level\":10")
+        assertEquals("The shed", read().placesFor(scene, Seat(3)).single().name)
+    }
+
     @Test fun bothFlagsAndBothFloorFilesUseOnlyTheCheckedOrigin() {
         assertTrue(madeUp.examples.none { it.world.name == scene.map })
         val ground = read()

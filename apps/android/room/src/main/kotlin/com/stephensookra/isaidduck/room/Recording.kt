@@ -119,7 +119,7 @@ class Recording private constructor(
         val keys = wordKeys(part.wording).filter { it.isNotEmpty() }
         require(part.reasons.distinctBy { it.seat }.size == part.reasons.size)
         require(part.reasons.all { it.reason.word.lowercase() in keys })
-        for ((seat, draft) in answers) {
+        for ([seat, draft] in answers) {
             require(content.drawingFault(draft, record.scene.dot(seat), record.roundEndsAt) == null)
             require(draft.endLevel == 0 && draft.path.all { it in content.world })
             require(draft.stamp == null || draft.stamp.ability in Sentences.abilities)
