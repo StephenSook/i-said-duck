@@ -18,12 +18,16 @@ Asked, from Pravin: pages must be plain files again, an open match room must pau
 
 **The switch, both ways, in Chromium on a local server with the real commands:** off, on, off, on, delete, on. In the same tab, on loaded all nine files and showed the uploaded team, and off showed the built-in team again. After off, an old file answered 404. After the delete, turning it on brought nothing back. The first run called one page bad. That was the script, which counted late events of the page before. It now waits, and the run was repeated.
 
-**Planted faults:** all 57 in `server/plants/list.ts` were planted again on commit 6253ad28cacb, and all 57 were caught: the first thirty, and twenty-seven about match files. The same agent wrote the tests and the faults. The first run stopped, because W1 and W5 had not fitted the room since pull request 81, where only the new ones were run. They leak the same as before.
+**Planted faults:** all 57 in `server/plants/list.ts` were planted again on commit 6253ad28cacb, and all 57 were caught: the first thirty, and twenty-seven about match files. After main was merged in, 38 were planted again and caught, the first thirty among them. Pravin then asked for only the ones a change touches: a page that waits for ever was planted again after the last change, and the outage walk failed. The same agent wrote the tests and the faults. The first run stopped, because W1 and W5 had not fitted the room since pull request 81, where only the new ones were run. They leak the same as before.
 
 **A check that failed on this computer.** Both tests in `web/e2e/walk-live.spec.ts` ran out of time at the end of this task. They fail the same way on main here, when both run at once. Run by itself, the walk passed: about 66 seconds on this branch and 63 on main, of 74 allowed. The 3 seconds are the one question per page. The limit did not change, and CI has the last word. The other 15 live and outage tests and all 165 season tests passed.
+
+**What GitHub's checks found on the first push.** The shared round test expected no request at all, and the first load test tried to weigh the answer to `/solo/now` as a file. Both now allow exactly that one question. The third was a real slowdown: on a slow phone the first round came after 2.6 seconds, and the limit is 2.5. The page asked only after the scripts were there, and the build had made a script of 42 bytes that was asked for last. Both now go out at the start. The limit did not change. On this computer main and this branch now take the same time, and both are over the limit here, so GitHub's number counts.
+
+**A server that takes 10 seconds to answer.** The page opens the made-up round after about 2.5 to 3.2 seconds and stays on it, also when the late answer names a season.
 
 **The attack file.** `server/http/attack.http` was not run here, and the licence of the command line tool was not accepted. Pravin will run it in WebStorm instead. Until then that check stays open.
 
 **Not done:** nothing is live, and nothing was sent to the live database. No person has reviewed the code. The changes in `web/`, `scripts/push_season.ts` and `docs/DATA-SOURCE.md` are in Stephen's part.
 
-Commits: b39c7330c0f2, c874bbe8d872, 959fa6f6bd38, 417e33078880, 8c95a3715e9f, 44f9befbd20b, 6253ad28cacb, b73bc269fc16
+Commits: b39c7330c0f2, c874bbe8d872, 959fa6f6bd38, 417e33078880, 8c95a3715e9f, 44f9befbd20b, 6253ad28cacb, b73bc269fc16, 85981deb3aa3, 20b35d1d8a35, 7f1150c111af
