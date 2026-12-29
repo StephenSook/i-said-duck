@@ -19,7 +19,7 @@ export function OtherTeams({ habit, data, children }: Props & { children: ReactN
       {row.compared && habit.early.rounds >= EARLY_ROUNDS && habit.early.series >= EARLY_MATCHES
         ? <b>It is higher than in {row.lower} of {row.compared} other teams.</b>
         : <b>Too few rounds to compare.</b>}
-      <span>We left out {many(row.excluded, 'team')} with fewer than {LATER_ROUNDS} rounds.</span>
+      {row.excluded > 0 && <span>We left out {many(row.excluded, 'team')} with fewer than {LATER_ROUNDS} rounds.</span>}
     </div>
   </details>
 }

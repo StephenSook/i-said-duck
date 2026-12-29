@@ -82,7 +82,7 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
       {picks.length ? <details className="hb-fold">
         <summary>Watch these rounds first</summary>
         <p className="m-0">Take a clear example, a miss, a different opponent, then the newest round left.</p>
-        <ol className="grid gap-2 pl-5">
+        <ol className="grid list-decimal gap-2 pl-6">
           {picks.map(({ box, why }) => <li key={why}>
             <b>{why}</b> {exampleLine(box, map)}
           </li>)}
