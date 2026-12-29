@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { page, soloFile } from './match.ts'
+import { solo } from './match.ts'
 import { json, refuse } from './reply.ts'
 import type { Room } from './room.ts'
 import { sessions } from './sessions.ts'
@@ -23,8 +23,7 @@ export default {
   async fetch(request, env): Promise<Response> {
     const { pathname } = new URL(request.url)
     const is = (method: string) => request.method === method
-    if (pathname.startsWith('/solo/')) return soloFile(request, env.DB, pathname)
-    if (!pathname.startsWith('/api/')) return page(request, env.DB, env.ASSETS)
+    if (pathname.startsWith('/solo/')) return solo(request, env.DB, pathname)
     if (pathname === '/api/health') return is('GET') ? json({ build: env.BUILD_ID }) : refuse(405, 'method', 'Only GET works here.', 'Use GET.')
     if (!ours(request)) return refuse(403, 'origin', 'Another site cannot use this room.', 'Open the room on our own page.')
 

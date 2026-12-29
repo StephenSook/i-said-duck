@@ -14,6 +14,11 @@ test('the server gives an address to exactly the files the site reads', () => {
   const list = /SOLO_FILES = \[(.*)\]/.exec(readFileSync('server/src/match.ts', 'utf8'))![1]!
   expect(list.match(/[a-z/]+/g)!.sort()).toEqual(Object.values(names).sort())
 })
+test('only rooms and match files run our server code, so every page is a plain file', () => {
+  const config = readFileSync('server/wrangler.jsonc', 'utf8')
+  expect(JSON.parse(/"run_worker_first": (\[.*\])/.exec(config)![1]!)).toEqual(['/api/*', '/solo/*'])
+  expect(readFileSync('server/src/index.ts', 'utf8')).not.toContain('ASSETS.fetch')
+})
 test('one command turns it on or off, and only the exact words work', async () => {
   for (const mode of ['match', 'made-up']) {
     const db = fake(mode)
@@ -54,7 +59,7 @@ test('the site check prints codes, sizes and the shape, and never what is in a f
   const site = (fault = '') => (async (url: string | URL) => {
     const { pathname } = new URL(String(url))
     const headers = { 'cache-control': fault === 'kept' ? 'public' : 'no-store', 'content-type': 'application/json', 'x-season-version': 'v1' }
-    if (pathname === '/') return new Response(fault === 'off' ? '<html>' : '<script data-source="/solo/v1/">', { headers })
+    if (pathname === '/solo/now') return new Response(JSON.stringify({ address: fault === 'off' ? null : '/solo/v1/' }), { headers })
     const name = pathname.match(/^\/solo\/v1\/(.+)\.json$/)?.[1] ?? ''
     if (fault === 'rooms' && name === 'rooms') return new Response('{}', { headers })
     if (!Object.values(names).includes(name)) return new Response(null, { status: 404, headers })
@@ -64,8 +69,8 @@ test('the site check prints codes, sizes and the shape, and never what is in a f
   const good = await run()
   expect(good.code).toBe(0)
   expect(good.said.slice(-2)).toEqual(['Shape: right', 'All good.'])
-  for (const line of good.said) expect(line).toMatch(/^(\/ 200 \d+ bytes, match files on|[a-z/]+\.json 200 \d+ bytes|Shape: right|All good\.)$/)
+  for (const line of good.said) expect(line).toMatch(/^(\/solo\/now 200 \d+ bytes, match files on|[a-z/]+\.json 200 \d+ bytes|Shape: right|All good\.)$/)
   for (const fault of ['shape', 'kept', 'rooms']) expect((await run(fault)).code, fault).toBe(1)
-  expect(await run('off')).toEqual({ code: 0, said: ['/ 200 6 bytes, made-up files'] })
+  expect(await run('off')).toEqual({ code: 0, said: ['/solo/now 200 16 bytes, made-up files'] })
   rmSync(root, { recursive: true, force: true })
 })

@@ -33,10 +33,10 @@ export async function checkSite(site: string, say: Tools['say'], get: typeof fet
     const reply = await get(base + path, { redirect: 'manual' })
     return { status: reply.status, text: await reply.text(), kept: reply.headers.get('cache-control') !== 'no-store' }
   }
-  const front = await read('/')
-  const address = front.text.match(/data-source="(\/solo\/[\w-]{1,64}\/)"/)?.[1]
-  say('/ ' + front.status + ' ' + Buffer.byteLength(front.text) + ' bytes, ' + (address ? 'match files on' : 'made-up files'))
-  if (!address) return front.status === 200 ? 0 : 1
+  const front = await read('/solo/now')
+  const address = front.text.match(/^\{"address":"(\/solo\/[\w-]{1,64}\/)"\}$/)?.[1]
+  say('/solo/now ' + front.status + ' ' + Buffer.byteLength(front.text) + ' bytes, ' + (address ? 'match files on' : 'made-up files'))
+  if (!address) return front.status === 200 && front.text === '{"address":null}' ? 0 : 1
   let good = front.status === 200 && !front.kept
   for (const name of Object.values(names)) {
     const file = await read(address + name + '.json')

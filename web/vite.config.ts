@@ -55,7 +55,7 @@ export default defineConfig(({ command, isPreview }) => {
       target: 'es2023',
       // Keep the first page together so a slow phone does not queue its imports in batches.
       rolldownOptions: { output: { codeSplitting: { groups: [
-        { name: 'Solo', test: /\/routes\/Solo\.tsx$/, priority: 2 },
+        { name: 'Solo', test: /\/(routes\/Solo|ui\/Broken)\.tsx$/, priority: 2 },
         { name: 'Figures', test: /\/art\/Figures\.tsx$/, priority: 1 },
       ] } } },
     },

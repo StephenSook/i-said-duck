@@ -4,17 +4,16 @@ The website needs one public read-only directory for one version of the solo fil
 
 ## One setting, one build
 
-Use the team's `DATA_MODE` setting at the host. For an absent setting, `made-up`, or no address, serve the built HTML unchanged. No configuration request is needed. The habit map still opens its existing five built assets on demand. Refuse requests for match files when switched off, including requests for older versions.
+The setting is `DATA_MODE`, one row in our database. [MATCH-FILES.md](MATCH-FILES.md) says how to change it. Every page, script, font and picture is a plain file and never runs our server code. When a page opens, `web/src/source/now.ts` asks one question.
 
-For `match`, resolve the published version to one base address, for example `/solo/v1/`. Use a root-relative path or an absolute HTTPS address ending in `/solo/<version>/`. The version has 1 to 64 ASCII letters, digits, underscores or hyphens. Keep credentials, query and fragment out of the address. Never take the setting from a visitor's link.
-
-For every HTML route, replace the one application module tag in the response. Keep the stylesheet and the root element. This is the shape of the replacement, with example file names.
-
-```html
-<script type="module" src="/assets/season-start-HASH.js" data-source="/solo/v1/" data-app="/assets/index-HASH.js"></script>
+```http
+GET /solo/now
+{"address":"/solo/v1/"}
 ```
 
-Use the single `assets/season-start-*.js` from the same clean build and the original module's exact src as `data-app`. Escape attribute values. Do not also include the original script. Vite bundles this entry separately. It runs in the page, opens the sentence editor and the sample choice immediately, and starts the application module once after selection. An empty or whitespace-only address also starts the sample directly. Keep the HTML response and all season responses out of browser and shared caches with `Cache-Control: no-store`. Hashed site assets can keep their normal caching.
+For an absent setting, `made-up`, or any fault, the reply is `{"address":null}` or does not come. Then the page opens the made-up season. It waits 2.5 seconds at most, so solo works with the server code and the database off. The habit map still opens its existing five built assets on demand. Requests for match files are refused when switched off, including requests for older versions.
+
+For `match`, the address is the published version, such as `/solo/v1/`. The version has 1 to 64 ASCII letters, digits, underscores or hyphens. The page then adds the separate `season-start` script, which opens the sentence editor and the sample choice immediately and opens the page once after selection. The made-up site never downloads that script. Never take the setting from a visitor's link. Keep all season responses out of browser and shared caches with `Cache-Control: no-store`. Hashed site assets can keep their normal caching.
 
 Publish the whole directory before changing the active version. Change the version for every replacement. Never reuse a version or serve one version's bytes with another version's headers. Each document pins one set through the practice. A new load reads the setting again, including after restoration from the browser's back and forward cache. A change of address, version or sample flag clears solo steps. No background polling interrupts a drawing.
 
@@ -79,4 +78,4 @@ Return 404 for disabled, missing, retired or unlisted paths, 405 with `Allow: GE
 
 ## Check without match files
 
-Run `pnpm build` and `pnpm e2e source.spec.ts`. Playwright rewrites the built HTML in memory, serves changed copies of the sample, holds requests open, breaks each file and switches versions and modes in one tab. No private bucket is required.
+Run `pnpm build` and `pnpm e2e source.spec.ts`. Playwright answers `/solo/now` itself, serves changed copies of the sample, holds requests open, breaks each file and switches versions and modes in one tab. No private bucket is required.

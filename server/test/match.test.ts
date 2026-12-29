@@ -6,7 +6,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { ENDS } from '../../scripts/ends.ts'
 import made from '../rounds/made-up.json' with { type: 'json' }
 import worker, { type Env } from '../src/index.ts'
-import { MATCH_ENDS, SOLO_FILES, matchOn, withSeason } from '../src/match.ts'
+import { MATCH_ENDS, SOLO_FILES, askSwitch } from '../src/match.ts'
 import { MADE_UP } from '../src/rounds.ts'
 import { Phone, SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
 
@@ -39,11 +39,10 @@ beforeEach(async () => {
 })
 afterEach(() => { vi.restoreAllMocks() })
 
-const HTML = '<meta name="build-files" content="/assets/index-a.js /assets/season-start-b_-1.js"><script type="module" crossorigin src="/assets/index-a.js"></script><link rel="stylesheet" href="/assets/index-c.css"><div id="root"></div>'
-/** The built site, and a room server that breaks when anybody asks for it. */
+/** A room server and a site that break when anybody asks for them. */
 const roomsOff = (more: Partial<Env> = {}): Env => ({
   ...env,
-  ASSETS: { fetch: async (r: Request) => (r.headers.has('if-none-match') ? new Response(null, { status: 304 }) : new Response(HTML, { headers: { 'content-type': 'text/html', etag: '"one"', 'cache-control': 'public, max-age=0' } })) } as unknown as Fetcher,
+  get ASSETS(): Env['ASSETS'] { throw new Error('pages are plain files and never pass here') },
   get ROOMS(): Env['ROOMS'] { throw new Error('the room server is off') },
   ...more,
 })
@@ -54,11 +53,8 @@ const visit = (path: string, using = roomsOff(), init?: RequestInit) =>
 /** Everything that must be made up while the switch is off. */
 async function served(using = roomsOff()): Promise<string[]> {
   const found: string[] = []
-  for (const name of SOLO_FILES) if ((await visit(address(name), using)).status !== 404) found.push(name)
-  for (const path of ['/', '/coach', '/habits']) {
-    const reply = await visit(path, using)
-    if (await reply.text() !== HTML) found.push(`page ${path}`)
-  }
+  for (const name of SOLO_FILES) if ((await visit(address(name), using)).status === 200) found.push(name)
+  if (await (await visit('/solo/now', using)).text() !== '{"address":null}') found.push('the season of the page')
   return found
 }
 
@@ -93,19 +89,11 @@ describe('the solo files', () => {
   })
 })
 
-describe('the page', () => {
-  it('loads the season first when the switch is on, and no browser keeps it', async () => {
-    const reply = await visit('/coach', undefined, { headers: { 'if-none-match': '"one"' } })
-    const html = await reply.text()
-    expect(html).toContain('<script type="module" src="/assets/season-start-b_-1.js" data-source="/solo/v1/" data-app="/assets/index-a.js"></script>')
-    expect(html.match(/<script/g)).toHaveLength(1)
-    expect(html).toContain('<link rel="stylesheet" href="/assets/index-c.css"><div id="root"></div>')
-    expect([reply.headers.get('cache-control'), reply.headers.get('etag')]).toEqual(['no-store', null])
-  })
-  it('is left alone when it is not as we know it', () => {
-    expect(withSeason(HTML + '<script type="module" src="/assets/index-z.js"></script>', 'v1')).toBe(null)
-    expect(withSeason(HTML.replace('season-start', 'other'), 'v1')).toBe(null)
-    expect(withSeason(HTML, 'v1"><script>')).toBe(null)
+describe('the season a page loads', () => {
+  it('is named while the switch is on, and nothing keeps the answer', async () => {
+    const reply = await visit('/solo/now')
+    expect([reply.status, reply.headers.get('cache-control'), await reply.json()]).toEqual([200, 'no-store', { address: '/solo/v1/' }])
+    expect((await visit('/solo/now', undefined, { method: 'POST' })).status).toBe(405)
   })
 })
 
@@ -122,20 +110,21 @@ describe('the switch', () => {
     expect(await served(roomsOff({ DB: noTable }))).toEqual([])
   })
   it('on, off and on again, each at the very next request', async () => {
-    expect(await served()).toHaveLength(12)
+    expect(await served()).toHaveLength(10)
     await turn('made-up')
     expect(await served()).toEqual([])
     await turn('match')
-    expect(await served()).toHaveLength(12)
+    expect(await served()).toHaveLength(10)
   })
   it('goes off by itself on February 3, 2027 at 6:00 PM in New York', async () => {
     expect(new Date(MATCH_ENDS).toLocaleString('en-US', { timeZone: 'America/New_York' })).toBe('2/3/2027, 6:00:00 PM')
     expect(ENDS).toBe(MATCH_ENDS)
     const clock = vi.spyOn(Date, 'now')
     clock.mockReturnValue(MATCH_ENDS - 1)
-    expect(await matchOn(env.DB)).toBe(true)
+    expect((await askSwitch(env.DB)).mode).toBe('on')
     clock.mockReturnValue(MATCH_ENDS)
-    expect(await matchOn(env.DB)).toBe(false)
+    expect((await askSwitch(env.DB)).mode).toBe('off')
+    expect((await askSwitch(broken)).mode).toBe('off')
     expect(await served()).toEqual([])
   })
 })
