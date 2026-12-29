@@ -51,3 +51,7 @@ What this does not say: the same AI agent read the tests, chose the leaks and ra
 ## Match files
 
 Thirty-three more faults, M1 to M24 and P1 to P9 in `list.ts`, are about match files and their switch. The P ones are about a switch that does not answer. They were added on December 28, 2026, after the tests for them, by the same agent. **33 of 33 were caught,** not all in one run. They are not part of the thirty above. Run them with `node server/plants/run.ts M1 M2` and so on.
+
+## Walls
+
+Fourteen faults, A1 to A14, are about arrows and walls. They were added on December 29, 2026, after the tests for them, by the same agent. **14 of 14 were caught.**
