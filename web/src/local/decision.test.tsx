@@ -9,6 +9,7 @@ import * as source from '../source/index.ts'
 import { seasonOf } from '../source/season.ts'
 import { CoachScreen } from '../routes/Coach.tsx'
 import { Start } from '../routes/Start.tsx'
+import { oldPaths } from '../routes/Steps.tsx'
 import { LastLine } from '../ui/CoachForms.tsx'
 import { dates, GOALS, share } from '../ui/words.ts'
 import { anotherHabit, practice } from './courtyard.ts'
@@ -85,6 +86,17 @@ it('compares only moving paths with the old spot and dates both counts', () => {
     path: [{ x: player.x, y: player.y }], endLevel: player.level, leaveAt: 0, stamp: null, hold: true,
   } })
   expect(page(reveal(held))).toContain('Everyone who answered stayed put.')
+})
+
+it('counts the paths around an old spot, and says nothing when a path is too close to call', () => {
+  const path = (seat: 1 | 2 | 3, at: number | null, hold?: true) => ({ answer: { seat, hold }, arrival: { seat, at, cleared: false } })
+  const say = (list: ReturnType<typeof path>[], sure = true) => oldPaths({
+    answers: list.map(p => p.answer), reading: { arrivals: list.map(p => p.arrival), sure },
+  } as unknown as Parameters<typeof oldPaths>[0])
+  expect(say([path(1, null), path(2, 4), path(3, null)])).toBe('2 of 3 paths went around that spot.')
+  expect(say([path(1, 3), path(2, 4)])).toBe('0 of 2 paths went around that spot.')
+  expect(say([path(1, null), path(2, null), path(3, null, true)])).toBe('2 of 2 paths went around that spot.')
+  expect(say([path(1, null), path(2, 4)], false)).toBe('')
 })
 
 it('uses the recorded goal through finish and reload even if the visitor chose a clear', async () => {

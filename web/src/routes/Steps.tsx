@@ -50,15 +50,15 @@ const [CardView, Compare, CopyRound, RecordedResult, Reveal, Reword] =
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
 type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown
 
-function oldPaths({ answers, reading }: Shown) {
+// Every count names its total. A line that grazes the spot could be read either way, so say nothing then.
+export function oldPaths({ answers, reading }: Pick<Shown, 'answers' | 'reading'>) {
   if (!answers.length) return 'Nobody answered.'
   const paths = answers.filter(a => !a.hold)
   if (!paths.length) return 'Everyone who answered stayed put.'
+  if (!reading.sure) return ''
   const around = paths.filter(a => reading.arrivals.some(r => r.seat === a.seat && r.at === null)).length
   if (paths.length === 1) return around ? 'The only path went around that spot.' : 'The only path went into that spot.'
-  if (!around) return 'All the paths went into that spot.'
-  if (around === paths.length) return 'All the paths went around that spot.'
-  return 'Some paths went around that spot. Others went in.'
+  return `${around} of ${paths.length} paths went around that spot.`
 }
 
 /** Every step after the first page, for one person who plays the coach and all five seats. */
@@ -168,7 +168,7 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
       {oldSetup(now.habit) ? <div className="grid gap-1">
         <p className="m-0">Earlier, {share(now.habit.early)}, {dates(now.habit.early)}.</p>
         <p className="m-0">{habitLine(now.habit)}</p>
-        <b>{oldPaths(now)}</b>
+        {oldPaths(now) && <b>{oldPaths(now)}</b>}
       </div> : <p className="m-0">{habitLine(context ? { ...now.habit, team: 'We' } : now.habit)}</p>}
       <button type="button" className="toggle justify-self-start" onClick={() => show('last')}>{FINISH}</button>
       <Sentences habit={now.habit} />
