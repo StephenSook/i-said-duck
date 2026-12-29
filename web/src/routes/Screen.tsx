@@ -1,16 +1,18 @@
+import { SourceTag } from '../ui/SourceTag.tsx'
+import { bundled } from '../source/pin.ts'
 import { SeasonChange } from './SeasonChange.tsx'
 import { describe } from '../map/describe.ts'
 import type { View } from '@duck/contracts'
 import { Crowd, Five } from '../art/Figures.tsx'
 import { Quiet } from '../art/Quiet.tsx'
 import { recordings } from '../local/recordingMaps.ts'
-import { InLiveRoom, useRoomContent } from '../local/inLiveRoom.ts'
+import { useRoomContent } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { roomLine, sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import IdleDemo from '../reveal/IdleDemo.tsx'
-import { LineNote, Outside, roomEnded } from '../ui/Join.tsx'
+import { LineNote, Outside, roomEnded, RoomWait, RoomRound } from '../ui/Join.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
 import { Shell } from '../ui/Shell.tsx'
@@ -23,19 +25,22 @@ export function Screen() {
   const { view, role } = link
   useRoomFocus(view?.phase ?? link.at)
   return (
-    <Shell madeUpRound={live && !!view} tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
+    <Shell tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
       {(roomId === null || (role === 'screen' && view?.phase === 'lobby' && link.at === 'open')) && <IdleDemo repeat content={live ? recordings : undefined} sceneId={live ? recordings.recorded[0]?.sceneId : undefined} />}
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && role === 'screen'
-        ? <InLiveRoom value={live}><LineNote link={link} live={live} retry="/screen" /><BigScreen view={view} ended={roomEnded(link.at)} slot={`${roomId}`} /></InLiveRoom>
+        ? <RoomRound live={live} view={view}><LineNote link={link} live={live} retry="/screen" /><BigScreen view={view} ended={roomEnded(link.at)} slot={`${roomId}`} /></RoomRound>
         : <Outside live={live} at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'Ask the coach for the big screen code.' : link.fault} started={roomId !== null} onJoin={join} />}
     </Shell>
   )
 }
 
 export function BigScreen({ view, slot, demo = false, ended = false }: { view: View; slot: string; demo?: boolean; ended?: boolean }) {
-  const { world } = useRoomContent()
   const seen = useSeen(view, `duck-seen-${slot}-screen`)
+  const content = useRoomContent(view, seen)
   if (ended && (view.phase === 'lobby' || view.phase === 'waiting-for-coach')) return null
+  if (content === 'loading') return <RoomWait />
+  if (!content) return <SeasonChange wanted={bundled} />
+  const { world } = content
   switch (view.phase) {
     case 'lobby': {
       const here = view.seats.filter((s) => s.joined).map((s) => s.seat)
@@ -53,7 +58,7 @@ export function BigScreen({ view, slot, demo = false, ended = false }: { view: V
       </div>
     )
     case 'revealed': return <Reveal key={view.now.id} world={world} shown={view.now} big alone={demo} sawBefore={sawBefore(view.now, seen)} />
-    case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-8"><Title lines={['The last line']} size="xl" /><p className="big-words">{roomLine(view, seen.at(-1))}</p><p className="m-0">{CARD_USE}</p></div></div>
+    case 'finished': return <div className="reveal last-look"><Crowd up="still" /><div className="card relative z-2 grid gap-5 md:p-8"><Title lines={['The last line']} size="xl" />{seen[0] && <SourceTag from="counted" madeUp={seen[0].scene.madeUp} />}<p className="big-words">{roomLine(view, seen.at(-1))}</p><p className="m-0">{CARD_USE}</p></div></div>
     default: return <Poster title={<Title lines={['Same words.', 'Five', 'ways.']} size="xl" stack="narrow" />} coach="rewrites"><p className="big-words" role="status">Waiting for the coach's words.</p></Poster>
   }
 }

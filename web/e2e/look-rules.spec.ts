@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { unexpected, type Known } from '../../scripts/check_look.ts'
 import { add, budgets, excess, laptopLimit, measure, phoneLimit } from '../../scripts/check_size.ts'
 import { TAB, answerAllFive, openTabs, watch } from './help.ts'
-import { paint as checkPaint } from './eyes.ts'
+import { paint as checkPaint, restingPicture } from './eyes.ts'
 
 // Tracing injects scripts and takes snapshots under CPU throttling. The walk
 // already captures two full-page bitmaps per state to measure glyph contrast.
@@ -221,10 +221,10 @@ async function audit(page: Page, { first = false, zoom = false } = {}) {
   })
   // A picture of the whole page moves a bar that sticks to the window, so for the paint checks it lies in its own place.
   await page.addStyleTag({ content: '.lock-bar, .retry { position: static !important }' })
-  const normal = await page.screenshot({ fullPage: true, scale: 'css' })
+  const normal = await restingPicture(page, { fullPage: true, scale: 'css' })
   const edges = await checkPaint(page, normal, 'edges')
   // Keep backgrounds, borders, SVG strokes and art in place. Only remove glyph fills.
-  const blank = await page.screenshot({
+  const blank = await restingPicture(page, {
     fullPage: true,
     scale: 'css',
     style:
@@ -576,7 +576,7 @@ test.describe('with reduced motion', () => {
       await press(page, 'Close')
     }
     await press(page, 'Use my words')
-    await w.see(page, 'own words', page.locator('textarea'))
+    await w.see(page, 'own words', page.getByText(/Draw one arrow or skip\.|Nobody has answered this yet\./))
     await page.locator('textarea').fill('')
     await press(page, START)
     await w.see(page, 'empty sentence', page.getByRole('alert'))

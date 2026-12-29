@@ -7,6 +7,8 @@ import { useMore } from './useMore.ts'
 import { countOf, type Box, type Part } from './count.ts'
 import type { HabitData } from './join.ts'
 import { question, turn } from './film.ts'
+import { middle } from './cluster.ts'
+import { watchFirst } from './coach.ts'
 import { WINDOW, boxLine, day, eventsAndPatches, exampleLine, lastSeen, many, near, nice, gaps, rate, roundExamples, span, totalPeriod, when } from './say.ts'
 
 const SHOWN = 6   // matches before "Show all"
@@ -65,16 +67,28 @@ export function RoundExamples({ boxes, habit, later, data }: { boxes: Box[]; hab
   const examples = roundExamples(boxes, true, data.permissions)
   const miss = roundExamples(boxes, false, data.permissions)[0]
   if (!examples.length && !miss && !change) return practice
+  const picks = data.permissions && (!data.permissions.singleRounds || !data.permissions.dates || !data.permissions.opponents)
+    ? [] : watchFirst(boxes, middle(habit.spot))
+  const prompt = <p className="m-0 font-bold">{question(habit, data, later && habit.state === 'dead')}</p>
 
   return (
-    <section aria-labelledby="hb-examples" className="grid gap-3">
+    <section aria-labelledby="hb-examples" className="grid gap-2">
       <h2 id="hb-examples" className="hb-title">See it yourself</h2>
       {change && <div>{change.map(line => <p className="m-0" key={line}>{line}</p>)}</div>}
       <div className="hb-watch">
         {examples.length > 0 && <Watch title="With it" boxes={examples} map={map} data={data} />}
         {miss && <Watch title={miss.there ? 'At another time' : 'Without it'} boxes={[miss]} map={map} data={data} />}
       </div>
-      {(examples.length > 0 || miss) && <p className="m-0 font-bold">{question(habit, data, later && habit.state === 'dead')}</p>}
+      {picks.length ? <details className="hb-fold">
+        <summary>Watch these rounds first</summary>
+        <p className="m-0">Take a clear example, a miss, a different opponent, then the newest round left.</p>
+        <ol className="grid list-decimal gap-2 pl-6">
+          {picks.map(({ box, why }) => <li key={why}>
+            <b>{why}</b> {exampleLine(box, map)}
+          </li>)}
+        </ol>
+        {prompt}
+      </details> : (examples.length > 0 || miss) && prompt}
       {practice}
     </section>
   )

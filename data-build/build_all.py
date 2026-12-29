@@ -17,6 +17,7 @@ import habits
 import levels
 import load
 import made_up
+import next_spots
 import shuffle
 import stale
 import tried as search
@@ -63,9 +64,14 @@ def opponents(rounds):
 
 
 def evidence(casts, rounds, found, comparisons, dropped, by_side):
-    common, flags, shuffled = [], {}, []
+    common, flags, shuffled, spots, fresh = [], {}, [], {}, []
     for side, (cases, seen, units) in by_side.items():
-        common.extend(habits.common(cases))
+        table = habits.Table(casts, rounds, side)
+        spots |= next_spots.follow(table, cases)
+        fresh.extend(next_spots.new_spots(table))
+        for case in cases:
+            names = next_spots.events(table, case.rows["base"]["early"])
+            common.extend({**row, "events": names} for row in habits.common([case]))
         passed = {
             c.habit_id: bool(ok)
             for c, ok in zip(cases, habits.passes(units, "match"), strict=True)
@@ -95,8 +101,11 @@ def evidence(casts, rounds, found, comparisons, dropped, by_side):
         "common": common,
         "stale": stale.follow(found),
         "comparisons": comparisons,
-        "dropped": dict(dropped),
+        # A dead player holds no place, so nothing was left out there. The totals still have the count.
+        "dropped": {why: n for why, n in dropped.items() if why != "positions while dead"},
         "shuffle": {"observed": len(found), **draws},
+        "next": spots,
+        "newSpots": fresh,
     }
 
 

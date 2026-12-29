@@ -18,7 +18,7 @@
     "look": "tsx scripts/check_look.ts",
     "look:pages": "playwright test -c web/playwright.look.config.ts",
     "size": "tsx scripts/check_size.ts",
-    "e2e:live": "LIVE=1 playwright test -c web/playwright.config.ts --project=laptop live.spec.ts outage.spec.ts",
+    "e2e:live": "LIVE=1 playwright test -c web/playwright.config.ts --project=laptop live.spec.ts outage.spec.ts && LIVE=1 playwright test -c web/playwright.config.ts --project=laptop match-rooms.spec.ts",
     "walk:live": "node scripts/walk_live.ts",
     "e2e:fresh": "pnpm build && pnpm e2e",
     "e2e:all": "pnpm build && pnpm e2e && E2E_ENGINE=webkit pnpm e2e && E2E_ENGINE=firefox pnpm e2e",

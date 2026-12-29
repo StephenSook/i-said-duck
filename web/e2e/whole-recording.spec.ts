@@ -220,3 +220,16 @@ test('a shared recording plays from the dots and skips to the end without a visi
   await page.clock.runFor(400)
   await expect(page.getByRole('button', { name: 'Make the card' })).toBeVisible()
 })
+
+test('a link opens the recording that the sender chose, not the first one with the same words', async ({ page }) => {
+  const faults = watch(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(content => {
+    Object.assign(window, { duckSeason: { address: '/solo/practice/', season: { content, examples: [content], data: { madeUp: true } } } })
+  }, { ...sample, recorded: [run, { ...run, id: 'second', recordedOn: '2030-01-03', rounds: rounds.map(r => ({ ...r, recordedOn: '2030-01-03' })) }] })
+  await page.goto('/#' + new URLSearchParams({ round: run.sceneId, step: 'draw', words: FIRST_WORDS, run: 'second' }))
+  await press(page, 'Skip drawing')
+  await expect(page.locator('.reveal')).toContainText('Recorded run, 5 people, Jan 3, 2030.')
+  await expect(page.locator('.reveal')).not.toContainText('Jan 2, 2030')
+  expect(faults).toEqual([])
+})

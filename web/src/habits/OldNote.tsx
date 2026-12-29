@@ -4,6 +4,7 @@ import type { HabitData } from './join.ts'
 import { AbilityOptions, Choose } from './Filters.tsx'
 import { near, nice, period, plain, rate } from './say.ts'
 import { middle } from './cluster.ts'
+import { matchNote } from './coach.ts'
 
 const WORD = { true: 'Still true.', unclear: 'Not clear.', gone: 'Mostly gone.', 'no-count': 'No count.' } as const
 
@@ -17,18 +18,25 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
   const [previous, setPrevious] = useState(habitKey)
   if (previous !== habitKey) {
     setPrevious(habitKey)
+    setText('')
     setPicked({})
     setAsked(false)
   }
-  const note: Note = { team: look.team, map: look.map, side: look.side, ability: look.ability, place: '', ...picked }
+  const match = text.trim() ? matchNote(text, data, look.map) : null
+  const note: Note = { team: look.team, map: look.map, side: look.side, ability: look.ability, place: '', ...match?.picks, ...picked }
   const set = (key: keyof Note) => (value: string) => setPicked({ ...note, ...(key === 'map' && { place: '' }), [key]: value })
   const list = menu({ map: note.map, agent: '' }, data)
   const { word, habit, elsewhere } = check(note, data)
   return (
     <form className="grid gap-3" aria-label="Check an old note" onSubmit={(e) => { e.preventDefault(); setAsked(true) }}>
-      <label htmlFor={id} className="grid gap-1"><span>Your note, if you want it beside you. It stays in this browser.</span>
-        <textarea id={id} className="field" rows={2} value={text} maxLength={500} autoComplete="off" onChange={(e) => setText(e.target.value)} />
+      <label htmlFor={id} className="grid gap-1"><span>Paste an old note. It stays on this page.</span>
+        <textarea id={id} className="field" rows={2} value={text} maxLength={500} autoComplete="off" spellCheck={false}
+          onChange={e => { setText(e.target.value); setPicked({}); setAsked(false) }} />
       </label>
+      {match && <div role="status" className="text-base wrap-anywhere">
+        <b>Matched</b> {Object.values(match.picks).map(nice).join(', ') || 'Nothing'}.{' '}
+        <b>Did not match</b> {match.left.join(' ') || 'Nothing'}.
+      </div>}
       <div className="hb-note">
         <Choose name="Opponent" value={note.team} onPick={set('team')}>{!list.team.includes(note.team) && <option>{note.team}</option>}{list.team.map((t) => <option key={t}>{t}</option>)}</Choose>
         <Choose name="Map" value={note.map} onPick={set('map')}>{!list.map.includes(note.map) && <option value={note.map}>{nice(note.map)}</option>}{list.map.map((m) => <option key={m} value={m}>{nice(m)}</option>)}</Choose>

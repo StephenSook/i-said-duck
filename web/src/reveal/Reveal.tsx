@@ -53,6 +53,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
     addEventListener('pointerdown', skip)
     return () => { removeEventListener('keydown', skip); removeEventListener('pointerdown', skip) }
   })
+  const live = useContext(InLiveRoom)
   const us = shown.habit.id === ourTurret
   const [table, showTable] = useState(false)
   const [at, setAt] = useState(shown.entryAt)
@@ -148,9 +149,9 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
       <div className="reveal-more result-options">
         <div className="card">
           <div {...after(said)}>
-            {us && <>
+            {(us || live) && <>
               <button type="button" className="toggle mb-3" aria-expanded={table} onClick={() => showTable(!table)}>Table view</button>
-              {table && <><p className="font-bold">{attack} near Bakery door</p><TableView world={world} shown={shown} at={at} onAt={setAt} still={still} /></>}
+              {table && <>{us && <p className="font-bold">{attack} near Bakery door</p>}<TableView world={world} shown={shown} at={at} onAt={setAt} still={still} /></>}
             </>}
             {side !== 'replay' && <TimeStrip shown={shown} alone={alone} />}
             <div ref={controls} className={`flex flex-wrap gap-2 ${side === 'replay' ? '' : 'mt-3'}`} inert={moving}>

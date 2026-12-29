@@ -15,6 +15,7 @@ import { HabitMap, type Mark } from './HabitMap.tsx'
 import { Copy, Sheet, habitText } from './Sheet.tsx'
 import { Chance, CommonSetups, Compare, NoteAge, RejectedSpot, SpotSize } from './Evidence.tsx'
 import { OldNote } from './OldNote.tsx'
+import { Changes, Elsewhere, LikeThis, OtherTeams } from './Questions.tsx'
 import { Boxes, RoundExamples, RoundTable, WeaponTable, partName } from './Rounds.tsx'
 import { EARLY_ROUNDS } from './rule.ts'
 import { WINDOW, answerLine, empty, eventsAndPatches, held, holds, kept, lastDate, moves, nice, oldNotes, percents, period, plain, rate, sentence, sure, totalPeriod, when } from './say.ts'
@@ -60,7 +61,7 @@ export function Page({ data }: { data: HabitData }) {
         <Filters look={look} data={data} open={more} onOpen={() => setMore(!more)} go={go} />
         <div className="hb-main">
           <div className="hb-words" aria-live="polite">
-            {seen.kind === 'habit' && <HabitWords look={look} seen={seen} data={data} go={go} />}
+            {seen.kind === 'habit' && <HabitWords key={now} look={look} seen={seen} data={data} go={go} />}
             {seen.kind === 'weapon' && <WeaponWords view={seen.view} data={data} />}
             {seen.kind === 'empty' && <EmptyWords look={look} seen={seen} data={data} go={visit} visit={(h) => visit(to(h))} />}
           </div>
@@ -110,6 +111,8 @@ export function Page({ data }: { data: HabitData }) {
           {seen.kind === 'habit' && (
             <details className="hb-fold"><summary>How sure is this</summary>
               {seen.narrowed && <p className="m-0">This uses all first{look.later && ' and later'} matches.</p>}
+              <Elsewhere habit={seen.habit} data={data} later={look.later} />
+              {look.later && <LikeThis habit={seen.habit} data={data} />}
               <Chance habit={seen.habit} data={data} />
               <ul className="hb-list">{sure(seen.habit, look.later).map((line) => <li key={line}>{line}</li>)}</ul>
               <NoteAge habit={seen.habit} data={data} />
@@ -122,7 +125,7 @@ export function Page({ data }: { data: HabitData }) {
           </section>
         </div>
       </div>
-      <AllHabits data={data} now={now} visit={(h) => visit(to(h))} />
+      <AllHabits data={data} now={now} later={look.later} visit={(h) => visit(to(h))} />
       <CommonSetups data={data} />
       {showSheet && <Sheet look={look} data={data} close={() => sheet(false)} />}
     </>
@@ -206,6 +209,8 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const earlier = data.depth?.checks?.[habit.id]?.earlier ?? data.recounts?.earlier[habit.id]
   const changed = earlier && earlier !== habit.state
   const [after, open] = useOpen<HTMLDivElement>(look, go)
+  const [guess, setGuess] = useState('')
+  const [asking, setAsking] = useState(false)
   const ready = data.ready.includes(habit.id)
   const practise = ready && <Link className="button hb-go" to={`/?habit=${habit.id}`}>Practise this</Link>
   return (
@@ -227,6 +232,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
         </div>
         {look.later ? (
           <div ref={after} tabIndex={-1} data-later={`${later.hits}/${later.rounds}`}>
+            {guess && !narrowed && <div className="text-base">Your guess: {guess}</div>}
             {later.rounds ? <><b>Later</b><Big count={later} beside={early} /><p>{period(seen, 'later')}</p></> : <p>{narrowed ? 'No later rounds fit these filters.' : 'No later matches yet.'}</p>}
           </div>
         ) : (
@@ -236,7 +242,16 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
           </div>
         )}
       </div>
-      <WhichRounds habit={habit} data={data} later={look.later} counts={seen} />
+      <div className="flex flex-wrap justify-between gap-2">
+        <WhichRounds habit={habit} data={data} later={look.later} counts={seen} />
+        {!look.later && !narrowed && later.rounds > 0 && <details className="text-base" onToggle={e => setAsking(e.currentTarget.open)}>
+          <summary className="min-h-12 cursor-pointer py-3 font-bold">Guess</summary>
+          {asking && <div className="flex flex-wrap gap-2">
+            {['Still there', 'Gone'].map(word => <button type="button" className="toggle" key={word}
+              onClick={() => { setGuess(word); open() }}>{word}</button>)}
+          </div>}
+        </details>}
+      </div>
       <div className="hb-state">
         {look.later && later.rounds > 0 && (narrowed
           ? <p>Clear the extra filters to check the habit.</p>
@@ -291,7 +306,9 @@ function Facts({ look, seen: { habit, early, narrowed }, data }: { look: Look; s
   return (
     <div className="hb-facts">
       <SourceTag from="counted" madeUp={data.habitMadeUp[habit.id]!} />
-      <p><b>Other teams{narrowed && ', all rounds'}:</b> {rate(habit.others)}, {dated}. With {nice(habit.agent)}.{habit.others.hits > 0 && last && ` ${lastDate(last)}.`}</p>
+      <OtherTeams habit={habit} data={data}>
+        <b>Other teams{narrowed && ', all rounds'}:</b> {rate(habit.others)}, {dated}. With {nice(habit.agent)}.{habit.others.hits > 0 && last && ` ${lastDate(last)}.`}
+      </OtherTeams>
       {narrowed && <p><b>Only {only.join(', ')}.</b> In all first rounds: {rate(habit.early)}, {period(habit, 'early')}.</p>}
       {(habit.thin || habit.quality === '1hz' || (narrowed && early.rounds < EARLY_ROUNDS)) && (
         <p className="flex flex-wrap gap-2">
@@ -416,12 +433,13 @@ function Answers({ habit, data, later }: { habit: Habit; data: HabitData; later:
 }
 const Tag = ({ children }: { children: ReactNode }) => <span className="hb-letter" aria-hidden="true">{children}</span>
 
-function AllHabits({ data, now, visit }: { data: HabitData; now: string; visit: Visit }) {
+function AllHabits({ data, now, later, visit }: { data: HabitData; now: string; later: boolean; visit: Visit }) {
   const { all, expand, close, list: root } = useMore(`li:nth-child(${FEW + 1}) button`)
   const list = strongest(data.habits)
   return (
     <details className="hb-fold mt-4">
       <summary>All habits, surest first</summary>
+      {(later || !now) && <Changes data={data} />}
       <div ref={root} className="grid gap-4" onKeyDown={close}>
         <ol className="hb-all">
           {(all ? list : list.slice(0, FEW)).map((h) => (

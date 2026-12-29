@@ -146,7 +146,7 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
                   {us ? <>
                     <p className="m-0 font-bold">{perspective(!passing)}</p>
                     <label className="choice"><input type="checkbox" checked={passing} disabled={waiting} onChange={e => onPass(e.target.checked)} />Pass between five players</label>
-                  </> : <Suspense fallback={null}><RecordingLinks key={text} editor={{ content, sceneId: passing ? null : view.scene.id, text, setText, field: `${id}-w`, busy: waiting }} /></Suspense>}
+                  </> : <Suspense fallback={<div className="min-h-12" />}><RecordingLinks key={text} editor={{ content, sceneId: passing ? null : view.scene.id, text, setText, field: `${id}-w`, busy: waiting }} /></Suspense>}
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}

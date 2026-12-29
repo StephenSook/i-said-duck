@@ -31,8 +31,8 @@ export function Reworded({ pieces }: { pieces: Piece[] }) {
 }
 
 /** Show each attempt on its own map. A same-words round sits beside them at the same size. */
-export function Compare({ world, now, before, control, alone, recordings, children }: {
-  world: World; now: Shown; before: Shown; control: Shown | null; alone: boolean; recordings?: Room['recordings']; children?: ReactNode
+export function Compare({ world, beforeWorld = world, controlWorld = world, now, before, control, alone, recordings, children }: {
+  world: World; beforeWorld?: World; controlWorld?: World; now: Shown; before: Shown; control: Shown | null; alone: boolean; recordings?: Room['recordings']; children?: ReactNode
 }) {
   const same = now.kind === 'same-words'
   const displayed = (s: LocalShown): LocalShown => recordings?.[s.id]?.rounds?.[0]?.shown ?? s
@@ -51,6 +51,7 @@ export function Compare({ world, now, before, control, alone, recordings, childr
       <p className="big-line mb-4 me-32 w-fit lg:max-w-2xl">{jobChange(first, last, control && displayed(control))}</p>
       <div className={`grid gap-4 lg:gap-6 ${control ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
         {list.map((attempt, i) => {
+          const floor = attempt === before ? beforeWorld : attempt === control ? controlWorld : world
           const source = recordings?.[attempt.id]
           const s = displayed(attempt)
           const { status, reason } = goalResult(s)
@@ -62,9 +63,9 @@ export function Compare({ world, now, before, control, alone, recordings, childr
               {i === list.length - 1 && <Peek stay="wide" />}
               <h2 className="m-0 text-2xl font-black">{attempt === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[attempt.kind]}</h2>
               <p className="compare-words m-0">"{attempt === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
-              <div aria-hidden="true"><Picture world={world} shown={s} /></div>
+              <div aria-hidden="true"><Picture world={floor} shown={s} /></div>
               <PickedBecause sceneId={s.scene.id} />
-              <Paths world={world} shown={s} />
+              <Paths world={floor} shown={s} />
               <p className="sr-only">{!s.coachReading && status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
               <div className="grid gap-1">
                 <SourceTag from="counted" madeUp={s.scene.madeUp} />

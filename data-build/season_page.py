@@ -177,6 +177,26 @@ def old_notes(kept, own, faced):
     return [{"keptBy": own, "habitId": h["id"]} for h in kept if h["state"] == "dead" and h["team"] in rivals]
 
 
+def approved_events(rows, rules, left):
+    kept = []
+    for row in rows:
+        need(isinstance(row.get("events"), list) and row["events"], "Count the season again.")
+        if row["team"] not in rules["teams"] or row["map"] not in rules["maps"]:
+            continue
+        if not set(row["events"]) <= set(rules["events"]):
+            left["events"] += 1
+            continue
+        kept.append({k: v for k, v in row.items() if k != "events"})
+    return kept
+
+
+def other_spots(row, rules):
+    """One use at a spot is one round. It stays out when single rounds do."""
+    if rules["singleRounds"]:
+        return row
+    return row | {part: None for part in ("early", "later") if row[part] and row[part]["hits"] < 2}
+
+
 def select(data, rules, left):
     def allowed(row):
         for key, names in (("map", rules["maps"]), ("team", rules["teams"])):
@@ -235,7 +255,10 @@ def select(data, rules, left):
     ids = {h["id"] for h in kept}
     replies = [a for a in data["answers"] if a["habitId"] in ids]
     left["linked"] += len(data["answers"]) - len(replies)
+    depth = data["tried"].get("depth")
+    extra = {k: approved_events(depth[k], rules, left) for k in ("common", "newSpots")} if depth else {}
     agents = {t["agent"] for t in tried + replies}
+    agents |= {load.AGENT_OF[row["ability"]] for row in extra.get("newSpots", [])}
     info = [a for a in data["tried"]["abilities"] if a["agent"] in agents]
     need(
         all(a["agent"] in scenes.ROLE_OF and a["ability"] in answers.KIND_OF for a in info),
@@ -246,14 +269,13 @@ def select(data, rules, left):
     if rules["opponents"] and own in {t["team"] for t in tried + views}:
         notes = old_notes(kept, own, data["tried"].get("faced", []))
     doc = {"tried": tried, "abilities": info, "oldNotes": notes}
-    if depth := data["tried"].get("depth"):
+    if depth:
         doc["depth"] = {
             **depth,
             "checks": {k: v for k, v in depth["checks"].items() if k in ids},
             "comparisons": [a for a in depth["comparisons"] if a["habitId"] in ids],
-            "common": [
-                c for c in depth["common"] if c["team"] in rules["teams"] and c["map"] in rules["maps"]
-            ],
+            "next": {k: other_spots(v, rules) for k, v in depth["next"].items() if k in ids},
+            **extra,
         }
     if not rules["singleRounds"]:
         for h in kept:
@@ -418,6 +440,7 @@ def prepare(folder, drawn, rules, data, sample):
         counts.extend(t["used"] for t in tried["tried"])
         counts.extend(a["count"] for a in replies)
         counts.extend(c[k] for c in depth.get("common", []) for k in ("early", "others"))
+        counts.extend(c[k] for c in depth.get("newSpots", []) for k in ("early", "later"))
         counts.extend(c[k] for c in depth.get("comparisons", []) for k in ("with", "without") if c[k])
         for count in counts:
             count.update({"from": "", "to": ""})

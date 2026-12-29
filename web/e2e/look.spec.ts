@@ -369,3 +369,18 @@ test('text is large and strong enough, and buttons are easy to hit', async ({ pa
   await finish(page)
   await read('card')
 })
+
+test('on a slow line, the row about recorded answers comes without pushing the note down', async ({ page }) => {
+  let go = () => {}
+  const held = new Promise<void>(resolve => { go = resolve })
+  await page.route('**/Recording*.js', async route => { await held; await route.continue() })
+  await page.goto('/')
+  await press(page, 'Use my words')
+  const note = page.locator('.start-say .note')
+  const before = await note.evaluate(e => e.getBoundingClientRect().top + scrollY)
+  const row = page.getByText(/Draw one arrow or skip\.|Nobody has answered this yet\./)
+  await expect(row).toHaveCount(0)
+  go()
+  await expect(row).toBeVisible()
+  expect(await note.evaluate(e => e.getBoundingClientRect().top + scrollY)).toBeCloseTo(before, 0)
+})
