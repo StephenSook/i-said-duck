@@ -16,7 +16,7 @@ Open [the coach room](https://i-said-duck.stephensookra.workers.dev/coach) and s
 
 [Rules](https://cloud9.devpost.com/rules) | Screen | Test
 ---|---|---
-"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`). 23 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
+"How thoroughly and skillfully does the project use JetBrains tools?" | Codex in Air connected the live room at `/coach` ([code](web/src/local/liveTicket.ts), [fixes](AI_SHOWCASE.md)). WebStorm marks a rate without its count (`pnpm ide:rule`). 24 tasks in [Air or Junie](docs/JETBRAINS-LOG.md). | [live.spec.ts](web/e2e/live.spec.ts) `pnpm build && pnpm e2e:live`
 "Does the project deliver a complete, coherent product experience, not just a technical proof of concept?" | [Practice](web/src/routes/Solo.tsx) at `/` | [loop.spec.ts](web/e2e/loop.spec.ts)
 "solving a real problem for a real audience" | [Coach](web/src/routes/Coach.tsx) and five seats at `/coach` | [room.spec.ts](web/e2e/room.spec.ts)
 "How creative and novel is the concept and does the project differ from existing concepts?" | [Reveal](reader/ts/read.ts) after the last arrow | [look.spec.ts](web/e2e/look.spec.ts)
