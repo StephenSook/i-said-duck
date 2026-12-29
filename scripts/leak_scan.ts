@@ -54,16 +54,15 @@ const LIBRARIES = ['react-dom/cjs/react-dom-client.production.js', 'gsap/gsap-co
 const libraryNumbers = () => new Set(LIBRARIES.map((f) => join('web/node_modules', f)).filter((f) => existsSync(f))
   .flatMap((f) => readFileSync(f, 'utf8').match(/(?<!\d)\d{7}(?!\d)/g) ?? []))
 
-/** Live rooms use rounds that are not public, so their ids may not appear in anything we serve as a file. */
-export const roomRounds = (): string[] => {
-  const { habits, scenes } = JSON.parse(readFileSync('server/rounds/made-up.json', 'utf8')) as { habits: { id: string }[]; scenes: { scene: { id: string } }[] }
-  return [...habits.map((h) => h.id), ...scenes.map((s) => s.scene.id)]
-}
-
+/** Live rooms use rounds that are not public, so nothing we serve as a file may hold one. The second file waits for the server to use it. */
+type LiveRounds = { habits: { id: string }[]; scenes: { scene: { id: string; players: Spot[] } }[] }
 type Spot = { x: number; y: number }
+const liveRounds = () => ['server/rounds/made-up.json', 'content/made-up/room-rounds.json'].map((f) => JSON.parse(readFileSync(f, 'utf8')) as LiveRounds)
+export const roomRounds = (): string[] =>
+  liveRounds().flatMap(({ habits, scenes }) => [...habits.map((h) => h.id), ...scenes.map((s) => s.scene.id)])
+
 /** Where everybody stands in each live round. A round under another name still has these places. */
-const roomPlaces = () => (JSON.parse(readFileSync('server/rounds/made-up.json', 'utf8')) as { scenes: { scene: { players: Spot[] } }[] })
-  .scenes.map(({ scene }) => scene.players.map(({ x, y }) => `${x},${y}`))
+const roomPlaces = () => liveRounds().flatMap((f) => f.scenes).map(({ scene }) => scene.players.map(({ x, y }) => `${x},${y}`))
 let places: string[][] | undefined
 /** Any live round in this text, by its id or by where its players stand. With no ids there is nothing to look for. */
 export function holdsLiveRound(text: string, ids: string[]): boolean {

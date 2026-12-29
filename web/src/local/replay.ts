@@ -2,7 +2,8 @@ import type { Draft, Shown } from '@duck/contracts'
 import { joinsPlan } from '@duck/reader'
 import type { Content, RecordedRound, RecordedSession, SavedArrows } from '../content.ts'
 import { GOALS } from '../ui/words.ts'
-import { afterLock, date, recordingFor, recordingsForScene, SKIPPED, type Run, type RunSource } from './recorded.ts'
+import { afterLock, date, matchingRecordings, recordingFor, recordingsForScene, SKIPPED, type Run, type RunSource } from './recorded.ts'
+import type { Step, StepLink } from './useSteps.ts'
 import { apply, newRoom, SEATS, type Room } from './room.ts'
 
 // The first page never needs this file. It arrives with the first result or the idle demo.
@@ -62,10 +63,35 @@ async function loadRecording(content: Content, run: Run) {
   const rounds = tries.map((round, i) => ({
     ...source, recordedOn: round.recordedOn, sawRoundBefore: round.sawRoundBefore, shown: replayRound(content, round, i),
   }))
-  return { first, source: { ...source, rounds } }
+  const multiple = recordingsForScene(content, run.sceneId).filter(r => r.wording === run.wording).length > 1
+  return { first, source: { ...source, rounds, ...(multiple ? { id: run.id } : {}) } }
 }
 
-// Load only after a lock or skip. The visitor never gets a seat in this room.
+// A comparison needs the previous attempt. A card needs the coach's final choices.
+export async function sharedStep(room: Room, link: StepLink): Promise<Step> {
+  const draw: Step = { room, side: '' }
+  const reword = link.step === 'reword'
+  if (!reword && link.step !== 'reveal' && link.step !== 'last') return draw
+  // A reword link points at the next scene, with the words of the one just shown.
+  const sceneId = reword
+    ? room.content.scenes.find(s => s.habitId === room.habitId && s.similarId === link.round)?.scene.id
+    : link.round
+  if (!sceneId) return draw
+  const practice = { ...room, now: { ...room.now, sceneId, recordingId: link.run } }
+  const matches = matchingRecordings(practice)
+  const run = link.run ? matches.find(r => r.id === link.run) : matches.length === 1 ? matches[0] : undefined
+  if (!run) return draw
+  try {
+    const result = await recordedRoom(practice, run)
+    if (!reword) return { room: result, side: link.step === 'last' ? 'last' : '' }
+    const next = apply(result, 'coach', { type: 'next', roundId: result.now.id }, { now: result.now.sealedAt })
+    return 'room' in next ? { room: next.room, side: '' } : draw
+  } catch {
+    return draw
+  }
+}
+
+// Load only after a lock, skip or shared recording link. The visitor never gets a seat in this room.
 export async function recordedRoom(room: Room, run: Run) {
   if (recordingFor(room) !== run) throw Error('This recording does not match.')
   const { first, source } = await loadRecording(room.content, run)

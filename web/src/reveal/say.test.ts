@@ -34,7 +34,7 @@ it('says who cleared it when the call named another seat, even with every seat h
   const answers = [hold(1, 2), hold(3, 23)]
   const round = { answers, reading: readArrows(answers, spot, goals, 10), goals }
   expect(round.reading.arrivals.filter(a => a.cleared).map(a => a.seat)).toEqual([3])
-  expect(resultLines({ ...round, wording: 'Seat 1, clear it.' })).toEqual({ title: 'Seat 3 cleared it.', call: 'The call named Seat 1.', count: '2 arrows, 2 plans.' })
+  expect(resultLines({ ...round, wording: 'Seat 1, clear it.' })).toEqual({ title: 'Seat 3 cleared it.', call: 'The words named seat 1. Seat 3 did it.', count: '2 arrows, 2 plans.' })
   for (const wording of ['Seat 3, clear it.', 'Clear it.']) expect(resultLines({ ...round, wording })).toEqual({ title: '2 stayed put.' })
 })
 

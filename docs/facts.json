@@ -2,7 +2,7 @@
   "about": "Every number, tool, quote and promise in README.md, JUDGES.md and AI_SHOWCASE.md, each with its proof. scripts/check_facts.ts reads it. No match counts live here.",
   "facts": [
     {"id": "class-name", "kind": "number", "say": "A class name was used twice", "proof": [{"file": "docs/agent-tasks/2026-12-26-look-b.md", "find": "a class name used twice drew the coach a second time inside the card, and a rename of it silently did nothing at first"}]},
-    {"id": "saved-sessions-local", "kind": "promise", "say": "Saved sessions work on a local server only", "proof": [{"file": "web/src/routes/Coach.tsx", "find": "<SaveSession"}, {"file": "web/playwright.config.ts", "find": "wrangler d1 migrations apply DB --local"}]},
+    {"id": "online-walk", "kind": "number", "say": "On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above", "proof": [{"file": "docs/agent-tasks/2026-12-28-live-site.md", "find": "On Dec 28, 2026 a script walked the online copy. It played a round alone by touch and by keyboard, opened the pages, played a live room with five seats, saved a session"}, {"file": "web/site.json", "find": "https://i-said-duck.stephensookra.workers.dev"}]},
     {"id": "rooms-used", "kind": "promise", "say": "The pages join the room server", "proof": [{"file": "web/src/local/useSeat.ts", "find": "dialLive"}, {"file": "web/src/local/liveRoom.ts", "find": "return dialRoom(roomId, nameLastRound(roomId, heard))"}, {"file": ".github/workflows/ci.yml", "find": "run: pnpm e2e:live"}]},
     {"id": "answers-heading", "kind": "quote", "say": "What attackers used nearby", "proof": [{"file": "web/src/habits/HowCounted.tsx", "find": "What attackers used nearby"}]},
     {"id": "two-android-phones", "kind": "number", "say": "Two real Android phones shared one room", "proof": [{"file": "docs/agent-tasks/2026-12-27-android-live-room.md", "find": "Then both phones played seats 1 and 2 of one room, first by cable and then over home Wi-Fi."}]},
@@ -127,7 +127,6 @@
     {"id": "junie-honest", "kind": "promise", "say": "It reported its own failed tests and unsaved edits", "proof": [{"file": "docs/agent-tasks/2026-12-27-fact-tags.md", "find": "Failed on the way, all told by Junie itself: two edits had not been saved"}]}
   ],
   "missing": [
-    {"id": "site", "say": "The public site"},
     {"id": "film", "say": "The film"},
     {"id": "apps", "say": "The phone apps to install"},
     {"id": "real-data", "say": "Match data on a screen"},

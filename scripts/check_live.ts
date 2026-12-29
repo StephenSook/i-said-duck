@@ -55,12 +55,6 @@ async function inspect(site: string, build: string, until: number, text?: string
     if (tags.length !== 1 || !attr(tags[0]!, 'content')) throw new Fault(path + ' needs one build ID.')
     if (attr(tags[0]!, 'content') !== build) throw new Late(path + ' has a different build.')
     parts.push(body)
-    for (const tag of meta) {
-      if (attr(tag, 'name') !== 'build-files') continue
-      for (const file of attr(tag, 'content')?.split(' ') ?? []) {
-        assets.set(file, file.endsWith('.css') ? 'style' : 'script')
-      }
-    }
     let script = false
     for (const [tag, kind] of body.matchAll(/<(script|link)\b[^>]*>/gi)) {
       const src = kind!.toLowerCase() === 'script' ? attr(tag, 'src') : undefined
@@ -77,7 +71,13 @@ async function inspect(site: string, build: string, until: number, text?: string
   const icon = get(site, '/duck.svg', until).then(({ type, body }) => {
     if (type !== 'image/svg+xml' || !/^\s*<svg\b/i.test(body)) throw new Fault('The duck icon is missing.')
   })
-  await together([...pages, api, icon, json(site, '/api/no-such-route', until, 404)])
+  // Scripts for pages opened later have no script tag in index.html.
+  const list = json(site, '/files.json', until, 200).then(({ build: id, files } = {}) => {
+    if (id !== build) throw new Late('The list of files has a different build.')
+    if (!Array.isArray(files) || !files.length || !files.every(f => typeof f === 'string')) throw new Fault('The list of files is empty.')
+    for (const file of files) assets.set(file, file.endsWith('.css') ? 'style' : 'script')
+  })
+  await together([...pages, api, icon, list, json(site, '/api/no-such-route', until, 404)])
   await together([...assets].map(async ([path, kind]) => {
     const { type, body } = await get(site, path, until)
     const correct = kind === 'style' ? type === 'text/css' : type === 'text/javascript' || type === 'application/javascript'

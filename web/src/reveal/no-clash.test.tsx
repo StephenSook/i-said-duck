@@ -112,7 +112,8 @@ function facts(s: Shown) {
   // A clear met the answer, and the one seat the call named is not among those who cleared.
   const called = Number(/^seat ([1-5]), /i.exec(s.wording)?.[1]) as Seat
   const elsewhere = sure && met[0]?.how === 'clear-with-ability' && !!called && !clears.includes(called)
-  const call = elsewhere ? `The call named Seat ${called}.` : ''
+  const did = clears.length === 1 ? 'Seat ' + clears[0] : 'Seats ' + clears.slice(0, -1).join(', ') + ' and ' + clears.at(-1)
+  const call = elsewhere ? `The words named seat ${called}. ${did} did it.` : ''
   const job = sure && (!still || elsewhere) && met[0]?.how
   const title = still && !elsewhere ? n === 5 ? 'Nobody moved.' : `${n} stayed put.`
     : job === 'ignore' ? 'Nobody spent anything here.' : job === 'go-around' ? 'Everybody kept clear.' : job ? 'job' : count
@@ -140,7 +141,7 @@ function checkMap(html: string, s: Shown) {
   const comparing = html.includes('compare-words')
   if (comparing) check(!job && words.includes(count), 'plan count without a second job title')
   else check(title === 'job' ? !!job && named(job) === clears.join('') : !job && words.includes(title), 'job title')
-  check(words.includes('The call named') === elsewhere && words.includes(call), 'call line')
+  check(words.includes('The words named') === elsewhere && words.includes(call), 'call line')
   check(!elsewhere || !/ha(s|ve) the job\./.test(words), 'job beside a call')
   const open = sure && r.uncoveredFor > 0
   check(html.includes('data-spot="open"') === open && words.includes('The spot stays open') === open, 'open spot')
@@ -198,7 +199,7 @@ function checkReveal(html: string, s: Shown, big: boolean) {
   if (sure && !big && (title === count || still && !elsewhere)) check(words.includes(request), 'request')
   const goal = goalLine(s)
   for (const [where, line] of [['request', request], ['goal', goal], ['summary', summary(s)], ['short result', text(render(<ResultSummary shown={s} verdict />))]] as const) {
-    check(line.includes('The call named') === elsewhere && line.includes(call), 'call in the ' + where)
+    check(line.includes('The words named') === elsewhere && line.includes(call), 'call in the ' + where)
   }
   const extra = extraWalkers(s)
   const claims = [words, request, goal].join(' ')
@@ -336,11 +337,11 @@ const reveal = (s: Shown) => render(<Reveal world={world} shown={s} />)
 const any = goals[3]!
 it.each<[string, string, Move[], Goal, string, string]>([
   ['the named seat clears', 'Seat 2, ', ['away', 'clear'], goals[0]!, 'Seat 2 has the job.', ''],
-  ['another seat clears alone', 'Seat 2, ', ['empty', 'away', 'clear'], goals[0]!, 'Seat 3 cleared it.', 'The call named Seat 2.'],
-  ['the named seat walks in and another clears', 'Seat 2, ', ['empty', 'walk', 'remote'], goals[0]!, 'Seat 3 cleared it.', 'The call named Seat 2.'],
-  ['the named seat does not answer', 'Seat 2, ', ['empty', 'empty', 'clear'], goals[0]!, 'Seat 3 cleared it.', 'The call named Seat 2.'],
+  ['another seat clears alone', 'Seat 2, ', ['empty', 'away', 'clear'], goals[0]!, 'Seat 3 cleared it.', 'The words named seat 2. Seat 3 did it.'],
+  ['the named seat walks in and another clears', 'Seat 2, ', ['empty', 'walk', 'remote'], goals[0]!, 'Seat 3 cleared it.', 'The words named seat 2. Seat 3 did it.'],
+  ['the named seat does not answer', 'Seat 2, ', ['empty', 'empty', 'clear'], goals[0]!, 'Seat 3 cleared it.', 'The words named seat 2. Seat 3 did it.'],
   ['the named seat and another both clear', 'Seat 2, ', ['empty', 'clear', 'remote'], any, 'Seats 2 and 3 have the job.', ''],
-  ['two others clear', 'Seat 2, ', ['remote', 'away', 'remote'], any, 'Seats 1 and 3 cleared it.', 'The call named Seat 2.'],
+  ['two others clear', 'Seat 2, ', ['remote', 'away', 'remote'], any, 'Seats 1 and 3 cleared it.', 'The words named seat 2. Seats 1 and 3 did it.'],
   ['two others clear and one was asked for', 'Seat 2, ', ['remote', 'away', 'remote'], goals[0]!, '3 arrows, 2 plans.', ''],
   ['the call names two seats', 'Seat 2 and seat 4, ', ['empty', 'away', 'clear'], goals[0]!, 'Seat 3 has the job.', ''],
   ['the call names two seats in the plural', 'Seats 2 and 4, ', ['empty', 'away', 'clear'], goals[0]!, 'Seat 3 has the job.', ''],
@@ -355,7 +356,7 @@ it.each<[string, string, Move[], Goal, string, string]>([
   expect(resultLines(s).title).toBe(title)
   const big = render(<BigScreen slot="test" view={viewFor('screen', room)} />)
   for (const page of [text(reveal(s)), text(big), summary(s), text(render(<ResultSummary shown={s} />))]) {
-    expect(page.includes('The call named')).toBe(!!call)
+    expect(page.includes('The words named')).toBe(!!call)
     expect(page).toContain(call)
   }
   checkReveal(reveal(s), s, false)
@@ -367,8 +368,8 @@ it('rejects a planted clash in the call line', () => {
   const s = play(start(0), ['empty', 'away', 'clear'], [goals[0]!], 'Seat 2, check the corner.').shown[0]!
   const clean = reveal(s)
   checkReveal(clean, s, false)
-  expect(() => checkReveal(clean.replaceAll('The call named Seat 2.', ''), s, false)).toThrow('call line')
-  expect(() => checkReveal(clean.replaceAll('The call named Seat 2.', 'The call named Seat 4.'), s, false)).toThrow('call line')
+  expect(() => checkReveal(clean.replaceAll('The words named seat 2. Seat 3 did it.', ''), s, false)).toThrow('call line')
+  expect(() => checkReveal(clean.replaceAll('The words named seat 2. Seat 3 did it.', 'The words named seat 4. Seat 3 did it.'), s, false)).toThrow('call line')
 })
 
 it.each([

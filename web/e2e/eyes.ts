@@ -60,7 +60,7 @@ export async function paint(page: Page, picture: Buffer, layer: 'edges' | 'marks
       const ends = [...root.querySelectorAll('svg.map text, [data-dot] :is(rect,circle), [data-head]')].map(e => e.getBoundingClientRect())
       for (const mark of root.querySelectorAll(marks + ', .strip-tick')) {
         const r = mark.getBoundingClientRect()
-        if (!mark.getClientRects().length) continue
+        if (!mark.getClientRects().length || !mark.checkVisibility()) continue // a closed section still measures what it hides
         // A line on a map with several arrows is a copy of the path beside its head.
         const line = mark instanceof SVGUseElement ? document.getElementById(mark.getAttribute('href')!.slice(1)) : mark
         // Somebody who hardly moves has a line of a few pixels, all of it under its own number and head. The head is checked by itself.

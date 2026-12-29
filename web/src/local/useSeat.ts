@@ -1,11 +1,10 @@
-import { seasonId } from '../source/index.ts'
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { keep } from './keep.ts'
 import { connect, useLink } from './link.ts'
 import { inviteLink, readInvite } from './ticket.ts'
 import { dialLive } from './liveRoom.ts'
-import { roomKind } from './roomKind.ts'
+import { roomKind, roomSeason } from './roomKind.ts'
 import { dialTab } from './wire.ts'
 
 type Seat = { roomId: string; seatCode?: string }
@@ -37,7 +36,7 @@ export function useSeat(page: 'play' | 'screen') {
     join(text: string) {
       const invite = readInvite(text)
       if (!invite) return false
-      keep(`duck-key-${invite.roomId}-${seasonId}`, null)
+      keep(`duck-key-${invite.roomId}-${roomSeason(invite.roomId)}`, null)
       setSeat(invite)
       return true
     },

@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test'
+import { enter, fits } from './help.ts'
+import { habit } from '../src/habits/testing.ts'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const open = async (page: Page, query = '') => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits' + query)
+  await expect(page.locator('.hb-who')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+test('map and big count fit on the first phone screen', async ({ page }) => {
+  await open(page)
+  for (const [width, height] of [[1366, 768], [768, 1024], [320, 640], [390, 844]] as const) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const map = page.locator('.hb-side .hb-map')
+    const count = page.locator('.hb-big')
+    const rect = (await map.boundingBox())!
+    console.log({ width, height: await page.evaluate(() => document.documentElement.scrollHeight),
+      top: Math.round(rect.y), bottom: Math.round(rect.y + rect.height), count: Math.round((await count.boundingBox())!.y) })
+    await fits(page)
+    if (width === 390) {
+      await expect(map).toBeInViewport({ ratio: 1, timeout: 1000 })
+      await expect(count).toBeInViewport({ ratio: 1 })
+      await expect(page.locator('.hb-filters select:visible')).toHaveCount(0)
+      await enter(button(page, 'More filters'))
+      await expect(page.locator('.hb-filters select:visible')).toHaveCount(9)
+      await page.keyboard.press('Escape')
+      await expect(button(page, 'More filters')).toBeFocused()
+    }
+  }
+})
+
+test('keep a hit open beside the newest miss', async ({ page }) => {
+  await open(page)
+  const rounds = page.getByRole('region', { name: 'See it yourself' })
+  await enter(rounds.getByRole('group', { name: 'With it' }).getByRole('button').first())
+  const miss = rounds.getByRole('group', { name: 'Without it' }).getByRole('button')
+  await expect(miss).toHaveText('Apr 10, 2030, The Moles, Pondside, Round 24')
+  await enter(miss)
+  await expect(rounds.locator('.hb-open')).toHaveCount(2)
+  await fits(page)
+})
+
+test('copy one habit for chat and open, copy and close the opponent sheet', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { document.body.dataset.chat = text } } })
+  })
+  await open(page)
+  const copy = button(page, 'Copy habit')
+  await expect(copy).toBeVisible({ timeout: 1000 })
+  await enter(copy)
+  const chat = (await page.locator('body').getAttribute('data-chat'))!
+  for (const line of ['Made-up season', 'The Geese set the alarm box from near the corner.', '30 of 50 rounds', '12 of 20 rounds',
+    'Jan 10 to Apr 10, 2030', 'May 10 to Jun 10, 2030', 'Made-up Cup', 'Patch 0.2', 'Other teams: 20 of 400 rounds', 'Jan 10 to May 4, 2030'])
+    expect(chat).toContain(line)
+  expect(chat.match(/Round \d+/g)).toHaveLength(3)
+  const show = button(page, 'Opponent sheet')
+  await enter(show)
+  const sheet = page.getByRole('region', { name: 'Opponent sheet' })
+  await expect(sheet).toContainText('The Geese')
+  await expect(sheet).toContainText('Pondside')
+  await expect(sheet).toContainText('Fixer')
+  await expect(sheet.getByRole('img')).toHaveCount(1)
+  await expect(sheet).not.toContainText(/turret|Swans/i)
+  await fits(page)
+  await enter(button(page, 'Copy'))
+  await expect(page.locator('body')).toHaveAttribute('data-chat', /Who checks it:/)
+  await enter(button(page, 'Back to map'))
+  await expect(show).toBeFocused()
+  await open(page, '?habit=lanterns-courtyard-defence-trapwire')
+  await enter(show)
+  await expect(sheet).toContainText('Stop planning for these')
+  await expect(sheet.locator('s')).toContainText('29 of 48')
+  await expect(sheet).toContainText('0 of 12')
+  await page.keyboard.press('Escape')
+  await expect(show).toBeFocused()
+})
+
+test('print three habits and a stopped one with the notices on one A4 or Letter page', async ({ page, browserName }) => {
+  const habits = ['turret', 'alarmbot', 'trapwire', 'spycam'].map((ability, i) =>
+    habit([[9, 15], [10, 15]], [[i === 3 ? 0 : 8, 12]], { ability, id: 'sample-' + i, state: i === 3 ? 'dead' : 'alive' }))
+  await page.route('**/assets/habits-*.json', r => r.fulfill({ json: { madeUp: true, habits } }))
+  await open(page, '?habit=sample-0')
+  await expect(button(page, 'Opponent sheet')).toBeVisible({ timeout: 1000 })
+  await enter(button(page, 'Opponent sheet'))
+  await page.evaluate(() => { window.print = () => { document.body.dataset.printed = 'yes' } })
+  await enter(button(page, 'Print'))
+  await expect(page.locator('body')).toHaveAttribute('data-printed', 'yes')
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByText('Who checks it:', { exact: true })).toHaveCount(3)
+  await expect(page.locator('.hb-plan').getByText('Made-up season', { exact: true })).toBeVisible()
+  await expect(page.locator('footer')).toBeVisible()
+  await expect(page.locator('footer')).toContainText('Riot Games')
+  await expect(page.locator('footer')).toContainText('No real match')
+  await expect(page.locator('main button:visible')).toHaveCount(0)
+  if (browserName === 'chromium') for (const format of ['A4', 'Letter']) {
+    const pdf = await page.pdf({ format })
+    expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g), format).toHaveLength(1)
+  }
+})

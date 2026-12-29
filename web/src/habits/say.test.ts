@@ -114,8 +114,12 @@ test('an old note is still true, not clear, gone, or has no count', () => {
   expect(ask('Acorns', 'courtyard', 'trademark')).toBe('no-count')
 })
 
-test('the finished sentence about old notes names both counts', () => {
-  expect(oldNotes(data)[0]).toMatchObject({ say: 'Your notes on Lanterns are out of date: 29 of 48 rounds, then 0 of 12.', madeUp: true })
+test('a listed note is hypothetical and names both counts', () => {
+  expect(oldNotes(data)[0]).toMatchObject({ keptBy: 'Teapots', say: 'An old note on Lanterns would be out of date: 29 of 48 rounds, then 0 of 12.', madeUp: true })
+  for (const h of data.habits) {
+    const listed = { ...data, oldNotes: [{ keptBy: 'Teapots', habitId: h.id }] }
+    expect(oldNotes(listed)[0]!.say).toMatch(/^An old note on /)
+  }
 })
 
 test('names from the data become words', () => {

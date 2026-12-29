@@ -40,7 +40,9 @@
       "habitId": "kettles-rooftops-defence-alarmbot",
       "rounds": [
         "roof-1",
-        "roof-2"
+        "roof-2",
+        "roof-3",
+        "roof-4"
       ],
       "words": "Somebody clear the alarmbot before we go in.",
       "early": {

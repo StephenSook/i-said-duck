@@ -100,20 +100,23 @@ export async function snapshot(page: Page) {
   return frame
 }
 
-export async function scrollStory(page: Page) {
-  await page.evaluate(async () => {
+/** Scrolls at one slow speed, to the end of the page or for as many pixels as asked. */
+export async function scrollDown(page: Page, far = Infinity) {
+  await page.evaluate(async far => {
     const start = performance.now()
-    const bottom = document.documentElement.scrollHeight - innerHeight
-    if (bottom <= 0) throw Error('No story to scroll')
+    const from = scrollY
+    const end = document.documentElement.scrollHeight - innerHeight
+    const bottom = Math.min(end, from + (far ?? Infinity))
+    if (bottom <= from) throw Error('Nothing to scroll')
     await new Promise<void>(resolve => {
       function scroll(now: number) {
-        const top = Math.min(bottom, (now - start) * 0.22)
+        const top = Math.min(bottom, from + (now - start) * 0.22)
         scrollTo({ top, behavior: 'instant' })
         if (top < bottom) requestAnimationFrame(scroll)
         else resolve()
       }
       requestAnimationFrame(scroll)
     })
-    if (scrollY + innerHeight < document.documentElement.scrollHeight - 1) throw Error('Story stopped early')
-  })
+    if (scrollY < bottom - 1) throw Error('The scroll stopped early')
+  }, Number.isFinite(far) ? far : null)
 }

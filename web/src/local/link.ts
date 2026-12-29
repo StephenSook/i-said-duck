@@ -1,4 +1,4 @@
-import { seasonId } from '../source/index.ts'
+import { roomSeason } from './roomKind.ts'
 // One screen's end of a room. A screen only ever takes `view` and `send`, so it cannot tell where the room lives.
 // A dial can reach another tab or a live room.
 import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
@@ -43,6 +43,7 @@ function decisionFor(view: View | null) {
 export function connect({ roomId, seatCode, token, dial, remember = true }: {
   roomId: string; seatCode?: string | undefined; token?: string | undefined; dial: Dial; remember?: boolean
 }): RoomLink {
+  const seasonId = roomSeason(roomId)
   const slot = `duck-key-${roomId}-${seasonId}`
   const codeSlot = `duck-code-${roomId}-${seasonId}`
   const listeners = new Set<() => void>()

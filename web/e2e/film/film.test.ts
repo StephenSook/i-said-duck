@@ -93,9 +93,9 @@ if (process.env.VITEST) {
       'file 3.jpg', 'option framerate 60', '',
     ])
   })
-  it('lists all ten parts and selects a single part at both sizes', () => {
+  it('lists all eleven parts and selects a single part at both sizes', () => {
     expect(options(['--list']).list).toBe(true)
-    expect(parts.map(p => p.name)).toEqual(['home', 'arrows', 'reveal', 'compare', 'card', 'habits', 'story', 'demo', 'example', 'habit-to-round'])
+    expect(parts.map(p => p.name)).toEqual(['home', 'arrows', 'reveal', 'compare', 'card', 'habits', 'story', 'demo', 'example', 'habit-to-round', 'built'])
     expect(options([]).base).toBeUndefined()
     expect(options(['--part', 'reveal', '--base', 'https://example.test', '--out', '../takes'])).toMatchObject({
       selected: [{ name: 'reveal' }], base: 'https://example.test', out: '../takes',
@@ -124,6 +124,28 @@ if (process.env.VITEST) {
     expect(say('lanterns-courtyard-defence-trapwire')).toEqual(['Lanterns', '29 of 48', '0 of 12', 'Mostly gone.'])
   })
 
+  it('ends the habit that is gone on its later matches, as the script does', () => {
+    const [part] = options(['--part', 'habits']).selected
+    expect(part!.steps.map(s => s.name)).toEqual(['Pick another team', 'Open later rounds'])
+  })
+  it('holds the reveal until the headline is read, before it plays anything back', () => {
+    const [part] = options(['--part', 'reveal']).selected
+    expect(part!.steps[0]).toMatchObject({ name: 'Lock seat 5', holdMs: 6000 })
+    expect(options(['--part', 'arrows']).selected[0]!.steps.at(-1)!.holdMs).toBeUndefined()
+  })
+  it('ends the comparison on the note about what one test can say', () => {
+    const [part] = options(['--part', 'compare']).selected
+    expect(part!.steps.slice(-2).map(s => s.name)).toEqual(['Put both side by side', 'Read the note'])
+  })
+  it('locks one arrow and shows the coach a count', () => {
+    const [part] = options(['--part', 'demo']).selected
+    expect(part!.steps.map(s => s.name)).toEqual(['Coach and phone', 'Show the drawing pad', 'Draw on the phone', 'Lock on the phone'])
+  })
+  it('films the real task list of the judge page', () => {
+    const [part] = options(['--part', 'built']).selected
+    expect(part!.path).toBe('/judges')
+    expect(part!.steps.map(s => s.name)).toEqual(['See the tasks', 'Scroll the tasks'])
+  })
   it('opens the selected habit before going to practice', () => {
     const [part] = options(['--part', 'habit-to-round']).selected
     expect(part!.path).toBe('/habits?habit=geese-pondside-alarm')
@@ -141,7 +163,7 @@ if (process.env.VITEST) {
   })
   it('totals the uncut seconds separately for each size', async () => {
     expect(await runAll(parts, async (_part, size) => size.viewport.width === 390 ? 18 : 25))
-      .toEqual({ 390: 180, 1280: 250 })
+      .toEqual({ 390: 198, 1280: 275 })
   })
   it('rejects the repo and its children before creating anything', () => {
     for (const dir of ['.', 'web/../takes', 'web/e2e/film/new/folder']) expect(() => outside(dir)).toThrow(/outside/)

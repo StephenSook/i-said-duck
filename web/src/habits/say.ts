@@ -10,7 +10,7 @@ export const many = (n: number, one: string, more = `${one}s`) => `${n.toLocaleS
 export { nice }
 export const plain = (name: string) => nice(name).toLowerCase()
 
-export const rate = (c: Count) => `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`
+export const rate = (c: Count) => !c.from ? many(c.hits, 'round') : `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`
 export const day = (iso: string, year = true) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year && { year: 'numeric' }) })
 export const percents = (h: Pick<Habit, 'range'>) => `${Math.round(h.range[0] * 100)}% to ${Math.round(h.range[1] * 100)}%`
 export const span = (c: Count) => (!c.from ? '' : c.from === c.to ? day(c.to) : `${day(c.from, c.from.slice(0, 4) !== c.to.slice(0, 4))} to ${day(c.to)}`)
@@ -23,6 +23,15 @@ export function eventsAndPatches(boxes: RoundBox[], part?: Part) {
   return [events.join(', '), patchNames(rows, true)].filter(Boolean).join('. ')
 }
 
+/** Totals have no round list. Label the map's dates separately from the counted matches. */
+export function totalPeriod(count: Count & { event?: string; patch?: string }, map: string, data: HabitData, later = true) {
+  if (count.event || count.patch) return [when(count), count.event, count.patch && `Patch ${count.patch}`].filter(Boolean).join('. ')
+  const rows = data.habits.filter(h => h.map === map).flatMap(h => h.boxes.filter(b =>
+    (later || b.part === 'early') && b.date && count.from && b.date >= count.from && b.date <= count.to))
+  const context = eventsAndPatches(rows)
+  return context ? `${when(count)}. On this map: ${context}` : when(count)
+}
+
 export const lastDate = (date?: string | null) => date ? `Last seen ${day(date)}` : 'Last date unknown'
 
 export function lastSeen(boxes: RoundBox[], part: Part) {
@@ -33,7 +42,7 @@ export function lastSeen(boxes: RoundBox[], part: Part) {
 
 export function period(h: Pick<Habit, 'early' | 'later' | 'boxes'>, part?: Part) {
   const count = part ? h[part] : countOf(h.boxes)
-  return [when(count), eventsAndPatches(h.boxes, part), part && count.rounds > 0 && lastSeen(h.boxes, part)].filter(Boolean).join('. ')
+  return [when(count), eventsAndPatches(h.boxes, part), part && h.boxes.length > 0 && count.from && count.rounds > 0 && lastSeen(h.boxes, part)].filter(Boolean).join('. ')
 }
 
 export const WINDOW: Record<(typeof WINDOWS)[number], string> = {
@@ -78,7 +87,7 @@ export function empty(seen: { why: Why; count: Count | null; habit?: Habit; boxe
   // With extra filters we count one spot, not the whole ability, and the words say so.
   const here = habit && `${look.team}, ${thing}${place(near(middle(habit.spot), habit.map, data), '')}, with these filters`
   const agent = data.abilities.find((a) => a.ability === look.ability)?.agent
-  if (why === 'never') return { say: `We never saw this in ${many(count?.rounds ?? 0, 'round')}.`, more: here ? `${here}. ${dated}` : `${look.team} on ${where}, ${thing}. ${dated}` }
+  if (why === 'never') return { say: !count?.from ? 'We never saw this.' : `We never saw this in ${many(count?.rounds ?? 0, 'round')}.`, more: here ? `${here}. ${dated}` : `${look.team} on ${where}, ${thing}. ${dated}` }
   const used = count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}` : ''
   if (why === 'unsearched') return { say: 'We do not look for one spot for this ability.', more: `${used}. We check spots only for devices. ${dated}` }
   if (why === 'few' && count && !here && count.rounds >= ENOUGH) return {
@@ -94,13 +103,13 @@ export function empty(seen: { why: Why; count: Count | null; habit?: Habit; boxe
   return { say: 'No spot passed the habit test.', more: count ? `${used}. ${dated}` : '' }
 }
 
-export function roundExamples(boxes: Box[]) {
+export function roundExamples<T extends RoundBox>(boxes: T[], hit = true, allow?: HabitData['permissions']) {
   const newest = boxes
-    .filter((b) => b.hit && b.date && b.opponent?.trim() && b.roundNumber !== null)
-    .sort((a, b) => b.date!.localeCompare(a.date!) || b.roundNumber! - a.roundNumber! || a.match.localeCompare(b.match))
+    .filter((b) => b.hit === hit && (b.date || allow?.dates === false) && (b.opponent?.trim() || allow?.opponents === false) && b.roundNumber !== null)
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.roundNumber! - a.roundNumber! || a.match.localeCompare(b.match))
   const matches = new Set<string>()
-  const first: Box[] = []
-  const repeats: Box[] = []
+  const first: T[] = []
+  const repeats: T[] = []
   for (const box of newest) {
     if (matches.has(box.match)) repeats.push(box)
     else {
@@ -111,8 +120,8 @@ export function roundExamples(boxes: Box[]) {
   return [...first, ...repeats].slice(0, 3)
 }
 
-export const exampleLine = (b: Box, map: string) =>
-  `${day(b.date!)}, ${b.opponent}, ${nice(map)}, Round ${b.roundNumber}`
+export const exampleLine = (b: RoundBox, map: string) =>
+  [b.date && day(b.date), b.opponent, nice(map), `Round ${b.roundNumber}`].filter(Boolean).join(', ')
 
 /** A box opens to this. What the data does not say is not mentioned. */
 export function boxLine(b: Box, map: string, data: HabitData | null): { title: string; more: string[] } {
@@ -137,17 +146,17 @@ export function sure(h: Habit, later = true): string[] {
   const checked = `${watched.toLocaleString('en-US')} of ${rounds} watched by eye.${watched ? ` ${confirmed.toLocaleString('en-US')} agreed with our count.` : ''}`
   const early = period(h, 'early')
   return [
-    `We estimated they did this in ${percents(h)} of rounds in the first matches. We counted ${rate(h.early)}, ${early}.`,
+    ...h.early.from ? [`We estimated they did this in ${percents(h)} of rounds in the first matches. We counted ${rate(h.early)}, ${early}.`] : [],
     h.thin ? 'It depends on one match. Without it, we would not call this a habit.' : 'It still counts as a habit if we leave out the early match with the most hits.',
     often(h.quality),
     ...(later ? [
-      `${checked} ${period(h)}.`,
+      ...h.boxes.length && h.early.from ? [`${checked} ${period(h)}.`] : [],
       { 'same-five': 'The same five played the most rounds in both parts, and played the last match we have.', changed: 'The team name or the five players changed, in these matches or after them.', unknown: 'We cannot compare the five who played the most rounds.' }[h.roster],
     ] : []),
   ]
 }
 
-export function answerLine(a: HabitAnswer, h: Pick<Habit, 'map'>, data: HabitData) {
+export function answerLine(a: HabitAnswer, h: Habit, data: HabitData, later: boolean) {
   const at = near(a.from, h.map, data)
   const group = data.recounts?.answerGroups?.find(g => g.habitId === a.habitId && g.ability === a.ability &&
     g.agent === a.agent && g.window === a.window && same(g.count, a.count))
@@ -155,7 +164,9 @@ export function answerLine(a: HabitAnswer, h: Pick<Habit, 'map'>, data: HabitDat
   return {
     what: `${nice(a.ability)}, ${nice(a.agent)}`,
     where: `One example${at && ` near ${at}`}${a.window ? `, ${WINDOW[a.window as NonNullable<RoundBox['window']>]}` : ''}.`,
-    often: `All attacking teams in rounds with this setup. ${rate(a.count)} with ${nice(a.agent)}.${counted} Used by ${many(a.teams, 'team')}. ${when(a.count)}.${group?.last ? ` ${lastDate(group.last)}.` : ''}`,
+    often: `All ${h.side === 'attack' ? 'defending' : 'attacking'} teams in rounds with this setup. ${rate(a.count)} with ${nice(a.agent)}.${counted} Used by ${many(a.teams, 'team')}.`,
+    period: totalPeriod(a.count, h.map, data, later),
+    last: group?.last && lastDate(group.last),
     teams: group?.teams,
   }
 }
@@ -164,6 +175,7 @@ const mainKey = (w: WeaponView) => [w.team, w.map, w.side, w.weapon.toLowerCase(
 export function held(w: WeaponView, data: HabitData): string | null {
   const main = data.mainPlayer[mainKey(w)]
   if (!main) return null
+  if (!w.held.from) return `The main player held it in ${many(main.mainPlayerRounds, 'round')}.`
   return `We counted one ${w.weapon} holder per round. One player held it in ${main.mainPlayerRounds} of ${many(w.held.hits, 'round')}. Others accounted for ${main.someoneElseRounds}.`
 }
 export const kept = (w: WeaponView) => `Kept from the round before in ${w.kept}. New that round in ${w.bought}.`
@@ -175,18 +187,21 @@ export function gaps(w: WeaponView, data: HabitData) {
 
 export function moves(w: WeaponView, data?: HabitData): string {
   const rest = data && gaps(w, data)
+  if (!w.held.from) return `Moved more than ${MOVED} metres in ${many(w.moved, 'round')}.`
   const seen = `Moved more than ${MOVED} metres in ${w.moved} of ${many(w.held.hits, 'round')}.`
   return rest ? `${seen} Stayed close in ${rest.small}.${rest.missing ? ` We could not see all of ${rest.missing}.` : ''}` : seen
 }
 
-/** One finished sentence for a team about its own old notes. */
+/** The season lists a habit. We do not know what the team wrote down. */
 export const oldNotes = (data: HabitData) => data.oldNotes.flatMap(({ keptBy, habitId }) => {
   const h = data.habits.find((x) => x.id === habitId)
   if (!h) return []
-  const tail = { dead: 'are out of date', unclear: 'may be out of date', alive: 'still hold' }[h.state]
+  const tail = { dead: 'would be out of date', unclear: 'may be out of date', alive: 'would still hold' }[h.state]
+  const counts = h.early.from && h.later.from
+    ? `: ${rate(h.early)}, then ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}` : ''
   return [{
     keptBy, habit: h, madeUp: data.madeUp,
-    say: `Your notes on ${h.team} ${tail}: ${rate(h.early)}, then ${h.later.hits.toLocaleString('en-US')} of ${h.later.rounds.toLocaleString('en-US')}.`,
+    say: `An old note on ${h.team} ${tail}${counts}.`,
     more: `${nice(h.ability)}, ${nice(h.map)}, ${h.side}. ${period(h, 'early')}. Then ${period(h, 'later')}. ${often(h.quality)}`,
   }]
 })

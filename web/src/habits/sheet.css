@@ -1,0 +1,29 @@
+/* Keep the map mounted so a coach can come back to an unfinished note. */
+main:has(> .hb-plan) > :not(.hb-plan, .fault) { display: none; }
+.hb-plan { width: min(100%, 56rem); margin-inline: auto; display: grid; gap: 12px; overflow-wrap: anywhere; }
+.hb-plan article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border-top: 2px solid; padding-top: 12px; }
+.hb-plan .map { max-width: 16rem; align-self: center; }
+.hb-plan h2 { margin: 0; font-weight: 900; font-size: 1.25rem; }
+.hb-plan p { margin: 0; }
+.hb-check { display: flex; align-items: baseline; gap: 8px; padding-top: 8px; font-weight: 900; }
+.hb-check::after { content: ""; flex: 1; border-bottom: 2px solid; }
+.hb-was { display: grid; gap: 8px; }
+@media (min-width: 640px), print {
+  .hb-plan article { grid-template-columns: 24% minmax(0, 1fr); }
+  .hb-was { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media print {
+  .page:has(.hb-plan) { color-scheme: light; }
+  .page:has(.hb-plan) :is(.page-first, main) { display: block; overflow: visible; }
+  .hb-plan { display: block; width: 100%; padding: 0; color: CanvasText; font-size: 10pt; line-height: 1.2; }
+  .hb-plan > * + * { margin-top: 8px; }
+  .hb-plan .hb-title { font-size: 18pt; }
+  .hb-plan h2 { font-size: 12pt; }
+  .hb-plan .tag { background: white; color: CanvasText; padding: 0; }
+  .hb-plan .map { background: white !important; border: 1px solid; border-radius: 0; }
+  .hb-plan .map rect { fill: white; }
+  .hb-plan .map path { stroke: currentColor; fill: white; }
+  .hb-plan article { break-inside: avoid; padding-top: 8px; }
+  .page:has(.hb-plan) .foot { display: block !important; color: CanvasText; padding: 12px 0 0; font-size: 9pt; line-height: 1.2; }
+  .page:has(.hb-plan) .foot p { max-width: none; }
+}

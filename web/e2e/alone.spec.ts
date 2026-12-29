@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { inSpot } from '@duck/reader'
 import { madeUp } from '../src/content.ts'
-import { answerAllFive, draw, finish, fits, lock, pick, press, watch } from './help.ts'
+import { answerAllFive, draw, enter, finish, fits, lock, pick, press, watch } from './help.ts'
 
 const FIVE = ['The corner', 'The corner', 'stay', 'Back yard', 'Low road']
 let faults: string[]
@@ -209,6 +209,7 @@ test('double presses all the way through never do a step twice', async ({ page }
     await pick(page, 'The corner')
     await lock(page).dblclick()
   }
+  await double(/^Skip$/)
   await expect(page.getByRole('heading', { name: '5 arrows, 1 plan.' })).toBeVisible()
   await double('Change the words')
   await expect(page.getByRole('heading', { name: 'Change the words' })).toBeVisible()
@@ -317,6 +318,8 @@ test('playable filters share a row above the map and leave the first move in vie
   }
   await page.getByLabel('Opponent').selectOption({ index: 1 })
   await expect(page.locator('.note')).toContainText('Swans')
+  await expect(page.locator('.sentence')).toContainText('Go around the alarm box')
+  await expect(page.locator('main')).toContainText('The box cannot reach the stairs.')
   await page.locator('.main-button').press('Enter')
   await expect(lock(page)).toBeVisible()
 })
@@ -537,6 +540,7 @@ for (const wide of [0, 256, 326]) test(`short moves can be read and nothing move
     await page.waitForTimeout(600) // two quick presses on one place count as one
     await lock(page).click()
   }
+  await press(page, /^Skip$/)
   await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
   await expect(page.locator('svg.map').first().locator('[data-over]')).toHaveCount(5)
   const marks = await page.locator('svg.map').first().evaluate((svg) => {
@@ -665,7 +669,7 @@ test('the reveal, the compare page and the share card say where each fact came f
   await press(page, 'Try it on a similar round')
   await answerAllFive(page, FIVE.map(() => 'stay'))
   await press(page, 'Put both side by side')
-  await expect(page.locator('main .source-tag')).toHaveText(['Answered by you', 'Answered by you'])
+  await expect(page.locator('main .source-tag')).toHaveText(['Counted in made-up rounds', 'Answered by you', 'Counted in made-up rounds', 'Answered by you'])
   await press(page, 'Finish with these words')
   await finish(page)
   await expect(page.locator('.print .source-tag')).toHaveText(['Answered by you', 'Counted in made-up rounds', 'Answered by you'])
@@ -727,7 +731,7 @@ for (const width of [320, 360, 380]) test(`the menu fits a screen of ${width} px
     await inside(page.getByRole('banner').locator('a, button').filter({ visible: true }))
     await press(page, 'Menu')
     const links = page.getByRole('dialog', { name: 'Menu' }).getByRole('link')
-    await expect(links).toHaveCount(4)
+    await expect(links).toHaveCount(5)
     // The sheet swings in, so wait until it hangs still.
     await expect.poll(() => page.locator('dialog.menu').evaluate((e) => e.getAnimations().length)).toBe(0)
     await inside(links)
@@ -816,4 +820,44 @@ test('the whole name of every opponent can be read, also on the widths between',
     await page.setViewportSize({ width, height: 768 })
     expect(await cut(), `${width}`).toEqual([])
   }
+})
+
+test('the first count has its source, and a made-up round gives no reason for its choice', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.note .source-tag')).toHaveText('Counted in made-up rounds')
+  await expect(page.locator('.start-side')).not.toContainText(madeUp.scenes[0]!.pickedBecause)
+})
+
+test('only the last seat gives a reason and one press can skip it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await begin(page)
+  for (const skip of [false, true]) {
+    await answerAllFive(page, FIVE.slice(0, 4))
+    await press(page, 'Stay here')
+    await lock(page).click()
+    await expect(page.getByRole('heading', { name: /Which word/ })).toBeVisible()
+    await expect(page.locator('.reveal')).toHaveCount(0)
+    await fits(page)
+    if (skip) await press(page, /^Skip$/)
+    else {
+      await page.getByRole('button', { name: 'clear', exact: true }).press('Enter')
+      await enter(page.getByRole('button', { name: 'I chose this' }))
+    }
+    await expect(page.locator('.reveal')).toBeVisible()
+    await expect(page.locator('[data-said] u')).toHaveCount(skip ? 0 : 1)
+    if (!skip) {
+      await expect(page.getByLabel('Paths')).toContainText('Seat 5 chose "clear".')
+      await press(page, 'Change the words')
+      await press(page, 'Try it on a similar round')
+    }
+  }
+})
+
+test('the example link plays a labelled reveal, a private result link opens an empty pad', async ({ page }) => {
+  await page.goto('/?example=reveal')
+  await expect(page.locator('main')).toContainText('Made-up example')
+  await expect(page.locator('.reveal-map [data-arrow]')).toHaveCount(5)
+  await page.goto('/#round=pond-1&step=reveal&words=Stay.')
+  await expect(page.locator('h1')).toContainText('Seat 1 of 5')
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
 })

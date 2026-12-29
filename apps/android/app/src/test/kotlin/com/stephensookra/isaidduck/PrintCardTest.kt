@@ -43,7 +43,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         assertEquals(if (letter) 792 else 842, paper.height)
         val image = Bitmap.createBitmap(paper.width * 2, paper.height * 2, Bitmap.Config.ARGB_8888)
         image.eraseColor(Color.WHITE)
-        val sheet = drawCard(Canvas(image).apply { scale(2f, 2f) }, paper.area, card, content.world)
+        val sheet = drawCard(Canvas(image).apply { scale(2f, 2f) }, paper.area, CardCopy(card), content.world)
         System.getenv("PRINT_PICTURES")?.let { folder ->
             File(folder, "card-${paper.width}-${card.text.length}.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
@@ -68,6 +68,21 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
+    @Test fun nearbyPaperAndChatUseOnlyTheLineAndDatedNotes() {
+        val data = content
+        val habit = data.habits.first { it.id == data.scenes.last().habitId }
+        val card = CardCopy("Wait at the gate.", habit)
+        val paper = Paper(PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
+        val sheet = drawCard(Canvas(), paper.area, card, data.world)
+        val print = sheet.blocks.joinToString("\n") { it.text }
+        for (text in listOf(print, card.shareText)) {
+            for (line in listOf(card.text, "Room with no internet", Sentences.MADE_UP) + habit.countLines) {
+                assertTrue(line in text)
+            }
+            assertFalse("isaidduck-nearby:" in text || "Seat " in text || "023456" in text)
+        }
+    }
+
     @Test fun coachReadingOnPaper() {
         val card = finish(Sentences.FIRST, LastLine(leftOpen = true), false, CoachReading(null))
         val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
@@ -82,7 +97,7 @@ class PrintCardTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             val card = finish("Keep watch.", draft.cardJob(TeamPlan.Ignore, pick), true)
             val words = printPage(card, PrintAttributes.MediaSize.NA_LETTER)
             assertTrue(card.text in words)
-            val picture = cardPicture(page.activity, card, content.world)
+            val picture = cardPicture(page.activity, CardCopy(card), content.world)
             assertEquals("image/png", picture.type)
             val uri = requireNotNull(picture.clipData).getItemAt(0).uri
             page.activity.contentResolver.openInputStream(requireNotNull(uri)).use { stream ->

@@ -63,7 +63,7 @@ test('the later count stays shut, and each answer row says which teams and dates
   expect(first).not.toMatch(/12 of 20|Patch 9\.9|same five players|watched by eye/)
   const open = text(first)
   expect(open).toMatch(/The Geese.*All first matches: 30 of 50 rounds, Jan 10 to Apr 10, 2030/)
-  expect(open).toMatch(/All attacking teams.*14 of 42 rounds with Scout.*3 teams.*Jan 10 to Jun 10, 2030/)
+  expect(open).toMatch(/Jan 10 to Jun 10, 2030.*All attacking teams.*14 of 42 rounds with Scout.*3 teams/)
   expect(open).not.toContain('unknown')
   expect(open).toContain('One round can be in more than one row')
 })
@@ -209,6 +209,7 @@ test('one example place cannot describe every use or show intent', () => {
   expect(text(render('habit=anchors-courtyard-defence-nanoswarm'))).toContain('No nearby uses met the count rule.')
   const data = shipped()
   data.habits.find(h => h.id === 'geese-pondside-alarm')!.side = 'attack'
+  data.answers = []
   expect(text(render(geese, data))).not.toMatch(/What defenders|No nearby uses/)
 })
 

@@ -69,6 +69,7 @@ async function screens(page: Page) {
     if (i === 1) await page.getByLabel(/Use an ability/).selectOption('Drone')
     await lock(page).click()
   }
+  await press(page, /^Skip$/)
   await expect(page.locator('.reveal h1')).toHaveAccessibleName('Seat 2 has the job.')
   const second = await table(page, 'The corner')
   return { before, after, draw: pad, first, second, change }

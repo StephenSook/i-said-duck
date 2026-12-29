@@ -3,8 +3,8 @@ import { describe } from '../map/describe.ts'
 import type { View } from '@duck/contracts'
 import { Crowd, Five } from '../art/Figures.tsx'
 import { Quiet } from '../art/Quiet.tsx'
-import { world } from '../ground.ts'
-import { InLiveRoom } from '../local/inLiveRoom.ts'
+import { recordings } from '../local/recordingMaps.ts'
+import { InLiveRoom, useRoomContent } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { roomLine, sawBefore, useSeen } from '../local/useSeen.ts'
 import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
@@ -23,8 +23,8 @@ export function Screen() {
   const { view, role } = link
   useRoomFocus(view?.phase ?? link.at)
   return (
-    <Shell tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
-      {(roomId === null || (role === 'screen' && view?.phase === 'lobby' && link.at === 'open')) && <IdleDemo repeat />}
+    <Shell madeUpRound={live && !!view} tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
+      {(roomId === null || (role === 'screen' && view?.phase === 'lobby' && link.at === 'open')) && <IdleDemo repeat content={live ? recordings : undefined} sceneId={live ? recordings.recorded[0]?.sceneId : undefined} />}
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && role === 'screen'
         ? <InLiveRoom value={live}><LineNote link={link} live={live} retry="/screen" /><BigScreen view={view} ended={roomEnded(link.at)} slot={`${roomId}`} /></InLiveRoom>
         : <Outside live={live} at={link.at} fault={typeof role === 'number' || role === 'coach' ? 'Ask the coach for the big screen code.' : link.fault} started={roomId !== null} onJoin={join} />}
@@ -33,6 +33,7 @@ export function Screen() {
 }
 
 export function BigScreen({ view, slot, demo = false, ended = false }: { view: View; slot: string; demo?: boolean; ended?: boolean }) {
+  const { world } = useRoomContent()
   const seen = useSeen(view, `duck-seen-${slot}-screen`)
   if (ended && (view.phase === 'lobby' || view.phase === 'waiting-for-coach')) return null
   switch (view.phase) {

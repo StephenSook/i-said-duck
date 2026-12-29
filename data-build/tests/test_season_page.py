@@ -217,7 +217,22 @@ def test_whole_line(sample, tmp_path, monkeypatch, capsys):
             assert r["second"] == 0
         positions.setdefault(key, r | {"map_units": True})
     other = Season(source.rows | {"positions": positions.values()})
-    cases = {k: v for k, v in other.cases().items() if v["habit"]}
+    all_cases = other.cases()
+    depth = read(packed / "tried.json")["depth"]
+    assert {
+        (r["team"], r["map"], r["side"], r["ability"]): tuple(
+            (r[k]["hits"], r[k]["rounds"]) for k in ("early", "others")
+        )
+        for r in depth["common"]
+    } == {
+        (team, board, "defence" if side == "defender" else "attack", ability): (c["early"], c["others"])
+        for (team, board, side, ability), c in all_cases.items()
+        if c["early"][1] >= 30
+        and c["later"][1] >= 10
+        and c["early"][0] / c["early"][1] >= 0.4
+        and not c["habit"]
+    }
+    cases = {k: v for k, v in all_cases.items() if v["habit"]}
     assert len(cases) == len(saved) == 5
     answers = read(packed / "answers.json")["answers"]
     assert answers == read(sample / "counts/answers.json")
@@ -226,6 +241,10 @@ def test_whole_line(sample, tmp_path, monkeypatch, capsys):
         for part in ("early", "later", "others"):
             assert (h[part]["hits"], h[part]["rounds"]) == c[part]
         assert h["state"] == c["state"]
+        flags = depth["checks"][h["id"]]
+        assert flags["moreThanChance"] == (c["q"][2] <= 0.05)
+        for key, check in [("small", "2 m"), ("large", "4 m"), ("earlier", "cut one match earlier")]:
+            assert flags[key] == c["steady"][check][0]
         assert {
             (a["agent"], a["ability"], a["window"]): (a["count"]["hits"], a["count"]["rounds"], a["teams"])
             for a in answers
@@ -321,7 +340,6 @@ def test_hide_opponents_and_omit_own(copy, capsys):
 @pytest.mark.parametrize(
     ("key", "limit", "reason"),
     [
-        ("dates", False, "requires dates"),
         ("boxesPerHabit", 59, "all its boxes"),
         ("habitsPerTeam", 0, "practice habit"),
         ("teams", [], "practice habit"),
@@ -573,3 +591,61 @@ def test_method_and_season_guide_follow_the_count():
     guide = (ROOT / "docs/SEASON-PAGE.md").read_text()
     for key in ("missingMovement", "approvedBy", "`person`", "`agent`", "`coach`", "`us`"):
         assert key in guide
+
+
+@pytest.mark.parametrize("key", ["dates", "singleRounds", "roundPairs", "opponents"])
+def test_partial_permission(copy, capsys, key):
+    import re
+
+    if key == "roundPairs":
+        (copy / "counts/approved.json").rename(copy / "unused.json")
+    totals, _ = call(copy, capsys, success=True, **{key: False})
+    site = copy / "output"
+    h = read(site / "habits.json")["habits"][0]
+    assert totals["habits"] == 5
+    assert bool(h["boxes"]) == (key != "singleRounds")
+    assert bool(read(site / "scenes.json")) == (key != "roundPairs")
+    assert bool(read(site / "places.json")["places"]) == (key != "roundPairs")
+    assert bool(h["early"]["from"]) == (key != "dates")
+    if key == "dates":
+        assert not any(re.search(r"\d{4}-\d\d-\d\d", p.read_text()) for p in site.rglob("*.json"))
+    if h["boxes"]:
+        assert bool(h["boxes"][0]["opponent"]) == (key != "opponents")
+    assert bool(read(site / "tried.json")["oldNotes"]) == (key != "opponents")
+
+
+def test_page_depth(copy, capsys):
+    call(copy, capsys, success=True)
+    doc = read(copy / "output/tried.json")
+    depth = doc["depth"]
+    assert depth["dropped"] == read(copy / "counts/totals.json")["dropped"]
+    found = read(copy / "counts/habits-defence.json")
+    expected = {
+        h["id"] for h in found if h["state"] == "dead" and any(b["opponent"] == "Teapots" for b in h["boxes"])
+    }
+    assert expected
+    assert {(n["keptBy"], n["habitId"]) for n in doc["oldNotes"]} == {("Teapots", k) for k in expected}
+    assert set(depth["checks"]) == {h["id"] for h in found}
+    assert (
+        sum(c["moreThanChance"] for c in depth["checks"].values())
+        == read(copy / "counts/totals.json")["defence"]["beatLuck"]["match"]
+    )
+    assert len(depth["common"]) > 0
+    assert depth["comparisons"]
+
+
+def test_notes_use_all_opponents_even_on_another_map(sample):
+    data = page.counts(sample / "counts", True)
+    rules = page.settings(sample / "settings.json", data)
+    dead = next(h for h in data["habits-defence"] if h["state"] == "dead")
+    for b in dead["boxes"]:
+        b["opponent"] = None
+    _, doc, _, _ = page.select(data, rules, Counter())
+    assert {"keptBy": "Teapots", "habitId": dead["id"]} in doc["oldNotes"]
+
+
+def test_without_pairs_any_selected_map_can_supply_the_first_habit(copy, capsys):
+    totals, _ = call(copy, capsys, success=True, roundPairs=False, teams=["Mugs"])
+    assert totals["habits"] == 1
+    assert read(copy / "output/world.json")["name"] == "rooftops"
+    assert read(copy / "output/habits.json")["habits"][0]["team"] == "Mugs"

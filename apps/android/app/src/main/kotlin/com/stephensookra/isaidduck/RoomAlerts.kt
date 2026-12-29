@@ -1,0 +1,135 @@
+package com.stephensookra.isaidduck
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+
+private const val CHANNEL = "room"
+private const val WAITING = 1
+private const val OPEN = 2
+
+internal fun clearRoomAlerts(context: Context) {
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    manager.cancel(WAITING)
+    manager.cancel(OPEN)
+}
+
+// Room callbacks still run when the activity's Compose clock is stopped.
+internal class RoomAlerts {
+    private val notices = RoomNotices()
+    private var app: Context? = null
+    private var progress: RoomProgress? = null
+    private var background = false
+    var enabled by mutableStateOf(false)
+        private set
+
+    fun enable(context: Context, on: Boolean) {
+        app = context.applicationContext
+        notices.enabled = on
+        update(progress)
+    }
+
+    fun background(away: Boolean) {
+        background = away
+        update(progress)
+    }
+
+    fun update(room: RoomProgress?) {
+        progress = room
+        val changed = notices.changed(room, background)
+        enabled = notices.enabled
+        val context = app ?: return
+        if (!changed) return
+        val text = notices.text
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (text == null || room == null) {
+            clearRoomAlerts(context)
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val channel = NotificationChannel(CHANNEL, "Room updates", NotificationManager.IMPORTANCE_LOW).apply {
+            setSound(null, null)
+            enableVibration(false)
+        }
+        manager.createNotificationChannel(channel)
+        val back = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val note = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.icon_one_colour)
+            .setContentTitle(text)
+            .setContentIntent(back)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setLocalOnly(true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(86_400_000L)
+            .build()
+        manager.cancel(if (room.opened) WAITING else OPEN)
+        try {
+            manager.notify(if (room.opened) OPEN else WAITING, note)
+        } catch (_: SecurityException) {
+            notices.enabled = false
+            enabled = false
+        }
+    }
+}
+
+internal val LocalAlerts = staticCompositionLocalOf<RoomAlerts?> { null }
+
+@Composable
+internal fun WithAlerts(alerts: RoomAlerts, content: @Composable () -> Unit) {
+    val activity = LocalActivity.current as ComponentActivity
+    DisposableEffect(activity, alerts) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> alerts.background(false)
+                Lifecycle.Event.ON_STOP -> if (!activity.isChangingConfigurations) alerts.background(true)
+                else -> Unit
+            }
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose {
+            activity.lifecycle.removeObserver(observer)
+            alerts.background(false)
+        }
+    }
+    CompositionLocalProvider(LocalAlerts provides alerts, content = content)
+}
+
+@Composable
+internal fun TellMe() {
+    val alerts = LocalAlerts.current ?: return
+    val activity = LocalActivity.current as ComponentActivity
+    var declined by remember(alerts) { mutableStateOf(false) }
+    fun choose(allowed: Boolean) {
+        val on = allowed && activity.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+        declined = !on
+        alerts.enable(activity, on)
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), ::choose)
+    if (alerts.enabled) {
+        QuietButton("Stop room alerts", colour = Paint.ink) { alerts.enable(activity, false) }
+    } else {
+        Text(if (declined) "Alerts are off. You can keep playing." else "Get a quiet update on your lock screen.", style = Type.small)
+        QuietButton("Tell me when the arrows open", colour = Paint.ink) {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else choose(true)
+        }
+    }
+}

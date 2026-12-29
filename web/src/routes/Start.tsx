@@ -1,21 +1,23 @@
 import { describe, spotName } from '../map/describe.ts'
-import { instruction, ourTurret, perspective } from '../us.ts'
+import { openingFor } from '../local/opening.ts'
+import { ourTurret, perspective } from '../us.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
 import { lazy, Suspense, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
-import { approval, madeUp, type Content } from '../content.ts'
+import { approval, madeUp, headers, type Content } from '../content.ts'
 import { keep, kept } from '../local/keep.ts'
-import { recordingsForScene } from '../local/recordings.ts'
-import { RecordingChoice } from '../local/RecordingChoice.tsx'
 import { Opening } from '../reveal/Opening.tsx'
 import { selected } from '../source/index.ts'
 import { Poster } from '../ui/Poster.tsx'
 import { firstWords, PickGoals, useSentence } from '../ui/Sentence.tsx'
+import { SourceTag } from '../ui/SourceTag.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { useStill } from '../ui/motion.ts'
 import { GOALS, nice, readable } from '../ui/words.ts'
 
+const unavailable = () => <p role="alert">Recordings did not load. Reload to try again.</p>
+const RecordingLinks = lazy(() => import('../local/RecordingLinks.tsx').catch(() => ({ default: unavailable })))
 const IdleDemo = lazy(() => import('../reveal/IdleDemo.tsx').catch(() => ({
   default: ({ open }: { open?: boolean }) => open ? <p role="alert">The example could not load. Reload to try again.</p> : <></>,
 })))
@@ -59,7 +61,7 @@ export function RoundFilters({ content = madeUp, habit, onHabit, waiting }: {
 }
 
 /** The first page: the coach, her sentence, and the map she means. */
-export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fault, waiting, retry }: { content: Content; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean; retry?: boolean }) {
+export function Start({ children, content, passing, onPass, slot, view, onHabit, onGo, fault, waiting, retry }: { children?: React.ReactNode; content: Content; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean; retry?: boolean }) {
   const { world } = content
   const id = useId()
   const editor = useRef<HTMLTextAreaElement>(null)
@@ -67,9 +69,11 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   const still = useStill()
   const [opens, setOpens] = useState(() => !still && !kept('duck-opened', true))
   const us = view.habit.id === ourTurret
-  const first = us ? instruction : firstWords(view.habit)
-  const { text, typed, setText, picked, setPicked, saved } = useSentence(slot, first)
-  const [edit, setEdit] = useState(us || text !== first || picked.length !== 1 || picked[0] !== 0)
+  const { pair, index } = openingFor(view.scene.id)
+  const first = pair?.words ?? firstWords(view.habit)
+  const { text, typed, setText, picked, setPicked, saved } = useSentence(slot, first, index)
+  const suggested = picked.length === 1 && picked[0] === index
+  const [edit, setEdit] = useState(us || text !== first || !suggested)
   // The pressed button goes away with its view, so the next key must already belong to what took its place.
   const turned = useRef(false)
   const turn = (to: boolean) => { turned.current = true; setEdit(to) }
@@ -97,16 +101,15 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
     held.current = undefined
   })
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
-  const canPlay = world.name === madeUp.world.name && !waiting && !passing && !edit && !typed
+  const canPlay = index === 0 && world.name === madeUp.world.name && !waiting && !passing && !edit && !typed
   const more = !edit && <div className="order-7 flex flex-wrap items-center gap-2">
     {canPlay && <button type="button" ref={trigger} className="toggle max-sm:px-3 max-sm:text-base" aria-haspopup="dialog"
       onClick={() => setExample(true)}>Play the example</button>}
     <button type="button" className="toggle max-sm:px-3 max-sm:text-base" disabled={waiting} ref={editButton} onClick={() => turn(true)}>Use my words</button>
   </div>
   const { habit, notes } = view
-  const rounds = selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
+  const rounds = content === selected?.content && selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
   const note = readable(notes.text.replace(/\. \d+ patches,.*/, '.'))
-  const runs = edit && !us && !passing ? recordingsForScene(content, view.scene.id) : []
   // End the title and map together, leaving the event for the control that was pressed.
   useLayoutEffect(() => {
     keep('duck-opened', true)
@@ -143,11 +146,11 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
                   {us ? <>
                     <p className="m-0 font-bold">{perspective(!passing)}</p>
                     <label className="choice"><input type="checkbox" checked={passing} disabled={waiting} onChange={e => onPass(e.target.checked)} />Pass between five players</label>
-                  </> : <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={`${id}-w`} busy={waiting} />}
+                  </> : <Suspense fallback={null}><RecordingLinks key={text} editor={{ content, sceneId: passing ? null : view.scene.id, text, setText, field: `${id}-w`, busy: waiting }} /></Suspense>}
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}
-              <p className="note">{note}</p>
+              <p className="note">{note}{suggested && pair && ' ' + pair.why} <SourceTag from="counted" madeUp={view.scene.madeUp} /></p>
               {us && <p className="m-0 text-base">{approval(content.scenes.find(s => s.scene.id === view.scene.id))}</p>}
               {fault && <div className="fault">
                 <p className="m-0" role="alert">{fault}</p>
@@ -160,6 +163,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
               : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-528px)))]'}>
               {!afterMap && more}
               {!us && <RoundFilters content={content} habit={habit} onHabit={onHabit} waiting={waiting} />}
+              {children}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />
               {afterMap && draw}
@@ -167,6 +171,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
             </div>
           </form>
         </Poster>
+        {!passing && !edit && headers.length > 0 && <Suspense fallback={null}><RecordingLinks /></Suspense>}
       </div>
     </Shell>
   )

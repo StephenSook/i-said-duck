@@ -1,7 +1,10 @@
 import type { Goal, Habit, RoundBox } from '@duck/contracts'
-import { dates, day, share } from '@duck/contracts/lines'
+import { LATER_ROUNDS, OFTEN } from '../habits/rule.ts'
+import { dates as period, day, share as fraction } from '@duck/contracts/lines'
 
-export { dates, day, share }
+export { day }
+export const dates = (c: Habit['early']) => c.from ? period(c) : 'Dates unavailable'
+export const share = (c: Habit['early']) => c.from ? fraction(c) : `${c.hits} ${c.hits === 1 ? 'round' : 'rounds'}`
 
 /** "recon-bolt" becomes "Recon bolt". Names people gave stay as they are. */
 export const nice = (name: string) => (name && name === name.toLowerCase() ? name[0]!.toUpperCase() + name.slice(1).replaceAll('-', ' ') : name)
@@ -21,12 +24,16 @@ export function mixedPatches(boxes: RoundBox[], part: 'early' | 'later') {
 }
 
 /** Are the notes still true? Always with the count and the dates. */
-export function habitLine(h: Pick<Habit, 'team' | 'ability' | 'state' | 'later' | 'boxes'>): string {
+export function habitLine(h: Pick<Habit, 'team' | 'ability' | 'state' | 'others' | 'later' | 'boxes'>): string {
   const thing = h.ability.toLowerCase()
   const count = `${share(h.later)}, ${dates(h.later)}${mixedPatches(h.boxes, 'later')}.`
   if (h.state === 'alive') return `${h.team} still set the ${thing} from this spot. ${count}`
   if (h.state === 'dead') return `${h.team} mostly stopped setting the ${thing} from this spot. ${count}`
-  return `Too few rounds to say if ${h.team} still do this. ${count}`
+  if (h.later.rounds < LATER_ROUNDS) return `Too few rounds to say if ${h.team} still do this. ${count}`
+  if (100 * h.later.hits >= OFTEN * h.later.rounds) {
+    return `Not clear. They still do it often, but less than twice as often as other teams. ${count} Other teams set it in ${share(h.others)}, ${dates(h.others)}.`
+  }
+  return `Not clear. They do it less than before, but not rarely. ${count}`
 }
 
 export const CARD_USE = 'Use this card the day before. Keep it out of the match.'

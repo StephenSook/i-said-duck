@@ -5,7 +5,7 @@ import { setPaused, usePaused } from './loops.ts'
 import { useStill } from './motion.ts'
 import { Title } from './Title.tsx'
 
-const LINKS = [['/story', 'The story'], ['/habits', 'Habit map'], ['/together', 'Together'], ['/how', 'How it works']] as const
+const LINKS = [['/story', 'The story'], ['/habits', 'Habit map'], ['/together', 'Together'], ['/coach', 'Coach room'], ['/how', 'How it works']] as const
 
 /** `bare` leaves out the links, for a page that somebody joined with a code. `loops` shows the pause button, on pages where something moves by itself. */
 export function Bar({ bare, loops }: { bare: boolean; loops: boolean }) {

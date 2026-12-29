@@ -137,6 +137,25 @@ function walk() {
 test.describe('double press', () => {
   test.use({ hasTouch: true })
   for (const how of ['Enter', 'touch', 'mouse']) {
+    test('habit sheet buttons act once by ' + how, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.goto('/habits')
+      await page.evaluate(() => {
+        window.print = () => { document.body.dataset.printed = (document.body.dataset.printed ?? '') + '1' }
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {
+          document.body.dataset.copied = (document.body.dataset.copied ?? '') + '1'
+        } } })
+      })
+      const { twice } = walk()
+      const miss = 'Apr 10, 2030, The Moles, Pondside, Round 24'
+      await twice(page, miss, how)
+      await expect(button(page, miss)).toHaveAttribute('aria-expanded', 'true')
+      for (const name of ['Copy habit', 'Opponent sheet', 'Print', 'Copy', 'Back to map']) await twice(page, name, how)
+      await expect(page.locator('body')).toHaveAttribute('data-printed', '1')
+      await expect(page.locator('body')).toHaveAttribute('data-copied', '11')
+      await expect(button(page, 'Opponent sheet')).toBeFocused()
+    })
+
     test('play modes and seat buttons act once by ' + how, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       const { twice } = walk()
@@ -203,6 +222,8 @@ test.describe('double press', () => {
         await twice(p, 'Show all arrows')
       }
       const correct = async (p: Page) => {
+        await twice(p, 'What if they move it?')
+        await expect(p.getByText(/At their other spot/)).toBeVisible()
         await twice(p, 'I read it differently')
         await twice(p, 'Cancel')
         await twice(p, 'I read it differently')
@@ -218,6 +239,11 @@ test.describe('double press', () => {
         const open = p.getByLabel(/Leave this open/)
         if (await open.isVisible()) await open.check()
         await twice(p, 'Make the card')
+        await twice(p, 'Save this card')
+        for (const mark of ['Saw it', 'Did not see it', 'Could not tell']) {
+          await twice(p, mark)
+          await expect(button(p, mark)).toHaveAttribute('aria-pressed', 'true')
+        }
         await twice(p, 'Print it')
         await twice(p, 'Copy for team chat')
         await expect(p.locator('body')).toHaveAttribute('data-printed', '1')
@@ -225,6 +251,10 @@ test.describe('double press', () => {
         const saved = p.waitForEvent('download')
         await twice(p, 'Save as picture')
         expect((await saved).suggestedFilename()).toMatch(/\.png$/)
+        if (where === 'solo') {
+          await twice(p, 'Delete card')
+          await expect(button(p, 'Save this card')).toBeVisible()
+        }
         await twice(p, restart)
       }
       if (where === 'solo') {
@@ -275,6 +305,15 @@ test.describe('double press', () => {
           await expect(button(page, 'Stay here')).toHaveAttribute('aria-pressed', 'true')
           await twice(page, 'Lock my arrow')
         }
+        await twice(page, 'Skip')
+        for (const basis of ['I chose this', 'I took it this way']) {
+          await expect(page.locator('[data-arrow]')).toHaveCount(5)
+          await page.goBack() // to the last pad, which still holds its answer
+          await twice(page, 'Lock my arrow')
+          await page.getByRole('heading', { name: /Which word/ }).waitFor()
+          for (const word of await page.locator('button.word').allTextContents()) await twice(page, word)
+          await twice(page, basis)
+        }
         await play(page)
         await correct(page)
         await twice(page, 'Change the words')
@@ -307,6 +346,10 @@ test.describe('double press', () => {
         await twice(coach, 'Menu')
         await twice(coach, 'Close')
       }
+      await coach.getByText('First session guide', { exact: true }).click()
+      await twice(coach, 'Print guide')
+      await expect(coach.locator('body')).toHaveAttribute('data-printed', '1')
+      await coach.evaluate(() => { delete document.body.dataset.printed })
       await twice(coach, 'Write the sentence')
       await twice(coach, 'Use an example')
       await coach.getByLabel('One sentence for tomorrow').fill('Watch the corner.')
@@ -346,6 +389,11 @@ test.describe('double press', () => {
       await twice(coach, 'Finish with these words')
       await card(coach, 'Open a new room')
       await expect(coach.locator('.doors')).toBeVisible()
+      await coach.getByText('Saved cards', { exact: true }).click()
+      await coach.locator('[data-saved-card] summary').click()
+      await twice(coach, 'Copy for team chat')
+      await twice(coach, 'Delete card')
+      await expect(coach.locator('[data-saved-card]')).toHaveCount(0)
       expect(faults).toEqual([])
       for (const p of all) await p.close()
       room.check(28)

@@ -1,3 +1,4 @@
+import { SharedCoach } from '../coach/WhatIf.tsx'
 import type { RoomCreated, Seat, Shown } from '@duck/contracts'
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router'
@@ -233,7 +234,7 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
         <On room={room} roomId={slot} seatCode={ticket.screenCode} show={demo || view.phase === 'revealed'}>{link =>
           <section className="grid gap-4 print:hidden lg:col-span-full" data-viewer="screen" aria-label="Big screen">
             <h2 className="m-0 text-2xl font-black">Big screen</h2>
-            <BigScreen view={link.view} slot={slot} demo={demo} />
+            <SharedCoach value={!turn.side}><BigScreen view={link.view} slot={slot} demo={demo} /></SharedCoach>
           </section>}
         </On>
         {view.phase === 'revealed' && !turn.side && view.now.answers.length > 0 && <div className="card lg:col-span-full print:hidden">

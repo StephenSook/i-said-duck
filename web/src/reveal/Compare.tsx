@@ -7,7 +7,7 @@ import type { LocalShown, Room } from '../local/room.ts'
 import type { World } from '../map/route.ts'
 import { Peek } from '../ui/Poster.tsx'
 import { answerSource } from '../ui/source.ts'
-import { SourceTag } from '../ui/SourceTag.tsx'
+import { PickedBecause, SourceTag } from '../ui/SourceTag.tsx'
 import { Title } from '../ui/Title.tsx'
 import { changeLine, diffWords, type Piece } from './diff.ts'
 import { closeCall } from './closeCall.ts'
@@ -63,9 +63,11 @@ export function Compare({ world, now, before, control, alone, recordings, childr
               <h2 className="m-0 text-2xl font-black">{attempt === before ? (same ? 'The first time' : KIND.first === KIND[s.kind] ? 'First words' : 'Old words') : KIND[attempt.kind]}</h2>
               <p className="compare-words m-0">"{attempt === now && !same ? <Reworded pieces={pieces} /> : s.wording}"</p>
               <div aria-hidden="true"><Picture world={world} shown={s} /></div>
+              <PickedBecause sceneId={s.scene.id} />
               <Paths world={world} shown={s} />
               <p className="sr-only">{!s.coachReading && status !== 'uncertain' && openLine(s.reading)} {s.seats.filter(a => a.state !== 'answered').map(a => `Seat ${a.seat}, ${seatState[a.state]}. `)}</p>
               <div className="grid gap-1">
+                <SourceTag from="counted" madeUp={s.scene.madeUp} />
                 {s.answers.length > 0 && <SourceTag {...answerSource(alone && !source)} />}
                 {s.answers.length > 0 && <p className="m-0">{countPlans(s.reading)}</p>}
                 {call && <p className="m-0">{call}</p>}

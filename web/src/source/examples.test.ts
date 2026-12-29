@@ -18,7 +18,7 @@ test('each floor gets only its own pairs, counts and walks', () => {
   const roof = season.examples[1]!
   expect(roof.habits.map(h => h.team)).toEqual(['Kettles'])
   expect(roof.recorded).toEqual([])
-  expect(roof.scenes).toHaveLength(2)
+  expect(roof.scenes).toHaveLength(4)
   expect(roof.scenes[0]!.scene.players).not.toEqual(roof.scenes[1]!.scene.players)
   expect(season.data.ready).toContain(roof.habits[0]!.id)
   expect(Object.keys(roof.places)).toEqual(roof.scenes.map(r => r.scene.id))
