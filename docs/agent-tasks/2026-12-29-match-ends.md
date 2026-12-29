@@ -30,9 +30,10 @@ Clear match rounds at 11 pm UTC on February 3, 2027, even offline. Keep made-up 
 
 - A match room that closes early said "These match rounds are over" on the site and in both apps. It now says that the room has closed. The other words come only after the end.
 - One failed map download ended the match for that player. The page now goes on and asks again at the next view, as before.
+- An invited phone skipped every season file, so a room from a second made-up season had no map. The live room test found it. It now skips only a file of real matches, whose rooms bring their own map.
 - The browser test was in a folder that our browser runner never reads. It moved to `web/e2e/match-ends.spec.ts`. All four sizes passed, with 32 other browser tests.
 - Merged with the fix for late map downloads. The first page is 139,511 gzip bytes, the drawing step 19,599.
 - `pnpm check` passed. DuckKit passed 239. The Android room and app tests and its release check passed.
 - Not checked: a real phone that sleeps through the end, and a TV.
 
-Commits: fc93fa0b2eae, 0037e3b23950
+Commits: fc93fa0b2eae, 0037e3b23950, 9ee5045e7f7f
