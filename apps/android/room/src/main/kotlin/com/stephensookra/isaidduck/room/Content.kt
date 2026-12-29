@@ -99,7 +99,7 @@ class Content private constructor(
                 for (seat in Seat.all) {
                     val path = place.routeFrom.getValue(seat)
                     require(path.size in 1..512 && path.first() == scene.dot(seat) && path.last() == place.at)
-                    require(path.all { it in world } && path.zipWithNext().none { (a, b) -> world.blocks(a, b) })
+                    require(path.all { it in world } && path.zipWithNext().none { [a, b] -> world.blocks(a, b) })
                 }
             }
         }
@@ -141,7 +141,7 @@ class Content private constructor(
             val scenes = json.decodeFromString<List<SceneRecord>>(file("scenes.json"))
             val places = json.decodeFromString<Map<String, List<Place>>>(file("places.json"))
             val flags = mapOf("world.json" to world.madeUp, "habits.json" to season.madeUp, "scenes.json" to scenes.all { it.scene.madeUp })
-            for ((name, madeUp) in flags) require(madeUp) { "$name does not say it is made up" }
+            for ([name, madeUp] in flags) require(madeUp) { "$name does not say it is made up" }
             val constants = json.decodeFromString<Constants>(file("constants.json"))
             val openings = json.decodeFromString<Openings>(file("openings.json"))
             require(openings.madeUp)

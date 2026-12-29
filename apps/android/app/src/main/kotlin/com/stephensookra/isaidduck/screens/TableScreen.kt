@@ -169,7 +169,7 @@ private fun TablePicture(
             drawLine(color, a.px(), b.px(), width.dp.toPx(), StrokeCap.Round)
         fun polygon(points: List<Point>, color: Color) {
             val path = Path()
-            for ((index, p) in points.withIndex()) {
+            for ([index, p] in points.withIndex()) {
                 val at = p.px()
                 if (index == 0) path.moveTo(at.x, at.y) else path.lineTo(at.x, at.y)
             }
@@ -240,7 +240,7 @@ private fun TablePicture(
         while (remaining.isNotEmpty()) {
             val point = dots[remaining.first()]
             val group = remaining.filter { metres(point, dots[it]) < 12 }
-            remaining.removeAll(group)
+            remaining.removeAll(group.toSet())
             val at = point.px()
             val count = counts[group.size]
             val radius = if (count == null) 4.5.dp.toPx() else maxOf(11.dp.toPx(), count.size.width / 2f + 2.dp.toPx())

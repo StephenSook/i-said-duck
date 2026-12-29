@@ -267,7 +267,7 @@ private fun Status(game: Game, dot: Point, guessing: Boolean) {
     Box(Modifier.fillMaxWidth().heightIn(min = room).semantics { liveRegion = LiveRegionMode.Polite }, Alignment.CenterStart) {
         when {
             refusal != null -> Fault(refusal)
-            message == null -> Sentences.behindAWall.let { (why, fix) -> Fault(why, fix) }
+            message == null -> Sentences.behindAWall.let { [why, fix] -> Fault(why, fix) }
             else -> Text(message, style = Type.strong)
         }
     }

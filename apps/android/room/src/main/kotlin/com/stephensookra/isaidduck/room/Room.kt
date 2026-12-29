@@ -69,7 +69,7 @@ data class CoachReading(val seats: List<Seat>?) {
         if (seats == null) return original.copy(result = GoalResult.Uncertain, reason = Sentences.CANNOT_TELL,
             canAssign = false, goalsMet = goals.map { false })
         val met = goalsMet(goals, original.goalsMet)
-        val (result, reason) = goalResult(goals, met, true, arrows)
+        val [result, reason] = goalResult(goals, met, true, arrows)
         return original.copy(result = result, reason = reason, canAssign = result != GoalResult.Missed && met.any { it }, goalsMet = met)
     }
 }
@@ -117,7 +117,7 @@ data class Shown(
     val details = RevealDetails(
         wording, arrows, goals, result, reading.owners, spot = notes.spot,
         closeCall = if (result == GoalResult.Uncertain && reading.reason == null) {
-            val times = arrows.zip(reading.visits).mapNotNull { (arrow, visit) -> visit.arrival?.let { arrow.seat to it } }.toMap()
+            val times = arrows.zip(reading.visits).mapNotNull { [arrow, visit] -> visit.arrival?.let { arrow.seat to it } }.toMap()
             closeCall(arrows, notes.spot, record.spotLevel, record.entryAt, goals, reading.owners, times, content.constants)
         } else null,
         arrivals = seatsWhere { it.arrival != null },
@@ -139,7 +139,7 @@ fun Floor.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused? 
         return Step.Refused("path", "The path must start at your dot.", "Drag from your dot.")
     }
     faultIn(draft, Limits(constants, endsAt))?.let { return Step.Refused("path", it.why, it.fix) }
-    if (draft.path.zipWithNext().any { (a, b) -> world.blocks(a, b) }) {
+    if (draft.path.zipWithNext().any { [a, b] -> world.blocks(a, b) }) {
         return Step.Refused("path", "That is behind a wall.", "Drag from your dot and go around it.")
     }
     return null
@@ -189,7 +189,7 @@ data class LastLine(
         }
         // Older phone saves allowed longer text. Keep them readable.
         if (newPlan) {
-            for ((field, value) in listOf("withWhat" to withWhat, "when" to `when`, "skipIf" to skipIf)) {
+            for ([field, value] in listOf("withWhat" to withWhat, "when" to `when`, "skipIf" to skipIf)) {
                 if (value.length > 140) return Step.Refused(field, "This is too long.", "Use up to 140 characters.")
             }
         }
@@ -381,7 +381,7 @@ class Room private constructor(private val content: Content, private val state: 
             fun send(msg: ClientMsg, role: Role = Role.Coach) {
                 room = (room.apply(role, msg) as? Step.Done)?.room ?: error("Invalid saved turn")
             }
-            for ((index, play) in state.plays.withIndex()) {
+            for ([index, play] in state.plays.withIndex()) {
                 if (index > 0) send(ClientMsg.Next(room.roundId))
                 val last = index == state.plays.lastIndex
                 if (last && state.phase == Phase.Writing) break

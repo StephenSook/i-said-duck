@@ -166,7 +166,7 @@ private class Board(
 
     /** On the path. For somebody who stays it sits on the ring, so the seat number can still be read. */
     private fun usedAt(arrow: MapArrow, stamp: Stamp) = if (arrow.hold) {
-        val (side, half) = ring(arrow) to (text * 0.75f + 2) * dp
+        val [side, half] = ring(arrow) to (text * 0.75f + 2) * dp
         Offset(min(side.right, size.width - half), max(side.top, half))
     } else arrow.path.at(stamp.at).px()
 
@@ -288,12 +288,12 @@ private class Board(
         val drawing = arrows.any { it.second == null && !it.guess }
         if (drawing) pill(word, Paint.ink)
         // Heads go on last, so nothing hides where an arrow ends.
-        val (staying, walking) = arrows.partition { it.hold }
+        val [staying, walking] = arrows.partition { it.hold }
         val walked = walking.filter { it.path.size > 1 && share(it) > 0 }.map { it to it.path.upTo(share(it)) }
-        val lines = walked.map { (arrow, path) -> line(arrow, path) }
+        val lines = walked.map { [arrow, path] -> line(arrow, path) }
         leaders()
-        walked.forEach { (arrow) -> arrow.stamp?.let { if (share(arrow) >= it.at) bolt(arrow.path.at(it.at).px()) } }
-        walked.forEachIndexed { i, (arrow, path) -> if (short.none { it.first == arrow }) head(arrow, path, lines[i]) }
+        walked.forEach { [arrow] -> arrow.stamp?.let { if (share(arrow) >= it.at) bolt(arrow.path.at(it.at).px()) } }
+        walked.forEachIndexed { i, [arrow, path] -> if (short.none { it.first == arrow }) head(arrow, path, lines[i]) }
         if (!drawing) pill(word, Paint.ink)
         staying.forEach { stay(it, share(it).toFloat()) }
         scene.players.forEachIndexed { i, player ->
@@ -305,7 +305,7 @@ private class Board(
     }
 
     private fun DrawScope.leaders() {
-        for ((seat, label) in moved) {
+        for ([seat, label] in moved) {
             val at = scene.dot(seat).px()
             val alpha = if (seat in missing) 0.4f else 1f
             drawLine(Paint.deepSky, at, label.px().center, 2 * dp, alpha = alpha)
@@ -398,7 +398,7 @@ private class Board(
         drawRoundRect(Paint.sun, tile.topLeft, tile.size, CornerRadius(5 * dp))
         drawRoundRect(Paint.ink, tile.topLeft, tile.size, CornerRadius(5 * dp), Stroke(2 * dp))
         val zigzag = listOf(0.4f to -1.1f, -0.8f to 0.3f, 0.1f to 0.3f, -0.3f to 1.2f, 0.9f to -0.3f, 0f to -0.3f)
-        drawPath(zigzag.map { (x, y) -> at + Offset(x, y) * (tile.width / 3.4f) }.closed(), Paint.ink)
+        drawPath(zigzag.map { [x, y] -> at + Offset(x, y) * (tile.width / 3.4f) }.closed(), Paint.ink)
     }
 
     private fun DrawScope.second(label: SecondLabel) {

@@ -99,6 +99,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.stephensookra.isaidduck.room.Step
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /** The colours of the website. Yellow means you are a player, pale sky means you are the coach, night is the answer. */
 object Paint {
@@ -178,7 +179,7 @@ fun Page(
     val arrive = remember { Animatable(0f) }
     LaunchedEffect(Unit) { arrive.animateTo(1f, tween(180)) }
     LaunchedEffect(Unit) {
-        delay(400)
+        delay(400.milliseconds)
         awake = true
     }
 

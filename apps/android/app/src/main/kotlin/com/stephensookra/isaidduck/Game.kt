@@ -324,7 +324,7 @@ class Game private constructor(val first: Content, private var pending: String?,
 
     /** Replay saved answers off the UI thread too. A second rotation keeps the original save until replay finishes. */
     private suspend fun restoreAndCheckForReveal(text: String): Boolean {
-        val (saved, example, restored) = withContext(Dispatchers.Default) {
+        val [saved, example, restored] = withContext(Dispatchers.Default) {
             runCatching {
                 val saved = Json.decodeFromString<Saved>(text)
                 val example = first.examples.single { it.world.name == (saved.map ?: first.world.name) }
@@ -347,7 +347,7 @@ class Game private constructor(val first: Content, private var pending: String?,
         }
         drafts.putAll(saved.drafts)
         saved.damaged?.let { lost(it, if (saved.drawingLost) DRAWING_LOST else ROUND_LOST) }
-        val dot = player?.let { (seat, page) -> page.round.scene.dot(seat) }
+        val dot = player?.let { [seat, page] -> page.round.scene.dot(seat) }
         val restoredDesk = if (saved.desk.sketch.fits(content, dot)) saved.desk else {
             lost(text, DRAWING_LOST)
             saved.desk.copy(sketch = Sketch())

@@ -28,7 +28,7 @@ abstract class CopyShared : DefaultTask() {
 
     @TaskAction
     fun copy() {
-        fun json(name: String) = JsonSlurper().parse(texts.files.single { it.name == name })
+        fun json(name: String): Any? = JsonSlurper().parse(texts.files.single { it.name == name })
         fun check(name: String, thing: Any?) {
             if ((thing as Map<*, *>)["madeUp"] != true) throw GradleException("$name does not say \"madeUp\": true, so it may not go into the app")
         }
@@ -38,7 +38,7 @@ abstract class CopyShared : DefaultTask() {
         check("maps.json", maps)
         (maps["maps"] as List<*>).forEach { check("maps.json", it) }
         for (file in season) {
-            val data = JsonSlurper().parse(file)
+            val data: Any? = JsonSlurper().parse(file)
             when (file.name) {
                 "scenes.json" -> {
                     val rounds = data as List<*>
@@ -74,7 +74,7 @@ abstract class CopyShared : DefaultTask() {
 
 val roomSite = providers.gradleProperty("roomSite").getOrElse("").trim().trimEnd('/')
 
-val roomHost = roomSite.takeIf { it.isNotEmpty() }?.let {
+val roomHost: String? = roomSite.takeIf { it.isNotEmpty() }?.let {
     val site = URI(it)
     require(site.scheme == "https" && site.host != null && site.userInfo == null && site.rawPath.isEmpty() &&
         site.rawQuery == null && site.rawFragment == null && (site.port == -1 || site.port in 1..65535)) {
@@ -159,7 +159,7 @@ kotlin {
     }
 }
 
-val repo = rootDir.resolve("../..").canonicalFile
+val repo: File = rootDir.resolve("../..").canonicalFile
 
 // The build tools test debug only, unless asked. People get release, so test that too.
 androidComponents.beforeVariants(androidComponents.selector().withBuildType("release")) {

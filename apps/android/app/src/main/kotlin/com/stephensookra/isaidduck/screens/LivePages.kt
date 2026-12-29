@@ -354,9 +354,9 @@ private fun LiveReveal(
         Results(details, alone = false, me = seat)
         if (now.reasons.isNotEmpty()) Text(Sentences.PLAYERS_SAID, style = Type.strong)
         details.feelLine?.let { Text(it) }
-        for ((who, why) in now.reasons) {
-            val basis = if (why.basis == "chose-it") "I chose this" else "I took it this way"
-            Text("Seat ${who.number}: \"${readable(why.word)}\". $basis.", style = Type.small)
+        for ([seat, reason] in now.reasons) {
+            val basis = if (reason.basis == "chose-it") "I chose this" else "I took it this way"
+            Text("Seat ${seat.number}: \"${readable(reason.word)}\". $basis.", style = Type.small)
         }
     }
     val before = view.before ?: return

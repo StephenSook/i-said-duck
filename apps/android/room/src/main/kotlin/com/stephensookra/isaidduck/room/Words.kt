@@ -58,7 +58,7 @@ internal fun rewords(wording: String, habit: Habit, arrows: List<Shown.Arrow>, v
     }
     val whenWords = "Somebody clear the $thing in the first five seconds."
     if (unsure) return Rewords(emptyList(), whenWords, whenWords)
-    val who = arrows.zip(visits).mapNotNull { (arrow, visit) ->
+    val who = arrows.zip(visits).mapNotNull { [arrow, visit] ->
         val rank = when {
             arrow.seat in clears -> 0
             visit.reaches -> 1
@@ -67,7 +67,7 @@ internal fun rewords(wording: String, habit: Habit, arrows: List<Shown.Arrow>, v
             else -> return@mapNotNull null
         }
         Triple(rank, visit.arrival ?: Double.POSITIVE_INFINITY, arrow.seat)
-    }.sortedWith(compareBy({ it.first }, { it.second }, { it.third.number })).map { (_, _, seat) ->
+    }.sortedWith(compareBy({ it.first }, { it.second }, { it.third.number })).map { [_, _, seat] ->
         NamedSeat(seat, "Seat ${seat.number}, clear the $thing before we go in.")
     }
     return Rewords(who, whenWords, who.firstOrNull()?.words ?: whenWords)
@@ -99,10 +99,10 @@ val Double.whole get() = roundToInt().toString()
 
 private fun seconds(n: Double) = if (n.whole == "1") "1 second" else "${n.whole} seconds"
 
-private val calendar = DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.US)
+private val calendar: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.US)
 private val isoDay = Regex("""\b\d{4}-\d\d-\d\d\b""")
 
-private fun day(iso: String) = try {
+private fun day(iso: String): String = try {
     LocalDate.parse(iso).format(calendar)
 } catch (_: DateTimeParseException) {
     iso
@@ -313,7 +313,7 @@ data class RevealDetails(
     }
     val missing = Seat.all - arrows.map { it.seat }.toSet()
     val missingLine = Seat.all.groupBy { states[it] ?: if (it in missing) "no-answer" else "answered" }
-        .mapNotNull { (state, seats) ->
+        .mapNotNull { [state, seats] ->
             Sentences.seatState[state]?.takeIf { it.isNotEmpty() }?.let { "${names(seats)}: $it." }
         }.joinToString(" ").ifEmpty { null }
 

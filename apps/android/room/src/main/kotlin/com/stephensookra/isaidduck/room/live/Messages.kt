@@ -248,7 +248,7 @@ data class LiveShown(
         val marked = goals.map { it.goal }
         val clearOne = goals.map { it.who == "one" }
         val met = coachReading?.goalsMet(marked, reading.goalsMet, clearOne) ?: reading.goalsMet
-        val (result, reason) = if (coachReading?.unsure == true) GoalResult.Uncertain to Sentences.CANNOT_TELL
+        val [result, reason] = if (coachReading?.unsure == true) GoalResult.Uncertain to Sentences.CANNOT_TELL
             else goalResult(marked, met, coachReading != null || reading.sure, arrows)
         val answered = arrows.map { it.seat }
         val visits = reading.arrivals.filter { it.seat in answered }.distinctBy { it.seat }.sortedBy { it.seat.number }

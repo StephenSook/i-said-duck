@@ -109,7 +109,7 @@ class PlayerRoom(
         }
         try {
             val invite = code?.let(::readCode) ?: saved?.invite ?: throw BadCode("Scan your seat code to join.")
-            val (room, place) = inviteDetails(invite)
+            val [room, place] = inviteDetails(invite)
             if (saved != null && code != null && saved.invite != invite) {
                 savedConflict = true
                 fault = "This phone has a different room or seat saved."
