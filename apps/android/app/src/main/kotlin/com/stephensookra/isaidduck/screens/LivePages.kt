@@ -198,7 +198,8 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, nearby: (St
 internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
     val registry = if (session.temporary) null else LocalSaveableStateRegistry.current
     CompositionLocalProvider(LocalMadeUp provides session.madeUp, LocalSaveableStateRegistry provides registry) {
-        RoundView(session, back)
+        // A value that was first shown without a registry is never saved later. Start again when the map is known.
+        key(session.temporary) { RoundView(session, back) }
     }
 }
 
