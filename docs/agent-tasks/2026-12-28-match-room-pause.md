@@ -20,8 +20,10 @@ Asked, from Pravin: pages must be plain files again, an open match room must pau
 
 **Planted faults:** all 57 in `server/plants/list.ts` were planted again on commit 6253ad28cacb, and all 57 were caught: the first thirty, and twenty-seven about match files. The same agent wrote the tests and the faults. The first run stopped, because W1 and W5 had not fitted the room since pull request 81, where only the new ones were run. They leak the same as before.
 
+**A check that failed on this computer.** Both tests in `web/e2e/walk-live.spec.ts` ran out of time at the end of this task. They fail the same way on main here, when both run at once. Run by itself, the walk passed: about 66 seconds on this branch and 63 on main, of 74 allowed. The 3 seconds are the one question per page. The limit did not change, and CI has the last word. The other 15 live and outage tests and all 165 season tests passed.
+
 **The attack file.** `server/http/attack.http` was not run here, and the licence of the command line tool was not accepted. Pravin will run it in WebStorm instead. Until then that check stays open.
 
 **Not done:** nothing is live, and nothing was sent to the live database. No person has reviewed the code. The changes in `web/`, `scripts/push_season.ts` and `docs/DATA-SOURCE.md` are in Stephen's part.
 
-Commits: b39c7330c0f2, c874bbe8d872, 959fa6f6bd38, 417e33078880, 8c95a3715e9f, 44f9befbd20b, 6253ad28cacb
+Commits: b39c7330c0f2, c874bbe8d872, 959fa6f6bd38, 417e33078880, 8c95a3715e9f, 44f9befbd20b, 6253ad28cacb, b73bc269fc16
