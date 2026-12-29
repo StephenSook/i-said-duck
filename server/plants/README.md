@@ -59,3 +59,7 @@ Seventeen faults, A1 to A17, are about arrows and walls. They were added on Dece
 ## Sure or guessing
 
 Thirteen faults, SG1 to SG13, are about the tap that says "sure" or "guessing". They were added on December 29, 2026, after the tests for them, by the same agent. **13 of 13 were caught,** not all in one run.
+
+## Guess about a teammate
+
+Seventeen faults, TM1 to TM17, are about the guess where one teammate will go. They were added on December 29, 2026, after the tests for them, by the same agent. **17 of 17 were caught.**
