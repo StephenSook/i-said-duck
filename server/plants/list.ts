@@ -129,7 +129,7 @@ export const PLANTS: Plant[] = [
   { id: 'M13', where: 'match files', what: 'The upload lets a player name through',
     edits: [[push, 'if (scanText(name, text, list)', 'if (scanText(name, text, [])']] },
   { id: 'M14', where: 'match files', what: 'The upload lets a time of day through',
-    edits: [[push, ' || textFaults(JSON.parse(text)).length)', ')']] },
+    edits: [[push, 'textFaults(JSON.parse(text)).length)', 'textFaults(JSON.parse(text)).length < 0)']] },
   { id: 'M15', where: 'match files', what: 'An upload that arrives short is used all the same',
     edits: [[push, 'there.size !== upload.size || ', 'false && ']] },
 ]
