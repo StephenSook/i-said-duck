@@ -26,3 +26,11 @@ Let a player say how sure they were after locking. Keep the choice private until
 Playwright listed 27 focused cases. None ran. The preview could not bind port 4391. The server test workers also could not bind localhost. Approval requests failed. I could not verify the four widths, double presses, keyboard, reduced motion, actual speech, clipboard or print layout in a browser. The picture test checks canvas text calls.
 
 The server and Rust room are Pravin's part. The separate importer at `scripts/add_recording.ts:51` copies only `word` and `basis`. It would drop `feel` on import. I left it unchanged under the web-only rule.
+
+## After the agent
+
+Claude Code added the field to the contract first and read every changed line. The server's own tests and the Rust protocol tests still pass with the new field.
+
+**Not checked:** The browser tests have not run yet. No server test covers the new field. The Rust core refuses it, so rooms with no internet do not have it.
+
+Commits: ce5791a550e6, 977fdf72925c
