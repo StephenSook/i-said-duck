@@ -19,7 +19,9 @@ value class Seat(val number: Int) {
 }
 
 @Serializable
-data class Point(val x: Double, val y: Double)
+data class Point(val x: Double, val y: Double) {
+    internal val inBounds get() = x in 0.0..1000.0 && y in 0.0..1000.0
+}
 
 /** Where on the path an ability is used, 0 to 1. */
 @Serializable
@@ -43,12 +45,22 @@ enum class Goal(val say: String) {
 }
 
 @Serializable
-data class Count(val hits: Int, val rounds: Int, val from: String, val to: String, val series: Int? = null)
+data class Count(val hits: Int, val rounds: Int, val from: String, val to: String, val series: Int? = null) {
+    init {
+        require(rounds in 0..10_000_000 && hits in 0..rounds && (series ?: 0) in 0..rounds)
+        require(from.length <= 10 && to.length <= 10)
+    }
+}
 
 @Serializable
 data class Habit(val id: String, val team: String, val ability: String, val early: Count, val later: Count, val others: Count, val state: State, val range: List<Double>? = null,
     val map: String? = null, val spot: List<Point> = emptyList(), val spotLevel: Int? = null,
 ) {
+    init {
+        require((spotLevel ?: 0) in 0..10 && (spot.isEmpty() || spot.size in 3..512 && spot.all { it.inBounds }))
+        require(range == null || range.size == 2 && range.all { it in 0.0..1.0 })
+    }
+
     @Serializable
     enum class State {
         @SerialName("alive") Alive,

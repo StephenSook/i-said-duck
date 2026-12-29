@@ -91,7 +91,15 @@ struct NearbyCoach: View {
         case .codes:
             Page(tone: Look.paleSky, maxWidth: 600) {
                 Title(text: "Seat \(seat + 1)")
-                SeatCode(text: desk.codes[seat], number: seat + 1)
+                if desk.taken.contains(seat + 1) {
+                    Text("Seat taken.")
+                } else {
+                    let code = desk.codes[seat]
+                    SeatCode(text: code, number: seat + 1)
+                    ShareLink(item: code, preview: SharePreview("Join the room")) {
+                        Text("Send this code")
+                    }.buttonStyle(.quiet).id(seat)
+                }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 28) { changeSeat }
                     VStack(alignment: .leading) { changeSeat }

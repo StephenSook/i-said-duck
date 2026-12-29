@@ -1,8 +1,11 @@
 package com.stephensookra.isaidduck.screens
 
+import android.content.ClipData
+import android.content.ClipDescription
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PersistableBundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -179,6 +182,21 @@ private fun coachExit(view: DeskView, exit: () -> Unit): () -> Unit {
 }
 
 @Composable
+private fun ShareSeat(code: String) {
+    val context = LocalContext.current
+    QuietButton("Send this code") {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code)
+        // Keep Copy in the system chooser sensitive too.
+        val sensitive = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE
+            else "android.content.extra.IS_SENSITIVE"
+        send.clipData = ClipData.newPlainText(null, code).apply {
+            description.extras = PersistableBundle().apply { putBoolean(sensitive, true) }
+        }
+        context.startActivity(Intent.createChooser(send, null))
+    }
+}
+
+@Composable
 internal fun CoachScreen(
     rounds: NearbyRounds, view: DeskView, act: (CoachDesk.() -> Unit) -> Unit, exit: () -> Unit,
 ) {
@@ -260,7 +278,13 @@ internal fun CoachScreen(
                 phase == DeskPhase.CLOSED -> Title("Start a new room.")
                 phase == DeskPhase.JOINING -> {
                     Title("Seat ${index + 1}")
-                    SeatCode(view.codes[index], index + 1)
+                    if (index + 1 in view.taken) {
+                        Text("Seat taken.")
+                    } else {
+                        val code = view.codes[index]
+                        SeatCode(code, index + 1)
+                        ShareSeat(code)
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         if (index < view.codes.lastIndex) QuietButton("Next seat") { index = (index + 1).coerceAtMost(view.codes.lastIndex) }
                         QuietButton("Back") { if (index == 0) requestExit() else index-- }

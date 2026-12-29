@@ -17,6 +17,7 @@ class DeskView(
     val secondsLeft: Int,
     val fault: String?,
     val played: Set<String> = emptySet(),
+    val taken: Set<Int> = emptySet(),
 )
 
 class CoachDesk(
@@ -27,6 +28,8 @@ class CoachDesk(
     private val link = RoomLink(loop, line, true, ::publish, {}, ::received, ::lost)
     private var core: CoachRoom? = null
     private var codes = emptyList<String>()
+    private var taken = emptySet<Int>()
+    private var seatCodes = emptyList<JsonElement>()
     private var phase = DeskPhase.JOINING
     private var coach: CoachState? = null
     private var played = emptySet<String>()
@@ -44,6 +47,7 @@ class CoachDesk(
             core = room
             val invites = room.invites()
             codes = invites.map(::writeCode)
+            seatCodes = invites.map { Json.parseToJsonElement(it).jsonObject.getValue("seatCode") }
             link.start(serviceId(inviteDetails(invites.first()).first))
         } catch (error: DuckException) {
             fault = error.words()
@@ -53,12 +57,24 @@ class CoachDesk(
 
     private fun publish() {
         state = DeskView(codes, link.count, link.state, phase, coach, signedRound, secondsLeft,
-            fault ?: link.fault ?: coach?.fault, played)
+            fault ?: link.fault ?: coach?.fault, played, taken)
         show(state)
     }
 
     fun active(foreground: Boolean) = link.active(foreground)
-    private fun received(id: Long, text: String) = step { got(id, text) }
+    private fun received(id: Long, text: String) = step {
+        val next = got(id, text)
+        // A seat stays reserved if its phone drops. Only count joins the room accepted.
+        if (phase == DeskPhase.JOINING && next.fault == null && next.phonesIn > (coach?.phonesIn ?: 0)) {
+            val message = Json.parseToJsonElement(text).jsonObject["msg"]?.jsonPrimitive?.content
+            val code = message?.let { Json.parseToJsonElement(it).jsonObject["seatCode"] }
+            if (code != null) {
+                val index = seatCodes.indexOf(code)
+                if (index >= 0) taken = taken + (index + 1)
+            }
+        }
+        next
+    }
     private fun lost(id: Long) = step { this.lost(id) }
 
     fun closeJoining() = step(DeskPhase.KEYS) { this.closeJoining() }
@@ -138,6 +154,7 @@ class CoachDesk(
         core = null
         phase = DeskPhase.CLOSED
         codes = emptyList()
+        seatCodes = emptyList()
         coach = null
         signedRound = null
         secondsLeft = 0

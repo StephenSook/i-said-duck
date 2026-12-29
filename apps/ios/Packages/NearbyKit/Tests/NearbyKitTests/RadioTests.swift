@@ -100,7 +100,9 @@ import Testing
         air.run()
         return line
     }
+    #expect(desk.taken.isEmpty)
     let first = try phone(join)
+    #expect(desk.taken == [1])
     let returned = try phone(join)
     #expect(desk.state.phonesIn == 1 && desk.state.fault == nil)
     join["keyHash"] = String(repeating: "a", count: 64)
@@ -115,6 +117,7 @@ import Testing
     #expect(desk.state.phonesIn == 1)
     returned.drop()
     #expect(desk.state.phonesIn == 0 && desk.state.missing == [1])
+    #expect(desk.taken == [1])
     returned.connect(host)
     air.run()
     desk.closeJoining()

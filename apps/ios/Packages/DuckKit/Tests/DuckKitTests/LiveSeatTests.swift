@@ -733,6 +733,9 @@ func drawingNoticeAtReveal(_ scenario: String) throws {
     for host in ["http://duck.example", "https://duck.example:8888", "https://duck.example.other", "https://duck.example@other", "https://other@duck.example", "http://192.168.1.4.evil", "http://172.32.1.2"] {
         #expect(throws: Invite.Fault.self) { try Invite(host + suffix, site: site, local: true) }
     }
+    for port in ["0", "65536", String(repeating: "9", count: 26)] {
+        #expect(throws: Invite.Fault.self) { _ = try Invite(site + ":" + port + suffix, site: site, local: false) }
+    }
     for bad in ["/play#abcde.abcd", suffix + ".more", suffix.replacingOccurrences(of: "play", with: "screen")] {
         #expect(throws: Invite.Fault.self) { try Invite(site + bad, site: site, local: false) }
     }

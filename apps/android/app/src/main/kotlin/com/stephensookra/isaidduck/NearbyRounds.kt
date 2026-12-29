@@ -21,7 +21,12 @@ internal fun nearbyRound(text: String?): LiveRound? = try {
 internal fun draftText(draft: Draft) = Json.encodeToString(Move(draft))
 
 internal fun savedSketch(text: String?): Sketch {
-    val move = text?.let { nearbyJson.decodeFromString<Move>(it) } ?: return Sketch()
+    if (text == null) return Sketch()
+    val move = try {
+        nearbyJson.decodeFromString<Move>(text).also { it.checkBounds() }
+    } catch (_: IllegalArgumentException) {
+        return Sketch()
+    }
     return Sketch(
         stroke = if (move.hold) null else Stroke(move.path),
         hold = move.hold, leaveAt = move.leaveAt.toInt(), ability = move.stamp?.ability,
@@ -50,7 +55,13 @@ internal fun openedGoals(text: String): List<Goal> {
 }
 
 internal fun openedMoves(id: String, answers: String, seats: List<SeatState>) =
-    nearbyJson.decodeFromString<List<LiveAnswer>>(answers).filter {
+    nearbyJson.parseToJsonElement(answers).jsonArray.mapNotNull { row ->
+        try {
+            nearbyJson.decodeFromJsonElement<LiveAnswer>(row)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }.filter {
         val state = seats.getOrNull(it.seat.number - 1)
         it.roundId == id && (state == SeatState.ANSWERED || state == SeatState.OPENED_LATE)
     }.distinctBy { it.seat }.sortedBy { it.seat.number }

@@ -76,28 +76,29 @@ class Content private constructor(
     }
 
     init {
-        require(world.madeUp && world.size.w > 0 && world.size.h > 0)
-        require(world.walls.all { wall -> wall.size >= 3 && wall.all { it in world } })
-        require(world.places.isNotEmpty() && world.places.distinctBy { it.name }.size == world.places.size)
+        require(world.madeUp && world.size.w in 1.0..1000.0 && world.size.h in 1.0..1000.0)
+        require(world.walls.size <= 256 && world.walls.all { wall -> wall.size in 3..512 && wall.all { it in world } })
+        require(world.places.size in 1..256 && world.places.distinctBy { it.name }.size == world.places.size)
         require(scenes.isNotEmpty() && scenes.size == places.size && scenes.distinctBy { it.scene.id }.size == scenes.size)
         for (round in scenes) {
             val scene = round.scene
             require(scene.madeUp && scene.map == world.name)
-            require(scene.players.mapNotNull { it.seat } == Seat.all)
+            require(scene.players.size <= 10 && scene.players.mapNotNull { it.seat } == Seat.all)
             require(scene.players.all { it.at in world && it.ours == (it.seat != null) })
-            require(round.entryAt > 0 && round.entryAt < round.roundEndsAt)
+            require(round.entryAt > 0 && round.entryAt < round.roundEndsAt && round.roundEndsAt <= 600.0)
             val pair = record(round.similarId)
             require(pair !== round && pair.similarId == scene.id && pair.habitId == round.habitId)
             val h = habit(round.habitId)
             require(h.map == world.name && h.spot == round.spot && h.spotLevel == round.spotLevel)
-            require(round.spot.size >= 3 && round.spot.all { it in world })
+            require(round.spot.size in 3..512 && round.spot.all { it in world })
             val walks = places.getValue(scene.id)
             require(walks.size == world.places.size && walks.distinctBy { it.name }.size == walks.size)
             for (place in walks) {
+                require((place.level ?: 0) in 0..10)
                 require(world.places.any { it.name == place.name && it.at == place.at && it.level == place.level })
                 for (seat in Seat.all) {
                     val path = place.routeFrom.getValue(seat)
-                    require(path.first() == scene.dot(seat) && path.last() == place.at)
+                    require(path.size in 1..512 && path.first() == scene.dot(seat) && path.last() == place.at)
                     require(path.all { it in world } && path.zipWithNext().none { (a, b) -> world.blocks(a, b) })
                 }
             }

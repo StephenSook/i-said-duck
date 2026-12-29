@@ -50,6 +50,7 @@ public struct LiveSeat: Sendable {
 
     public static func frame(_ text: String) -> Event? {
         if text == "pong" { return .pong }
+        guard text.utf8.count <= 2_000_000 else { return .unreadable }
         let bytes = Data(text.utf8)
         let decoder = JSONDecoder()
         decoder.userInfo[.liveSocket] = true

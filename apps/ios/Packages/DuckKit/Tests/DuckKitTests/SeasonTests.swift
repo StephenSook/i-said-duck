@@ -18,6 +18,44 @@ private func drawing(_ round: String) -> String {
     #"{"type":"view","view":{"phase":"drawing","round":\#(round),"mine":null,"myReason":null}}"#
 }
 
+@Test func phoneRoundBounds() throws {
+    let decoder = JSONDecoder()
+    for end in ["-1", "0", "600", "601", "1e300"] {
+        let round = madeUpRound.replacing(#""roundEndsAt":25"#, with: "\"roundEndsAt\":\(end)")
+        let valid = end == "0" || end == "600"
+        let nearby = try? decoder.decode(LiveRound.self, from: Data(round.utf8))
+        #expect((nearby != nil) == valid)
+        if case .message(.view(.drawing)) = LiveSeat.frame(drawing(round)) {
+            #expect(valid)
+        } else {
+            #expect(!valid)
+        }
+    }
+    _ = try decoder.decode(LiveShown.self, from: Data(madeUpRound.utf8))
+    for (field, value) in [
+        ("x", "1e300"), ("y", "-1"), ("entryAt", "1e300"), ("leaveAt", "601"),
+        ("at", "1e300"), ("uncoveredFor", "-1"), ("endLevel", "11"), ("spotLevel", "-1"),
+        ("hits", "3"), ("rounds", "10000001")
+    ] {
+        let changed = madeUpRound.replacingOccurrences(of: "\"\(field)\":[0-9]+", with: "\"\(field)\":\(value)", options: .regularExpression)
+        try #require(changed != madeUpRound)
+        #expect(throws: DecodingError.self, "\(field)") { try decoder.decode(LiveShown.self, from: Data(changed.utf8)) }
+    }
+    let path = Array(repeating: Point(x: 1, y: 1), count: try madeUp().constants.maxPoints)
+    let draft = Draft(path: path, stamp: Stamp(ability: "Drone"))
+    _ = try decoder.decode(Draft.self, from: JSONEncoder().encode(draft))
+    var extra = draft
+    extra.path.append(path[0])
+    var late = draft
+    late.stamp?.at = 1e300
+    for bad in [extra, late] {
+        let bytes = try JSONEncoder().encode(bad)
+        #expect(throws: DecodingError.self) { _ = try decoder.decode(Draft.self, from: bytes) }
+    }
+    let long = madeUpRound.replacing("Go", with: String(repeating: "a", count: 201))
+    #expect(throws: DecodingError.self) { try decoder.decode(LiveRound.self, from: Data(long.utf8)) }
+}
+
 private func flipped(_ file: String) -> String {
     file.replacing(#""madeUp":true"#, with: #""madeUp":false"#)
 }
