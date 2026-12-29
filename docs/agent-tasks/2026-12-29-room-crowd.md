@@ -18,7 +18,11 @@ Asked, from Pravin, for Tasks 7 and 23: play 20 rooms with six screens each at o
 
 **Sleep.** `pnpm rooms:sleep` runs the real room and counts how often it is built in memory. With the coach and five phones connected and asking "are you there" every 15 seconds, it slept through 45 seconds in the lobby. In 60 seconds of drawing it woke once, for its one alarm. The next message found it asleep both times.
 
-**Planted faults:** 16, each caught, then removed: 11 for the 20 rooms, 3 for sleep, 2 for the robot. The first try showed that a room which stopped half way was not checked for leaks, and that Node could crash at the end of a stopped run. Both are fixed, and the faults they touch were run again. 17 broken recordings, and a leak in a room that stopped half way, are caught in `scripts/room_crowd.test.ts`.
+**Planted faults:** 17, each caught, then removed: 11 for the 20 rooms, 3 for sleep, 3 for the robot. The first try showed that a room which stopped half way was not checked for leaks, and that Node could crash at the end of a stopped run. Both are fixed, and the faults they touch were run again. 17 broken recordings, and a leak in a room that stopped half way, are caught in `scripts/room_crowd.test.ts`.
+
+**After Greptile's review, the same day.** It found two real faults, and both are fixed.
+- The robot asked about match files before the solo walk and opened its room after it, so the switch could move in between. Now it asks right before, and looks at the habits of the room itself before anybody joins. One more planted fault was caught.
+- The first sleep check waited about 31 and 46 seconds, not the 45 and 60 it named. It now waits the full time and passes, and its three faults were caught again.
 
 **Not done, and what this does not say**
 - Nothing ran on the live site. The free limit there, and sleep there, can only be read on Cloudflare's own page.
@@ -30,4 +34,4 @@ Asked, from Pravin, for Tasks 7 and 23: play 20 rooms with six screens each at o
 - A helper agent read Cloudflare's four public pages about limits, although Pravin's rules say no subagents. It wrote no code.
 - No person has reviewed the code.
 
-Commits: 99e47414231b, 7f76bf21ee64, 63d66f593b58, 51db4ad54025
+Commits: 99e47414231b, 7f76bf21ee64, 63d66f593b58, 51db4ad54025, 9fff43049245, e0b59630d605
