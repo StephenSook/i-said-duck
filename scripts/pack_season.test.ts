@@ -198,6 +198,7 @@ test.each([
   }],
   ['rooms: a solo round', () => badRooms(f => { (f.scenes[0] as unknown as Any).use = 'solo'; return f })],
   ['rooms: a round marked as real', () => badRooms(f => { f.scenes[0]!.scene.madeUp = false; return f })],
+  ['rooms: a player off the map', () => badRooms(f => { f.scenes[0]!.scene.players[0]!.x = 2000; return f })],
   ['rooms: no pair', () => badRooms(f => { f.scenes[0]!.similarId = 'hidden-value'; return f })],
 ] as const)('every mode stops before the first send for %s', (_reason, fault) => {
   const say = vi.fn()
