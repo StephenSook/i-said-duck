@@ -197,8 +197,8 @@ async function walk(browser: Browser, site: string, mode: Mode) {
   let build = ''
   if (mode !== 'all') {
     // The room is for made-up rounds only. The robot must not play match files, and its walk does not fit them.
-    const six = mode === '--robot' && await madeUpOnly(site)
-    const skipped = () => (mode === '--robot' && !six ? '(skipped, the site did not say that match files are off)' : '')
+    let six = false
+    const skipped = () => (!six ? '(skipped, the site did not say that match files are off)' : '')
     return runParts([
       ['health', async () => { build = await healthBuild(site) }],
       ['solo touch', async () => {
@@ -209,10 +209,19 @@ async function walk(browser: Browser, site: string, mode: Mode) {
       }],
       ...(mode === '--robot' ? [
         ['room', async () => {
+          six = await madeUpOnly(site)
           if (!six) return
+          const { MADE_UP } = await import('../server/src/rounds.ts')
+          const known = new Set(MADE_UP.habits.map(h => h.id))
+          let habits: { id: string }[] = []
           coach = await (await fresh()).newPage()
+          coach.on('websocket', socket => socket.on('framereceived', ({ payload }) => {
+            if (typeof payload === 'string' && payload.includes('"phase":"lobby"')) habits = JSON.parse(payload).view.habits
+          }))
           await coach.goto('/coach')
           await coach.locator('.doors a').first().waitFor() // the page has opened its room by now
+          // The switch can move after we asked it, so the room itself must hold only made-up rounds before anybody joins.
+          if (!habits.length || !habits.every(h => known.has(h.id))) throw Error()
           await room()
         }, skipped],
         // Saving the room and deleting it again is what removes the room, so the robot leaves nothing behind.
