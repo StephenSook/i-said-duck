@@ -7,7 +7,8 @@ import { MAX, ParseError, parseClientMsg } from '@duck/contracts/parse'
 import { sealBytes } from '@duck/contracts/seal'
 import type { Env } from './index.ts'
 import { logFailure } from './log.ts'
-import { MATCH_ENDS, askSwitch, matchRounds } from './match.ts'
+import type { Walls } from './floors.ts'
+import { MATCH_ENDS, askSwitch, matchRounds, matchWalls } from './match.ts'
 import { MADE_UP, type Rounds } from './rounds.ts'
 import { SEATS, apply, newRoom, type RoomState, type Tools } from './rules.ts'
 import { keep, type Saving } from './sessions.ts'
@@ -180,9 +181,9 @@ export class Room extends DurableObject<Env> {
   override webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): void | Promise<void> {
     if (!this.saved?.match) return this.hear(ws, raw)
     // The next message waits until this one is done, so asking for the switch never changes their order.
-    return this.ctx.blockConcurrencyWhile(async () => { if (await this.allowed() === 'yes') this.hear(ws, raw) })
+    return this.ctx.blockConcurrencyWhile(async () => { if (await this.allowed() === 'yes') await this.hear(ws, raw) })
   }
-  private hear(ws: WebSocket, raw: string | ArrayBuffer) {
+  private hear(ws: WebSocket, raw: string | ArrayBuffer): void | Promise<void> {
     if (!this.saved) return ws.close(4004, 'This room has closed.')
     const { role } = ws.deserializeAttachment() as Badge
     const speed = this.tooFast(ws)
@@ -204,7 +205,16 @@ export class Room extends DurableObject<Env> {
       if (msg.type === 'hello' && 'token' in msg && msg.token === this.saved.keys.seats[role].token) return // only to say the key arrived
     }
 
-    const step = apply(this.saved.state, role, msg, this.tools())
+    const { phase, now } = this.saved.state
+    // Only a new arrow in a match room needs walls from the database. The next message still waits, see webSocketMessage.
+    if (this.saved.match && msg.type === 'lock' && phase === 'drawing' && !now.answers.some((a) => a.seat === role)) {
+      return matchWalls(this.env.DB, now.record!.scene).then((floors) => this.act(ws, role, msg, floors))
+    }
+    this.act(ws, role, msg)
+  }
+  private act(ws: WebSocket, role: Role, msg: ClientMsg, floors: Walls[] = []) {
+    if (!this.saved) return
+    const step = apply(this.saved.state, role, msg, { ...this.tools(), floors })
     if ('refused' in step) {
       this.refuse(ws, step.refused)
       return this.show([role], ws)

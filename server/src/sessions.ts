@@ -6,7 +6,7 @@ import { roomEnd } from '@duck/contracts/lines'
 import { MAX, ParseError, parseDraft } from '@duck/contracts/parse'
 import type { Env } from './index.ts'
 import { StepFailed, during, logFailure } from './log.ts'
-import { askSwitch } from './match.ts'
+import { askSwitch, matchWalls } from './match.ts'
 import { json, refuse } from './reply.ts'
 import { drawingFault, type RoomState } from './rules.ts'
 
@@ -97,11 +97,11 @@ async function read(request: Request, db: D1Database, id: string): Promise<Respo
 }
 
 async function lock(request: Request, db: D1Database, id: string): Promise<Response> {
-  const row = await during('lock, find the round', () => db.prepare('SELECT round FROM sessions WHERE id = ?').bind(id).first<{ round: string }>())
+  const row = await during('lock, find the round', () => db.prepare('SELECT round, from_match FROM sessions WHERE id = ?').bind(id).first<{ round: string; from_match: number }>())
   if (!row) return missing()
   const draft = parseDraft(await bodyOf(request, 'draft'), 'draft')
   const round = JSON.parse(row.round) as Round
-  const fault = drawingFault(draft, round, round.scene.players.filter((p) => p.seat !== null))
+  const fault = drawingFault(draft, round, round.scene.players.filter((p) => p.seat !== null), row.from_match === 1 ? await matchWalls(db, round.scene) : [])
   if (fault) return json(fault, 422)
   const token = randomBytes(16).toString('base64url')
   // Saved first, shown after. If the coach deletes it in between, nothing is written and nothing is shown.

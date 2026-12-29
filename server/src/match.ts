@@ -1,5 +1,7 @@
 // The switch for match files, and the only code that reads them. Anything missing, wrong or broken means made-up files.
 import { parseRounds } from '@duck/contracts/parse'
+import type { PublicScene } from '@duck/contracts'
+import { wallsFor, type Floor, type Walls } from './floors.ts'
 import { logFailure } from './log.ts'
 import { forRooms, type Rounds } from './rounds.ts'
 
@@ -48,6 +50,26 @@ export async function matchRounds(db: D1Database): Promise<{ version: string; ro
     logFailure('open a room, read its rounds', e)
     return null
   }
+}
+
+/** The walls of this round's map in every upload that a page may still have open. An empty list when nobody answers in time or the files are
+ *  broken: then the arrow is taken, because a player must never lose one to our own fault. The page has already kept it out of the walls. */
+export async function matchWalls(db: D1Database, scene: PublicScene): Promise<Walls[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error('the database did not answer in time')), PATIENCE) })
+  try {
+    const { results } = await Promise.race([late, db.prepare(`SELECT version, name, body FROM match_files WHERE name IN ('solo/world', 'solo/maps')
+      AND version IN (SELECT version FROM match_versions WHERE ready = 1) ORDER BY version, name, n`).all<{ version: string; name: string; body: string }>()])
+    const files = new Map<string, string>()
+    for (const { version, name, body } of results) files.set(`${version} ${name}`, (files.get(`${version} ${name}`) ?? '') + body)
+    return wallsFor(scene, [...files.values()].flatMap((text) => {
+      const file = JSON.parse(text) as Floor | { maps: Floor[] }
+      return 'maps' in file ? file.maps : [file]
+    }))
+  } catch (e) {
+    logFailure('lock, read the walls', e)
+    return []
+  } finally { clearTimeout(timer) }
 }
 
 const empty = (status: number, more: Record<string, string> = {}) => new Response(null, {
