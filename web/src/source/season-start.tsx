@@ -87,7 +87,7 @@ async function select(address: string, wanted?: string) {
   return result
 }
 
-// In configured HTML this is the entry script. Load the unchanged app only after a choice.
+// source/now.ts adds this script when the server names a season. The page opens only after a choice.
 async function start(script: HTMLScriptElement) {
   const configured = script.dataset.source?.trim()
   const wanted = history.state?.duckPin as string | undefined
@@ -98,10 +98,7 @@ async function start(script: HTMLScriptElement) {
     if (result) window.duckSeason = { address, season: result }
   }
   if (wanted) history.replaceState({ ...history.state, duckPin: undefined }, '')
-  const app = document.createElement('script')
-  app.type = 'module'
-  app.src = script.dataset.app!
-  document.head.append(app)
+  window.duckOpen!()
 }
 
 const entry = document.querySelector<HTMLScriptElement>('script[data-app][data-source]')

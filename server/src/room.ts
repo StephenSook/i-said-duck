@@ -7,7 +7,7 @@ import { MAX, ParseError, parseClientMsg } from '@duck/contracts/parse'
 import { sealBytes } from '@duck/contracts/seal'
 import type { Env } from './index.ts'
 import { logFailure } from './log.ts'
-import { MATCH_ENDS, matchOn, matchRounds } from './match.ts'
+import { MATCH_ENDS, askSwitch, matchRounds } from './match.ts'
 import { MADE_UP, type Rounds } from './rounds.ts'
 import { SEATS, apply, newRoom, type RoomState, type Tools } from './rules.ts'
 import { keep, type Saving } from './sessions.ts'
@@ -15,8 +15,8 @@ import { viewFor } from './view.ts'
 
 /** `proven` means the phone has used its private key, so its one-use code is spent for good. */
 type Keys = { coach: string; screen: string; screenCode: string; seats: Record<Seat, { token: string | null; proven: boolean }> }
-/** `session` is set once this room has been saved, so saving again gives the same link and the same key. `match` is set when its rounds are match files. */
-type Saved = { state: RoomState; keys: Keys; expires: number; session?: SessionCreated; match?: true }
+/** `session` is set once this room has been saved, so saving again gives the same link and the same key. `match` is the version of the match files it plays. The first build with match files wrote `true` there, which is no version, so its rooms stay closed. */
+type Saved = { state: RoomState; keys: Keys; expires: number; session?: SessionCreated; match?: string }
 type Badge = { role: Role | null; since: number }
 
 const secret = () => randomBytes(16).toString('base64url')
@@ -32,6 +32,11 @@ const CUT_OFF = 150
 const KEY_LOST = 4000
 /** While anybody is connected, a match room looks at the switch this often, even when nobody does anything. */
 export const WATCH = 30_000
+/** When the switch does not answer, a match room pauses, asks again this often, and closes after two minutes without an answer. */
+export const ASK_AGAIN = 5000
+export const GIVE_UP = 120_000
+/** Every page and phone takes this code as a lost line: it says that it is reconnecting and dials again by itself. 4004 means closed for good. */
+const PAUSED = 4010
 
 export class Room extends DurableObject<Env> {
   private saved: Saved | null
@@ -62,11 +67,27 @@ export class Room extends DurableObject<Env> {
     void this.ctx.storage.setAlarm(Math.min(...times))
   }
 
-  /** True when this room holds match files and the switch is off. Then everybody is sent away, and nothing is shown or saved. */
-  private async stopped(): Promise<boolean> {
-    if (!this.saved?.match || await matchOn(this.env.DB)) return false
-    this.sendAway()
-    return true
+  /** May this room go on? Only a match room asks the switch. `off` closes the lines for good, `paused` drops them so that everybody dials again. */
+  private async allowed(): Promise<'yes' | 'paused' | 'off'> {
+    if (!this.saved?.match) return 'yes'
+    const { mode } = await askSwitch(this.env.DB, this.saved.match)
+    const { kv } = this.ctx.storage
+    if (mode !== 'unknown') {
+      if (kv.get('silent') !== undefined) kv.delete('silent')
+      if (mode === 'on') return 'yes'
+      this.sendAway()
+      return 'off'
+    }
+    // Kept in storage, because the room may be put to sleep in the middle of a pause. It goes only when the switch answers.
+    const since = kv.get<number>('silent') ?? Date.now()
+    if (kv.get('silent') === undefined) kv.put('silent', since)
+    if (Date.now() - since >= GIVE_UP) {
+      this.sendAway()
+      return 'off'
+    }
+    for (const ws of this.ctx.getWebSockets()) ws.close(PAUSED, 'Reconnecting.')
+    void this.ctx.storage.setAlarm(Math.min(Date.now() + ASK_AGAIN, since + GIVE_UP, this.saved.expires))
+    return 'paused'
   }
   private sendAway() {
     for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'This room has closed.')
@@ -76,12 +97,12 @@ export class Room extends DurableObject<Env> {
     const match = await matchRounds(this.env.DB)
     if (this.saved) throw new Error('this room exists')
     if (match) {
-      this.ctx.storage.kv.put('rounds', match)
-      this.rounds = match
+      this.ctx.storage.kv.put('rounds', match.rounds)
+      this.rounds = match.rounds
     }
     const codes = SEATS.map(secret)
     const keys: Keys = { coach: secret(), screen: secret(), screenCode: secret(), seats: Object.fromEntries(SEATS.map((s) => [s, { token: null, proven: false }])) as Keys['seats'] }
-    this.save({ state: newRoom(id, codes), keys, expires: match ? Math.min(Date.now() + LIFE, MATCH_ENDS) : Date.now() + LIFE, ...(match && { match: true as const }) })
+    this.save({ state: newRoom(id, codes), keys, expires: match ? Math.min(Date.now() + LIFE, MATCH_ENDS) : Date.now() + LIFE, ...(match && { match: match.version }) })
     return { roomId: id, coachToken: keys.coach, screenCode: keys.screenCode, seatCodes: codes }
   }
 
@@ -89,7 +110,9 @@ export class Room extends DurableObject<Env> {
   override async alarm() {
     if (!this.saved) return
     if (Date.now() >= this.saved.expires) return this.empty()
-    if (await this.stopped()) return void this.ctx.storage.setAlarm(this.saved.expires)
+    const go = await this.allowed()
+    if (go === 'off') return void this.ctx.storage.setAlarm(this.saved.expires)
+    if (go === 'paused') return // it has set the next alarm
     const { phase, now } = this.saved.state
     // Most alarms of a match room only look at the switch. The coach needs a new view once, when the 30 seconds are up.
     if (this.saved.match && (phase !== 'drawing' || now.revealFrom > Date.now() || Date.now() - now.revealFrom > 2 * WATCH)) return this.setNextAlarm()
@@ -111,12 +134,14 @@ export class Room extends DurableObject<Env> {
       const no = (status: number, field: string, why: string, fix: string) => ({ status, fault: { field, why, fix } })
       if (!this.saved) return no(404, 'roomId', 'This room does not exist.', 'Open a new room.')
       if (key !== this.saved.keys.coach) return no(403, 'authorization', 'Only the coach can save this session.', "Use the coach's own page.")
-      if (await this.stopped()) return no(410, 'session', 'The match files are switched off.', 'Open a new room.')
+      const go = await this.allowed()
+      if (go === 'off') return no(410, 'session', 'The match files are switched off.', 'Open a new room.')
+      if (go === 'paused') return no(503, 'session', 'The session was not saved.', 'Wait a minute and press save again.')
       if (this.saved.state.phase !== 'finished') return no(409, 'phase', 'This session is not finished.', 'Write the last line first.')
       const made = this.saved.session ?? { id: secret(), deleteKey: secret() }
       if (!this.saved.session) this.save({ ...this.saved, session: made })
       try {
-        if (!(await keep(this.env.DB, this.saved.state, made, !!this.saved.match))) return no(410, 'session', 'This session was deleted.', 'Open a new room.')
+        if (!(await keep(this.env.DB, this.saved.state, made, this.saved.match ?? null))) return no(410, 'session', 'This session was deleted.', 'Open a new room.')
       } catch (e) {
         logFailure('save, write the rows', e)
         return no(503, 'session', 'The session was not saved.', 'Wait a minute and press save again.')
@@ -137,10 +162,12 @@ export class Room extends DurableObject<Env> {
 
   override async fetch(): Promise<Response> {
     const { 0: client, 1: server } = new WebSocketPair()
-    if (!this.saved || await this.stopped()) {
+    const go = await this.allowed()
+    if (!this.saved || go !== 'yes') {
       // A browser cannot read a 404 here, so a phone would try for ever. It can read why an open line was closed.
       server.accept()
-      server.close(4004, 'This room has closed.')
+      if (go === 'paused') server.close(PAUSED, 'Reconnecting.')
+      else server.close(4004, 'This room has closed.')
       return new Response(null, { status: 101, webSocket: client })
     }
     this.makeWay(null, MAX_STRANGERS)
@@ -153,7 +180,7 @@ export class Room extends DurableObject<Env> {
   override webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): void | Promise<void> {
     if (!this.saved?.match) return this.hear(ws, raw)
     // The next message waits until this one is done, so asking for the switch never changes their order.
-    return this.ctx.blockConcurrencyWhile(async () => { if (!(await this.stopped())) this.hear(ws, raw) })
+    return this.ctx.blockConcurrencyWhile(async () => { if (await this.allowed() === 'yes') this.hear(ws, raw) })
   }
   private hear(ws: WebSocket, raw: string | ArrayBuffer) {
     if (!this.saved) return ws.close(4004, 'This room has closed.')

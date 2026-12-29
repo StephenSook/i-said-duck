@@ -12,7 +12,7 @@ Failed on the way: the first test for a save and a delete at the same moment pas
 
 Not done: not tried on the live link. No screen uses it yet. The attack file was not run in an IDE.
 
-Known: Cloudflare keeps 7 days of history of a D1 database on the free plan, and it cannot be turned off. The owner of the account could bring a deleted session back in that time. The coach's own words are saved as typed, so a name typed there would be saved.
+Known: Cloudflare keeps 7 days of history of a D1 database on the free plan, and it cannot be turned off. The owner of the account could bring a deleted session back in that time. Corrected on December 28: the room that the session came from can be restored for 30 days, so the privacy page now says 30. The coach's own words are saved as typed, so a name typed there would be saved.
 
 A person changed or refused: nothing yet. No person has reviewed it.
 

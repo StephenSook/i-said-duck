@@ -36,11 +36,7 @@ async function serve(page: Page) {
   await page.route(url => !url.pathname.startsWith('/assets/') && !url.pathname.startsWith('/fonts/'), async route => {
     const request = route.request()
     const path = new URL(request.url()).pathname
-    if (request.resourceType() === 'document' && state.address !== null) {
-      const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')
-      const body = html.replace('crossorigin src=', 'src="/assets/' + entry + '" data-source="' + state.address + '" data-app=')
-      return route.fulfill({ contentType: 'text/html', body })
-    }
+    if (path === '/solo/now') return route.fulfill({ json: { address: state.address } })
     if (!path.startsWith('/solo/')) return route.continue()
     state.requests.push(path)
     expect(request.method()).toBe('GET')
@@ -273,19 +269,30 @@ test.describe('solo to the last card', () => {
   }
 })
 
-test('default and empty settings do not request a season', async ({ page }) => {
+test('default and empty settings ask one question and do not request a season', async ({ page }) => {
   const requests: string[] = []
   page.on('request', r => { if (r.resourceType() === 'fetch' || r.url().includes('season-start')) requests.push(r.url()) })
   await page.goto('/')
   await expect(page.getByRole('button', { name: draw })).toBeInViewport()
   await expect(page.locator('footer')).toContainText('made-up')
-  expect(requests).toEqual([])
+  expect(requests.map(url => new URL(url).pathname)).toEqual(['/solo/now'])
   const source = await serve(page)
   source.address = '  '
   await page.reload()
   await expect(page.locator('.note')).toContainText('The Geese')
   expect(source.requests).toEqual([])
   await expect(page.locator('footer')).not.toContainText(credit)
+})
+
+test('the built page knows the address of its loader when the server names a season', async ({ page }) => {
+  await serve(page)
+  const scripts: string[] = []
+  page.on('request', r => { if (r.resourceType() === 'script') scripts.push(new URL(r.url()).pathname) })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: draw })).toBeVisible()
+  // Once the start script handed the address over too late, and the page asked for /undefined and opened the made-up season.
+  expect(scripts).not.toContain('/undefined')
+  expect(scripts.filter(path => path.startsWith('/assets/season-start-'))).toHaveLength(1)
 })
 
 test('the files decide the label even with a configured address', async ({ page }) => {

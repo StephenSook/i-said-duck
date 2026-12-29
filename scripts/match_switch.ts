@@ -2,19 +2,11 @@
 // pnpm data:switch check SITE    reads the live site and prints status codes, sizes and whether the shape is right. Never what is in a file.
 import { pathToFileURL } from 'node:url'
 import { names, readSeason } from '../web/src/source/read.ts'
+import { DELETE } from './delete_everything.ts'
 import { ENDS } from './ends.ts'
 import { database, set, type Database, type Place } from './match_db.ts'
 
 type Tools = { db: Database; say(line: string): void }
-
-/** Sessions go with their rounds and answers. Rooms cannot be reached once the switch is gone, and empty themselves within a day. */
-const DELETE = [
-  "DELETE FROM settings WHERE name IN ('DATA_MODE', 'MATCH_VERSION');",
-  'DELETE FROM match_files;',
-  'DELETE FROM session_rounds WHERE session IN (SELECT id FROM sessions WHERE from_match = 1);',
-  'DELETE FROM session_visitors WHERE session IN (SELECT id FROM sessions WHERE from_match = 1);',
-  'DELETE FROM sessions WHERE from_match = 1;',
-].join('\n')
 
 function status({ db, say }: Tools, place: Place) {
   const settings = new Map(db('SELECT name, value FROM settings', place).map(r => [r.name, r.value]))
@@ -33,10 +25,10 @@ export async function checkSite(site: string, say: Tools['say'], get: typeof fet
     const reply = await get(base + path, { redirect: 'manual' })
     return { status: reply.status, text: await reply.text(), kept: reply.headers.get('cache-control') !== 'no-store' }
   }
-  const front = await read('/')
-  const address = front.text.match(/data-source="(\/solo\/[\w-]{1,64}\/)"/)?.[1]
-  say('/ ' + front.status + ' ' + Buffer.byteLength(front.text) + ' bytes, ' + (address ? 'match files on' : 'made-up files'))
-  if (!address) return front.status === 200 ? 0 : 1
+  const front = await read('/solo/now')
+  const address = front.text.match(/^\{"address":"(\/solo\/[\w-]{1,64}\/)"\}$/)?.[1]
+  say('/solo/now ' + front.status + ' ' + Buffer.byteLength(front.text) + ' bytes, ' + (address ? 'match files on' : 'made-up files'))
+  if (!address) return front.status === 200 && front.text === '{"address":null}' ? 0 : 1
   let good = front.status === 200 && !front.kept
   for (const name of Object.values(names)) {
     const file = await read(address + name + '.json')

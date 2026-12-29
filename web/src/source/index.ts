@@ -1,3 +1,4 @@
+import { seasonReady } from './now.ts'
 import { bundled, isRoundLink, pin } from './pin.ts'
 import type { Season } from './season.ts'
 
@@ -5,6 +6,8 @@ declare global {
   interface Window { duckSeason?: { address: string; season: Season } }
 }
 
+// Every page reads its rounds as it loads, so all of them wait here until the season is known.
+if (typeof window !== 'undefined') await seasonReady()
 const snapshot = typeof window === 'undefined' ? undefined : window.duckSeason
 export const seasonId = snapshot ? pin(snapshot.address, snapshot.season.data.madeUp) : bundled
 export const selected = snapshot?.season

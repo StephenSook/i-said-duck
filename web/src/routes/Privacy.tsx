@@ -17,7 +17,7 @@ const sections = [
   },
   {
     title: 'Delete a session', seat: 4, doing: 'waits', ground: 'bg-sun',
-    text: 'In the same browser, press "Delete this session", then "Yes, delete it". Hosting history lasts 7 days.',
+    text: 'In the same browser, press "Delete this session", then "Yes, delete it". Hosting history lasts 30 days.',
   },
 ] as const
 

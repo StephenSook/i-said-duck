@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { readSeason } from '../web/src/source/read.ts'
 import type { Documents } from '../web/src/source/fields.ts'
 import type { RoundsFile } from '../contracts/src/parse.ts'
+import { DELETE } from './delete_everything.ts'
 import { quote, type Database } from './match_db.ts'
 import { partsOf, pushSeason } from './push_season.ts'
 
@@ -100,20 +101,24 @@ const MADE_ROOMS = 'server/rounds/made-up.json'
 function fakeDb() {
   const files = new Map<string, string[]>()
   const settings = new Map<string, string>()
+  const ready = new Map<string, number>()
   const sent: string[] = []
   const db = vi.fn<Database>((sql) => {
-    if (/^SELECT count/.test(sql)) return [{ n: [...files.keys()].filter(k => k.startsWith(/version = '([^']+)'/.exec(sql)![1] + ' ')).length }]
+    if (/^SELECT count/.test(sql)) return [{ n: Number(ready.has(/version = '([^']+)'/.exec(sql)![1]!)) }]
+    if (/^SELECT ready/.test(sql)) return [{ ready: ready.get(/version = '([^']+)'/.exec(sql)![1]!) }]
     if (/^SELECT name/.test(sql)) return [...files].map(([k, parts]) => ({ name: k.split(' ')[1], size: Buffer.byteLength(parts.join('')) }))
     sent.push(sql)
-    for (const [, name, value] of sql.matchAll(/INSERT INTO settings \(name, value\) VALUES \('([^']+)', '([^']+)'\)/g)) settings.set(name!, value!)
-    for (const [, version, name, n, body] of sql.matchAll(/INSERT INTO match_files \(version, name, n, body\) VALUES \('([^']+)', '([^']+)', (\d+), '((?:[^']|'')*)'\);/g)) {
+    for (const [, version] of sql.matchAll(/INSERT INTO match_versions \(version\) VALUES \('([^']+)'\)/g)) ready.set(version!, 0)
+    for (const [, version] of sql.matchAll(/UPDATE match_versions SET ready = 1 WHERE version = '([^']+)'/g)) ready.set(version!, 1)
+    for (const [, name, value] of sql.matchAll(/INSERT INTO settings \(name, value\) SELECT '([^']+)', '([^']+)' WHERE/g)) settings.set(name!, value!)
+    for (const [, version, name, n, body] of sql.matchAll(/INSERT INTO match_files \(version, name, n, body\) SELECT '([^']+)', '([^']+)', (\d+), '((?:[^']|'')*)' WHERE EXISTS/g)) {
       const key = version + ' ' + name
       files.set(key, [...files.get(key) ?? [], body!.replaceAll("''", "'")])
       expect(files.get(key)!.length).toBe(Number(n) + 1)
     }
     return []
   })
-  return { db, files, settings, sent, text: (name: string) => files.get('input ' + name)?.join('') }
+  return { db, files, settings, ready, sent, text: (name: string) => files.get('input ' + name)?.join('') }
 }
 const small = (name: string) => JSON.stringify(JSON.parse(readFileSync(join(from, name), 'utf8')))
 
@@ -133,7 +138,7 @@ test('data:push lists the nine files and their byte sizes only, without sending'
 
 test('only the checked bytes reach the database, even if the files change', () => {
   const say = vi.fn()
-  const { db, files, settings, text } = fakeDb()
+  const { db, files, settings, ready, text } = fakeDb()
   expect(pushSeason(['--from', from, '--dry-run'], { say, db })).toBe(0)
   expect(db).not.toHaveBeenCalled()
   change('maps.json', d => ({ ...d, note: "Two maps' names, café" }))
@@ -148,6 +153,7 @@ test('only the checked bytes reach the database, even if the files change', () =
   expect(JSON.parse(text('rooms')!)).toEqual(JSON.parse(readFileSync(MADE_ROOMS, 'utf8')))
   // The switch is not part of an upload.
   expect([...settings]).toEqual([['MATCH_VERSION', 'input']])
+  expect([...ready]).toEqual([['input', 1]])
   expect(new Set(db.mock.calls.map(call => call[1]))).toEqual(new Set(['--remote']))
 })
 
@@ -198,6 +204,7 @@ test.each([
   }],
   ['rooms: a solo round', () => badRooms(f => { (f.scenes[0] as unknown as Any).use = 'solo'; return f })],
   ['rooms: a round marked as real', () => badRooms(f => { f.scenes[0]!.scene.madeUp = false; return f })],
+  ['rooms: a player off the map', () => badRooms(f => { f.scenes[0]!.scene.players[0]!.x = 2000; return f })],
   ['rooms: no pair', () => badRooms(f => { f.scenes[0]!.similarId = 'hidden-value'; return f })],
 ] as const)('every mode stops before the first send for %s', (_reason, fault) => {
   const say = vi.fn()
@@ -262,8 +269,9 @@ test('an upload that breaks, arrives short or reuses a name leaves the version i
   const short = fakeDb()
   short.settings.set('MATCH_VERSION', 'before')
   const real = short.db.getMockImplementation()!
-  short.db.mockImplementation((sql, place) => real(sql.replace(/^INSERT INTO match_files .*\n/, ''), place))
+  short.db.mockImplementation((sql, place) => real(sql.replace(/^INSERT INTO match_files .*\n/m, ''), place))
   expect(pushSeason(args, { db: short.db, say })).toBe(1)
+  expect([...short.ready]).toEqual([['input', 0]])
   const used = fakeDb()
   expect(pushSeason(args, { db: used.db, say })).toBe(0)
   used.settings.set('MATCH_VERSION', 'before')
@@ -271,4 +279,114 @@ test('an upload that breaks, arrives short or reuses a name leaves the version i
   expect(used.sent).toHaveLength(2)
   for (const { settings } of [breaks, short, used]) expect(settings.get('MATCH_VERSION')).toBe('before')
   expect(JSON.stringify(say.mock.calls)).not.toContain('private')
+})
+
+/** A real database with our own tables. `between` runs before every single statement, because a file of SQL is not one step on the live database. */
+function realDb(between: (step: number) => string | void = () => undefined) {
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+  const sqlite = new DatabaseSync(':memory:')
+  for (const file of readdirSync('server/migrations').sort()) sqlite.exec(readFileSync(join('server/migrations', file), 'utf8'))
+  let step = 0
+  const rows = (sql: string) => sqlite.prepare(sql).all() as Record<string, unknown>[]
+  const db: Database = (sql) => {
+    let last: Record<string, unknown>[] = []
+    for (const one of sql.split(/;\n|;$/).filter(Boolean)) {
+      const first = between(step++)
+      if (first) sqlite.exec(first)
+      last = rows(one)
+    }
+    return last
+  }
+  return { db, rows, exec: (sql: string) => { sqlite.exec(sql) }, steps: () => step }
+}
+
+test('delete-everything at any moment of an upload leaves no match file and no version in use', () => {
+  const args = ['--from', from, '--rooms', MADE_ROOMS, '--send']
+  const whole = realDb()
+  expect(pushSeason(args, { db: whole.db, say: vi.fn() })).toBe(0)
+  expect(whole.rows('SELECT count(DISTINCT name) AS n FROM match_files')).toEqual([{ n: 10 }])
+  expect(whole.rows("SELECT ready FROM match_versions WHERE version = 'input'")).toEqual([{ ready: 1 }])
+  expect(whole.steps()).toBeGreaterThan(10)
+  // Step 0 only asks if the name is free, and step 1 writes the first row. A delete before that comes before the upload.
+  const wrong: string[] = []
+  for (let at = 2; at <= whole.steps(); at++) {
+    const { db, rows, exec } = realDb(step => step === at ? DELETE : undefined)
+    const say = vi.fn()
+    const code = pushSeason(args, { db, say })
+    if (at === whole.steps()) exec(DELETE)
+    const files = rows('SELECT count(*) AS n FROM match_files')[0]!.n
+    const ready = rows('SELECT count(*) AS n FROM match_versions WHERE ready = 1')[0]!.n
+    const used = rows("SELECT count(*) AS n FROM settings WHERE name = 'MATCH_VERSION'")[0]!.n
+    if (files || ready || used || (code === 0 && at < whole.steps())) wrong.push(`at ${at} of ${whole.steps()}: ${files} parts left, ready ${ready}, in use ${used}, said ${code}`)
+  }
+  expect(wrong).toEqual([])
+})
+
+test('a line of an upload between any two lines of delete-everything leaves nothing either', () => {
+  const lines = DELETE.split('\n')
+  const wrong: string[] = []
+  for (let cut = 1; cut < 4; cut++) for (let at = 2; at <= 20; at++) {
+    const { db, rows, exec } = realDb(step => step === at ? lines.slice(0, cut).join('\n') : step === at + 1 ? lines.slice(cut).join('\n') : undefined)
+    pushSeason(['--from', from, '--rooms', MADE_ROOMS, '--send'], { db, say: vi.fn() })
+    if (at === 20) exec(lines.slice(cut).join('\n'))
+    const left = rows('SELECT (SELECT count(*) FROM match_files) AS files, (SELECT count(*) FROM match_versions WHERE ready = 1) AS ready')[0]
+    if (left!.files || left!.ready) wrong.push(`cut ${cut} at ${at}: ${JSON.stringify(left)}`)
+  }
+  expect(wrong).toEqual([])
+}, 60_000)
+
+/** Every place in a file where a point can stand, with one point of each. Numbers and ids in the path become a star. */
+function pointsIn(value: unknown, path: string[] = [], found = new Map<string, string[]>()) {
+  if (value && typeof value === 'object') {
+    if (typeof (value as Any).x === 'number') {
+      const kind = path.map(k => /^\d+$|-/.test(k) ? '*' : k).join('.')
+      if (!found.has(kind)) found.set(kind, path)
+    }
+    for (const [key, child] of Object.entries(value)) pointsIn(child, [...path, key], found)
+  }
+  return found
+}
+test('every kind of point in an upload is held against the size of its own map', () => {
+  const rooms = join(root, 'rooms.json')
+  copyFileSync(MADE_ROOMS, rooms)
+  const files = [...names.map(name => join(from, name)), rooms]
+  const sent = vi.fn()
+  const push = () => {
+    const { db } = fakeDb() // a new one each time, because a name can be used only once
+    const code = pushSeason(['--from', from, '--rooms', rooms, '--send'], { db, say: vi.fn() })
+    if (db.mock.calls.length) sent()
+    return code
+  }
+  const missed: string[] = []
+  const kinds: string[] = []
+  for (const file of files) {
+    const good = readFileSync(file, 'utf8')
+    // Pondside is 76 by 52, the other two are 120 by 90. All of these numbers are under 1000.
+    const pond = /(world|places|scenes|input.habits|rooms)\.json$/.test(file)
+    for (const [kind, path] of pointsIn(JSON.parse(good))) for (const [axis, far] of [['x', pond ? 77 : 121], ['y', pond ? 53 : 91]] as const) {
+      const data = JSON.parse(good) as Any
+      const point = path.reduce<unknown>((v, key) => (v as Any)[key], data) as Any
+      point[axis] = far
+      writeFileSync(file, JSON.stringify(data))
+      const name = file.slice(root.length + 1) + ' ' + kind + ' ' + axis
+      kinds.push(name)
+      if (push() !== 1) missed.push(name)
+    }
+    writeFileSync(file, good)
+  }
+  expect(missed).toEqual([])
+  expect(sent).not.toHaveBeenCalled()
+  for (const kind of ['players', 'spot', 'places', 'walls', 'routeFrom', 'cells', 'starts']) expect(kinds.join(), kind).toContain(kind)
+  expect(push()).toBe(0)
+}, 60_000)
+test('a point is held against its own map, not the largest one, and a round on a map nobody sent is refused', () => {
+  const say = vi.fn()
+  const db = vi.fn<Database>(() => [{ n: 0 }])
+  const push = () => pushSeason(['--from', from, '--rooms', join(root, 'rooms.json'), '--send'], { db, say })
+  badRooms(f => { f.scenes[0]!.scene.players[0]!.x = 77; return f }) // Pondside is 76 wide
+  expect(push()).toBe(1)
+  badRooms(f => JSON.parse(JSON.stringify(f).replaceAll('"map":"Pondside"', '"map":"hidden-value"')) as unknown)
+  expect(push()).toBe(1)
+  expect(db).not.toHaveBeenCalled()
+  expect(JSON.stringify(say.mock.calls)).not.toContain('hidden-value')
 })

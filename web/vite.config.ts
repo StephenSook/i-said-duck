@@ -41,6 +41,12 @@ export default defineConfig(({ command, isPreview }) => {
     plugins: [react(), tailwind(), noLiveRooms, checkReader, buildPage(id), {
       name: 'share-page',
       transformIndexHtml: () => siteTags(readFileSync(new URL('./site.json', import.meta.url), 'utf8')),
+    }, {
+      // The build gives the first page a tiny script of its own, and it is only asked for when the big ones are there. On a slow phone that is one more wait.
+      name: 'first-page-at-once',
+      transformIndexHtml: (_html, { bundle }) => Object.values(bundle ?? {})
+        .filter((part) => part.type === 'chunk' && part.isDynamicEntry && part.facadeModuleId?.endsWith('/routes/Solo.tsx'))
+        .map(({ fileName }) => ({ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/' + fileName }, injectTo: 'head' as const })),
     }],
     define: {
       __BUILD_ID__: JSON.stringify(id),
@@ -57,7 +63,7 @@ export default defineConfig(({ command, isPreview }) => {
       modulePreload: { polyfill: false },
       // Keep the first page together so a slow phone does not queue its imports in batches.
       rolldownOptions: { output: { codeSplitting: { groups: [
-        { name: 'Solo', test: /\/routes\/Solo\.tsx$/, priority: 2 },
+        { name: 'Solo', test: /\/(routes\/Solo|ui\/Broken)\.tsx$/, priority: 2 },
         { name: 'Figures', test: /\/art\/Figures\.tsx$/, priority: 1 },
       ] } } },
     },

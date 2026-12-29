@@ -68,6 +68,21 @@ test('with the database off, a judge finishes alone and in a live room, and the 
   })
 })
 
+for (const how of ['refuses', 'never answers'] as const) test(`with all our server code and the database off, a judge finishes alone on made-up rounds, when it ${how}`, async ({ browser }) => {
+  const asked: string[] = []
+  await walk(browser, noDatabase!, async (context) => {
+    // Everything the Worker runs. What is left is plain files.
+    await context.route(/\/(api|solo)\//, (route) => { asked.push(new URL(route.request().url()).pathname); if (how === 'refuses') return route.abort() })
+  }, async (fresh) => {
+    await alone(fresh)
+    const page = await (await fresh()).newPage()
+    await page.goto('/')
+    await expect(page.getByText('This copy runs on a made-up map with made-up teams.')).toBeAttached()
+  })
+  // One small question for each page that was opened, and nothing else.
+  expect(asked).toEqual(Array(4).fill('/solo/now'))
+})
+
 test('with the room server off, a judge finishes alone and in a practice room, also when it stops while a live room is open', async ({ browser }) => {
   let off = false
   let blocked = 0

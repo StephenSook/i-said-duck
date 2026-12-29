@@ -322,15 +322,16 @@ test.describe('live correction', () => {
   })
 })
 
-// The server swaps one script of the page when it serves match files. If it does not know the page, it shows the made-up season and says nothing.
-test('the server knows the page we built, so it can load a season first', async ({ request }) => {
-  const match = await import(new URL('../../server/src/match.ts', import.meta.url).href) as { withSeason(html: string, version: string): string | null }
-  const html = match.withSeason(await (await request.get('/')).text(), 'v1')
-  const [, first, app] = html?.match(/<script type="module" src="([^"]+)" data-source="\/solo\/v1\/" data-app="([^"]+)">/) ?? []
-  for (const file of [first, app]) {
-    const reply = await request.get(file ?? '/no-script')
-    expect(reply.headers()['content-type'], file ?? 'no script').toContain('javascript')
-  }
+// The page asks the server which season to load. If the built page cannot find its loader, it shows the made-up season and says nothing.
+test('the page we built, on the real server, loads a season first when it is named', async ({ page, request }) => {
+  expect(await (await request.get('/solo/now')).json()).toHaveProperty('address')
+  await page.route('**/solo/now', route => route.fulfill({ json: { address: '/solo/no-such-version/' } }))
+  const loader = page.waitForResponse(r => /\/assets\/season-start-[\w-]+\.js$/.test(new URL(r.url()).pathname))
+  const file = page.waitForResponse(r => new URL(r.url()).pathname === '/solo/no-such-version/world.json')
+  await page.goto('/')
+  expect((await loader).headers()['content-type']).toContain('javascript')
+  expect((await file).status()).toBe(404)
+  await expect(page.getByRole('heading', { name: 'Season unavailable' })).toBeVisible()
 })
 
 test('seven devices play one live round and keep their own seats through a drop and reload', async ({ browser }, testInfo) => {

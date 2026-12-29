@@ -182,7 +182,10 @@ test('the first button is on the screen at every size, before and after the font
 test('everything on the first load', async ({ page }) => {
   await page.goto('/', { waitUntil: 'networkidle' })
   await expect(page.getByRole('button', { name: START })).toBeVisible()
-  const files = (await came(page)).map((f) => f.path)
+  // The question which season to load is not a file. It is asked once, and the answer is a few bytes.
+  const all = (await came(page)).map((f) => f.path)
+  expect(all.filter((f) => f === '/solo/now')).toHaveLength(1)
+  const files = all.filter((f) => f !== '/solo/now')
   const { fonts, scripts, total } = add(DIST, files)
   console.log('First load in bytes: scripts', scripts, 'of', budgets.scripts, ', fonts', fonts, 'of', budgets.fonts, ', total', total, 'of', budgets.total, 'in', files.length, 'files')
   expect(fonts, 'the fonts are in the count').toBeGreaterThan(0)

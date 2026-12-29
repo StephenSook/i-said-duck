@@ -10,8 +10,8 @@
     "directory": "../web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // Pages pass through src/match.ts, because the switch for match files changes one line of them. Files of the build never do.
-    "run_worker_first": ["/*", "!/assets/*", "!/fonts/*", "!/.well-known/*", "!/*.svg", "!/*.png", "!/*.webmanifest"]
+    // Our code runs only for the rooms and for match files. Pages, scripts, fonts and pictures are plain files and keep working if it is down.
+    "run_worker_first": ["/api/*", "/solo/*"]
   },
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
   // Saved sessions. This id is not a key: it opens nothing without our Cloudflare sign-in.
