@@ -28,3 +28,12 @@ The table and its checker had no fields for people agreeing with themselves, dif
 - The January 2 to 8 measurements were not in the repository. Their real values remain absent and have not been checked.
 - The regression tests were added before the implementation, but I did not run them against the untouched old code before making the changes.
 - The full check's storage cleanup warning was not investigated because server code is outside this task.
+
+## After the agent
+
+- Its page compared the last test day with the clock of the visitor. A visitor a day behind would have lost every round. That check now runs on our computer before an upload.
+- It showed three more rows that said "Not tested yet". A row now appears only once it was measured.
+- A note about different arrows stood over the whole table. It now stands beside the row it belongs to.
+- A new test for the upload plants a date in the year 2999. The upload refuses it.
+
+Commits: c25e444f0a45, a987767d7aef

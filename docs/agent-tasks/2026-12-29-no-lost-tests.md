@@ -24,3 +24,10 @@ A test only helps when a test runner reads it.
 
 - Live Playwright tests and platform-native Swift and Gradle test runs were not run.
 - The server test output included `Error: storage` from `server/test/sessions.test.ts`; Vitest still reported all 195 server tests passed.
+
+## After the agent
+
+- We read all of it and kept it as delivered. It found one real case: a browser test that had never run.
+- That test then found a real fault: at 768 pixels the first page part moved when the header changed size.
+
+Commits: 75ce81c6f5e7
