@@ -76,6 +76,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -295,13 +296,19 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, colour: Color = Pai
 
 /** A button that stays on until it is pressed again. */
 @Composable
-fun Toggle(text: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun Toggle(text: String, on: Boolean, enabled: Boolean = true, checkMark: Boolean = false, onChange: (Boolean) -> Unit) {
     val shape = RoundedCornerShape(28.dp)
-    Box(
-        Modifier.fillMaxWidth().clip(shape).background(if (on) Paint.ink else Color.White).border(2.dp, Paint.ink, shape)
+    val size = if (checkMark) Modifier.semantics { stateDescription = if (on) "Selected" else "Not selected" }
+        else Modifier.fillMaxWidth()
+    Row(
+        size.clip(shape).background(if (on) Paint.ink else Color.White).border(2.dp, Paint.ink, shape)
             .toggleable(on, enabled = enabled, role = Role.Button, onValueChange = onChange).heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-        Alignment.Center,
-    ) { Text(text, color = if (on) Color.White else Paint.ink, style = Type.strong) }
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (checkMark) Text("\u2713", Modifier.padding(end = 8.dp).clearAndSetSemantics {},
+            color = if (on) Color.White else Color.Transparent, style = Type.strong)
+        Text(text, color = if (on) Color.White else Paint.ink, style = Type.strong)
+    }
 }
 
 /** What went wrong and what to do. It keeps the person's work on screen. */

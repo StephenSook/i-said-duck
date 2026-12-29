@@ -194,7 +194,8 @@ struct NearbyPlayer: View {
             let confirm: (Reason?) -> Void = { reason in
                 if player.state.round?.round.id == current.round.id { player.confirm(reason) }
             }
-            OneWord(current: current, beforeLock: ({ confirm(nil) }, player.backToArrow), submit: confirm)
+            OneWord(round: current.round, allowsFeel: Reason.nearbySupportsFeel,
+                    beforeLock: ({ confirm(nil) }, player.backToArrow), submit: confirm)
         case .ask:
             Page(tone: Look.sun, maxWidth: 640) {
                 Title(text: "Fewer than three phones signed.")

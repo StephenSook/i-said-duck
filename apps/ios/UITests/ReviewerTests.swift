@@ -197,6 +197,37 @@ import XCTest
         XCTAssertEqual(app.switches["Stay here"].firstMatch.value as? String, "0")
     }
 
+    func testLargestOptionalChoiceWithWord() {
+        app.launchArguments = large
+        live("locked")
+        app.launch()
+        press(app.buttons["Join"])
+        choose("Word", "go")
+        reach(app.staticTexts["Were you sure?"])
+        let sure = app.switches["Sure"].firstMatch
+        let guessing = app.switches["Guessing"].firstMatch
+        for item in [sure, guessing] {
+            reach(item)
+            XCTAssertEqual(item.value as? String, "0")
+            XCTAssertGreaterThanOrEqual(item.frame.height, 48)
+            XCTAssertGreaterThanOrEqual(item.frame.minX, app.frame.minX)
+            XCTAssertLessThanOrEqual(item.frame.maxX, app.frame.maxX)
+        }
+        press(sure, back: true)
+        XCTAssertEqual(sure.value as? String, "1")
+        press(guessing)
+        XCTAssertEqual(sure.value as? String, "0")
+        XCTAssertEqual(guessing.value as? String, "1")
+        press(guessing)
+        XCTAssertEqual(guessing.value as? String, "0")
+        let send = app.buttons["I chose this"]
+        reach(send)
+        XCTAssertTrue(send.isEnabled)
+        press(send)
+        XCTAssertFalse(send.isEnabled)
+        XCTAssertFalse(guessing.isEnabled)
+    }
+
     func testLargestLiveHeaderScrollsWithPage() {
         app.launchArguments = large
         live()

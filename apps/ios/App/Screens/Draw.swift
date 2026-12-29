@@ -33,6 +33,7 @@ struct Draw: View {
     @State private var place: String?
     @State private var roomPlaces: [Place]?
     @State private var hold = false
+    @State private var addingReason = false
     @State private var leaveAt = 0
     @State private var ability: String?
     @State private var useAt = Stamp.destination
@@ -67,6 +68,22 @@ struct Draw: View {
     }
 
     var body: some View {
+        ZStack {
+            if addingReason {
+                OneWord(round: round, beforeLock: ({ lock(nil) }, { addingReason = false }), submit: lock)
+            } else {
+                drawing
+            }
+        }
+        .onAppear(perform: restore)
+    }
+
+    private func lock(_ reason: Reason?) {
+        addingReason = false
+        game.act { room throws(Refusal) in try room.lock(draft, seat: seat, round: round.id, reason: reason) }
+    }
+
+    private var drawing: some View {
         Page(tone: Look.sun, refused: localFault) {
             SideBySide(share: 0.6) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -96,6 +113,10 @@ struct Draw: View {
             } right: {
                 When(twoColumns: true) { status }
                 choices
+                if soloID != nil {
+                    Button("Lock with a reason") { addingReason = true }.buttonStyle(.quiet)
+                        .disabled(touching || content.constants.fault(in: draft, roundEndsAt: endsAt) != nil)
+                }
             }
             .disabled(busy)
         } footer: {
@@ -120,14 +141,12 @@ struct Draw: View {
                         live.handle(.submit(guessing ? .guess(round.id, seat, draft) : .lock(round.id, draft)))
                     }
                 } else {
-                    let id = round.id
-                    game.act { room throws(Refusal) in try room.lock(draft, seat: seat, round: id) }
+                    lock(nil)
                 }
             }
             .buttonStyle(.main)
             .disabled(busy)
         }
-        .onAppear(perform: restore)
         .task(id: scene) {
             guard let floor, floor.stored == nil else { return }
             roomPlaces = nil

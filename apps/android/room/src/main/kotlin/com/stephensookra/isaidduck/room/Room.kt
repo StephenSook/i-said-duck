@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck.room
 
+import com.stephensookra.isaidduck.room.live.LiveShown
 import com.stephensookra.isaidduck.room.live.wordKeys
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -77,7 +78,7 @@ data class CoachReading(val seats: List<Seat>?) {
 data class Shown(
     val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String,
     val goals: List<Goal>, private val paths: List<Arrow>, private val original: SpotReading, private val content: Content,
-    val coachReading: CoachReading? = null,
+    val coachReading: CoachReading? = null, val reasons: List<LiveShown.Why> = emptyList(),
 ) {
     private val record = content.record(scene.id)
     private val habit = content.habit(record.habitId)
@@ -124,6 +125,7 @@ data class Shown(
         clears = clears, used = used, reason = reading.reason,
         goalsMet = reading.goalsMet, plans = content.plans(arrows, used, corrected = coachReading != null),
         coachReading = coachReading, original = if (coachReading != null && original.sure) originalClears else null,
+        reasons = reasons,
     )
     val missing get() = details.missing
 }
@@ -220,10 +222,14 @@ fun Content.notes(record: SceneRecord): Notes {
     return Notes("${habit.team} set the ${habit.ability.lowercase()} here in ${habit.early.share}.", habit.early.share, habit.early.dates, record.spot)
 }
 
-fun Content.shown(id: String, sceneId: String, wording: String, kind: Kind, goals: List<Goal>, answers: List<Answer>): Shown {
+fun Content.shown(
+    id: String, sceneId: String, wording: String, kind: Kind, goals: List<Goal>, answers: List<Answer>,
+    reasons: List<LiveShown.Why> = emptyList(),
+): Shown {
     val record = record(sceneId)
     val arrows = answers.map { arrow(it.seat, it.draft) }
-    return Shown(id, kind, record.scene, notes(record), wording, goals, arrows, readSpot(record, constants, arrows, goals), this)
+    return Shown(id, kind, record.scene, notes(record), wording, goals, arrows, readSpot(record, constants, arrows, goals), this,
+        reasons = reasons)
 }
 
 /** Reveals are kept in memory. Opening a save rebuilds them from the locked answers. */

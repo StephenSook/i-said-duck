@@ -30,6 +30,19 @@ class RecordingTest {
         assertContains(result.rounds.last().shown.goalLine, Sentences.LEFT_OPEN)
     }
 
+    @Test fun onlyTheRetryHasAChoice() {
+        val run = Recording.list(madeUp, index).single()
+        fun replay(feel: String) = run.play(rows.replace("\"basis\":", "\"feel\":\"$feel\",\"basis\":"), null).rounds
+        val rounds = replay("guessing")
+        assertNull(rounds.first().shown.details.feelLine)
+        val last = rounds.last().shown
+        val line = "1 of 5 was guessing: seat 2. 4 did not say."
+        assertEquals(line, last.details.feelLine)
+        val card = View.Finished(LastLine(leftOpen = true), madeUp.habits.first(), last.result, last)
+        assertContains(card.shareText, line)
+        assertNull(replay("maybe").last().shown.details.feelLine)
+    }
+
     @Test fun comparisonIncludesRepeat() {
         val run = Recording.list(madeUp, index).single()
         val session = Json.parseToJsonElement(rows).jsonArray.single().jsonObject

@@ -65,7 +65,7 @@ import Testing
         }
     }
 
-    func lockAll() throws {
+    func lockAll(feel: Reason.Feel? = nil) throws {
         for phone in players {
             let round = try #require(phone.state.round?.round)
             let seat = try #require(phone.state.seat)
@@ -77,10 +77,21 @@ import Testing
             #expect(phone.state.page == .reason && !phone.state.locked)
             #expect(desk.state.lockedCount == seat.rawValue - 1)
             let word = try #require(phone.state.round?.choices.first)
-            phone.confirm(Reason(word: word, basis: .chose))
+            phone.confirm(Reason(word: word, basis: .chose, feel: feel))
             #expect(phone.state.page == .waiting)
         }
         air.run()
+    }
+}
+
+@Test @MainActor func nearbySendsTheWordWithoutFeel() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    try t.start()
+    try t.lockAll(feel: .guessing)
+    #expect(t.desk.state.page == .reveal)
+    for seat in [Seat.one, .two, .three] {
+        #expect(t.desk.state.reasons[seat] == Reason(word: "somebody", basis: .chose))
     }
 }
 

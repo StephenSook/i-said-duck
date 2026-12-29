@@ -126,7 +126,6 @@ struct ResultHeading: View {
 struct RevealBoard<Actions: View>: View {
     let now: RevealFacts
     var me: Seat?
-    var reasons: [LiveShown.Why] = []
     let clock: TableModel
     let position: Binding<Double?>
     @ViewBuilder let actions: Actions
@@ -157,13 +156,24 @@ struct RevealBoard<Actions: View>: View {
                     if let original = now.ourLine { Text(original).font(.small) }
                 }
                 if let line = now.missingLine { Text(line) }
-                if !reasons.isEmpty { Text(Sentences.playersSaid).font(.strong) }
-                ForEach(reasons, id: \.seat) { choice in
-                    let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
-                    Text("Seat \(choice.seat.rawValue), \"\(readable(choice.reason.word))\". \(why).")
-                }
+                PlayersSaid(facts: now)
             }.card()
             actions
+        }
+    }
+}
+
+struct PlayersSaid: View {
+    let facts: RevealFacts
+
+    var body: some View {
+        if !facts.reasons.isEmpty {
+            Text(Sentences.playersSaid).font(.strong)
+            if let line = facts.feelLine { Text(line) }
+            ForEach(facts.reasons, id: \.seat) { choice in
+                let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
+                Text("Seat \(choice.seat.rawValue), \"\(readable(choice.reason.word))\". \(why).")
+            }
         }
     }
 }

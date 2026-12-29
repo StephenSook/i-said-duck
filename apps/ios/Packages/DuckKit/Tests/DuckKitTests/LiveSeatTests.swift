@@ -109,6 +109,47 @@ private func reply(_ name: String) throws -> ServerMsg {
     #expect(seen.count >= 10)
 }
 
+@Test func liveFeelWaitsForRevealedArrows() throws {
+    let content = try madeUp()
+    let guess = ["word": "Someone", "basis": "chose-it", "feel": "guessing"]
+    let drawing = try JSONSerialization.jsonObject(with: fixture("server/view-drawing-locked")) as? [String: Any]
+    var waiting = try #require(drawing?["view"] as? [String: Any])
+    waiting["myReason"] = guess
+    let data = try JSONSerialization.data(withJSONObject: waiting)
+    guard case .drawing(_, _, let reason?) = try JSONDecoder().decode(ServerMsg.View.self, from: data)
+    else { Issue.record("Missing word"); return }
+    #expect(reason == Reason(word: "Someone", basis: .chose))
+
+    let raw = try JSONSerialization.jsonObject(with: fixture("server/view-revealed")) as? [String: Any]
+    let view = try #require(raw?["view"] as? [String: Any])
+    var now = try #require(view["now"] as? [String: Any])
+    let answers = try #require(now["answers"] as? [[String: Any]])
+    now["answers"] = [answers[0]]
+    func facts(_ choice: String?) throws -> RevealFacts {
+        var first = guess
+        first["feel"] = choice
+        now["reasons"] = [["seat": 5, "reason": guess], ["seat": 1, "reason": first]]
+        let data = try JSONSerialization.data(withJSONObject: now)
+        return try JSONDecoder().decode(LiveShown.self, from: data).reveal(in: content)
+    }
+    #expect(try facts(nil).feelLine == nil)
+    #expect(try facts("maybe").feelLine == nil)
+    #expect(try facts("sure").feelLine == "1 of 1 was sure.")
+    let line = "1 of 1 was guessing: seat 1."
+    let match = line + " The arrows match, but not everyone was sure."
+    let revealed = try facts("guessing")
+    #expect(revealed.feelLine == match)
+    #expect(!revealed.spoken.contains("Seat 5 was guessing."))
+    var reading = try #require(now["reading"] as? [String: Any])
+    reading["sure"] = false
+    now["reading"] = reading
+    #expect(try facts("guessing").feelLine == line)
+    now["coachReading"] = [1]
+    #expect(try facts("guessing").feelLine == match)
+    now["coachReading"] = "unsure"
+    #expect(try facts("guessing").feelLine == line)
+}
+
 @Test func liveCorrectionAndUndo() throws {
     let content = try madeUp()
     var player = LiveSeat(code: "made-up")
