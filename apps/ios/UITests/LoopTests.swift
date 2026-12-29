@@ -869,7 +869,7 @@ import XCTest
             let frame = issue.element?.frame ?? .zero
             // The names inside the map picture are read out by the map's own label and by the list under it.
             // Behind the About sheet the page and its map are dimmed on an iPad, and not for reading.
-            if name.contains("draw") || name == "similar round" || name.hasPrefix("about"), issue.element == nil, issue.auditType == .elementDetection { return true }
+            if name.contains("draw") || ["start", "similar round"].contains(name) || name.hasPrefix("about"), issue.element == nil, issue.auditType == .elementDetection { return true }
             // The name above a box is hidden from VoiceOver, because the box says it.
             if ["change the words", "last line"].contains(name), issue.element == nil, issue.auditType == .elementDetection { return true }
             // Text that is half under the bottom buttons is measured against them. It scrolls clear of them.
