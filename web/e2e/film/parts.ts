@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import habits from '../../../content/made-up/habits.json' with { type: 'json' }
-import { hand, scrollStory, type Hand } from './hand.ts'
+import { hand, scrollDown, type Hand } from './hand.ts'
 
 type Step = { name: string; run: (h: Hand) => Promise<void>; moving?: boolean; holdMs?: number }
 export type Part = { name: string; path: string; setup?: Step[]; steps: Step[]; openingMs?: number }
@@ -80,7 +80,8 @@ export const parts: Part[] = [
   ] },
   { name: 'arrows', path: '/', setup: [begin], steps: first },
   { name: 'reveal', path: '/', setup: solo.slice(0, -1), steps: [
-    first.at(-1)!,
+    // The arrows land first, then the faces and the headline. Nothing else may start before they are read.
+    { ...first.at(-1)!, holdMs: 6000 },
     step('Play it back', async ({ page, press }) => {
       await press(button(page, 'Play it back'))
       await page.getByRole('slider', { name: /Second/ }).waitFor()
@@ -90,7 +91,13 @@ export const parts: Part[] = [
       await park()
     }),
   ] },
-  { name: 'compare', path: '/', setup: solo, steps: second },
+  { name: 'compare', path: '/', setup: solo, steps: [...second,
+    step('Read the note', async ({ page }) => {
+      const note = page.getByText(/We cannot tell if the new words helped\./)
+      await note.evaluate(el => el.scrollIntoView({ behavior: 'smooth', block: 'center' }))
+      await expect(note).toBeInViewport({ ratio: 1 })
+    }, 5000),
+  ] },
   { name: 'card', path: '/', setup: [...solo, ...second], steps: [
     step('Write the last line', async ({ page, press }) => {
       await press(button(page, 'Write the last line'))
@@ -116,15 +123,10 @@ export const parts: Part[] = [
       await press(page.getByRole('button', { name: /Open the later match/ }).first())
       await page.getByRole('heading', { name: /^Later match/ }).waitFor()
     }),
-    step('Open one round', async ({ page, press }) => {
-      const rounds = page.getByRole('region', { name: 'Every round' })
-      await press(rounds.getByRole('button', { name: /^Round( \d+)?, (yes|no)/ }).last())
-      await rounds.getByRole('button', { expanded: true, name: /^Round/ }).waitFor()
-    }),
   ] },
   { name: 'story', path: '/story', steps: [
     step('Read the title', async ({ page }) => { await page.getByRole('heading', { name: 'Duck!' }).first().waitFor() }),
-    { name: 'Scroll to the end', moving: true, run: ({ page }) => scrollStory(page) },
+    { name: 'Scroll to the end', moving: true, run: ({ page }) => scrollDown(page) },
   ] },
   { name: 'demo', path: '/demo', steps: [
     step('Coach and phone', async ({ page, press }) => {
@@ -138,6 +140,16 @@ export const parts: Part[] = [
       await phone(page).getByRole('button', { name: 'Lock my arrow' }).waitFor()
       await phone(page).evaluate(el => el.scrollIntoView({ block: 'start' }))
     }),
+    { name: 'Draw on the phone', moving: true, run: ({ draw }) => draw(1, false) },
+    step('Lock on the phone', async ({ page, press }) => {
+      await press(phone(page).getByRole('button', { name: 'Lock my arrow' }))
+      const coach = page.getByRole('region', { name: 'Coach screen' })
+      const count = coach.getByRole('heading', { name: '1 of 5 locked' })
+      await count.waitFor()
+      await count.scrollIntoViewIfNeeded()
+      await expect(count).toBeInViewport({ ratio: 1 })
+      await expect(coach.locator('[data-arrow]')).toHaveCount(0)
+    }, 4000),
   ] },
   { name: 'example', path: '/', openingMs: 0, setup: [
     step('Play the example', async ({ page, press }) => {
@@ -178,6 +190,13 @@ export const parts: Part[] = [
       const sentence = page.getByRole('paragraph').filter({ hasText: /The coach says\s*"[^"]+"/ })
       await expect(sentence).toBeInViewport({ ratio: 1 })
     }, 1500),
+  ] },
+  { name: 'built', path: '/judges', steps: [
+    step('See the tasks', async ({ page, press }) => {
+      await press(page.getByRole('link', { name: 'See the tasks', exact: true }))
+      await expect(page.getByRole('heading', { name: 'Built with JetBrains tools' })).toBeInViewport({ ratio: 1 })
+    }, 1500),
+    { name: 'Scroll the tasks', moving: true, holdMs: 500, run: ({ page }) => scrollDown(page, 1100) },
   ] },
 ]
 
