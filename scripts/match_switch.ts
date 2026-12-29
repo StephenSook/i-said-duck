@@ -7,9 +7,10 @@ import { database, set, type Database, type Place } from './match_db.ts'
 
 type Tools = { db: Database; say(line: string): void }
 
-/** Sessions go with their rounds and answers. Rooms cannot be reached once the switch is gone, and empty themselves within a day. */
+/** Sessions go with their rounds and answers. A room whose version is not ready never opens again, also when the switch is turned on later, and empties itself within a day. */
 const DELETE = [
   "DELETE FROM settings WHERE name IN ('DATA_MODE', 'MATCH_VERSION');",
+  'UPDATE match_versions SET ready = 0;',
   'DELETE FROM match_files;',
   'DELETE FROM session_rounds WHERE session IN (SELECT id FROM sessions WHERE from_match = 1);',
   'DELETE FROM session_visitors WHERE session IN (SELECT id FROM sessions WHERE from_match = 1);',

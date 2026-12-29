@@ -46,6 +46,7 @@ test('status names the end of judging, and delete touches match rows only', asyn
   expect(say.mock.calls.flat()).toContain('Switch: match, but judging is over, so made-up files')
   const db = fake()
   await matchSwitch(['delete-everything'], { db, say })
+  expect(db.mock.calls[0]![0]).toContain('UPDATE match_versions SET ready = 0;')
   for (const line of db.mock.calls[0]![0].split('\n').filter((l) => l.includes('session'))) expect(line).toContain('from_match = 1')
 })
 

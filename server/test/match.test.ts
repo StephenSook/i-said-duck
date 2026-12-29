@@ -32,7 +32,7 @@ const soloText = (name: string) => JSON.stringify({ madeUp: true, name })
 const address = (name: string, version = 'v1') => `/solo/${version}/${name}.json`
 
 beforeEach(async () => {
-  await env.DB.batch([env.DB.prepare('DELETE FROM match_files'), env.DB.prepare('DELETE FROM settings')])
+  await env.DB.batch([env.DB.prepare('DELETE FROM match_files'), env.DB.prepare('DELETE FROM match_versions'), env.DB.prepare('DELETE FROM settings'), env.DB.prepare("INSERT INTO match_versions VALUES ('v1', 1)")])
   for (const name of SOLO_FILES) await put(`solo/${name}`, soloText(name))
   await put('rooms', JSON.stringify(roomsFile()))
   await set('MATCH_VERSION', 'v1')
@@ -95,6 +95,14 @@ describe('the season a page loads', () => {
     const reply = await visit('/solo/now')
     expect([reply.status, reply.headers.get('cache-control'), await reply.json()]).toEqual([200, 'no-store', { address: '/solo/v1/' }])
     expect((await visit('/solo/now', undefined, { method: 'POST' })).status).toBe(405)
+  })
+  it('is the made-up one while an upload has not been checked, and its files do not answer', async () => {
+    await env.DB.prepare('INSERT INTO match_versions (version) VALUES (?)').bind('v2').run()
+    await put('solo/world', soloText('world'), 'v2')
+    expect((await visit(address('world', 'v2'))).status).toBe(404)
+    expect((await visit(address('world'))).status).toBe(200)
+    await set('MATCH_VERSION', 'v2')
+    expect(await (await visit('/solo/now')).json()).toEqual({ address: null })
   })
 })
 
@@ -213,6 +221,25 @@ describe('live rooms', () => {
     await allClosed(t)
     await runDurableObjectAlarm(env.ROOMS.getByName(late.roomId))
     expect(await runInDurableObject(env.ROOMS.getByName(late.roomId), (_room, ctx) => [...ctx.storage.kv.list()].length)).toBe(0)
+  })
+  it('after everything is deleted, an old room stays closed also when the switch is on again', async () => {
+    const t = await sitDown()
+    await env.DB.batch([env.DB.prepare('UPDATE match_versions SET ready = 0'), env.DB.prepare('DELETE FROM match_files')])
+    // A new upload is in use by then, and that must not open the old room either.
+    await env.DB.prepare("INSERT INTO match_versions VALUES ('v2', 1)").run()
+    await set('MATCH_VERSION', 'v2')
+    await turn('match')
+    expect((await askSwitch(env.DB)).mode).toBe('on')
+    t.coach.send({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+    await allClosed(t)
+    expect((await save(t)).status).toBe(410)
+  })
+  it('a match room from the first build, which kept no version, stays closed', async () => {
+    const t = await sitDown()
+    await inside(t, (room) => { Object.assign((room as unknown as { saved: object }).saved, { match: true }) })
+    t.coach.send({ type: 'pick', habitId: MADE_UP.habits[0]!.id })
+    await vi.waitFor(() => { for (const p of all(t)) expect(p.closed).toBe(4004) }, 5000)
+    expect((await save(t)).status).toBe(410)
   })
   it('a made-up room does not care about the switch, or about a dead database', async () => {
     await turn('made-up')

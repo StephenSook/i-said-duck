@@ -100,11 +100,14 @@ const MADE_ROOMS = 'server/rounds/made-up.json'
 function fakeDb() {
   const files = new Map<string, string[]>()
   const settings = new Map<string, string>()
+  const ready = new Map<string, number>()
   const sent: string[] = []
   const db = vi.fn<Database>((sql) => {
-    if (/^SELECT count/.test(sql)) return [{ n: [...files.keys()].filter(k => k.startsWith(/version = '([^']+)'/.exec(sql)![1] + ' ')).length }]
+    if (/^SELECT count/.test(sql)) return [{ n: Number(ready.has(/version = '([^']+)'/.exec(sql)![1]!)) }]
     if (/^SELECT name/.test(sql)) return [...files].map(([k, parts]) => ({ name: k.split(' ')[1], size: Buffer.byteLength(parts.join('')) }))
     sent.push(sql)
+    for (const [, version] of sql.matchAll(/INSERT INTO match_versions \(version\) VALUES \('([^']+)'\)/g)) ready.set(version!, 0)
+    for (const [, version] of sql.matchAll(/UPDATE match_versions SET ready = 1 WHERE version = '([^']+)'/g)) ready.set(version!, 1)
     for (const [, name, value] of sql.matchAll(/INSERT INTO settings \(name, value\) VALUES \('([^']+)', '([^']+)'\)/g)) settings.set(name!, value!)
     for (const [, version, name, n, body] of sql.matchAll(/INSERT INTO match_files \(version, name, n, body\) VALUES \('([^']+)', '([^']+)', (\d+), '((?:[^']|'')*)'\);/g)) {
       const key = version + ' ' + name
@@ -113,7 +116,7 @@ function fakeDb() {
     }
     return []
   })
-  return { db, files, settings, sent, text: (name: string) => files.get('input ' + name)?.join('') }
+  return { db, files, settings, ready, sent, text: (name: string) => files.get('input ' + name)?.join('') }
 }
 const small = (name: string) => JSON.stringify(JSON.parse(readFileSync(join(from, name), 'utf8')))
 
@@ -133,7 +136,7 @@ test('data:push lists the nine files and their byte sizes only, without sending'
 
 test('only the checked bytes reach the database, even if the files change', () => {
   const say = vi.fn()
-  const { db, files, settings, text } = fakeDb()
+  const { db, files, settings, ready, text } = fakeDb()
   expect(pushSeason(['--from', from, '--dry-run'], { say, db })).toBe(0)
   expect(db).not.toHaveBeenCalled()
   change('maps.json', d => ({ ...d, note: "Two maps' names, café" }))
@@ -148,6 +151,7 @@ test('only the checked bytes reach the database, even if the files change', () =
   expect(JSON.parse(text('rooms')!)).toEqual(JSON.parse(readFileSync(MADE_ROOMS, 'utf8')))
   // The switch is not part of an upload.
   expect([...settings]).toEqual([['MATCH_VERSION', 'input']])
+  expect([...ready]).toEqual([['input', 1]])
   expect(new Set(db.mock.calls.map(call => call[1]))).toEqual(new Set(['--remote']))
 })
 
@@ -263,8 +267,9 @@ test('an upload that breaks, arrives short or reuses a name leaves the version i
   const short = fakeDb()
   short.settings.set('MATCH_VERSION', 'before')
   const real = short.db.getMockImplementation()!
-  short.db.mockImplementation((sql, place) => real(sql.replace(/^INSERT INTO match_files .*\n/, ''), place))
+  short.db.mockImplementation((sql, place) => real(sql.replace(/^INSERT INTO match_files .*\n/m, ''), place))
   expect(pushSeason(args, { db: short.db, say })).toBe(1)
+  expect([...short.ready]).toEqual([['input', 0]])
   const used = fakeDb()
   expect(pushSeason(args, { db: used.db, say })).toBe(0)
   used.settings.set('MATCH_VERSION', 'before')

@@ -12,7 +12,7 @@ const NAME = /^[\w-]{1,64}$/
 
 /** `unknown` means that nobody answered: the database is down, slow or not set up. Only an open room may treat that as a pause. */
 export type Said = { mode: 'on' | 'off' | 'unknown'; version: string | null }
-/** Asked again every time and never remembered, so off means off at the next request. */
+/** Asked again every time and never remembered, so off means off at the next request. With a version, on also means that this version was checked and not deleted. */
 export async function askSwitch(db: D1Database, wanted?: string): Promise<Said> {
   const off: Said = { mode: 'off', version: null }
   if (Date.now() >= MATCH_ENDS) return off
@@ -21,10 +21,10 @@ export async function askSwitch(db: D1Database, wanted?: string): Promise<Said> 
   const late = new Promise<'late'>((done) => { timer = setTimeout(() => done('late'), PATIENCE) })
   try {
     const row = await Promise.race([late, db.prepare(`WITH said AS (SELECT (SELECT value FROM settings WHERE name = 'DATA_MODE') AS mode, coalesce(?1, (SELECT value FROM settings WHERE name = 'MATCH_VERSION')) AS version)
-      SELECT mode, version FROM said`)
-      .bind(wanted ?? null).first<{ mode: string | null; version: string | null }>()])
+      SELECT mode, version, EXISTS (SELECT 1 FROM match_versions v WHERE v.version = said.version AND v.ready = 1) AS ready FROM said`)
+      .bind(wanted ?? null).first<{ mode: string | null; version: string | null; ready: number }>()])
     if (row === 'late' || !row) return { mode: 'unknown', version: null }
-    if (Date.now() >= MATCH_ENDS || row.mode !== 'match' || !row.version || !NAME.test(row.version)) return off
+    if (Date.now() >= MATCH_ENDS || row.mode !== 'match' || !row.ready || !row.version || !NAME.test(row.version)) return off
     return { mode: 'on', version: row.version }
   } catch { return { mode: 'unknown', version: null } } finally { clearTimeout(timer) }
 }

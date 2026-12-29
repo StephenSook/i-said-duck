@@ -91,10 +91,10 @@ export function pushSeason(args: string[], { db, say }: Commands) {
   if (dry) { say('Dry run complete. Nothing was sent.'); return 0 }
   const v = quote(version)
   // No REPLACE: a version that exists stops the upload, so its files can never change under somebody.
-  const rows = [...upload].flatMap(([name, text]) => partsOf(text).map((part, n) =>
-    `INSERT INTO match_files (version, name, n, body) VALUES (${v}, ${quote(name)}, ${n}, ${quote(part)});`))
+  const rows = [`INSERT INTO match_versions (version) VALUES (${v});`, ...[...upload].flatMap(([name, text]) => partsOf(text).map((part, n) =>
+    `INSERT INTO match_files (version, name, n, body) VALUES (${v}, ${quote(name)}, ${n}, ${quote(part)});`))]
   try {
-    if (Number(db(`SELECT count(*) AS n FROM match_files WHERE version = ${v}`, place)[0]?.n) !== 0) {
+    if (Number(db(`SELECT count(*) AS n FROM match_versions WHERE version = ${v}`, place)[0]?.n) !== 0) {
       say('This version name was used before. Choose a new folder name.')
       return 1
     }
@@ -102,7 +102,7 @@ export function pushSeason(args: string[], { db, say }: Commands) {
     const there = new Map(db(`SELECT name, sum(length(CAST(body AS BLOB))) AS size FROM match_files WHERE version = ${v} GROUP BY name`, place).map(r => [r.name, r.size]))
     if (there.size !== upload.size || [...upload].some(([name, text]) => there.get(name) !== Buffer.byteLength(text))) throw Error()
     // Only now does the site use it. Until this line, everybody still gets the version from before.
-    db(set('MATCH_VERSION', version), place)
+    db(`UPDATE match_versions SET ready = 1 WHERE version = ${v};\n` + set('MATCH_VERSION', version), place)
   } catch {
     say('The upload stopped. The site still uses what it used before. Try again with a new folder name.')
     return 1
