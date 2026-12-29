@@ -177,6 +177,26 @@ def old_notes(kept, own, faced):
     return [{"keptBy": own, "habitId": h["id"]} for h in kept if h["state"] == "dead" and h["team"] in rivals]
 
 
+def approved_events(rows, rules, left):
+    kept = []
+    for row in rows:
+        need(isinstance(row.get("events"), list) and row["events"], "Count the season again.")
+        if row["team"] not in rules["teams"] or row["map"] not in rules["maps"]:
+            continue
+        if not set(row["events"]) <= set(rules["events"]):
+            left["events"] += 1
+            continue
+        kept.append({k: v for k, v in row.items() if k != "events"})
+    return kept
+
+
+def other_spots(row, rules):
+    """One use at a spot is one round. It stays out when single rounds do."""
+    if rules["singleRounds"]:
+        return row
+    return row | {part: None for part in ("early", "later") if row[part] and row[part]["hits"] < 2}
+
+
 def select(data, rules, left):
     def allowed(row):
         for key, names in (("map", rules["maps"]), ("team", rules["teams"])):
@@ -251,11 +271,8 @@ def select(data, rules, left):
             **depth,
             "checks": {k: v for k, v in depth["checks"].items() if k in ids},
             "comparisons": [a for a in depth["comparisons"] if a["habitId"] in ids],
-            "next": {k: v for k, v in depth["next"].items() if k in ids},
-            **{
-                name: [c for c in depth[name] if c["team"] in rules["teams"] and c["map"] in rules["maps"]]
-                for name in ("common", "newSpots")
-            },
+            "next": {k: other_spots(v, rules) for k, v in depth["next"].items() if k in ids},
+            **{name: approved_events(depth[name], rules, left) for name in ("common", "newSpots")},
         }
     if not rules["singleRounds"]:
         for h in kept:

@@ -48,6 +48,13 @@ test('aggregate counts survive without boxes or pairs and practice uses the labe
   docs.weapons.mainPlayer = {}
   docs.scenes = []
   docs.places.places = {}
+  // One use at another spot is one round, so it may not come along either.
+  const spots = Object.values(docs.tried.depth!.next!)
+  for (const row of spots) for (const part of ['early', 'later'] as const) if (row[part]?.hits === 1) row[part] = null
+  const allowed = spots[0]!.early
+  spots[0]!.early = { at: { x: 1, y: 1 }, hits: 1 }
+  expect(() => seasonOf(docs)).toThrow()
+  spots[0]!.early = allowed
   const { content, data } = seasonOf(docs)
   expect(content.world.name).toBe('Pondside')
   expect(content.madeUp).toBe(true)

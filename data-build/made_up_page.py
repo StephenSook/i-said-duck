@@ -201,6 +201,8 @@ def page_files() -> dict[str, str]:
         for side in ("defence", "attack")
     }
     depth = build_all.evidence(casts, rounds, found, comparisons, missing | dict(skipped), by_side)
+    for row in depth["common"] + depth["newSpots"]:
+        del row["events"]  # season_page.py reads the names and drops them too
     for h, plan in zip(pond["habits"], PONDSIDE, strict=True):
         depth["next"][h["id"]] = next_spots.pondside(h, plan)
     return {

@@ -66,6 +66,11 @@ def pondside(habit, plan):
     return row
 
 
+def events(t, rows):
+    """Private. season_page.py leaves out a row from an event nobody approved, then drops the names."""
+    return sorted(set(t.rounds["event"].gather(rows).to_list()))
+
+
 def new_spots(t):
     # Include teams with no early uses. They never had a centre for the original search.
     for name in sorted(set(t.map)):
@@ -104,4 +109,5 @@ def new_spots(t):
                     "at": point(centre),
                     "early": rule._count(t, [], early).out(),
                     "later": rule._count(t, hits, later).out(),
+                    "events": events(t, mine),
                 }

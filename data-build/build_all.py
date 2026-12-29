@@ -69,7 +69,9 @@ def evidence(casts, rounds, found, comparisons, dropped, by_side):
         table = habits.Table(casts, rounds, side)
         spots |= next_spots.follow(table, cases)
         fresh.extend(next_spots.new_spots(table))
-        common.extend(habits.common(cases))
+        for case in cases:
+            names = next_spots.events(table, case.rows["base"]["early"])
+            common.extend({**row, "events": names} for row in habits.common([case]))
         passed = {
             c.habit_id: bool(ok)
             for c, ok in zip(cases, habits.passes(units, "match"), strict=True)
