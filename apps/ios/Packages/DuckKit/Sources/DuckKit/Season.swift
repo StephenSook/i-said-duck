@@ -34,7 +34,7 @@ struct Season: Sendable {
         for (id, list) in walks {
             guard validName(id), (1...256).contains(list.count), Set(list.map(\.name)).count == list.count else { throw invalidSeason }
             for place in list {
-                guard validName(place.name), validLevel(place.level), validPoint(place.at), place.routeFrom.count == Seat.allCases.count,
+                guard validName(place.name), validFloorLevel(place.level), validPoint(place.at), place.routeFrom.count == Seat.allCases.count,
                       place.routeFrom.values.allSatisfy({ (1...512).contains($0.count) && $0.last == place.at && $0.allSatisfy(validPoint) })
                 else { throw invalidSeason }
             }
@@ -70,6 +70,8 @@ private func validName(_ name: String) -> Bool {
 }
 
 func validLevel(_ level: Int?) -> Bool { level.map { (-9...9).contains($0) } ?? false }
+/// The website lets a place in the season file stand on level 10. An arrow may not end there.
+private func validFloorLevel(_ level: Int?) -> Bool { level == 10 || validLevel(level) }
 func validPoint(_ p: Point) -> Bool { (0...1000).contains(p.x) && (0...1000).contains(p.y) }
 
 private struct Floor: Decodable {
@@ -85,7 +87,7 @@ private struct Floor: Decodable {
         guard validName(floor.name), [size.w, size.h].allSatisfy({ (1...1000).contains($0) && $0.rounded() == $0 }),
               floor.walls.count <= 256, floor.walls.allSatisfy({ (3...512).contains($0.count) && $0.allSatisfy(floor.contains) }),
               (1...256).contains(floor.places.count), Set(floor.places.map(\.name)).count == floor.places.count,
-              floor.places.allSatisfy({ validName($0.name) && validLevel($0.level) && floor.contains($0.at) })
+              floor.places.allSatisfy({ validName($0.name) && validFloorLevel($0.level) && floor.contains($0.at) })
         else { throw invalidSeason }
         if let starts = try Extra(from: decoder).starts {
             guard floor.contains(starts.attack), floor.contains(starts.defence) else { throw invalidSeason }

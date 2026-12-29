@@ -345,6 +345,28 @@ extension SeasonTests {
         #expect(await next.walks().first?.routeFrom[.one]?.first == Point(x: 1, y: 5))
     }
 
+    @Test func aMissingOlderFloorDoesNotHideThisReveal() async throws {
+        let site = Site()
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site)
+        let gone = madeUpRound.replacing("Orchard", with: "Gone").replacing("\"first\"", with: "\"zero\"")
+        let reveal = try view(#"{"type":"view","view":{"phase":"revealed","now":\#(madeUpRound),"before":\#(gone),"control":null}}"#)
+        maps.show(reveal)
+        await maps.task?.value
+        #expect(maps.state == .ready)
+        #expect(maps.current?.world.name == "Orchard")
+        guard case .revealed(_, let before?, _) = reveal else { Issue.record("Missing the older round"); return }
+        #expect(maps.map(for: before.round) == nil)
+    }
+
+    @Test func aTenthLevelOnAnotherFloorIsFine() async throws {
+        let site = Site()
+        await site.set("world.json", madeUpWorld.replacing(#""level":0"#, with: #""level":10"#))
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site)
+        maps.show(try view(drawing(madeUpRound)))
+        await maps.task?.value
+        #expect(maps.state == .ready)
+    }
+
     @Test func seasonChangesBetweenRounds() async throws {
         let site = Site()
         let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: site)

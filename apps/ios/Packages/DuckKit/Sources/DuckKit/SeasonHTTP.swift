@@ -66,9 +66,9 @@ final class SeasonConnection: NSObject, SeasonHTTP, URLSessionTaskDelegate {
 }
 
 extension SeasonHTTP {
-    func load(_ scenes: [PublicScene], at site: URL, constants: Constants, timeout: Duration) async throws -> [LiveMap] {
+    func load(_ scenes: [PublicScene], at site: URL, constants: Constants, timeout: Duration) async throws -> [LiveMap?] {
         let deadline = ContinuousClock.now + timeout
-        return try await withThrowingTaskGroup(of: [LiveMap].self) { group in
+        return try await withThrowingTaskGroup(of: [LiveMap?].self) { group in
             group.addTask {
                 try await Task.sleep(until: deadline, clock: .continuous)
                 throw URLError(.timedOut)
@@ -89,7 +89,9 @@ extension SeasonHTTP {
                 async let world = file("world.json")
                 async let places = file("places.json")
                 let season = try await Season(maps: maps, world: world, places: places)
-                return try scenes.map { try season.map(for: $0, constants: constants) }
+                let floors = scenes.map { try? season.map(for: $0, constants: constants) }
+                try Task.checkCancellation()
+                return floors
             }
             defer { group.cancelAll() }
             guard let season = try await group.next(), ContinuousClock.now < deadline else { throw URLError(.timedOut) }

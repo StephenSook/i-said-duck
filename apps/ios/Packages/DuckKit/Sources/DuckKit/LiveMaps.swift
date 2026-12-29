@@ -150,16 +150,19 @@ private struct MapKey: Hashable, Sendable {
     private func loadMissing() {
         let missing = keys.filter { floors[$0] == nil }
         guard !missing.isEmpty else { state = .ready; return }
-        guard let site = invite.site, missing.allSatisfy({ $0.scene.map?.isEmpty == false }) else { state = .failed; return }
+        guard let site = invite.site, keys.first.map({ floors[$0] != nil || $0.scene.map?.isEmpty == false }) == true
+        else { state = .failed; return }
         state = .loading
         task = Task { [weak self, http, timeout, constants = content.constants] in
             do {
                 let maps = try await http.load(missing.map(\.scene), at: site, constants: constants, timeout: timeout)
                 guard !Task.isCancelled, let self else { return }
                 for (key, map) in zip(missing, maps) { floors[key] = map }
-                state = .ready
+                // An older round only adds a comparison. This round has to be here.
+                state = current == nil ? .failed : .ready
             } catch {
-                if !Task.isCancelled { self?.state = .failed }
+                guard !Task.isCancelled, let self else { return }
+                state = current == nil ? .failed : .ready
             }
         }
     }
