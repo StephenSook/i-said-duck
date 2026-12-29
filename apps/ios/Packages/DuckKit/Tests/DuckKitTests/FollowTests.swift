@@ -135,9 +135,10 @@ private let orchard: World = {
                         let x = a.x + (b.x - a.x) * Double(k) / Double(steps)
                         let y = a.y + (b.y - a.y) * Double(k) / Double(steps)
                         let finger = p(x + cos(angle) * error, y + sin(angle) * error)
-                        let start = DispatchTime.now().uptimeNanoseconds
+                        // The time this thread works. A clock on the wall also counts the wait for the other suites.
+                        let start = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
                         stroke.move(to: finger, metresPerPixel: scale, ms: Double(times.count))
-                        times.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6)
+                        times.append(Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - start) / 1e6)
                     }
                 }
                 #expect(stroke.times.count == stroke.path.count)
