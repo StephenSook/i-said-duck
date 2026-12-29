@@ -297,7 +297,7 @@ test('no drawing covers a word or a control, in a room and on the other pages', 
   test.slow()
   const sizes = sizesOf(info.project.name)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const path of ['/how', '/privacy', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await clear(page, path, sizes, { art: path === '/nowhere' ? 0 : 2, words: 4 }) } // one file there, not many shapes
+  for (const path of ['/how', '/privacy', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await expect(page.locator('.coach:not(:has(svg))')).toHaveCount(0); await clear(page, path, sizes, { art: path === '/nowhere' ? 0 : 2, words: 4 }) } // one file there, not many shapes
   await page.goto('/nowhere'); await expect(page.locator('.quiet-art')).toBeInViewport({ ratio: 0.9 })
   await page.locator('.quiet-art').evaluate((e) => (e as HTMLImageElement).decode())
   const empty = await openTabs(context, { seats: 0 })
@@ -368,4 +368,19 @@ test('text is large and strong enough, and buttons are easy to hit', async ({ pa
   await read('last line')
   await finish(page)
   await read('card')
+})
+
+test('on a slow line, the row about recorded answers comes without pushing the note down', async ({ page }) => {
+  let go = () => {}
+  const held = new Promise<void>(resolve => { go = resolve })
+  await page.route('**/Recording*.js', async route => { await held; await route.continue() })
+  await page.goto('/')
+  await press(page, 'Use my words')
+  const note = page.locator('.start-say .note')
+  const before = await note.evaluate(e => e.getBoundingClientRect().top + scrollY)
+  const row = page.getByText(/Draw one arrow or skip\.|Nobody has answered this yet\./)
+  await expect(row).toHaveCount(0)
+  go()
+  await expect(row).toBeVisible()
+  expect(await note.evaluate(e => e.getBoundingClientRect().top + scrollY)).toBeCloseTo(before, 0)
 })

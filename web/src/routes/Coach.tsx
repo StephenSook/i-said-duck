@@ -242,6 +242,8 @@ function DraftWords({ slot }: { slot: string }) {
 
 function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; busy: boolean; onPick: (id: string) => void; children: React.ReactNode }) {
   const name = useId()
+  // A live room has its own rounds. They can be made up while the pages show a match season.
+  const { madeUp } = useRoomContent()
   const [choice, setId] = useState('')
   const id = habits.find(h => h.id === choice)?.id ?? habits[0]?.id
   if (!id) return <div className="card grid gap-4">
@@ -253,7 +255,7 @@ function PickHabit({ habits, busy, onPick, children }: { habits: HabitEarly[]; b
     <form className="card relative grid gap-4" onSubmit={(e) => { e.preventDefault(); onPick(id) }}>
       <Peek stay="wide" />
       <fieldset className="m-0 space-y-2 border-0 p-0"><legend className="mb-2 p-0 text-2xl font-black">Pick what they keep doing</legend>
-        <SourceTag from="counted" madeUp={madeUp.madeUp} />
+        <SourceTag from="counted" madeUp={madeUp} />
         {habits.map((h) => (
           <label key={h.id} className="choice"><input type="radio" name={name} checked={h.id === id} onChange={() => setId(h.id)} />
             <span><b>{h.team}</b>, {nice(h.map)}, {h.side}, {h.ability.toLowerCase()}<span className="block text-base">{share(h.early)}, {dates(h.early)}{mixedPatches(h.boxes, 'early')}</span></span></label>

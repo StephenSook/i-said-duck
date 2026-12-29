@@ -68,7 +68,7 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
   const start = (link: StepLink | null, habitId?: string | null) => {
     const content = choose(habitId, link?.round)
     const room = newRoom(content, { revealAfter: 0, habitId: habitId ?? undefined, sceneId: link?.round })
-    if (link) room.now.recordingId = new URLSearchParams(search).get('recording') ?? undefined
+    if (link) room.now.recordingId = link.run ?? new URLSearchParams(search).get('recording') ?? undefined
     return room
   }
   const { step, link, go } = useSteps(steps, (packed, mine) => {
