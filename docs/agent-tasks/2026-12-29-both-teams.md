@@ -72,3 +72,15 @@ Separately, the build inputs grew from 360,593 to 366,320 bytes for `season.json
 ### Not checked
 
 The sandbox blocked local ports for Playwright and the separate server suite. Approval requests failed. Playwright listed the tests but did not run them. Layout at 320, 390, 768 and 1366 pixels, button sizes, keyboard use and reduced motion remain unchecked in a browser. No commit.
+
+## After the agent
+
+Claude Code read every changed line of both passes and kept the code as written.
+
+- The first pass worked, but the made-up season had only defence habits, so the map with both teams was empty. Claude Code sent it back for a second pass, which added six attack habits.
+- The new uses come after the old ones in each match. The old habits, their counts and their dates did not change, and the tests compare them.
+- In real browsers at three sizes (1366, 390 and 320 pixels wide), 394 tests passed: every filter, both teams on one map, large text, keyboard and labels, and pressing every button twice.
+
+**Not checked:** All teams here are made up. No coach has read this map.
+
+Commits: 0d4cebe3cce3, c5262c681889
