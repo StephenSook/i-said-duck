@@ -119,6 +119,8 @@ export async function liveRound(coach: Page, fresh: (options: BrowserContextOpti
       }
       await page.getByRole('button', { name: 'clear', exact: true }).click()
       await press(page, 'I took it this way')
+      // The guess about a teammate is optional. In a live room it comes before the waiting page.
+      await press(page, 'Skip')
       await expect(page.getByRole('heading', { name: 'Locked in', exact: true })).toBeVisible()
       await expect(page.locator('[data-arrow]')).toHaveCount(1)
       await expect(page.locator('[data-arrow]')).toHaveAttribute('data-arrow', String(i + 1))
