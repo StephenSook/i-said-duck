@@ -1,7 +1,7 @@
 // pnpm run deploy [--dry-run]. After the first deploy set LIVE_URL to the workers.dev address.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { checkLive, healthBuild } from './check_live.ts'
+import { checkSteady, healthBuild } from './check_live.ts'
 import { commandOutput, joinHeaders, release } from './release.ts'
 
 const dry = process.argv.includes('--dry-run')
@@ -19,6 +19,9 @@ process.exitCode = await release({
       },
     })
     // Never forward child output. It can include the account, sign-in details or a token.
+    // The one exception is the last line of the walk, which holds only the fixed names of its parts.
+    const parts = args.includes('walk:live') && result.stdout?.match(/^live walk failed: [a-zA-Z, ]{1,120}$/m)
+    if (parts) console.log(parts[0])
     return commandOutput(args, result)
   },
   read: path => readFileSync(path, 'utf8'),
@@ -27,7 +30,7 @@ process.exitCode = await release({
     writeFileSync(built, joinHeaders(readFileSync('server/_headers', 'utf8'), existsSync(built) ? readFileSync(built, 'utf8') : ''))
   },
   health: healthBuild,
-  check: (site, build) => checkLive(site, build, undefined, 60_000),
+  check: (site, build) => checkSteady(site, build),
   say: console.log,
 }, dry, process.env.LIVE_URL)
 
