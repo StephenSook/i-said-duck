@@ -2,7 +2,7 @@
 
 **Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
 
-**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **26 tasks**, all since Dec 27, 2026.
+**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **27 tasks**, all since Dec 27, 2026.
 
 ## Could a phone reconnect and keep its seat?
 
@@ -81,6 +81,7 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | A robot finger with a shaky hand | Junie [`4dbeb9c44bd6`](https://github.com/StephenSook/i-said-duck/commit/4dbeb9c44bd6) | `scripts/shaky_finger.ts` | `scripts/shaky_finger.test.ts` |
 | The robot finger from every attacker | Junie [`0e9a1161e392`](https://github.com/StephenSook/i-said-duck/commit/0e9a1161e392) | `scripts/shaky_finger.ts` | `scripts/shaky_finger.test.ts` |
 | Attack requests on every pull request | Junie [`114c87ba7aa1`](https://github.com/StephenSook/i-said-duck/commit/114c87ba7aa1) | `scripts/attack_report.ts` | `scripts/attack_report.test.ts` |
+| Planted leaks on the page for judges | Junie [`7218988904d5`](https://github.com/StephenSook/i-said-duck/commit/7218988904d5) | `web/src/judges/leaks.ts` | `web/src/judges/leaks.test.ts` |
 
 </details>
 
