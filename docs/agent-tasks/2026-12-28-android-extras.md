@@ -25,4 +25,17 @@ Add phone features without showing private room details. All sample rounds are m
 
 Gradle, Kotlin compilation, Android lint, Android tests and browser tests did not run. I did not check devices, permission prompts, app links, NFC, widget layout, lock screen delivery, dictation, stylus input or TV unplugging. Ordinary system mirroring is outside the presentation feature. Keyboard, reduced motion and the requested screen widths still need a device or emulator run.
 
-Commits:
+## After the agent
+
+Claude Code read every changed line. It did not build at first: one import was missing. Four things changed.
+
+- A link read from any NFC tag waits for Join. Before, only a tag that this app wrote did.
+- The television page was tried on an emulator with a pretend second screen. The words were far too small, so the page now scales to the screen, with the map beside the words. Only the lock count and the coach's sentence showed before the reveal.
+- When Android runs the app on the second screen itself, the app no longer offers to cover itself.
+- The screen tests had only run without a phone. On an emulator each test met the practice of the test before it. Each one now starts like a new player.
+
+Gradle ran here: unit tests in both build types, lint and the release build passed. On the emulator 23 screen tests passed. Two were skipped, because they need a live room.
+
+**Not checked:** a real television, a real NFC tag, a stylus, dictation, the lock screen message and the widget on a home screen.
+
+Commits: 04dd177fb5d9, 6728dcb03cd7, 7d13620d786e
