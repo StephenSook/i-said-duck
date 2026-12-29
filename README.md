@@ -16,7 +16,7 @@ Different paths can make a good team plan when the job gets done. We changed the
 
 ## Run it
 
-Use Node 22.19 or newer and pnpm 10.
+Use Node 22.22 or newer and pnpm 10.
 
     pnpm install
     pnpm dev

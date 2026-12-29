@@ -14,6 +14,7 @@ function expected(view: string) {
   const here = (row: { team: string; map: string; side: string }) =>
     row.team === team && row.map === map && row.side === side
   const source = data.habits.find(h => here(h) && h.ability === ability)
+  const stand = data.depth?.stands?.find(s => here(s) && s.ability === ability)
   const boxes = (source?.boxes ?? []).filter(b => (!patch || patch === b.patch) &&
     (!weapon || weapon === b.weapon) && (!comp || comp === [...b.comp].sort().join(',')))
   const count = (part: string) => {
@@ -25,6 +26,7 @@ function expected(view: string) {
   const last = count('later')
   const mapped = later && last.rounds && (!first.rounds || on === 'later') ? 'later' : 'early'
   function result() {
+    if (stand) return 'stand'
     if (source) {
       if (first.hits || (last.rounds && (later || !first.rounds))) return 'habit'
       return !first.rounds ? 'none' : first.rounds >= 30 ? 'never' : 'few'
@@ -46,8 +48,8 @@ function expected(view: string) {
   const note = data.oldNotes.find(n => n.habitId === source?.id)
   return {
     view, kind, note: note && note.keptBy + ' about ' + source!.team, laterOpen: later,
-    early: show ? first.text : null,
-    later: show && later ? last.text : null,
+    early: stand ? `${stand.early.hits}/${stand.early.rounds}` : show ? first.text : null,
+    later: stand && later ? `${stand.later.hits}/${stand.later.rounds}` : show && later ? last.text : null,
     ring: show ? count(mapped).hits : null,
     others: show ? boxes.filter(b => b.part === mapped && b.stood && !b.hit && (!when || b.window === when)).length : null,
   }
@@ -90,7 +92,7 @@ const season = (page: Page, make: (s: Files['season']) => Files['season']) =>
 
 test('there are views to open, and every kind of answer is among them', () => {
   expect(views.length).toBeGreaterThan(2000)
-  expect(new Set(views.map((v) => expected(v).kind))).toEqual(new Set(['habit', 'weapon', 'never', 'few', 'none', 'unrecorded', 'unsearched', 'spread']))
+  expect(new Set(views.map((v) => expected(v).kind))).toEqual(new Set(['habit', 'stand', 'weapon', 'never', 'few', 'none', 'unrecorded', 'unsearched', 'spread']))
 })
 
 for (const team of new Set(views.map((v) => look(v).team))) {
@@ -315,7 +317,7 @@ test('a round leaves out what the data does not have', async ({ page }) => {
 for (const [why, say] of [
   ['never', /^We never saw this in \d+ rounds\.$/], ['few', /^Too few rounds to say\.$/], ['none', /^We have no rounds like that\.$/],
   ['unrecorded', /^We found no uses of this ability in the season\.$/], ['spread', /^No spot passed the habit test\.$/],
-  ['unsearched', /^We do not look for one spot for this ability\.$/],
+  ['unsearched', /^No standing spot count is available\.$/],
 ] as const) {
   test(`nothing to show (${why}) has its own sentence and a way out`, async ({ page }) => {
     const view = first(why)
@@ -340,7 +342,7 @@ for (const [why, say] of [
       }
     }
     await page.evaluate(() => { document.documentElement.style.fontSize = '' })
-    await page.locator('.hb-words').getByRole('button').click()
+    await page.locator('.hb-words').getByRole('button', { name: /^(Switch to |Show the strongest habit|Clear )/ }).click()
     await expect(card(page)).toHaveAttribute('data-seen', 'habit')
   })
 }

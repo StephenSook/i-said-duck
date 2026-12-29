@@ -48,9 +48,13 @@ export function peekRoom(update: (state: PeekState) => void) {
     close()
     send({ error, next: undefined, tries: state.tries?.filter(t => t.said) })
   }
-  function wait() {
+  /** Every step of the setup gets its own time, so a slow room that keeps answering is not dropped. */
+  function restart() {
     clearTimeout(timer)
-    timer = setTimeout(() => stop(), ANSWER_MS)
+    if (!cancel.signal.aborted) timer = setTimeout(() => stop(), ANSWER_MS)
+  }
+  function wait() {
+    restart()
     send({ busy: true })
   }
   function start(ticket: RoomCreated) {
@@ -77,6 +81,7 @@ export function peekRoom(update: (state: PeekState) => void) {
       if (view.phase === 'lobby') {
         const habit = view.habits?.find(h => h.map === sample.world.name)
         if (!habit) return stop('This room has no made-up round.')
+        restart()
         coach.send({ type: 'pick', habitId: habit.id })
       } else if (view.phase === 'writing') {
         const places = placesFor(view.scene)
@@ -86,20 +91,24 @@ export function peekRoom(update: (state: PeekState) => void) {
           const place = places[(seat - 1) % places.length]!
           arrows.push({ seat, path: place.routeFrom[seat], endLevel: place.level, leaveAt: 0, stamp: null })
         }
+        restart()
         coach.send({ type: 'seal', roundId, wording: 'Move now.', goals: [{ who: 'one', how: 'go-around', grade: 'best' }] })
       } else if (view.phase === 'coach-waiting' && !seated) {
         seated = true
+        restart()
         for (const arrow of arrows.slice(0, 4)) {
           let sent = false
           join(arrow.seat, (v, line) => {
             if (v.phase !== 'drawing') return stop(incomplete)
             if (!sent) {
               sent = true
+              restart()
               return line.send(lock(arrow))
             }
             if (!v.mine) return
             if (v.mine.seat !== arrow.seat) return stop(incomplete)
             line.close()
+            restart()
             send({ locked: [...state.locked, arrow.seat] })
             if (state.locked.length === 4) takeSeat()
           })
@@ -203,6 +212,7 @@ export function peekRoom(update: (state: PeekState) => void) {
           if (msg.type === 'welcome') {
             if (msg.role !== you || welcomed) return stop(incomplete)
             welcomed = true
+            restart()
             return say({ type: 'hello', token: msg.token })
           }
           const { view } = msg

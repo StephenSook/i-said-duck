@@ -21,6 +21,7 @@ import next_spots
 import questions
 import shuffle
 import stale
+import stands
 import tried as search
 import weapons
 
@@ -163,7 +164,7 @@ def main() -> int:
     def save(name: str, value) -> None:
         (out / f"{name}.json").write_text(json.dumps(value))
 
-    by_side, all_found, comparisons = {}, [], []
+    by_side, all_found, comparisons, answered = {}, [], [], []
     for side in ("defence", "attack"):
         found = habits.find_habits(casts, rounds, side, floors)
         cases = habits.count_cases(casts, rounds, side)
@@ -212,8 +213,10 @@ def main() -> int:
     save("weapons", views)
     save("weapons-main-player", main_player)
     short = Counter()
-    looked, abilities = search.look(casts, rounds, short=short)
+    standing = stands.search(casts, rounds, positions)
+    looked, abilities = search.look(casts, rounds, short=short, stands=standing)
     depth = evidence(casts, rounds, all_found, comparisons, dropped, by_side)
+    depth.update(stands.export(standing))
     save(
         "tried",
         {

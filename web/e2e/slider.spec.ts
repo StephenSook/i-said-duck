@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { lock, pick, press, whole } from './help.ts'
+import { answerAllFive, lock, pick, press, whole } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
@@ -134,5 +134,28 @@ test('drag the thumb out and back, and hold it during play', async ({ page, hasT
     await expect.poll(() => page.evaluate(() => scrollY), { message: `Point on ${hit}, touch on ${target}, ${room}px left` }).toBeGreaterThan(before)
     expect(await slider.inputValue()).toBe(held)
     await whole(page)
+  }
+})
+
+test('the round clock stops before the hand of the coach', async ({ page }) => {
+  const five = ['The corner', 'The corner', 'stay', 'Back yard', 'Low road']
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await answerAllFive(page, five)
+  await press(page, 'Change the words')
+  await press(page, 'Try it on a similar round')
+  await answerAllFive(page, five)
+  await press(page, 'Put both side by side')
+  const slider = page.getByRole('slider', { name: 'Round time' })
+  const hand = page.locator('.look-over .edge-hands path')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await expect(hand.first()).toBeAttached()
+    const { right, top, bottom } = await slider.evaluate(e => e.getBoundingClientRect().toJSON())
+    const touching = await hand.evaluateAll((parts, bar) => parts.filter(p => {
+      const box = p.getBoundingClientRect()
+      return box.width && box.left < bar.right && box.top < bar.bottom && box.bottom > bar.top
+    }).length, { right, top, bottom })
+    expect(touching, `${width} px`).toBe(0)
   }
 })

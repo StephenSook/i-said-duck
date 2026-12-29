@@ -19,13 +19,16 @@ SQL = Path(__file__).with_name("checks.sql")
 COLUMNS = "early_hits, early_rounds, later_hits, later_rounds, other_hits, other_rounds, is_habit, state"
 
 
+def devices() -> pl.DataFrame:
+    return pl.DataFrame(list(load.AGENT_OF.items()), schema=["ability", "agent"], orient="row")
+
+
 def sql_counts(tables: dict[str, pl.DataFrame], side: str = "defence", radius: float = 3.0, earlier_cut=0):
     """{(team, map, ability): the eight columns} from checks.sql alone."""
     db = duckdb.connect()
     for name, frame in tables.items():
         db.register(name, frame.to_arrow())
-    pairs = pl.DataFrame(list(load.AGENT_OF.items()), schema=["ability", "agent"], orient="row")
-    db.register("device", pairs.to_arrow())
+    db.register("device", devices().to_arrow())
     db.execute("SET VARIABLE side = ?", ["defender" if side == "defence" else "attacker"])
     db.execute("SET VARIABLE radius = ?", [radius * load.UNITS_PER_METRE])
     db.execute("SET VARIABLE earlier_cut = ?", [earlier_cut])

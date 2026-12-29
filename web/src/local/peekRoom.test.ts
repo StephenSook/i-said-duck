@@ -4,12 +4,12 @@ import { sample } from '../sample.ts'
 import { createHost } from './host.ts'
 import { peekRoom, type PeekState } from './peekRoom.ts'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 const guess = 'let-me-in-let-me-in-00'
 
 // Use the local room for the six ends of the socket in this test only.
-function practice(plant: '' | 'welcome' | 'page' | 'refusal' = '') {
+function practice(plant: '' | 'welcome' | 'page' | 'refusal' = '', slow = 0) {
   const code = (n: number) => String(n).repeat(22)
   const ticket = { madeUp: true, roomId: code(0), coachToken: code(1), screenCode: code(2), seatCodes: [3, 4, 5, 6, 7].map(code) }
   const lines = new Map<string, Line>()
@@ -34,7 +34,7 @@ function practice(plant: '' | 'welcome' | 'page' | 'refusal' = '') {
     id = String(++opened)
     onopen = () => {}
     onmessage = (_e: { data: string }) => {}
-    constructor() { lines.set(this.id, this); queueMicrotask(() => this.onopen()) }
+    constructor() { lines.set(this.id, this); if (slow) setTimeout(() => this.onopen(), slow); else queueMicrotask(() => this.onopen()) }
     send(text: string) {
       const msg = JSON.parse(text)
       // Only the live server expects the second hello to confirm the seat.
@@ -127,4 +127,26 @@ it('closes the coach and player when leaving before the reveal', async () => {
     expect(room.lines.size).toBe(2)
   } finally { room.close() }
   expect(room.lines.size).toBe(0)
+})
+
+it('waits for a slow room that keeps answering, and still gives up on a silent one', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+  // The room seals with real cryptography, so it needs real turns between the pretend seconds.
+  const pass = async (ms: number) => {
+    for (let t = 0; t < ms; t += 100) {
+      await vi.advanceTimersByTimeAsync(100)
+      for (let i = 0; i < 5; i++) await new Promise(done => setImmediate(done))
+    }
+  }
+  const slow = practice('', 2_000)
+  try {
+    await pass(7_000)
+    expect(slow.get().error).toBeUndefined()
+    expect(slow.get().locked).toEqual([1, 2, 3, 4, 5])
+  } finally { slow.close() }
+  const silent = practice('', 60_000)
+  try {
+    await pass(6_000)
+    expect(silent.get().error).toBe('We could not reach the practice room.')
+  } finally { silent.close() }
 })

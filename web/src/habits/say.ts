@@ -91,7 +91,14 @@ export function empty(seen: { why: Why; count: Count | null; habit?: Habit; boxe
   const agent = data.abilities.find((a) => a.ability === look.ability)?.agent
   if (why === 'never') return { say: !count?.from ? 'We never saw this.' : `We never saw this in ${many(count?.rounds ?? 0, 'round')}.`, more: here ? `${here}. ${dated}` : `${look.team} on ${where}, ${thing}. ${dated}` }
   const used = count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}` : ''
-  if (why === 'unsearched') return { say: 'We do not look for one spot for this ability.', more: `${used}. We check spots only for devices. ${dated}` }
+  if (why === 'unsearched') return { say: 'No standing spot count is available.', more: `${used}. ${dated}` }
+  if (why === 'spread' && data.abilities.some(a => a.ability === look.ability && a.kind !== 'device')) {
+    const tries = data.depth?.standTries?.[look.side]
+    return {
+      say: 'No standing spot repeats often enough.',
+      more: `${used}. ${dated}` + (tries ? ` We tried ${many(tries, 'case')} on ${look.side} across all teams.` : ''),
+    }
+  }
   if (why === 'few' && count && !here && count.rounds >= ENOUGH) return {
     say: 'Not enough to find one spot.',
     more: `${used}. We need at least ${EARLY_ROUNDS} rounds in the first matches, with some uses, and ${LATER_ROUNDS} in the later ones. ${dated}`,

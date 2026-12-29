@@ -136,7 +136,7 @@ class Season:
             for n, schema in SCHEMA.items()
         }
 
-    def hold(self, rkey, side: str, team: str, map_name: str, weapon: str, agent: str, lived: bool,
+    def hold(self, rkey, team: str, map_name: str, weapon: str, agent: str, lived: bool,
              walk: list) -> None:  # fmt: skip
         """One player has the big weapon this round. `walk` is where they stood at 0, 10, 20, 30 and 40."""
         for p in reversed(self.rows["player_round"]):
@@ -335,6 +335,7 @@ def _holds(rng: random.Random, map_name: str, day: int, home: str, away: str) ->
 def plan_season(seed: int = 5) -> dict:
     """Every match with each use as [round, team, ability, x, y, second], in map units."""
     rng = random.Random(seed)
+    recon = random.Random(seed)  # Adding bolts must not move any devices or walks.
     kept = {(p[0], p[1], p[2]): p for p in [*PLANTED, *TRAPS]}
     busy = {m: [p[3] for p in kept.values() if p[1] == m] for m in MAPS}
     like = {(p[1], p[2]): (p[0], p[3]) for p in PLANTED}
@@ -402,6 +403,16 @@ def plan_season(seed: int = 5) -> dict:
                     last = DEFENCE if team == away else 2 * DEFENCE
                     for number in range(last - hits[day] + 1, last + 1):
                         uses.append([number, team, ability, *spot, second])
+            if map_name == "courtyard":
+                other_spots = [(18, 23), (47, 25), (61, 24), (72, 30), (97, 18), (47, 53)]
+                for team, five in fives.items():
+                    if "sova" not in five:
+                        continue
+                    start = 1 if team == home else DEFENCE + 1
+                    count = (5, 6, 6, 5, 5)[day] if team == "Lanterns" else recon.randint(4, 7)
+                    for number in sorted(recon.sample(range(start, start + DEFENCE), count)):
+                        at = (62, 56) if team == "Lanterns" else recon.choice(other_spots)
+                        uses.append([number, team, "recon-bolt", *at, recon.randint(10, 20)])
             matches.append({"id": f"made-up-{len(matches) + 1:02}", "day": 10 * m + day + i % 3 / 10,
                             "map": map_name, "home": home, "away": away, "patch": "0.1" if day < 2 else "0.2",
                             "oncePerSecond": map_name == "rooftops" and day == 1,
@@ -445,7 +456,7 @@ def from_plan(plan: dict) -> Season:
             s.cast(*who, ability, five, slow, x, y, second, agent=agent, aim_x=-down, aim_y=right)
         for number, team, weapon, agent, lived, walk in m["holds"]:
             key, _, _, side, _ = where(number, team)
-            s.hold(key, side, team, m["map"], weapon, agent, lived, walk)
+            s.hold(key, team, m["map"], weapon, agent, lived, walk)
             them = m["away"] if team == m["home"] else m["home"]
             start = starts[m["map"]]["attack" if side == "defender" else "defence"]
             s.walks += [(*(key[k] for k in load.ROUND), p, 0, m["map"], float(start["x"]), float(start["y"]))

@@ -17,7 +17,11 @@ export type HabitCheck = {
   teamTries?: number; tries?: number; sameEvent?: boolean; wider?: Count | null
   full?: Record<'early' | 'later' | 'others', Count | null>
 }
+export type Stand = NewSpot & Pick<Habit, 'agent' | 'others' | 'state'> &
+  Pick<HabitCheck, 'moreThanChance' | 'small' | 'large' | 'earlier'>
 export type Depth = {
+  stands?: Stand[]
+  standTries?: Record<Habit['side'], number>
   picks?: Picks
   next?: Record<string, Next>
   newSpots?: NewSpot[]

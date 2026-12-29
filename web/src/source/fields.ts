@@ -1,6 +1,7 @@
 // Validate JSON before it reaches a component. Exact keys also keep private fields out.
 import type { Count, Habit, HabitAnswer, Place, Point, WeaponView } from '@duck/contracts'
-import type { Common, Comparison, Depth, Follow, HabitCheck, NewSpot, Next, Permissions, Picks } from '../habits/depth.ts'
+import type { Common, Comparison, Depth, Follow, HabitCheck, NewSpot, Next, Permissions, Picks, Stand } from '../habits/depth.ts'
+import { EARLY_MATCHES, EARLY_ROUNDS, GONE, LATER_ROUNDS, OFTEN } from '../habits/rule.ts'
 import type { PracticeRecord } from '../content.ts'
 import type { AbilityInfo, Files, MainPlayer, OldNote, Tried } from '../habits/join.ts'
 import { MAX_OPENING_ROUNDS, type OpeningData } from '../local/peek-opening.ts'
@@ -121,12 +122,26 @@ const other = nullable(fields({ at: point, hits: integer(1) }))
 const next = fields<Next>({ early: other, later: other, compared: n, lower: n, excluded: n })
 const newSpot = fields<NewSpot>({ ...team, ability: text, early: count, later: count, at: point })
 const draw = fields({ observed: n, round: list(n, 1), match: list(n, 1) })
-const checks = withAny({ moreThanChance: flag, small: verdict, large: verdict, earlier: verdict }, {
+const metre = fields<Point>({ x: n, y: n })
+const repeat = { moreThanChance: flag, small: verdict, large: verdict, earlier: verdict }
+const stand = fields<Stand>({
+  ...team, ...ability, ...repeat, at: metre, early: count, later: count, others: count, state: one('alive', 'dead', 'unclear'),
+})
+const checks = withAny(repeat, {
   tries: integer(1), teamTries: integer(1), wider: nullable(count), sameEvent: flag,
   full: fields({ early: nullable(count), later: nullable(count), others: nullable(count) }),
 })
 const picks = fields<Picks>({ ours: n, plain: n, tried: n, short: n, empty: n, from: countDay, to: countDay })
 const depth = optional({
+  standTries: fields({ attack: n, defence: n }),
+  stands: list(v => {
+    if (!stand(v)) return false
+    const { early, later, others, state } = v as Stand
+    const strong = (c: Count) => 100 * c.hits >= OFTEN * c.rounds && c.hits * others.rounds >= 2 * others.hits * c.rounds
+    return early.rounds >= EARLY_ROUNDS && early.series >= EARLY_MATCHES && later.rounds >= LATER_ROUNDS && others.rounds > 0 &&
+      early.to <= later.from && others.to <= later.from && strong(early) &&
+      state === (strong(later) ? 'alive' : 100 * later.hits <= GONE * later.rounds ? 'dead' : 'unclear')
+  }),
   checks: dictionary(v => {
     const r = v as HabitCheck
     return checks(v) && (r.teamTries ?? 0) <= (r.tries ?? 0) && (r.wider === undefined) === (r.sameEvent === undefined)
@@ -161,7 +176,6 @@ const permissions = fields<Permissions>({ dates: flag, opponents: flag, singleRo
 const search = { madeUp: flag, abilities: list(info, 1), tried: list(tried), oldNotes: list(note) }
 const season = { madeUp: flag, habits: list(habit) }
 const practice = { madeUp: flag, habits: list(habit, 1) }
-const metre = fields<Point>({ x: n, y: n })
 const opening = fields<OpeningData>({
   habitId: id,
   rounds: list(fields<OpeningData['rounds'][number]>({
@@ -202,6 +216,7 @@ export function checkFields(input: unknown): asserts input is Documents {
   const counts = [
     ...habits.flatMap(h => [h.early, h.later, h.others]),
     ...d.tried.tried.map(t => t.used), ...d.answers.answers.map(a => a.count), ...d.weapons.weapons.map(w => w.held),
+    ...(evidence?.stands ?? []).flatMap(r => [r.early, r.later, r.others]),
     ...(evidence?.common ?? []).flatMap(r => [r.early, r.others]),
     ...(evidence?.comparisons ?? []).flatMap(r => [r.with, r.without]),
     ...(evidence?.newSpots ?? []).flatMap(r => [r.early, r.later]),

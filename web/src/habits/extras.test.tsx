@@ -28,7 +28,7 @@ test('both bars use all first rounds, with the two dated counts in text', () => 
     expect(bars).toContain('30 of 50 rounds, Jan 10 to Apr 10, 2030')
     expect(bars).toContain('20 of 400 rounds, Jan 10 to May 4, 2030')
     expect(bars.match(/aria-hidden="true"/g)).toHaveLength(2)
-    expect(bars.match(/width:[\d.]+%/g)).toEqual(['width:60%', 'width:5%'])
+    expect(bars.match(/width:calc\([^)]*\)/g)).toEqual(['width:calc(100% * 30 / 50)', 'width:calc(100% * 20 / 400)'])
   }
   data.habits.find(h => h.team === 'The Swans')!.others.from = ''
   expect(render(swans, data).includes('hb-rates')).toBe(false)

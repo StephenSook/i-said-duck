@@ -99,5 +99,6 @@ exactly 30 squared in tenths of a metre. Counting it is required.
 ## After the repair
 
 The first counter now counts a use exactly on the edge. The two programs give the same
-answer for all 29,200 cases of 200 made-up seasons. madeUp: true. Run
+answer for all 32,906 cases of 200 made-up seasons. This includes both devices
+and places where players stand to use an ability. madeUp: true. Run
 `uv run python -m second.compare` in data-build to see it.

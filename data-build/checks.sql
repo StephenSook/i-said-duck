@@ -1,7 +1,9 @@
 -- The same counts a second time, in plain SQL straight from the tables, in game units.
 -- It shares no code with habits.py. check_counts.py runs both and stops if one number differs.
 -- Needs: tables series, maps, rounds, player_round, ability_casts, device(ability, agent)
--- and the variables side ('defender' or 'attacker'), radius (game units) and earlier_cut (0 or 1).
+-- It takes the variables side ('defender' or 'attacker'), radius (game units) and earlier_cut (0 or 1).
+-- Without them it counts defence within 3 metres. To run it by hand: uv run python season_db.py, then open this file in
+-- WebStorm or DataGrip and run it on the made-up season.
 
 -- Recheck the same input exclusions counted by load.py. Later queries only group those rows for each case.
 CREATE OR REPLACE TEMP TABLE good_round AS
@@ -39,7 +41,7 @@ WITH matches AS (
         count(*) OVER (PARTITION BY team_id, map, ability) AS n
     FROM matches
 )
-SELECT *, from_end <= greatest(1, n // 3) + getvariable('earlier_cut') AS is_later
+SELECT *, from_end <= greatest(1, n // 3) + coalesce(getvariable('earlier_cut'), 0) AS is_later
 FROM numbered WHERE n >= 3;
 
 CREATE OR REPLACE TEMP TABLE cut AS
@@ -52,7 +54,7 @@ SELECT u.* FROM used u JOIN part p USING (team_id, map, ability, series_id, sess
 CREATE OR REPLACE TEMP TABLE spot AS
 SELECT team_id, map, ability, a.x AS cx, a.y AS cy
 FROM early_use a JOIN early_use b USING (team_id, map, ability)
-WHERE (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= getvariable('radius') ** 2 + 0.01
+WHERE (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= coalesce(getvariable('radius'), 300) ** 2 + 0.01
 GROUP BY team_id, map, ability, a.event_id, a.occurred_at, a.x, a.y
 QUALIFY row_number() OVER (
     PARTITION BY team_id, map, ability
@@ -71,7 +73,7 @@ WITH counted AS (
 )
 SELECT k.case_team, k.map, k.ability, k.part, k.team_id, k.series_id, k.session, k.live_us,
        min(u.round_seconds) FILTER (
-           (u.x - s.cx) ** 2 + (u.y - s.cy) ** 2 <= getvariable('radius') ** 2 + 0.01
+           (u.x - s.cx) ** 2 + (u.y - s.cy) ** 2 <= coalesce(getvariable('radius'), 300) ** 2 + 0.01
        ) AS hit_second
 FROM counted k
 JOIN spot s ON s.team_id = k.case_team AND s.map = k.map AND s.ability = k.ability
@@ -114,3 +116,7 @@ WITH kept AS (
 SELECT * EXCLUDE (still),
     CASE WHEN still THEN 'alive' WHEN later_hits * 10 <= later_rounds THEN 'dead' ELSE 'unclear' END AS state
 FROM judged;
+
+-- For a person: the habits first.
+SELECT team_id, map, ability, is_habit, state, early_hits, early_rounds, later_hits, later_rounds, other_hits, other_rounds
+FROM result ORDER BY is_habit DESC, early_hits / early_rounds DESC, team_id, map, ability;
