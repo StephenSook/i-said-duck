@@ -1,3 +1,4 @@
+// Six mistakes and four good lines. The rule must catch the six and leave the four, in WebStorm and in the plain check.
 export const PLANTS = {
   'planted.ts': [
     ['bad', 'export const p1 = (c: Count) => `They did it ${c.hits} times.`'],

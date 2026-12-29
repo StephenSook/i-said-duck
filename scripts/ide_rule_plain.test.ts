@@ -1,10 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { PLANTS } from './ide_rule_plants.ts'
-import { badLines } from './ide_rule_plain.ts'
+import { PROFILE, badLines } from './ide_rule_plain.ts'
 
 const sourceFor = (plants: readonly (readonly [string, string])[]) =>
   ["import type { Count } from '@duck/contracts'", ...plants.map(([, line]) => line)].join('\n') + '\n'
@@ -37,50 +35,22 @@ test('web/src has no lines that break the rule and at least 100 files were read'
   expect(problems).toEqual([])
 })
 
-test('a copied profile with a no-match pattern reports the planted mistakes it misses', () => {
-  const profile = readFileSync('.idea/inspectionProfiles/Project_Default.xml', 'utf8')
-  const changedProfile = profile.replace(/(regexp=")[^"]*"/, '$1(?!)"')
-  expect(changedProfile).not.toBe(profile)
+const change = (from: RegExp, to: string) => {
+  const changed = PROFILE.replace(from, to)
+  expect(changed).not.toBe(PROFILE)
+  return changed
+}
 
-  const dir = mkdtempSync(join(tmpdir(), 'duck-plain-rule-'))
-  const cwd = process.cwd()
-  try {
-    const profileDir = join(dir, '.idea/inspectionProfiles')
-    mkdirSync(profileDir, { recursive: true })
-    writeFileSync(join(profileDir, 'Project_Default.xml'), changedProfile)
-    process.chdir(dir)
-    const missed: string[] = []
-    for (const [file, plants] of Object.entries(PLANTS)) {
-      const found = new Set(badLines(join(dir, file), sourceFor(plants)))
-      plants.forEach(([kind], index) => {
-        if (kind === 'bad' && !found.has(index + 2)) missed.push(`${file}:${index + 2}`)
-      })
-    }
-    const checkPlants = () => {
-      if (missed.length) throw Error(`Plain check missed ${missed.length} planted mistakes: ${missed.join(', ')}`)
-    }
-    expect(missed).toEqual(['planted.ts:2', 'planted.tsx:2'])
-    expect(checkPlants).toThrow('Plain check missed 2 planted mistakes')
-  } finally {
-    process.chdir(cwd)
-    rmSync(dir, { recursive: true, force: true })
-  }
+test('a pattern in the profile that matches nothing lets its mistakes through, so the patterns do come from there', () => {
+  const profile = change(/(regexp=")[^"]*"/, '$1(?!)"')
+  const missed = Object.entries(PLANTS).flatMap(([file, plants]) => {
+    const found = badLines(file, sourceFor(plants), profile)
+    return plants.flatMap(([kind], index) => kind === 'bad' && !found.includes(index + 2) ? [`${file}:${index + 2}`] : [])
+  })
+  expect(missed).toEqual(['planted.ts:2', 'planted.tsx:2'])
 })
 
-test('a missing or invalid profile pattern stops with a plain message', () => {
-  const profile = readFileSync('.idea/inspectionProfiles/Project_Default.xml', 'utf8')
-  const dir = mkdtempSync(join(tmpdir(), 'duck-plain-rule-'))
-  const cwd = process.cwd()
-  try {
-    const profileDir = join(dir, '.idea/inspectionProfiles')
-    mkdirSync(profileDir, { recursive: true })
-    process.chdir(dir)
-    writeFileSync(join(profileDir, 'Project_Default.xml'), profile.replace(/ regexp="[^"]+"/, ''))
-    expect(() => badLines('planted.ts', '')).toThrow('The inspection profile must have three searches')
-    writeFileSync(join(profileDir, 'Project_Default.xml'), profile.replace(/regexp="[^"]+"/, 'regexp="("'))
-    expect(() => badLines('planted.ts', '')).toThrow('The inspection profile has a regexp that cannot be used')
-  } finally {
-    process.chdir(cwd)
-    rmSync(dir, { recursive: true, force: true })
-  }
+test('a missing or broken pattern stops the check', () => {
+  expect(() => badLines('planted.ts', '', change(/ regexp="[^"]+"/, ''))).toThrow('The inspection profile must have three searches')
+  expect(() => badLines('planted.ts', '', change(/regexp="[^"]+"/, 'regexp="("'))).toThrow('The inspection profile has a regexp that cannot be used')
 })

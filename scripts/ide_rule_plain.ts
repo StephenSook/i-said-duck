@@ -1,15 +1,12 @@
+// Our WebStorm rule, a rate never stands without its count, for a computer without WebStorm. It reads the patterns from WebStorm's own profile,
+// so there is one rule and not two.
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import ts from 'typescript'
 
-export function badLines(fileName: string, text: string): number[] {
-  let profile: string
-  try {
-    profile = readFileSync(join(process.cwd(), '.idea/inspectionProfiles/Project_Default.xml'), 'utf8')
-  } catch {
-    throw new Error('Could not read the inspection profile.')
-  }
+export const PROFILE = readFileSync(new URL('../.idea/inspectionProfiles/Project_Default.xml', import.meta.url), 'utf8')
 
+/** The lines that break the rule. */
+export function badLines(fileName: string, text: string, profile = PROFILE): number[] {
   const searches = Array.from(profile.matchAll(/<searchConfiguration\b[^>]*>([\s\S]*?)<\/searchConfiguration>/g), (match) => match[1]!)
   const groups = searches.map((search) => Array.from(search.matchAll(/<constraint\b[^>]*\bregexp="([^"]*)"[^>]*\/?\s*>/g), (match) =>
     match[1]!.replace(/&(lt|gt|amp|quot|apos);/g, (_, entity: string) => ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" })[entity]!)))
