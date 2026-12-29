@@ -135,7 +135,7 @@ test('a season keeps its other spots, and one that does not fit its habit is ref
   const [fresh] = newSpots!
   for (const wrong of [{ next: { nobody: row } }, { next: { [id]: { ...row, lower: row.compared + 1 } } },
     { next: { [id]: { ...row, early: { ...row.early!, hits: 9999 } } } }, { next: { [id]: { ...row, early: { at: { x: 9999, y: 1 }, hits: 1 } } } },
-    { newSpots: [{ ...fresh!, team: 'Nobody' }] }, { newSpots: [{ ...fresh!, early: { ...fresh!.early, hits: 1 } }] },
+    { newSpots: [{ ...fresh!, team: 'Nobody' }] }, { newSpots: [{ ...fresh!, ability: 'Kettle' }] }, { newSpots: [{ ...fresh!, early: { ...fresh!.early, hits: 1 } }] },
     { newSpots: [{ ...fresh!, later: { ...fresh!.later, hits: 1 } }] }])
     expect(() => seasonOf({ ...docs, tried: { ...docs.tried, depth: { ...docs.tried.depth, ...wrong } } }), JSON.stringify(wrong)).toThrow()
 })
