@@ -12,7 +12,7 @@ struct About: View {
             VStack(alignment: .leading, spacing: 16) {
                 Title(text: "I Said Duck")
                 Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
-                section("Everything here is made up", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
+                section("Where maps come from", "Practice and rooms with no internet use made-up maps. A live room can use public match data. If the app gets a map from the site, it keeps that map, your drawing and your last line in memory only.")
                 section("Play alone", "You draw for all five seats offline. This device keeps your practice round and drafts until you start again.")
                 section("Home Screen", "Anyone who sees the widget can read the last finished line. A live room's line goes away after 24 hours.")
                 Button("Clear the widget") { LastCardFile.save(nil) }.buttonStyle(.quiet)

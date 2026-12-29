@@ -65,7 +65,10 @@ struct TableScreen: View {
     }
 
     private var picture: some View {
-        TablePicture(table: table, turn: turn, second: second, following: following, onTurn: { turn = TableProjection.limit(turn + $0) }, onFollow: follow)
+        VStack(spacing: 4) {
+            TablePicture(table: table, turn: turn, second: second, following: following, onTurn: { turn = TableProjection.limit(turn + $0) }, onFollow: follow)
+            MapSource(madeUp: table.world.madeUp)
+        }
     }
 
     private var turns: some View {

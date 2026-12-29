@@ -51,7 +51,9 @@ public struct LiveSeat: Sendable {
     public static func frame(_ text: String) -> Event? {
         if text == "pong" { return .pong }
         let bytes = Data(text.utf8)
-        do { return .message(try JSONDecoder().decode(ServerMsg.self, from: bytes)) }
+        let decoder = JSONDecoder()
+        decoder.userInfo[.liveSocket] = true
+        do { return .message(try decoder.decode(ServerMsg.self, from: bytes)) }
         catch {
             struct Header: Decodable { let type: String }
             if let header = try? JSONDecoder().decode(Header.self, from: bytes),
@@ -60,7 +62,7 @@ public struct LiveSeat: Sendable {
         }
     }
 
-    public func display(in content: Content) -> ServerMsg.View? {
+    public func display(in content: some PlayingMap) -> ServerMsg.View? {
         guard case .finished(let line, let card, let mine) = view else { return view }
         let plan = LastLine(who: card.who, withWhat: card.withWhat, when: card.when, skipIf: card.skipIf, leftOpen: card.leftOpen)
         var team = line
@@ -79,6 +81,11 @@ public struct LiveSeat: Sendable {
             }
         }
         return .finished(team, card, personal == line || personal == team ? nil : personal)
+    }
+
+    mutating func finishDisplay(on floor: LiveMap?) {
+        if let floor { view = display(in: floor) }
+        finishedRound = nil
     }
 
     public mutating func step(_ event: Event, at now: Double) -> [Effect] {

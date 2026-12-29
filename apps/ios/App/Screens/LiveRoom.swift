@@ -5,7 +5,6 @@ struct LiveRoom: View {
     let line: RoomLine
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.scenePhase) private var phase
-    @Environment(Game.self) private var game
     private var player: LiveSeat { line.player }
 
     var body: some View {
@@ -24,7 +23,20 @@ struct LiveRoom: View {
                 } footer: {
                     if player.canRejoin { Button("Join again") { line.handle(.rejoin) }.buttonStyle(.main) }
                 }
-            } else if let seat = player.seat, let view = player.display(in: game.content) {
+            } else if line.maps.state == .loading {
+                Page(tone: Look.sun) {
+                    ProgressView("Getting the map.").frame(maxWidth: .infinity)
+                } footer: { EmptyView() }
+            } else if line.maps.state == .failed {
+                Page(tone: Look.sun) {
+                    Text("This app cannot show this map.").font(.quote)
+                    Button("Try again") { line.maps.retry() }.buttonStyle(.main)
+                    Button("Open in the browser") {
+                        // Open our own universal link directly so iOS sends it to the browser.
+                        UIApplication.shared.open(line.invite.browserLink, options: [.universalLinksOnly: false])
+                    }.buttonStyle(.quiet)
+                } footer: { EmptyView() }
+            } else if let seat = player.seat, let view = player.view {
                 screen(view, seat: seat)
             } else {
                 Page(tone: Look.sun) {
@@ -33,11 +45,6 @@ struct LiveRoom: View {
             }
         }
         .modifier(RoomExtras(player: player.status == .stopped ? nil : player.view?.notice))
-        .onChange(of: player.status) {
-            if player.status == .finished, let line = player.display(in: game.content)?.finishedLine {
-                LastCardFile.save(line)
-            }
-        }
         .environment(line)
         .preference(key: RoomActivity.self, value: .live(player.status, failed: player.fault != nil))
         .background(Look.sun.ignoresSafeArea())
@@ -77,11 +84,21 @@ struct LiveRoom: View {
                     .id(current.round.id)
             }
         case .revealed(let now, let before, let control):
-            LiveReveal(now: now, before: before, control: control, seat: seat).id(now.round.id)
+            if let floor = line.maps.current {
+                LiveReveal(now: now, before: before, control: control, seat: seat, floor: floor).id(now.round.id)
+            }
         case .finished(let all, _, let mine):
             RoomCard(title: "Seat \(seat.rawValue), your line", words: mine.map(readable) ?? all,
                      detail: mine != nil ? "For everyone: \(all)" : nil, seat: seat)
         }
+    }
+}
+
+struct MapSource: View {
+    let madeUp: Bool
+
+    var body: some View {
+        if !madeUp { Text("From public match data.").font(.small) }
     }
 }
 
@@ -107,6 +124,7 @@ struct LockedArrow: View {
     let seat: Seat
     let draft: Draft?
     var locked = true
+    @Environment(RoomLine.self) private var live: RoomLine?
     @Environment(Game.self) private var game
 
     var body: some View {
@@ -114,10 +132,12 @@ struct LockedArrow: View {
             Title(text: locked ? "Locked in" : "Round closed")
             Text("Waiting for the others.").font(.quote)
             if let draft {
-                MapPicture(world: game.map(for: round.scene).world, scene: round.scene, spot: round.notes.spot, spotWord: "They set up here",
+                MapPicture(world: live?.maps.map(for: round)?.world ?? game.map(for: round.scene).world,
+                           scene: round.scene, spot: round.notes.spot, spotWord: "They set up here",
                            me: seat, arrows: [MapArrow(seat: seat, path: draft.path,
                                                           stamp: draft.stamp, mine: true, hold: draft.hold)])
                     .accessibilityElement().accessibilityLabel("Your own arrow")
+                MapSource(madeUp: round.scene.madeUp)
             }
             Text(readable(round.wording))
         } footer: { EmptyView() }
@@ -155,15 +175,20 @@ private struct LiveReveal: View {
     let now: LiveShown
     let before, control: LiveShown?
     let seat: Seat
-    @Environment(Game.self) private var game
+    let floor: LiveMap
+    @Environment(RoomLine.self) private var line
     @State private var table = false
     @State private var position: Double?
 
+    private func earlierFacts(_ shown: LiveShown) -> RevealFacts? {
+        line.maps.map(for: shown.round).map { shown.reveal(in: $0) }
+    }
+
     var body: some View {
-        let clock = TableModel(content: game.content, live: now)
-        let facts = now.reveal(in: game.content)
-        let first = before?.reveal(in: game.content)
-        let same = control?.reveal(in: game.content)
+        let clock = TableModel(content: floor, live: now)
+        let facts = now.reveal(in: floor)
+        let first = before.flatMap(earlierFacts)
+        let same = control.flatMap(earlierFacts)
         let change = first.map { jobChange($0, facts, control: same) }
         Group {
             if table {

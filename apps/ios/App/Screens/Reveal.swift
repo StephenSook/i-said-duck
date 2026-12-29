@@ -174,11 +174,12 @@ struct ShownMap: View {
     var drawn = 1.0
     var playback: TableModel.Playback?
     var spotWord: String?
+    @Environment(RoomLine.self) private var live: RoomLine?
     @Environment(Game.self) private var game
 
     var body: some View {
         MapPicture(
-            world: game.content.examples.first { $0.places[shown.round.scene.id] != nil }?.world ?? game.content.world,
+            world: live?.maps.map(for: shown.round)?.world ?? game.map(for: shown.round.scene).world,
             scene: shown.round.scene, spot: shown.round.notes.spot, spotWord: spotWord ?? playback?.status.rawValue ?? shown.spotWord,
             me: me, arrows: shown.arrows.map {
                 MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.hold ? nil : $0.headAt,
@@ -188,6 +189,7 @@ struct ShownMap: View {
         .accessibilityElement()
         .accessibilityLabel(readable(shown.spoken))
         .accessibilityAddTraits(.isImage)
+        MapSource(madeUp: shown.round.scene.madeUp)
     }
 }
 

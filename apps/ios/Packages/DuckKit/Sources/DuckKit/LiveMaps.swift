@@ -1,0 +1,158 @@
+import Foundation
+import Observation
+
+/// A reveal needs geometry and the reader's limits. Only Content can start a practice.
+public protocol PlayingMap: Sendable {
+    var world: World { get }
+    var constants: Constants { get }
+}
+extension Content: PlayingMap {}
+
+public struct LiveMap: PlayingMap {
+    public let world: World
+    public let constants: Constants
+    let scene: PublicScene
+    public let stored: [Place]?
+    private let routes = RoomWalks()
+    private let fromSite: Bool
+
+    init(world: World, constants: Constants, scene: PublicScene, stored: [Place]?, fromSite: Bool = false) {
+        self.world = world
+        self.constants = constants
+        self.scene = scene
+        self.fromSite = fromSite
+        self.stored = fromSite ? stored?.sorted(by: Self.byName) : stored
+    }
+
+    private static func byName(_ a: Place, _ b: Place) -> Bool {
+        a.name.localizedCompare(b.name) == .orderedAscending
+    }
+
+    public func walks() async -> [Place] {
+        if let stored { return stored }
+        let paths = await routes.places(in: scene, world: world)
+        guard fromSite else { return paths }
+        return paths.filter { $0.routeFrom.count == Seat.allCases.count }.sorted(by: Self.byName)
+    }
+}
+
+private struct MapKey: Hashable, Sendable {
+    let round: String
+    let scene: PublicScene
+
+    init(_ value: Round) {
+        round = value.id
+        scene = value.scene
+    }
+}
+
+@Observable @MainActor public final class LiveMaps {
+    public enum State { case ready, loading, failed }
+    public private(set) var state = State.ready
+    public private(set) var madeUp = true
+    private let content: Content
+    private let invite: Invite
+    private let http: any SeasonHTTP
+    private let timeout: Duration
+    private var keys: [MapKey] = []
+    private var floors: [MapKey: LiveMap] = [:]
+    @ObservationIgnored private(set) var task: Task<Void, Never>?
+    public var current: LiveMap? { keys.first.flatMap { floors[$0] } }
+    public var packed: Content? { keys.first.flatMap { example($0.scene) } }
+    public func map(for round: Round) -> LiveMap? { floors[MapKey(round)] }
+
+    public convenience init(content: Content, invite: Invite) {
+        self.init(content: content, invite: invite, http: SeasonConnection())
+    }
+
+    init(content: Content, invite: Invite, http: any SeasonHTTP, timeout: Duration = .seconds(8)) {
+        self.content = content
+        self.invite = invite
+        self.http = http
+        self.timeout = timeout
+    }
+
+    private func example(_ scene: PublicScene) -> Content? {
+        // Old made-up rooms omitted the map and used the first floor.
+        content.examples.first { $0.world.name == (scene.map ?? content.world.name) && $0.world.madeUp == scene.madeUp }
+    }
+
+    public func save(_ draft: Draft, for id: DrawingID, player: LiveSeat, saved: SavedPlay) {
+        guard packed != nil, id == player.drawingID(in: invite) else { return }
+        saved.save(draft, for: id)
+    }
+
+    /// Keep season drawings, pending locks and both copies of the last line out of persistent storage.
+    public func sync(_ player: inout LiveSeat, saved: SavedPlay) -> FinishedLine? {
+        if player.status == .stopped { return nil }
+        if player.status == .finished {
+            let local = packed
+            if let local {
+                saved.sync(player, in: invite)
+                saved.finish(player, content: local)
+            }
+            player.finishDisplay(on: current)
+            end()
+            return local == nil ? nil : player.view?.finishedLine
+        }
+        if let view = player.view { show(view) }
+        if packed != nil || keys.isEmpty { saved.sync(player, in: invite) }
+        return nil
+    }
+
+    deinit { task?.cancel() }
+
+    public func end() {
+        task?.cancel()
+        task = nil
+        keys = []
+        floors = [:]
+        state = .ready
+    }
+
+    func show(_ view: ServerMsg.View) {
+        let next: [MapKey]
+        switch view {
+        case .drawing(let live, _, _), .guessing(let live, _, _): next = [MapKey(live.round)]
+        case .revealed(let now, let before, let control):
+            next = [now, before, control].compactMap { $0.map { MapKey($0.round) } }
+        case .lobby, .waiting: next = []
+        case .finished: end(); return
+        }
+        guard next != keys else { return }
+        task?.cancel()
+        task = nil
+        keys = next
+        if let key = keys.first { madeUp = key.scene.madeUp }
+        for key in keys where floors[key] == nil {
+            guard let local = example(key.scene) else { continue }
+            let walks = local.places[key.scene.id]?.filter { place in
+                Seat.allCases.allSatisfy { place.routeFrom[$0]?.first == key.scene.start(of: $0) }
+            }
+            floors[key] = LiveMap(world: local.world, constants: local.constants, scene: key.scene,
+                                  stored: walks?.count == local.world.places.count ? walks : nil)
+        }
+        loadMissing()
+    }
+
+    public func retry() {
+        if state == .failed { loadMissing() }
+    }
+
+    private func loadMissing() {
+        let missing = keys.filter { floors[$0] == nil }
+        guard !missing.isEmpty else { state = .ready; return }
+        guard let site = invite.site, missing.allSatisfy({ $0.scene.map?.isEmpty == false }) else { state = .failed; return }
+        state = .loading
+        task = Task { [weak self, http, timeout, constants = content.constants] in
+            do {
+                let maps = try await http.load(missing.map(\.scene), at: site, constants: constants, timeout: timeout)
+                guard !Task.isCancelled, let self else { return }
+                for (key, map) in zip(missing, maps) { floors[key] = map }
+                state = .ready
+            } catch {
+                if !Task.isCancelled { self?.state = .failed }
+            }
+        }
+    }
+}

@@ -25,9 +25,9 @@ public struct RoomSite {
 
     Keychain holds a code and key for each room and the last link you used. Keys have no time limit. The app removes a seat when it sees the room end. Tap Forget rooms to remove them all.
 
-    This device keeps one live draft, including a guess, and up to four waiting arrows for up to 24 hours. Leave room clears the draft. A fifth arrow replaces the oldest. Forget rooms clears both. Device backups may include these files.
+    For maps packed in the app, this device keeps one live draft, including a guess, and up to four waiting arrows for up to 24 hours. Leave room clears the draft. A fifth arrow replaces the oldest. Forget rooms clears both. Device backups may include these files.
 
-    This device keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired files when it opens or reads them.
+    For those maps, this device keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired files when it opens or reads them.
     """
 }
 

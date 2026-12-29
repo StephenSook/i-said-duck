@@ -329,7 +329,7 @@ public struct Shown: Sendable, Identifiable {
     }
 }
 
-extension Content {
+extension PlayingMap {
     public func arrow(seat: Seat, draft: Draft, arrival: Double? = nil, spot: [Point] = []) -> Shown.Arrow? {
         guard let end = draft.path.last else { return nil }
         let stop = draft.thereAt(running: constants.runSpeed)

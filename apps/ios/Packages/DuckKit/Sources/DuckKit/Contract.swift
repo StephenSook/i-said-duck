@@ -78,7 +78,7 @@ public struct Habit: Codable, Hashable, Sendable {
 public struct Place: Codable, Hashable, Sendable {
     public let name: String
     public let at: Point
-    var level: Int?
+    public internal(set) var level: Int?
     public let routeFrom: [Seat: [Point]]
 }
 

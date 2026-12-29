@@ -8,6 +8,8 @@ public struct Invite: Sendable {
     }
 
     public let socket: URL
+    public let browserLink: URL
+    let site: URL?
     public let code: String
 
     public init(_ text: String, site: String, local: Bool) throws(Fault) {
@@ -35,6 +37,11 @@ public struct Invite: Sendable {
         endpoint.path = "/api/rooms/\(pair[0])/socket"
         guard let url = endpoint.url else { throw .link }
         socket = url
+        endpoint.scheme = scheme
+        endpoint.path = "/"
+        guard let site = endpoint.url, let browser = parts.url else { throw .link }
+        self.site = trusted ? site : nil
+        browserLink = browser
         code = String(pair[1])
     }
 

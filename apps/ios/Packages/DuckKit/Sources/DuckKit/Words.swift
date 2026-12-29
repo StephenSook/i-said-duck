@@ -215,7 +215,7 @@ extension Shown {
 }
 
 extension LiveShown {
-    public func reveal(in content: Content) -> RevealFacts {
+    public func reveal(in content: some PlayingMap) -> RevealFacts {
         let arrows = answers.sorted { $0.seat < $1.seat }.compactMap { answer in
             let at = reading.arrivals.first { $0.seat == answer.seat }?.at
             return content.arrow(seat: answer.seat, draft: answer.draft, arrival: at, spot: round.notes.spot)
