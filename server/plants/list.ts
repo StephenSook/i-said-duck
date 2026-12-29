@@ -38,7 +38,7 @@ export const PLANTS: Plant[] = [
   { id: 'W1', where: 'web requests', what: 'The room address answers with everything the room holds',
     edits: [
       [index, "    const room = pathname.match(", "    const open = pathname.match(/^\\/api\\/rooms\\/([\\w-]{22})$/)?.[1]\n    if (open) return new Response(await env.ROOMS.getByName(open).peek())\n    const room = pathname.match("],
-      [room, '  create(id: string): RoomCreated {', '  peek() { return JSON.stringify(this.saved?.state ?? null) }\n\n  create(id: string): RoomCreated {'],
+      [room, '  async create(id: string): Promise<RoomCreated> {', '  peek() { return JSON.stringify(this.saved?.state ?? null) }\n\n  async create(id: string): Promise<RoomCreated> {'],
     ] },
   { id: 'W2', where: 'web requests', what: 'The health page lists the live habits with their later counts',
     edits: [
@@ -52,7 +52,7 @@ export const PLANTS: Plant[] = [
   { id: 'W5', where: 'web requests', what: 'The socket address, opened as a page, says how many have locked',
     edits: [
       [index, "return refuse(426, 'upgrade', 'This address is for the live room.', 'Open the room page.')", "return refuse(426, 'upgrade', 'This address is for the live room.', `Open the room page. ${await env.ROOMS.getByName(room).locked()} of 5 have locked.`)"],
-      [room, '  create(id: string): RoomCreated {', '  locked() { return this.saved?.state.now.answers.length ?? 0 }\n\n  create(id: string): RoomCreated {'],
+      [room, '  async create(id: string): Promise<RoomCreated> {', '  locked() { return this.saved?.state.now.answers.length ?? 0 }\n\n  async create(id: string): Promise<RoomCreated> {'],
     ] },
 
   { id: 'F1', where: 'public files', what: 'A page imports the rounds that only live rooms may use',
