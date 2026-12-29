@@ -36,7 +36,7 @@ export function FirstWords({ runs, slot, sceneId, example: fallback, filled, fau
         <textarea id={id} className="field" rows={2} maxLength={200} value={text} placeholder={HINT} onChange={(e) => setText(e.target.value)} />
       </label>
       {!text && <button type="button" className="toggle justify-self-start" onClick={() => { setText(example); document.getElementById(id)?.focus() }}>Use an example</button>}
-      {!!runs?.length && <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={id} busy={busy} />}
+      {!!runs?.length && !!text.trim() && <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={id} busy={busy} />}
       <PickGoals picked={picked} onChange={setPicked} />
       {pair && picked.length === 1 && picked[0] === index && <p className="m-0">{pair.why}</p>}
       <Fault why={fault} /><NotSaved saved={saved} />
@@ -96,7 +96,7 @@ export function NewWords({ runs, world, slot, old, rounds, fault, busy, onGo, ch
       <Beside last={<Last world={world} shown={old} />}>
         <Paths world={world} shown={old} />
         <p className="only-narrow m-0">{summary(old)}</p>
-        <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="mb-1 p-0 font-black">{ready ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
+        <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="sr-only">{ready ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
           {ready && ready.who.length > 0 && <div className="flex flex-wrap items-center gap-3">
             <label className="choice"><input type="radio" name={id} checked={selected} onChange={() => setText(ready.who[0]!.words)} /><b>Say who</b></label>
             <select className="pick" aria-label="Seat to name" value={selected ? text : ''} onChange={e => setText(e.target.value)}>
@@ -114,9 +114,10 @@ export function NewWords({ runs, world, slot, old, rounds, fault, busy, onGo, ch
         <div className="grid gap-1">
           <p className="typed m-0">{changes(pieces) > 0 && <><Reworded pieces={pieces} />{' '}</>}<b>{changeLine(pieces)}</b></p>
         </div>
-        {!!runs?.length && <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={`${id}-w`} busy={busy} />}
+        {runs?.length && text.trim()
+          ? <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={`${id}-w`} busy={busy} />
+          : <p className="m-0">{HINT}</p>}
         {children}
-        <p className="m-0">{HINT}</p>
         <Fault why={fault} /><NotSaved saved={saved} />
         <div className="retry"><button className="button" disabled={busy}>Try it on a similar round</button></div>
       </Beside>
@@ -202,8 +203,8 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
     <form className="contents" onSubmit={submit}><Poster form coach="listens" title={<Title lines={canAssign ? ['The last', 'line'] : ['Finish', 'with these', 'words']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
         <Paths world={world} shown={shown} />
-        {redo ? <p className="m-0 font-bold" role="status">The card rules changed. Make this card again.</p>
-          : <p className="m-0">{CARD_USE}</p>}
+        {redo ? <p className="m-0 font-bold" role="status">The card rules changed.{canAssign && !uncertain && ' Make this card again.'}</p>
+          : <p className={!canAssign || uncertain ? 'sr-only' : 'm-0'}>{CARD_USE}</p>}
         {!canAssign ? <p className="m-0"><b>{reason ?? (uncertain ? 'Too close to call.' : 'The words left this open.')}</b> Change the words or leave the job open.</p>
           : uncertain && <p className="m-0"><b>{reason ?? 'Too close to call.'}</b> Choose who has the job or leave it open.</p>}
         {team && <>

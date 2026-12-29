@@ -1,6 +1,6 @@
 import { useTeamCard } from '../coach/Cards.tsx'
 import { endLine } from '@duck/contracts/lines'
-import { ourTurret, perspective } from '../us.ts'
+import { attack, ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
@@ -49,7 +49,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
   return (
     <Poster {...(seat ? { player: <Standing seat={seat} doing="sees" /> } : { coach: 'listens' as const })} below={below}><div className="print result-card grid gap-4 md:p-4">
       <Title lines={words} size="xl" />
-      {us && <p className="m-0 font-bold">{perspective(alone, shown.answers.length)} Courtyard, near Bakery door.</p>}
+      {us && <p className="m-0 font-bold">{alone ? perspective(alone, shown.answers.length) : attack + '.'} Courtyard, near Bakery door.</p>}
       <div className="grid gap-1">
         <SourceTag {...lineSource(shown, alone, card)} />
         <p className="typed m-0 text-2xl leading-snug font-extrabold">{line}</p>

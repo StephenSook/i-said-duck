@@ -331,6 +331,17 @@ it('keeps the visitor beside round one and shows a missed goal on the retry, eve
   expect(page(drawing())).not.toMatch(/They tried again|Recorded run/)
 })
 
+it('gives one drawing hint across the coach and phone with two recordings', () => {
+  const room = drawing([run, { ...run, id: 'second', group: 'Group 2' }])
+  const html = page(room, null, true)
+  expect(html).toContain('Coach screen')
+  expect(html).toContain('Group 2')
+  expect(html).toContain('Skip drawing, show the five')
+  const text = html.replace(/<span[^>]*class="sr-only">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, '')
+  expect(text.match(/Drag where you go|Draw or skip|Choose a recording|A tool like a drone|Choose a place|Set when/g))
+    .toEqual(['Drag where you go'])
+})
+
 it('lets a visitor pick a later session with the same first words', async () => {
   const other = { ...run, group: 'Group 2', id: 'second', recordedOn: '2030-01-03' }
   const room = drawing([run, other])

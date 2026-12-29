@@ -36,7 +36,7 @@ it('the still drag starts at each player, with no answer, and never teaches a gu
       expect(html).toContain('data-finger')
       expect(html).toContain(`d="M${x} ${y}L`)
       expect(html).toMatch(/Drag where you go<\/p><svg/)
-      expect(html).toMatch(/Choose a place<\/span><select[^<]*.*?<\/select><\/label><button [^>]*>Stay here<\/button>/)
+      expect(html).toMatch(/Place<\/span><select aria-label="No drawing\? Choose a place"[^<]*.*?<\/select><\/label><button [^>]*>Stay here<\/button>/)
       expect(html.indexOf('data-finger')).toBeLessThan(html.indexOf('data-dot="You"'))
       expect(html.match(/data-dot="(.*?)"/)?.[1]).toBe('You')
       expect(html).toContain('like a drone')

@@ -105,10 +105,7 @@ function PracticeRound({ content, record }: { content: Content; record: Practice
         </div>
       </form>
       {shown && <>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-extrabold">Higher means later. Yellow dots show the same second.</p>
-          <button className="button quiet" onClick={change}>Change paths</button>
-        </div>
+        <button className="button quiet" onClick={change}>Change paths</button>
         <TableView world={world} shown={shown} at={at} onAt={setAt} still={still} mine={1} />
       </>}
     </div>

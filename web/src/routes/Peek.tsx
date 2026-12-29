@@ -44,7 +44,7 @@ export function Peek() {
       <div className="lost">
         <div className="grid min-w-0 content-start gap-6">
           <Title lines={['Try to peek']} />
-          <p className="m-0 text-xl font-bold">A script plays the coach and draws five made-up arrows. You are in seat 5. Try to see the other four.</p>
+          <p className="m-0 text-xl font-bold">A script plays the coach and draws five made-up arrows. You are in seat 5.{!shown && !error && ' Try to see the other four.'}</p>
           {!room ? <button className="button justify-self-start" onClick={open}>Open a practice room</button> : (
             <div className="card grid min-w-0 gap-4">
               {locked.length > 0 && <Seats locked={locked} you={5} />}

@@ -80,7 +80,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
       )
       if (view.phase === 'guessing' && !view.myGuess) return (
         <Pad small={small}>
-          <DrawPad key={`${round.id}-guess`} ended={ended} guess world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene, world, view.aboutSeat) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
+          <DrawPad key={`${round.id}-guess`} ended={ended} guess handoff={handoff} world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene, world, view.aboutSeat) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
             fault={fault} busy={busy} button="Keep my guess" onLock={(draft) => send({ type: 'guess', roundId: round.id, aboutSeat: view.aboutSeat, draft })}>
             {ended ? <p className="typed m-0">"{round.wording}"</p> : <>
             <h1 className="m-0 text-2xl font-black">Where will seat {view.aboutSeat} go?</h1>
