@@ -144,6 +144,9 @@ it('offers one reason for the final solo seat, including after a reload', () => 
   const room = unpackRoom(packRoom(fifth.room), madeUp)
   const ask = page(room)
   expect(ask).toContain('Which word did you act on?')
+  expect(ask).toContain('Were you sure?')
+  const buttons = ask.split('<button')
+  for (const label of ['Sure', 'Guessing']) expect(buttons.find(b => b.includes(label + '</button>'))).toContain('aria-pressed="false"')
   expect(ask).toContain('Seat 5')
   expect(ask).toContain('>Skip</button>')
   expect(ask).not.toContain('data-arrow=')
@@ -273,6 +276,7 @@ it.each([true, false])('the printable card separates the recorded answers from t
 
 it('puts the same sources on the picture and in chat', async () => {
   const shown = (await recordedRoom(drawing([run]), run)).shown[0]!
+  shown.reasons = [{ seat: 2, reason: { word: 'clear', basis: 'chose-it', feel: 'guessing' } }]
   const card = { ...shown.habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
   const recording = { ...run, comparison: countLine(shown, draft(1)) }
   const lines: string[] = []
@@ -287,6 +291,7 @@ it('puts the same sources on the picture and in chat', async () => {
     for (const copy of [lines.join(' '), cardText('Still open.', card, shown, false, false, recording)]) {
       expect(copy).toContain('Recorded run, 5 people, Jan 2, 2030.')
       expect(copy).toContain(FIRST_WORDS)
+      expect(copy).toContain('1 of 5 was guessing: seat 2. 4 did not say.')
       expect(copy).toMatch(/You\s+Three of the five went this way too\./)
       expect(copy).not.toMatch(/live round|All five are you/)
     }
@@ -294,9 +299,10 @@ it('puts the same sources on the picture and in chat', async () => {
 })
 
 it('keeps the visitor beside round one and shows a missed goal on the retry, even after reload', async () => {
-  const recording = sample as unknown as RecordedSession
+  const recording = structuredClone(sample) as unknown as RecordedSession
   const first = recording.rounds[0]!
   const second = recording.rounds[1]!
+  second.reasons[0]!.reason.feel = 'sure'
   expect(first.goals).toEqual([GOALS[2]!.goal])
   expect(second.goals).toEqual([GOALS[0]!.goal])
   const session = { ...recording, id: run.id, sceneId: scene.id, wording: first.wording, kind: first.kind,
@@ -309,6 +315,11 @@ it('keeps the visitor beside round one and shows a missed goal on the retry, eve
   expect(before!.match(/data-arrow=/g)).toHaveLength(6)
   expect(after?.match(/data-arrow=/g)).toHaveLength(10)
   const text = after!.replace(/<[^>]+>/g, '')
+  expect(before).not.toContain('was sure')
+  expect(text).toContain('1 of 5 was sure. 4 did not say.')
+  const damaged = JSON.parse(JSON.stringify(packRoom(result)))
+  damaged.recordings[room.now.id].rounds[1].shown.reasons[0].reason.feel = 'maybe'
+  expect(() => unpackRoom(damaged, room.content)).toThrow()
   expect(text).toContain('Group 1')
   expect(text.indexOf(first.wording)).toBeLessThan(text.indexOf(second.wording))
   expect(text).toContain('Jan 3, 2030')
