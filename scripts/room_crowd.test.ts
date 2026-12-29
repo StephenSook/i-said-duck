@@ -54,7 +54,7 @@ function play(n: number): Played {
     say('coach', { type: 'reveal', roundId })
   }
   say('coach', { type: 'finish', roundId: 'round-2', who: name(n), withWhat: 'a drone', when: 'first', skipIf: 'it is gone', leftOpen: true })
-  return { n, id, screens, rounds, keys }
+  return { n, id, screens, rounds, keys, fault: '' }
 }
 const tables = () => [play(3), play(12)]
 /** The first thing this screen of room 3 heard that fits, changed. */
@@ -94,6 +94,16 @@ it.each<[string, (rooms: Played[]) => void, string]>([
   const found = audit(rooms)
   expect(found).toContain(fault)
   expect(found.every((f) => f.startsWith('Room 03 '))).toBe(true)
+})
+
+it('a room that stopped half way is not blamed for what is missing, and still may not leak', () => {
+  const rooms = tables()
+  rooms[0]!.fault = 'an arrow was not taken'
+  for (const screen of rooms[0]!.screens) screen.heard.splice(9)
+  expect(audit(rooms)).toEqual([])
+  const [coach, one] = rooms[0]!.screens
+  one!.heard.push(coach!.heard.find((h) => has('coach-waiting')(h.text))!, { ...rooms[1]!.screens[1]!.heard.find((h) => has('revealed')(h.text))!, reveals: 0 })
+  expect(audit(rooms)).toEqual(expect.arrayContaining(['Room 03 showed a player the page of the coach', 'Room 03 saw an arrow from another room', 'Room 03 revealed a round before the coach asked']))
 })
 
 it('counts the most it can have used of a free day', () => {

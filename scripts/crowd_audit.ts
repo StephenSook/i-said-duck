@@ -15,6 +15,8 @@ export type Played = {
   n: number; id: string; screens: Listener[]; rounds: Sent[]
   /** Each key, and the only screens that may ever hear it. */
   keys: Map<string, Role[]>
+  /** Why this room stopped half way, or empty. What its screens saw until then must still keep every secret. */
+  fault: string
 }
 
 export const SEATS: Seat[] = [1, 2, 3, 4, 5]
@@ -78,19 +80,20 @@ export function audit(rooms: Played[]): string[] {
         if (view.phase === 'lobby' && role !== 'coach' && (view.habits || view.seats.some((s) => s.code))) say('showed a player the lobby of the coach')
         if ((view.phase === 'coach-waiting' || view.phase === 'writing') && role !== 'coach') say('showed a player the page of the coach')
         if (view.phase === 'drawing' && view.mine && view.mine.seat !== role) say('showed an arrow before the reveal')
-        if (view.phase === 'finished' && asked < room.rounds.length) say('ended before the last reveal')
+        if (view.phase === 'finished' && !room.fault && asked < room.rounds.length) say('ended before the last reveal')
         if (view.phase !== 'revealed') continue
         const n = roundNumber(view.now.id)
         if (!(n <= asked)) say('revealed a round before the coach asked')
         seen.add(n)
         salts.set(view.now.salt, n)
+        if (room.fault) continue
         for (const fault of checkRound(room, n, view.now)) say(fault)
         if (n > 1 && (!view.before || checkRound(room, n - 1, view.before).length)) say('changed the round before')
         const first = reveals.get(n) ?? JSON.stringify(view)
         reveals.set(n, first)
         if (first !== JSON.stringify(view)) say('showed two screens a different reveal')
       }
-      if (seen.size !== room.rounds.length) say('left a screen without a reveal')
+      if (!room.fault && seen.size !== room.rounds.length) say('left a screen without a reveal')
     }
     if (room.screens.length !== 6) say('did not have six screens')
     // The secret of the seal is only known once it was shown, so this looks back.

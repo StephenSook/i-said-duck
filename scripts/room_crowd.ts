@@ -60,7 +60,7 @@ class Screen implements Listener {
       if (ws !== this.ws) return // this phone has hung up
       const at = performance.now()
       const text = String(e.data)
-      this.heard.push({ at, reveals: this.room.reveals, text })
+      if (!this.room.removing) this.heard.push({ at, reveals: this.room.reveals, text })
       try {
         const msg = JSON.parse(text) as ServerMsg
         if (msg.type === 'welcome') { this.token = msg.token; this.room.keys.set(msg.token, [this.role]) }
@@ -121,6 +121,8 @@ class Room implements Played {
   readonly waits: number[] = []
   readonly opened = performance.now()
   fault = ''
+  /** From here on the coach only clears up, and the test is over. */
+  removing = false
   scene: PublicScene | null = null
   constructor(readonly site: string, readonly n: number, readonly made: RoomCreated) {
     this.keys.set(made.coachToken, ['coach']).set(made.screenCode, []).set(made.roomId, [])
@@ -225,6 +227,7 @@ class Room implements Played {
 
   /** Plays the coach to the end of whatever is left, then saves the room and deletes it, which is the only way to close one early. */
   async remove(): Promise<boolean> {
+    this.removing = true
     try {
       const end = performance.now() + 60_000
       const { coach } = this
@@ -341,7 +344,7 @@ async function main(site: string, say: (line: string) => void): Promise<number> 
   clearTimeout(cap)
   process.off('SIGINT', interrupt)
 
-  const faults = audit(done)
+  const faults = audit(rooms)
   const refusedTo = (screen: Screen) => screen.heard.filter((h) => h.text.startsWith('{"type":"refused"')).length
   const flooder = rooms.find((r) => r.n === FLOOD.room)?.players[FLOOD.seat - 1]
   const refused = rooms.flatMap((r) => r.screens).reduce((sum, s) => sum + refusedTo(s), 0)
@@ -371,6 +374,7 @@ if (import.meta.main) {
     process.exitCode = 1
   } else {
     try { process.exitCode = await main(asked.site, console.log) } catch { console.log('room crowd failed'); process.exitCode = 1 }
+    await pause(300) // Node on Windows can crash when it leaves while lines are closing
     process.exit()
   }
 }
