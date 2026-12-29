@@ -3,8 +3,8 @@ import { enter, finish, fits, tab, watch } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
 
-test('copy, read and try a solo result by keyboard without changing an open practice', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 })
+test('copy, read and try a solo result by keyboard without changing an open practice', async ({ page }, info) => {
+  if (info.project.name === 'small-phone') await page.setViewportSize({ width: 320, height: 640 })
   const faults = watch(page)
   const api: string[] = []
   page.on('request', r => { if (/^\/(api|solo)\//.test(new URL(r.url()).pathname)) api.push(r.url()) })
