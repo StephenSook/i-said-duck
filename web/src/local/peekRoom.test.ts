@@ -28,13 +28,14 @@ function practice(plant: '' | 'welcome' | 'page' | 'refusal' = '', slow = 0) {
     },
   })
   let opened = 0
+  let waiting = 0 // lines that are still on their way to the room
   class Line {
     static OPEN = 1
     readyState = 1
     id = String(++opened)
     onopen = () => {}
     onmessage = (_e: { data: string }) => {}
-    constructor() { lines.set(this.id, this); if (slow) setTimeout(() => this.onopen(), slow); else queueMicrotask(() => this.onopen()) }
+    constructor() { lines.set(this.id, this); if (slow) { waiting++; setTimeout(() => { waiting--; this.onopen() }, slow) } else queueMicrotask(() => this.onopen()) }
     send(text: string) {
       const msg = JSON.parse(text)
       // Only the live server expects the second hello to confirm the seat.
@@ -58,7 +59,7 @@ function practice(plant: '' | 'welcome' | 'page' | 'refusal' = '', slow = 0) {
   let state: PeekState
   const close = peekRoom(s => { state = s })
   return {
-    lines, close, asked, get: () => state,
+    lines, close, asked, get: () => state, waiting: () => waiting,
     ready: () => vi.waitFor(() => expect(state?.next?.label ?? state?.error).toBe('Now show them all')),
     async attack(label: string) {
       const before = state.tried
@@ -131,22 +132,24 @@ it('closes the coach and player when leaving before the reveal', async () => {
 
 it('waits for a slow room that keeps answering, and still gives up on a silent one', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
-  // The room seals with real cryptography, so it needs real turns between the pretend seconds.
-  const pass = async (ms: number) => {
-    for (let t = 0; t < ms; t += 100) {
-      await vi.advanceTimersByTimeAsync(100)
-      for (let i = 0; i < 5; i++) await new Promise(done => setImmediate(done))
+  // The clock moves only while a line is on its way. Sealing a round takes real time, so a slow computer cannot change the answer.
+  const play = async (room: ReturnType<typeof practice>) => {
+    let passed = 0
+    while (!room.get()?.error && !room.get()?.tries) {
+      if (room.waiting()) { await vi.advanceTimersByTimeAsync(100); passed += 100 }
+      else await new Promise(done => setImmediate(done))
     }
+    return passed
   }
   const slow = practice('', 2_000)
   try {
-    await pass(7_000)
+    expect(await play(slow)).toBeGreaterThan(5_000)
     expect(slow.get().error).toBeUndefined()
     expect(slow.get().locked).toEqual([1, 2, 3, 4, 5])
   } finally { slow.close() }
   const silent = practice('', 60_000)
   try {
-    await pass(6_000)
+    expect(await play(silent)).toBeLessThanOrEqual(5_100)
     expect(silent.get().error).toBe('We could not reach the practice room.')
   } finally { silent.close() }
 })

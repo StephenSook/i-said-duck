@@ -10,7 +10,8 @@ export const hideMarks = `${marks}, [data-over] { visibility:hidden!important } 
  * its marks for that window, and the picture shows neither state. Take it again. A map that never rests is a fault.
  */
 export async function restingPicture(page: Page, options: PageScreenshotOptions) {
-  for (let i = 0; i < 3; i++) {
+  // Three tries were not enough once on a busy computer. More tries let nothing through: only a picture of a map at rest counts.
+  for (let i = 0; i < 8; i++) {
     const watch = await page.evaluateHandle(() => {
       const seen = { redrawn: 0 }
       const observer = new MutationObserver(list => { seen.redrawn += list.length })
