@@ -43,7 +43,7 @@ export function Privacy() {
         <p className="mt-0">Apps keep your practice round and drafts until you start again. Live drafts, waiting answers and your last instructions expire 24 hours after saving. Apps clear expired saves on read and seats when live rooms close.</p>
         <p>Android keeps links and seat keys for up to four live rooms. They expire 24 hours after their last save.</p>
         <p>On iPhone and iPad, seat keys have no time limit. "Forget rooms" clears live keys, codes and the last link.</p>
-        <p>Rooms with no internet use Bluetooth. The camera scans codes. On every phone, the room file and its key stay until you leave that room.</p>
+        <p>Rooms with no internet use Bluetooth. The camera scans codes. The microphone turns speech into words on your phone. No sound is kept. On every phone, the room file and its key stay until you leave that room.</p>
         <p className="mb-0"><a className="underline" href="https://github.com/StephenSook/i-said-duck/issues" rel="noreferrer" target="_blank">GitHub Issues</a>.</p>
       </div>
     </Shell>
