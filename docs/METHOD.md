@@ -228,7 +228,7 @@ uv run pytest
 
 Three of the tests fit the model on made-up rows. They need the Stan program, version 2.40.0, and are skipped without it. Install it once with `uv run install_cmdstan --version 2.40.0`. Set `NEED_STAN=1` to make a missing Stan a failure and not a skip.
 
-`content/made-up/season/season.json` is a made-up season with five planted habits and three traps. `planted.json` beside it says what they are. The tests must find those five and nothing else.
+`content/made-up/season/season.json` has five defence habits, six attack habits and three traps. The tests must find only the eleven habits in `planted.json` beside it. Both files say `madeUp: true`.
 
 To build from match data you need your own licence for it. Set three variables: `DUCK_RAW` for the match files, `DUCK_DATA` for the tables built from them, and `DUCK_OUT` for a private folder outside this repo. The build refuses to write inside the repo. This repo does not make the tables. `data-build/made_up.py` lists the columns they need. Before `scenes.py`, save which habits to review in `$DUCK_OUT/examples.json` ([the form](SEASON-PAGE.md)). Run these in order:
 

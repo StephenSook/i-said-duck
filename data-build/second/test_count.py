@@ -9,6 +9,12 @@ from .count import Season, adjust, interval, state
 def test_planted():
     cases = Season(made_up.read_season().rows).cases()
     assert sorted((v["early"], v["later"], v["state"]) for v in cases.values() if v["habit"]) == [
+        ((20, 48), (5, 12), "alive"),
+        ((21, 48), (0, 12), "dead"),
+        ((21, 48), (6, 12), "alive"),
+        ((22, 48), (5, 12), "alive"),
+        ((23, 48), (6, 12), "alive"),
+        ((24, 48), (7, 12), "alive"),
         ((25, 44), (6, 11), "alive"),
         ((26, 48), (1, 12), "dead"),
         ((28, 48), (3, 12), "unclear"),
@@ -80,7 +86,7 @@ def test_parquet(tmp_path, capsys):
     assert main([str(tmp_path)]) == 0
     output = capsys.readouterr()
     assert not output.err
-    assert "'habits': 5" in output.out
+    assert "'habits': 11" in output.out
     assert all(p not in output.out for p in sample.players)
     sample.tables()["rounds"].head(0).write_parquet(tmp_path / "rounds.parquet")
     assert main([str(tmp_path)]) == 1

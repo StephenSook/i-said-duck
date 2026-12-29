@@ -1,7 +1,7 @@
 // Counting and filtering. Every number on the page comes from one list of rounds, through countOf.
 import type { Count, Habit, RoundBox, WeaponView } from '@duck/contracts'
 import type { AbilityInfo, HabitData, Kind } from './join.ts'
-import { EARLY_ROUNDS, ENOUGH } from './rule.ts'
+import { ANSWER_CLOSE, EARLY_MATCHES, EARLY_ROUNDS, ENOUGH, LATER_ROUNDS } from './rule.ts'
 import { distance, middle } from './cluster.ts'
 
 export type Part = RoundBox['part']
@@ -107,6 +107,21 @@ export function extras(look: Look, data: HabitData): Record<Extra, string[]> {
   return { patch: all((b) => b.patch), when: boxes.length ? [...WINDOWS] : [], weapon: all((b) => b.weapon), comp: all((b) => compKey(b.comp)) }
 }
 
+export function smallSample(h: Habit) {
+  return h.early.rounds < EARLY_ROUNDS || h.early.series < EARLY_MATCHES || h.later.rounds < LATER_ROUNDS
+}
+
+export function closeSpots(a: Habit, b: Habit) {
+  return a.spotLevel === b.spotLevel && distance(middle(a.spot), middle(b.spot)) <= ANSWER_CLOSE
+}
+
+function firstPair(data: HabitData, own = data.ownTeam) {
+  const shown = data.habits.filter(h => data.worlds[h.map] && h.spot.length && h.early.hits >= 2 && !smallSample(h))
+  const ours = shown.filter(h => h.team === own)
+  return strongest(shown).find(t => t.team !== own && ours.some(u =>
+    t.map === u.map && t.side !== u.side && closeSpots(t, u)))
+}
+
 /** What a link shows. What the link does not say is filled in with the strongest view that fits. */
 export function read(query: URLSearchParams, data: HabitData): Look {
   const text = (key: string) => query.get(key) ?? ''
@@ -125,6 +140,9 @@ export function read(query: URLSearchParams, data: HabitData): Look {
   const agent = text('agent')
   const all = views(data).filter((v) => !agent || said.ability || v.agent === agent)
   let base = Object.keys(said).length ? undefined : all.find((v) => data.ready.includes((v as Partial<Habit>).id ?? ''))
+  if (text('view') === 'both' && ![...PICKS, ...EXTRAS, 'habit', 'agent', 'later', 'on'].some(k => text(k))) {
+    base = firstPair(data, query.get('own') ?? data.ownTeam) ?? base
+  }
   // Let go of what was asked from the right, until something fits.
   const keys = PICKS.filter((k) => said[k] !== undefined)
   for (let n = keys.length; !base && n >= 0; n--) base = all.find((v) => fits(v, Object.fromEntries(keys.slice(0, n).map((k) => [k, said[k]!]))))

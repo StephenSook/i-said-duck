@@ -2,8 +2,8 @@ import type { Habit } from '@duck/contracts'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { SourceTag } from '../ui/SourceTag.tsx'
-import { distance, middle } from './cluster.ts'
-import { countOf, find, isWeapon, menu, read, slice, theirHabits, write, type Look } from './count.ts'
+import { middle } from './cluster.ts'
+import { closeSpots, countOf, find, isWeapon, menu, read, slice, theirHabits, write, type Look } from './count.ts'
 import { Choose, Filters } from './Filters.tsx'
 import { HabitMap, type Letter } from './HabitMap.tsx'
 import type { HabitData } from './join.ts'
@@ -24,7 +24,7 @@ function spots(habits: Habit[], look: Look, data: HabitData) {
     if (count.hits < 2 || !h.spot.length) return []
     const c = data.permissions?.dates === false || !count.to ? { ...count, from: '' } : count
     const line = `${h.team}, ${nice(h.ability)}, ${rate(c)}, ${span(c) || 'Dates unavailable'}.`
-    return [{ at: middle(h.spot), level: h.spotLevel, line }]
+    return [{ at: middle(h.spot), habit: h, line }]
   })
   return { list, few }
 }
@@ -60,7 +60,7 @@ export default function Both({ data }: { data: HabitData }) {
     h.map === look.map && h.side === side), look, data)
   const place = (at: { x: number; y: number }) => near(at, look.map, data) || nice(look.map)
   const pairs = them.list.flatMap(t => us.list
-    .filter(u => t.level === u.level && distance(t.at, u.at) <= ANSWER_CLOSE)
+    .filter(u => closeSpots(t.habit, u.habit))
     .map(u => ({ t, u, at: middle([t.at, u.at]) })))
   const letters: Letter[] = [
     ...pairs.map((pair, i) => ({ ...pair.at, letter: String(i + 1) })),

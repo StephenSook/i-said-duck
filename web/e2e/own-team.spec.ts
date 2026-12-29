@@ -3,6 +3,22 @@ import { files, habit } from '../src/habits/testing.ts'
 import { bothTeams } from '../src/habits/fake.ts'
 import { enter, fits } from './help.ts'
 
+test('Both opens from the example with two numbered pairs in the shipped season', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/habits')
+  await expect(page.locator('[data-seen=habit]')).toBeVisible()
+  await page.getByRole('button', { name: 'Both', exact: true }).press('Enter')
+  await expect(page.getByRole('list', { name: 'Close spots' }).getByRole('listitem')).toHaveText([
+    'Bike rack. They: Lanterns, Trapwire, 29 of 48 rounds, Mar 1 to Mar 4, 2031. We: Teapots, Cyber cage, 22 of 48 rounds, Mar 1 to Mar 4, 2031.',
+    'Bike rack. They: Lanterns, Trapwire, 29 of 48 rounds, Mar 1 to Mar 4, 2031. We: Teapots, Nanoswarm, 23 of 48 rounds, Mar 1 to Mar 4, 2031.',
+  ])
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+    await expect(page.locator('[data-marker] text')).toHaveText(['1', '2', 'T', 'U', 'U', 'U'])
+  }
+})
+
 test('Both loads on the first key press and keeps one floor and a readable list', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/assets/habits-*.json', r => r.fulfill({ json: bothTeams() }))
@@ -129,7 +145,7 @@ test('a small sample that never did it still shows the other teams', async ({ pa
 
 test('only our four surest habits are reachable, each in one press', async ({ page }) => {
   const season = files().season
-  const habits = season.habits.map(h => ({ ...h, team: 'Teapots' }))
+  const habits = season.habits.filter(h => h.side === 'defence').map(h => ({ ...h, team: 'Teapots' }))
   await page.route('**/assets/habits-*.json', route => route.fulfill({ json: { ...season, habits } }))
   await page.goto('/habits?view=us')
   const other = page.getByRole('navigation', { name: 'More of our habits' }).getByRole('button')

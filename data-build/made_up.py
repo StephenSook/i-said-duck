@@ -1,7 +1,7 @@
 """A made-up season. No real team, player, map or match is in it.
 
 `Season` writes tables with the same columns as the real ones, so every test goes through the real
-loader. `write_season` saves a season with five planted habits under content/made-up/season/.
+loader. `write_season` saves the planted habits under content/made-up/season/.
 made_up_page.py turns that season into the files the habit page reads.
 """
 
@@ -186,6 +186,14 @@ PLANTED = [
     ("Kettles", "rooftops", "alarmbot", (45, 70), -5, (7, 7, 6, 8, 3), "unclear"),
     ("Mugs", "rooftops", "spycam", (100, 20), 55, (6, 7, 6, 6, 6), "alive"),
     ("Anchors", "courtyard", "nanoswarm", (62, 66), 6, (6, 6, 7, 7, 1), "dead"),
+]
+ATTACK = [
+    ("Teapots", "courtyard", "cyber-cage", (84, 30), 22, (5, 6, 5, 6, 5), "alive"),
+    ("Teapots", "courtyard", "nanoswarm", (92, 30), 40, (6, 5, 6, 6, 6), "alive"),
+    ("Teapots", "courtyard", "trapwire", (15, 78), 8, (6, 7, 6, 2, 0), "dead"),
+    ("Teapots", "rooftops", "trapwire", (49, 70), 26, (7, 5, 7, 5, 7), "alive"),
+    ("Kettles", "courtyard", "nanoswarm", (34, 25), 28, (5, 4, 6, 5, 5), "alive"),
+    ("Kettles", "rooftops", "cyber-cage", (20, 40), 31, (4, 6, 4, 7, 6), "alive"),
 ]
 # Cases that look like habits and are not. The first team keeps to its spot, but so does everyone else.
 # The second stays under 40%. The third only starts in its last match.
@@ -388,6 +396,12 @@ def plan_season(seed: int = 5) -> dict:
                     if team == defender and agent in fives[team]:
                         x, y = anywhere(map_name, ability)
                         uses.append([number, team, ability, round(x, 1), round(y, 1), rng.randint(-20, 30)])
+            # A second charge. Append it without drawing from the seed used for the original season.
+            for team, board, ability, spot, second, hits, _ in ATTACK:
+                if board == map_name and team in fives:
+                    last = DEFENCE if team == away else 2 * DEFENCE
+                    for number in range(last - hits[day] + 1, last + 1):
+                        uses.append([number, team, ability, *spot, second])
             matches.append({"id": f"made-up-{len(matches) + 1:02}", "day": 10 * m + day + i % 3 / 10,
                             "map": map_name, "home": home, "away": away, "patch": "0.1" if day < 2 else "0.2",
                             "oncePerSecond": map_name == "rooftops" and day == 1,
@@ -450,12 +464,13 @@ def season_files() -> dict[str, str]:
     late = 40
     answers = {"madeUp": True, "note": "What was planted in season.json. Hits, then rounds counted.",
                "habits": [], "traps": []}  # fmt: skip
-    for team, map_name, ability, spot, second, hits, state in PLANTED:
-        each = DEFENCE - (second > late)  # a late setup does not count the round that ended early
-        answers["habits"].append({
-            "team": team, "map": map_name, "ability": ability, "side": "defence", "spot": list(spot),
-            "early": [sum(hits[:4]), 4 * each], "later": [hits[4], each], "state": state,
-        })  # fmt: skip
+    for side, plans in (("defence", PLANTED), ("attack", ATTACK)):
+        for team, map_name, ability, spot, second, hits, state in plans:
+            each = DEFENCE - (second > late)  # a late setup does not count the round that ended early
+            answers["habits"].append({
+                "team": team, "map": map_name, "ability": ability, "side": side, "spot": list(spot),
+                "early": [sum(hits[:4]), 4 * each], "later": [hits[4], each], "state": state,
+            })  # fmt: skip
     for team, map_name, ability, *_, why in TRAPS:
         answers["traps"].append({"team": team, "map": map_name, "ability": ability, "why": why})
     return {

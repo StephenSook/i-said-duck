@@ -22,6 +22,27 @@ async function render(search = 'team=Teapots&map=courtyard&side=defence') {
 const words = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')
 const pairs = (html: string) => html.match(/<ol aria-label="Close spots".*?<\/ol>/s)?.[0] ?? ''
 
+test('Both opens on two numbered pairs and one separate spot in the shipped season', async () => {
+  data = shipped()
+  const html = await render('')
+  expect(html.match(/data-marker="\d+"/g)).toEqual(['data-marker="1"', 'data-marker="2"'])
+  expect(pairs(html).match(/<li>.*?<\/li>/gs)?.map(words)).toEqual([
+    'Bike rack. They: Lanterns, Trapwire, 29 of 48 rounds, Mar 1 to Mar 4, 2031. We: Teapots, Cyber cage, 22 of 48 rounds, Mar 1 to Mar 4, 2031.',
+    'Bike rack. They: Lanterns, Trapwire, 29 of 48 rounds, Mar 1 to Mar 4, 2031. We: Teapots, Nanoswarm, 23 of 48 rounds, Mar 1 to Mar 4, 2031.',
+  ])
+  expect(words(html.match(/<ul aria-label="Other spots".*?<\/ul>/s)![0])).toBe(
+    'Old oak. Teapots, Trapwire, 21 of 48 rounds, Mar 1 to Mar 4, 2031.')
+})
+
+test('Both finds the single Rooftops pair if Courtyard has none and respects a chosen side', async () => {
+  data = shipped()
+  data.habits = data.habits.filter(h => h.map !== 'courtyard')
+  const html = await render('')
+  expect(pairs(html).match(/<li/g)).toHaveLength(1)
+  expect(words(pairs(html))).toBe('Roof hatch. They: Kettles, Alarmbot, 28 of 48 rounds, Mar 11 to Mar 14, 2031. We: Teapots, Trapwire, 24 of 48 rounds, Mar 11 to Mar 14, 2031.')
+  expect(pairs(await render('map=rooftops&team=Kettles&side=attack'))).toBe('')
+})
+
 test('at six metres the two opposite sides have one number with separate counts and dates', async () => {
   plant()
   const html = await render()

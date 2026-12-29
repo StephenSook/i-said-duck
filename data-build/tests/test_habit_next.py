@@ -29,21 +29,27 @@ def test_next_counts():
             matches = [m for m in plan["matches"] if m["map"] == h["map"]]
             mine = sorted(m["day"] for m in matches if h["team"] in (m["home"], m["away"]))
             cut = mine[-1]
-            planted = next(p for p in made_up.PLANTED if p[:3] == (h["team"], h["map"], h["ability"]))
+            defence = h["side"] == "defence"
+            plans = made_up.PLANTED if defence else made_up.ATTACK
+            planted = next(p for p in plans if p[:3] == (h["team"], h["map"], h["ability"]))
             points, totals, hits = [], Counter(), Counter()
             for m in sorted(matches, key=lambda r: r["day"]):
+                uses = {}
                 for n, team, ability, x, y, _ in m["uses"]:
-                    if ability != h["ability"] or team != (m["home"] if n <= 12 else m["away"]):
+                    defender = m["home"] if n <= 12 else m["away"]
+                    if ability != h["ability"] or (team == defender) != defence:
                         continue
                     if planted[4] > 40 and n % 12 == 0:
                         continue
-                    at = (x, y)
+                    uses.setdefault((n, team), []).append((x, y))
+                for (_, team), spots in uses.items():
+                    hit = any(dist(at, planted[3]) <= 3 for at in spots)
                     if team == h["team"]:
-                        if dist(at, planted[3]) > 3:
-                            points.append(("early" if m["day"] < cut else "later", at))
+                        if not hit:
+                            points.extend(("early" if m["day"] < cut else "later", at) for at in spots)
                     elif m["day"] < cut:
                         totals[team] += 1
-                        hits[team] += dist(at, planted[3]) <= 3
+                        hits[team] += hit
             assert sum(totals.values()) == h["others"]["rounds"]
             assert sum(hits.values()) == h["others"]["hits"]
             ratios = [hits[t] / n for t, n in totals.items() if n >= 10]
