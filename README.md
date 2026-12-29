@@ -42,6 +42,8 @@ Giving the most common practice answer every time gets 6 of 30. Picking one at r
 
 On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above. No person has played there yet. The Android and iPhone/iPad apps have only joined rooms on a local server.
 
+The Android app is a download under **Releases** on this page. Its rounds are made up. The iPhone app is not public yet.
+
 <details>
 <summary>First screen, project files and checks</summary>
 

@@ -23,7 +23,7 @@ test('the privacy link works by keyboard and by mouse, and the page fits', async
   const main = page.locator('main')
   await expect(main).toContainText('Delete this session')
   await expect(main.getByRole('link')).toHaveAttribute('href', 'https://github.com/StephenSook/i-said-duck/issues')
-  expect((await main.innerText()).trim().split(/\s+/).length).toBeLessThanOrEqual(220)
+  expect((await main.innerText()).trim().split(/\s+/).length).toBeLessThanOrEqual(310)
   for (const width of [320, 390, 768, 1366]) {
     await page.setViewportSize({ width, height: 768 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

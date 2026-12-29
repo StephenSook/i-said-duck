@@ -15,7 +15,7 @@ data class SeasonResponse(
 
 const val SEASON_TIMEOUT_MS = 8000L
 private const val LIMIT = 2_000_000
-private val source = Regex("""(?:^|\s)data-source="/solo/([A-Za-z0-9_-]{1,64})/"(?=\s|/?>|$)""")
+private val folder = Regex("/solo/([A-Za-z0-9_-]{1,64})/")
 private val jsonType = Regex("""application/json(?:\s*;\s*charset=utf-8)?""", RegexOption.IGNORE_CASE)
 
 fun readFloor(
@@ -28,9 +28,8 @@ fun readFloor(
         val response = http.get(invite.origin + path, remaining())
         return response.body.use { input ->
             require(response.status == 200 && response.length <= LIMIT)
-            if (version != null) {
-                require(response.version == version && jsonType.matches(response.contentType.orEmpty()))
-            }
+            require(jsonType.matches(response.contentType.orEmpty()))
+            require(version == null || response.version == version)
             val bytes = ByteArrayOutputStream()
             val buffer = ByteArray(8192)
             while (true) {
@@ -44,7 +43,10 @@ fun readFloor(
         }
     }
 
-    val version = requireNotNull(source.find(read("/"))).groupValues[1]
+    // The server says which season the site uses. No address means the made-up one.
+    val address = Json.parseToJsonElement(read("/solo/now")).jsonObject.getValue("address").jsonPrimitive
+    require(address.isString)
+    val version = requireNotNull(folder.matchEntire(address.content)).groupValues[1]
     fun file(name: String) = Json.parseToJsonElement(read("/solo/$version/$name.json", version)).jsonObject
     val maps = file("maps")
     val world = file("world")

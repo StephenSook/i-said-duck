@@ -11,7 +11,7 @@ import okhttp3.Request
 internal fun seasonRequest(url: String): Request = Request.Builder()
     .url(url)
     .header("Cache-Control", "no-store")
-    .header("Accept", if (url.endsWith('/')) "text/html" else "application/json")
+    .header("Accept", "application/json")
     .build()
 
 private class SeasonCall : SeasonHttp {

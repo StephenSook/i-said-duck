@@ -39,6 +39,7 @@ pnpm data:switch made-up
 - **At the next request:** solo files answer 404, pages load the made-up season, new rooms are made up, saved match sessions are closed, and an open match room shows nothing more. Phones get their rounds only from the room, so they stop too.
 - **Within about 30 seconds:** open match rooms where nobody does anything close by themselves.
 - **If the switch does not answer**, new rooms are made up and match files are refused. An open match room pauses: it sends nothing, and every screen says that it is trying again. It goes on when the switch answers. After 2 minutes without an answer it closes. Uploads and this command can cause such a pause, so do not run them in the middle of a live round.
+- **Which phones:** the apps need version 0.1.1 or newer. Version 0.1.0 looks for the season inside our page, where it no longer is, so it cannot load the map of a match round. Made-up rounds work in both.
 - **What it cannot reach:** a page that is already open keeps what it shows until it is reloaded. A phone with no connection keeps the player's own arrow for up to a day.
 - **If the command fails:** in the Cloudflare dashboard open D1, `i-said-duck`, Console, and run `DELETE FROM settings;`. A missing setting means off.
 - It goes off by itself on **February 3, 2027 at 6:00 PM ET**. After that no setting turns it on.
