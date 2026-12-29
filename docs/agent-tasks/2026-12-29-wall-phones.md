@@ -38,6 +38,7 @@ From `apps/android`, run `./gradlew :room:test --tests '*WallRuleTest' --info` t
 - The cause was in the iPhone app. It asked "is this inside a wall" with the test made for the target spot, which also counts the edge. Claude Code gave it the website's exact test.
 - Claude Code ran 9,000 random drags, taps and list walks through each app's own drawing code, then through the shared rule. iPhone: 167 of 7,216 refused before the fix, 7 of 7,033 after it. Android: 2 of 7,032. Six maps, three of them tilted, and two of three dots on or beside a wall.
 - Android: all 149 tests of the room module passed, with these two new ones. The agent could not run them.
+- GitHub then stopped the first version: following a finger took 4.1 ms, and the limit is 4. The new wall test copied each wall every time. Without the copy it takes 0.9 ms on a Mac, and the code before this change took 0.96. The limit did not change.
 - Not checked on a real phone.
 
 Commits: 8560e42cee4c, 755cd6373e49
