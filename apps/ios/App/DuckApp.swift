@@ -120,7 +120,10 @@ extension Content {
     /// Every button goes through here. A refused action leaves the room as it was and says why.
     func act(_ change: (inout Room) throws(Refusal) -> Void) {
         do {
-            try change(&room)
+            // Change a copy. A button may read the game while it acts, and Swift stops the app if the room is open for change.
+            var next = room
+            try change(&next)
+            room = next
             if let line = room.bigScreen.finishedLine { LastCardFile.save(line) }
             sentence = nil
             if case .revealed(let shown, _) = room.view {
