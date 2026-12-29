@@ -8,7 +8,7 @@ import { SEATS, viewFor, type Room } from './room.ts'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: ReactNode }) => children }))
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
-await rest
+await rest()
 export const inRouter = (node: ReactNode) => renderToStaticMarkup(createElement(MemoryRouter, null, node))
 export const page = (room: Room, mine: Draft | null = null, together = false) => inRouter(createElement(Steps, {
   together, room, side: '', seat: room.phase === 'drawing' ? SEATS[room.now.answers.length] ?? null : null, coach: viewFor('coach', room), saved: true,

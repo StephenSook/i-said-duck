@@ -1,9 +1,9 @@
 import type { Goal } from '@duck/contracts'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import { selected } from '../source/index.ts'
 import { exampleFor, madeUp, headers, type Content } from '../content.ts'
-import type { apply, ReadRound } from '../local/room.ts'
+import type { apply, Room } from '../local/room.ts'
 import { SEATS, newRoom, writingView } from '../local/setup.ts'
 import { endVisit } from '../local/keep.ts'
 import { isOpening, restoreOpening } from '../local/snapshot.ts'
@@ -21,6 +21,20 @@ const Steps = later<SessionProps>(async () => {
   play = await import('./Steps.tsx')
   return Session
 })
+let restore: typeof import('../local/pack.ts').restore | undefined
+const Resume = later<SessionProps>(async () => {
+  const [, pack] = await Promise.all([Steps.first(), import('../local/pack.ts')])
+  restore = pack.restore
+  return Session
+})
+// A link or a reload that opens on a result asks for every file it needs at once.
+const withResult = async (first: Promise<unknown>) => {
+  await Promise.all([first, import('./After.tsx')])
+  await play!.rest()
+  return Session
+}
+const Result = later<SessionProps>(() => withResult(Steps.first()))
+const ResumeResult = later<SessionProps>(() => withResult(Resume.first()))
 
 // Keep the season off the critical path of the ordinary first page.
 const OtherMaps = later(() => import('./OtherMaps.tsx').then(m => m.OtherMaps))
@@ -29,18 +43,19 @@ const Example = later(() => import('./After.tsx').then(m => m.Example))
 const Recorded = later(() => import('../local/recordingMaps.ts').then(({ recordings }) =>
   function RecordedPractice() { return <Practice choose={() => recordings} /> },
 ))
+const moment = <p className="card" role="status">One moment</p>
 
 export function Solo() {
   const { search, hash } = useLocation()
   const link = window.duckDraft ? null : readLink(hash)
   const params = new URLSearchParams(search)
-  if (params.get('example') === 'reveal') return <Example.Page />
+  if (params.get('example') === 'reveal') return <Suspense fallback={moment}><Example.Page /></Suspense>
   const run = params.get('recording')
-  if (run && headers[Number(run)] && !window.duckDraft) return <Recorded.Page />
+  if (run && headers[Number(run)] && !window.duckDraft) return <Suspense fallback={moment}><Recorded.Page /></Suspense>
   const habit = params.get('habit')
   const extra = link ? !madeUp.scenes.some(r => r.scene.id === link.round)
     : habit && !madeUp.scenes.some(r => r.habitId === habit)
-  if (!selected && extra) return <OtherMaps.Page />
+  if (!selected && extra) return <Suspense fallback={moment}><OtherMaps.Page /></Suspense>
   return <Practice choose={(id, scene) => selected ? exampleFor(selected.examples, id, scene) : madeUp} />
 }
 
@@ -54,10 +69,17 @@ export function Practice(props: Options) {
   // Keep the same wrapper after a reload. Switching it on the first lock would reset focus.
   const id = stepId(state)
   const old = useMemo(() => id && !steps.has(id) ? storedStep(id) : null, [id, steps])
-  const needsSteps = !window.duckDraft && (!!readLink(hash) || (!!old?.room && !isOpening(old.room)))
-  const [resume] = useState(needsSteps)
-  const Page = (play ? resume : needsSteps) ? Steps.Page : Session
-  return <Page {...props} steps={steps} old={old} />
+  const saved = old?.room && !isOpening(old.room)
+  const link = readLink(hash)
+  const needed = window.duckDraft ? null
+    : saved ? old.room.phase === 'drawing' ? Resume : ResumeResult
+      : link ? link.step === 'draw' ? Steps : Result : null
+  const [initial] = useState(needed)
+  const ready = saved ? restore : play
+  const Page = (ready ? initial : needed)?.Page ?? Session
+  return <Suspense fallback={moment}>
+    <Page {...props} steps={steps} old={old} />
+  </Suspense>
 }
 
 function Session({ choose, WayIn, together = false, steps, old }: SessionProps) {
@@ -72,7 +94,7 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
   }
   const { step, link, go } = useSteps(steps, (packed, mine) => {
     const content = choose(packed.habitId)
-    if (!isOpening(packed)) return play!.restore(packed, content, mine)
+    if (!isOpening(packed)) return restore!(packed, content, mine)
     if (mine) throw Error('Unexpected drawing in saved opening')
     return { room: restoreOpening(packed, content) }
   }, start, old)
@@ -112,7 +134,8 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
       const from = entry()
       setWaiting(true)
       try {
-        const result = await play.recordedRoom(room, recording)
+        const { recordedRoom } = await play.replay()
+        const result = await recordedRoom(room, recording)
         if (entry() === from) {
           rememberResult(result)
           go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null })
@@ -130,9 +153,11 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
     const hash = msg.type === 'seal' ? await sealHash(room.id, roundId, msg.wording.trim(), msg.goals, salt) : ''
     const next = apply(room, role, msg, { now: Date.now(), salt, hash })
     if (msg.type === 'seal' && link && 'room' in next) {
-      const shared = await play.sharedStep(next.room, link)
+      const shared = await play.sharedStep(next.room, link).catch(() => null)
       busy.current = false
-      if (entry() === from) go(shared, 'replace')
+      if (entry() !== from) return
+      if (!shared) return setFault(failed)
+      go(shared, 'replace')
       return
     }
     busy.current = false
@@ -161,12 +186,7 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
     }
     await tell('coach', { type: 'seal', roundId, wording, goals })
   }
-  const onRead: ReadRound = (id, choice) => {
-    const next = play!.readRound(room, id, choice)
-    if (next === room) return
-    play!.reviseSentence(next.shown.at(-1)!)
-    go({ ...step, room: next }, 'replace')
-  }
+  const onRead = (room: Room) => go({ ...step, room }, 'replace')
   const show = (page: Side) => go({ room, side: page, mine: step.mine })
 
   // Rebuild from the public round and words only.
@@ -177,7 +197,7 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
     void tell('coach', { type: 'seal', roundId, wording: link.words, goals: link.goals })
   }, [link, tell, roundId, room.now.sceneId])
 
-  // Start once the form works. Have the whole round here before seat one can go offline.
+  // Fetch the pad once the form works. The pad fetches the result screens.
   useEffect(() => {
     if (!Steps.here()) void Steps.first().catch(() => { /* begin retries with the form still open */ })
   }, [])
