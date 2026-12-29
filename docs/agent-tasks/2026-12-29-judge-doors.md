@@ -25,3 +25,12 @@ Stephen asked for links to existing screens and accurate wording. All examples u
 The sandbox blocked the local pipe for `pnpm exec tsx scripts/judges.ts --write` and `pnpm check`. I ran the same guide script with `pnpm exec node --import tsx scripts/judges.ts --write`. It passed.
 
 The sandbox blocked the server tests and the browser preview on port 4391. Approval requests failed. Playwright listed 42 tests in the judge and how files. None ran. I did not check the live site, keyboard use, reduced motion or layout at 320, 390, 768 and 1366 pixels.
+
+## After the agent
+
+- To stay at three links in the README, the agent took out the link to the AI story. Claude Code put it back and set our own limit to four.
+- `pnpm check` passed. 224 browser tests passed for the judge page, access, very large text, look, reading and How it works, on a laptop and a phone. The agent could not run them.
+- Claude Code looked at the judge page at 1366 and 390 pixels wide.
+- Not checked: the links on the live site, because this is not online yet.
+
+Commits: 744881df76b7, aa8be66e34d1
