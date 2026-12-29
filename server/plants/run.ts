@@ -14,6 +14,7 @@ type Check = [name: string, command: string]
 const SERVER: Check[] = [['server tests', 'pnpm --filter server exec vitest run --testTimeout=30000 --reporter=json --outputFile=coverage/plants.json'], ['room rules', 'pnpm exec vitest run spec --reporter=json --outputFile=coverage/plants.json']]
 const SITE: Check[] = [['lint', 'pnpm exec eslint web/src/main.tsx'], ['leak scan', 'pnpm build && pnpm leaks']]
 const UPLOAD: Check[] = [['upload tests', 'pnpm exec vitest run scripts/pack_season.test.ts scripts/match_switch.test.ts --reporter=json --outputFile=coverage/upload.json']]
+const WALLS: Check[] = [['wall tests', 'pnpm exec vitest run scripts/wall_rule.test.ts contracts/src/walls.test.ts web/src/local/session.test.ts --reporter=json --outputFile=coverage/walls.json']]
 const TYPES: Check = ['types', 'pnpm typecheck']
 
 const run = (command: string, cwd: string) => new Promise<{ ok: boolean; text: string }>((done) => {
@@ -24,7 +25,7 @@ const run = (command: string, cwd: string) => new Promise<{ ok: boolean; text: s
   child.on('close', (code) => done({ ok: code === 0, text }))
 })
 // Git ignores this folder, so the leak scan beside the tests does not read a half-written report.
-const REPORTS: Record<string, string> = { 'server tests': 'server/coverage/plants.json', 'room rules': 'coverage/plants.json', 'upload tests': 'coverage/upload.json' }
+const REPORTS: Record<string, string> = { 'server tests': 'server/coverage/plants.json', 'room rules': 'coverage/plants.json', 'upload tests': 'coverage/upload.json', 'wall tests': 'coverage/walls.json' }
 
 /** Waits for all of them, also when one fails, so nothing still works in a folder that is about to go. */
 async function all(work: Promise<void>[]) {
@@ -48,7 +49,7 @@ async function look(dir: string, planted: Plant | null) {
   const who = planted?.id ?? 'the clean copy'
   const by: string[] = []
   // A plant that does not compile would fail every test and count as caught, so that stops the run.
-  await all((planted ? site ? [TYPES, ...SITE] : [TYPES, ...SERVER, ...(planted.where === 'match files' ? UPLOAD : [])] : [TYPES, ...SERVER, ...UPLOAD, ...SITE]).map(async ([name, command]) => {
+  await all((planted ? site ? [TYPES, ...SITE] : [TYPES, ...SERVER, ...(planted.where === 'match files' ? UPLOAD : planted.where === 'walls' ? WALLS : [])] : [TYPES, ...SERVER, ...UPLOAD, ...WALLS, ...SITE]).map(async ([name, command]) => {
     const { ok, text } = await run(command, dir)
     if (ok) return
     if (name === 'types' || /Build failed|error during build/i.test(text)) throw new Error(`${who} does not compile\n${text}`)

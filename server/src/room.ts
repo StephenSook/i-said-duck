@@ -2,12 +2,13 @@
 // It may be put to sleep between any two messages, so nothing that matters lives only in memory.
 import { DurableObject } from 'cloudflare:workers'
 import { createHash, randomBytes } from 'node:crypto'
-import type { ClientMsg, Fault, Role, RoomCreated, Seat, ServerMsg, SessionCreated } from '@duck/contracts'
+import type { ClientMsg, Draft, Fault, PublicScene, Role, RoomCreated, Seat, ServerMsg, SessionCreated } from '@duck/contracts'
 import { MAX, ParseError, parseClientMsg } from '@duck/contracts/parse'
 import { sealBytes } from '@duck/contracts/seal'
 import type { Env } from './index.ts'
 import { logFailure } from './log.ts'
-import { MATCH_ENDS, askSwitch, matchRounds } from './match.ts'
+import { behindWall, type Floor } from './floors.ts'
+import { MATCH_ENDS, askSwitch, matchFloors, matchRounds } from './match.ts'
 import { MADE_UP, type Rounds } from './rounds.ts'
 import { SEATS, apply, newRoom, type RoomState, type Tools } from './rules.ts'
 import { keep, type Saving } from './sessions.ts'
@@ -180,9 +181,9 @@ export class Room extends DurableObject<Env> {
   override webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): void | Promise<void> {
     if (!this.saved?.match) return this.hear(ws, raw)
     // The next message waits until this one is done, so asking for the switch never changes their order.
-    return this.ctx.blockConcurrencyWhile(async () => { if (await this.allowed() === 'yes') this.hear(ws, raw) })
+    return this.ctx.blockConcurrencyWhile(async () => { if (await this.allowed() === 'yes') await this.hear(ws, raw) })
   }
-  private hear(ws: WebSocket, raw: string | ArrayBuffer) {
+  private hear(ws: WebSocket, raw: string | ArrayBuffer): void | Promise<void> {
     if (!this.saved) return ws.close(4004, 'This room has closed.')
     const { role } = ws.deserializeAttachment() as Badge
     const speed = this.tooFast(ws)
@@ -204,7 +205,30 @@ export class Room extends DurableObject<Env> {
       if (msg.type === 'hello' && 'token' in msg && msg.token === this.saved.keys.seats[role].token) return // only to say the key arrived
     }
 
-    const step = apply(this.saved.state, role, msg, this.tools())
+    const { phase, now } = this.saved.state
+    // Only a new arrow in a match room needs the uploaded walls. The next message still waits, see webSocketMessage.
+    if (this.saved.match && msg.type === 'lock' && phase === 'drawing' && !now.answers.some((a) => a.seat === role)) {
+      return this.floorsFor(msg.draft.path, now.record!.scene).then((floors) => this.act(ws, role, msg, floors))
+    }
+    this.act(ws, role, msg)
+  }
+  /** The maps of this room's own upload, read once and then kept with the room. */
+  private async floorsFor(path: Draft['path'], scene: PublicScene): Promise<Floor[]> {
+    const { kv } = this.ctx.storage
+    const version = this.saved!.match!
+    let floors = kv.get<Floor[]>('floors')
+    if (!floors) {
+      floors = await matchFloors(this.env.DB, version) ?? undefined
+      if (!floors) return [] // not kept, so the next arrow asks again
+      kv.put('floors', floors)
+    }
+    // After a newer upload a page can have other walls than this room. Then a wall here says nothing about what the player saw.
+    if (behindWall(path, scene, floors) && (await askSwitch(this.env.DB)).version !== version) return []
+    return floors
+  }
+  private act(ws: WebSocket, role: Role, msg: ClientMsg, floors: Floor[] = []) {
+    if (!this.saved) return
+    const step = apply(this.saved.state, role, msg, { ...this.tools(), floors })
     if ('refused' in step) {
       this.refuse(ws, step.refused)
       return this.show([role], ws)

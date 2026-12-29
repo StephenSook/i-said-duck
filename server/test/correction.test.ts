@@ -26,7 +26,7 @@ async function revealed({ answered = SEATS, clears = false, hold = false, goals 
   await t.coach.ask({ type: 'seal', roundId: 'round-1', wording: 'Somebody clear the low road first.', goals })
   for (const seat of answered) {
     const from = arrow(seat).path[0]!
-    const more = clears && seat === 1 ? { path: [from, { x: 44, y: 36 }], leaveAt: 0, stamp: { ability: 'drone', at: 1 } } : hold ? { path: [from], leaveAt: 0, hold } : {}
+    const more = clears && seat === 1 ? { path: [from, { x: 32, y: 45 }, { x: 44, y: 36 }], leaveAt: 0, stamp: { ability: 'drone', at: 1 } } : hold ? { path: [from], leaveAt: 0, hold } : {}
     expect((await lock(t, seat, more)).refused).toBeNull()
   }
   if (answered.length < 5) await waitThirtySeconds(t)

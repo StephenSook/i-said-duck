@@ -19,7 +19,7 @@ const messages = {
 }
 
 export class SessionError extends Error {
-  constructor(readonly kind: keyof typeof messages) { super(messages[kind]) }
+  constructor(readonly kind: keyof typeof messages, said = messages[kind]) { super(said) }
 }
 
 function object(value: unknown, ...fields: string[]): Record<string, unknown> {
@@ -32,6 +32,14 @@ const view = (data: unknown): View => {
   const parsed = parseServerMsg({ type: 'view', view: data })
   if (parsed.type !== 'view') throw new SessionError('reply')
   return parsed.view
+}
+
+/** The server's own words about a drawing, like in a live room. Anything that is not one of our refusals gets the general line. */
+function whyNot(data: unknown): string | undefined {
+  try {
+    const said = parseServerMsg({ type: 'refused', ...object(data, 'field', 'why', 'fix') })
+    if (said.type === 'refused') return said.why + ' ' + said.fix
+  } catch { /* not ours */ }
 }
 
 function closed(data: unknown, id: string): SessionClosed {
@@ -75,7 +83,8 @@ async function request<T>(path: string, method: string, key: string | undefined,
     if (method === 'DELETE' && response.status === 204) return read(null)
     if (!response.headers.get('content-type')?.includes('application/json')) throw new SessionError('server')
     if (response.status === 404) throw new SessionError('missing')
-    if (path.endsWith('/lock') && [400, 422].includes(response.status)) throw new SessionError('drawing')
+    if (path.endsWith('/lock') && response.status === 422) throw new SessionError('drawing', whyNot(await response.json().catch(() => null)))
+    if (path.endsWith('/lock') && response.status === 400) throw new SessionError('drawing')
     if (!response.ok || method === 'DELETE') throw new SessionError('refused')
     try { return read(await response.json()) } catch { throw new SessionError('reply') }
   }
