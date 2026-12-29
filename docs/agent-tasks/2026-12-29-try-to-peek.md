@@ -33,6 +33,9 @@ Claude Code read every changed line. Codex left out the attempts that the page w
 - A script takes your seat and draws your arrow too. You only try to see the others.
 - The live test ran in a real browser against the room server. Six attempts, no arrow. Then the coach's reveal, and the same scan found all five.
 
+- A review bot found that a slow room could be dropped while it still answered. Now every step of the setup has its own time limit. The new test failed first.
+- The live test once failed on GitHub, because the answer came between two quick presses. Now it counts every message and request that leaves the page.
+
 **Not checked:** Six attempts are not every attempt. The answers are for one room, on one computer. No person has tried the page.
 
-Commits: f3c914e39f52, c43aea24445f
+Commits: f3c914e39f52, c43aea24445f, e951088afcbf
