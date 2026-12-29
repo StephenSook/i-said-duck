@@ -90,11 +90,12 @@ def search(casts, rounds, side="defence", repeats=200, seed=SEED):
             rows = t.with_agent(board, agent)
             if rows.size < habits.MIN_EARLY_ROUNDS + habits.MIN_LATER_ROUNDS:
                 continue
-            devices = [
-                d
-                for a, who in load.AGENT_OF.items()
-                if who == agent and a in t.casts and (d := _spots(t, rows, a))
-            ]
+            devices = []
+            for ability, who in load.AGENT_OF.items():
+                if who == agent and ability in t.casts:
+                    device = _spots(t, rows, ability)
+                    if device is not None:
+                        devices.append(device)
             if not devices:
                 continue
             _, team = np.unique(t.team[rows], return_inverse=True)

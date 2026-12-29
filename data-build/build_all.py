@@ -164,7 +164,7 @@ def main() -> int:
     def save(name: str, value) -> None:
         (out / f"{name}.json").write_text(json.dumps(value))
 
-    by_side, all_found, comparisons = {}, [], []
+    by_side, all_found, comparisons, answered = {}, [], [], []
     for side in ("defence", "attack"):
         found = habits.find_habits(casts, rounds, side, floors)
         cases = habits.count_cases(casts, rounds, side)

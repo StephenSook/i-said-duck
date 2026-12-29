@@ -37,3 +37,9 @@ I checked both files under `content/made-up/` byte for byte.
 - The sandbox blocked the local pipe for `tsx` during `pnpm check` and the preview on port 4391. Both approval requests failed. The separate server suite did not run.
 - Playwright listed six cases in `stands.spec.ts`, including the planted example. No browser test ran. Keyboard focus, reduced motion, button size and layout at 320, 390, 768 and 1366 pixels remain unchecked in a browser.
 - No real data, deployment or commit.
+
+## After the agent
+
+Claude Code read every line of the change and joined it with the newest work.
+
+Commits: 03a5907c0928

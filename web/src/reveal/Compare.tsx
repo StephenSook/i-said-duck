@@ -41,7 +41,8 @@ function SharedClock({ ends, step, children }: { ends: number[]; step: boolean; 
   return <div className="relative">
     <div className="card sticky top-0 z-4 mb-4 flex items-center gap-3 px-4 py-2 lg:mb-6">
       {button}
-      <input {...slider} className={slider.className + ' flex-1'} aria-label="Round time"
+      {/* The coach holds the right edge of this bar, so the slider stops before her hand. */}
+      <input {...slider} className={slider.className + ' me-12 flex-1'} aria-label="Round time"
         aria-valuetext={at === null ? 'All paths' : `Second ${+at.toFixed(1)}`} />
     </div>
     <Second value={at}>

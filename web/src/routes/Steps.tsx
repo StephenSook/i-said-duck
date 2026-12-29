@@ -1,30 +1,21 @@
 import { ourTurret, perspective } from '../us.ts'
 import type { Draft, Seat, View } from '@duck/contracts'
 import { Five, Head } from '../art/Figures.tsx'
-import { sample } from '../content.ts'
-import { RoundScenes } from '../ui/SourceTag.tsx'
-import { Link } from 'react-router'
-import { before, world as exampleWorld } from '../story/example.ts'
 import { Why } from '../draw/Why.tsx'
 import { anotherHabit } from '../local/courtyard.ts'
-import { CopyRound } from '../local/CopyRound.tsx'
 import { shareable } from '../local/share.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
 import { MAX_ROUNDS, recordOf, SEATS, viewFor, type apply, type ReadRound, type Room } from '../local/room.ts'
 import { matchingRecordings, recordingFor, recordingsForScene, runLabel } from '../local/recorded.ts'
 import { countLine } from '../local/replay.ts'
-import { RecordedResult } from '../local/RecordedResult.tsx'
 import { Sentences } from '../local/Sentences.tsx'
 import type { Side } from '../local/useSteps.ts'
-import { CardView } from '../reveal/CardView.tsx'
-import { Compare } from '../reveal/Compare.tsx'
-import { Reveal } from '../reveal/Reveal.tsx'
 import { FINISH, lastAction, LastLine } from '../ui/CoachForms.tsx'
-import { Reword } from '../local/Reword.tsx'
 import { Seats } from '../ui/Seats.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
+import { later } from '../ui/later.tsx'
 import { day, GOALS, habitLine, readable } from '../ui/words.ts'
 
 export { recordedRoom, sharedStep } from '../local/replay.ts'
@@ -42,14 +33,20 @@ export function rememberResult(room: Room) {
   rememberSentence(room.id, original ? { ...shown, reading: original.reading, goals: original.goals } : shown)
 }
 
-export function Example() {
-  return <Shell tone="night" title="Made-up example" loops>
-    <RoundScenes.Provider value={sample.scenes}>
-      <Reveal world={exampleWorld} shown={before} group={<b>Made-up example. "{before.wording}"</b>}
-        action={<Link className="button" to="/">Try it yourself</Link>} />
-    </RoundScenes.Provider>
-  </Shell>
+// Seat 1 needs none of these, and a slow phone should not wait for them. They come while the first seat draws.
+const after = () => import('./After.tsx')
+const parts = {
+  CardView: later(() => after().then(m => m.CardView)),
+  Compare: later(() => after().then(m => m.Compare)),
+  CopyRound: later(() => after().then(m => m.CopyRound)),
+  RecordedResult: later(() => after().then(m => m.RecordedResult)),
+  Reveal: later(() => after().then(m => m.Reveal)),
+  Reword: later(() => after().then(m => m.Reword)),
 }
+/** Ends when every later screen is here. When one does not come, that screen asks again itself. */
+export const rest = Promise.allSettled(Object.values(parts).map(part => part.first()))
+const [CardView, Compare, CopyRound, RecordedResult, Reveal, Reword] =
+  [parts.CardView.Page, parts.Compare.Page, parts.CopyRound.Page, parts.RecordedResult.Page, parts.Reveal.Page, parts.Reword.Page]
 
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
 type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown

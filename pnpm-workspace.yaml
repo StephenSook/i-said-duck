@@ -7,3 +7,6 @@ onlyBuiltDependencies:
   - esbuild
 ignoredBuiltDependencies:
   - workerd
+
+# An old Node stops here with a plain message. Before, it warned and then failed in a strange place.
+engineStrict: true
