@@ -31,6 +31,8 @@ The server and Rust room are Pravin's part. The separate importer at `scripts/ad
 
 Claude Code added the field to the contract first and read every changed line. The server's own tests and the Rust protocol tests still pass with the new field.
 
+It also fixed the importer. A test with a guess in both rounds failed first, because the script dropped the choice.
+
 **Not checked:** The browser tests have not run yet. No server test covers the new field. The Rust core refuses it, so rooms with no internet do not have it.
 
 Commits: ce5791a550e6, 977fdf72925c
