@@ -43,8 +43,8 @@ fun readFloor(
         }
     }
 
-    // The server says which season the site uses. No address means the made-up one.
-    val address = Json.parseToJsonElement(read("/solo/now")).jsonObject.getValue("address").jsonPrimitive
+    // The server says where the maps of this room are. No address means that it has none for us.
+    val address = Json.parseToJsonElement(read("/solo/now?room=${invite.room}")).jsonObject.getValue("address").jsonPrimitive
     require(address.isString)
     val version = requireNotNull(folder.matchEntire(address.content)).groupValues[1]
     fun file(name: String) = Json.parseToJsonElement(read("/solo/$version/$name.json", version)).jsonObject

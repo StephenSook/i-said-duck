@@ -37,7 +37,8 @@ it('the server names a season, and says null when match files are off', async ()
 it.each(Object.entries(phones))('the %s app asks the same address, and its tests use the answer the server gives', async (_name, [app, tests]) => {
   const said = await (await answer({ mode: 'match', version: 'NAME', ready: 1 })).text()
   const code = read(app)
-  expect(code).toContain('solo/now"')
+  // With the id of its room, because the site may be made up for everybody else.
+  expect(code).toMatch(/solo\/now"\)\.appending\(queryItems: \[URLQueryItem\(name: "room", value: room\)\]\)|"\/solo\/now\?room=\$\{invite\.room\}"/)
   // The old way: the address of the season was written into the page.
   expect(code).not.toContain('data-source')
   for (const field of Object.keys(JSON.parse(said) as object)) expect(code).toMatch(new RegExp(`let ${field}:|getValue\\("${field}"\\)`))

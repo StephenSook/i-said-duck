@@ -63,11 +63,11 @@ final class SeasonConnection: NSObject, SeasonHTTP, URLSessionTaskDelegate {
     }
 }
 
-/// What the server says when it is asked which season the site uses. No address means the made-up one.
+/// What the server says when it is asked where the maps of this room are. No address means that it has none for us.
 private struct SeasonAnswer: Decodable { let address: String? }
 
 extension SeasonHTTP {
-    func load(_ scenes: [PublicScene], at site: URL, constants: Constants, timeout: Duration) async throws -> [LiveMap?] {
+    func load(_ scenes: [PublicScene], room: String, at site: URL, constants: Constants, timeout: Duration) async throws -> [LiveMap?] {
         let deadline = ContinuousClock.now + timeout
         return try await withThrowingTaskGroup(of: [LiveMap?].self) { group in
             group.addTask {
@@ -76,7 +76,8 @@ extension SeasonHTTP {
             }
             group.addTask {
                 try Task.checkCancellation()
-                let answer = try await self.get(SeasonFile(site.appending(path: "solo/now")))
+                let ask = site.appending(path: "solo/now").appending(queryItems: [URLQueryItem(name: "room", value: room)])
+                let answer = try await self.get(SeasonFile(ask))
                 guard let match = try JSONDecoder().decode(SeasonAnswer.self, from: answer).address?
                     .wholeMatch(of: #/^/solo/([A-Za-z0-9_-]{1,64})/$/#)
                 else { throw URLError(.resourceUnavailable) }
