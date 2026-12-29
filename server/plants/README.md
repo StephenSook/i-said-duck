@@ -47,3 +47,7 @@ V9 | The big screen gets the coach's view, with her goals and the count of locks
 V10 | A player who has not locked sees the arrow of the next seat that has | caught | caught
 
 What this does not say: the same AI agent read the tests, chose the leaks and ran them. Somebody else would have chosen others. Two plants did not compile at first. Their code was fixed before this count, and what they leak stayed the same.
+
+## Match files
+
+Fifteen more leaks, M1 to M15 in `list.ts`, are about match files and their switch. They were added on December 28, 2026, after the tests for them, by the same agent. **15 of 15 were caught.** They are not part of the thirty above. Run them with `node server/plants/run.ts M1 M2` and so on.
