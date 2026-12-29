@@ -1,0 +1,13 @@
+{
+ "madeUp": true,
+ "about": "A player says which word they acted on, and that they were guessing.",
+ "msg": {
+  "type": "reason",
+  "roundId": "made-up-round-1",
+  "reason": {
+   "word": "Someone",
+   "basis": "took-it-this-way",
+   "feel": "guessing"
+  }
+ }
+}

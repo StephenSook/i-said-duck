@@ -1,0 +1,14 @@
+{
+ "madeUp": true,
+ "about": "A phone sends its reason, and says the player was guessing.",
+ "msg": {
+  "type": "reason",
+  "roundId": "made-up-round-1",
+  "seat": 1,
+  "reason": {
+   "word": "Someone",
+   "basis": "took-it-this-way",
+   "feel": "guessing"
+  }
+ }
+}
