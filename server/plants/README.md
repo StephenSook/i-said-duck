@@ -50,4 +50,4 @@ What this does not say: the same AI agent read the tests, chose the leaks and ra
 
 ## Match files
 
-Fifteen more leaks, M1 to M15 in `list.ts`, are about match files and their switch. They were added on December 28, 2026, after the tests for them, by the same agent. **15 of 15 were caught.** They are not part of the thirty above. Run them with `node server/plants/run.ts M1 M2` and so on.
+Twenty-seven more faults, M1 to M18 and P1 to P9 in `list.ts`, are about match files and their switch. The P ones are about a switch that does not answer. They were added on December 28, 2026, after the tests for them, by the same agent. **27 of 27 were caught.** They are not part of the thirty above. Run them with `node server/plants/run.ts M1 M2` and so on.
