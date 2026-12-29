@@ -10,7 +10,7 @@ const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const web = read('../../../web/src/local/room.ts')
 
 test('Android sends goal-only edits to the draft store', () => {
-  assert.ok(read(app + 'screens/Start.kt').includes('game.editGoals('))
+  assert.ok(read(app + 'screens/Start.kt').includes('game::editGoals'))
   assert.ok(read(app + 'Game.kt').includes('putString("goals"'))
 })
 
@@ -55,11 +55,12 @@ for (const [phone, files] of Object.entries({
   })
 }
 
-test('a claimed seat retries the map or asks for a new code', () => {
+test('a claimed seat retries the map or asks for a new room', () => {
   const page = read('../App/Screens/LiveRoom.swift')
   assert.ok(page.includes('Button("Try again") { line.maps.retry() }'))
   assert.ok(!page.includes('Open in the browser'))
-  assert.ok(page.includes('Ask the coach for a new code.'))
+  assert.ok(page.includes('If it fails again, ask the coach to open a new room.'))
+  assert.ok(!page.includes('new code'))
 })
 
 test('the Lock Screen shows the last update and promises no alert', () => {
@@ -67,6 +68,14 @@ test('the Lock Screen shows the last update and promises no alert', () => {
   assert.ok(buttons.includes('RoomActivityControl'))
   assert.ok(!buttons.includes('Tell me when the arrows open'))
   assert.ok(buttons.includes('Keep the app open'))
-  assert.ok(buttons.includes('if next == .background { control.stop() }'))
-  assert.ok(read('../Widgets/DuckWidgets.swift').includes('Last update'))
+  // Locking the phone must not take it away: that is the only time anybody sees it.
+  assert.ok(buttons.includes('control.old = next != .active'))
+  assert.ok(!buttons.includes('.background { control.stop() }'))
+  const card = read('../Widgets/DuckWidgets.swift')
+  assert.ok(card.includes('Last update'))
+  assert.ok(card.includes('if context.isStale { Text("Open the app to see the room now.")'))
+})
+
+test('starting again forgets the words, another opening keeps them', () => {
+  assert.ok(read('../App/DuckApp.swift').includes('if next == nil { saved.clearSolo() }'))
 })
