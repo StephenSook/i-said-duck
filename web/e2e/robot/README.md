@@ -1,6 +1,6 @@
 # Browser robot
 
-Run `pnpm robot` for all three sizes and 300 actions. Use `pnpm robot --short` for the 360 by 640 smoke test and 12 actions. Both build temporary copies of the site, plant faults, test drawing and print a seed. To repeat a walk, use the same command with the printed seed, for example `SEED=123 pnpm robot`.
+Run `pnpm robot` for all three sizes and 300 actions. GitHub runs it in four parts at the same time, for example `pnpm robot --part=phone`. The parts are laptop, phone, small-phone and play. Play is the drawing test and the 300 actions. Use `pnpm robot --short` for the 360 by 640 smoke test and 12 actions. Both build temporary copies of the site, plant faults, test drawing and print a seed. To repeat a walk, use the same command with the printed seed, for example `SEED=123 pnpm robot`.
 
 Both walks read the routes from PAGES in web/src/main.tsx. The wildcard opens /missing. Each route must render a main area and the robot checks the addresses it reached. It follows local links, including menu entries and room invitations. It checks the format of external links without leaving the site.
 

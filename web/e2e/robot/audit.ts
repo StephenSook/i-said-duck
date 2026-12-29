@@ -134,8 +134,8 @@ export async function twice(page: Page, name: string) {
   })
 }
 
-export function reconcile(found: Set<string>, known: Record<string, string>, short: boolean) {
-  const stale = Object.keys(known).filter((key) => (!short || key.startsWith('360 ')) && !found.has(key))
+export function reconcile(found: Set<string>, known: Record<string, string>, widths: number[]) {
+  const stale = Object.keys(known).filter((key) => widths.includes(parseInt(key)) && !found.has(key))
   const unexpected = [...found].filter((key) => !Object.hasOwn(known, key))
   return [...stale.map((key) => 'Stale fault ' + key), ...unexpected.map((key) => 'Unexpected ' + key)]
 }
@@ -183,8 +183,8 @@ export async function prove(page: Page) {
   if (!(await twice(page, 'Go'))) missed.push('two slow steps')
   if (!floor(new Set()).length) missed.push('zero visits')
   if (!floor(new Set(routes.slice(1))).length) missed.push('below floor')
-  if (!reconcile(new Set(), { '360 old': 'fixed' }, true).length) missed.push('stale known fault')
-  if (!reconcile(new Set(['new']), {}, false).length) missed.push('unlisted fault')
+  if (!reconcile(new Set(), { '360 old': 'fixed' }, [360]).length) missed.push('stale known fault')
+  if (!reconcile(new Set(['new']), {}, []).length) missed.push('unlisted fault')
   const count = Object.keys(plants).length + 8
   console.log(count, 'planted,', count - missed.length, 'caught')
   assert.deepEqual(missed, [])
