@@ -25,3 +25,13 @@ Match the web question and reveal. Keep the choice optional and private until re
 ## Not checked
 
 I could not run Gradle. I did not compile Android or see the Kotlin tests fail or pass. I could not verify phone layouts, keyboard use, reduced motion, TalkBack, the share sheet or a live room on a device. No browser tests ran.
+
+## After the agent
+
+Claude Code read every changed line and kept it. It compiled with warnings as errors.
+
+One older test failed. It compared a practice round with a live example, and the example now has reasons. The test gives both the same reasons now. The app did not change. Then the room, nearby and app tests passed, and so did the release lint.
+
+**Not checked:** The device test with large text has not run yet. No live room with a second phone has used the tap. The Rust room refuses the field, so rooms with no internet do not ask.
+
+Commits: 44fe18fd4213, 8c812068ed2d
