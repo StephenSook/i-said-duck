@@ -32,6 +32,6 @@ No real run could reach any of the four values before they were set. Two branche
 
 ## After the agent
 
-Claude Code read every line. In `shuffle.py` Junie changed "not empty" to "not None". That is the same here, because the helper gives back nothing or a full answer. Nothing else was changed.
+Claude Code read every line. In `shuffle.py` Junie changed "not empty" to "not None". That is the same here, because the helper gives back nothing or a full answer. No code was changed after that. A new test asks about a map where nobody used a device. Without the check for nothing, the search stops with an error.
 
 Commits: 4f2ba01b5ffa

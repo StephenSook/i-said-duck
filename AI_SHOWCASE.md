@@ -72,9 +72,9 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | Headings, tables and maps that fit large text | Junie [`a0de73f2d58c`](https://github.com/StephenSook/i-said-duck/commit/a0de73f2d58c) | `web/src/habits/habits.css` | `web/e2e/large-text.spec.ts` |
 | Long words that shrink before splitting | Junie [`60a8a57f0024`](https://github.com/StephenSook/i-said-duck/commit/60a8a57f0024) | `web/src/ui/fit.ts` | `web/e2e/large-text.spec.ts` |
 | Results when another seat does the job | Junie [`c03854191ff9`](https://github.com/StephenSook/i-said-duck/commit/c03854191ff9) | `web/src/local/lines.ts` | `web/src/reveal/no-clash.test.tsx` |
-| Her hand clear of the round clock | Junie [`38364f8fb4a0`](https://github.com/StephenSook/i-said-duck/commit/38364f8fb4a0) | `web/src/reveal/Compare.tsx` | `web/e2e/look.spec.ts` |
+| Her hand clear of the round clock | Junie [`38364f8fb4a0`](https://github.com/StephenSook/i-said-duck/commit/38364f8fb4a0) | `web/src/reveal/Compare.tsx` | [`web/e2e/slider.spec.ts`](https://github.com/StephenSook/i-said-duck/commit/b6dc408975c0) |
 | A link by hand when copying fails | Junie [`1a4362196f4a`](https://github.com/StephenSook/i-said-duck/commit/1a4362196f4a) | `web/src/local/CopyRound.tsx` | `web/e2e/round-link.spec.ts` |
-| Notes from Qodana in our counting code | Junie [`4f2ba01b5ffa`](https://github.com/StephenSook/i-said-duck/commit/4f2ba01b5ffa) | `data-build/shuffle.py` | `data-build/tests/test_answers.py` |
+| Notes from Qodana in our counting code | Junie [`4f2ba01b5ffa`](https://github.com/StephenSook/i-said-duck/commit/4f2ba01b5ffa) | `data-build/shuffle.py` | [`data-build/tests/test_depth.py`](https://github.com/StephenSook/i-said-duck/commit/b6dc408975c0) |
 
 See **What attackers used nearby** at `/habits`.
 
