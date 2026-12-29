@@ -12,7 +12,7 @@ const render = (query = '', data = shipped()) => renderToStaticMarkup(
 
 test('the early spot and comparison can open before the guess, the outcomes wait', () => {
   const first = render()
-  for (const word of ['If not here, then where?', 'It is higher than in', 'Still there</button>', 'Gone</button>', 'Watch these rounds first'])
+  for (const word of ['If not here, then where?', 'It is higher than in', 'Guess</summary>', 'Watch these rounds first'])
     expect(first.includes(word), word).toBe(true)
   expect(first).not.toMatch(/looked afterwards|were still there later|What changed|Your guess/)
   const later = render('&later=1')
@@ -20,7 +20,7 @@ test('the early spot and comparison can open before the guess, the outcomes wait
   expect(later.includes('1 of 3 were still there later')).toBe(true)
   expect(later.match(/data-outcome=/g)).toHaveLength(3)
   expect(later.includes('What changed')).toBe(true)
-  expect(later).not.toMatch(/Gone<\/button>|Your guess/)
+  expect(later).not.toMatch(/Guess<\/summary>|Your guess/)
 })
 
 test('a season without extra fields still opens and missing permissions hide the new evidence', () => {
