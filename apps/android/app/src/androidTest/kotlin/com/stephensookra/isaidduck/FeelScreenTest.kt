@@ -64,7 +64,11 @@ class FeelScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         for (button in listOf(sure, guessing)) {
             val layouts = mutableListOf<TextLayoutResult>()
             button.performScrollTo().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { assertTrue(it(layouts)) }
-            assertFalse(layouts.single().hasVisualOverflow)
+            // hasVisualOverflow is also true for a word that is shorter than the room it has.
+            val word = layouts.single()
+            assertEquals(1, word.lineCount)
+            assertTrue(word.multiParagraph.maxIntrinsicWidth <= word.size.width + 1)
+            assertFalse(word.didOverflowHeight)
         }
         checkButtons()
         press("I took it this way")
