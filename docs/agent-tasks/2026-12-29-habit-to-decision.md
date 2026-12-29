@@ -28,3 +28,10 @@ No phone-tested sentence changed. With no answers, CoachForms shows "Nobody answ
 ## What I could not check
 
 `pnpm check` stopped when the sandbox blocked the tsx pipe. Server tests could not bind localhost. Playwright could not start the preview on port 4391. Requests to run outside the sandbox failed. I added browser checks in alone, whole-recording, idle-demo and room. They did not run. I did not verify the layouts at 320, 390, 768 or 1366 pixels, keyboard and touch controls, reduced motion in a browser, or a live server session.
+
+## After the agent
+
+- "Some paths went around that spot" had no count. The page now says, for example, "3 of 4 paths went around that spot." It says nothing when a path is too close to call.
+- Claude Code ran the browser tests that the sandbox stopped: 192 passed at laptop size, 192 at phone size and 155 on a small phone.
+
+Commits: 5a09f9bbac95, e97f8085a13c

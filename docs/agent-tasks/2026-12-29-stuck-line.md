@@ -27,3 +27,10 @@ The drawing screens reuse "That is behind a wall. Drag from your dot and go arou
 ## Not checked
 
 Playwright listed the new tests but ran none. A separate Chromium launch failed on a macOS permission and the process exited. Requests to run outside the sandbox failed. Neither phone app was built or run. I could not verify the four widths, button sizes, keyboard use, reduced motion, layout stability or one spoken announcement on a device.
+
+## After the agent
+
+- Claude Code joined it with the "one word" step on Android. Both had changed the same lines.
+- 622 Android tests and 231 iPhone package tests passed on the branch before that join.
+
+Commits: 413fb1a062f8
