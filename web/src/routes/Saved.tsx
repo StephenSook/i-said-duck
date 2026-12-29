@@ -131,9 +131,9 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
   if (reply && 'session' in reply) return <Results reply={reply} fault={fault} />
   if (!floors || (reply && !hasSeats(reply.round))) return <Notice>{unsupported}</Notice>
 
-  // Keep the seat row's space until both the round and its floor arrive.
+  // Keep the space of the label and the seat row until the round and its floor arrive.
   if (loading || !seat) return <>
-    {reply && <SourceTag from="counted" madeUp={reply.round.scene.madeUp} />}
+    <div className={reply ? '' : 'invisible'}><SourceTag from="counted" madeUp={reply ? reply.round.scene.madeUp : true} /></div>
     <Poster player={<Quiet what="seats" />}
       title={<Title key={step} lines={loading ? ['Opening', 'the session.'] : ['Take', 'any seat']} size="xl" stack />}>
       <div className="grid gap-4" aria-busy={loading}>
