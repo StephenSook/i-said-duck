@@ -26,3 +26,13 @@ export function habit(early: [number, number][], later: [number, number][] = [],
     roster: 'same-five', byEye: { confirmed: 0, watched: 0 }, ...more,
   }
 }
+
+export function bothTeams() {
+  const them = habit([[9, 20], [10, 20]], [[5, 10]])
+  const us = habit([[7, 12], [5, 12], [6, 12]], [[6, 12]], {
+    id: 'pans-attack', team: 'Pans', side: 'attack', ability: 'nanoswarm',
+    spot: them.spot.map(p => ({ ...p, x: p.x + 6 })),
+  })
+  for (const b of us.boxes) if (b.hit) b.stood = { x: 16, y: 10 }
+  return { madeUp: true, ownTeam: us.team, habits: [them, us] }
+}

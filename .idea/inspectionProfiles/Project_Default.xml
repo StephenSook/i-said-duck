@@ -1,0 +1,23 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <inspection_tool class="Eslint" enabled="true" level="WARNING" enabled_by_default="true" />
+    <inspection_tool class="SSBasedInspection" enabled="true" level="WARNING" enabled_by_default="true">
+      <searchConfiguration name="A count without its total, in words" uuid="6be99565-c167-52f4-9328-52c6bd54925c" description="Our rule: a rate never stands without its count. Say the total beside it." suppressId="RateWithoutCount" text="$x$" recursive="true" caseInsensitive="false" type="TypeScript">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="x" regexp="(?s)`(?!.*\.rounds)(?!.* of \$\{).*\.hits.*`" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="A count without its total, on a page" uuid="dbff28d3-db94-55f2-a3a1-615882b08a2b" description="Our rule: a rate never stands without its count. Say the total beside it." suppressId="RateWithoutCount" text="&lt;$tag$&gt;$a${$x$}$b$&lt;/$tag$&gt;" recursive="true" caseInsensitive="false" type="TypeScript JSX">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="tag" within="" contains="" />
+        <constraint name="a" minCount="0" maxCount="2147483647" within="" contains="" />
+        <constraint name="x" regexp="(?s)(?!\{?rate\()\{?[^&lt;&gt;=]*\.hits[^&lt;&gt;=]*\}?" within="" contains="" />
+        <constraint name="b" regexp="(?s)(?!.*\.rounds)(?!\s*of ).*" minCount="0" maxCount="2147483647" within="" contains="" />
+      </searchConfiguration>
+      <searchConfiguration name="A per cent without its count, in words" uuid="023975c1-83fd-53be-a7f4-d8cd878fd989" description="Our rule: a rate never stands without its count. Say the total beside it." suppressId="RateWithoutCount" text="$x$" recursive="true" caseInsensitive="false" type="TypeScript">
+        <constraint name="__context__" within="" contains="" />
+        <constraint name="x" regexp="(?s)`(?!.* of \$\{).*(\.hits|\.range)[^`]*\}%.*`" within="" contains="" />
+      </searchConfiguration>
+    </inspection_tool>
+  </profile>
+</component>

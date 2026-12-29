@@ -59,3 +59,16 @@ test('two letters on the same place both stay readable', () => {
   })
   expect(out[0]).toMatchObject({ x: 44, y: 27 })
 })
+
+test('the name a card points at steps aside for the footprints and stays on the map', () => {
+  const feet = { x: 62, y: 56, w: 9, h: 9 }
+  const names = [{ name: 'Laundry line', at: { x: 62, y: 55 } }, { name: 'Bins', at: { x: 110, y: 55 } }]
+  const all = { scale: 4.5, world: { w: 128, h: 96 }, from: feet, boxes: [feet] }
+  expect(clear(names, all).map(n => n.name)).toEqual(['Bins'])
+  const moved = clear(names, { ...all, aside: true })
+  expect(moved.map(n => n.name)).toEqual(['Laundry line', 'Bins'])
+  expect(moved[0]!.y).toBeGreaterThan(feet.y + feet.h / 2)
+  expect(moved[1]).toMatchObject({ x: 110, y: 55 })
+  const low = { ...feet, y: 91 }
+  expect(clear([{ name: 'Low gate', at: low }], { ...all, from: low, boxes: [low], aside: true })[0]!.y).toBeLessThan(low.y)
+})

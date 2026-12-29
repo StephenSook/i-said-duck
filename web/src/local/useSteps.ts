@@ -22,6 +22,17 @@ function savedSteps(): string[] {
   return Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : []
 }
 
+export function hasOpenPractice() {
+  const finished = new Set<string>()
+  for (const id of savedSteps().reverse()) {
+    const room = storedStep(id)?.room
+    if (!room?.id || finished.has(room.id)) continue
+    if (room.phase !== 'finished') return true
+    finished.add(room.id)
+  }
+  return false
+}
+
 // Back can point anywhere in the list. Never evict the current step to make room.
 export function saveStep(name: string, next: Step, current?: string, replace = false, steps?: Map<string, Step>): boolean {
   let ids = savedSteps()

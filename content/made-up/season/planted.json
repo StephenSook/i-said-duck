@@ -96,6 +96,120 @@
     12
    ],
    "state": "dead"
+  },
+  {
+   "team": "Teapots",
+   "map": "courtyard",
+   "ability": "cyber-cage",
+   "side": "attack",
+   "spot": [
+    84,
+    30
+   ],
+   "early": [
+    22,
+    48
+   ],
+   "later": [
+    5,
+    12
+   ],
+   "state": "alive"
+  },
+  {
+   "team": "Teapots",
+   "map": "courtyard",
+   "ability": "nanoswarm",
+   "side": "attack",
+   "spot": [
+    92,
+    30
+   ],
+   "early": [
+    23,
+    48
+   ],
+   "later": [
+    6,
+    12
+   ],
+   "state": "alive"
+  },
+  {
+   "team": "Teapots",
+   "map": "courtyard",
+   "ability": "trapwire",
+   "side": "attack",
+   "spot": [
+    15,
+    78
+   ],
+   "early": [
+    21,
+    48
+   ],
+   "later": [
+    0,
+    12
+   ],
+   "state": "dead"
+  },
+  {
+   "team": "Teapots",
+   "map": "rooftops",
+   "ability": "trapwire",
+   "side": "attack",
+   "spot": [
+    49,
+    70
+   ],
+   "early": [
+    24,
+    48
+   ],
+   "later": [
+    7,
+    12
+   ],
+   "state": "alive"
+  },
+  {
+   "team": "Kettles",
+   "map": "courtyard",
+   "ability": "nanoswarm",
+   "side": "attack",
+   "spot": [
+    34,
+    25
+   ],
+   "early": [
+    20,
+    48
+   ],
+   "later": [
+    5,
+    12
+   ],
+   "state": "alive"
+  },
+  {
+   "team": "Kettles",
+   "map": "rooftops",
+   "ability": "cyber-cage",
+   "side": "attack",
+   "spot": [
+    20,
+    40
+   ],
+   "early": [
+    21,
+    48
+   ],
+   "later": [
+    6,
+    12
+   ],
+   "state": "alive"
   }
  ],
  "traps": [

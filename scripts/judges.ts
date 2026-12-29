@@ -65,7 +65,9 @@ if (process.argv[1] === import.meta.filename && process.argv.includes('--tests')
 }
 
 export function withTaskCounts(guide: string, count: number) {
-  return guide.replace(/The log shows \d+ tasks so far/, `The log shows ${count} tasks so far`)
+  const sentence = /\d+ tasks in (?=\[Air or Junie\])/
+  if (!sentence.test(guide)) throw new Error('JUDGES.md has no "N tasks in [Air or Junie]". Its count would go stale.')
+  return guide.replace(sentence, `${count} tasks in `)
 }
 
 export function judgeGuide(logText = read('docs/JETBRAINS-LOG.md')) {

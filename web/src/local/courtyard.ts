@@ -1,6 +1,6 @@
 // Extra practice floors stay out of the first page and the room lobby.
 import maps from '../../../content/made-up/maps.json'
-import season from '../../../content/made-up/season/habits.json'
+import season from '../../../content/made-up/season/practice.json'
 import scenes from '../../../content/made-up/season/scenes.json'
 import places from '../../../content/made-up/season/places.json'
 import roof from '../../../content/made-up/season/rooftops.json'

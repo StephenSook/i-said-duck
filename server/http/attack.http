@@ -1,5 +1,7 @@
-### Asks for answers before the reveal, from outside. Run it in WebStorm, or: ijhttp --env-file server/http/env.json --env local server/http/attack.http
+### Asks for answers before the reveal, from outside. Start the server, then press Run all in WebStorm, or: ijhttp server/http/attack.http
 ### Every request must be refused, or give nothing about a round.
+@site = http://127.0.0.1:8787
+@socket = ws://127.0.0.1:8787
 
 ### Open a room
 POST {{site}}/api/rooms

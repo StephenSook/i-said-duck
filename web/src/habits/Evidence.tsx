@@ -1,7 +1,7 @@
 import type { Habit, HabitAnswer } from '@duck/contracts'
-import type { Common, Depth, Follow } from './depth.ts'
+import type { Common, Depth, Follow, Picks, Stand } from './depth.ts'
 import type { HabitData } from './join.ts'
-import { day, near, nice, plain, rate, when } from './say.ts'
+import { day, many, near, nice, plain, rate, span, when } from './say.ts'
 
 type Props = { data: HabitData; habit: Habit }
 
@@ -10,12 +10,20 @@ export function Chance({ data, habit }: Props) {
   if (!check) return null
   return <details>
     <summary className="min-h-12 cursor-pointer py-3 font-bold">{check.moreThanChance ? 'More than chance' : 'Could be chance'}</summary>
-    We counted each match once and allowed for how many teams and devices we checked.
+    <p>We counted each match once.{check.tries && check.teamTries
+      ? ` On ${habit.side}, we checked ${many(check.teamTries, 'case')} for this team and ${check.tries} in all.`
+      : ' We allowed for how many teams and devices we checked.'}</p>
+    {data.permissions?.dates !== false && habit.others.from && check.wider !== undefined && <div className="hb-answer">
+      <b>Other teams at the same spot</b>
+      <span>Within 3 metres, {rate(habit.others)}, {when(habit.others)}.</span>
+      <span>Within 4 metres{check.sameEvent && ', at the same events'}, {check.wider
+        ? `${rate(check.wider)}, ${when(check.wider)}` : 'no rounds to compare'}.</span>
+    </div>}
   </details>
 }
 
-export function SpotSize({ data, habit }: Props) {
-  const check = data.depth?.checks?.[habit.id]
+export function SpotSize({ data, habit }: { data: HabitData; habit: Habit | Stand }) {
+  const check = 'id' in habit ? data.depth?.checks?.[habit.id] : habit
   if (!check) return null
   const sizes = [check.small !== habit.state && 2, check.large !== habit.state && 4].filter(Boolean)
   return sizes.length ? <p>The answer changes at {sizes.join(' and ')} metres.</p> : null
@@ -81,14 +89,32 @@ export function NoteAge({ data, habit }: Props) {
   return row && <p className="m-0">{nice(habit.ability)} notes after {age[row.weeks]} weeks. {result(row)}.</p>
 }
 
-export function SeasonEvidence({ data }: { data: { madeUp: boolean; depth?: Pick<Depth, 'stale' | 'shuffle' | 'dropped'> } }) {
-  const { stale, dropped, shuffle } = data.depth ?? {}
+// One or two cases, or one in ten, is no win for either of them.
+function pickResult({ ours, plain, tried }: Picks) {
+  if (ours === plain) return 'They tied.'
+  if (Math.abs(ours - plain) <= Math.max(2, tried / 10)) return 'About even. A gap this small can be chance.'
+  return ours < plain ? 'The plain guess did better.' : 'Our pick did better.'
+}
+
+export function SeasonEvidence({ data }: { data: { madeUp: boolean; depth?: Pick<Depth, 'stale' | 'shuffle' | 'dropped' | 'picks'> } }) {
+  const { stale, dropped, shuffle, picks } = data.depth ?? {}
   const rows = stale?.filter(r => !r.device)
   const reasons = Object.entries(dropped ?? {})
-  if (!rows?.length && !reasons.length && !shuffle) return null
+  if (!rows?.length && !reasons.length && !shuffle && !picks) return null
   const total = (counts: number[]) => counts.reduce((a, b) => a + b, 0)
   return <section className="card mt-12 grid gap-3 wrap-anywhere" aria-labelledby="season-test">
     <h2 id="season-test" className="m-0 text-2xl font-black">{data.madeUp ? 'Made-up season' : 'Season counts'}</h2>
+    {picks && (!picks.tried || picks.from) && <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">Did our first pick come true?</summary>
+      <p>We picked one spot per team, map and side. The plain guess took the busiest spot for that device across all teams.</p>
+      <p>Both picks used only early matches. A spot counted if the team used it in at least 4 in 10 later rounds.</p>
+      {picks.tried > 0 && <div className="grid gap-1">
+        <b>{pickResult(picks)}</b>
+        <span>Our pick got {picks.ours} of {picks.tried}, {span(picks)}.</span>
+        <span>The plain guess got {picks.plain} of {picks.tried}, {span(picks)}.</span>
+      </div>}
+      <p>Too few rounds in {many(picks.short, 'case')}.{picks.empty > 0 && ` No early spot in ${many(picks.empty, 'case')}.`}</p>
+    </details>}
     {!!rows?.length && <>
       <h3 className="m-0">How long notes held up</h3>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

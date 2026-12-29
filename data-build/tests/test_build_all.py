@@ -101,7 +101,7 @@ def test_the_whole_build(folders, capsys):
     assert build_all.main() == 0
     totals = json.loads(capsys.readouterr().out)
     assert totals["defence"]["habits"] == 5
-    assert totals["attack"]["habits"] == 0
+    assert totals["attack"]["habits"] == 6
     early = json.loads((folders / "habits-defence-early.json").read_text())
     assert len(early) == 5
     assert not any({"later", "state"} & set(h) for h in early)

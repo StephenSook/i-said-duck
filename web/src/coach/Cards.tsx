@@ -2,7 +2,7 @@ import type { Shown } from '@duck/contracts'
 import { useEffect, useState } from 'react'
 import { localDate } from '../local/library.ts'
 import { CARD_USE } from '../ui/words.ts'
-import { cardFor, markText, loadCards, marks, note, saveCard, type SavedCard } from './cards.ts'
+import { cardFor, jobs, markText, loadCards, marks, note, saveCard, type SavedCard } from './cards.ts'
 
 function useCards() {
   const [cards, setCards] = useState(loadCards)
@@ -21,13 +21,18 @@ function useCards() {
 }
 
 function Marks({ card, book }: { card: SavedCard; book: ReturnType<typeof useCards> }) {
-  const history = book.cards.filter(c => c.habit === card.habit && c.madeUp === card.madeUp && c.mark)
-    .sort((a, b) => a.marked!.localeCompare(b.marked!))
+  const history = book.cards.filter(c => c.habit === card.habit && c.madeUp === card.madeUp && (c.mark || c.job))
+    .sort((a, b) => (a.marked ?? a.saved).localeCompare(b.marked ?? b.saved))
   return <div className="grid gap-2">
     <b>After the match</b>
     <div className="flex flex-wrap gap-2 print:hidden" role="group" aria-label="After the match">
       {marks.map(mark => <button type="button" className="toggle" key={mark} aria-pressed={card.mark === mark}
         onClick={() => book.update({ ...card, mark, marked: new Date().toISOString() })}>{mark}</button>)}
+    </div>
+    <b className="print:hidden">The job (optional)</b>
+    <div className="flex flex-wrap gap-2 print:hidden" role="group" aria-label="The job">
+      {jobs.map(job => <button type="button" className="toggle" key={job} aria-pressed={card.job === job}
+        onClick={() => book.update({ ...card, job: card.job === job ? undefined : job })}>{job}</button>)}
     </div>
     <span role="status">{note(card)}</span>
     {history.length > 1 && <ul className="m-0 flex list-none flex-wrap gap-2 p-0 text-base print:hidden" aria-label="Same habit">

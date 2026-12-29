@@ -1,5 +1,6 @@
 // The shipped made-up files, read from disk for the tests.
 import { readFileSync } from 'node:fs'
+import type { Stand } from './depth.ts'
 import { join, type Files } from './join.ts'
 import recounts from './recounts.json' with { type: 'json' }
 
@@ -10,6 +11,21 @@ export const files = (): Files => ({
   pond: { madeUp: read('habits').madeUp, habits: read('habits').habits, world: read('world'), scenes: read('scenes') },
   season: read('season/habits'), answers: read('answers'), weapons: read('weapons'), tried: read('tried'), maps: read('maps'),
 })
+export function plantStand(tried: Files['tried']) {
+  const row = tried.tried.find(t => t.team === 'Acorns' && t.map === 'courtyard' && t.side === 'attack' && t.ability === 'recon-bolt')!
+  row.tested = true
+  row.used.hits = 25
+  const { team, map, side, ability, agent } = row
+  const early = { ...row.used, hits: 24, rounds: 48, series: 4, to: '2031-03-04' }
+  const stand: Stand = {
+    team, map, side, ability, agent, early, at: { x: 47, y: 32 },
+    later: { ...row.used, hits: 1, rounds: 12, series: 1, from: '2031-03-05' },
+    others: { ...early, hits: 3 }, state: 'dead', moreThanChance: true, small: 'dead', large: 'dead', earlier: 'dead',
+  }
+  tried.depth!.stands = [stand]
+  return stand
+}
+
 export const shipped = () => join(files(), recounts)
 
 /** Nine made-up files, including the original one-map format. */

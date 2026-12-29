@@ -75,7 +75,17 @@ function checkHabits(data: HabitData) {
     check(habit && inWorld(a.from, worlds[habit.map]!) && a.teams <= a.count.hits)
   }
   for (const note of oldNotes) check(index.has(note.habitId) && teams.has(note.keptBy))
-  for (const id of Object.keys(data.depth?.checks ?? {})) check(index.has(id))
+  for (const [id, row] of Object.entries(data.depth?.checks ?? {})) {
+    const h = index.get(id)
+    check(h)
+    if (row.wider) check(row.wider.rounds <= h.others.rounds && row.wider.from >= h.others.from && row.wider.to <= h.others.to)
+    for (const part of ['early', 'later', 'others'] as const) {
+      const c = row.full?.[part]
+      const all = h[part]
+      if (c) check(c.hits <= all.hits && c.rounds - c.hits <= all.rounds - all.hits &&
+        c.series <= all.series && c.from >= all.from && c.to <= all.to)
+    }
+  }
   for (const [id, row] of Object.entries(data.depth?.next ?? {})) {
     const habit = index.get(id)
     check(habit)
@@ -84,9 +94,25 @@ function checkHabits(data: HabitData) {
       check(!spot || (inWorld(spot.at, worlds[habit.map]!) && spot.hits <= habit[part].rounds - habit[part].hits))
     }
   }
-  const { common = [], newSpots = [] } = data.depth ?? {}
+  const { common = [], newSpots = [], stands = [], standTries } = data.depth ?? {}
   const counted = (c: { team: string; map: string; side: string }) => tried.filter(t => t.team === c.team && t.map === c.map && t.side === c.side)
-  for (const c of [...common, ...newSpots]) check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
+  for (const c of [...common, ...newSpots, ...stands]) check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
+  check(distinct(stands.map(s => JSON.stringify([s.team, s.map, s.side, s.ability]))))
+  check((data.depth?.stands === undefined) === (standTries === undefined))
+  if (standTries) {
+    const tools = new Set(abilities.filter(a => a.kind !== 'device').map(a => a.ability))
+    for (const side of ['attack', 'defence'] as const) {
+      // A restricted export can omit some of the cases used in the chance check.
+      check(tried.filter(t => t.side === side && t.tested && tools.has(t.ability)).length <= standTries[side])
+    }
+  }
+  for (const s of stands) {
+    check(abilities.some(a => a.ability === s.ability && a.kind !== 'device' && a.recorded && !a.placed))
+    const row = counted(s).find(t => t.ability === s.ability && t.agent === s.agent)
+    check(row?.tested && s.early.hits + s.later.hits <= row.used.hits &&
+      s.early.rounds + s.later.rounds <= row.used.rounds && s.early.series + s.later.series <= row.used.series &&
+      s.early.from >= row.used.from && s.later.to <= row.used.to)
+  }
   for (const c of common) check(counted(c).some(t => t.ability === c.ability && t.tested))
   // A new setup can be with a device that the team never used before, so there is no older row for it.
   for (const c of newSpots) check(counted(c).length > 0 && data.abilities.some(a => a.ability === c.ability))
@@ -102,6 +128,9 @@ function checkHabits(data: HabitData) {
     const map = worlds[w.map]
     check(map && w.cells.every(c => inWorld(c, map) && c.count <= held))
     check(main && main.mainPlayerRounds + main.someoneElseRounds === held)
+    const c = main.change
+    if (c) check(w.weapon === 'Operator' && c.hits <= c.rounds && c.rounds < held &&
+      c.from >= w.held.from && c.from <= c.to && c.to <= w.held.to)
     check((main.missingMovement ?? 0) + w.moved <= held)
     check(w.forward + w.back <= w.moved && w.moved <= held && w.early <= held && w.late <= held)
   })

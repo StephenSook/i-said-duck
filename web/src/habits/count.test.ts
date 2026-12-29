@@ -128,7 +128,7 @@ test('abilities stand in the order devices, recon, smokes, stall, flashes, and b
 })
 
 test('every view gives a habit, a weapon or a reason, and there are many', () => {
-  const kinds = { habit: 0, weapon: 0, empty: 0 }
+  const kinds = { stand: 0, habit: 0, weapon: 0, empty: 0 }
   for (const text of everyView(data)) kinds[seen(text).kind]++
   expect(kinds.habit).toBeGreaterThan(500)
   expect(kinds.weapon).toBeGreaterThanOrEqual(data.weapons.length)

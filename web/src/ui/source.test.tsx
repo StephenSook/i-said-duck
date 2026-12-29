@@ -8,6 +8,7 @@ const TAGS: [Source, string][] = [
   [{ from: 'counted', madeUp: false }, 'Counted in matches'],
   [{ from: 'drawn' }, 'Drawn by us'],
   [{ from: 'answered', by: 'you' }, 'Answered by you'],
+  [{ from: 'answered', by: 'one' }, 'Answers from one person'],
   [{ from: 'answered', by: 'seats' }, 'Answers from seats'],
   [{ from: 'answered', by: 'none' }, 'Nobody answered'],
 ]

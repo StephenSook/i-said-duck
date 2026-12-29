@@ -122,7 +122,7 @@ describe('the list of facts', () => {
   })
 
   it('reads numbers in figures and in words, and leaves names alone', () => {
-    expect(numbers('Cloud9 had 29,200 cases, seven runs and v1.7.4 of e2e')).toEqual(['29200', '7'])
+    expect(numbers('Cloud9, 32,906 made-up cases, seven runs and v1.7.4 of e2e')).toEqual(['32906', '7'])
   })
 })
 

@@ -42,7 +42,8 @@ it('updates the guide count when another task is logged', async () => {
   expect(next.missing).toEqual(guide.missing)
   const guideText = readFileSync('JUDGES.md', 'utf8')
   expect(withTaskCounts(guideText, guide.tasks.length)).toBe(guideText)
-  expect(withTaskCounts(guideText, next.tasks.length)).toContain(next.tasks.length + ' tasks so far')
+  expect(withTaskCounts(guideText, next.tasks.length)).toContain(next.tasks.length + ' tasks in [Air or Junie]')
+  expect(() => withTaskCounts(guideText.replace(/tasks in/, 'jobs in'), 1)).toThrow('go stale')
 })
 
 it('gives the privacy check with the same command as JUDGES.md', async () => {

@@ -252,7 +252,7 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
   await press(page, 'Open table')
   await expect(page.locator('tbody button')).toHaveCount(5)
   await see('table paths')
-  for (const path of ['/play', '/screen', '/privacy', '/saved', '/look/kit', '/missing', '/judges', '/coach']) {
+  for (const path of ['/play', '/screen', '/privacy', '/saved', '/look/kit', '/missing', '/judges', '/peek', '/coach']) {
     await open(path)
     await expect(page.locator('h1').first()).toBeVisible()
     if (path === '/coach') await expect(page.locator('.doors a')).toHaveCount(6)

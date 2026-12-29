@@ -1,7 +1,7 @@
 """A made-up season. No real team, player, map or match is in it.
 
 `Season` writes tables with the same columns as the real ones, so every test goes through the real
-loader. `write_season` saves a season with five planted habits under content/made-up/season/.
+loader. `write_season` saves the planted habits under content/made-up/season/.
 made_up_page.py turns that season into the files the habit page reads.
 """
 
@@ -136,7 +136,7 @@ class Season:
             for n, schema in SCHEMA.items()
         }
 
-    def hold(self, rkey, side: str, team: str, map_name: str, weapon: str, agent: str, lived: bool,
+    def hold(self, rkey, team: str, map_name: str, weapon: str, agent: str, lived: bool,
              walk: list) -> None:  # fmt: skip
         """One player has the big weapon this round. `walk` is where they stood at 0, 10, 20, 30 and 40."""
         for p in reversed(self.rows["player_round"]):
@@ -186,6 +186,14 @@ PLANTED = [
     ("Kettles", "rooftops", "alarmbot", (45, 70), -5, (7, 7, 6, 8, 3), "unclear"),
     ("Mugs", "rooftops", "spycam", (100, 20), 55, (6, 7, 6, 6, 6), "alive"),
     ("Anchors", "courtyard", "nanoswarm", (62, 66), 6, (6, 6, 7, 7, 1), "dead"),
+]
+ATTACK = [
+    ("Teapots", "courtyard", "cyber-cage", (84, 30), 22, (5, 6, 5, 6, 5), "alive"),
+    ("Teapots", "courtyard", "nanoswarm", (92, 30), 40, (6, 5, 6, 6, 6), "alive"),
+    ("Teapots", "courtyard", "trapwire", (15, 78), 8, (6, 7, 6, 2, 0), "dead"),
+    ("Teapots", "rooftops", "trapwire", (49, 70), 26, (7, 5, 7, 5, 7), "alive"),
+    ("Kettles", "courtyard", "nanoswarm", (34, 25), 28, (5, 4, 6, 5, 5), "alive"),
+    ("Kettles", "rooftops", "cyber-cage", (20, 40), 31, (4, 6, 4, 7, 6), "alive"),
 ]
 # Cases that look like habits and are not. The first team keeps to its spot, but so does everyone else.
 # The second stays under 40%. The third only starts in its last match.
@@ -327,6 +335,7 @@ def _holds(rng: random.Random, map_name: str, day: int, home: str, away: str) ->
 def plan_season(seed: int = 5) -> dict:
     """Every match with each use as [round, team, ability, x, y, second], in map units."""
     rng = random.Random(seed)
+    recon = random.Random(seed)  # Adding bolts must not move any devices or walks.
     kept = {(p[0], p[1], p[2]): p for p in [*PLANTED, *TRAPS]}
     busy = {m: [p[3] for p in kept.values() if p[1] == m] for m in MAPS}
     like = {(p[1], p[2]): (p[0], p[3]) for p in PLANTED}
@@ -388,6 +397,22 @@ def plan_season(seed: int = 5) -> dict:
                     if team == defender and agent in fives[team]:
                         x, y = anywhere(map_name, ability)
                         uses.append([number, team, ability, round(x, 1), round(y, 1), rng.randint(-20, 30)])
+            # A second charge. Append it without drawing from the seed used for the original season.
+            for team, board, ability, spot, second, hits, _ in ATTACK:
+                if board == map_name and team in fives:
+                    last = DEFENCE if team == away else 2 * DEFENCE
+                    for number in range(last - hits[day] + 1, last + 1):
+                        uses.append([number, team, ability, *spot, second])
+            if map_name == "courtyard":
+                other_spots = [(18, 23), (47, 25), (61, 24), (72, 30), (97, 18), (47, 53)]
+                for team, five in fives.items():
+                    if "sova" not in five:
+                        continue
+                    start = 1 if team == home else DEFENCE + 1
+                    count = (5, 6, 6, 5, 5)[day] if team == "Lanterns" else recon.randint(4, 7)
+                    for number in sorted(recon.sample(range(start, start + DEFENCE), count)):
+                        at = (62, 56) if team == "Lanterns" else recon.choice(other_spots)
+                        uses.append([number, team, "recon-bolt", *at, recon.randint(10, 20)])
             matches.append({"id": f"made-up-{len(matches) + 1:02}", "day": 10 * m + day + i % 3 / 10,
                             "map": map_name, "home": home, "away": away, "patch": "0.1" if day < 2 else "0.2",
                             "oncePerSecond": map_name == "rooftops" and day == 1,
@@ -431,7 +456,7 @@ def from_plan(plan: dict) -> Season:
             s.cast(*who, ability, five, slow, x, y, second, agent=agent, aim_x=-down, aim_y=right)
         for number, team, weapon, agent, lived, walk in m["holds"]:
             key, _, _, side, _ = where(number, team)
-            s.hold(key, side, team, m["map"], weapon, agent, lived, walk)
+            s.hold(key, team, m["map"], weapon, agent, lived, walk)
             them = m["away"] if team == m["home"] else m["home"]
             start = starts[m["map"]]["attack" if side == "defender" else "defence"]
             s.walks += [(*(key[k] for k in load.ROUND), p, 0, m["map"], float(start["x"]), float(start["y"]))
@@ -450,12 +475,13 @@ def season_files() -> dict[str, str]:
     late = 40
     answers = {"madeUp": True, "note": "What was planted in season.json. Hits, then rounds counted.",
                "habits": [], "traps": []}  # fmt: skip
-    for team, map_name, ability, spot, second, hits, state in PLANTED:
-        each = DEFENCE - (second > late)  # a late setup does not count the round that ended early
-        answers["habits"].append({
-            "team": team, "map": map_name, "ability": ability, "side": "defence", "spot": list(spot),
-            "early": [sum(hits[:4]), 4 * each], "later": [hits[4], each], "state": state,
-        })  # fmt: skip
+    for side, plans in (("defence", PLANTED), ("attack", ATTACK)):
+        for team, map_name, ability, spot, second, hits, state in plans:
+            each = DEFENCE - (second > late)  # a late setup does not count the round that ended early
+            answers["habits"].append({
+                "team": team, "map": map_name, "ability": ability, "side": side, "spot": list(spot),
+                "early": [sum(hits[:4]), 4 * each], "later": [hits[4], each], "state": state,
+            })  # fmt: skip
     for team, map_name, ability, *_, why in TRAPS:
         answers["traps"].append({"team": team, "map": map_name, "ability": ability, "why": why})
     return {

@@ -1,0 +1,10 @@
+# JetBrains AI tools must not read these. Match files are licensed, and keys are keys.
+.env*
+.dev.vars*
+*.pem
+*.jks
+*.keystore
+private/
+match-files/
+*.jsonl
+*.parquet

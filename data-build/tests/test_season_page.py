@@ -71,7 +71,7 @@ def sample(tmp_path_factory):
         "ownTeam": "Teapots",
         "dates": True,
         "opponents": True,
-        "habitsPerTeam": 2,
+        "habitsPerTeam": 5,
         "boxesPerHabit": 60,
     }
     save(root / "settings.json", settings)
@@ -171,7 +171,7 @@ def test_whole_line(sample, tmp_path, monkeypatch, capsys):
     out, packed = tmp_path / "site", tmp_path / "v1"
     assert page.main(args(sample, out)) == 0
     totals = json.loads(capsys.readouterr().out)
-    assert (totals["files"], totals["maps"], totals["habits"], totals["scenes"]) == (9, 2, 5, 2)
+    assert (totals["files"], totals["maps"], totals["habits"], totals["scenes"]) == (9, 2, 11, 2)
     subprocess.run(
         ["node", "--experimental-strip-types", "scripts/pack_season.ts", "--from", out, "--to", packed],
         cwd=ROOT,
@@ -205,7 +205,7 @@ def test_whole_line(sample, tmp_path, monkeypatch, capsys):
         assert path[0] == {"x": 10, "y": 25}
         assert path[-1] == {"x": 24, "y": 27}
         assert len(path) > 2
-    counted = read(sample / "counts/habits-defence.json")
+    counted = read(sample / "counts/habits-defence.json") + read(sample / "counts/habits-attack.json")
     saved = read(packed / "habits.json")["habits"] + read(packed / "season/habits.json")["habits"]
     assert sorted(saved, key=lambda h: h["id"]) == sorted(counted, key=lambda h: h["id"])
     source = made_up.read_season(sample)
@@ -234,11 +234,12 @@ def test_whole_line(sample, tmp_path, monkeypatch, capsys):
         and not c["habit"]
     }
     cases = {k: v for k, v in all_cases.items() if v["habit"]}
-    assert len(cases) == len(saved) == 5
+    assert len(cases) == len(saved) == 11
     answers = read(packed / "answers.json")["answers"]
     assert answers == read(sample / "counts/answers.json")
+    sides = {"attack": "attacker", "defence": "defender"}
     for h in saved:
-        c = cases.pop((h["team"], h["map"], "defender", h["ability"]))
+        c = cases.pop((h["team"], h["map"], sides[h["side"]], h["ability"]))
         for part in ("early", "later", "others"):
             assert (h[part]["hits"], h[part]["rounds"]) == c[part]
         assert h["state"] == c["state"]
@@ -254,7 +255,6 @@ def test_whole_line(sample, tmp_path, monkeypatch, capsys):
     views = read(packed / "weapons.json")["weapons"]
     assert views == read(sample / "counts/weapons.json")
     assert sum(v["held"]["hits"] for v in views) == sum(g["held"] for g in other.weapons.values())
-    sides = {"attack": "attacker", "defence": "defender"}
     for v in views:
         group = other.weapons[v["team"], v["map"], sides[v["side"]], v["weapon"].lower()]
         assert v["held"]["hits"] == group["held"]
@@ -318,10 +318,18 @@ def test_pair_credit_comes_from_the_approval_file(copy, capsys, by, label):
 
 def test_private_totals_and_limits(copy, capsys):
     totals, _ = call(
-        copy, capsys, success=True, maps={"courtyard": ["Gate", "Bench"]}, teams=["Teapots"], opponents=True
+        copy,
+        capsys,
+        success=True,
+        maps={"courtyard": ["Gate", "Bench"]},
+        teams=["Teapots"],
+        opponents=True,
+        habitsPerTeam=1,
     )
-    assert totals["own"]["pass"] == totals["own"]["alive"] == totals["own"]["answered"] == 1
-    assert totals["own"]["gone"] == totals["own"]["unclear"] == 0
+    assert totals["own"]["pass"] == 5
+    assert totals["own"]["alive"] == 4
+    assert totals["own"]["gone"] == totals["own"]["answered"] == 1
+    assert totals["own"]["unclear"] == 0
     assert totals["maps"] == totals["habits"] == 1
     left = totals["leftOut"]
     assert left["team"] > 0
@@ -342,7 +350,7 @@ def test_hide_opponents_and_omit_own(copy, capsys):
     assert "own" not in totals
     assert "ownTeam" not in read(copy / "output/season/habits.json")
     assert totals["leftOut"]["opponents"] == sum(
-        len(h["boxes"]) for h in read(copy / "counts/habits-defence.json")
+        len(h["boxes"]) for side in ("defence", "attack") for h in read(copy / f"counts/habits-{side}.json")
     )
     for file in ("habits.json", "season/habits.json"):
         for h in read(copy / "output" / file)["habits"]:
@@ -363,7 +371,7 @@ def test_reader_never_gets_partial_counts(copy, capsys, key, limit, reason):
     assert reason in err
     assert totals["leftOut"]["team" if key == "teams" else key] > 0
     if key == "boxesPerHabit":
-        assert totals["leftOut"]["boxes"] == 240
+        assert totals["leftOut"]["boxes"] == 600
 
 
 def test_limit_is_for_the_whole_team(copy):
@@ -372,9 +380,11 @@ def test_limit_is_for_the_whole_team(copy):
     original = data["habits-defence"][0]
     data["habits-attack"].append(original | {"id": "another", "side": "attack", "range": [0, 1]})
     left = Counter()
-    got, *_ = page.select(data, rules | {"habitsPerTeam": 1}, left)
+    got, doc, *_ = page.select(data, rules | {"habitsPerTeam": 1}, left)
     assert len(got) == 5
-    assert left["habitsPerTeam"] == 1
+    assert left["habitsPerTeam"] == 8  # Seven devices and the Lanterns' standing spot.
+    assert any(h["team"] == "Lanterns" and h["ability"] == "trapwire" for h in got)
+    assert doc["depth"]["stands"] == []
     assert not any(h["id"] == "another" for h in got)
 
 
@@ -614,7 +624,7 @@ def test_partial_permission(copy, capsys, key):
     totals, _ = call(copy, capsys, success=True, **{key: False})
     site = copy / "output"
     h = read(site / "habits.json")["habits"][0]
-    assert totals["habits"] == 5
+    assert totals["habits"] == 11
     assert bool(h["boxes"]) == (key != "singleRounds")
     assert bool(read(site / "scenes.json")) == (key != "roundPairs")
     assert bool(read(site / "places.json")["places"]) == (key != "roundPairs")
@@ -633,7 +643,7 @@ def test_page_depth(copy, capsys):
     dropped = read(copy / "counts/totals.json")["dropped"]
     del dropped["positions while dead"]
     assert depth["dropped"] == dropped
-    found = read(copy / "counts/habits-defence.json")
+    found = read(copy / "counts/habits-defence.json") + read(copy / "counts/habits-attack.json")
     expected = {
         h["id"] for h in found if h["state"] == "dead" and any(b["opponent"] == "Teapots" for b in h["boxes"])
     }
@@ -641,10 +651,10 @@ def test_page_depth(copy, capsys):
     assert {(n["keptBy"], n["habitId"]) for n in doc["oldNotes"]} == {("Teapots", k) for k in expected}
     assert set(depth["checks"]) == set(depth["next"]) == {h["id"] for h in found}
     assert [s["team"] for s in depth["newSpots"]] == ["Mugs"]
-    assert (
-        sum(c["moreThanChance"] for c in depth["checks"].values())
-        == read(copy / "counts/totals.json")["defence"]["beatLuck"]["match"]
-    )
+    totals = read(copy / "counts/totals.json")
+    for side in ("defence", "attack"):
+        checks = [depth["checks"][h["id"]] for h in found if h["side"] == side]
+        assert sum(c["moreThanChance"] for c in checks) == totals[side]["beatLuck"]["match"]
     assert len(depth["common"]) > 0
     assert depth["comparisons"]
 
@@ -700,3 +710,49 @@ def test_without_pairs_any_selected_map_can_supply_the_first_habit(copy, capsys)
     assert totals["habits"] == 1
     assert read(copy / "output/world.json")["name"] == "rooftops"
     assert read(copy / "output/habits.json")["habits"][0]["team"] == "Mugs"
+
+
+def test_stands_follow_permissions_and_never_replace_devices(copy, capsys):
+    doc = read(copy / "counts/tried.json")
+    row = next(
+        t
+        for t in doc["tried"]
+        if t["team"] == "Kettles"
+        and t["map"] == "courtyard"
+        and t["side"] == "attack"
+        and t["ability"] == "recon-bolt"
+    )
+    assert row["tested"]
+    row["used"]["hits"] = 25
+    early = row["used"] | {"hits": 24, "rounds": 48, "series": 4, "to": "2031-03-04"}
+    spot = {
+        **{k: row[k] for k in ("team", "map", "side", "ability", "agent")},
+        "early": early,
+        "others": early | {"hits": 3},
+        "later": row["used"] | {"hits": 1, "rounds": 12, "series": 1, "from": "2031-03-05"},
+        "at": {"x": 47, "y": 32},
+        "events": ["Made-up Cup"],
+        "moreThanChance": True,
+        "state": "dead",
+        "small": "dead",
+        "large": "dead",
+        "earlier": "dead",
+    }
+    doc["depth"]["stands"] = [spot]
+    recount(copy, "tried", doc)
+    totals, _ = call(copy, capsys, success=True, dates=False, singleRounds=False, opponents=False)
+    assert totals["habits"] == 11
+    path = copy / "output/tried.json"
+    (published,) = read(path)["depth"]["stands"]
+    assert "events" not in published
+    for part in ("early", "later", "others"):
+        assert published[part]["from"] == published[part]["to"] == ""
+    call(copy, capsys, success=True, habitsPerTeam=1)
+    assert read(path)["depth"]["stands"] == []
+    spot["events"].append("Other Cup")
+    recount(copy, "tried", doc)
+    call(copy, capsys, success=True, habitsPerTeam=5)
+    assert read(path)["depth"]["stands"] == []
+    assert not any(
+        all(r[k] == row[k] for k in ("team", "map", "side", "ability")) for r in read(path)["tried"]
+    )
