@@ -34,7 +34,7 @@ We planted 30 ways to leak an arrow or a key in copies of the code. Our checks c
 
 ## A rule inside WebStorm
 
-We never show a rate without its count. [Our inspection](.idea/inspectionProfiles/Project_Default.xml) marks one while we type. `pnpm ide:rule` plants six mistakes, and WebStorm marks all 6. The first forms of the rule missed some.
+We never show a rate without its count. [Our inspection](.idea/inspectionProfiles/Project_Default.xml) marks one while we type. `pnpm ide:rule` plants six mistakes, and WebStorm marks all 6. The first forms of the rule missed some. [Raw reports](docs/inspections/README.md).
 
 ## Feedback for JetBrains
 
