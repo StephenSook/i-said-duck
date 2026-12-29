@@ -58,7 +58,7 @@ it('keeps the reason that the room has when an older page comes back', () => {
   greet()
   events.message({ type: 'view', view: drawing(true) })
   events.lost('left')
-  link.send({ type: 'reason', reason })
+  link.send({ type: 'reason', roundId: drawing().round.id, reason })
   greet()
   events.message({ type: 'view', view: { ...drawing(true), myReason: { ...reason, feel: 'sure' } } })
   expect(sent).toEqual([])
@@ -72,10 +72,10 @@ it('sends a waiting reason when the room has none', () => {
   greet()
   events.message({ type: 'view', view })
   events.lost('left')
-  link.send({ type: 'reason', reason })
+  link.send({ type: 'reason', roundId: drawing().round.id, reason })
   greet()
   events.message({ type: 'view', view })
-  expect(sent).toEqual([{ type: 'reason', reason }])
+  expect(sent).toEqual([{ type: 'reason', roundId: drawing().round.id, reason }])
 })
 
 it.each(['finish', 'next', 'coach-reading'] as const)('checks the reading before a waiting %s', type => {
