@@ -140,3 +140,19 @@ def test_shuffle_draws_against_a_round_by_round_count():
         by_match = dict(zip(blocks, rng.permutation([int(t) for _, t in blocks]), strict=True))
         assert b == count([by_match[r] for r in rows])
     assert max(draws["match"]) > min(draws["match"])
+
+
+def test_the_shuffle_skips_a_device_nobody_used_there():
+    """An agent plays both maps and uses the device on one. The other map has rounds and no spot."""
+    import shuffle
+
+    def season(also_there):
+        s = made_up.Season()
+        for day in range(5):
+            s.match("Teapots", "Mugs", day, uses={("Teapots", "turret"): made_up.always(30, 30)})
+            if also_there:
+                s.match("Teapots", "Mugs", day, "attic")
+        return s.loaded()
+
+    one, two = (shuffle.search(*season(there)[:2], repeats=5) for there in (False, True))
+    assert one["observed"] == two["observed"] == 1
