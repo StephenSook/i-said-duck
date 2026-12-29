@@ -185,8 +185,8 @@ import Testing
         let form = try page("ui/CoachForms.tsx")
         #expect(choices.contains(Sentences.cardGuide))
         for text in [Sentences.leaveOpen, Sentences.lastLine, Sentences.finish, Sentences.newSentence] { #expect(form.contains(text)) }
-        let steps = try page("routes/Steps.tsx")
-        for text in [Sentences.again, Sentences.lastRound] { #expect(steps.contains(">\(text)<")) }
+        let after = try page("routes/After.tsx")
+        for text in [Sentences.again, Sentences.lastRound] { #expect(after.contains(">\(text)<")) }
         #expect(try page("reveal/Reveal.tsx").contains(Sentences.playersSaid))
         #expect(Sentences.noClaim == "We cannot tell if the new words helped.")
         let compare = try page("reveal/Compare.tsx")

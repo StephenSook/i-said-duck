@@ -18,7 +18,7 @@ Loading Steps also started six requests in code for the same later module, even 
 - After owns the result screens. The map chooser, history and model are off the drawing path. Saved rounds load the restore code separately.
 - The room keeps the locked step before opening the result. A wait shows "One moment". A failed load offers "Try again". An unsaved round stays in the tab even if the retry fails.
 - The sentence list now adds a fresh result when the result screen opens. Closing the tab before it loads can miss that list entry.
-- I moved the path summaries, result notes, screen titles and card controls from Steps.tsx to After.tsx with their original wording. The button text and last-round message checked in Steps.tsx stayed there. CoachForms.tsx, Practice.tsx and DrawPad.tsx are unchanged.
+- I moved the path summaries, result notes, screen titles and card controls from Steps.tsx to After.tsx with their original wording. The button text and last-round message stayed in Steps.tsx, because an iPhone test reads them there. CoachForms.tsx, Practice.tsx and DrawPad.tsx are unchanged.
 
 ## Measured bytes
 

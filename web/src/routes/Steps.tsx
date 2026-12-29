@@ -26,7 +26,7 @@ export { afterLock, recordingFor } from '../local/recorded.ts'
 // Only a fresh result goes into the sentence list. Back and reload must not restore a deleted one.
 const fresh = new WeakSet<Room>()
 export const rememberResult = (room: Room) => fresh.add(room)
-const takeResult = (room: Room) => fresh.delete(room)
+export const takeResult = (room: Room) => fresh.delete(room)
 
 const After = later(() => import('./After.tsx').then(m => m.After), props => props.saved)
 export const rest = After.first
@@ -44,26 +44,6 @@ export type StepProps = {
   onRead: (room: Room) => void
   chooseRecording: (id: string) => void
   room: Room; mine?: Draft | null; waiting?: boolean; side: Side; seat: Seat | null; coach: View; fault: string | null; saved: boolean; tell: Tell; show: (page: Side) => void; restart: (habitId?: string) => void
-}
-
-// The phone apps check the words on these buttons against this file.
-export function resultActions({ now, before }: Of<'revealed'>, { room, show, tell, fault }: StepProps,
-  full: boolean, lastAction: typeof import('../ui/CoachForms.tsx').lastAction) {
-  const source = room.recordings?.[now.id]
-  const last = lastAction(now, !!source)
-  const next = () => tell('coach', { type: 'next', roundId: now.id })
-  const action = <>
-    {fault && <p className="fault m-0" role="alert">{fault}</p>}
-    {before
-      ? <button type="button" className="button main-button" onClick={() => show('compare')}>Put both side by side</button>
-      : !full && <button type="button" className="button main-button" onClick={next}>Change the words</button>}
-  </>
-  const compare = <>
-    {full && <p className="m-0 self-center">That was the last round.</p>}
-    <button type="button" className="button" onClick={() => show('last')}>{last}</button>
-    {!full && <button type="button" className="toggle" onClick={next}>Change the words again</button>}
-  </>
-  return { action, compare, last }
 }
 
 export function Steps(props: StepProps) {
@@ -140,6 +120,6 @@ export function Steps(props: StepProps) {
     )
   }
   return <Suspense fallback={<p className="card" role="status">One moment</p>}>
-    <After.Page {...props} takeResult={takeResult} resultActions={resultActions} context={context} startOver={startOver} />
+    <After.Page {...props} context={context} startOver={startOver} />
   </Suspense>
 }

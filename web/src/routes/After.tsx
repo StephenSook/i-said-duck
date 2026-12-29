@@ -2,10 +2,10 @@
 import { useEffect, type ReactNode } from 'react'
 import type { Shown } from '@duck/contracts'
 import { rememberSentence, reviseSentence } from '../local/library.ts'
-import { MAX_ROUNDS, recordOf, scored, readRound, type ReadRound, type Room } from '../local/room.ts'
+import { MAX_ROUNDS, recordOf, scored, readRound, type ReadRound } from '../local/room.ts'
 import { rewrites, runLabel } from '../local/recorded.ts'
 import { dates, GOALS, habitLine, share } from '../ui/words.ts'
-import type { resultActions, StepProps } from './Steps.tsx'
+import { takeResult, type StepProps } from './Steps.tsx'
 import { anotherHabit } from '../local/courtyard.ts'
 import { oldSetup } from '../local/opening.ts'
 import { shareable } from '../local/share.ts'
@@ -47,12 +47,10 @@ export function oldPaths({ answers, reading }: Pick<Shown, 'answers' | 'reading'
 type Props = StepProps & {
   context: string
   startOver: ReactNode
-  resultActions: typeof resultActions
-  takeResult: (room: Room) => boolean
 }
 
 export function After(props: Props) {
-  const { together = false, room, mine, side, coach, fault, saved, tell, show, restart, onRead, context, startOver, resultActions, takeResult } = props
+  const { together = false, room, mine, side, coach, fault, saved, tell, show, restart, onRead, context, startOver } = props
   const roundId = room.now.id
   const shown = room.shown.at(-1)
   const { world } = room.content
@@ -62,7 +60,7 @@ export function After(props: Props) {
 
   useEffect(() => {
     if (shown && takeResult(room)) rememberSentence(room.id, scored(shown, source))
-  }, [room, shown, source, takeResult])
+  }, [room, shown, source])
   const revise: ReadRound = (id, choice) => {
     const next = readRound(room, id, choice)
     if (next === room) return
@@ -81,12 +79,21 @@ export function After(props: Props) {
   if (coach.phase === 'revealed') {
     const { now, before, control } = coach
     const full = room.shown.length >= MAX_ROUNDS || (recordOf(room).similarId === now.scene.id && !rewrites(room).length)
-    const { action, compare, last } = resultActions(coach, props, full, lastAction)
+    const last = lastAction(now, !!source)
+    const next = () => tell('coach', { type: 'next', roundId: now.id })
+    const action = <>
+      {fault && <p className="fault m-0" role="alert">{fault}</p>}
+      {before
+        ? <button type="button" className="button main-button" onClick={() => show('compare')}>Put both side by side</button>
+        : !full && <button type="button" className="button main-button" onClick={next}>Change the words</button>}
+    </>
     if (side === 'last') return <Shell madeUpRound={madeUpRound} context={source ? runLabel(source) : context} tone="sky" title={last === FINISH ? FINISH : 'The last line'} loops><LastLine world={world} slot={`duck-line-${room.id}-${now.sealHash}`} shown={now} redo={room.redo} recorded={!!source} fault={fault} busy={false} onBack={() => show('')} onGo={(line) => tell('coach', { type: 'finish', roundId, ...line })} /></Shell>
     if (side === 'compare' && before) return (
       <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Side by side" loops>
         <Compare world={world} now={now} before={before} control={control} alone={!room.passing} recordings={room.recordings}>
-          {compare}
+          {full && <p className="m-0 self-center">That was the last round.</p>}
+          <button type="button" className="button" onClick={() => show('last')}>{last}</button>
+          {!full && <button type="button" className="toggle" onClick={next}>Change the words again</button>}
         </Compare>
       </Shell>
     )
