@@ -457,7 +457,7 @@ import XCTest
     /// The page goes on behind the main button. Something there counts as hittable, but the tap goes to the button.
     private func underTheMainButton(_ element: XCUIElement) -> Bool {
         if ["Play the example", "Use my words", "Join a room"].contains(element.label) { return false }
-        let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Copy for team chat", "Write the last line", "Finish with these words"]
+        let names = ["Draw what you would do", "Lock my arrow", "Show all five", "Change the words", "Try it on a similar round", "Put both side by side", "Make the card", "Copy for team chat", "Write the last line", "Finish with these words", "Back to the arrows"]
         // Some of these words are also on a small button higher up. The one that stays at the bottom is the widest.
         let frames = app.buttons.matching(NSPredicate(format: "label IN %@", names)).allElementsBoundByIndex.map(\.frame)
         guard let main = frames.max(by: { $0.width < $1.width }) else { return false }
