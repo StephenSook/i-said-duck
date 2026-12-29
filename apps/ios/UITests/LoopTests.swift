@@ -480,7 +480,8 @@ import XCTest
         // Some of these words are also on a small button higher up. The one that stays at the bottom is the widest.
         let frames = app.buttons.matching(NSPredicate(format: "label IN %@", names)).allElementsBoundByIndex.map(\.frame)
         guard let main = frames.max(by: { $0.width < $1.width }) else { return false }
-        return element.frame != main && element.frame.maxY > main.minY
+        // On its side the button is next to the picture, not over it.
+        return element.frame != main && element.frame.maxY > main.minY && element.frame.minX < main.maxX && element.frame.maxX > main.minX
     }
 
     /// Scrolls until this can be pressed.
