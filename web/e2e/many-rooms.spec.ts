@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { parseClientMsg, parseServerMsg } from '@duck/contracts/parse'
 import { placesFor } from '../src/ground.ts'
+import { SEATS } from '../src/local/setup.ts'
 import { sample } from '../src/sample.ts'
 
 test.describe.configure({ mode: 'default' })
@@ -15,7 +16,8 @@ type RoomView = Extract<ServerMessage, { type: 'view' }>['view']
 type RevealedView = Extract<RoomView, { phase: 'revealed' }>
 type ViewMessage = Extract<ServerMessage, { type: 'view' }>
 type Arrow = { seat: number; path: unknown; endLevel: number; leaveAt: number; stamp: unknown }
-type Received = { message: ServerMessage; at: number }
+/** `raw` is what came over the line. Our parser drops fields it does not know, and a leak could sit in one of those. */
+type Received = { message: ServerMessage; raw: unknown; at: number }
 type Screen = {
   label: string
   role: 'coach' | 'screen' | number
@@ -76,9 +78,10 @@ function connect(screen: Screen, origin: string, roomId: string, code: string, b
       const text = typeof event.data === 'string' ? event.data : String(event.data)
       if (text === 'pong') return
       try {
-        const message = parseServerMsg(JSON.parse(text))
+        const raw: unknown = JSON.parse(text)
+        const message = parseServerMsg(raw)
         const at = performance.now()
-        screen.received.push({ message, at })
+        screen.received.push({ message, raw, at })
         if (message.type === 'refused') fail(screen, Error(`${screen.label} was refused: ${message.why}`))
         if (message.type === 'view' && message.view.phase === 'revealed' && message.view.now.answers.length === 5) {
           screen.revealAt ??= at
@@ -150,9 +153,9 @@ function checkCollected(rooms: CollectedRoom[]) {
 
   for (const room of rooms) {
     for (const screen of room.screens) {
-      for (const { message, at } of screen.received) {
-        if (at >= room.revealSentAt || message.type !== 'view') continue
-        const found = arrowObjects(message.view)
+      for (const { raw, at } of screen.received) {
+        if (at >= room.revealSentAt) continue
+        const found = arrowObjects(raw)
         if (!found.length) continue
         if (screen.role === 'coach' || screen.role === 'screen') {
           throw Error(`${room.name}: ${screen.label} got an arrow before reveal.`)
@@ -219,7 +222,7 @@ test('20 made-up rooms reveal only their own five arrows', async () => {
       const places = placesFor(writing.scene)
       if (!places?.length) throw Error(`${room.name} has no made-up arrows for its scene.`)
       const place = places[0]!
-      room.expected = [1, 2, 3, 4, 5].map(seat => {
+      room.expected = SEATS.map(seat => {
         const path = place.routeFrom[seat]
         if (!path) throw Error(`${room.name} has no path for seat ${seat}.`)
         return { seat, path, endLevel: place.level, leaveAt: (rooms.indexOf(room)) / 100, stamp: null }
@@ -241,14 +244,14 @@ test('20 made-up rooms reveal only their own five arrows', async () => {
         const draft = { path: arrow.path, endLevel: arrow.endLevel, leaveAt: arrow.leaveAt, stamp: arrow.stamp }
         send(screen, { type: 'lock', roundId: round.round.id, draft })
         send(screen, { type: 'reason', roundId: round.round.id, reason: { word: 'move', basis: 'chose-it' } })
-        send(screen, { type: 'skip-guess', roundId: round.round.id })
       }
     }
 
+    // Wait for the reasons too. One that is still on its way when the arrows open is refused.
     await Promise.all(rooms.map(room => waitView(room.screens[0]!,
-      view => view.phase === 'coach-waiting' && view.lockedCount === 5, 'five locked arrows')))
+      view => view.phase === 'coach-waiting' && view.lockedCount === 5 && view.reasonCount === 5, 'five locked arrows')))
     for (const room of rooms) {
-      const waiting = await waitView(room.screens[0]!, view => view.phase === 'coach-waiting' && view.lockedCount === 5, 'five locked arrows')
+      const waiting = await waitView(room.screens[0]!, view => view.phase === 'coach-waiting' && view.lockedCount === 5 && view.reasonCount === 5, 'five locked arrows')
       if (waiting.phase !== 'coach-waiting') throw Error(`${room.name} is not ready to reveal.`)
       room.roundId = waiting.round.id
       room.revealSentAt = performance.now()
@@ -277,6 +280,11 @@ test('20 made-up rooms reveal only their own five arrows', async () => {
     try { checkCollected(mixed) } catch (error) { mixedError = error instanceof Error ? error.message : String(error) }
     expect(mixedError).toContain(mixed[0]!.name)
     expect(mixedError).toContain(mixed[1]!.name)
+
+    // An early arrow in a field that nobody knows must be found too.
+    const early = structuredClone(collected)
+    early[2]!.screens[6]!.received.unshift({ ...early[2]!.screens[6]!.received[0]!, raw: { extra: { note: early[2]!.expected[3] } } })
+    expect(() => checkCollected(early)).toThrow(`${early[2]!.name}: ${early[2]!.screens[6]!.label} got an arrow before reveal.`)
 
     for (const room of rooms) send(room.screens[0]!, {
       type: 'finish', roundId: room.roundId!,
