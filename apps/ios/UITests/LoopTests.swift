@@ -646,7 +646,7 @@ import XCTest
             return said.exists
         }
         XCTAssertNotNil(path, "no path under the finger")
-        if audit { XCTAssertEqual(seatTwo.frame.minY, rowTop, accuracy: 1, "the seats jumped") }
+        XCTAssertEqual(seatTwo.frame.minY, rowTop, accuracy: 1, "the seats jumped")
         shoot("a path tapped")
         path?.tap()
         wait()

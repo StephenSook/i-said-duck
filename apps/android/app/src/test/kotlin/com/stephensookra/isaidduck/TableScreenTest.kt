@@ -113,6 +113,14 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         val file = File("build/reports/table/$name.png")
         file.parentFile!!.mkdirs()
         file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        val row = page.onNode(hasText("Seat 2.", substring = true) and isToggleable())
+        val top = row.performScrollTo().fetchSemanticsNode().positionInRoot.y
+        for (seat in Seat.all) {
+            val other = page.onNode(hasText("Seat ${seat.number}.", substring = true) and isToggleable())
+            other.performSemanticsAction(SemanticsActions.OnClick)
+            assertEquals("The seats jumped for seat ${seat.number}", top, row.fetchSemanticsNode().positionInRoot.y, 0.5f)
+            other.performSemanticsAction(SemanticsActions.OnClick)
+        }
         val canvas = page.onNodeWithTag("table")
         if (bitmap.width < bitmap.height) canvas.performScrollTo()
         val before = canvas.captureToImage().asAndroidBitmap()
