@@ -1,13 +1,13 @@
 // Keep the original export for the synchronous routes. The source owns the whole selection.
 import { selected } from './source/index.ts'
-import type { Goal, Habit, Place, RecordedRun, SceneRecord } from '@duck/contracts'
+import type { Goal, Habit, Place, RecordedRun, SceneRecord, Shown } from '@duck/contracts'
 import { headers, listings, sample } from './sample.ts'
 import type { World } from './map/route.ts'
 
-export type Recording = RecordedRun & { consent: string; group?: string }
-export type Listing = Omit<Recording, 'answers' | 'reasons'> & { index: number }
+export type Recording = RecordedRun & Pick<Shown, 'feelCount'> & { consent: string; group?: string }
+export type Listing = Omit<Recording, 'answers' | 'reasons' | 'feelCount'> & { index: number }
 export type Header = Omit<Listing, 'id' | 'index' | 'sceneId'> & { scene: number }
-export type SavedArrows = { madeUp: true; answers: Omit<RecordedRun['answers'][number], 'roundId'>[]; reasons: RecordedRun['reasons'] }
+export type SavedArrows = Pick<Shown, 'feelCount'> & { madeUp: true; answers: Omit<RecordedRun['answers'][number], 'roundId'>[]; reasons: RecordedRun['reasons'] }
 
 // Solo files can name a reviewer that the live room contract does not carry.
 export type PracticeRecord = Omit<SceneRecord, 'approvedBy'> & { approvedBy: SceneRecord['approvedBy'] | 'agent' | 'person' }

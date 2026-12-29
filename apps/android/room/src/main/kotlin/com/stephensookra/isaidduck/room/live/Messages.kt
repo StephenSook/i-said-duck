@@ -33,9 +33,23 @@ data class Reason(
     }
 }
 
-// The nearby core still accepts only word and basis.
+@Serializable
+data class FeelCount(val sure: Int, val guessing: Int) {
+    init { require(sure in 0..5 && guessing in 0..(5 - sure)) }
+}
+
+internal fun List<LiveShown.Why>.countFeel(seats: List<Seat>): FeelCount? {
+    val choices = seats.mapNotNull { seat -> firstOrNull { it.seat == seat }?.reason?.feel }
+    if (choices.isEmpty()) return null
+    val guessing = choices.count { it == "guessing" }
+    return FeelCount(choices.size - guessing, guessing)
+}
+
+internal fun List<LiveShown.Why>.withoutFeel() = map { it.copy(reason = it.reason.copy(feel = null)) }
+
+// A nearby coach receives the reason with the seat.
 enum class ReasonRoom(val askFeel: Boolean) {
-    Live(true), Nearby(false);
+    Live(true), Solo(true), Nearby(false);
 
     fun reason(word: String, basis: String, feel: String?) =
         Reason(word, basis, if (askFeel) feel else null)
@@ -171,6 +185,8 @@ private fun pieces(part: String): List<String> {
 internal fun wordKeys(wording: String) = wording.split(spaces).flatMap(::pieces)
     .map { it.lowercase().replace(edges, "") }
 
+fun wordChoices(wording: String) = wordKeys(wording).filter { it.length in 1..140 }.distinct()
+
 @Serializable
 data class LiveRound(val id: String, val scene: PublicScene, val notes: LiveNotes, val wording: String, val roundEndsAt: Double) {
     init {
@@ -178,7 +194,7 @@ data class LiveRound(val id: String, val scene: PublicScene, val notes: LiveNote
         require(roundEndsAt in 0.0..600.0 && id.length <= 256 && wording.length <= 200)
     }
     fun page() = Round(id, scene, Notes(readable(notes.text), notes.early.share, notes.early.dates, notes.spot), readable(wording), roundEndsAt)
-    val choices get() = wordKeys(wording).filter { it.length in 1..140 }.distinct()
+    val choices get() = wordChoices(wording)
 }
 
 @Serializable
@@ -198,7 +214,11 @@ data class LiveShown(
     val habit: Habit? = null,
     @SerialName("coachReading") private val choice: JsonElement? = null,
     val roundEndsAt: Double = 600.0,
+    val feelCount: FeelCount? = null,
 ) {
+    internal fun counted() = if (reasons.none { it.reason.feel != null }) this else
+        copy(reasons = reasons.withoutFeel(), feelCount = feelCount ?: reasons.countFeel(answers.map { it.seat }))
+
     @Transient val coachReading = when (choice) {
         null -> null
         JsonPrimitive("unsure") -> CoachReading(null)
@@ -266,7 +286,7 @@ data class LiveShown(
             clears = if (coachReading == null) original else coachReading.seats.orEmpty(),
             used = used, goalsMet = met, clearOne = clearOne,
             plans = content.plans(arrows, used, reading.groups, corrected = coachReading != null),
-            states = seats.associate { it.seat to it.state }, reasons = reasons,
+            states = seats.associate { it.seat to it.state }, feelCount = feelCount ?: reasons.countFeel(answered),
             coachReading = coachReading, original = original.takeIf { coachReading != null && reading.sure },
         )
     }
@@ -303,6 +323,9 @@ fun serverMsg(text: String, unreadable: () -> Unit = {}): ServerMsg? = runCatchi
             is View.Finished -> setOf("line", "card", "mine")
         }
         require(raw.getValue("view").jsonObject.keys == fields + "phase")
+        if (msg.view is View.Revealed) {
+            return with(msg.view) { ServerMsg.Page(View.Revealed(now.counted(), before?.counted(), control?.counted())) }
+        }
         val drawing = msg.view as? View.Drawing
         if (drawing?.myReason?.feel != null) {
             return ServerMsg.Page(drawing.copy(myReason = drawing.myReason.copy(feel = null)))

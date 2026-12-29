@@ -170,7 +170,7 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
               {!shown.coachReading && status !== 'uncertain' && shown.answers.length > 0 && <p className="m-0">{openLine(shown.reading)}</p>}
               {spent && !big && <p className="m-0">{spent}</p>}
               <PlayersSaid shown={shown} />
-              {guess && <p className="m-0 text-base">The dashed line is your guess for seat {guess.seat}. It is never scored or saved.</p>}
+              {guess && <p className="m-0 text-base">The dashed line is your guess for seat {guess.seat}. It is never scored.</p>}
             </div>
           </div>
           {children && <div {...after(!moving)}><div className="mt-3 grid gap-3">{children}</div></div>}

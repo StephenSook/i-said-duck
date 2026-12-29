@@ -95,13 +95,19 @@ internal fun TableScreen(
                 },
                 valueRange = 0f..table.end.toFloat(),
             )
-            // Two lines are always kept here, so nothing jumps when a seat is chosen.
-            val followed = table.ribbons.find { it.arrow.seat.number == selected }
-            if (followed != null) Text("Following seat $selected. ${TableWords.position(table.world, followed, second)}", style = Type.strong, minLines = 2)
-            else if (table.ribbons.isNotEmpty()) Text("", Modifier.clearAndSetSemantics {}, style = Type.strong, minLines = 2)
+            // The longest of these lines always has its room, at every text size, so nothing jumps when a seat is chosen.
+            Box {
+                for (ribbon in table.ribbons) {
+                    val seat = ribbon.arrow.seat.number
+                    val on = seat == selected
+                    Text("Following seat $seat. ${TableWords.position(table.world, ribbon, second)}",
+                        if (on) Modifier else Modifier.clearAndSetSemantics {}, color = if (on) Color.Unspecified else Color.Transparent, style = Type.strong)
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Text(TableWords.window(table), style = Type.strong)
             if (table.coachWord == null) Text("Stripes mean open. Solid means covered. The check ends at ${seconds(table.limit)}.", style = Type.small)
+            table.feelLine?.let { Text(it) }
         }
         Card {
             for (seat in Seat.all) {

@@ -1,6 +1,10 @@
 package com.stephensookra.isaidduck.room
 
+import com.stephensookra.isaidduck.room.live.FeelCount
 import com.stephensookra.isaidduck.room.live.LiveShown
+import com.stephensookra.isaidduck.room.live.Reason
+import com.stephensookra.isaidduck.room.live.countFeel
+import com.stephensookra.isaidduck.room.live.withoutFeel
 import com.stephensookra.isaidduck.room.live.wordKeys
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -15,7 +19,7 @@ sealed interface ClientMsg {
     val roundId: String
 
     data class Seal(override val roundId: String, val wording: String, val goals: List<Goal>) : ClientMsg
-    data class Lock(override val roundId: String, val draft: Draft) : ClientMsg
+    data class Lock(override val roundId: String, val draft: Draft, val reason: Reason? = null) : ClientMsg
     data class Reveal(override val roundId: String) : ClientMsg
     data class ReadRound(override val roundId: String, val choice: CoachReading?) : ClientMsg
     data class Next(override val roundId: String) : ClientMsg
@@ -78,7 +82,7 @@ data class CoachReading(val seats: List<Seat>?) {
 data class Shown(
     val id: String, val kind: Kind, val scene: PublicScene, val notes: Notes, val wording: String,
     val goals: List<Goal>, private val paths: List<Arrow>, private val original: SpotReading, private val content: Content,
-    val coachReading: CoachReading? = null, val reasons: List<LiveShown.Why> = emptyList(),
+    val coachReading: CoachReading? = null, val reasons: List<LiveShown.Why> = emptyList(), val feelCount: FeelCount? = null,
 ) {
     private val record = content.record(scene.id)
     private val habit = content.habit(record.habitId)
@@ -125,7 +129,7 @@ data class Shown(
         clears = clears, used = used, reason = reading.reason,
         goalsMet = reading.goalsMet, plans = content.plans(arrows, used, corrected = coachReading != null),
         coachReading = coachReading, original = if (coachReading != null && original.sure) originalClears else null,
-        reasons = reasons,
+        feelCount = feelCount,
     )
     val missing get() = details.missing
 }
@@ -224,12 +228,12 @@ fun Content.notes(record: SceneRecord): Notes {
 
 fun Content.shown(
     id: String, sceneId: String, wording: String, kind: Kind, goals: List<Goal>, answers: List<Answer>,
-    reasons: List<LiveShown.Why> = emptyList(),
+    reasons: List<LiveShown.Why> = emptyList(), feelCount: FeelCount? = null,
 ): Shown {
     val record = record(sceneId)
     val arrows = answers.map { arrow(it.seat, it.draft) }
     return Shown(id, kind, record.scene, notes(record), wording, goals, arrows, readSpot(record, constants, arrows, goals), this,
-        reasons = reasons)
+        reasons = reasons.withoutFeel(), feelCount = feelCount ?: reasons.countFeel(answers.map { it.seat }))
 }
 
 /** Reveals are kept in memory. Opening a save rebuilds them from the locked answers. */
@@ -241,7 +245,10 @@ class Room private constructor(private val content: Content, private val state: 
     private data class Play(
         val id: String, val sceneId: String, val wording: String = "", val goals: List<Goal> = emptyList(),
         val answers: List<Answer> = emptyList(), val coachReading: CoachReading? = null,
-    )
+        val reasons: List<LiveShown.Why> = emptyList(), val feelCount: FeelCount? = null,
+    ) {
+        fun counted() = copy(reasons = reasons.withoutFeel(), feelCount = feelCount ?: reasons.countFeel(answers.map { it.seat }))
+    }
 
     /** `plays` holds every round so far. The last one is the round on screen. */
     @Serializable
@@ -262,7 +269,7 @@ class Room private constructor(private val content: Content, private val state: 
         if (msg.roundId != now.id) return Step.Refused("roundId", "The words changed while you were drawing.", "Look at the new sentence and draw again.")
         return when (msg) {
             is ClientMsg.Seal -> seal(msg)
-            is ClientMsg.Lock -> if (role is Role.Player) lock(role.seat, msg.draft) else Step.Refused("role", "Only a player can lock an arrow.", "Open a player seat.")
+            is ClientMsg.Lock -> if (role is Role.Player) lock(role.seat, msg.draft, msg.reason) else Step.Refused("role", "Only a player can lock an arrow.", "Open a player seat.")
             is ClientMsg.Reveal -> reveal()
             is ClientMsg.ReadRound -> correct(msg.choice)
             is ClientMsg.Next -> next()
@@ -283,19 +290,26 @@ class Room private constructor(private val content: Content, private val state: 
         }
     }
 
-    private fun lock(seat: Seat, draft: Draft): Step {
+    private fun lock(seat: Seat, draft: Draft, reason: Reason?): Step {
         if (state.phase != Phase.Drawing) return Step.Refused("phase", "The coach has not sent the words yet.", "Wait for the sentence.")
         // The first lock stands. A second one changes nothing.
         if (now.answers.any { it.seat == seat }) return Step.Done(this)
         val record = content.record(now.sceneId)
         content.drawingFault(draft, record.scene.dot(seat), record.roundEndsAt)?.let { return it }
-        return with(Phase.Drawing, now.copy(answers = (now.answers + Answer(seat, draft)).sortedBy { it.seat.number }))
+        val reasons = if (reason != null && reason.word in wordKeys(now.wording)) {
+            (now.reasons + LiveShown.Why(seat, reason)).sortedBy { it.seat.number }
+        } else now.reasons
+        return with(Phase.Drawing, now.copy(answers = (now.answers + Answer(seat, draft)).sortedBy { it.seat.number }, reasons = reasons))
     }
 
     private fun reveal(): Step = when {
         state.phase != Phase.Drawing -> Step.Refused("phase", "There is nothing to show yet.", "Send the words first.")
         now.answers.isEmpty() -> Step.Refused("time", "Nobody has drawn yet.", "Lock one arrow first.")
-        else -> Step.Done(Room(content, state.copy(phase = Phase.Revealed), shown + readRound(now)))
+        else -> {
+            val play = now.counted()
+            val revealed = state.copy(phase = Phase.Revealed, plays = state.plays.dropLast(1) + play)
+            Step.Done(Room(content, revealed, shown + readRound(play)))
+        }
     }
 
     private fun correct(choice: CoachReading?): Step {
@@ -351,7 +365,7 @@ class Room private constructor(private val content: Content, private val state: 
     private fun readRound(play: Play): Shown {
         val base = before
         val kind = if (base == null) Kind.First else if (words(play.wording) == words(base.wording)) Kind.SameWords else Kind.NewWords
-        return content.shown(play.id, play.sceneId, play.wording, kind, play.goals, play.answers)
+        return content.shown(play.id, play.sceneId, play.wording, kind, play.goals, play.answers, play.reasons, play.feelCount)
     }
 
     /** The only code that decides what a screen may see. */
@@ -375,8 +389,11 @@ class Room private constructor(private val content: Content, private val state: 
 
         /** Replay through the same guards as live input before a saved room can reach a screen. */
         fun open(content: Content, saved: String): Room {
-            val state = Json.decodeFromString<State>(saved)
-            require(state.plays.size in 1..MAX_ROUNDS)
+            val raw = Json.decodeFromString<State>(saved)
+            require(raw.plays.size in 1..MAX_ROUNDS)
+            val state = raw.copy(plays = raw.plays.mapIndexed { index, play ->
+                if (index < raw.plays.lastIndex || raw.phase == Phase.Revealed || raw.phase == Phase.Finished) play.counted() else play
+            })
             var room = Room(content, state.plays.first().sceneId)
             fun send(msg: ClientMsg, role: Role = Role.Coach) {
                 room = (room.apply(role, msg) as? Step.Done)?.room ?: error("Invalid saved turn")
@@ -386,8 +403,17 @@ class Room private constructor(private val content: Content, private val state: 
                 val last = index == state.plays.lastIndex
                 if (last && state.phase == Phase.Writing) break
                 send(ClientMsg.Seal(play.id, play.wording, play.goals))
-                for (answer in play.answers) send(ClientMsg.Lock(play.id, answer.draft), Role.Player(answer.seat))
-                if (!last || state.phase != Phase.Drawing) send(ClientMsg.Reveal(play.id))
+                for (answer in play.answers) {
+                    val reason = play.reasons.firstOrNull { it.seat == answer.seat }?.reason
+                    send(ClientMsg.Lock(play.id, answer.draft, reason), Role.Player(answer.seat))
+                }
+                if (!last || state.phase != Phase.Drawing) {
+                    play.feelCount?.let {
+                        require(it.sure + it.guessing <= play.answers.size)
+                        room = room.with(Phase.Drawing, room.now.copy(feelCount = it)).room
+                    }
+                    send(ClientMsg.Reveal(play.id))
+                }
                 play.coachReading?.let { send(ClientMsg.ReadRound(play.id, it)) }
             }
             require(state.coachReads in room.coachReads until Int.MAX_VALUE)

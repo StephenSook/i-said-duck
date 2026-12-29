@@ -9,7 +9,7 @@ import { assignedSeat, cardJob, clearedSeats, goalResult, teamPlans } from '../l
 import { SEATS, type LocalShown } from '../local/room.ts'
 import { keep, kept, unsaved } from '../local/keep.ts'
 import type { World } from '../map/route.ts'
-import { Paths } from '../reveal/Paths.tsx'
+import { FeelLine, Paths } from '../reveal/Paths.tsx'
 import { Picture } from '../reveal/Picture.tsx'
 import { Reworded, RoundsSoFar } from '../reveal/Compare.tsx'
 import { changeLine, changes, diffWords } from '../reveal/diff.ts'
@@ -94,6 +94,7 @@ export function NewWords({ runs, world, slot, old, rounds, fault, busy, onGo, ch
   return (
     <form className="contents" onSubmit={submit}><Poster form coach="rewrites" title={<Title lines={['Change', 'the words']} />} below={rounds.length > 1 && <RoundsSoFar rounds={rounds} />}>
       <Beside last={<Last world={world} shown={old} />}>
+        <FeelLine shown={old} />
         <Paths world={world} shown={old} />
         <p className="only-narrow m-0">{summary(old)}</p>
         <fieldset className="m-0 grid gap-2 border-0 p-0"><legend className="sr-only">{ready ? 'Try one of these, or write your own' : 'Write your own, or send the same words'}</legend>
@@ -202,6 +203,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
   return (
     <form className="contents" onSubmit={submit}><Poster form coach="listens" title={<Title lines={canAssign ? ['The last', 'line'] : ['Finish', 'with these', 'words']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
+        <FeelLine shown={shown} />
         <Paths world={world} shown={shown} />
         {redo ? <p className="m-0 font-bold" role="status">The card rules changed.{canAssign && !uncertain && ' Make this card again.'}</p>
           : <p className={!canAssign || uncertain ? 'sr-only' : 'm-0'}>{CARD_USE}</p>}

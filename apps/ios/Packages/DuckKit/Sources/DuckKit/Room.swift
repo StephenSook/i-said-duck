@@ -135,10 +135,15 @@ public struct Room: Sendable {
     }
 
     public mutating func reveal() throws(Refusal) {
+        try reveal(savedCount: nil)
+    }
+
+    private mutating func reveal(savedCount: FeelCount?) throws(Refusal) {
         guard case .drawing = phase else { throw Refusal(field: "phase", why: "There is nothing to reveal yet.", fix: "Send the words first.") }
         guard !answers.isEmpty else { throw Refusal(field: "time", why: "Nobody has drawn yet.", fix: "Lock one arrow first.") }
         let kind: Shown.Kind = baseline.map { words($0.round.wording) == words(wording) ? .sameWords : .newWords } ?? .first
-        shown.append(Shown(round: round, kind: kind, answers: answers, goals: goals, content: content, reasons: reasons))
+        shown.append(Shown(round: round, kind: kind, answers: answers, goals: goals, content: content, reasons: reasons, feelCount: savedCount))
+        reasons = []
         phase = .revealed
     }
 
@@ -273,6 +278,7 @@ public struct Shown: Sendable, Identifiable {
     public let kind: Kind
     public let answers: [Answer]
     let reasons: [LiveShown.Why]
+    let feelCount: FeelCount?
     public let goals: [Goal]
     let reading: SpotReading
     let sure: Bool
@@ -308,11 +314,12 @@ public struct Shown: Sendable, Identifiable {
     public var id: String { round.id }
     public var missing: [Seat] { Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } } }
 
-    init(round: Round, kind: Kind, answers: [Answer], goals: [Goal], content: Content, reasons: [LiveShown.Why] = []) {
+    init(round: Round, kind: Kind, answers: [Answer], goals: [Goal], content: Content, reasons: [LiveShown.Why] = [], feelCount: FeelCount? = nil) {
         self.round = round
         self.kind = kind
         self.answers = answers
-        self.reasons = reasons
+        self.feelCount = feelCount ?? FeelCount.count(reasons, seats: answers.map(\.seat))
+        self.reasons = reasons.map { LiveShown.Why(seat: $0.seat, reason: $0.reason.withoutFeel) }
         self.goals = goals
         let record = content.record(round.scene.id)
         let reading = SpotReading(record: record, constants: content.constants, answers: answers, goals: goals)
@@ -469,9 +476,11 @@ extension Room {
             let goals: [String]
             let answers: [Seat: Draft]
             let reasons: [LiveShown.Why]?
+            let feelCount: FeelCount?
             let coachReading: CoachReading?
 
-            init(_ round: Round, _ goals: [Goal], _ answers: [Answer], _ reasons: [LiveShown.Why], _ choice: CoachReading? = nil) {
+            init(_ round: Round, _ goals: [Goal], _ answers: [Answer], _ reasons: [LiveShown.Why], _ choice: CoachReading? = nil, feelCount: FeelCount? = nil) {
+                self.feelCount = feelCount
                 coachReading = choice
                 self.reasons = reasons.isEmpty ? nil : reasons
                 scene = round.scene.id
@@ -482,7 +491,7 @@ extension Room {
         }
 
         let firstScene: String?
-        let revealed: [Turn]
+        var revealed: [Turn]
         let drawing: Turn?
         let writing: Bool
         let draftGoals: [String]?
@@ -494,7 +503,7 @@ extension Room {
             firstScene = room.shown.first?.round.scene.id ?? room.scene.id
             needsNewCard = room.needsNewCard
             coachReads = room.coachReads == 0 ? nil : room.coachReads
-            revealed = room.shown.map { Turn($0.round, $0.goals, $0.answers, $0.reasons, $0.coachReading) }
+            revealed = room.shown.map { Turn($0.round, $0.goals, $0.answers, $0.reasons, $0.coachReading, feelCount: $0.feelCount) }
             if case .drawing = room.phase { drawing = Turn(room.round, room.goals, room.answers, room.reasons) } else { drawing = nil }
             if case .writing = room.phase { writing = true } else { writing = false }
             draftGoals = writing ? room.goals.map(\.rawValue) : nil
@@ -517,7 +526,7 @@ extension Room {
             }
             for turn in revealed {
                 try play(turn)
-                try room.reveal()
+                try room.reveal(savedCount: turn.feelCount)
                 if let choice = turn.coachReading { try room.readRound(room.roundID, choice) }
             }
             if let coachReads {

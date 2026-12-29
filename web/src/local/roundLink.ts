@@ -55,7 +55,7 @@ async function decode(link: string): Promise<Result> {
   return JSON.parse(text + decoder.decode())
 }
 
-export async function openRound(link: string) {
+export async function openRound(link: string, replace?: (url: string) => void) {
   const { madeUp, version, habitId, shown, card, ...extra } = await decode(link)
   if (madeUp !== true || Object.keys(extra).length || !Array.isArray(shown) || !shown.length ||
       shown.some(s => 'habit' in s) || !card) throw Error('Invalid result')
@@ -88,6 +88,10 @@ export async function openRound(link: string) {
       const msg = parseClientMsg({ type: 'lock', roundId, draft })
       if ('refused' in apply(drawing, seat, msg, { now: sealedAt })) throw Error('Invalid arrow')
     }
+  }
+  if (replace && shown.some(s => s.reasons.some(r => 'feel' in r.reason))) {
+    // If the clean copy exceeds the link limit, still remove the old fragment.
+    replace(await roundLink(room, new URL(link).origin).catch(() => '/saved?round'))
   }
   return room
 }

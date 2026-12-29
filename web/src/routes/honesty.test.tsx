@@ -42,6 +42,8 @@ it('distinguishes practice, live saves and room keys on each device', () => {
   expect(html).toContain('24 hours after their last save')
   expect(html).toContain('On iPhone and iPad, seat keys have no time limit')
   expect(html).toContain('Forget rooms')
+  // The server keeps a guess until the reveal, so no page may say that it is never saved.
+  expect(html).toContain('Teammate guesses go when arrows open.')
   expect(html.trim().split(/\s+/).length).toBeLessThanOrEqual(310)
   expect(html).toContain('camera')
   expect(html).toContain('Bluetooth')

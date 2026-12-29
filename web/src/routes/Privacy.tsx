@@ -9,7 +9,7 @@ const sections = [
   },
   {
     title: 'Live rooms', seat: 5, doing: 'waits', ground: 'bg-night',
-    text: 'For 24 hours from opening, servers keep seats, keys, words, goals, arrows, reasons and cards.',
+    text: 'For 24 hours from opening, servers keep seats, keys, words, goals, arrows, reasons and cards. Teammate guesses go when arrows open.',
   },
   {
     title: 'Saved sessions', seat: 3, doing: 'sees', ground: 'bg-mint',
@@ -47,8 +47,8 @@ export function Privacy() {
         <h3 className="mt-4 mb-0 text-xl leading-tight font-black">What others may see</h3>
         <ul className="m-0 grid list-none gap-3 p-0">
           <li><strong>Widget.</strong> Anyone who sees your widget can read your last finished line. The next card replaces it. On iPhone, "Clear the widget" removes it.</li>
-          <li><strong>Lock screen.</strong> Room updates are off until you turn them on. They show how many have locked. They never show your words or arrows.</li>
-          <li><strong>NFC tag.</strong> On Android, a coach can write the player link to a tag. Anyone with that tag can use the link.</li>
+          <li><strong>Lock screen.</strong> Room updates are off by default. They show how many locked. They never show your words or arrows.</li>
+          <li><strong>NFC tag.</strong> Android coaches can write the player link to a tag. Anyone with that tag can use the link.</li>
           <li><strong>Backups.</strong> iPhone and iPad backups may include practice and live drafts. Android backups never do.</li>
         </ul>
         <p className="mt-4 mb-0">Questions? <a className="underline" href="https://github.com/StephenSook/i-said-duck/issues" rel="noreferrer" target="_blank">GitHub Issues</a>.</p>
