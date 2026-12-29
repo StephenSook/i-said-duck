@@ -29,7 +29,7 @@ const pond = sample.scenes[0]!.scene
 const roof = soloFiles(true).scenes.find(r => r.scene.map === 'rooftops')!.scene
 const season = seasonOf(soloFiles(false))
 
-it('shows the same code without the answers on both live screens while drawing', async () => {
+it('shows the same code on both live screens while drawing, and the answers only to the coach', async () => {
   const room = newRoom(sample)
   const { id } = room.now
   const wording = 'Wait here.'
@@ -46,7 +46,7 @@ it('shows the same code without the answers on both live screens while drawing',
         : <PlayScreen {...props} view={view} seat={role} />}
     </RoomRound></MemoryRouter>)
     expect(html).toContain('Code ' + sealCode(hash))
-    expect(html).not.toContain(GOALS[0]!.say)
+    expect(html.includes(GOALS[0]!.say)).toBe(role === 'coach')
     expect(html).not.toContain(salt)
   }
 })
