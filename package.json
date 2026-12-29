@@ -22,6 +22,7 @@
     "walk:live": "node scripts/walk_live.ts",
     "e2e:fresh": "pnpm build && pnpm e2e",
     "e2e:all": "pnpm build && pnpm e2e && E2E_ENGINE=webkit pnpm e2e && E2E_ENGINE=firefox pnpm e2e",
+    "rooms:crowd": "node --import tsx scripts/room_crowd.ts",
     "robot": "node --experimental-strip-types web/e2e/robot/run.ts",
     "film": "node --experimental-strip-types web/e2e/film/run.ts",
     "season:pack": "node --import tsx scripts/pack_season.ts",
