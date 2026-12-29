@@ -105,8 +105,15 @@ struct TableScreen: View {
                     second = min(max(next, 0), table.end)
                 }
             if !wide || textSize.isAccessibilitySize { turns }
-            if let ribbon = table.ribbon(of: following) {
-                Text("Following seat \(ribbon.id.rawValue). \(TableWords.position(of: ribbon, at: second, in: table.world))").font(.strong)
+            if !table.ribbons.isEmpty {
+                // Two lines are always kept here, so nothing jumps when a seat is chosen.
+                ZStack(alignment: .topLeading) {
+                    Text(" \n ").accessibilityHidden(true)
+                    if let ribbon = table.ribbon(of: following) {
+                        Text("Following seat \(ribbon.id.rawValue). \(TableWords.position(of: ribbon, at: second, in: table.world))")
+                    }
+                }
+                .font(.strong)
             }
         }
     }

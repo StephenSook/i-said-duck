@@ -95,9 +95,10 @@ internal fun TableScreen(
                 },
                 valueRange = 0f..table.end.toFloat(),
             )
-            table.ribbons.find { it.arrow.seat.number == selected }?.let {
-                Text("Following seat $selected. ${TableWords.position(table.world, it, second)}", style = Type.strong)
-            }
+            // Two lines are always kept here, so nothing jumps when a seat is chosen.
+            val followed = table.ribbons.find { it.arrow.seat.number == selected }
+            if (followed != null) Text("Following seat $selected. ${TableWords.position(table.world, followed, second)}", style = Type.strong, minLines = 2)
+            else if (table.ribbons.isNotEmpty()) Text("", Modifier.clearAndSetSemantics {}, style = Type.strong, minLines = 2)
             Spacer(Modifier.height(8.dp))
             Text(TableWords.window(table), style = Type.strong)
             if (table.coachWord == null) Text("Stripes mean open. Solid means covered. The check ends at ${seconds(table.limit)}.", style = Type.small)

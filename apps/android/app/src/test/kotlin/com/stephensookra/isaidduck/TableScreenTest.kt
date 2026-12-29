@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.screens.TableScreen
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,8 +55,10 @@ class TableScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) 
         sees(TableWords.GUIDE)
         page.onNodeWithText(follow).assertDoesNotExist()
         assertTrue(seat.fetchSemanticsNode().config[SemanticsActions.OnClick].label == follow)
-        seat.performScrollTo().performClick().assertIsOn()
+        val top = seat.performScrollTo().fetchSemanticsNode().positionInRoot.y
+        seat.performClick().assertIsOn()
         sees("Following seat 2.")
+        assertEquals("The seats jumped", top, seat.fetchSemanticsNode().positionInRoot.y, 0.5f)
         page.onNodeWithText(follow).assertDoesNotExist()
         seat.performClick().assertIsOff()
         press("Back to arrows")

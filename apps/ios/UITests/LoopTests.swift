@@ -637,12 +637,15 @@ import XCTest
         XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label CONTAINS 'Higher means later.'")).exists)
         XCTAssertFalse(app.staticTexts["Tap a path or a seat to follow it."].exists)
         let said = app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'Following seat '"))
+        let seatTwo = app.switches.element(matching: NSPredicate(format: "label BEGINSWITH 'Seat 2. '"))
+        let rowTop = seatTwo.frame.minY
         let path = [0.2, 0.25, 0.3, 0.35, 0.4].lazy.map { picture.coordinate(withNormalizedOffset: CGVector(dx: $0, dy: 0.7)) }.first { spot in
             spot.tap()
             self.wait()
             return said.exists
         }
         XCTAssertNotNil(path, "no path under the finger")
+        if audit { XCTAssertEqual(seatTwo.frame.minY, rowTop, accuracy: 1, "the seats jumped") }
         shoot("a path tapped")
         path?.tap()
         wait()
@@ -709,7 +712,9 @@ import XCTest
         reach(element, along: 0.97)
         let button = app.buttons["Back to the arrows"]
         for _ in 0..<12 {
-            let bottom = button.isHittable && button.frame.maxY > element.frame.minY ? button.frame.minY : app.frame.maxY
+            // On its side the button is next to the picture, not over it.
+            let over = button.isHittable && button.frame.maxY > element.frame.minY && button.frame.minX < element.frame.maxX && button.frame.maxX > element.frame.minX
+            let bottom = over ? button.frame.minY : app.frame.maxY
             guard element.frame.maxY > bottom, element.frame.minY > app.statusStrip + 8 else { return }
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5))
             from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.05)
