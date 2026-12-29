@@ -237,13 +237,19 @@ private fun CopyButton(card: CardCopy) {
 }
 
 @Composable
+internal fun ShareTextButton(text: String) {
+    val context = LocalContext.current
+    QuietButton("Share this card") {
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        context.startActivity(Intent.createChooser(intent, null))
+    }
+}
+
+@Composable
 private fun ShareButtons(card: CardCopy, world: World) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    QuietButton("Share this card") {
-        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, card.shareText)
-        context.startActivity(Intent.createChooser(intent, null))
-    }
+    ShareTextButton(card.shareText)
     if (card.solo != null && card.solo.shown == null) return
     QuietButton("Share as picture") {
         scope.launch {
