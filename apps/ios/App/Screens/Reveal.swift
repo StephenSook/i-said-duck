@@ -244,6 +244,7 @@ struct Replay: View {
     /// Kept by the page around it, so a look at the table does not lose the place.
     @Binding var position: Double?
     var rows: [String] = []
+    @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(CoachBoard.self) private var board: CoachBoard?
     @Environment(\.scenePhase) private var phase
@@ -272,10 +273,8 @@ struct Replay: View {
                 if still || !rows.isEmpty { drawn = 1 }
                 else { withAnimation(.easeOut(duration: 0.6).delay(0.25)) { drawn = 1 } }
             }
-        ViewThatFits(in: .horizontal) {
-            HStack { controls }
-            VStack(alignment: .leading) { controls }
-        }
+        // One row or one column of the same three things, so the button stays the same button when the text grows.
+        (textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())) { controls }
         Slider(value: Binding(get: { second }, set: seek), in: 0...clock.end)
             .frame(minHeight: 48)
             .accessibilityLabel("Replay time")
