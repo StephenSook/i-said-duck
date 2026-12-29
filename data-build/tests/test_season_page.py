@@ -618,7 +618,9 @@ def test_page_depth(copy, capsys):
     call(copy, capsys, success=True)
     doc = read(copy / "output/tried.json")
     depth = doc["depth"]
-    assert depth["dropped"] == read(copy / "counts/totals.json")["dropped"]
+    dropped = read(copy / "counts/totals.json")["dropped"]
+    del dropped["positions while dead"]
+    assert depth["dropped"] == dropped
     found = read(copy / "counts/habits-defence.json")
     expected = {
         h["id"] for h in found if h["state"] == "dead" and any(b["opponent"] == "Teapots" for b in h["boxes"])

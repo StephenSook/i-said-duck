@@ -99,7 +99,8 @@ def evidence(casts, rounds, found, comparisons, dropped, by_side):
         "common": common,
         "stale": stale.follow(found),
         "comparisons": comparisons,
-        "dropped": dict(dropped),
+        # A dead player holds no place, so nothing was left out there. The totals still have the count.
+        "dropped": {why: n for why, n in dropped.items() if why != "positions while dead"},
         "shuffle": {"observed": len(found), **draws},
         "next": spots,
         "newSpots": fresh,
