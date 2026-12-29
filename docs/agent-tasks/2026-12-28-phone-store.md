@@ -36,9 +36,9 @@ The numbers below are code limits. Test data is made up (`madeUp: true`).
 - Room wording has a limit of 200 and word choices have a limit of 140.
   I chose caps of 256 for round identifiers and ability names and 2048 for note text.
   For other display text and lists I used the season file limit as a ceiling for a whole live message.
-  That is 2000000 UTF-8 bytes on iPhone or UTF-16 units on Android. This check runs before parsing the message.
+  That is 2,000,000 UTF-8 bytes on iPhone or UTF-16 units on Android. This check runs before parsing the message.
   Unknown fields that the phone skips do not feed a picker, index or calculation.
-- Season downloads already cap files at 2000000 bytes. Check map sizes from 1 to 1000, up to 256 walls,
+- Season downloads already cap files at 2,000,000 bytes. Check map sizes from 1 to 1000, up to 256 walls,
   3 to 512 vertices per wall, 1 to 256 places and routes for five seats with 1 to 512 points each.
   Points must fit the map. Reused the point and level checks and bounded Android scene keys.
   Android only counts the example list. iPhone checks decoded counts.
