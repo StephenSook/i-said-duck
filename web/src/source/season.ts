@@ -89,7 +89,7 @@ function checkHabits(data: HabitData) {
   for (const c of [...common, ...newSpots]) check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
   for (const c of common) check(counted(c).some(t => t.ability === c.ability && t.tested))
   // A new setup can be with a device that the team never used before, so there is no older row for it.
-  for (const c of newSpots) check(counted(c).length > 0)
+  for (const c of newSpots) check(counted(c).length > 0 && data.abilities.some(a => a.ability === c.ability))
   for (const c of data.depth?.comparisons ?? []) {
     check(answers.some(a => a.habitId === c.habitId && a.ability === c.ability && a.agent === c.agent && a.window === c.window))
   }

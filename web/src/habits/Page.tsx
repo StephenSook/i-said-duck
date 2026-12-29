@@ -210,6 +210,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
   const changed = earlier && earlier !== habit.state
   const [after, open] = useOpen<HTMLDivElement>(look, go)
   const [guess, setGuess] = useState('')
+  const [asking, setAsking] = useState(false)
   const ready = data.ready.includes(habit.id)
   const practise = ready && <Link className="button hb-go" to={`/?habit=${habit.id}`}>Practise this</Link>
   return (
@@ -243,12 +244,12 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
       </div>
       <div className="flex flex-wrap justify-between gap-2">
         <WhichRounds habit={habit} data={data} later={look.later} counts={seen} />
-        {!look.later && !narrowed && later.rounds > 0 && <details className="text-base">
+        {!look.later && !narrowed && later.rounds > 0 && <details className="text-base" onToggle={e => setAsking(e.currentTarget.open)}>
           <summary className="min-h-12 cursor-pointer py-3 font-bold">Guess</summary>
-          <div className="flex flex-wrap gap-2">
-            {['Still there', 'Gone'].map(word => <button type="button" className="toggle whitespace-nowrap" key={word}
+          {asking && <div className="flex flex-wrap gap-2">
+            {['Still there', 'Gone'].map(word => <button type="button" className="toggle" key={word}
               onClick={() => { setGuess(word); open() }}>{word}</button>)}
-          </div>
+          </div>}
         </details>}
       </div>
       <div className="hb-state">

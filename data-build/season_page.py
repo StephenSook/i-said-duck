@@ -255,7 +255,10 @@ def select(data, rules, left):
     ids = {h["id"] for h in kept}
     replies = [a for a in data["answers"] if a["habitId"] in ids]
     left["linked"] += len(data["answers"]) - len(replies)
+    depth = data["tried"].get("depth")
+    extra = {k: approved_events(depth[k], rules, left) for k in ("common", "newSpots")} if depth else {}
     agents = {t["agent"] for t in tried + replies}
+    agents |= {load.AGENT_OF[row["ability"]] for row in extra.get("newSpots", [])}
     info = [a for a in data["tried"]["abilities"] if a["agent"] in agents]
     need(
         all(a["agent"] in scenes.ROLE_OF and a["ability"] in answers.KIND_OF for a in info),
@@ -266,13 +269,13 @@ def select(data, rules, left):
     if rules["opponents"] and own in {t["team"] for t in tried + views}:
         notes = old_notes(kept, own, data["tried"].get("faced", []))
     doc = {"tried": tried, "abilities": info, "oldNotes": notes}
-    if depth := data["tried"].get("depth"):
+    if depth:
         doc["depth"] = {
             **depth,
             "checks": {k: v for k, v in depth["checks"].items() if k in ids},
             "comparisons": [a for a in depth["comparisons"] if a["habitId"] in ids],
             "next": {k: other_spots(v, rules) for k, v in depth["next"].items() if k in ids},
-            **{name: approved_events(depth[name], rules, left) for name in ("common", "newSpots")},
+            **extra,
         }
     if not rules["singleRounds"]:
         for h in kept:
