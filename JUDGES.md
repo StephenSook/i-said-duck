@@ -2,7 +2,7 @@
 
 ## Start here
 
-**Play the example** at `/`. About 14 seconds, no drawing. Five plans each time. Who clears the box? [Run locally](README.md#run-it). All rounds are made up (`madeUp: true`).
+**[Open it](https://i-said-duck.stephensookra.workers.dev)** and press **Play the example**. About 14 seconds, no drawing. Five plans each time. Who clears the box? [Or run it yourself](README.md#run-it). All rounds are made up (`madeUp: true`).
 
 **Full round**
 
@@ -10,7 +10,7 @@
 2. **Change the words**. Name a seat. **Try it on a similar round**. Answer again. **Put both side by side**.
 3. **Write the last line** or **Finish with these words**. Check the job or leave it open if asked. **Make the card**, then **Copy for team chat**.
 
-For a live room, run `pnpm build && pnpm --filter server dev`, then open `/coach`. **Save for someone new** lets a substitute try it.
+For a live room, open [the coach room](https://i-said-duck.stephensookra.workers.dev/coach) and share a seat code. **Save for someone new** lets a substitute try it.
 
 ## The judging criteria
 
@@ -37,7 +37,7 @@ Check that nobody sees another player's arrow before the coach shows them all. T
 - **The phone apps to install**. Code only, no downloads.
 - **Match data on a screen**. Made-up teams, maps and rounds only. No Cloud9 insight.
 - **Sessions with people**. No coach or team yet.
-- **Live rooms on several devices**. The pages join the room server. We tested separate browser sessions on one computer. A script played a seat on a real iPhone over home Wi-Fi in Safari and our app. Two real Android phones shared one room in our app by cable and home Wi-Fi. No person has played live on phones. No online rooms for judges.
+- **Live rooms on several devices**. The pages join the room server. We tested separate browser sessions on one computer. A script played a seat on a real iPhone over home Wi-Fi in Safari and our app. Two real Android phones shared one room in our app by cable and home Wi-Fi. No person has played live on phones. Only a script has played a room at the online address.
 - **Most work ran outside JetBrains tools**.
 <!-- not-there-yet:end -->
 

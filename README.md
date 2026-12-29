@@ -12,6 +12,8 @@ All teams, maps and rounds are made up (`madeUp: true`).
 
 Different paths can make a good team plan when the job gets done. We changed the call and gave Seat 2 a new path and a drone.
 
+**[Open it now](https://i-said-duck.stephensookra.workers.dev)**. No account. All rounds there are made up.
+
 ## Run it
 
 Use Node 22.19 or newer and pnpm 10.
@@ -36,9 +38,9 @@ Giving the most common practice answer every time gets 6 of 30. Picking one at r
 
     pnpm -s reader:count
 
-## What works locally
+## What works online
 
-Saved sessions work on a local server only. The Android and iPhone/iPad apps can play a round alone or join a live room on a local server.
+On Dec 28, 2026 a script played a round alone, a live room with five seats and a saved session at the address above. No person has played there yet. The Android and iPhone/iPad apps have only joined rooms on a local server.
 
 <details>
 <summary>First screen, project files and checks</summary>
