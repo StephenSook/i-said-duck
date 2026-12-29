@@ -29,15 +29,13 @@ export async function askSwitch(db: D1Database, wanted?: string): Promise<Said> 
   } catch { return { mode: 'unknown', version: null } } finally { clearTimeout(timer) }
 }
 
-export const matchOn = async (db: D1Database) => (await askSwitch(db)).mode === 'on'
-
 async function read(db: D1Database, version: string, name: string): Promise<string | null> {
   const { results } = await db.prepare('SELECT body FROM match_files WHERE version = ? AND name = ? ORDER BY n').bind(version, name).all<{ body: string }>()
   return results.length ? results.map((r) => r.body).join('') : null
 }
 
 /** The rounds for a new live room, or null for the made-up ones. A fault gives made-up ones too. */
-export async function matchRounds(db: D1Database): Promise<Rounds | null> {
+export async function matchRounds(db: D1Database): Promise<{ version: string; rounds: Rounds } | null> {
   const { mode, version } = await askSwitch(db)
   if (mode !== 'on' || !version) return null
   try {
@@ -45,7 +43,7 @@ export async function matchRounds(db: D1Database): Promise<Rounds | null> {
     if (!text) return null
     const { habits, scenes } = parseRounds(JSON.parse(text))
     const rounds = forRooms({ habits, scenes })
-    return rounds.habits.length ? rounds : null
+    return rounds.habits.length ? { version, rounds } : null
   } catch (e) {
     logFailure('open a room, read its rounds', e)
     return null

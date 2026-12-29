@@ -7,6 +7,7 @@ import { ENDS } from '../../scripts/ends.ts'
 import made from '../rounds/made-up.json' with { type: 'json' }
 import worker, { type Env } from '../src/index.ts'
 import { MATCH_ENDS, SOLO_FILES, askSwitch } from '../src/match.ts'
+import { ASK_AGAIN, GIVE_UP } from '../src/room.ts'
 import { MADE_UP } from '../src/rounds.ts'
 import { Phone, SEATS, type Table, arrow, inside, lock, makeRoom, mark, sitDown, startRound, waitThirtySeconds, web } from './help.ts'
 
@@ -213,13 +214,108 @@ describe('live rooms', () => {
     await runDurableObjectAlarm(env.ROOMS.getByName(late.roomId))
     expect(await runInDurableObject(env.ROOMS.getByName(late.roomId), (_room, ctx) => [...ctx.storage.kv.list()].length)).toBe(0)
   })
-  it('a made-up room does not care about the switch', async () => {
+  it('a made-up room does not care about the switch, or about a dead database', async () => {
     await turn('made-up')
     const t = await sitDown()
     await turn('match')
     await turn('made-up')
+    await fault(t, broken)
     await startRound(t)
     expect((await lock(t, 1)).refused).toBe(null)
+  })
+})
+
+/** Another database for this one room. The real one stays as it is. */
+const fault = (t: Table, db: D1Database) => inside(t, (room) => { Object.assign(room, { env: { ...env, DB: db } }) })
+const all = (t: Table) => [t.coach, t.screen, ...t.players]
+const allPaused = (t: Table) => vi.waitFor(() => { for (const p of all(t)) expect(p.closed).toBe(4010) }, 5000)
+const dial = async (t: Table) => { const p = await Phone.open(t.room.roomId); await vi.waitFor(() => expect(p.closed).not.toBe(null), 5000); return p }
+
+describe('when the switch does not answer', () => {
+  it('an open room pauses, shows nobody anything, and goes on where it was', async () => {
+    const t = await sitDown()
+    await startRound(t)
+    for (const p of all(t)) await p.sync()
+    const before = lengths(t)
+    await fault(t, broken)
+    t.players[0]!.send({ type: 'lock', roundId: 'round-1', draft: arrow(1) })
+    await allPaused(t)
+    expect(heard(t, before)).toEqual([])
+    const early = await dial(t)
+    expect([early.closed, early.heard]).toEqual([4010, []])
+    await fault(t, env.DB)
+    const back = await Phone.join(t.room.roomId, { token: t.players[0]!.token })
+    expect(back.latest().phase).toBe('drawing')
+    expect((await back.ask({ type: 'lock', roundId: 'round-1', draft: arrow(1) })).refused).toBe(null)
+  })
+  it('a database that hangs counts as no answer', async () => {
+    const hangs = { prepare: () => ({ bind: () => ({ first: () => new Promise(() => {}) }) }) } as unknown as D1Database
+    expect((await askSwitch(hangs)).mode).toBe('unknown')
+  })
+  it('a room where nobody does anything pauses too, and asks again within 5 seconds', async () => {
+    const t = await sitDown()
+    await fault(t, broken)
+    await runDurableObjectAlarm(t.stub)
+    await allPaused(t)
+    const wait = await runInDurableObject(t.stub, async (_room, ctx) => (await ctx.storage.getAlarm())! - Date.now())
+    expect(wait).toBeLessThanOrEqual(ASK_AGAIN)
+  })
+  it('it closes after 2 minutes with no answer, and not before', async () => {
+    const t = await sitDown()
+    const start = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start)
+    await fault(t, broken)
+    await runDurableObjectAlarm(t.stub)
+    await allPaused(t)
+    clock.mockReturnValue(start + GIVE_UP - 1)
+    expect((await dial(t)).closed).toBe(4010)
+    clock.mockReturnValue(start + GIVE_UP)
+    expect((await dial(t)).closed).toBe(4004)
+    expect(GIVE_UP).toBe(120_000)
+  })
+  it('an answer in between starts the 2 minutes again', async () => {
+    const t = await sitDown()
+    const start = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start)
+    await fault(t, broken)
+    await dial(t)
+    await fault(t, env.DB)
+    await runDurableObjectAlarm(t.stub)
+    await fault(t, broken)
+    clock.mockReturnValue(start + GIVE_UP)
+    expect((await dial(t)).closed).toBe(4010)
+  })
+  it('off, or the end date, closes a paused room for good', async () => {
+    const t = await sitDown()
+    await fault(t, broken)
+    expect((await dial(t)).closed).toBe(4010)
+    await fault(t, env.DB)
+    await turn('made-up')
+    expect((await dial(t)).closed).toBe(4004)
+    await turn('match')
+    const late = await sitDown()
+    await fault(late, broken)
+    vi.spyOn(Date, 'now').mockReturnValue(MATCH_ENDS)
+    expect((await dial(late)).closed).toBe(4004)
+  })
+  it('new rooms are made up, no match file answers, and a session is not saved yet', async () => {
+    expect(await served(roomsOff({ DB: broken }))).toEqual([])
+    expect((await visit(address('world'), roomsOff({ DB: broken }))).status).toBe(503)
+    const id = 'n'.repeat(22)
+    await runInDurableObject(env.ROOMS.getByName(id), async (room) => {
+      Object.assign(room, { env: { ...env, DB: broken } })
+      await room.create(id)
+      expect((room as unknown as { saved: { match?: string } }).saved.match).toBe(undefined)
+      expect(JSON.stringify((room as unknown as { rounds: unknown }).rounds)).not.toContain(TEAM)
+    })
+    const t = await finished()
+    await fault(t, broken)
+    expect((await save(t)).status).toBe(503)
+    await fault(t, env.DB)
+    const { id: session } = await (await save(t)).json() as SessionCreated
+    const half = { prepare: (sql: string) => { if (sql.includes('settings')) throw new Error('D1_ERROR hidden'); return env.DB.prepare(sql) } } as unknown as D1Database
+    const reply = await worker.fetch(new Request(`https://duck.test/api/sessions/${session}`) as Request<unknown, IncomingRequestCfProperties>, { ...env, DB: half })
+    expect([reply.status, (await reply.text()).includes(TEAM)]).toEqual([503, false])
   })
 })
 
@@ -233,6 +329,7 @@ async function finished(): Promise<Table> {
 }
 const ask = (method: string, path: string, key: string, body?: unknown) =>
   web(path, { method, headers: { authorization: `Bearer ${key}` }, ...(body !== undefined && { body: JSON.stringify(body) }) })
+const save = (t: Table) => ask('POST', '/api/sessions', t.room.coachToken, { roomId: t.room.roomId })
 
 describe('saved sessions', () => {
   it('off closes a saved session for everybody, on opens it, and its coach can always delete it', async () => {

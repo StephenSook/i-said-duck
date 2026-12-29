@@ -6,7 +6,7 @@ import { roomEnd } from '@duck/contracts/lines'
 import { MAX, ParseError, parseDraft } from '@duck/contracts/parse'
 import type { Env } from './index.ts'
 import { StepFailed, during, logFailure } from './log.ts'
-import { matchOn } from './match.ts'
+import { askSwitch } from './match.ts'
 import { json, refuse } from './reply.ts'
 import { drawingFault, type RoomState } from './rules.ts'
 
@@ -53,10 +53,14 @@ async function bodyOf(request: Request, field: string): Promise<unknown> {
   return (body as Record<string, unknown>)[field]
 }
 
-/** A session from a match room is closed while the switch is off. Its coach can still delete it. */
-async function closed(db: D1Database, id: string): Promise<boolean> {
+/** A session from a match room opens only while the switch says on. Its coach can still delete it. */
+async function closed(db: D1Database, id: string): Promise<Response | null> {
   const row = await during('find where the session came from', () => db.prepare('SELECT from_match FROM sessions WHERE id = ?').bind(id).first<{ from_match: number }>())
-  return row?.from_match === 1 && !(await matchOn(db))
+  if (row?.from_match !== 1) return null
+  const { mode } = await askSwitch(db)
+  if (mode === 'on') return null
+  if (mode === 'unknown') return refuse(503, 'session', 'Saved sessions are not answering.', 'Wait a minute and try again.')
+  return refuse(404, 'id', 'This session used match files, and they are switched off.', 'Open a new room.')
 }
 
 async function save(request: Request, env: Env): Promise<Response> {
@@ -130,7 +134,8 @@ export async function sessions(request: Request, env: Env, path: string): Promis
   try {
     if (path === '/api/sessions') return method === 'POST' ? await save(request, env) : refuse(405, 'method', 'Only POST works here.', 'Use POST.')
     if (!id) return missing()
-    if (method !== 'DELETE' && await closed(env.DB, id)) return refuse(404, 'id', 'This session used match files, and they are switched off.', 'Open a new room.')
+    const no = method === 'DELETE' ? null : await closed(env.DB, id)
+    if (no) return no
     if (tail) return method === 'POST' ? await lock(request, env.DB, id) : refuse(405, 'method', 'Only POST works here.', 'Use POST.')
     if (method === 'GET') return await read(request, env.DB, id)
     if (method === 'DELETE') return await remove(request, env, id)
