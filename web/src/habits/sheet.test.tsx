@@ -44,7 +44,12 @@ test('the newest miss follows the open rounds and the video question changes whe
 
 test('other teams, weapon totals and answers give map context for their own dates', () => {
   const page = render('habit=lanterns-courtyard-defence-trapwire&later=1')
-  expect(page).toMatch(/Other teams: 18 of 240 rounds, Mar 1 to Mar 4, 2031, 12 matches\. [^.]*Made-up Cup\. 2 patches/)
+  // The same event and patches already stand beside the habit's own count, so they are not said twice.
+  expect(page).toMatch(/Other teams: 18 of 240 rounds, Mar 1 to Mar 4, 2031, 12 matches\. With/)
+  const other = shipped()
+  const same = other.habits.find(h => h.id === 'lanterns-courtyard-defence-trapwire')!
+  other.habits.push({ ...same, id: 'another', boxes: same.boxes.map(b => ({ ...b, event: 'Another cup' })) })
+  expect(render('habit=lanterns-courtyard-defence-trapwire&later=1', other)).toMatch(/12 matches\. On this map: [^.]*Another cup/)
   expect(page.match(/Mar 1 to Mar 5, 2031, 8 matches\. [^.]*Made-up Cup\. 2 patches/g)).toHaveLength(1)
   const gun = render('team=The+Geese&map=Pondside&side=defence&ability=Operator')
   expect(gun).toMatch(/28 of 70 rounds Jan 10 to Jun 10, 2030, 6 matches\. [^.]*Made-up Cup\. 2 patches/)

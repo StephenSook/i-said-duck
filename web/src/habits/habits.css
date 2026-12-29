@@ -69,7 +69,6 @@
 .hb-watch { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
 .hb-matches > [data-match] { margin-top: 16px; }
 .hb-watch .toggle { width: 100%; padding: 8px 12px; border-radius: 12px; line-height: 1.25; }
-.hb-state:empty { display: none; }
 .hb-title { margin: 0; font-size: 1.75rem; line-height: 1.1; font-weight: 900; text-wrap: balance; }
 .hb-part { margin: 8px 0 0; font-size: 1.25rem; font-weight: 900; }
 .hb-boxes { display: flex; flex-wrap: wrap; }
@@ -126,6 +125,8 @@
   [data-seen="habit"] .hb-words { display: contents; }
   [data-seen="habit"] .hb-side { grid-row: 3; }
   .hb-counts p:last-child { font-size: 0.875rem; }
+  /* On a wide screen the empty row stays, so the card does not jump when the later matches open. */
+  .hb-state:empty { display: none; }
 }
 @media (min-width: 768px) {
   .hb-filters { grid-template-columns: auto repeat(4, minmax(0, 1fr)); }

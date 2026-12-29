@@ -46,9 +46,10 @@ export async function fits(page: Page) {
   const low = await page.locator('main').locator('button, select, summary, textarea, a.button, a.toggle').evaluateAll((all) =>
     all.map((e) => ({ name: `${e.tagName} ${e.textContent!.slice(0, 24)}`, tall: e.getBoundingClientRect().height })).filter((b) => b.tall > 0 && b.tall < 47.5))
   expect(low, 'too small to press').toEqual([])
+  // A closed section still has a size, so ask if the words can be seen.
   // A map sets its letters from its own width, a moment after the window changed. A real fault is still there a second later.
   const tiny = () => page.locator('main *').evaluateAll((all) => all
-    .filter((e) => e.getBoundingClientRect().width > 0 && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0 && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
     .map((e) => {
       const map = e.closest('svg.map') as SVGSVGElement | null
       const scale = map ? map.getBoundingClientRect().width / map.viewBox.baseVal.width : 1
