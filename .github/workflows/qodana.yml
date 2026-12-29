@@ -1,0 +1,35 @@
+# JetBrains Qodana reads the Python and the Android code. Both linters are free Community ones: no account and no token.
+# There is no free one for TypeScript. For that part we have our own WebStorm rule (pnpm ide:rule).
+name: qodana
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qodana-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  qodana:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: python, linter: qodana-python-community, folder: data-build }
+          - { part: kotlin, linter: qodana-jvm-android, folder: apps/android }
+    name: qodana (${{ matrix.part }})
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: JetBrains/qodana-action@190c8a80ad0bd07a33eab63aa7f0c2f36ce6c623 # v2026.3.4
+        with:
+          args: --linter ${{ matrix.linter }} --project-dir ${{ matrix.folder }} --no-statistics
+          artifact-name: qodana-${{ matrix.part }}
+          upload-result: true
+          use-annotations: false
+          pr-mode: false
+          post-pr-comment: false
+          cache-default-branch-only: true
