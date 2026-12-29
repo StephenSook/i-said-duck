@@ -7,6 +7,7 @@ import { unexpected, type Known } from '../../scripts/check_look.ts'
 import { add, budgets, excess, laptopLimit, measure, phoneLimit } from '../../scripts/check_size.ts'
 import { TAB, answerAllFive, openTabs, watch } from './help.ts'
 import { paint as checkPaint, restingPicture } from './eyes.ts'
+import { bothTeams } from '../src/habits/fake.ts'
 
 // Tracing injects scripts and takes snapshots under CPU throttling. The walk
 // already captures two full-page bitmaps per state to measure glyph contrast.
@@ -700,6 +701,8 @@ test.describe('with reduced motion', () => {
     await press(page, 'More filters')
     await w.see(page, 'more filters', button(page, 'Fewer filters'))
     await open('/habits?view=us', 'Our own habits', 'our own habits')
+    await page.route('**/assets/habits-*.json', r => r.fulfill({ json: bothTeams() }), { times: 1 })
+    await open('/habits?view=both&team=Teapots', page.getByRole('list', { name: 'Close spots' }), 'both teams')
     await open('/habits?team=Nobody', page.getByText(/Nothing is marked on this map|What this team does do here/), 'no matches')
     for (const [i, name] of [/^Open the later match/, 'Show as a table'].entries()) {
       await page.goto('/habits')

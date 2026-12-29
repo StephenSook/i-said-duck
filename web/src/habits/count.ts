@@ -95,9 +95,14 @@ export function menu(look: Pick<Look, 'map' | 'agent'>, data: HabitData) {
   }
 }
 
-/** Only what is in the rounds of this habit, so no choice leads nowhere by itself. */
+/** Both can show all of their abilities together. */
+export function theirHabits(look: Look, data: HabitData) {
+  return data.habits.filter(h => h.team === look.team && h.map === look.map && h.side === look.side &&
+    (!look.ability || h.ability === look.ability) && (!look.agent || h.agent === look.agent))
+}
+
 export function extras(look: Look, data: HabitData): Record<Extra, string[]> {
-  const boxes = data.habits.find((h) => fits(h, look))?.boxes.filter(b => look.later || b.part === 'early') ?? []
+  const boxes = theirHabits(look, data).flatMap(h => h.boxes.filter(b => look.later || b.part === 'early'))
   const all = (get: (b: RoundBox) => string | null) => unique(boxes.flatMap((b) => get(b) || [])).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
   return { patch: all((b) => b.patch), when: boxes.length ? [...WINDOWS] : [], weapon: all((b) => b.weapon), comp: all((b) => compKey(b.comp)) }
 }
@@ -125,10 +130,11 @@ export function read(query: URLSearchParams, data: HabitData): Look {
   for (let n = keys.length; !base && n >= 0; n--) base = all.find((v) => fits(v, Object.fromEntries(keys.slice(0, n).map((k) => [k, said[k]!]))))
   base ??= { team: '', map: Object.keys(data.worlds)[0] ?? '', side: 'defence', ability: data.abilities[0]?.ability ?? '', agent: '' }
   const pick = { team: base.team, map: base.map, side: base.side, ability: base.ability, ...said } as Pick<Look, Pick4>
+  if (query.get('view') === 'both' && !said.ability) pick.ability = ''
   const later = text('later') === '1'
   const extra = isWeapon(pick.ability) || data.permissions?.singleRounds === false ? () => '' : text
   return {
-    ...pick, agent: data.abilities.some((a) => a.ability === pick.ability && a.agent === agent) ? agent : '',
+    ...pick, agent: data.abilities.some((a) => (!pick.ability || a.ability === pick.ability) && a.agent === agent) ? agent : '',
     patch: extra('patch'), when: extra('when'), weapon: extra('weapon'), comp: extra('comp'),
     later, on: later && text('on') === 'later' ? 'later' : 'early', table: text('table') === '1',
   }
@@ -149,7 +155,9 @@ export function change(look: Look, key: Pick4 | Extra | 'agent', value: string, 
   if ((EXTRAS as readonly string[]).includes(key)) return next
   const all = views(data)
   const keep = { team: [3, 2, 1], map: [3, 2], side: [3] }
-  if (key === 'agent' && value) {
+  if (!next.ability) {
+    if (!menu(next, data).agent.includes(next.agent)) next.agent = ''
+  } else if (key === 'agent' && value) {
     const mine = menu(next, data).ability.flatMap((g) => g.list)
     const best = all.find((v) => v.agent === value && fits(v, { team: look.team, map: look.map, side: look.side }))
     if (!mine.some((a) => a.ability === look.ability)) next.ability = best?.ability ?? mine[0]?.ability ?? look.ability
