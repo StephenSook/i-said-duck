@@ -33,6 +33,14 @@ A match starts when its series starts. A series can hold more than one map.
 
 If the Teapots did it in 0 of 20 later rounds from May 10 to Jun 10, 2030, the habit is dead. The page strikes out the old number and shows the new one.
 
+## Questions after the count
+
+- **Another spot.** Keep the same team, map, side and ability. Search only rounds without a hit at the original spot. Use the same 3 metre rule and break ties by the first use. Divide by all eligible rounds in that period. We search early rounds first. For a stopped habit we also search later rounds, and say that we looked afterwards.
+- **Similar habits.** Take every tested habit on the same map and side with the same kind of ability, across all season teams. Include the selected habit. Count only alive habits as still there. Keep unclear habits in the total. Show the later dates and require at least 3 habits.
+- **Other teams.** Split the pooled comparison by team. Leave out each team with fewer than 10 eligible rounds. Count only teams with a strictly lower rate than the selected team's early rate. Ties stay in the total.
+- **New spots.** Search the busiest spot in the later matches. Require 30 early rounds and 10 later rounds with the agent. Require zero early hits there. Apply the same frequency and other-team limits to the later rate. There is no earlier setup time to use for a short-round cutoff. We chose the spot afterwards, so it still needs a test in fresh matches.
+- **Watch first.** Pick the hit closest to the centre, a miss, a new opponent and the newest round left. Prefer newer rounds for ties. Skip missing choices and use each round once.
+
 ## Setups that come late in a round
 
 Some devices are first used near the spot after second 40. A round that ended before then never had the chance. If the middle first-hit second of a habit is after 40, we count only rounds that were still being played at that second. This is true for early, later and other teams. Whether there are enough rounds to test is decided before this step. The habit must then pass the limits again.
