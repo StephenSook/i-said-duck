@@ -1,4 +1,4 @@
-import type { Point, Seat } from '@duck/contracts'
+import type { Goal, Point, Seat } from '@duck/contracts'
 import { sample } from '../sample.ts'
 import type { Content } from '../content.ts'
 import { WINDOWS, isWeapon } from '../habits/count.ts'
@@ -8,7 +8,8 @@ import { hitsWall, inWorld } from '../map/route.ts'
 import { checkFields, requireValid as check, type Documents } from './fields.ts'
 import { examplesFor } from './examples.ts'
 
-export type Season = { content: Content; examples: Content[]; data: HabitData; opening?: OpeningData; tests?: Record<string, unknown> }
+type Plan = { rounds: string[]; how: Goal['how']; words: string; why: string; place?: string }
+export type Season = { content: Content; examples: Content[]; data: HabitData; pairs: Plan[]; opening?: OpeningData; tests?: Record<string, unknown> }
 
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y
 const distinct = (keys: string[]) => new Set(keys).size === keys.length
@@ -162,7 +163,7 @@ export function seasonOf(input: unknown, strict = false): Season {
   if (tests) check(tests.madeUp === world.madeUp)
   if (data.permissions?.roundPairs === false) {
     check(!maps.examples)
-    return { content: sample, examples: [sample], data, tests }
+    return { content: sample, examples: [sample], pairs: [], data, tests }
   }
   const playable = new Set(scenes.map(r => r.scene.map))
   check(playable.has(world.name) && [...playable].every(name => Object.hasOwn(data.worlds, name)))
@@ -187,7 +188,14 @@ export function seasonOf(input: unknown, strict = false): Season {
     checkRounds(example)
     return example
   })
-  const season = { content: examples[0]!, examples, data, tests }
+  // Use the same lookup as bundled pairs, but each uploaded round can have its own plan.
+  const pairs = scenes.flatMap(({ goal, scene, habitId }): Plan[] => {
+    if (!goal || goal === 'clear-with-ability') return []
+    const thing = data.habits.find(h => h.id === habitId)!.ability.toLowerCase()
+    const words = goal === 'ignore' ? `Leave the ${thing} alone.` : `Go around the ${thing}.`
+    return [{ rounds: [scene.id], how: goal, words, why: '' }]
+  })
+  const season = { content: examples[0]!, examples, pairs, data, tests }
   if (habits.opening) return { ...season, opening: readOpening(habits.opening, habits.habits, world) }
   return season
 }

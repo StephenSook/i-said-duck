@@ -3,7 +3,8 @@ import type { Answer } from '@duck/contracts'
 import constants from '@duck/contracts/constants.json'
 import { metresToSpot, pathLength, readArrows } from '@duck/reader'
 import { distance, middle } from '../habits/cluster.ts'
-import { hitsWall, route } from '../map/route.ts'
+import { practiceBalance } from '../../../scripts/practice_balance.ts'
+import { hitsWall } from '../map/route.ts'
 import { examples, practice } from './courtyard.ts'
 import { linkOf, readLink } from './useSteps.ts'
 import { newRoom } from './setup.ts'
@@ -18,32 +19,13 @@ for (const content of [...examples, practice(ourTurret)]) {
       expect(content.madeUp).toBe(true)
       const rounds = content.scenes.filter(r => r.use === 'solo')
       expect(rounds.length).toBeGreaterThan(0)
-      const misses = rounds.filter(({ scene, habitId, spot, spotLevel, entryAt }) => {
+      const { counts } = practiceBalance([content], ({ scene, habitId }) => {
         const habit = content.habits.find(h => h.id === habitId)!
-        const link = readLink('#' + new URLSearchParams({ round: scene.id, words: firstWords(habit) }))!
-        const robots = scene.players.flatMap(({ seat, x, y, level }) => seat
-          ? [{ seat, level, start: { x, y }, path: route({ x, y }, middle(spot), content.world) }] : [])
-        expect(robots).toHaveLength(5)
-        const closest = robots.reduce((a, b) => pathLength(a.path) <= pathLength(b.path) ? a : b)
-        const detour = content.places[scene.id]!.find(p => robots.every(({ seat }) => {
-          const path = p.routeFrom[seat]
-          return pathLength(path) > 0 && pathLength(path) <= constants.runSpeed * entryAt &&
-            metresToSpot(path, spot, constants.abilityReach) === null
-        }))
-        const answers: Answer[] = robots.map(r => ({
-          seat: r.seat, roundId: scene.id, leaveAt: 0,
-          ...how === 'go-around' ? { path: detour!.routeFrom[r.seat], endLevel: detour!.level, stamp: null }
-          : how === 'clear-with-ability' && r === closest
-            ? { path: r.path, endLevel: spotLevel, stamp: { ability: 'Drone', at: 1 } }
-            : { path: [r.start], endLevel: r.level, stamp: null, hold: true as const },
-        }))
-        const read = readArrows(answers, spot, link.goals, entryAt, { spotLevel })
-        expect(read.sure).toBe(true)
-        if (how === 'go-around') expect(read.arrivals.every(a => a.at === null)).toBe(true)
-        expect(read.usedAbility).toHaveLength(how === 'clear-with-ability' ? 1 : 0)
-        return !read.goalsMet.some(Boolean)
+        return readLink('#' + new URLSearchParams({ round: scene.id, words: firstWords(habit) }))!.goals
       })
-      expect(misses.length).toBeGreaterThanOrEqual(Math.ceil(rounds.length / 3))
+      const { misses, wins } = counts.find(c => c.how === how)!
+      expect(misses + wins).toBe(rounds.length)
+      expect(misses).toBeGreaterThanOrEqual(Math.ceil(rounds.length / 3))
     })
   }
 }

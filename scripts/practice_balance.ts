@@ -1,0 +1,49 @@
+import type { Answer, Goal } from '@duck/contracts'
+import constants from '@duck/contracts/constants.json' with { type: 'json' }
+import { metresToSpot, pathLength, readArrows } from '@duck/reader'
+import type { Content, PracticeRecord } from '../web/src/content.ts'
+import { middle } from '../web/src/habits/cluster.ts'
+import { route } from '../web/src/map/route.ts'
+import { GOALS } from '../web/src/ui/words.ts'
+
+const uploaded = (round: PracticeRecord) => [(GOALS.find(g => g.goal.how === round.goal) ?? GOALS[0]!).goal]
+
+// Each plan makes the same moves whatever goal the round asks for.
+export function practiceBalance(examples: Content[], goalsFor: (round: PracticeRecord) => Goal[] = uploaded) {
+  const counts = GOALS.map(({ goal }) => ({ how: goal.how, misses: 0, wins: 0 }))
+  let total = 0
+  for (const { scenes, places, world } of examples) for (const round of scenes) {
+    if (round.use !== 'solo') continue
+    total++
+    const { scene, spot, spotLevel, entryAt } = round
+    const goals = goalsFor(round)
+    const centre = middle(spot)
+    const robots = scene.players.flatMap(({ seat, x, y, level }) => seat
+      ? [{ seat, level, start: { x, y }, path: route({ x, y }, centre, world) }] : [])
+    if (robots.length !== 5) throw Error('Each practice needs five seats.')
+    const closest = robots.filter(r => r.path.length).sort((a, b) => pathLength(a.path) - pathLength(b.path))[0]
+    const detour = places[scene.id]!.find(p => robots.every(({ seat }) => {
+      const path = p.routeFrom[seat]
+      return pathLength(path) > 0 && pathLength(path) <= constants.runSpeed * entryAt &&
+        metresToSpot(path, spot, constants.abilityReach) === null
+    }))
+    for (const count of counts) {
+      const clear = count.how === 'clear-with-ability'
+      const around = count.how === 'go-around'
+      if ((around && !detour) || (clear && !closest)) continue
+      const answers: Answer[] = robots.map(r => ({
+        seat: r.seat, roundId: scene.id, leaveAt: 0,
+        ...around ? { path: detour!.routeFrom[r.seat], endLevel: detour!.level, stamp: null }
+        : clear && r === closest
+          ? { path: r.path, endLevel: spotLevel, stamp: { ability: 'Drone', at: 1 } }
+          : { path: [r.start], endLevel: r.level, stamp: null, hold: true as const },
+      }))
+      const read = readArrows(answers, spot, goals, entryAt, { spotLevel })
+      // An uncertain or unplayable plan cannot count toward the required misses.
+      if (!read.sure || read.usedAbility.length !== (clear ? 1 : 0) || (around && read.arrivals.some(a => a.at !== null))) continue
+      if (read.goalsMet.some(Boolean)) count.wins++
+      else count.misses++
+    }
+  }
+  return { total, counts }
+}

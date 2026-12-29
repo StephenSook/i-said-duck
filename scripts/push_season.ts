@@ -40,7 +40,7 @@ function prepare(args: string[]) {
   const version = basename(resolve(from))
   const nested = join(from, 'season')
   if (!lstatSync(from).isDirectory() || !lstatSync(nested).isDirectory()) throw new Refusal('Choose a packed season folder.')
-  const { files, madeUp } = checkedSeason(from, version)
+  const { files, madeUp, lines } = checkedSeason(from, version, dry)
   const paths = [...readdirSync(from).filter(name => name !== 'season'), ...readdirSync(nested).map(name => 'season/' + name)]
   if (paths.length !== files.size || paths.some(path => !files.has(path)))
     throw new Refusal('Choose a folder with only the nine season files.')
@@ -79,16 +79,18 @@ function prepare(args: string[]) {
   }
   const off = offMap(new Map([...upload].map(([name, text]) => [name.replace('solo/', '') + '.json', JSON.parse(text) as unknown])))
   if (off.length) throw new Refusal('A point is off its map, or its map is not in the season: ' + off.join(', ') + '.')
-  return { upload, version, dry, place: local ? '--local' as const : '--remote' as const }
+  return { upload, version, dry, lines, place: local ? '--local' as const : '--remote' as const }
 }
 
 export function pushSeason(args: string[], { db, say }: Commands) {
   let plan
   try { plan = prepare(args) } catch (error) {
-    say(error instanceof Refusal ? error.message : 'Check the season folder and command options.')
+    const message = error instanceof Refusal ? error.message : 'Check the season folder and command options.'
+    for (const line of message.split('\n')) say(line)
     return 1
   }
   const { upload, version, dry, place } = plan
+  for (const line of plan.lines) say(line)
   for (const [name, text] of upload) say(version + ' ' + name + ' ' + Buffer.byteLength(text) + ' bytes')
   if (!upload.has('rooms')) say('No rooms file. Live rooms will use made-up rounds with this version.')
   if (dry) { say('Dry run complete. Nothing was sent.'); return 0 }

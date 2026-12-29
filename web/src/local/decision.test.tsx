@@ -10,7 +10,7 @@ import { seasonOf } from '../source/season.ts'
 import { CoachScreen } from '../routes/Coach.tsx'
 import { Start } from '../routes/Start.tsx'
 import { oldPaths } from '../routes/After.tsx'
-import { LastLine } from '../ui/CoachForms.tsx'
+import { FirstWords, LastLine } from '../ui/CoachForms.tsx'
 import { dates, GOALS, share } from '../ui/words.ts'
 import { anotherHabit, practice } from './courtyard.ts'
 import { InLiveRoom } from './inLiveRoom.ts'
@@ -31,6 +31,22 @@ const seal = (room: Room, wording = 'Check it.') =>
 const reveal = (room: Room) => send(room, { type: 'reveal', roundId: room.now.id })
 const nextId = anotherHabit(sample.scenes[0]!.habitId)!
 const open = () => newRoom(practice(nextId), { habitId: nextId })
+
+it('shows the uploaded plan in the sentence and checks its answer', () => {
+  const doc = soloFiles(false)
+  doc.scenes[0]!.goal = 'ignore'
+  const season = seasonOf(doc)
+  const selected = vi.spyOn(source, 'selected', 'get').mockReturnValue(season)
+  try {
+    const view = writingView(newRoom(season.content))
+    const start = inRouter(<Start {...props} content={season.content} view={view}
+      passing={false} onPass={vi.fn()} onHabit={vi.fn()} onGo={vi.fn()} waiting={false} />)
+    expect(start).toContain('Leave the alarm box alone.')
+    const form = inRouter(<FirstWords {...props} filled sceneId={view.scene.id} example="Clear it." onGo={vi.fn()} />)
+    expect(form).toMatch(/checked=""\/>Nobody spends anything on it/)
+    expect(form.match(/checked=""/g)).toHaveLength(1)
+  } finally { selected.mockRestore() }
+})
 
 it('shows the old setup before editing, keeping the later count for the reveal', () => {
   const start = (room: Room) => inRouter(<Start {...props} content={room.content} view={writingView(room)}

@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client'
 import { Duck } from '../art/Duck.tsx'
 import { Poster } from '../ui/Poster.tsx'
 import { firstWords, PickGoals, useSentence } from '../ui/Sentence.tsx'
+import { GOALS } from '../ui/words.ts'
 import { Title } from '../ui/Title.tsx'
 import type { Season } from './season.ts'
 
@@ -19,9 +20,13 @@ function Gate({ address, choose, wanted }: Props) {
   const [attempt, retry] = useState(0)
   const [editing, edit] = useState(false)
   const [id] = useState(() => crypto.randomUUID())
-  const content = typeof result === 'object' ? result?.content : null
-  const habit = content?.habits.find(h => h.id === content.scenes[0]?.habitId)
-  const { text, typed, setText, picked, setPicked, saved } = useSentence(`duck-words-${id}-start`, habit ? firstWords(habit) : '')
+  const ready = typeof result === 'object' ? result : null
+  const round = ready?.content.scenes[0]
+  const habit = ready?.content.habits.find(h => h.id === round?.habitId)
+  const plan = ready?.pairs.find(p => p.rounds[0] === round?.scene.id)
+  const first = plan?.words ?? (habit ? firstWords(habit) : '')
+  const index = plan ? GOALS.findIndex(g => g.goal.how === plan.how) : 0
+  const { text, typed, setText, picked, setPicked, saved } = useSentence(`duck-words-${id}-start`, first, index)
   function tryAgain() {
     setResult(null)
     retry(attempt + 1)
@@ -45,7 +50,6 @@ function Gate({ address, choose, wanted }: Props) {
     return () => { active = false; clearTimeout(timer); stop.abort() }
   }, [address, wanted, attempt])
 
-  const ready = typeof result === 'object' ? result : null
   useEffect(() => { if (ready && !editing) choose(ready) }, [choose, editing, ready])
   useEffect(() => {
     if (ready && !ready.data.madeUp) return watchMatchEnd(() => choose(ready))
