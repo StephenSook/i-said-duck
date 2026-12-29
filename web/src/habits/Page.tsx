@@ -246,7 +246,7 @@ function HabitWords({ look, seen, data, go }: { look: Look; seen: Of<'habit'>; d
         {!look.later && !narrowed && later.rounds > 0 && <details className="text-base">
           <summary className="min-h-12 cursor-pointer py-3 font-bold">Guess</summary>
           <div className="flex flex-wrap gap-2">
-            {['Still there', 'Gone'].map(word => <button type="button" className="toggle" key={word}
+            {['Still there', 'Gone'].map(word => <button type="button" className="toggle whitespace-nowrap" key={word}
               onClick={() => { setGuess(word); open() }}>{word}</button>)}
           </div>
         </details>}
