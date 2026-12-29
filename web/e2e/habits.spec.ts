@@ -315,7 +315,7 @@ test('a round leaves out what the data does not have', async ({ page }) => {
 for (const [why, say] of [
   ['never', /^We never saw this in \d+ rounds\.$/], ['few', /^Too few rounds to say\.$/], ['none', /^We have no rounds like that\.$/],
   ['unrecorded', /^We found no uses of this ability in the season\.$/], ['spread', /^No spot passed the habit test\.$/],
-  ['unsearched', /^We do not look for one spot for this ability\.$/],
+  ['unsearched', /^No standing spot count is available\.$/],
 ] as const) {
   test(`nothing to show (${why}) has its own sentence and a way out`, async ({ page }) => {
     const view = first(why)

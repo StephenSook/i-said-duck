@@ -1,6 +1,6 @@
 import type { Habit } from '@duck/contracts'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { middle } from './cluster.ts'
 import { closeSpots, countOf, find, isWeapon, menu, read, slice, theirHabits, write, type Look } from './count.ts'
@@ -33,6 +33,8 @@ function missing(look: Look, data: HabitData) {
   if (isWeapon(look.ability)) return 'Weapon totals do not show a repeated spot.'
   if (look.ability) {
     const result = find(look, data)
+    if (result.kind === 'stand') return <Link className="button" to={`?${write(look)}`}>Show where they stand</Link>
+    if (result.kind === 'empty' && result.why === 'unsearched') return 'No standing spot count is available.'
     if (result.kind === 'empty' && result.why === 'few') return 'Too few rounds to say.'
     if (result.kind === 'empty' && result.why === 'unrecorded') return 'The season does not record this ability.'
   }

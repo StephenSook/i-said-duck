@@ -25,6 +25,15 @@ A match starts when its series starts. A series can hold more than one map.
 
 **Made-up example.** From Jan 10 to Apr 10, 2030, the Teapots used a turret by the pond in 30 of 60 early rounds across 5 matches. Other teams did it in 20 of 400 rounds over the same dates. That is 50% against 5%. With 20 later rounds from May 10 to Jun 10, 2030, this qualifies as a habit.
 
+## Where the player stands
+
+Search recon, smoke, stall and flash abilities separately from devices. Use the four lists in `answers.KINDS`. Take the agent from the recorded use and require the player and agent to match the team line-up. Keep uses before play assigned to that round. Drop uses after it ends.
+
+- A shared start can look like a habit. Take each player's first living position from second 0 through 2. For ties use the first sample. Skip a use within 3 metres of at least three different players on that team at the start of that round. Do this before picking or counting a spot, including for other teams. Keep the round. Missing positions can hide a shared start.
+- Use steps 1 to 7 and the same limits above. A moving player can use two charges from different places. Try each place, but give a spot only one hit per round. Use its first hit for the late rule below. The point tells us where the player stood at that instant. It cannot tell us where an ability took effect, even at a distance.
+- Count one case per team, map, side and ability with an early candidate, enough rounds before the late rule and a comparison. Include failed cases. Apply the match chance check below to all four kinds together on each side. Keep device tests separate. For each passing spot repeat the search at 2 and 4 metres and with the cut one match earlier.
+- Show only the rounded centre and totals. The count of rounds with any use includes uses at a shared start. Pondside has only totals for these abilities, so it has no standing search. A standing spot cannot start a practice round.
+
 ## Does it still hold?
 
 - **Alive:** the later rate is at least 40% and still at least twice the others.

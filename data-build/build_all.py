@@ -21,6 +21,7 @@ import next_spots
 import questions
 import shuffle
 import stale
+import stands
 import tried as search
 import weapons
 
@@ -212,8 +213,10 @@ def main() -> int:
     save("weapons", views)
     save("weapons-main-player", main_player)
     short = Counter()
-    looked, abilities = search.look(casts, rounds, short=short)
+    standing = stands.search(casts, rounds, positions)
+    looked, abilities = search.look(casts, rounds, short=short, stands=standing)
     depth = evidence(casts, rounds, all_found, comparisons, dropped, by_side)
+    depth.update(stands.export(standing))
     save(
         "tried",
         {

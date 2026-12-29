@@ -94,9 +94,25 @@ function checkHabits(data: HabitData) {
       check(!spot || (inWorld(spot.at, worlds[habit.map]!) && spot.hits <= habit[part].rounds - habit[part].hits))
     }
   }
-  const { common = [], newSpots = [] } = data.depth ?? {}
+  const { common = [], newSpots = [], stands = [], standTries } = data.depth ?? {}
   const counted = (c: { team: string; map: string; side: string }) => tried.filter(t => t.team === c.team && t.map === c.map && t.side === c.side)
-  for (const c of [...common, ...newSpots]) check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
+  for (const c of [...common, ...newSpots, ...stands]) check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
+  check(distinct(stands.map(s => JSON.stringify([s.team, s.map, s.side, s.ability]))))
+  check((data.depth?.stands === undefined) === (standTries === undefined))
+  if (standTries) {
+    const tools = new Set(abilities.filter(a => a.kind !== 'device').map(a => a.ability))
+    for (const side of ['attack', 'defence'] as const) {
+      // A restricted export can omit some of the cases used in the chance check.
+      check(tried.filter(t => t.side === side && t.tested && tools.has(t.ability)).length <= standTries[side])
+    }
+  }
+  for (const s of stands) {
+    check(abilities.some(a => a.ability === s.ability && a.kind !== 'device' && a.recorded && !a.placed))
+    const row = counted(s).find(t => t.ability === s.ability && t.agent === s.agent)
+    check(row?.tested && s.early.hits + s.later.hits <= row.used.hits &&
+      s.early.rounds + s.later.rounds <= row.used.rounds && s.early.series + s.later.series <= row.used.series &&
+      s.early.from >= row.used.from && s.later.to <= row.used.to)
+  }
   for (const c of common) check(counted(c).some(t => t.ability === c.ability && t.tested))
   // A new setup can be with a device that the team never used before, so there is no older row for it.
   for (const c of newSpots) check(counted(c).length > 0 && data.abilities.some(a => a.ability === c.ability))

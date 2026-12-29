@@ -708,3 +708,49 @@ def test_without_pairs_any_selected_map_can_supply_the_first_habit(copy, capsys)
     assert totals["habits"] == 1
     assert read(copy / "output/world.json")["name"] == "rooftops"
     assert read(copy / "output/habits.json")["habits"][0]["team"] == "Mugs"
+
+
+def test_stands_follow_permissions_and_never_replace_devices(copy, capsys):
+    doc = read(copy / "counts/tried.json")
+    row = next(
+        t
+        for t in doc["tried"]
+        if t["team"] == "Kettles"
+        and t["map"] == "courtyard"
+        and t["side"] == "attack"
+        and t["ability"] == "recon-bolt"
+    )
+    assert row["tested"]
+    row["used"]["hits"] = 25
+    early = row["used"] | {"hits": 24, "rounds": 48, "series": 4, "to": "2031-03-04"}
+    spot = {
+        **{k: row[k] for k in ("team", "map", "side", "ability", "agent")},
+        "early": early,
+        "others": early | {"hits": 3},
+        "later": row["used"] | {"hits": 1, "rounds": 12, "series": 1, "from": "2031-03-05"},
+        "at": {"x": 47, "y": 32},
+        "events": ["Made-up Cup"],
+        "moreThanChance": True,
+        "state": "dead",
+        "small": "dead",
+        "large": "dead",
+        "earlier": "dead",
+    }
+    doc["depth"]["stands"] = [spot]
+    recount(copy, "tried", doc)
+    totals, _ = call(copy, capsys, success=True, dates=False, singleRounds=False, opponents=False)
+    assert totals["habits"] == 11
+    path = copy / "output/tried.json"
+    (published,) = read(path)["depth"]["stands"]
+    assert "events" not in published
+    for part in ("early", "later", "others"):
+        assert published[part]["from"] == published[part]["to"] == ""
+    call(copy, capsys, success=True, habitsPerTeam=1)
+    assert read(path)["depth"]["stands"] == []
+    spot["events"].append("Other Cup")
+    recount(copy, "tried", doc)
+    call(copy, capsys, success=True, habitsPerTeam=5)
+    assert read(path)["depth"]["stands"] == []
+    assert not any(
+        all(r[k] == row[k] for k in ("team", "map", "side", "ability")) for r in read(path)["tried"]
+    )
