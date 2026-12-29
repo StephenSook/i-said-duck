@@ -95,15 +95,15 @@ internal fun TableScreen(
                 },
                 valueRange = 0f..table.end.toFloat(),
             )
-            table.ribbons.find { it.arrow.seat.number == selected }?.let {
-                Text("Following seat $selected. ${TableWords.position(table.world, it, second)}", style = Type.strong)
-            }
+            // Two lines are always kept here, so nothing jumps when a seat is chosen.
+            val followed = table.ribbons.find { it.arrow.seat.number == selected }
+            if (followed != null) Text("Following seat $selected. ${TableWords.position(table.world, followed, second)}", style = Type.strong, minLines = 2)
+            else if (table.ribbons.isNotEmpty()) Text("", Modifier.clearAndSetSemantics {}, style = Type.strong, minLines = 2)
             Spacer(Modifier.height(8.dp))
             Text(TableWords.window(table), style = Type.strong)
             if (table.coachWord == null) Text("Stripes mean open. Solid means covered. The check ends at ${seconds(table.limit)}.", style = Type.small)
         }
         Card {
-            if (table.ribbons.isNotEmpty()) Text("Tap a path or a seat to follow it.", style = Type.strong)
             for (seat in Seat.all) {
                 val ribbon = table.ribbons.find { it.arrow.seat == seat }
                 if (ribbon == null) Text(emptySeats[seat] ?: "Seat ${seat.number}. ${TableWords.MISSING}")
@@ -118,6 +118,7 @@ internal fun TableScreen(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                             .background(if (on) Paint.paleSun else Color.White)
                             .toggleable(on, role = androidx.compose.ui.semantics.Role.Button) { follow(seat) }
+                            .semantics { if (!on) onClick(label = "Tap a path or a seat to follow it.", action = null) }
                             .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
                         Text("Seat ${seat.number}. $position", color = Paint.deepSky, style = Type.strong)

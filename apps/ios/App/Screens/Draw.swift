@@ -100,9 +100,11 @@ struct Draw: View {
                     } else {
                         Text("All five are you. Nobody else has answered.")
                     }
-                    // This line never changes. A message above the map would move the map under a finger.
-                    Text(guessing ? "Drag where they go" : "Drag where you go").font(.strong)
-                    map
+                    // Keep the full line, even when large text wraps above the map.
+                    let drag = guessing ? "Drag where they go" : "Drag where you go"
+                    let show = PhoneHints.showDrag(points: path.count, holding: hold)
+                    Text(drag).font(.strong).opacity(show ? 1 : 0).accessibilityHidden(!show)
+                    map.accessibilityHint(drag, isEnabled: !show)
                     MapSource(madeUp: scene.madeUp)
                     When(twoColumns: false) { status }
                 }
@@ -308,10 +310,10 @@ struct Draw: View {
             Fault(why: fault.why, fix: fault.fix)
         } else if hold {
             Text(Sentences.staying).font(.strong)
-        } else if path.count > 1 {
-            Text("You leave at \(leaveAt) s and get there at \(draft.thereAt(running: content.constants.runSpeed).whole) s.").font(.strong).monospacedDigit()
         } else {
-            Text("Or choose a place.").font(.strong)
+            Text("You leave at \(leaveAt) s and get there at \(draft.thereAt(running: content.constants.runSpeed).whole) s.")
+                .font(.strong).monospacedDigit()
+                .opacity(path.count > 1 ? 1 : 0).accessibilityHidden(path.count <= 1)
         }
     }
 
@@ -328,7 +330,7 @@ struct Draw: View {
         VStack(alignment: .leading, spacing: 8) {
             let routes = places?.filter { $0.routeFrom[seat] != nil } ?? []
             let prompt = places == nil ? "Finding walks" : routes.isEmpty ? "No walk found" : "Choose a place"
-            Choice(name: "Go to", value: place ?? prompt) {
+            Choice(name: "Go to", value: place ?? prompt, hint: "Or choose a place.") {
                 Picker("Go to", selection: Binding(get: { place }, set: choose)) {
                     ForEach(routes, id: \.name) { Text($0.name).tag(Optional($0.name)) }
                 }
@@ -397,6 +399,7 @@ struct Draw: View {
 struct Choice<List: View>: View {
     let name: String
     let value: String
+    var hint: String? = nil
     @ViewBuilder let list: List
     @Environment(\.dynamicTypeSize) private var textSize
 
@@ -419,6 +422,7 @@ struct Choice<List: View>: View {
             }
             .accessibilityLabel(name)
             .accessibilityValue(value)
+            .accessibilityHint(hint ?? "", isEnabled: hint != nil)
         }
     }
 }

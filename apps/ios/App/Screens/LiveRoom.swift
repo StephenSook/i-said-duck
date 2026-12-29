@@ -56,7 +56,7 @@ struct LiveRoom: View {
     @ViewBuilder private func screen(_ view: ServerMsg.View, seat: Seat) -> some View {
         switch view {
         case .waiting, .lobby:
-            Page(tone: Look.sun) {
+            Page(tone: Look.sun, waitingForRoom: true) {
                 Head(seat: seat)
                 Title(text: "You are seat \(seat.rawValue)")
                 Text("Waiting for the coach's words.").font(.quote)
@@ -126,7 +126,7 @@ struct LockedArrow: View {
     @Environment(Game.self) private var game
 
     var body: some View {
-        Page(tone: Look.sun, maxWidth: 760) {
+        Page(tone: Look.sun, maxWidth: 760, waitingForRoom: true) {
             Title(text: locked ? "Locked in" : "Round closed")
             Text("Waiting for the others.").font(.quote)
             if let draft {

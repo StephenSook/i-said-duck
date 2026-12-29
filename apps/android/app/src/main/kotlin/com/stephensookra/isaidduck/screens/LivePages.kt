@@ -256,16 +256,20 @@ private fun RoundView(session: Session, back: (() -> Unit)?) {
     key(view?.javaClass, (view as? View.Revealed)?.now?.id) {
         Page("Live room", tone, null, footer = {}) {
             Fault(session.pad.refusal)
-            if (state.status == Status.Online && view !is View.Revealed && view !is View.Finished) TellMe()
+            val online = state.status == Status.Online
+            val waiting = view?.waitingForRoom == true
             when (view) {
                 null -> if (state.status == Status.Failed && state.fault == null) Text("The room did not answer. Check your connection.")
                 is View.Lobby, View.Waiting -> {
+                    TellMe(waiting, online)
                     Title("You are seat ${seat?.number}")
                     Text("Waiting for the coach's words.")
                 }
                 is View.Drawing -> {
                     Title(if (view.mine == null) "Arrow ready" else "Locked in")
-                    Text("\"${readable(view.round.wording)}\"", style = Type.quote)
+                    TellMe(waiting, online) {
+                        Text("\"${readable(view.round.wording)}\"", it, style = Type.quote)
+                    }
                     if (state.pending != null) Text("Waiting for the room to confirm.")
                     else if (view.myReason == null) OneWord(view.round, ReasonRoom.Live) { send(ClientMsg.Say(view.round.id, it)) }
                     else {
@@ -281,7 +285,9 @@ private fun RoundView(session: Session, back: (() -> Unit)?) {
                 }
                 is View.Guessing -> {
                     Title("Locked in")
-                    Text("\"${readable(view.round.wording)}\"", style = Type.quote)
+                    TellMe(waiting, online) {
+                        Text("\"${readable(view.round.wording)}\"", it, style = Type.quote)
+                    }
                     Text(if (view.myGuess != null) "Your guess is kept on this page. Waiting for the others." else "Waiting for the room to confirm.")
                 }
                 is View.Revealed -> LiveReveal(session.maps, floor, view, seat, state.guess, position) { tableOpen = true }

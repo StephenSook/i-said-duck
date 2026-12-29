@@ -313,7 +313,7 @@ internal fun CoachScreen(
                     } else if (view.secondsLeft == 0) {
                         MainButton("Go on without them") { act { goOn() } }
                     } else Text("Waiting for arrows.")
-                    TellMe()
+                    TellMe(waiting = true)
                 }
                 writing -> {
                     PairChoice(rounds.content, rounds.remaining(view.played), opening, ::choose)
@@ -463,12 +463,13 @@ internal fun PlayerScreen(
                 !view.digitsConfirmed -> Digits(room.digits.orEmpty(), room.phonesIn ?: 0, false, { act { sameDigits() } }, { leaving = true })
                 round == null -> Text(if (signed == null) "Waiting for the coach's words." else "Could not read this round.")
                 else -> {
-                    TellMe()
                     val missing = room.missing
+                    TellMe(waiting = missing == null) {
+                        if (missing != null) Text("Fewer than three phones signed.", it)
+                    }
                     if (missing != null) {
                         var ask by remember { mutableStateOf(false) }
                         val label = if (room.locked) "Open mine now" else "Show the arrows"
-                        Text("Fewer than three phones signed.")
                         if ((room.phonesIn ?: 0) >= 3 && missing.isNotEmpty()) Text("Missing seats: ${missing.joinToString()}.")
                         MainButton(label) { ask = true }
                         if (ask) AlertDialog(

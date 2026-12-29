@@ -1,5 +1,17 @@
 import Foundation
 
+public enum PhoneHints {
+    public static func showDrag(points: Int, holding: Bool) -> Bool {
+        !holding && points <= 1
+    }
+}
+
+extension LockNotice {
+    public func showKeepOpen(waiting: Bool) -> Bool {
+        waiting && self != .opened
+    }
+}
+
 /// No text from the field crosses the screen boundary while players draw.
 public struct BuiltInSentence: Equatable, Sendable {
     public let text: String

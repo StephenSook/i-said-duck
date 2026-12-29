@@ -278,10 +278,26 @@ import XCTest
         XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label CONTAINS 'Still open: nobody has this job.'")).exists)
     }
 
+    func testDrawingKeepsTheMapAndPickerStill() {
+        start()
+        press(app.buttons["Draw what you would do"])
+        let picker = app.buttons["Go to"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 3))
+        let mapTop = map.frame.minY
+        let pickerTop = picker.frame.minY
+        tap(at: (6, 30))
+        XCTAssert(app.staticTexts["You leave at 0 s and get there at 4 s."].waitForExistence(timeout: 3))
+        XCTAssertEqual(map.frame.minY, mapTop, accuracy: 1)
+        XCTAssertEqual(picker.frame.minY, pickerTop, accuracy: 1)
+    }
+
     func testADotAndAWallAreRefusedAndALockedSeatIsNotShown() {
         start()
         app.buttons["Draw what you would do"].tap()
         wait()
+        XCTAssert(app.staticTexts["Drag where you go"].exists)
+        XCTAssertFalse(app.staticTexts["Or choose a place."].exists)
+        XCTAssertFalse(app.staticTexts["Keep the app open to see the arrows."].exists)
         app.buttons["Lock my arrow"].tap()
         XCTAssert(app.staticTexts["There is no path yet. Drag from your dot to where you would go."].waitForExistence(timeout: 3))
         // A reachable floor tap now bends around the wall. A tap inside it still fails.
@@ -290,6 +306,7 @@ import XCTest
         shoot("refused")
         tap(at: (6, 30))
         XCTAssert(app.staticTexts["You leave at 0 s and get there at 4 s."].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Drag where you go"].exists)
         // A swipe that starts away from the dot is for scrolling. It must not touch the drawing.
         drag(from: (50, 45), to: (50, 8))
         XCTAssert(app.staticTexts["You leave at 0 s and get there at 4 s."].exists)
@@ -367,10 +384,12 @@ import XCTest
         XCTAssertEqual(button.value as? String, "0")
         // Staying forgets the walk, and a new walk forgets staying.
         choose("Go to", "Garden")
+        XCTAssertFalse(app.staticTexts["Drag where you go"].exists)
         choose("Ability", "Drone")
         XCTAssert(app.buttons["Use it"].exists)
         press(button)
         XCTAssert(status.exists)
+        XCTAssertFalse(app.staticTexts["Drag where you go"].exists)
         XCTAssertEqual(button.value as? String, "1")
         XCTAssertEqual(app.buttons["Go to"].value as? String, "Choose a place")
         XCTAssertFalse(app.buttons["Leave"].exists)
@@ -461,7 +480,8 @@ import XCTest
         // Some of these words are also on a small button higher up. The one that stays at the bottom is the widest.
         let frames = app.buttons.matching(NSPredicate(format: "label IN %@", names)).allElementsBoundByIndex.map(\.frame)
         guard let main = frames.max(by: { $0.width < $1.width }) else { return false }
-        return element.frame != main && element.frame.maxY > main.minY
+        // On its side the button is next to the picture, not over it.
+        return element.frame != main && element.frame.maxY > main.minY && element.frame.minX < main.maxX && element.frame.maxX > main.minX
     }
 
     /// Scrolls until this can be pressed.
@@ -615,13 +635,18 @@ import XCTest
         XCTAssertEqual(slider.value as? String, "8.3 s, Open. Seat 1. Stopped near Back yard. Seat 2. Moving on open ground. Seat 3. Moving near The corner. Seat 4. Moving near The corner. Seat 5. Stays put near Home wall")
 
         // A tap on a path follows its seat, and the same tap lets go. The paths stand left of the middle.
+        XCTAssert(app.staticTexts.element(matching: NSPredicate(format: "label CONTAINS 'Higher means later.'")).exists)
+        XCTAssertFalse(app.staticTexts["Tap a path or a seat to follow it."].exists)
         let said = app.staticTexts.element(matching: NSPredicate(format: "label BEGINSWITH 'Following seat '"))
+        let seatTwo = app.switches.element(matching: NSPredicate(format: "label BEGINSWITH 'Seat 2. '"))
+        let rowTop = seatTwo.frame.minY
         let path = [0.2, 0.25, 0.3, 0.35, 0.4].lazy.map { picture.coordinate(withNormalizedOffset: CGVector(dx: $0, dy: 0.7)) }.first { spot in
             spot.tap()
             self.wait()
             return said.exists
         }
         XCTAssertNotNil(path, "no path under the finger")
+        if audit { XCTAssertEqual(seatTwo.frame.minY, rowTop, accuracy: 1, "the seats jumped") }
         shoot("a path tapped")
         path?.tap()
         wait()
@@ -688,7 +713,9 @@ import XCTest
         reach(element, along: 0.97)
         let button = app.buttons["Back to the arrows"]
         for _ in 0..<12 {
-            let bottom = button.isHittable && button.frame.maxY > element.frame.minY ? button.frame.minY : app.frame.maxY
+            // On its side the button is next to the picture, not over it.
+            let over = button.isHittable && button.frame.maxY > element.frame.minY && button.frame.minX < element.frame.maxX && button.frame.maxX > element.frame.minX
+            let bottom = over ? button.frame.minY : app.frame.maxY
             guard element.frame.maxY > bottom, element.frame.minY > app.statusStrip + 8 else { return }
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5))
             from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.05)

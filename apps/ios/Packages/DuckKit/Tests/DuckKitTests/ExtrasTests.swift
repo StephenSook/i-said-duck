@@ -3,6 +3,21 @@ import Foundation
 import Testing
 
 @Suite struct ExtrasTests {
+    @Test func onlyAnEmptyPadShowsDrag() {
+        #expect(PhoneHints.showDrag(points: 0, holding: false))
+        #expect(PhoneHints.showDrag(points: 1, holding: false))
+        #expect(!PhoneHints.showDrag(points: 2, holding: false))
+        #expect(!PhoneHints.showDrag(points: 1, holding: true))
+    }
+
+    @Test func onlyWaitingPagesShowKeepOpen() {
+        for notice in [LockNotice.room, .locked(1, 5)] {
+            #expect(notice.showKeepOpen(waiting: true))
+            #expect(!notice.showKeepOpen(waiting: false))
+        }
+        #expect(!LockNotice.opened.showKeepOpen(waiting: true))
+    }
+
     @Test func privateWordsWaitForTheReveal() throws {
         var room = Room(content: try madeUp())
         #expect(room.bigScreen == .ready)
