@@ -14,6 +14,8 @@ struct About: View {
                 Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
                 section("Everything here is made up", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
                 section("Play alone", "You draw for all five seats offline. This device keeps your practice round and drafts until you start again.")
+                section("Home Screen", "Anyone who sees the widget can read the last finished line. A live room's line goes away after 24 hours.")
+                Button("Clear the widget") { LastCardFile.save(nil) }.buttonStyle(.quiet)
                 section("Live room", RoomSite.notice)
                 Button("Forget rooms") { forgetting = true }.buttonStyle(.quiet)
                     .alert("Remove all live seats and waiting arrows?", isPresented: $forgetting) {

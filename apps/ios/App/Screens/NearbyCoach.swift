@@ -57,13 +57,21 @@ struct NearbyCoach: View {
     @State private var seat = 0
     @State private var habit: String?
     @State private var sentence = Sentences.first
+    @State private var edited = false
+    @State private var visibleRound: String?
     @State private var goals: [Goal] = [.oneClears]
     @State private var refusal: Refusal?
     @State private var allowSkip = false
     private var state: DeskState { desk.state }
 
     var body: some View {
+        let display = state.page == .mismatch || state.radio == .closed && state.page != .finished
+            ? nil : game.nearbyExample?.bigScreen(desk, visibleRound: visibleRound).hidingEdits(edited)
         screen
+            .modifier(RoomExtras(screen: display))
+            .onChange(of: display?.finishedLine) { _, line in
+                if let line { LastCardFile.save(line) }
+            }
             .environment(\.nearbyBar, NearbyBar(desk: desk))
             .preference(key: RoomActivity.self, value: refusal == nil ? state.wake : .outside)
             .onChange(of: state.page) { AccessibilityNotification.ScreenChanged().post() }
@@ -117,7 +125,8 @@ struct NearbyCoach: View {
             if let current = state.round, let example = game.nearbyExample {
                 let exhausted = example.choices(state).isEmpty
                 NearbyArrows(round: current.round, answers: state.answers, rows: state.rows,
-                             shown: example.read(state), reasons: state.reasons, countdown: state.countdown) {
+                             shown: example.read(state), reasons: state.reasons, countdown: state.countdown,
+                             visibleRound: $visibleRound) {
                     if exhausted {
                         Text("You have played every round. Finish here.").font(.strong)
                     } else {
@@ -192,7 +201,10 @@ struct NearbyCoach: View {
                 }
             } right: {
                 VStack(alignment: .leading, spacing: 12) {
-                    SentenceField(name: "Your sentence", text: $sentence)
+                    SentenceField(name: "Your sentence", text: Binding(get: { sentence }, set: {
+                        edited = true
+                        sentence = $0
+                    }))
                     GoalChoices(goals: $goals, sentence: sentence, practice: false)
                     if let refusal { Fault(why: refusal.why, fix: refusal.fix) }
                 }.card()

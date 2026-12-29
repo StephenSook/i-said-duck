@@ -87,6 +87,7 @@ struct Page<Main: View, Footer: View>: View {
                 }
                 header
                 main
+                RoomButtons().foregroundStyle(tone == Look.night ? .white : Look.ink)
                 if textSize.isAccessibilitySize { bottom }
             }
             .frame(maxWidth: maxWidth, alignment: .leading)

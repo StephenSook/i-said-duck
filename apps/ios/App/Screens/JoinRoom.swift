@@ -68,6 +68,11 @@ struct JoinRoom: View {
                             .onChange(of: link) { if !link.isEmpty { fault = nil } }
                             .padding(.horizontal, 12).frame(minHeight: 48)
                             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Look.ink, lineWidth: 2))
+                        if let url = game.site.playerLink(link) {
+                            ShareLink(item: url, preview: SharePreview("Join the room")) {
+                                Text("Share player link")
+                            }.buttonStyle(.quiet)
+                        }
                         if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
                             Button("Scan QR code") {
                                 Task {
@@ -86,6 +91,7 @@ struct JoinRoom: View {
                         if instructions.mine != nil { Text("For everyone: \(instructions.line)") }
                         Button("Remove last line") {
                             game.saved.removeInstructions()
+                            if LastCardFile.current?.expires != nil { LastCardFile.save(nil) }
                             self.instructions = game.saved.instructions()
                         }.buttonStyle(.quiet)
                     }.card()
@@ -106,12 +112,12 @@ struct JoinRoom: View {
                     Scanner { value in
                         scanning = false
                         guard let value else { cameraFailed(); return }
-                        accept(value)
+                        link = value
                     }
                 }
             }
             #if DEBUG
-            .onAppear { if let value = Self.testLink { accept(value) } }
+            .onAppear { if let value = Self.testLink { link = value } }
             #endif
         }
     }

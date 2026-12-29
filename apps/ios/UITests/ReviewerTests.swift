@@ -17,6 +17,7 @@ import XCTest
         app.terminate()
         app.launchEnvironment["DUCK_FRESH"] = "0"
         app.launch()
+        if app.launchArguments.contains("-joinRoom") { press(app.buttons["Join"]) }
     }
 
     private func reach(_ item: XCUIElement, back: Bool = false) {
@@ -163,6 +164,7 @@ import XCTest
     func testLiveDraftSurvivesRelaunchUntilLeave() {
         live()
         app.launch()
+        press(app.buttons["Join"])
         XCTAssertTrue(map.waitForExistence(timeout: 5))
         XCTAssertFalse(map.label.contains("opponent"))
         press(app.switches["Stay here"].firstMatch)
@@ -179,6 +181,7 @@ import XCTest
     func testServerLockClearsDraft() {
         live()
         app.launch()
+        press(app.buttons["Join"])
         press(app.switches["Stay here"].firstMatch)
         XCTAssertTrue(app.staticTexts["You stay on your dot."].waitForExistence(timeout: 3))
         live("locked")
@@ -194,6 +197,7 @@ import XCTest
         app.launchArguments = large
         live()
         app.launch()
+        press(app.buttons["Join"])
         let status = app.staticTexts["Connected"]
         XCTAssertTrue(status.waitForExistence(timeout: 5))
         XCTAssertTrue(status.isHittable)
@@ -208,6 +212,7 @@ import XCTest
     func testLiveTableLeavesFourSeatsEmpty() {
         live("revealed")
         app.launch()
+        press(app.buttons["Join"])
         press(app.buttons["Open table"])
         let slider = app.sliders["Time"]
         reach(slider)

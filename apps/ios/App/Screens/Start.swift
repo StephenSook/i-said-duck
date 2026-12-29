@@ -35,7 +35,10 @@ struct Start: View {
             RecordingChoices(runs: recordings)
         } footer: {
             VStack(spacing: 0) {
-                Button("Draw what you would do") { game.act { room throws(Refusal) in try room.send(sentence) } }.buttonStyle(.main)
+                Button("Draw what you would do") {
+                    game.editedSentence = game.sentence != nil
+                    game.act { room throws(Refusal) in try room.send(sentence) }
+                }.buttonStyle(.main)
                     .focused($focus, equals: .draw)
                     .accessibilityFocused($spoken, equals: .draw)
                 // The example stands here, so somebody who opens the app sees it without scrolling.
@@ -162,14 +165,22 @@ struct SentenceField: View {
     @Binding var text: String
     var field = ""
     var focus: FocusState<String?>.Binding? = nil
+    @State private var voice = Dictation()
     @FocusState private var typing: String?
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(name).font(.strong).accessibilityHidden(true)
+            let canSpeak = field.isEmpty && (voice.listening || voice.available)
+            HStack(spacing: 8) {
+                Text(name).font(.strong).accessibilityHidden(true)
+                if canSpeak { SaySentence(text: $text, voice: voice) }
+            }
             // The name stands above the box, so an empty box does not show it again in pale grey.
-            TextField("", text: $text, axis: .vertical)
+            TextField("", text: Binding(get: { text }, set: {
+                if voice.listening { voice.stop() }
+                text = $0
+            }), axis: .vertical)
                 .focused(focus ?? $typing, equals: field)
                 .submitLabel(.done)
                 .textFieldStyle(.plain)
@@ -186,6 +197,11 @@ struct SentenceField: View {
                         (focus ?? $typing).wrappedValue = nil
                     }
                 }
+            if voice.failed {
+                Text("Could not use your voice. Type instead.").font(.small)
+            } else if canSpeak {
+                Text("Your voice stays on this phone.").font(.small)
+            }
         }
     }
 }

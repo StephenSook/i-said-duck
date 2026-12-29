@@ -143,10 +143,12 @@ struct NearbyPlayer: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @State private var asking = false
+    @State private var visibleRound: String?
     private var state: PlayerState { player.state }
 
     var body: some View {
         page
+            .modifier(RoomExtras(player: state.notice(visibleRound: visibleRound)))
             .environment(\.nearbyBar, NearbyBar(player: player))
             .preference(key: RoomActivity.self, value: state.wake)
             .onChange(of: state.page) { AccessibilityNotification.ScreenChanged().post() }
@@ -217,7 +219,7 @@ struct NearbyPlayer: View {
         case .reveal:
             NearbyArrows(round: current.round, me: seat, answers: state.answers, rows: state.rows,
                          shown: game.nearbyExample?.read(state), countdown: state.countdown,
-                         unopened: state.goals == .notOpened) {} footer: { EmptyView() }
+                         visibleRound: $visibleRound, unopened: state.goals == .notOpened) {} footer: { EmptyView() }
         default:
             LockedArrow(round: current.round, seat: seat, draft: state.locked ? state.drawing : nil, locked: state.locked)
         }
@@ -232,6 +234,7 @@ struct NearbyArrows<Actions: View, Footer: View>: View {
     let shown: Shown?
     var reasons: [Seat: Reason] = [:]
     let countdown: RevealCountdown?
+    @Binding var visibleRound: String?
     var unopened = false
     @ViewBuilder let actions: Actions
     @ViewBuilder let footer: Footer
@@ -261,6 +264,7 @@ struct NearbyArrows<Actions: View, Footer: View>: View {
                     board(clock)
                     actions
                 } footer: { footer }
+                .onAppear { visibleRound = round.id }
             }
         }
     }
@@ -283,6 +287,7 @@ struct NearbyArrows<Actions: View, Footer: View>: View {
                                  mine: $0.seat == me, hold: $0.draft.hold)
                     }, missing: Seat.allCases.filter { seat in !answers.contains { $0.seat == seat } }, revealed: true)
                     .accessibilityElement().accessibilityLabel(rows.joined(separator: " ")).accessibilityAddTraits(.isImage)
+                    .modifier(PencilMarks())
                 }
                 Text(readable(round.wording)).font(.strong)
             }.card()

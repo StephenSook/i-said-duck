@@ -5,13 +5,12 @@ struct Reveal: View {
     let now: Shown
     let before: Shown?
     @Environment(Game.self) private var game
-    @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.dynamicTypeSize) private var textSize
-    @State private var drawn = 0.0
+    @State private var position: Double?
 
     var body: some View {
         Page(tone: Look.paleSky) {
-            RevealBoard(now: now.reveal, drawn: drawn) {
+            RevealBoard(now: now.reveal, clock: TableModel(content: game.room.content, shown: now), position: $position) {
                 CoachRead(now: now).id(now.id)
                 let side = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 24))
                 side {
@@ -34,10 +33,6 @@ struct Reveal: View {
             } else {
                 Button("Put both side by side") { game.open(.compare) }.buttonStyle(.main)
             }
-        }
-        .sensoryFeedback(.impact(weight: .light), trigger: drawn)
-        .onAppear {
-            if still { drawn = 1 } else { withAnimation(.easeOut(duration: 0.6).delay(0.25)) { drawn = 1 } }
         }
     }
 }
@@ -130,21 +125,20 @@ struct ResultHeading: View {
 
 struct RevealBoard<Actions: View>: View {
     let now: RevealFacts
-    var drawn = 1.0
     var me: Seat?
     var reasons: [LiveShown.Why] = []
-    var clock: TableModel?
-    var position: Binding<Double?> = .constant(nil)
+    let clock: TableModel
+    let position: Binding<Double?>
     @ViewBuilder let actions: Actions
 
     var body: some View {
         ResultHeading(facts: now)
         SideBySide(share: 0.62) {
             VStack(alignment: .leading, spacing: 12) {
-                if let clock, !now.arrows.isEmpty {
+                if !now.arrows.isEmpty {
                     Replay(shown: now, me: me, clock: clock, position: position)
                 } else {
-                    ShownMap(shown: now, me: me, drawn: drawn)
+                    ShownMap(shown: now, me: me)
                 }
                 Text("\"\(me == nil ? now.round.wording : readable(now.round.wording))\"").font(.strong)
             }
@@ -249,6 +243,7 @@ struct Replay: View {
     @Binding var position: Double?
     var rows: [String] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(CoachBoard.self) private var board: CoachBoard?
     @Environment(\.scenePhase) private var phase
     @State private var drawn = 0.0
     @State private var playing = false
@@ -267,6 +262,10 @@ struct Replay: View {
     var body: some View {
         ShownMap(shown: shown, me: me, drawn: position == nil ? drawn : 1, playback: position == nil ? nil : frame)
             .accessibilityLabel(rows.joined(separator: " "), isEnabled: !rows.isEmpty)
+            .modifier(PencilMarks())
+            .onChange(of: position, initial: true) { board?.playback = position == nil ? nil : frame }
+            .onChange(of: clock.coachWord) { board?.playback = position == nil ? nil : frame }
+            .sensoryFeedback(.impact(weight: .light), trigger: drawn) { _, _ in me == nil && rows.isEmpty }
             .onAppear {
                 if still || !rows.isEmpty { drawn = 1 }
                 else { withAnimation(.easeOut(duration: 0.6).delay(0.25)) { drawn = 1 } }

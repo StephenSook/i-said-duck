@@ -32,6 +32,12 @@ struct LiveRoom: View {
                 } footer: { EmptyView() }
             }
         }
+        .modifier(RoomExtras(player: player.status == .stopped ? nil : player.view?.notice))
+        .onChange(of: player.status) {
+            if player.status == .finished, let line = player.display(in: game.content)?.finishedLine {
+                LastCardFile.save(line)
+            }
+        }
         .environment(line)
         .preference(key: RoomActivity.self, value: .live(player.status, failed: player.fault != nil))
         .background(Look.sun.ignoresSafeArea())

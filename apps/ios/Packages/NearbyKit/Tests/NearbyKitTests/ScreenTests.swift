@@ -517,13 +517,39 @@ private final class Changed: @unchecked Sendable { var yes = false }
     let invite = try SeatInvite.parse(NearbyWire.read(t.desk.codes[0]))
     let words = "Stay here. \(digits) \(invite.seatCode)"
     try t.example.start(t.desk, sentence: words, goals: [.ignore])
+    #expect(t.example.bigScreen(t.desk) == .waiting(nil, locked: 0, total: 3))
     t.air.run()
     t.players.forEach { $0.sameDigits() }
     try t.lockAll()
+    let id = try #require(t.desk.state.round?.round.id)
+    guard case .open(let map) = t.example.bigScreen(t.desk, visibleRound: id) else { Issue.record("Missing map"); return }
+    #expect(map.arrows.count == 3)
+    #expect(!map.words.contains(digits) && !map.words.contains(invite.seatCode))
     t.desk.finish(t.example)
     let card = try #require(t.desk.state.card)
     let safe = [card.text, card.shareText].allSatisfy { line in
         line.contains("Stay here.") && !line.contains(digits) && !line.contains(invite.seatCode)
     }
     #expect(safe)
+}
+
+@Test @MainActor func nearbyExtras() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    #expect(t.example.bigScreen(t.desk) == .ready)
+    try t.start()
+    let screen = t.example.bigScreen(t.desk)
+    #expect(screen.notice?.text == "Room open. 0 of 3 locked.")
+    #expect(screen.finishedLine == nil)
+    #expect(t.players.first?.state.notice(visibleRound: nil)?.text == "Room open.")
+    try t.lockAll()
+    let id = try #require(t.desk.state.round?.round.id)
+    #expect(t.players.first?.state.notice(visibleRound: nil) == .room)
+    #expect(t.players.first?.state.notice(visibleRound: id) == .opened)
+    #expect(t.example.bigScreen(t.desk, visibleRound: "previous").notice == .locked(3, 3))
+    #expect(t.example.bigScreen(t.desk, visibleRound: id).notice == .opened)
+    t.desk.finish(t.example)
+    let card = t.example.bigScreen(t.desk)
+    #expect(card.notice == nil)
+    #expect(card.finishedLine?.text == Sentences.first)
 }

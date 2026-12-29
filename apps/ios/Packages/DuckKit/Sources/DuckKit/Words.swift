@@ -18,6 +18,15 @@ public enum Sentences {
     public static func firstWords(_ ability: String) -> String {
         "Somebody clear the \(ability.lowercased()) before we go in."
     }
+
+    static func timedWords(_ ability: String) -> String {
+        "Somebody clear the \(ability.lowercased()) in the first five seconds."
+    }
+
+    static func seatWords(_ seat: Seat, _ ability: String) -> String {
+        "Seat \(seat.rawValue), clear the \(ability.lowercased()) before we go in."
+    }
+
     public static let first = firstWords("Alarm box")
     public static let intro = "For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?"
     public static let rule = "Same place and level, same way in, about the same time and the same choice to use an ability at the spot. Everyone who stays put counts as one plan. Different places can be right. What counts is that somebody takes the job."
@@ -179,7 +188,7 @@ extension Shown {
         let thing = habit.ability.lowercased()
         guard habit.id != "teapots-courtyard-defence-turret", round.wording == Sentences.firstWords(thing)
         else { return Rewords(who: [], when: nil, initial: round.wording) }
-        let when = "Somebody clear the \(thing) in the first five seconds."
+        let when = Sentences.timedWords(thing)
         if coachReading == .unsure { return Rewords(who: [], when: when, initial: when) }
         let cleared = clears
         let ranked = zip(answers, reading.visits).compactMap { answer, visit -> (Int, Double, Seat)? in
@@ -187,7 +196,7 @@ extension Shown {
             guard rank < 3 || visit.arrival != nil else { return nil }
             return (rank, visit.arrival ?? .infinity, answer.seat)
         }.sorted(by: <)
-        let who = ranked.map { (seat: $0.2, words: "Seat \($0.2.rawValue), clear the \(thing) before we go in.") }
+        let who = ranked.map { (seat: $0.2, words: Sentences.seatWords($0.2, thing)) }
         return Rewords(who: who, when: when, initial: who.first?.words ?? when)
     }
 
