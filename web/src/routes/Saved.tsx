@@ -6,7 +6,8 @@ import { Quiet } from '../art/Quiet.tsx'
 import { approval, type PracticeRecord } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES, placesFor } from '../ground.ts'
-import { borrowFloors, giveBackFloors, needsFloors, useFloors } from '../local/inLiveRoom.ts'
+import { borrowFloors, giveBackFloors, needsFloors } from '../local/borrow.ts'
+import { useFloors } from '../local/inLiveRoom.ts'
 import type { World } from '../map/route.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { roomLine } from '../local/useSeen.ts'
@@ -136,17 +137,18 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
   const [busy, setBusy] = useState(false)
   const [fault, setFault] = useState<string | null>(null)
   const active = useRef(false)
+  const onPage = useRef(false)
   useEffect(() => {
-    let here = true
+    let here = onPage.current = true
     const key = kept<unknown>(slot)
     void open(id, sessionId(key) ? key : undefined).then(async result => {
       if (!here) return
       if (needsFloors('saved', id, scenesOf(result))) await borrowFloors('saved', id)
-      if (!here) return giveBackFloors('saved', id)
+      if (!here) return
       if (key !== null && 'round' in result) setProblem(savedWithoutKey)
       else setReply(result)
     }, e => { if (here) setProblem(safeMessage(e)) })
-    return () => { here = false; giveBackFloors('saved', id) }
+    return () => { here = onPage.current = false; giveBackFloors('saved', id) }
   }, [id, slot, attempt])
 
   const floors = useFloors(reply && 'round' in reply ? [reply.round.scene] : [])
@@ -169,6 +171,7 @@ function Visit({ id, onSeen }: { id: string; onSeen: (id: string) => void }) {
       const result = await lock(id, draft)
       if (!keep(slot, result.visitorToken)) setFault('Storage is off. Keep this tab open to see these arrows.')
       if (seat) keep(slot + '-draft-' + seat, null)
+      if (!onPage.current) return
       if (needsFloors('saved', id, scenesOf(result))) await borrowFloors('saved', id)
       setReply(result)
     } catch (e) {

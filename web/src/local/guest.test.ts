@@ -5,6 +5,7 @@ import { soloFiles } from '../habits/testing.ts'
 import { dialRoom } from '../net/dial.ts'
 import { names } from '../source/read.ts'
 import { roomFloor } from './inLiveRoom.ts'
+import { borrowFloors, giveBackFloors } from './borrow.ts'
 import { forgetMatching } from './keep.ts'
 import { lentTo, lentWorlds, showsMatch } from './lent.ts'
 import { connect } from './link.ts'
@@ -139,4 +140,52 @@ it('uses the floors of this room before those of a newer season on the same page
   expect(roomFloor(scene, season)).toBe(lentWorlds().find(w => w.name === scene.map))
   link.close()
   expect(roomFloor(scene, season)).toBe(moved)
+})
+
+/** Every match answers, each only when its turn is called. */
+function inTurn() {
+  const waits: (() => void)[] = []
+  vi.stubGlobal('location', { origin: 'https://duck.test' })
+  vi.stubGlobal('fetch', async (url: string | URL) => {
+    const { pathname, searchParams } = new URL(String(url), 'https://duck.test')
+    if (pathname === '/solo/now') {
+      await new Promise<void>(done => { waits.push(done) })
+      return Response.json({ address: `/solo/saved-${searchParams.get('saved')}/` })
+    }
+    const folder = pathname.split('/')[2]!
+    const body = pathname.endsWith('/world.json') ? files.world : { madeUp: files.maps.madeUp, maps: files.maps.maps }
+    return Response.json(body, { headers: { 'x-season-version': folder } })
+  })
+  return waits
+}
+
+it.each([['another match', 'b'.repeat(22)], ['the same match again', 'a'.repeat(22)]])('a page that was left cannot change the floors of %s', async (_, next) => {
+  const waits = inTurn()
+  const first = 'a'.repeat(22)
+  const old = borrowFloors('saved', first)
+  await vi.waitFor(() => expect(waits).toHaveLength(1))
+  giveBackFloors('saved', first)
+  const now = borrowFloors('saved', next)
+  await vi.waitFor(() => expect(waits).toHaveLength(2))
+  waits[1]!()
+  await now
+  expect(lentTo()).toBe('saved' + next)
+  const floors = lentWorlds()
+  waits[0]!()
+  await old
+  expect(lentWorlds()).toBe(floors)
+  expect([floors.length > 0, lentTo()]).toEqual([true, 'saved' + next])
+  giveBackFloors('saved', next)
+  expect([lentTo(), lentWorlds()]).toEqual(['', []])
+})
+
+it('a page that was left keeps no floors when they come late', async () => {
+  const waits = inTurn()
+  const id = 'c'.repeat(22)
+  const late = borrowFloors('saved', id)
+  await vi.waitFor(() => expect(waits).toHaveLength(1))
+  giveBackFloors('saved', id)
+  waits[0]!()
+  await late
+  expect([lentTo(), lentWorlds()]).toEqual(['', []])
 })

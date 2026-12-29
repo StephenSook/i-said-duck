@@ -1,7 +1,8 @@
 import { bundled } from '../source/pin.ts'
 import { sample } from '../content.ts'
 import { selected } from '../source/index.ts'
-import { borrowFloors, giveBackFloors, needsFloors, roomFloor, viewScenes } from './inLiveRoom.ts'
+import { borrowFloors, giveBackFloors, needsFloors } from './borrow.ts'
+import { roomFloor, viewScenes } from './inLiveRoom.ts'
 import { dialRoom } from '../net/dial.ts'
 import { keep, kept } from './keep.ts'
 import type { Dial } from './link.ts'
@@ -49,7 +50,7 @@ function withFloors(roomId: string, heard: Heard) {
     void borrowFloors('room', roomId).then(() => {
       const held = waiting ?? []
       waiting = null
-      if (closed) return giveBackFloors('room', roomId)
+      if (closed) return
       for (const old of held) heard.message(old)
     })
   }
