@@ -42,6 +42,7 @@ it('shows the old setup before editing, keeping the later count for the reveal',
   const html = start(room)
   expect(html.includes('may be out of date')).toBe(true)
   expect(html).toContain(habit.team)
+  expect(html).toContain(share(habit.early))
   expect(html).not.toContain(share(habit.later))
 })
 
