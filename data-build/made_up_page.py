@@ -205,9 +205,15 @@ def page_files() -> dict[str, str]:
         del row["events"]  # season_page.py reads the names and drops them too
     for h, plan in zip(pond["habits"], PONDSIDE, strict=True):
         depth["next"][h["id"]] = next_spots.pondside(h, plan)
+    season = made_up.CONTENT / "season"
+    scenes = json.loads((season / "scenes.json").read_text())
+    scenes += json.loads((season / "rooftops.json").read_text())["scenes"]
+    played = {scene["habitId"] for scene in scenes}
     return {
         "habits.json": _saved(habits=pond["habits"]),
         "season/habits.json": _saved(ownTeam="Teapots", habits=found),
+        # A practice round needs its own habit only, and a slow phone waits for this file.
+        "season/practice.json": _saved(habits=[h for h in found if h["id"] in played]),
         "answers.json": _saved(answers=pond["answers"] + tries),
         "weapons.json": _saved(weapons=pond["weapons"] + views, mainPlayer=pond["mainPlayer"] | main_player),
         "tried.json": _saved(abilities=pond["abilities"] + abilities, tried=pond["tried"] + looked,
