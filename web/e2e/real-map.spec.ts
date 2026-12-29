@@ -24,6 +24,8 @@ for (const width of [320, 390, 768, 1366]) test(`draw around a partition at ${wi
   for (const pick of await filters.getByRole('combobox').all()) await expect(pick.locator('option')).toHaveCount(1)
   await expect(filters).toContainText('Orchard')
   await fits(page)
+  // The page takes two quick presses for one. A person needs longer than this to get to the next button.
+  await page.waitForTimeout(600)
   await page.getByRole('button', { name: 'Draw what you would do' }).press('Enter')
   const map = page.locator('svg.drawing')
   await expect(map).toHaveAccessibleName(/^Map of Orchard\./)

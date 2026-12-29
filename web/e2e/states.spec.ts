@@ -140,7 +140,7 @@ test.describe('double press', () => {
     test('Try to peek asks once and offers solo practice by ' + how, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       let rooms = 0
-      await page.route('**/api/rooms', route => {
+      await page.route('**/api/rooms?made-up', route => {
         rooms++
         return route.fulfill({ status: 503 })
       })

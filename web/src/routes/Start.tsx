@@ -56,8 +56,8 @@ export function RoundFilters({ content, habit, onHabit, waiting }: {
       choices.set(habit[field], habit)
       const hide = !open && field !== 'team' ? 'max-sm:hidden' : ''
       return <label key={field} className={`grid min-w-0 flex-auto ${hide}`}>
-        <b className={open ? '' : 'max-[390px]:sr-only'}>{label}</b>
-        <select className="pick min-w-0 lg:pl-1 lg:pr-6 lg:text-sm" value={habit.id} aria-disabled={waiting} onChange={e => !waiting && onHabit(e.target.value)}>
+        <b className={open ? '' : 'max-[390px]:hidden'}>{label}</b>
+        <select aria-label={label} className="pick min-w-0 lg:pl-1 lg:pr-6 lg:text-sm" value={habit.id} aria-disabled={waiting} onChange={e => !waiting && onHabit(e.target.value)}>
           {[...choices].map(([value, h]) => <option key={value} value={h.id}>{field === 'team' ? value : nice(value)}</option>)}
         </select>
       </label>
