@@ -37,6 +37,23 @@ test('copy, read and try a solo result by keyboard without changing an open prac
   await expect(page.locator('body')).toHaveAttribute('data-link', /\/saved\?round#1\.[\w-]+$/)
   const link = (await page.locator('body').getAttribute('data-link'))!
   expect(link.length).toBeLessThanOrEqual(8000)
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new Error('clipboard unavailable') }
+  })
+  await enter(copy)
+  const copyStatus = page.getByRole('status').filter({ hasText: 'This browser could not copy the link.' })
+  await expect(copyStatus).toContainText('This browser could not copy the link.')
+  const manualLink = page.getByRole('textbox', { name: 'Round link' })
+  await expect(manualLink).toBeVisible()
+  await expect(manualLink).toHaveValue(link)
+  await expect(manualLink).toHaveAttribute('readonly', '')
+  await expect(copyStatus).toContainText('Copy it from the field below.')
+  await tab(page, manualLink)
+  await expect.poll(() => manualLink.evaluate(e => {
+    const field = e as HTMLTextAreaElement
+    return field.selectionStart === 0 && field.selectionEnd === field.value.length
+  })).toBe(true)
+  await fits(page)
   const line = await page.locator('.result-card .typed').first().innerText()
   await page.goto('/')
   await enter(button('Use my words'))
