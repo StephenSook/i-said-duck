@@ -149,7 +149,7 @@ private fun selectFloor(scene: PublicScene, constants: Constants, maps: JsonObje
     require(scene.players.all { it.at in world })
     val byScene = routes.getValue("places").jsonObject
     var stored = emptyMap<String, List<Place>>()
-    for ((id, value) in byScene) {
+    for ([id, value] in byScene) {
         require(id.isNotBlank() && id.length <= 256)
         val walks = value.places(true)
         if (id != scene.id) continue
@@ -158,7 +158,7 @@ private fun selectFloor(scene: PublicScene, constants: Constants, maps: JsonObje
             require(place.copy(routeFrom = emptyMap()) in world.places)
             for (path in place.routeFrom.values) {
                 require(path.last() == place.at && path.all { it in world })
-                require(path.zipWithNext().none { (a, b) -> world.blocks(a, b) })
+                require(path.zipWithNext().none { [a, b] -> world.blocks(a, b) })
             }
         }
         stored = mapOf(id to walks.sortedBy { it.name })
