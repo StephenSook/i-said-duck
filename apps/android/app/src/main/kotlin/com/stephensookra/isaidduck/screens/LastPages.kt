@@ -288,7 +288,7 @@ fun About(onClose: () -> Unit) {
     Page("About I Said Duck", Paint.paper, onAbout = null, footer = { MainButton("Close", onClick = onClose) }) {
         Title("I Said Duck")
         Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
-        Section("Made-up rounds only", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
+        Section("Where maps come from", "Practice and rooms with no internet use made-up maps. A live room can use public match data. If the app gets a map from the site, it keeps that map, your drawing and your last line in memory only.")
         Section("Play alone", "Draw for all five seats offline. This phone keeps your practice round and drafts until you start again.")
         Section("Home screen", "This phone keeps the last line of your finished coach card for the widget. The next card replaces it.")
         Section("Room with no internet", "Bluetooth links the phones. On older phones, Android asks for location to find the room.")
@@ -298,8 +298,8 @@ fun About(onClose: () -> Unit) {
         Section("Live room", "The room gets your seat number, arrow, times and the word you tap. Nobody types a name.")
         Text("The room makes your key. This phone sends it back each time you rejoin.")
         Text("Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it.")
-        Text("This phone keeps links, keys, drawings and waiting answers for up to four rooms. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
-        Text("This phone keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired saves when it reads them. Clear app storage in Settings to erase all app data.")
+        Text("This phone keeps links and keys for up to four rooms. For maps packed in the app, it also keeps drawings and waiting answers. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
+        Text("For those maps, this phone keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired saves when it reads them. Clear app storage in Settings to erase all app data.")
         if (BuildConfig.ROOM_SITE.isNotBlank()) {
             QuietButton("Privacy policy") {
                 val url = "${BuildConfig.ROOM_SITE}/privacy"
