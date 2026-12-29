@@ -12,6 +12,7 @@ from collections import Counter
 
 import polars as pl
 
+import habits
 import levels
 import load
 
@@ -24,6 +25,37 @@ LAST_SECOND = 40
 def main_player(holders: list[str]) -> dict[str, int]:
     most = Counter(holders).most_common(1)[0][1]
     return {"mainPlayerRounds": most, "someoneElseRounds": len(holders) - most}
+
+
+def change(held, base):
+    """Count later rounds away from the early leader. Ties do not identify a leader."""
+    order = base.select("match_start", *load.MATCH).unique().sort("match_start", *load.MATCH).rows()
+    last = {m[1:] for m in habits.later_matches(order)}
+    early, later = Counter(), Counter()
+    dates = []
+    for series, session, start, player in held.select(*load.MATCH, "match_start", "player_id").iter_rows():
+        if (series, session) in last:
+            later[player] += 1
+            dates.append(start.date())
+        else:
+            early[player] += 1
+
+    def leader(counts):
+        top = counts.most_common(2)
+        if top and (len(top) == 1 or top[0][1] > top[1][1]):
+            return top[0][0]
+        return None
+
+    first, now = leader(early), leader(later)
+    if first is None or not dates:
+        return None
+    return {
+        "hits": len(dates) - later[first],
+        "rounds": len(dates),
+        "changed": None if now is None else first != now,
+        "from": str(min(dates)),
+        "to": str(max(dates)),
+    }
 
 
 def _holders(player_round: pl.DataFrame, rounds: pl.DataFrame) -> pl.DataFrame:
@@ -145,5 +177,7 @@ def find_views(
         if extras is not None:
             label = {k: out[-1][k] for k in ("team", "map", "side", "weapon")}
             label["missingMovement"] = int(g["missing"].sum())
+            if weapon == "operator":
+                label["change"] = change(g, base)
             extras.append(label | main_player(g["player_id"].to_list()))
     return out

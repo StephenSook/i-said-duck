@@ -1,6 +1,6 @@
 // Validate JSON before it reaches a component. Exact keys also keep private fields out.
 import type { Count, Habit, HabitAnswer, Place, Point, WeaponView } from '@duck/contracts'
-import type { Common, Comparison, Depth, Follow, NewSpot, Next, Permissions } from '../habits/depth.ts'
+import type { Common, Comparison, Depth, Follow, HabitCheck, NewSpot, Next, Permissions, Picks } from '../habits/depth.ts'
 import type { PracticeRecord } from '../content.ts'
 import type { AbilityInfo, Files, MainPlayer, OldNote, Tried } from '../habits/join.ts'
 import { MAX_OPENING_ROUNDS, type OpeningData } from '../local/peek-opening.ts'
@@ -89,7 +89,6 @@ const info = fields<AbilityInfo>({ ...ability, kind: one('device', 'recon', 'smo
 const tried = fields<Tried>({ ...team, ...ability, used: count, tested: flag })
 const note = fields<OldNote>({ keptBy: text, habitId: id })
 const holders = { mainPlayerRounds: n, someoneElseRounds: n }
-const main: Check = v => fields(holders)(v) || fields<MainPlayer>({ ...holders, missingMovement: n })(v)
 const maps = { madeUp: flag, maps: list(map) }
 type Example = Pick<Habit, 'map' | 'early' | 'later' | 'others'> & { habitId: string }
 const examples = list(fields<Example>({ map: text, habitId: id, early: count, later: count, others: count }), 2, 256)
@@ -110,6 +109,8 @@ const tests: Check = v => object(v) && v.madeUp === false && Object.keys(v).leng
 /** Every field of `need`, and any of `may`. */
 const withAny = (need: Record<string, Check>, may: Record<string, Check>): Check => v => object(v) &&
   fields({ ...need, ...Object.fromEntries(Object.entries(may).filter(([k]) => Object.hasOwn(v, k))) })(v)
+const change = fields<NonNullable<MainPlayer['change']>>({ changed: nullable(flag), hits: n, rounds: integer(1), from: countDay, to: countDay })
+const main = withAny(holders, { missingMovement: n, change: nullable(change) })
 const optional = (shape: Record<string, Check>): Check => v =>
   object(v) && Object.keys(v).every(k => Object.hasOwn(shape, k) && shape[k]!(v[k]))
 const verdict = one('alive', 'dead', 'unclear', 'not a habit', 'no other team to compare', 'too few rounds')
@@ -120,8 +121,20 @@ const other = nullable(fields({ at: point, hits: integer(1) }))
 const next = fields<Next>({ early: other, later: other, compared: n, lower: n, excluded: n })
 const newSpot = fields<NewSpot>({ ...team, ability: text, early: count, later: count, at: point })
 const draw = fields({ observed: n, round: list(n, 1), match: list(n, 1) })
+const checks = withAny({ moreThanChance: flag, small: verdict, large: verdict, earlier: verdict }, {
+  tries: integer(1), teamTries: integer(1), wider: nullable(count), sameEvent: flag,
+  full: fields({ early: nullable(count), later: nullable(count), others: nullable(count) }),
+})
+const picks = fields<Picks>({ ours: n, plain: n, tried: n, short: n, empty: n, from: countDay, to: countDay })
 const depth = optional({
-  checks: dictionary(fields({ moreThanChance: flag, small: verdict, large: verdict, earlier: verdict })),
+  checks: dictionary(v => {
+    const r = v as HabitCheck
+    return checks(v) && (r.teamTries ?? 0) <= (r.tries ?? 0) && (r.wider === undefined) === (r.sameEvent === undefined)
+  }),
+  picks: v => {
+    const r = v as Picks
+    return picks(v) && Math.max(r.ours, r.plain) <= r.tried && !!r.from === !!r.to && r.from <= r.to
+  },
   stale: list(v => {
     const r = v as Follow
     return follow(v) && r.held <= r.watched && r.from <= r.to
@@ -192,8 +205,11 @@ export function checkFields(input: unknown): asserts input is Documents {
     ...(evidence?.common ?? []).flatMap(r => [r.early, r.others]),
     ...(evidence?.comparisons ?? []).flatMap(r => [r.with, r.without]),
     ...(evidence?.newSpots ?? []).flatMap(r => [r.early, r.later]),
+    ...Object.values(evidence?.checks ?? {}).flatMap(r => [r.wider, ...Object.values(r.full ?? {})]),
+    ...Object.values(d.weapons.mainPlayer).map(r => r.change),
   ]
   requireValid(counts.every(c => !c || !!c.from === dates))
+  if (evidence?.picks) requireValid(!!evidence.picks.from === (dates && evidence.picks.tried > 0))
   requireValid(d.scenes.every(r => !!r.approvedAt === dates) && (dates || !evidence?.stale?.length))
   requireValid(allow?.roundPairs === false ? !d.scenes.length : d.scenes.length >= 2)
   requireValid(!d.habits.opening || (dates && allow?.singleRounds !== false && allow?.roundPairs !== false))

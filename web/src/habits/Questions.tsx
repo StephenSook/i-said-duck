@@ -45,9 +45,29 @@ function fromBoxes(habit: Habit, part: 'early' | 'later') {
   return best
 }
 
-export function Elsewhere({ habit, data, later }: Props & { later: boolean }) {
-  const row = data.depth?.next?.[habit.id]
+export function Elsewhere(props: Props & { later: boolean }) {
+  const { habit, data, later } = props
+  const full = data.depth?.checks?.[habit.id]?.full
   if (data.permissions?.dates === false || !habit.early.from) return null
+  return <>
+    <OtherSpot {...props} />
+    {full && <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">What if both teams had full gear?</summary>
+      <p>Each team had at least 17,500 in gear.</p>
+      <div className="hb-answer">
+        {(['early', 'others', 'later'] as const).map(part => {
+          if (part === 'later' && !later) return null
+          const count = full[part]
+          const label = { early: 'First matches', others: 'Other teams', later: 'Later with full gear' }[part]
+          return <span key={part}>{label}, {count ? `${rate(count)}, ${when(count)}` : 'no rounds'}.</span>
+        })}
+      </div>
+    </details>}
+  </>
+}
+
+function OtherSpot({ habit, data, later }: Props & { later: boolean }) {
+  const row = data.depth?.next?.[habit.id]
   if (!row && (data.permissions?.singleRounds === false || !habit.boxes.length)) return null
   function line(part: 'early' | 'later') {
     const count = habit[part]

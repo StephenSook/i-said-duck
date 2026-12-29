@@ -7,7 +7,7 @@ from statistics import median
 
 from scipy.spatial import cKDTree
 
-from . import holders
+from . import holders, questions
 from .probability import histogram, interval, luck
 
 DEVICES = dict.fromkeys(("turret", "alarmbot", "nanoswarm"), "killjoy") | dict.fromkeys(
@@ -105,6 +105,7 @@ class Season:
     def __init__(self, tables):
         self.omitted = Counter()
         starts = {(s["series_id"], s["session"]): s["started_at"] for s in tables["series"] if s["valid"]}
+        self.events = {(r["series_id"], r["session"]): r.get("event") for r in tables["series"]}
         self.names = {}
         self.bounds = tables.get("bounds", {})
         self.starts = starts
@@ -138,6 +139,13 @@ class Season:
             self.duration[i] = (r["ended_at"] - r["live_at"]).total_seconds()
         if not self.rounds:
             raise ValueError
+        self.gear = {
+            i: min(r["attacker_loadout"], r["defender_loadout"])
+            for i, r in self.rounds.items()
+            if r.get("attacker_loadout") is not None and r.get("defender_loadout") is not None
+        }
+        self.played = defaultdict(set)
+        self.ordered = defaultdict(list)
         self.roster = defaultdict(dict)
         self.people = defaultdict(Counter)
         self.players = {}
@@ -148,6 +156,7 @@ class Season:
                 self.omitted["player outside"] += 1
                 continue
             self.games[t, maps[game(r)]].add(game(r))
+            self.played[t, maps[game(r)], r["side"]].add(i[:2])
             self.players[i, r["player_id"]] = r
             self.people[i, t][r["player_id"]] += 1
             self.roster[maps[game(r)], r["side"], r["agent"]][i] = t
@@ -156,7 +165,11 @@ class Season:
         for r in tables.get("plants", ()):
             plants[rid(r)] = min(plants[rid(r)], r["round_seconds"])
         self.attack = defaultdict(list)
-        for r in tables["ability_casts"]:
+
+        def order(r):
+            return r["occurred_at"], r["event_id"], r["player_id"], r["x"] or 0, r["y"] or 0
+
+        for r in sorted(tables["ability_casts"], key=order):
             i = rid(r)
             if (i, r["team_id"]) not in self.people:
                 self.omitted["outside"] += 1
@@ -177,9 +190,11 @@ class Season:
                 and r["ability"] not in NOT_AIMED
             ):
                 self.attack[i].append(r)
-            self.uses[maps[game(r)], r["side"], r["ability"]][i].append(
-                (s, point(r, self.bounds.get(maps[game(r)])))
-            )
+            k = maps[game(r)], r["side"], r["ability"]
+            x = point(r, self.bounds.get(k[0]))
+            self.uses[k][i].append((s, x))
+            if k[2] in DEVICES:
+                self.ordered[k].append((i, s, x))
         self.weapons = self.weapon_counts(tables.get("positions", []), maps, tables.get("life", ()))
 
     def weapon_counts(self, positions, maps, changes):
@@ -212,7 +227,11 @@ class Season:
                 tracks[i, p][second] = (
                     (r["x"], r["y"]) if r.get("map_units") else point(r, self.bounds.get(maps[game(r)]))
                 )
-        return holders.count(self.players, maps, tracks)
+        counts, self.changes = holders.count(self.players, maps, tracks, self.played, self.starts)
+        return counts
+
+    def picks(self, side):
+        return questions.picks(self, side, DEVICES)
 
     def answers(self, key, center):
         _, board, _, device = key
@@ -314,6 +333,7 @@ class Season:
 
         result["p"] = tuple(luck(early, others, hits)) if early else (1.0,) * 3
         if habit:
+            result["questions"] = questions.recount(self, early, later, others, hits, events, center)
             result["range"] = interval(h, n, histogram(others, hits))
             top = Counter(i[:2] for i, _ in early if i in hits)
 
@@ -359,6 +379,9 @@ class Season:
         for side in ("attacker", "defender"):
             family = {k: v for k, v in results.items() if k[2] == side}
             corrections = [adjust({k: v["p"][j] for k, v in family.items()}) for j in range(3)]
+            tried = Counter(k[0] for k in family)
             for k, v in family.items():
+                if v["habit"]:
+                    v["questions"].update(teamTries=tried[k[0]], tries=len(family))
                 v["q"] = tuple(c[k] for c in corrections)
         return results

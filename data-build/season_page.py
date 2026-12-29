@@ -251,6 +251,8 @@ def select(data, rules, left):
             main[key] = {k: extra[k] for k in ("mainPlayerRounds", "someoneElseRounds")}
             if "missingMovement" in extra:
                 main[key]["missingMovement"] = extra["missingMovement"]
+            if rules["dates"] and "change" in extra:
+                main[key]["change"] = extra["change"]
             views.append(view)
     ids = {h["id"] for h in kept}
     replies = [a for a in data["answers"] if a["habitId"] in ids]
@@ -435,6 +437,10 @@ def prepare(folder, drawn, rules, data, sample):
             record["approvedAt"] = None
         depth = tried.get("depth", {})
         depth.pop("stale", None)
+        depth.pop("picks", None)
+        for check in depth.get("checks", {}).values():
+            for key in ("wider", "sameEvent", "full"):
+                check.pop(key, None)
         counts = [h[k] for h in kept for k in ("early", "later", "others")]
         counts.extend(w["held"] for w in weapons["weapons"])
         counts.extend(t["used"] for t in tried["tried"])
