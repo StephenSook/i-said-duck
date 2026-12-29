@@ -4,7 +4,7 @@ The website needs one public read-only directory for one version of the solo fil
 
 ## One setting, one build
 
-The setting is `DATA_MODE`, one row in our database. [MATCH-FILES.md](MATCH-FILES.md) says how to change it. Every page, script, font and picture is a plain file and never runs our server code. When a page opens, `web/src/source/now.ts` asks one question.
+The setting is `DATA_MODE`, one row in our database. [MATCH-FILES.md](MATCH-FILES.md) says how to change it. Every page, script, font and picture is a plain file and never runs our server code. When a page opens, the first lines of `web/index.html` ask one question, while the scripts are still on their way. `web/src/source/now.ts` waits for the answer.
 
 ```http
 GET /solo/now

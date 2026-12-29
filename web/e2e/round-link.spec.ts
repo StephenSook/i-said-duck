@@ -85,7 +85,8 @@ test('copy, read and try a solo result by keyboard without changing an open prac
   await trial.close()
   await page.goBack()
   await expect(draft).toHaveValue('Keep my own words.')
-  expect(api).toEqual([])
+  // Every page asks which season to load. That question holds nothing about the round, and nothing else may be sent.
+  expect(api.filter(url => url !== new URL('/solo/now', page.url()).href)).toEqual([])
   expect(faults).toEqual([])
 })
 
