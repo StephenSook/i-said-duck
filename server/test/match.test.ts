@@ -37,6 +37,7 @@ beforeEach(async () => {
   for (const name of SOLO_FILES) await put(`solo/${name}`, soloText(name))
   await put('rooms', JSON.stringify(roomsFile()))
   await set('MATCH_VERSION', 'v1')
+  await set('JUDGE_LINK', 'everyone') // the lock has its own tests in judge.test.ts
   await turn('match')
 })
 afterEach(() => { vi.restoreAllMocks() })

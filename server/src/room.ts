@@ -94,8 +94,8 @@ export class Room extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'This room has closed.')
   }
 
-  async create(id: string): Promise<RoomCreated> {
-    const match = await matchRounds(this.env.DB)
+  async create(id: string, pass: string | null = null): Promise<RoomCreated> {
+    const match = await matchRounds(this.env.DB, pass)
     if (this.saved) throw new Error('this room exists')
     if (match) {
       this.ctx.storage.kv.put('rounds', match.rounds)
@@ -105,6 +105,11 @@ export class Room extends DurableObject<Env> {
     const keys: Keys = { coach: secret(), screen: secret(), screenCode: secret(), seats: Object.fromEntries(SEATS.map((s) => [s, { token: null, proven: false }])) as Keys['seats'] }
     this.save({ state: newRoom(id, codes), keys, expires: match ? Math.min(Date.now() + LIFE, MATCH_ENDS) : Date.now() + LIFE, ...(match && { match: match.version }) })
     return { roomId: id, coachToken: keys.coach, screenCode: keys.screenCode, seatCodes: codes }
+  }
+
+  /** The version of the match files this room plays, while it is open. Whoever knows this room's id may see its maps. */
+  matchVersion(): string | null {
+    return this.saved?.match && Date.now() < this.saved.expires ? this.saved.match : null
   }
 
   /** Runs when the 30 seconds are up, and when the room is a day old. Running it twice changes nothing. */
