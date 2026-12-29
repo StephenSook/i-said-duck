@@ -12,6 +12,14 @@ const tests = {
   arrows: { ...span, agreed: 7, target: 6 },
   words: { ...span, sameWords: 3, newWords: 5 },
 }
+const now = new Date()
+const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
+const addedResults = {
+  madeUp: true,
+  samePerson: { agreements: 3, pairs: 4, people: 2, rounds: 8, from: today, to: today, countedBy: 'Made-up count' },
+  otherPeople: { agreements: 8, pairs: 12, people: 4, rounds: 8, from: today, to: today, countedBy: 'Made-up count' },
+  coachTime: { withPageSeconds: 30, withoutPageSeconds: 45, people: 3, rounds: 8, from: today, to: today, countedBy: 'Made-up count' },
+}
 
 test('a file with all six results gives the numbers and both dates for each', () => {
   const { rows } = testTable({ tests })
@@ -20,10 +28,34 @@ test('a file with all six results gives the numbers and both dates for each', ()
     'Of 8 habits, 6 by round, 4 by team per match, 3 by match.',
     '2 of 8 moves by 1 m', '7 of 8 drawings. Goal 6.',
     'Met the goal with new words 5 of 8 times, same words 3 of 8.',
+    'Needs the same sentence twice, with other rounds between.',
+    'Needs two people answering the same sentence.',
+    'Needs time with and without the page, for the same kind of rounds.',
   ])
-  for (const row of rows) {
+  for (const row of rows.slice(0, 6)) {
     expect(row[1]).not.toContain('Not tested yet')
     expect(row[3]).toBe('Feb 1, 2030 to Feb 3, 2030')
+  }
+})
+
+test('the agreement and coach-time rows show every measured count and date', () => {
+  const { rows } = testTable({ tests: { ...addedResults } })
+  expect(rows).toHaveLength(9)
+  expect(rows.slice(6).map(row => row.slice(1, 3))).toEqual([
+    ['3 of 4 pairs matched', 'Same sentence, with other rounds between: 2 people, 8 rounds.'],
+    ['8 of 12 pairs matched', 'Same sentence: 4 people, 8 rounds.'],
+    ['With the page: 30 seconds; without it: 45 seconds', '3 people, 8 rounds of the same kind.'],
+  ])
+  for (const row of rows.slice(6)) expect(row[3]).not.toBe('')
+})
+
+test('missing agreement and coach-time results say not tested yet', () => {
+  const { rows } = testTable({ tests: { madeUp: true } })
+  expect(rows).toHaveLength(9)
+  for (const row of rows.slice(6)) {
+    expect(row[1]).toBe('Not tested yet')
+    expect(row[2]).toMatch(/^Needs /)
+    expect(row[3]).toBe('')
   }
 })
 
@@ -40,10 +72,10 @@ test('the AI result needs the score, date and marker together', () => {
   }
 })
 
-test('no results still gives six questions, and tells a private result from no test', () => {
+test('no results still gives nine questions, and tells a private result from no test', () => {
   for (const file of [null, {}, { facts: [] }, { tests: [] }, { tests: { ...tests, madeUp: false } }]) {
     const { rows } = testTable(file)
-    expect(rows).toHaveLength(6)
+    expect(rows).toHaveLength(9)
     for (const [i, [question, answer, next, date]] of rows.entries()) {
       expect(question).toMatch(/\?$/)
       // The method test and the luck check ran on match data, so they never say "not tested".

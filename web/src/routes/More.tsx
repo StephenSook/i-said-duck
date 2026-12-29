@@ -83,6 +83,7 @@ export function How() {
       <section className="card mt-12" aria-labelledby="tested">
         <h2 id="tested" className="m-0 text-2xl font-black">What we tested</h2>
         <p className="note">{selected?.tests ? 'Season results say who counted them. Other numbers are made up.' : 'The numbers below come from made-up examples.'}</p>
+        <p className="note">The words left this open. Different arrows are two ways to read them, not a mistake.</p>
         <table className="how-tests" aria-labelledby="tested">
           <thead><tr>{headings.map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
           <tbody>

@@ -6,9 +6,12 @@ const fields = (value: unknown): Fields =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Fields : {}
 const count = (n: unknown, total: number): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= total
+const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
 const date = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s))
   && new Date(s).toISOString().startsWith(s)
+const now = new Date()
+const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
 
 // The published mark is a separate check. It cannot answer the question about people.
 function aiCheck(facts: unknown): [string, string, string] | undefined {
@@ -49,8 +52,9 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
     result: (data: Fields, total: number) => [string, string] | undefined,
     otherwise?: [string, string, string]) {
     const data = fields(value)
-    const { from, to, total } = data
-    if (date(from) && date(to) && from <= to && typeof total === 'number' && Number.isSafeInteger(total) && total > 0) {
+    const { from, to } = data
+    const total = data.total ?? data.rounds
+    if (date(from) && date(to) && from <= to && positive(total)) {
       const answer = result(data, total)
       if (answer) {
         if (fallback) answer[1] = answer[1].replace(/\.$/, '') + '. Counted by ' + data.countedBy + '.'
@@ -94,5 +98,25 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
       return [newWords > sameWords ? 'New words did better' : newWords < sameWords ? 'New words did worse' : 'Same score',
         `Met the goal with new words ${newWords} of ${total} times, same words ${sameWords} of ${total}.`]
   })
+  row('Does one person draw the same way twice?', 'the same sentence twice, with other rounds between.', tests.samePerson,
+    ({ agreements, pairs, people, rounds, to }) => {
+      if (positive(pairs) && count(agreements, pairs) && positive(people) && positive(rounds)
+        && typeof to === 'string' && to <= today)
+        return [`${agreements} of ${pairs} pairs matched`, `Same sentence, with other rounds between: ${people} people, ${rounds} rounds.`]
+    })
+  row('Do two people draw the same way?', 'two people answering the same sentence.', tests.otherPeople,
+    ({ agreements, pairs, people, rounds, to }) => {
+      if (positive(pairs) && count(agreements, pairs) && positive(people) && people >= 2 && positive(rounds)
+        && typeof to === 'string' && to <= today)
+        return [`${agreements} of ${pairs} pairs matched`, `Same sentence: ${people} people, ${rounds} rounds.`]
+    })
+  row('How long to spot different answers?', 'time with and without the page, for the same kind of rounds.', tests.coachTime,
+    ({ withPageSeconds, withoutPageSeconds, people, rounds, to }) => {
+      if (typeof withPageSeconds === 'number' && Number.isFinite(withPageSeconds) && withPageSeconds > 0
+        && typeof withoutPageSeconds === 'number' && Number.isFinite(withoutPageSeconds) && withoutPageSeconds > 0
+        && positive(people) && positive(rounds) && typeof to === 'string' && to <= today)
+        return [`With the page: ${withPageSeconds} seconds; without it: ${withoutPageSeconds} seconds`,
+          `${people} people, ${rounds} rounds of the same kind.`]
+    })
   return { headings: ['Question', 'Answer', 'Count or next step', 'Date'], rows }
 }
