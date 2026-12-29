@@ -2,7 +2,7 @@
 
 **Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
 
-**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **23 tasks**, all since Dec 27, 2026.
+**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **26 tasks**, all since Dec 27, 2026.
 
 ## Could a phone reconnect and keep its seat?
 
@@ -35,7 +35,7 @@ We planted 30 ways to leak an arrow or a key in copies of the code. Our checks c
 Claude Code opened it in three editors and pressed Run. PyCharm passed 47 tests and RustRover 185. WebStorm stopped three times. [We fixed each stop](docs/agent-tasks/2026-12-29-editors.md):
 
 - A web test could not start. It now has [its own settings](web/vitest.config.ts).
-- [Our attack requests](server/http/attack.http) had no address. All 12 now run from one click.
+- [Our attack requests](server/http/attack.http) had no address. All 12 now run from one click and on every pull request.
 - An old Node failed in a strange place. It now stops with a plain message.
 
 **We never show a rate without its count.** [Our WebStorm rule](.idea/inspectionProfiles/Project_Default.xml) marks one. `pnpm ide:rule` plants six mistakes, and WebStorm marks all 6. [Raw reports](docs/inspections/README.md). JetBrains [Qodana](.github/workflows/qodana.yml) reads our counting code and Android app on every pull request.
@@ -78,6 +78,9 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | A link by hand when copying fails | Junie [`1a4362196f4a`](https://github.com/StephenSook/i-said-duck/commit/1a4362196f4a) | `web/src/local/CopyRound.tsx` | `web/e2e/round-link.spec.ts` |
 | Notes from Qodana in our counting code | Junie [`4f2ba01b5ffa`](https://github.com/StephenSook/i-said-duck/commit/4f2ba01b5ffa) | `data-build/shuffle.py` | [`data-build/tests/test_depth.py`](https://github.com/StephenSook/i-said-duck/commit/b6dc408975c0) |
 | Notes from Qodana in our Android app | Junie [`0a09e2be5758`](https://github.com/StephenSook/i-said-duck/commit/0a09e2be5758) | `apps/android/room/src/main/kotlin/com/stephensookra/isaidduck/room/live/Invite.kt` | [`apps/android/room/src/test/kotlin/com/stephensookra/isaidduck/room/live/InviteTest.kt`](https://github.com/StephenSook/i-said-duck/commit/536ec4433328) |
+| A robot finger with a shaky hand | Junie [`4dbeb9c44bd6`](https://github.com/StephenSook/i-said-duck/commit/4dbeb9c44bd6) | `scripts/shaky_finger.ts` | `scripts/shaky_finger.test.ts` |
+| The robot finger from every attacker | Junie [`0e9a1161e392`](https://github.com/StephenSook/i-said-duck/commit/0e9a1161e392) | `scripts/shaky_finger.ts` | `scripts/shaky_finger.test.ts` |
+| Attack requests on every pull request | Junie [`114c87ba7aa1`](https://github.com/StephenSook/i-said-duck/commit/114c87ba7aa1) | `scripts/attack_report.ts` | `scripts/attack_report.test.ts` |
 
 </details>
 

@@ -164,7 +164,7 @@ describe('the job count', () => {
   const split = ci.match(/part: \[([\d, ]+)\]/)![1]!.split(', ')
   const walks = ci.match(/walk: \[([\w, -]+)\]/)![1]!.split(', ')
   const parts = [...split.map(n => `browser (${n})`), 'look (laptop)', 'look (phone)', 'look (small-phone)', ...walks.map(n => `robot (${n})`)]
-  const names = ['check', 'browsers', 'history', 'python', 'spec', 'android', 'ios', 'rust', 'bridges', ...parts]
+  const names = ['check', 'attack', 'browsers', 'history', 'python', 'spec', 'android', 'ios', 'rust', 'bridges', ...parts]
   const jobs = (omit: string[] = [], failed = '', result = 'failure') =>
     joinParts(names.filter(n => !omit.includes(n)).map(n => [n, n === failed ? result : 'success']))
 
