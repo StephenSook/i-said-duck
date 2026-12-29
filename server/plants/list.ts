@@ -213,7 +213,7 @@ export const PLANTS: Plant[] = [
   { id: 'SG2', where: 'sure or guessing', what: 'The coach\'s count of reasons counts only players who were not sure',
     edits: [[view, 'reasonCount: now.reasons.length', "reasonCount: now.reasons.filter((r) => r.reason.feel !== 'sure').length"]] },
   { id: 'SG3', where: 'sure or guessing', what: 'After the reveal the choice still stands beside each seat',
-    edits: [[rules, 'reason: { word, basis } })),', 'reason: { word, basis, ...shown.reasons.find((r) => r.seat === seat)!.reason } })),']] },
+    edits: [[rules, 'reasons: shown.reasons.map(({ seat, reason: { word, basis } }) => ({ seat, reason: { word, basis } })),', 'reasons: shown.reasons,']] },
   { id: 'SG4', where: 'sure or guessing', what: 'A tap after the reveal is taken',
     edits: [[rules, "if (phase !== 'drawing') return refuse('phase', 'The arrows are already showing.', 'Tap your word", "if (phase === 'lobby') return refuse('phase', 'The arrows are already showing.', 'Tap your word"]] },
   { id: 'SG5', where: 'sure or guessing', what: 'The reveal waits until everybody has tapped',
