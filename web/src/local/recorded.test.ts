@@ -291,7 +291,7 @@ it('puts the same sources on the picture and in chat', async () => {
     for (const copy of [lines.join(' '), cardText('Still open.', card, shown, false, false, recording)]) {
       expect(copy).toContain('Recorded run, 5 people, Jan 2, 2030.')
       expect(copy).toContain(FIRST_WORDS)
-      expect(copy).toContain('1 of 5 was guessing: seat 2. 4 did not say.')
+      expect(copy).toContain('1 of 5 was guessing. 4 did not say.')
       expect(copy).toMatch(/You\s+Three of the five went this way too\./)
       expect(copy).not.toMatch(/live round|All five are you/)
     }
@@ -318,6 +318,13 @@ it('keeps the visitor beside round one and shows a missed goal on the retry, eve
   expect(before).not.toContain('was sure')
   expect(text).toContain('1 of 5 was sure. 4 did not say.')
   const damaged = JSON.parse(JSON.stringify(packRoom(result)))
+  expect(JSON.stringify(damaged)).not.toContain('"feel":')
+  const retry = damaged.recordings[room.now.id].rounds[1].shown
+  delete retry.feelCount
+  retry.reasons[0].reason.feel = 'sure'
+  const restored = packRoom(unpackRoom(damaged, room.content))
+  expect(JSON.stringify(restored)).not.toContain('"feel":')
+  expect(restored.recordings?.[room.now.id]?.rounds?.[1]?.shown.feelCount).toEqual({ sure: 1, guessing: 0 })
   damaged.recordings[room.now.id].rounds[1].shown.reasons[0].reason.feel = 'maybe'
   expect(() => unpackRoom(damaged, room.content)).toThrow()
   expect(text).toContain('Group 1')

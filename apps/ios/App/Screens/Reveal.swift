@@ -126,6 +126,7 @@ struct ResultHeading: View {
 struct RevealBoard<Actions: View>: View {
     let now: RevealFacts
     var me: Seat?
+    var guess: LiveSeat.Guess?
     let clock: TableModel
     let position: Binding<Double?>
     @ViewBuilder let actions: Actions
@@ -135,7 +136,10 @@ struct RevealBoard<Actions: View>: View {
         SideBySide(share: 0.62) {
             VStack(alignment: .leading, spacing: 12) {
                 if !now.arrows.isEmpty {
-                    Replay(shown: now, me: me, clock: clock, position: position)
+                    Replay(shown: now, me: me, clock: clock, position: position, guess: guess)
+                    if let guess {
+                        Text("The dashed line is your guess for seat \(guess.about.rawValue). It does not count toward the result.").font(.small)
+                    }
                 } else {
                     ShownMap(shown: now, me: me)
                 }
@@ -167,13 +171,11 @@ struct PlayersSaid: View {
     let facts: RevealFacts
 
     var body: some View {
-        if !facts.reasons.isEmpty {
-            Text(Sentences.playersSaid).font(.strong)
-            if let line = facts.feelLine { Text(line) }
-            ForEach(facts.reasons, id: \.seat) { choice in
-                let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
-                Text("Seat \(choice.seat.rawValue), \"\(readable(choice.reason.word))\". \(why).")
-            }
+        if !facts.reasons.isEmpty { Text(Sentences.playersSaid).font(.strong) }
+        if let line = facts.feelLine { Text(line) }
+        ForEach(facts.reasons, id: \.seat) { choice in
+            let why = choice.reason.basis == .took ? "I took it this way" : "I chose this"
+            Text("Seat \(choice.seat.rawValue), \"\(readable(choice.reason.word))\". \(why).")
         }
     }
 }
@@ -184,6 +186,7 @@ struct ShownMap: View {
     var drawn = 1.0
     var playback: TableModel.Playback?
     var spotWord: String?
+    var guess: LiveSeat.Guess?
     @Environment(RoomLine.self) private var live: RoomLine?
     @Environment(Game.self) private var game
 
@@ -194,7 +197,7 @@ struct ShownMap: View {
             me: me, arrows: shown.arrows.map {
                 MapArrow(seat: $0.seat, path: $0.path, stamp: $0.stamp, second: $0.hold ? nil : $0.headAt,
                          mine: $0.seat == me, hold: $0.hold)
-            }, missing: shown.missing, drawn: drawn, revealed: true, playback: playback
+            }, missing: shown.missing, drawn: drawn, revealed: true, playback: playback, guess: guess
         )
         .accessibilityElement()
         .accessibilityLabel(readable(shown.spoken))
@@ -254,6 +257,7 @@ struct Replay: View {
     /// Kept by the page around it, so a look at the table does not lose the place.
     @Binding var position: Double?
     var rows: [String] = []
+    var guess: LiveSeat.Guess?
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(CoachBoard.self) private var board: CoachBoard?
@@ -273,7 +277,7 @@ struct Replay: View {
     private var frame: TableModel.Playback { clock.playback(at: second) }
 
     var body: some View {
-        ShownMap(shown: shown, me: me, drawn: position == nil ? drawn : 1, playback: position == nil ? nil : frame)
+        ShownMap(shown: shown, me: me, drawn: position == nil ? drawn : 1, playback: position == nil ? nil : frame, guess: guess)
             .accessibilityLabel(rows.joined(separator: " "), isEnabled: !rows.isEmpty)
             .modifier(PencilMarks())
             .onChange(of: position, initial: true) { board?.playback = position == nil ? nil : frame }

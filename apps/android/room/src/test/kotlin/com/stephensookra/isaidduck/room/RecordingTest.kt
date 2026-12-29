@@ -36,8 +36,11 @@ class RecordingTest {
         val rounds = replay("guessing")
         assertNull(rounds.first().shown.details.feelLine)
         val last = rounds.last().shown
-        val line = "1 of 5 was guessing: seat 2. 4 did not say."
+        val line = "1 of 5 was guessing. 4 did not say."
         assertEquals(line, last.details.feelLine)
+        val counted = rows.replace("\"reasons\":", "\"feelCount\":{\"sure\":0,\"guessing\":1},\"reasons\":")
+        assertEquals(line, run.play(counted, null).rounds.last().shown.details.feelLine)
+        assertTrue(rounds.last().reasons.all { it.reason.feel == null })
         val card = View.Finished(LastLine(leftOpen = true), madeUp.habits.first(), last.result, last)
         assertContains(card.shareText, line)
         assertNull(replay("maybe").last().shown.details.feelLine)

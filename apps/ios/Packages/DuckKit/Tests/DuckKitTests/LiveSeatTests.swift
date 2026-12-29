@@ -110,6 +110,55 @@ private func reply(_ name: String) throws -> ServerMsg {
     #expect(seen.count >= 10)
 }
 
+@Test func dashedGuessIsOnlyForTheOwnerAndThisReveal() throws {
+    guard case .view(.guessing(let round, let about, _)) = try reply("view-guessing")
+    else { Issue.record("Missing guess page"); return }
+    let draft = Draft.staying(at: round.round.scene.start(of: about))
+    func joined(_ seat: Seat) -> LiveSeat {
+        var player = LiveSeat(code: "made-up")
+        _ = player.step(.start, at: 0)
+        _ = player.step(.message(.welcome(seat, "made-up")), at: 0)
+        return player
+    }
+    var owner = joined(.one)
+    var other = joined(.three)
+    _ = owner.step(.message(.view(.guessing(round, about, draft))), at: 1)
+    #expect(owner.revealGuess == nil)
+    for name in ["view-revealed", "view-revealed-corrected"] {
+        let reveal = try reply(name)
+        _ = owner.step(.message(reveal), at: 2)
+        _ = other.step(.message(reveal), at: 2)
+        #expect(owner.revealGuess?.draft == draft)
+        #expect(owner.revealGuess?.about == about)
+        #expect(other.revealGuess == nil)
+    }
+    _ = owner.step(.message(try reply("view-revealed-compare")), at: 3)
+    #expect(owner.revealGuess == nil)
+    _ = owner.step(.message(try reply("view-revealed")), at: 4)
+    #expect(owner.revealGuess == nil)
+    var missing = joined(.four)
+    _ = missing.step(.message(.view(.guessing(round, .five, draft))), at: 1)
+    _ = missing.step(.message(try reply("view-revealed")), at: 2)
+    #expect(missing.revealGuess == nil)
+}
+
+@Test func liveCountsOnAllThreeRounds() throws {
+    let content = try madeUp()
+    let raw = try JSONSerialization.jsonObject(with: fixture("server/view-revealed-feel")) as? [String: Any]
+    var view = try #require(raw?["view"] as? [String: Any])
+    var previous = try #require(view["now"] as? [String: Any])
+    previous["feelCount"] = ["sure": 2, "guessing": 0]
+    view["before"] = previous
+    previous["feelCount"] = ["sure": 1, "guessing": 3]
+    view["control"] = previous
+    let data = try JSONSerialization.data(withJSONObject: view)
+    guard case .revealed(let now, let before?, let control?) = try JSONDecoder().decode(ServerMsg.View.self, from: data)
+    else { Issue.record("Missing comparison"); return }
+    #expect(now.reveal(in: content).feelLine == "1 of 4 was guessing. 3 did not say. The arrows match, but not everyone was sure.")
+    #expect(before.reveal(in: content).feelLine == "2 of 4 were sure. 2 did not say.")
+    #expect(control.reveal(in: content).feelLine == "3 of 4 were guessing. The arrows match, but not everyone was sure.")
+}
+
 @Test func liveFeelWaitsForRevealedArrows() throws {
     let content = try madeUp()
     let guess = ["word": "Someone", "basis": "chose-it", "feel": "guessing"]
@@ -136,7 +185,7 @@ private func reply(_ name: String) throws -> ServerMsg {
     #expect(try facts(nil).feelLine == nil)
     #expect(try facts("maybe").feelLine == nil)
     #expect(try facts("sure").feelLine == "1 of 1 was sure.")
-    let line = "1 of 1 was guessing: seat 1."
+    let line = "1 of 1 was guessing."
     let match = line + " The arrows match, but not everyone was sure."
     let revealed = try facts("guessing")
     #expect(revealed.feelLine == match)

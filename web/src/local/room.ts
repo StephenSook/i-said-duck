@@ -1,5 +1,6 @@
 // A practice room that lives in one browser. It follows the same contract and the same rules as the live room,
 // so the screens cannot tell them apart. Nothing here changes the room it is given. It returns a new one.
+import { feelCounted } from './feel.ts'
 import { ourTurret } from '../us.ts'
 import { baseline, earlyOnly, fresh, habitOf, recordOf, roundOf, SEATS, writingView } from './setup.ts'
 import { isUsable, readArrows } from '@duck/reader'
@@ -150,10 +151,12 @@ export function apply(room: Room, role: Role, msg: ClientMsg, tools: Tools): Ste
       return update({ guesses: [...now.guesses, { seat, draft: msg.draft }] })
     }
 
-    case 'reveal':
+    case 'reveal': {
       if (phase !== 'drawing') return refuse('phase', 'There is nothing to reveal yet.', 'Send the words first.')
       if (now.answers.length < SEATS.length && tools.now < now.revealFrom) return refuse('time', 'Some players are still drawing.', 'Wait for all five, or 30 seconds.')
-      return update({ guesses: [] }, { phase: 'revealed', shown: [...room.shown, show(room)] })
+      const shown = feelCounted(show(room))
+      return update({ guesses: [], reasons: shown.reasons }, { phase: 'revealed', shown: [...room.shown, shown] })
+    }
 
     case 'next':
       if (phase !== 'revealed') return refuse('phase', 'Reveal this round first.', 'Then change the words.')

@@ -45,7 +45,7 @@ test('keyboard keeps your arrow beside the first five and shows a worse retry', 
     await expect(map.locator('[data-arrow]')).toHaveCount(6)
     await expect(map.locator('[data-dot="You"]')).toHaveCount(1)
     await expect(page.locator('[data-said] u')).toHaveText('clear')
-    await expect(page.locator('[data-said]')).toContainText('1 of 5 was guessing: seat 2. 4 did not say.')
+    await expect(page.locator('[data-said]')).toContainText('1 of 5 was guessing. 4 did not say.')
     await expect(page.locator('.reveal')).toContainText('Players said')
     await press('Play it back')
     const slider = page.getByRole('slider')

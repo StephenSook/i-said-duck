@@ -319,7 +319,8 @@ test('coach, player and screen in separate tabs', async ({ page: p, context }) =
     expect(tree).toContain('no answer')
     expect.soft(tree).toContain('Seat 1 stays')
     expect.soft(tree).toContain('Seat 1 chose')
-    expect.soft(tree).toContain('Seat 1 was guessing.')
+    expect.soft(tree).toContain('1 of 1 was guessing.')
+    expect.soft(tree).not.toMatch(/Seat \d was (guessing|sure)|guessing: seat/i)
   }
 })
 

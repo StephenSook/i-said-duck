@@ -204,7 +204,7 @@ extension Shown {
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
                            owners: reading.owners, arrivals: visits.compactMap { $1.arrival != nil ? $0.seat : nil },
                            clears: clears,
-                           used: used, reason: reason, reasons: reasons,
+                           used: used, reason: reason, reasons: reasons, feelCount: feelCount,
                            plans: plans, goalsMet: goalsMet, clearOne: goals.map { _ in true },
                            coachReading: coachReading, original: coachReading != nil && sure ? originalClears : nil,
                            closeCall: result == .uncertain && reason == nil ? explanation : nil)
@@ -241,7 +241,7 @@ extension LiveShown {
                            arrivals: Set(visits.filter { $0.at != nil }.map(\.seat)).sorted(),
                            clears: coachReading?.clears ?? original, used: used, reason: reason,
                            reasons: arrows.compactMap { arrow in reasons.first { $0.seat == arrow.seat } },
-                           plans: content.plans(arrows, used: used, groups: reading.groups, corrected: coachReading != nil),
+                           feelCount: feelCount, plans: content.plans(arrows, used: used, groups: reading.groups, corrected: coachReading != nil),
                            goalsMet: met, clearOne: clearOne,
                            states: Dictionary(seats.map { ($0.seat, $0.state) }, uniquingKeysWith: { _, last in last }),
                            coachReading: coachReading, original: coachReading != nil && reading.sure ? original : nil,
@@ -280,6 +280,7 @@ public struct RevealFacts: Equatable, Sendable {
     let used: [Seat]
     var reason: String? = nil
     public private(set) var reasons: [LiveShown.Why] = []
+    var feelCount: FeelCount?
     public private(set) var plans: [Plan] = []
     var goalsMet: [Bool] = []
     var clearOne: [Bool] = []
@@ -300,15 +301,16 @@ public struct RevealFacts: Equatable, Sendable {
     }
 
     public var feelLine: String? {
-        let guessing = reasons.filter { $0.reason.feel == .guessing }.map(\.seat).sorted()
-        let sure = reasons.count { $0.reason.feel == .sure }
-        let count = guessing.isEmpty ? sure : guessing.count
+        guard let feelCount, (0...arrows.count).contains(feelCount.sure),
+              (0...(arrows.count - feelCount.sure)).contains(feelCount.guessing) else { return nil }
+        let guessing = feelCount.guessing > 0
+        let count = guessing ? feelCount.guessing : feelCount.sure
         guard count > 0 else { return nil }
-        let what = guessing.isEmpty ? "sure" : "guessing: " + names(guessing).lowercased()
+        let what = guessing ? "guessing" : "sure"
         var line = "\(count) of \(arrows.count) \(count == 1 ? "was" : "were") \(what)."
-        let missing = arrows.count - guessing.count - sure
+        let missing = arrows.count - feelCount.guessing - feelCount.sure
         if missing > 0 { line += " \(missing) did not say." }
-        if !guessing.isEmpty && result == .met { line += " The arrows match, but not everyone was sure." }
+        if guessing && result == .met { line += " The arrows match, but not everyone was sure." }
         return line
     }
 
@@ -498,15 +500,8 @@ public struct RevealFacts: Equatable, Sendable {
         if coachReading != nil {
             lines.insert(contentsOf: [Sentences.coachCredit, title, callLine, ourLine].compactMap { $0 }, at: 0)
         } else if let callLine { lines.insert(contentsOf: [title, callLine], at: 0) }
-        let hasFeel = reasons.contains { $0.reason.feel != nil }
-        for arrow in arrows {
-            lines.append(arrow.spoken)
-            if hasFeel {
-                let feel = reasons.first { $0.seat == arrow.seat }?.reason.feel
-                let said = feel.map { "was \($0.rawValue)." } ?? "did not say if they were sure."
-                lines.append("Seat \(arrow.seat.rawValue) \(said)")
-            }
-        }
+        lines.append(contentsOf: arrows.map(\.spoken))
+        if let feelLine { lines.append(feelLine) }
         lines.append(spotWord.hasSuffix(".") ? spotWord : spotWord + ".")
         if let missingLine { lines.append(missingLine) }
         return lines.joined(separator: " ")

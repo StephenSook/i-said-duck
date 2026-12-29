@@ -1,3 +1,4 @@
+import { feelCounted, withoutFeel } from './feel.ts'
 import type { Room } from './room.ts'
 import { newRoom, SEATS } from './setup.ts'
 
@@ -8,7 +9,10 @@ export type PackedRoom = Omit<Room, 'content' | 'shown'> & { version: number; sh
 
 export function packRoom(room: Room): PackedRoom {
   const { content: _content, shown, now, ...rest } = room
-  return { ...rest, version: VERSION, now: { ...now, guesses: [] }, shown: shown.map(({ habit: _habit, ...s }) => s) }
+  const revealed = room.phase === 'revealed' || room.phase === 'finished'
+  const reasons = revealed ? withoutFeel(now.reasons) : now.reasons
+  return { ...rest, version: VERSION, now: { ...now, reasons, guesses: [] },
+    shown: shown.map(feelCounted).map(({ habit: _habit, ...s }) => s) }
 }
 
 export function checkRoom(room: PackedRoom, content: Room['content'], maxRounds: number) {

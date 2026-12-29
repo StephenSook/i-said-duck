@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router'
 import type { Draft, Goal } from '@duck/contracts'
 import { GOALS } from '../ui/words.ts'
 import { madeUp } from '../content.ts'
+import { withoutFeel } from './feel.ts'
 import { endVisit, keep, kept } from './keep.ts'
 import { openingFor } from './opening.ts'
 import { packRoom, type PackedRoom } from './snapshot.ts'
@@ -33,9 +34,28 @@ export function hasOpenPractice() {
   return false
 }
 
+// Back can still open an earlier drawing pad. Forget the choices there too.
+function clearPads(room: Room, ids: string[], steps?: Map<string, Step>) {
+  for (const id of new Set([...ids, ...steps?.keys() ?? []])) {
+    const live = steps?.get(id)
+    const old = live ?? storedStep(id)
+    if (old?.room?.id !== room.id || old.room.phase !== 'drawing') continue
+    const { now } = old.room
+    if (!room.shown.some(s => s.id === now?.id && s.sealHash === now.sealHash) ||
+      !Array.isArray(now.reasons) || !now.reasons.some(r => r?.reason?.feel)) continue
+    const clean = { ...now, reasons: withoutFeel(now.reasons) }
+    if (live) steps?.set(id, { ...live, room: { ...live.room, now: clean } })
+    if (ids.includes(id)) {
+      const packed = live ? packRoom(live.room) : old.room
+      keep(slot(id), { room: { ...packed, now: { ...clean, guesses: [] } }, side: old.side, mine: old.mine })
+    }
+  }
+}
+
 // Back can point anywhere in the list. Never evict the current step to make room.
 export function saveStep(name: string, next: Step, current?: string, replace = false, steps?: Map<string, Step>): boolean {
   let ids = savedSteps()
+  if (next.room.phase === 'revealed' && !next.side) clearPads(next.room, ids, steps)
   // Browser replace keeps Forward. Retire dependent steps even if the new save fails.
   if (replace && current) {
     const live = steps ? [...steps.keys()] : []
@@ -170,6 +190,11 @@ export function useSteps(
     // A new entry in the browser's history is a new step. A shared link pasted into an open tab has no key of its own, so the link counts too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key, link])
+  useEffect(() => {
+    if (!id || !old || step.restarted || !step.room.shown.length || steps.has(id)) return
+    clearPads(step.room, savedSteps(), steps)
+    keep(slot(id), { room: packRoom(step.room), side: step.side, mine: step.mine })
+  }, [id, old, step, steps])
   // On a slow phone the old page still takes a press while the next one is drawn. A page can be left only once.
   const left = useRef(false)
   useLayoutEffect(() => { left.current = false }, [location.key])

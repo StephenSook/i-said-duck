@@ -37,6 +37,7 @@ export function createHost({ ticket, content, lobby = true, revealAfter, saved, 
   const clients = new Map<string, { role: Role; seen: string }>()
 
   const put = (nextRoom: Room, nextKeys = keys) => { room = nextRoom; keys = nextKeys; save?.({ room: packRoom(room), keys }) }
+  if (saved && room.shown.length) put(room)
   const show = (client: string, always = false) => {
     const c = clients.get(client)
     if (!c) return

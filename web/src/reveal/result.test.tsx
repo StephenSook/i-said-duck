@@ -13,7 +13,7 @@ import { Compare } from './Compare.tsx'
 import { Paths } from './Paths.tsx'
 import { Picture, PlayersSaid, Reveal } from './Reveal.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
-import { cardText, extraWalkers, goalLine, resultTitle, spotLine, summary } from './say.ts'
+import { cardText, extraWalkers, feelLine, goalLine, resultTitle, spotLine, summary } from './say.ts'
 
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 
@@ -115,10 +115,10 @@ it('counts only answered seats and shares the same line with the card and team c
   shown.reasons = [{ seat: 3, reason }]
   expect(said()).not.toMatch(/guessing|sure|did not say/)
   shown.reasons.push(...([4, 1, 2] as const).map(seat => ({ seat, reason: { ...reason, feel: 'guessing' as const } })))
-  const line = '3 of 5 were guessing: seats 1, 2 and 4. 2 did not say.'
+  const line = '3 of 5 were guessing. 2 did not say.'
   const card = { ...habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
   expect(said()).toContain(line)
-  expect(render(<Paths shown={shown} world={world} />)).toContain('Seat 5 did not say if they were sure.')
+  expect(render(<Paths shown={shown} world={world} />)).not.toMatch(/did not say|was sure|was guessing/)
   expect(said()).not.toContain('The arrows match')
   expect(render(<CardView world={world} roomId="test" shown={shown} line="Still open." card={card} />)).toContain(line)
   expect(cardText('Still open.', card, shown)).toContain(line)
@@ -127,12 +127,30 @@ it('counts only answered seats and shares the same line with the card and team c
   expect(compare.split(line)).toHaveLength(2)
   shown.answers = [go(3, 12), go(1, 12)]
   shown.reasons[0]!.reason = { ...reason, feel: 'sure' }
-  expect(said()).toContain('1 of 2 was guessing: seat 1.')
+  expect(said()).toContain('1 of 2 was guessing.')
   const paths = render(<Paths shown={shown} world={world} />)
-  expect(paths).toMatch(/Seat 3 [^<]*was sure\./)
-  expect(paths).toMatch(/Seat 1 [^<]*was guessing\./)
+  expect(paths).toContain('Seat 3 chose')
+  expect(paths).not.toMatch(/was sure|was guessing|did not say/)
   shown.answers = [go(3, 12)]
   expect(said()).toContain('1 of 1 was sure.')
+})
+
+it('reads the shared live count and uses it instead of any old choices', async () => {
+  const { default: fixture } = await import('../../../contracts/fixtures/server/view-revealed-feel.json')
+  expect(fixture.madeUp).toBe(true)
+  const shown = structuredClone(fixture.msg.view.now) as unknown as Shown
+  const line = '1 of 4 was guessing. 3 did not say. The arrows match, but not everyone was sure.'
+  expect(feelLine(shown)).toBe(line)
+  shown.reasons = []
+  expect(render(<PlayersSaid shown={shown} />)).toContain(line)
+  const mixed = show(...SEATS.map(n => go(n, 12)))
+  mixed.reasons = [{ seat: 1, reason: { word: 'wait', basis: 'chose-it', feel: 'sure' } }]
+  mixed.feelCount = { guessing: 3, sure: 1 }
+  expect(feelLine(mixed)).toBe('3 of 5 were guessing. 1 did not say.')
+  mixed.feelCount = { guessing: 0, sure: 2 }
+  expect(feelLine(mixed)).toBe('2 of 5 were sure. 3 did not say.')
+  mixed.feelCount = { guessing: 0, sure: 0 }
+  expect(feelLine(mixed)).toBe('')
 })
 
 it('qualifies a match only when a seat reported guessing', () => {

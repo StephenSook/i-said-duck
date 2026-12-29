@@ -27,6 +27,31 @@ it('shares the marked answers, including more than one, without sharing a drawin
   expect(readLink('#round=pond-1&words=Stay.')).toMatchObject({ goals: [GOALS[0]!.goal] })
 })
 
+it('removes choices from earlier pads in Back history at reveal', () => {
+  const data = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+    removeItem: (key: string) => data.delete(key),
+  })
+  try {
+    const form = new FormData()
+    for (const seat of SEATS) form.set('place' + seat, 'Stay here')
+    const held = practice(form, madeUp)
+    const reasons = [{ seat: 1, reason: { word: 'stay', basis: 'chose-it', feel: 'guessing' } } as const]
+    const now = { ...room.now, id: held.id, answers: held.answers }
+    const pad = { room: { ...room, phase: 'drawing' as const, now: { ...now, reasons } }, side: '' as const }
+    const live = new Map<string, import('./useSteps.ts').Step>([['pad', pad]])
+    expect(saveStep('pad', pad)).toBe(true)
+    expect(data.get('duck-step-pad')).toContain('"feel":')
+    const shown = [{ ...held, feelCount: { sure: 0, guessing: 1 } }]
+    expect(saveStep('result', { room: { ...room, phase: 'revealed', shown, now }, side: '' }, 'pad', false, live)).toBe(true)
+    expect(storedStep('pad')?.room.now.reasons[0]?.reason.word).toBe('stay')
+    expect(data.get('duck-step-pad')).not.toContain('"feel":')
+    expect(live.get('pad')?.room.now.reasons[0]?.reason.feel).toBeUndefined()
+  } finally { vi.unstubAllGlobals() }
+})
+
 it('replacing a reveal retires the later form and card but keeps the pad', () => {
   const data = new Map<string, string>()
   vi.stubGlobal('sessionStorage', {

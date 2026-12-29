@@ -4,6 +4,7 @@ import { roomSeason } from './roomKind.ts'
 import type { ClientMsg, Role, ServerMsg, View } from '@duck/contracts'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { keep, kept } from './keep.ts'
+import { feelCounted } from './feel.ts'
 import { checkWording } from './room.ts'
 import { rememberSentence, reviseSentence } from './library.ts'
 import { needsOpen, planFault } from './lines.ts'
@@ -87,7 +88,14 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         justRefused = true
         set({ at: state.at === 'open' ? 'open' : 'refused', fault: `${msg.why} ${msg.fix}`, waiting: false })
       } else if (msg.type === 'view') { // anything else is news this page does not know yet
-        const { view } = msg
+        const page = msg.view
+        let view = page.phase === 'revealed' ? { ...page, now: feelCounted(page.now),
+          before: page.before && feelCounted(page.before), control: page.control && feelCounted(page.control) }
+          : page.phase === 'writing' && page.before ? { ...page, before: feelCounted(page.before) } : page
+        // A reconnect can miss a whole round. Only attach a card to a reveal we just saw.
+        if (!welcomed && view.phase === 'finished' && !('roundId' in view) && state.view?.phase === 'revealed') {
+          view = Object.assign({ roundId: state.view.now.id }, view)
+        }
         const moved = !justRefused && pageOf(view) !== pageOf(state.view)
         justRefused = false
         const greeting = welcomed
@@ -128,7 +136,8 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
           } else if (saved && !same) keep(lockSlot, null)
         }
         // Another page of this seat may have said why already. The first answer stays.
-        if (view.phase === 'guessing' || (view.phase === 'drawing' && view.myReason)) outbox = outbox.filter(m => m.type !== 'reason')
+        outbox = outbox.filter(m => m.type !== 'reason' ||
+          (view.phase === 'drawing' && !view.myReason && view.round.id === m.roundId))
         if (greeting && state.role === 'coach' && outbox.length && basis !== decisionFor(view)) {
           outbox = []
           fault = CHANGED

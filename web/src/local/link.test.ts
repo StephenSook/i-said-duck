@@ -65,6 +65,33 @@ it('keeps the reason that the room has when an older page comes back', () => {
   expect(link.get().held).toBe(false)
 })
 
+it('only connects a live card to the reveal it followed', () => {
+  const { link, events, greet } = line()
+  greet()
+  const page = fixture('view-revealed-feel')
+  if (page.type !== 'view' || page.view.phase !== 'revealed') throw Error('Expected a reveal')
+  events.message(page)
+  events.message(fixture('view-finished'))
+  expect(link.get().view).toMatchObject({ roundId: page.view.now.id })
+  events.lost('left')
+  greet()
+  events.message(fixture('view-finished'))
+  expect(link.get().view).not.toHaveProperty('roundId')
+})
+
+it('drops a waiting choice when a reconnect finds the reveal', () => {
+  const { link, events, greet, sent } = line()
+  greet()
+  events.message({ type: 'view', view: { ...drawing(true), myReason: null } })
+  events.lost('left')
+  link.send({ type: 'reason', roundId: drawing().round.id, reason: { word: 'Someone', basis: 'chose-it', feel: 'sure' } })
+  expect(link.get().held).toBe(true)
+  greet()
+  events.message(fixture('view-revealed-feel'))
+  expect(sent).toEqual([])
+  expect(link.get().held).toBe(false)
+})
+
 it('sends a waiting reason when the room has none', () => {
   const { link, events, greet, sent } = line()
   const reason = { word: 'the turret', basis: 'chose-it', feel: 'guessing' } as const
