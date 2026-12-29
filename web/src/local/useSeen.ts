@@ -5,6 +5,7 @@ import { roomEnd } from '@duck/contracts/lines'
 import { InLiveRoom } from './inLiveRoom.ts'
 import { bundled } from '../source/pin.ts'
 import { useContext, useEffect, useState } from 'react'
+import { feelCounted } from './feel.ts'
 import { keep, kept } from './keep.ts'
 import { explainLine, lastLine } from './lines.ts'
 import { ourTurret } from '../us.ts'
@@ -18,10 +19,11 @@ export function roomLine(view: { line: string; card: Card }, shown?: Shown) {
 export function useSeen(view: View | null, name: string): Shown[] {
   const slot = name + '-' + (useContext(InLiveRoom) ? bundled : seasonId)
   const [previous, setPrevious] = useState(slot)
-  const [seen, setSeen] = useState<Shown[]>(() => kept<Shown[]>(slot) ?? [])
+  const load = () => (kept<Shown[]>(slot) ?? []).map(feelCounted)
+  const [seen, setSeen] = useState(load)
   if (previous !== slot) {
     setPrevious(slot)
-    setSeen(kept<Shown[]>(slot) ?? [])
+    setSeen(load())
   }
   if (previous === slot && view?.phase === 'revealed') {
     const next: LocalShown[] = [...seen]

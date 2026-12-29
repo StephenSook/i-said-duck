@@ -2,6 +2,7 @@ import type { Draft } from '@duck/contracts'
 import { parseClientMsg, parseDraft, parseServerMsg } from '@duck/contracts/parse'
 import type { Content } from '../content.ts'
 import { apply, MAX_ROUNDS, SEATS, validReading, viewFor, type Room } from './room.ts'
+import { feelCounted } from './feel.ts'
 import { checkRoom, type PackedRoom } from './snapshot.ts'
 export { packRoom, type PackedRoom } from './snapshot.ts'
 
@@ -26,11 +27,13 @@ export function unpackRoom(room: PackedRoom, content: Content): Room {
     if (!answered.has(seat)) throw Error('Reason without a saved answer')
     parseClientMsg({ type: 'reason', roundId: now.id, reason })
   }
-  for (const recording of Object.values(saved.recordings ?? {})) {
-    for (const { shown: now } of recording.rounds ?? []) {
-      parseServerMsg({ type: 'view', view: { phase: 'revealed', now, before: null, control: null } })
-    }
-  }
+  if (saved.recordings) saved.recordings = Object.fromEntries(Object.entries(saved.recordings).map(([id, recording]) => {
+    const rounds = recording.rounds?.map(part => {
+      parseServerMsg({ type: 'view', view: { phase: 'revealed', now: part.shown, before: null, control: null } })
+      return { ...part, shown: feelCounted(part.shown) }
+    })
+    return [id, rounds ? { ...recording, rounds } : recording]
+  }))
   // Validate the original view against the live format before adding local choices.
   const restored: Room = { ...saved, content, shown: shown.map(({ coachReading, ...s }, i) => {
     const habit = content.habits.find(h => h.id === s.notes.habitId)
@@ -38,8 +41,9 @@ export function unpackRoom(room: PackedRoom, content: Content): Room {
     if (coachReading !== undefined && (room.recordings?.[s.id] || !validReading(s, coachReading))) throw Error('Invalid coach reading')
     const now = { ...s, habit }
     parseServerMsg({ type: 'view', view: { phase: 'revealed', now, before: null, control: null } })
-    return now
+    return feelCounted(now)
   }) }
+  if (phase === 'revealed' || phase === 'finished') restored.now = { ...now, reasons: restored.shown.at(-1)!.reasons }
   parseServerMsg({ type: 'view', view: viewFor('coach', restored) })
   shown.forEach(({ coachReading }, i) => {
     if (coachReading) restored.shown[i]!.coachReading = coachReading

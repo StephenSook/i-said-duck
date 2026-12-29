@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line n
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import { judgeGuide, withTaskCounts } from '../../../scripts/judges.ts'
+import { OwnPage, Page } from '../habits/Page.tsx'
+import { shipped } from '../habits/testing.ts'
 
 vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
 
@@ -10,9 +12,12 @@ vi.stubGlobal('__BUILD_ID__', null)
 vi.stubGlobal('__JUDGE_GUIDE__', guide)
 const { Judges } = await import('./Judges.tsx')
 
-it('renders five destinations, all records and the unfinished list without opening a control', () => {
+it('puts the habit map first and keeps all judging points, records and limits visible', () => {
   const html = renderToStaticMarkup(<MemoryRouter><Judges /></MemoryRouter>)
-  expect([...html.matchAll(/href="(\/(?!#)[^"]*)"/g)].map(match => match[1])).toEqual(['/judges#built', '/', '/coach', '/table', '/story'])
+  expect([...html.matchAll(/href="(\/(?!#)[^"]*)"/g)].map(match => match[1])).toEqual([
+    '/habits', '/?example=reveal', '/peek', '/together', '/judges#built', '/', '/coach', '/table', '/story',
+  ])
+  expect(html.replaceAll('&#x27;', "'")).toContain("Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1")
   expect(html.match(/\/blob\/main\/docs\/agent-tasks\//g)).toHaveLength(guide.tasks.length)
   expect.soft(html.split('</ol>')[0]!.includes(`Air or Junie ran ${guide.tasks.length} of ${guide.total} tasks`)).toBe(true)
   expect.soft(html.match(/Air or Junie/g)).toHaveLength(1)
@@ -20,6 +25,29 @@ it('renders five destinations, all records and the unfinished list without openi
   expect(html).not.toContain('<details')
   const list = html.split('Not done yet</h2>')[1]
   expect(list?.match(/<li>/g)).toHaveLength(guide.missing.length)
+})
+
+it('the category links open the promised views of the made-up season', async () => {
+  const { readFileSync } = await import('node:fs')
+  const table = readFileSync('JUDGES.md', 'utf8').split('<details>')[1]!
+  const data = shipped()
+  const links = new Map([...table.matchAll(/\[([^\]]+)\]\((https:\/\/[^)]+\/habits[^)]*)\)/g)].map(([, label, url]) => [label, new URL(url!)]))
+  function screen(label: string) {
+    const url = links.get(label)!
+    const View = url.searchParams.get('view') === 'us' ? OwnPage : Page
+    return renderToStaticMarkup(<MemoryRouter initialEntries={[url.pathname + url.search]}><View data={data} /></MemoryRouter>)
+  }
+  expect(screen('Filter spots')).toContain('data-seen="habit"')
+  expect(screen('where recon starts')).toContain('Stands here to use it')
+  for (const weapon of ['Operator', 'Odin']) expect(screen(weapon)).toContain('held the ' + weapon)
+  expect(screen('Early positions')).toContain('Holder positions')
+  expect(screen('main holder and agents')).toContain('one Operator holder')
+  expect(screen('More filters')).toContain('Fewer filters')
+  expect(screen('Darker spots')).toContain('Darker is more often.')
+  expect(screen('Every round')).toContain('Every round, newest first')
+  expect(screen('What attackers used nearby')).toMatch(/Practise this.*What attackers used nearby.*Used by/)
+  expect(screen('Us')).toContain('Play as the attackers')
+  expect(screen('Map filters')).toContain('aria-label="Filters"')
 })
 
 it('uses the build for records and code, falling back to main', () => {

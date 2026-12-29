@@ -9,6 +9,24 @@ const kit = '../Packages/DuckKit/Sources/DuckKit/'
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8')
 const web = read('../../../web/src/local/room.ts')
 
+for (const [phone, file, seats] of [
+  ['iPhone', '../App/Screens/TableScreen.swift', /^\s*seats$/m],
+  ['Android', app + 'screens/TableScreen.kt', /for \(seat in Seat.all\)/],
+]) {
+  test(phone + ' shows the group count once between the time summary and the seats', () => {
+    const page = read(file)
+    const summary = page.indexOf('TableWords.window(table)')
+    const line = page.indexOf('table.feelLine')
+    assert.ok(summary >= 0 && summary < line && line < page.search(seats))
+    assert.equal(page.lastIndexOf('table.feelLine'), line)
+  })
+}
+
+test('VoiceOver reads the private guess in place of the dashed line caption', () => {
+  const page = read('../App/Screens/Reveal.swift')
+  assert.ok(page.includes('.accessibilityLabel(guess.spoken(in: clock.world))'))
+})
+
 test('Android sends goal-only edits to the draft store', () => {
   assert.ok(read(app + 'screens/Start.kt').includes('game::editGoals'))
   assert.ok(read(app + 'Game.kt').includes('putString("goals"'))

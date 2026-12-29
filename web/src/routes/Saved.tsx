@@ -24,7 +24,7 @@ import { Sentences } from '../local/Sentences.tsx'
 import { lock, open, SessionError, sessionId } from '../local/session.ts'
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
-import { Paths } from '../reveal/Paths.tsx'
+import { FeelLine, Paths } from '../reveal/Paths.tsx'
 import { Picture, ResultSummary } from '../reveal/Picture.tsx'
 import { nameAt } from '../reveal/plans.ts'
 import { groupLine, seatState } from '../reveal/say.ts'
@@ -60,7 +60,9 @@ function SharedRound({ link }: { link: string }) {
   const [room, setRoom] = useState<Room | null | undefined>()
   useEffect(() => {
     let here = true
-    void openRound(link).then(value => { if (here) setRoom(value) }, () => { if (here) setRoom(null) })
+    void openRound(link, url => {
+      if (here && location.href === link) history.replaceState(history.state, '', url)
+    }).then(value => { if (here) setRoom(value) }, () => { if (here) setRoom(null) })
     return () => { here = false }
   }, [link])
   useRoomFocus(room === undefined ? 'loading' : 'ready')
@@ -92,6 +94,7 @@ export function RoundResult({ room }: { room: Room | null }) {
     <section className="card result-card grid gap-4">
       <h2 className="m-0 text-xl font-black">The card</h2>
       <p className="typed m-0 text-2xl font-extrabold">{result.line}</p>
+      <FeelLine shown={last} />
       <CardDetails world={world} shown={last} card={result.card} shared />
       <p className="m-0 text-base">{CARD_USE}</p>
       <Link className="button justify-self-start" reloadDocument to={'/?practice' + draw} target={pending ? '_blank' : undefined} rel="noopener">Try it yourself</Link>
@@ -284,6 +287,7 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
 function Group({ world, shown, alone = false, shared = false }: { world: World; shown: Shown; alone?: boolean; shared?: boolean }) {
   return <>
     <Picture world={world} shown={shown} />
+    <FeelLine shown={shown} />
     <Paths world={world} shown={shown} />
     <p className="m-0 text-base">{shared ? 'One person. Made-up round.' : groupLine(shown, alone, undefined, !alone)}</p>
     {shown.answers.length > 0 && <ResultSummary shown={shown} />}

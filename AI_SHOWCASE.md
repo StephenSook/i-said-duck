@@ -40,6 +40,8 @@ Claude Code opened it in three editors and pressed Run. PyCharm passed 47 tests 
 
 **We never show a rate without its count.** [Our WebStorm rule](.idea/inspectionProfiles/Project_Default.xml) marks one. `pnpm ide:rule` plants six mistakes, and WebStorm marks all 6. [Raw reports](docs/inspections/README.md). JetBrains [Qodana](.github/workflows/qodana.yml) reads our counting code and Android app on every pull request.
 
+See **What attackers used nearby** on the [habit map](https://i-said-duck.stephensookra.workers.dev/habits).
+
 ## Feedback for JetBrains
 
 - Please let Air run local tests on one computer.
@@ -77,8 +79,6 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | Notes from Qodana in our counting code | Junie [`4f2ba01b5ffa`](https://github.com/StephenSook/i-said-duck/commit/4f2ba01b5ffa) | `data-build/shuffle.py` | [`data-build/tests/test_depth.py`](https://github.com/StephenSook/i-said-duck/commit/b6dc408975c0) |
 | Notes from Qodana in our Android app | Junie [`0a09e2be5758`](https://github.com/StephenSook/i-said-duck/commit/0a09e2be5758) | `apps/android/room/src/main/kotlin/com/stephensookra/isaidduck/room/live/Invite.kt` | [`apps/android/room/src/test/kotlin/com/stephensookra/isaidduck/room/live/InviteTest.kt`](https://github.com/StephenSook/i-said-duck/commit/536ec4433328) |
 
-See **What attackers used nearby** at `/habits`.
-
 </details>
 
 <details>
@@ -100,7 +100,7 @@ We rerun tests. Room tests caught all seven planted faults. On Android the agent
 </details>
 
 <details>
-<summary>Counting error, missed tests and cuts</summary>
+<summary>Counting error and missed tests</summary>
 
 [Codex Cloud](docs/agent-tasks/2026-12-26-second-counter.md) got our written method, not our code. It wrote another counter and compared the two (`madeUp: true`). Its first version had four errors. It reported them and found ours.
 

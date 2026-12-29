@@ -27,6 +27,17 @@ public struct Reason: Codable, Equatable, Sendable {
     public var forNearby: Reason { Self.nearbySupportsFeel ? self : withoutFeel }
 }
 
+struct FeelCount: Codable, Equatable, Sendable {
+    let sure, guessing: Int
+
+    static func count(_ reasons: [LiveShown.Why], seats: [Seat]) -> FeelCount? {
+        let choices = seats.compactMap { seat in reasons.first { $0.seat == seat }?.reason.feel }
+        guard !choices.isEmpty else { return nil }
+        let guessing = choices.count { $0 == .guessing }
+        return FeelCount(sure: choices.count - guessing, guessing: guessing)
+    }
+}
+
 extension Draft: Codable {
     private enum Key: CodingKey { case path, leaveAt, stamp, endLevel, strokeMs, hold }
 
@@ -194,6 +205,7 @@ public struct LiveShown: Decodable, Sendable {
     public let reading: Reading
     public let coachReading: CoachReading?
     public let reasons: [Why]
+    let feelCount: FeelCount?
     /// The answers the coach marked. Everybody sees them once the arrows are shown.
     public let goals: [Goal]
     public var missing: [Seat] { Seat.allCases.filter { !answers.map(\.seat).contains($0) } }
@@ -209,6 +221,7 @@ public struct LiveShown: Decodable, Sendable {
             let answers: [LiveAnswer]
             let reading: Reading
             let reasons: [Why]
+            let feelCount: FeelCount?
             let goals: [Mark]
             let seats: [Status]?
         }
@@ -226,7 +239,8 @@ public struct LiveShown: Decodable, Sendable {
         spotLevel = result.notes.spotLevel ?? 0
         answers = result.answers
         reading = result.reading
-        reasons = result.reasons
+        feelCount = result.feelCount ?? FeelCount.count(result.reasons, seats: answers.map(\.seat))
+        reasons = result.reasons.map { Why(seat: $0.seat, reason: $0.reason.withoutFeel) }
         seats = result.seats ?? []
         clearOne = result.goals.map { ($0.who ?? "one") == "one" }
         goals = result.goals.map(\.how.goal)

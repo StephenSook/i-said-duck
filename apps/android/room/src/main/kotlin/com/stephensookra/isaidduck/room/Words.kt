@@ -1,6 +1,6 @@
 package com.stephensookra.isaidduck.room
 
-import com.stephensookra.isaidduck.room.live.LiveShown
+import com.stephensookra.isaidduck.room.live.FeelCount
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -159,7 +159,7 @@ data class RevealDetails(
     private val spot: List<Point>, val closeCall: String?,
     private val states: Map<Seat, String> = emptyMap(),
     val coachReading: CoachReading? = null, private val original: List<Seat>? = null,
-    private val reasons: List<LiveShown.Why> = emptyList(),
+    private val feelCount: FeelCount? = null,
 ) {
     val stayedPut = arrows.isNotEmpty() && arrows.all { it.draft.hold }
     val calledNotClearing = if (result == GoalResult.Met && clears.isNotEmpty() &&
@@ -216,20 +216,17 @@ data class RevealDetails(
         original == null -> "Our reading was too close to call."
         else -> "Our reading was that ${if (original.isEmpty()) "nobody" else names(original)} cleared it."
     }
-    private val feelings = arrows.associate { arrow ->
-        arrow.seat to reasons.firstOrNull { it.seat == arrow.seat }?.reason?.feel
-    }
-    val feelLine: String? = run {
-        val guessing = feelings.filterValues { it == "guessing" }.keys.sortedBy { it.number }
-        val sure = feelings.values.count { it == "sure" }
-        val count = guessing.size.takeIf { it > 0 } ?: sure
-        if (count == 0) return@run null
-        val missing = arrows.size - guessing.size - sure
-        val what = if (guessing.isEmpty()) "sure" else "guessing: ${names(guessing).lowercase()}"
+    val feelLine: String? = feelCount?.let {
+        val sure = it.sure
+        val guessing = it.guessing
+        val count = guessing.takeIf { it > 0 } ?: sure
+        val missing = arrows.size - guessing - sure
+        if (count == 0 || missing < 0) return@let null
+        val what = if (guessing == 0) "sure" else "guessing"
         buildString {
             append("$count of ${arrows.size} ${if (count == 1) "was" else "were"} $what.")
             if (missing > 0) append(" $missing did not say.")
-            if (guessing.isNotEmpty() && result == GoalResult.Met) append(" The arrows match, but not everyone was sure.")
+            if (guessing > 0 && result == GoalResult.Met) append(" The arrows match, but not everyone was sure.")
         }
     }
     val caption = listOfNotNull(ourLine?.let { "${Sentences.COACH_CREDIT} $title" }, ourLine, feelLine)
@@ -344,13 +341,8 @@ data class RevealDetails(
     }
     private val summary = if (coachReading == null) callLine?.let { "$title $it" }
         else listOfNotNull(Sentences.COACH_CREDIT, title, callLine, ourLine).joinToString(" ")
-    private fun path(arrow: Shown.Arrow): String {
-        if (feelLine == null) return arrow.spoken
-        val said = feelings[arrow.seat]?.let { "was $it." } ?: "did not say if they were sure."
-        return "${arrow.spoken} Seat ${arrow.seat.number} $said"
-    }
     val spoken get() = (listOfNotNull(summary, if (arrows.size == 1) "1 arrow." else "${arrows.size} arrows.") +
-        arrows.map(::path) + listOfNotNull(spotWord, missingLine)).joinToString(" ")
+        arrows.map { it.spoken } + listOfNotNull(feelLine, spotWord, missingLine)).joinToString(" ")
 }
 
 val Shown.missingLine get() = details.missingLine

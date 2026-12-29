@@ -68,7 +68,8 @@ public enum BigScreen: Equatable, Sendable {
             scene = shown.round.scene
             spot = shown.round.notes.spot
             arrows = shown.arrows.map(Arrow.init)
-            count = shown.reveal.planCount
+            let facts = shown.reveal
+            count = [facts.planCount, facts.feelLine].compactMap { $0 }.joined(separator: " ")
         }
 
         public init(_ answers: [LiveAnswer], round: Round, words: String, world: World, emptyTitle: String) {
@@ -81,7 +82,13 @@ public enum BigScreen: Equatable, Sendable {
         }
     }
 
-    public static func finishedCard(_ card: CardSheet) -> Self { .finished(FinishedLine(card.text)) }
+    public static func finishedCard(_ card: CardSheet) -> Self {
+        last(card.text, card.shown)
+    }
+
+    static func last(_ text: String, _ shown: Shown?) -> Self {
+        .finished(FinishedLine([text, shown?.reveal.feelLine].compactMap { $0 }.joined(separator: "\n")))
+    }
 
     public func hidingEdits(_ edited: Bool) -> Self {
         guard edited, case .waiting(_, let locked, let total) = self else { return self }
@@ -110,7 +117,7 @@ extension Room {
             .waiting(BuiltInSentence(draw.round.wording, content: content), locked: draw.locked.count, total: Seat.allCases.count)
         case .revealed(let shown, _):
             .open(.init(shown, words: shown.round.wording, world: content.world))
-        case .finished(let card): .finished(FinishedLine(card.text))
+        case .finished(let card): .last(card.text, card.shown)
         }
     }
 }

@@ -52,6 +52,7 @@ struct TableScreen: View {
                     clock
                     Text(TableWords.window(table)).font(.strong)
                     if table.coachWord == nil { Text(TableWords.ring(table)).font(.small) }
+                    if let line = table.feelLine { Text(line) }
                 }
                 seats
             } footer: {
@@ -105,16 +106,14 @@ struct TableScreen: View {
                     second = min(max(next, 0), table.end)
                 }
             if !wide || textSize.isAccessibilitySize { turns }
-            if !table.ribbons.isEmpty {
-                // Two lines are always kept here, so nothing jumps when a seat is chosen.
-                ZStack(alignment: .topLeading) {
-                    Text(" \n ").accessibilityHidden(true)
-                    if let ribbon = table.ribbon(of: following) {
-                        Text("Following seat \(ribbon.id.rawValue). \(TableWords.position(of: ribbon, at: second, in: table.world))")
-                    }
+            // The longest of these lines always has its room, at every text size, so nothing jumps when a seat is chosen.
+            ZStack(alignment: .topLeading) {
+                ForEach(table.ribbons, id: \.id) { ribbon in
+                    Text("Following seat \(ribbon.id.rawValue). \(TableWords.position(of: ribbon, at: second, in: table.world))")
+                        .opacity(ribbon.id == following ? 1 : 0).accessibilityHidden(ribbon.id != following)
                 }
-                .font(.strong)
             }
+            .font(.strong)
         }
     }
 

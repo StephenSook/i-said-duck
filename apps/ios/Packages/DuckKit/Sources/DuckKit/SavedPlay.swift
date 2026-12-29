@@ -108,7 +108,7 @@ public struct DrawingID: Codable, Equatable {
     private struct Solo: Codable, Sendable {
         var version = 1
         let map: String?
-        let room: Room.Snapshot
+        var room: Room.Snapshot
         let page: Page
         let line: LastLine
         let sentence: String?
@@ -349,7 +349,7 @@ public struct DrawingID: Codable, Equatable {
             if !unreadable.contains(.solo), read(.soloDrawing) != nil { discard(.soloDrawing, after: Self.drawingLost) }
             return nil
         }
-        guard let saved = try? JSONDecoder().decode(Solo.self, from: data),
+        guard var saved = try? JSONDecoder().decode(Solo.self, from: data),
               saved.version == 1,
               let example = content.examples.first(where: { $0.world.name == (saved.map ?? content.world.name) }),
               let room = try? saved.room.restore(example) else {
@@ -359,6 +359,10 @@ public struct DrawingID: Codable, Equatable {
         }
         if let drawing = readDrawing(.soloDrawing), drawing.id != room.drawingID {
             discard(.soloDrawing, after: Self.drawingLost)
+        }
+        if saved.room.revealed.contains(where: { $0.reasons?.contains { $0.reason.feel != nil } == true }) {
+            saved.room.revealed = Room.Snapshot(room).revealed
+            write(try JSONEncoder().encode(saved), to: .solo)
         }
         openings = saved.openings ?? []
         if let sentence = saved.sentence { remember(room, sentence: sentence) }

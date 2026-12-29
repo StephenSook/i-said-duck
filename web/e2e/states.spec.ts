@@ -398,7 +398,7 @@ test.describe('double press', () => {
       }
       await twice(coach, 'Show all five')
       await expect(big!.locator('[data-arrow]')).toHaveCount(5)
-      await expect(big!.locator('[data-said]')).toContainText('3 of 5 were guessing: seats 1, 3 and 5.')
+      await expect(big!.locator('[data-said]')).toContainText('3 of 5 were guessing.')
       await twice(players[0]!, 'Show it on this phone')
       for (const p of [players[0]!, big!, coach]) await play(p)
       await correct(coach)

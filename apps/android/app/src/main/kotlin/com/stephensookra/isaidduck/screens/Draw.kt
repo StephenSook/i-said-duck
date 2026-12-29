@@ -86,6 +86,9 @@ import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.World
 import com.stephensookra.isaidduck.room.drawingFault
 import com.stephensookra.isaidduck.room.middle
+import com.stephensookra.isaidduck.room.live.Reason
+import com.stephensookra.isaidduck.room.live.ReasonRoom
+import com.stephensookra.isaidduck.room.live.wordChoices
 import com.stephensookra.isaidduck.room.location
 import com.stephensookra.isaidduck.room.nearestPlace
 import com.stephensookra.isaidduck.room.showDragHint
@@ -112,6 +115,23 @@ fun Draw(
     val guessing = skipGuess != null
     val title = if (recorded != null) "Recorded run" else if (guessing) "Where will seat ${seat.number} go? Only you see this guess." else "Seat ${seat.number} of 5"
 
+    var asking by remember(round.id, seat) { mutableStateOf(false) }
+    fun lock(draft: Draft, reason: Reason? = null) {
+        val taken = game.send(Player(seat)) { ClientMsg.Lock(it, draft, reason) }
+        haptics.performHapticFeedback(if (taken) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+    }
+    if (asking && onLock == null) {
+        Page(title, Paint.sun, onAbout = null, footer = {
+            QuietButton("Back", colour = Paint.ink) { asking = false }
+        }) {
+            Text("\"${round.wording}\"", style = Type.quote)
+            OneWord("${round.id}-${seat.number}", wordChoices(round.wording), ReasonRoom.Solo) {
+                lock(game.desk.sketch.draft(dot), it)
+            }
+        }
+        return
+    }
+
     val wide = twoColumns()
     val picture: @Composable ColumnScope.() -> Unit = {
         DragHint(game, guessing)
@@ -128,8 +148,7 @@ fun Draw(
                     if (game.refusal == null) onLock(draft)
                     return@MainButton
                 }
-                val taken = game.send(Player(seat)) { ClientMsg.Lock(it, draft) }
-                haptics.performHapticFeedback(if (taken) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+                lock(draft)
             }
         },
     ) {
@@ -159,6 +178,10 @@ fun Draw(
             if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt().coerceIn(times.indices) + 1)) { game.sketch { copy(leaveAt = it) } }
             if (!guessing) Pick("Ability", sketch.ability ?: "None", listOf("None") + Sentences.abilities) { game.sketch { copy(ability = Sentences.abilities.getOrNull(it - 1)) } }
             if (sketch.ability != null && !sketch.hold) Pick("Use it", uses.first { it.second == sketch.useAt }.first, uses.map { it.first }) { game.sketch { copy(useAt = uses[it].second) } }
+        }
+        if (onLock == null) QuietButton("Lock with a reason", colour = Paint.ink) {
+            game.refusal = floor.drawingFault(game.desk.sketch.draft(dot), dot, round.endsAt)
+            asking = game.refusal == null
         }
         // With very large text the map is far above the button, so the reason is said beside the button.
         if (bigText()) Fault(game.refusal)

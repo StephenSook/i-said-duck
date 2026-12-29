@@ -1,5 +1,7 @@
 # I Said Duck
 
+**[Open it now](https://i-said-duck.stephensookra.workers.dev)** · **[Habit map](https://i-said-duck.stephensookra.workers.dev/habits)**. No account. All rounds there are made up.
+
 **I Said Duck lets a VALORANT coach test a call before the match.** She writes one sentence. Five players draw their paths in private and tap the word they acted on. She sees their arrows together, rewrites the call and tries a similar round.
 
 The coach picks the goal before anyone draws. Here, one player must clear the alarm box before entry.
@@ -11,8 +13,6 @@ All teams, maps and rounds are made up (`madeUp: true`).
 **Five plans both times.** Nobody clears the box in the first round. **Seat 2 clears it in the second.**
 
 Different paths can make a good team plan when the job gets done. We changed the call and gave Seat 2 a new path and a drone.
-
-**[Open it now](https://i-said-duck.stephensookra.workers.dev)**. No account. All rounds there are made up.
 
 ## Run it
 

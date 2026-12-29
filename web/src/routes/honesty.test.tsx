@@ -10,14 +10,17 @@ vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.Reac
 
 it('says what we compare and names the shake limit and cutoff', async () => {
   vi.stubGlobal('__TEST_TABLE__', testTable({}))
-  for (const key of ['BUILD_ID', 'MARKED_READER_RESULT', 'READER_GUESSES', 'PEEK_SCREEN_RESULT', 'MADE_UP_HABIT_RESULT']) vi.stubGlobal('__' + key + '__', 'test')
+  const report = readerReport()
+  vi.stubGlobal('__MARKED_READER_RESULT__', report.text)
+  for (const key of ['BUILD_ID', 'READER_GUESSES', 'PEEK_SCREEN_RESULT', 'MADE_UP_HABIT_RESULT']) vi.stubGlobal('__' + key + '__', 'test')
   try {
     const { How } = await import('./More.tsx')
     const html = render(<MemoryRouter><How /></MemoryRouter>)
     expect(html).toContain('We compare the paths players draw. We cannot tell what they understood.')
     expect(html).toContain(`up to ${constants.shakes.toLocaleString('en-US')} times`)
     expect(html).toContain(`more than 1 time in ${1 / constants.unsureAbove}`)
-    expect(html).toContain(readerReport().range)
+    expect(html).toContain(report.range)
+    expect(html.match(/<summary[^>]*>([^<]*)<\/summary>/)?.[1]).toContain('24 of 30, Dec 26, 2026. We missed our goal of 26.')
     expect(html).toContain('The first report gave away some answers.')
     expect(html.match(/Not tested yet/g)).toHaveLength(4)
   } finally { vi.unstubAllGlobals() }
@@ -39,6 +42,8 @@ it('distinguishes practice, live saves and room keys on each device', () => {
   expect(html).toContain('24 hours after their last save')
   expect(html).toContain('On iPhone and iPad, seat keys have no time limit')
   expect(html).toContain('Forget rooms')
+  // The server keeps a guess until the reveal, so no page may say that it is never saved.
+  expect(html).toContain('Teammate guesses go when arrows open.')
   expect(html.trim().split(/\s+/).length).toBeLessThanOrEqual(310)
   expect(html).toContain('camera')
   expect(html).toContain('Bluetooth')
