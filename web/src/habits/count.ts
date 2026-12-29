@@ -59,6 +59,9 @@ export function find(look: Look, data: HabitData): Seen {
   if (data.abilities.some((a) => a.ability === look.ability && !a.recorded)) return { kind: 'empty', why: 'unrecorded', count: null }
   const habit = data.habits.find((h) => fits(h, look))
   if (habit) {
+    if (data.permissions?.singleRounds === false) {
+      return { kind: 'habit', habit, boxes: [], early: habit.early, later: habit.later, narrowed: false }
+    }
     const narrowed = EXTRAS.some((k) => look[k])
     const boxes = slice(habit, look)
     const [early, later] = [countOf(boxes, 'early'), countOf(boxes, 'later')]
@@ -123,7 +126,7 @@ export function read(query: URLSearchParams, data: HabitData): Look {
   base ??= { team: '', map: Object.keys(data.worlds)[0] ?? '', side: 'defence', ability: data.abilities[0]?.ability ?? '', agent: '' }
   const pick = { team: base.team, map: base.map, side: base.side, ability: base.ability, ...said } as Pick<Look, Pick4>
   const later = text('later') === '1'
-  const extra = isWeapon(pick.ability) ? () => '' : text
+  const extra = isWeapon(pick.ability) || data.permissions?.singleRounds === false ? () => '' : text
   return {
     ...pick, agent: data.abilities.some((a) => a.ability === pick.ability && a.agent === agent) ? agent : '',
     patch: extra('patch'), when: extra('when'), weapon: extra('weapon'), comp: extra('comp'),

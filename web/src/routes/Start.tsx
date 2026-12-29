@@ -1,5 +1,6 @@
 import { describe, spotName } from '../map/describe.ts'
-import { instruction, ourTurret, perspective } from '../us.ts'
+import { openingFor } from '../local/opening.ts'
+import { ourTurret, perspective } from '../us.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
 import { lazy, Suspense, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
@@ -60,7 +61,7 @@ export function RoundFilters({ content = madeUp, habit, onHabit, waiting }: {
 }
 
 /** The first page: the coach, her sentence, and the map she means. */
-export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fault, waiting, retry }: { content: Content; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean; retry?: boolean }) {
+export function Start({ children, content, passing, onPass, slot, view, onHabit, onGo, fault, waiting, retry }: { children?: React.ReactNode; content: Content; passing: boolean; onPass: (passing: boolean) => void; slot: string; view: Extract<View, { phase: 'writing' }>; onHabit: (id: string) => void; onGo: (wording: string, goals: Goal[]) => void; fault: string | null; waiting: boolean; retry?: boolean }) {
   const { world } = content
   const id = useId()
   const editor = useRef<HTMLTextAreaElement>(null)
@@ -68,9 +69,11 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
   const still = useStill()
   const [opens, setOpens] = useState(() => !still && !kept('duck-opened', true))
   const us = view.habit.id === ourTurret
-  const first = us ? instruction : firstWords(view.habit)
-  const { text, typed, setText, picked, setPicked, saved } = useSentence(slot, first)
-  const [edit, setEdit] = useState(us || text !== first || picked.length !== 1 || picked[0] !== 0)
+  const { pair, index } = openingFor(view.scene.id)
+  const first = pair?.words ?? firstWords(view.habit)
+  const { text, typed, setText, picked, setPicked, saved } = useSentence(slot, first, index)
+  const suggested = picked.length === 1 && picked[0] === index
+  const [edit, setEdit] = useState(us || text !== first || !suggested)
   // The pressed button goes away with its view, so the next key must already belong to what took its place.
   const turned = useRef(false)
   const turn = (to: boolean) => { turned.current = true; setEdit(to) }
@@ -98,7 +101,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
     held.current = undefined
   })
   const draw = <button ref={main} className="button main-button" aria-disabled={waiting}>{waiting ? 'One moment' : 'Draw what you would do'}</button>
-  const canPlay = world.name === madeUp.world.name && !waiting && !passing && !edit && !typed
+  const canPlay = index === 0 && world.name === madeUp.world.name && !waiting && !passing && !edit && !typed
   const more = !edit && <div className="order-7 flex flex-wrap items-center gap-2">
     {canPlay && <button type="button" ref={trigger} className="toggle max-sm:px-3 max-sm:text-base" aria-haspopup="dialog"
       onClick={() => setExample(true)}>Play the example</button>}
@@ -147,7 +150,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}
-              <p className="note">{note} <SourceTag from="counted" madeUp={view.scene.madeUp} /></p>
+              <p className="note">{note}{suggested && pair && ' ' + pair.why} <SourceTag from="counted" madeUp={view.scene.madeUp} /></p>
               {us && <p className="m-0 text-base">{approval(content.scenes.find(s => s.scene.id === view.scene.id))}</p>}
               {fault && <div className="fault">
                 <p className="m-0" role="alert">{fault}</p>
@@ -160,6 +163,7 @@ export function Start({ content, passing, onPass, slot, view, onHabit, onGo, fau
               : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-528px)))]'}>
               {!afterMap && more}
               {!us && <RoundFilters content={content} habit={habit} onHabit={onHabit} waiting={waiting} />}
+              {children}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />
               {afterMap && draw}

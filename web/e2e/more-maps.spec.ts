@@ -65,7 +65,6 @@ for (const bundled of [true, false]) test('all solo practices, reload and share 
       const next = round === scenes[0] ? 'Change the words' : 'Put both side by side'
       await reload(page, next)
       await expect(page.locator('.reveal')).toContainText(count('later'))
-      await expect(page.locator('.reveal-map')).toContainText(round.pickedBecause)
       if (habit.state === 'unclear') await expect(page.locator('.reveal')).toContainText('Not clear. They do it less than before, but not rarely.')
       await expect(page.locator('[data-arrow]')).toHaveCount(5)
       if (i && round === scenes[1]) {

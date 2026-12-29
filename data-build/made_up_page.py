@@ -16,6 +16,7 @@ import build_all
 import habits
 import load
 import made_up
+import season_page
 import stats
 import tried
 import weapons
@@ -154,10 +155,6 @@ def pondside() -> dict:
     }  # fmt: skip
 
 
-# A team that keeps its own notes, and the habit those notes are about. It fills the one finished sentence.
-OLD_NOTES = [{"keptBy": "Teapots", "habitId": "lanterns-courtyard-defence-trapwire"}]
-
-
 def _saved(**lists) -> str:
     """One row on each line, so a change is easy to read."""
     parts = []
@@ -169,10 +166,10 @@ def _saved(**lists) -> str:
     return '{"madeUp":true,\n' + ",\n".join(parts) + "}\n"
 
 
-def season_answers(found, casts, rounds, groups=None):
+def season_answers(found, casts, rounds, groups=None, comparisons=None):
     keys = {k: made_up.SCHEMA["rounds"][k] for k in load.ROUND}
     no_plants = pl.DataFrame(schema={**keys, "round_seconds": pl.Float64})
-    return answers.find_answers(found, casts, rounds, no_plants, groups=groups)
+    return answers.find_answers(found, casts, rounds, no_plants, groups=groups, comparisons=comparisons)
 
 
 def page_files() -> dict[str, str]:
@@ -190,14 +187,27 @@ def page_files() -> dict[str, str]:
     # The page looks these up by name. Two made-up teams never share one.
     assert len(main_player) == len(counted) == len(views)
     looked, abilities = tried.look(casts, rounds)
-    tries = season_answers(found, casts, rounds)
+    comparisons = []
+    tries = season_answers(found, casts, rounds, comparisons=comparisons)
+    _, missing = load.team_rounds(s.tables())
+    _, skipped = load.good_casts(s.tables(), rounds, dict.fromkeys(made_up.MAPS, made_up.BOX))
+    by_side = {
+        side: (
+            habits.count_cases(casts, rounds, side),
+            build_all.checks(casts, rounds, side, found if side == "defence" else []),
+            habits.luck_units(casts, rounds, side),
+        )
+        for side in ("defence", "attack")
+    }
+    depth = build_all.evidence(casts, rounds, found, comparisons, missing | dict(skipped), by_side)
     return {
         "habits.json": _saved(habits=pond["habits"]),
         "season/habits.json": _saved(ownTeam="Teapots", habits=found),
         "answers.json": _saved(answers=pond["answers"] + tries),
         "weapons.json": _saved(weapons=pond["weapons"] + views, mainPlayer=pond["mainPlayer"] | main_player),
         "tried.json": _saved(abilities=pond["abilities"] + abilities, tried=pond["tried"] + looked,
-                             oldNotes=OLD_NOTES),
+                             oldNotes=season_page.old_notes(found, "Teapots", build_all.opponents(rounds)),
+                             depth=depth),
     }  # fmt: skip
 
 

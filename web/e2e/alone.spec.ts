@@ -318,6 +318,8 @@ test('playable filters share a row above the map and leave the first move in vie
   }
   await page.getByLabel('Opponent').selectOption({ index: 1 })
   await expect(page.locator('.note')).toContainText('Swans')
+  await expect(page.locator('.sentence')).toContainText('Go around the alarm box')
+  await expect(page.locator('main')).toContainText('The box cannot reach the stairs.')
   await page.locator('.main-button').press('Enter')
   await expect(lock(page)).toBeVisible()
 })

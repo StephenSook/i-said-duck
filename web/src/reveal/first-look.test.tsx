@@ -56,7 +56,7 @@ it('credits the same agent on the practice start and the table', () => {
   const content = practiceContent(ourTurret)
   const view = viewFor('coach', newRoom(content))
   if (view.phase !== 'writing') throw Error(view.phase)
-  expect(content.scenes.map(s => s.approvedBy)).toEqual(['agent', 'agent'])
+  expect(content.scenes.map(s => s.approvedBy)).toEqual(['agent', 'agent', 'agent', 'agent'])
   const start = <Start content={content} slot="test" passing={false} onPass={vi.fn()}
     onGo={vi.fn()} onHabit={vi.fn()} view={view} fault={null} waiting={false} />
   for (const page of [start, <Practice key="table" />]) {

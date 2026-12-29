@@ -64,10 +64,12 @@ export function Filters({ look, data, open, onOpen, go }: { look: Look; data: Ha
         <Choose name="Agent (character)" value={look.agent} onPick={set('agent')}>
           <option value="">Any</option>{list.agent.map((a) => <option key={a} value={a}>{nice(a)}</option>)}
         </Choose>
+        {data.permissions?.singleRounds !== false && <>
         {extra('patch', 'Patch (game version)', 'Any', (v) => `Patch ${v}`)}
         {extra('when', 'Round time', 'Any', (v) => WINDOW_PICK[v as keyof typeof WINDOW_PICK] ?? v)}
         {extra('weapon', 'Starting weapon', 'Any', nice)}
         {extra('comp', 'Line-up (team characters)', 'Any', (v) => v.split(',').map(nice).join(', '))}
+        </>}
       </div>
     </form>
   )

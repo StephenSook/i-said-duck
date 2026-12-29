@@ -1,6 +1,7 @@
 // The coach writes here: the first sentence, the new sentence, and the last line. The same forms serve one person alone and a full room.
 import type { Content } from '../content.ts'
 import { RecordingChoice } from '../local/RecordingChoice.tsx'
+import { openingFor } from '../local/opening.ts'
 import { ourTurret } from '../us.ts'
 import type { Card, Goal, Shown } from '@duck/contracts'
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -24,9 +25,11 @@ const Fault = ({ why }: { why: string | null }) => why && <p className="fault m-
 
 const NotSaved = ({ saved, what = 'sentence' }: { saved: boolean; what?: string }) => !saved && <p className="fault m-0" role="alert">Not saved. If this page closes, your {what} is gone.</p>
 
-export function FirstWords({ runs, slot, example, filled, fault, busy, onGo }: { runs?: Content['recorded']; slot: string; example: string; filled: boolean; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
+export function FirstWords({ runs, slot, sceneId, example: fallback, filled, fault, busy, onGo }: { runs?: Content['recorded']; slot: string; sceneId: string; example: string; filled: boolean; fault: string | null; busy: boolean; onGo: (wording: string, goals: Goal[]) => void }) {
   const id = useId()
-  const { text, setText, picked, setPicked, saved } = useSentence(slot, filled ? example : '')
+  const { pair, index } = openingFor(sceneId)
+  const example = pair?.words ?? fallback
+  const { text, setText, picked, setPicked, saved } = useSentence(slot, filled ? example : '', index)
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
       <label className="grid gap-1" htmlFor={id}><b>One sentence for tomorrow</b>
@@ -35,6 +38,7 @@ export function FirstWords({ runs, slot, example, filled, fault, busy, onGo }: {
       {!text && <button type="button" className="toggle justify-self-start" onClick={() => { setText(example); document.getElementById(id)?.focus() }}>Use an example</button>}
       {!!runs?.length && <RecordingChoice key={text} runs={runs} text={text} setText={setText} field={id} busy={busy} />}
       <PickGoals picked={picked} onChange={setPicked} />
+      {pair && picked.length === 1 && picked[0] === index && <p className="m-0">{pair.why}</p>}
       <Fault why={fault} /><NotSaved saved={saved} />
       <button className="button justify-self-start" disabled={busy}>Lock the words and send them</button>
     </form>

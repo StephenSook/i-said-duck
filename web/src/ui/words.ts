@@ -1,8 +1,10 @@
 import type { Goal, Habit, RoundBox } from '@duck/contracts'
 import { LATER_ROUNDS, OFTEN } from '../habits/rule.ts'
-import { dates, day, share } from '@duck/contracts/lines'
+import { dates as period, day, share as fraction } from '@duck/contracts/lines'
 
-export { dates, day, share }
+export { day }
+export const dates = (c: Habit['early']) => c.from ? period(c) : 'Dates unavailable'
+export const share = (c: Habit['early']) => c.from ? fraction(c) : `${c.hits} ${c.hits === 1 ? 'round' : 'rounds'}`
 
 /** "recon-bolt" becomes "Recon bolt". Names people gave stay as they are. */
 export const nice = (name: string) => (name && name === name.toLowerCase() ? name[0]!.toUpperCase() + name.slice(1).replaceAll('-', ' ') : name)
