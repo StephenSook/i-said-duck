@@ -1,5 +1,6 @@
 import type { Draft, SessionClosed, SessionCreated, SessionOpened, Shown, View } from '@duck/contracts'
 import { parseDraft, parseServerMsg } from '@duck/contracts/parse'
+import { feelCounted } from './feel.ts'
 import { savedHere } from '../ui/SaveSession.tsx'
 import { forgetSession, savedSentences } from './library.ts'
 
@@ -59,7 +60,7 @@ export function opened(data: unknown, id: string): SessionOpened {
   const shown = rounds.map((now: unknown): Shown => {
     const revealed = view({ phase: 'revealed', now, before: null, control: null })
     if (revealed.phase !== 'revealed' || revealed.now.answers.some(a => !a.path.length)) throw new SessionError('reply')
-    return revealed.now
+    return feelCounted(revealed.now)
   })
   const draft = parseDraft(mine, 'mine')
   if (!draft.path.length) throw new SessionError('reply')

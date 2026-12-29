@@ -63,6 +63,7 @@ class Table private constructor(
     val limit = start + content.constants.openWindow
     val end = maxOf(limit, details.arrows.maxOfOrNull { it.thereAt } ?: limit)
     val result = details.result
+    val feelLine = details.feelLine
     val coachWord = if (details.coachReading == null) null else details.spotWord
     val ribbons = details.arrows.zip(visits) { arrow, visit -> Ribbon(arrow, content.constants.runSpeed, end, visit, coachWord == null) }
     val covered = ribbons.mapNotNull { it.cover(start, spot) }.fold(limit, ::minOf)

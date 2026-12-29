@@ -7,7 +7,7 @@ import type { Step, StepLink } from './useSteps.ts'
 import { apply, newRoom, SEATS, type Room } from './room.ts'
 
 // The first page never needs this file. It arrives with the first result or the idle demo.
-function playFive(room: Room, data: Pick<SavedArrows, 'answers' | 'reasons'>) {
+function playFive(room: Room, data: SavedArrows) {
   if (data.answers.length !== SEATS.length) throw Error('Missing answers.')
   const roundId = room.now.id
   const tools = { now: room.now.sealedAt }
@@ -24,7 +24,9 @@ function playFive(room: Room, data: Pick<SavedArrows, 'answers' | 'reasons'>) {
     room = said.room
   }
   if (room.now.reasons.length !== data.reasons.length) throw Error('Duplicate reason.')
-  return afterLock(room)
+  const result = afterLock(room)
+  if (data.feelCount) result.shown.at(-1)!.feelCount = data.feelCount
+  return result
 }
 
 // Rebuild the coach's reading separately. The visitor's seal and finish still belong to their own practice.
@@ -52,7 +54,8 @@ async function loadRecording(content: Content, run: Run) {
   const source = { recordedOn, people, sawRoundBefore, group, practiceGoal: !('rounds' in data) }
   // Old files kept only arrows. Use the same practice goal on every screen.
   const tries: RecordedRound[] = 'rounds' in data ? data.rounds : [{
-    madeUp: data.madeUp, answers: data.answers, reasons: data.reasons, scene: content.scenes.findIndex(s => s.scene.id === run.sceneId),
+    madeUp: data.madeUp, answers: data.answers, reasons: data.reasons, ...(data.feelCount && { feelCount: data.feelCount }),
+    scene: content.scenes.findIndex(s => s.scene.id === run.sceneId),
     wording: run.wording, kind: run.kind, recordedOn, sawRoundBefore, goals: [GOALS[0]!.goal],
   }]
   const first = tries[0]

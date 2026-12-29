@@ -92,8 +92,18 @@ it.each(['sure', 'guessing'] as const)('keeps %s private through a reload until 
   const waiting = step(back, 1, { type: 'skip-guess', roundId })
   const revealed = step(waiting, 'coach', { type: 'reveal', roundId })
   expect(viewFor('coach', waiting)).toMatchObject({ reasonCount: 1 })
+  const count = { guessing: Number(feel === 'guessing'), sure: Number(feel === 'sure') }
+  const old = structuredClone(packRoom(revealed))
+  delete old.shown[0]!.feelCount
+  old.now.reasons = old.shown[0]!.reasons = [{ seat: 1, reason }]
+  for (const current of [revealed, unpackRoom(old, madeUp)]) {
+    expect.soft(current.shown[0]?.feelCount).toEqual(count)
+    expect.soft(JSON.stringify(packRoom(current)).includes('"feel":')).toBe(false)
+  }
   for (const role of ['coach', 'screen', 1, 2, 3, 4, 5] as const) {
-    expect(JSON.stringify(viewFor(role, revealed))).toContain(`"feel":"${feel}"`)
+    const view = viewFor(role, revealed)
+    expect(view).toMatchObject({ now: { feelCount: count } })
+    expect(JSON.stringify(view)).not.toContain('"feel":')
     const hidden = /"feel"|\bsure\b|\bguessing\b/i
     if (role !== 1) expect(JSON.stringify(viewFor(role, room))).not.toMatch(hidden)
     expect(JSON.stringify(viewFor(role, waiting))).not.toMatch(hidden)

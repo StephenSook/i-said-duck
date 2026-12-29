@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck.room
 
+import com.stephensookra.isaidduck.room.live.Reason
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -20,6 +21,28 @@ class RoomTest {
         val dot = room.drawing.scene.dot(seat(1))
         return Draft(listOf(dot, Point(11.618, 5.7721)), leaveAt = 3.25, stamp = Stamp("SecretMark", 0.5))
     }
+    @Test fun soloCountsAndCleansOldSaves() {
+        var room = Room(madeUp).sealed()
+        for (n in 1..5) {
+            val choice = when (n) { 5 -> null; 4 -> "sure"; else -> "guessing" }
+            val reason = Reason("clear", "chose-it", choice)
+            room = room.after(players[n - 1], ClientMsg.Lock(room.roundId, walk(room.drawing.scene, seat(n), "Long gate"), reason))
+        }
+        val drawing = room.save()
+        assertContains(drawing, "\"feel\":")
+        val old = drawing.replace("\"Drawing\"", "\"Revealed\"")
+        for (back in listOf(Room.open(madeUp, drawing).shown(), Room.open(madeUp, old))) {
+            val saved = back.save()
+            assertFalse("\"feel\":" in saved)
+            assertContains(saved, "\"feelCount\":")
+            val shown = Room.open(madeUp, saved).revealed.now
+            assertEquals("3 of 5 were guessing. 1 did not say.", shown.details.feelLine)
+            assertEquals(shown.details.feelLine, Table(madeUp, shown).feelLine)
+            assertFalse("Seat 1 was guessing" in shown.spoken)
+            assertEquals(5, shown.reasons.size)
+        }
+    }
+
     private val marks = listOf("11.618", "5.7721", "3.25", "SecretMark")
 
     @Test fun `before the reveal, no screen gets another arrow`() {

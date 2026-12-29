@@ -28,6 +28,7 @@ struct MapPicture: View, Animatable {
     /// After the reveal the word makes room for the arrows. While someone draws it stays where it is, under their arrow.
     var revealed = false
     var playback: TableModel.Playback?
+    var guess: LiveSeat.Guess?
     @ScaledMetric(relativeTo: .caption) private var textScale = 1.0
 
     nonisolated var animatableData: Double {
@@ -132,6 +133,18 @@ struct MapPicture: View, Animatable {
         }
         for (arrow, trail) in trails {
             finish(arrow, trail, withHead: short[arrow.seat] == nil, in: context)
+        }
+        if let guess = map.guess {
+            let path: Path
+            if guess.draft.hold, let index = map.scene.players.firstIndex(where: { $0.seat == guess.about }) {
+                let box = dots[index].insetBy(dx: -2 * ringGap, dy: -2 * ringGap)
+                path = Path(roundedRect: box, cornerRadius: box.height / 2)
+            } else {
+                path = line(guess.draft.path)
+            }
+            for (colour, width) in [(Look.paper, 5.0), (Look.ink, 3.0)] {
+                context.stroke(path, with: .color(colour), style: StrokeStyle(lineWidth: width, lineJoin: .round, dash: [6, 5]))
+            }
         }
         if map.revealed { pill(word, scale: scale, in: context) }
         for (player, box) in zip(map.scene.players, dots) {

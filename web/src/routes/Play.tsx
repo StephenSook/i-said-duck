@@ -17,6 +17,7 @@ import { playerLine } from '../local/lines.ts'
 import { roomLine, sawBefore, useSeen } from '../local/useSeen.ts'
 import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
+import { FeelLine } from '../reveal/Paths.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { LineNote, Outside, roomEnded, RoomWait, RoomRound } from '../ui/Join.tsx'
 import { Poster } from '../ui/Poster.tsx'
@@ -84,7 +85,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
             fault={fault} busy={busy} button="Keep my guess" onLock={(draft) => send({ type: 'guess', roundId: round.id, aboutSeat: view.aboutSeat, draft })}>
             {ended ? <p className="typed m-0">"{round.wording}"</p> : <>
             <h1 className="m-0 text-2xl font-black">Where will seat {view.aboutSeat} go?</h1>
-            <p className="m-0">A guess for fun. It is never scored or saved, and only you see it.</p>
+            <p className="m-0">A guess for fun. It is never scored, and only you see it. The room deletes it when the arrows open.</p>
             <button type="button" className="toggle justify-self-start" disabled={busy} onClick={() => send({ type: 'skip-guess', roundId: round.id })}>Skip</button>
             </>}
           </DrawPad>
@@ -113,6 +114,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
           <p className="m-0 font-black">Seat {seat}, your line</p>
           <h1 className="typed m-0 text-3xl leading-tight font-black">{mine ?? line}</h1>
           {mine !== null && <p className="typed m-0"><b>For everyone: </b>{line}</p>}
+          {shown && <FeelLine shown={shown} />}
           <p className="m-0 text-base">{CARD_USE}</p>
         </div></Poster>
       )

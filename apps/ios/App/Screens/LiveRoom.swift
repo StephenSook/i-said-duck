@@ -82,7 +82,7 @@ struct LiveRoom: View {
             }
         case .revealed(let now, let before, let control):
             if let floor = line.maps.current {
-                LiveReveal(now: now, before: before, control: control, seat: seat, floor: floor).id(now.round.id)
+                LiveReveal(now: now, before: before, control: control, seat: seat, floor: floor, guess: player.revealGuess).id(now.round.id)
             }
         case .finished(let all, let card, let mine):
             RoomCard(title: "Seat \(seat.rawValue), your line", words: mine.map(readable) ?? all,
@@ -174,6 +174,7 @@ private struct LiveReveal: View {
     let before, control: LiveShown?
     let seat: Seat
     let floor: LiveMap
+    let guess: LiveSeat.Guess?
     @Environment(RoomLine.self) private var line
     @State private var table = false
     @State private var position: Double?
@@ -193,7 +194,7 @@ private struct LiveReveal: View {
                 TableScreen(table: clock, solo: false) { table = false }
             } else {
                 Page(tone: Look.paleSky) {
-                    RevealBoard(now: facts, me: seat, clock: clock, position: $position) {
+                    RevealBoard(now: facts, me: seat, guess: guess, clock: clock, position: $position) {
                         // The arrows are drawn by now, so they do not draw themselves again on the way back.
                         Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
                     }

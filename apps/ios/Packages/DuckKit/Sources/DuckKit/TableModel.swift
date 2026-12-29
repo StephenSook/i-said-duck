@@ -74,6 +74,7 @@ public struct TableModel: Sendable {
     public let result: GoalResult
     public let ribbons: [Ribbon]
     public let coachWord: String?
+    public let feelLine: String?
 
     public init(content: Content, shown: Shown) {
         self.init(content: content, reveal: shown.reveal, entry: content.record(shown.round.scene.id).entryAt,
@@ -100,6 +101,7 @@ public struct TableModel: Sendable {
         self.end = end
         self.covered = covered
         result = reveal.result
+        feelLine = reveal.feelLine
         coachWord = reveal.coachReading == nil ? nil : reveal.spotWord
         ribbons = zip(reveal.arrows, visits).map {
             Ribbon($0, visit: $1, speed: content.constants.runSpeed, tableEnd: end, timed: reveal.coachReading == nil)

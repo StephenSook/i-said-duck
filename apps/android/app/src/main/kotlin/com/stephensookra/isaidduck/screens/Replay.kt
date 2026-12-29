@@ -52,7 +52,8 @@ internal fun openPage(sentence: String, scene: PublicScene, details: RevealDetai
         val second = time.doubleValue
         if (second < 0 || second >= table.end) details.spotWord else table.replayStatus(second)
     } }
-    return BigPage.Open(sentence, details.planCount, table.world, scene, table.spot, details.mapArrows(), details.arrows, word)
+    val count = listOfNotNull(details.planCount, details.feelLine).joinToString(" ")
+    return BigPage.Open(sentence, count, table.world, scene, table.spot, details.mapArrows(), details.arrows, word)
 }
 
 @Composable

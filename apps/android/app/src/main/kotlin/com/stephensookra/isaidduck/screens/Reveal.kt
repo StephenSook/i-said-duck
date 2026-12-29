@@ -135,6 +135,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
             if (now.missing.isEmpty()) Tag(TableWords.ALL)
             else Text(now.details.groupLine(alone = true), style = Type.small)
             Results(now.details, alone = true)
+            now.details.feelLine?.let { Text(it) }
         }
         CoachRead(game, now)
         if (first) QuietButton(now.lastAction) { game.open(Extra.LastLine) }
@@ -365,6 +366,7 @@ private fun Side(game: Game, shown: Shown) {
     Text(shown.details.planCount, style = Type.strong)
     if (shown.coachReading != null) Text(Sentences.COACH_CREDIT, style = Type.small)
     shown.details.callLine?.let { Text(it) }
+    shown.details.feelLine?.let { Text(it) }
     shown.details.ourLine?.let { Text(it) }
     if (shown.details.closeCall != null) Text(shown.details.goalLine)
     Text(shown.details.groupLine(alone = true), style = Type.small)

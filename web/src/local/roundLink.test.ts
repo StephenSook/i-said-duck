@@ -103,6 +103,23 @@ it.each(openings.pairs)('keeps both tries, the paths and card for $rounds', asyn
 })
 
 const linkFor = (data: string) => prefix + gzipSync(data).toString('base64url')
+it('counts an old link and leaves no choice in the next link', async () => {
+  const read = (link: string) => gunzipSync(Buffer.from(link.slice(prefix.length), 'base64url')).toString()
+  const old = JSON.parse(read(await roundLink(played(), origin)))
+  for (const s of old.shown) s.reasons = [{ seat: 1, reason: { word: 'wait', basis: 'chose-it', feel: 'guessing' } }]
+  const room = played()
+  room.shown[0]!.reasons = old.shown[0].reasons
+  expect(read(await roundLink(room, origin))).not.toContain('"feel":')
+  let replacement = ''
+  const back = await openRound(linkFor(JSON.stringify(old)), url => { replacement = url })
+  expect(replacement.startsWith(prefix)).toBe(true)
+  expect(read(replacement)).not.toContain('"feel":')
+  expect((await openRound(replacement)).shown).toEqual(back.shown)
+  expect(back.shown.map(s => s.feelCount?.guessing)).toEqual([1, 1])
+  expect(read(await roundLink(back, origin))).not.toContain('"feel":')
+  expect(inRouter(createElement(RoundResult, { room: back }))).toContain('1 of 5 was guessing. 4 did not say.')
+})
+
 it('rejects cut, broken, unknown, newer and oversized links and limits growth before parsing', async () => {
   const link = await roundLink(played(), origin)
   const json = gunzipSync(Buffer.from(link.slice(prefix.length), 'base64url')).toString()

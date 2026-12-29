@@ -28,6 +28,7 @@ private struct Session: Decodable {
         let goals: [Mark]
         let answers: [Move]
         let reasons: [LiveShown.Why]
+        let feelCount: FeelCount?
     }
 
     struct Mark: Decodable {
@@ -146,7 +147,7 @@ public struct Recording: Identifiable, Sendable {
             guard draft.endLevel == 0, draft.path.allSatisfy(content.world.contains),
                   draft.stamp.map({ Sentences.abilities.contains($0.ability) }) ?? true else { throw broken }
         }
-        let shown = Shown(round: round, kind: kind, answers: answers, goals: goals, content: content, reasons: part.reasons)
+        let shown = Shown(round: round, kind: kind, answers: answers, goals: goals, content: content, reasons: part.reasons, feelCount: part.feelCount)
         return .init(shown: shown, title: title, label: "Recorded run, \(header.people) people, \(readable(part.recordedOn)).",
                      seen: part.sawRoundBefore)
     }
