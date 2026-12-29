@@ -1,14 +1,14 @@
-import { seasonId } from '../source/index.ts'
+import { roomSeason } from '../local/roomKind.ts'
 import { SeasonChange } from './SeasonChange.tsx'
 import type { Draft, Seat, View } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { Why } from '../draw/Why.tsx'
 import { Head, Standing, type Doing } from '../art/Figures.tsx'
-import { ABILITIES, placesFor, world } from '../ground.ts'
+import { ABILITIES, placesFor } from '../ground.ts'
 import { keep } from '../local/keep.ts'
 import { LATE_LOCK, OTHER_LOCK, UNSURE_LOCK, type Send } from '../local/link.ts'
-import { InLiveRoom } from '../local/inLiveRoom.ts'
+import { InLiveRoom, useRoomContent } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
 import { playerLine } from '../local/lines.ts'
 import { roomLine, sawBefore, useSeen } from '../local/useSeen.ts'
@@ -29,7 +29,7 @@ export function Play() {
   const [open, setOpen] = useState(false)
   const drawing = (view?.phase === 'drawing' && !view.mine) || (view?.phase === 'guessing' && !view.myGuess)
   return (
-    <Shell loops={!drawing} tone={view?.phase === 'finished' || (view?.phase === 'revealed' && open) ? 'night' : 'sun'} title={typeof role === 'number' ? `Seat ${role}` : 'Take your seat'} bare>
+    <Shell madeUpRound={live && !!view} loops={!drawing} tone={view?.phase === 'finished' || (view?.phase === 'revealed' && open) ? 'night' : 'sun'} title={typeof role === 'number' ? `Seat ${role}` : 'Take your seat'} bare>
       {link.mismatch ? <SeasonChange wanted={link.mismatch} invite={invite} /> : view && typeof role === 'number'
         ? <InLiveRoom value={live}>
           <LineNote link={link} live={live} retry="/play" />
@@ -45,7 +45,9 @@ export type ScreenProps = { view: View; send: Send; fault: string | null; busy: 
 export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot, small = false, handoff = false, onOpen }: ScreenProps & { seat: Seat; small?: boolean; handoff?: boolean; onOpen?: (open: boolean) => void }) {
   const [guess, setGuess] = useState<{ round: string; seat: Seat; draft: Draft } | null>(null)
   const seen = useSeen(view, `duck-seen-${slot}-${seat}`)
-  const pad = 'round' in view ? `duck-draft-${slot}-${view.round.id}-${seat}-${seasonId}` : null
+  const content = useRoomContent()
+  const { world } = content
+  const pad = 'round' in view ? `duck-draft-${slot}-${view.round.id}-${seat}-${roomSeason(slot)}` : null
   const locked = view.phase === 'guessing' || (view.phase === 'drawing' && view.mine !== null)
   // Once the room has the arrow, the copy in this tab goes.
   useEffect(() => { if (pad && locked) keep(pad, null) }, [pad, locked])
@@ -62,7 +64,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
       const { round } = view
       if (view.phase === 'drawing' && !view.mine) return (
         <Pad small={small}>
-          <DrawPad key={round.id} ended={ended} slot={pad!} world={world} round={round} seat={seat} places={placesFor(round.scene) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
+          <DrawPad key={round.id} ended={ended} slot={pad!} world={world} round={round} seat={seat} places={placesFor(round.scene, content) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
             fault={fault} busy={busy} onLock={(draft) => send({ type: 'lock', roundId: round.id, draft })}>
             <Words seat={seat} wording={round.wording} notes={round.notes.text} />
           </DrawPad>
@@ -73,7 +75,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
       )
       if (view.phase === 'guessing' && !view.myGuess) return (
         <Pad small={small}>
-          <DrawPad key={`${round.id}-guess`} ended={ended} guess world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
+          <DrawPad key={`${round.id}-guess`} ended={ended} guess world={world} round={round} seat={view.aboutSeat} places={placesFor(round.scene, content) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
             fault={fault} busy={busy} button="Keep my guess" onLock={(draft) => send({ type: 'guess', roundId: round.id, aboutSeat: view.aboutSeat, draft })}>
             {ended ? <p className="typed m-0">"{round.wording}"</p> : <>
             <h1 className="m-0 text-2xl font-black">Where will seat {view.aboutSeat} go?</h1>
@@ -135,6 +137,7 @@ function Waiting({ seat, doing, title, line, children }: { seat: Seat; doing: Do
 }
 
 function Shown({ view, seat, guess, again, onOpen }: { view: Extract<View, { phase: 'revealed' }>; seat: Seat; guess: { seat: Seat; draft: Draft } | null; again: boolean; onOpen: ((open: boolean) => void) | undefined }) {
+  const { world } = useRoomContent()
   const [here, setHere] = useState(false)
   useEffect(() => { onOpen?.(here); return () => onOpen?.(false) }, [here, onOpen])
   if (!here) return (

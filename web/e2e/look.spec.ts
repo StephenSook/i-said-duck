@@ -19,7 +19,7 @@ async function toReveal(page: Page, { held = false, places = FIVE } = {}) {
   await page.goto('/')
   await press(page, START)
   await answerAllFive(page, places, async control => {
-    if (held && await page.getByRole('heading', { name: 'Seat 5 of 5' }).isVisible() && await control.evaluate(el => el.classList.contains('lock'))) {
+    if (held && await control.textContent() === 'Skip') {
       await page.clock.pauseAt(100_000)
     }
     await control.click()
@@ -131,6 +131,7 @@ test('a curved arrow starts and ends where the drawn one does', async ({ page })
     raw.push((await read())[0]!)
     await press(page, 'Lock my arrow')
   }
+  await press(page, /^Skip$/)
   await expect(page.locator('[data-spot="open"]')).toBeVisible()
   const drawn = await read()
   drawn.forEach((points, i) => expect([points[0], points.at(-1)], `seat ${i + 1}`).toEqual([raw[i]![0], raw[i]!.at(-1)]))
@@ -215,13 +216,13 @@ test.describe('with less motion', () => {
 test('the links sit in the bar on a laptop, and in a menu that gives focus back on a phone', async ({ page }) => {
   await page.goto('/')
   if (page.viewportSize()!.width >= 768) {
-    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['The story', 'Habit map', 'Together', 'How it works'])
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['The story', 'Habit map', 'Together', 'Coach room', 'How it works'])
     await expect(button(page, 'Menu')).toBeHidden()
     return
   }
   await button(page, 'Menu').tap()
   const sheet = page.getByRole('dialog', { name: 'Menu' })
-  await expect(sheet.getByRole('link')).toHaveText([/The story/, /Habit map/, /Together/, /How it works/])
+  await expect(sheet.getByRole('link')).toHaveText([/The story/, /Habit map/, /Together/, /Coach room/, /How it works/])
   await sheet.getByRole('button', { name: 'Close' }).tap()
   await expect(sheet).toBeHidden()
   await expect(button(page, 'Menu')).toBeFocused()
@@ -296,7 +297,7 @@ test('no drawing covers a word or a control, in a room and on the other pages', 
   test.slow()
   const sizes = sizesOf(info.project.name)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  for (const path of ['/how', '/privacy', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await clear(page, path, sizes, { art: path === '/nowhere' ? 0 : 2, words: 4 }) } // one file there, not many shapes
+  for (const path of ['/how', '/privacy', '/nowhere', '/play', '/screen']) { await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await expect(page.locator('.coach:not(:has(svg))')).toHaveCount(0); await clear(page, path, sizes, { art: path === '/nowhere' ? 0 : 2, words: 4 }) } // one file there, not many shapes
   await page.goto('/nowhere'); await expect(page.locator('.quiet-art')).toBeInViewport({ ratio: 0.9 })
   await page.locator('.quiet-art').evaluate((e) => (e as HTMLImageElement).decode())
   const empty = await openTabs(context, { seats: 0 })
@@ -367,4 +368,19 @@ test('text is large and strong enough, and buttons are easy to hit', async ({ pa
   await read('last line')
   await finish(page)
   await read('card')
+})
+
+test('on a slow line, the row about recorded answers comes without pushing the note down', async ({ page }) => {
+  let go = () => {}
+  const held = new Promise<void>(resolve => { go = resolve })
+  await page.route('**/Recording*.js', async route => { await held; await route.continue() })
+  await page.goto('/')
+  await press(page, 'Use my words')
+  const note = page.locator('.start-say .note')
+  const before = await note.evaluate(e => e.getBoundingClientRect().top + scrollY)
+  const row = page.getByText(/Draw one arrow or skip\.|Nobody has answered this yet\./)
+  await expect(row).toHaveCount(0)
+  go()
+  await expect(row).toBeVisible()
+  expect(await note.evaluate(e => e.getBoundingClientRect().top + scrollY)).toBeCloseTo(before, 0)
 })

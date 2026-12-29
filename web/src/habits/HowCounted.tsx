@@ -37,7 +37,7 @@ export function HowCounted() {
           <h3>Operator and Odin</h3>
           <p>We compare positions in two parts of the first {rule.WEAPON_SECONDS} seconds. A gap over {rule.MOVED} metres counts as a move. One round can count in both parts.</p>
           <h3>What we cannot say</h3>
-          <p>We see where the player stood, not where a throw came down. A habit says what they did. It does not say what they will do next.</p>
+          <p>We see where the player stood. We cannot see where a throw came down. A habit describes past rounds.</p>
         </div>
       </dialog>
     </>

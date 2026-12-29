@@ -1,13 +1,17 @@
 import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- check the first render without a browser
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import openings from '../../../content/made-up/openings.json'
 import { madeUp } from '../content.ts'
-import { practice } from '../local/courtyard.ts'
+import { examples, practice } from '../local/courtyard.ts'
 import { keep } from '../local/keep.ts'
 import { newRoom, writingView } from '../local/setup.ts'
 import { packRoom } from '../local/snapshot.ts'
 import { useSteps, type Step } from '../local/useSteps.ts'
+import { firstWords } from '../ui/Sentence.tsx'
+import { GOALS } from '../ui/words.ts'
 import { ourTurret } from '../us.ts'
+import { WayIn } from './OtherMaps.tsx'
 import { Practice, Solo } from './Solo.tsx'
 import { Start } from './Start.tsx'
 
@@ -30,8 +34,26 @@ it('opens the draft from the season form ahead of a drawing link', () => {
 })
 
 const reload = () => render(<MemoryRouter initialEntries={[{ pathname: '/', state: { step: 'open' } }]}>
-  <Practice choose={practice} />
+  <Practice choose={practice} WayIn={WayIn} />
 </MemoryRouter>)
+
+it('shows the reason and checks the suggested answer for each made-up opening', () => {
+  const maps = [...examples, practice(ourTurret)]
+  expect(openings.madeUp).toBe(true)
+  expect(openings.pairs.flatMap(p => p.rounds).sort()).toEqual(maps.flatMap(m => m.scenes.map(s => s.scene.id)).sort())
+  for (const pair of openings.pairs) for (const sceneId of pair.rounds) {
+    const room = newRoom(practice(null, sceneId), { sceneId, revealAfter: 0 })
+    keep('duck-step-open', { room: packRoom(room), side: '' })
+    const page = reload()
+    expect(page).toContain(pair.words ?? firstWords(writingView(room).habit))
+    expect(page).toContain(pair.why)
+    if (pair.place) expect(page).toContain('selected="">' + pair.place)
+    keep(`duck-words-${room.id}-start`, { text: words })
+    const edit = reload()
+    expect(edit).toContain(words)
+    expect(edit).toContain('checked=""/>' + GOALS.find(g => g.goal.how === pair.how)!.say)
+  }
+})
 
 it.each([false, true])('renders the saved opening before Steps, typed = %s', typed => {
   const room = newRoom(madeUp, { revealAfter: 0 })

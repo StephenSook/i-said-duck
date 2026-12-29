@@ -29,7 +29,7 @@ class PrintTest {
         val card = room.viewFor(Role.Coach) as View.Finished
         val file = File(context.cacheDir, "card.pdf")
         val attributes = PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.NA_LETTER).build()
-        file.outputStream().use { writeCard(it, Paper(attributes), card, content.world, CancellationSignal()) }
+        file.outputStream().use { writeCard(it, Paper(attributes), CardCopy(card), content.world, CancellationSignal()) }
         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { opened ->
             PdfRenderer(opened).use { pdf ->
                 assertEquals(1, pdf.pageCount)

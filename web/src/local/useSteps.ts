@@ -6,12 +6,13 @@ import type { Draft, Goal } from '@duck/contracts'
 import { GOALS } from '../ui/words.ts'
 import { madeUp } from '../content.ts'
 import { endVisit, keep, kept } from './keep.ts'
+import { openingFor } from './opening.ts'
 import { packRoom, type PackedRoom } from './snapshot.ts'
 import type { Room } from './room.ts'
 
 export type Side = '' | 'compare' | 'last'
 export type Step = { room: Room; side: Side; mine?: Draft | null; restarted?: boolean; saved?: boolean }
-export type StepLink = { round: string; words: string; step: string; goals: Goal[] }
+export type StepLink = { round: string; words: string; step: string; goals: Goal[]; run?: string }
 const MOST = 30
 const slot = (id: string) => `duck-step-${id}`
 type StoredStep = { room: PackedRoom; side: Side; mine?: Draft | null }
@@ -84,8 +85,10 @@ export function linkOf(step: Step): string {
   const { now, shown } = step.room
   const round = now.wording ? now : shown.at(-1) ?? now
   const params = new URLSearchParams({ round: now.sceneId, step: name, words: round.wording })
+  const run = now.recordingId ?? step.room.recordings?.[round.id]?.id
+  if (run) params.set('run', run)
   const goals = round.goals.map(g => g.how).join(',')
-  if (goals && goals !== GOALS[0]!.goal.how) params.set('goals', goals)
+  if (goals && goals !== openingFor(now.sceneId).goal.how) params.set('goals', goals)
   return '#' + params
 }
 export function readLink(hash: string): StepLink | null {
@@ -94,7 +97,8 @@ export function readLink(hash: string): StepLink | null {
   if (!round || !words) return null
   const marked = p.get('goals')?.split(',')
   const goals = GOALS.flatMap(({ goal }) => marked?.includes(goal.how) ? [goal] : [])
-  return { round, words, step: p.get('step') ?? 'draw', goals: goals.length ? goals : [GOALS[0]!.goal] }
+  const run = p.get('run')
+  return { round, words, ...(run ? { run } : {}), step: p.get('step') ?? 'draw', goals: goals.length ? goals : [openingFor(round).goal] }
 }
 
 declare global {
@@ -123,14 +127,14 @@ export function useSteps(
   const location = useLocation()
   const navigate = useNavigate()
   const fresh = location.state?.fresh
-  const [opening] = useState(() => window.duckDraft ? { id: window.duckDraft.id, key: location.key } : null)
+  const [opening] = useState(() => window.duckDraft ? { id: window.duckDraft.id, key: location.key, hash: location.hash } : null)
   // The logo hands this tab to a new person. Back inside a practice keeps both copies.
   useLayoutEffect(() => {
     if (!fresh) return
     endVisit()
     steps.clear()
   }, [fresh, location.key, steps])
-  const writing = opening?.key === location.key
+  const writing = opening?.key === location.key && opening.hash === location.hash
   const id = writing ? undefined : stepId(location.state)
   const link = useMemo(() => (id || writing ? null : readLink(location.hash)), [id, writing, location.hash])
   // The habit page links here with the habit to practise.
@@ -152,9 +156,9 @@ export function useSteps(
     const room = first(link, habitId)
     if (writing) room.id = opening.id
     return { room, side: '', restarted: !!id }
-    // A new entry in the browser's history is a new step.
+    // A new entry in the browser's history is a new step. A shared link pasted into an open tab has no key of its own, so the link counts too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.key])
+  }, [location.key, link])
   // On a slow phone the old page still takes a press while the next one is drawn. A page can be left only once.
   const left = useRef(false)
   useLayoutEffect(() => { left.current = false }, [location.key])
@@ -164,7 +168,8 @@ export function useSteps(
     const saved = saveStep(name, next, id, how === 'replace', steps)
     steps.set(name, { ...next, saved })
     if (how === 'push') left.current = true
-    const search = next.room.content.world.name === madeUp.world.name ? '' : '?habit=' + encodeURIComponent(next.room.habitId)
+    const search = new URLSearchParams(location.search).has('recording') ? location.search
+      : next.room.content.world.name === madeUp.world.name ? '' : '?habit=' + encodeURIComponent(next.room.habitId)
     // Keep the existing router key and scroll position. Going to the same address
     // again just to remember the draft makes the phone draw the opening twice.
     if (how === 'initial' && window.location.pathname === '/' && window.location.search === search && !window.location.hash) {
@@ -172,7 +177,7 @@ export function useSteps(
     } else {
       void navigate({ pathname: location.pathname, search, hash: linkOf(next) }, { state: { step: name }, replace: how !== 'push' })
     }
-  }, [navigate, id, location.pathname, steps])
+  }, [navigate, id, location.pathname, location.search, steps])
   // Give the initial form a history entry too, so Back and reload retain its draft.
   // Replace an expired entry once. Only the in-memory step carries the notice.
   useEffect(() => {

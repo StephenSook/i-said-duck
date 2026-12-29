@@ -41,7 +41,10 @@ internal fun TableScreen(content: Content, shown: Shown, close: () -> Unit) {
 }
 
 @Composable
-internal fun TableScreen(table: Table, solo: Boolean, close: () -> Unit) {
+internal fun TableScreen(
+    table: Table, solo: Boolean, emptySeats: Map<Seat, String> = emptyMap(),
+    notice: @Composable () -> Unit = {}, close: () -> Unit,
+) {
     var angle by rememberSaveable { mutableDoubleStateOf(-0.55) }
     var second by rememberSaveable { mutableDoubleStateOf(if (table.coachWord == null) (table.start + table.covered) / 2 else table.start) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -67,6 +70,7 @@ internal fun TableScreen(table: Table, solo: Boolean, close: () -> Unit) {
     Page(TableWords.TITLE, Paint.paleSky, onAbout = null, beside = if (wide) picture else null,
         footer = { MainButton("Back to arrows", onClick = close) }) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            notice()
             Title(TableWords.TITLE)
             if (solo) Text(if (table.ribbons.size == 5) TableWords.ALL else "You drew every answer.", style = Type.strong)
             else if (table.ribbons.isEmpty()) Text("Nobody answered", style = Type.strong)
@@ -101,7 +105,7 @@ internal fun TableScreen(table: Table, solo: Boolean, close: () -> Unit) {
             if (table.ribbons.isNotEmpty()) Text("Tap a path or a seat to follow it.", style = Type.strong)
             for (seat in Seat.all) {
                 val ribbon = table.ribbons.find { it.arrow.seat == seat }
-                if (ribbon == null) Text("Seat ${seat.number}. ${TableWords.MISSING}")
+                if (ribbon == null) Text(emptySeats[seat] ?: "Seat ${seat.number}. ${TableWords.MISSING}")
                 else {
                     val on = selected == seat.number
                     val arrow = ribbon.arrow

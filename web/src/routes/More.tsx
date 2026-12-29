@@ -1,6 +1,9 @@
 import constants from '@duck/contracts/constants.json'
 import { range } from './reader-range.json'
-import { world } from '../ground.ts'
+import { seasonTable } from '../../../scripts/test_table.ts'
+import { selected } from '../source/index.ts'
+import { depth } from '../../../content/made-up/tried.json'
+import { SeasonEvidence } from '../habits/Evidence.tsx'
 import type { Seat } from '@duck/contracts'
 import { Link } from 'react-router'
 import { Standing, type Doing } from '../art/Figures.tsx'
@@ -12,10 +15,11 @@ declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string
 declare const __TEST_TABLE__: ReturnType<typeof import('../../../scripts/judges.ts')['publicTests']>
 
+const season = selected?.data ?? { madeUp: true, depth }
 const ANSWERS: { seat: Seat; doing: Doing; ground: string; ask: string; say: string }[] = [
   { seat: 1, doing: 'draws', ground: 'bg-deep-sky', ask: 'Who reaches the spot?', say: 'We use each path and start time to check who gets there in time.' },
   { seat: 5, doing: 'waits', ground: 'bg-night', ask: 'Can anyone peek early?', say: 'Each player sees only their own arrow until the coach shows them all.' },
-  { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count how often the team uses the same spot. Then we check again in later matches.' + (world.madeUp ? ' These counts are made up.' : '') },
+  { seat: 3, doing: 'sees', ground: 'bg-mint', ask: 'Is this habit real?', say: 'We count how often the team uses the same spot. Then we check again in later matches.' + (season.madeUp ? ' These counts are made up.' : '') },
   { seat: 4, doing: 'waits', ground: 'bg-sun', ask: 'What we do not claim', say: 'We compare the paths players draw. We cannot tell what they understood. On your own, you draw every seat.' },
 ]
 
@@ -29,7 +33,7 @@ const RESULTS: Partial<Record<Seat, { text: string; guesses?: string; command: s
   5: { text: __PEEK_SCREEN_RESULT__, command: 'pnpm -s peek:count',
     method: "In this browser, we check each screen for another player's arrow, the coach's good answers and the later count." },
   // This counts the made-up habits, so it only stands beside them.
-  ...(world.madeUp && { 3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm -s habits:count',
+  ...(season.madeUp && { 3: { text: __MADE_UP_HABIT_RESULT__, command: 'pnpm -s habits:count',
     method: 'We count one team, on one map, on one side, in every round where they could have done it.' } }),
 }
 
@@ -40,14 +44,14 @@ function score(text: string) {
 }
 
 export function How() {
-  const { headings, rows } = __TEST_TABLE__
+  const { headings, rows } = seasonTable(__TEST_TABLE__, selected)
   return (
     <Shell tone="paper" title="How it works" loops>
       <Title lines={['How it works']} size="xl" />
       <p className="mt-4 mb-0 text-xl font-bold">The coach writes one sentence. Players draw where they would go, then compare paths.</p>
       <div className="how">
         {ANSWERS.map(({ seat, doing, ground, ask, say }) => {
-          const result = RESULTS[seat]
+          const result = seat === 1 && selected?.tests?.arrows ? undefined : RESULTS[seat]
           return (
             <section key={ask}>
               <div className={`how-art ${ground}`} aria-hidden="true"><Standing seat={seat} doing={doing} /></div>
@@ -74,7 +78,7 @@ export function How() {
       </div>
       <section className="card mt-12" aria-labelledby="tested">
         <h2 id="tested" className="m-0 text-2xl font-black">What we tested</h2>
-        <p className="note">The numbers below come from made-up examples.</p>
+        <p className="note">{selected?.tests ? 'Season results say who counted them. Other numbers are made up.' : 'The numbers below come from made-up examples.'}</p>
         <table className="how-tests" aria-labelledby="tested">
           <thead><tr>{headings.map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
           <tbody>
@@ -88,8 +92,9 @@ export function How() {
             ))}
           </tbody>
         </table>
-        <p className="note">Print the table with <code>pnpm -s tests:count</code></p>
+        {!selected?.tests && <p className="note">Print the table with <code>pnpm -s tests:count</code></p>}
       </section>
+      <SeasonEvidence data={season} />
       <div className="mt-16 pt-6">
         <p className="note">
           {__BUILD_ID__ === 'dirty' ? 'This build has uncommitted changes.' : __BUILD_ID__ === null ? 'This is a local build.' : (

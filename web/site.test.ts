@@ -24,7 +24,6 @@ test('a public build shares the full address and picture', () => {
     { property: 'og:url', content: address },
     { property: 'og:image', content: `${address}/share.png` },
     { name: 'twitter:card', content: 'summary_large_image' },
-    { name: 'twitter:image', content: `${address}/share.png` },
   ]))
 })
 

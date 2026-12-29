@@ -2,6 +2,7 @@
 import type { Count, Habit, HabitAnswer, WeaponView } from '@duck/contracts'
 import type { PracticeRecord } from '../content.ts'
 import type { World } from '../map/route.ts'
+import type { Depth, Permissions } from './depth.ts'
 import { countOf } from './count.ts'
 
 export type Kind = 'device' | 'recon' | 'smoke' | 'stall' | 'flash'
@@ -15,6 +16,8 @@ type Exclusions = Record<'early' | 'later', { noAgent: number; tooShort: number 
 type AnswerGroup = Pick<HabitAnswer, 'habitId' | 'ability' | 'agent' | 'count'> & { window: string; last: string; teams: string[] }
 
 export type HabitData = {
+  depth?: Depth
+  permissions?: Permissions
   recounts?: { madeUp: boolean; earlier: Record<string, string>; leftOut?: Record<string, Exclusions>; answerGroups?: AnswerGroup[] }
   ownTeam?: string
   madeUp: boolean; habits: Habit[]; answers: HabitAnswer[]; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer>
@@ -27,10 +30,10 @@ export type HabitData = {
 
 export type Files = {
   pond: { madeUp: boolean; habits: Habit[]; world: World; scenes: (Pick<PracticeRecord, 'habitId'> & Partial<Pick<PracticeRecord, 'approvedBy' | 'pickedBecause'>>)[] }
-  season: { madeUp: boolean; habits: Habit[]; ownTeam?: string }
+  season: { madeUp: boolean; habits: Habit[]; ownTeam?: string; permissions?: Permissions }
   answers: { madeUp: boolean; answers: HabitAnswer[] }
   weapons: { madeUp: boolean; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer> }
-  tried: { madeUp: boolean; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[] }
+  tried: { madeUp: boolean; abilities: AbilityInfo[]; tried: Tried[]; oldNotes: OldNote[]; depth?: Depth }
   maps: { madeUp: boolean; maps: World[] }
 }
 
@@ -42,6 +45,10 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files, rec
   if (typeof madeUp !== 'boolean' || [season, answers, weapons, tried, maps, ...maps.maps].some(f => f.madeUp !== madeUp)) throw new Error('The season files do not match.')
   const habits = [...pond.habits, ...season.habits]
   for (const h of habits) {
+    if (season.permissions?.singleRounds === false) {
+      if (h.boxes.length) throw new Error('Single rounds are off.')
+      continue
+    }
     if (!same(countOf(h.boxes, 'early'), h.early) || !same(countOf(h.boxes, 'later'), h.later)) throw new Error(`The counts of ${h.id} do not match its rounds.`)
   }
   for (const w of weapons.weapons) {
@@ -49,6 +56,7 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files, rec
     if (w.bought + w.kept !== held || w.agents.reduce((s, a) => s + a.rounds, 0) !== held) throw new Error(`The ${w.weapon} counts of ${w.team} do not match.`)
   }
   return {
+    depth: tried.depth, permissions: season.permissions,
     madeUp, ownTeam: season.ownTeam, recounts: madeUp && recounts?.madeUp ? recounts : undefined,
     habits, answers: answers.answers, weapons: weapons.weapons, mainPlayer: weapons.mainPlayer,
     habitMadeUp: Object.fromEntries([pond, season].flatMap((f) => f.habits.map((h) => [h.id, f.madeUp]))),

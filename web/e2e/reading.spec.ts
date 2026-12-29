@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { layout } from './layout.ts'
-import { hideMarks, paint } from './eyes.ts'
+import { hideMarks, paint, restingPicture } from './eyes.ts'
 import { answerAllFive, finish, lock, pick, press, sayWhy } from './help.ts'
 
 test.use({ reducedMotion: 'reduce' })
@@ -46,13 +46,13 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
     if (!mode || large || mode === 'spacing') return
     if (forced) await settle()
     const shot = { fullPage: true, scale: 'css', animations: 'disabled' } as const
-    const body = await page.screenshot(shot)
+    const body = await restingPicture(page, shot)
     if (forced) {
       const edges = await paint(page, body, 'edges')
       expect.soft(edges.faults, step).toEqual([])
     }
     if (await page.locator('svg.map, .seats, svg [data-seat]').count()) {
-      const marks = await paint(page, body, 'marks', await page.screenshot({ ...shot, style: hideMarks }))
+      const marks = await paint(page, body, 'marks', await restingPicture(page, { ...shot, style: hideMarks }))
       expect.soft(marks.checked, step).toBeGreaterThan(0)
       expect.soft(marks.faults, step).toEqual([])
     }
@@ -100,6 +100,7 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
     await pick(page, place)
     await lock(page).click()
   }
+  await press(page, /^Skip$/)
   await expect(page.locator('.reveal [data-arrow] [data-head]')).toHaveCount(5)
   await seats(numbers)
   // A displaced number has a line back to its start. Use that end, not the label centre.
@@ -371,4 +372,25 @@ test('the map check sees that one arrow lost its line', async ({ page }) => {
   expect(whole.faults).toEqual([])
   await lines.first().locator('use').last().evaluate(e => e.setAttribute('stroke', 'none'))
   expect(await look()).toEqual({ checked: whole.checked, faults: [expect.stringContaining('missing line <g data-line="1"')] })
+})
+
+test('a picture taken while a map redraws is taken again, and a map that never rests is a fault', async ({ page }) => {
+  await page.setContent('<body style="margin:0"><svg class="map" width="100" height="100"><rect width="100" height="100" fill="white"/></svg>')
+  const shot = { fullPage: true, scale: 'css' } as const
+  const white = await restingPicture(page, shot)
+  // The window tells the map about a new size while the browser takes the first picture, and the map goes back after it.
+  const real = page.screenshot.bind(page)
+  let taken = 0
+  page.screenshot = async options => {
+    const fill = (colour: string) => page.locator('rect').evaluate((e, c) => e.setAttribute('fill', c), colour)
+    if (++taken === 1) await fill('black')
+    const picture = await real(options)
+    if (taken === 1) await fill('white')
+    return picture
+  }
+  expect((await restingPicture(page, shot)).equals(white)).toBe(true)
+  expect(taken).toBe(2)
+  page.screenshot = real
+  await page.evaluate(() => { let i = 0; setInterval(() => document.querySelector('rect')!.setAttribute('x', String(i++ % 2)), 1) })
+  await expect(restingPicture(page, shot)).rejects.toThrow('kept redrawing')
 })

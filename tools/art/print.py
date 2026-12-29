@@ -39,11 +39,12 @@ def module(drawings):
 def record(name,entries): return f'export const {name} = {{ '+', '.join(f'{k}: {v}' for k,v in entries)+' } as const\n'
 def files():
     who=list(F.WHO)
-    coach=module(dict(says=F.coach_says(),listens=F.coach_listens(),rewrites=F.coach_rewrites(),peek=F.peek(F.COACH,'peeps'),peekWire=F.peek_wire(),peekHand=F.peek_hand()))
+    coach=module(dict(says=F.coach_says(),peek=F.peek(F.COACH,'peeps'),peekWire=F.peek_wire(),peekHand=F.peek_hand()))
+    more=module(dict(listens=F.coach_listens(),rewrites=F.coach_rewrites()))
     one=dict(waits=lambda w:F.standing(w,F.poses(w)['waits']),draws=lambda w:F.standing(w,F.poses(w)['draws']),sees=lambda w:F.standing(w,F.poses(w)['sees']),head=F.round_head,leans=F.leaning,over=F.over_edge)
     five=re.sub(r'^export const (\w+_)',r'const \1',module({f'{w}_{q}':make(w) for w in who for q,make in one.items()}),flags=re.M)
     five+=''.join(record(q.upper(),[(w,f'{w}_{q}') for w in who]) for q in one)
-    out={f'{ART}/drawn/coach.ts':coach,f'{ART}/drawn/five.ts':five}
+    out={f'{ART}/drawn/coach.ts':coach,f'{ART}/drawn/coach-more.ts':more,f'{ART}/drawn/five.ts':five}
     for n,make in states.ALL.items(): out[f'{ART}/scenes/{n}.svg']=make()
     return {**out,**phones.files()}
 SCENES={**scenes.ALL,**scenes2.ALL,**states.ALL}

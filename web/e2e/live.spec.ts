@@ -32,7 +32,11 @@ async function secondTab(page: Page) {
 async function revealedRoom(context: BrowserContext) {
   const { coach, players, big, faults } = await openTabs(context)
   await expect(coach).toHaveURL(/\/coach\?room=[\w-]{22}$/)
-  await sayIt(coach, words)
+  await expect(coach.locator('fieldset .source-tag')).toHaveText('Counted in made-up rounds')
+  await press(coach, 'Write the sentence')
+  await expect(coach.locator('main .source-tag')).toHaveText(['Counted in made-up rounds', 'Counted in made-up rounds'])
+  await coach.getByLabel('One sentence for tomorrow').fill(words)
+  await press(coach, /Lock the words/)
   await Promise.all(players.map(async phone => {
     await press(phone, 'Stay here')
     await lock(phone).click()
@@ -316,6 +320,17 @@ test.describe('live correction', () => {
     await expect(coach.locator('h1')).toHaveText('Seat 2 cleared it.')
     expect(attempts).toBe(3)
   })
+})
+
+// The server swaps one script of the page when it serves match files. If it does not know the page, it shows the made-up season and says nothing.
+test('the server knows the page we built, so it can load a season first', async ({ request }) => {
+  const match = await import(new URL('../../server/src/match.ts', import.meta.url).href) as { withSeason(html: string, version: string): string | null }
+  const html = match.withSeason(await (await request.get('/')).text(), 'v1')
+  const [, first, app] = html?.match(/<script type="module" src="([^"]+)" data-source="\/solo\/v1\/" data-app="([^"]+)">/) ?? []
+  for (const file of [first, app]) {
+    const reply = await request.get(file ?? '/no-script')
+    expect(reply.headers()['content-type'], file ?? 'no script').toContain('javascript')
+  }
 })
 
 test('seven devices play one live round and keep their own seats through a drop and reload', async ({ browser }, testInfo) => {

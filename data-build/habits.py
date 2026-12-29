@@ -82,9 +82,29 @@ class Case:
 
     def _strong(self, c: Count) -> bool:
         """At least 40%, and at least twice the others. Whole numbers only, so 24 of 60 is exactly 40%."""
-        return 5 * c.hits >= 2 * c.rounds and (
-            c.hits * self.others.rounds >= TIMES_OTHERS * self.others.hits * c.rounds
-        )
+        return strong(c.hits, c.rounds, self.others.hits, self.others.rounds)
+
+
+def strong(hits, rounds, other_hits, other_rounds):
+    return 5 * hits >= 2 * rounds and hits * other_rounds >= TIMES_OTHERS * other_hits * rounds
+
+
+def common(cases):
+    """Enough evidence and frequent enough, but short of twice the other teams' rate."""
+    return [
+        {
+            "team": c.team,
+            "map": c.map,
+            "side": c.side,
+            "ability": c.ability,
+            "at": {"x": round(c.x), "y": round(c.y)},
+            "early": c.early.out(),
+            "others": c.others.out(),
+            "reason": "less than twice as often",
+        }
+        for c in cases
+        if _enough(c.early, c.later) and 5 * c.early.hits >= 2 * c.early.rounds and not c.is_habit
+    ]
 
 
 def _enough(early: Count, later: Count) -> bool:
@@ -433,11 +453,15 @@ def luck_units(casts: pl.DataFrame, rounds: pl.DataFrame, side: str = "defence")
     return out
 
 
+def passes(units, unit):
+    p = stats.luck(*np.array([u[unit] for u in units]).T) if units else []
+    return stats.beats_luck(p)
+
+
 def luck_check(units: list[dict]) -> dict[str, int]:
     """How many habits beat luck, after correcting for every case we tested."""
     habit = np.array([u["habit"] for u in units], bool)
     out = {}
     for unit in ("round", "team in each match", "match"):
-        p = stats.luck(*np.array([u[unit] for u in units]).T) if units else []
-        out[unit] = int((stats.beats_luck(p) & habit).sum())
+        out[unit] = int((passes(units, unit) & habit).sum())
     return out

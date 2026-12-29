@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -52,7 +53,10 @@ import com.stephensookra.isaidduck.MapPicture
 import com.stephensookra.isaidduck.Page
 import com.stephensookra.isaidduck.Paint
 import com.stephensookra.isaidduck.QuietButton
-import com.stephensookra.isaidduck.SentenceField
+import com.stephensookra.isaidduck.Circles
+import com.stephensookra.isaidduck.coachPen
+import com.stephensookra.isaidduck.Project
+import com.stephensookra.isaidduck.room.Table
 import com.stephensookra.isaidduck.Tag
 import com.stephensookra.isaidduck.Title
 import com.stephensookra.isaidduck.Type
@@ -94,6 +98,10 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
         game.desk = game.desk.copy(table = open)
         game.keep()
     }
+    val pen = remember(now.id) { Circles() }
+    val replay = remember(now) { Table(game.content, now) }
+    val position = remember(now) { mutableDoubleStateOf(replay.end) }
+    Project(openPage(now.wording, now.scene, now.details, replay, position), pen, position, replay.end)
     if (game.desk.table) {
         BackHandler { table(false) }
         return TableScreen(game.content, now) { table(false) }
@@ -109,9 +117,7 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
     val title = now.details.title
     val wide = twoColumns()
     val map: @Composable ColumnScope.() -> Unit = {
-        ShownMap(game.content.world, now.scene, now.notes.spot, now.details, Modifier.mapIn(this, wide)) { drawn.value }
-        Text("\"${now.wording}\"", style = Type.strong)
-        QuietButton(TableWords.OPEN) { table(true) }
+        ReplayMap(replay, now.scene, now.details, position, Modifier.mapIn(this, wide).coachPen(pen)) { drawn.value }
     }
     Page(
         title, Paint.paleSky, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ CrowdCard { map() } }) else null,
@@ -121,6 +127,10 @@ fun Reveal(game: Game, now: Shown, first: Boolean) {
     ) {
         ResultHeading(now.details)
         if (!wide) CrowdCard { map() }
+        pen.ClearButton()
+        Text("\"${now.wording}\"", style = Type.strong)
+        ReplayControls(replay, position)
+        QuietButton(TableWords.OPEN) { table(true) }
         Card {
             if (now.missing.isEmpty()) Tag(TableWords.ALL)
             else Text(now.details.groupLine(alone = true), style = Type.small)
@@ -205,7 +215,7 @@ internal fun ShownMap(
     spotWord: String = details.spotWord, clock: (() -> Double)? = null,
     progress: ((Seat) -> Double)? = null, drawn: () -> Float = { 1f },
 ) {
-    val arrows = details.arrows.map { MapArrow(it.seat, it.draft.path, it.draft.stamp, it.headAt, it.draft.hold) }
+    val arrows = details.mapArrows()
     val extra = guess?.let {
         val move = if (it.hold) "is to stay" else "ends ${world.location(it.path.last())}"
         " Your guess for seat ${it.seat.number} $move."
@@ -290,7 +300,7 @@ fun ChangeWords(game: Game, before: Shown) {
                 }
                 SentenceChoice("Same words again", sentence == before.wording, before.wording) { put(before.wording) }
             }
-            SentenceField("New sentence", sentence, ::put)
+            CoachSentence("New sentence", sentence, ::put)
             Column {
                 Text(whatChanged(sentence, before.wording), style = Type.small)
                 Text("Say who. Say when. Say what to do if it changes.", style = Type.small)

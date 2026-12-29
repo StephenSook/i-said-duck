@@ -1,0 +1,115 @@
+import type { Habit, HabitAnswer } from '@duck/contracts'
+import type { Common, Depth, Follow } from './depth.ts'
+import type { HabitData } from './join.ts'
+import { day, near, nice, plain, rate, when } from './say.ts'
+
+type Props = { data: HabitData; habit: Habit }
+
+export function Chance({ data, habit }: Props) {
+  const check = data.depth?.checks?.[habit.id]
+  if (!check) return null
+  return <details>
+    <summary className="min-h-12 cursor-pointer py-3 font-bold">{check.moreThanChance ? 'More than chance' : 'Could be chance'}</summary>
+    We counted each match once and allowed for how many teams and devices we checked.
+  </details>
+}
+
+export function SpotSize({ data, habit }: Props) {
+  const check = data.depth?.checks?.[habit.id]
+  if (!check) return null
+  const sizes = [check.small !== habit.state && 2, check.large !== habit.state && 4].filter(Boolean)
+  return sizes.length ? <p>The answer changes at {sizes.join(' and ')} metres.</p> : null
+}
+
+function SharedSpot({ row, data }: { row: Common; data: HabitData }) {
+  return <>
+    <b>{row.team}, {plain(row.ability)} near {near(row.at, row.map, data)}</b>
+    <span>{nice(row.map)}, {row.side}</span>
+    <span>{row.team} used it in {rate(row.early)}, {when(row.early)}.</span>
+    <span>Other teams used it in {rate(row.others)}, {when(row.others)}.</span>
+  </>
+}
+
+export function RejectedSpot({ data, look }: { data: HabitData; look: Pick<Common, 'team' | 'map' | 'side' | 'ability'> }) {
+  const row = data.depth?.common?.find(c => c.team === look.team && c.map === look.map &&
+    c.side === look.side && c.ability === look.ability)
+  return row && <div className="grid gap-1">
+    <strong>Other teams used this spot too.</strong>
+    <SharedSpot row={row} data={data} />
+  </div>
+}
+
+export function CommonSetups({ data }: { data: HabitData }) {
+  const rows = data.depth?.common
+  if (!rows?.length) return null
+  const top = [...rows].sort((a, b) => b.early.hits / b.early.rounds - a.early.hits / a.early.rounds).slice(0, 5)
+  return <section className="mt-12 grid gap-3 wrap-anywhere" aria-labelledby="hb-common">
+    <h2 className="hb-title" id="hb-common">They do this a lot. So does everyone.</h2>
+    <p className="m-0">Do not plan around these. Each team used the spot less than twice as often as the others.</p>
+    <ol className="hb-all">
+      {top.map((row, i) => <li className="grid content-start rounded-xl bg-white px-4 py-3" key={i}>
+        <SharedSpot row={row} data={data} />
+      </li>)}
+    </ol>
+  </section>
+}
+
+export function Compare({ data, habit, answer }: Props & { answer: HabitAnswer }) {
+  const pair = data.depth?.comparisons?.find(c => c.habitId === habit.id && c.ability === answer.ability &&
+    c.agent === answer.agent && c.window === answer.window)
+  if (!pair) return null
+  if (!pair.with || !pair.without || Math.min(pair.with.rounds, pair.without.rounds) < 10) {
+    return <p className="m-0 font-bold">Too few rounds to compare.</p>
+  }
+  return <div className="mt-2 grid gap-2 text-base">
+    <b>Same attacking teams against {habit.team} on {nice(habit.map)}</b>
+    <div className="grid grid-cols-2 gap-3">
+      {[pair.with, pair.without].map((c, i) => <div key={i} className="grid content-start">
+        <b>{i ? 'Without it' : 'With it'}</b>
+        <span>{rate(c)}</span>
+        <span>{when(c)}</span>
+      </div>)}
+    </div>
+  </div>
+}
+
+const age = { 2: '2 to 3', 4: '4 to 7', 8: '8 to 11', 12: '12 or more' }
+const result = (r: Follow) => `${r.held} of ${r.watched} still held, ${day(r.from)}${r.from === r.to ? '' : ' to ' + day(r.to)}`
+
+export function NoteAge({ data, habit }: Props) {
+  const row = data.depth?.stale?.find(r => r.device === habit.ability)
+  return row && <p className="m-0">{nice(habit.ability)} notes after {age[row.weeks]} weeks. {result(row)}.</p>
+}
+
+export function SeasonEvidence({ data }: { data: { madeUp: boolean; depth?: Pick<Depth, 'stale' | 'shuffle' | 'dropped'> } }) {
+  const { stale, dropped, shuffle } = data.depth ?? {}
+  const rows = stale?.filter(r => !r.device)
+  const reasons = Object.entries(dropped ?? {})
+  if (!rows?.length && !reasons.length && !shuffle) return null
+  const total = (counts: number[]) => counts.reduce((a, b) => a + b, 0)
+  return <section className="card mt-12 grid gap-3 wrap-anywhere" aria-labelledby="season-test">
+    <h2 id="season-test" className="m-0 text-2xl font-black">{data.madeUp ? 'Made-up season' : 'Season counts'}</h2>
+    {!!rows?.length && <>
+      <h3 className="m-0">How long notes held up</h3>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {rows.map(r => <div key={r.weeks}><b>{age[r.weeks]} weeks</b><p className="m-0">{result(r)}.</p></div>)}
+      </div>
+      <details>
+        <summary className="min-h-12 cursor-pointer py-3 font-bold">By device</summary>
+        <p>We checked the same spot from the end of the first matches. Each check needs ten rounds.</p>
+        {stale?.filter(r => r.device).map(r => <p key={r.device + '/' + r.weeks}>
+          {nice(r.device!)}, {age[r.weeks]} weeks. {result(r)}.
+        </p>)}
+      </details>
+    </>}
+    {shuffle && <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">How many habits showed up by chance?</summary>
+      <p>We found {shuffle.observed} before mixing up the teams. We picked the busiest spot again each time.</p>
+      <p>Across {shuffle.round.length} searches each, we found {total(shuffle.round)} in all by mixing rounds and {total(shuffle.match)} by mixing whole matches.</p>
+    </details>}
+    {!!reasons.length && <details>
+      <summary className="min-h-12 cursor-pointer py-3 font-bold">Rows we left out</summary>
+      <ul className="m-0 pl-5">{reasons.map(([reason, count]) => <li key={reason}>{count.toLocaleString('en-US')} {reason}</li>)}</ul>
+    </details>}
+  </section>
+}

@@ -38,11 +38,11 @@ Each path below is relative to that base. Objects have exactly the fields in the
 | `places.json` | Object with madeUp and places. The latter is the scene id to Place array dictionary from the built sample. Wrap that dictionary at publication time so the walks carry their own flag. |
 | `scenes.json` | Array of SceneRecord, each with scene.madeUp and use set to solo |
 | `habits.json` | Object with madeUp and habits, an array of Habit for the practice map |
-| `season/habits.json` | Object with madeUp and habits, the additional Habit array. Optional `ownTeam` string. |
+| `season/habits.json` | Object with madeUp and habits, the additional Habit array. Optional `ownTeam` string and `permissions` object. |
 | `maps.json` | Object with madeUp and maps, the additional World array. Optional note string. |
 | `answers.json` | Object with madeUp and answers, an array of HabitAnswer. These are aggregate uses of abilities. There are no player drawings. |
 | `weapons.json` | Object with madeUp, weapons (WeaponView array) and mainPlayer. Key each MainPlayer by team/map/side/lowercase weapon. |
-| `tried.json` | Object with madeUp, abilities (AbilityInfo array), tried (Tried array) and oldNotes (OldNote array) |
+| `tried.json` | Object with madeUp, abilities (AbilityInfo array), tried (Tried array) and oldNotes (OldNote array). Optional `depth` holds the extra counts and checks. |
 
 Set `ownTeam` to an exact team name from tried or weapons. The built sample uses `"ownTeam":"Teapots"`. Omit it to let the coach choose under **Us**. A coach's choice overrides the file and travels in the link, for example `/habits?view=us&own=The+Swans`. An unknown name in the link asks for a new choice. The opponent filter and habit id never pick our team.
 
@@ -50,7 +50,9 @@ The attacking practice button needs a defence habit with enough rounds and a mat
 
 A World can also include starts with attack and defence points. Map dimensions are integers from 1 to 1000 metres. Every point is in bounds. Place names are unique on a map. Include every scene's walks, one from each of the five seats to each named place. Scenes form distinct reciprocal pairs for one habit on the opposite side. Use the same spot and level. Entry is after the freeze and before the end, within 300 seconds. Known positions are at most two seconds old.
 
-Use real calendar days in YYYY-MM-DD form, including a date on every round box. A match label is M followed by a positive integer. Numbered rounds are unique within a match for each habit. Hits and series cannot exceed rounds. Both periods contain rounds and the boxes must reproduce their counts and dates. Early timing counts, weapon totals, map names, scene ids, ability and agent pairs, habit ids and note references must agree. Keep all names and copy trimmed and at most 256 characters. Use plain text.
+The optional [permissions](SEASON-PAGE.md) apply to the whole season. With dates off, use empty strings for count dates and null for box and approval dates. Omit note age. With opponents off, use null for opponents and an empty old notes list. With single rounds off, use empty box lists. With round pairs off, use an empty scenes list and no walks.
+
+When dates are on, use calendar days in YYYY-MM-DD form, including a date on every round box. A match label is M followed by a positive integer. Numbered rounds are unique within a match for each habit. Hits and series cannot exceed rounds. Both periods contain rounds and any supplied boxes must reproduce their counts and dates. Early timing counts, weapon totals, map names, scene ids, ability and agent pairs, habit ids and note references must agree. Keep all names and copy trimmed and at most 256 characters. Use plain text.
 
 Ability names are unique and separate from the weapon choices. Every tried row and every answer must pair the ability with its listed agent. A habit must match a tried row for that team, map, side and pair. A nonempty lineup includes the habit agent and the opponent cannot be the habit team. A weapon breakdown lists each agent once. A note keeper must be a team in tried or weapons. The ability list does not name every agent who can hold a weapon or appear in a scene.
 

@@ -1,0 +1,111 @@
+import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- check the words without a browser
+import { MemoryRouter } from 'react-router'
+import { expect, test } from 'vitest'
+import { SeasonEvidence } from '../habits/Evidence.tsx'
+import { Page } from '../habits/Page.tsx'
+import { soloFiles } from '../habits/testing.ts'
+import { seasonOf } from './season.ts'
+
+test('only a season with evidence shows the comparisons', () => {
+  const docs = soloFiles(false)
+  const render = () => renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?habit=teapots-courtyard-defence-turret']}>
+    <Page data={seasonOf(docs).data} />
+  </MemoryRouter>)
+  expect(render()).toContain('They do this a lot. So does everyone.')
+  expect(render()).toContain('Same attacking teams against')
+  expect(render()).toMatch(/More than chance|Could be chance/)
+  Reflect.deleteProperty(docs.tried, 'depth')
+  expect(render()).not.toMatch(/So does everyone|Same attacking teams|More than chance|Could be chance/)
+})
+
+test('optional data has exact keys and possible counts', () => {
+  const docs = soloFiles(false)
+  for (const depth of [{ dropped: { uses: -1 } }, { checks: { x: { moreThanChance: 1 } } },
+    { shuffle: { observed: 1, round: [1], match: [0, 1] } }, { private: true }, { common: [{}] }, { comparisons: [{}] },
+    { stale: [{ weeks: 4, device: null, held: 3, watched: 2, from: '2031-03-11', to: '2031-03-12' }] }]) {
+    expect(() => seasonOf({ ...docs, tried: { ...docs.tried, depth } })).toThrow()
+  }
+})
+
+test('aggregate counts survive without boxes or pairs and practice uses the labelled sample', () => {
+  const docs = soloFiles(false)
+  docs.season.permissions = { dates: true, opponents: true, singleRounds: false, roundPairs: false }
+  for (const h of [...docs.season.habits, ...docs.habits.habits]) h.boxes = []
+  docs.world.name = 'Test floor'
+  for (const h of docs.habits.habits) h.map = docs.world.name
+  for (const t of docs.tried.tried) if (t.map === 'Pondside') t.map = docs.world.name
+  docs.weapons.weapons = []
+  docs.weapons.mainPlayer = {}
+  docs.scenes = []
+  docs.places.places = {}
+  const { content, data } = seasonOf(docs)
+  expect(content.world.name).toBe('Pondside')
+  expect(content.madeUp).toBe(true)
+  expect(data.ready).toEqual([])
+  const html = renderToStaticMarkup(<MemoryRouter><Page data={data} /></MemoryRouter>)
+  expect(html).toContain('data-seen="habit"')
+  expect(html).not.toMatch(/Every round|Not seen in first matches|of 0 rounds/)
+})
+
+test('recounts wait for later matches and a short side never gives a comparison', () => {
+  const docs = soloFiles(false)
+  const id = 'teapots-courtyard-defence-turret'
+  const d = docs.tried.depth!
+  d.checks![id]!.small = 'dead'
+  const pair = d.comparisons!.find(c => c.habitId === id)!
+  pair.without = { ...pair.without!, hits: 1, rounds: 9, series: 1 }
+  const render = (later: number) => renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?habit=' + id + '&later=' + later]}>
+    <Page data={seasonOf(docs).data} />
+  </MemoryRouter>)
+  expect(render(0)).not.toContain('2 metres')
+  expect(render(1)).toContain('2 metres')
+  expect(render(1)).toContain('Too few rounds to compare.')
+})
+
+test.each(['dates', 'opponents'] as const)('hiding %s keeps examples and the other fields', key => {
+  const docs = soloFiles(false)
+  docs.season.permissions = { dates: true, opponents: true, singleRounds: true, roundPairs: true, [key]: false }
+  expect(() => seasonOf(docs)).toThrow()
+  if (key === 'dates') {
+    for (const scene of docs.scenes) Object.assign(scene, { approvedAt: null })
+    for (const h of [...docs.season.habits, ...docs.habits.habits]) for (const b of h.boxes) b.date = null
+  } else {
+    for (const h of [...docs.season.habits, ...docs.habits.habits]) for (const b of h.boxes) b.opponent = null
+    docs.tried.oldNotes = []
+  }
+  const input = JSON.parse(JSON.stringify(docs, (k, v) =>
+    key === 'dates' && (k === 'from' || k === 'to') && typeof v === 'string' ? '' : v))
+  const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?habit=teapots-courtyard-defence-turret&later=1&table=1']}>
+    <Page data={seasonOf(input).data} />
+  </MemoryRouter>)
+  expect(html).toContain('See it yourself')
+  expect(html).not.toMatch(/Invalid Date|undefined|null, /)
+  if (key === 'dates') expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/newest first|2031|\d+ of \d+ rounds|\d%/)
+  else expect(html).toContain('2031')
+})
+
+test('a shared spot explains its rejection even outside the top five', () => {
+  const docs = soloFiles(false)
+  const { team, map, side, ability } = docs.tried.depth!.common!.at(-1)!
+  const page = renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?' + new URLSearchParams({ team, map, side, ability })]}>
+    <Page data={seasonOf(docs).data} />
+  </MemoryRouter>)
+  expect(page).toContain('Other teams used this spot too.')
+})
+
+test('weeks with a count show up on both pages and missing weeks stay blank', () => {
+  const docs = soloFiles(false)
+  docs.tried.depth!.stale = [null, 'turret'].map(device => ({
+    device, weeks: 4, watched: 2, held: 1, from: '2031-04-11', to: '2031-04-12',
+  }))
+  const { data } = seasonOf(docs)
+  const how = renderToStaticMarkup(<SeasonEvidence data={data} />)
+  const habit = renderToStaticMarkup(<MemoryRouter initialEntries={['/habits?habit=teapots-courtyard-defence-turret']}>
+    <Page data={data} />
+  </MemoryRouter>)
+  for (const page of [how, habit]) {
+    expect(page).toContain('4 to 7 weeks')
+    expect(page).toContain('1 of 2 still held, Apr 11, 2031 to Apr 12, 2031')
+    expect(page).not.toContain('12 or more weeks')
+  }
+})

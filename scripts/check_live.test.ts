@@ -12,6 +12,7 @@ type Reply = [number, string, string]
 const files: Record<string, Reply> = {
   '/assets/main.js': [200, 'text/javascript; charset=utf-8', 'console.log("ok")'],
   '/assets/main.css': [200, 'text/css', 'body {}'],
+  '/files.json': [200, 'application/json', JSON.stringify({ build, files: ['/assets/main.js', '/assets/main.css'] })],
   '/duck.svg': [200, 'image/svg+xml', '<svg></svg>'],
   '/api/health': [200, 'application/json', health],
 }
@@ -68,8 +69,11 @@ it('opens all the pages, their files and the missing API path', async () => {
 })
 
 const broken: [string, Reply, string][] = [
-  ['/', [200, 'text/html', page + '<meta name="build-files" content="/assets/lazy.js">'], 'missing lazy script'],
-  ['/', [200, 'text/html', page + '<meta name="build-files" content="/assets/lazy.css">'], 'missing lazy styles'],
+  ['/files.json', [200, 'application/json', JSON.stringify({ build, files: ['/assets/lazy.js'] })], 'missing lazy script'],
+  ['/files.json', [200, 'application/json', JSON.stringify({ build, files: ['/assets/lazy.css'] })], 'missing lazy styles'],
+  ['/files.json', [200, 'application/json', JSON.stringify({ build, files: [] })], 'empty list of files'],
+  ['/files.json', [200, 'application/json', JSON.stringify({ build: 'feedabcdefff', files: ['/assets/main.js'] })], 'old list of files'],
+  ['/files.json', [200, 'text/html', page], 'page instead of the list of files'],
   ['/', [200, 'text/html', page.replace(/<meta[^>]+>/, '')], 'missing build tag'],
   ['/', [200, 'text/html', page.replace('<meta', '<!--<meta').replace('">\n', '">-->\n')], 'commented out build tag'],
   ['/', [200, 'text/html', page.replace(build, 'feedabcdefff')], 'old page with new API'],

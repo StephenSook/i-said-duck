@@ -55,6 +55,7 @@ internal fun LivePages(content: Content, nearby: (String) -> Unit = {}, back: ()
         return Join(room, content, store, nearby, ::leave)
     }
     val state = session.state
+    RoomAwake(live = state.status.takeIf { state.fault == null })
     val drawing = state.view as? View.Drawing
     val started by remember(session) {
         derivedStateOf { session.pad.desk.sketch.let { it.stroke != null || it.hold } }
@@ -76,7 +77,7 @@ internal fun LivePages(content: Content, nearby: (String) -> Unit = {}, back: ()
     }
     Column(Modifier.fillMaxSize().background(Paint.sun).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
         SaveNotice(session.notices)
-        LiveView(session, ::requestBack)
+        WithAlerts(session.alerts) { LiveView(session, ::requestBack) }
     }
 }
 
@@ -167,6 +168,7 @@ private fun Join(room: LiveRoom, content: Content, store: SeatStore, nearby: (St
             fault = null
         }
         Text("Paste your code or player link here.", style = Type.small)
+        WriteTag(room.link)
         fault?.let { Fault(it, "Scan or paste the code again.") }
         instructions?.let { line ->
             Card {
@@ -231,6 +233,7 @@ internal fun LiveView(session: Session, back: (() -> Unit)? = null) {
     key(view?.javaClass, (view as? View.Revealed)?.now?.id) {
         Page("Live room", tone, null, footer = {}) {
             Fault(session.pad.refusal)
+            if (state.status == Status.Online && view !is View.Revealed && view !is View.Finished) TellMe()
             when (view) {
                 null -> if (state.status == Status.Failed && state.fault == null) Text("The room did not answer. Check your connection.")
                 is View.Lobby, View.Waiting -> {

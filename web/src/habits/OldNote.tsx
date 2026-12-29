@@ -43,6 +43,7 @@ export function OldNote({ look, data, onShow }: { look: Look; data: HabitData; o
         {asked && (
           <div className="hb-open" data-note={word}>
             <b className="text-xl">{WORD[word]}</b>
+            {word === 'gone' && <span>Your notes on {note.team} are out of date.</span>}
             {word === 'no-count'
               ? <span>{elsewhere ? `We count their ${plain(note.ability)} near ${near(middle(habit!.spot), note.map, data)}, not near ${note.place}.` : `We have no habit for the ${nice(note.ability)} of ${note.team} here, so we cannot say.`}</span>
               : <><span>Later matches: {rate(habit!.later)}, {period(habit!, 'later')}.</span><span>Before: {rate(habit!.early)}, {period(habit!, 'early')}.</span></>}

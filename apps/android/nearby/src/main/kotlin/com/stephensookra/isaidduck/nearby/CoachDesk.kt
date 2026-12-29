@@ -16,6 +16,7 @@ class DeskView(
     val roundJson: String?,
     val secondsLeft: Int,
     val fault: String?,
+    val played: Set<String> = emptySet(),
 )
 
 class CoachDesk(
@@ -28,6 +29,7 @@ class CoachDesk(
     private var codes = emptyList<String>()
     private var phase = DeskPhase.JOINING
     private var coach: CoachState? = null
+    private var played = emptySet<String>()
     private var signedRound: String? = null
     private var fault: String? = null
     private var warned = false
@@ -51,7 +53,7 @@ class CoachDesk(
 
     private fun publish() {
         state = DeskView(codes, link.count, link.state, phase, coach, signedRound, secondsLeft,
-            fault ?: link.fault ?: coach?.fault)
+            fault ?: link.fault ?: coach?.fault, played)
         show(state)
     }
 
@@ -112,7 +114,9 @@ class CoachDesk(
             // CoachState has no roundJson. Take the sealed round from the core's own envelope.
             if (signedRound == null && phase == DeskPhase.DRAWING) {
                 val msg = Json.parseToJsonElement(out.text).jsonObject.getValue("msg").jsonPrimitive.content
-                signedRound = Json.parseToJsonElement(msg).jsonObject["round"]?.toString()
+                val round = Json.parseToJsonElement(msg).jsonObject["round"]?.jsonObject
+                signedRound = round?.toString()
+                round?.get("scene")?.jsonObject?.get("id")?.jsonPrimitive?.content?.let { played = played + it }
             }
             link.send(out.line, out.text)
         }

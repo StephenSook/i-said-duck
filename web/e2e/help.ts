@@ -46,9 +46,10 @@ export async function fits(page: Page) {
   const low = await page.locator('main').locator('button, select, summary, textarea, a.button, a.toggle').evaluateAll((all) =>
     all.map((e) => ({ name: `${e.tagName} ${e.textContent!.slice(0, 24)}`, tall: e.getBoundingClientRect().height })).filter((b) => b.tall > 0 && b.tall < 47.5))
   expect(low, 'too small to press').toEqual([])
+  // A closed section still has a size, so ask if the words can be seen.
   // A map sets its letters from its own width, a moment after the window changed. A real fault is still there a second later.
   const tiny = () => page.locator('main *').evaluateAll((all) => all
-    .filter((e) => e.getBoundingClientRect().width > 0 && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
+    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0 && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim()))
     .map((e) => {
       const map = e.closest('svg.map') as SVGSVGElement | null
       const scale = map ? map.getBoundingClientRect().width / map.viewBox.baseVal.width : 1
@@ -84,7 +85,7 @@ export async function draw(page: Page, dx: number, dy: number) {
 type Activate = (control: Locator) => Promise<void>
 const click: Activate = control => control.click()
 
-/** One person, seat after seat. The last lock shows all five. */
+/** One person, seat after seat. Skip the optional reason after the fifth lock. */
 export async function answerAllFive(page: Page, places: string[], activate = click) {
   for (const [i, place] of places.entries()) {
     await expect(page.getByRole('heading', { name: `Seat ${i + 1} of 5` })).toBeVisible()
@@ -92,6 +93,11 @@ export async function answerAllFive(page: Page, places: string[], activate = cli
     else await pick(page, place)
     await activate(lock(page))
   }
+  if (places.length < 5) return
+  // Only a person playing alone is asked about the last arrow. Five people passing one phone are not.
+  const skip = page.getByRole('button', { name: 'Skip', exact: true })
+  await expect(skip.or(page.getByRole('button', { name: 'Show all five' }))).toBeVisible()
+  if (await skip.isVisible()) await activate(skip)
 }
 
 /** Writes the last line. Leaves the job open when nobody covered it. */

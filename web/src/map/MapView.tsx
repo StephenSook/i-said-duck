@@ -137,8 +137,11 @@ function ShortStart({ at, path, seat, mine, lit, size }: { at: Point; path: Poin
  * A paper gap keeps it readable where lines cross. `drawn` is 0 to 1. Somebody who stays put gets a ring, not an arrow.
  * `curve` is a smooth drawing of the same path. Without it the line is the path itself, point by point.
  */
+// A separate drawing key lets the two labels share a start without sharing a seat.
+export const VISITOR = -1
+type Marker = Seat | typeof VISITOR
 type ArrowProps = {
-  path: Point[]; curve?: Drawn; seat: Seat; mine?: boolean; drawn?: number; label?: boolean; hold?: boolean | undefined; guess?: boolean
+  path: Point[]; curve?: Drawn; seat: Marker; mine?: boolean; drawn?: number; label?: boolean; hold?: boolean | undefined; guess?: boolean
 }
 
 // Define each path once beside its head. Paint both strokes of every path underneath all the heads.
@@ -151,6 +154,7 @@ export function Arrows({ arrows }: { arrows: ArrowProps[] }) {
       const shape = { href: '#' + id(a), fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const
       const width = a.mine ? 1.7 : 0.85
       return <g key={id(a)} data-line={a.guess ? undefined : a.seat}>
+        {a.seat === VISITOR && <use {...shape} stroke={SUN} strokeWidth={width + 2} opacity={0.8} />}
         <use {...shape} stroke={PAPER} strokeWidth={width + 0.7} />
         <use {...shape} stroke={a.mine ? INK : TEAM} strokeWidth={width} strokeDasharray={a.guess ? '1.6 1.8' : undefined} />
       </g>
@@ -169,7 +173,7 @@ export function Arrow({ path, curve, seat, mine = false, drawn = 1, label = true
     const edge = Math.min(x, y, w - x, h - y) - 0.8
     const [least, most] = mine ? [Math.max(3.4, 22 / px), Math.max(4.6, 26 / px)] : [Math.max(2.8, 15 / px), Math.max(3.4, 17 / px)]
     const round = { cx: x, cy: y, r: Math.max(least, Math.min(most, edge)), fill: 'none', opacity: drawn }
-    return <g data-arrow={guess ? undefined : seat} data-hold=""><circle {...round} stroke={PAPER} strokeWidth={1.6} /><circle {...round} stroke={colour} strokeWidth={mine ? 1.1 : 0.85} /></g>
+    return <g data-arrow={guess ? undefined : seat} data-hold=""><circle {...round} stroke={seat === VISITOR ? SUN : PAPER} strokeWidth={seat === VISITOR ? 3 : 1.6} /><circle {...round} stroke={colour} strokeWidth={mine ? 1.1 : 0.85} /></g>
   }
   if (path.length < 2) return null
   const { tip, turn, long, half, under } = arrowShape(path, curve, drawn, mine ? HEAD.mine : HEAD.other, walls)
@@ -226,7 +230,7 @@ export function Seconds({ ends, spot, word, dots, lines }: { ends: End[]; spot: 
 
 /** `lit` puts a sun ring round it: this player reached the spot in time. `goes` is the path that begins here. With a short one only the number of the `seat` fits. */
 /** `empty` is a seat that gave no answer: only its edge, so it can be read and still never looks like an answer. */
-export function Dot({ at: start, name, mine = false, lit = false, empty = false, seat, goes }: { at: Point; name: string; mine?: boolean; lit?: boolean; empty?: boolean; seat?: Seat | undefined; goes?: Point[] | undefined }) {
+export function Dot({ at: start, name, mine = false, lit = false, empty = false, seat, goes }: { at: Point; name: string; mine?: boolean; lit?: boolean; empty?: boolean; seat?: Marker | undefined; goes?: Point[] | undefined }) {
   const colour = mine ? INK : TEAM
   const { size, labels } = useLetters(2.1)
   const at = (seat && labels.get(seat)) || start
@@ -239,7 +243,7 @@ export function Dot({ at: start, name, mine = false, lit = false, empty = false,
         <line x1={start.x} y1={start.y} x2={at.x} y2={at.y} stroke={colour} strokeWidth={size * 0.1} />
         <circle cx={start.x} cy={start.y} r={size * 0.16} fill={colour} />
       </>}
-      {lit && <rect {...box(0.9)} fill={SUN} stroke={INK} strokeWidth={0.4} />}
+      {(lit || seat === VISITOR) && <rect {...box(0.9)} fill={SUN} stroke={INK} strokeWidth={0.4} />}
       <rect {...box(0)} fill={empty ? '#fff' : colour} stroke={empty ? colour : '#fff'} strokeWidth={empty ? 0.5 : 0.4} strokeDasharray={empty ? '1.1 0.8' : undefined} />
       <text x={at.x} y={at.y + size * 0.36} textAnchor="middle" fontSize={size} fill={empty ? colour : '#fff'}>{name}</text>
     </g>
@@ -329,7 +333,7 @@ function enclosed({ walls, size: { w, h } }: World) {
 }
 
 export function MapView({ world, scene, markers = scene?.players, label, children, me, mover = me, showNames = true, clear, under = NO_ONE, svgRef, className = '', ...rest }: {
-  world: World; scene?: PublicScene; markers?: (Point & { seat: Seat | null })[]; label: string; children?: ReactNode; me?: Seat | undefined; mover?: Seat | undefined; showNames?: boolean; clear?: Point[]; under?: Point[]; svgRef?: Ref<SVGSVGElement>
+  world: World; scene?: PublicScene; markers?: (Point & { seat: Marker | null })[]; label: string; children?: ReactNode; me?: Marker | undefined; mover?: Marker | undefined; showNames?: boolean; clear?: Point[]; under?: Point[]; svgRef?: Ref<SVGSVGElement>
 } & Omit<SVGProps<SVGSVGElement>, 'ref'>) {
   const { w, h } = world.size
   const own = useRef<SVGSVGElement>(null)

@@ -52,6 +52,7 @@ test('phone fields keep a readable size and the menu restores keyboard focus', a
   await expect(page.getByLabel('Your sentence')).toBeVisible()
   for (const path of ['', '/habits', '/together']) {
     if (path) await page.goto(path)
+    if (path === '/habits') await press(page, 'More filters')
     const fields = page.locator('textarea:visible, input[type=text]:visible, select:visible')
     await fields.first().waitFor()
     expect(await fields.evaluateAll(all => all.filter(el => parseFloat(getComputedStyle(el).fontSize) < 16).map(el => el.outerHTML.slice(0, 80)))).toEqual([])

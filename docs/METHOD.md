@@ -62,8 +62,11 @@ A spot is flat, as seen from above. On a map with floors above each other, one s
 
 - **Range.** The 90% range estimates the early rate. The private count records the method. See "Two ways to make the range" below.
 - **Thin.** A habit is thin when it stops being a habit without the early match that gave it most hits.
-- **Counted again.** We count each habit again with a spot of 2 and of 4 metres, and with the cut moved one match earlier. The private file records all three checks. When supplied, the map flags a change from the earlier cut after you open the later matches.
+- **Counted again.** We count each habit again with a spot of 2 and of 4 metres, and with the cut moved one match earlier. The private file records all three checks. When supplied, the map flags a change from either spot size or the earlier cut after you open the later matches.
 - **Luck.** We test many cases, so some look special by luck. We ask how likely each count is if the team were like the others. Then we correct for every case we tested, with the Benjamini-Hochberg method at 5%. We do this three times: by round, by team in each match, and by match. We report separate totals for each way of counting. A second script does the whole check again from the SQL count, with no shared code. If one case differs, it fails.
+- **More than chance.** The label uses the corrected check by match. As a separate season check, we shuffle team names within each map, side and agent. We mix rounds 200 times and then check 200 mixes that keep each team's rounds in a match together. Each time we split the matches again and pick the busiest spot again. The seed is 781.
+- **Old notes.** We check the original spot 2 to 3, 4 to 7, 8 to 11 and 12 or more weeks after the last counted early match. In each group we watch only habits with at least 10 later rounds in that group. A habit still holds at 40% or more and at least twice the original other teams' rate. Different groups can cover different habits.
+- **Shared spots.** Some setups reach 40% with enough rounds but fall short of twice the other teams' rate. The page lists up to five by early rate.
 - **Same team?** We compare the five players who played most in the early rounds, those in the later rounds, and those in the team's newest match on any map. A new name or a changed five is marked, and the page then no longer says that they still do it. An example for a drill also needs the player who set the device to be in that newest match.
 - **Two counts.** The same rule is written twice, once in Python and once in SQL, with no shared code. If one case differs, the build stops.
 - **No comparison, no number.** For a tested spot, the build stops if no eligible comparison rounds remain.
@@ -99,6 +102,8 @@ We look only for defence habits when counting nearby attacker uses. We include a
 We count a use when the attacker stood within 25 metres and aimed within 30 degrees of the spot. We also count uses within 6 metres even when facing away.
 
 We need 3 rounds in 2 matches for the same ability and time group. We divide by the setup rounds where the attacking team had that agent. One letter marks one example position. The count cannot tell us what the attacker meant to do or where a throw came down.
+
+The side-by-side counts use only the named defending team's eligible rounds. Both groups need the same attacking teams with the agent, on the same map, under the same time and aim rules. We show a comparison only with at least 10 rounds in each group. It says nothing about what worked.
 
 The list in `answers.py` includes Dark Cover. It leaves out Sky Smoke and Guided Salvo.
 
@@ -154,7 +159,7 @@ We estimate the floor from the height of an ability use. Without a height or a f
 
 **24 agree out of 30. We wanted 26, so the reader missed its bar.** Drawn, marked and scored on Dec 26, 2026.
 
-So the coach has the last word. In solo and practice rounds, on the website and both phone apps, "I read it differently" replaces our reading. Our own reading stays on the page beside it. Live rooms do not have this yet.
+So the coach has the last word. In solo and practice rounds, on the website and both phone apps, "I read it differently" replaces our reading. Our own reading stays on the page beside it. In live rooms, the coach can also correct the reading after the arrows appear and before writing the last line.
 
 Giving the most common practice answer every time gets 6 of 30. Picking one at random gets 2.1 of 30 on average.
 

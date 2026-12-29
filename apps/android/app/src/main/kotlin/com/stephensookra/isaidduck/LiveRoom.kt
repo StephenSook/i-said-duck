@@ -293,10 +293,16 @@ internal class LiveRoom : ViewModel() {
     var incoming by mutableStateOf<Incoming?>(null)
     var invalid by mutableStateOf<String?>(null)
 
-    class Incoming(val link: String, val ticket: Invite)
+    class Incoming(val link: String, val ticket: Invite, val fromTag: Boolean = false)
 
-    fun receive(text: String, site: String) {
-        incoming = appInvite(text, site)?.let { Incoming(text, it) }
+    // Every link read from a tag waits for Join, even one another app wrote without our mark.
+    internal fun receive(opened: Opened, site: String) {
+        val marked = fromTag(opened.link, site)
+        receive(marked ?: opened.link, site, opened.tag || marked != null)
+    }
+
+    fun receive(text: String, site: String, fromTag: Boolean = false) {
+        incoming = appInvite(text, site)?.let { Incoming(text, it, fromTag) }
         invalid = if (incoming != null) null else linkError(text, site)
     }
 
@@ -307,6 +313,7 @@ internal class LiveRoom : ViewModel() {
 
     fun leave() {
         incoming = null
+        session?.alerts?.update(null)
         session?.player?.close()
         session = null
         link = ""
@@ -320,6 +327,7 @@ internal class Session(
     dial: (Events) -> Line = { Socket(invite, it) },
 ) {
     private val code = invite.code
+    val alerts = RoomAlerts()
     val pad = Game(content)
     val notices get() = store.notices
     val saveFailed get() = store.failed
@@ -369,6 +377,10 @@ internal class Session(
             } else Step.Refused(it.field, readable(it.why), readable(it.fix))
         }
         state = next
+        alerts.update(when (next.status) {
+            Status.Online, Status.Joining, Status.Retrying -> RoomProgress(opened = next.view is View.Revealed)
+            else -> null
+        })
         if (next.token != null) {
             // Repeated connection attempts must not renew an idle seat.
             if (previous.token != next.token || previous.view != next.view || previous.pending != next.pending) keep()

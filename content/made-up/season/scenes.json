@@ -60,6 +60,358 @@
      "seat": null,
      "agent": "Fixer",
      "ours": false,
+     "x": 22,
+     "y": 73,
+     "level": 0,
+     "ageSeconds": 1
+    }
+   ]
+  },
+  "habitId": "teapots-courtyard-defence-turret",
+  "spot": [
+   {
+    "x": 33,
+    "y": 25
+   },
+   {
+    "x": 32.9,
+    "y": 25.78
+   },
+   {
+    "x": 32.6,
+    "y": 26.5
+   },
+   {
+    "x": 32.12,
+    "y": 27.12
+   },
+   {
+    "x": 31.5,
+    "y": 27.6
+   },
+   {
+    "x": 30.78,
+    "y": 27.9
+   },
+   {
+    "x": 30,
+    "y": 28
+   },
+   {
+    "x": 29.22,
+    "y": 27.9
+   },
+   {
+    "x": 28.5,
+    "y": 27.6
+   },
+   {
+    "x": 27.88,
+    "y": 27.12
+   },
+   {
+    "x": 27.4,
+    "y": 26.5
+   },
+   {
+    "x": 27.1,
+    "y": 25.78
+   },
+   {
+    "x": 27,
+    "y": 25
+   },
+   {
+    "x": 27.1,
+    "y": 24.22
+   },
+   {
+    "x": 27.4,
+    "y": 23.5
+   },
+   {
+    "x": 27.88,
+    "y": 22.88
+   },
+   {
+    "x": 28.5,
+    "y": 22.4
+   },
+   {
+    "x": 29.22,
+    "y": 22.1
+   },
+   {
+    "x": 30,
+    "y": 22
+   },
+   {
+    "x": 30.78,
+    "y": 22.1
+   },
+   {
+    "x": 31.5,
+    "y": 22.4
+   },
+   {
+    "x": 32.12,
+    "y": 22.88
+   },
+   {
+    "x": 32.6,
+    "y": 23.5
+   },
+   {
+    "x": 32.9,
+    "y": 24.22
+   }
+  ],
+  "spotLevel": 0,
+  "similarId": "court-2",
+  "entryAt": 7,
+  "roundEndsAt": 26,
+  "pickedBecause": "Made-up fight by the old oak, far from the turret. Approved by an AI agent, no human review.",
+  "approvedBy": "agent",
+  "approvedAt": "2026-12-28",
+  "use": "solo"
+ },
+ {
+  "schema": 1,
+  "scene": {
+   "schema": 1,
+   "madeUp": true,
+   "map": "courtyard",
+   "side": "attack",
+   "freezeSecond": 10,
+   "quality": "5hz",
+   "floor": "hand",
+   "id": "court-2",
+   "players": [
+    {
+     "seat": 1,
+     "agent": "Scout",
+     "ours": true,
+     "x": 10,
+     "y": 42,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 2,
+     "agent": "Opener",
+     "ours": true,
+     "x": 21,
+     "y": 54,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 3,
+     "agent": "Helper",
+     "ours": true,
+     "x": 45,
+     "y": 40,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 4,
+     "agent": "Watcher",
+     "ours": true,
+     "x": 48,
+     "y": 55,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 5,
+     "agent": "Smoker",
+     "ours": true,
+     "x": 31,
+     "y": 58,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": null,
+     "agent": "Fixer",
+     "ours": false,
+     "x": 25,
+     "y": 74,
+     "level": 0,
+     "ageSeconds": 1
+    }
+   ]
+  },
+  "habitId": "teapots-courtyard-defence-turret",
+  "spot": [
+   {
+    "x": 33,
+    "y": 25
+   },
+   {
+    "x": 32.9,
+    "y": 25.78
+   },
+   {
+    "x": 32.6,
+    "y": 26.5
+   },
+   {
+    "x": 32.12,
+    "y": 27.12
+   },
+   {
+    "x": 31.5,
+    "y": 27.6
+   },
+   {
+    "x": 30.78,
+    "y": 27.9
+   },
+   {
+    "x": 30,
+    "y": 28
+   },
+   {
+    "x": 29.22,
+    "y": 27.9
+   },
+   {
+    "x": 28.5,
+    "y": 27.6
+   },
+   {
+    "x": 27.88,
+    "y": 27.12
+   },
+   {
+    "x": 27.4,
+    "y": 26.5
+   },
+   {
+    "x": 27.1,
+    "y": 25.78
+   },
+   {
+    "x": 27,
+    "y": 25
+   },
+   {
+    "x": 27.1,
+    "y": 24.22
+   },
+   {
+    "x": 27.4,
+    "y": 23.5
+   },
+   {
+    "x": 27.88,
+    "y": 22.88
+   },
+   {
+    "x": 28.5,
+    "y": 22.4
+   },
+   {
+    "x": 29.22,
+    "y": 22.1
+   },
+   {
+    "x": 30,
+    "y": 22
+   },
+   {
+    "x": 30.78,
+    "y": 22.1
+   },
+   {
+    "x": 31.5,
+    "y": 22.4
+   },
+   {
+    "x": 32.12,
+    "y": 22.88
+   },
+   {
+    "x": 32.6,
+    "y": 23.5
+   },
+   {
+    "x": 32.9,
+    "y": 24.22
+   }
+  ],
+  "spotLevel": 0,
+  "similarId": "court-1",
+  "entryAt": 8,
+  "roundEndsAt": 28,
+  "pickedBecause": "Made-up fight by the old oak, far from the turret. Approved by an AI agent, no human review.",
+  "approvedBy": "agent",
+  "approvedAt": "2026-12-28",
+  "use": "solo"
+ },
+ {
+  "schema": 1,
+  "scene": {
+   "schema": 1,
+   "madeUp": true,
+   "map": "courtyard",
+   "side": "attack",
+   "freezeSecond": 10,
+   "quality": "5hz",
+   "floor": "hand",
+   "id": "court-3",
+   "players": [
+    {
+     "seat": 1,
+     "agent": "Scout",
+     "ours": true,
+     "x": 12,
+     "y": 40,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 2,
+     "agent": "Opener",
+     "ours": true,
+     "x": 19,
+     "y": 53,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 3,
+     "agent": "Helper",
+     "ours": true,
+     "x": 43,
+     "y": 43,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 4,
+     "agent": "Watcher",
+     "ours": true,
+     "x": 50,
+     "y": 52,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": 5,
+     "agent": "Smoker",
+     "ours": true,
+     "x": 34,
+     "y": 59,
+     "level": 0,
+     "ageSeconds": 0
+    },
+    {
+     "seat": null,
+     "agent": "Fixer",
+     "ours": false,
      "x": 44,
      "y": 24,
      "level": 0,
@@ -167,7 +519,7 @@
    }
   ],
   "spotLevel": 0,
-  "similarId": "court-2",
+  "similarId": "court-4",
   "entryAt": 8,
   "roundEndsAt": 26,
   "pickedBecause": "Made-up attacks around the two ends of the Bakery wall. One defender seen from the east lane. Approved by an AI agent, no human review.",
@@ -185,7 +537,7 @@
    "freezeSecond": 10,
    "quality": "5hz",
    "floor": "hand",
-   "id": "court-2",
+   "id": "court-4",
    "players": [
     {
      "seat": 1,
@@ -343,7 +695,7 @@
    }
   ],
   "spotLevel": 0,
-  "similarId": "court-1",
+  "similarId": "court-3",
   "entryAt": 9,
   "roundEndsAt": 28,
   "pickedBecause": "Made-up attacks around the two ends of the Bakery wall. One defender seen from the east lane. Approved by an AI agent, no human review.",

@@ -1,0 +1,81 @@
+import { renderToStaticMarkup as render } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- Check the pages without a browser.
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, it, vi } from 'vitest'
+import { sample } from '../content.ts'
+import { CardView } from '../reveal/CardView.tsx'
+import { Reveal } from '../reveal/Reveal.tsx'
+import { CoachScreen } from '../routes/Coach.tsx'
+import { practice } from '../table/practice.ts'
+import { Bar } from '../ui/Bar.tsx'
+import { GOALS } from '../ui/words.ts'
+import { SavedCards } from './Cards.tsx'
+import { cardFor } from './cards.ts'
+
+vi.mock('../ui/loops.ts', () => ({ usePaused: () => false, watchIdle: vi.fn() }))
+vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
+afterEach(() => vi.unstubAllGlobals())
+
+function round() {
+  const data = new FormData()
+  for (let n = 1; n <= 5; n++) data.set('place' + n, n === 2 ? 'The corner' : 'Stay here')
+  data.set('leave2', '3')
+  return practice(data, sample, undefined, { seat: 2, ability: 'Drone', goal: GOALS[0]!.goal })
+}
+
+function reveal(shown = round()) {
+  vi.stubGlobal('document', { documentElement: { hasAttribute: () => true } })
+  return render(<MemoryRouter><Reveal shown={shown} world={sample.world} action="Next" /></MemoryRouter>)
+}
+
+it('shows just one what-if clock beside the five original arrows', () => {
+  const html = reveal()
+  expect(html.includes('If seat 2 leaves 2 seconds earlier, the job is done.')).toBe(true)
+  expect(html.match(/data-what-if/g)).toHaveLength(1)
+  expect(html.match(/data-arrow=/g)).toHaveLength(5)
+})
+
+it('offers the other spot only for a complete set of arrows', () => {
+  const shown = round()
+  expect(reveal(shown).includes('What if they move it?')).toBe(true)
+  shown.answers.pop()
+  expect(reveal(shown)).not.toContain('What if they move it?')
+})
+
+it('offers to keep the final line on this device', () => {
+  const shown = round()
+  const { early, later, others } = shown.habit
+  const card = { early, later, others, who: '', withWhat: '', when: '', skipIf: '', leftOpen: true }
+  const html = render(<MemoryRouter><CardView world={sample.world} shown={shown} roomId="test" line="Leave it open." card={card} /></MemoryRouter>)
+  expect(html.includes('Save this card')).toBe(true)
+})
+
+it('links both menus to the coach room', () => {
+  const html = render(<MemoryRouter><Bar bare={false} loops={false} /></MemoryRouter>)
+  expect(html.match(/href="\/coach"/g)).toHaveLength(2)
+})
+
+it('shows dated marks together only for cards about the same habit', () => {
+  const card = cardFor(round(), 'Wait for the signal.')
+  const saved = new Date().toISOString()
+  const rows = ['Saw it', 'Could not tell', 'Did not see it'].map((mark, i) => ({
+    ...card, id: String(i), habit: i === 2 ? 'another' : card.habit, saved, mark, marked: saved,
+  }))
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify(rows) })
+  const html = render(<SavedCards />)
+  const lists = html.match(/<ul[^>]*aria-label="Same habit".*?<\/ul>/g)!
+  expect(lists).toHaveLength(2)
+  for (const list of lists) {
+    expect(list).toMatch(/Saw it, .*\d{4}/)
+    expect(list).toMatch(/Could not tell, .*\d{4}/)
+    expect(list).not.toContain('Did not see it')
+  }
+})
+
+it('puts five timed steps and a print button in the lobby', () => {
+  const html = render(<MemoryRouter><CoachScreen ticket={null} view={{ phase: 'lobby', seats: [], habits: [] }}
+    slot="test" send={vi.fn()} busy={false} fault={null} onNew={vi.fn()} /></MemoryRouter>)
+  expect(html.includes('Print guide')).toBe(true)
+  expect(html.match(/\d min/g)).toHaveLength(5)
+  const guide = html.split('data-guide=""')[1]!.split('</details>')[0]!
+  expect(guide.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).length).toBeLessThan(200)
+})

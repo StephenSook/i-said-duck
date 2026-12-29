@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck
 
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toPixelMap
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.core.content.edit
 import androidx.core.content.getSystemService
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.stephensookra.isaidduck.room.Content
 import org.junit.Assert.assertEquals
@@ -36,11 +39,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 
 /** Plays the app the way a person does: read the words, touch the buttons. */
 abstract class Hands<A : ComponentActivity>(kind: Class<A>) {
-    @get:Rule
+    /** A phone keeps the practice of the test before this one. Each test starts like a new player, before the page opens. */
+    @get:Rule(order = 0)
+    val newPlayer = object : ExternalResource() {
+        override fun before() {
+            ApplicationProvider.getApplicationContext<Context>()
+                .getSharedPreferences("practice", Context.MODE_PRIVATE).edit(commit = true) { clear() }
+        }
+    }
+
+    @get:Rule(order = 1)
     val page = createAndroidComposeRule(kind)
 
     private val nodes get() = page.onAllNodes(SemanticsMatcher("any") { true }).fetchSemanticsNodes()
