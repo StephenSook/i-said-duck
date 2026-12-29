@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 export type Plant = {
   id: string
-  where: 'sockets' | 'web requests' | 'public files' | 'saved sessions' | 'viewFor' | 'match files' | 'walls'
+  where: 'sockets' | 'web requests' | 'public files' | 'saved sessions' | 'viewFor' | 'match files' | 'walls' | 'sure or guessing'
   what: string
   /** [file, the text that is there once, what takes its place] */
   edits?: [file: string, find: string, put: string][]
@@ -206,4 +206,32 @@ export const PLANTS: Plant[] = [
     edits: [[saved, 'for (const one of older.results) {', 'for (const one of older.results.slice(99)) {']] },
   { id: 'A17', where: 'walls', what: 'The last step of a walk from the list is refused at its place',
     edits: [[wall, 'const last = places.some(', 'const last = i > 999 && places.some(']] },
+
+  // The tap that says "sure" or "guessing". Not the guess about a teammate.
+  { id: 'SG1', where: 'sure or guessing', what: 'A player who reloads is sent the choice before the reveal',
+    edits: [[view, 'myReason: reason && { word: reason.word, basis: reason.basis }', 'myReason: reason']] },
+  { id: 'SG2', where: 'sure or guessing', what: 'The coach\'s count of reasons counts only players who were not sure',
+    edits: [[view, 'reasonCount: now.reasons.length', "reasonCount: now.reasons.filter((r) => r.reason.feel !== 'sure').length"]] },
+  { id: 'SG3', where: 'sure or guessing', what: 'After the reveal the choice still stands beside each seat',
+    edits: [[rules, 'reason: { word, basis } })),', 'reason: { word, basis, ...shown.reasons.find((r) => r.seat === seat)!.reason } })),']] },
+  { id: 'SG4', where: 'sure or guessing', what: 'A tap after the reveal is taken',
+    edits: [[rules, "if (phase !== 'drawing') return refuse('phase', 'The arrows are already showing.', 'Tap your word", "if (phase === 'lobby') return refuse('phase', 'The arrows are already showing.', 'Tap your word"]] },
+  { id: 'SG5', where: 'sure or guessing', what: 'The reveal waits until everybody has tapped',
+    edits: [[rules, 'if (now.answers.length < SEATS.length && tools.now', 'if ((now.answers.length < SEATS.length || !now.reasons.every((r) => r.reason.feel)) && tools.now']] },
+  { id: 'SG6', where: 'sure or guessing', what: 'The arrow of a player who was guessing is left out of the reading',
+    edits: [[rules, 'reading: readArrows(now.answers,', "reading: readArrows(now.answers.filter((a) => now.reasons.find((r) => r.seat === a.seat)?.reason.feel !== 'guessing'),"]] },
+  { id: 'SG7', where: 'sure or guessing', what: 'A room from the older build saves who was guessing',
+    edits: [[saved, 'JSON.stringify(feelCounted(shown))', 'JSON.stringify(shown)']] },
+  { id: 'SG8', where: 'sure or guessing', what: 'A session that the older build saved still says who was guessing',
+    edits: [[saved, 'feelCounted(JSON.parse(r.shown) as Shown)', 'JSON.parse(r.shown) as Shown']] },
+  { id: 'SG9', where: 'sure or guessing', what: 'An open room from the older build still says who was guessing',
+    edits: [[view, 'shown: kept.map(feelCounted)', 'shown: kept']] },
+  { id: 'SG10', where: 'sure or guessing', what: 'A player who taps a wrong word is told how many were guessing',
+    edits: [[rules, "'That word is not in the sentence.', 'Tap a word in the sentence.'", "'That word is not in the sentence.', `Tap a word in the sentence. ${now.reasons.filter((r) => r.reason.feel === 'guessing').length} were guessing.`"]] },
+  { id: 'SG11', where: 'sure or guessing', what: 'The room keeps who was guessing with the finished round',
+    edits: [[rules, 'return feelCounted({', 'return ((round: Shown) => round)({']] },
+  { id: 'SG12', where: 'sure or guessing', what: 'A tap that is sent twice counts twice',
+    edits: [[rules, 'now.reasons.filter((r) => r.seat !== seat)', 'now.reasons']] },
+  { id: 'SG13', where: 'sure or guessing', what: 'Every screen gets a message the moment somebody says sure or guessing',
+    edits: [[room, "|| msg.type === 'reason') this.show", "|| (msg.type === 'reason' && !msg.reason.feel)) this.show"]] },
 ]
