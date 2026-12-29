@@ -4,6 +4,7 @@ import json
 import subprocess
 from collections import Counter
 from dataclasses import asdict
+from hashlib import sha256
 from pathlib import Path
 from shutil import copytree
 
@@ -277,11 +278,22 @@ def copy(sample, tmp_path, monkeypatch):
     return tmp_path
 
 
+def recount(root, name, doc):
+    """Change a counted file and its receipt, as a new count would."""
+    path = root / "counts" / f"{name}.json"
+    save(path, doc)
+    receipt = read(root / "counts/page-inputs.json")
+    receipt["files"][name] = sha256(bytes([True]) + path.read_bytes()).hexdigest()
+    save(root / "counts/page-inputs.json", receipt)
+
+
 def call(root, capsys, *, success=False, **changes):
     if changes:
         path = root / "settings.json"
         save(path, read(path) | changes)
     to = root / "output"
+    if to.exists():
+        to.rename(root / f"output-{len(list(root.iterdir()))}")
     assert page.main(args(root, to)) == (0 if success else 1)
     out, err = capsys.readouterr()
     assert to.exists() == success
@@ -635,6 +647,42 @@ def test_page_depth(copy, capsys):
     )
     assert len(depth["common"]) > 0
     assert depth["comparisons"]
+
+
+def test_one_event_that_nobody_approved_hides_a_setup(copy, capsys):
+    # madeUp: true. The habits stay, so only the event of these two rows can hide them.
+    call(copy, capsys, success=True)
+    before = read(copy / "output/tried.json")["depth"]
+    assert before["newSpots"]
+    assert before["common"]
+    assert not any("events" in row for row in before["newSpots"] + before["common"])
+    tried = read(copy / "counts/tried.json")
+    for name in ("newSpots", "common"):
+        assert all(row["events"] == ["Made-up Cup"] for row in tried["depth"][name])
+        tried["depth"][name][0]["events"].append("Other Cup")
+    recount(copy, "tried", tried)
+    totals, _ = call(copy, capsys, success=True)
+    after = read(copy / "output/tried.json")["depth"]
+    for name in ("newSpots", "common"):
+        assert after[name] == before[name][1:]
+    assert totals["leftOut"]["events"] == 2
+
+
+def test_without_single_rounds_no_spot_stands_for_one_round(copy, capsys):
+    tried = read(copy / "counts/tried.json")
+    nexts = list(tried["depth"]["next"].values())
+    nexts[0]["early"] = {"at": {"x": 4, "y": 5}, "hits": 1}
+    nexts[1]["early"] = {"at": {"x": 4, "y": 5}, "hits": 2}
+    recount(copy, "tried", tried)
+    call(copy, capsys, success=True)
+    assert [r["early"] for r in read(copy / "output/tried.json")["depth"]["next"].values()][:2] == [
+        nexts[0]["early"], nexts[1]["early"],
+    ]  # fmt: skip
+    call(copy, capsys, success=True, singleRounds=False)
+    rows = list(read(copy / "output/tried.json")["depth"]["next"].values())
+    assert rows[0]["early"] is None
+    assert rows[1]["early"] == nexts[1]["early"]
+    assert all(row[part] is None or row[part]["hits"] > 1 for row in rows for part in ("early", "later"))
 
 
 def test_notes_use_all_opponents_even_on_another_map(sample):

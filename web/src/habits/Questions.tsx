@@ -59,7 +59,8 @@ export function Elsewhere({ habit, data, later }: Props & { later: boolean }) {
       <span>Here, {rate(count)}, {when(count)}.</span>
       {spot ? <span>Near {near(spot.at, habit.map, data)}, {rate({ ...count, hits: spot.hits })}, {when(count)}.
         {spot.hits === 1 && ' Too few rounds to say they kept going there.'}</span>
-        : <span>We saw no other spot in the rounds they missed here.</span>}
+        : <span>{data.permissions?.singleRounds === false ? 'We saw no other spot more than once in the rounds they missed here.'
+          : 'We saw no other spot in the rounds they missed here.'}</span>}
     </div>
   }
   return <details>
