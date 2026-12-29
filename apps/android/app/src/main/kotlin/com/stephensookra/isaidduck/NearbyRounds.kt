@@ -30,7 +30,7 @@ internal fun savedSketch(text: String?): Sketch {
     return Sketch(
         stroke = if (move.hold) null else Stroke(move.path),
         hold = move.hold, leaveAt = move.leaveAt.toInt(), ability = move.stamp?.ability,
-        useAt = if (move.hold) 1.0 else move.stamp?.at ?: 1.0,
+        useAt = if (move.hold) 1.0 else move.stamp?.at ?: 1.0, endLevel = move.endLevel,
     )
 }
 

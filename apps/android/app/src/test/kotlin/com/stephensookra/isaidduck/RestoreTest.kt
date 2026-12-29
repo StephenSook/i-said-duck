@@ -33,6 +33,37 @@ class RestoreTest : Hands<MainActivity>(MainActivity::class.java) {
         assertEquals(content.world.name, old.content.world.name)
     }
 
+    @Test fun switchingOpeningsAndMapsKeepsEachDraftAcrossLaunches() {
+        val first = page.activity.bundled()
+        fun launch() = Game(first, WordStore(page.activity)).also { runBlocking { it.readPending() } }
+        val other = first.examples.last()
+        val second = other.choices()[1].scene.id
+        val game = launch()
+        game.editWords("Wait by the door.")
+        game.editGoals(listOf(Goal.Ignore))
+        game.choose(other)
+        assertNull(game.desk.sentence)
+        game.editWords("Go around.")
+        game.editGoals(emptyList())
+        game.choose(other, second)
+        assertNull(game.desk.sentence)
+        game.editWords("Stay.")
+        val back = launch()
+        back.choose(first)
+        assertEquals("Wait by the door.", back.desk.sentence)
+        assertEquals(listOf(Goal.Ignore), back.desk.goals)
+        val again = launch()
+        again.choose(other)
+        assertEquals("Go around.", again.desk.sentence)
+        assertTrue(again.desk.goals.isEmpty())
+        again.choose(other, second)
+        assertEquals("Stay.", again.desk.sentence)
+        again.startAgain()
+        val reset = launch()
+        reset.choose(first)
+        assertNull(reset.desk.sentence)
+    }
+
     @Test fun everyPairRestoresItsOpeningAndCoachEdits() {
         val first = page.activity.bundled()
         fun launch() = Game(first, WordStore(page.activity)).also { runBlocking { it.readPending() } }

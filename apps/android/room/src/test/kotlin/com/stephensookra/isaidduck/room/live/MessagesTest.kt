@@ -28,6 +28,27 @@ class MessagesTest {
         }
     }
 
+    @Test fun revealReadsUpToEightGoalsAndResults() {
+        val raw = Json.parseToJsonElement(fixture("view-revealed")).jsonObject
+        val view = raw.getValue("view").jsonObject
+        val now = view.getValue("now").jsonObject
+        val reading = now.getValue("reading").jsonObject
+        val mark = now.getValue("goals").jsonArray.first()
+        fun decode(goals: Int, results: Int): ServerMsg? {
+            val updated = JsonObject(reading + ("goalsMet" to JsonArray(List(results) { JsonPrimitive(it == 0) })))
+            val shown = JsonObject(now + ("goals" to JsonArray(List(goals) { mark })) + ("reading" to updated))
+            return serverMsg(JsonObject(raw + ("view" to JsonObject(view + ("now" to shown)))).toString())
+        }
+        for (size in 6..8) {
+            val page = assertIs<ServerMsg.Page>(decode(size, size))
+            val shown = assertIs<View.Revealed>(page.view).now
+            assertEquals(size, shown.goals.size)
+            assertEquals(size, shown.reading.goalsMet.size)
+        }
+        assertNull(decode(9, 8))
+        assertNull(decode(8, 9))
+    }
+
     @Test fun revealedBounds() {
         val shown = assertIs<View.Revealed>(view("revealed")).now
         val answer = shown.answers.first()
@@ -39,8 +60,10 @@ class MessagesTest {
         assertFailsWith<IllegalArgumentException> { answer.copy(leaveAt = 601.0) }
         val late = LiveShown.Arrival(1e300, answer.seat)
         assertFailsWith<IllegalArgumentException> { shown.copy(reading = shown.reading.copy(arrivals = listOf(late))) }
-        assertFailsWith<IllegalArgumentException> { answer.copy(endLevel = 11) }
-        assertFailsWith<IllegalArgumentException> { notes.copy(spotLevel = -1) }
+        assertEquals(-9, answer.copy(endLevel = -9).endLevel)
+        assertEquals(-1, notes.copy(spotLevel = -1).spotLevel)
+        assertFailsWith<IllegalArgumentException> { answer.copy(endLevel = 10) }
+        assertFailsWith<IllegalArgumentException> { notes.copy(spotLevel = -10) }
         assertFailsWith<IllegalArgumentException> { notes.early.copy(hits = -1) }
         assertFailsWith<IllegalArgumentException> { notes.early.copy(rounds = 10_000_001) }
     }

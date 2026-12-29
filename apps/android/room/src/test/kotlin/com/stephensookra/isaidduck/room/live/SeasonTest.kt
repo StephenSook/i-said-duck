@@ -37,6 +37,11 @@ class SeasonTest {
     private fun read(wanted: PublicScene = scene) = readFloor(ticket, wanted, madeUp.constants, http) { clock }
     private fun rejected() = assertFails { read() }
 
+    @Test fun walksKeepTheLevelBelowGround() {
+        files["maps.json"] = files.getValue("maps.json").replace("\"level\":0", "\"level\":-2")
+        assertEquals(-2, read().placesFor(scene, Seat(3)).single().level)
+    }
+
     @Test fun bothFlagsAndBothFloorFilesUseOnlyTheCheckedOrigin() {
         assertTrue(madeUp.examples.none { it.world.name == scene.map })
         val ground = read()
@@ -153,6 +158,8 @@ class SeasonTest {
         val drawing = assertIs<View.Drawing>(assertIs<ServerMsg.Page>(serverMsg(fixture("view-drawing"))).view)
         fun turn(id: String, at: PublicScene) = drawing.copy(round = drawing.round.copy(id = id, scene = at))
         maps.show(View.Waiting)
+        assertTrue(maps.temporary)
+        assertFalse(maps.madeUp)
         for (example in madeUp.examples) {
             maps.show(turn("packed", example.scenes.first().scene))
             assertSame(example, maps.floor)

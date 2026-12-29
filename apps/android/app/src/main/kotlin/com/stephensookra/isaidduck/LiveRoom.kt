@@ -324,7 +324,7 @@ internal class LiveRoom : ViewModel() {
 }
 
 internal class Session(
-    content: Content, private val store: SeatStore, val link: String, invite: Invite,
+    content: Content, private val store: SeatStore, private val link: String, invite: Invite,
     load: LoadFloor = seasonLoader(invite, content.constants),
     dial: (Events) -> Line = { Socket(invite, it) },
 ) {
@@ -336,9 +336,9 @@ internal class Session(
     var mapStatus by mutableStateOf(MapStatus.Ready)
         private set
     val maps = LiveMaps(content, load) { mapStatus = it }
-    var temporary by mutableStateOf(false)
+    var temporary by mutableStateOf(maps.temporary)
         private set
-    var madeUp by mutableStateOf(true)
+    var madeUp by mutableStateOf(maps.madeUp)
         private set
 
     suspend fun places(floor: Floor, scene: PublicScene, seat: Seat) = withContext(Dispatchers.Default) {
@@ -352,14 +352,15 @@ internal class Session(
     init {
         store.read(link)?.let { saved ->
             val drawing = saved.drawing
-            if (drawing == null && !saved.packedRound && saved.pending == null) maps.resumeWithoutMap()
             if (drawing != null && maps.packedFor(drawing.round.scene) == null) {
-                maps.resumeWithoutMap()
                 state = SeatState(seat = saved.seat, token = saved.token)
                 return@let
             }
             state = SeatState(seat = saved.seat, token = saved.token, view = drawing, pending = saved.pending)
+            if (saved.packedRound) maps.resumePackedRound()
             maps.show(drawing)
+            temporary = maps.temporary
+            madeUp = maps.madeUp
             val dot = drawing?.round?.scene?.dot(saved.seat)
             if (saved.sketch.fits(maps.floor as? Content ?: content, dot)) pad.desk = Desk(sketch = saved.sketch)
             else store.repairDrawing(saved)

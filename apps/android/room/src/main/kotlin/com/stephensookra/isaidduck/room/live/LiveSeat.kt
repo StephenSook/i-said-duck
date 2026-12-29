@@ -199,8 +199,12 @@ class LiveSeat(
                 close()
                 val fault = ServerMsg.Refused("room", "Could not read the room.", "Join again.")
                 state = state.copy(status = Status.Failed, fault = fault, canRejoin = true)
+            } else {
+                // A new connection gets a fresh view. Another hello on this one only confirms the key.
+                missed = true
+                state = state.copy(status = Status.Retrying, fault = null)
+                start()
             }
-            missed = true
         }
 
         override fun message(text: String) {

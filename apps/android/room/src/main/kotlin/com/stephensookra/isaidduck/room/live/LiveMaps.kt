@@ -16,9 +16,9 @@ class LiveMaps(private val packed: Content, private val load: LoadFloor, private
     private var cancel: Cancel? = null
     private var request = 0
     private val previous = linkedMapOf<Turn, Floor>()
-    var temporary = false
+    var temporary = true
         private set
-    var madeUp = true
+    var madeUp = false
         private set
     var floor: Floor? = null
         private set
@@ -28,10 +28,10 @@ class LiveMaps(private val packed: Content, private val load: LoadFloor, private
             changed(value)
         }
 
-    // A welcome receipt alone cannot tell us which map a finish on reconnect belongs to.
-    fun resumeWithoutMap() {
-        temporary = true
-        madeUp = false
+    // A locked or revealed packed round has no drawing to restore.
+    fun resumePackedRound() {
+        temporary = false
+        madeUp = true
     }
 
     fun packedFor(scene: PublicScene) = packed.examples.firstOrNull { it.fits(scene) }

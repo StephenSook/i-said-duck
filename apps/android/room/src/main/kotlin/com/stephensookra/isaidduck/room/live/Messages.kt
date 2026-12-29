@@ -43,7 +43,7 @@ enum class ReasonRoom(val askFeel: Boolean) {
 
 private fun checkMove(path: List<Point>, leaveAt: Double, stamp: Stamp?, endLevel: Int, hold: Boolean) {
     require(path.size in 1..600 && path.all { it.inBounds })
-    require(leaveAt in 0.0..600.0 && endLevel in 0..10)
+    require(leaveAt in 0.0..600.0 && endLevel in -9..9)
     require(stamp == null || stamp.at in 0.0..1.0 && stamp.ability.length <= 256)
     require(!hold || path.size == 1 && leaveAt == 0.0)
 }
@@ -137,14 +137,14 @@ sealed interface View {
 @Serializable
 data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, val spotLevel: Int = 0) {
     init {
-        require(text.length <= 2048 && spotLevel in 0..10)
+        require(text.length <= 2048 && spotLevel in -9..9)
         require(spot.size in 3..512 && spot.all { it.inBounds })
     }
 }
 
 private fun PublicScene.checkSeats() {
     require(!map.isNullOrBlank() && map.length <= 256 && id.length <= 256)
-    require(players.size <= 10 && players.all { it.at.inBounds })
+    require(players.size <= 10 && players.all { it.at.inBounds && it.level in -9..9 })
     require(players.mapNotNull { it.seat }.sortedBy { it.number } == Seat.all)
 }
 
@@ -217,7 +217,8 @@ data class LiveShown(
         scene.checkSeats()
         require(roundEndsAt in 0.0..600.0 && entryAt in 0.0..roundEndsAt)
         require(id.length <= 256 && wording.length <= 200)
-        require(seats.size <= 5 && reasons.size <= 5 && goals.size <= 5 && reading.goalsMet.size <= 5)
+        require(seats.size <= 5 && reasons.size <= 5)
+        require(goals.size <= 8 && reading.goalsMet.size <= 8)
         require(reading.seats.size <= 5 && reading.usedAbility.size <= 5 && reading.arrivals.size <= 5)
         require(reading.arrivals.all { (it.at ?: 0.0) in 0.0..600.0 })
         require(reading.groups.size <= 5 && reading.groups.all { it.size <= 5 })

@@ -106,7 +106,8 @@ fun Draw(
 ) {
     val haptics = LocalHapticFeedback.current
     val round = page.round
-    val dot = round.scene.dot(seat)
+    val start = round.scene.players.first { it.seat == seat }
+    val dot = start.at
     val guessing = skipGuess != null
     val title = if (recorded != null) "Recorded run" else if (guessing) "Where will seat ${seat.number} go? Only you see this guess." else "Seat ${seat.number} of 5"
 
@@ -151,9 +152,9 @@ fun Draw(
             val sketch by remember(game) { derivedStateOf { game.desk.sketch.copy(stroke = null) } }
             if (places.isNotEmpty()) Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }) { i ->
                 val place = places[i]
-                game.sketch { walk(Stroke(place.routeFrom.getValue(seat)), place.name) }
+                game.sketch { walk(Stroke(place.routeFrom.getValue(seat)), place.name, place.level ?: 0) }
             }
-            Toggle(if (guessing) "They stay" else Sentences.STAY, sketch.hold) { game.sketch { stay(it) } }
+            Toggle(if (guessing) "They stay" else Sentences.STAY, sketch.hold) { game.sketch { stay(it, start.level) } }
             Spacer(Modifier.heightIn(min = 4.dp))
             if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt().coerceIn(times.indices) + 1)) { game.sketch { copy(leaveAt = it) } }
             if (!guessing) Pick("Ability", sketch.ability ?: "None", listOf("None") + Sentences.abilities) { game.sketch { copy(ability = Sentences.abilities.getOrNull(it - 1)) } }

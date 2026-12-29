@@ -1,9 +1,5 @@
 package com.stephensookra.isaidduck
 
-import android.app.Activity
-import android.content.Intent
-import android.content.pm.PackageManager
-import androidx.core.net.toUri
 import com.stephensookra.isaidduck.room.Constants
 import com.stephensookra.isaidduck.room.live.*
 import java.util.concurrent.TimeUnit
@@ -57,24 +53,4 @@ internal fun seasonLoader(invite: Invite, constants: Constants): LoadFloor = { s
         http.stop()
     }
     cancel
-}
-
-// Resolve a generic web page first. The verified /play link would select our own activity.
-@Suppress("DEPRECATION")
-internal fun openInBrowser(activity: Activity, link: String): Boolean {
-    val manager = activity.packageManager
-    val web = Intent(Intent.ACTION_VIEW, "https://".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-    val browsers = manager.queryIntentActivities(web, PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo.packageName }
-    val target = browserIntent(link, activity.packageName, browsers, web.resolveActivity(manager)?.packageName) ?: return false
-    return runCatching { activity.startActivity(target) }.isSuccess
-}
-
-internal fun browserIntent(link: String, own: String, browsers: List<String>, preferred: String?): Intent? {
-    val packages = browsers.distinct().filterNot { it == own }
-    if (packages.isEmpty()) return null
-    fun open(name: String) = Intent(Intent.ACTION_VIEW, link.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(name)
-    if (preferred != null && preferred in packages) return open(preferred)
-    if (packages.size == 1) return open(packages.first())
-    return Intent.createChooser(open(packages.first()), null)
-        .putExtra(Intent.EXTRA_INITIAL_INTENTS, packages.drop(1).map(::open).toTypedArray())
 }

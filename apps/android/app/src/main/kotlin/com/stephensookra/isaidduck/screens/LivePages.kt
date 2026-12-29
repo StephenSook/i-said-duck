@@ -302,18 +302,13 @@ private fun RoundView(session: Session, back: (() -> Unit)?) {
 
 @Composable
 private fun MapWait(session: Session) {
-    val activity = LocalActivity.current as ComponentActivity
-    var missing by remember { mutableStateOf(false) }
     Page("Live room", Paint.sun, null, footer = {}) {
         val waiting = session.mapStatus == MapStatus.Loading
         Text(if (waiting) "Getting the map." else "This app cannot show this map.",
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong)
         if (!waiting) {
             MainButton("Try again", onClick = session.maps::retry)
-            QuietButton("Open in the browser", colour = Paint.ink) {
-                missing = !openInBrowser(activity, session.link)
-            }
-            if (missing) Text("No browser is available.")
+            Text("Ask the coach for a new code.")
         }
     }
 }

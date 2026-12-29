@@ -201,6 +201,23 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         page.runOnIdle { second.player.close() }
     }
 
+    @Test fun stayingSendsTheLevelOfTheStartingDot() {
+        val session = page.runOnIdle {
+            val joined = start()
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-drawing").toString().replace("\"level\":0", "\"level\":3"))
+            joined
+        }
+        page.setContent { Look { LiveView(session) } }
+        press("Stay here")
+        press("Lock my arrow")
+        val lock = Json.decodeFromString<ClientMsg>(sent.last()) as ClientMsg.Lock
+        assertTrue(lock.draft.hold)
+        assertEquals(3, lock.draft.endLevel)
+        page.runOnIdle { session.close() }
+    }
+
     private fun drawingRoom(): LiveRoom {
         val room = page.runOnIdle {
             ViewModelProvider(page.activity)[LiveRoom::class.java].also {
@@ -241,8 +258,61 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
-    @Test fun lastLineExpiresEvenWhenTheSeatIsGone() {
+    @Test fun firstViewCanShowTheFinishButCannotSaveIt() {
         page.runOnIdle {
+            val session = start()
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-finished").toString())
+            assertTrue(session.state.view is View.Finished)
+            val store = SeatStore(page.activity)
+            assertNull(store.read(link))
+            assertNull(store.instructions())
+            assertFalse(page.activity.getSharedPreferences("live-seat", 0).contains("line"))
+            assertFalse(session.madeUp)
+        }
+    }
+
+    @Test fun aSiteMapDoesNotRestoreAWaitingReasonOrChoice() {
+        page.runOnIdle {
+            val packed = page.activity.bundled()
+            val garden = object : Floor by packed {
+                override val world = packed.world.copy(name = "Garden")
+            }
+            val first = start(load = { _, done ->
+                done(garden)
+                val cancel: Cancel = {}
+                cancel
+            })
+            events.open()
+            events.message(message("welcome").toString())
+            val locked = message("view-drawing-locked").toString().replace("Pondside", "Garden")
+            val view = (serverMsg(locked) as ServerMsg.Page).view as View.Drawing
+            events.message(Json.encodeToString<ServerMsg>(ServerMsg.Page(view.copy(myReason = null))))
+            assertSame(garden, first.maps.floor)
+            val prefs = page.activity.getSharedPreferences("live-seat", 0)
+            val receipt = prefs.all.toMap()
+            events.lost()
+            val waiting = ClientMsg.Say(view.round.id, Reason("clear", "chose-it", "guessing"))
+            first.player.submit(waiting)
+            assertEquals(waiting, first.state.pending)
+            assertEquals(receipt, prefs.all)
+            first.close()
+            val back = start()
+            assertEquals(requireNotNull(first.state.token), back.state.token)
+            assertNull(back.state.pending)
+            assertNull(back.state.view)
+            back.close()
+        }
+    }
+
+    @Test fun packedFinishAfterRestartExpiresEvenWhenTheSeatIsGone() {
+        page.runOnIdle {
+            val first = start()
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(message("view-revealed").toString())
+            first.close()
             val session = start()
             events.open()
             events.message(message("welcome").toString())
@@ -345,7 +415,11 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             events.message("""{"type":"new"}""")
         }
         sees("Lock my arrow")
-        page.runOnIdle { events.message("bad") }
+        page.runOnIdle {
+            events.open()
+            events.message(message("welcome").toString())
+            events.message("bad")
+        }
         sees("Could not read the room.")
         press("Join again")
         page.runOnIdle {
@@ -402,14 +476,6 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         }
     }
 
-    @Test fun browserGetsTheOriginalLinkAndNeverOurOwnPackage() {
-        val own = page.activity.packageName
-        assertNull(browserIntent(link, own, listOf(own), own))
-        val intent = requireNotNull(browserIntent(link, own, listOf(own, "browser"), own))
-        assertEquals("browser", intent.`package`)
-        assertEquals(link, intent.dataString)
-    }
-
     @Config(qualifiers = "w320dp-h740dp")
     @Test fun seasonStaysOutOfTheSeatPracticeAndWidget() {
         val callbacks = mutableListOf<(Floor?) -> Unit>()
@@ -442,7 +508,8 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         sees("Getting the map.")
         page.runOnIdle { callbacks.single()(null) }
         sees("This app cannot show this map.")
-        sees("Open in the browser")
+        doesNotSee("Open in the browser")
+        sees("Ask the coach for a new code.")
         checkButtons()
         press("Try again")
         page.runOnIdle { callbacks[1](garden) }
@@ -574,7 +641,11 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
             events.message(update.toString())
         }
         sees("Seat 1 has the job.")
-        page.runOnIdle { events.message(update.toString()) }
+        page.runOnIdle {
+            events.open()
+            events.message(message("welcome").toString())
+            events.message(update.toString())
+        }
         sees("Join again")
     }
 

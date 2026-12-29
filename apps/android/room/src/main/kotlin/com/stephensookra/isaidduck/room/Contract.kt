@@ -31,7 +31,8 @@ data class Stamp(val ability: String, val at: Double)
 @Serializable
 data class Draft(val path: List<Point>, val leaveAt: Double = 0.0, val stamp: Stamp? = null, val hold: Boolean = false, val endLevel: Int = 0)
 
-fun stayOn(dot: Point, ability: String? = null) = Draft(listOf(dot), stamp = ability?.let { Stamp(it, 0.0) }, hold = true)
+fun stayOn(dot: Point, ability: String? = null, level: Int = 0) =
+    Draft(listOf(dot), stamp = ability?.let { Stamp(it, 0.0) }, hold = true, endLevel = level)
 
 @Serializable
 data class Answer(val seat: Seat, val draft: Draft)
@@ -57,7 +58,7 @@ data class Habit(val id: String, val team: String, val ability: String, val earl
     val map: String? = null, val spot: List<Point> = emptyList(), val spotLevel: Int? = null,
 ) {
     init {
-        require((spotLevel ?: 0) in 0..10 && (spot.isEmpty() || spot.size in 3..512 && spot.all { it.inBounds }))
+        require((spotLevel ?: 0) in -9..9 && (spot.isEmpty() || spot.size in 3..512 && spot.all { it.inBounds }))
         require(range == null || range.size == 2 && range.all { it in 0.0..1.0 })
     }
 
@@ -76,7 +77,7 @@ data class Place(val name: String, val at: Point, val routeFrom: Map<Seat, List<
 data class PublicScene(val id: String, val madeUp: Boolean = false, val players: List<Player>, val map: String? = null) {
     /** An enemy has no seat. */
     @Serializable
-    data class Player(val seat: Seat?, val x: Double, val y: Double, val ours: Boolean? = null) {
+    data class Player(val seat: Seat?, val x: Double, val y: Double, val ours: Boolean? = null, val level: Int = 0) {
         val at get() = Point(x, y)
     }
 
