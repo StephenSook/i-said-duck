@@ -13,7 +13,7 @@ import com.stephensookra.isaidduck.room.live.Status
 internal fun keepRoomAwake(
     resumed: Boolean, live: Status? = null, host: DeskView? = null, player: PlayerView? = null,
 ): Boolean {
-    if (!resumed) return false
+    if (!resumed || host?.card != null || player?.card != null) return false
     if (live != null) return live == Status.Joining || live == Status.Online || live == Status.Retrying
     val link = host?.link ?: player?.link ?: return false
     if (link == LinkState.CLOSED || link == LinkState.PAUSED) return false

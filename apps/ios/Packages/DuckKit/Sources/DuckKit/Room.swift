@@ -2,6 +2,8 @@ import Foundation
 
 /// Why an action was refused, and what to do next. Both are shown as they are.
 public struct Refusal: Decodable, Error, Equatable, Sendable {
+    public static let leaveOpen = Refusal(field: "leftOpen", why: "This plan does not match an answer you marked.",
+                                          fix: #"Change the words, or tick "leave this open on purpose"."#)
     public let field: String
     public let why: String
     public let fix: String
@@ -182,18 +184,11 @@ public struct Room: Sendable {
         guard case .revealed = phase, let last = shown.last else {
             throw Refusal(field: "phase", why: "Reveal this round first.", fix: "Then write the last line.")
         }
-        var line = line
-        if last.result == .met { line.leftOpen = false }
-        if !line.leftOpen && last.coachReading == .unsure {
-            throw Refusal(field: "leftOpen", why: Sentences.cannotTell, fix: "Leave the job open.")
-        }
-        if !line.leftOpen && !last.canAssign {
-            throw Refusal(field: "leftOpen", why: "This plan does not match an answer you marked.", fix: #"Change the words, or tick "leave this open on purpose"."#)
-        }
-        if !line.leftOpen, let fault = line.planFault(shown: last, habit: habit) { throw fault }
-        let repeatScene = shown.dropLast().contains { $0.round.scene.id == last.round.scene.id }
+        var card = try last.finishedCard(line)
+        card.seenBefore = shown.dropLast().contains { $0.round.scene.id == last.round.scene.id }
+        card.lockedAt = lockedAt
         needsNewCard = false
-        phase = .finished(Card(line: line, habit: habit, result: last.result, shown: last, seenBefore: repeatScene, reason: last.reason, lockedAt: lockedAt))
+        phase = .finished(card)
     }
 
     private var isRevealed: Bool {
@@ -299,6 +294,27 @@ public struct Shown: Sendable, Identifiable {
         let first = matches.first { $0 != .goAround || !stayed }
         return result == .met && !matches.contains(.oneClears) ? first.flatMap(TeamPlan.init) : nil
     }
+    fileprivate func finishedCard(_ line: LastLine) throws(Refusal) -> Card {
+        var line = line
+        if result == .met { line.leftOpen = false }
+        if !line.leftOpen && coachReading == .unsure {
+            throw Refusal(field: "leftOpen", why: Sentences.cannotTell, fix: "Leave the job open.")
+        }
+        if !line.leftOpen && !canAssign {
+            throw .leaveOpen
+        }
+        if !line.leftOpen, let fault = line.planFault(shown: self, habit: habit) { throw fault }
+        return Card(line: line, habit: habit, result: result, shown: self, reason: reason)
+    }
+
+    public func nearbyCard(_ plan: LastLine) throws(Refusal) -> Card {
+        let card = try finishedCard(plan)
+        if let seat = card.line.assignedSeat, missing.contains(seat) {
+            throw Refusal(field: "who", why: "Choose only seats that answered.", fix: "Choose one seat.")
+        }
+        return card
+    }
+
     public var suggestedLine: LastLine {
         let who = team == nil && result != .uncertain && clears.count == 1 ? "Seat \(clears[0].rawValue)" : ""
         let cue = team == nil ? "you see it is not there" : "they move it"

@@ -17,6 +17,7 @@ import Observation
     var tools: DeviceTools?
     #endif
     private var store: RoomFile?
+    private var requested: String?
     private var peer: UUID?
     private var service: UUID?
     private var clock: Task<Void, Never>?
@@ -119,7 +120,17 @@ import Observation
 
     public func sameDigits() {
         apply { try $0.sameDigits() }
-        if state.digits != nil && state.fault == nil { state.confirmed = true }
+        if state.digits != nil && state.fault == nil {
+            state.confirmed = true
+            requestCard()
+        }
+    }
+
+    private func requestCard() {
+        guard let peer, deadline == nil, state.page == .reveal, state.card == nil,
+              let round = state.round?.round.id, requested != round, let request = CardKey.request(round) else { return }
+        requested = round
+        line.send(request, to: peer)
     }
 
     public func draw(_ draft: Draft) { apply { try $0.draw(draftJson: encode(draft)) } }
@@ -184,6 +195,7 @@ import Observation
         case .up(let id):
             guard id != peer else { return }
             cancelTimeout()
+            requested = nil
             peer = id
             let limit = ContinuousClock.now + .seconds(6)
             deadline = limit
@@ -197,6 +209,12 @@ import Observation
             guard id == peer else { return }
             checkCoach(at: .now)
             guard id == peer else { return }
+            if text.hasPrefix(CardKey.prefix) {
+                if state.page == .reveal, state.card == nil, let round = state.round?.round.id, round == requested {
+                    state.card = CardKey.read(text, round: round)
+                }
+                return
+            }
             apply { room in
                 let step = try room.got(text: text)
                 // Joined makes the core answer with Key, even on a reconnect
@@ -270,6 +288,7 @@ import Observation
             if let peer {
                 for text in messages { line.send(text, to: peer) }
             }
+            requestCard()
             updateClock()
         } catch is EncodingError {
             state.fault = "Draw the path again."

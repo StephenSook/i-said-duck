@@ -32,6 +32,17 @@ import org.robolectric.annotation.Config
 class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     private fun rounds() = NearbyRounds(page.activity.bundled(), page.activity.shared("scenes.json"))
 
+    @Test fun roomCodesStayOutOfTheDecision() {
+        val invite = writeCode("""{"madeUp":true,"room":"example-room","seatCode":"made-up-code","roomKey":"example-key"}""")
+        val card = NearbyCard("Wait.", List(5) { "Stay where you start." })
+        fun safe(value: NearbyCard) = value.safeToShare("made-up-round", "123456", listOf(invite))
+        assertTrue(safe(card))
+        for (value in listOf("123 456", invite, "made-up-code", "example-room", "example-key", "made-up-round")) {
+            assertFalse(safe(card.copy(text = "Wait for $value.")))
+            assertFalse(safe(card.copy(personal = List(5) { "Wait for $value." })))
+        }
+    }
+
     @Test fun nearbyTimeLimits() {
         val rounds = rounds()
         val round = Json.parseToJsonElement(rounds.make(rounds.first, rounds.firstWords)).jsonObject
@@ -364,11 +375,17 @@ class NearbyScreenTest : Hands<ComponentActivity>(ComponentActivity::class.java)
             "[]", emptyList(), emptyList(), null, emptyList())
         val desk = DeskView(emptyList(), 2, LinkState.READY, DeskPhase.SHOWN, room,
             rounds.make(record, rounds.firstWords), 0, null, seen)
-        page.setContent { Look { CoachScreen(rounds, desk, {}, {}) } }
+        var sent = 0
+        page.setContent { Look { CoachScreen(rounds, desk, { sent++ }, {}) } }
         sees("You have played every round. Finish here.")
         doesNotSee("Change the words")
         press("Finish")
-        sees("The Swans")
+        sees("Nobody answered.")
+        press("Make the card")
+        sees("This plan does not match an answer you marked.")
+        press("Leave this open on purpose.")
+        press("Make the card")
+        assertEquals(1, sent)
         doesNotSee("0 2 3 4 5 6")
     }
 

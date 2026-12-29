@@ -71,6 +71,8 @@ import com.stephensookra.isaidduck.room.counts
 import com.stephensookra.isaidduck.room.LastLine
 import com.stephensookra.isaidduck.room.Role.Coach
 import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.Shown
+import com.stephensookra.isaidduck.room.Step
 import com.stephensookra.isaidduck.room.View
 import com.stephensookra.isaidduck.room.riotNotice
 import com.stephensookra.isaidduck.room.World
@@ -94,16 +96,31 @@ fun WriteLastLine(game: Game) {
     val context = LocalContext.current
     val now = (game.coach as View.Revealed).now
     val line = game.desk.line ?: now.suggestedLine
-    val together = now.team != null && !line.pickOne
-    val plan = line.cardJob(now.team, line.pickOne)
-    val fault = game.refusal
+    LastLineForm(now, line, game.refusal, game.desk.needsNewCard,
+        onAbout = { game.open(Extra.About) }, back = game::backToArrows, put = {
+            game.desk = game.desk.copy(line = it)
+            game.keep()
+            game.refusal = null
+        }) { plan ->
+        val sent = game.send(Coach) { ClientMsg.Finish(it, plan) }
+        if (sent) saveWidgetLine(context, finishedLine(game.coach))
+        sent
+    }
+}
+
+@Composable
+internal fun LastLineForm(
+    now: Shown?, line: LastLine, fault: Step.Refused?, redo: Boolean = false,
+    seats: List<Seat> = Seat.all, emptyTitle: String = "Nobody answered.",
+    onAbout: (() -> Unit)? = null, back: () -> Unit, put: (LastLine) -> Unit, submit: (LastLine) -> Boolean,
+) {
+    val result = now?.result ?: GoalResult.Missed
+    val reason = if (now == null) emptyTitle else now.reading.reason
+    val canAssign = now?.reading?.canAssign == true
+    val together = now?.team != null && !line.pickOne
+    val plan = line.cardJob(now?.team, line.pickOne)
     val target = if (fault?.field == "who") plan.missingField ?: "who" else fault?.field
     var attempt by remember { mutableIntStateOf(0) }
-    fun put(new: LastLine) {
-        game.desk = game.desk.copy(line = new)
-        game.keep()
-        game.refusal = null
-    }
     @Composable
     fun Input(label: String, value: String, change: (String) -> LastLine) {
         SentenceField(label, value) { if (it.length <= 60 || it.length < value.length) put(change(it)) }
@@ -124,39 +141,38 @@ fun WriteLastLine(game: Game) {
         }
     }
     Page(
-        now.lastAction, Paint.paleSky, onAbout = { game.open(Extra.About) },
+        now?.lastAction ?: Sentences.FINISH, Paint.paleSky, onAbout = onAbout,
         footer = { MainButton("Make the card") {
-            if (game.send(Coach) { ClientMsg.Finish(it, plan) }) saveWidgetLine(context, finishedLine(game.coach))
-            else attempt++
+            if (!submit(plan)) attempt++
         } },
     ) {
-        CoachCard(if (now.reading.canAssign) listOf("Write the", "last line") else listOf("Finish with", "these words")) {
-            Text(if (game.desk.needsNewCard) "The card rules changed. Make this card again." else Sentences.CARD_GUIDE)
-            if (!now.reading.canAssign) {
-                if (game.desk.needsNewCard) Text(line.text)
-                Text(Sentences.unassigned(now.result, now.reading.reason), style = Type.strong)
-            } else if (now.result == GoalResult.Uncertain) {
-                Text("${TableWords.UNSURE} ${Sentences.CHOOSE_JOB}", style = Type.strong)
+        CoachCard(if (canAssign) listOf("Write the", "last line") else listOf("Finish with", "these words")) {
+            Text(if (redo) "The card rules changed. Make this card again." else Sentences.CARD_GUIDE)
+            if (!canAssign) {
+                if (redo) Text(line.text)
+                Text(Sentences.unassigned(result, reason), style = Type.strong)
+            } else if (result == GoalResult.Uncertain) {
+                Text("${reason ?: TableWords.UNSURE} ${Sentences.CHOOSE_JOB}", style = Type.strong)
             }
-            now.team?.let { team ->
+            now?.team?.let { team ->
                 if (together) Text(team.line + ".", style = Type.strong)
                 Toggle("Give one player the job instead", line.pickOne) { put(line.copy(pickOne = it)) }
             }
-            if (now.reading.canAssign && !together) Field("who") {
-                if (now.result != GoalResult.Uncertain) {
+            if (canAssign && !together) Field("who") {
+                if (result != GoalResult.Uncertain) {
                     Input("Who checks it?", line.who) { line.copy(who = it) }
                 }
-                if (!line.leftOpen && (now.result == GoalResult.Uncertain || line.assignedSeat == null)) {
-                    val seats = Seat.all.map { "Seat ${it.number}" }
-                    Pick(Sentences.WHICH_SEAT, line.assignedSeat?.let { "Seat ${it.number}" } ?: Sentences.CHOOSE_SEAT, seats) {
-                        put(line.copy(who = seats[it]))
+                if (!line.leftOpen && (result == GoalResult.Uncertain || line.assignedSeat == null)) {
+                    val labels = seats.map { "Seat ${it.number}" }
+                    Pick(Sentences.WHICH_SEAT, line.assignedSeat?.let { "Seat ${it.number}" } ?: Sentences.CHOOSE_SEAT, labels) {
+                        put(line.copy(who = labels[it]))
                     }
                 }
             }
-            if (now.reading.canAssign && !together) Field("withWhat") { Input("With what?", line.withWhat) { line.copy(withWhat = it) } }
-            if (now.reading.canAssign) Field("when") { Input("When?", line.`when`) { line.copy(`when` = it) } }
-            if (now.reading.canAssign) Field("skipIf") { Input(if (together) "Change this if" else "Skip it if", line.skipIf) { line.copy(skipIf = it) } }
-            if (now.result != GoalResult.Met) Field("leftOpen") {
+            if (canAssign && !together) Field("withWhat") { Input("With what?", line.withWhat) { line.copy(withWhat = it) } }
+            if (canAssign) Field("when") { Input("When?", line.`when`) { line.copy(`when` = it) } }
+            if (canAssign) Field("skipIf") { Input(if (together) "Change this if" else "Skip it if", line.skipIf) { line.copy(skipIf = it) } }
+            if (result != GoalResult.Met) Field("leftOpen") {
                 Row(
                     Modifier.fillMaxWidth().toggleable(line.leftOpen, role = Role.Switch) { put(line.copy(leftOpen = it)) }.heightIn(min = 48.dp),
                     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
@@ -170,7 +186,7 @@ fun WriteLastLine(game: Game) {
             }
             if (target == "phase" || target == "roundId" || target == "role") Fault(fault)
         }
-        QuietButton("Back to the arrows", onClick = game::backToArrows)
+        QuietButton("Back to the arrows", onClick = back)
     }
 }
 
@@ -203,18 +219,23 @@ fun CardPage(game: Game, page: View.Finished) {
 }
 
 @Composable
-internal fun NearbyCard(card: CardCopy, world: World, exit: () -> Unit) {
-    Project(BigPage.Last(card.text))
+internal fun NearbyCardPage(card: CardCopy, world: World, exit: () -> Unit, mine: String? = null) {
+    if (mine == null) Project(BigPage.Last(card.text))
     Page(card.title, Paint.night, onAbout = null, footer = { CopyButton(card) }) {
         JobCard(null) {
-            Text(card.title, style = Type.small)
-            Title("Read this out loud.")
+            if (mine == null) {
+                Text(card.title, style = Type.small)
+                Title("Read this out loud.")
+            } else if (mine.isNotEmpty()) {
+                Text(mine, Modifier.semantics { heading() }, style = Type.quote)
+            }
             Text(card.text, style = Type.quote)
             CardCounts(card)
+            Text(Sentences.CARD_GUIDE, style = Type.small)
             Text(Sentences.MADE_UP, style = Type.small)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 ShareButtons(card, world)
-                QuietButton("Back", onClick = exit)
+                QuietButton(if (mine == null) "Back" else "Leave it", onClick = exit)
             }
         }
     }
