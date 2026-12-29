@@ -2,7 +2,7 @@
 import type { Count, Habit, HabitAnswer, WeaponView } from '@duck/contracts'
 import type { PracticeRecord } from '../content.ts'
 import type { World } from '../map/route.ts'
-import type { Depth, Permissions, Questions } from './depth.ts'
+import type { Depth, Permissions } from './depth.ts'
 import { countOf } from './count.ts'
 
 export type Kind = 'device' | 'recon' | 'smoke' | 'stall' | 'flash'
@@ -16,9 +16,9 @@ type Exclusions = Record<'early' | 'later', { noAgent: number; tooShort: number 
 type AnswerGroup = Pick<HabitAnswer, 'habitId' | 'ability' | 'agent' | 'count'> & { window: string; last: string; teams: string[] }
 
 export type HabitData = {
-  depth?: Depth & Questions
+  depth?: Depth
   permissions?: Permissions
-  recounts?: { madeUp: boolean; earlier: Record<string, string>; leftOut?: Record<string, Exclusions>; answerGroups?: AnswerGroup[]; depth?: Questions }
+  recounts?: { madeUp: boolean; earlier: Record<string, string>; leftOut?: Record<string, Exclusions>; answerGroups?: AnswerGroup[] }
   ownTeam?: string
   madeUp: boolean; habits: Habit[]; answers: HabitAnswer[]; weapons: WeaponView[]; mainPlayer: Record<string, MainPlayer>
   habitMadeUp: Record<string, boolean>; weaponsMadeUp: boolean; triedMadeUp: boolean   // what each file says about itself, for the source tags
@@ -56,7 +56,7 @@ export function join({ pond, season, answers, weapons, tried, maps }: Files, rec
     if (w.bought + w.kept !== held || w.agents.reduce((s, a) => s + a.rounds, 0) !== held) throw new Error(`The ${w.weapon} counts of ${w.team} do not match.`)
   }
   return {
-    depth: tried.depth && { ...tried.depth, ...(madeUp && recounts?.madeUp && recounts.depth) }, permissions: season.permissions,
+    depth: tried.depth, permissions: season.permissions,
     madeUp, ownTeam: season.ownTeam, recounts: madeUp && recounts?.madeUp ? recounts : undefined,
     habits, answers: answers.answers, weapons: weapons.weapons, mainPlayer: weapons.mainPlayer,
     habitMadeUp: Object.fromEntries([pond, season].flatMap((f) => f.habits.map((h) => [h.id, f.madeUp]))),

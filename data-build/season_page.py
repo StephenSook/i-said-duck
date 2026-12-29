@@ -251,9 +251,11 @@ def select(data, rules, left):
             **depth,
             "checks": {k: v for k, v in depth["checks"].items() if k in ids},
             "comparisons": [a for a in depth["comparisons"] if a["habitId"] in ids],
-            "common": [
-                c for c in depth["common"] if c["team"] in rules["teams"] and c["map"] in rules["maps"]
-            ],
+            "next": {k: v for k, v in depth["next"].items() if k in ids},
+            **{
+                name: [c for c in depth[name] if c["team"] in rules["teams"] and c["map"] in rules["maps"]]
+                for name in ("common", "newSpots")
+            },
         }
     if not rules["singleRounds"]:
         for h in kept:
@@ -418,6 +420,7 @@ def prepare(folder, drawn, rules, data, sample):
         counts.extend(t["used"] for t in tried["tried"])
         counts.extend(a["count"] for a in replies)
         counts.extend(c[k] for c in depth.get("common", []) for k in ("early", "others"))
+        counts.extend(c[k] for c in depth.get("newSpots", []) for k in ("early", "later"))
         counts.extend(c[k] for c in depth.get("comparisons", []) for k in ("with", "without") if c[k])
         for count in counts:
             count.update({"from": "", "to": ""})

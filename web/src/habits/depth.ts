@@ -10,9 +10,10 @@ export type Comparison = Pick<HabitAnswer, 'habitId' | 'agent' | 'ability' | 'wi
 }
 type Spot = { at: Point; hits: number } | null
 export type Next = { early: Spot; later: Spot; compared: number; lower: number; excluded: number }
-export type NewSpot = Pick<Habit, 'team' | 'map' | 'ability' | 'early' | 'later'> & { side: string; at: Point }
-export type Questions = { next?: Record<string, Next>; newSpots?: NewSpot[] }
+export type NewSpot = Pick<Habit, 'team' | 'map' | 'side' | 'ability' | 'early' | 'later'> & { at: Point }
 export type Depth = {
+  next?: Record<string, Next>
+  newSpots?: NewSpot[]
   checks?: Record<string, { moreThanChance: boolean; small: string; large: string; earlier: string }>
   stale?: Follow[]
   common?: Common[]

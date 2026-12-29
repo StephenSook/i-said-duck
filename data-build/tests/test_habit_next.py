@@ -11,7 +11,7 @@ import made_up_page
 def test_next_counts():
     files = {k: json.loads(v) for k, v in made_up_page.page_files().items()}
     assert all(f["madeUp"] for f in files.values())
-    depth = json.loads(made_up_page.recounts())["depth"]
+    depth = files["tried.json"]["depth"]
     found = files["habits.json"]["habits"] + files["season/habits.json"]["habits"]
     assert set(depth["next"]) == {h["id"] for h in found}
     plan = made_up.plan_season()
@@ -80,7 +80,7 @@ def test_new_spot_counted_from_the_plan():
     ]
     assert sum(hits[:-1]) == 0
     assert hits[-1] >= 5
-    doc = json.loads(made_up_page.recounts())
+    doc = json.loads(made_up_page.page_files()["tried.json"])
     assert doc["madeUp"]
     fresh = doc["depth"]["newSpots"]
     assert len(fresh) == 1

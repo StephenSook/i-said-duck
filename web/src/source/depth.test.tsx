@@ -21,7 +21,7 @@ test('only a season with evidence shows the comparisons', () => {
 test('optional data has exact keys and possible counts', () => {
   const docs = soloFiles(false)
   for (const depth of [{ dropped: { uses: -1 } }, { checks: { x: { moreThanChance: 1 } } },
-    { shuffle: { observed: 1, round: [1], match: [0, 1] } }, { private: true }, { common: [{}] }, { comparisons: [{}] },
+    { shuffle: { observed: 1, round: [1], match: [0, 1] } }, { private: true }, { common: [{}] }, { comparisons: [{}] }, { next: { x: {} } }, { newSpots: [{}] },
     { stale: [{ weeks: 4, device: null, held: 3, watched: 2, from: '2031-03-11', to: '2031-03-12' }] }]) {
     expect(() => seasonOf({ ...docs, tried: { ...docs.tried, depth } })).toThrow()
   }
@@ -108,4 +108,17 @@ test('weeks with a count show up on both pages and missing weeks stay blank', ()
     expect(page).toContain('1 of 2 still held, Apr 11, 2031 to Apr 12, 2031')
     expect(page).not.toContain('12 or more weeks')
   }
+})
+
+test('a season keeps its other spots, and one that does not fit its habit is refused', () => {
+  const docs = soloFiles(false)
+  const { next, newSpots } = docs.tried.depth!
+  expect(seasonOf(docs).data.depth).toMatchObject({ next, newSpots })
+  const [id, row] = Object.entries(next!)[0]!
+  const [fresh] = newSpots!
+  for (const wrong of [{ next: { nobody: row } }, { next: { [id]: { ...row, lower: row.compared + 1 } } },
+    { next: { [id]: { ...row, early: { ...row.early!, hits: 9999 } } } }, { next: { [id]: { ...row, early: { at: { x: 9999, y: 1 }, hits: 1 } } } },
+    { newSpots: [{ ...fresh!, team: 'Nobody' }] }, { newSpots: [{ ...fresh!, early: { ...fresh!.early, hits: 1 } }] },
+    { newSpots: [{ ...fresh!, later: { ...fresh!.later, hits: 1 } }] }])
+    expect(() => seasonOf({ ...docs, tried: { ...docs.tried, depth: { ...docs.tried.depth, ...wrong } } }), JSON.stringify(wrong)).toThrow()
 })

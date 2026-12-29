@@ -76,7 +76,16 @@ function checkHabits(data: HabitData) {
   }
   for (const note of oldNotes) check(index.has(note.habitId) && teams.has(note.keptBy))
   for (const id of Object.keys(data.depth?.checks ?? {})) check(index.has(id))
-  for (const c of data.depth?.common ?? []) {
+  for (const [id, row] of Object.entries(data.depth?.next ?? {})) {
+    const habit = index.get(id)
+    check(habit)
+    for (const part of ['early', 'later'] as const) {
+      const spot = row[part]
+      check(!spot || (inWorld(spot.at, worlds[habit.map]!) && spot.hits <= habit[part].rounds - habit[part].hits))
+    }
+  }
+  const { common = [], newSpots = [] } = data.depth ?? {}
+  for (const c of [...common, ...newSpots]) {
     check(teams.has(c.team) && Object.hasOwn(worlds, c.map) && inWorld(c.at, worlds[c.map]!))
     check(tried.some(t => t.team === c.team && t.map === c.map && t.side === c.side && t.ability === c.ability && t.tested))
   }

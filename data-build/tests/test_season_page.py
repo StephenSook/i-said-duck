@@ -625,7 +625,8 @@ def test_page_depth(copy, capsys):
     }
     assert expected
     assert {(n["keptBy"], n["habitId"]) for n in doc["oldNotes"]} == {("Teapots", k) for k in expected}
-    assert set(depth["checks"]) == {h["id"] for h in found}
+    assert set(depth["checks"]) == set(depth["next"]) == {h["id"] for h in found}
+    assert [s["team"] for s in depth["newSpots"]] == ["Mugs"]
     assert (
         sum(c["moreThanChance"] for c in depth["checks"].values())
         == read(copy / "counts/totals.json")["defence"]["beatLuck"]["match"]

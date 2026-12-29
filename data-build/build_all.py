@@ -17,6 +17,7 @@ import habits
 import levels
 import load
 import made_up
+import next_spots
 import shuffle
 import stale
 import tried as search
@@ -63,8 +64,11 @@ def opponents(rounds):
 
 
 def evidence(casts, rounds, found, comparisons, dropped, by_side):
-    common, flags, shuffled = [], {}, []
+    common, flags, shuffled, spots, fresh = [], {}, [], {}, []
     for side, (cases, seen, units) in by_side.items():
+        table = habits.Table(casts, rounds, side)
+        spots |= next_spots.follow(table, cases)
+        fresh.extend(next_spots.new_spots(table))
         common.extend(habits.common(cases))
         passed = {
             c.habit_id: bool(ok)
@@ -97,6 +101,8 @@ def evidence(casts, rounds, found, comparisons, dropped, by_side):
         "comparisons": comparisons,
         "dropped": dict(dropped),
         "shuffle": {"observed": len(found), **draws},
+        "next": spots,
+        "newSpots": fresh,
     }
 
 

@@ -201,6 +201,8 @@ def page_files() -> dict[str, str]:
         for side in ("defence", "attack")
     }
     depth = build_all.evidence(casts, rounds, found, comparisons, missing | dict(skipped), by_side)
+    for h, plan in zip(pond["habits"], PONDSIDE, strict=True):
+        depth["next"][h["id"]] = next_spots.pondside(h, plan)
     return {
         "habits.json": _saved(habits=pond["habits"]),
         "season/habits.json": _saved(ownTeam="Teapots", habits=found),
@@ -256,12 +258,7 @@ def recounts() -> str:
     groups = []
     season_answers(found, casts, rounds, groups)
     groups.sort(key=lambda g: (g["habitId"], g["ability"], g["agent"], g["window"]))
-    table = habits.Table(casts, rounds, "defence")
-    spots = next_spots.follow(table, habits.count_cases(casts, rounds))
-    for h, plan in zip(pondside()["habits"], PONDSIDE, strict=True):
-        spots[h["id"]] = next_spots.pondside(h, plan)
-    depth = {"next": spots, "newSpots": list(next_spots.new_spots(table))}
-    return _saved(earlier=earlier, leftOut=left_out(casts, rounds), answerGroups=groups, depth=depth)
+    return _saved(earlier=earlier, leftOut=left_out(casts, rounds), answerGroups=groups)
 
 
 def write_page() -> None:

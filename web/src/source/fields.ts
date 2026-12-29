@@ -1,6 +1,6 @@
 // Validate JSON before it reaches a component. Exact keys also keep private fields out.
 import type { Count, Habit, HabitAnswer, Place, Point, WeaponView } from '@duck/contracts'
-import type { Common, Comparison, Depth, Follow, Permissions } from '../habits/depth.ts'
+import type { Common, Comparison, Depth, Follow, NewSpot, Next, Permissions } from '../habits/depth.ts'
 import type { PracticeRecord } from '../content.ts'
 import type { AbilityInfo, Files, MainPlayer, OldNote, Tried } from '../habits/join.ts'
 import { MAX_OPENING_ROUNDS, type OpeningData } from '../local/peek-opening.ts'
@@ -116,6 +116,9 @@ const verdict = one('alive', 'dead', 'unclear', 'not a habit', 'no other team to
 const follow = fields<Follow>({ weeks: one(2, 4, 8, 12), device: nullable(text), watched: integer(1), held: n, from: day, to: day })
 const common = fields<Common>({ ...team, ability: text, early: count, others: count, at: point, reason: one('less than twice as often') })
 const comparisons = fields<Comparison>({ habitId: id, ...ability, window: windowOfUse, with: nullable(count), without: nullable(count) })
+const other = nullable(fields({ at: point, hits: integer(1) }))
+const next = fields<Next>({ early: other, later: other, compared: n, lower: n, excluded: n })
+const newSpot = fields<NewSpot>({ ...team, ability: text, early: count, later: count, at: point })
 const draw = fields({ observed: n, round: list(n, 1), match: list(n, 1) })
 const depth = optional({
   checks: dictionary(fields({ moreThanChance: flag, small: verdict, large: verdict, earlier: verdict })),
@@ -129,6 +132,12 @@ const depth = optional({
     return a.rounds >= 30 && a.series >= 2 && b.rounds > 0 && 5 * a.hits >= 2 * a.rounds && a.hits * b.rounds < 2 * b.hits * a.rounds
   }),
   comparisons: list(comparisons),
+  next: dictionary(v => next(v) && (v as Next).lower <= (v as Next).compared),
+  newSpots: list(v => {
+    if (!newSpot(v)) return false
+    const { early: a, later: b } = v as NewSpot
+    return a.rounds >= 30 && a.series >= 2 && a.hits === 0 && b.rounds >= 10 && 5 * b.hits >= 2 * b.rounds
+  }),
   dropped: dictionary(integer(0, Number.MAX_SAFE_INTEGER)),
   shuffle: v => {
     const r = v as NonNullable<Depth['shuffle']>
@@ -182,6 +191,7 @@ export function checkFields(input: unknown): asserts input is Documents {
     ...d.tried.tried.map(t => t.used), ...d.answers.answers.map(a => a.count), ...d.weapons.weapons.map(w => w.held),
     ...(evidence?.common ?? []).flatMap(r => [r.early, r.others]),
     ...(evidence?.comparisons ?? []).flatMap(r => [r.with, r.without]),
+    ...(evidence?.newSpots ?? []).flatMap(r => [r.early, r.later]),
   ]
   requireValid(counts.every(c => !c || !!c.from === dates))
   requireValid(d.scenes.every(r => !!r.approvedAt === dates) && (dates || !evidence?.stale?.length))
