@@ -23,3 +23,9 @@ I wrote Kotlin tests first. Gradle could not lock its cache. No Kotlin tests ran
 - TypeScript, lint, words and facts passed separately. Facts flagged 19 manual comparisons and 6 missing items. Vitest passed 1,694 tests and skipped one.
 
 Unchecked areas include Android compilation, lint, layouts, keyboard, reduced motion, live reconnect, deployed levels and coach controls.
+
+## After the agent
+
+Claude Code ran what Codex could not. Every Android check passed: 721 tests, lint, and both release builds. One test had failed first. When the phone turned, the replay of a last round started again from the beginning, because the app told rounds apart by an object that a turn replaces. It now uses the round itself.
+
+Commits: 1b62411b1da6, 9854560c825b

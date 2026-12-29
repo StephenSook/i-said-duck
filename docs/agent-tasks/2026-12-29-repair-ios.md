@@ -23,3 +23,9 @@ I traced all 11 iPhone findings in review order. Each was real. I saw a test fai
 Passed 225 DuckKit tests, 26 NearbyKit screen tests and five iPhone source checks. One Android source check failed. App, widget and UI tests type-checked. Repo tests passed 1,694 and skipped one.
 
 Sandbox blocked pnpm check, server tests and Xcode. Approval requests failed. No device, Keychain, live server, Bluetooth, VoiceOver, keyboard, motion or layout checks.
+
+## After the agent
+
+Claude Code ran what Codex could not. The package tests pass: 225 and 60. Of the 10 screen tests for people who review the app, 9 passed and one closed the app: pressing Lock in solo play read the room while it was open for a change, and Swift stops an app that does that. The app now changes a copy and puts it back. All 10 pass.
+
+Commits: fbfcb0ee20c3, b700484863d2
