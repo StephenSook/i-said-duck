@@ -24,7 +24,9 @@ For a live room, open [the coach room](https://i-said-duck.stephensookra.workers
 
 ## Check privacy
 
-Check that nobody sees another player's arrow before the coach shows them all. The test catches a planted leak, then checks every seat's messages in a real room. No account or key.
+[Try to peek](https://i-said-duck.stephensookra.workers.dev/peek). Check one seat in a scripted room. No account needed.
+
+The test below catches a planted leak, then checks that nobody sees another player's arrow before the coach shows them all.
 
     pnpm install
     pnpm --filter server exec vitest run test/secrecy.test.ts

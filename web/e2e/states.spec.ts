@@ -137,6 +137,22 @@ function walk() {
 test.describe('double press', () => {
   test.use({ hasTouch: true })
   for (const how of ['Enter', 'touch', 'mouse']) {
+    test('Try to peek asks once and offers solo practice by ' + how, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      let rooms = 0
+      await page.route('**/api/rooms', route => {
+        rooms++
+        return route.fulfill({ status: 503 })
+      })
+      await page.goto('/peek')
+      await walk().twice(page, 'Open a practice room', how)
+      await expect(page.getByRole('alert')).toContainText('room')
+      await expect(page.getByRole('link', { name: 'Try solo practice' })).toHaveAttribute('href', '/')
+      await expect(page.locator('main')).not.toContainText('You saw')
+      await fits(page)
+      expect(rooms).toBe(1)
+    })
+
     test('habit sheet buttons act once by ' + how, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/habits')
