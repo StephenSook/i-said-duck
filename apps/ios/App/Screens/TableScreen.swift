@@ -52,6 +52,7 @@ struct TableScreen: View {
                     clock
                     Text(TableWords.window(table)).font(.strong)
                     if table.coachWord == nil { Text(TableWords.ring(table)).font(.small) }
+                    if let line = table.feelLine { Text(line) }
                 }
                 seats
             } footer: {

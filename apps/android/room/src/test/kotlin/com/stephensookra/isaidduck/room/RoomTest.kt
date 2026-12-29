@@ -37,6 +37,7 @@ class RoomTest {
             assertContains(saved, "\"feelCount\":")
             val shown = Room.open(madeUp, saved).revealed.now
             assertEquals("3 of 5 were guessing. 1 did not say.", shown.details.feelLine)
+            assertEquals(shown.details.feelLine, Table(madeUp, shown).feelLine)
             assertFalse("Seat 1 was guessing" in shown.spoken)
             assertEquals(5, shown.reasons.size)
         }

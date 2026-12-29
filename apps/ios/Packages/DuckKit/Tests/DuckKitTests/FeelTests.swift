@@ -69,6 +69,8 @@ import Testing
         try room.reveal()
         guard case .revealed(let now, let before?) = room.view else { Issue.record("Missing comparison"); return }
         #expect(before.reveal.feelLine == line)
+        #expect(TableModel(content: content, shown: before).feelLine == line)
+        #expect(TableModel(content: content, shown: now).feelLine == nil)
         #expect(before.spoken.contains(line))
         #expect(!before.spoken.contains("Seat 3 was sure."))
         #expect(now.reveal.feelLine == nil)

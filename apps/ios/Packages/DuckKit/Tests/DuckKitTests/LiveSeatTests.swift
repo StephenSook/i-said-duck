@@ -111,6 +111,7 @@ private func reply(_ name: String) throws -> ServerMsg {
 }
 
 @Test func dashedGuessIsOnlyForTheOwnerAndThisReveal() throws {
+    let world = try madeUp().world
     guard case .view(.guessing(let round, let about, _)) = try reply("view-guessing")
     else { Issue.record("Missing guess page"); return }
     let draft = Draft.staying(at: round.round.scene.start(of: about))
@@ -122,6 +123,10 @@ private func reply(_ name: String) throws -> ServerMsg {
     }
     var owner = joined(.one)
     var other = joined(.three)
+    let end = try #require(world.places.first).at
+    let move = Draft(path: [round.round.scene.start(of: about), end])
+    let moving = LiveSeat.Guess(round: round.round.id, about: about, draft: move)
+    #expect(moving.spoken(in: world) == "Your guess for seat 2 ends \(world.location(end)). It does not count toward the result.")
     _ = owner.step(.message(.view(.guessing(round, about, draft))), at: 1)
     #expect(owner.revealGuess == nil)
     for name in ["view-revealed", "view-revealed-corrected"] {
@@ -130,6 +135,7 @@ private func reply(_ name: String) throws -> ServerMsg {
         _ = other.step(.message(reveal), at: 2)
         #expect(owner.revealGuess?.draft == draft)
         #expect(owner.revealGuess?.about == about)
+        #expect(owner.revealGuess?.spoken(in: world) == "Your guess for seat 2 stays put. It does not count toward the result.")
         #expect(other.revealGuess == nil)
     }
     _ = owner.step(.message(try reply("view-revealed-compare")), at: 3)
@@ -155,6 +161,7 @@ private func reply(_ name: String) throws -> ServerMsg {
     guard case .revealed(let now, let before?, let control?) = try JSONDecoder().decode(ServerMsg.View.self, from: data)
     else { Issue.record("Missing comparison"); return }
     #expect(now.reveal(in: content).feelLine == "1 of 4 was guessing. 3 did not say. The arrows match, but not everyone was sure.")
+    #expect(TableModel(content: content, live: now).feelLine == now.reveal(in: content).feelLine)
     #expect(before.reveal(in: content).feelLine == "2 of 4 were sure. 2 did not say.")
     #expect(control.reveal(in: content).feelLine == "3 of 4 were guessing. The arrows match, but not everyone was sure.")
 }

@@ -20,6 +20,12 @@ public struct LiveSeat: Sendable {
         let round: String
         public let about: Seat
         public let draft: Draft
+
+        public func spoken(in world: World) -> String {
+            guard let end = draft.path.last else { return "" }
+            let move = draft.hold ? Sentences.stays.lowercased() : "ends \(world.location(end))"
+            return "Your guess for seat \(about.rawValue) \(move). It does not count toward the result."
+        }
     }
     private var guess: Guess?
     public var revealGuess: Guess? {

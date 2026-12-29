@@ -2,6 +2,7 @@ package com.stephensookra.isaidduck.room.live
 
 import com.stephensookra.isaidduck.room.GoalResult
 import com.stephensookra.isaidduck.room.Seat
+import com.stephensookra.isaidduck.room.Table
 import com.stephensookra.isaidduck.room.madeUp
 import kotlinx.serialization.json.*
 import kotlin.test.*
@@ -54,6 +55,7 @@ class FeelTest {
         val old = round.copy(answers = round.answers.reversed() + fifth, seats = emptyList(), reasons = listOf(why(3, null)),
             reading = round.reading.copy(goalsMet = round.goals.map { false }))
         assertNull(old.details(madeUp).feelLine)
+        assertNull(Table(madeUp, old).feelLine)
         assertFalse("was sure" in old.details(madeUp).spoken)
         val guesses = listOf(4, 1, 2).map { why(it, "guessing") }
         val shown = old.copy(reasons = old.reasons + guesses)
@@ -61,6 +63,7 @@ class FeelTest {
         val facts = shown.details(madeUp)
         assertEquals(GoalResult.Missed, facts.result)
         assertEquals(line, facts.feelLine)
+        assertEquals(line, Table(madeUp, shown).feelLine)
         assertContains(facts.spoken, line)
         assertFalse("did not say if" in facts.spoken)
         val end = assertIs<View.Finished>(page("finished")).copy(mine = "Private instruction.")

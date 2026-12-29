@@ -107,6 +107,7 @@ internal fun TableScreen(
             Spacer(Modifier.height(8.dp))
             Text(TableWords.window(table), style = Type.strong)
             if (table.coachWord == null) Text("Stripes mean open. Solid means covered. The check ends at ${seconds(table.limit)}.", style = Type.small)
+            table.feelLine?.let { Text(it) }
         }
         Card {
             for (seat in Seat.all) {

@@ -139,6 +139,7 @@ struct RevealBoard<Actions: View>: View {
                     Replay(shown: now, me: me, clock: clock, position: position, guess: guess)
                     if let guess {
                         Text("The dashed line is your guess for seat \(guess.about.rawValue). It does not count toward the result.").font(.small)
+                            .accessibilityLabel(guess.spoken(in: clock.world))
                     }
                 } else {
                     ShownMap(shown: now, me: me)
