@@ -88,6 +88,7 @@ import com.stephensookra.isaidduck.room.drawingFault
 import com.stephensookra.isaidduck.room.middle
 import com.stephensookra.isaidduck.room.location
 import com.stephensookra.isaidduck.room.nearestPlace
+import com.stephensookra.isaidduck.room.showDragHint
 import com.stephensookra.isaidduck.room.thereAt
 import com.stephensookra.isaidduck.room.whole
 import com.stephensookra.isaidduck.roomForPeople
@@ -113,8 +114,7 @@ fun Draw(
 
     val wide = twoColumns()
     val picture: @Composable ColumnScope.() -> Unit = {
-        // This line never changes. A message above the map would move the map under a finger.
-        Text(if (guessing) "Drag where they go" else "Drag where you go", style = Type.strong)
+        DragHint(game, guessing)
         DrawMap(game, floor.world, round, seat, dot, guessing, Modifier.mapIn(this, wide))
         Status(game, dot, guessing)
     }
@@ -150,7 +150,7 @@ fun Draw(
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val sketch by remember(game) { derivedStateOf { game.desk.sketch.copy(stroke = null) } }
-            if (places.isNotEmpty()) Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }) { i ->
+            if (places.isNotEmpty()) Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }, hint = "Or choose a place.") { i ->
                 val place = places[i]
                 game.sketch { walk(Stroke(place.routeFrom.getValue(seat)), place.name, place.level ?: 0) }
             }
@@ -179,6 +179,19 @@ private fun SeatTitle(seat: Seat, locked: Int, onShow: () -> Unit) {
                 QuietButton("Show it now", colour = Paint.ink, spoken = "Show it now, with $locked of 5", onClick = onShow)
             }
         }
+    }
+}
+
+// Only the hint needs to recompose when the first move hides it. Keep its space above the map.
+@Composable
+private fun DragHint(game: Game, guessing: Boolean) {
+    val show by remember(game) {
+        derivedStateOf { game.desk.sketch.let { showDragHint(it.stroke?.path?.size ?: 0, it.hold) } }
+    }
+    val drag = if (guessing) "Drag where they go" else "Drag where you go"
+    if (show) Text(drag, style = Type.strong)
+    else Box(Modifier.clearAndSetSemantics { contentDescription = drag }) {
+        Text(drag, color = Color.Transparent, style = Type.strong)
     }
 }
 
@@ -260,7 +273,7 @@ private fun Status(game: Game, dot: Point, guessing: Boolean) {
                     val there = sketch.draft(dot).thereAt(game.content.constants.runSpeed)
                     "$who leave at ${sketch.leaveAt} s and get there at ${there.whole} s."
                 }
-                else -> "Or choose a place."
+                else -> ""
             }
         }
     }.value
@@ -269,21 +282,22 @@ private fun Status(game: Game, dot: Point, guessing: Boolean) {
         when {
             refusal != null -> Fault(refusal)
             message == null -> Sentences.behindAWall.let { [why, fix] -> Fault(why, fix) }
-            else -> Text(message, style = Type.strong)
+            message.isNotEmpty() -> Text(message, style = Type.strong)
         }
     }
 }
 
 /** A name and a list that opens from the whole field. */
 @Composable
-internal fun Pick(name: String, value: String, options: List<String>, onPick: (Int) -> Unit) {
+internal fun Pick(name: String, value: String, options: List<String>, hint: String? = null, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val label = @Composable { Text(name, Modifier.widthIn(min = 64.dp).clearAndSetSemantics {}, style = Type.strong) }
     val field = @Composable { modifier: Modifier ->
         Box(modifier) {
             Row(
                 Modifier.fillMaxWidth().clip(fieldShape).background(Color.White).border(2.dp, Paint.ink, fieldShape)
-                    .clickable(role = Role.DropdownList) { open = true }.semantics { contentDescription = "$name, $value" }
+                    .clickable(role = Role.DropdownList) { open = true }
+                    .semantics { contentDescription = if (hint == null) "$name, $value" else "$name, $value. $hint" }
                     .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                 Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
             ) {

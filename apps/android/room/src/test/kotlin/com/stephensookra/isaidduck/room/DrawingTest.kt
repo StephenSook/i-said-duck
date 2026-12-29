@@ -6,6 +6,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DrawingTest {
+    @Test fun onlyAnEmptyPadShowsDrag() {
+        assertTrue(showDragHint(0, holding = false))
+        assertTrue(showDragHint(1, holding = false))
+        assertFalse(showDragHint(2, holding = false))
+        assertFalse(showDragHint(0, holding = true))
+    }
+
     // A 20 by 20 room with one wall in the middle, from x 8 to 12, top to y 15.
     private val room = World(true, "Test", World.Size(20.0, 20.0), listOf(listOf(Point(8.0, 0.0), Point(12.0, 0.0), Point(12.0, 15.0), Point(8.0, 15.0))), emptyList())
     private val dot = Point(2.0, 10.0)

@@ -6,6 +6,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -32,7 +34,12 @@ class DragTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
                 Draw(game, seat, view, 0, listOf(place)) { levels.add(game.desk.sketch.liveMove(it).endLevel) }
             }
         }
+        page.onNodeWithText("Drag where you go").assertExists()
+        page.onNodeWithText("Or choose a place.").assertDoesNotExist()
+        page.onNodeWithContentDescription("Or choose a place.", substring = true).assertExists()
         pick("Go to", place.name)
+        page.onNodeWithText("Drag where you go").assertDoesNotExist()
+        page.onNodeWithContentDescription("Drag where you go", substring = true).assertExists()
         press("Lock my arrow")
         page.runOnIdle { game.sketch { walk(requireNotNull(stroke)) } }
         press("Lock my arrow")
@@ -51,9 +58,11 @@ class DragTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
                 Look { Draw(game, seat, view, 0) }
             }
         }
+        page.mainClock.advanceTimeBy(500)
         val map = page.onNodeWithTag("map").performScrollTo()
         fun frame() = map.captureToImage().asAndroidBitmap()
         val start = frame()
+        val mapTop = map.fetchSemanticsNode().positionInRoot.y
         val boards = work.boards
         val measures = work.measures
         val layers = work.layers
@@ -78,6 +87,7 @@ class DragTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         start.recycle()
         frame().recycle()
         sees("You leave at 0 s and get there at")
+        assertEquals(mapTop, map.fetchSemanticsNode().positionInRoot.y, 0.5f)
         assertEquals("Board builds", boards, work.boards)
         assertEquals("Map text measurements", measures, work.measures)
         assertEquals("Layer recordings", layers, work.layers)

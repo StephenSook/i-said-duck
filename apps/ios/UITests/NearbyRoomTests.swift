@@ -73,6 +73,8 @@ import XCTest
         XCTAssertTrue(app.staticTexts["5 phones are in."].waitForExistence(timeout: 3))
         press("Everyone is in")
         press("They all match")
+        let reminder = app.staticTexts["Keep the app open to see the arrows."]
+        XCTAssertFalse(reminder.exists)
         press("Show the six digits")
         XCTAssertTrue(app.staticTexts["5 phones are in."].waitForExistence(timeout: 3))
         press("Back")
@@ -97,6 +99,7 @@ import XCTest
             tap(app.switches["Stay here"].firstMatch)
             press("Lock my arrow")
             XCTAssertTrue(app.staticTexts["One question, then it locks"].waitForExistence(timeout: 4))
+            XCTAssertFalse(reminder.exists)
             XCTAssertFalse(app.staticTexts["Locked in"].exists)
             XCTAssertTrue(app.buttons["Lock without a reason"].exists)
             if seat == 1 {
@@ -108,6 +111,7 @@ import XCTest
             press("I chose this")
             if seat < 5 {
                 XCTAssertTrue(app.staticTexts["Waiting for the others."].waitForExistence(timeout: 4))
+                XCTAssertTrue(reminder.waitForExistence(timeout: 3))
             }
         }
         let pickup = app.buttons["Pick up your phones"]
