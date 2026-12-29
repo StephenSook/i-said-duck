@@ -40,6 +40,7 @@
     "check:art": "python3 -B tools/art/print.py --check",
     "check:types": "pnpm typecheck",
     "check:lint": "pnpm lint",
+    "ide:rule": "node --import tsx scripts/ide_rule.ts",
     "check:words": "pnpm words",
     "check:facts": "tsx scripts/check_facts.ts",
     "check:look": "pnpm look",
