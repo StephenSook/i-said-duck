@@ -15,6 +15,28 @@ const begin = async (page: Page) => {
 }
 const reveal = async (page: Page, places = FIVE) => { await begin(page); await answerAllFive(page, places) }
 
+test('Another team and Practise this give the same old note before writing', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await reveal(page, ['stay'])
+  await press(page, 'Show it with 1 of 5')
+  await press(page, 'Finish with these words')
+  await finish(page)
+  await enter(page.getByRole('button', { name: 'Another team' }))
+  const note = page.locator('form.start-in .note')
+  await expect(note).toContainText('may be out of date')
+  const text = await note.innerText()
+  const id = await page.getByLabel('Opponent').inputValue()
+  await page.goto('/habits?habit=' + id)
+  await enter(page.getByRole('link', { name: 'Practise this' }))
+  await expect(note).toHaveText(text)
+  await press(page, 'Use my words')
+  await expect(page.locator('.start-say .note + label textarea')).toBeVisible()
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 800 })
+    await fits(page)
+  }
+})
+
 test('drawn_spot_is_scored_spot', async ({ page }) => {
   await begin(page)
   const { scene, spot } = madeUp.scenes.find((s) => s.scene.id === new URLSearchParams(new URL(page.url()).hash.slice(1)).get('round'))!

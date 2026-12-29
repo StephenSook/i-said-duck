@@ -29,7 +29,7 @@ function playFive(room: Room, data: SavedArrows) {
   return result
 }
 
-// Rebuild the coach's reading separately. The visitor's seal and finish still belong to their own practice.
+// Rebuild each recorded reading without changing the visitor's seal.
 export function replayRound(content: Content, round: RecordedRound, index: number) {
   const scene = content.scenes[round.scene]?.scene
   if (!scene?.madeUp || !round.madeUp || !date(round.recordedOn)) throw Error('Missing practice round.')

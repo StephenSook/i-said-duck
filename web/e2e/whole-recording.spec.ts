@@ -22,6 +22,25 @@ async function withRecording(page: Page, tries = rounds) {
   }, { ...sample, recorded: [{ ...run, rounds: tries }] })
 }
 
+test('the recorded goal stays on the way to the card', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await withRecording(page)
+  await page.goto('/')
+  await press(page, 'Draw what you would do')
+  await press(page, 'Skip drawing')
+  const goal = GOALS[2]!.say
+  await expect(page.locator('.reveal')).toContainText(goal)
+  await press(page, 'Finish with these words')
+  await expect(page.locator('form')).toContainText(goal)
+  await press(page, 'Make the card')
+  const card = page.locator('.result-card')
+  await expect(card).toContainText(goal)
+  await page.reload()
+  await expect(card).toContainText('Nobody uses an ability here when we go in unless they move it.')
+  await expect(card).toContainText('You locked your choices')
+  await expect(card).not.toContainText('do not match the seal')
+})
+
 test('keyboard keeps your arrow beside the first five and shows a worse retry', async ({ page }) => {
   const faults = watch(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -163,6 +182,8 @@ test('idle plays the whole recording, then a touch or key gives the same page ba
   await expect(demo).toContainText('They saw this round before.')
   await expect(demo.locator('[data-arrow]')).toHaveCount(5)
   await expect(demo.locator('.card')).toBeInViewport({ ratio: 1 })
+  await page.clock.runFor(2000)
+  await expect(demo).toContainText('Nobody uses an ability here when we go in unless they move it.')
   if (info.project.use.hasTouch) await page.touchscreen.tap(100, 100)
   else await page.keyboard.press('Enter')
   await expect(demo).toHaveCount(0)

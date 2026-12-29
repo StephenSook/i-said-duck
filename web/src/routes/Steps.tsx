@@ -1,12 +1,13 @@
 import { attack, ourTurret, perspective } from '../us.ts'
-import type { Draft, Seat, View } from '@duck/contracts'
+import type { Draft, Seat, Shown, View } from '@duck/contracts'
 import { Five, Head } from '../art/Figures.tsx'
 import { Why } from '../draw/Why.tsx'
 import { anotherHabit } from '../local/courtyard.ts'
+import { oldSetup } from '../local/opening.ts'
 import { shareable } from '../local/share.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
-import { MAX_ROUNDS, recordOf, SEATS, viewFor, type apply, type ReadRound, type Room } from '../local/room.ts'
+import { MAX_ROUNDS, recordOf, scored, SEATS, viewFor, type apply, type ReadRound, type Room } from '../local/room.ts'
 import { matchingRecordings, recordingFor, recordingsForScene, runLabel } from '../local/recorded.ts'
 import { countLine } from '../local/replay.ts'
 import { Sentences } from '../local/Sentences.tsx'
@@ -16,7 +17,7 @@ import { Seats } from '../ui/Seats.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { later } from '../ui/later.tsx'
-import { day, GOALS, habitLine, readable } from '../ui/words.ts'
+import { dates, day, GOALS, habitLine, readable, share } from '../ui/words.ts'
 
 export { recordedRoom, sharedStep } from '../local/replay.ts'
 export { restore } from '../local/pack.ts'
@@ -25,12 +26,10 @@ export { apply, readRound, viewFor } from '../local/room.ts'
 export { afterLock, recordingFor } from '../local/recorded.ts'
 import { rememberSentence } from '../local/library.ts'
 export { reviseSentence } from '../local/library.ts'
-export { needsOpen } from '../local/lines.ts'
 
 export function rememberResult(room: Room) {
   const shown = room.shown.at(-1)!
-  const original = room.recordings?.[shown.id]?.rounds?.[0]?.shown
-  rememberSentence(room.id, original ? { ...shown, reading: original.reading, goals: original.goals } : shown)
+  rememberSentence(room.id, scored(shown, room.recordings?.[shown.id]))
 }
 
 // Seat 1 needs none of these, and a slow phone should not wait for them. They come while the first seat draws.
@@ -50,6 +49,17 @@ const [CardView, Compare, CopyRound, RecordedResult, Reveal, Reword] =
 
 type Of<P extends View['phase']> = Extract<View, { phase: P }>
 type Tell = (role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2]) => unknown
+
+// Every count names its total. A line that grazes the spot could be read either way, so say nothing then.
+export function oldPaths({ answers, reading }: Pick<Shown, 'answers' | 'reading'>) {
+  if (!answers.length) return 'Nobody answered.'
+  const paths = answers.filter(a => !a.hold)
+  if (!paths.length) return 'Everyone who answered stayed put.'
+  if (!reading.sure) return ''
+  const around = paths.filter(a => reading.arrivals.some(r => r.seat === a.seat && r.at === null)).length
+  if (paths.length === 1) return around ? 'The only path went around that spot.' : 'The only path went into that spot.'
+  return `${around} of ${paths.length} paths went around that spot.`
+}
 
 /** Every step after the first page, for one person who plays the coach and all five seats. */
 export function Steps({ together = false, room, mine, waiting, side, seat, coach, fault, saved, tell, show, restart, onRead, chooseRecording }: {
@@ -72,7 +82,9 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
 
   if (coach.phase === 'writing' && shown) return (
     <Shell madeUpRound={madeUpRound} context={context} tone="sky" title="Change the words" loops>
-      <Reword runs={room.passing ? [] : recordingsForScene(room.content, room.now.sceneId)} world={world} slot={`duck-words-${room.id}-${shown.sealHash}`} old={shown} rounds={room.shown} fault={fault} busy={false} onGo={(wording, goals) => tell('coach', { type: 'seal', roundId, wording, goals })} />
+      <Reword runs={room.passing ? [] : recordingsForScene(room.content, room.now.sceneId)} world={world} slot={`duck-words-${room.id}-${shown.sealHash}`}
+        old={scored(shown, room.recordings?.[shown.id])} rounds={room.shown.map(s => scored(s, room.recordings?.[s.id]))}
+        fault={fault} busy={false} onGo={(wording, goals) => tell('coach', { type: 'seal', roundId, wording, goals })} />
     </Shell>
   )
   if (coach.phase === 'coach-waiting') {
@@ -152,8 +164,12 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
     </>
     const more = <>
       {!saved && <p role="status" className="fault m-0">Not saved. Keep this page open.</p>}
-      {before && <p className="m-0">You marked these answers. {now.goals.map(g => GOALS.find(x => x.goal.who === g.who && x.goal.how === g.how)?.say ?? g.how).join('. ')}.</p>}
-      <p className="m-0">{habitLine(context ? { ...now.habit, team: 'We' } : now.habit)}</p>
+      {before && !source && <p className="m-0">You marked these answers. {now.goals.map(g => GOALS.find(x => x.goal.who === g.who && x.goal.how === g.how)?.say ?? g.how).join('. ')}.</p>}
+      {oldSetup(now.habit) ? <div className="grid gap-1">
+        <p className="m-0">Earlier, {share(now.habit.early)}, {dates(now.habit.early)}.</p>
+        <p className="m-0">{habitLine(now.habit)}</p>
+        {oldPaths(now) && <b>{oldPaths(now)}</b>}
+      </div> : <p className="m-0">{habitLine(context ? { ...now.habit, team: 'We' } : now.habit)}</p>}
       <button type="button" className="toggle justify-self-start" onClick={() => show('last')}>{FINISH}</button>
       <Sentences habit={now.habit} />
     </>

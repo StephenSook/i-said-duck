@@ -18,7 +18,7 @@ import { Poster } from './Poster.tsx'
 import { firstWords, PickGoals, useKept, useSentence } from './Sentence.tsx'
 import { PickedBecause } from './SourceTag.tsx'
 import { Title } from './Title.tsx'
-import { CARD_USE, GOALS } from './words.ts'
+import { CARD_USE, GOALS, goalsUsed } from './words.ts'
 
 export const HINT = 'Say who. Say when. Say what to do if it changes.'
 const Fault = ({ why }: { why: string | null }) => why && <p className="fault m-0" role="alert">{why}</p>
@@ -130,6 +130,16 @@ export type Line = Pick<Card, 'who' | 'withWhat' | 'when' | 'skipIf' | 'leftOpen
 
 export const FINISH = 'Finish with these words'
 
+export function suggestedLine(shown: LocalShown): Line {
+  const { team, status } = goalResult(shown)
+  const clears = clearedSeats(shown)
+  if (team) return { who: '', withWhat: 'a drone', when: 'when we go in', skipIf: 'they move it', leftOpen: false }
+  return {
+    who: status === 'met' && clears.length === 1 ? `Seat ${clears[0]}` : '',
+    withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
+  }
+}
+
 function lastStep(shown: LocalShown, recorded = false) {
   const result = goalResult(shown)
   return { ...result, canAssign: result.canAssign && !(recorded && result.status === 'uncertain') }
@@ -154,11 +164,7 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
     if (old && [old.who, old.withWhat, old.when, old.skipIf].every(s => typeof s === 'string' && s.length <= 60)) {
       return { who: old.who, withWhat: old.withWhat, when: old.when, skipIf: old.skipIf, leftOpen: result !== 'met' && old.leftOpen === true }
     }
-    if (team) return { who: '', withWhat: 'a drone', when: 'when we go in', skipIf: 'they move it', leftOpen: false }
-    const clears = clearedSeats(shown)
-    return {
-      who: !uncertain && clears.length === 1 ? `Seat ${clears[0]}` : '', withWhat: 'a drone', when: 'before anyone goes in', skipIf: 'you see it is not there', leftOpen: false,
-    }
+    return suggestedLine(shown)
   }
   // Another tab can change or undo the reading while this form stays open.
   const readDraft = () => ({ slot: lineSlot, line: readLine(), pick: kept(pickSlot) === true })
@@ -203,11 +209,12 @@ export function LastLine({ world, slot, shown, redo, recorded, fault, busy, onGo
   return (
     <form className="contents" onSubmit={submit}><Poster form coach="listens" title={<Title lines={canAssign ? ['The last', 'line'] : ['Finish', 'with these', 'words']} />}>
       <Beside last={<Last world={world} shown={shown} />}>
+        {recorded && <p className="m-0">{goalsUsed(shown.goals)}</p>}
         <FeelLine shown={shown} />
         <Paths world={world} shown={shown} />
         {redo ? <p className="m-0 font-bold" role="status">The card rules changed.{canAssign && !uncertain && ' Make this card again.'}</p>
           : <p className={!canAssign || uncertain ? 'sr-only' : 'm-0'}>{CARD_USE}</p>}
-        {!canAssign ? <p className="m-0"><b>{reason ?? (uncertain ? 'Too close to call.' : 'The words left this open.')}</b> Change the words or leave the job open.</p>
+        {!canAssign ? <p className="m-0"><b>{!shown.answers.length ? 'Nobody answered.' : reason ?? (uncertain ? 'Too close to call.' : 'The words left this open.')}</b> Change the words or leave the job open.</p>
           : uncertain && <p className="m-0"><b>{reason ?? 'Too close to call.'}</b> Choose who has the job or leave it open.</p>}
         {team && <>
           {together && <b>{teamPlans[team].line}.</b>}

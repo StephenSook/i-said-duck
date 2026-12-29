@@ -67,8 +67,8 @@ export function planFault(plan: Plan, shown: Shown) {
 }
 
 /** The shared line goes to the card, print, picture, team chat and every phone. */
-export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, shown: Evidence): string {
-  return explainLine(endLine(card, habit), card, shown)
+export function lastLine(card: Card, habit: Pick<Habit, 'state' | 'later'>, shown: Evidence, recorded = false): string {
+  return explainLine(recorded && card.leftOpen ? finalLine(card) : endLine(card, habit), card, shown)
 }
 
 // A saved or live line can arrive without the explanation, or already include it.

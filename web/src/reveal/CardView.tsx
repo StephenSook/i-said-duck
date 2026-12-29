@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Standing } from '../art/Figures.tsx'
 import { assignedSeat, explainLine, finalLine, newPlan, playerLine, teamGoal } from '../local/lines.ts'
 import { sealHolds } from '../local/seal.ts'
+import { scored } from '../local/room.ts'
 import { Sentences } from '../local/Sentences.tsx'
 import type { World } from '../map/route.ts'
 import { Poster } from '../ui/Poster.tsx'
@@ -22,13 +23,14 @@ export const downloadNotice = (name: string) => `Asked your browser to download 
 const SEATS = [1, 2, 3, 4, 5] as const
 
 /** The one card. It prints on one page, with each player's own line under it. */
-export function CardView({ world, roomId, line: supplied, card, shown, alone = false, recording, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; recording?: CardRecording; below?: ReactNode; children?: ReactNode }) {
+export function CardView({ world, roomId, line: supplied, card, shown: sealed, alone = false, recording, below, children }: { world: World; roomId: string; line: string; card: Card; shown: Shown; alone?: boolean; recording?: CardRecording; below?: ReactNode; children?: ReactNode }) {
+  const shown = scored(sealed, recording)
   const { habit } = shown
   const repeat = seenEarlier(shown, [], roomId)
   const gone = habit.state === 'dead'
   const us = habit.id === ourTurret
   const line = us ? supplied : explainLine(supplied, card, shown)
-  const teamCard = useTeamCard(shown, us ? supplied : endLine(card, habit))
+  const teamCard = useTeamCard(shown, us || recording ? supplied : endLine(card, habit))
   const words = us ? ['Our change', 'on defence'] : gone && !(recording && card.leftOpen)
     ? ['These notes', 'are old'] : card.leftOpen ? ['Round recap'] : teamGoal(card) ? ['Team plan'] : ['One job.', 'One person.']
   const title = words.join(' ')
@@ -36,7 +38,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
   const seat = gone || card.leftOpen ? undefined : assignedSeat(card.who)
   const [told, setTold] = useState('')
   const [holds, setHolds] = useState<boolean | null>(null)
-  useEffect(() => { let on = true; void sealHolds(roomId, shown).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, shown])
+  useEffect(() => { let on = true; void sealHolds(roomId, sealed).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, sealed])
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(cardText(line, card, shown, alone, repeat, recording) + teamCard.markText)
