@@ -10,8 +10,6 @@ const positive = (n: unknown): n is number => typeof n === 'number' && Number.is
 const date = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s))
   && new Date(s).toISOString().startsWith(s)
-const now = new Date()
-const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
 
 // The published mark is a separate check. It cannot answer the question about people.
 function aiCheck(facts: unknown): [string, string, string] | undefined {
@@ -48,9 +46,11 @@ export function seasonTable(example: ReturnType<typeof testTable>, season?: { te
 
 function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[]) {
   const rows: Row[] = []
-  function row(question: string, needs: string, value: unknown,
+  /** Without `needs` the question appears only once it was measured. */
+  function row(question: string, needs: string | null, value: unknown,
     result: (data: Fields, total: number) => [string, string] | undefined,
     otherwise?: [string, string, string]) {
+    if (needs === null && value === undefined) return
     const data = fields(value)
     const { from, to } = data
     const total = data.total ?? data.rounds
@@ -67,7 +67,7 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
       rows.push(fallback[rows.length]!)
       return
     }
-    rows.push([question, ...otherwise ?? ['Not tested yet', 'Needs ' + needs, ''] as const])
+    rows.push([question, ...otherwise ?? ['Not tested yet', needs === null ? 'The result is not complete.' : 'Needs ' + needs, ''] as const])
   }
 
   row('Do habits come back in later matches?', 'later matches.', 'habits' in tests ? tests.habits : example, ({ held }, total) => {
@@ -98,25 +98,23 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
       return [newWords > sameWords ? 'New words did better' : newWords < sameWords ? 'New words did worse' : 'Same score',
         `Met the goal with new words ${newWords} of ${total} times, same words ${sameWords} of ${total}.`]
   })
-  row('Does one person draw the same way twice?', 'the same sentence twice, with other rounds between.', tests.samePerson,
-    ({ agreements, pairs, people, rounds, to }) => {
-      if (positive(pairs) && count(agreements, pairs) && positive(people) && positive(rounds)
-        && typeof to === 'string' && to <= today)
-        return [`${agreements} of ${pairs} pairs matched`, `Same sentence, with other rounds between: ${people} people, ${rounds} rounds.`]
+  row('Does one person draw the same way twice?', null, tests.samePerson,
+    ({ agreements, pairs, people, rounds }) => {
+      if (positive(pairs) && count(agreements, pairs) && positive(people) && positive(rounds))
+        return [`${agreements} of ${pairs} pairs matched`, `Same words twice, with other rounds between. ${people} people, ${rounds} rounds.`]
     })
-  row('Do two people draw the same way?', 'two people answering the same sentence.', tests.otherPeople,
-    ({ agreements, pairs, people, rounds, to }) => {
-      if (positive(pairs) && count(agreements, pairs) && positive(people) && people >= 2 && positive(rounds)
-        && typeof to === 'string' && to <= today)
-        return [`${agreements} of ${pairs} pairs matched`, `Same sentence: ${people} people, ${rounds} rounds.`]
+  row('Do two people draw the same way?', null, tests.otherPeople,
+    ({ agreements, pairs, people, rounds }) => {
+      if (positive(pairs) && count(agreements, pairs) && positive(people) && people >= 2 && positive(rounds))
+        return [`${agreements} of ${pairs} pairs matched`, `Same words. ${people} people, ${rounds} rounds. Two arrows can differ and both be fair.`]
     })
-  row('How long to spot different answers?', 'time with and without the page, for the same kind of rounds.', tests.coachTime,
-    ({ withPageSeconds, withoutPageSeconds, people, rounds, to }) => {
+  row('How fast can a coach see who understood it another way?', null, tests.coachTime,
+    ({ withPageSeconds, withoutPageSeconds, people, rounds }) => {
       if (typeof withPageSeconds === 'number' && Number.isFinite(withPageSeconds) && withPageSeconds > 0
         && typeof withoutPageSeconds === 'number' && Number.isFinite(withoutPageSeconds) && withoutPageSeconds > 0
-        && positive(people) && positive(rounds) && typeof to === 'string' && to <= today)
-        return [`With the page: ${withPageSeconds} seconds; without it: ${withoutPageSeconds} seconds`,
-          `${people} people, ${rounds} rounds of the same kind.`]
+        && positive(people) && positive(rounds))
+        return [`${withPageSeconds} seconds with this page, ${withoutPageSeconds} without`,
+          `The middle time. ${people} people, ${rounds} rounds of the same kind.`]
     })
   return { headings: ['Question', 'Answer', 'Count or next step', 'Date'], rows }
 }

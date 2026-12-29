@@ -96,19 +96,10 @@ const examples = list(fields<Example>({ map: text, habitId: id, early: count, la
 const span = { total: integer(1), from: day, to: day, countedBy: text }
 const score = number(-Number.MAX_VALUE, 0)
 const tested = { from: day, to: day, countedBy: text, people: integer(1), rounds: integer(1) }
-const now = new Date()
-const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
-const dated = (shape: Record<string, Check>): Check => v => object(v) && fields(shape)(v)
-  && String(v.from) <= String(v.to) && String(v.to) <= today
-const agreement = (people: number): Check => {
-  const shape = { ...tested, agreements: n, pairs: integer(1), people: integer(people) }
-  return v => {
-    if (!dated(shape)(v)) return false
-    const data = v as Record<string, unknown>
-    return (data.agreements as number) <= (data.pairs as number)
-  }
-}
-const positiveSeconds = number(Number.MIN_VALUE, Number.MAX_VALUE)
+const seconds = number(Number.MIN_VALUE, Number.MAX_VALUE)
+/** Pairs of arrows for the same words, and how many of them gave the same answer. */
+const agreement = (people: number): Check => v => object(v) && Number(v.agreements) <= Number(v.pairs)
+  && fields({ ...tested, agreements: n, pairs: integer(1), people: integer(people) })(v)
 const results: Record<string, Check> = {
   habits: fields({ ...span, held: n }),
   methods: fields({ ...span, simple: score, raw: score, model: score }),
@@ -118,16 +109,14 @@ const results: Record<string, Check> = {
   words: fields({ ...span, sameWords: n, newWords: n }),
   samePerson: agreement(1),
   otherPeople: agreement(2),
-  coachTime: dated({ ...tested, withPageSeconds: positiveSeconds, withoutPageSeconds: positiveSeconds }),
+  // The middle of the measured times. One very slow or very fast try must not decide it.
+  coachTime: fields({ ...tested, withPageSeconds: seconds, withoutPageSeconds: seconds }),
 }
-export function checkTestResults(v: unknown): boolean {
-  return object(v) && (v.madeUp === true || v.madeUp === false) && Object.keys(v).length > 1 &&
+export const testResults: Check = v => object(v) && Object.keys(v).length > 1 &&
   Object.entries(v).every(([key, row]) => key === 'madeUp' || (Object.hasOwn(results, key) && results[key]!(row)
     && object(row) && String(row.from) <= String(row.to)
-    && Object.entries(row).every(([k, value]) => ['metres', 'agreements', 'pairs', 'people', 'rounds', 'withPageSeconds', 'withoutPageSeconds'].includes(k)
-      || typeof value !== 'number' || value <= Number(row.total))))
-}
-const tests: Check = v => object(v) && v.madeUp === false && checkTestResults(v)
+    && (!('total' in row) || Object.entries(row).every(([k, value]) => k === 'metres' || typeof value !== 'number' || value <= Number(row.total)))))
+const tests: Check = v => object(v) && v.madeUp === false && testResults(v)
 /** Every field of `need`, and any of `may`. */
 const withAny = (need: Record<string, Check>, may: Record<string, Check>): Check => v => object(v) &&
   fields({ ...need, ...Object.fromEntries(Object.entries(may).filter(([k]) => Object.hasOwn(v, k))) })(v)

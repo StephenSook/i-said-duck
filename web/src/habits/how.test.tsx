@@ -44,7 +44,7 @@ test('the open table matches the printed table, including the missed AI check', 
   const open = page.replace(/<details\b.*?<\/details>/gs, '')
   const rows = [...open.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/gs)].map(([, row]) =>
     [...row!.matchAll(/<t[hd]\b[^>]*>(.*?)<\/t[hd]>/gs)].map(([, cell]) => cell!))
-  expect(rows).toHaveLength(10)
+  expect(rows).toHaveLength(7)
   expect(rows[1]?.join(' ')).toMatch(/1 of 3 made-up habits.*May 10, 2030 to Jun 10, 2030/)
   expect(rows[5]?.join(' ')).toMatch(/Not tested yet.*AI.*missed.*24 of 30.*26.*Dec 26, 2026/)
   expect(open).toContain('pnpm -s tests:count')

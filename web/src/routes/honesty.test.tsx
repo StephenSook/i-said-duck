@@ -22,7 +22,7 @@ it('says what we compare and names the shake limit and cutoff', async () => {
     expect(html).toContain(report.range)
     expect(html.match(/<summary[^>]*>([^<]*)<\/summary>/)?.[1]).toContain('24 of 30, Dec 26, 2026. We missed our goal of 26.')
     expect(html).toContain('The first report gave away some answers.')
-    expect(html.match(/Not tested yet/g)).toHaveLength(7)
+    expect(html.match(/Not tested yet/g)).toHaveLength(4)
   } finally { vi.unstubAllGlobals() }
 })
 

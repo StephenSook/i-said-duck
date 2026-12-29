@@ -66,14 +66,14 @@ test('every result matches the command printed beside it at every width', async 
   }
 })
 
-test('all nine tests are readable without opening anything, with one block per phone row', async ({ page }) => {
+test('all six tests are readable without opening anything, with one block per phone row', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/how')
   const table = page.getByRole('table', { name: 'What we tested' })
   await expect(table).toBeVisible()
   await expect(page.locator('details[open]')).toHaveCount(0)
   const rows = table.locator('tbody tr')
-  await expect(rows).toHaveCount(9)
+  await expect(rows).toHaveCount(6)
   const text = pnpm(['-s', 'tests:count']).trimEnd()
   await page.evaluate(() => document.fonts.ready)
   for (const width of [320, 390, 768, 1366]) {

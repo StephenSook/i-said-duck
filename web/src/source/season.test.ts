@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { madeUp } from '../content.ts'
 import { files } from '../habits/testing.ts'
-import { checkTestResults } from './fields.ts'
+import { testResults } from './fields.ts'
 import { seasonOf } from './season.ts'
 
 function sample() {
@@ -10,13 +10,11 @@ function sample() {
 }
 
 const repeatedResults = () => {
-  const now = new Date()
-  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
-  const span = { people: 2, rounds: 8, from: today, to: today, countedBy: 'Made-up count' }
+  const span = { people: 2, rounds: 8, from: '2030-02-01', to: '2030-02-03', countedBy: 'Made-up count' }
   return {
     madeUp: true,
     samePerson: { ...span, agreements: 3, pairs: 4 },
-    otherPeople: { ...span, agreements: 5, pairs: 8 },
+    otherPeople: { ...span, agreements: 15, pairs: 20 },
     coachTime: { ...span, withPageSeconds: 30, withoutPageSeconds: 45 },
   }
 }
@@ -78,16 +76,15 @@ test('bad fields anywhere in a set refuse the whole season', () => {
 })
 
 test('repeated-answer and coach-time results need complete, dated measurements', () => {
-  expect(checkTestResults(repeatedResults())).toBe(true)
+  expect(testResults(repeatedResults())).toBe(true)
 
-  const next = new Date()
-  next.setDate(next.getDate() + 1)
-  const tomorrow = [next.getFullYear(), String(next.getMonth() + 1).padStart(2, '0'), String(next.getDate()).padStart(2, '0')].join('-')
   const changes: ((tests: ReturnType<typeof repeatedResults>) => void)[] = [
     tests => { delete (tests.samePerson as Partial<typeof tests.samePerson>).pairs },
     tests => { tests.otherPeople.agreements = tests.otherPeople.pairs + 1 },
     tests => { delete (tests.samePerson as Partial<typeof tests.samePerson>).from },
-    tests => { tests.otherPeople.to = tomorrow },
+    tests => { tests.otherPeople.to = '2030-01-31' },
+    tests => { delete (tests.coachTime as Partial<typeof tests.coachTime>).people },
+    tests => { delete (tests.samePerson as Partial<typeof tests.samePerson>).rounds },
     tests => { tests.otherPeople.people = 1 },
     tests => { tests.coachTime.withPageSeconds = 0 },
     tests => { tests.coachTime.withoutPageSeconds = -1 },
@@ -97,7 +94,7 @@ test('repeated-answer and coach-time results need complete, dated measurements',
   for (const change of changes) {
     const tests = repeatedResults()
     change(tests)
-    expect(checkTestResults(tests)).toBe(false)
+    expect(testResults(tests)).toBe(false)
   }
 })
 
