@@ -288,7 +288,6 @@ function useLeft(iso: string) {
 
 function CoachWaiting({ view, busy, small, onShow, children }: { view: Extract<View, { phase: 'coach-waiting' }>; busy: boolean; small: boolean; onShow: () => void; children: React.ReactNode }) {
   const { lockedCount: locked, reasonCount: said, round, goals } = view
-  const live = useContext(InLiveRoom)
   const code = sealCode(round.sealHash)
   const left = useLeft(view.revealFrom)
   const all = locked === 5
@@ -299,7 +298,7 @@ function CoachWaiting({ view, busy, small, onShow, children }: { view: Extract<V
         {!small && <p className="m-0 font-black" role="status">{!locked && !left ? 'Nobody answered.' : 'Getting the five answers'}</p>}
         {!small && <p className="m-0">{locked > 0 && `${said} of ${locked} said why. `}{!all && left > 0 && 'You can show it when all five lock, or after 30 seconds.'}</p>}
         <div className="sealed"><Lock /><p className="m-0">
-          Locked at {clock(round.sealedAt)}, before anyone drew: {goals.map((g) => GOALS.find((x) => x.goal.how === g.how && x.goal.who === g.who)?.say ?? g.how).join('. ')}.{live && code && <> <b className="inline-block">Code {code}</b></>}
+          Locked at {clock(round.sealedAt)}, before anyone drew: {goals.map((g) => GOALS.find((x) => x.goal.how === g.how && x.goal.who === g.who)?.say ?? g.how).join('. ')}.{code && <> <b className="inline-block">Code {code}</b></>}
         </p></div>
         {children}
         {(!small || (locked && !busy)) ? <button type="button" className="button justify-self-start" disabled={busy || (!all && left > 0)} onClick={onShow}>{all ? 'Show all five' : left > 0 ? `Show it in ${left} s` : `Show it with ${locked} of 5`}</button> : null}
