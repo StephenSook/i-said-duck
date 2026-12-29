@@ -81,4 +81,11 @@ test('only a matching season supplies counted results with a source', async () =
   }
   doc.season.tests = { madeUp: true, habits }
   expect(() => seasonOf(doc)).toThrow()
+  // Without round pairs somebody plays the made-up rounds, but the counted results stay.
+  doc.season.tests = { madeUp: false, habits }
+  doc.season.permissions = { dates: true, opponents: true, singleRounds: true, roundPairs: false }
+  delete doc.maps.examples
+  doc.scenes = []
+  doc.places.places = {}
+  expect(seasonTable(fallback, seasonOf(doc)).rows[0]![2]).toBe('3 of 8 habits. Counted by Second count.')
 })

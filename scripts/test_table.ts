@@ -38,8 +38,8 @@ export function testTable(source: unknown, example?: unknown) {
 }
 
 // Only the versioned season reader can supply results in place of the build examples.
-export function seasonTable(example: ReturnType<typeof testTable>, season?: { tests?: Fields; content: { madeUp: boolean } }) {
-  if (!season?.tests || season.content.madeUp || season.tests.madeUp !== false) return example
+export function seasonTable(example: ReturnType<typeof testTable>, season?: { tests?: Fields }) {
+  if (season?.tests?.madeUp !== false) return example
   return table({}, season.tests, undefined, example.rows)
 }
 
