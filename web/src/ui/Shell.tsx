@@ -1,6 +1,6 @@
 // Ask Vite for a standalone entry with its own dependencies. Only configured HTML runs it.
 import entryUrl from '../source/season-start.tsx?worker&url'
-import { world } from '../ground.ts'
+import { madeUp } from '../content.ts'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, useLocation, useNavigationType } from 'react-router'
 import { introduce } from './focus.ts'
@@ -41,7 +41,7 @@ export function Shell({ madeUpRound, context, tone, title, bare = false, loops =
         {above}
         <Link className="inline-flex min-h-12 items-center underline print:hidden" to="/privacy">Privacy</Link>
         <Link className="inline-flex min-h-12 items-center underline print:hidden" to="/judges">For judges</Link>
-        <p>{world.madeUp ? 'This copy runs on a made-up map with made-up teams. No real match is shown.' : 'Match data: GRID'}</p>
+        <p>{madeUp.madeUp ? 'This copy runs on a made-up map with made-up teams. No real match is shown.' : 'Match data: GRID'}</p>
         <p>I Said Duck isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
       </footer>
     </div>

@@ -10,7 +10,7 @@ import { needsOpen, planFault } from './lines.ts'
 import { ourTurret } from '../us.ts'
 
 export type Wire = { send: (msg: ClientMsg) => boolean | void; close: () => void }
-export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room') => void }
+export type Heard = { mismatch: (season: string) => void; open: () => void; message: (msg: ServerMsg) => void; lost: (why: 'left' | 'no-room', clear?: boolean) => void }
 export type Dial = (roomId: string, heard: Heard) => Wire
 export const LATE_LOCK = 'Your answer came too late. It is not in this round.'
 export const OTHER_LOCK = 'The room kept a different arrow for this seat.'
@@ -152,7 +152,10 @@ export function connect({ roomId, seatCode, token, dial, remember = true }: {
         set({ held: outbox.length > 0 })
       }
     },
-    lost(why) { welcomed = false; set({ at: why, waiting: !!reading && why === 'left', fault: state.fault === LATE_LOCK ? LATE_LOCK : null }) },
+    lost(why, clear) {
+      welcomed = false
+      set({ at: why, view: clear ? null : state.view, waiting: !!reading && why === 'left', fault: state.fault === LATE_LOCK ? LATE_LOCK : null })
+    },
   })
 
   /** The form keeps a correction for retry. Other messages wait in the outbox while the room is away. */

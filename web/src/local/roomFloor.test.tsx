@@ -1,0 +1,172 @@
+import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- inspect the live lobby
+import { MemoryRouter } from 'react-router'
+import { expect, it, vi } from 'vitest'
+import maps from '../../../content/made-up/maps.json'
+import { sample } from '../content.ts'
+import { placesFor } from '../ground.ts'
+import { soloFiles } from '../habits/testing.ts'
+import { hitsWall } from '../map/route.ts'
+import { CoachScreen } from '../routes/Coach.tsx'
+import { PlayScreen } from '../routes/Play.tsx'
+import { Results } from '../routes/Saved.tsx'
+import { BigScreen } from '../routes/Screen.tsx'
+import { seasonOf, type Season } from '../source/season.ts'
+import { RoomRound } from '../ui/Join.tsx'
+import { InLiveRoom, roomFloor } from './inLiveRoom.ts'
+import { dialLive } from './liveRoom.ts'
+import { connect } from './link.ts'
+import { dialRoom } from '../net/dial.ts'
+import { apply, newRoom, viewFor } from './room.ts'
+import { earlyOnly } from './setup.ts'
+
+vi.mock('../net/dial.ts', () => ({ dialRoom: vi.fn(() => ({ send: vi.fn(), close: vi.fn() })) }))
+const page = vi.hoisted(() => ({ selected: undefined as Season | undefined, seasonId: 'test' }))
+vi.mock('../source/index.ts', () => page)
+vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
+const pond = sample.scenes[0]!.scene
+const roof = soloFiles(true).scenes.find(r => r.scene.map === 'rooftops')!.scene
+const season = seasonOf(soloFiles(false))
+const matches = seasonOf(JSON.parse(JSON.stringify(soloFiles(true)).replaceAll('"madeUp":true', '"madeUp":false')))
+
+it('shows the match floor and label only after the room supplies a scene', () => {
+  const room = newRoom(matches.examples.find(c => c.world.name === roof.map)!)
+  const props = { slot: 'test', send: vi.fn(), busy: false, fault: null }
+  const phone = (view: ReturnType<typeof viewFor>) => renderToStaticMarkup(<MemoryRouter>
+    <RoomRound live view={view}><PlayScreen {...props} view={view} seat={1} /></RoomRound>
+  </MemoryRouter>)
+  const drawing = viewFor(1, { ...room, phase: 'drawing' })
+  if (drawing.phase !== 'drawing') throw Error('Expected drawing')
+  expect(phone({ ...drawing, round: { ...drawing.round, scene: roof } })).toContain('quiet-wait')
+  page.selected = matches
+  try {
+    expect(phone(viewFor(1, { ...room, phase: 'lobby' }))).not.toContain('Counted in')
+    const writing = viewFor('coach', room)
+    const html = [
+      phone(drawing),
+      renderToStaticMarkup(<MemoryRouter><RoomRound live view={writing}>
+        <CoachScreen {...props} view={writing} ticket={null} onNew={vi.fn()} />
+      </RoomRound></MemoryRouter>),
+      renderToStaticMarkup(<RoomRound live view={drawing}><BigScreen slot="test" view={drawing} /></RoomRound>),
+    ]
+    for (const screen of html) {
+      expect(screen).toContain('Roof hatch')
+      expect(screen).toContain('Counted in matches')
+      expect(screen).not.toContain('Counted in made-up rounds')
+    }
+    expect(phone(viewFor(1, { ...newRoom(sample), phase: 'drawing' }))).toContain('Counted in made-up rounds')
+  } finally {
+    page.selected = undefined
+  }
+})
+
+it('uses the saved floor for the visitor and refuses the same name with a different flag', () => {
+  const content = matches.examples.find(c => c.world.name === roof.map)!
+  const room = newRoom(content, { revealAfter: 0 })
+  const reveal = apply({ ...room, phase: 'drawing' }, 'coach', { type: 'reveal', roundId: room.now.id }, { now: 1 })
+  if ('refused' in reveal) throw Error(reveal.refused.why)
+  const shown = reveal.room.shown[0]!
+  const { early, later, others } = shown.habit
+  const card = { early, later, others, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  const path = content.places[shown.scene.id]!.find(p => p.name === 'Roof hatch')!.routeFrom[1]
+  const mine = { path, endLevel: 0, leaveAt: 0, stamp: null }
+  const session = { id: 'test', line: 'Check the door.', rounds: [shown], savedAt: shown.sealedAt, card }
+  const render = () => renderToStaticMarkup(<MemoryRouter>
+    <Results reply={{ session, mine, visitorToken: 'test' }} fault={null} />
+  </MemoryRouter>)
+  expect(render()).toContain('This copy of the site cannot draw this round.')
+  page.selected = matches
+  try {
+    const html = render()
+    expect(html).toContain('Seat 1 ends at Roof hatch')
+    expect(html).toContain('Counted in matches')
+    expect(html).not.toContain('Counted in made-up rounds')
+  } finally {
+    page.selected = undefined
+  }
+})
+
+it('prefers the sample, then the page floor even without a solo round, then the late maps', () => {
+  expect(roomFloor(pond, season)).toBe(sample.world)
+  expect(season.examples).toHaveLength(1)
+  expect(roomFloor(roof, season, maps.maps)).toBe(season.data.worlds[roof.map])
+  for (const world of maps.maps) {
+    const scene = { ...pond, map: world.name }
+    expect(roomFloor(scene, matches)).toBe('loading')
+    expect(roomFloor(scene, matches, maps.maps)).toBe(world)
+    expect(roomFloor(scene, matches, [])).toBeNull()
+  }
+})
+
+it('checks the flag even when names match and ignores inherited names', () => {
+  for (const scene of [pond, roof]) {
+    const match = { ...scene, madeUp: false }
+    expect(roomFloor(match, matches)).toBe(matches.data.worlds[scene.map])
+    expect(roomFloor(match, season, maps.maps)).toBeNull()
+  }
+  for (const map of ['unknown', 'constructor', '__proto__']) {
+    expect(roomFloor({ ...pond, map }, season, maps.maps)).toBeNull()
+    expect(roomFloor({ ...pond, map, madeUp: false }, matches)).toBeNull()
+  }
+})
+
+it('walks from every room start on the chosen floor, even when the id is a property name', () => {
+  const scene = { ...roof, id: 'constructor', madeUp: false }
+  const world = matches.data.worlds[roof.map]!
+  const places = placesFor(scene, world)!
+  expect(places.map(p => p.name)).toEqual(world.places.map(p => p.name).sort())
+  for (const place of places) for (const player of scene.players) {
+    if (!player.seat) continue
+    const walk = place.routeFrom[player.seat]
+    expect(walk[0]).toEqual({ x: player.x, y: player.y })
+    expect(walk.at(-1)).toEqual(place.at)
+    expect(walk.some((p, i) => i && hitsWall(walk[i - 1]!, p, world.walls))).toBe(false)
+  }
+})
+
+it('keeps a place available when a different seat starts there', () => {
+  const world = season.data.worlds[roof.map]!
+  const place = world.places[0]!
+  const scene = { ...roof, players: roof.players.map(p => p.seat === 1 ? { ...p, ...place.at } : p) }
+  expect(placesFor(scene, world, 2)?.map(p => p.name)).toContain(place.name)
+  expect(placesFor(scene, world, 1)?.map(p => p.name)).not.toContain(place.name)
+})
+
+it('lets a packed floor reach the page and clears the round on a permanent close', () => {
+  const link = connect({ roomId: 'r'.repeat(22), token: 'test', dial: dialLive, remember: false })
+  const wire = vi.mocked(dialRoom).mock.calls[0]![1]
+  const view = viewFor('coach', newRoom(sample))
+  if (view.phase !== 'writing') throw Error('Expected writing')
+  wire.message({ type: 'welcome', role: 'coach', token: 'test' })
+  wire.message({ type: 'view', view: { ...view, scene: roof } })
+  expect(link.get().view?.phase).toBe('writing')
+  wire.lost('left')
+  expect(link.get().view?.phase).toBe('writing')
+  wire.lost('no-room')
+  expect(link.get()).toMatchObject({ at: 'no-room', view: null })
+  link.close()
+})
+
+it('labels a mixed live lobby by habit', () => {
+  const habits = ['Pondside', 'orchard', 'courtyard', 'rooftops'].map(map => ({
+    ...earlyOnly(sample.habits[0]!), map, id: map,
+  }))
+  const labels = (list = habits) => renderToStaticMarkup(<MemoryRouter><InLiveRoom value>
+    <CoachScreen view={{ phase: 'lobby', habits: list, seats: [] }} slot="test" ticket={null}
+      busy={false} fault={null} send={vi.fn()} onNew={vi.fn()} />
+  </InLiveRoom></MemoryRouter>).match(/Counted in [^<]+/g)
+  const made = 'Counted in made-up rounds'
+  // Nobody loaded a floor called orchard, so the page does not say where its counts come from.
+  expect(labels()).toEqual([made, made, made])
+  expect(labels([habits[1]!])).toBeNull()
+  const world = { ...matches.data.worlds[roof.map]!, name: 'orchard' }
+  page.selected = { ...matches, data: { ...matches.data, worlds: { orchard: world } } }
+  try {
+    expect(labels()).toEqual([made, 'Counted in matches', made, made])
+    expect(labels([habits[1]!])).toEqual(['Counted in matches'])
+    // One name with two floors and two sources says nothing.
+    page.selected = matches
+    expect(labels([habits[3]!])).toBeNull()
+  } finally {
+    page.selected = undefined
+  }
+})
