@@ -27,8 +27,17 @@ import XCTest
         """
     }
 
-    func testColdInviteAndDetour() {
+    private func openAndJoin() {
         app.launch()
+        let join = app.alerts.buttons["Join"]
+        XCTAssertTrue(join.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Leave room"].exists)
+        XCTAssertFalse(app.alerts.firstMatch.label.contains(String(pair.suffix(22))))
+        join.tap()
+    }
+
+    func testColdInviteAndDetour() {
+        openAndJoin()
         XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 5))
         XCTAssertTrue(map.waitForExistence(timeout: 5))
         XCTAssertTrue(map.label.contains("seat 1"))
@@ -38,7 +47,7 @@ import XCTest
     }
 
     func testDragBesideWall() {
-        app.launch()
+        openAndJoin()
         XCTAssertTrue(map.waitForExistence(timeout: 5))
         let start = map.coordinate(withNormalizedOffset: CGVector(dx: 6.0 / 76, dy: 6.0 / 52))
         let edge = map.coordinate(withNormalizedOffset: CGVector(dx: 25.0 / 76, dy: 12.0 / 52))
@@ -47,7 +56,7 @@ import XCTest
     }
 
     func testCrowdedSeatLeaders() {
-        app.launch()
+        openAndJoin()
         XCTAssertTrue(map.waitForExistence(timeout: 5))
         XCTAssertTrue((map.value as? String ?? "").contains("Lines point to seats 2 and 3."))
         let picture = XCTAttachment(screenshot: map.screenshot())
@@ -81,7 +90,7 @@ import XCTest
 
     func testWarmInviteProtectsRoom() {
         app.launchEnvironment["DUCK_TEST_RETURN"] = site + "/play#" + pair.replacingOccurrences(of: "a", with: "c")
-        app.launch()
+        openAndJoin()
         XCTAssertTrue(app.buttons["Leave room"].waitForExistence(timeout: 5))
         returnToApp()
         XCTAssertTrue(app.buttons["Stay"].waitForExistence(timeout: 5))
@@ -109,7 +118,7 @@ import XCTest
          "goals":[],"reasons":[],"reading":{"goalsMet":[],"sure":true,"groups":[],"uncoveredFor":1,"seats":[],
          "arrivals":[{"seat":1,"at":3}]}},"before":null,"control":null}
         """
-        app.launch()
+        openAndJoin()
     }
 
     func testLiveCorrectionIsReadOnly() {
@@ -129,7 +138,7 @@ import XCTest
         {"madeUp":true,"phase":"finished","line":"\(line)","mine":"\(line)",
          "card":{"who":"","withWhat":"","when":"","skipIf":"","leftOpen":true,"early":\(count),"later":\(count),"others":\(count)}}
         """
-        app.launch()
+        openAndJoin()
         let text = app.staticTexts[line]
         XCTAssertTrue(text.waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'The coach read it this way.'")).count, 1)
@@ -138,6 +147,30 @@ import XCTest
         for _ in 0..<12 where !guide.isHittable { app.swipeUp() }
         XCTAssertTrue(guide.isHittable)
         XCTAssertLessThanOrEqual(text.frame.maxY, guide.frame.minY)
+    }
+
+    /// Nobody looks at the Lock Screen while the app is open, so the update has to stay when the app goes away.
+    func testLockScreenKeepsTheLastUpdate() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("Made for a phone.") }
+        openAndJoin()
+        let show = app.buttons["Show room on the Lock Screen"]
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !show.isHittable { app.swipeUp() }
+        show.tap()
+        XCTAssertTrue(app.buttons["Stop showing on the Lock Screen"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        // Pulling down from the top opens the same list that the Lock Screen shows.
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0))
+            .press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+        XCTAssertTrue(board.staticTexts["Room open."].waitForExistence(timeout: 10))
+        XCTAssertTrue(board.staticTexts["Open the app to see the room now."].waitForExistence(timeout: 10))
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.activate()
+        XCTAssertTrue(app.buttons["Stop showing on the Lock Screen"].waitForExistence(timeout: 5))
+        app.buttons["Stop showing on the Lock Screen"].tap()
     }
 
     func testLiveClockAndEmptySeats() {

@@ -17,6 +17,57 @@ fun fixture(name: String, side: String = "server"): String {
 class MessagesTest {
     private fun view(phase: String) = assertIs<ServerMsg.Page>(serverMsg(fixture("view-$phase"))).view
 
+    @Test fun phoneRoundBounds() {
+        val page = Json.parseToJsonElement(fixture("view-drawing")).jsonObject
+        val view = page.getValue("view").jsonObject
+        val round = view.getValue("round").jsonObject
+        for (end in listOf(-1.0, 0.0, 600.0, 601.0, 1e300)) {
+            val changed = JsonObject(round + ("roundEndsAt" to JsonPrimitive(end)))
+            val message = JsonObject(page + ("view" to JsonObject(view + ("round" to changed))))
+            assertEquals(end == 0.0 || end == 600.0, serverMsg(message.toString()) is ServerMsg.Page)
+        }
+    }
+
+    @Test fun revealReadsUpToEightGoalsAndResults() {
+        val raw = Json.parseToJsonElement(fixture("view-revealed")).jsonObject
+        val view = raw.getValue("view").jsonObject
+        val now = view.getValue("now").jsonObject
+        val reading = now.getValue("reading").jsonObject
+        val mark = now.getValue("goals").jsonArray.first()
+        fun decode(goals: Int, results: Int): ServerMsg? {
+            val updated = JsonObject(reading + ("goalsMet" to JsonArray(List(results) { JsonPrimitive(it == 0) })))
+            val shown = JsonObject(now + ("goals" to JsonArray(List(goals) { mark })) + ("reading" to updated))
+            return serverMsg(JsonObject(raw + ("view" to JsonObject(view + ("now" to shown)))).toString())
+        }
+        for (size in 6..8) {
+            val page = assertIs<ServerMsg.Page>(decode(size, size))
+            val shown = assertIs<View.Revealed>(page.view).now
+            assertEquals(size, shown.goals.size)
+            assertEquals(size, shown.reading.goalsMet.size)
+        }
+        assertNull(decode(9, 8))
+        assertNull(decode(8, 9))
+    }
+
+    @Test fun revealedBounds() {
+        val shown = assertIs<View.Revealed>(view("revealed")).now
+        val answer = shown.answers.first()
+        val point = answer.path.first()
+        val notes = shown.notes
+        assertFailsWith<IllegalArgumentException> { answer.copy(path = listOf(point.copy(x = 1e300))) }
+        assertFailsWith<IllegalArgumentException> { answer.copy(path = listOf(point.copy(y = -1.0))) }
+        assertFailsWith<IllegalArgumentException> { shown.copy(entryAt = 1e300) }
+        assertFailsWith<IllegalArgumentException> { answer.copy(leaveAt = 601.0) }
+        val late = LiveShown.Arrival(1e300, answer.seat)
+        assertFailsWith<IllegalArgumentException> { shown.copy(reading = shown.reading.copy(arrivals = listOf(late))) }
+        assertEquals(-9, answer.copy(endLevel = -9).endLevel)
+        assertEquals(-1, notes.copy(spotLevel = -1).spotLevel)
+        assertFailsWith<IllegalArgumentException> { answer.copy(endLevel = 10) }
+        assertFailsWith<IllegalArgumentException> { notes.copy(spotLevel = -10) }
+        assertFailsWith<IllegalArgumentException> { notes.early.copy(hits = -1) }
+        assertFailsWith<IllegalArgumentException> { notes.early.copy(rounds = 10_000_001) }
+    }
+
     @Test fun liveWordButtons() {
         val round = assertIs<View.Drawing>(view("drawing")).round
         val samples = Json.parseToJsonElement(shared("reason-words.json")).jsonObject
@@ -53,7 +104,7 @@ class MessagesTest {
         assertTrue(assertIs<View.Finished>(view("finished")).line.isNotBlank())
     }
 
-    @Test fun onlyAnExplicitMadeUpFlagAllowsTheWholePage() {
+    @Test fun livePagesRequireAnExplicitBooleanOnEveryScene() {
         for (phase in listOf("drawing", "guessing", "revealed", "revealed-compare")) {
             val page = fixture("view-$phase")
             assertIs<ServerMsg.Page>(serverMsg(page))
@@ -65,11 +116,13 @@ class MessagesTest {
                 val round = view[field] as? JsonObject ?: continue
                 val scene = round.getValue("scene").jsonObject
                 assertEquals(JsonPrimitive(true), scene["madeUp"])
-                for (flag in listOf(null, JsonPrimitive(false), JsonPrimitive("true"))) {
+                for (flag in listOf(null, JsonPrimitive(false), JsonPrimitive("true"), JsonPrimitive("false"))) {
                     val bad = if (flag == null) scene - "madeUp" else scene + ("madeUp" to flag)
                     val changed = JsonObject(round + ("scene" to JsonObject(bad)))
                     val message = JsonObject(raw + ("view" to JsonObject(view + (field to changed))))
-                    assertIs<ServerMsg.Refused>(serverMsg(message.toString()), "$phase.$field")
+                    val result = serverMsg(message.toString())
+                    if (flag == JsonPrimitive(false)) assertIs<ServerMsg.Page>(result, "$phase.$field")
+                    else assertIs<ServerMsg.Refused>(result, "$phase.$field")
                 }
                 checked++
             }
@@ -109,6 +162,7 @@ class MessagesTest {
         fun read(origin: String, debug: Boolean = false) = invite(origin + end, site, debug)
         assertEquals("wss://duck.example/api/rooms/$id/socket", read(site)?.socket)
         assertNull(invite(site + end, "", false))
+        for (port in listOf("0", "65536", "9".repeat(26))) assertNull(read("$site:$port"))
         assertNull(invite(site + end.replace("play", "screen"), site, true))
         assertNull(invite("$site/play#abcd2.1234", site, false))
         for (origin in listOf("http://duck.example", "$site:444", "$site.evil", "$site@other.invalid", "http://10.0.0.1.evil",

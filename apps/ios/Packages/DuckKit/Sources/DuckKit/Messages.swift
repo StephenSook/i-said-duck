@@ -2,9 +2,29 @@ import Foundation
 
 public struct Reason: Codable, Equatable, Sendable {
     public enum Basis: String, Codable, Sendable { case took = "took-it-this-way", chose = "chose-it" }
+    public enum Feel: String, Codable, CaseIterable, Sendable { case sure, guessing }
     public let word: String
     public let basis: Basis
-    public init(word: String, basis: Basis) { self.word = word; self.basis = basis }
+    public let feel: Feel?
+
+    public init(word: String, basis: Basis, feel: Feel? = nil) {
+        self.word = word
+        self.basis = basis
+        self.feel = feel
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        word = try c.decode(String.self, forKey: .word)
+        basis = try c.decode(Basis.self, forKey: .basis)
+        feel = try? c.decode(Feel.self, forKey: .feel)
+    }
+
+    var withoutFeel: Reason { Reason(word: word, basis: basis) }
+
+    // The nearby core rejects a reason with this field.
+    public static let nearbySupportsFeel = false
+    public var forNearby: Reason { Self.nearbySupportsFeel ? self : withoutFeel }
 }
 
 extension Draft: Codable {
@@ -18,7 +38,14 @@ extension Draft: Codable {
         endLevel = try c.decode(Int.self, forKey: .endLevel)
         strokeMs = try c.decodeIfPresent([Double].self, forKey: .strokeMs)
         hold = try c.decodeIfPresent(Bool.self, forKey: .hold) ?? false
-        guard !path.isEmpty, !hold || (path.count == 1 && leaveAt == 0) else { throw invalid(decoder) }
+        guard (1...600).contains(path.count), path.allSatisfy(validPoint), validLevel(endLevel),
+              (0...600).contains(leaveAt), (0...1).contains(stamp?.at ?? 0),
+              (stamp?.ability.utf16.count ?? 0) <= 256,
+              !hold || (path.count == 1 && leaveAt == 0) else { throw invalid(decoder) }
+        if let strokeMs {
+            guard strokeMs.count == path.count, strokeMs.allSatisfy({ (0...600_000).contains($0) })
+            else { throw invalid(decoder) }
+        }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -71,10 +98,18 @@ private func invalid(_ decoder: Decoder) -> DecodingError {
     .dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Unknown player message"))
 }
 
+extension CodingUserInfoKey {
+    static let liveSocket = CodingUserInfoKey(rawValue: "liveSocket")!
+}
+
+extension Round {
+    public var choices: [String] { LiveRound.keys(wording).filter { $0.utf16.count <= 140 } }
+}
+
 public struct LiveRound: Decodable, Sendable {
     public let round: Round
     public let roundEndsAt: Double
-    public var choices: [String] { Self.keys(round.wording).filter { $0.utf16.count <= 140 } }
+    public var choices: [String] { round.choices }
 
     static func keys(_ wording: String) -> [String] {
         var words: [String] = []
@@ -103,11 +138,21 @@ public struct LiveRound: Decodable, Sendable {
     }
 
     public init(from decoder: Decoder) throws {
-        struct Limits: Decodable { let roundEndsAt: Double }
+        struct Limits: Decodable {
+            struct Notes: Decodable { let spotLevel: Int? }
+            let notes: Notes
+            let roundEndsAt: Double
+        }
         round = try Round(from: decoder)
-        roundEndsAt = try Limits(from: decoder).roundEndsAt
-        guard round.scene.madeUp, round.scene.players.compactMap(\.seat).sorted() == Seat.allCases,
-              !round.notes.spot.isEmpty, (0...600).contains(roundEndsAt) else { throw invalid(decoder) }
+        let limits = try Limits(from: decoder)
+        roundEndsAt = limits.roundEndsAt
+        guard round.scene.madeUp || decoder.userInfo[.liveSocket] as? Bool == true,
+              round.scene.players.compactMap(\.seat).sorted() == Seat.allCases,
+              round.scene.players.count <= 10, round.scene.players.allSatisfy({ validPoint($0.at) && validLevel($0.level ?? 0) }),
+              round.id.utf16.count <= 256, round.scene.id.utf16.count <= 256, (round.scene.map?.utf16.count ?? 0) <= 256,
+              round.wording.utf16.count <= 200, round.notes.text.utf16.count <= 2048,
+              (3...512).contains(round.notes.spot.count), round.notes.spot.allSatisfy(validPoint),
+              validLevel(limits.notes.spotLevel ?? 0), (0...600).contains(roundEndsAt) else { throw invalid(decoder) }
     }
 }
 
@@ -139,7 +184,7 @@ public struct LiveShown: Decodable, Sendable {
     struct Status: Decodable, Sendable { let seat: Seat; let state: String }
     let seats: [Status]
     let clearOne: [Bool]
-    public struct Why: Decodable, Sendable { public let seat: Seat; public let reason: Reason }
+    public struct Why: Codable, Equatable, Sendable { public let seat: Seat; public let reason: Reason }
     public let round: Round
     let habit: Habit?
     let map: String?
@@ -172,7 +217,8 @@ public struct LiveShown: Decodable, Sendable {
             case clear = "clear-with-ability", around = "go-around", ignore
             var goal: Goal { switch self { case .clear: .oneClears; case .around: .goAround; case .ignore: .ignore } }
         }
-        round = try LiveRound(from: decoder).round
+        let live = try LiveRound(from: decoder)
+        round = live.round
         let result = try Result(from: decoder)
         habit = result.habit
         map = result.scene.map
@@ -186,7 +232,14 @@ public struct LiveShown: Decodable, Sendable {
         goals = result.goals.map(\.how.goal)
         let id = round.id
         let answered = Set(answers.map(\.seat))
-        guard answers.allSatisfy({ $0.roundId == id }), answered.count == answers.count else { throw invalid(decoder) }
+        guard answers.allSatisfy({ $0.roundId == id && $0.draft.leaveAt <= live.roundEndsAt }),
+              answered.count == answers.count, (0...live.roundEndsAt).contains(entryAt),
+              habit?.validNumbers != false, (0...600).contains(reading.uncoveredFor),
+              reading.arrivals.count <= 5, reading.arrivals.allSatisfy({ (0...600).contains($0.at ?? 0) }),
+              reading.seats.count <= 5, (reading.usedAbility?.count ?? 0) <= 5,
+              reading.groups.count <= 5, reading.groups.allSatisfy({ $0.count <= 5 }),
+              reasons.count <= 5, seats.count <= 5, goals.count <= 8, reading.goalsMet.count <= 8
+        else { throw invalid(decoder) }
 
         enum Key: CodingKey { case coachReading }
         let fields = try decoder.container(keyedBy: Key.self)
@@ -227,6 +280,10 @@ public enum ServerMsg: Decodable, Sendable {
         public let who, withWhat, when, skipIf: String
         public let leftOpen: Bool
         public let early, later, others: Count
+        public internal(set) var feelLine: String?
+        private enum CodingKeys: CodingKey { case who, withWhat, when, skipIf, leftOpen, early, later, others }
+
+        var plan: LastLine { LastLine(who: who, withWhat: withWhat, when: when, skipIf: skipIf, leftOpen: leftOpen) }
     }
 
     public enum View: Decodable, Sendable {
@@ -245,12 +302,13 @@ public enum ServerMsg: Decodable, Sendable {
             switch try c.decode(String.self, forKey: .phase) {
             case "lobby":
                 let seats = try c.decode([Place].self, forKey: .seats)
-                guard try c.decodeNil(forKey: .habits), seats.allSatisfy({ $0.code == nil }) else { throw invalid(decoder) }
+                guard try c.decodeNil(forKey: .habits), seats.map(\.seat).sorted() == Seat.allCases,
+                      seats.allSatisfy({ $0.code == nil }) else { throw invalid(decoder) }
                 self = .lobby(seats)
             case "waiting-for-coach": self = .waiting
             case "drawing":
                 self = .drawing(try c.decode(LiveRound.self, forKey: .round), try c.decode(LiveAnswer?.self, forKey: .mine),
-                                try c.decode(Reason?.self, forKey: .myReason))
+                                try c.decode(Reason?.self, forKey: .myReason)?.withoutFeel)
             case "guessing":
                 self = .guessing(try c.decode(LiveRound.self, forKey: .round), try c.decode(Seat.self, forKey: .aboutSeat),
                                  try c.decode(Draft?.self, forKey: .myGuess))

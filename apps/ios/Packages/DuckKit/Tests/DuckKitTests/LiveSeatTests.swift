@@ -109,6 +109,47 @@ private func reply(_ name: String) throws -> ServerMsg {
     #expect(seen.count >= 10)
 }
 
+@Test func liveFeelWaitsForRevealedArrows() throws {
+    let content = try madeUp()
+    let guess = ["word": "Someone", "basis": "chose-it", "feel": "guessing"]
+    let drawing = try JSONSerialization.jsonObject(with: fixture("server/view-drawing-locked")) as? [String: Any]
+    var waiting = try #require(drawing?["view"] as? [String: Any])
+    waiting["myReason"] = guess
+    let data = try JSONSerialization.data(withJSONObject: waiting)
+    guard case .drawing(_, _, let reason?) = try JSONDecoder().decode(ServerMsg.View.self, from: data)
+    else { Issue.record("Missing word"); return }
+    #expect(reason == Reason(word: "Someone", basis: .chose))
+
+    let raw = try JSONSerialization.jsonObject(with: fixture("server/view-revealed")) as? [String: Any]
+    let view = try #require(raw?["view"] as? [String: Any])
+    var now = try #require(view["now"] as? [String: Any])
+    let answers = try #require(now["answers"] as? [[String: Any]])
+    now["answers"] = [answers[0]]
+    func facts(_ choice: String?) throws -> RevealFacts {
+        var first = guess
+        first["feel"] = choice
+        now["reasons"] = [["seat": 5, "reason": guess], ["seat": 1, "reason": first]]
+        let data = try JSONSerialization.data(withJSONObject: now)
+        return try JSONDecoder().decode(LiveShown.self, from: data).reveal(in: content)
+    }
+    #expect(try facts(nil).feelLine == nil)
+    #expect(try facts("maybe").feelLine == nil)
+    #expect(try facts("sure").feelLine == "1 of 1 was sure.")
+    let line = "1 of 1 was guessing: seat 1."
+    let match = line + " The arrows match, but not everyone was sure."
+    let revealed = try facts("guessing")
+    #expect(revealed.feelLine == match)
+    #expect(!revealed.spoken.contains("Seat 5 was guessing."))
+    var reading = try #require(now["reading"] as? [String: Any])
+    reading["sure"] = false
+    now["reading"] = reading
+    #expect(try facts("guessing").feelLine == line)
+    now["coachReading"] = [1]
+    #expect(try facts("guessing").feelLine == match)
+    now["coachReading"] = "unsure"
+    #expect(try facts("guessing").feelLine == line)
+}
+
 @Test func liveCorrectionAndUndo() throws {
     let content = try madeUp()
     var player = LiveSeat(code: "made-up")
@@ -248,6 +289,17 @@ private func reply(_ name: String) throws -> ServerMsg {
         guard case .finished(let line, _, let mine) = player.display(in: try madeUp()) else { Issue.record("Missing finish"); return }
         #expect(line == all)
         #expect(mine == nil)
+    }
+    // An app that was opened again has no round and so no map.
+    for own in [all, "Wait here."] {
+        var player = LiveSeat(code: "made-up")
+        _ = player.step(.start, at: 0)
+        _ = player.step(.message(.welcome(.three, "made-up")), at: 0)
+        _ = player.step(.message(.view(.finished(all, card, own))), at: 1)
+        player.finishDisplay(on: nil)
+        guard case .finished(let line, _, let mine) = player.view else { Issue.record("Missing finish"); return }
+        #expect(line == all)
+        #expect(mine == (own == all ? nil : own))
     }
 }
 
@@ -733,10 +785,67 @@ func drawingNoticeAtReveal(_ scenario: String) throws {
     for host in ["http://duck.example", "https://duck.example:8888", "https://duck.example.other", "https://duck.example@other", "https://other@duck.example", "http://192.168.1.4.evil", "http://172.32.1.2"] {
         #expect(throws: Invite.Fault.self) { try Invite(host + suffix, site: site, local: true) }
     }
+    for port in ["0", "65536", String(repeating: "9", count: 26)] {
+        #expect(throws: Invite.Fault.self) { _ = try Invite(site + ":" + port + suffix, site: site, local: false) }
+    }
     for bad in ["/play#abcde.abcd", suffix + ".more", suffix.replacingOccurrences(of: "play", with: "screen")] {
         #expect(throws: Invite.Fault.self) { try Invite(site + bad, site: site, local: false) }
     }
     let local = "http://192.168.1.4:8787" + suffix
     #expect(throws: Invite.Fault.self) { try Invite(local, site: site, local: false) }
     #expect(try Invite(local, site: "", local: true).socket.scheme == "ws")
+}
+
+@MainActor @Test(arguments: ["waiting", "confirmed", "ended", "finished", "other arrow", "site"])
+func restartAfterReason(_ state: String) throws {
+    let invite = try Invite("http://localhost/play#abcdefghijklmnopqrstuv.abcdefghijklmnopqrstuw", site: "", local: true)
+    let files = MemoryStore()
+    let saved = SavedPlay(store: files)
+    let content = try madeUp()
+    let maps = LiveMaps(content: content, invite: invite)
+    var line = FakeLine()
+    try line.join()
+    let json = String(decoding: try fixture("server/view-drawing-locked"), as: UTF8.self)
+    func locked(_ map: String) throws -> ServerMsg {
+        try JSONDecoder().decode(ServerMsg.self, from: Data(json.replacing("Teapot", with: map).utf8))
+    }
+    guard case .view(.drawing(let round, let mine?, _)) = try locked(state == "site" ? "Orchard" : content.world.name)
+    else { Issue.record("Missing lock"); return }
+    let waiting = ServerMsg.view(.drawing(round, mine, nil))
+    line.give(.message(waiting))
+    _ = maps.sync(&line.seat, saved: saved)
+    line.give(.lost(1006))
+    let action = ClientMsg.reason(round.round.id, Reason(word: "Someone", basis: .took, feel: .guessing))
+    line.give(.submit(action))
+    _ = maps.sync(&line.seat, saved: saved)
+    let opened = SavedPlay(store: files)
+    line.seat = opened.resume(invite, token: "made-up")
+    #expect(line.seat.held == (state != "site"))
+    #expect(!opened.resume(invite, token: nil).held)
+    line.give(.start)
+    line.give(.message(try reply("welcome")))
+    #expect(!line.effects.contains(.send(action)))
+    switch state {
+    case "confirmed": line.give(.message(try reply("view-drawing-locked")))
+    case "ended": line.give(.message(try reply("view-revealed")))
+    case "finished": line.give(.message(try reply("view-finished")))
+    case "other arrow":
+        let bytes = try JSONEncoder().encode(Draft.staying(at: round.round.scene.start(of: mine.seat)))
+        var row = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        row["seat"] = mine.seat.rawValue
+        row["roundId"] = mine.roundId
+        let other = try JSONDecoder().decode(LiveAnswer.self, from: JSONSerialization.data(withJSONObject: row))
+        try #require(other.draft != mine.draft)
+        line.give(.message(.view(.drawing(round, other, nil))))
+    default: line.give(.message(waiting))
+    }
+    if state == "waiting" {
+        #expect(line.effects == [.send(action)])
+        line.give(.message(try reply("view-drawing-locked")))
+    } else {
+        #expect(line.effects == (state == "finished" ? [.forget, .disconnect] : []))
+    }
+    _ = maps.sync(&line.seat, saved: opened)
+    #expect(line.seat.reasonDraft == nil)
+    #expect(files[.locks] == nil)
 }

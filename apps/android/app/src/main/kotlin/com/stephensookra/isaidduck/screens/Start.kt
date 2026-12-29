@@ -52,6 +52,9 @@ import com.stephensookra.isaidduck.Type
 import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
+import com.stephensookra.isaidduck.room.Content
+import com.stephensookra.isaidduck.room.Opening
+import com.stephensookra.isaidduck.room.SceneRecord
 import com.stephensookra.isaidduck.room.Goal
 import com.stephensookra.isaidduck.room.Recording
 import com.stephensookra.isaidduck.room.Role.Coach
@@ -72,8 +75,9 @@ fun Modifier.picture(words: String) = clearAndSetSemantics {
 @Composable
 fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit) {
     val context = LocalContext.current
-    val runs = remember(game.content, context) {
-        if (game.content !== game.first) emptyList()
+    val original = writing.scene.id == game.first.scenes.first().scene.id
+    val runs = remember(original, context) {
+        if (!original) emptyList()
         else runCatching { Recording.list(game.content, context.shared("recordings.json")) }.getOrNull()
     }
     var selected by remember(game) { mutableStateOf<Recording?>(null) }
@@ -102,12 +106,12 @@ fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit)
     }
     val map: @Composable ColumnScope.() -> Unit = {
         MapPicture(
-            world, writing.scene, notes.spot, game.content.openingRing,
-            Modifier.mapIn(this, wide).picture("Map of ${world.name}. ${game.content.openingRing}. They set up at ${world.nearestPlace(notes.spot.middle)}."),
+            world, writing.scene, notes.spot, writing.opening.openingRing,
+            Modifier.mapIn(this, wide).picture("Map of ${world.name}. ${writing.opening.openingRing}. They set up at ${world.nearestPlace(notes.spot.middle)}."),
         )
     }
     Page(
-        game.content.introduction, Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
+        "${writing.opening.team} on ${game.content.mapName}.", Paint.sun, onAbout = { game.open(Extra.About) }, beside = if (wide) ({ Card { map() } }) else null,
         footer = {
             // The example stands here, so somebody who opens the app sees it without scrolling.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -115,7 +119,7 @@ fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit)
                     MainButton("Draw what you would do") { game.send(Coach) { ClientMsg.Seal(it, wording, desk.goals) } }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)) {
-                    if (desk.sentence == null) QuietButton("Play the example", Modifier.focusRequester(play).focusProperties { canFocus = true }, Paint.ink) { playing = true }
+                    if (original && desk.sentence == null) QuietButton("Play the example", Modifier.focusRequester(play).focusProperties { canFocus = true }, Paint.ink) { playing = true }
                     if (desk.sentence == null) QuietButton("Use my words", colour = Paint.ink) { game.editWords(wording) }
                 }
             }
@@ -123,9 +127,15 @@ fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit)
     ) {
         CoachCard(listOf("Same words.", "Five", "ways."), 48.sp, wire = true) {
             Text(Sentences.INTRO)
+            val maps = game.first.examples
+            if (maps.size > 1) Pick("Map", game.content.mapName, maps.map { it.mapName }) {
+                if (maps[it] !== game.content) game.choose(maps[it])
+            }
+            PairChoice(game.content, game.content.choices(), writing.opening) { game.choose(game.content, it) }
             if (!wide) map()
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 Text(notes.text)
+                if (desk.goals == listOf(writing.opening.goal)) Text(writing.opening.why)
                 Text(notes.dates, style = Type.small)
                 writing.estimate?.let { Text(it, style = Type.small) }
             }
@@ -146,6 +156,16 @@ fun Start(game: Game, writing: View.Writing, host: () -> Unit, join: () -> Unit)
             Text("Choose a recording", style = Type.strong)
             for (run in runs) QuietButton(run.label + " \"" + run.round.wording + "\"") { selected = run }
         }
+    }
+}
+
+@Composable
+internal fun PairChoice(map: Content, choices: List<SceneRecord>, selected: Opening, pick: (String) -> Unit) {
+    if (choices.size < 2) return
+    val labels = choices.map { map.opening(it.scene.id).label }
+    Pick(if (selected.place == null) "Opponent" else "Way in", selected.label, labels) { index ->
+        val id = choices[index].scene.id
+        if (map.opening(id).first != selected.first) pick(id)
     }
 }
 

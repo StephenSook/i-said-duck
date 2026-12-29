@@ -13,7 +13,7 @@
     "build": "pnpm --filter web build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "vitest run",
+    "test": "vitest run && node --test \"apps/ios/scripts/*.test.mjs\"",
     "e2e": "playwright test -c web/playwright.config.ts",
     "look": "tsx scripts/check_look.ts",
     "look:pages": "playwright test -c web/playwright.look.config.ts",

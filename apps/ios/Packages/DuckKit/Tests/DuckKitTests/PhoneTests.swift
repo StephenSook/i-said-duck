@@ -24,8 +24,14 @@ import Testing
         var seat = LiveSeat(code: "made-up")
         _ = seat.step(.start, at: 0)
         _ = seat.step(.message(.welcome(.one, "made-up-key")), at: 1)
-        for text in ["bad", #"{"type":"view","view":{"phase":"waiting-for-coach"}}"#, "bad",
-                     #"{"type":"new"}"#, #"{"type":"new"}"#, "pong"] {
+        _ = seat.step(.message(.view(.waiting)), at: 1)
+        #expect(seat.step(.unreadable, at: 2) == [.disconnect, .connect])
+        #expect(seat.step(.opened, at: 2) == [.send(.key("made-up-key"))])
+        _ = seat.step(.message(.welcome(.one, "made-up-key")), at: 2)
+        _ = seat.step(.message(.view(.waiting)), at: 2)
+        #expect(seat.status == .online)
+        #expect(seat.step(.unreadable, at: 2) == [.disconnect, .connect])
+        for text in [#"{"type":"new"}"#, "pong"] {
             if let event = LiveSeat.frame(text) { _ = seat.step(event, at: 2) }
             #expect(seat.status != .stopped)
         }
@@ -146,6 +152,8 @@ import Testing
         saved.flushDrafts()
         #expect(saved.notice == "Saving is off. Keep the app open.")
         #expect(files[.solo] == broken)
+        var again = Room(content: content)
+        #expect(saved.restoreOpening(&again) == "Wait.")
         saved.clearSolo()
         saved.saveSolo(room, page: .arrows, line: LastLine())
         #expect(files[.solo] == broken)

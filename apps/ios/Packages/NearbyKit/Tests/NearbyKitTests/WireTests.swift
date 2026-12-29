@@ -35,7 +35,9 @@ private func bytes(_ hex: String) throws -> Data {
         #expect(NearbyWire.service(service.room).uuidString.lowercased() == service.id)
     }
     let code = NearbyWire.code(s.invite.text)
-    let decoded = try NearbyWire.read(s.invite.code)
+    let decoded = try NearbyWire.read(" \n" + s.invite.code + "\n ")
+    let huge = s.invite.text + String(repeating: " ", count: NearbyWire.limit)
+    #expect(throws: CodeFault.self) { _ = try NearbyWire.read(NearbyWire.code(huge)) }
     #expect(code == s.invite.code && decoded == s.invite.text)
     for bad in s.badCodes + [code + "=", "isaidduck-nearby:1:_w"] {
         #expect(throws: CodeFault.self) { try NearbyWire.read(bad) }
@@ -97,6 +99,12 @@ func roundFields() throws -> Fields {
 
 @Test func onlyTheExactRoundAllowsAVerdict() throws {
     let signed = try roundFields()
+    for end in [-1.0, 0, 600, 601, 1e300] {
+        var changed = signed
+        changed["roundEndsAt"] = end
+        let same = try json(changed)
+        #expect(allowsVerdict(stored: same, signed: same) == (end == 0 || end == 600))
+    }
     let text = try json(signed)
     var stored = signed.filter { ["scene", "roundEndsAt", "notes"].contains($0.key) }
     #expect(try allowsVerdict(stored: json(stored), signed: text))

@@ -8,8 +8,9 @@ fun mayGiveVerdict(storedRound: String?, signedRound: String?): Boolean {
     return try {
         val local = Json.parseToJsonElement(storedRound).jsonObject
         val signed = Json.parseToJsonElement(signedRound).jsonObject
+        val end = signed["roundEndsAt"] as? JsonPrimitive ?: return false
         signed["scene"] is JsonObject && signed["notes"] is JsonObject &&
-            (signed["roundEndsAt"] as? JsonPrimitive)?.let { !it.isString && it.doubleOrNull?.isFinite() == true } == true &&
+            !end.isString && end.double in 0.0..600.0 &&
             listOf("scene", "roundEndsAt", "notes").all { same(local[it], signed[it]) }
     } catch (_: IllegalArgumentException) {
         false

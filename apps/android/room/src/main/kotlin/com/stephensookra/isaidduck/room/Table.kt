@@ -48,13 +48,13 @@ class Ribbon internal constructor(val arrow: Shown.Arrow, speed: Double, end: Do
 }
 
 class Table private constructor(
-    content: Content, val spot: List<Point>, val start: Double, details: RevealDetails, visits: List<Visit>,
+    content: Floor, val spot: List<Point>, val start: Double, details: RevealDetails, visits: List<Visit>,
 ) {
     constructor(content: Content, shown: Shown) : this(
         content, shown.notes.spot, content.record(shown.scene.id).entryAt, shown.details, shown.reading.visits,
     )
 
-    constructor(content: Content, shown: LiveShown, details: RevealDetails = shown.details(content)) : this(
+    constructor(content: Floor, shown: LiveShown, details: RevealDetails = shown.details(content)) : this(
         content, shown.notes.spot, shown.entryAt, details,
         details.arrows.map { it.draft.visit(shown.notes.spot, shown.notes.spotLevel, shown.entryAt, content.constants) },
     )

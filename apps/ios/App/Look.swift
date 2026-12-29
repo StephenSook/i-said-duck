@@ -1,3 +1,4 @@
+import DuckKit
 import SwiftUI
 
 enum Look {
@@ -58,6 +59,8 @@ struct Page<Main: View, Footer: View>: View {
     /// Everybody stands behind the button, when that leaves enough room for the words.
     var five = false
     var refusalTarget: String? = nil
+    /// What a live room or a room with no internet refused. A practice round keeps its own in `game`.
+    var refused: Refusal? = nil
     @ViewBuilder let main: Main
     @ViewBuilder let footer: Footer
     @State private var about = false
@@ -87,6 +90,7 @@ struct Page<Main: View, Footer: View>: View {
                 }
                 header
                 main
+                RoomButtons().foregroundStyle(tone == Look.night ? .white : Look.ink)
                 if textSize.isAccessibilitySize { bottom }
             }
             .frame(maxWidth: maxWidth, alignment: .leading)
@@ -96,7 +100,7 @@ struct Page<Main: View, Footer: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollPosition($place)
-        .onChange(of: game.refusal) { _, refusal in
+        .onChange(of: refused ?? game.refusal) { _, refusal in
             guard refusal != nil else { return }
             if let refusalTarget { place.scrollTo(id: refusalTarget, anchor: .center) }
             else if textSize.isAccessibilitySize { place.scrollTo(edge: .bottom) }
@@ -137,6 +141,7 @@ struct Page<Main: View, Footer: View>: View {
             try? await Task.sleep(for: .milliseconds(400))
             awake = true
         }
+        .transformPreference(RoomCovered.self) { if about { $0 = true } }
         .sheet(isPresented: $about) { About().presentationSizing(.page) }
     }
 
@@ -156,7 +161,7 @@ struct Page<Main: View, Footer: View>: View {
             if !textSize.isAccessibilitySize {
                 Drawn("duck").frame(width: 40, height: 40)
             }
-            Tag("Made-up round")
+            if live?.maps.madeUp != false { Tag("Made-up round") }
             if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
             Button("About") { about = true }.buttonStyle(.quiet)
         }

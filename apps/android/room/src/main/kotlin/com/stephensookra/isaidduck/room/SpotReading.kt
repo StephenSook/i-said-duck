@@ -54,7 +54,7 @@ internal fun readSpot(record: SceneRecord, c: Constants, arrows: List<Shown.Arro
     val plain = minOf(2, seats.size)
     val met = marks(visits)
     fun reading(sure: Boolean): SpotReading {
-        val (result, reason) = goalResult(goals, met, sure, arrows)
+        val [result, reason] = goalResult(goals, met, sure, arrows)
         return SpotReading(visits, seats.map { arrows[it].seat }, result, reason, result != GoalResult.Missed && met.any { it }, met, sure)
     }
 

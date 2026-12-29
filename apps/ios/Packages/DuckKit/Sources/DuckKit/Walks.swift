@@ -1,6 +1,6 @@
 import Foundation
 
-/// One per room. Drawing, guessing and reconnecting can all ask for the same walks.
+/// One per floor. Drawing, guessing and reconnecting can all ask for the same walks.
 public actor RoomWalks {
     private var saved: [PublicScene: [Place]] = [:]
 
@@ -9,7 +9,7 @@ public actor RoomWalks {
     public func places(in scene: PublicScene, world: World) -> [Place] {
         if let places = saved[scene] { return places }
         let places = world.walks(in: scene)
-        saved[scene] = places
+        if !Task.isCancelled { saved[scene] = places }
         return places
     }
 }
@@ -23,7 +23,7 @@ extension World {
                 let path = route(from: scene.start(of: seat), to: place.at, neighbours: &neighbours)
                 if path.count >= 2 { paths[seat] = path }
             }
-            return Place(name: place.name, at: place.at, routeFrom: paths)
+            return Place(name: place.name, at: place.at, level: place.level, routeFrom: paths)
         }
     }
 
@@ -48,6 +48,7 @@ extension World {
         var back: [Point: Point] = [:]
         var open = [(point: start, total: metres(start, goal))]
         while !open.isEmpty {
+            if Task.isCancelled { return [] }
             var best = 0
             for i in open.indices where open[i].total < open[best].total { best = i }
             let here = open.remove(at: best).point

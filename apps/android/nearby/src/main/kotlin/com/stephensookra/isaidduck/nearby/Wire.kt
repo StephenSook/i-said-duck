@@ -16,8 +16,9 @@ class BadCode(message: String = "Scan the code for your seat again.") : Exceptio
 fun writeCode(invite: String): String =
     PREFIX + "1:" + Base64.getUrlEncoder().withoutPadding().encodeToString(invite.encodeToByteArray())
 
-fun readCode(code: String): String {
-    if (!code.startsWith(PREFIX)) throw BadCode()
+fun readCode(input: String): String {
+    val code = input.trim()
+    if (code.length > LIMIT || !code.startsWith(PREFIX)) throw BadCode()
     val version = code.removePrefix(PREFIX).substringBefore(':', "")
     if (version.isEmpty() || version.any { it !in '0'..'9' }) throw BadCode()
     if (version != "1") throw BadCode("This code is from another version of the app.")

@@ -33,8 +33,8 @@ struct NearbyHost: View {
             guard desk == nil else { return }
             do {
                 #if DEBUG
-                if ProcessInfo.processInfo.environment["DUCK_NEARBY_TEST"] == "1" {
-                    let table = NearbyTestTable()
+                if let mode = ProcessInfo.processInfo.environment["DUCK_NEARBY_TEST"], ["1", "2"].contains(mode) {
+                    let table = NearbyTestTable(small: mode == "2")
                     self.table = table
                     desk = try CoachDesk(line: table.host)
                     return
@@ -55,15 +55,34 @@ struct NearbyCoach: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Game.self) private var game
     @State private var seat = 0
-    @State private var sentence = Sentences.first
-    @State private var goals: [Goal] = [.oneClears]
+    @State private var sceneID: String?
+    @State private var sentence: String?
+    @State private var edited = false
+    @State private var visibleRound: String?
+    @State private var goals: [Goal]?
     @State private var refusal: Refusal?
     @State private var allowSkip = false
     private var state: DeskState { desk.state }
+    private var example: NearbyExample? { game.nearbyExample(for: game.room.scene) }
+
+    private func choose(_ id: String) {
+        sceneID = id
+        goals = nil
+        sentence = nil
+        edited = false
+        refusal = nil
+    }
 
     var body: some View {
+        let display = state.page == .mismatch || state.radio == .closed && state.page != .finished
+            ? nil : example?.bigScreen(desk, visibleRound: visibleRound).hidingEdits(edited)
         screen
+            .modifier(RoomExtras(screen: display))
+            .onChange(of: display?.finishedLine) { _, line in
+                if let line { LastCardFile.save(line) }
+            }
             .environment(\.nearbyBar, NearbyBar(desk: desk))
+            .preference(key: RoomActivity.self, value: refusal == nil ? state.wake : .outside)
             .onChange(of: state.page) { AccessibilityNotification.ScreenChanged().post() }
     }
 
@@ -72,7 +91,15 @@ struct NearbyCoach: View {
         case .codes:
             Page(tone: Look.paleSky, maxWidth: 600) {
                 Title(text: "Seat \(seat + 1)")
-                SeatCode(text: desk.codes[seat], number: seat + 1)
+                if desk.taken.contains(seat + 1) {
+                    Text("Seat taken.")
+                } else {
+                    let code = desk.codes[seat]
+                    SeatCode(text: code, number: seat + 1)
+                    ShareLink(item: code, preview: SharePreview("Join the room")) {
+                        Text("Send this code")
+                    }.buttonStyle(.quiet).id(seat)
+                }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 28) { changeSeat }
                     VStack(alignment: .leading) { changeSeat }
@@ -112,20 +139,37 @@ struct NearbyCoach: View {
                 allowSkip = desk.state.canGoOn(at: .now)
             }
         case .reveal:
-            Page(tone: Look.paleSky) {
-                if let current = state.round {
-                    NearbyArrows(round: current.round, answers: state.answers, rows: state.rows,
-                                 shown: game.nearbyExample?.read(state), reasons: state.reasons)
+            if let current = state.round, let example {
+                let exhausted = example.choices(state).isEmpty
+                NearbyArrows(round: current.round, answers: state.answers, emptyTitle: state.emptyTitle,
+                             rows: state.rows(in: game.map(for: current.round.scene).world),
+                             shown: example.read(state), reasons: state.reasons, countdown: state.countdown,
+                             visibleRound: $visibleRound) {
+                    if exhausted {
+                        Text("You have played every round. Finish here.").font(.strong)
+                    } else {
+                        Button("Finish") { desk.finish(example) }.buttonStyle(.quiet)
+                    }
+                } footer: {
+                    if exhausted {
+                        Button("Finish") { desk.finish(example) }.buttonStyle(.main)
+                    } else {
+                        Button("Change the words") {
+                            guard let next = example.choices(state).first else { return }
+                            let map = game.room.content
+                            if map.opening(next.scene.id).first == map.opening(current.round.scene.id).first {
+                                sceneID = next.scene.id
+                                sentence = current.round.wording
+                            } else {
+                                choose(next.scene.id)
+                            }
+                            desk.changeWords(example)
+                        }.buttonStyle(.main)
+                    }
                 }
-                Button("Finish", action: desk.finish).buttonStyle(.quiet)
-            } footer: {
-                Button("Change the words") {
-                    sentence = state.round?.round.wording ?? ""
-                    desk.changeWords()
-                }.buttonStyle(.main)
             }
         case .finished:
-            RoomCard(title: "Read this out loud.", words: state.lastLine ?? "", done: { dismiss() })
+            if let card = state.card { CardPage(nearby: card) }
         case .mismatch:
             Page(tone: Look.paleSky) {
                 Title(text: "Start a new room.")
@@ -138,23 +182,41 @@ struct NearbyCoach: View {
         Button("Next seat") { seat += 1 }.disabled(seat + 1 == desk.codes.count)
     }
 
-    private var writing: some View {
-        let example = game.nearbyExample
+    @ViewBuilder private var writing: some View {
+        let map = game.room.content
+        let choices = example?.choices(state) ?? []
+        if let scene = choices.first(where: { $0.scene.id == (sceneID ?? game.room.scene.id) }) ?? choices.first,
+           let room = Room(content: map, sceneID: scene.scene.id), case .writing(let form) = room.view {
+            formPage(form, choices: choices)
+        } else {
+            Text("Could not read the example. Start a new room.")
+        }
+    }
+
+    private func formPage(_ form: Room.Writing, choices: [SceneRecord]) -> some View {
+        let map = game.room.content
+        let words = sentence ?? form.firstWords
+        let marked = goals ?? form.goals
         return Page(tone: Look.paleSky) {
+            if state.phonesIn < 3 {
+                Text("With fewer than three players, each player opens their own arrow.").font(.strong)
+            }
             SideBySide {
-                if let scene = example?.scene(after: state.round),
-                   let room = Room(content: game.content, sceneID: scene.scene.id), case .writing(let form) = room.view {
-                    VStack(alignment: .leading, spacing: 8) {
-                        MapPicture(world: game.content.world, scene: scene.scene, spot: scene.spot, spotWord: game.content.openingRing)
-                            .accessibilityElement().accessibilityLabel("They set up at \(game.content.world.nearestPlace(to: form.notes.middle)).")
-                        Text(form.notes.text)
-                        Text(form.notes.early.dates).font(.small)
-                    }.card()
-                }
+                VStack(alignment: .leading, spacing: 8) {
+                    PairChoice(map: map, choices: choices, selected: form.opening, pick: choose)
+                    MapPicture(world: map.world, scene: form.scene, spot: form.notes.spot, spotWord: form.opening.ability)
+                        .accessibilityElement().accessibilityLabel("They set up at \(map.world.nearestPlace(to: form.notes.middle)).")
+                    Text(form.notes.text)
+                    Text(form.notes.early.dates).font(.small)
+                    if marked == form.goals { Text(form.opening.why) }
+                }.card()
             } right: {
                 VStack(alignment: .leading, spacing: 12) {
-                    SentenceField(name: "Your sentence", text: $sentence)
-                    GoalChoices(goals: $goals, sentence: sentence, practice: false)
+                    SentenceField(name: "Your sentence", text: Binding(get: { words }, set: {
+                        edited = true
+                        sentence = $0
+                    }))
+                    GoalChoices(goals: Binding(get: { marked }, set: { goals = $0 }), sentence: words, practice: false)
                     if let refusal { Fault(why: refusal.why, fix: refusal.fix) }
                 }.card()
             }
@@ -163,7 +225,7 @@ struct NearbyCoach: View {
                 refusal = nil
                 do {
                     guard let example else { throw RoomFault.unreadable }
-                    try example.start(desk, sentence: sentence, goals: goals)
+                    try example.start(desk, sentence: words, goals: marked, sceneID: form.scene.id)
                 } catch let error as Refusal { refusal = error }
                 catch { refusal = Refusal(why: "Could not read the example.", fix: "Start a new room.") }
             }.buttonStyle(.main)

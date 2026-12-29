@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 private struct CardPicture: Transferable {
-    let card: Card
+    let card: CardSheet
     let world: World
 
     static var transferRepresentation: some TransferRepresentation {
@@ -107,7 +107,25 @@ struct WriteLastLine: View {
 }
 
 struct CardPage: View {
-    let card: Card
+    private let card: CardSheet
+    private let seat: Seat?
+    private let nearby: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    init(card: Card, world: World) {
+        self.card = CardSheet(card, world: world)
+        seat = card.line.assignedSeat
+        nearby = false
+    }
+
+    init(nearby card: CardSheet) {
+        self.card = card
+        seat = nil
+        nearby = true
+    }
+
+    private var world: World { game.room.content.world }
+
     @Environment(Game.self) private var game
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var copied = false
@@ -115,10 +133,10 @@ struct CardPage: View {
     var body: some View {
         Page(tone: Look.night, maxWidth: 760) {
             VStack(alignment: .leading, spacing: 16) {
-                Title(text: card.title, size: 48)
+                Title(text: nearby ? "Read this out loud." : card.title, size: 48)
+                if nearby { Text(card.title).font(.strong) }
                 Text(card.text).font(.quote)
                 ForEach(card.caption, id: \.self) { Text($0) }
-                if let old = card.oldPlan { Text(old) }
                 Text(Sentences.counts).font(.strong).accessibilityAddTraits(.isHeader)
                 Text(card.habit.stillTrue)
                 VStack(alignment: .leading, spacing: 8) {
@@ -126,10 +144,12 @@ struct CardPage: View {
                         row(count.name, count.words, count.dates)
                     }
                 }
-                Text(Sentences.players).font(.strong).accessibilityAddTraits(.isHeader)
-                ForEach(card.playerLines(in: game.room.content.world), id: \.self) { Text($0) }
+                if !card.playerLines.isEmpty {
+                    Text(Sentences.players).font(.strong).accessibilityAddTraits(.isHeader)
+                    ForEach(card.playerLines, id: \.self) { Text($0) }
+                }
                 Text(Sentences.cardGuide).font(.small)
-                Text(card.lockLine).font(.small)
+                if let lock = card.lockLine { Text(lock).font(.small) }
                 Text(Sentences.madeUp).font(.small)
                 VStack(alignment: .leading, spacing: 4) { actions }
                     .buttonStyle(.quiet)
@@ -137,7 +157,7 @@ struct CardPage: View {
                 if copied { Text("Copied.").font(.small) }
             }
             .card()
-            .lookedOver(by: card.line.assignedSeat)
+            .lookedOver(by: seat)
         } footer: {
             Button("Copy for team chat") {
                 UIPasteboard.general.string = card.shareText
@@ -148,18 +168,22 @@ struct CardPage: View {
     }
 
     @ViewBuilder private var actions: some View {
-        Button("Start again") { game.startAgain() }
-        if let next = game.room.nextPractice(in: game.content) {
-            Button("Another team") { game.startAgain(next) }
+        if nearby {
+            Button("Done") { dismiss() }
+        } else {
+            Button("Start again") { game.startAgain() }
+            if let next = game.room.nextPractice(in: game.content) {
+                Button("Another team") { game.startAgain(next) }
+            }
         }
         ShareLink("Share this card", item: card.shareText)
-        if card.shown != nil {
-            ShareLink(item: CardPicture(card: card, world: game.room.content.world), preview: SharePreview(card.text)) {
+        if nearby || card.shown != nil {
+            ShareLink(item: CardPicture(card: card, world: world), preview: SharePreview(card.text)) {
                 Text("Share as picture")
             }
         }
-        if card.shown != nil && UIPrintInteractionController.isPrintingAvailable {
-            PrintCardButton(card: card, world: game.room.content.world)
+        if (nearby || card.shown != nil) && UIPrintInteractionController.isPrintingAvailable {
+            PrintCardButton(card: card, world: world)
         }
     }
 

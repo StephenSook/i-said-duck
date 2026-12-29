@@ -16,13 +16,20 @@ class WireTest {
     private fun cases(name: String) = cases.getValue(name).jsonArray.also { assertTrue(it.isNotEmpty()) }
     private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
 
+    @Test fun scannedSeats() {
+        fun seat(n: Int) = inviteDetails("""{"madeUp":true,"room":"test","seat":$n}""").second
+        assertEquals(5, seat(5))
+        for (n in listOf(-1, 0, 6, Int.MAX_VALUE)) assertFailsWith<IllegalArgumentException> { seat(n) }
+    }
+
     @Test fun codesAndServices() {
         for (sample in cases("services")) with(sample.jsonObject) {
             assertEquals(text("id"), serviceId(text("room")).toString())
         }
         with(cases.getValue("invite").jsonObject) {
             assertTrue(writeCode(text("text")) == text("code"))
-            assertTrue(readCode(text("code")) == text("text"))
+            assertTrue(readCode(" \n" + text("code") + "\n ") == text("text"))
+            assertFailsWith<BadCode> { readCode(writeCode("a".repeat(LIMIT))) }
             assertFailsWith<BadCode> { readCode(text("code") + "=") }
         }
         for (bad in cases("badCodes")) assertFailsWith<BadCode> { readCode(bad.jsonPrimitive.content) }
@@ -57,6 +64,10 @@ class WireTest {
         val local = JsonObject(round.filterKeys { it in setOf("scene", "roundEndsAt", "notes") })
         fun matches(stored: JsonObject) = mayGiveVerdict(stored.toString(), round.toString())
         assertTrue(matches(local))
+        for (end in listOf(-1.0, 0.0, 600.0, 601.0, 1e300)) {
+            val same = JsonObject(round + ("roundEndsAt" to JsonPrimitive(end))).toString()
+            assertEquals(end == 0.0 || end == 600.0, mayGiveVerdict(same, same))
+        }
         assertFalse(mayGiveVerdict(null, round.toString()))
         assertFalse(mayGiveVerdict("{}", "{}"))
         for (key in listOf("scene", "notes")) {

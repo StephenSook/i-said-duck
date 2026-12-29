@@ -24,7 +24,7 @@ dependencies {
 }
 
 // The tests read the website's own files, so nothing here can drift from it.
-val repo = rootDir.resolve("../..").canonicalFile
+val repo: File = rootDir.resolve("../..").canonicalFile
 
 tasks.test {
     useJUnitPlatform()

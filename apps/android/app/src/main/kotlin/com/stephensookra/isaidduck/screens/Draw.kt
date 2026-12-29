@@ -73,6 +73,7 @@ import com.stephensookra.isaidduck.fieldShape
 import com.stephensookra.isaidduck.mapIn
 import com.stephensookra.isaidduck.room.ClientMsg
 import com.stephensookra.isaidduck.room.Draft
+import com.stephensookra.isaidduck.room.Floor
 import com.stephensookra.isaidduck.room.Follow
 import com.stephensookra.isaidduck.room.Place
 import com.stephensookra.isaidduck.room.Point
@@ -92,7 +93,7 @@ import com.stephensookra.isaidduck.room.whole
 import com.stephensookra.isaidduck.roomForPeople
 import com.stephensookra.isaidduck.twoColumns
 
-private val times = (0..60).map { if (it == 0) "Right away" else if (it == 1) "After 1 second" else "After $it seconds" }
+private val times = (0..600).map { if (it == 0) "Right away" else if (it == 1) "After 1 second" else "After $it seconds" }
 private val uses = listOf("At the start" to 0.0, "Halfway" to 0.5, "Near the end" to 0.8, "At the end" to 1.0)
 
 /** One seat draws one arrow. The lists do the whole job without drawing. */
@@ -100,11 +101,13 @@ private val uses = listOf("At the start" to 0.0, "Halfway" to 0.5, "Near the end
 fun Draw(
     game: Game, seat: Seat, page: View.Drawing, locked: Int,
     places: List<Place> = game.content.places.getValue(page.round.scene.id), skipGuess: (() -> Unit)? = null,
-    recorded: (@Composable () -> Unit)? = null, notice: (@Composable () -> Unit)? = null, onLock: ((Draft) -> Unit)? = null,
+    recorded: (@Composable () -> Unit)? = null, notice: (@Composable () -> Unit)? = null,
+    floor: Floor = game.content, onLock: ((Draft) -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val round = page.round
-    val dot = round.scene.dot(seat)
+    val start = round.scene.players.first { it.seat == seat }
+    val dot = start.at
     val guessing = skipGuess != null
     val title = if (recorded != null) "Recorded run" else if (guessing) "Where will seat ${seat.number} go? Only you see this guess." else "Seat ${seat.number} of 5"
 
@@ -112,7 +115,7 @@ fun Draw(
     val picture: @Composable ColumnScope.() -> Unit = {
         // This line never changes. A message above the map would move the map under a finger.
         Text(if (guessing) "Drag where they go" else "Drag where you go", style = Type.strong)
-        DrawMap(game, round, seat, dot, guessing, Modifier.mapIn(this, wide))
+        DrawMap(game, floor.world, round, seat, dot, guessing, Modifier.mapIn(this, wide))
         Status(game, dot, guessing)
     }
     Page(
@@ -121,7 +124,7 @@ fun Draw(
             MainButton(if (guessing) "Keep my guess" else "Lock my arrow") {
                 val draft = game.desk.sketch.draft(dot)
                 if (onLock != null) {
-                    game.refusal = game.content.drawingFault(draft, dot, round.endsAt)
+                    game.refusal = floor.drawingFault(draft, dot, round.endsAt)
                     if (game.refusal == null) onLock(draft)
                     return@MainButton
                 }
@@ -149,11 +152,11 @@ fun Draw(
             val sketch by remember(game) { derivedStateOf { game.desk.sketch.copy(stroke = null) } }
             if (places.isNotEmpty()) Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }) { i ->
                 val place = places[i]
-                game.sketch { walk(Stroke(place.routeFrom.getValue(seat)), place.name) }
+                game.sketch { walk(Stroke(place.routeFrom.getValue(seat)), place.name, place.level ?: 0) }
             }
-            Toggle(if (guessing) "They stay" else Sentences.STAY, sketch.hold) { game.sketch { stay(it) } }
+            Toggle(if (guessing) "They stay" else Sentences.STAY, sketch.hold) { game.sketch { stay(it, start.level) } }
             Spacer(Modifier.heightIn(min = 4.dp))
-            if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt() + 1)) { game.sketch { copy(leaveAt = it) } }
+            if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt().coerceIn(times.indices) + 1)) { game.sketch { copy(leaveAt = it) } }
             if (!guessing) Pick("Ability", sketch.ability ?: "None", listOf("None") + Sentences.abilities) { game.sketch { copy(ability = Sentences.abilities.getOrNull(it - 1)) } }
             if (sketch.ability != null && !sketch.hold) Pick("Use it", uses.first { it.second == sketch.useAt }.first, uses.map { it.first }) { game.sketch { copy(useAt = uses[it].second) } }
         }
@@ -180,8 +183,7 @@ private fun SeatTitle(seat: Seat, locked: Int, onShow: () -> Unit) {
 }
 
 @Composable
-private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: Boolean, modifier: Modifier) {
-    val world = game.content.world
+private fun DrawMap(game: Game, world: World, round: Round, seat: Seat, dot: Point, guessing: Boolean, modifier: Modifier) {
     val enemy = round.scene.players.firstOrNull { it.seat == null }?.let {
         "You know about one opponent, ${world.location(it.at)}. "
     }.orEmpty()
@@ -189,7 +191,8 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
     fun line() = game.desk.sketch.stroke ?: Stroke(listOf(dot))
     val follow = remember(world) { Follow(world) }
     val reach = with(LocalDensity.current) { 56.dp.toPx() }
-    fun put(line: Stroke) = game.sketch(dragging = true) { walk(line) }
+    val level = round.scene.players.first { it.seat == seat }.level
+    fun put(line: Stroke) = game.sketch(dragging = true) { walk(line, level = level) }
     val who = if (guessing) "Guess for seat" else "You are seat"
 
     MapPicture(
@@ -206,7 +209,7 @@ private fun DrawMap(game: Game, round: Round, seat: Seat, dot: Point, guessing: 
                 val near = (down.position - dot.on(size, world)).getDistance() <= reach
                 if (!near) {
                     // Away from the dot a drag scrolls the page, and a tap needs a clear destination.
-                    waitForUpOrCancellation()?.let { game.sketch { tap(follow.begin(line(), it.position.onMap(size, world))) } }
+                    waitForUpOrCancellation()?.let { game.sketch { tap(follow.begin(line(), it.position.onMap(size, world)), level) } }
                     return@awaitEachGesture
                 }
                 down.consume()
@@ -265,7 +268,7 @@ private fun Status(game: Game, dot: Point, guessing: Boolean) {
     Box(Modifier.fillMaxWidth().heightIn(min = room).semantics { liveRegion = LiveRegionMode.Polite }, Alignment.CenterStart) {
         when {
             refusal != null -> Fault(refusal)
-            message == null -> Sentences.behindAWall.let { (why, fix) -> Fault(why, fix) }
+            message == null -> Sentences.behindAWall.let { [why, fix] -> Fault(why, fix) }
             else -> Text(message, style = Type.strong)
         }
     }

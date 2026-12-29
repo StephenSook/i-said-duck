@@ -34,13 +34,26 @@ targets:
     platform: iOS
     sources:
       - path: App
+      - path: Shared
       # The website's own files, by reference. Nothing here is typed twice.
       # They are named one by one, so a new file in that folder never ends up in the app by accident.
       - path: ../../content/made-up/practices.json
         buildPhase: resources
+      - path: ../../content/made-up/openings.json
+        buildPhase: resources
       - path: ../../content/made-up/maps.json
         buildPhase: resources
       - path: ../../content/made-up/season/habits.json
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: season
+      - path: ../../content/made-up/season/scenes.json
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: season
+      - path: ../../content/made-up/season/places.json
         buildPhase:
           copyFiles:
             destination: resources
@@ -71,9 +84,13 @@ targets:
     dependencies:
       - package: DuckKit
       - package: NearbyKit
+      - target: DuckWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.stephensookra.isaidduck
+        # Offline uses the same group as the widget. Online also needs associated domains.
+        DUCK_LINKS_YES: Generated/Group.entitlements
         CODE_SIGN_ENTITLEMENTS: $(DUCK_ENTITLEMENTS)
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
@@ -84,6 +101,9 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         DuckSite: $(DUCK_SITE)
+        NSSupportsLiveActivities: true
+        NSMicrophoneUsageDescription: Use the microphone to write your sentence. You can type instead.
+        NSSpeechRecognitionUsageDescription: Turn your voice into words on this device. You can type instead.
         NSCameraUsageDescription: Scan the code from your coach to join a room.
         NSBluetoothAlwaysUsageDescription: "Play a round with the phones around you, with no internet."
         NSLocalNetworkUsageDescription: Join the coach's room on this Wi-Fi network.
@@ -93,7 +113,11 @@ targets:
         UILaunchScreen:
           UIColorName: Sun
         UIApplicationSceneManifest:
-          UIApplicationSupportsMultipleScenes: false
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleExternalDisplayNonInteractive:
+              - UISceneConfigurationName: Big Screen
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).BigScreenDelegate
         # An iPhone turns only on the table view. See Sides in App/DuckApp.swift.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -109,6 +133,32 @@ targets:
           - Nunito-SemiBold.ttf
           - Nunito-ExtraBold.ttf
           - Nunito-Black.ttf
+  DuckWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared
+      - path: Packages/DuckKit/Sources/DuckKit/WidgetFacts.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.stephensookra.isaidduck.widgets
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    entitlements:
+      path: Generated/Group.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.stephensookra.isaidduck
+    info:
+      path: Generated/Widgets.plist
+      properties:
+        CFBundleDisplayName: I Said Duck
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   ISaidDuckUITests:
     type: bundle.ui-testing
     platform: iOS

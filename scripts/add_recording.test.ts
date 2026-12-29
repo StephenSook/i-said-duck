@@ -17,7 +17,7 @@ const salt = 'salt-for-test'
 const goals = [GOALS[0]!.goal]
 const group = 'Group 1'
 const retry = 'Seat 3, clear the alarm box now.'
-async function sample(wording = FIRST_WORDS, more: string[] = []) {
+async function sample(wording = FIRST_WORDS, more: string[] = [], feel?: 'sure' | 'guessing') {
   let room: Room = newRoom(madeUp, { id })
   let hash = ''
   const send = (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
@@ -38,13 +38,20 @@ async function sample(wording = FIRST_WORDS, more: string[] = []) {
         : { path: [{ x, y }], hold: true, endLevel: 0, leaveAt: 0, stamp: null }
       send(seat, { type: 'lock', roundId, draft })
     }
-    if (more.length) send(1, { type: 'reason', roundId, reason: { word: words.split(' ')[0]!.toLowerCase(), basis: 'chose-it' } })
+    if (more.length) send(1, { type: 'reason', roundId, reason: { word: words.split(' ')[0]!.toLowerCase(), basis: 'chose-it', ...(feel && { feel }) } })
     send('coach', { type: 'reveal', roundId })
   }
   send('coach', { type: 'finish', roundId: room.now.id, leftOpen: true, who: '', withWhat: '', when: '', skipIf: '' })
   return { visitorToken: key, mine: { path: [{ x: 1, y: 2 }], endLevel: 0, leaveAt: 0, stamp: null, hold: true },
     session: { id, rounds: room.shown, savedAt: consent, card: room.card, line: 'Private https://example.invalid' } }
 }
+
+it('keeps what a player said about being sure, and adds nothing when they did not say', async () => {
+  const said = await convert(await sample(FIRST_WORDS, [retry], 'guessing'), consent, 5, { group, approved: [retry] })
+  expect(said.rounds.map(r => r.reasons.map(({ reason }) => reason.feel))).toEqual([['guessing'], ['guessing']])
+  const silent = await convert(await sample(FIRST_WORDS, [retry]), consent, 5, { group, approved: [retry] })
+  expect(silent.rounds.every(r => r.reasons.length === 1 && !('feel' in r.reasons[0]!.reason))).toBe(true)
+})
 
 it('keeps only the known words, five anonymous answers and public context', async () => {
   const reply = await sample()

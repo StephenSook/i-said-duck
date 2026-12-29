@@ -98,7 +98,7 @@ fun faultIn(draft: Draft, limits: Limits): DrawingFault? {
 
 private fun isScribble(path: List<Point>, length: Double, limit: Constants.Scribble): Boolean {
     val size = hypot(path.maxOf { it.x } - path.minOf { it.x }, path.maxOf { it.y } - path.minOf { it.y })
-    val turned = path.windowed(3) { (a, b, c) ->
+    val turned = path.windowed(3) { [a, b, c] ->
         val u = Point(b.x - a.x, b.y - a.y)
         val v = Point(c.x - b.x, c.y - b.y)
         abs(atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y))

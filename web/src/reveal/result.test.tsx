@@ -13,7 +13,7 @@ import { Compare } from './Compare.tsx'
 import { Paths } from './Paths.tsx'
 import { Picture, PlayersSaid, Reveal } from './Reveal.tsx'
 import { TimeStrip } from './TimeStrip.tsx'
-import { extraWalkers, goalLine, resultTitle, spotLine, summary } from './say.ts'
+import { cardText, extraWalkers, goalLine, resultTitle, spotLine, summary } from './say.ts'
 
 vi.mock('../ui/motion.ts', () => ({ useStill: () => true, useClock: () => [3] }))
 
@@ -106,6 +106,47 @@ it('keeps the sentence plain until a word is tapped, then marks each copy', () =
   expect(html).toContain('Players said')
   expect(html.match(/<u /g)).toHaveLength(2)
   expect(html).toContain('class="unsaid">then')
+})
+
+it('counts only answered seats and shares the same line with the card and team chat', () => {
+  const shown = show(go(4, 12), go(1, 12), go(3, 12), go(2, 12), go(5, 12))
+  const reason = { word: 'go-around', basis: 'chose-it' } as const
+  const said = () => render(<PlayersSaid shown={shown} />)
+  shown.reasons = [{ seat: 3, reason }]
+  expect(said()).not.toMatch(/guessing|sure|did not say/)
+  shown.reasons.push(...([4, 1, 2] as const).map(seat => ({ seat, reason: { ...reason, feel: 'guessing' as const } })))
+  const line = '3 of 5 were guessing: seats 1, 2 and 4. 2 did not say.'
+  const card = { ...habit, leftOpen: true, who: '', when: '', withWhat: '', skipIf: '' }
+  expect(said()).toContain(line)
+  expect(render(<Paths shown={shown} world={world} />)).toContain('Seat 5 did not say if they were sure.')
+  expect(said()).not.toContain('The arrows match')
+  expect(render(<CardView world={world} roomId="test" shown={shown} line="Still open." card={card} />)).toContain(line)
+  expect(cardText('Still open.', card, shown)).toContain(line)
+  const next = { ...show(go(2, 12)), id: 'round-2', kind: 'new-words' as const }
+  const compare = render(<MemoryRouter><Compare world={world} before={shown} now={next} control={null} alone /></MemoryRouter>)
+  expect(compare.split(line)).toHaveLength(2)
+  shown.answers = [go(3, 12), go(1, 12)]
+  shown.reasons[0]!.reason = { ...reason, feel: 'sure' }
+  expect(said()).toContain('1 of 2 was guessing: seat 1.')
+  const paths = render(<Paths shown={shown} world={world} />)
+  expect(paths).toMatch(/Seat 3 [^<]*was sure\./)
+  expect(paths).toMatch(/Seat 1 [^<]*was guessing\./)
+  shown.answers = [go(3, 12)]
+  expect(said()).toContain('1 of 1 was sure.')
+})
+
+it('qualifies a match only when a seat reported guessing', () => {
+  const shown = show({ ...go(2, 18), stamp: { ability: 'Drone', at: 1 } })
+  const reason = { word: 'go-around', basis: 'chose-it' } as const
+  const said = () => render(<PlayersSaid shown={shown} />)
+  const match = 'The arrows match, but not everyone was sure.'
+  shown.reasons = [{ seat: 2, reason: { ...reason, feel: 'guessing' } }]
+  expect(said()).toContain(match)
+  shown.reading.sure = false
+  expect(said()).not.toContain(match)
+  shown.reading.sure = true
+  shown.reasons[0]!.reason.feel = 'sure'
+  expect(said()).not.toContain(match)
 })
 
 it('labels the saved group separately from the visitor', () => {

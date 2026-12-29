@@ -42,7 +42,7 @@ private fun World.place(ends: List<Point>): String {
     return ends.map { closest(listOf(it), false) }.distinct().singleOrNull() ?: closest(ends, true)
 }
 
-internal fun Content.plans(arrows: List<Arrow>, used: List<Seat>, groups: List<List<Seat>> = emptyList(), corrected: Boolean = false): List<Plan> {
+internal fun Floor.plans(arrows: List<Arrow>, used: List<Seat>, groups: List<List<Seat>> = emptyList(), corrected: Boolean = false): List<Plan> {
     val rule = constants.samePlan
     fun approach(a: Arrow): Point? {
         val path = a.draft.path

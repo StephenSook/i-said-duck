@@ -11,7 +11,16 @@ private func direction(_ from: Point, _ end: Point) -> String {
     return ["right", "bottom right", "below", "bottom left", "left", "top left", "above", "top right"][index]
 }
 
-extension Content {
+private struct Row {
+    let group: [Shown.Arrow]
+    let ends: [Point]
+    let place: String
+    let tools: [String]
+    let stop: Double
+    var level: Int { group[0].level }
+}
+
+extension PlayingMap {
     private func place(_ ends: [Point]) -> String {
         func closest(_ points: [Point], nearOnly: Bool) -> String {
             let distances = world.places.map { p in (p.name, points.map { metres(p.at, $0) }.max()!) }
@@ -53,14 +62,6 @@ extension Content {
             sets.sort { $0.count > $1.count }
         }
 
-        struct Row {
-            let group: [Arrow]
-            let ends: [Point]
-            let place: String
-            let tools: [String]
-            let stop: Double
-            var level: Int { group[0].level }
-        }
         let rows = sets.map { group in
             let ends = group.map { $0.path.last! }
             let tools = group.compactMap { used.contains($0.seat) ? $0.stamp?.ability : nil }

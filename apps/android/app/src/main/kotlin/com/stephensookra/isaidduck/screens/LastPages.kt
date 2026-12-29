@@ -237,13 +237,19 @@ private fun CopyButton(card: CardCopy) {
 }
 
 @Composable
+internal fun ShareTextButton(text: String) {
+    val context = LocalContext.current
+    QuietButton("Share this card") {
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        context.startActivity(Intent.createChooser(intent, null))
+    }
+}
+
+@Composable
 private fun ShareButtons(card: CardCopy, world: World) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    QuietButton("Share this card") {
-        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, card.shareText)
-        context.startActivity(Intent.createChooser(intent, null))
-    }
+    ShareTextButton(card.shareText)
     if (card.solo != null && card.solo.shown == null) return
     QuietButton("Share as picture") {
         scope.launch {
@@ -281,6 +287,23 @@ private fun CountRow(name: String, words: String, dates: String) {
     else Row(together, Arrangement.spacedBy(12.dp)) { Text(name, Modifier.widthIn(min = 74.dp), style = Type.strong); numbers() }
 }
 
+private const val ISSUES = "https://github.com/StephenSook/i-said-duck/issues"
+
+@Composable
+private fun BrowserLink(label: String, url: String) {
+    val context = LocalContext.current
+    var missing by remember { mutableStateOf(false) }
+    QuietButton(label) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            missing = false
+        } catch (_: ActivityNotFoundException) {
+            missing = true
+        }
+    }
+    if (missing) Text("No browser is available.")
+}
+
 @Composable
 fun About(onClose: () -> Unit) {
     val context = LocalContext.current
@@ -288,7 +311,7 @@ fun About(onClose: () -> Unit) {
     Page("About I Said Duck", Paint.paper, onAbout = null, footer = { MainButton("Close", onClick = onClose) }) {
         Title("I Said Duck")
         Text("A coach writes one sentence. Five players each draw where they would go. All five arrows appear at once, so she sees if her words were clear.")
-        Section("Made-up rounds only", "The map, the teams, the players, the counts and the dates are invented. No real match is shown.")
+        Section("Where maps come from", "Practice and rooms with no internet use made-up maps. A live room can use public match data. If the app gets a map from the site, it keeps that map, your drawing and your last line in memory only.")
         Section("Play alone", "Draw for all five seats offline. This phone keeps your practice round and drafts until you start again.")
         Section("Home screen", "This phone keeps the last line of your finished coach card for the widget. The next card replaces it.")
         Section("Room with no internet", "Bluetooth links the phones. On older phones, Android asks for location to find the room.")
@@ -298,21 +321,15 @@ fun About(onClose: () -> Unit) {
         Section("Live room", "The room gets your seat number, arrow, times and the word you tap. Nobody types a name.")
         Text("The room makes your key. This phone sends it back each time you rejoin.")
         Text("Your reason and any guess go to the room too. The room empties 24 hours after it opens. If the coach saves a session, that copy stays until the coach deletes it.")
-        Text("This phone keeps links, keys, drawings and waiting answers for up to four rooms. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
-        Text("This phone keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired saves when it reads them. Clear app storage in Settings to erase all app data.")
-        if (BuildConfig.ROOM_SITE.isNotBlank()) {
-            QuietButton("Privacy policy") {
-                val url = "${BuildConfig.ROOM_SITE}/privacy"
-                try {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, "Open $url in a browser.", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
+        Text("This phone keeps links and keys for up to four rooms. For maps packed in the app, it also keeps drawings and waiting answers. A fifth replaces the oldest. Each expires 24 hours after its last save. The app removes your seat when it sees the room end.")
+        Text("For those maps, this phone keeps your latest seat number and final instructions for 24 hours. Open Join a room and tap Remove last line. The app clears expired saves when it reads them. Clear app storage in Settings to erase all app data.")
+        Section("Be kind", "Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")
+        BrowserLink("Report a problem", ISSUES)
+        if (BuildConfig.ROOM_SITE.isNotBlank()) BrowserLink("Privacy policy", "${BuildConfig.ROOM_SITE}/privacy")
         Section("Notice", notice)
         Licence("Google Sans Flex", "OFL-GoogleSansFlex.txt")
         Licence("Nunito", "OFL-Nunito.txt")
+        Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = Type.small)
     }
 }
 

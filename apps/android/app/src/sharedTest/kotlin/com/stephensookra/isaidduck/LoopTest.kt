@@ -137,6 +137,23 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(textSize)) { Look { App(content) } }
     }
 
+    @Test fun practiceChoicesAtLargeText() {
+        start(2f)
+        for (map in content.examples) {
+            if (map !== content) pick("Map", map.mapName)
+            for (record in map.choices()) {
+                val opening = map.opening(record.scene.id)
+                val label = if (opening.place == null) "Opponent" else "Way in"
+                pick(label, opening.label)
+                sees(opening.words)
+                sees(opening.why)
+                checkButtons()
+            }
+        }
+        press("Use my words")
+        page.onNode(hasText(content.examples.last().opening("court-3").goal.say)).assert(isOn())
+    }
+
     @Test fun pastingTwoLinesKeepsTheWordsApart() {
         start()
         press("Use my words")
@@ -327,7 +344,9 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
 
     @Test fun anotherTeam() {
         start(2f)
-        for (place in listOf("Roof hatch", "The corner")) {
+        doesNotSee("Way in")
+        for (place in listOf("Roof hatch", "Our turret", "The corner")) {
+            if (place == "The corner") pick("Way in", "Bakery door")
             doesNotSee("Another team")
             press("Draw what you would do")
             press("Stay here")
@@ -494,7 +513,11 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     fun backClosesThePageOnTop() {
         start()
         press("About")
-        sees("Made-up rounds only")
+        sees("Where maps come from")
+        sees("Be kind")
+        sees("Words in a room come from people you know. If somebody writes something bad, leave the room and tell us.")
+        sees("Report a problem")
+        sees("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         sees("isn't endorsed by Riot Games")
         checkButtons()
         page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }

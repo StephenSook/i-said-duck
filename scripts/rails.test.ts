@@ -183,7 +183,8 @@ describe('the job count', () => {
     // What the parts leave out has a step of its own.
     const out = [...ci.matchAll(/--grep-invert (\S+)/g)].map(m => m[1])
     expect(out).toEqual(['film/film.spec.ts'])
-    for (const file of out) expect(ci).toMatch(new RegExp(`matrix\\.part == \\d+\\n +run: pnpm e2e ${file}\\n`))
+    // A part that does not exist would never run it.
+    for (const file of out) expect(split).toContain(ci.match(new RegExp(`matrix\\.part == (\\d+)\\n +run: pnpm e2e ${file}\\n`))?.[1])
   })
   it('the robot walks every part it knows', () => {
     const run = readFileSync('web/e2e/robot/run.ts', 'utf8').match(/const parts = \[(.+)\]/)![1]!

@@ -1,8 +1,11 @@
 package com.stephensookra.isaidduck.screens
 
+import android.content.ClipData
+import android.content.ClipDescription
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.PersistableBundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -34,12 +37,13 @@ import com.stephensookra.isaidduck.nearby.*
 import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.live.LiveRound
 import com.stephensookra.isaidduck.room.live.Reason
+import com.stephensookra.isaidduck.room.live.ReasonRoom
 import kotlinx.serialization.json.Json
 
 private const val ROOM = NEARBY_ROOM
 
 @Composable
-internal fun NearbyPages(content: Content, session: NearbyModel.Session) {
+internal fun NearbyPages(game: Game, session: NearbyModel.Session) {
     val activity = LocalActivity.current as ComponentActivity
     BackHandler { if (!session.leaving) session.close() }
     if (session.leaving) return Page(ROOM, Paint.sun, null, footer = {}) { Text(if (session.coach) ROOM else ROOM_NOTICE) }
@@ -80,9 +84,14 @@ internal fun NearbyPages(content: Content, session: NearbyModel.Session) {
             session.active(false)
         }
     }
-    val rounds = remember(content) { NearbyRounds(content, activity.shared("scenes.json")) }
     val host = session.host
     val player = session.player
+    val signed = player?.room?.roundJson
+    val rounds = remember(game, session, signed) {
+        val id = if (session.coach) (game.coach as? View.Writing)?.scene?.id else nearbyRound(signed)?.scene?.id
+        val map = game.first.examples.firstOrNull { id != null && id in it.places } ?: game.first
+        NearbyRounds(map, activity.shared(map.sceneFile), id)
+    }
     if (granted) RoomAwake(host = host, player = player)
     val permissionBack = if (!granted && host != null) coachExit(host, session::close) else session::close
     when {
@@ -174,6 +183,21 @@ private fun coachExit(view: DeskView, exit: () -> Unit): () -> Unit {
 }
 
 @Composable
+private fun ShareSeat(code: String) {
+    val context = LocalContext.current
+    QuietButton("Send this code") {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, code)
+        // Keep Copy in the system chooser sensitive too.
+        val sensitive = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE
+            else "android.content.extra.IS_SENSITIVE"
+        send.clipData = ClipData.newPlainText(null, code).apply {
+            description.extras = PersistableBundle().apply { putBoolean(sensitive, true) }
+        }
+        context.startActivity(Intent.createChooser(send, null))
+    }
+}
+
+@Composable
 internal fun CoachScreen(
     rounds: NearbyRounds, view: DeskView, act: (CoachDesk.() -> Unit) -> Unit, exit: () -> Unit,
 ) {
@@ -182,7 +206,7 @@ internal fun CoachScreen(
     var index by rememberSaveable { mutableIntStateOf(0) }
     var writing by rememberSaveable { mutableStateOf(false) }
     var words by rememberSaveable { mutableStateOf(rounds.firstWords) }
-    var chosen by rememberSaveable { mutableStateOf(goalText(listOf(Goal.OneClears))) }
+    var chosen by rememberSaveable { mutableStateOf(goalText(listOf(rounds.content.opening(rounds.first.scene.id).goal))) }
     val goals = remember(chosen) { openedGoals(chosen) }
     var last by rememberSaveable { mutableStateOf<String?>(null) }
     var scene by rememberSaveable { mutableStateOf(rounds.first.scene.id) }
@@ -193,6 +217,16 @@ internal fun CoachScreen(
     last?.let { return NearbyCard(CardCopy(it, rounds.habit(record)), rounds.content.world, exit) }
     val requestExit = coachExit(view, exit)
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
+    val opening = rounds.content.opening(scene)
+    fun choose(id: String) {
+        val next = rounds.content.opening(id)
+        scene = id
+        if (next.first != opening.first) {
+            words = next.words
+            chosen = goalText(listOf(next.goal))
+        }
+        refusal = null
+    }
     var noPhone by remember(view.lines) { mutableStateOf(false) }
     var showDigits by rememberSaveable { mutableStateOf(false) }
     val phase = view.phase
@@ -223,7 +257,7 @@ internal fun CoachScreen(
             }
             if (next == null) Text("You have played every round. Finish here.")
             else MainButton("Change the words") {
-                scene = next.scene.id
+                choose(next.scene.id)
                 writing = true
             }
             QuietButton("Finish") {
@@ -245,7 +279,13 @@ internal fun CoachScreen(
                 phase == DeskPhase.CLOSED -> Title("Start a new room.")
                 phase == DeskPhase.JOINING -> {
                     Title("Seat ${index + 1}")
-                    SeatCode(view.codes[index], index + 1)
+                    if (index + 1 in view.taken) {
+                        Text("Seat taken.")
+                    } else {
+                        val code = view.codes[index]
+                        SeatCode(code, index + 1)
+                        ShareSeat(code)
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         if (index < view.codes.lastIndex) QuietButton("Next seat") { index = (index + 1).coerceAtMost(view.codes.lastIndex) }
                         QuietButton("Back") { if (index == 0) requestExit() else index-- }
@@ -276,12 +316,7 @@ internal fun CoachScreen(
                     TellMe()
                 }
                 writing -> {
-                    val choices = rounds.remaining(view.played)
-                    if (choices.size > 1) {
-                        Pick("Pick a round", rounds.habit(record).team, choices.map { rounds.habit(it).team }) {
-                            scene = choices[it].scene.id
-                        }
-                    }
+                    PairChoice(rounds.content, rounds.remaining(view.played), opening, ::choose)
                     val notes = rounds.content.notes(record)
                     Card {
                         Text("Made-up round", style = Type.small)
@@ -289,6 +324,7 @@ internal fun CoachScreen(
                             Modifier.picture("They set up at ${rounds.content.world.nearestPlace(notes.spot.middle)}."))
                         Text(notes.text)
                         Text(notes.dates, style = Type.small)
+                        if (goals == listOf(opening.goal)) Text(opening.why)
                         CoachSentence("Your sentence", words) { words = it; refusal = null }
                         Goals(goals) { chosen = goalText(it); refusal = null }
                         Fault(refusal)
@@ -374,7 +410,7 @@ internal fun PlayerScreen(
                 notice()
                 Title("One question, then it locks")
                 Text("\"${readable(round.wording)}\"", style = Type.quote)
-                OneWord(round) { submit(it) }
+                OneWord(round, ReasonRoom.Nearby) { submit(it) }
                 QuietButton("Lock without a reason", colour = Paint.ink) { submit(null) }
                 QuietButton("Back to my arrow", colour = Paint.ink) { pending = null }
             }
