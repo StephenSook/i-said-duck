@@ -203,6 +203,12 @@ describe('the job count', () => {
   it('the command fails on an empty list', () => expect(node('scripts/check_jobs.ts', [], { NEEDS: '' }).status).toBe(1))
 })
 
+it('runs test routing as part of pnpm check', () => {
+  const scripts = (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }).scripts
+  expect(scripts['check:test-routes']).toBe('node --import tsx scripts/check_test_routes.ts')
+  expect(scripts.check).toContain('/^check:(?!test$)/')
+})
+
 it('only a named finding counts as a caught leak, never a crash or a slow test', () => {
   const report = (...tests: [name: string, message: string][]) => JSON.stringify({ testResults: [{ status: 'failed', assertionResults: tests.map(([fullName, m]) => ({ fullName, status: 'failed', failureMessages: [m] })) }] })
   const slow: [string, string] = ['slow', 'Error: Test timed out in 30000ms.']

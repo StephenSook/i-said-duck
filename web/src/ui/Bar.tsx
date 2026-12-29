@@ -48,7 +48,7 @@ function Menu() {
   }
   const close = () => sheet.current?.close()
   useEffect(() => {
-    const wide = matchMedia('(min-width: 768px)')
+    const wide = matchMedia('(min-width: 1024px)')
     const shut = () => { if (wide.matches) sheet.current?.close() }
     wide.addEventListener('change', shut)
     return () => wide.removeEventListener('change', shut)
