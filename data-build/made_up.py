@@ -136,7 +136,7 @@ class Season:
             for n, schema in SCHEMA.items()
         }
 
-    def hold(self, rkey, side: str, team: str, map_name: str, weapon: str, agent: str, lived: bool,
+    def hold(self, rkey, team: str, map_name: str, weapon: str, agent: str, lived: bool,
              walk: list) -> None:  # fmt: skip
         """One player has the big weapon this round. `walk` is where they stood at 0, 10, 20, 30 and 40."""
         for p in reversed(self.rows["player_round"]):
@@ -445,7 +445,7 @@ def from_plan(plan: dict) -> Season:
             s.cast(*who, ability, five, slow, x, y, second, agent=agent, aim_x=-down, aim_y=right)
         for number, team, weapon, agent, lived, walk in m["holds"]:
             key, _, _, side, _ = where(number, team)
-            s.hold(key, side, team, m["map"], weapon, agent, lived, walk)
+            s.hold(key, team, m["map"], weapon, agent, lived, walk)
             them = m["away"] if team == m["home"] else m["home"]
             start = starts[m["map"]]["attack" if side == "defender" else "defence"]
             s.walks += [(*(key[k] for k in load.ROUND), p, 0, m["map"], float(start["x"]), float(start["y"]))

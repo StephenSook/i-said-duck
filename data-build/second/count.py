@@ -76,7 +76,7 @@ def game(r):
 
 
 def rid(r):
-    return (*game(r), r["round_number"])
+    return *game(r), r["round_number"]
 
 
 def point(r, box=None):
