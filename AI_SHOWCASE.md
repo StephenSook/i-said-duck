@@ -2,9 +2,7 @@
 
 **Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
 
-**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **21 tasks**, all since Dec 27, 2026. Tasks vary in size.
-
-None of the 30 rows for Dec 26, 2026 list Air or Junie. 24 rows name Claude Code and 6 rows name Codex.
+**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **22 tasks**, all since Dec 27, 2026. Tasks vary in size.
 
 ## Could a phone reconnect and keep its seat?
 
@@ -12,7 +10,7 @@ None of the 30 rows for Dec 26, 2026 list Air or Junie. 24 rows name Claude Code
 
 In [`15ccccda2c0b`](https://github.com/StephenSook/i-said-duck/commit/15ccccda2c0b), Codex added `web/src/local/liveTicket.ts` to request rooms and check invites, and changed `web/src/local/useSeat.ts` so phones could join.
 
-**Air's sandbox stops local servers.** Codex wrote [the test](web/e2e/live.spec.ts) but could not run it. Claude Code ran it in separate browser sessions on one Mac. It also reloaded the coach. Players saw only their own arrows until reveal. All 18 runs in three engines passed.
+**Air's sandbox stops local servers.** Codex wrote [the test](web/e2e/live.spec.ts) but could not run it. Claude Code ran it in separate browser sessions on one Mac. Players saw only their own arrows until reveal. All 18 runs in three engines passed.
 
 **What slipped through?** A bad room link stopped saying no room was open. Claude Code [fixed useSeat.ts](https://github.com/StephenSook/i-said-duck/commit/7f81292925d8). A script on a real iPhone found that swiping up to lock could redraw the arrow. [DrawPad.tsx](https://github.com/StephenSook/i-said-duck/commit/5207c4ab9a04) now requires a start near the player's dot.
 
@@ -32,9 +30,15 @@ Giving the most common practice answer every time gets 6 of 30. Picking one at r
 
 We planted 30 ways to leak an arrow or a key in copies of the code. Our checks caught **17 of 30**. We fixed the checks, not the product. Then they caught all 30. The same agent chose the leaks and ran them. See [every plant](server/plants/README.md) or run `pnpm leaks:plant`.
 
-## A rule inside WebStorm
+## What did JetBrains editors find in our project?
 
-We never show a rate without its count. [Our inspection](.idea/inspectionProfiles/Project_Default.xml) marks one while we type. `pnpm ide:rule` plants six mistakes, and WebStorm marks all 6. The first forms of the rule missed some. [Raw reports](docs/inspections/README.md).
+Claude Code opened it in three editors and pressed Run. PyCharm passed 47 tests and RustRover 185. WebStorm stopped three times. [We fixed each stop](docs/agent-tasks/2026-12-29-editors.md):
+
+- A web test could not start. It now has [its own settings](web/vitest.config.ts).
+- [Our attack requests](server/http/attack.http) had no address. All 12 now run from one click.
+- An old Node failed in a strange place. It now stops with a plain message.
+
+**We never show a rate without its count.** [Our WebStorm rule](.idea/inspectionProfiles/Project_Default.xml) marks one. `pnpm ide:rule` plants six mistakes, and WebStorm marks all 6. [Raw reports](docs/inspections/README.md). JetBrains [Qodana](.github/workflows/qodana.yml) reads our counting code and Android app on every pull request.
 
 ## Feedback for JetBrains
 
@@ -70,8 +74,9 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | Results when another seat does the job | Junie [`c03854191ff9`](https://github.com/StephenSook/i-said-duck/commit/c03854191ff9) | `web/src/local/lines.ts` | `web/src/reveal/no-clash.test.tsx` |
 | Her hand clear of the round clock | Junie [`38364f8fb4a0`](https://github.com/StephenSook/i-said-duck/commit/38364f8fb4a0) | `web/src/reveal/Compare.tsx` | `web/e2e/look.spec.ts` |
 | A link by hand when copying fails | Junie [`1a4362196f4a`](https://github.com/StephenSook/i-said-duck/commit/1a4362196f4a) | `web/src/local/CopyRound.tsx` | `web/e2e/round-link.spec.ts` |
+| Notes from Qodana in our counting code | Junie [`4f2ba01b5ffa`](https://github.com/StephenSook/i-said-duck/commit/4f2ba01b5ffa) | `data-build/shuffle.py` | `data-build/tests/test_answers.py` |
 
-See **What attackers used nearby** at `/habits`. Pack seasons with `pnpm season:pack --from <private folder> --to <private folder>`.
+See **What attackers used nearby** at `/habits`.
 
 </details>
 
@@ -98,7 +103,7 @@ We rerun tests. Room tests caught all seven planted faults. On Android the agent
 
 [Codex Cloud](docs/agent-tasks/2026-12-26-second-counter.md) got our written method, not our code. It wrote another counter and compared the two (`madeUp: true`). Its first version had four errors. It reported them and found ours.
 
-A radius of 3 metres includes the edge. A device 1.8 metres one way and 2.4 metres the other is exactly 3 metres off. We got 3.0000000000000013 metres. SQL also missed it. In one made-up season, losing that use changed which spot won.
+A device exactly 3 metres off counts. We got 3.0000000000000013 metres and lost it. SQL too.
 
 After [fixes](https://github.com/StephenSook/i-said-duck/commit/459ffc41e4) and a [test](data-build/tests/test_habits.py), the two agree on all 29,200 cases of 200 made-up seasons. [Hand checks](data-build/second/FINDINGS.md). Allow a few minutes with [uv](https://docs.astral.sh/uv/).
 
@@ -108,7 +113,5 @@ After [fixes](https://github.com/StephenSook/i-said-duck/commit/459ffc41e4) and 
 - **A test that could not fail.** A test with random orders was never waited for. It happened again elsewhere. A [rule](eslint.config.js) catches this now.
 - An agent approved some round pairs. An automatic review found one click could turn its yes into a person's yes. Fixed and tested.
 - iPhone allowed impossible walks. Tests missed it. Outside reviews found it. After the fix, web and app gave the same answer for 40,000 made-up drawings.
-- On slow phones a double tap took two steps. Back seemed broken. The fix has a test that slows the browser down 10 times.
-- Our printed card scored 0 out of 100 in the image checker. Redrawn, it scores 100. No real phone has tried it.
 
 </details>

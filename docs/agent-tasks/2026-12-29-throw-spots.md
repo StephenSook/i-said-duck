@@ -48,3 +48,9 @@ Both comparisons matched. I also compared the files with HEAD. The saved season 
 - Playwright listed 6 tests for `stands.spec.ts`. The sandbox blocked the preview server on port 4391. Approval requests failed. No browser tests ran.
 - Keyboard focus, reduced motion and layout at 320, 390, 768 and 1366 pixels remain unchecked in a browser.
 - Only made-up data was used. The positive page example exists only in tests.
+
+## After the agent
+
+Claude Code read the change and ran the browser tests that Codex could not run. The planted test had never been run and failed at three sizes: a narrow page keeps its filters behind one button, and the test did not open it. That was a fault in the test. After the fix all 6 pass at laptop, phone and small phone.
+
+Commits: fa62b139b987, 2560f9db1196
