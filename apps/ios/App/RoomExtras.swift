@@ -26,6 +26,10 @@ extension LastCardFile {
     var notice: LockNotice?
     var failed = false
     var running: Bool { activityID != nil }
+    /// The room cannot reach a phone that is locked, so the last update says that it is old.
+    var old = false {
+        didSet { if old != oldValue, let notice { publish(notice) } }
+    }
 
     static func clearPreviousSession() {
         for id in Activity<RoomAttributes>.activities.map(\.id) {
@@ -33,10 +37,10 @@ extension LastCardFile {
         }
     }
 
-    @concurrent private static func publish(_ notice: LockNotice?, to id: String) async {
+    @concurrent private static func publish(_ notice: LockNotice?, old: Bool = false, to id: String) async {
         guard let activity = Activity<RoomAttributes>.activities.first(where: { $0.id == id }) else { return }
         if let notice {
-            await activity.update(ActivityContent(state: notice, staleDate: nil))
+            await activity.update(ActivityContent(state: notice, staleDate: old ? .now : nil))
         } else {
             await activity.end(nil, dismissalPolicy: .immediate)
         }
@@ -62,9 +66,9 @@ extension LastCardFile {
         guard let id = activityID else { return }
         if next == nil { activityID = nil }
         let previous = update
-        update = Task {
+        update = Task { [old] in
             await previous?.value
-            await Self.publish(next, to: id)
+            await Self.publish(next, old: old, to: id)
         }
     }
 }
@@ -89,7 +93,7 @@ struct RoomExtras: ViewModifier {
                 control.show(next)
             }
             .onChange(of: phase) { _, next in
-                if next == .background { control.stop() }
+                control.old = next != .active
             }
             .onDisappear {
                 control.stop()

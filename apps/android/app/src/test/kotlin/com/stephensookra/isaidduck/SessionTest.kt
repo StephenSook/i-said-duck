@@ -509,7 +509,7 @@ class SessionTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
         page.runOnIdle { callbacks.single()(null) }
         sees("This app cannot show this map.")
         doesNotSee("Open in the browser")
-        sees("Ask the coach for a new code.")
+        sees("If it fails again, ask the coach to open a new room.")
         checkButtons()
         press("Try again")
         page.runOnIdle { callbacks[1](garden) }

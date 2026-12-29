@@ -31,7 +31,7 @@ struct LiveRoom: View {
                 Page(tone: Look.sun) {
                     Text("This app cannot show this map.").font(.quote)
                     Button("Try again") { line.maps.retry() }.buttonStyle(.main)
-                    Text("Ask the coach for a new code.")
+                    Text("If it fails again, ask the coach to open a new room.")
                 } footer: { EmptyView() }
             } else if let seat = player.seat, let view = player.view {
                 screen(view, seat: seat)

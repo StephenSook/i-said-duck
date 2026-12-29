@@ -149,6 +149,30 @@ import XCTest
         XCTAssertLessThanOrEqual(text.frame.maxY, guide.frame.minY)
     }
 
+    /// Nobody looks at the Lock Screen while the app is open, so the update has to stay when the app goes away.
+    func testLockScreenKeepsTheLastUpdate() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("Made for a phone.") }
+        openAndJoin()
+        let show = app.buttons["Show room on the Lock Screen"]
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !show.isHittable { app.swipeUp() }
+        show.tap()
+        XCTAssertTrue(app.buttons["Stop showing on the Lock Screen"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        // Pulling down from the top opens the same list that the Lock Screen shows.
+        board.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0))
+            .press(forDuration: 0.1, thenDragTo: board.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+        XCTAssertTrue(board.staticTexts["Room open."].waitForExistence(timeout: 10))
+        XCTAssertTrue(board.staticTexts["Open the app to see the room now."].waitForExistence(timeout: 10))
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.activate()
+        XCTAssertTrue(app.buttons["Stop showing on the Lock Screen"].waitForExistence(timeout: 5))
+        app.buttons["Stop showing on the Lock Screen"].tap()
+    }
+
     func testLiveClockAndEmptySeats() {
         reveal(reduced: false)
         let slider = app.sliders["Replay time"]

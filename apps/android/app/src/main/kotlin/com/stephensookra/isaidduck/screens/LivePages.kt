@@ -309,7 +309,7 @@ private fun MapWait(session: Session) {
             Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong)
         if (!waiting) {
             MainButton("Try again", onClick = session.maps::retry)
-            Text("Ask the coach for a new code.")
+            Text("If it fails again, ask the coach to open a new room.")
         }
     }
 }

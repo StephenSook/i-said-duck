@@ -146,7 +146,9 @@ extension Content {
 
     func forgetRefusal() { refusal = nil }
 
+    /// Another opening keeps the words typed for it. Starting over keeps nothing.
     func startAgain(_ next: Room? = nil) {
+        if next == nil { saved.clearSolo() }
         room = next ?? Room(content: room.content)
         lastLine = LastLine()
         sentence = saved.restoreOpening(&room)

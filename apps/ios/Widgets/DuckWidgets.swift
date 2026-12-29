@@ -15,6 +15,7 @@ private struct RoomWidget: Widget {
             VStack(alignment: .leading) {
                 Text("Last update").font(.caption)
                 Text(context.state.text).font(.headline)
+                if context.isStale { Text("Open the app to see the room now.").font(.subheadline) }
             }.padding(16)
         } dynamicIsland: { context in
             DynamicIsland {
