@@ -12,11 +12,12 @@ import habits
 import load
 import made_up
 import questions
+import stands
 import stats
 import weapons
 
 from . import questions as independent
-from .__main__ import read
+from .__main__ import read, sample_tables
 from .count import Season
 
 
@@ -70,14 +71,14 @@ def first(casts, rounds, plants):
 
 
 def compare(sample):
-    own = Season(sample.rows)
+    own = Season(sample_tables(sample))
     casts, rounds = sample.loaded()
     empty = casts.head(0)
     reference = first(casts, rounds, empty)
-    return differences(own, reference, casts, rounds, sample.tables()["player_round"])
+    return differences(own, reference, casts, rounds, sample.tables()["player_round"], sample.positions())
 
 
-def differences(own, ref, casts, rounds, players):
+def differences(own, ref, casts, rounds, players, positions):
     cases = own.cases()
     diff = Counter()
     ours, theirs = {}, {}
@@ -123,7 +124,14 @@ def differences(own, ref, casts, rounds, players):
         diff.update(errors)
     if held.height != sum(g["held"] for g in own.weapons.values()):
         diff["weapon"] += 1
-    return len(keys), len(keys) - unequal, diff
+    primary, secondary = stands.search(casts, rounds, positions), own.stands()
+    checked = primary.keys() | secondary.keys()
+    for key in checked:
+        if primary.get(key) != secondary.get(key):
+            unequal += 1
+            diff["stands"] += 1
+    total = len(keys) + len(checked)
+    return total, total - unequal, diff
 
 
 def run(n):
@@ -161,7 +169,23 @@ def verify(folder):
         casts, _ = load.good_casts(raw, rounds, bounds)
         plants = pl.read_parquet(folder / "plants.parquet") if "plants" in tables else casts.head(0)
         reference = first(casts, rounds, plants)
-        count, equal, diff = differences(own, reference, casts, rounds, raw["player_round"])
+        positions = pl.DataFrame()
+        for name in ("positions_map", "alive", "positions", "positions_alive"):
+            path = folder / (name + ".parquet")
+            if not path.exists():
+                path = folder / name
+            if path.exists():
+                positions = pl.read_parquet(path)
+                if "second" not in positions:
+                    positions = positions.rename({"round_seconds": "second"})
+                if "alive" in positions:
+                    positions = positions.filter(pl.col("alive"))
+                positions = positions.filter(pl.col("second").is_between(0, 2))
+                if name != "positions_map":
+                    maps = raw["maps"].select(*load.GAME, "map")
+                    positions = load.with_map_units(positions.join(maps, on=load.GAME), bounds)
+                break
+        count, equal, diff = differences(own, reference, casts, rounds, raw["player_round"], positions)
     print({"cases": count, "equal": equal, **diff})
     return int(bool(diff) or not count)
 

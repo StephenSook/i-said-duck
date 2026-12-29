@@ -18,6 +18,7 @@ import load
 import made_up
 import next_spots
 import season_page
+import stands
 import stats
 import tried
 import weapons
@@ -126,13 +127,13 @@ def pondside() -> dict:
     ]  # fmt: skip
     looked = []
     for team, uses in USED.items():
-        for (ability, agent, *_), used in zip(ABILITIES, uses, strict=True):
+        for (ability, agent, kind, *_), used in zip(ABILITIES, uses, strict=True):
             rounds = 48 if agent == "Spark" else 70
             if used is not None:
                 looked.append({
                     "team": team, "map": "Pondside", "side": "defence", "agent": agent, "ability": ability,
                     "used": _count(used, rounds, 4 if agent == "Spark" else 6),
-                    "tested": used > 0,
+                    "tested": used > 0 and kind == "device",
                 })  # fmt: skip
     return {
         "habits": [_habit(p, rng) for p in PONDSIDE],
@@ -188,7 +189,8 @@ def page_files() -> dict[str, str]:
     }  # fmt: skip
     # The page looks these up by name. Two made-up teams never share one.
     assert len(main_player) == len(counted) == len(views)
-    looked, abilities = tried.look(casts, rounds)
+    standing = stands.search(casts, rounds, s.positions())
+    looked, abilities = tried.look(casts, rounds, stands=standing)
     comparisons = []
     tries = season_answers(found, casts, rounds, comparisons=comparisons)
     _, missing = load.team_rounds(s.tables())
@@ -202,7 +204,8 @@ def page_files() -> dict[str, str]:
         for side in ("defence", "attack")
     }
     depth = build_all.evidence(casts, rounds, found, comparisons, missing | dict(skipped), by_side)
-    for row in depth["common"] + depth["newSpots"]:
+    depth.update(stands.export(standing))
+    for row in depth["common"] + depth["newSpots"] + depth["stands"]:
         del row["events"]  # season_page.py reads the names and drops them too
     for h, plan in zip(pond["habits"], PONDSIDE, strict=True):
         depth["next"][h["id"]] = next_spots.pondside(h, plan)

@@ -16,8 +16,8 @@ export type Letter = Point & { letter: string; team?: 'them' | 'us' }
 export type Door = { id: string; at: Point; say: string; go: () => void }   // another habit to open from an empty map
 
 /** The floor with numbers on it. Letters and numbers keep their size in px, however big the map is. */
-export function HabitMap({ world, marks = [], ring, letters = [], doors = [], merge = 'sum', label }: {
-  world: World; marks?: Mark[]; ring?: Ring; letters?: Letter[]; doors?: Door[]; merge?: 'sum' | 'max'; label: string
+export function HabitMap({ world, marks = [], ring, stand, letters = [], doors = [], merge = 'sum', label }: {
+  world: World; marks?: Mark[]; ring?: Ring; stand?: Point; letters?: Letter[]; doors?: Door[]; merge?: 'sum' | 'max'; label: string
 }) {
   const frame = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0)
@@ -39,6 +39,7 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
   const dots = apart(letters, { size: 32 * px, ...around })
   const most = Math.max(ring?.count ?? 0, ...cells.map((c) => c.count))
   const taken: Box2[] = [
+    ...(stand ? [{ ...stand, w: 40 * px, h: 40 * px }] : []),
     ...cells, ...(word ? [word] : []), ...(at ? [{ ...at, w: 2 * r, h: 2 * r }] : []),
     ...dots.map((l) => ({ x: l.x, y: l.y, w: 32 * px, h: 32 * px })), ...doors.map((d) => ({ ...d.at, w: 150 * px, h: 52 * px })),
   ]
@@ -53,6 +54,12 @@ export function HabitMap({ world, marks = [], ring, letters = [], doors = [], me
         {at && ring?.next && <line aria-hidden="true" x1={at.x} y1={at.y} x2={ring.next.x} y2={ring.next.y}
           stroke={INK} strokeWidth={2 * px} strokeDasharray={`${4 * px} ${4 * px}`} />}
         {names.map((n) => <Word key={n.name} x={n.x} room={world.size.w} y={n.y + 5 * px} fontSize={14 * px} fill="#4f4c39">{n.name}</Word>)}
+        {stand && (
+          <g data-stand="" transform={`translate(${stand.x} ${stand.y}) scale(${px})`} fill="var(--color-deep-mint)" stroke="#fff" strokeWidth="2">
+            {[-1, 1].map(side => <path key={side} transform={`translate(${7 * side} ${3 * side}) scale(${side} 1) rotate(12)`}
+              d="M-5 1 C-5 -3 -9 -13 0 -13 C6 -13 7 -6 5 1 Z M-4 4 H4 V8 A4 4 0 0 1 -4 8 Z" />)}
+          </g>
+        )}
         {cells.map((c) => {
           const [fill, text] = heat(c.count, most)
           return (

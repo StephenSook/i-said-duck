@@ -92,6 +92,8 @@ def settings(path, data):
     allowed = rules["teams"]
     need(isinstance(allowed, list) and set(allowed) <= teams, "Check the list of teams against the counts.")
     events = {b["event"] for h in data["habits-defence"] + data["habits-attack"] for b in h["boxes"]}
+    for stand in data["tried"].get("depth", {}).get("stands", []):
+        events.update(stand["events"])
     need(
         isinstance(rules["events"], list) and set(rules["events"]) <= events,
         "Check the event names against the counts.",
@@ -234,6 +236,23 @@ def select(data, rules, left):
             continue
         hidden.add(tuple(h[k] for k in ("team", "map", "side", "ability")))
 
+    depth = data["tried"].get("depth")
+    spots = {k: approved_events(depth[k], rules, left) for k in ("common", "newSpots")} if depth else {}
+    if depth and "stands" in depth:
+        # Devices keep their places under the limit. Only aggregate standing spots can follow.
+        spots["stands"] = []
+        for row in depth["stands"]:
+            key = tuple(row[k] for k in ("team", "map", "side", "ability"))
+            approved = approved_events([row], rules, left)
+            if not approved:
+                hidden.add(key)
+            elif per_team[row["team"]] >= rules["habitsPerTeam"]:
+                left["habitsPerTeam"] += 1
+                hidden.add(key)
+            else:
+                per_team[row["team"]] += 1
+                spots["stands"].extend(approved)
+
     tried = []
     for t in data["tried"]["tried"]:
         if allowed(t):
@@ -257,10 +276,8 @@ def select(data, rules, left):
     ids = {h["id"] for h in kept}
     replies = [a for a in data["answers"] if a["habitId"] in ids]
     left["linked"] += len(data["answers"]) - len(replies)
-    depth = data["tried"].get("depth")
-    extra = {k: approved_events(depth[k], rules, left) for k in ("common", "newSpots")} if depth else {}
     agents = {t["agent"] for t in tried + replies}
-    agents |= {load.AGENT_OF[row["ability"]] for row in extra.get("newSpots", [])}
+    agents |= {load.AGENT_OF[row["ability"]] for row in spots.get("newSpots", [])}
     info = [a for a in data["tried"]["abilities"] if a["agent"] in agents]
     need(
         all(a["agent"] in scenes.ROLE_OF and a["ability"] in answers.KIND_OF for a in info),
@@ -277,7 +294,7 @@ def select(data, rules, left):
             "checks": {k: v for k, v in depth["checks"].items() if k in ids},
             "comparisons": [a for a in depth["comparisons"] if a["habitId"] in ids],
             "next": {k: other_spots(v, rules) for k, v in depth["next"].items() if k in ids},
-            **extra,
+            **spots,
         }
     if not rules["singleRounds"]:
         for h in kept:
@@ -445,6 +462,7 @@ def prepare(folder, drawn, rules, data, sample):
         counts.extend(w["held"] for w in weapons["weapons"])
         counts.extend(t["used"] for t in tried["tried"])
         counts.extend(a["count"] for a in replies)
+        counts.extend(c[k] for c in depth.get("stands", []) for k in ("early", "later", "others"))
         counts.extend(c[k] for c in depth.get("common", []) for k in ("early", "others"))
         counts.extend(c[k] for c in depth.get("newSpots", []) for k in ("early", "later"))
         counts.extend(c[k] for c in depth.get("comparisons", []) for k in ("with", "without") if c[k])

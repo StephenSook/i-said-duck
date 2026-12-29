@@ -1,5 +1,5 @@
 import type { Habit, HabitAnswer } from '@duck/contracts'
-import type { Common, Depth, Follow, Picks } from './depth.ts'
+import type { Common, Depth, Follow, Picks, Stand } from './depth.ts'
 import type { HabitData } from './join.ts'
 import { day, many, near, nice, plain, rate, span, when } from './say.ts'
 
@@ -22,8 +22,8 @@ export function Chance({ data, habit }: Props) {
   </details>
 }
 
-export function SpotSize({ data, habit }: Props) {
-  const check = data.depth?.checks?.[habit.id]
+export function SpotSize({ data, habit }: { data: HabitData; habit: Habit | Stand }) {
+  const check = 'id' in habit ? data.depth?.checks?.[habit.id] : habit
   if (!check) return null
   const sizes = [check.small !== habit.state && 2, check.large !== habit.state && 4].filter(Boolean)
   return sizes.length ? <p>The answer changes at {sizes.join(' and ')} metres.</p> : null

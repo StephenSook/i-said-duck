@@ -1,0 +1,47 @@
+import { expect, test } from '@playwright/test'
+import { files, plantStand } from '../src/habits/testing.ts'
+import { TAB, whole } from './help.ts'
+
+const pick = '/habits?team=Acorns&map=courtyard&side=attack&ability=recon-bolt'
+
+test('the made-up season reports the search even when nothing repeats', async ({ page }) => {
+  await page.goto(pick)
+  await expect(page.locator('.hb-words')).toContainText('No standing spot repeats often enough.')
+  await expect(page.locator('.hb-words')).toContainText(/We tried [1-9]\d* cases on attack/)
+  await expect(page.locator('[data-stand]')).toHaveCount(0)
+})
+
+test('a planted standing spot opens by keyboard without offering a drill', async ({ page }) => {
+  const { tried } = files()
+  expect(tried.madeUp).toBe(true)
+  plantStand(tried)
+  await page.route('**/assets/tried-*.json', route => route.fulfill({ json: tried }))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await page.goto(pick.replace('recon-bolt', 'turret'))
+    const ability = page.getByRole('combobox', { name: 'Ability', exact: true })
+    await ability.focus()
+    await page.keyboard.press('r')
+    await page.keyboard.press('e')
+    await page.keyboard.press('c')
+    await expect(ability).toHaveValue('recon-bolt')
+    const card = page.locator('[data-seen]')
+    await expect(card.locator('[data-stand]')).toBeVisible()
+    await expect(card.locator('[data-ring], .hb-box, a')).toHaveCount(0)
+    await expect(card).toContainText('Stands here to use it')
+    await expect(card).toContainText('This is where they stand. We do not know where it lands.')
+    await expect(card).toContainText(/24 of 48.*Mar 1 to Mar 4, 2031/)
+    await expect(card).toContainText(/Other teams.*3 of 48 rounds.*Mar 1 to Mar 4, 2031/)
+    await expect(card).not.toContainText(/Mar 5|1 of 12|clear the box|practise/i)
+    await whole(page)
+    const open = card.getByRole('button', { name: /Open the later match/ })
+    await page.keyboard.press(TAB)
+    await expect(open).toBeFocused()
+    expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+    await page.keyboard.press('Enter')
+    await expect(card.locator('[data-later]')).toBeFocused()
+    await expect(card.locator('[data-later]')).toContainText(/1 of 12.*Mar 5, 2031/)
+    await whole(page)
+  }
+})

@@ -1,5 +1,6 @@
 // Counting and filtering. Every number on the page comes from one list of rounds, through countOf.
 import type { Count, Habit, RoundBox, WeaponView } from '@duck/contracts'
+import type { Stand } from './depth.ts'
 import type { AbilityInfo, HabitData, Kind } from './join.ts'
 import { ANSWER_CLOSE, EARLY_MATCHES, EARLY_ROUNDS, ENOUGH, LATER_ROUNDS } from './rule.ts'
 import { distance, middle } from './cluster.ts'
@@ -15,6 +16,7 @@ export type Box = RoundBox & { there: boolean }
 export type Why = 'never' | 'few' | 'none' | 'unrecorded' | 'unsearched' | 'spread'
 export type Seen =
   | { kind: 'habit'; habit: Habit; boxes: Box[]; early: Count; later: Count; narrowed: boolean }
+  | { kind: 'stand'; stand: Stand }
   | { kind: 'weapon'; view: WeaponView }
   | { kind: 'empty'; why: Why; count: Count | null; habit?: Habit; boxes?: Box[] }   // A filter may leave rounds but no hits.
 
@@ -47,6 +49,7 @@ export const slice = (h: Habit, look: Pick<Look, Extra>): Box[] => h.boxes
 type Known = Record<Pick4, string> & { agent: string }
 const views = (data: HabitData): Known[] => [
   ...strongest(data.habits),
+  ...(data.depth?.stands ?? []),
   ...data.weapons.map((w) => ({ ...w, ability: w.weapon, agent: '' })),
 ]
 
@@ -69,14 +72,17 @@ export function find(look: Look, data: HabitData): Seen {
     if (!early.hits && (!later.rounds || (!look.later && early.rounds))) return { kind: 'empty', why: early.rounds >= EARLY_ROUNDS ? 'never' : 'few', count: early, habit, boxes }
     return { kind: 'habit', habit, boxes, early, later, narrowed }
   }
+  const stand = data.depth?.stands?.find(s => fits(s, look))
+  if (stand) return { kind: 'stand', stand }
   const row = here.find((t) => t.ability === look.ability)
   const used = row?.used
   if (!used?.rounds) return { kind: 'empty', why: 'none', count: null }
   if (used.rounds < ENOUGH) return { kind: 'empty', why: 'few', count: used }
   if (!used.hits) return { kind: 'empty', why: 'never', count: used }
-  if (row!.tested) return { kind: 'empty', why: 'spread', count: used }
-  // Nobody looked for one spot here, so we may not say that there is none. Only devices are searched for a spot.
   const device = data.abilities.find((a) => a.ability === look.ability)?.kind === 'device'
+  if (row!.tested && (device || data.depth?.stands && data.depth.standTries?.[look.side])) {
+    return { kind: 'empty', why: 'spread', count: used }
+  }
   return { kind: 'empty', why: device ? 'few' : 'unsearched', count: used }
 }
 
@@ -176,7 +182,8 @@ export function read(query: URLSearchParams, data: HabitData): Look {
   const pick = { team: base.team, map: base.map, side: base.side, ability: base.ability, ...said } as Pick<Look, Pick4>
   if (query.get('view') === 'both' && !said.ability) pick.ability = ''
   const later = text('later') === '1'
-  const extra = isWeapon(pick.ability) || data.permissions?.singleRounds === false ? () => '' : text
+  const totals = data.abilities.some(a => a.ability === pick.ability && a.kind !== 'device')
+  const extra = totals || isWeapon(pick.ability) || data.permissions?.singleRounds === false ? () => '' : text
   return {
     ...pick, agent: data.abilities.some((a) => (!pick.ability || a.ability === pick.ability) && a.agent === agent) ? agent : '',
     patch: extra('patch'), when: extra('when'), weapon: extra('weapon'), comp: extra('comp'),
