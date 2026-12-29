@@ -43,3 +43,11 @@ Steps used 2,778 bytes and Pad used 16,468. The new check allows 19,800 bytes fo
 - I added a browser test that holds After until all five arrows are locked. Playwright listed it and the retry test for all three screen profiles. I could not run a browser here, so I did not see those tests fail or pass.
 
 I did not measure phone or GitHub timing. I could not check the four widths, keyboard, reduced motion, retry, offline use or direct routes in a browser. I did not run the native apps.
+
+## After the agent
+
+- Claude Code ran every browser test. Two problems came out. The result buttons still sat in the drawing file, so they moved to `After.tsx`. And a link or a reload that opens on a result fetched its two files one after the other, so now it asks for both at once.
+- After that, drawing needs 19,158 bytes in 3 files instead of 66,386 in 21. On GitHub's slow-phone test the first button had been close to its 2.5 second limit. We made the page smaller and did not raise the limit.
+- The movement check caught the paper player arriving late. That is loading and not movement, so the check now waits for the player first.
+
+Commits: 3081c8b9235a, d9a749d3ad76, 57a66a104695
