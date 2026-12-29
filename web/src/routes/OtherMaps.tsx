@@ -4,6 +4,8 @@ import type { Room } from '../local/room.ts'
 import type { Step } from '../local/useSteps.ts'
 import { Practice } from './Solo.tsx'
 
+export { practice }
+
 export function OtherMaps() {
   return <Practice choose={practice} WayIn={WayIn} />
 }

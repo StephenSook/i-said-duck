@@ -213,9 +213,19 @@ def page_files() -> dict[str, str]:
     scenes = json.loads((season / "scenes.json").read_text())
     scenes += json.loads((season / "rooftops.json").read_text())["scenes"]
     played = {scene["habitId"] for scene in scenes}
+    second = "swans-pondside-alarm"
+    own = [
+        "teapots-courtyard-defence-turret",
+        "teapots-courtyard-attack-trapwire",
+        "teapots-rooftops-attack-trapwire",
+    ]
+    choices = [
+        {k: h[k] for k in ("id", "team", "map", "side", "ability")} for h in found if h["id"] in played
+    ]
     return {
         "habits.json": _saved(habits=pond["habits"]),
-        "season/habits.json": _saved(ownTeam="Teapots", habits=found),
+        "season/habits.json": _saved(ownTeam="Teapots", secondHabit=second, ownHabits=own, habits=found),
+        "season/choices.json": _saved(secondHabit=second, choices=choices),
         # A practice round needs its own habit only, and a slow phone waits for this file.
         "season/practice.json": _saved(habits=[h for h in found if h["id"] in played]),
         "answers.json": _saved(answers=pond["answers"] + tries),

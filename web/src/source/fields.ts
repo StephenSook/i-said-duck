@@ -188,13 +188,14 @@ export type Documents = Omit<Files, 'pond' | 'maps'> & {
   world: Floor
   places: { madeUp: boolean; places: Record<string, Place[]> }
   scenes: PracticeRecord[]
-  habits: Omit<Files['season'], 'ownTeam' | 'permissions'> & { opening?: OpeningData }
+  habits: Pick<Files['season'], 'madeUp' | 'habits'> & { opening?: OpeningData }
   maps: { madeUp: boolean; maps: Floor[]; note?: string; examples?: Example[] }
 }
 const parts = {
   world: map, places: fields({ madeUp: flag, places: dictionary(list(walks, 1, 256)) }), scenes: list(scene, 0, 512),
   habits: (v: unknown) => fields(practice)(v) || fields({ ...practice, opening })(v),
-  season: (v: unknown) => withAny(season, { ownTeam: text, tests, permissions })(v),
+  // examplesFor checks the two optional choices against the playable rounds after joining the files.
+  season: withAny(season, { ownTeam: text, tests, permissions, secondHabit: () => true, ownHabits: () => true }),
   answers: fields({ madeUp: flag, answers: list(answer) }),
   weapons: fields({ madeUp: flag, weapons: list(weapon), mainPlayer: dictionary(main) }),
   tried: (v: unknown) => fields(search)(v) || fields({ ...search, depth })(v),

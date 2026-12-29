@@ -70,7 +70,7 @@ it('introduces the exercise right after the title', () => {
   if (view.phase !== 'writing') throw Error(view.phase)
   const html = render(<MemoryRouter><Start content={sample} slot="test" passing={false} onPass={vi.fn()}
     onGo={vi.fn()} onHabit={vi.fn()} view={view} fault={null} waiting={false} /></MemoryRouter>)
-  expect.soft(html.match(/<button [^>]*>[^<]+/g)?.map(b => b.split('>')[1])).toEqual(['Draw what you would do', 'Play the example', 'Use my words'])
+  expect.soft(html.match(/<button [^>]*>[^<]+/g)?.map(b => b.split('>')[1])).toEqual(['Draw what you would do', 'Play the example', 'Use my words', 'Change the round'])
   expect.soft(html.slice(html.indexOf('Draw what you would do'), html.indexOf('Play the example')).includes('<select')).toBe(false)
   expect.soft(text(html)).not.toContain('patches')
   expect.soft(text(html)).toContain('Jan 10, 2030 to Apr 10, 2030')

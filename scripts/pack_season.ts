@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { brokenFiles } from '../web/src/source/fields.ts'
 import { limit, names } from '../web/src/source/read.ts'
+import { ExampleError } from '../web/src/source/examples.ts'
 import { seasonOf } from '../web/src/source/season.ts'
 
 export class Refusal extends Error {}
@@ -58,8 +59,8 @@ export function checkedSeason(from: string, version: string) {
     files.set(name, bytes)
   }
   try {
-    return { files, madeUp: seasonOf(input).data.madeUp }
-  } catch { throw new Refusal(why(input)) }
+    return { files, madeUp: seasonOf(input, true).data.madeUp }
+  } catch (error) { throw new Refusal(error instanceof ExampleError ? error.message : why(input)) }
 }
 
 function pack() {

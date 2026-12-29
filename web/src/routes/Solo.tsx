@@ -37,7 +37,12 @@ const Result = later<SessionProps>(() => withResult(Steps.first()))
 const ResumeResult = later<SessionProps>(() => withResult(Resume.first()))
 
 // Keep the season off the critical path of the ordinary first page.
-const OtherMaps = later(() => import('./OtherMaps.tsx').then(m => m.OtherMaps))
+let maps: typeof import('./OtherMaps.tsx') | undefined
+const OtherMaps = later(async () => {
+  maps = await import('./OtherMaps.tsx')
+  return maps.OtherMaps
+})
+const chooseRound: Options['choose'] = (id, scene) => selected ? exampleFor(selected.examples, id, scene) : maps?.practice(id, scene) ?? madeUp
 
 const Example = later(() => import('./After.tsx').then(m => m.Example))
 const Recorded = later(() => import('../local/recordingMaps.ts').then(({ recordings }) =>
@@ -49,14 +54,15 @@ export function Solo() {
   const { search, hash } = useLocation()
   const link = window.duckDraft ? null : readLink(hash)
   const params = new URLSearchParams(search)
-  if (params.get('example') === 'reveal') return <Suspense fallback={moment}><Example.Page /></Suspense>
-  const run = params.get('recording')
-  if (run && headers[Number(run)] && !window.duckDraft) return <Suspense fallback={moment}><Recorded.Page /></Suspense>
   const habit = params.get('habit')
   const extra = link ? !madeUp.scenes.some(r => r.scene.id === link.round)
     : habit && !madeUp.scenes.some(r => r.habitId === habit)
-  if (!selected && extra) return <Suspense fallback={moment}><OtherMaps.Page /></Suspense>
-  return <Practice choose={(id, scene) => selected ? exampleFor(selected.examples, id, scene) : madeUp} />
+  const [fromLink] = useState(!selected && !!extra)
+  if (params.get('example') === 'reveal') return <Suspense fallback={moment}><Example.Page /></Suspense>
+  const run = params.get('recording')
+  if (run && headers[Number(run)] && !window.duckDraft) return <Suspense fallback={moment}><Recorded.Page /></Suspense>
+  if (fromLink || (!selected && extra && !maps)) return <Suspense fallback={moment}><OtherMaps.Page /></Suspense>
+  return <Practice choose={chooseRound} WayIn={maps?.WayIn} />
 }
 
 /** Which step of the browser's history we are on. */
@@ -122,69 +128,34 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
 
   const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
     if (busy.current || !play) return
-    const { apply, afterLock, rememberResult, sealHash, secret } = play
     busy.current = true
-    if (recording && (msg.type === 'lock' || msg.type === 'reveal')) {
-      // The visitor's arrow never enters this room, but it must be one that the room would take.
-      const tried = msg.type === 'lock' ? apply(room, role, msg, { now: Date.now() }) : null
-      if (tried && 'refused' in tried) {
-        busy.current = false
-        return setFault(`${tried.refused.why} ${tried.refused.fix}`)
-      }
-      const from = entry()
-      setWaiting(true)
-      try {
-        const { recordedRoom } = await play.replay()
-        const result = await recordedRoom(room, recording)
-        if (entry() === from) {
-          rememberResult(result)
-          go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null })
-        }
-      } catch {
-        if (entry() === from) setFault('The recording did not load. Try again.')
-      } finally {
-        setWaiting(false)
-        busy.current = false
-      }
-      return
-    }
-    const from = entry()
-    const salt = msg.type === 'seal' ? secret() : ''
-    const hash = msg.type === 'seal' ? await sealHash(room.id, roundId, msg.wording.trim(), msg.goals, salt) : ''
-    const next = apply(room, role, msg, { now: Date.now(), salt, hash })
-    if (msg.type === 'seal' && link && 'room' in next) {
-      const shared = await play.sharedStep(next.room, link).catch(() => null)
+    try {
+      await play.advance(role, msg, { step, link, go, entry, setWaiting, setFault, failed })
+    } finally {
       busy.current = false
-      if (entry() !== from) return
-      if (!shared) return setFault(failed)
-      go(shared, 'replace')
-      return
     }
-    busy.current = false
-    if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
-    // Replace the question with the reveal so Back still returns to the last pad.
-    const result = msg.type === 'reason' ? afterLock(next.room) : next.room
-    if (result.phase === 'revealed') rememberResult(result)
-    const replace = msg.type === 'lock'
-      ? result.passing || result.now.answers.length < SEATS.length
-      : !room.passing && room.phase === 'drawing' && room.now.answers.length === SEATS.length
-    go({ room: result, side: '', mine: msg.type === 'finish' ? step.mine : undefined }, replace ? 'replace' : 'push')
-  }, [room, roundId, go, recording, step.mine, link])
+  }, [step, go, link])
   /** Leaves the first page only when the next step is here. The form is locked until then, so what it shows is what is sealed. Without a connection the form stays, with the sentence in it. */
   const now = useRef<typeof room | null>(room)
   useEffect(() => { now.current = room; return () => { now.current = null } }, [room])
+  const load = async (page: { first: () => Promise<unknown> }, message: string) => {
+    const from = entry()
+    setWaiting(true)
+    const came = await page.first().then(() => true, () => false)
+    setWaiting(false)
+    // The old form can stay on screen after Back until the new page is here.
+    if (now.current !== room || entry() !== from) return false
+    if (!came) setFault(message)
+    return came
+  }
   const begin = async (wording: string, goals: Goal[]) => {
-    if (!Steps.here()) {
-      const from = entry()
-      setWaiting(true)
-      const came = await Steps.first().then(() => true, () => false)
-      setWaiting(false)
-      // Somebody who left for another page or went Back while waiting is not pulled forward again.
-      // The address changes at once, but this page stays on the screen until the other one is loaded. So the address is asked too.
-      if (now.current !== room || entry() !== from) return
-      if (!came) return setFault(failed)
-    }
-    await tell('coach', { type: 'seal', roundId, wording, goals })
+    if (Steps.here() || await load(Steps, failed)) await tell('coach', { type: 'seal', roundId, wording, goals })
+  }
+  const changeRound = async (id: string) => {
+    if (!selected && !maps && !madeUp.scenes.some(s => s.habitId === id) &&
+      !await load(OtherMaps, 'The map did not load. Pick it again.')) return
+    setFault(null)
+    go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')
   }
   const onRead = (room: Room) => go({ ...step, room }, 'replace')
   const show = (page: Side) => go({ room, side: page, mine: step.mine })
@@ -210,7 +181,7 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
   return (
     <div ref={top} className="solo" tabIndex={-1} role={drawing ? 'group' : undefined} aria-label={recording ? 'Your arrow' : drawing ? `Seat ${seat} of 5` : undefined}>
       {opening
-        ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} retry={fault === failed} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={id => go({ room: { ...start(null, id), id: room.id }, side: '' }, 'replace')} onGo={begin} waiting={waiting}>
+        ? <Start key={room.id} content={room.content} passing={!!room.passing} onPass={passing => go({ room: { ...room, passing }, side: '' }, 'replace')} slot={`duck-words-${room.id}-start`} view={coach} retry={fault === failed} fault={fault ?? (step.restarted ? 'We started a new practice because the saved one no longer fits these rounds.' : null)} onHabit={changeRound} onGo={begin} waiting={waiting}>
             {WayIn && <WayIn room={room} waiting={waiting} go={go} />}
           </Start>
         : play && <RoundScenes.Provider value={room.content.scenes}>

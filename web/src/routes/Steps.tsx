@@ -4,29 +4,79 @@ import { lazy, Suspense, useEffect } from 'react'
 import { Why } from '../draw/Why.tsx'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES } from '../ground.ts'
-import { SEATS, viewFor, type apply, type Room } from '../local/room.ts'
-import { matchingRecordings, recordingFor, runLabel } from '../local/recorded.ts'
-import type { Side, Step, StepLink } from '../local/useSteps.ts'
+import { SEATS, viewFor, apply, type Room } from '../local/room.ts'
+import { sealHash, secret } from '../local/seal.ts'
+import { afterLock, matchingRecordings, recordingFor, runLabel } from '../local/recorded.ts'
+import type { Side, Step, StepLink, useSteps } from '../local/useSteps.ts'
 import { Seats } from '../ui/Seats.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import { later } from '../ui/later.tsx'
 import { day, readable } from '../ui/words.ts'
 
-export const replay = () => import('../local/replay.ts')
-export async function sharedStep(room: Room, link: StepLink): Promise<Step> {
+const replay = () => import('../local/replay.ts')
+async function sharedStep(room: Room, link: StepLink): Promise<Step> {
   if (link.step === 'draw' && !link.prior) return { room, side: '' }
   return (await replay()).sharedStep(room, link)
 }
 
-export { sealHash, secret } from '../local/seal.ts'
-export { apply, viewFor } from '../local/room.ts'
-export { afterLock, recordingFor } from '../local/recorded.ts'
+export { viewFor, recordingFor }
 
 // Only a fresh result goes into the sentence list. Back and reload must not restore a deleted one.
 const fresh = new WeakSet<Room>()
-export const rememberResult = (room: Room) => fresh.add(room)
+const rememberResult = (room: Room) => fresh.add(room)
 export const takeResult = (room: Room) => fresh.delete(room)
+
+// Applying a move is needed only once the drawing pad is here.
+export async function advance(role: Parameters<typeof apply>[1], msg: Parameters<typeof apply>[2], session: {
+  step: Step; link: StepLink | null; go: ReturnType<typeof useSteps>['go']; entry: () => string
+  setWaiting: (waiting: boolean) => void; setFault: (message: string) => void; failed: string
+}) {
+  const { step, link, go, entry, setWaiting, setFault, failed } = session
+  const { room } = step
+  const recording = recordingFor(room)
+  if (recording && (msg.type === 'lock' || msg.type === 'reveal')) {
+    // The visitor's arrow never enters this room, but it must be one that the room would take.
+    const tried = msg.type === 'lock' ? apply(room, role, msg, { now: Date.now() }) : null
+    if (tried && 'refused' in tried) {
+      return setFault(`${tried.refused.why} ${tried.refused.fix}`)
+    }
+    const from = entry()
+    setWaiting(true)
+    try {
+      const { recordedRoom } = await replay()
+      const result = await recordedRoom(room, recording)
+      if (entry() === from) {
+        rememberResult(result)
+        go({ room: result, side: '', mine: msg.type === 'lock' ? msg.draft : null })
+      }
+    } catch {
+      if (entry() === from) setFault('The recording did not load. Try again.')
+    } finally {
+      setWaiting(false)
+    }
+    return
+  }
+  const from = entry()
+  const salt = msg.type === 'seal' ? secret() : ''
+  const hash = msg.type === 'seal' ? await sealHash(room.id, room.now.id, msg.wording.trim(), msg.goals, salt) : ''
+  const next = apply(room, role, msg, { now: Date.now(), salt, hash })
+  if (msg.type === 'seal' && link && 'room' in next) {
+    const shared = await sharedStep(next.room, link).catch(() => null)
+    if (entry() !== from) return
+    if (!shared) return setFault(failed)
+    go(shared, 'replace')
+    return
+  }
+  if ('refused' in next) return setFault(`${next.refused.why} ${next.refused.fix}`)
+  // Replace the question with the reveal so Back still returns to the last pad.
+  const result = msg.type === 'reason' ? afterLock(next.room) : next.room
+  if (result.phase === 'revealed') rememberResult(result)
+  const replace = msg.type === 'lock'
+    ? result.passing || result.now.answers.length < SEATS.length
+    : !room.passing && room.phase === 'drawing' && room.now.answers.length === SEATS.length
+  go({ room: result, side: '', mine: msg.type === 'finish' ? step.mine : undefined }, replace ? 'replace' : 'push')
+}
 
 const After = later(() => import('./After.tsx').then(m => m.After), props => props.saved)
 export const rest = After.first

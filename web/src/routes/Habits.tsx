@@ -53,7 +53,7 @@ export function Habits() {
           <button type="button" aria-pressed={both} onClick={() => !both && compare(true)}>Both</button>
         </div>
         {ready?.madeUp && !us && <span className="tag hb-wide">Made-up season</span>}
-        <HowCounted />
+        <HowCounted chosen={!!(ready?.secondHabit || ready?.ownHabits)} />
       </div>
       {!ready ? <Waiting load={load as Exclude<typeof load, { is: 'ready' }>} again={again} />
         : both ? <Suspense fallback={<p role="status">Getting both teams</p>}><Both data={ready} /></Suspense>

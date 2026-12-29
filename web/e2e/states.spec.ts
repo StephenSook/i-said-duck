@@ -297,6 +297,10 @@ test.describe('double press', () => {
         await page.emulateMedia({ reducedMotion: 'reduce' })
         for (const name of ['Play the example', 'Try it yourself']) await twice(page, name)
         await expect(page.locator('.main-button')).toBeFocused()
+        for (const expanded of ['true', 'false']) {
+          await twice(page, 'Change the round')
+          await expect(button(page, 'Change the round')).toHaveAttribute('aria-expanded', expanded)
+        }
         await twice(page, 'Use my words')
         await page.getByLabel('Your sentence').fill('Watch the corner.')
         await twice(page, 'Draw what you would do')

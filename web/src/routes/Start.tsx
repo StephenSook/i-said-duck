@@ -1,3 +1,4 @@
+import extra from '../../../content/made-up/season/choices.json'
 import { describe, spotName } from '../map/describe.ts'
 import { oldSetup, openingFor } from '../local/opening.ts'
 import { ourTurret, perspective } from '../us.ts'
@@ -31,33 +32,37 @@ const tall = () => matchMedia([
   '(780px <= width < 1024px) and (height >= 1140px)',
 ].join(', '))
 
-const filters = [
-  ['map', 'Map', 'max-[390px]:hidden'],
-  ['team', 'Opponent', 'max-[390px]:flex max-[390px]:flex-wrap max-[390px]:items-center max-[390px]:gap-2'],
-  ['side', 'Side', '@max-[28rem]:hidden'],
-  ['ability', 'Ability', '@max-[28rem]:hidden'],
-] as const
+const filters = [['map', 'Map'], ['side', 'Side'], ['ability', 'Ability'], ['team', 'Opponent']] as const
+type Choice = { id: string; map: string; team: string; side: string; ability: string }
+const playable = (c: Content) => c.habits.filter(h => c.scenes.some(s => s.habitId === h.id))
+const choicesForSeason = selected ? selected.examples.flatMap(playable) : [...playable(madeUp), ...extra.choices]
 
-export function RoundFilters({ content = madeUp, habit, onHabit, waiting }: {
+export function RoundFilters({ content, habit, onHabit, waiting }: {
   content?: Content
   habit: HabitEarly; onHabit: (id: string) => void; waiting: boolean
 }) {
-  const ready = content.habits.filter(h => content.scenes.some(s => s.habitId === h.id))
-  return <div role="group" aria-label="Round filters" className="@container order-2 flex flex-wrap gap-2 text-base lg:order-none">
-    {filters.map(([field, label, layout]) => {
-      // Each option opens a playable round. Keep the current round for shared values.
-      const choices = new Map(ready.map(h => [h[field], h.id]))
-      choices.set(habit[field], habit.id)
-      const name = (value: string) => field === 'team' ? value : nice(value)
-      const row = `grid min-w-0 flex-auto ${layout}`
-      if (choices.size === 1) return <div key={field} className={row}><b>{label}</b><span>{name(habit[field])}</span></div>
-      return <label key={field} className={row}>
-        <b>{label}</b>
-        <select className="pick min-w-0 flex-auto" value={habit.id} disabled={waiting} onChange={e => onHabit(e.target.value)}>
-          {[...choices].map(([value, id]) => <option key={id} value={id}>{name(value)}</option>)}
+  const [open, setOpen] = useState(false)
+  const ready = content ? playable(content) : choicesForSeason
+  const score = (h: Choice) => filters.filter(([key]) => h[key] === habit[key]).length
+  return <div role="group" aria-label="Round filters" className="order-2 flex flex-wrap items-end gap-2 text-base lg:order-none">
+    <button type="button" className="toggle min-w-24 flex-1 px-2 text-sm sm:hidden" aria-expanded={open}
+      onClick={() => setOpen(!open)}>Change the round</button>
+    {filters.map(([field, label]) => {
+      const choices = new Map<string, Choice>()
+      for (const h of ready) {
+        const best = choices.get(h[field])
+        if (!best || score(h) > score(best)) choices.set(h[field], h)
+      }
+      choices.set(habit[field], habit)
+      const hide = !open && field !== 'team' ? 'max-sm:hidden' : ''
+      return <label key={field} className={`grid min-w-0 flex-auto ${hide}`}>
+        <b className={open ? '' : 'max-[390px]:sr-only'}>{label}</b>
+        <select className="pick min-w-0 lg:pl-1 lg:pr-6 lg:text-sm" value={habit.id} aria-disabled={waiting} onChange={e => !waiting && onHabit(e.target.value)}>
+          {[...choices].map(([value, h]) => <option key={value} value={h.id}>{field === 'team' ? value : nice(value)}</option>)}
         </select>
       </label>
     })}
+    <span className="sr-only" role="status">{filters.map(([key]) => nice(habit[key])).join(', ')}</span>
   </div>
 }
 
@@ -74,7 +79,10 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
   const first = pair?.words ?? firstWords(view.habit)
   const { text, typed, setText, picked, setPicked, saved } = useSentence(slot, first, index)
   const suggested = picked.length === 1 && picked[0] === index
-  const [edit, setEdit] = useState(us || text !== first || !suggested)
+  const [editing, setEdit] = useState(text !== first || !suggested)
+  const edit = us || editing
+  // The direct "Play as the attackers" link has its own form. Keep the filters when arriving here by a pick.
+  const [showFilters] = useState(!us)
   // The pressed button goes away with its view, so the next key must already belong to what took its place.
   const turned = useRef(false)
   const turn = (to: boolean) => { turned.current = true; setEdit(to) }
@@ -168,7 +176,8 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
             <div className={edit ? 'start-side [&_[data-opening]]:order-2'
               : 'start-side gap-2 max-sm:[&_.map]:max-h-[max(130px,22svh)] sm:[&_.map]:max-h-[max(220px,36svh)] lg:[&_.map]:max-h-[max(180px,min(36svh,calc(100svh-528px)))]'}>
               {!afterMap && more}
-              {!us && <RoundFilters content={content} habit={habit} onHabit={onHabit} waiting={waiting} />}
+              {showFilters && <RoundFilters content={content !== madeUp && content.recorded.length ? content : undefined}
+                habit={habit} onHabit={onHabit} waiting={waiting} />}
               {children}
               <Opening world={world} scene={view.scene} habit={habit} spot={notes.spot} play={opens && !still} rounds={rounds}
                 label={rounds.length ? `The spot is near ${spotName(notes.spot, world.places)}.` : describe(world, view.scene, notes.spot)} />
