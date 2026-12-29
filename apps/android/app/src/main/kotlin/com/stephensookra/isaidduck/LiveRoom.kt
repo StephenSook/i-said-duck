@@ -295,6 +295,12 @@ internal class LiveRoom : ViewModel() {
 
     class Incoming(val link: String, val ticket: Invite, val fromTag: Boolean = false)
 
+    // Every link read from a tag waits for Join, even one another app wrote without our mark.
+    internal fun receive(opened: Opened, site: String) {
+        val marked = fromTag(opened.link, site)
+        receive(marked ?: opened.link, site, opened.tag || marked != null)
+    }
+
     fun receive(text: String, site: String, fromTag: Boolean = false) {
         incoming = appInvite(text, site)?.let { Incoming(text, it, fromTag) }
         invalid = if (incoming != null) null else linkError(text, site)

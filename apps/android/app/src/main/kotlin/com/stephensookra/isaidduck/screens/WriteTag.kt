@@ -47,7 +47,7 @@ internal fun WriteTag(link: String) {
         val used = AtomicBoolean()
         fun stop() {
             active.set(false)
-            runCatching { adapter.disableReaderMode(activity) }
+            try { adapter.disableReaderMode(activity) } catch (_: RuntimeException) { /* NFC was turned off meanwhile. */ }
         }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) {

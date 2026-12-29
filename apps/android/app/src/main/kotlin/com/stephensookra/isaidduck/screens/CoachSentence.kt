@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.stephensookra.isaidduck.*
+import com.stephensookra.isaidduck.R
 
 @Composable
 internal fun CoachSentence(label: String, words: String, edit: (String) -> Unit) {

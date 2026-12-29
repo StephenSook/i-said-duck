@@ -63,16 +63,15 @@ import kotlinx.coroutines.launch
 class InviteActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pending = intent.dataString.takeIf {
-            intent.action == Intent.ACTION_VIEW || intent.action == "android.nfc.action.NDEF_DISCOVERED"
-        }.orEmpty()
+        val tag = intent.action == "android.nfc.action.NDEF_DISCOVERED"
+        pending = Opened(intent.dataString.takeIf { tag || intent.action == Intent.ACTION_VIEW }.orEmpty(), tag)
         setIntent(Intent())
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         finishAndRemoveTask()
     }
 
     companion object {
-        private var pending: String? = null
+        private var pending: Opened? = null
         internal fun take() = pending.also { pending = null }
     }
 }
@@ -80,10 +79,7 @@ class InviteActivity : Activity() {
 class MainActivity : ComponentActivity() {
     private fun receive() {
         val room = ViewModelProvider(this)[LiveRoom::class.java]
-        InviteActivity.take()?.let {
-            val link = fromTag(it, BuildConfig.ROOM_SITE)
-            room.receive(link ?: it, BuildConfig.ROOM_SITE, fromTag = link != null)
-        }
+        InviteActivity.take()?.let { room.receive(it, BuildConfig.ROOM_SITE) }
     }
 
     public override fun onNewIntent(intent: Intent) {

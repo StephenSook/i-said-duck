@@ -89,6 +89,17 @@ class PhoneExtrasTest {
         assertFalse(canWriteTag(true, true, 80, 90))
     }
 
+    @Test fun aLinkFromAnyTagWaitsForJoin() {
+        val site = "https://duck.example"
+        val link = "$site/play#${"a".repeat(22)}.${"b".repeat(22)}"
+        val marked = requireNotNull(tagLink(link, site))
+        fun asks(opened: Opened) = LiveRoom().apply { receive(opened, site) }.incoming!!
+        assertFalse(asks(Opened(link, tag = false)).fromTag)
+        assertTrue(asks(Opened(link, tag = true)).fromTag)
+        assertTrue(asks(Opened(marked, tag = false)).fromTag)
+        assertEquals(link, asks(Opened(marked, tag = true)).link)
+    }
+
     @Test fun anOpenRoomCannotSupplyAWidgetLine() {
         val scene = PublicScene("made-up", true, emptyList())
         val round = Round("made-up", scene, Notes("private", "private", "private", emptyList()), "Wait", 10.0)

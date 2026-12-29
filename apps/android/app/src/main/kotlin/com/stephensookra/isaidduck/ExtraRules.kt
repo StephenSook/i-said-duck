@@ -76,6 +76,9 @@ internal class RoomNotices {
     }
 }
 
+/** A link another app or a tag handed to us. */
+internal data class Opened(val link: String, val tag: Boolean)
+
 // HTTPS tags can arrive as ordinary app links. Mark the transport outside the private fragment.
 internal fun tagLink(link: String, site: String): String? =
     if (appInvite(link, site) != null) link.replace("/play#", "/play?via=nfc#") else null
