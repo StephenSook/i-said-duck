@@ -44,6 +44,7 @@ struct Compare: View {
             if let original = facts.ourLine { Text(original).font(.small) }
             if facts.closeCall != nil { Text(facts.goalLine) }
             Text(facts.groupLine(alone: true)).font(.small)
+            if let line = facts.feelLine { Text(line) }
             if let missing = facts.missingLine { Text(missing) }
         }
         .card(padding: width == .regular ? 16 : 12)

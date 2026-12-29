@@ -204,7 +204,7 @@ extension Shown {
         return RevealFacts(round: round, arrows: arrows, missing: missing, result: result, goals: goals,
                            owners: reading.owners, arrivals: visits.compactMap { $1.arrival != nil ? $0.seat : nil },
                            clears: clears,
-                           used: used, reason: reason,
+                           used: used, reason: reason, reasons: reasons,
                            plans: plans, goalsMet: goalsMet, clearOne: goals.map { _ in true },
                            coachReading: coachReading, original: coachReading != nil && sure ? originalClears : nil,
                            closeCall: result == .uncertain && reason == nil ? explanation : nil)
@@ -240,6 +240,7 @@ extension LiveShown {
                            owners: owners,
                            arrivals: Set(visits.filter { $0.at != nil }.map(\.seat)).sorted(),
                            clears: coachReading?.clears ?? original, used: used, reason: reason,
+                           reasons: arrows.compactMap { arrow in reasons.first { $0.seat == arrow.seat } },
                            plans: content.plans(arrows, used: used, groups: reading.groups, corrected: coachReading != nil),
                            goalsMet: met, clearOne: clearOne,
                            states: Dictionary(seats.map { ($0.seat, $0.state) }, uniquingKeysWith: { _, last in last }),
@@ -278,6 +279,7 @@ public struct RevealFacts: Equatable, Sendable {
     let clears: [Seat]
     let used: [Seat]
     var reason: String? = nil
+    public private(set) var reasons: [LiveShown.Why] = []
     public private(set) var plans: [Plan] = []
     var goalsMet: [Bool] = []
     var clearOne: [Bool] = []
@@ -295,6 +297,19 @@ public struct RevealFacts: Equatable, Sendable {
     public var caption: [String] {
         guard let ourLine else { return [] }
         return ["\(Sentences.coachCredit) \(title)", ourLine]
+    }
+
+    public var feelLine: String? {
+        let guessing = reasons.filter { $0.reason.feel == .guessing }.map(\.seat).sorted()
+        let sure = reasons.count { $0.reason.feel == .sure }
+        let count = guessing.isEmpty ? sure : guessing.count
+        guard count > 0 else { return nil }
+        let what = guessing.isEmpty ? "sure" : "guessing: " + names(guessing).lowercased()
+        var line = "\(count) of \(arrows.count) \(count == 1 ? "was" : "were") \(what)."
+        let missing = arrows.count - guessing.count - sure
+        if missing > 0 { line += " \(missing) did not say." }
+        if !guessing.isEmpty && result == .met { line += " The arrows match, but not everyone was sure." }
+        return line
     }
 
     public var showVerdict: Bool { coachReading == nil ? result != .met : coachReading != .unsure }
@@ -483,7 +498,15 @@ public struct RevealFacts: Equatable, Sendable {
         if coachReading != nil {
             lines.insert(contentsOf: [Sentences.coachCredit, title, callLine, ourLine].compactMap { $0 }, at: 0)
         } else if let callLine { lines.insert(contentsOf: [title, callLine], at: 0) }
-        lines += arrows.map(\.spoken)
+        let hasFeel = reasons.contains { $0.reason.feel != nil }
+        for arrow in arrows {
+            lines.append(arrow.spoken)
+            if hasFeel {
+                let feel = reasons.first { $0.seat == arrow.seat }?.reason.feel
+                let said = feel.map { "was \($0.rawValue)." } ?? "did not say if they were sure."
+                lines.append("Seat \(arrow.seat.rawValue) \(said)")
+            }
+        }
         lines.append(spotWord.hasSuffix(".") ? spotWord : spotWord + ".")
         if let missingLine { lines.append(missingLine) }
         return lines.joined(separator: " ")
@@ -502,7 +525,7 @@ extension Card {
         let facts = shown.reveal
         let group = shown.missing.isEmpty ? "1 person alone. \(TableWords.all) 1 round." : facts.groupLine(alone: true)
         let seen = seenBefore ? "You saw this round before." : shown.kind == .first ? "Your first look in this session." : "A different round."
-        return facts.caption + ["\(group) \(seen)"]
+        return facts.caption + [facts.feelLine, "\(group) \(seen)"].compactMap { $0 }
     }
 
     public var oldPlan: String? {

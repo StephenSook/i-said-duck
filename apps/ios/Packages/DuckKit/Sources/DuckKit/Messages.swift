@@ -2,9 +2,29 @@ import Foundation
 
 public struct Reason: Codable, Equatable, Sendable {
     public enum Basis: String, Codable, Sendable { case took = "took-it-this-way", chose = "chose-it" }
+    public enum Feel: String, Codable, CaseIterable, Sendable { case sure, guessing }
     public let word: String
     public let basis: Basis
-    public init(word: String, basis: Basis) { self.word = word; self.basis = basis }
+    public let feel: Feel?
+
+    public init(word: String, basis: Basis, feel: Feel? = nil) {
+        self.word = word
+        self.basis = basis
+        self.feel = feel
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        word = try c.decode(String.self, forKey: .word)
+        basis = try c.decode(Basis.self, forKey: .basis)
+        feel = try? c.decode(Feel.self, forKey: .feel)
+    }
+
+    var withoutFeel: Reason { Reason(word: word, basis: basis) }
+
+    // The nearby core rejects a reason with this field.
+    public static let nearbySupportsFeel = false
+    public var forNearby: Reason { Self.nearbySupportsFeel ? self : withoutFeel }
 }
 
 extension Draft: Codable {
@@ -82,10 +102,14 @@ extension CodingUserInfoKey {
     static let liveSocket = CodingUserInfoKey(rawValue: "liveSocket")!
 }
 
+extension Round {
+    public var choices: [String] { LiveRound.keys(wording).filter { $0.utf16.count <= 140 } }
+}
+
 public struct LiveRound: Decodable, Sendable {
     public let round: Round
     public let roundEndsAt: Double
-    public var choices: [String] { Self.keys(round.wording).filter { $0.utf16.count <= 140 } }
+    public var choices: [String] { round.choices }
 
     static func keys(_ wording: String) -> [String] {
         var words: [String] = []
@@ -160,7 +184,7 @@ public struct LiveShown: Decodable, Sendable {
     struct Status: Decodable, Sendable { let seat: Seat; let state: String }
     let seats: [Status]
     let clearOne: [Bool]
-    public struct Why: Decodable, Sendable { public let seat: Seat; public let reason: Reason }
+    public struct Why: Codable, Equatable, Sendable { public let seat: Seat; public let reason: Reason }
     public let round: Round
     let habit: Habit?
     let map: String?
@@ -282,7 +306,7 @@ public enum ServerMsg: Decodable, Sendable {
             case "waiting-for-coach": self = .waiting
             case "drawing":
                 self = .drawing(try c.decode(LiveRound.self, forKey: .round), try c.decode(LiveAnswer?.self, forKey: .mine),
-                                try c.decode(Reason?.self, forKey: .myReason))
+                                try c.decode(Reason?.self, forKey: .myReason)?.withoutFeel)
             case "guessing":
                 self = .guessing(try c.decode(LiveRound.self, forKey: .round), try c.decode(Seat.self, forKey: .aboutSeat),
                                  try c.decode(Draft?.self, forKey: .myGuess))

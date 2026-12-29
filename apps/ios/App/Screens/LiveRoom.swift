@@ -67,7 +67,7 @@ struct LiveRoom: View {
         case .drawing(let current, let mine, let reason):
             if let mine {
                 if reason == nil {
-                    OneWord(current: current, busy: line.player.held || line.player.waiting) {
+                    OneWord(round: current.round, busy: line.player.held || line.player.waiting) {
                         line.handle(.submit(.reason(current.round.id, $0)))
                     }.id(current.round.id)
                 } else {
@@ -195,7 +195,7 @@ private struct LiveReveal: View {
                 TableScreen(table: clock, solo: false) { table = false }
             } else {
                 Page(tone: Look.paleSky) {
-                    RevealBoard(now: facts, me: seat, reasons: now.reasons, clock: clock, position: $position) {
+                    RevealBoard(now: facts, me: seat, clock: clock, position: $position) {
                         // The arrows are drawn by now, so they do not draw themselves again on the way back.
                         Button(TableWords.open) { position = position ?? clock.end; table = true }.buttonStyle(.quiet)
                     }
@@ -217,6 +217,7 @@ private struct LiveReveal: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("\(label). \"\(readable(facts.round.wording))\"").font(.strong).accessibilityAddTraits(.isHeader)
             ShownMap(shown: facts, me: seat)
+            if let line = facts.feelLine { Text(line) }
             if let original = facts.ourLine { Text(original).font(.small) }
             if let missing = facts.missingLine { Text(missing) }
         }.card()
@@ -224,21 +225,37 @@ private struct LiveReveal: View {
 }
 
 struct OneWord: View {
-    let current: LiveRound
+    let round: Round
     var busy = false
+    var allowsFeel = true
     var beforeLock: (skip: () -> Void, back: () -> Void)?
     let submit: (Reason) -> Void
     @State private var word: String?
+    @State private var feel: Reason.Feel?
 
     var body: some View {
         Page(tone: Look.sun, maxWidth: 640) {
-            Title(text: beforeLock == nil ? "Locked in" : "One question, then it locks")
+            Title(text: beforeLock == nil ? "Locked in" : allowsFeel ? "Lock with a reason" : "One question, then it locks")
             Text("Which word did you act on?").font(.quote)
-            Text(readable(current.round.wording))
+            Text(readable(round.wording))
             Choice(name: "Word", value: word.map(readable) ?? "Choose a word") {
-                ForEach(Array(current.choices.enumerated()), id: \.offset) { _, choice in
+                ForEach(Array(round.choices.enumerated()), id: \.offset) { _, choice in
                     Button(readable(choice)) { word = choice }
                 }
+            }
+            .disabled(busy)
+            if allowsFeel {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Were you sure?").font(.strong).accessibilityAddTraits(.isHeader)
+                    ForEach(Reason.Feel.allCases, id: \.self) { choice in
+                        Toggle(choice == .sure ? "Sure" : "Guessing", isOn: Binding(
+                            get: { feel == choice },
+                            set: { feel = $0 ? choice : nil }
+                        ))
+                    }
+                }
+                .toggleStyle(CheckStyle())
+                .disabled(busy)
             }
             VStack(spacing: 8) {
                 reason("I took it this way", "I thought the words meant this.", .took)
@@ -267,6 +284,6 @@ struct OneWord: View {
     }
 
     private func say(_ basis: Reason.Basis) {
-        if let word { submit(Reason(word: word, basis: basis)) }
+        if let word, !busy { submit(Reason(word: word, basis: basis, feel: allowsFeel ? feel : nil)) }
     }
 }
