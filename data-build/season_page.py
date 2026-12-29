@@ -82,7 +82,10 @@ def settings(path, data):
         "boxesPerHabit": 0,
     }
     given = read(path, "settings file")
-    need(isinstance(given, dict) and given.keys() <= rules.keys(), "Check the setting names.")
+    need(
+        isinstance(given, dict) and given.keys() <= rules.keys() | {"secondHabit", "ownHabits"},
+        "Check the setting names.",
+    )
     rules.update(given)
     for key in ("dates", "opponents", "singleRounds", "roundPairs"):
         need(type(rules[key]) is bool, f"Set {key} to true or false.")
@@ -445,6 +448,9 @@ def prepare(folder, drawn, rules, data, sample):
     season = {"habits": [h for h in kept if h["map"] != first]}
     if own in {r["team"] for r in tried["tried"] + weapons["weapons"]}:
         season["ownTeam"] = own
+    for key in ("secondHabit", "ownHabits"):
+        if key in rules:
+            season[key] = rules[key]
     season["permissions"] = {k: rules[k] for k in ("dates", "opponents", "singleRounds", "roundPairs")}
     if not rules["dates"]:
         for h in kept:

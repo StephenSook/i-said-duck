@@ -77,7 +77,10 @@ async function read(page: Page, mode?: typeof modes[number] | 'forced' | 'spacin
     await expect(page.locator('.start-in .main-button')).toHaveCSS('border-top-left-radius', '24px')
     const filters = page.getByRole('group', { name: 'Round filters' })
     await expect(filters.getByLabel('Opponent')).toBeVisible()
-    if (page.viewportSize()!.width >= 390) await expect(filters.getByText('Pondside', { exact: true })).toBeVisible()
+    const change = filters.getByRole('button', { name: 'Change the round' })
+    if (await change.isVisible()) await change.click()
+    await expect(filters.getByLabel('Map')).toBeVisible()
+    await expect(filters.getByLabel('Map').locator('option:checked')).toHaveText('Pondside')
   }
   await press(page, 'Draw what you would do')
   await pick(page, 'The corner')

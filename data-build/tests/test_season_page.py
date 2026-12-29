@@ -129,6 +129,12 @@ def add_pair(out, season, empty, team):
     save(out / ("candidates/example-1.json" if team == "Teapots" else "candidates/example-2.json"), pairs)
 
 
+def test_bad_example_names_the_habit_before_writing_files(copy, capsys):
+    _, error = call(copy, capsys, secondHabit="missing-habit")
+    assert "missing-habit" in error
+    assert "unknown habit" in error
+
+
 def test_second_approved_map(copy, sample, capsys):
     season = made_up.read_season(sample)
     empty = season.tables()["rounds"].select(load.ROUND).head(0).with_columns(round_seconds=pl.lit(0.0))
@@ -137,8 +143,13 @@ def test_second_approved_map(copy, sample, capsys):
     drawing = read(path)
     drawing["places"][0]["at"] = {"x": 45, "y": 70}
     save(path, drawing)
-    totals, _ = call(copy, capsys, success=True)
+    picks = {
+        "secondHabit": "kettles-rooftops-defence-alarmbot",
+        "ownHabits": ["teapots-courtyard-attack-trapwire", "teapots-courtyard-defence-turret"],
+    }
+    totals, _ = call(copy, capsys, success=True, **picks)
     site = copy / "output"
+    assert picks.items() <= read(site / "season/habits.json").items()
     assert totals["scenes"] == 4
     records = read(site / "scenes.json")
     assert len({r["scene"]["id"] for r in records}) == 4

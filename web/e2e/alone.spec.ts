@@ -323,9 +323,9 @@ test('playable filters share a row above the map and leave the first move in vie
     const row = page.getByRole('group', { name: 'Round filters' })
     await expect(row).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    await expect(row.getByRole('combobox')).toHaveCount(1)
-    const fields = row.locator(':scope > :visible')
-    await expect(fields).toHaveCount(width >= 768 ? 4 : width === 390 ? 2 : 1)
+    await expect(row.getByRole('combobox')).toHaveCount(width >= 768 ? 4 : 1)
+    const fields = row.locator('button:visible, select:visible')
+    await expect(fields).toHaveCount(width >= 768 ? 4 : 2)
     const boxes = await fields.evaluateAll(all => all.map(e => {
       const { top, bottom } = e.getBoundingClientRect()
       return { top, bottom }

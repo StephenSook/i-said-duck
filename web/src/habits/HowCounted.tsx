@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import * as rule from './rule.ts'
 
 /** The rule in plain words. The numbers come from rule.ts, and a test compares them with docs/METHOD.md. */
-export function HowCounted() {
+export function HowCounted({ chosen }: { chosen?: boolean }) {
   const sheet = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   return (
@@ -37,6 +37,7 @@ export function HowCounted() {
           <h3>Operator and Odin</h3>
           <p>We compare positions in two parts of the first {rule.WEAPON_SECONDS} seconds. A gap over {rule.MOVED} metres counts as a move. One round can count in both parts.</p>
           <h3>What we cannot say</h3>
+          {chosen && <p>We chose these examples after we saw the results, so they are not typical.</p>}
           <p>We see where the player stood. We cannot see where a throw came down. A habit describes past rounds.</p>
         </div>
       </dialog>

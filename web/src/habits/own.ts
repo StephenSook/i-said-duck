@@ -7,6 +7,10 @@ export { smallSample }
 
 export function ourHabits(data: HabitData, team = data.ownTeam) {
   const ours = data.habits.filter(h => h.team === team)
+  if (team === data.ownTeam && data.ownHabits) {
+    const named = data.ownHabits.map(id => ours.find(h => h.id === id))
+    if (named.every(h => h !== undefined)) return named
+  }
   const enough = ours.filter(h => !smallSample(h))
   const ranked = strongest(enough.length ? enough : ours)
   return ranked.sort((a, b) => Number(b.state === 'alive') - Number(a.state === 'alive')).slice(0, 4)
