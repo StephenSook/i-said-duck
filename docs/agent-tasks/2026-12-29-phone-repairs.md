@@ -20,6 +20,13 @@ Codex read the joined branch and named eight things. Claude Code checked each on
 
 The tests in `apps/ios/scripts` ran in no check, and one had gone out of date. `pnpm test` runs them now.
 
+Then three reviewers on GitHub read the pull request. Four more fixes:
+
+- On iPhone, a new line kept the level of a saved arrow. On Android, it always got the ground. Both take the level of the player now, as on the website.
+- On iPhone, an older round whose map was gone hid the arrows of this round. Now only the comparison is missing.
+- Both phones refused a season file with a place on level 10, which the website allows.
+- Qodana stopped the pull request for one old-style line in `Recording.kt`.
+
 Not changed: a page left open from before this version cannot read a round with the new field, and needs a reload. A choice that was tapped but not sent is lost on a reload.
 
 ## Checks
@@ -30,4 +37,4 @@ One exception was added to Apple's check: names inside the map on the first page
 
 **Not checked:** Real phones have not run this version yet.
 
-Commits: 5e0ed7bcaa75, 7ec6765cf99d, 54aaddf10468, 6bdaf557a5d2, 7b7dc7a0d3ed, c2e5c8952cd3, 32254feaaf39, f01f96204712, 8ba5ec812502
+Commits: 5e0ed7bcaa75, 7ec6765cf99d, 54aaddf10468, 6bdaf557a5d2, 7b7dc7a0d3ed, c2e5c8952cd3, 32254feaaf39, f01f96204712, 8ba5ec812502, a26cfc625aad, 2abe449c3861, 0d036760660a
