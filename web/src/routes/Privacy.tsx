@@ -1,6 +1,7 @@
 import { Standing } from '../art/Figures.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
+import '../ui/how.css'
 
 const sections = [
   {

@@ -10,6 +10,7 @@ import { Standing, type Doing } from '../art/Figures.tsx'
 import { Quiet } from '../art/Quiet.tsx'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
+import '../ui/how.css'
 
 declare const __BUILD_ID__: string | null
 declare const __MADE_UP_HABIT_RESULT__: string

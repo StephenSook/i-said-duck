@@ -5,6 +5,7 @@ import { selected } from '../source/index.ts'
 import { Shell } from '../ui/Shell.tsx'
 import { Title } from '../ui/Title.tsx'
 import './judges.css'
+import '../ui/how.css'
 
 // Read from the log, the records and JUDGES.md when the site is built.
 declare const __JUDGE_GUIDE__: ReturnType<typeof import('../../../scripts/judges.ts')['judgeGuide']>
