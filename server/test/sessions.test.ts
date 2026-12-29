@@ -41,7 +41,7 @@ const rowsLeft = async (id: string) => {
 function leaks(text: string, t: Table, made: SessionCreated): string[] {
   const found: string[] = []
   for (const seat of SEATS) if (text.includes(String(mark(seat)))) found.push(`arrow of seat ${seat}`)
-  for (const field of ['answers', 'reading', 'goals', 'salt', 'reasons', 'seats', 'coachReading', 'entryAt', 'habit', 'later', 'card', 'line', 'kind', 'rounds":[', 'visitorToken', 'deleteKey']) {
+  for (const field of ['answers', 'reading', 'goals', 'salt', 'reasons', 'seats', 'coachReading', 'feel', 'feelCount', 'entryAt', 'habit', 'later', 'card', 'line', 'kind', 'rounds":[', 'visitorToken', 'deleteKey']) {
     if (text.includes(field.includes('"') ? `"${field}` : `"${field}"`)) found.push(field)
   }
   if (text.includes(LINE)) found.push('the final line')

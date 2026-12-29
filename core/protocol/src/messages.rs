@@ -102,8 +102,9 @@ fn path<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Point>, D::Error> {
     let points = Vec::deserialize(d)?;
     if points.len() <= CONSTANTS.max_points { Ok(points) } else { Err(D::Error::custom("has too many points")) }
 }
-fn coach_reading<'de, D: Deserializer<'de>>(d: D) -> Result<Option<CoachReading>, D::Error> {
-    CoachReading::deserialize(d).map(Some)
+/// The field may be left out. When it is there, it must say something, so null is refused.
+fn said<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
+    T::deserialize(d).map(Some)
 }
 fn stroke<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<f64>>, D::Error> {
     let times = Vec::<f64>::deserialize(d)?;
@@ -178,6 +179,7 @@ choices! {
     How { ClearWithAbility, GoAround, Ignore }
     Grade { Best, Fine }
     Basis { TookItThisWay, ChoseIt }
+    Feel { Sure, Guessing }
     Owner { Nobody, One, Many }
     Kind { First, NewWords, SameWords }
     SeatState { Answered, NoAnswer, LockedNotOpened, OpenedLate, DidNotMatch, Refused }
@@ -214,7 +216,8 @@ shapes! {
     Point { #[serde(deserialize_with = "metres")] x: f64, #[serde(deserialize_with = "metres")] y: f64 }
     Cell { x: f64, y: f64, #[serde(deserialize_with = "level")] level: i8, count: u64 }
     Stamp { #[serde(deserialize_with = "label")] ability: String, #[serde(deserialize_with = "share")] at: f64 }
-    Reason { #[serde(deserialize_with = "label")] word: String, basis: Basis }
+    Reason { #[serde(deserialize_with = "label")] word: String, basis: Basis, #[serde(default, deserialize_with = "said", skip_serializing_if = "Option::is_none")] feel: Option<Feel> }
+    FeelCount { #[serde(deserialize_with = "up_to_five")] sure: u8, #[serde(deserialize_with = "up_to_five")] guessing: u8 }
     Goal { who: Who, how: How, grade: Grade }
     Count { hits: u64, rounds: u64, series: u64, from: String, to: String }
     RoundBox {
@@ -280,7 +283,8 @@ pair! {
     Shown {
         kind: Kind, answers: Five<Answer>, seats: [SeatStatus; 5], goals: Vec<Goal>, salt: String,
         #[serde(deserialize_with = "positive")] entry_at: f64, reading: Reading, habit: Habit, reasons: Five<SeatReason>,
-        #[serde(default, deserialize_with = "coach_reading", skip_serializing_if = "Option::is_none")] coach_reading: Option<CoachReading>,
+        #[serde(default, deserialize_with = "said", skip_serializing_if = "Option::is_none")] coach_reading: Option<CoachReading>,
+        #[serde(default, deserialize_with = "said", skip_serializing_if = "Option::is_none")] feel_count: Option<FeelCount>,
     }
 }
 

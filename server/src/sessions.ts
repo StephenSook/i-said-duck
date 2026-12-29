@@ -9,7 +9,7 @@ import { StepFailed, during, logFailure } from './log.ts'
 import { behindWall, type Floor } from './floors.ts'
 import { askSwitch, matchFloors } from './match.ts'
 import { json, refuse } from './reply.ts'
-import { drawingFault, type RoomState } from './rules.ts'
+import { drawingFault, feelCounted, type RoomState } from './rules.ts'
 
 /** What the room answers when it is asked to save. */
 export type Saving = { made: SessionCreated } | { status: number; fault: Fault }
@@ -30,7 +30,7 @@ export async function keep(db: D1Database, state: RoomState, { id, deleteKey }: 
   const done = await db.batch([
     db.prepare('INSERT OR IGNORE INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE NOT EXISTS (SELECT 1 FROM deleting WHERE id = ?1) AND (?9 IS NULL OR EXISTS (SELECT 1 FROM match_versions WHERE version = ?9 AND ready = 1))')
       .bind(id, state.id, fingerprint(deleteKey), JSON.stringify(roundOnly(last)), JSON.stringify(card), roomEnd(card, last), new Date().toISOString(), Number(version !== null), version),
-    ...state.shown.map((shown, n) => db.prepare('INSERT OR IGNORE INTO session_rounds (session, n, shown) SELECT id, ?, ? FROM sessions WHERE id = ?').bind(n, JSON.stringify(shown), id)),
+    ...state.shown.map((shown, n) => db.prepare('INSERT OR IGNORE INTO session_rounds (session, n, shown) SELECT id, ?, ? FROM sessions WHERE id = ?').bind(n, JSON.stringify(feelCounted(shown)), id)),
     db.prepare('SELECT 1 FROM sessions WHERE id = ?').bind(id),
   ])
   return done.at(-1)!.results.length > 0
@@ -80,7 +80,7 @@ async function opened(db: D1Database, id: string, visitorToken: string, mine: Dr
   ]))
   const row = head!.results[0]
   if (!row) return missing()
-  const shown = rounds!.results.map((r) => JSON.parse(r.shown) as Shown)
+  const shown = rounds!.results.map((r) => feelCounted(JSON.parse(r.shown) as Shown)) // an older build saved who was sure
   const card = JSON.parse(row.card) as Card
   const session: SavedSession = {
     // Worked out again here, because a session saved before December 28 can hold the plan where the skip line belongs.

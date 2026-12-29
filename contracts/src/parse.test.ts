@@ -80,7 +80,7 @@ describe('rejects_unknown_fields', () => {
   })
   it.each(cases)('$name refuses a missing field at every depth', ({ msg, parse }) => {
     for (const { at, keys } of objects(msg)) for (const key of keys) {
-      if (key === 'strokeMs' || key === 'hold' || (key === 'coachReading' && msg.type === 'view')) continue // the only optional fields
+      if (key === 'strokeMs' || key === 'hold' || key === 'feel' || key === 'feelCount' || (key === 'coachReading' && msg.type === 'view')) continue // the only optional fields
       refusal(() => parse(changed(msg, at, (o) => { delete o[key] })))
     }
   })
@@ -123,6 +123,11 @@ describe('refuses input that is not a message', () => {
     const say = (more: object) => parseClientMsg({ type: 'reason', roundId: 'made-up-round-1', reason: { word: 'low', basis: 'chose-it', ...more } })
     for (const more of [{}, { feel: 'sure' }, { feel: 'guessing' }]) expect(say(more)).toEqual({ type: 'reason', roundId: 'made-up-round-1', reason: { word: 'low', basis: 'chose-it', ...more } })
     for (const feel of ['Sure', '', null, true, 3, 'very sure']) expect(refusal(() => say({ feel })).field).toBe('reason.feel')
+  })
+  it('a count of sure and guessing that names a seat, or counts more than five', () => {
+    const { msg } = server.find((e) => e.name === 'view-revealed-feel.json')!
+    const field = (feelCount: unknown) => refusal(() => parseServerMsg(changed(msg, 'view.now', (now) => { now.feelCount = feelCount }))).field
+    for (const [bad, at] of [[null, ''], [{ sure: 1 }, '.guessing'], [{ sure: 6, guessing: 0 }, '.sure'], [{ sure: 1, guessing: 0, seats: [1] }, '.seats'], [{ sure: 0.5, guessing: 0 }, '.sure']] as const) expect(field(bad)).toBe(`view.now.feelCount${at}`)
   })
   it('a seal with no words or no good answers', () => {
     const seal = client.find((e) => e.name === 'seal.json')!.msg

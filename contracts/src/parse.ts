@@ -183,7 +183,7 @@ const shown = obj<Shown>({
   }), 5, 5),
   goals: list(goal), salt: any, entryAt: num(0), reading, habit,
   reasons: list(obj<Shown['reasons'][number]>({ seat, reason }), 5),
-  coachReading: maybe(coachReading),
+  coachReading: maybe(coachReading), feelCount: maybe(obj<NonNullable<Shown['feelCount']>>({ sure: whole(0, 5), guessing: whole(0, 5) })),
 })
 
 type Phase<K extends View['phase']> = Extract<View, { phase: K }>

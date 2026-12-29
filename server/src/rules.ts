@@ -151,14 +151,25 @@ export function roundOf({ now, habit }: RoomState): Round {
   return { id: now.id, scene, roundEndsAt, notes: { habitId, text, early, spot, spotLevel }, wording: now.wording, sealHash: now.sealHash, sealedAt: new Date(now.sealedAt).toISOString() }
 }
 
+/** Says how many were sure or guessing, and forgets who. The word and what it meant stay with the seat. */
+export function feelCounted(shown: Shown): Shown {
+  const said = shown.reasons.flatMap(({ reason }) => reason.feel ?? [])
+  if (!said.length) return shown
+  const guessing = said.filter((feel) => feel === 'guessing').length
+  return {
+    ...shown, feelCount: { sure: said.length - guessing, guessing },
+    reasons: shown.reasons.map(({ seat, reason: { word, basis } }) => ({ seat, reason: { word, basis } })),
+  }
+}
+
 /** Reads the arrows once. The result is saved with the reveal and never worked out again. */
 function show(state: RoomState): Shown {
   const { now } = state
   const record = now.record!
-  return {
+  return feelCounted({
     ...roundOf(state), kind: now.kind, answers: now.answers, goals: now.goals, salt: now.salt, entryAt: record.entryAt,
     habit: state.habit!, reasons: now.reasons,
     seats: SEATS.map((seat) => ({ seat, state: now.answers.some((a) => a.seat === seat) ? 'answered' : 'no-answer' })),
     reading: readArrows(now.answers, record.spot, now.goals, record.entryAt, { spotLevel: record.spotLevel }),
-  }
+  })
 }

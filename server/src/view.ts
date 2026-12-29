@@ -2,7 +2,7 @@ import type { HabitEarly, Role, View } from '@duck/contracts'
 import { roomEnd } from '@duck/contracts/lines'
 import { sameWords } from '@duck/contracts/words'
 import type { Rounds } from './rounds.ts'
-import { lastNew, roundOf, type RoomState } from './rules.ts'
+import { feelCounted, lastNew, roundOf, type RoomState } from './rules.ts'
 
 function earlyOnly(habit: Rounds['habits'][number]): HabitEarly {
   const { later: _later, state: _state, boxes, ...rest } = habit
@@ -10,7 +10,9 @@ function earlyOnly(habit: Rounds['habits'][number]): HabitEarly {
 }
 
 /** The only code that decides what a screen may see. */
-export function viewFor(role: Role, state: RoomState, rounds: Rounds): View {
+export function viewFor(role: Role, { shown: kept, ...rest }: RoomState, rounds: Rounds): View {
+  // The build before this one kept the choice beside each seat, and its rooms live for a day.
+  const state = { ...rest, shown: kept.map(feelCounted) }
   const { now, phase } = state
   const coach = role === 'coach'
   if (phase === 'lobby') {
@@ -39,8 +41,9 @@ export function viewFor(role: Role, state: RoomState, rounds: Rounds): View {
       revealFrom: new Date(now.revealFrom).toISOString(), goals: now.goals, habit: earlyOnly(state.habit!),
     }
   }
+  const reason = now.reasons.find((r) => r.seat === role)?.reason ?? null
   return {
     phase: 'drawing', round, mine: now.answers.find((a) => a.seat === role) ?? null,
-    myReason: now.reasons.find((r) => r.seat === role)?.reason ?? null,
+    myReason: reason && { word: reason.word, basis: reason.basis }, // sure or guessing stays in the room until the reveal, as in solo
   }
 }

@@ -42,7 +42,8 @@ export type SeatState = 'answered' | 'no-answer' | 'locked-not-opened' | 'opened
 export type Card = { who: string; withWhat: string; when: string; skipIf: string; leftOpen: boolean; early: Count; later: Count; others: Count }
 export type Shown = Round & { kind: 'first' | 'new-words' | 'same-words'; answers: Answer[]; seats: { seat: Seat; state: SeatState }[]
   goals: Goal[]; salt: string; entryAt: number; reading: Reading; habit: Habit; reasons: { seat: Seat; reason: Reason }[]
-  coachReading?: Seat[] | 'unsure' }   // who the coach says cleared the spot, beside our own reading. [] = nobody. Left out = our reading stands
+  coachReading?: Seat[] | 'unsure'   // who the coach says cleared the spot, beside our own reading. [] = nobody. Left out = our reading stands
+  feelCount?: { sure: number; guessing: number } }   // how many players said so. A live room sends this in place of `feel`, so nobody learns who. Left out = nobody said
 export type RecordedRun = { id: string; sceneId: string; wording: string; kind: Shown['kind']; people: number; recordedOn: string
   madeUp: boolean; sawRoundBefore: boolean; answers: Answer[]; reasons: { seat: Seat; reason: Reason }[] }
 export type SavedSession = { id: string; rounds: Shown[]; card: Card; line: string; savedAt: string }

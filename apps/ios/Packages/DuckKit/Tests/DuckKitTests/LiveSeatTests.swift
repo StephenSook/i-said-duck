@@ -52,6 +52,7 @@ private func reply(_ name: String) throws -> ServerMsg {
         "hello-seat": .seat("made-up-code-3"), "hello-token": .key("made-up-token-3"),
         "lock": .lock(id, walk), "lock-hold": .lock(id, .staying(at: dot)),
         "reason": .reason(id, Reason(word: "Someone", basis: .took)),
+        "reason-feel": .reason(id, Reason(word: "Someone", basis: .took, feel: .guessing)),
         "guess": .guess(id, .two, Draft(path: [Point(x: 2, y: 4), Point(x: 2, y: 30)])),
         "skip-guess": .skipGuess(id)
     ]
