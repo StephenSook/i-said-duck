@@ -53,8 +53,15 @@ test('reopen two cards for the same habit and copy the dated mark', async ({ pag
     await finish(page)
     await press(page, 'Save this card')
     await press(page, mark)
+    if (mark === 'Could not tell') {
+      await enter(page.getByRole('button', { name: 'Partly', exact: true }))
+      await page.emulateMedia({ media: 'print' })
+      await expect(page.locator('.print [role="status"]').filter({ hasText: 'Coach marked the job partly done.' })).toBeVisible()
+      await page.emulateMedia({ media: 'screen' })
+    }
     await press(page, 'Copy for team chat')
     await expect(page.locator('body')).toHaveAttribute('data-copy', new RegExp(mark + '.*[0-9]{4}'))
+    if (mark === 'Could not tell') await expect(page.locator('body')).toHaveAttribute('data-copy', /Coach marked the job partly done\./)
   }
   await page.goto('/coach')
   await page.getByText('Saved cards', { exact: true }).waitFor()
@@ -66,9 +73,23 @@ test('reopen two cards for the same habit and copy the dated mark', async ({ pag
   const history = cards.first().getByRole('list')
   await expect(history).toContainText(/Saw it.*[0-9]{4}/)
   await expect(history).toContainText(/Could not tell.*[0-9]{4}/)
+  const job = cards.first().getByRole('group', { name: 'The job' })
+  await expect(job.getByRole('button', { name: 'Partly' })).toHaveAttribute('aria-pressed', 'true')
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+  }
+  await job.getByRole('button', { name: 'Not done' }).click()
+  await expect(job.locator('[aria-pressed=true]')).toHaveText('Not done')
+  const done = job.getByRole('button', { name: 'Done', exact: true })
+  await enter(done)
   await press(page, 'Did not see it')
   await press(page, 'Copy for team chat')
-  await expect(page.locator('body')).toHaveAttribute('data-copy', /Did not see it.*[0-9]{4}/)
+  await expect(page.locator('body')).toHaveAttribute('data-copy', /Did not see it.*[0-9]{4}.*Coach marked the job done\./)
+  await enter(done)
+  await expect(job.locator('[aria-pressed=true]')).toHaveCount(0)
+  await press(page, 'Copy for team chat')
+  await expect(page.locator('body')).toHaveAttribute('data-copy', /Did not see it.*[0-9]{4}$/)
   await fits(page)
 })
 
