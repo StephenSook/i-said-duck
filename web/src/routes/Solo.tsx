@@ -26,7 +26,7 @@ const Steps = later<SessionProps>(async () => {
 // Keep the season off the critical path of the ordinary first page.
 const OtherMaps = later(() => import('./OtherMaps.tsx').then(m => m.OtherMaps))
 
-const Example = later(() => import('./Steps.tsx').then(m => m.Example))
+const Example = later(() => import('./After.tsx').then(m => m.Example))
 const Recorded = later(() => import('../local/recordingMaps.ts').then(({ recordings }) =>
   function RecordedPractice() { return <Practice choose={() => recordings} /> },
 ))

@@ -383,8 +383,24 @@ test('when the browser will not save, the page says so and the loop still finish
   await expect(page.getByRole('button', { name: 'Make the card' })).toBeVisible()
 })
 
+// The later screens come while seat 1 draws, so that seat 1 is there sooner.
+const later = '**/assets/After-*.js'
+test('when the later screens do not come, no arrow is lost and one press brings them', async ({ page }) => {
+  await page.route(later, r => r.abort())
+  await begin(page)
+  await answerAllFive(page, FIVE)
+  await expect(page.getByRole('alert')).toContainText('Your sentence and your arrow are still in this tab.')
+  await page.unroute(later)
+  await press(page, 'Try again')
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
+  await expect(page.locator('[data-arrow]')).toHaveCount(5)
+  faults = faults.filter(f => !/^Failed to load resource: (net::ERR_FAILED|WebKit encountered an internal error)/.test(f))
+})
+
 test('the whole loop works with no connection', async ({ page, context }) => {
   await begin(page)
+  await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => /\/After-/.test(r.name) && (r as PerformanceResourceTiming).responseEnd > 0))
+  await page.waitForLoadState('networkidle')
   await context.setOffline(true)
   await expect(page.getByText(/offline|No connection/i)).toBeVisible()
   await answerAllFive(page, FIVE)
