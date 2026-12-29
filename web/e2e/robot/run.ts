@@ -8,6 +8,11 @@ import { crawl, data } from './crawl.ts'
 import known from './known.json' with { type: 'json' }
 
 const short = process.argv.includes('--short')
+// One part of the walk, so GitHub can run the four at the same time: pnpm robot --part=phone
+const parts = ['laptop', 'phone', 'small-phone', 'play']
+const part = process.argv.find((a) => a.startsWith('--part='))?.slice(7)
+if (part !== undefined && !parts.includes(part)) throw Error('Say one of these parts: ' + parts.join(', '))
+const play = !part || part === 'play'
 const start = Date.now()
 const found = new Set<string>()
 const browser = await chromium.launch({
@@ -18,13 +23,14 @@ const sizes = [
   [390, 844],
   [360, 640],
 ] as const
+const walked = part ? sizes.filter((_, i) => parts[i] === part) : short ? sizes.slice(2) : sizes
 try {
   await prove(await browser.newPage())
-  for (const variant of [false, true]) {
+  for (const variant of part === 'play' ? [false] : [false, true]) {
     const app = await site(variant)
     try {
       await Promise.all(
-        (short ? sizes.slice(2) : sizes).map(async ([width, height]) => {
+        walked.map(async ([width, height]) => {
           const page = await browser.newPage({
             baseURL: app.url,
             viewport: { width, height },
@@ -63,7 +69,7 @@ try {
           await page.close()
         }),
       )
-      if (!variant) {
+      if (!variant && play) {
         const context = await browser.newContext({
           baseURL: app.url,
           viewport: { width: 390, height: 844 },
@@ -83,5 +89,5 @@ try {
   await browser.close()
 }
 console.log((Date.now() - start) / 1000, 'seconds')
-const problems = reconcile(found, known, short)
+const problems = reconcile(found, known, walked.map(([width]) => width))
 if (problems.length) throw Error(problems.join('\n'))
