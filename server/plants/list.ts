@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 export type Plant = {
   id: string
-  where: 'sockets' | 'web requests' | 'public files' | 'saved sessions' | 'viewFor' | 'match files'
+  where: 'sockets' | 'web requests' | 'public files' | 'saved sessions' | 'viewFor' | 'match files' | 'walls'
   what: string
   /** [file, the text that is there once, what takes its place] */
   edits?: [file: string, find: string, put: string][]
@@ -19,6 +19,7 @@ const index = 'server/src/index.ts'
 const saved = 'server/src/sessions.ts'
 const match = 'server/src/match.ts'
 const push = 'scripts/push_season.ts'
+const wall = 'contracts/src/walls.ts'
 const page = 'web/src/main.tsx'
 const KEY = 'planted-key-000000000'
 const live = () => JSON.parse(readFileSync('server/rounds/made-up.json', 'utf8')) as { scenes: { scene: object }[] }
@@ -111,7 +112,7 @@ export const PLANTS: Plant[] = [
   { id: 'M4', where: 'match files', what: 'New rooms still play match rounds when the switch is off',
     edits: [[match, "|| row.mode !== 'match' || !row.ready", "|| (row.mode !== 'match' && !!wanted) || !row.ready"]] },
   { id: 'M5', where: 'match files', what: 'An open room plays on when the switch is off',
-    edits: [[room, "if (await this.allowed() === 'yes') this.hear(ws, raw)", 'this.hear(ws, raw)']] },
+    edits: [[room, "if (await this.allowed() === 'yes') await this.hear(ws, raw)", 'await this.hear(ws, raw)']] },
   { id: 'M6', where: 'match files', what: 'An open room where nobody does anything never looks at the switch',
     edits: [[room, 'times.push(Date.now() + WATCH)', 'times.push(expires)']] },
   { id: 'M7', where: 'match files', what: 'A phone that comes back is let into a match room when the switch is off',
@@ -169,4 +170,32 @@ export const PLANTS: Plant[] = [
     edits: [[match, "  } catch { return { mode: 'unknown', version: null } }", "  } catch { return { mode: 'on', version: wanted ?? 'v1' } }"]] },
   { id: 'P9', where: 'match files', what: 'A saved match session opens when the switch does not answer',
     edits: [[saved, "if (mode === 'unknown') return refuse(503, 'session', 'Saved sessions are not answering.', 'Wait a minute and try again.')", "if (mode === 'unknown') return null"]] },
+
+  // Arrows and walls.
+  { id: 'A1', where: 'walls', what: 'A live room and a saved session take an arrow through a wall',
+    edits: [[rules, 'if (maps.length && maps.every(', 'if (maps.length > 99 && maps.every(']] },
+  { id: 'A2', where: 'walls', what: 'A player who stands on a wall cannot leave it with the hop the page drew',
+    edits: [[wall, '<= HOP && !walls.some((w) => insideWall(b, w))', '<= HOP && walls.length > 999']] },
+  { id: 'A3', where: 'walls', what: 'A walk from the list is refused where it joins the dot at a wall',
+    edits: [[wall, 'return dx > 1 || dy > 1 || (dx + dy > 0 && hitsWall(from, to, walls))', 'return true || hitsWall(from, to, walls) || dx > dy']] },
+  { id: 'A4', where: 'walls', what: 'Any step may clip a wall, not only a hop of half a metre',
+    edits: [[wall, 'const HOP = 0.5', 'const HOP = 4']] },
+  { id: 'A5', where: 'walls', what: 'A long step counts as a step of the walk list',
+    edits: [[wall, 'return dx > 1 || dy > 1 || (', 'return (dx <= 1 && dy <= 1) && (']] },
+  { id: 'A6', where: 'walls', what: 'A match room forgets the walls that were uploaded',
+    edits: [[room, '{ ...this.tools(), floors })', '{ ...this.tools(), floors: floors.slice(99) })']] },
+  { id: 'A7', where: 'walls', what: 'A visitor of a saved match session is not held to its walls',
+    edits: [[saved, 'row.from_match === 1 ? await matchWalls(db, round.scene) : []', 'row.from_match === 2 ? await matchWalls(db, round.scene) : []']] },
+  { id: 'A8', where: 'walls', what: 'A match round is held to the walls of the made-up map with the same name',
+    edits: [['server/src/floors.ts', ' && f.madeUp === scene.madeUp', '']] },
+  { id: 'A9', where: 'walls', what: 'After a new upload, an arrow that a page drew on the other map is refused',
+    edits: [[rules, 'maps.every((walls)', 'maps.some((walls)']] },
+  { id: 'A10', where: 'walls', what: 'Walls that cannot be read cost a player the arrow',
+    edits: [[match, "logFailure('lock, read the walls', e)\n    return []", "logFailure('lock, read the walls', e)\n    throw e"]] },
+  { id: 'A11', where: 'walls', what: 'The refusal does not say what to do',
+    edits: [[rules, "fix: 'Drag from your dot and go around it.'", "fix: ''"]] },
+  { id: 'A12', where: 'walls', what: 'A room that was open before the rule loses an arrow it had taken',
+    edits: [[rules, '[...now.answers, {', '[...now.answers.filter((a) => !wallsFor(record.scene).some((w) => throughWall(a.path, w))), {']] },
+  { id: 'A13', where: 'walls', what: 'Solo and the live room use two rules',
+    edits: [['web/src/local/room.ts', 'if (throughWall(msg.draft.path, room.content.world.walls)) {', 'if (msg.draft.path.length > 2 && throughWall(msg.draft.path, room.content.world.walls)) {']] },
 ]
