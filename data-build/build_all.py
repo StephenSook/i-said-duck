@@ -18,8 +18,10 @@ import levels
 import load
 import made_up
 import next_spots
+import questions
 import shuffle
 import stale
+import stands
 import tried as search
 import weapons
 
@@ -65,8 +67,11 @@ def opponents(rounds):
 
 def evidence(casts, rounds, found, comparisons, dropped, by_side):
     common, flags, shuffled, spots, fresh = [], {}, [], {}, []
+    picks = []
     for side, (cases, seen, units) in by_side.items():
         table = habits.Table(casts, rounds, side)
+        picks.extend(questions.picks(table).values())
+        harder = questions.recounts(table, cases)
         spots |= next_spots.follow(table, cases)
         fresh.extend(next_spots.new_spots(table))
         for case in cases:
@@ -81,6 +86,7 @@ def evidence(casts, rounds, found, comparisons, dropped, by_side):
             again = row["again"]
             key = row["habitId"]
             flags[key] = {
+                **harder[key],
                 "moreThanChance": passed[key],
                 "small": again["2 m"]["state"],
                 "large": again["4 m"]["state"],
@@ -98,6 +104,7 @@ def evidence(casts, rounds, found, comparisons, dropped, by_side):
     common.sort(key=lambda a: (-a["early"]["hits"] / a["early"]["rounds"], -a["early"]["hits"]))
     return {
         "checks": flags,
+        "picks": questions.summary(picks),
         "common": common,
         "stale": stale.follow(found),
         "comparisons": comparisons,
@@ -157,7 +164,7 @@ def main() -> int:
     def save(name: str, value) -> None:
         (out / f"{name}.json").write_text(json.dumps(value))
 
-    by_side, all_found, comparisons = {}, [], []
+    by_side, all_found, comparisons, answered = {}, [], [], []
     for side in ("defence", "attack"):
         found = habits.find_habits(casts, rounds, side, floors)
         cases = habits.count_cases(casts, rounds, side)
@@ -206,8 +213,10 @@ def main() -> int:
     save("weapons", views)
     save("weapons-main-player", main_player)
     short = Counter()
-    looked, abilities = search.look(casts, rounds, short=short)
+    standing = stands.search(casts, rounds, positions)
+    looked, abilities = search.look(casts, rounds, short=short, stands=standing)
     depth = evidence(casts, rounds, all_found, comparisons, dropped, by_side)
+    depth.update(stands.export(standing))
     save(
         "tried",
         {

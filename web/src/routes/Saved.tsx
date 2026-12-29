@@ -14,6 +14,11 @@ import { keep, kept } from '../local/keep.ts'
 import { localDate, rememberSentence } from '../local/library.ts'
 import { afterLock } from '../local/recorded.ts'
 import { apply, type Room, SEATS, viewFor } from '../local/room.ts'
+import { openRound } from '../local/roundLink.ts'
+import { hasOpenPractice, linkOf } from '../local/useSteps.ts'
+import { isRoundLink } from '../source/pin.ts'
+import { CardDetails } from '../reveal/CardView.tsx'
+import { CARD_USE } from '../ui/words.ts'
 import { completedRetry, retryRoom, unusedRound } from '../local/retry.ts'
 import { Sentences } from '../local/Sentences.tsx'
 import { lock, open, SessionError, sessionId } from '../local/session.ts'
@@ -39,12 +44,59 @@ const hasSeats = (round: SessionClosed['round']) =>
 const safeMessage = (e: unknown) => e instanceof SessionError ? e.message : 'Could not load this session.'
 
 export function Saved() {
-  const id = useLocation().hash.slice(1)
+  const url = useLocation()
+  const id = url.hash.slice(1)
   const [seen, setSeen] = useState('')
+  if (isRoundLink(url)) return <Shell title="Shared practice" tone="sky" bare>
+    <SharedRound key={url.hash} link={location.href} />
+  </Shell>
   return <Shell title="Saved session" tone={seen && seen === id ? 'night' : 'sun'} bare>
     {sessionId(id) ? <Visit key={id} id={id} onSeen={setSeen} /> : <Notice>{missing}</Notice>}
     <Mine key={'mine-' + id} id={id} />
   </Shell>
+}
+
+function SharedRound({ link }: { link: string }) {
+  const [room, setRoom] = useState<Room | null | undefined>()
+  useEffect(() => {
+    let here = true
+    void openRound(link).then(value => { if (here) setRoom(value) }, () => { if (here) setRoom(null) })
+    return () => { here = false }
+  }, [link])
+  useRoomFocus(room === undefined ? 'loading' : 'ready')
+  return room === undefined ? <p role="status">Opening the round.</p> : <RoundResult room={room} />
+}
+
+export function RoundResult({ room }: { room: Room | null }) {
+  const [pending] = useState(hasOpenPractice)
+  const result = room && viewFor('coach', room)
+  if (!room || result?.phase !== 'finished') return <Poster coach="listens">
+    <h1 className="mt-0 text-2xl font-black">This round link does not work.</h1>
+    <Link className="button" reloadDocument to="/" target={pending ? '_blank' : undefined} rel="noopener">Start</Link>
+  </Poster>
+  const { world } = room.content
+  const first = room.shown[0]!
+  const last = room.shown.at(-1)!
+  const now = { ...room.now, sceneId: first.scene.id, wording: first.wording, goals: first.goals }
+  const draw = linkOf({ room: { ...room, now, phase: 'drawing' }, side: '' })
+  return <div className="mx-auto grid w-full max-w-6xl gap-4">
+    <Title lines={['Shared practice']} />
+    {pending && <p className="m-0 font-bold">Your practice is still here. Try this one in a new tab.</p>}
+    <div className={room.shown.length > 1 ? 'grid gap-4 md:grid-cols-2' : 'mx-auto grid w-full max-w-2xl'}>
+      {room.shown.map((s, i) => <section key={s.id} className="card grid content-start gap-3">
+        <h2 className="m-0 text-xl font-black">{room.shown.length === 2 ? (i ? 'After' : 'Before') : 'Round ' + (i + 1)}</h2>
+        <p className="typed m-0 text-2xl font-black">"{s.wording}"</p>
+        <Group world={world} shown={s} shared />
+      </section>)}
+    </div>
+    <section className="card result-card grid gap-4">
+      <h2 className="m-0 text-xl font-black">The card</h2>
+      <p className="typed m-0 text-2xl font-extrabold">{result.line}</p>
+      <CardDetails world={world} shown={last} card={result.card} shared />
+      <p className="m-0 text-base">{CARD_USE}</p>
+      <Link className="button justify-self-start" reloadDocument to={'/?practice' + draw} target={pending ? '_blank' : undefined} rel="noopener">Try it yourself</Link>
+    </section>
+  </div>
 }
 
 /** Keyed by the link, so the delete button always belongs to the session on this page. It stays after a delete, to say so. */
@@ -229,11 +281,11 @@ export function Results({ reply: { session, mine }, fault }: { reply: SessionOpe
   </div>
 }
 
-function Group({ world, shown, alone = false }: { world: World; shown: Shown; alone?: boolean }) {
+function Group({ world, shown, alone = false, shared = false }: { world: World; shown: Shown; alone?: boolean; shared?: boolean }) {
   return <>
     <Picture world={world} shown={shown} />
     <Paths world={world} shown={shown} />
-    <p className="m-0 text-base">{groupLine(shown, alone, undefined, !alone)}</p>
+    <p className="m-0 text-base">{shared ? 'One person. Made-up round.' : groupLine(shown, alone, undefined, !alone)}</p>
     {shown.answers.length > 0 && <ResultSummary shown={shown} />}
     {shown.seats.filter(s => s.state !== 'answered').map(s => <p className="m-0" key={s.seat}>Seat {s.seat}: {seatState[s.state]}.</p>)}
   </>

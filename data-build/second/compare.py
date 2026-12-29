@@ -11,10 +11,13 @@ import answers
 import habits
 import load
 import made_up
+import questions
+import stands
 import stats
 import weapons
 
-from .__main__ import read
+from . import questions as independent
+from .__main__ import read, sample_tables
 from .count import Season
 
 
@@ -25,6 +28,7 @@ def first(casts, rounds, plants):
         units = habits.luck_units(casts, rounds, side)
         if not cases:
             continue
+        checks = questions.recounts(habits.Table(casts, rounds, side), cases)
         tests = {}
         for name in ("round", "team in each match", "match"):
             tests[name] = stats.beats_luck(stats.luck(*zip(*(u[name] for u in units), strict=True)))
@@ -42,6 +46,7 @@ def first(casts, rounds, plants):
                 h = next(
                     v for v in found if (v["team"], v["map"], v["ability"]) == (c.team, c.map, c.ability)
                 )
+                item["questions"] = checks[c.habit_id]
                 item["range"] = tuple(h["range"])
                 item["changed"] = h["roster"] == "changed"
                 item["thin"] = h["thin"]
@@ -66,18 +71,39 @@ def first(casts, rounds, plants):
 
 
 def compare(sample):
-    own = Season(sample.rows)
+    own = Season(sample_tables(sample))
     casts, rounds = sample.loaded()
     empty = casts.head(0)
     reference = first(casts, rounds, empty)
-    positions = empty.with_columns(second=pl.lit(0)).head(0)
-    views = weapons.find_views(sample.tables()["player_round"], rounds, positions)
-    return differences(own, reference, sum(v["held"]["hits"] for v in views))
+    return differences(own, reference, casts, rounds, sample.tables()["player_round"], sample.positions())
 
 
-def differences(own, ref, held):
+def differences(own, ref, casts, rounds, players, positions):
     cases = own.cases()
     diff = Counter()
+    ours, theirs = {}, {}
+    for side, role in (("defence", "defender"), ("attack", "attacker")):
+        for rows, dest in (
+            (questions.picks(habits.Table(casts, rounds, side)), ours),
+            (own.picks(role), theirs),
+        ):
+            for key, row in rows.items():
+                if "pick" in row:
+                    device, *spots = row["pick"]
+                    row["pick"] = device, [tuple(round(x, 8) for x in p) for p in spots]
+                dest[side, key] = row
+    if ours != theirs or questions.summary(ours.values()) != independent.summary(theirs.values()):
+        diff["picks"] += 1
+    held = weapons._holders(players, rounds)
+    by = ["team_id", "map", "side"]
+    played = dict(rounds.group_by(by))
+    roles = {"defence": "defender", "attack": "attacker"}
+    changes = {
+        (t, m, roles[side], "operator"): weapons.change(group, played[t, m, side])
+        for (t, m, side), group in held.filter(pl.col("weapon") == "operator").group_by(by)
+    }
+    if changes != own.changes:
+        diff["holder change"] += 1
     keys = cases.keys() | ref.keys()
     unequal = 0
     for key in keys:
@@ -96,9 +122,16 @@ def differences(own, ref, held):
         errors = [name for name, v in target.items() if case.get(name) != v]
         unequal += bool(errors)
         diff.update(errors)
-    if held != sum(g["held"] for g in own.weapons.values()):
+    if held.height != sum(g["held"] for g in own.weapons.values()):
         diff["weapon"] += 1
-    return len(keys), len(keys) - unequal, diff
+    primary, secondary = stands.search(casts, rounds, positions), own.stands()
+    checked = primary.keys() | secondary.keys()
+    for key in checked:
+        if primary.get(key) != secondary.get(key):
+            unequal += 1
+            diff["stands"] += 1
+    total = len(keys) + len(checked)
+    return total, total - unequal, diff
 
 
 def run(n):
@@ -136,8 +169,23 @@ def verify(folder):
         casts, _ = load.good_casts(raw, rounds, bounds)
         plants = pl.read_parquet(folder / "plants.parquet") if "plants" in tables else casts.head(0)
         reference = first(casts, rounds, plants)
-        held = weapons._holders(raw["player_round"], rounds).height
-        count, equal, diff = differences(own, reference, held)
+        positions = pl.DataFrame()
+        for name in ("positions_map", "alive", "positions", "positions_alive"):
+            path = folder / (name + ".parquet")
+            if not path.exists():
+                path = folder / name
+            if path.exists():
+                positions = pl.read_parquet(path)
+                if "second" not in positions:
+                    positions = positions.rename({"round_seconds": "second"})
+                if "alive" in positions:
+                    positions = positions.filter(pl.col("alive"))
+                positions = positions.filter(pl.col("second").is_between(0, 2))
+                if name != "positions_map":
+                    maps = raw["maps"].select(*load.GAME, "map")
+                    positions = load.with_map_units(positions.join(maps, on=load.GAME), bounds)
+                break
+        count, equal, diff = differences(own, reference, casts, rounds, raw["player_round"], positions)
     print({"cases": count, "equal": equal, **diff})
     return int(bool(diff) or not count)
 

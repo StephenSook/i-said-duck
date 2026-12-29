@@ -1,0 +1,154 @@
+"""madeUp: true. Check the choices as well as the scores."""
+
+import json
+
+import habits
+import made_up
+import questions
+import weapons
+from second import compare
+from second.count import Season
+
+
+def sample():
+    s = made_up.Season()
+    for day in range(5):
+        s.match(
+            "Cups",
+            "Pots",
+            day,
+            uses={
+                ("Cups", "turret"): made_up.first(8, 10, 10),
+                ("Cups", "alarmbot"): made_up.first(5, 40, 10),
+                ("Pots", "turret"): made_up.always(30, 30),
+            },
+        )
+    return s
+
+
+def both(s):
+    result = questions.picks(habits.Table(*s.loaded(), "defence"))
+    assert result == Season(s.rows).picks("defender")
+    return result
+
+
+def test_later_casts_cannot_move_either_pick():
+    s = sample()
+    before = both(s)
+    key = ("Cups", "yard")
+    assert before[key]["pick"] == ("turret", (10, 10), (30, 30))
+    assert (before[key]["ours"], before[key]["plain"]) == (8, 0)
+    for r in s.rows["ability_casts"]:
+        if r["series_id"] == s.rows["series"][-1]["series_id"]:
+            r["x"], r["y"] = made_up.to_game(30, 30)
+    after = both(s)
+    assert {k: v["pick"] for k, v in before.items()} == {k: v["pick"] for k, v in after.items()}
+    assert (after[key]["ours"], after[key]["plain"]) == (0, 8)
+    assert questions.summary(after.values()) == dict(
+        ours=1, plain=2, tried=2, short=0, empty=0, **{"from": "2031-03-05", "to": "2031-03-05"}
+    )
+    # A late change of lineup must not promote the runner-up.
+    for p in s.rows["player_round"]:
+        if p["series_id"] == s.rows["series"][-1]["series_id"] and p["agent"] == "killjoy":
+            p["agent"] = "fade"
+    short = both(s)
+    assert short[key]["pick"] == before[key]["pick"]
+    assert questions.summary(short.values())["short"] == 2
+
+
+def test_wider_is_fixed_at_the_original_centre_and_buys_need_both_teams():
+    s = sample()
+    for r in s.rows["ability_casts"]:
+        if r["team_id"] == "Pots":
+            r["x"], r["y"] = made_up.to_game(14 if r["round_number"] % 2 else 14.01, 10)
+    s.rows["ability_casts"] *= 2
+    s.match("Lids", "Spoons", 1, uses={("Lids", "turret"): made_up.always(10, 10)})
+    s.rows["series"][-1]["event"] = "Other Cup"
+    for i, side in enumerate(("attacker", "defender")):
+        s.rows["rounds"][i][side + "_loadout"] = 17499
+    s.rows["rounds"][2]["attacker_loadout"] = 17500
+    table = habits.Table(*s.loaded(), "defence")
+    cases = habits._cases(table)
+    row = questions.recounts(table, cases)["cups-yard-defence-turret"]
+    assert (row["teamTries"], row["tries"]) == (2, 3)
+    assert row["sameEvent"]
+    assert row["wider"] == {"hits": 24, "rounds": 48, "series": 4, "from": "2031-03-01", "to": "2031-03-04"}
+    assert (row["full"]["early"]["hits"], row["full"]["early"]["rounds"]) == (30, 46)
+    assert row["full"]["later"]["rounds"] == 12
+    assert row["full"]["others"]["rounds"] == 72
+    assert not compare.compare(s)[2]
+    for event in s.rows["series"]:
+        event["event"] = None
+    table = habits.Table(*s.loaded(), "defence")
+    fallback = questions.recounts(table, habits._cases(table))["cups-yard-defence-turret"]
+    assert not fallback["sameEvent"]
+    assert fallback["wider"]["rounds"] == 72
+
+
+def test_operator_change_and_ties_are_anonymous():
+    s = sample()
+    for p in s.rows["player_round"]:
+        if p["team_id"] == "Cups" and p["side"] == "defender":
+            later = p["series_id"] == s.rows["series"][-1]["series_id"]
+            if p["agent"] == ("omen" if later and p["round_number"] <= 8 else "jett"):
+                p["weapon"] = "operator"
+    _, rounds = s.loaded()
+    held = weapons._holders(s.tables()["player_round"], rounds)
+    change = weapons.change(
+        held, rounds.filter((rounds["team_id"] == "Cups") & (rounds["side"] == "defence"))
+    )
+    assert change == {"changed": True, "hits": 8, "rounds": 12, "from": "2031-03-05", "to": "2031-03-05"}
+    assert change == Season(s.rows).changes["Cups", "yard", "defender", "operator"]
+    assert "Cups" not in json.dumps(change)
+    for p in s.rows["player_round"]:
+        if p["weapon"] == "operator" and p["agent"] == "omen" and p["round_number"] <= 4:
+            p["weapon"] = "vandal"
+    assert Season(s.rows).changes["Cups", "yard", "defender", "operator"]["changed"] is None
+    assert not compare.compare(s)[2]
+
+
+def test_saved_season_recounts_every_question():
+    count, same, differences = compare.compare(made_up.read_season())
+    assert count == same > 0
+    assert not differences
+
+
+def test_no_gear_records_and_too_few_live_rounds():
+    s = made_up.Season()
+    for day in range(5):
+        s.match(
+            "Cups",
+            "Pots",
+            day,
+            uses={("Cups", "turret"): made_up.first(6, 10, 10, 55)},
+            live_seconds=lambda n: 60 if n < 6 else 45,
+        )
+    results = both(s)
+    assert questions.summary(results.values())["short"] == 1
+    assert questions.summary(results.values())["empty"] == 1
+
+    s = sample()
+    for row in s.rows["rounds"]:
+        row["defender_loadout"] = None
+    t = habits.Table(*s.loaded(), "defence")
+    checked = questions.recounts(t, habits._cases(t))
+    assert checked
+    assert all("full" not in row for row in checked.values())
+    assert not compare.compare(s)[2]
+
+
+def test_comparison_rejects_changed_counts(monkeypatch):
+    from second import holders
+    from second import questions as other
+
+    recount, summary, change = other.recount, other.summary, holders.change
+
+    def altered(*args):
+        return recount(*args) | {"wider": None}
+
+    monkeypatch.setattr(other, "recount", altered)
+    monkeypatch.setattr(other, "summary", lambda rows: summary(rows) | {"short": -1})
+    monkeypatch.setattr(holders, "change", lambda *args: change(*args) | {"hits": -1})
+    total, same, diff = compare.compare(made_up.read_season())
+    assert total > same
+    assert set(diff) == {"picks", "questions", "holder change"}

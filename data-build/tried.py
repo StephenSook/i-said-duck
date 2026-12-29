@@ -29,7 +29,9 @@ def _abilities(casts: pl.DataFrame, played: dict[str, int]) -> list[dict]:
     } for ability, agent in order]  # fmt: skip
 
 
-def look(casts: pl.DataFrame, rounds: pl.DataFrame, *, short=None) -> tuple[list[dict], list[dict]]:
+def look(
+    casts: pl.DataFrame, rounds: pl.DataFrame, *, short=None, stands=()
+) -> tuple[list[dict], list[dict]]:
     """Every row of `Tried` and every `AbilityInfo`, in the shapes of web/src/habits/data.ts."""
     fielded = rounds.select(*load.ROUND, "team_id", "team", "map", "side", "match_start", agent="agents")
     fielded = fielded.explode("agent").unique(maintain_order=True)
@@ -73,6 +75,6 @@ def look(casts: pl.DataFrame, rounds: pl.DataFrame, *, short=None) -> tuple[list
                     short[team] += 1
             out.append({
                 "team": team, "map": map_name, "side": side, "agent": agent,
-                "ability": a["ability"], "used": count, "tested": key in tested,
+                "ability": a["ability"], "used": count, "tested": key in tested or key in stands,
             })  # fmt: skip
     return out, abilities

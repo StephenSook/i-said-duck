@@ -31,6 +31,40 @@ async function retry(page: Page, words: string, again = false) {
   await press(page, 'Put both side by side')
 }
 
+test('one clock steps both maps and stops each at its own end', async ({ page }) => {
+  await begin(page)
+  await reveal(page, 'The corner')
+  await retry(page, 'Wait here.')
+  const clock = page.getByRole('slider', { name: 'Round time' })
+  const times = page.locator('section.card [data-second]')
+  await expect(clock).toHaveValue('0')
+  await enter(page.getByRole('button', { name: 'Step 1 s' }))
+  await expect(times).toHaveText(['Second 1', 'Second 1'])
+  await clock.press('ArrowRight')
+  await expect(times).toHaveText(['Second 1.5', 'Second 1.5'])
+  await expect(page.locator('section.card [data-arrow]')).toHaveCount(2)
+  await clock.press('End')
+  await expect(times).toHaveText(['Second 19 (end)', 'Second 18 (end)'])
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 768 })
+    await fits(page)
+    const maps = page.locator('section.card svg.map')
+    const first = await maps.first().boundingBox()
+    const last = await maps.last().boundingBox()
+    if (width < 768) expect(last!.y).toBeGreaterThan(first!.y + first!.height)
+    else expect(last!.x).toBeGreaterThan(first!.x + first!.width)
+    await maps.last().scrollIntoViewIfNeeded()
+    await expect(clock).toBeInViewport()
+  }
+  await clock.press('Home')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await press(page, /^Play$/)
+  await expect.poll(async () => Number(await clock.inputValue())).toBeGreaterThan(0)
+  await press(page, /^Pause$/)
+  const paused = await clock.inputValue()
+  await expect(times).toHaveText(['Second ' + paused, 'Second ' + paused])
+})
+
 test('Go, Go, Wait compares the same Pondside round again', async ({ page }) => {
   await begin(page, 'Go')
   await reveal(page)

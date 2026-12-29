@@ -23,6 +23,21 @@ it('keeps one dated team line per card, without the player rows', () => {
   expect(loadCards()!.map(c => c.id)).toEqual(['second'])
 })
 
+it('keeps the job separate from the old dated mark and copies either one', () => {
+  const old = { ...card, mark: 'Saw it' as const, marked: card.saved }
+  let rows = JSON.stringify([old])
+  vi.stubGlobal('localStorage', { getItem: () => rows, setItem: (_: string, value: string) => { rows = value } })
+  expect(loadCards()).toEqual([old])
+  expect(saveCard({ ...old, job: 'Partly' })).toBe(true)
+  expect(markText(loadCards()![0])).toMatch(/Saw it, .*Coach marked the job partly done\./)
+  expect(saveCard({ ...card, job: 'Not done' })).toBe(true)
+  expect(markText(loadCards()![0])).toBe('\nAfter the match. Coach marked the job not done.')
+  expect(saveCard(card)).toBe(true)
+  expect(markText(loadCards()![0])).toBe('')
+  rows = JSON.stringify([{ ...old, job: 'unknown' }])
+  expect(loadCards()).toBeNull()
+})
+
 it('does not overwrite unreadable cards', () => {
   const setItem = vi.fn()
   vi.stubGlobal('localStorage', { getItem: () => '[{}]', setItem })

@@ -18,22 +18,23 @@ export function Choose({ name, value, onPick, children, off = false }: { name: s
 }
 
 /** Devices first, then recon, smokes, stall and flashes, and the big weapons last. */
-export function AbilityOptions({ groups }: { groups: ReturnType<typeof menu>['ability'] }) {
+export function AbilityOptions({ groups, stands }: { groups: ReturnType<typeof menu>['ability']; stands?: string[] }) {
   return groups.map((g) => (
     <optgroup key={g.kind} label={KIND[g.kind]}>
-      {g.list.map((a) => <option key={a.ability} value={a.ability}>{nice(a.ability)}</option>)}
+      {g.list.map((a) => <option key={a.ability} value={a.ability}>{nice(a.ability)}{stands?.includes(a.ability) && ' (standing spot)'}</option>)}
     </optgroup>
   ))
 }
 /** A link can name something that is not in the list. It stays visible, so the page never says one thing and shows another. */
 const Lost = ({ value, list }: { value: string; list: readonly string[] }) => (value && !list.includes(value) ? <option value={value}>{nice(value)}</option> : null)
 
-export function Filters({ look, data, open, onOpen, go }: { look: Look; data: HabitData; open: boolean; onOpen: () => void; go: (next: Look) => void }) {
+export function Filters({ look, data, open, onOpen, go, both = false }: { look: Look; data: HabitData; open: boolean; onOpen: () => void; go: (next: Look) => void; both?: boolean }) {
   const id = useId()
   const set = (key: Pick4 | Extra | 'agent') => (value: string) =>
     // The link is up to date before the page is drawn again, so a second quick pick builds on the first one.
     go(change(read(new URLSearchParams(location.search), data), key, value, data))
   const list = menu(look, data)
+  const stands = data.depth?.stands?.filter(s => s.team === look.team && s.map === look.map && s.side === look.side)
   const more = extras(look, data)
   const on = (['agent', 'patch', 'when', 'weapon', 'comp'] as const).filter((k) => look[k]).length
   const extra = (key: Extra, name: string, any: string, say: (v: string) => string) => (
@@ -56,12 +57,14 @@ export function Filters({ look, data, open, onOpen, go }: { look: Look; data: Ha
       {data.madeUp && <span className="tag hb-small">Made-up season</span>}
       <Choose name="Opponent" value={look.team} onPick={set('team')}><Lost value={look.team} list={list.team} />{list.team.map((t) => <option key={t} value={t}>{t}</option>)}</Choose>
       <Choose name="Map" value={look.map} onPick={set('map')}><Lost value={look.map} list={list.map} />{list.map.map((m) => <option key={m} value={m}>{nice(m)}</option>)}</Choose>
-      <Choose name="Side" value={look.side} onPick={set('side')}>{list.side.map((s) => <option key={s} value={s}>{nice(s)}</option>)}</Choose>
-      <Choose name="Ability" value={look.ability} onPick={set('ability')}>
-        <Lost value={look.ability} list={list.ability.flatMap((g) => g.list.map((a) => a.ability))} /><AbilityOptions groups={list.ability} />
+      <Choose name={both ? 'Their side' : 'Side'} value={look.side} onPick={set('side')}>{list.side.map((s) => <option key={s} value={s}>{nice(s)}</option>)}</Choose>
+      <Choose name={both ? 'Their ability' : 'Ability'} value={look.ability} onPick={set('ability')}>
+        {both && <option value="">All</option>}
+        <Lost value={look.ability} list={list.ability.flatMap((g) => g.list.map((a) => a.ability))} />
+        <AbilityOptions groups={list.ability} stands={stands?.map(s => s.ability).filter(a => a !== look.ability)} />
       </Choose>
       <div id={id} className="hb-extra" hidden={!open}>
-        <Choose name="Agent (character)" value={look.agent} onPick={set('agent')}>
+        <Choose name={both ? 'Their agent' : 'Agent (character)'} value={look.agent} onPick={set('agent')}>
           <option value="">Any</option>{list.agent.map((a) => <option key={a} value={a}>{nice(a)}</option>)}
         </Choose>
         {data.permissions?.singleRounds !== false && <>

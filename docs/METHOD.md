@@ -25,6 +25,15 @@ A match starts when its series starts. A series can hold more than one map.
 
 **Made-up example.** From Jan 10 to Apr 10, 2030, the Teapots used a turret by the pond in 30 of 60 early rounds across 5 matches. Other teams did it in 20 of 400 rounds over the same dates. That is 50% against 5%. With 20 later rounds from May 10 to Jun 10, 2030, this qualifies as a habit.
 
+## Where the player stands
+
+Search recon, smoke, stall and flash abilities separately from devices. Use the four lists in `answers.KINDS`. Take the agent from the recorded use and require the player and agent to match the team line-up. Keep uses before play assigned to that round. Drop uses after it ends.
+
+- A shared start can look like a habit. Take each player's first living position from second 0 through 2. For ties use the first sample. Skip a use within 3 metres of at least three different players on that team at the start of that round. Do this before picking or counting a spot, including for other teams. Keep the round. Missing positions can hide a shared start.
+- Use steps 1 to 7 and the same limits above. A moving player can use two charges from different places. Try each place, but give a spot only one hit per round. Use its first hit for the late rule below. The point tells us where the player stood at that instant. It cannot tell us where an ability took effect, even at a distance.
+- Count one case per team, map, side and ability with an early candidate, enough rounds before the late rule and a comparison. Include failed cases. Apply the match chance check below to all four kinds together on each side. Keep device tests separate. For each passing spot repeat the search at 2 and 4 metres and with the cut one match earlier.
+- Show only the rounded centre and totals. The count of rounds with any use includes uses at a shared start. Pondside has only totals for these abilities, so it has no standing search. A standing spot cannot start a practice round.
+
 ## Does it still hold?
 
 - **Alive:** the later rate is at least 40% and still at least twice the others.
@@ -35,11 +44,24 @@ If the Teapots did it in 0 of 20 later rounds from May 10 to Jun 10, 2030, the h
 
 ## Questions after the count
 
+These checks never change the list of habits.
+
+- **Wider circle.** Keep the original centre and the other teams' eligible rounds. Count uses within 4 metres. If the early matches name events, keep only rounds from those events. With no matching rounds, show no comparison.
+- **Full gear.** Keep the original 3 metre spot. Count early, later and other teams' rounds again. Both teams must have at least 17,500 in gear. Leave out unknown amounts.
+- **Cases tried.** The chance check runs once per side. Count every tested team, map and device on that side, including cases that failed the habit rule.
 - **Another spot.** Keep the same team, map, side and ability. Search only rounds without a hit at the original spot. Use the same 3 metre rule and break ties by the first use. Divide by all eligible rounds in that period. We search early rounds first. For a stopped habit we also search later rounds, and say that we looked afterwards.
 - **Similar habits.** Take every tested habit on the same map and side with the same kind of ability, across all season teams. Include the selected habit. Count only alive habits as still there. Keep unclear habits in the total. Show the later dates and require at least 3 habits.
 - **Other teams.** Split the pooled comparison by team. Leave out each team with fewer than 10 eligible rounds. Count only teams with a strictly lower rate than the selected team's early rate. Ties stay in the total.
 - **New spots.** Search the busiest spot in the later matches. Require 30 early rounds and 10 later rounds with the agent. Require zero early hits there. Apply the same frequency and other-team limits to the later rate. There is no earlier setup time to use for a short-round cutoff. We chose the spot afterwards, so it still needs a test in fresh matches.
 - **Watch first.** Pick the hit closest to the centre, a miss, a new opponent and the newest round left. Prefer newer rounds for ties. Skip missing choices and use each round once.
+
+## Did our first pick come true?
+
+1. Split each team's matches on each map and side before looking at devices. Keep the newest third for scoring, rounded down with at least one match. Keep simultaneous starts together. Use only each team's early rounds before the first scoring match for the team we are testing.
+2. Find the busiest 3 metre spot for each device. Require 30 eligible rounds across 2 matches. Apply the late setup rule below. Put spots that pass the early habit rules first. Rank by the low end of the simple range, then by more rounds, then by device name.
+3. For the same device, the plain guess takes the busiest spot across all teams in those early rounds. Count each round once. The first use breaks a tie.
+4. Test both spots in the same later rounds, with the same agent and time limit. Require 10 rounds. Never replace a pick for lack of later rounds. Count short cases separately from teams with enough rounds but no early use.
+5. Give each guess one point if the team used its spot in at least 4 rounds per 10. This tests repeated use. A shared spot can score too. Show the dates of the rounds scored.
 
 ## Setups that come late in a round
 
@@ -47,7 +69,7 @@ Some devices are first used near the spot after second 40. A round that ended be
 
 ## Counted twice
 
-A second program counts everything again. Another model wrote it from this page, before it saw our code. A check compares the two on 200 made-up seasons, and they must agree on every case. The first time, they did not: we had left out some uses that were exactly 3 metres away. That is fixed. Both hand checks are in `data-build/second/FINDINGS.md`.
+A second program counts everything again. Another model wrote the original counter from this page, before it saw our code. A check compares the two on 200 made-up seasons, and they must agree on every case. The first time, they missed some uses exactly 3 metres away. That is fixed. Both hand checks are in `data-build/second/FINDINGS.md`.
 
 ## What we leave out
 
@@ -120,6 +142,8 @@ Some Blast Packs are thrown only to jump. The data does not tell those apart, so
 ## Operator and Odin
 
 We count one starting holder per team and weapon each round. If several qualify, we take the one who held it most often on that map and side. We need 5 rounds with the weapon across 2 matches. One map combines the first 40 seconds. It shows metre squares visited in at least 2 rounds.
+
+For the Operator, split all matches on that map and side at the newest third. Find who held it most often in each part. Count later Operator rounds with a different player from the early main holder. A tie in either part leaves the change unclear. With no early leader or no later Operator rounds, there is no count. Only totals and dates leave the count, with no player labels.
 
 We count a weapon as kept when the same player had it last round and survived. The count resets at half-time and each extra round. Other rounds can include handoffs and pickups. We cannot count purchases.
 
@@ -228,7 +252,7 @@ uv run pytest
 
 Three of the tests fit the model on made-up rows. They need the Stan program, version 2.40.0, and are skipped without it. Install it once with `uv run install_cmdstan --version 2.40.0`. Set `NEED_STAN=1` to make a missing Stan a failure and not a skip.
 
-`content/made-up/season/season.json` is a made-up season with five planted habits and three traps. `planted.json` beside it says what they are. The tests must find those five and nothing else.
+`content/made-up/season/season.json` has five defence habits, six attack habits and three traps. The tests must find only the eleven habits in `planted.json` beside it. Both files say `madeUp: true`.
 
 To build from match data you need your own licence for it. Set three variables: `DUCK_RAW` for the match files, `DUCK_DATA` for the tables built from them, and `DUCK_OUT` for a private folder outside this repo. The build refuses to write inside the repo. This repo does not make the tables. `data-build/made_up.py` lists the columns they need. Before `scenes.py`, save which habits to review in `$DUCK_OUT/examples.json` ([the form](SEASON-PAGE.md)). Run these in order:
 

@@ -1,0 +1,6 @@
+# JetBrains Qodana reads this folder on every pull request (.github/workflows/qodana.yml). One serious problem stops it.
+version: "1.0"
+failureConditions:
+  severityThresholds:
+    critical: 0
+    high: 0

@@ -12,8 +12,10 @@ export const plain = (name: string) => nice(name).toLowerCase()
 
 export const rate = (c: Count) => !c.from ? many(c.hits, 'round') : `${c.hits.toLocaleString('en-US')} of ${many(c.rounds, 'round')}`
 export const day = (iso: string, year = true) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC', ...(year && { year: 'numeric' }) })
+// Both pages that print it put the count beside it.
+// noinspection RateWithoutCount
 export const percents = (h: Pick<Habit, 'range'>) => `${Math.round(h.range[0] * 100)}% to ${Math.round(h.range[1] * 100)}%`
-export const span = (c: Count) => (!c.from ? '' : c.from === c.to ? day(c.to) : `${day(c.from, c.from.slice(0, 4) !== c.to.slice(0, 4))} to ${day(c.to)}`)
+export const span = (c: Pick<Count, 'from' | 'to'>) => (!c.from ? '' : c.from === c.to ? day(c.to) : `${day(c.from, c.from.slice(0, 4) !== c.to.slice(0, 4))} to ${day(c.to)}`)
 export const when = (c: Count) => (!c.series ? 'no matches' : [span(c) || 'Dates unavailable', many(c.series, 'match', 'matches')].join(', '))
 
 /** Include misses. They count towards the total even when the round time filter is on. */
@@ -89,7 +91,14 @@ export function empty(seen: { why: Why; count: Count | null; habit?: Habit; boxe
   const agent = data.abilities.find((a) => a.ability === look.ability)?.agent
   if (why === 'never') return { say: !count?.from ? 'We never saw this.' : `We never saw this in ${many(count?.rounds ?? 0, 'round')}.`, more: here ? `${here}. ${dated}` : `${look.team} on ${where}, ${thing}. ${dated}` }
   const used = count ? `${look.team} used the ${thing} in ${rate(count)} on ${where}` : ''
-  if (why === 'unsearched') return { say: 'We do not look for one spot for this ability.', more: `${used}. We check spots only for devices. ${dated}` }
+  if (why === 'unsearched') return { say: 'No standing spot count is available.', more: `${used}. ${dated}` }
+  if (why === 'spread' && data.abilities.some(a => a.ability === look.ability && a.kind !== 'device')) {
+    const tries = data.depth?.standTries?.[look.side]
+    return {
+      say: 'No standing spot repeats often enough.',
+      more: `${used}. ${dated}` + (tries ? ` We tried ${many(tries, 'case')} on ${look.side} across all teams.` : ''),
+    }
+  }
   if (why === 'few' && count && !here && count.rounds >= ENOUGH) return {
     say: 'Not enough to find one spot.',
     more: `${used}. We need at least ${EARLY_ROUNDS} rounds in the first matches, with some uses, and ${LATER_ROUNDS} in the later ones. ${dated}`,
@@ -171,7 +180,7 @@ export function answerLine(a: HabitAnswer, h: Habit, data: HabitData, later: boo
   }
 }
 
-const mainKey = (w: WeaponView) => [w.team, w.map, w.side, w.weapon.toLowerCase()].join('/')
+export const mainKey = (w: WeaponView) => [w.team, w.map, w.side, w.weapon.toLowerCase()].join('/')
 export function held(w: WeaponView, data: HabitData): string | null {
   const main = data.mainPlayer[mainKey(w)]
   if (!main) return null

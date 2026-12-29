@@ -62,7 +62,7 @@ Each has a test in the task that owns it.
 
 ## 5. Technology and why
 
-**One setup for both of us.** One pnpm workspace: web, server, contracts, reader, scripts, spec. Node 22.19 or newer in `.node-version`. TypeScript stays under 6.1, because our lint tool does not support 7. Vitest, Playwright, ESLint, React Router and wrangler, all with exact versions in the lockfile. The one command is `pnpm install && pnpm check`. Python steps use `uv run`.
+**One setup for both of us.** One pnpm workspace: web, server, contracts, reader, scripts, spec. Node 22.22 or newer in `.node-version`. TypeScript stays under 6.1, because our lint tool does not support 7. Vitest, Playwright, ESLint, React Router and wrangler, all with exact versions in the lockfile. The one command is `pnpm install && pnpm check`. Python steps use `uv run`.
 
 **Decided**
 - **TypeScript for the site and server.** One set of types for both of us. Cloudflare rooms can also run Python, but their sleep and wake tests are for TypeScript.

@@ -37,12 +37,3 @@ export function watchVisible(node: Element, change: (live: boolean) => void) {
     change(false)
   }
 }
-
-/** True the first time it is asked in a visit. */
-export function firstTime(key: string): boolean {
-  try {
-    if (sessionStorage.getItem(key)) return false
-    sessionStorage.setItem(key, 'yes')
-  } catch { /* no storage: play it */ }
-  return true
-}

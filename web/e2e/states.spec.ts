@@ -137,6 +137,22 @@ function walk() {
 test.describe('double press', () => {
   test.use({ hasTouch: true })
   for (const how of ['Enter', 'touch', 'mouse']) {
+    test('Try to peek asks once and offers solo practice by ' + how, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      let rooms = 0
+      await page.route('**/api/rooms', route => {
+        rooms++
+        return route.fulfill({ status: 503 })
+      })
+      await page.goto('/peek')
+      await walk().twice(page, 'Open a practice room', how)
+      await expect(page.getByRole('alert')).toContainText('room')
+      await expect(page.getByRole('link', { name: 'Try solo practice' })).toHaveAttribute('href', '/')
+      await expect(page.locator('main')).not.toContainText('You saw')
+      await fits(page)
+      expect(rooms).toBe(1)
+    })
+
     test('habit sheet buttons act once by ' + how, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto('/habits')
@@ -154,6 +170,10 @@ test.describe('double press', () => {
       await expect(page.locator('body')).toHaveAttribute('data-printed', '1')
       await expect(page.locator('body')).toHaveAttribute('data-copied', '11')
       await expect(button(page, 'Opponent sheet')).toBeFocused()
+      await twice(page, 'Both', how)
+      await expect(page.getByRole('region', { name: 'Both teams' })).toBeVisible()
+      for (const name of ['Later', 'First', 'More filters', 'Fewer filters', 'Them']) await twice(page, name, how)
+      await expect(button(page, 'Them')).toHaveAttribute('aria-pressed', 'true')
     })
 
     test('play modes and seat buttons act once by ' + how, async ({ page }) => {
@@ -244,10 +264,15 @@ test.describe('double press', () => {
           await twice(p, mark)
           await expect(button(p, mark)).toHaveAttribute('aria-pressed', 'true')
         }
+        for (const job of ['Done', 'Partly', 'Not done']) {
+          await twice(p, job)
+          await expect(button(p, job)).toHaveAttribute('aria-pressed', 'true')
+        }
         await twice(p, 'Print it')
         await twice(p, 'Copy for team chat')
         await expect(p.locator('body')).toHaveAttribute('data-printed', '1')
-        await expect(p.locator('body')).toHaveAttribute('data-copied', '1')
+        if (where === 'solo') await twice(p, 'Copy a link to this round')
+        await expect(p.locator('body')).toHaveAttribute('data-copied', where === 'solo' ? '11' : '1')
         const saved = p.waitForEvent('download')
         await twice(p, 'Save as picture')
         expect((await saved).suggestedFilename()).toMatch(/\.png$/)
@@ -322,6 +347,8 @@ test.describe('double press', () => {
         await twice(page, 'Lock my arrow')
         await twice(page, 'Show it with 1 of 5')
         await twice(page, 'Put both side by side')
+        await twice(page, 'Step 1 s')
+        await expect(page.getByLabel('Round time')).toHaveValue('1')
         await twice(page, 'Change the words again')
         await expect(page.getByLabel('New sentence')).toBeVisible()
         await page.goBack()
@@ -385,6 +412,8 @@ test.describe('double press', () => {
         }
         await twice(coach, 'Show all five')
         await twice(coach, 'Put both side by side')
+        await twice(coach, 'Step 1 s')
+        await expect(coach.getByLabel('Round time')).toHaveValue('1')
       }
       await twice(coach, 'Finish with these words')
       await card(coach, 'Open a new room')

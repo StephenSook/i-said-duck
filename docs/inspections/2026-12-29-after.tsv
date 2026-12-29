@@ -1,0 +1,252 @@
+file	line	inspection	what WebStorm said
+web/src/art/Scene.tsx	8	GrazieInspection	A comma is probably missing here.
+web/src/art/Scene.tsx	11	JSUnusedGlobalSymbols	Unused function Scene
+web/src/art/drawn/coach-more.ts	19	DuplicatedCode	Duplicate code: lines 19-33
+web/src/art/drawn/coach.ts	28	DuplicatedCode	Duplicate code: lines 28-42
+web/src/art/drawn/five.ts	223	DuplicatedCode	Duplicate code: lines 223-223
+web/src/art/drawn/five.ts	225	DuplicatedCode	Duplicate code: lines 225-225
+web/src/art/drawn/five.ts	229	DuplicatedCode	Duplicate code: lines 229-229
+web/src/art/drawn/five.ts	231	DuplicatedCode	Duplicate code: lines 231-231
+web/src/art/drawn/five.ts	235	DuplicatedCode	Duplicate code: lines 235-235
+web/src/art/drawn/five.ts	237	DuplicatedCode	Duplicate code: lines 237-237
+web/src/art/scene.ts	13	GrazieInspection	'one page' is missing a hyphen.
+web/src/art/scenes.test.ts	53	GrazieStyle	Consider using 'the surrounding group'.
+web/src/art/scenes.test.ts	60	BadExpressionStatementJS	Expression statement is not assignment or call
+web/src/art/scenes/coach.svg	1	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/doorway-tall.svg	1	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/empty-chairs.svg	2	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/empty-chairs.svg	3	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/empty-chairs.svg	4	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/empty-chairs.svg	5	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/empty-chairs.svg	6	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/five-heads.svg	1	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/hero-wire.svg	1	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/joke-tall.svg	1	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/joke-wide.svg	1	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/loose-plug.svg	2	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/loose-plug.svg	3	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/loose-plug.svg	4	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/player.svg	1	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/straight-wires-tall.svg	1	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/straight-wires.svg	1	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/unplugged.svg	2	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/unplugged.svg	3	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/unplugged.svg	4	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/unplugged.svg	5	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/unplugged.svg	6	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/unplugged.svg	7	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/art/scenes/unplugged.svg	8	XmlHighlighting	Attribute data-part is not allowed here #loc
+web/src/coach/Cards.tsx	40	JSUnusedGlobalSymbols	Unused function useTeamCard
+web/src/coach/Cards.tsx	77	JSUnusedGlobalSymbols	Unused function SavedCards
+web/src/content.ts	2	ES6PreferShortImport	Import can be shortened
+web/src/env.d.ts	1	JSFileReferences	Cannot resolve directory vite
+web/src/env.d.ts	1	JSFileReferences	Cannot resolve file client
+web/src/habits/Both.test.tsx	9	JSUnusedGlobalSymbols	Unused property useHabits
+web/src/habits/cluster.ts	30	GrazieInspection	Did you mean 'number of'?
+web/src/habits/count.ts	170	GrazieInspection	Did you mean "it's" (contraction of "it is/has")?
+web/src/habits/count.ts	170	GrazieInspection	Did you mean the adverb 'anymore'?
+web/src/habits/data.test.ts	50	PointlessBooleanExpressionJS	Can be simplified to v
+web/src/habits/data.ts	1	ES6PreferShortImport	Import can be shortened
+web/src/habits/data.ts	15	ES6MissingAwait	Missing await for an async function call
+web/src/habits/habits.css	156	CssUnusedSymbol	Selector hb-two is never used
+web/src/habits/habits.css	157	CssUnusedSymbol	Selector hb-two is never used
+web/src/habits/habits.css	158	CssUnusedSymbol	Selector hb-two is never used
+web/src/habits/habits.css	215	CssUnusedSymbol	Selector hb-two is never used
+web/src/habits/habits.css	220	CssUnusedSymbol	Selector hb-two is never used
+web/src/habits/habits.css	221	CssUnusedSymbol	Selector hb-two is never used
+web/src/habits/habits.css	227	CssUnusedSymbol	Selector hb-two is never used
+web/src/habits/habits.css	232	CssUnusedSymbol	Selector hb-two is never used
+web/src/habits/habits.css	236	CssUnusedSymbol	Selector hb-two is never used
+web/src/habits/habits.css	237	CssUnusedSymbol	Selector hb-two is never used
+web/src/judges/Judges.test.tsx	61	HtmlUnknownTarget	Cannot resolve file 'judges'
+web/src/local/courtyard.ts	7	ES6PreferShortImport	Import can be shortened
+web/src/local/inLiveRoom.ts	6	ES6PreferShortImport	Import can be shortened
+web/src/local/link.test.ts	1	ES6PreferShortImport	Import can be shortened
+web/src/local/link.test.ts	228	DuplicatedCode	Duplicate code: lines 228-232
+web/src/local/link.test.ts	249	DuplicatedCode	Duplicate code: lines 249-253
+web/src/local/liveRoom.test.ts	44	JSUnusedGlobalSymbols	Unused function onSay
+web/src/local/liveRoom.ts	3	ES6PreferShortImport	Import can be shortened
+web/src/local/liveTicket.test.ts	27	HtmlRequiredLangAttribute	Missing required 'lang' attribute
+web/src/local/opening.ts	2	ES6PreferShortImport	Import can be shortened
+web/src/local/peekRoom.test.ts	33	JSUnusedGlobalSymbols	Unused field readyState
+web/src/local/room.ts	166	GrazieStyle	American English uses 'defense'
+web/src/local/roomKind.ts	1	ES6PreferShortImport	Import can be shortened
+web/src/local/roundLink.ts	14	PointlessBooleanExpressionJS	Can be simplified to room.phase === 'finished' && !!room.card && !room.passing && !room.recordings && room.seats.every(s => !s.joined && s.code === '') && conte
+web/src/local/roundLink.ts	69	PointlessBooleanExpressionJS	Can be simplified to !madeUp || Object.keys(extra).length || !Array.isArray(shown) || !shown.length || shown.some(s => 'habit' in s)
+web/src/local/session.test.ts	47	HtmlRequiredLangAttribute	Missing required 'lang' attribute
+web/src/local/session.ts	110	PointlessBooleanExpressionJS	Can be simplified to !navigator.onLine
+web/src/local/setup.ts	15	GrazieInspection	Consider adding a comma here to clarify the structure of the sentence.
+web/src/local/tabs.ts	1	ES6PreferShortImport	Import can be shortened
+web/src/local/ticket.ts	20	GrazieInspection	Possible typo detected.
+web/src/local/together.ts	4	ES6PreferShortImport	Import can be shortened
+web/src/local/tomorrow.test.tsx	15	ES6PreferShortImport	Import can be shortened
+web/src/local/useSeen.ts	1	ES6PreferShortImport	Import can be shortened
+web/src/local/useSteps.ts	74	JSUnusedAssignment	The value assigned to 'backup' is never used
+web/src/local/useSteps.ts	80	PointlessBooleanExpressionJS	Can be simplified to false
+web/src/local/useSteps.ts	116	JSUnusedGlobalSymbols	Unused interface Window
+web/src/local/wire.ts	1	ES6PreferShortImport	Import can be shortened
+web/src/map/curve.ts	128	GrazieInspection	Did you mean 'shortcut'?
+web/src/map/follow.ts	40	JSMismatchedCollectionQueryUpdate	Contents of collection cells are updated, but never queried
+web/src/map/orchard.fixture.ts	7	GrazieInspection	When a number forms part of an adjectival compound, use a hyphen.
+web/src/map/route.ts	64	GrazieInspection	Adverb repetition.
+web/src/motion/Kit.tsx	77	HtmlUnknownAnchorTarget	Cannot resolve anchor #wheel
+web/src/motion/Kit.tsx	78	HtmlUnknownAnchorTarget	Cannot resolve anchor #story
+web/src/motion/Kit.tsx	79	HtmlUnknownAnchorTarget	Cannot resolve anchor #split
+web/src/net/dial.test.ts	8	JSUnusedGlobalSymbols	Unused field OPEN
+web/src/reveal/Compare.tsx	18	GrazieStyle	British roots ending with '-our' usually have '-or' in American English
+web/src/reveal/Reveal.tsx	184	GrazieStyle	American English uses 'gray'
+web/src/reveal/diff.test.ts	34	Annotator	Identifier expected #loc
+web/src/reveal/diff.test.ts	34	CssInvalidHtmlTagReference	Selector matches unknown element Somebody
+web/src/reveal/diff.test.ts	34	CssInvalidHtmlTagReference	Selector matches unknown element alarm
+web/src/reveal/diff.test.ts	34	CssInvalidHtmlTagReference	Selector matches unknown element box
+web/src/reveal/diff.test.ts	34	CssInvalidHtmlTagReference	Selector matches unknown element clear
+web/src/reveal/diff.test.ts	34	CssInvalidHtmlTagReference	Selector matches unknown element first
+web/src/reveal/diff.test.ts	34	CssInvalidHtmlTagReference	Selector matches unknown element the
+web/src/reveal/diff.test.ts	36	Annotator	Identifier expected #loc
+web/src/reveal/diff.test.ts	36	CssInvalidHtmlTagReference	Selector matches unknown element Smoke
+web/src/reveal/diff.test.ts	36	CssInvalidHtmlTagReference	Selector matches unknown element gate
+web/src/reveal/diff.test.ts	36	CssInvalidHtmlTagReference	Selector matches unknown element long
+web/src/reveal/diff.test.ts	36	CssInvalidHtmlTagReference	Selector matches unknown element the
+web/src/reveal/diff.test.ts	36	CssInvalidHtmlTagReference	Selector matches unknown element wait
+web/src/reveal/diff.test.ts	38	CssInvalidHtmlTagReference	Selector matches unknown element Rush
+web/src/reveal/diff.test.ts	38	CssInvalidHtmlTagReference	Selector matches unknown element mid
+web/src/reveal/diff.test.ts	38	CssInvalidHtmlTagReference	Selector matches unknown element now
+web/src/reveal/first-look.test.tsx	205	RegExpRedundantEscape	Redundant character escape \] in RegExp
+web/src/reveal/first-look.test.tsx	279	RegExpRedundantEscape	Redundant character escape \] in RegExp
+web/src/reveal/history.ts	4	ES6PreferShortImport	Import can be shortened
+web/src/reveal/no-clash.test.tsx	11	ES6PreferShortImport	Import can be shortened
+web/src/reveal/result.css	12	CssUnresolvedCustomProperty	Cannot resolve --rows custom property
+web/src/reveal/result.css	12	CssUnusedSymbol	Selector strip is never used
+web/src/reveal/result.css	13	CssUnresolvedCustomProperty	Cannot resolve --row custom property
+web/src/reveal/result.css	13	CssUnusedSymbol	Selector strip-tick is never used
+web/src/reveal/result.test.tsx	251	RegExpSingleCharAlternation	Single character alternation in RegExp
+web/src/routes/More.tsx	4	ES6PreferShortImport	Import can be shortened
+web/src/routes/Saved.tsx	102	GrazieInspection	The verb 'delete' does not usually follow articles like 'a'. Check that 'delete' is spelled correctly; using 'delete' as a noun may be non-standard.
+web/src/routes/Solo.tsx	4	ES6PreferShortImport	Import can be shortened
+web/src/routes/Start.tsx	10	ES6PreferShortImport	Import can be shortened
+web/src/source/examples.test.ts	40	JSUnusedGlobalSymbols	Unused property duplicate
+web/src/source/examples.test.ts	42	JSUnusedGlobalSymbols	Unused property review
+web/src/source/examples.test.ts	53	JSUnusedGlobalSymbols	Unused property repeated
+web/src/source/fields.ts	180	JSUnusedGlobalSymbols	Unused constant brokenFiles
+web/src/source/index.ts	5	JSUnusedGlobalSymbols	Unused interface Window
+web/src/story/Untangle.tsx	101	JSUnusedGlobalSymbols	Unused property onUpdate
+web/src/story/example.test.tsx	8	JSUnusedGlobalSymbols	Unused property useOnline
+web/src/story/knot.ts	36	GrazieStyle	Consider using 'the surrounding group'.
+web/src/story/story.css	8	CssUnusedSymbol	Selector bar is never used
+web/src/story/story.css	9	CssUnusedSymbol	Selector logo is never used
+web/src/story/story.css	10	CssUnusedSymbol	Selector bar-end is never used
+web/src/story/story.css	18	CssUnusedSymbol	Selector logo is never used
+web/src/story/story.css	20	CssUnusedSymbol	Selector logo is never used
+web/src/story/story.css	28	CssUnusedSymbol	Selector lead is never used
+web/src/story/story.css	29	CssUnusedSymbol	Selector lead is never used
+web/src/story/story.css	41	CssUnusedSymbol	Selector shout is never used
+web/src/story/story.css	42	CssUnusedSymbol	Selector glyph is never used
+web/src/story/story.css	45	CssUnusedSymbol	Selector goodbye is never used
+web/src/story/story.css	45	CssUnusedSymbol	Selector shout is never used
+web/src/story/story.css	46	CssUnusedSymbol	Selector shouter is never used
+web/src/story/story.css	50	CssUnusedSymbol	Selector shouter is never used
+web/src/story/story.css	52	CssUnusedSymbol	Selector lead is never used
+web/src/story/story.css	54	CssUnusedSymbol	Selector shout is never used
+web/src/story/story.css	58	CssUnusedSymbol	Selector fall is never used
+web/src/story/story.css	59	CssUnusedSymbol	Selector lead is never used
+web/src/story/story.css	60	CssUnusedSymbol	Selector hang is never used
+web/src/story/story.css	62	CssUnusedSymbol	Selector hang-row is never used
+web/src/story/story.css	63	CssUnusedSymbol	Selector hang-row is never used
+web/src/story/story.css	64	CssUnusedSymbol	Selector hang-row is never used
+web/src/story/story.css	65	CssUnusedSymbol	Selector hang-row is never used
+web/src/story/story.css	66	CssUnusedSymbol	Selector hang-row is never used
+web/src/story/story.css	67	CssUnusedSymbol	Selector hang-row is never used
+web/src/story/story.css	68	CssUnusedSymbol	Selector hang-row is never used
+web/src/story/story.css	69	CssUnusedSymbol	Selector hang-row is never used
+web/src/story/story.css	70	CssUnusedSymbol	Selector strand is never used
+web/src/story/story.css	76	CssUnusedSymbol	Selector strand is never used
+web/src/story/story.css	79	CssUnusedSymbol	Selector knot is never used
+web/src/story/story.css	80	CssUnusedSymbol	Selector knot-stage is never used
+web/src/story/story.css	82	CssUnusedSymbol	Selector sunrise is never used
+web/src/story/story.css	83	CssUnusedSymbol	Selector knot-head is never used
+web/src/story/story.css	84	CssUnusedSymbol	Selector knot-titles is never used
+web/src/story/story.css	87	CssUnusedSymbol	Selector knot-stage is never used
+web/src/story/story.css	88	CssUnusedSymbol	Selector knot-art is never used
+web/src/story/story.css	95	CssUnusedSymbol	Selector joke-art is never used
+web/src/story/story.css	97	CssUnusedSymbol	Selector knot-stage is never used
+web/src/story/story.css	98	CssUnusedSymbol	Selector knot-head is never used
+web/src/story/story.css	99	CssUnusedSymbol	Selector knot-art is never used
+web/src/story/story.css	100	CssUnusedSymbol	Selector joke-art is never used
+web/src/story/story.css	107	CssUnusedSymbol	Selector port is never used
+web/src/story/story.css	108	CssUnusedSymbol	Selector disc is never used
+web/src/story/story.css	114	CssUnresolvedCustomProperty	Cannot resolve --ratio custom property
+web/src/story/story.css	118	CssUnusedSymbol	Selector wheel-nav is never used
+web/src/story/story.css	130	CssUnusedSymbol	Selector double-frame is never used
+web/src/story/story.css	147	CssUnusedSymbol	Selector throw-head is never used
+web/src/story/story.css	148	CssUnusedSymbol	Selector lead is never used
+web/src/story/story.css	151	CssUnusedSymbol	Selector skip-stack is never used
+web/src/story/story.css	167	CssUnusedSymbol	Selector throw-head is never used
+web/src/story/story.css	169	CssUnusedSymbol	Selector throw-head is never used
+web/src/story/story.css	174	CssUnusedSymbol	Selector throw-head is never used
+web/src/story/story.css	180	CssUnusedSymbol	Selector peekers is never used
+web/src/story/story.css	183	CssUnusedSymbol	Selector drift is never used
+web/src/story/story.css	189	CssUnusedSymbol	Selector drift is never used
+web/src/story/story.css	196	CssUnusedSymbol	Selector foot is never used
+web/src/story/story.css	198	CssUnusedSymbol	Selector goodbye is never used
+web/src/story/story.css	200	CssUnusedSymbol	Selector crop-description is never used
+web/src/story/story.css	201	CssUnusedSymbol	Selector crop-description is never used
+web/src/story/story.css	215	CssUnusedSymbol	Selector shout is never used
+web/src/story/story.css	216	CssUnusedSymbol	Selector lead is never used
+web/src/story/story.css	222	CssUnusedSymbol	Selector shout is never used
+web/src/story/story.css	223	CssUnusedSymbol	Selector shouter is never used
+web/src/style.css	1	CssUnknownTarget	Cannot resolve file 'tailwindcss'
+web/src/style.css	4	CssUnknownTarget	Cannot resolve directory 'fonts'
+web/src/style.css	4	CssUnknownTarget	Cannot resolve file 'title.woff2'
+web/src/style.css	5	CssUnknownTarget	Cannot resolve directory 'fonts'
+web/src/style.css	5	CssUnknownTarget	Cannot resolve file 'nunito.woff2'
+web/src/style.css	20	CssNoGenericFontName	Font property font-family does not have generic default
+web/src/style.css	42	CssUnusedSymbol	Selector light is never used
+web/src/style.css	88	CssUnresolvedCustomProperty	Cannot resolve --rows custom property
+web/src/style.css	89	CssUnresolvedCustomProperty	Cannot resolve --row custom property
+web/src/style.css	92	CssUnresolvedCustomProperty	Cannot resolve --entry custom property
+web/src/style.css	93	CssUnresolvedCustomProperty	Cannot resolve --entry custom property
+web/src/style.css	136	CssUnresolvedCustomProperty	Cannot resolve --gx custom property
+web/src/style.css	136	CssUnresolvedCustomProperty	Cannot resolve --gy custom property
+web/src/style.css	139	CssUnresolvedCustomProperty	Cannot resolve --gx custom property
+web/src/style.css	139	CssUnresolvedCustomProperty	Cannot resolve --gy custom property
+web/src/style.css	167	CssNoGenericFontName	Font property font-family does not have generic default
+web/src/style.css	171	CssUnusedSymbol	Selector lock-bar is never used
+web/src/style.css	194	CssUnusedSymbol	Selector lock-bar is never used
+web/src/style.css	197	CssUnusedSymbol	Selector intro is never used
+web/src/style.css	202	CssUnusedSymbol	Selector pill is never used
+web/src/style.css	204	CssUnusedSymbol	Selector pill is never used
+web/src/table/paper.ts	32	ExceptionCaughtLocallyJS	'throw' of exception caught locally
+web/src/table/scene.ts	20	GrazieStyle	American English uses '-er' instead of '-re'
+web/src/ui/corner.test.ts	69	RegExpRedundantEscape	Redundant character escape \] in RegExp
+web/src/ui/corner.test.ts	70	RegExpRedundantEscape	Redundant character escape \] in RegExp
+web/src/ui/corner.test.ts	84	JSUnusedGlobalSymbols	Unused property toggleAttribute
+web/src/ui/fit.ts	32	GrazieStyle	This wording could be more concise.
+web/src/ui/frame.css	23	CssOverwrittenProperties	Property min-height is overwritten
+web/src/ui/frame.css	23	CssOverwrittenProperties	Property min-height overwrites property min-height
+web/src/ui/frame.css	88	CssNoGenericFontName	Font property font-family does not have generic default
+web/src/ui/frame.css	96	CssUnusedSymbol	Selector big-title-md is never used
+web/src/ui/frame.css	97	CssUnusedSymbol	Selector big-title-xl is never used
+web/src/ui/frame.css	98	CssUnusedSymbol	Selector big-title-lg is never used
+web/src/ui/frame.css	99	CssUnusedSymbol	Selector big-title-xl is never used
+web/src/ui/frame.css	101	CssUnusedSymbol	Selector big-title-md is never used
+web/src/ui/frame.css	102	CssUnusedSymbol	Selector big-title-lg is never used
+web/src/ui/frame.css	104	CssUnusedSymbol	Selector big-title-xl is never used
+web/src/ui/frame.css	125	CssUnusedSymbol	Selector edge-body is never used
+web/src/ui/frame.css	165	CssUnusedSymbol	Selector intro is never used
+web/src/ui/frame.css	169	CssUnusedSymbol	Selector lock-bar is never used
+web/src/ui/frame.css	176	CssUnusedSymbol	Selector guide is never used
+web/src/ui/frame.css	326	CssUnresolvedCustomProperty	Cannot resolve --rows custom property
+web/src/ui/frame.css	343	CssUnusedSymbol	Selector sway is never used
+web/src/ui/frame.css	344	CssUnusedSymbol	Selector sway is never used
+web/src/ui/frame.css	345	CssUnusedSymbol	Selector sway is never used
+web/src/ui/frame.css	346	CssUnusedSymbol	Selector sway is never used
+web/src/ui/frame.css	347	CssUnusedSymbol	Selector sway is never used
+web/src/ui/frame.css	356	CssUnusedSymbol	Selector pad-box is never used
+web/src/ui/frame.css	366	CssUnresolvedCustomProperty	Cannot resolve --shut custom property
+web/src/ui/press.test.ts	41	JSUnusedGlobalSymbols	Unused property contains
+web/src/ui/press.test.ts	42	JSUnusedGlobalSymbols	Unused property contains
+web/src/ui/press.test.ts	88	JSUnusedGlobalSymbols	Unused property contains
+web/src/ui/states.test.tsx	12	ES6PreferShortImport	Import can be shortened
+web/src/ui/timing.test.ts	9	RegExpRedundantEscape	Redundant character escape \] in RegExp
+web/src/ui/timing.test.ts	11	RegExpRedundantEscape	Redundant character escape \] in RegExp
+web/src/us.ts	1	ES6PreferShortImport	Import can be shortened
