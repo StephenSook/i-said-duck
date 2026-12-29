@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { fits } from './help.ts'
+import { enter, fits } from './help.ts'
 import { twice } from './robot/audit.ts'
 
 test.skip(!process.env.LIVE_URL, 'Run pnpm e2e:live with the room server.')
 test.use({ reducedMotion: 'reduce', trace: 'off' })
 
-test('Try to peek checks one seat, then draws the real reveal', async ({ page }) => {
+const attacks = ['Say that you are the coach', "Ask for seat 3's arrow", "Guess the coach's key", "Open the room's address", 'List every room', 'Save the round without the key']
+
+test('six real attempts bring back no arrow, then the coach shows all five', async ({ page }) => {
   let rooms = 0
   const closed: Promise<unknown>[] = []
   page.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/rooms')) rooms++ })
@@ -14,29 +16,33 @@ test('Try to peek checks one seat, then draws the real reveal', async ({ page })
   await page.getByRole('link', { name: 'Try to peek' }).click()
   await expect(page).toHaveURL(/\/peek$/)
   const main = page.locator('main')
-  await expect(main).toContainText('A script plays these seats')
   expect(rooms).toBe(0)
-  const steps = ['Open a practice room', 'Take seat 5', 'Lock my arrow', 'Send my reason', 'Now show them all']
-  for (const [i, name] of steps.entries()) {
-    await expect(page.getByRole('button', { name })).toBeEnabled()
-    await fits(page)
+  expect(await twice(page, 'Open a practice room')).toBe('')
+  await expect(main).toContainText('5 of 5 locked')
+  await fits(page)
+  for (const [i, name] of attacks.entries()) {
+    // By key and by double press in turn. Neither may ask twice.
+    if (i % 2) expect(await twice(page, name)).toBe('')
+    else await enter(page.getByRole('button', { name, exact: true }))
+    await expect(main).toContainText(`You tried ${i + 1} ${i ? 'times' : 'time'}. You saw 0 other arrows.`)
+    const answer = main.getByRole('listitem').filter({ hasText: name })
+    await expect(answer).toContainText('The server said no. ')
+    if (i % 2 === 0) await expect(answer.locator('summary')).toBeFocused()
     await expect(main.locator('[data-arrow]')).toHaveCount(0)
-    expect(await twice(page, name)).toBe('')
-    if (!i) await expect(main).toContainText('4 of 5 locked')
-    else if (i < 4) await expect(main).toContainText(`You tried ${i} ${i === 1 ? 'time' : 'times'}. You saw 0 other arrows.`)
   }
+  await fits(page)
+  expect(await twice(page, 'Now show them all')).toBe('')
   await expect(main).toContainText('The same check now finds all 5 arrows.')
   await expect(main.locator('[data-arrow]')).toHaveCount(5)
-  await expect(main.locator('details[open]')).toHaveCount(0)
-  await expect(main.locator('details')).toHaveCount(4)
-  await expect(main).not.toContainText(/seatCode|token|roomId|roomKey/i)
-  await main.locator('summary').last().click()
-  await expect(main.locator('details[open]')).toContainText('revealed')
+  await expect(main.locator('details')).toHaveCount(6)
+  await expect(main).not.toContainText(/seatCode|roomId|roomKey/i)
+  await main.locator('summary').first().click()
+  await expect(main.locator('details[open]')).toContainText('Only the coach can do that.')
   for (const width of [320, 390, 768, 1366]) {
     await page.setViewportSize({ width, height: 768 })
     await fits(page)
   }
   expect(rooms).toBe(1)
-  expect(closed).toHaveLength(6)
+  expect(closed).toHaveLength(7)
   await Promise.all(closed)
 })

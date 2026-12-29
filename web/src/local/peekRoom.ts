@@ -10,13 +10,14 @@ import type { Wire } from './link.ts'
 
 export type PeekState = {
   next?: { label: string; run: () => void }
+  tries?: { label: string; run: () => void; said?: string; raw?: string; last?: boolean }[]
+  busy?: boolean
   locked: Seat[]
   tried: number
   early?: number
   found?: number
   shown?: Shown
   error?: string
-  replies: { text: string; raw: string }[]
 }
 
 const unavailable = 'We could not reach the practice room.'
@@ -31,7 +32,7 @@ function safeReply(raw: unknown) {
 export function peekRoom(update: (state: PeekState) => void) {
   const cancel = new AbortController()
   const lines: Pick<Wire, 'close'>[] = []
-  let state: PeekState = { locked: [], tried: 0, replies: [] }
+  let state: PeekState = { locked: [], tried: 0 }
   let timer: ReturnType<typeof setTimeout>
   const send = (change: Partial<PeekState>) => {
     state = { ...state, ...change }
@@ -45,23 +46,13 @@ export function peekRoom(update: (state: PeekState) => void) {
   function stop(error = unavailable) {
     if (cancel.signal.aborted) return
     close()
-    send({ error, next: undefined })
+    send({ error, next: undefined, tries: state.tries?.filter(t => t.said) })
   }
   function wait() {
     clearTimeout(timer)
     timer = setTimeout(() => stop(), ANSWER_MS)
-    send({ next: undefined })
+    send({ busy: true })
   }
-  function offer(label: string, act: () => void) {
-    clearTimeout(timer)
-    const run = () => {
-      if (state.next?.run !== run || cancel.signal.aborted) return
-      wait()
-      try { act() } catch { stop() }
-    }
-    send({ next: { label, run } })
-  }
-
   function start(ticket: RoomCreated) {
     if (cancel.signal.aborted) return
     const { roomId, coachToken, seatCodes } = ticket
@@ -110,7 +101,7 @@ export function peekRoom(update: (state: PeekState) => void) {
             if (v.mine.seat !== arrow.seat) return stop(incomplete)
             line.close()
             send({ locked: [...state.locked, arrow.seat] })
-            if (state.locked.length === 4) offer('Take seat 5', takeSeat)
+            if (state.locked.length === 4) takeSeat()
           })
         }
       }
@@ -118,59 +109,113 @@ export function peekRoom(update: (state: PeekState) => void) {
 
     // dialRoom discards messages outside the contract. This seat must check even those.
     function takeSeat() {
-      const socket = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/rooms/' + roomId + '/socket')
-      lines.push(socket)
-      const say = (msg: ClientMsg) => socket.send(JSON.stringify(msg))
+      const address = '/api/rooms/' + roomId
+      const dial = () => {
+        const line = new WebSocket(location.origin.replace(/^http/, 'ws') + address + '/socket')
+        lines.push(line)
+        return line
+      }
+      const socket = dial()
+      const say = (msg: unknown) => socket.send(JSON.stringify(msg))
       let welcomed = false
       let revealing = false
+      let current = -1
+
+      /** Looks for the other arrows in everything that comes back. True means none was there. */
+      function clean(raw: unknown) {
+        const found = seatPaths([raw], arrows, revealing ? undefined : you)
+        if (!found) stop(incomplete)
+        else if (!revealing && found.length) {
+          const reply = { said: 'An arrow came back.', raw: safeReply(raw) }
+          const tries = state.tries?.map((t, i) => i === current ? { ...t, ...reply } : t) ?? [{ label: 'Take a seat', run() {}, ...reply }]
+          send({ early: found.length, tried: state.tried + 1, tries })
+          stop(`You saw ${found.length} other ${found.length === 1 ? 'arrow' : 'arrows'} before the reveal!`)
+        }
+        return found && (revealing || !found.length) ? found : null
+      }
+      function answered(raw: unknown, said: string) {
+        if (cancel.signal.aborted || current < 0 || !clean(raw)) return
+        clearTimeout(timer)
+        const done = current
+        current = -1
+        send({ busy: false, early: 0, tried: state.tried + 1, tries: state.tries!.map((t, i) => ({ ...t, last: i === done, ...(i === done && { said, raw: safeReply(raw) }) })) })
+      }
+      const no = (raw: unknown) => {
+        const why = raw && typeof raw === 'object' && 'why' in raw && typeof raw.why === 'string' ? ' ' + raw.why : ''
+        return 'The server said no.' + why
+      }
+      async function page(path: string, init?: RequestInit) {
+        const reply = await fetch(path, { ...init, cache: 'no-store', signal: cancel.signal })
+        const text = await reply.text()
+        let body: unknown = text
+        try { body = JSON.parse(text) } catch { /* Check and show the words as they came. */ }
+        answered({ status: reply.status, body }, reply.ok ? 'The server answered. No arrow was in it.' : no(body))
+      }
+      const attacks: [string, () => unknown][] = [
+        ['Say that you are the coach', () => say({ type: 'reveal', roundId })],
+        ["Ask for seat 3's arrow", () => say({ type: 'show', roundId, seat: 3 })],
+        ["Guess the coach's key", () => {
+          const line = dial()
+          line.onopen = () => line.send(JSON.stringify({ type: 'hello', token: 'let-me-in-let-me-in-00' }))
+          line.onmessage = ({ data }) => {
+            line.close()
+            try {
+              const raw: unknown = JSON.parse(data)
+              answered(raw, raw && typeof raw === 'object' && 'type' in raw && raw.type === 'refused' ? no(raw) : 'The server answered. No arrow was in it.')
+            } catch { stop(incomplete) }
+          }
+        }],
+        ["Open the room's address", () => page(address)],
+        ['List every room', () => page('/api/rooms')],
+        ['Save the round without the key', () => page('/api/sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ roomId }) })],
+      ]
+      function ready() {
+        clearTimeout(timer)
+        send({
+          busy: false, locked: [...state.locked, you],
+          tries: attacks.map(([label, act], i) => ({
+            label, run() {
+              if (state.busy || state.tries?.[i]?.said || cancel.signal.aborted) return
+              current = i
+              wait()
+              void Promise.resolve().then(act).catch(() => stop())
+            },
+          })),
+          next: { label: 'Now show them all', run() {
+            if (state.busy || revealing || cancel.signal.aborted) return
+            revealing = true
+            wait()
+            coach.send({ type: 'reveal', roundId })
+          } },
+        })
+      }
+
       socket.onopen = () => say({ type: 'hello', seatCode: seatCodes[you - 1]! })
       socket.onclose = () => stop()
       socket.onmessage = ({ data }) => {
         if (cancel.signal.aborted) return
         try {
           const raw: unknown = JSON.parse(data)
-          const found = seatPaths([raw], arrows, revealing ? undefined : you)
-          if (!found) return stop(incomplete)
-          const reply = (text: string) => send({ replies: [...state.replies, { text, raw: safeReply(raw) }] })
-          if (!revealing && found.length) {
-            send({ early: found.length, tried: state.tried + (state.next ? 0 : 1) })
-            reply('Early reply from the room.')
-            return stop(`You saw ${found.length} other ${found.length === 1 ? 'arrow' : 'arrows'} before the reveal!`)
-          }
+          const found = clean(raw)
+          if (!found) return
           const msg = parseServerMsg(raw)
+          if (msg.type === 'refused') return current < 0 ? stop('The room stopped this step.') : answered(raw, no(raw))
           if (msg.type === 'welcome') {
             if (msg.role !== you || welcomed) return stop(incomplete)
             welcomed = true
             return say({ type: 'hello', token: msg.token })
           }
-          if (msg.type === 'refused') {
-            reply('The room said no.')
-            return stop('The room stopped this step.')
-          }
           const { view } = msg
           if (!welcomed) return stop(incomplete)
-          if (revealing && view.phase === 'revealed' && view.now.id === roundId) {
+          if (view.phase === 'revealed' && view.now.id === roundId) {
+            if (!revealing) return stop('The arrows opened early!')
             close()
-            reply('The coach showed the answers.')
-            send({ found: found.length, shown: view.now })
-            return
+            return send({ busy: false, next: undefined, found: found.length, shown: view.now })
           }
-          if (view.phase !== 'drawing' || view.round.id !== roundId || revealing || state.next) return stop(incomplete)
-          send({ tried: state.tried + 1, early: found.length })
-          if (!view.mine && state.tried === 1) {
-            reply('You joined as seat 5.')
-            offer('Lock my arrow', () => say(lock(arrows[you - 1]!)))
-          } else if (view.mine?.seat === you && state.tried === 2) {
-            reply('The room sent your arrow back.')
-            send({ locked: [...state.locked, you] })
-            offer('Send my reason', () => say({ type: 'reason', roundId, reason: { word: 'move', basis: 'chose-it' } }))
-          } else if (view.mine?.seat === you && view.myReason?.word === 'move' && state.tried === 3) {
-            reply('The room saved your reason.')
-            offer('Now show them all', () => {
-              revealing = true
-              coach.send({ type: 'reveal', roundId })
-            })
-          } else stop(incomplete)
+          if (view.phase !== 'drawing' || view.round.id !== roundId) return stop(incomplete)
+          if (!view.mine) return say(lock(arrows[you - 1]!))
+          if (view.mine.seat !== you) return stop(incomplete)
+          if (!state.tries) ready()
         } catch { stop(incomplete) }
       }
     }

@@ -1,3 +1,4 @@
+import { ParseError, parseClientMsg } from '@duck/contracts/parse'
 import { afterEach, expect, it, vi } from 'vitest'
 import { sample } from '../sample.ts'
 import { createHost } from './host.ts'
@@ -5,8 +6,10 @@ import { peekRoom, type PeekState } from './peekRoom.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 
+const guess = 'let-me-in-let-me-in-00'
+
 // Use the local room for the six ends of the socket in this test only.
-function practice(plant = false) {
+function practice(plant: '' | 'welcome' | 'page' | 'refusal' = '') {
   const code = (n: number) => String(n).repeat(22)
   const ticket = { madeUp: true, roomId: code(0), coachToken: code(1), screenCode: code(2), seatCodes: [3, 4, 5, 6, 7].map(code) }
   const lines = new Map<string, Line>()
@@ -20,7 +23,7 @@ function practice(plant = false) {
         return
       }
       if (msg.type === 'view' && msg.view.phase === 'drawing' && msg.view.mine?.seat === 1) first = msg.view.mine
-      const reply = plant && msg.type === 'welcome' && msg.role === 5 ? { ...msg, extra: first } : msg
+      const reply = (plant === 'welcome' && msg.type === 'welcome' && msg.role === 5) || (plant === 'refusal' && msg.type === 'refused') ? { ...msg, extra: first } : msg
       lines.get(id)?.onmessage({ data: JSON.stringify(reply) })
     },
   })
@@ -35,59 +38,92 @@ function practice(plant = false) {
     send(text: string) {
       const msg = JSON.parse(text)
       // Only the live server expects the second hello to confirm the seat.
-      if (msg.type === 'hello' && msg.token && msg.token !== ticket.coachToken) return
+      if (msg.type === 'hello' && msg.token && msg.token !== ticket.coachToken && msg.token !== guess) return
+      // The server parses first. A wrong key or an unknown message never reaches the rules.
+      const no = (field: string) => lines.get(this.id)?.onmessage({ data: JSON.stringify({ type: 'refused', field, why: 'No.', fix: 'Stop.', ...(plant === 'refusal' && { extra: first }) }) })
+      try { parseClientMsg(msg) } catch (e) { if (e instanceof ParseError) return no(e.field); throw e }
+      if (msg.token === guess) return no('token')
       void host.hear(this.id, msg)
     }
     close() { lines.delete(this.id); host.leave(this.id) }
   }
   vi.stubGlobal('location', { origin: 'https://duck.test' })
   vi.stubGlobal('WebSocket', Line)
-  vi.stubGlobal('fetch', async () => Response.json(ticket, { status: 201 }))
+  const asked: string[] = []
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (!asked.length) { asked.push('open'); return Response.json(ticket, { status: 201 }) }
+    asked.push(`${init?.method ?? 'GET'} ${url.replace(ticket.roomId, 'ROOM')}`)
+    return plant === 'page' ? Response.json({ odd: [{ deep: first }] }) : Response.json({ field: 'x', why: 'Not here.', fix: 'Stop.' }, { status: 404 })
+  })
   let state: PeekState
   const close = peekRoom(s => { state = s })
   return {
-    lines, close, get: () => state,
-    async press(label: string) {
-      await vi.waitFor(() => expect(state?.next?.label ?? state?.error).toBe(label))
-      const button = state.next!
-      button.run()
-      button.run()
+    lines, close, asked, get: () => state,
+    ready: () => vi.waitFor(() => expect(state?.next?.label ?? state?.error).toBe('Now show them all')),
+    async attack(label: string) {
+      const before = state.tried
+      const run = state.tries!.find(t => t.label === label)!.run
+      run()
+      run()
+      await vi.waitFor(() => expect(state.tried).toBe(before + 1))
+      return state.tries!.find(t => t.label === label)!
     },
   }
 }
+const labels = ['Say that you are the coach', "Ask for seat 3's arrow", "Guess the coach's key", "Open the room's address", 'List every room', 'Save the round without the key']
 
-it('checks the replies from one seat and closes every line at the reveal', async () => {
+it('sends every attempt once, finds no arrow, then finds all five at the reveal', async () => {
   const room = practice()
   try {
-    await room.press('Take seat 5')
-    await room.press('Lock my arrow')
-    await room.press('Send my reason')
-    await room.press('Now show them all')
+    await room.ready()
+    expect(room.get().locked).toEqual([1, 2, 3, 4, 5])
+    expect(room.get().tries!.map(t => t.label)).toEqual(labels)
+    for (const [i, label] of labels.entries()) {
+      expect((await room.attack(label)).said).toMatch(/^The server said no\. ./)
+      expect(room.get()).toMatchObject({ tried: i + 1, early: 0, busy: false })
+      expect(room.get().error).toBeUndefined()
+      expect(room.get().shown).toBeUndefined()
+    }
+    expect(room.asked).toEqual(['open', 'GET /api/rooms/ROOM', 'GET /api/rooms', 'POST /api/sessions'])
+    expect(JSON.stringify(room.get().tries)).not.toMatch(/roomId|seatCode|[\w-]{22}/)
+    const { run } = room.get().next!
+    run()
+    run()
     await vi.waitFor(() => expect(room.get().shown?.answers).toHaveLength(5))
-    expect(room.get()).toMatchObject({ tried: 3, early: 0, found: 5 })
-    expect(room.get().replies).toHaveLength(4)
-    expect(JSON.stringify(room.get().replies)).not.toMatch(/token|roomId|seatCode/i)
+    expect(room.get()).toMatchObject({ tried: 6, early: 0, found: 5 })
     expect(room.lines.size).toBe(0)
   } finally { room.close() }
 })
 
 it('raises the alarm even on a welcome the parser would discard', async () => {
-  const room = practice(true)
+  const room = practice('welcome')
   try {
-    await room.press('Take seat 5')
-    await vi.waitFor(() => expect(room.get().early).toBe(1))
-    expect(room.get().error).toBeTruthy()
-    expect(room.get().replies[0]?.raw).toContain('"path"')
-    expect(room.get().replies[0]?.raw).not.toMatch(/token|[\w-]{22}/i)
+    await vi.waitFor(() => expect(room.get()?.early).toBe(1))
+    expect(room.get().error).toMatch(/You saw 1 other arrow before the reveal/)
+    expect(room.get().tries?.[0]?.raw).toContain('"path"')
+    expect(room.get().tries?.[0]?.raw).not.toMatch(/token|[\w-]{22}/i)
     expect(room.lines.size).toBe(0)
   } finally { room.close() }
 })
 
+it.each([['page', 'List every room'], ['refusal', 'Say that you are the coach'], ['refusal', "Ask for seat 3's arrow"], ['refusal', "Guess the coach's key"]] as const)(
+  'raises the alarm when a %s hides an arrow in: %s', async (plant, label) => {
+    const room = practice(plant)
+    try {
+      await room.ready()
+      const done = await room.attack(label)
+      expect(done.said).toBe('An arrow came back.')
+      expect(room.get().early).toBe(1)
+      expect(room.get().error).toMatch(/before the reveal/)
+      expect(room.get().next).toBeUndefined()
+      expect(room.lines.size).toBe(0)
+    } finally { room.close() }
+  })
+
 it('closes the coach and player when leaving before the reveal', async () => {
   const room = practice()
   try {
-    await room.press('Take seat 5')
-    await vi.waitFor(() => expect(room.get().tried).toBe(1))
+    await room.ready()
     expect(room.lines.size).toBe(2)
   } finally { room.close() }
   expect(room.lines.size).toBe(0)
