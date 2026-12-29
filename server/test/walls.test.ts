@@ -93,7 +93,6 @@ describe('match rounds', () => {
   beforeEach(async () => {
     await env.DB.batch(['match_files', 'match_versions', 'settings'].map((name) => env.DB.prepare(`DELETE FROM ${name}`)))
     await set('DATA_MODE', 'match')
-    await set('JUDGE_LINK', 'everyone')
   })
 
   for (const as of ['world', 'maps'] as const) it(`use the walls that were uploaded with them, from ${as}`, async () => {

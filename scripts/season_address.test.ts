@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 
 const ASK = '/solo/now'
-type Row = { mode: string | null, version: string | null, ready: number }
+type Row = { mode: string | null, version: string | null, link?: string, ready: number }
 // Loaded by its path, because the types of the server do not belong in this folder.
 const SERVER = '../server/src/match.ts'
-const { solo } = await import(SERVER) as { solo(request: Request, db: unknown, path: string): Promise<Response> }
+const { solo } = await import(SERVER) as { solo(request: Request, env: { DB: unknown }, url: URL): Promise<Response> }
 const read = (path: string) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 const phones = {
   iPhone: ['apps/ios/Packages/DuckKit/Sources/DuckKit/SeasonHTTP.swift', 'apps/ios/Packages/DuckKit/Tests/DuckKitTests/SeasonTests.swift'],
@@ -20,7 +20,8 @@ afterEach(() => { vi.useRealTimers() })
 async function answer(row: Row) {
   vi.useFakeTimers({ now: Date.UTC(2027, 0, 15), toFake: ['Date'] }) // a day on which match files may be on
   const db = { prepare: () => ({ bind: () => ({ first: async () => row }) }) }
-  return solo(new Request('https://duck.example' + ASK), db, ASK)
+  const url = new URL('https://duck.example' + ASK)
+  return solo(new Request(url), { DB: db }, url)
 }
 
 it('the server names a season, and says null when match files are off', async () => {
@@ -29,6 +30,8 @@ it('the server names a season, and says null when match files are off', async ()
   expect(on.headers.get('content-type')).toMatch(/^application\/json(;\s*charset=utf-8)?$/i)
   expect(await on.text()).toBe('{"address":"/solo/v1/"}')
   expect(await (await answer({ mode: null, version: null, ready: 0 })).text()).toBe('{"address":null}')
+  // Behind the judge link, a page without it hears the same as when match files are off.
+  expect(await (await answer({ mode: 'judges', version: 'v1', link: 'a'.repeat(64), ready: 1 })).text()).toBe('{"address":null}')
 })
 
 it.each(Object.entries(phones))('the %s app asks the same address, and its tests use the answer the server gives', async (_name, [app, tests]) => {

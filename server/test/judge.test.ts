@@ -26,7 +26,7 @@ beforeEach(async () => {
   for (const s of rooms.scenes) s.scene.madeUp = false
   await put('rooms', JSON.stringify(rooms))
   await set('MATCH_VERSION', 'v1')
-  await set('DATA_MODE', 'match')
+  await set('DATA_MODE', 'judges')
   await set('JUDGE_LINK', hash(CODE))
 })
 afterEach(() => { vi.restoreAllMocks() })
@@ -63,7 +63,7 @@ describe('without the link', () => {
     expect(await all()).toEqual(locked)
   })
   it('a missing or broken lock lets nobody in, not even with the right code', async () => {
-    for (const value of [null, '', CODE, 'Everyone', ' everyone', hash(CODE).toUpperCase(), hash(CODE).slice(1)]) {
+    for (const value of [null, '', CODE, 'everyone', 'match', hash(CODE).toUpperCase(), hash(CODE).slice(1)]) {
       if (value === null) await env.DB.prepare("DELETE FROM settings WHERE name = 'JUDGE_LINK'").run()
       else await set('JUDGE_LINK', value)
       expect([value, await seen(pass())]).toEqual([value, []])
@@ -86,7 +86,7 @@ describe('the link', () => {
     await set('DATA_MODE', 'made-up')
     expect(await closed('/solo/judge/' + CODE)).toEqual([303, '/judges?closed', null])
     vi.spyOn(Date, 'now').mockReturnValue(MATCH_ENDS)
-    await set('DATA_MODE', 'match')
+    await set('DATA_MODE', 'judges')
     expect(await closed('/solo/judge/' + CODE)).toEqual([303, '/judges?closed', null])
   })
   it('stops working for everybody when a new one is made', async () => {
@@ -103,8 +103,8 @@ describe('the link', () => {
     await set('DATA_MODE', 'made-up')
     expect(await seen(pass())).toEqual([])
   })
-  it('is not needed when everybody may look', async () => {
-    await set('JUDGE_LINK', 'everyone')
+  it('is not needed when the switch says match, for everybody', async () => {
+    await set('DATA_MODE', 'match')
     expect(await seen()).toEqual(['now', ...SOLO_FILES, 'room'])
   })
 })
@@ -161,7 +161,7 @@ describe('somebody with a saved match session', () => {
     expect((await visit(`/solo/saved-${ID}/habits.json`)).status).toBe(404)
     await set('DATA_MODE', 'made-up')
     expect([await season(`/solo/now?saved=${ID}`), (await visit(`/solo/saved-${ID}/world.json`)).status]).toEqual([null, 404])
-    await set('DATA_MODE', 'match')
+    await set('DATA_MODE', 'judges')
     await env.DB.prepare('DELETE FROM sessions').run()
     await save(0)
     expect([await season(`/solo/now?saved=${ID}`), (await visit(`/solo/saved-${ID}/world.json`)).status]).toEqual([null, 404])

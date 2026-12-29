@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 import { madeUp, sample } from '../content.ts'
 import { fitsMap } from '../ground.ts'
 import type { World } from '../map/route.ts'
+import type { Guest } from '../source/guest.ts'
 import { selected } from '../source/index.ts'
 
 export const InLiveRoom = createContext(false)
@@ -17,11 +18,22 @@ export function lobbySource(map: string): boolean | null {
   return flags.size === 1 ? [...flags][0]! : null
 }
 
+/** Floors for a page that was let into a match room, or got the link of a saved match session. It does not hold the season itself. */
+let lent: World[] = []
+/** Loads those floors when a round needs one that this page does not have. If that fails, the page says that it cannot open the round. */
+export async function borrowFloors(kind: Guest, id: string, scenes: PublicScene[]) {
+  if (!needsFloor(scenes)) return
+  try { lent = await (await import('../source/guest.ts')).guestFloors(kind, id) } catch { /* the page has no floor for this round */ }
+}
+export const needsFloor = (scenes: PublicScene[]) => scenes.some(scene => !scene.madeUp && !roomFloor(scene))
+
 export function roomFloor(scene: PublicScene, season = selected, extra?: World[]): World | 'loading' | null {
   if (fitsMap(scene, sample.world)) return sample.world
   const worlds = season?.data.worlds
   const world = worlds && Object.hasOwn(worlds, scene.map) && worlds[scene.map]
   if (world && fitsMap(scene, world)) return world
+  const guest = lent.find(w => fitsMap(scene, w))
+  if (guest) return guest
   if (!scene.madeUp || !packedMap(scene.map)) return null
   return extra ? extra.find(w => fitsMap(scene, w)) ?? null : 'loading'
 }

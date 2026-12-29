@@ -1,0 +1,89 @@
+import type { World } from '../map/route.ts'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { sample } from '../content.ts'
+import { soloFiles } from '../habits/testing.ts'
+import { dialRoom } from '../net/dial.ts'
+import { names } from '../source/read.ts'
+import { roomFloor } from './inLiveRoom.ts'
+import { connect } from './link.ts'
+import { dialLive } from './liveRoom.ts'
+
+vi.mock('../source/index.ts', () => ({ seasonId: 'sample', selected: undefined }))
+vi.mock('../net/dial.ts', () => ({ dialRoom: vi.fn(() => ({ send: vi.fn(), close: vi.fn() })) }))
+
+const ROOM = 'r'.repeat(22)
+const files = JSON.parse(JSON.stringify(soloFiles(false)).replaceAll('"madeUp":true', '"madeUp":false')) as ReturnType<typeof soloFiles>
+const roof = soloFiles(true).scenes.find(r => r.scene.map === 'rooftops')!.scene
+const scene = { ...roof, madeUp: false }
+const asked: string[] = []
+/** The server's part: the floors of this one room, and 404 for everything else. */
+function serve(change: (name: string, body: unknown) => unknown = (_, body) => body, wait?: Promise<void>) {
+  vi.stubGlobal('location', { origin: 'https://duck.test' })
+  vi.stubGlobal('fetch', async (url: string | URL) => {
+    const { pathname, search } = new URL(String(url), 'https://duck.test')
+    asked.push(pathname + search)
+    await wait
+    if (pathname === '/solo/now') return Response.json({ address: search === '?room=' + ROOM ? `/solo/room-${ROOM}/` : null })
+    const name = pathname.replace(`/solo/room-${ROOM}/`, '').replace('.json', '')
+    const body = change(name, name === 'world' ? files.world : name === 'maps' ? { madeUp: files.maps.madeUp, maps: files.maps.maps } : null)
+    return body ? Response.json(body, { headers: { 'x-season-version': 'room-' + ROOM } }) : new Response(null, { status: 404 })
+  })
+}
+function sit(roomId = ROOM) {
+  vi.mocked(dialRoom).mockClear()
+  const link = connect({ roomId, seatCode: 'code', remember: false, dial: dialLive })
+  const heard = vi.mocked(dialRoom).mock.calls[0]![1]
+  const view = (view: object) => heard.message({ type: 'view', view } as Parameters<typeof heard.message>[0])
+  return { link, heard, view }
+}
+const drawing = (id: string, on: object = scene) => ({ phase: 'drawing', round: { id, scene: on }, mine: null, myReason: null })
+const phase = (link: ReturnType<typeof sit>['link']) => { const { view } = link.get(); return view && ('round' in view ? view.round.id : view.phase) }
+
+beforeEach(() => { asked.length = 0 })
+afterEach(() => { vi.unstubAllGlobals() })
+
+// The floors stay for the page once they are here, so the tests of what goes wrong come first.
+it.each([
+  ['the server says no', undefined, 'x'.repeat(22)],
+  ['a file is missing', (name: string, body: unknown) => name === 'maps' ? null : body, ROOM],
+  ['a file has a wrong shape', (name: string, body: unknown) => name === 'world' ? { ...body as World, walls: [[1]] } : body, ROOM],
+  ['a file has a field that should not leave the server', (name: string, body: unknown) => name === 'world' ? { ...body as World, habits: [] } : body, ROOM],
+])('says that it cannot open the round when %s', async (_, change, roomId) => {
+  serve(change)
+  const { link, view } = sit(roomId)
+  view(drawing('one'))
+  await vi.waitFor(() => expect(link.get().mismatch).toBe('sample'))
+  expect(link.get().view).toBeNull()
+  link.close()
+})
+
+it('asks for nothing while every round is made up', () => {
+  serve()
+  const { link, view } = sit()
+  view(drawing('one', sample.scenes[0]!.scene))
+  view({ phase: 'lobby', seats: [] })
+  expect([phase(link), asked]).toEqual(['lobby', []])
+  link.close()
+})
+
+it('keeps what the room says in order while the floors load, and drops it when the line does', async () => {
+  let go = () => {}
+  serve(undefined, new Promise<void>(done => { go = done }))
+  const { link, heard, view } = sit()
+  view(drawing('old'))
+  heard.lost('left')
+  heard.open()
+  view(drawing('one'))
+  view(drawing('two'))
+  expect(phase(link)).toBeNull()
+  const seen: unknown[] = []
+  link.subscribe(() => seen.push(phase(link)))
+  go()
+  await vi.waitFor(() => expect(phase(link)).toBe('two'))
+  expect(seen.filter((id, i) => id && id !== seen[i - 1])).toEqual(['one', 'two'])
+  expect(roomFloor(scene)).toMatchObject({ name: 'rooftops', madeUp: false })
+  // The floors and nothing else of the season.
+  expect(asked.toSorted()).toEqual([`/solo/now?room=${ROOM}`, `/solo/room-${ROOM}/maps.json`, `/solo/room-${ROOM}/world.json`])
+  for (const name of Object.values(names)) if (name !== 'world' && name !== 'maps') expect(asked.join()).not.toContain(`/${name}.json`)
+  link.close()
+})

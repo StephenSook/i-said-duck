@@ -19,25 +19,25 @@ const COOKIE = '__Host-judge'
 export const passOf = (request: Request) => request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-judge=([\w-]{22})(?:;|$)/)?.[1] ?? null
 
 /** `unknown` means that nobody answered: the database is down, slow or not set up. Only an open room may treat that as a pause.
- *  `lock` is the setting JUDGE_LINK: the fingerprint of the code in the judge link, or `everyone`. */
-export type Said = { mode: 'on' | 'off' | 'unknown'; version: string | null; lock: string | null }
-/** Only these two open the lock. No setting, or any other one, lets nobody in. */
-const opens = (lock: string | null, pass: string | null) => lock === 'everyone' || (pass !== null && lock === fingerprint(pass))
+ *  DATA_MODE is `match` for everyone, or `judges` for people with the judge link. A build from before the lock does not know `judges`, so there it means off.
+ *  `link` is the setting JUDGE_LINK, the fingerprint of the code in that link. Without it nobody gets in. */
+export type Said = { mode: 'on' | 'off' | 'unknown'; version: string | null; everyone: boolean; link: string | null }
+const said = (mode: Said['mode']): Said => ({ mode, version: null, everyone: false, link: null })
+const opens = ({ everyone, link }: Said, pass: string | null) => everyone || (pass !== null && link === fingerprint(pass))
 /** Asked again every time and never remembered, so off means off at the next request. With a version, on also means that this version was checked and not deleted. */
 export async function askSwitch(db: D1Database, wanted?: string): Promise<Said> {
-  const off: Said = { mode: 'off', version: null, lock: null }
-  if (Date.now() >= MATCH_ENDS) return off
+  if (Date.now() >= MATCH_ENDS) return said('off')
   let timer: ReturnType<typeof setTimeout> | undefined
   // A database that hangs must not hold up a page or a room.
   const late = new Promise<'late'>((done) => { timer = setTimeout(() => done('late'), PATIENCE) })
   try {
     const row = await Promise.race([late, db.prepare(`WITH said AS (SELECT (SELECT value FROM settings WHERE name = 'DATA_MODE') AS mode, coalesce(?1, (SELECT value FROM settings WHERE name = 'MATCH_VERSION')) AS version)
-      SELECT mode, version, (SELECT value FROM settings WHERE name = 'JUDGE_LINK') AS lock, EXISTS (SELECT 1 FROM match_versions v WHERE v.version = said.version AND v.ready = 1) AS ready FROM said`)
-      .bind(wanted ?? null).first<{ mode: string | null; version: string | null; lock: string | null; ready: number }>()])
-    if (row === 'late' || !row) return { mode: 'unknown', version: null, lock: null }
-    if (Date.now() >= MATCH_ENDS || row.mode !== 'match' || !row.ready || !row.version || !NAME.test(row.version)) return off
-    return { mode: 'on', version: row.version, lock: row.lock }
-  } catch { return { mode: 'unknown', version: null, lock: null } } finally { clearTimeout(timer) }
+      SELECT mode, version, (SELECT value FROM settings WHERE name = 'JUDGE_LINK') AS link, EXISTS (SELECT 1 FROM match_versions v WHERE v.version = said.version AND v.ready = 1) AS ready FROM said`)
+      .bind(wanted ?? null).first<{ mode: string | null; version: string | null; link: string | null; ready: number }>()])
+    if (row === 'late' || !row) return said('unknown')
+    if (Date.now() >= MATCH_ENDS || (row.mode !== 'match' && row.mode !== 'judges') || !row.ready || !row.version || !NAME.test(row.version)) return said('off')
+    return { mode: 'on', version: row.version, everyone: row.mode === 'match', link: row.link }
+  } catch { return said('unknown') } finally { clearTimeout(timer) }
 }
 
 async function read(db: D1Database, version: string, name: string): Promise<string | null> {
@@ -47,8 +47,9 @@ async function read(db: D1Database, version: string, name: string): Promise<stri
 
 /** The rounds for a new live room, or null for the made-up ones. A coach without the judge link gets made-up ones, and so does everybody after a fault. */
 export async function matchRounds(db: D1Database, pass: string | null): Promise<{ version: string; rounds: Rounds } | null> {
-  const { mode, version, lock } = await askSwitch(db)
-  if (mode !== 'on' || !version || !opens(lock, pass)) return null
+  const now = await askSwitch(db)
+  const { version } = now
+  if (!version || !opens(now, pass)) return null
   try {
     const text = await read(db, version, 'rooms')
     if (!text) return null
@@ -86,25 +87,24 @@ const cookie = (code: string, seconds: number) => `${COOKIE}=${code}; Path=/; Se
 /** GET /solo/judge/<code> is the judge link. It keeps the code in a cookie until judging ends. GET /solo/judge/leave takes it away again. */
 async function judge(db: D1Database, code: string): Promise<Response> {
   if (code === 'leave') return move('/', cookie('', 0))
-  const { mode, lock } = await askSwitch(db)
-  if (mode !== 'on' || !/^[\w-]{22}$/.test(code) || lock !== fingerprint(code)) return move('/judges?closed')
+  const { version, link } = await askSwitch(db)
+  if (!version || !/^[\w-]{22}$/.test(code) || link !== fingerprint(code)) return move('/judges?closed')
   return move('/', cookie(code, Math.floor((MATCH_ENDS - Date.now()) / 1000)))
 }
 
 /** Somebody who was let into a match room, or got the link of a saved match session, needs its map to draw on. The id is that link, and nobody can guess it.
  *  It opens the maps and nothing else: no habits, no counts, no rounds. */
 async function guest(env: Env, kind: string, id: string): Promise<Said> {
-  const none: Said = { mode: 'off', version: null, lock: null }
   try {
     if (kind === 'room') {
       const version = await env.ROOMS.getByName(id).matchVersion()
-      return version ? await askSwitch(env.DB, version) : none
+      return version ? await askSwitch(env.DB, version) : said('off')
     }
     const row = await env.DB.prepare('SELECT from_match FROM sessions WHERE id = ?').bind(id).first<{ from_match: number }>()
-    return row?.from_match === 1 ? await askSwitch(env.DB) : none
+    return row?.from_match === 1 ? await askSwitch(env.DB) : said('off')
   } catch (e) {
     logFailure('find the maps of a room', e)
-    return { ...none, mode: 'unknown' }
+    return said('unknown')
   }
 }
 const MAPS: Record<string, (file: string) => string> = {
@@ -127,17 +127,18 @@ export async function solo(request: Request, env: Env, { pathname: path, searchP
       const id = searchParams.get(kind)
       if (id !== null) return say(/^[\w-]{22}$/.test(id) && (await guest(env, kind, id)).version ? `/solo/${kind}-${id}/` : null)
     }
-    const { version, lock } = await askSwitch(db)
-    return say(version && opens(lock, passOf(request)) ? `/solo/${version}/` : null)
+    const now = await askSwitch(db)
+    return say(opens(now, passOf(request)) && now.version ? `/solo/${now.version}/` : null)
   }
   const [, folder, name] = path.match(/^\/solo\/([\w-]{1,64})\/([a-z/]{1,20})\.json$/) ?? []
   if (!folder || !name || !SOLO_FILES.includes(name)) return empty(404)
   const [, kind, id] = folder.match(/^(room|saved)-([\w-]{22})$/) ?? []
   const cut = MAPS[name]
   if (kind && !cut) return empty(404)
-  const { mode, version, lock } = kind ? await guest(env, kind, id!) : await askSwitch(db, folder)
-  if (mode !== 'on' || !version) return empty(mode === 'unknown' ? 503 : 404)
-  if (!kind && !opens(lock, passOf(request))) return empty(404)
+  const now = kind ? await guest(env, kind, id!) : await askSwitch(db, folder)
+  const { version } = now
+  if (!version) return empty(now.mode === 'unknown' ? 503 : 404)
+  if (!kind && !opens(now, passOf(request))) return empty(404)
   try {
     const text = await read(db, version, `solo/${name}`)
     if (text === null) return empty(404)

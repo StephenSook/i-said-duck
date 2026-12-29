@@ -7,9 +7,10 @@ export const names: Record<keyof Documents, string> = {
 }
 
 export const limit = 2_000_000
-async function read(url: URL, version: string, signal: AbortSignal): Promise<unknown> {
+export async function read(url: URL, version: string, signal: AbortSignal): Promise<unknown> {
+  // The judge link is a cookie of our own site. Without it the server closes the files.
   const response = await fetch(url, {
-    signal, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+    signal, cache: 'no-store', credentials: 'same-origin', redirect: 'error', referrerPolicy: 'no-referrer',
     headers: { Accept: 'application/json' },
   })
   if (response.status !== 200 || response.headers.get('X-Season-Version') !== version ||
