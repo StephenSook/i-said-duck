@@ -130,7 +130,7 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
         <Poster title={<>
           <Title lines={us ? ['Coach the', 'attackers'] : ['Same words.', 'Five', 'ways.']} size={us ? 'lg' : 'xl'} stack="narrow"
             className="max-[390px]:[--cap:24px] min-[390px]:max-sm:[--cap:36px]" />
-          {!us && <p className="start-about">For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?</p>}
+          {!us && !edit && <p className="start-about">For VALORANT coaches. Say one sentence. Five players draw their moves. How many plans do you see?</p>}
         </>} coach={edit ? 'rewrites' : 'says'}>
           <form className="start-in max-lg:gap-2 max-[480px]:gap-1" onKeyDown={e => {
             if (e.key === 'Escape' && edit && !us && !waiting) {

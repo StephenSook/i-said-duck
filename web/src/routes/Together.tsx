@@ -190,7 +190,7 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
       </div>}
       {demo && view.phase !== 'writing' && <p className="print:hidden">{view.phase === 'revealed' || view.phase === 'finished'
         ? 'Demonstration. Empty seats have no answer.'
-        : 'Demonstration. Draw one arrow for each seat. All five are you.'}</p>}
+        : 'Demonstration. All five are you.'}</p>}
       <div className={`grid items-start gap-4 print:block ${layout}`} onFocus={e => {
         e.currentTarget.querySelector('[data-active]')?.removeAttribute('data-active')
         e.target.closest('[data-viewer]')?.setAttribute('data-active', '')
@@ -209,7 +209,7 @@ function Screens({ coach, room, ticket, again, turn, move, done }: {
           }
           return <section ref={arrived} className="card tile grid gap-4 print:hidden" data-viewer="phone" aria-label={`Phone, seat ${seat}`}>
             <div className="flex flex-wrap items-center gap-2">
-              <b className="w-full sm:w-auto">{demo ? 'Phone' : locked ? instruction : 'Pass the laptop'}</b>
+              {(demo || locked) && <b className="w-full sm:w-auto">{demo ? 'Phone' : instruction}</b>}
               {SEATS.map(n => <SeatButton key={n} n={n} current={n === seat} take={pass} preview={view.phase !== 'coach-waiting'}
                 taken={view.phase === 'coach-waiting' && done.includes(n)}
                 disabled={demo ? view.phase === 'coach-waiting' && link.busy : n !== seat && (!locked || link.busy)} />)}

@@ -1,4 +1,4 @@
-import { ourTurret, perspective } from '../us.ts'
+import { attack, ourTurret, perspective } from '../us.ts'
 import type { Draft, Seat, View } from '@duck/contracts'
 import { Five, Head } from '../art/Figures.tsx'
 import { Why } from '../draw/Why.tsx'
@@ -66,7 +66,7 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
   const source = room.recordings?.[roundId]
   const madeUpRound = world.madeUp && (!!run || !!room.recordings)
   const alone = !room.passing && !source && !run
-  const context = room.habitId === ourTurret ? perspective(alone, coach.phase === 'revealed' ? coach.now.answers.length : undefined) : ''
+  const context = room.habitId !== ourTurret ? '' : room.passing ? attack : perspective(alone, coach.phase === 'revealed' ? coach.now.answers.length : undefined)
   const reveal = () => tell('coach', { type: 'reveal', roundId })
   const startOver = together && <button type="button" className="toggle mt-4 self-start print:hidden" onClick={() => restart()}>Start over</button>
 
@@ -96,7 +96,7 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
             {together && <section className="card grid gap-3" aria-label="Coach screen" data-viewer="coach">
               <h2 className="m-0 text-2xl font-black">Coach</h2>
               <p className="typed m-0 text-xl font-black">"{coach.round.wording}"</p>
-              <p className="m-0">{run ? 'Draw or skip to see the five.' : 'All five are you.'}</p>
+              {!run && <p className="m-0">All five are you.</p>}
             </section>}
             <section className="card" aria-label={together ? 'Phone' : undefined} data-viewer={together ? 'phone' : undefined}>
               {together && <b>Phone</b>}
@@ -104,13 +104,13 @@ export function Steps({ together = false, room, mine, waiting, side, seat, coach
                 roundEndsAt={me.round.roundEndsAt} abilities={ABILITIES} busy={waiting} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
                 <div className="seat-head"><Head seat={seat!} /><Title lines={[run ? 'Your arrow' : `Seat ${seat} of 5`]} size="md" /></div>
                 {run ? <b>{runLabel(run)}</b> : <Seats locked={room.now.answers.map((a) => a.seat)} you={seat} />}
-                {run && matches.length > 1 && <label className="grid min-w-0 gap-1">Choose a recording
-                  <select className="pick min-w-0" disabled={waiting} value={run.id} onChange={e => chooseRecording(e.target.value)}>
+                {run && matches.length > 1 && <label className="grid min-w-0 gap-1">Recording
+                  <select aria-label="Choose a recording" className="pick min-w-0" disabled={waiting} value={run.id} onChange={e => chooseRecording(e.target.value)}>
                     {matches.map((r, i) => <option key={r.id} value={r.id}>{i + 1}. {r.group} {day(r.recordedOn)}</option>)}
                   </select>
                 </label>}
                 <p className="typed m-0 text-2xl leading-tight font-black">"{me.round.wording}"</p>
-                <p className="m-0 text-base">{readable(me.round.notes.text)} {!context && alone && <b>All five are you.</b>}</p>
+                <p className="m-0 text-base">{readable(me.round.notes.text)} {!together && !context && alone && <b>All five are you.</b>}</p>
               </DrawPad>
               {run && <button type="button" className="toggle mt-3" disabled={waiting} onClick={reveal}>Skip drawing, show the five</button>}
               {alone && room.now.answers.length > 0 && <button type="button" className="toggle mt-3" onClick={reveal}>Show it with {room.now.answers.length} of 5</button>}

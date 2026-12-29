@@ -48,7 +48,7 @@ export function SeatCodes({ ticket, joined, fallback = false }: { ticket: RoomCr
           )
         })}
       </ul>
-      {!fallback && <p className="m-0 text-base">{live ? 'Scan a code or open its link.' : 'This practice room works in this browser only. Other devices cannot join.'}</p>}
+      {!fallback && !live && <p className="m-0 text-base">This practice room works in this browser only. Other devices cannot join.</p>}
     </div>
   )
 }

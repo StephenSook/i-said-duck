@@ -39,7 +39,7 @@ export function Outside({ at, fault, started, onJoin, live }: { at: LinkState['a
   )
   if (at === 'no-room') return (
     <Card title={['No room is', 'open here']} unplugged>
-      <p className="m-0">This practice room lives in the coach's own browser. Open the link in the same browser as the coach's page, while that page is open.</p><Ways />
+      <p className="m-0">Open the link in the same browser as the coach's page, while that page is open.</p><Ways />
     </Card>
   )
   return <Card title={['Take', 'your seat']}><SeatCode fault={fault} onJoin={onJoin} /></Card>
