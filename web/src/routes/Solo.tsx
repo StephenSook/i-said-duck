@@ -6,7 +6,6 @@ import { exampleFor, madeUp, headers, type Content } from '../content.ts'
 import type { apply, ReadRound } from '../local/room.ts'
 import { SEATS, newRoom, writingView } from '../local/setup.ts'
 import { endVisit } from '../local/keep.ts'
-import { ourTurret } from '../us.ts'
 import { isOpening, restoreOpening } from '../local/snapshot.ts'
 import { readLink, stepId, storedStep, useSteps, type Side, type Step, type StepLink } from '../local/useSteps.ts'
 import { later } from '../ui/later.tsx'
@@ -101,11 +100,7 @@ function Session({ choose, WayIn, together = false, steps, old }: SessionProps) 
 
   const tell = useCallback(async (...[role, msg]: [Parameters<typeof apply>[1], Parameters<typeof apply>[2]]) => {
     if (busy.current || !play) return
-    const { apply, afterLock, needsOpen, rememberResult, sealHash, secret } = play
-    if (msg.type === 'finish' && room.habitId !== ourTurret && room.phase === 'revealed') {
-      const reason = needsOpen(msg, room.shown.at(-1)!)
-      if (reason) return setFault(reason)
-    }
+    const { apply, afterLock, rememberResult, sealHash, secret } = play
     busy.current = true
     if (recording && (msg.type === 'lock' || msg.type === 'reveal')) {
       // The visitor's arrow never enters this room, but it must be one that the room would take.

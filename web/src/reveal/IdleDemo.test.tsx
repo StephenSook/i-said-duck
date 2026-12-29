@@ -36,7 +36,7 @@ it('draws both sets in order, shows each result, and holds the last picture', ()
   expect(frame(8)).toMatch(/<del>.*Somebody<\/del>.*<ins>.*Seat 2,<\/ins>/)
   expect(frame(10)).toContain(after.wording)
   expect(frame(14)).toMatch(/big-words[^>]*>Seat 2 has the job\.<\/p><p[^>]*>5 arrows, 5 plans\./)
-  expect(frame(60)).toEqual(frame(14))
+  expect(frame(15)).toEqual(frame(14))
   expect(frame(14)).toContain('made up')
 })
 
@@ -88,4 +88,17 @@ it('plays through the last recorded try without claiming a visitor drew', () => 
   expect(html.includes(before.wording)).toBe(true)
   expect(html.match(/data-arrow=/g)).toHaveLength(5)
   expect(html).not.toMatch(/You skipped|data-dot="You"/)
+})
+
+it('ends on the coach card for the last round, including a recorded miss', () => {
+  Object.assign(clock, { time: 17, still: false })
+  const example = renderToStaticMarkup(<Example />)
+  expect(example.includes('Seat 2 checks it with a drone, before anyone goes in. Skip it if you see it is not there.')).toBe(true)
+  clock.still = true
+  expect(renderToStaticMarkup(<Example />)).toEqual(example)
+  const rounds = [after, before].map(shown => ({ shown, people: shown.answers.length, recordedOn: '2030-01-02', sawRoundBefore: false }))
+  const missed = renderToStaticMarkup(<Example recording={{ world, rounds }} />)
+  expect(missed).toContain(`${rounds.length} rounds.`)
+  expect(missed).toContain('Still open: nobody has this job.')
+  expect(missed).not.toContain('Seat 2 checks it')
 })

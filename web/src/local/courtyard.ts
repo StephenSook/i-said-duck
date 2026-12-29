@@ -7,6 +7,7 @@ import roof from '../../../content/made-up/season/rooftops.json'
 import { selected } from '../source/index.ts'
 import { exampleFor, madeUp, type Content } from '../content.ts'
 import { ourTurret } from '../us.ts'
+import { oldSetup } from './opening.ts'
 
 const floor = maps.maps.find(w => w.name === scenes[0]!.scene.map)!
 const courtyard = {
@@ -28,7 +29,7 @@ export function anotherHabit(current: string, maps = examples) {
   const first = playable.find(h => h.id === maps[0]?.scenes[0]?.habitId)
   if (!first) return
   const rest = playable.filter(h => h.id !== first.id)
-  const second = rest.find(h => h.state === 'dead' && first.state !== 'dead') ?? rest.find(h => h.state !== first.state)
+  const second = rest.find(oldSetup) ?? rest.find(h => h.state === 'dead' && first.state !== 'dead') ?? rest.find(h => h.state !== first.state)
   const order = second ? [first, second, ...rest.filter(h => h !== second)] : [first, ...rest]
   const next = order[(order.findIndex(h => h.id === current) + 1) % order.length]!
   return next.id !== current ? next.id : undefined

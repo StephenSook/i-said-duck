@@ -1,5 +1,5 @@
 import { describe, spotName } from '../map/describe.ts'
-import { openingFor } from '../local/opening.ts'
+import { oldSetup, openingFor } from '../local/opening.ts'
 import { ourTurret, perspective } from '../us.ts'
 import type { Goal, HabitEarly, View } from '@duck/contracts'
 import { lazy, Suspense, useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -109,7 +109,12 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
   </div>
   const { habit, notes } = view
   const rounds = content === selected?.content && selected?.opening?.habitId === habit.id ? selected.opening.rounds : []
-  const note = readable(notes.text.replace(/\. \d+ patches,.*/, '.'))
+  const old = content.habits.some(h => h.id === habit.id && oldSetup(h))
+  const setup = <p className="note">
+    {old ? <>{habit.team} set the {habit.ability.toLowerCase()} here. <b>This note may be out of date.</b></>
+      : readable(notes.text.replace(/\. \d+ patches,.*/, '.'))}
+    {suggested && pair && ' ' + pair.why} <SourceTag from="counted" madeUp={view.scene.madeUp} />
+  </p>
   // End the title and map together, leaving the event for the control that was pressed.
   useLayoutEffect(() => {
     keep('duck-opened', true)
@@ -138,6 +143,7 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
             }
           }} data-edit={edit} onSubmit={(e) => { e.preventDefault(); if (!waiting) onGo(text, picked.map((i) => GOALS[i]!.goal)) }}>
             <div className="start-say">
+              {old && edit && setup}
               {edit ? (
                 <>
                   <label className="grid gap-1" htmlFor={`${id}-w`}><b>{us ? 'What should the attackers do?' : 'Your sentence'}</b>
@@ -150,7 +156,7 @@ export function Start({ children, content, passing, onPass, slot, view, onHabit,
                   <PickGoals disabled={waiting} picked={picked} onChange={setPicked} />
                 </>
               ) : <p className="sentence typed max-sm:text-xl max-sm:leading-tight"><small>The coach says</small>"{text}"</p>}
-              <p className="note">{note}{suggested && pair && ' ' + pair.why} <SourceTag from="counted" madeUp={view.scene.madeUp} /></p>
+              {(!old || !edit) && setup}
               {us && <p className="m-0 text-base">{approval(content.scenes.find(s => s.scene.id === view.scene.id))}</p>}
               {fault && <div className="fault">
                 <p className="m-0" role="alert">{fault}</p>
