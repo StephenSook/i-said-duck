@@ -8,14 +8,17 @@ private struct SeatKey {
     let invite: Invite
     var item: Locked { Locked(name: invite.socket.absoluteString) }
 
-    func load() throws -> String? {
+    func load() throws -> (token: String, packedSeat: Seat?)? {
         guard let pair = try item.read() else { return nil }
-        guard pair.count == 2, !pair.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        guard (2...3).contains(pair.count), !pair.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         else { throw CocoaError(.fileReadCorruptFile) }
-        return pair[0] == invite.code ? pair[1] : nil
+        guard pair[0] == invite.code else { return nil }
+        return (pair[1], pair.dropFirst(2).first.flatMap { Int($0) }.flatMap(Seat.init(rawValue:)))
     }
 
-    func save(_ token: String) -> Bool { item.write([invite.code, token]) }
+    func save(_ token: String, packedSeat: Seat?) -> Bool {
+        item.write([invite.code, token] + (packedSeat.map { [String($0.rawValue)] } ?? []))
+    }
     func forget() -> Bool { item.remove() }
 }
 
@@ -43,7 +46,7 @@ enum LastRoom {
     }
 
     // Rename only malformed entries. A temporary Keychain error leaves the seat alone.
-    fileprivate static func token(for key: SeatKey, link: String, saved: SavedPlay) throws -> String? {
+    fileprivate static func token(for key: SeatKey, link: String, saved: SavedPlay) throws -> (token: String, packedSeat: Seat?)? {
         do { return try key.load() }
         catch CocoaError.fileReadCorruptFile {
             warn(saved)
@@ -173,21 +176,34 @@ private struct Locked {
     }
 
     init(_ invite: Invite, link: String, saved: SavedPlay, content: Content) {
-        maps = LiveMaps(content: content, invite: invite)
         self.saved = saved
         let key = SeatKey(invite: invite)
         self.link = link
         self.key = key
-        do { player = saved.resume(invite, token: try LastRoom.token(for: key, link: link, saved: saved)) }
-        catch {
+        do {
+            let restored = try LastRoom.token(for: key, link: link, saved: saved)
+            maps = LiveMaps(content: content, invite: invite, packedSeat: restored?.packedSeat)
+            player = saved.resume(invite, token: restored?.token)
+        } catch {
+            maps = LiveMaps(content: content, invite: invite)
             saved.tell(LastRoom.readFailed)
             player = LiveSeat(code: invite.code)
         }
         super.init()
     }
 
+    private var seatToken: String?
+
+    private func saveSeat(_ token: String) {
+        LastRoom.writes.save(invite.socket, saved: saved) { [key, link, packedSeat = maps.packedSeat] latest in
+            key.save(token, packedSeat: packedSeat) && (!latest || LastRoom.save(link))
+        }
+    }
+
     private func sync() {
+        let previous = maps.packedSeat
         if let line = maps.sync(&player, saved: saved) { LastCardFile.save(line) }
+        if !left, previous != maps.packedSeat, let seatToken { saveSeat(seatToken) }
     }
 
     func handle(_ event: LiveSeat.Event) {
@@ -204,7 +220,7 @@ private struct Locked {
         #endif
         let effects = player.step(event, at: now)
         switch event {
-        case .submit(.lock), .message(.view), .message(.refused):
+        case .submit(.lock), .submit(.reason), .message(.view), .message(.refused):
             sync()
         default: break
         }
@@ -225,10 +241,10 @@ private struct Locked {
                 session = nil
             case .save where left: break
             case .save(let token):
-                LastRoom.writes.save(invite.socket, saved: saved) { [key, link] latest in
-                    key.save(token) && (!latest || LastRoom.save(link))
-                }
+                seatToken = token
+                saveSeat(token)
             case .forget:
+                seatToken = nil
                 LastRoom.writes.forget(invite.socket)
                 saved.forgetLock(invite, seat: player.seat, closed: player.fault?.field != "token")
                 if player.fault?.field == "token" { saved.tell(LastRoom.readFailed) }

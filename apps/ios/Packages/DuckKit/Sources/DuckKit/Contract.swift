@@ -107,6 +107,7 @@ public struct PublicScene: Codable, Hashable, Sendable {
         public let ours: Bool
         public let x: Double
         public let y: Double
+        public internal(set) var level: Int?
         public var at: Point { Point(x: x, y: y) }
     }
     public let id: String
@@ -116,6 +117,13 @@ public struct PublicScene: Codable, Hashable, Sendable {
 
     /// Every scene is checked for five seats when it is read, so a dot is always there.
     public func start(of seat: Seat) -> Point { players.first { $0.seat == seat }!.at }
+
+    public func staying(_ seat: Seat, using ability: String? = nil) -> Draft {
+        let player = players.first { $0.seat == seat }!
+        var draft = Draft.staying(at: player.at, using: ability)
+        draft.endLevel = player.level ?? 0
+        return draft
+    }
 }
 
 public struct SceneRecord: Codable, Hashable, Sendable {

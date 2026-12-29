@@ -146,7 +146,7 @@ extension Content {
     func startAgain(_ next: Room? = nil) {
         room = next ?? Room(content: room.content)
         lastLine = LastLine()
-        sentence = nil
+        sentence = saved.restoreOpening(&room)
         open(.arrows)
     }
 }

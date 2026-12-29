@@ -54,3 +54,19 @@ for (const [phone, files] of Object.entries({
     }
   })
 }
+
+test('a claimed seat retries the map or asks for a new code', () => {
+  const page = read('../App/Screens/LiveRoom.swift')
+  assert.ok(page.includes('Button("Try again") { line.maps.retry() }'))
+  assert.ok(!page.includes('Open in the browser'))
+  assert.ok(page.includes('Ask the coach for a new code.'))
+})
+
+test('the Lock Screen shows the last update and promises no alert', () => {
+  const buttons = read('../App/RoomExtras.swift')
+  assert.ok(buttons.includes('RoomActivityControl'))
+  assert.ok(!buttons.includes('Tell me when the arrows open'))
+  assert.ok(buttons.includes('Keep the app open'))
+  assert.ok(buttons.includes('if next == .background { control.stop() }'))
+  assert.ok(read('../Widgets/DuckWidgets.swift').includes('Last update'))
+})

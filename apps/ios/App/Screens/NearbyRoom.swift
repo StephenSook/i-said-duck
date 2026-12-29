@@ -218,7 +218,8 @@ struct NearbyPlayer: View {
                     }
             }
         case .reveal:
-            NearbyArrows(round: current.round, me: seat, answers: state.answers, rows: state.rows,
+            NearbyArrows(round: current.round, me: seat, answers: state.answers, emptyTitle: state.emptyTitle,
+                         rows: state.rows(in: game.map(for: current.round.scene).world),
                          shown: game.nearbyExample(for: current.round.scene)?.read(state), countdown: state.countdown,
                          visibleRound: $visibleRound, unopened: state.goals == .notOpened) {} footer: { EmptyView() }
         default:
@@ -231,6 +232,7 @@ struct NearbyArrows<Actions: View, Footer: View>: View {
     let round: Round
     var me: Seat?
     let answers: [LiveAnswer]
+    let emptyTitle: String
     let rows: [String]
     let shown: Shown?
     var reasons: [Seat: Reason] = [:]
@@ -271,7 +273,7 @@ struct NearbyArrows<Actions: View, Footer: View>: View {
     }
 
     @ViewBuilder private func board(_ clock: TableModel?) -> some View {
-        if answers.isEmpty { Title(text: "Nobody answered.") }
+        if answers.isEmpty { Title(text: emptyTitle) }
         else if let shown { Title(text: shown.reveal.title) }
         SideBySide {
             VStack(alignment: .leading, spacing: 12) {

@@ -12,7 +12,10 @@ import WidgetKit
 private struct RoomWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RoomAttributes.self) { context in
-            Text(context.state.text).font(.headline).padding(16)
+            VStack(alignment: .leading) {
+                Text("Last update").font(.caption)
+                Text(context.state.text).font(.headline)
+            }.padding(16)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.center) { Text(context.state.text) }

@@ -56,14 +56,10 @@ struct Draw: View {
         content.constants.isTooFar(path, leavingAt: Double(second), roundEndsAt: endsAt)
     }
     private var draft: Draft {
-        var draft = hold ? Draft.staying(at: scene.start(of: seat), using: ability)
-            : Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
-        if !hold, let stroke, stroke.times.count == draft.path.count { draft.strokeMs = stroke.times }
-        if let live, live.maps.packed == nil, let place {
-            draft.endLevel = places?.first { $0.name == place }?.level ?? 0
-        } else {
-            draft.endLevel = endLevel
-        }
+        if hold { return scene.staying(seat, using: ability) }
+        var draft = Draft(path: stroke?.path ?? [], leaveAt: Double(leaveAt), stamp: ability.map { Stamp(ability: $0, at: useAt) })
+        if let stroke, stroke.times.count == draft.path.count { draft.strokeMs = stroke.times }
+        draft.endLevel = places?.first { $0.name == place }?.level ?? endLevel
         return draft
     }
 

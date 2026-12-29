@@ -117,10 +117,13 @@ import XCTest
             XCTAssertTrue(pickup.waitForExistence(timeout: 1))
             pickup.tap()
         }
-        XCTAssertTrue(app.staticTexts["Seat 5. Stays put."].waitForExistence(timeout: 5))
+        func held(_ seat: Int) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Seat \(seat). Stays put ")).firstMatch
+        }
+        XCTAssertTrue(held(5).waitForExistence(timeout: 5))
         replay()
         press("Next screen")
-        for seat in 1...5 { XCTAssertTrue(app.staticTexts["Seat \(seat). Stays put."].waitForExistence(timeout: 4)) }
+        for seat in 1...5 { XCTAssertTrue(held(seat).waitForExistence(timeout: 4)) }
         XCTAssertTrue(app.staticTexts["Seat 5, \"stairs\". I chose this."].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["Show the six digits"].exists)
         replay()

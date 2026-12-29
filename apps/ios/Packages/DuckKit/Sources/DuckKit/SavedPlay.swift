@@ -112,6 +112,31 @@ public struct DrawingID: Codable, Equatable {
         let page: Page
         let line: LastLine
         let sentence: String?
+        var openings: [OpeningDraft]?
+    }
+
+    private struct OpeningDraft: Codable, Sendable {
+        let map, scene, sentence: String
+        let goals: [String]
+
+        func matches(_ room: Room) -> Bool {
+            map == room.content.world.name && scene == room.scene.id
+        }
+    }
+    private var openings: [OpeningDraft] = []
+
+    private func remember(_ room: Room, sentence: String) {
+        guard case .writing(let form) = room.view, form.before == nil else { return }
+        openings.removeAll { $0.matches(room) }
+        openings.append(OpeningDraft(map: room.content.world.name, scene: room.scene.id,
+                                     sentence: sentence, goals: form.goals.map(\.rawValue)))
+    }
+
+    public func restoreOpening(_ room: inout Room) -> String? {
+        guard case .writing(let form) = room.view, form.before == nil,
+              let draft = openings.first(where: { $0.matches(room) }) else { return nil }
+        room.markGoals(draft.goals.compactMap(Goal.init(rawValue:)))
+        return draft.sentence
     }
 
     private struct Drawing: Codable {
@@ -122,6 +147,7 @@ public struct DrawingID: Codable, Equatable {
         let id: DrawingID
         let draft: Draft
         var inviteTag: Data?
+        var reason: Reason?
 
         // This clock runs through sleep and ignores changes to the date.
         static var elapsed: Double { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)) / 1e9 }
@@ -278,8 +304,10 @@ public struct DrawingID: Codable, Equatable {
     }
 
     @MainActor public func saveDraft(_ room: Room, sentence: String) {
+        remember(room, sentence: sentence)
         guard canReplace(.solo) else { return }
-        let save = Solo(map: room.content.world.name, room: Room.Snapshot(room), page: .arrows, line: LastLine(), sentence: sentence)
+        let save = Solo(map: room.content.world.name, room: Room.Snapshot(room), page: .arrows,
+                        line: LastLine(), sentence: sentence, openings: openings)
         draft += 1
         let number = draft
         // Say it once, not after every letter. Newer work gives its own answer.
@@ -303,7 +331,11 @@ public struct DrawingID: Codable, Equatable {
 
     public func saveSolo(_ room: Room, page: Page, line: LastLine) {
         endDrafts()
-        let save = Solo(map: room.content.world.name, room: Room.Snapshot(room), page: page, line: line, sentence: nil)
+        var room = room
+        if case .drawing = room.view { openings.removeAll { $0.matches(room) } }
+        let sentence = restoreOpening(&room)
+        let save = Solo(map: room.content.world.name, room: Room.Snapshot(room), page: page,
+                        line: line, sentence: sentence, openings: openings)
         guard write(try JSONEncoder().encode(save), to: .solo) else { return }
         keepOnly(room.drawingID)
         if case .writing(let writing) = room.view, writing.before == nil {
@@ -328,12 +360,15 @@ public struct DrawingID: Codable, Equatable {
         if let drawing = readDrawing(.soloDrawing), drawing.id != room.drawingID {
             discard(.soloDrawing, after: Self.drawingLost)
         }
+        openings = saved.openings ?? []
+        if let sentence = saved.sentence { remember(room, sentence: sentence) }
         if room.needsNewCard, let card = saved.room.card { return (room, .lastLine, card, nil) }
         return (room, saved.page, saved.line, saved.sentence)
     }
 
     public func clearSolo() {
         endDrafts()
+        openings = []
         write(nil, to: .solo)
         write(nil, to: .soloDrawing)
     }
@@ -392,7 +427,7 @@ public struct DrawingID: Codable, Equatable {
         let room = locks().filter { $0.id.room == invite.socket }
         let code = tag(invite)
         if let lock = room.first(where: { $0.inviteTag == code }) ?? room.first(where: { $0.inviteTag == nil }) {
-            player.restoreLock(seat: lock.id.seat, round: lock.id.round, draft: lock.draft)
+            player.restoreLock(seat: lock.id.seat, round: lock.id.round, draft: lock.draft, reason: lock.reason)
         }
         return player
     }
@@ -409,12 +444,18 @@ public struct DrawingID: Codable, Equatable {
     }
 
     public func sync(_ player: LiveSeat, in invite: Invite) {
-        if case .lock(let round, let draft) = player.pending, let seat = player.seat {
+        let waiting: (String, Draft, Reason?)?
+        switch player.pending {
+        case .lock(let id, let draft): waiting = (id, draft, nil)
+        case .reason(let id, let reason): waiting = player.reasonDraft.map { (id, $0, reason) }
+        default: waiting = nil
+        }
+        if let (round, draft, reason) = waiting, let seat = player.seat {
             let id = DrawingID(round: round, seat: seat, invite: invite)
             let saved = locks()
-            if !saved.contains(where: { $0.id == id && $0.draft == draft }) {
+            if !saved.contains(where: { $0.id == id && $0.draft == draft && $0.reason == reason }) {
                 let others = saved.filter { $0.id.room != invite.socket || $0.id.seat != seat }
-                let updated = others + [Drawing(id: id, draft: draft, inviteTag: tag(invite))]
+                let updated = others + [Drawing(id: id, draft: draft, inviteTag: tag(invite), reason: reason)]
                 var rooms = Set<URL>()
                 let kept = updated.reversed().filter { row in
                     guard let room = row.id.room else { return false }

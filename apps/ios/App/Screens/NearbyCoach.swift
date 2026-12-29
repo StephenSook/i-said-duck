@@ -141,7 +141,8 @@ struct NearbyCoach: View {
         case .reveal:
             if let current = state.round, let example {
                 let exhausted = example.choices(state).isEmpty
-                NearbyArrows(round: current.round, answers: state.answers, rows: state.rows,
+                NearbyArrows(round: current.round, answers: state.answers, emptyTitle: state.emptyTitle,
+                             rows: state.rows(in: game.map(for: current.round.scene).world),
                              shown: example.read(state), reasons: state.reasons, countdown: state.countdown,
                              visibleRound: $visibleRound) {
                     if exhausted {

@@ -59,13 +59,13 @@ public enum BigScreen: Equatable, Sendable {
             count = shown.reveal.planCount
         }
 
-        public init(_ answers: [LiveAnswer], round: Round, words: String, world: World) {
+        public init(_ answers: [LiveAnswer], round: Round, words: String, world: World, emptyTitle: String) {
             self.words = words
             self.world = world
             scene = round.scene
             spot = round.notes.spot
             arrows = answers.filter { $0.roundId == round.id }.map(Arrow.init)
-            count = arrows.isEmpty ? "Nobody answered." : "\(arrows.count) \(arrows.count == 1 ? "arrow" : "arrows")."
+            count = arrows.isEmpty ? emptyTitle : "\(arrows.count) \(arrows.count == 1 ? "arrow" : "arrows")."
         }
     }
 

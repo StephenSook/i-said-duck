@@ -74,6 +74,7 @@ struct RoomExtras: ViewModifier {
     var player: LockNotice?
     var firstPage = false
     @State private var board = CoachBoard()
+    @Environment(\.scenePhase) private var phase
     @State private var control = RoomActivityControl()
 
     func body(content: Self.Content) -> some View {
@@ -86,6 +87,9 @@ struct RoomExtras: ViewModifier {
             }
             .onChange(of: firstPage ? nil : screen?.notice ?? player, initial: true) { _, next in
                 control.show(next)
+            }
+            .onChange(of: phase) { _, next in
+                if next == .background { control.stop() }
             }
             .onDisappear {
                 control.stop()
@@ -107,10 +111,11 @@ struct RoomButtons: View {
             }.buttonStyle(.quiet)
         }
         if let control, let notice = control.notice {
+            if notice != .opened { Text("Keep the app open to see the arrows.").font(.small) }
             if control.running {
                 Button("Stop showing on the Lock Screen") { control.stop() }.buttonStyle(.quiet)
             } else if notice != .opened && ActivityAuthorizationInfo().areActivitiesEnabled {
-                Button("Tell me when the arrows open") { control.start() }.buttonStyle(.quiet)
+                Button("Show room on the Lock Screen") { control.start() }.buttonStyle(.quiet)
                 if control.failed { Text("Could not show this room on the Lock Screen.").font(.small) }
             }
         }

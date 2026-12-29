@@ -69,7 +69,7 @@ private func validName(_ name: String) -> Bool {
         && name.rangeOfCharacter(from: .controlCharacters) == nil
 }
 
-func validLevel(_ level: Int?) -> Bool { (0...10).contains(level ?? -1) }
+func validLevel(_ level: Int?) -> Bool { level.map { (-9...9).contains($0) } ?? false }
 func validPoint(_ p: Point) -> Bool { (0...1000).contains(p.x) && (0...1000).contains(p.y) }
 
 private struct Floor: Decodable {
