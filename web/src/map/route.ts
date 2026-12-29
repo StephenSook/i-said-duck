@@ -1,4 +1,4 @@
-// Finds a walk around the walls. Used once by scripts/routes.ts to store a route from every seat to every place.
+// Finds a walk around the walls. scripts/routes.ts stores them for the packed rounds. A live room works them out on the phone.
 import type { Point } from '@duck/contracts'
 
 export type World = {
@@ -28,33 +28,80 @@ export function hitsWall(a: Point, b: Point, walls: Point[][]): boolean {
 
 export const inWorld = (p: Point, world: World) => p.x >= 0 && p.y >= 0 && p.x <= world.size.w && p.y <= world.size.h
 
+type Step = { x: number; y: number; at: number; total: number; turn: number }
+const before = (a: Step, b: Step) => a.total < b.total || (a.total === b.total && a.turn < b.turn)
+
+function push(heap: Step[], step: Step) {
+  let i = heap.push(step) - 1
+  while (i) {
+    const up = (i - 1) >> 1
+    if (!before(step, heap[up]!)) break
+    heap[i] = heap[up]!
+    i = up
+  }
+  heap[i] = step
+}
+
+function pop(heap: Step[]): Step {
+  const top = heap[0]!
+  const last = heap.pop()!
+  if (!heap.length) return top
+  let i = 0
+  for (;;) {
+    let down = 2 * i + 1
+    if (down + 1 < heap.length && before(heap[down + 1]!, heap[down]!)) down++
+    if (down >= heap.length || !before(heap[down]!, last)) break
+    heap[i] = heap[down]!
+    i = down
+  }
+  heap[i] = last
+  return top
+}
+
+// One byte for each step from one metre to the next: 0 not asked yet, 1 free, 2 a wall. Every walk on a map shares it.
+const steps = new WeakMap<World, Uint8Array>()
+
+/** The shortest walk on a grid of one metre. Of two equal steps, the one found first goes first, so a walk never changes. */
 export function route(from: Point, to: Point, world: World): Point[] {
   const { w, h } = world.size
-  const key = (x: number, y: number) => y * (w + 1) + x
+  const wide = Math.ceil(w) + 1
+  let known = steps.get(world)
+  if (!known) steps.set(world, known = new Uint8Array(wide * (Math.ceil(h) + 1) * 9))
   const start = { x: Math.round(from.x), y: Math.round(from.y) }
   const goal = { x: Math.round(to.x), y: Math.round(to.y) }
-  const cost = new Map([[key(start.x, start.y), 0]])
-  const back = new Map<number, Point>()
-  const open = [start]
-  const total = (p: Point) => cost.get(key(p.x, p.y))! + Math.hypot(goal.x - p.x, goal.y - p.y)
-  while (open.length) {
-    let best = 0
-    open.forEach((p, i) => { if (total(p) < total(open[best]!)) best = i })
-    const here = open.splice(best, 1)[0]!
+  const left = (x: number, y: number) => Math.hypot(goal.x - x, goal.y - y)
+  const at = start.y * wide + start.x
+  const cost = new Map([[at, 0]])
+  const back = new Map<number, Step>()
+  const waiting = new Map([[at, 0]])
+  const heap: Step[] = [{ ...start, at, total: left(start.x, start.y), turn: 0 }]
+  let turns = 1
+  while (heap.length) {
+    const here = pop(heap)
+    if (waiting.get(here.at) !== here.turn) continue // a cheaper copy of this step went first
+    waiting.delete(here.at)
     if (here.x === goal.x && here.y === goal.y) {
       const line = [to]
-      for (let p = back.get(key(here.x, here.y)); p; p = back.get(key(p.x, p.y))) line.push(p)
+      for (let p = back.get(here.at); p; p = back.get(p.at)) line.push({ x: p.x, y: p.y })
       line[line.length - 1] = from
       return straighten(line.reverse(), world)
     }
+    const paid = cost.get(here.at)!
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const next = { x: here.x + dx, y: here.y + dy }
-      if ((!dx && !dy) || next.x < 1 || next.y < 1 || next.x > w - 1 || next.y > h - 1 || hitsWall(here, next, world.walls)) continue
-      const price = cost.get(key(here.x, here.y))! + Math.hypot(dx, dy)
-      if (price >= (cost.get(key(next.x, next.y)) ?? Infinity)) continue
-      cost.set(key(next.x, next.y), price)
-      back.set(key(next.x, next.y), here)
-      if (!open.some((p) => p.x === next.x && p.y === next.y)) open.push(next)
+      const x = here.x + dx, y = here.y + dy
+      if ((!dx && !dy) || x < 1 || y < 1 || x > w - 1 || y > h - 1) continue
+      const step = here.at * 9 + (dx + 1) * 3 + dy + 1
+      let wall = known[step]
+      if (!wall) known[step] = wall = hitsWall(here, { x, y }, world.walls) ? 2 : 1
+      if (wall === 2) continue
+      const price = paid + Math.hypot(dx, dy)
+      const next = y * wide + x
+      if (price >= (cost.get(next) ?? Infinity)) continue
+      cost.set(next, price)
+      back.set(next, here)
+      const turn = waiting.get(next) ?? turns++
+      waiting.set(next, turn)
+      push(heap, { x, y, at: next, total: price + left(x, y), turn })
     }
   }
   return []
