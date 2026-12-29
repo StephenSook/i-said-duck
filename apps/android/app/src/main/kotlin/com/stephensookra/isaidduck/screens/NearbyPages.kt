@@ -9,11 +9,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
@@ -29,12 +32,11 @@ import com.stephensookra.isaidduck.core.RefusedArrow
 import com.stephensookra.isaidduck.core.SeatState
 import com.stephensookra.isaidduck.nearby.*
 import com.stephensookra.isaidduck.room.*
-import com.stephensookra.isaidduck.room.live.LiveAnswer
 import com.stephensookra.isaidduck.room.live.LiveRound
 import com.stephensookra.isaidduck.room.live.Reason
 import kotlinx.serialization.json.Json
 
-private const val ROOM = "Room with no internet"
+private const val ROOM = NEARBY_ROOM
 
 @Composable
 internal fun NearbyPages(content: Content, session: NearbyModel.Session) {
@@ -81,12 +83,14 @@ internal fun NearbyPages(content: Content, session: NearbyModel.Session) {
     val rounds = remember(content) { NearbyRounds(content, activity.shared("scenes.json")) }
     val host = session.host
     val player = session.player
+    if (granted) RoomAwake(host = host, player = player)
+    val permissionBack = if (!granted && host != null) coachExit(host, session::close) else session::close
     when {
         !granted -> Page(ROOM, Paint.sun, null, footer = {}) {
             Text(if (session.coach) ROOM else ROOM_NOTICE)
             Text(if (Build.VERSION.SDK_INT < 31) "Allow location to find the room." else "Allow nearby devices to use Bluetooth.")
             SettingsButton()
-            QuietButton("Back", onClick = session::close)
+            QuietButton("Back", onClick = permissionBack)
         }
         host != null -> CoachScreen(rounds, host, session::coachAction, session::close)
         player != null -> PlayerScreen(rounds, player, session::playerAction, session::leave, session::close)
@@ -154,10 +158,27 @@ private fun seatNames(seats: List<Int>): String = if (seats.size == 1) "seat ${s
     else "seats ${seats.dropLast(1).joinToString()} and ${seats.last()}"
 
 @Composable
+private fun coachExit(view: DeskView, exit: () -> Unit): () -> Unit {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    fun request() {
+        if ((view.room?.phonesIn ?: 0) > 0) asking = true else exit()
+    }
+    BackHandler { request() }
+    if (asking) AlertDialog(
+        onDismissRequest = { asking = false },
+        title = { Text("Leave and end the room for everyone?") },
+        confirmButton = { QuietButton("End the room") { asking = false; exit() } },
+        dismissButton = { QuietButton("Stay") { asking = false } },
+    )
+    return ::request
+}
+
+@Composable
 internal fun CoachScreen(
     rounds: NearbyRounds, view: DeskView, act: (CoachDesk.() -> Unit) -> Unit, exit: () -> Unit,
 ) {
     val room = view.room
+    val counted = rememberSaveable { mutableStateOf<String?>(null) }
     var index by rememberSaveable { mutableIntStateOf(0) }
     var writing by rememberSaveable { mutableStateOf(false) }
     var words by rememberSaveable { mutableStateOf(rounds.firstWords) }
@@ -165,14 +186,21 @@ internal fun CoachScreen(
     val goals = remember(chosen) { openedGoals(chosen) }
     var last by rememberSaveable { mutableStateOf<String?>(null) }
     var scene by rememberSaveable { mutableStateOf(rounds.first.scene.id) }
+    val signed = view.roundJson
+    val round = remember(signed) { rounds.read(signed) }
     val record = rounds.content.scenes.first { it.scene.id == scene }
+    last?.let { return NearbyCard(CardCopy(it, rounds.habit(record)), rounds.content.world, exit) }
+    val requestExit = coachExit(view, exit)
     var refusal by remember { mutableStateOf<Step.Refused?>(null) }
     var noPhone by remember(view.lines) { mutableStateOf(false) }
     var showDigits by rememberSaveable { mutableStateOf(false) }
     val phase = view.phase
-    LaunchedEffect(phase) { if (phase == DeskPhase.DRAWING) writing = false }
+    LaunchedEffect(phase) {
+        if (phase == DeskPhase.DRAWING) writing = false
+        if (phase == DeskPhase.SHOWN) showDigits = false
+    }
     val checked = (writing || phase == DeskPhase.DRAWING || phase == DeskPhase.OPENING || phase == DeskPhase.SHOWN) &&
-        phase != DeskPhase.CLOSED && last == null
+        phase != DeskPhase.CLOSED
     if (showDigits && checked && room != null) {
         BackHandler { showDigits = false }
         return Page(ROOM, Paint.paleSky, null, footer = {}) {
@@ -181,21 +209,41 @@ internal fun CoachScreen(
         }
     }
     val missing = room?.missing.orEmpty()
-    key(phase, writing, last) {
+    if (phase == DeskPhase.SHOWN && !writing && room != null && round != null) {
+        val current = rounds.content.scenes.first { it.scene.id == round.scene.id }
+        val next = rounds.remaining(view.played + current.scene.id, current).firstOrNull()
+        return NearbyReveal(rounds, signed, round, room.answersJson, room.seats.orEmpty(), room.refused,
+            goals, null, room.phonesIn, counted, notice = { Notice(true, view.link, view.fault) }) {
+            for (entry in room.reasons) {
+                val reason = Json.decodeFromString<Reason>(entry.reasonJson)
+                val basis = if (reason.basis == "chose-it") "I chose this" else "I took it this way"
+                Text("Seat ${entry.seat}: \"${readable(reason.word)}\". $basis.", style = Type.small)
+            }
+            if (next == null) Text("You have played every round. Finish here.")
+            else MainButton("Change the words") {
+                scene = next.scene.id
+                writing = true
+            }
+            QuietButton("Finish") {
+                scene = current.scene.id
+                last = round.wording
+                act { close() }
+            }
+            QuietButton("Show the six digits") { showDigits = true }
+            QuietButton("End room", onClick = requestExit)
+        }
+    }
+    key(phase, writing) {
         Page(ROOM, Paint.paleSky, null, footer = {}) {
             Notice(true, view.link, view.fault)
             when {
-                last != null -> JobCard(null) {
-                    Title("Read this out loud.")
-                    Text(last.orEmpty(), style = Type.quote)
-                }
                 phase == DeskPhase.CLOSED -> Title("Start a new room.")
                 phase == DeskPhase.JOINING -> {
                     Title("Seat ${index + 1}")
                     SeatCode(view.codes[index], index + 1)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                         if (index < view.codes.lastIndex) QuietButton("Next seat") { index = (index + 1).coerceAtMost(view.codes.lastIndex) }
-                        QuietButton("Back") { if (index == 0) exit() else index-- }
+                        QuietButton("Back") { if (index == 0) requestExit() else index-- }
                     }
                     val phones = room?.phonesIn ?: 0
                     Text(count(phones), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -222,6 +270,12 @@ internal fun CoachScreen(
                     } else Text("Waiting for arrows.")
                 }
                 writing -> {
+                    val choices = rounds.remaining(view.played)
+                    if (choices.size > 1) {
+                        Pick("Pick a round", rounds.habit(record).team, choices.map { rounds.habit(it).team }) {
+                            scene = choices[it].scene.id
+                        }
+                    }
                     val notes = rounds.content.notes(record)
                     Card {
                         Text("Made-up round", style = Type.small)
@@ -233,6 +287,9 @@ internal fun CoachScreen(
                         Goals(goals) { chosen = goalText(it); refusal = null }
                         Fault(refusal)
                     }
+                    if (room != null && room.phonesIn < 3) {
+                        Text("With fewer than three players, each player opens their own arrow.")
+                    }
                     if (noPhone) Text(NO_PHONE, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong)
                     MainButton("Start the round") {
                         if (view.lines == 0) {
@@ -240,37 +297,22 @@ internal fun CoachScreen(
                             noPhone = true
                             return@MainButton
                         }
-                        refusal = rounds.checkWords(words, goals)
+                        refusal = rounds.checkWords(words, goals, room?.digits)
                         if (refusal == null) {
                             val next = rounds.make(record, words)
                             val marks = chosen
-                            act { if (phase == DeskPhase.SHOWN) nextRound(next, marks) else startRound(next, marks) }
+                            act {
+                                if (record.scene.id !in state.played) {
+                                    if (phase == DeskPhase.SHOWN) nextRound(next, marks) else startRound(next, marks)
+                                }
+                            }
                         }
                     }
                 }
-                phase == DeskPhase.SHOWN && room != null -> {
-                    val signed = view.roundJson
-                    val round = remember(signed) { rounds.read(signed) }
-                    if (round != null) {
-                        Arrows(rounds, signed, round, room.answersJson, room.seats.orEmpty(), room.refused, goals, null)
-                        for (entry in room.reasons) {
-                            val reason = Json.decodeFromString<Reason>(entry.reasonJson)
-                            val basis = if (reason.basis == "chose-it") "I chose this" else "I took it this way"
-                            Text("Seat ${entry.seat}: \"${readable(reason.word)}\". $basis.", style = Type.small)
-                        }
-                    } else Text("Could not read this round.")
-                    MainButton("Change the words") {
-                        scene = record.similarId
-                        writing = true
-                    }
-                    QuietButton("Finish") {
-                        last = round?.wording ?: words.trim()
-                        act { close() }
-                    }
-                }
+                phase == DeskPhase.SHOWN -> Text("Could not read this round.")
             }
             if (checked) QuietButton("Show the six digits") { showDigits = true }
-            if (phase != DeskPhase.JOINING) QuietButton(if (last != null || phase == DeskPhase.CLOSED) "Back" else "End room", onClick = exit)
+            if (phase != DeskPhase.JOINING) QuietButton(if (phase == DeskPhase.CLOSED) "Back" else "End room", onClick = requestExit)
         }
     }
 }
@@ -286,6 +328,7 @@ internal fun PlayerScreen(
         if (view.savedConflict) MainButton("Open your saved room") { act { comeBack() } }
         QuietButton("Back", colour = Paint.ink, onClick = back)
     }
+    val counted = rememberSaveable { mutableStateOf<String?>(null) }
     var leaving by remember { mutableStateOf(false) }
     if (leaving) return LeavePage(seat.number, view.fault, leave) { leaving = false }
     val room = view.room
@@ -344,6 +387,24 @@ internal fun PlayerScreen(
             }
         }
     }
+    if (!view.stopped && view.digitsConfirmed && room?.digits != null && round != null && room.seats != null && view.shown) {
+        val result = room.goals
+        val goals = if (result is CoachGoals.Opened) openedGoals(result.goalsJson) else emptyList()
+        return NearbyReveal(rounds, signed, round, room.answersJson, room.seats.orEmpty(), room.refused,
+            goals, seat, room.phonesIn ?: 0, counted, notice = {
+                notice()
+                when (room.own) {
+                    OwnArrow.NOT_PASSED_ON -> Text("Your arrow went out but the coach did not show it.")
+                    OwnArrow.CHANGED -> Text("The arrow shown for your seat changed.")
+                    OwnArrow.FINE -> Unit
+                }
+                when (result) {
+                    is CoachGoals.Opened -> Unit
+                    CoachGoals.Changed -> Text("The coach's answers changed.")
+                    CoachGoals.NotOpened -> Text("The coach's answers have not opened.")
+                }
+            })
+    }
     key(round?.id, view.digitsConfirmed, room?.locked, room?.seats != null, view.shown) {
         Page(ROOM, Paint.sun, null, footer = {}) {
             notice()
@@ -359,40 +420,26 @@ internal fun PlayerScreen(
                 }
                 !view.digitsConfirmed -> Digits(room.digits.orEmpty(), room.phonesIn ?: 0, false, { act { sameDigits() } }, { leaving = true })
                 round == null -> Text(if (signed == null) "Waiting for the coach's words." else "Could not read this round.")
-                room.seats != null && view.shown -> {
-                    when (room.own) {
-                        OwnArrow.NOT_PASSED_ON -> Text("Your arrow went out but the coach did not show it.")
-                        OwnArrow.CHANGED -> Text("The arrow shown for your seat changed.")
-                        OwnArrow.FINE -> Unit
-                    }
-                    val goals = when (val result = room.goals) {
-                        is CoachGoals.Opened -> openedGoals(result.goalsJson)
-                        CoachGoals.Changed -> { Text("The coach's answers changed."); emptyList() }
-                        CoachGoals.NotOpened -> { Text("The coach's answers have not opened."); emptyList() }
-                    }
-                    Arrows(rounds, signed, round, room.answersJson, room.seats.orEmpty(), room.refused, goals, seat)
-                }
                 else -> {
                     val missing = room.missing
                     if (missing != null) {
                         var ask by remember { mutableStateOf(false) }
                         val label = if (room.locked) "Open mine now" else "Show the arrows"
                         Text("Fewer than three phones signed.")
-                        if (missing.isNotEmpty()) Text("Missing seats: ${missing.joinToString()}.")
-                        QuietButton(label) { ask = true }
+                        if ((room.phonesIn ?: 0) >= 3 && missing.isNotEmpty()) Text("Missing seats: ${missing.joinToString()}.")
+                        MainButton(label) { ask = true }
                         if (ask) AlertDialog(
                             onDismissRequest = { ask = false },
                             title = { Text(if (room.locked) "Open your arrow before three phones sign?" else "Show arrows before three phones sign?") },
                             confirmButton = {
-                                QuietButton(label) {
+                                QuietButton(if (room.locked) "Open my arrow" else "Show now") {
                                     ask = false
                                     act { if (state.room?.roundJson == signed && state.room?.missing == missing) openAnyway() }
                                 }
                             },
                             dismissButton = { QuietButton("Wait") { ask = false } },
                         )
-                    }
-                    if (room.locked || missing == null) {
+                    } else {
                         Title(if (room.locked) "Locked in" else "Round closed")
                         Text("\"${readable(round.wording)}\"", style = Type.quote)
                         Text("Waiting for the others.")
@@ -408,46 +455,92 @@ internal fun PlayerScreen(
 }
 
 @Composable
-private fun Arrows(
+private fun NearbyReveal(
     rounds: NearbyRounds, signed: String?, round: LiveRound, answers: String, seats: List<SeatState>,
-    refused: List<RefusedArrow>, goals: List<Goal>, me: Seat?,
+    refused: List<RefusedArrow>, goals: List<Goal>, me: Seat?, phones: Int, counted: MutableState<String?>,
+    notice: @Composable () -> Unit, actions: @Composable () -> Unit = {},
 ) {
-    val moves = remember(answers, round.id) {
-        nearbyJson.decodeFromString<List<LiveAnswer>>(answers).filter { it.roundId == round.id }.sortedBy { it.seat.number }
+    val moves = remember(answers, seats, round.id) { openedMoves(round.id, answers, seats) }
+    val activity = LocalActivity.current as ComponentActivity
+    if (counted.value != round.id && countTogether(phones, seats, moves) && motionEnabled(activity)) {
+        return CountIn(round.id, me == null) { counted.value = round.id }
     }
-    val facts = remember(signed, goals, moves, seats) {
+    SideEffect { counted.value = round.id }
+    val shown = remember(signed, goals, moves) { rounds.verdict(signed, round, goals, moves) }
+    val table = remember(shown) { shown?.let { Table(rounds.content, it) } }
+    val facts = remember(shown, seats) {
         val states = seats.mapIndexed { i, state -> Seat(i + 1) to state.name.lowercase().replace('_', '-') }.toMap()
-        rounds.verdict(signed, round, goals, moves)?.copy(states = states)
+        shown?.details?.copy(states = states)
     }
-    if (facts != null) ResultHeading(facts) else Title(if (moves.isEmpty()) "No arrows yet" else "The arrows")
-    Card {
-        Text("\"${readable(round.wording)}\"", style = Type.quote)
-        if (facts != null) {
-            ShownMap(rounds.content.world, round.scene, round.notes.spot, facts, me = me)
-            Results(facts, alone = false, me = me)
-        } else {
-            val paths = moves.map { MapArrow(it.seat, it.path, it.stamp, hold = it.hold) }
-            MapPicture(rounds.content.world, round.scene, round.notes.spot, "They set up here",
-                Modifier.picture("Arrows and leave times"), me = me, arrows = paths,
-                missing = Seat.all.toSet() - moves.map { it.seat }.toSet())
-        }
-        for ((i, status) in seats.withIndex()) {
-            val move = moves.firstOrNull { it.seat.number == i + 1 }
-            val line = when (status) {
-                SeatState.NO_ANSWER -> "did not lock"
-                SeatState.LOCKED_NOT_OPENED -> "locked but not opened"
-                SeatState.DID_NOT_MATCH -> "answer did not match"
-                SeatState.REFUSED -> "arrow refused. " + refused.firstOrNull { it.seat == i + 1 }?.why.orEmpty()
-                SeatState.OPENED_LATE, SeatState.ANSWERED -> {
-                    val late = if (status == SeatState.OPENED_LATE) "opened late. " else ""
-                    late + when {
-                        move == null -> "No arrow"
-                        move.hold -> "Stays put"
-                        else -> "Leaves at ${move.leaveAt.whole} s. Ends ${rounds.content.world.location(move.path.last())}"
-                    }
+    val lines = seats.mapIndexed { i, status ->
+        val move = moves.firstOrNull { it.seat.number == i + 1 }
+        val line = when (status) {
+            SeatState.NO_ANSWER -> "did not lock"
+            SeatState.LOCKED_NOT_OPENED -> "locked but not opened"
+            SeatState.DID_NOT_MATCH -> "answer did not match"
+            SeatState.REFUSED -> "arrow refused. " + refused.firstOrNull { it.seat == i + 1 }?.why.orEmpty()
+            SeatState.OPENED_LATE, SeatState.ANSWERED -> {
+                val late = if (status == SeatState.OPENED_LATE) "opened late. " else ""
+                late + when {
+                    move == null -> "No arrow"
+                    move.hold -> "Stays put"
+                    else -> "Leaves at ${move.leaveAt.whole} s. Ends ${rounds.content.world.location(move.path.last())}"
                 }
             }
-            Text("Seat ${i + 1}: $line", style = Type.small)
+        }
+        Seat(i + 1) to "Seat ${i + 1}: $line"
+    }.toMap()
+    val position = rememberSaveable(round.id, answers) { mutableDoubleStateOf(table?.end ?: 0.0) }
+    var tableOpen by rememberSaveable(round.id) { mutableStateOf(false) }
+    if (tableOpen && table != null) {
+        BackHandler { tableOpen = false }
+        return TableScreen(table, solo = false, emptySeats = lines, notice = notice) { tableOpen = false }
+    }
+    Page(ROOM, if (me == null) Paint.paleSky else Paint.sun, null, footer = {}) {
+        notice()
+        when {
+            facts != null -> ResultHeading(facts)
+            moves.isNotEmpty() -> Title("The arrows")
+            seats.any { it != SeatState.NO_ANSWER } -> Title("No arrows opened")
+            else -> Title("Nobody answered")
+        }
+        Card {
+            Text("\"${readable(round.wording)}\"", style = Type.quote)
+            if (facts != null && table != null) {
+                key(answers) { Replay(table, round.id, round.scene, facts, me, null, position) }
+                QuietButton(TableWords.OPEN) { tableOpen = true }
+                Results(facts, alone = false, me = me)
+            } else {
+                val paths = moves.map { MapArrow(it.seat, it.path, it.stamp, hold = it.hold) }
+                MapPicture(rounds.content.world, round.scene, round.notes.spot, "They set up here",
+                    Modifier.picture("Arrows and leave times"), me = me, arrows = paths,
+                    missing = Seat.all.toSet() - moves.map { it.seat }.toSet())
+            }
+            for (line in lines.values) Text(line, style = Type.small)
+        }
+        actions()
+    }
+}
+
+@Composable
+internal fun CountIn(id: String, coach: Boolean, done: () -> Unit) {
+    var number by remember(id) { mutableIntStateOf(3) }
+    LaunchedEffect(id) {
+        val start = withFrameMillis { it }
+        while (number > 0) number = withFrameMillis { countNumber(it - start) }
+        done()
+    }
+    val prompt = "Pick up your phones"
+    Box(
+        Modifier.fillMaxSize().background(Paint.paleSky).clickable(onClickLabel = "Show arrows", onClick = done)
+            .semantics { contentDescription = prompt; liveRegion = LiveRegionMode.Polite }
+            .windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(Modifier.clearAndSetSemantics {}, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (coach) ROOM else ROOM_NOTICE, style = Type.small)
+            Text(prompt, style = Type.quote)
+            Text(number.toString(), style = Type.title.copy(fontSize = 80.sp))
         }
     }
 }
