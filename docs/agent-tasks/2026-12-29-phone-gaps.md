@@ -20,3 +20,11 @@ At the stated cutoff of 11 pm UTC on February 3, 2027, an offline player can see
 ## Checks
 
 Two new Swift checks failed first, then passed. DuckKit passed 237. Swift syntax passed. NearbyKit lacked DuckCoreFFI. Android tests written but not run. The sandbox blocked Gradle, server sockets and the `pnpm check` pipe. After one timeout, four Vitest workers passed 1,898 with one skipped. Phone scripts passed 19. Build, lint, types, words, facts, look, scenes, leaks and size passed separately. No device, TV, browser or live cutoff test.
+
+## After the agent
+
+- Android: all room and app tests passed, and the release check found nothing.
+- iPhone: 237 tests of the shared code and 60 of the nearby code passed. Ten screen tests passed on the smallest iPhone.
+- An offline phone can still show the last loaded round after February 3, 2027. That is not fixed yet.
+
+Commits: d05c639a2a06

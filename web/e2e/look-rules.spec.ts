@@ -672,7 +672,7 @@ test.describe('with reduced motion', () => {
       await page.goto('/together')
       await w.see(page, name + ', writes', page.getByLabel('One sentence for tomorrow'))
       if (demo) {
-        await press(page, 'Show all screens side by side')
+        await press(page, 'Show coach and player side by side')
         await w.see(page, name, 'Same words. Five ways.')
       }
       await page.getByLabel('One sentence for tomorrow').fill('Clear it.')

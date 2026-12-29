@@ -225,7 +225,7 @@ export async function crawl(page: Page, report: Report, short: boolean) {
       await round(n)
     }
     await visit('/together')
-    await press('Show all screens side by side')
+    await press('Show coach and player side by side')
     await press('Lock the words and send them')
     await page.locator('.drawing').waitFor()
     await picks()

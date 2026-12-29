@@ -187,7 +187,7 @@ test('side by side shows the same five after a lock or skip and keeps the link c
   await withRecording(page, [rounds[0]!, { ...rounds[1]!, wording: FIRST_WORDS, kind: 'same-words' },
     { ...rounds[0]!, wording: retry, kind: 'new-words', sawRoundBefore: true }])
   await page.goto('/together')
-  await press(page, 'Show all screens side by side')
+  await press(page, 'Show coach and player side by side')
   await press(page, /Lock the words/)
   await expect(page.getByLabel('Phone', { exact: true })).toContainText('Your arrow')
   await expect(page.locator('[data-arrow]')).toHaveCount(0)
@@ -221,7 +221,7 @@ test('side by side shows the same five after a lock or skip and keeps the link c
   await expect(coach.locator('[data-arrow]')).toHaveCount(5)
   await expect(page.locator('h1')).toHaveText('Nobody moved.')
   await press(page, 'Start over')
-  await expect(page.getByRole('button', { name: 'Show all screens side by side' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show coach and player side by side' })).toBeVisible()
   expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe('/together')
   await expect(page.locator('[data-arrow]')).toHaveCount(0)
   expect(faults).toEqual([])
@@ -275,7 +275,7 @@ test('idle plays the whole recording, then a touch or key gives the same page ba
 test('without a recording one person can draw all five side by side', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/together')
-  await press(page, 'Show all screens side by side')
+  await press(page, 'Show coach and player side by side')
   await press(page, /Lock the words/)
   await expect(page.locator('main')).toContainText('All five are you.')
   for (let seat = 1; seat <= 5; seat++) {

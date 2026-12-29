@@ -180,7 +180,7 @@ test.describe('double press', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' })
       const { twice } = walk()
       await page.goto('/together')
-      for (const mode of ['Show all screens side by side', 'Pass the laptop']) {
+      for (const mode of ['Show coach and player side by side', 'Pass the laptop']) {
         await twice(page, mode, how)
         await expect(button(page, mode)).toHaveAttribute('aria-pressed', 'true')
       }

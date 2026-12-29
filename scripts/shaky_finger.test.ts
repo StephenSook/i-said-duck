@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { countTrials, measure, runTry } from './shaky_finger.ts'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { countTrials, measure, runTry, type Measurement } from './shaky_finger.ts'
 import type { Point } from '@duck/contracts'
 import { route, type World } from '../web/src/map/route.ts'
 import type { Trial } from './shaky_finger.ts'
@@ -45,8 +45,12 @@ describe('the shaky finger counts', () => {
     expect(result.wall).toBe(false)
   })
 
+  // All 11,430 tries take seconds. Two tests read the same count.
+  let first: Measurement
+  beforeAll(() => { first = measure() })
+
   it('counts each attacking dot against every named place once', () => {
-    const trials = measure().trials
+    const { trials } = first
     const starts = [
       { map: 'Pondside', dot: p(6, 6), places: 10 },
       { map: 'Pondside', dot: p(19, 46), places: 10 },
@@ -64,7 +68,6 @@ describe('the shaky finger counts', () => {
   })
 
   it('keeps the seeded totals fixed', () => {
-    const first = measure()
     expect(countTrials(first.trials)).toEqual(first.totals)
     expect(first.rows).toHaveLength(27)
     expect(first.totals).toEqual({ tries: 11430, stuck: 843, told: 843, longWay: 268, wall: 0 })
