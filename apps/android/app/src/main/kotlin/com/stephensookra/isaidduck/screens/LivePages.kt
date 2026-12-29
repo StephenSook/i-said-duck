@@ -55,6 +55,7 @@ internal fun LivePages(content: Content, nearby: (String) -> Unit = {}, back: ()
         return Join(room, content, store, nearby, ::leave)
     }
     val state = session.state
+    RoomAwake(live = state.status.takeIf { state.fault == null })
     val drawing = state.view as? View.Drawing
     val started by remember(session) {
         derivedStateOf { session.pad.desk.sketch.let { it.stroke != null || it.hold } }

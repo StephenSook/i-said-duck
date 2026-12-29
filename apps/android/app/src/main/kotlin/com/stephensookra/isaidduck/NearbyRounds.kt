@@ -1,5 +1,6 @@
 package com.stephensookra.isaidduck
 
+import com.stephensookra.isaidduck.core.SeatState
 import com.stephensookra.isaidduck.nearby.mayGiveVerdict
 import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.live.LiveAnswer
@@ -42,22 +43,43 @@ internal fun openedGoals(text: String): List<Goal> {
     }.distinct()
 }
 
+internal fun openedMoves(id: String, answers: String, seats: List<SeatState>) =
+    nearbyJson.decodeFromString<List<LiveAnswer>>(answers).filter {
+        val state = seats.getOrNull(it.seat.number - 1)
+        it.roundId == id && (state == SeatState.ANSWERED || state == SeatState.OPENED_LATE)
+    }.distinctBy { it.seat }.sortedBy { it.seat.number }
+
+internal fun countTogether(phones: Int, seats: List<SeatState>, moves: List<LiveAnswer>) =
+    phones >= 3 && moves.size == phones && moves.all { seats.getOrNull(it.seat.number - 1) == SeatState.ANSWERED }
+
+internal fun countNumber(elapsedMs: Long) = (3 - elapsedMs / 600).coerceAtLeast(0).toInt()
+
 /** Keep all the scene fields. The drawing pad reads only some of them. */
 internal class NearbyRounds(val content: Content, scenes: String) {
     private val records = Json.parseToJsonElement(scenes).jsonArray.associateBy {
         it.jsonObject.getValue("scene").jsonObject.getValue("id").jsonPrimitive.content
     }
     val first get() = content.scenes.first()
-    val firstWords = Sentences.firstWords(content.habits.first { it.id == first.habitId }.ability)
+    val firstWords = Sentences.firstWords(habit(first).ability)
 
-    fun checkWords(words: String, goals: List<Goal>): Step.Refused? {
+    fun habit(record: SceneRecord) = content.habits.first { it.id == record.habitId }
+
+    fun remaining(played: Set<String>, after: SceneRecord? = null) = content.scenes
+        .filter { it.scene.id !in played }
+        .sortedByDescending { it.scene.id == after?.similarId }
+        .distinctBy { it.habitId }
+
+    fun checkWords(words: String, goals: List<Goal>, digits: String? = null): Step.Refused? {
+        if ("isaidduck-nearby:" in words || (!digits.isNullOrEmpty() && digits in words.filterNot { it.isWhitespace() })) {
+            return Step.Refused("wording", "Keep the room code off the card.", "Take it out of your sentence.")
+        }
         val room = Room(content)
         return room.apply(Role.Coach, ClientMsg.Seal(room.roundId, words, goals)) as? Step.Refused
     }
 
     private fun stored(record: SceneRecord): JsonObject {
         val raw = records.getValue(record.scene.id).jsonObject
-        val habit = content.habits.first { it.id == record.habitId }
+        val habit = habit(record)
         return buildJsonObject {
             put("scene", raw.getValue("scene"))
             put("roundEndsAt", raw.getValue("roundEndsAt"))
@@ -85,10 +107,10 @@ internal class NearbyRounds(val content: Content, scenes: String) {
         null
     }
 
-    fun verdict(text: String?, round: LiveRound, goals: List<Goal>, answers: List<LiveAnswer>): RevealDetails? {
+    fun verdict(text: String?, round: LiveRound, goals: List<Goal>, answers: List<LiveAnswer>): Shown? {
         val record = content.scenes.firstOrNull { it.scene.id == round.scene.id } ?: return null
         if (goals.isEmpty() || answers.isEmpty() || !mayGiveVerdict(stored(record).toString(), text)) return null
         return content.shown(round.id, record.scene.id, round.wording, Kind.First, goals,
-            answers.map { Answer(it.seat, it.draft) }).details
+            answers.map { Answer(it.seat, it.draft) })
     }
 }

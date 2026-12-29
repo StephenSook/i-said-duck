@@ -28,36 +28,44 @@ import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.TableWords.seconds
 import com.stephensookra.isaidduck.room.live.LiveShown
 
+internal fun motionEnabled(activity: ComponentActivity) = ValueAnimator.areAnimatorsEnabled() &&
+    Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0
+
 @Composable
 internal fun Replay(
     content: Content, shown: LiveShown, details: RevealDetails, seat: Seat?, guess: MapArrow?, position: MutableDoubleState,
 ) {
     val table = remember(content, shown) { Table(content, shown, details) }
+    Replay(table, shown.id, shown.scene, details, seat, guess, position)
+}
+
+@Composable
+internal fun Replay(
+    table: Table, id: String, scene: PublicScene, details: RevealDetails, seat: Seat?, guess: MapArrow?, position: MutableDoubleState,
+) {
     val activity = LocalActivity.current as ComponentActivity
     val view = LocalView.current
     val haptics = LocalHapticFeedback.current
     val currentTable by rememberUpdatedState(table)
-    var playing by remember(shown.id) { mutableStateOf(false) }
+    var playing by remember(id) { mutableStateOf(false) }
     var second by position
 
     // Show the same short introduction as solo. Only an explicit play starts the clock.
-    val intro = remember(shown.id) {
-        val motion = ValueAnimator.areAnimatorsEnabled() &&
-            Settings.Global.getFloat(activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0
-        Animatable(if (motion && second < 0) 0f else 1f)
+    val intro = remember(id) {
+        Animatable(if (second < 0 && motionEnabled(activity)) 0f else 1f)
     }
     LaunchedEffect(intro) {
         if (intro.value < 1f) intro.animateTo(1f, tween(600, 250))
         if (second < 0) second = table.end
     }
-    DisposableEffect(activity, shown.id) {
+    DisposableEffect(activity, id) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) playing = false
         }
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(playing, shown.id) {
+    LaunchedEffect(playing, id) {
         if (!playing) return@LaunchedEffect
         var last = withFrameNanos { it }
         var nextTick = 0L
@@ -78,7 +86,7 @@ internal fun Replay(
     val complete by remember(table) { derivedStateOf { second < 0 || second >= table.end } }
     val status by remember(table) { derivedStateOf { table.replayStatus(second) } }
     ShownMap(
-        content.world, shown.scene, shown.notes.spot, details, me = seat, guess = guess,
+        table.world, scene, table.spot, details, me = seat, guess = guess,
         spotWord = if (complete) details.spotWord else status,
         clock = if (complete) null else ({ second }),
         drawn = { if (second < 0) intro.value else if (complete) 1f else 0f },

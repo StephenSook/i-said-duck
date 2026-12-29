@@ -21,8 +21,19 @@ import java.io.IOException
 import com.stephensookra.isaidduck.room.*
 import kotlin.math.roundToInt
 
+internal const val NEARBY_ROOM = "Room with no internet"
+
+// The nearby copy takes only the final sentence and the made-up habit.
+internal class CardCopy(val text: String, val habit: Habit, val solo: View.Finished? = null) {
+    constructor(page: View.Finished) : this(page.text, page.habit, page)
+
+    val title = solo?.title ?: NEARBY_ROOM
+    val shareText = solo?.shareText ?: (listOf(title, text, Sentences.COUNTS, habit.stillTrue) +
+        habit.countLines + Sentences.MADE_UP).joinToString("\n")
+}
+
 /** Share a read-only copy of the printed sheet. Each share keeps its own file. */
-internal fun cardPicture(context: Context, card: View.Finished, world: World): Intent {
+internal fun cardPicture(context: Context, card: CardCopy, world: World): Intent {
     val folder = File(context.cacheDir, "cards")
     if (!folder.isDirectory && !folder.mkdirs()) throw IOException()
     val yesterday = System.currentTimeMillis() - 86_400_000L
@@ -58,12 +69,13 @@ internal class Paper(attributes: PrintAttributes) {
     private fun margin(mils: Int) = maxOf(36f, mils * 0.072f) + 3f
 }
 
-internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: World): CardSheet {
-    val shown = requireNotNull(card.shown)
+internal fun drawCard(canvas: Canvas, area: RectF, card: CardCopy, world: World): CardSheet {
+    val solo = card.solo
+    val shown = solo?.shown
     require(!area.isEmpty)
     val width = maxOf(520, area.width().toInt())
     val habit = card.habit
-    val playerLines = card.playerLines(world)
+    val playerLines = solo?.playerLines(world).orEmpty()
     val blocks = mutableListOf<Pair<StaticLayout, Float>>()
     var height = 0f
     val map = RectF()
@@ -83,21 +95,25 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
         height = 0f
         add("I Said Duck   /   ${world.name}   /   ${card.title}", 12, bold = true, gap = 10)
         add(card.text, points, bold = true, gap = 10)
-        for (line in card.caption) add(line)
-        card.oldPlan?.let { add(it) }
-        add("Coach: ${shown.wording}", 14, gap = 10)
-        val wide = if (points >= 20) 300f else 240f
-        map.set((width - wide) / 2, height + 8, (width + wide) / 2, height + 8 + (wide * world.size.h / world.size.w).toFloat())
-        height = map.bottom + 12
+        if (solo != null && shown != null) {
+            for (line in solo.caption) add(line)
+            solo.oldPlan?.let { add(it) }
+            add("Coach: ${shown.wording}", 14, gap = 10)
+            val wide = if (points >= 20) 300f else 240f
+            map.set((width - wide) / 2, height + 8, (width + wide) / 2, height + 8 + (wide * world.size.h / world.size.w).toFloat())
+            height = map.bottom + 12
+        }
         add(Sentences.COUNTS, bold = true)
         add(habit.stillTrue)
         for (line in habit.countLines) add(line)
         height += 10
-        add(Sentences.PLAYERS, bold = true)
-        for (row in playerLines) add(row)
-        height += 10
-        add(Sentences.CARD_GUIDE, 11)
-        add(card.lockLine, 10)
+        if (solo != null) {
+            add(Sentences.PLAYERS, bold = true)
+            for (row in playerLines) add(row)
+            height += 10
+            add(Sentences.CARD_GUIDE, 11)
+            add(solo.lockLine, 10)
+        }
         add(Sentences.MADE_UP, 10)
         if (height <= area.height()) break
     }
@@ -109,8 +125,10 @@ internal fun drawCard(canvas: Canvas, area: RectF, card: View.Finished, world: W
         translate(left, area.top)
         scale(scale, scale)
         for ((block, y) in blocks) withTranslation(0f, y) { block.draw(this) }
-        translate(map.left, map.top)
-        drawCardMap(shown, map.width() / world.size.w, world)
+        if (shown != null) {
+            translate(map.left, map.top)
+            drawCardMap(shown, map.width() / world.size.w, world)
+        }
     }
     return CardSheet(bounds, blocks.map { it.first })
 }
