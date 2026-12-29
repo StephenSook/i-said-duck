@@ -74,6 +74,16 @@ private fun LastLine.playerLine(seat: Seat, shown: LiveShown, world: World, fact
 
 typealias Cancel = () -> Unit
 
+internal const val MATCH_ENDS = 1_801_695_600_000L
+fun mayShow(madeUp: Boolean, now: Long) = madeUp || now < MATCH_ENDS
+
+private fun View.includesMatch() = when (this) {
+    is View.Drawing -> !round.scene.madeUp
+    is View.Guessing -> !round.scene.madeUp
+    is View.Revealed -> listOfNotNull(now, before, control).any { !it.scene.madeUp }
+    else -> false
+}
+
 /** One caller thread. The line and timer both call back on it, after returning. */
 class LiveSeat(
     private val code: String,
@@ -82,6 +92,7 @@ class LiveSeat(
     initial: SeatState = SeatState(),
     private val finish: (SeatState) -> SeatState = { it },
     private val changed: (SeatState) -> Unit = {},
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     var state = initial
         private set(value) {
@@ -94,6 +105,20 @@ class LiveSeat(
     private var current: Attempt? = null
     private var retry: Cancel? = null
 
+    // The socket can stop before the screen does, including on the final card.
+    private var hasMatch = initial.view?.includesMatch() == true
+    private var cutoff: Cancel? = null
+    val matchEnded get() = hasMatch && !mayShow(false, now())
+
+    fun checkTime() {
+        cutoff?.invoke()
+        cutoff = null
+        if (!hasMatch || state.status == Status.Closed) return
+        val time = now()
+        if (!mayShow(false, time)) end(Status.Closed)
+        else cutoff = after(minOf(60_000L, MATCH_ENDS - time), ::checkTime)
+    }
+
     fun rejoin() {
         if (!state.canRejoin) return
         missed = false
@@ -102,7 +127,9 @@ class LiveSeat(
     }
 
     fun start() {
-        close()
+        checkTime()
+        if (state.status == Status.Closed) return
+        disconnect()
         val attempt = Attempt()
         current = attempt
         attempt.line = dial(attempt)
@@ -110,6 +137,12 @@ class LiveSeat(
     }
 
     fun close() {
+        cutoff?.invoke()
+        cutoff = null
+        disconnect()
+    }
+
+    private fun disconnect() {
         retry?.invoke()
         retry = null
         val old = current
@@ -190,7 +223,7 @@ class LiveSeat(
 
         override fun lost(code: Int) {
             if (current !== this) return
-            close()
+            disconnect()
             when {
                 code == 4004 -> end(Status.Closed)
                 code == 4009 -> end(Status.Elsewhere)
@@ -204,7 +237,7 @@ class LiveSeat(
 
         private fun unreadable() {
             if (missed) {
-                close()
+                disconnect()
                 val fault = ServerMsg.Refused("room", "Could not read the room.", "Join again.")
                 state = state.copy(status = Status.Failed, fault = fault, canRejoin = true)
             } else {
@@ -244,6 +277,9 @@ class LiveSeat(
                 is ServerMsg.Page -> {
                     val page = msg.view
                     if (!welcomed || (page is View.Drawing && page.mine != null && page.mine.seat != state.seat)) return
+                    if (page.includesMatch()) hasMatch = true
+                    checkTime()
+                    if (current !== this) return
                     missed = false
                     answered()
                     val greeting = state.status != Status.Online
@@ -253,7 +289,7 @@ class LiveSeat(
                         val fault = if (state.pending is ClientMsg.Lock) {
                             ServerMsg.Refused("phase", "We could not confirm your arrow.", "Ask the coach if it counted.")
                         } else null
-                        close()
+                        disconnect()
                         state = finish(SeatState(Status.Finished, state.seat, view = page, fault = fault, finishedRound = shown))
                         return
                     }

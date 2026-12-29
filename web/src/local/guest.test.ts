@@ -6,7 +6,7 @@ import { dialRoom } from '../net/dial.ts'
 import { names } from '../source/read.ts'
 import { roomFloor } from './inLiveRoom.ts'
 import { borrowFloors, giveBackFloors } from './borrow.ts'
-import { forgetMatching } from './keep.ts'
+import { forgetMatching, keep, kept } from './keep.ts'
 import { lentTo, lentWorlds, showsMatch } from './lent.ts'
 import { connect } from './link.ts'
 import { dialLive } from './liveRoom.ts'
@@ -42,8 +42,9 @@ function sit(roomId = ROOM) {
 const drawing = (id: string, on: object = scene) => ({ phase: 'drawing', round: { id, scene: on }, mine: null, myReason: null })
 const phase = (link: ReturnType<typeof sit>['link']) => { const { view } = link.get(); return view && ('round' in view ? view.round.id : view.phase) }
 
-beforeEach(() => { asked.length = 0; forgetMatching(/^duck-/) })
-afterEach(() => { vi.unstubAllGlobals() })
+const end = Date.UTC(2027, 1, 3, 23)
+beforeEach(() => { vi.useFakeTimers({ now: end - 1000, toFake: ['Date', 'setTimeout', 'clearTimeout'] }); asked.length = 0; forgetMatching(/^duck-/) })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 it.each([
   ['the server says no', undefined, 'x'.repeat(22)],
@@ -140,6 +141,48 @@ it('uses the floors of this room before those of a newer season on the same page
   expect(roomFloor(scene, season)).toBe(lentWorlds().find(w => w.name === scene.map))
   link.close()
   expect(roomFloor(scene, season)).toBe(moved)
+})
+
+it.each(['timer', 'pageshow', 'visibilitychange', 'focus', 'server'])('drops the offline round, floor and only its drafts on %s', async trigger => {
+  serve()
+  const page = new EventTarget()
+  vi.stubGlobal('window', page)
+  vi.stubGlobal('document', page)
+  const { link, heard, view } = sit()
+  view(drawing('one'))
+  await vi.waitFor(() => expect(phase(link)).toBe('one'))
+  const pad = 'duck-draft-' + ROOM + '-one-1-sample'
+  const other = 'duck-draft-alone-toy-1'
+  for (const key of [pad, other, 'duck-loops-paused']) keep(key, true)
+  heard.lost('left')
+  expect(showsMatch()).toBe(true)
+  if (trigger === 'server') heard.lost('no-room')
+  else if (trigger === 'timer') vi.advanceTimersByTime(end - Date.now())
+  else {
+    vi.setSystemTime(end)
+    page.dispatchEvent(new Event(trigger))
+  }
+  expect([phase(link), showsMatch(), kept(pad), kept(other), kept('duck-loops-paused')]).toEqual([null, false, null, true, true])
+  // A room that closes before the end is only closed. Its players need a new link, not the news that all of it is over.
+  expect([link.get().at, !!link.get().matchEnded]).toEqual(['no-room', trigger !== 'server'])
+  vi.setSystemTime(end - 1)
+  view(drawing('late'))
+  expect(phase(link)).toBeNull()
+  link.close()
+})
+
+it('rejects an arriving match in March and still opens a made-up room', async () => {
+  serve()
+  vi.setSystemTime(Date.UTC(2027, 2, 1))
+  const first = sit()
+  first.view(drawing('one'))
+  expect(first.link.get().at).toBe('no-room')
+  first.link.close()
+  const next = sit('s'.repeat(22))
+  next.view(drawing('practice', sample.scenes[0]!.scene))
+  expect(phase(next.link)).toBe('practice')
+  expect(asked).toEqual([])
+  next.link.close()
 })
 
 /** Every match answers, each only when its turn is called. */

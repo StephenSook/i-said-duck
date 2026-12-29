@@ -18,6 +18,7 @@ import { requestLiveTicket } from '../local/liveTicket.ts'
 import { roomKind, roomSeason } from '../local/roomKind.ts'
 import { InLiveRoom, lobbySource, useRoomContent } from '../local/inLiveRoom.ts'
 import { dialLive } from '../local/liveRoom.ts'
+import { MatchOver } from '../ui/MatchOver.tsx'
 import { LineNote, roomEnded, RoomWait, RoomRound } from '../ui/Join.tsx'
 import { openTicket } from '../local/ticket.ts'
 import type { Side } from '../local/useSteps.ts'
@@ -97,6 +98,7 @@ export function Coach() {
   const finished = view?.phase === 'finished'
   // The answer is on night. The pages beside it, where the coach writes, are on sky.
   const [aside, setAside] = useState(false)
+  if (link.matchEnded) return <MatchOver />
 
   return (
     <Shell tone={view?.phase === 'finished' || view?.phase === 'revealed' && !aside ? 'night' : 'sky'} title="Coach" loops={view?.phase !== 'coach-waiting'}>

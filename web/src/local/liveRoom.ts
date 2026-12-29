@@ -1,3 +1,4 @@
+import { clearRoom, mayShow, watchMatchEnd } from '../source/matchEnd.ts'
 import { bundled } from '../source/pin.ts'
 import { sample } from '../content.ts'
 import { selected } from '../source/index.ts'
@@ -39,31 +40,66 @@ export function nameLastRound(roomId: string, heard: Heard): Heard {
 }
 
 /** A page in a match room asks for that room's floors before it shows the first round. Until they are here, what the room says waits in order. */
-function withFloors(roomId: string, heard: Heard) {
+function withFloors(roomId: string, listener: Heard, hangUp: () => void) {
+  const heard = nameLastRound(roomId, listener)
   let waiting: Parameters<Heard['message']>[0][] | null = null
   let closed = false
+  let stop: (() => void) | undefined
+  function close() {
+    if (closed) return
+    closed = true
+    waiting = null
+    stop?.()
+    giveBackFloors('room', roomId)
+    hangUp()
+  }
+  // A match room can close early too. Then the page says that, and only after the end that the rounds are over.
+  function end() {
+    close()
+    clearRoom(roomId)
+    listener.lost('no-room', true, !mayShow(false, Date.now()))
+  }
+  function active() {
+    if (!closed && stop && !mayShow(false, Date.now())) end()
+    return !closed
+  }
   const message: Heard['message'] = msg => {
+    if (!active()) return
     if (waiting) { waiting.push(msg); return }
-    if (msg.type !== 'view' || !needsFloors('room', roomId, viewScenes(msg.view), msg.view.phase === 'finished')) return heard.message(msg)
+    if (msg.type !== 'view') return heard.message(msg)
+    const scenes = viewScenes(msg.view)
+    const borrow = needsFloors('room', roomId, scenes, msg.view.phase === 'finished')
+    if (!stop && (borrow || scenes.some(s => !s.madeUp))) {
+      stop = watchMatchEnd(end)
+      if (closed) return
+    }
+    if (!borrow) return heard.message(msg)
     waiting = [msg]
     // If they did not come, the page goes on with what it has, and the next view asks again.
     void borrowFloors('room', roomId).then(() => {
+      if (!active()) return
       const held = waiting ?? []
       waiting = null
-      if (closed) return
       for (const old of held) heard.message(old)
     })
   }
-  // A new line starts with a view of its own, so what the old one said is not needed any more.
+  // The next connection starts with its own view.
   const forget = () => { if (waiting) waiting = [] }
-  return {
-    heard: { ...heard, message, open() { forget(); heard.open() }, lost(...why) { forget(); heard.lost(...why) } } satisfies Heard,
-    close() { closed = true; giveBackFloors('room', roomId) },
+  const events: Heard = {
+    ...heard, message,
+    open() { if (active()) { forget(); heard.open() } },
+    lost(why) {
+      if (closed) return
+      if (why === 'no-room' && (stop || kept('duck-floors-room' + roomId))) return end()
+      forget()
+      heard.lost(why)
+    },
   }
+  return { heard: events, close }
 }
 
-export const dialLive: Dial = (roomId, heard) => {
-  const floors = withFloors(roomId, nameLastRound(roomId, heard))
+export const dialLive: Dial = (roomId, listener) => {
+  const floors = withFloors(roomId, listener, () => wire.close())
   const wire = dialRoom(roomId, floors.heard)
-  return { ...wire, close() { floors.close(); wire.close() } }
+  return { ...wire, close: floors.close }
 }

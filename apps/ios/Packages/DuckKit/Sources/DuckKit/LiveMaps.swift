@@ -86,7 +86,7 @@ private struct MapKey: Hashable, Sendable {
 
     /// Keep season drawings, pending locks and both copies of the last line out of persistent storage.
     public func sync(_ player: inout LiveSeat, saved: SavedPlay) -> FinishedLine? {
-        if player.status == .stopped { return nil }
+        if player.status == .stopped { end(); return nil }
         if player.status == .finished {
             // A fresh connection can see the card without ever seeing the floor.
             let recovered = keys.isEmpty && packedSeat != nil && packedSeat == player.seat

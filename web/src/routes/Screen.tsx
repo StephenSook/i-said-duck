@@ -13,6 +13,7 @@ import { MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { FeelLine } from '../reveal/Paths.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import IdleDemo from '../reveal/IdleDemo.tsx'
+import { MatchOver } from '../ui/MatchOver.tsx'
 import { LineNote, Outside, roomEnded, RoomWait, RoomRound } from '../ui/Join.tsx'
 import { Peek, Poster } from '../ui/Poster.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
@@ -25,6 +26,7 @@ export function Screen() {
   const { link, roomId, join, invite, live } = useSeat('screen')
   const { view, role } = link
   useRoomFocus(view?.phase ?? link.at)
+  if (link.matchEnded) return <MatchOver />
   return (
     <Shell tone={view?.phase === 'revealed' || view?.phase === 'finished' ? 'night' : 'sky'} title="Big screen" bare loops={view?.phase !== 'drawing'}>
       {(roomId === null || (role === 'screen' && view?.phase === 'lobby' && link.at === 'open')) && <IdleDemo repeat content={live ? recordings : undefined} sceneId={live ? recordings.recorded[0]?.sceneId : undefined} />}

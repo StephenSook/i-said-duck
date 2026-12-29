@@ -127,11 +127,11 @@ export function Steps(props: StepProps) {
         </div>
       </Shell>
     }
-    const me = seat ? viewFor(seat, room) as Of<'drawing'> : null
+    const round = seat ? (viewFor(seat, room) as Of<'drawing'>).round : null
     return (
-      <Shell madeUpRound={madeUpRound} context={context} tone="sun" title={run ? 'Your arrow' : me ? `Seat ${seat}` : 'Ready'} loops={!me}>
+      <Shell madeUpRound={madeUpRound} context={context} tone="sun" title={run ? 'Your arrow' : round ? `Seat ${seat}` : 'Ready'} loops={!round}>
         {!saved && <p className="fault mt-0 mb-3" role="status">Not saved. If this page closes, your arrows are gone.</p>}
-        {me ? (
+        {round ? (
           <div className={together ? 'grid items-start gap-4 lg:grid-cols-2' : 'contents'}>
             {together && <section className="card grid gap-3" aria-label="Coach screen" data-viewer="coach">
               <h2 className="m-0 text-2xl font-black">Coach</h2>
@@ -140,8 +140,8 @@ export function Steps(props: StepProps) {
             </section>}
             <section className="card" aria-label={together ? 'Phone' : undefined} data-viewer={together ? 'phone' : undefined}>
               {together && <b>Phone</b>}
-              <DrawPad key={`${roundId}-${seat}`} slot={`duck-draft-alone-${me.round.sealHash}-${seat}`} world={world} round={me.round} seat={seat!} places={places[me.round.scene.id]!.toSorted((a, b) => a.name.localeCompare(b.name))}
-                roundEndsAt={me.round.roundEndsAt} abilities={ABILITIES} button={waiting ? 'One moment' : undefined} busy={waiting} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
+              <DrawPad key={`${roundId}-${seat}`} slot={`duck-draft-${world.madeUp ? 'alone' : 'match'}-${round.sealHash}-${seat}`} world={world} round={round} seat={seat!} places={places[round.scene.id]!.toSorted((a, b) => a.name.localeCompare(b.name))}
+                roundEndsAt={round.roundEndsAt} abilities={ABILITIES} button={waiting ? 'One moment' : undefined} busy={waiting} fault={fault} onLock={(draft) => tell(seat!, { type: 'lock', roundId, draft })}>
                 <div className="seat-head"><Suspense fallback={<span className="head" />}><Head seat={seat!} /></Suspense><Title lines={[run ? 'Your arrow' : `Seat ${seat} of 5`]} size="md" /></div>
                 {run ? <b>{runLabel(run)}</b> : <Seats locked={room.now.answers.map((a) => a.seat)} you={seat} />}
                 {run && matches.length > 1 && <label className="grid min-w-0 gap-1">Recording
@@ -149,8 +149,8 @@ export function Steps(props: StepProps) {
                     {matches.map((r, i) => <option key={r.id} value={r.id}>{i + 1}. {r.group} {day(r.recordedOn)}</option>)}
                   </select>
                 </label>}
-                <p className="typed m-0 text-2xl leading-tight font-black">"{me.round.wording}"</p>
-                <p className="m-0 text-base">{readable(me.round.notes.text)} {!together && !context && alone && <b>All five are you.</b>}</p>
+                <p className="typed m-0 text-2xl leading-tight font-black">"{round.wording}"</p>
+                <p className="m-0 text-base">{readable(round.notes.text)} {!together && !context && alone && <b>All five are you.</b>}</p>
               </DrawPad>
               {run && <button type="button" className="toggle mt-3" disabled={waiting} onClick={reveal}>Skip drawing, show the five</button>}
               {alone && room.now.answers.length > 0 && <button type="button" className="toggle mt-3" onClick={reveal}>Show it with {room.now.answers.length} of 5</button>}

@@ -15,12 +15,12 @@ let asked = 0
 export async function borrowFloors(kind: Guest, id: string) {
   const mine = ++asked
   holder = kind + id
+  // Written first, so the cleanup in matchEnd.ts also finds a room whose floors never came.
+  keep(remembered(kind + id), true)
   lend('', [])
   try {
     const floors = await (await import('../source/guest.ts')).guestFloors(kind, id)
-    if (mine !== asked) return
-    lend(kind + id, floors)
-    if (floors.length) keep(remembered(kind + id), true)
+    if (mine === asked) lend(kind + id, floors)
   } catch { /* no floors */ }
 }
 /** Call this when the page closes. It also stops a request that is still on its way. */

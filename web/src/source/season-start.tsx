@@ -1,4 +1,6 @@
 import { bundled, isRoundLink, pin, roomAddress } from './pin.ts'
+import { clearMatchData, mayShow, releaseSeason, sawMatch, watchMatchEnd } from './matchEnd.ts'
+import { MatchOver } from '../ui/MatchOver.tsx'
 import { readSeason } from './read.ts'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -45,6 +47,9 @@ function Gate({ address, choose, wanted }: Props) {
 
   const ready = typeof result === 'object' ? result : null
   useEffect(() => { if (ready && !editing) choose(ready) }, [choose, editing, ready])
+  useEffect(() => {
+    if (ready && !ready.data.madeUp) return watchMatchEnd(() => choose(ready))
+  }, [choose, ready])
   const failed = result === 'failed' || result === 'slow'
   return <div className="page bg-sun">
     <div className="page-first">
@@ -87,19 +92,41 @@ async function select(address: string, wanted?: string) {
   return result
 }
 
-// source/now.ts adds this script when the server names a season. The page opens only after a choice.
-async function start(script: HTMLScriptElement) {
-  const configured = script.dataset.source?.trim()
+// The page opens only after a choice.
+async function start(configured: string) {
+  if (!mayShow(false, Date.now())) clearMatchData()
+  // Also on a page that shows made-up rounds: it can hold what an earlier visit kept.
+  else if (sawMatch()) watchMatchEnd()
   const wanted = history.state?.duckPin as string | undefined
-  const address = wanted ? roomAddress(configured ?? '', wanted) : configured
+  const address = wanted ? roomAddress(configured, wanted) : configured
   const practice = location.pathname === '/' && location.search === '?practice'
+  // A match room or match session brings its own floors. So its page does not hold the match season, and a made-up room there goes on after the end.
+  const room = new URLSearchParams(location.search).get('room') ?? location.hash.slice(1).split('.')[0]
+  const guest = ['/play', '/screen', '/saved'].includes(location.pathname) && /^[\w-]{22}$/.test(room ?? '')
   if (address && wanted !== bundled && !practice && !isRoundLink(location)) {
     const result = await select(address, wanted)
-    if (result) window.duckSeason = { address, season: result }
+    if (result && (result.data.madeUp || !guest)) {
+      window.duckSeason = { address, season: result }
+      // A suspended tab may come back with a season the server has since switched off.
+      addEventListener('pageshow', e => {
+        if (e.persisted && window.duckSeason && mayShow(result.data.madeUp, Date.now())) location.reload()
+      })
+      if (!result.data.madeUp) {
+        window.duckGuard = app => {
+          watchMatchEnd(() => {
+            app.unmount()
+            window.duckSeason?.forget?.(/^duck-(?:(?:draft|table)-match-|(?:draft|late|seen|room)-.*,false\])/)
+            delete window.duckSeason
+            delete window.duckGuard
+            releaseSeason(result)
+            createRoot(document.getElementById('root')!).render(<MatchOver />)
+          })
+          return !window.duckSeason
+        }
+      }
+    }
   }
   if (wanted) history.replaceState({ ...history.state, duckPin: undefined }, '')
-  window.duckOpen!()
 }
 
-const entry = document.querySelector<HTMLScriptElement>('script[data-app][data-source]')
-if (entry) void start(entry)
+if (window.duckSource !== undefined) window.duckOpen = start(window.duckSource)

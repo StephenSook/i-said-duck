@@ -21,6 +21,7 @@ import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { FeelLine } from '../reveal/Paths.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
 import { SealLine } from '../reveal/SealLine.tsx'
+import { MatchOver } from '../ui/MatchOver.tsx'
 import { LineNote, Outside, roomEnded, RoomWait, RoomRound } from '../ui/Join.tsx'
 import { Poster } from '../ui/Poster.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
@@ -33,6 +34,7 @@ export function Play() {
   const { link, roomId, join, invite, live } = useSeat('play')
   const { view, role } = link
   const [open, setOpen] = useState(false)
+  if (link.matchEnded) return <MatchOver />
   const drawing = (view?.phase === 'drawing' && !view.mine) || (view?.phase === 'guessing' && !view.myGuess)
   return (
     <Shell loops={!drawing} tone={view?.phase === 'finished' || (view?.phase === 'revealed' && open) ? 'night' : 'sun'} title={typeof role === 'number' ? `Seat ${role}` : 'Take your seat'} bare>

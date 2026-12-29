@@ -43,6 +43,41 @@ class LiveSeatTest {
     private val lines = mutableListOf<Fake>()
     private val line get() = lines.last()
 
+    @Test fun offlineCutoffAndMarchPractice() {
+        val end = MATCH_ENDS
+        var wall = end - 1
+        fun join() = LiveSeat("made-up", ::after, { Fake(it).also(lines::add) }, now = { wall }).also {
+            it.start()
+            line.welcome()
+        }
+        val match = fixture("view-drawing").replace("\"madeUp\":true", "\"madeUp\":false")
+        val early = join()
+        line.events.message(match)
+        line.events.lost(4004)
+        // Closed early is only closed. The rounds are over when their time is up.
+        assertEquals(Status.Closed, early.state.status)
+        assertNull(early.state.view)
+        assertFalse(early.matchEnded)
+        val player = join()
+        line.events.message(match)
+        assertIs<View.Drawing>(player.state.view)
+        line.events.lost()
+        wall = end
+        advance(1)
+        assertEquals(Status.Closed, player.state.status)
+        assertNull(player.state.view)
+        assertNull(player.state.pending)
+        assertTrue(player.matchEnded)
+        wall = java.time.LocalDate.of(2027, 3, 1).toEpochDay() * 86_400_000L
+        val late = join()
+        line.events.message(match)
+        assertNull(late.state.view)
+        val practice = join()
+        line.page()
+        practice.checkTime()
+        assertIs<View.Drawing>(practice.state.view)
+    }
+
     @Test fun sharedFinishLines() {
         val table = Json.parseToJsonElement(repo.resolve("content/made-up/finish-lines.json").readText()).jsonObject
         val cases = table.getValue("cases").jsonArray

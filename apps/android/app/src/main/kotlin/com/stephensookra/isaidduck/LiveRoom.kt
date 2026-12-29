@@ -326,6 +326,7 @@ internal class LiveRoom : ViewModel() {
 internal class Session(
     content: Content, private val store: SeatStore, private val link: String, invite: Invite,
     load: LoadFloor = seasonLoader(invite, content.constants),
+    now: () -> Long = System::currentTimeMillis,
     dial: (Events) -> Line = { Socket(invite, it) },
 ) {
     private val code = invite.code
@@ -366,7 +367,7 @@ internal class Session(
             else store.repairDrawing(saved)
         }
         pad.onSketch = { if (state.view is View.Drawing) keep(dragging = true) }
-        player = LiveSeat(invite.code, ::after, dial, state, ::finish, ::update)
+        player = LiveSeat(invite.code, ::after, dial, state, ::finish, ::update, now)
         player.start()
     }
 
