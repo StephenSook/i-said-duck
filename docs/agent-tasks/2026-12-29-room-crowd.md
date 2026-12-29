@@ -18,7 +18,7 @@ Asked, from Pravin, for Tasks 7 and 23: play 20 rooms with six screens each at o
 
 **Sleep.** `pnpm rooms:sleep` runs the real room and counts how often it is built in memory. With the coach and five phones connected and asking "are you there" every 15 seconds, it slept through 45 seconds in the lobby. In 60 seconds of drawing it woke once, for its one alarm. The next message found it asleep both times.
 
-**Planted faults:** 16, each caught, then removed: 11 for the 20 rooms, 3 for sleep, 2 for the robot. The first try showed that a room which stopped half way was not checked for leaks, and that Node could crash at the end of a stopped run. Both are fixed, and the faults they touch were run again. 18 broken recordings are caught in `scripts/room_crowd.test.ts`.
+**Planted faults:** 16, each caught, then removed: 11 for the 20 rooms, 3 for sleep, 2 for the robot. The first try showed that a room which stopped half way was not checked for leaks, and that Node could crash at the end of a stopped run. Both are fixed, and the faults they touch were run again. 17 broken recordings, and a leak in a room that stopped half way, are caught in `scripts/room_crowd.test.ts`.
 
 **Not done, and what this does not say**
 - Nothing ran on the live site. The free limit there, and sleep there, can only be read on Cloudflare's own page.
