@@ -4,6 +4,7 @@ import Foundation
 /// enter solid ground without touching an edge, even for a thin diagonal wall.
 struct FollowMap: Sendable {
     let world: World
+    private let hop = 0.5
     private let edges: [Edge]
     private var nearby: [Point: [Edge]] = [:]
     private var links: [Point: [Point]] = [:]
@@ -39,7 +40,7 @@ struct FollowMap: Sendable {
     }
 
     func touches(_ a: Point, _ b: Point) -> Bool {
-        edges.contains { $0.touches(a, b) } || world.walls.contains { $0.containsSpotPoint(b) }
+        edges.contains { $0.touches(a, b) } || world.walls.contains { isInside(b, $0) }
     }
 
     /// Points just clear of the walls around `p`, nearest first.
@@ -49,10 +50,33 @@ struct FollowMap: Sendable {
             .sorted { metres($0, p) < metres($1, p) }
     }
 
+    /// Match contracts/src/walls.ts. Only a nearest exit or a list walk's two joins may clip a wall.
+    func throughWall(_ path: [Point]) -> Bool {
+        // Math.round sends half metres toward the larger number, even below zero.
+        func grid(_ x: Double) -> Double { x < floor(x) + 0.5 ? floor(x) : floor(x) + 1 }
+        func whole(_ p: Point) -> Point { Point(x: grid(p.x), y: grid(p.y)) }
+        for i in path.indices.dropFirst() {
+            let a = path[i - 1], b = path[i]
+            guard world.blocks(from: a, to: b) else { continue }
+            if touches(a, a) {
+                let exits = beside(a, radius: hop)
+                if let near = exits.first, metres(a, b) - metres(a, near) < 1e-6,
+                   exits.contains(where: { metres($0, b) < 1e-6 }) { continue }
+            }
+            let from = whole(a), to = whole(b)
+            let first = i == 1 && b == to
+            let last = world.places.contains { $0.at == b } && path[1..<i].allSatisfy { $0 == whole($0) }
+            guard first || last, abs(from.x - to.x) <= 1, abs(from.y - to.y) <= 1 else { return true }
+            let blocked = from == to ? !last : world.blocks(from: from, to: to)
+            if blocked { return true }
+        }
+        return false
+    }
+
     /// The points to add, an empty list when a wall is in the way, or nil when the finger hardly moved.
     mutating func follow(from last: Point, to p: Point, radius: Double, ongoing: Bool) -> [Point]? {
         // A player can stand right on a wall's face. Start just clear of it, or every way out would count as blocked.
-        let start = touches(last, last) ? beside(last, radius: 0.5).first ?? last : last
+        let start = touches(last, last) ? beside(last, radius: hop).first ?? last : last
         func leave(_ walk: [Point]) -> [Point] {
             start != last && world.blocks(from: last, to: walk[0]) ? [start] + walk : walk
         }

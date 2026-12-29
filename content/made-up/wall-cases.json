@@ -1,0 +1,1611 @@
+{
+  "madeUp": true,
+  "maps": [
+    {
+      "world": {
+        "madeUp": true,
+        "name": "Square",
+        "size": {
+          "w": 24,
+          "h": 24
+        },
+        "walls": [
+          [
+            {
+              "x": 10,
+              "y": 10
+            },
+            {
+              "x": 10,
+              "y": 14
+            },
+            {
+              "x": 14,
+              "y": 14
+            },
+            {
+              "x": 14,
+              "y": 10
+            }
+          ]
+        ],
+        "places": [
+          {
+            "name": "Gate",
+            "at": {
+              "x": 18,
+              "y": 12
+            },
+            "level": 0
+          }
+        ]
+      },
+      "cases": [
+        {
+          "name": "corner exit 0",
+          "path": [
+            {
+              "x": 10,
+              "y": 10
+            },
+            {
+              "x": 9.95,
+              "y": 10
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "corner exit 1",
+          "path": [
+            {
+              "x": 10,
+              "y": 10
+            },
+            {
+              "x": 10,
+              "y": 9.95
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "face exit 0",
+          "path": [
+            {
+              "x": 10,
+              "y": 12
+            },
+            {
+              "x": 9.95,
+              "y": 12
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "open",
+          "path": [
+            {
+              "x": 1,
+              "y": 2
+            },
+            {
+              "x": 4,
+              "y": 5
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "through",
+          "path": [
+            {
+              "x": 2,
+              "y": 12
+            },
+            {
+              "x": 22,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "alongside",
+          "path": [
+            {
+              "x": 9.99,
+              "y": 9
+            },
+            {
+              "x": 9.99,
+              "y": 15
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "cut the corner",
+          "path": [
+            {
+              "x": 9.99,
+              "y": 12
+            },
+            {
+              "x": 12,
+              "y": 9.99
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "hop then walk",
+          "path": [
+            {
+              "x": 10,
+              "y": 12
+            },
+            {
+              "x": 9.95,
+              "y": 12
+            },
+            {
+              "x": 6,
+              "y": 13
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "too far",
+          "path": [
+            {
+              "x": 10,
+              "y": 12
+            },
+            {
+              "x": 9.9,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "inside the tolerance",
+          "path": [
+            {
+              "x": 10,
+              "y": 12
+            },
+            {
+              "x": 9.95,
+              "y": 12.0000009
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "outside the tolerance",
+          "path": [
+            {
+              "x": 10,
+              "y": 12
+            },
+            {
+              "x": 9.95,
+              "y": 12.0000011
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "nearest face",
+          "path": [
+            {
+              "x": 10.1,
+              "y": 10.2
+            },
+            {
+              "x": 9.95,
+              "y": 10.2
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "other face",
+          "path": [
+            {
+              "x": 10.1,
+              "y": 10.2
+            },
+            {
+              "x": 10.1,
+              "y": 9.95
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "out of reach",
+          "path": [
+            {
+              "x": 10.46,
+              "y": 12
+            },
+            {
+              "x": 9.95,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "list around",
+          "path": [
+            {
+              "x": 6,
+              "y": 12
+            },
+            {
+              "x": 10,
+              "y": 14
+            },
+            {
+              "x": 14,
+              "y": 14
+            },
+            {
+              "x": 18,
+              "y": 12
+            }
+          ],
+          "throughWall": false
+        }
+      ]
+    },
+    {
+      "world": {
+        "madeUp": true,
+        "name": "Slope",
+        "size": {
+          "w": 24,
+          "h": 24
+        },
+        "walls": [
+          [
+            {
+              "x": 8,
+              "y": 10
+            },
+            {
+              "x": 12,
+              "y": 16
+            },
+            {
+              "x": 15,
+              "y": 14
+            },
+            {
+              "x": 11,
+              "y": 8
+            }
+          ]
+        ],
+        "places": [
+          {
+            "name": "Gate",
+            "at": {
+              "x": 18,
+              "y": 15
+            },
+            "level": 0
+          }
+        ]
+      },
+      "cases": [
+        {
+          "name": "corner exit 0",
+          "path": [
+            {
+              "x": 8,
+              "y": 10
+            },
+            {
+              "x": 7.958397485283108,
+              "y": 10.027735009811261
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "corner exit 1",
+          "path": [
+            {
+              "x": 8,
+              "y": 10
+            },
+            {
+              "x": 7.972264990188738,
+              "y": 9.958397485283108
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "face exit 0",
+          "path": [
+            {
+              "x": 10,
+              "y": 13
+            },
+            {
+              "x": 9.958397485283108,
+              "y": 13.027735009811261
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "open",
+          "path": [
+            {
+              "x": 1,
+              "y": 2
+            },
+            {
+              "x": 4,
+              "y": 5
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "through",
+          "path": [
+            {
+              "x": 2,
+              "y": 12
+            },
+            {
+              "x": 22,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "near the slope",
+          "path": [
+            {
+              "x": 9.99,
+              "y": 13
+            },
+            {
+              "x": 6,
+              "y": 14
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "into the slope",
+          "path": [
+            {
+              "x": 9.99,
+              "y": 13
+            },
+            {
+              "x": 11,
+              "y": 13
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "list around",
+          "path": [
+            {
+              "x": 5,
+              "y": 11
+            },
+            {
+              "x": 12,
+              "y": 16
+            },
+            {
+              "x": 18,
+              "y": 15
+            }
+          ],
+          "throughWall": false
+        }
+      ]
+    },
+    {
+      "world": {
+        "madeUp": true,
+        "name": "Strip 6.13",
+        "size": {
+          "w": 24,
+          "h": 24
+        },
+        "walls": [
+          [
+            {
+              "x": 6.1,
+              "y": 1
+            },
+            {
+              "x": 6.13,
+              "y": 1
+            },
+            {
+              "x": 6.13,
+              "y": 23
+            },
+            {
+              "x": 6.1,
+              "y": 23
+            }
+          ]
+        ],
+        "places": [
+          {
+            "name": "Gate",
+            "at": {
+              "x": 6.25,
+              "y": 12
+            },
+            "level": 0
+          },
+          {
+            "name": "Yard",
+            "at": {
+              "x": 3,
+              "y": 13
+            },
+            "level": 0
+          }
+        ]
+      },
+      "cases": [
+        {
+          "name": "corner exit 0",
+          "path": [
+            {
+              "x": 6.1,
+              "y": 1
+            },
+            {
+              "x": 6.08,
+              "y": 1
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "corner exit 1",
+          "path": [
+            {
+              "x": 6.1,
+              "y": 1
+            },
+            {
+              "x": 6.1499999999999995,
+              "y": 1
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "corner exit 2",
+          "path": [
+            {
+              "x": 6.1,
+              "y": 1
+            },
+            {
+              "x": 6.05,
+              "y": 1
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "corner exit 3",
+          "path": [
+            {
+              "x": 6.1,
+              "y": 1
+            },
+            {
+              "x": 6.1,
+              "y": 0.95
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "corner exit 4",
+          "path": [
+            {
+              "x": 6.1,
+              "y": 1
+            },
+            {
+              "x": 6.18,
+              "y": 1
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "face exit 0",
+          "path": [
+            {
+              "x": 6.115,
+              "y": 1
+            },
+            {
+              "x": 6.1499999999999995,
+              "y": 1
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "face exit 1",
+          "path": [
+            {
+              "x": 6.115,
+              "y": 1
+            },
+            {
+              "x": 6.08,
+              "y": 1
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "face exit 2",
+          "path": [
+            {
+              "x": 6.115,
+              "y": 1
+            },
+            {
+              "x": 6.115,
+              "y": 0.95
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "face exit 3",
+          "path": [
+            {
+              "x": 6.115,
+              "y": 1
+            },
+            {
+              "x": 6.18,
+              "y": 1
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "face exit 4",
+          "path": [
+            {
+              "x": 6.115,
+              "y": 1
+            },
+            {
+              "x": 6.05,
+              "y": 1
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "open",
+          "path": [
+            {
+              "x": 1,
+              "y": 2
+            },
+            {
+              "x": 4,
+              "y": 5
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "through",
+          "path": [
+            {
+              "x": 2,
+              "y": 12
+            },
+            {
+              "x": 22,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "first list step",
+          "path": [
+            {
+              "x": 6.25,
+              "y": 13
+            },
+            {
+              "x": 5,
+              "y": 13
+            },
+            {
+              "x": 3,
+              "y": 13
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "last list step",
+          "path": [
+            {
+              "x": 3,
+              "y": 12
+            },
+            {
+              "x": 5,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "diagonal join",
+          "path": [
+            {
+              "x": 5,
+              "y": 11
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "blocked on the grid",
+          "path": [
+            {
+              "x": 6.5,
+              "y": 12
+            },
+            {
+              "x": 6,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "walk after the gate",
+          "path": [
+            {
+              "x": 5,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            },
+            {
+              "x": 8,
+              "y": 12
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "back through the strip",
+          "path": [
+            {
+              "x": 5,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            },
+            {
+              "x": 5,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "same cell",
+          "path": [
+            {
+              "x": 6,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "same cell without a place",
+          "path": [
+            {
+              "x": 6.25,
+              "y": 13
+            },
+            {
+              "x": 6,
+              "y": 13
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "later step",
+          "path": [
+            {
+              "x": 7,
+              "y": 13
+            },
+            {
+              "x": 6.25,
+              "y": 13
+            },
+            {
+              "x": 5,
+              "y": 13
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "fractional bend",
+          "path": [
+            {
+              "x": 4,
+              "y": 12
+            },
+            {
+              "x": 5.1,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "too many cells",
+          "path": [
+            {
+              "x": 4,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "unnamed end",
+          "path": [
+            {
+              "x": 5,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12.01
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "chain across",
+          "path": [
+            {
+              "x": 6,
+              "y": 12
+            },
+            {
+              "x": 6.05,
+              "y": 12
+            },
+            {
+              "x": 6.18,
+              "y": 12
+            },
+            {
+              "x": 6.3,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "chain from face",
+          "path": [
+            {
+              "x": 6.1,
+              "y": 12
+            },
+            {
+              "x": 6.05,
+              "y": 12
+            },
+            {
+              "x": 6.18,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "chain into wall",
+          "path": [
+            {
+              "x": 6,
+              "y": 12
+            },
+            {
+              "x": 6.01,
+              "y": 12
+            },
+            {
+              "x": 6.02,
+              "y": 12
+            },
+            {
+              "x": 6.03,
+              "y": 12
+            },
+            {
+              "x": 6.04,
+              "y": 12
+            },
+            {
+              "x": 6.05,
+              "y": 12
+            },
+            {
+              "x": 6.06,
+              "y": 12
+            },
+            {
+              "x": 6.07,
+              "y": 12
+            },
+            {
+              "x": 6.08,
+              "y": 12
+            },
+            {
+              "x": 6.09,
+              "y": 12
+            },
+            {
+              "x": 6.1,
+              "y": 12
+            },
+            {
+              "x": 6.11,
+              "y": 12
+            },
+            {
+              "x": 6.12,
+              "y": 12
+            },
+            {
+              "x": 6.13,
+              "y": 12
+            },
+            {
+              "x": 6.14,
+              "y": 12
+            },
+            {
+              "x": 6.15,
+              "y": 12
+            },
+            {
+              "x": 6.16,
+              "y": 12
+            },
+            {
+              "x": 6.17,
+              "y": 12
+            },
+            {
+              "x": 6.18,
+              "y": 12
+            },
+            {
+              "x": 6.19,
+              "y": 12
+            },
+            {
+              "x": 6.2,
+              "y": 12
+            },
+            {
+              "x": 6.21,
+              "y": 12
+            },
+            {
+              "x": 6.22,
+              "y": 12
+            },
+            {
+              "x": 6.23,
+              "y": 12
+            },
+            {
+              "x": 6.24,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            },
+            {
+              "x": 6.26,
+              "y": 12
+            },
+            {
+              "x": 6.27,
+              "y": 12
+            },
+            {
+              "x": 6.28,
+              "y": 12
+            },
+            {
+              "x": 6.29,
+              "y": 12
+            },
+            {
+              "x": 6.3,
+              "y": 12
+            },
+            {
+              "x": 6.31,
+              "y": 12
+            },
+            {
+              "x": 6.32,
+              "y": 12
+            },
+            {
+              "x": 6.33,
+              "y": 12
+            },
+            {
+              "x": 6.34,
+              "y": 12
+            },
+            {
+              "x": 6.35,
+              "y": 12
+            },
+            {
+              "x": 6.36,
+              "y": 12
+            },
+            {
+              "x": 6.37,
+              "y": 12
+            },
+            {
+              "x": 6.38,
+              "y": 12
+            },
+            {
+              "x": 6.39,
+              "y": 12
+            },
+            {
+              "x": 6.4,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        }
+      ]
+    },
+    {
+      "world": {
+        "madeUp": true,
+        "name": "Strip 6.2",
+        "size": {
+          "w": 24,
+          "h": 24
+        },
+        "walls": [
+          [
+            {
+              "x": 6.1,
+              "y": 1
+            },
+            {
+              "x": 6.2,
+              "y": 1
+            },
+            {
+              "x": 6.2,
+              "y": 23
+            },
+            {
+              "x": 6.1,
+              "y": 23
+            }
+          ]
+        ],
+        "places": [
+          {
+            "name": "Gate",
+            "at": {
+              "x": 6.25,
+              "y": 12
+            },
+            "level": 0
+          },
+          {
+            "name": "Yard",
+            "at": {
+              "x": 3,
+              "y": 13
+            },
+            "level": 0
+          }
+        ]
+      },
+      "cases": [
+        {
+          "name": "corner exit 0",
+          "path": [
+            {
+              "x": 6.1,
+              "y": 1
+            },
+            {
+              "x": 6.05,
+              "y": 1
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "corner exit 1",
+          "path": [
+            {
+              "x": 6.1,
+              "y": 1
+            },
+            {
+              "x": 6.1,
+              "y": 0.95
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "corner exit 2",
+          "path": [
+            {
+              "x": 6.1,
+              "y": 1
+            },
+            {
+              "x": 6.25,
+              "y": 1
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "face exit 0",
+          "path": [
+            {
+              "x": 6.15,
+              "y": 1
+            },
+            {
+              "x": 6.15,
+              "y": 0.95
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "face exit 1",
+          "path": [
+            {
+              "x": 6.15,
+              "y": 1
+            },
+            {
+              "x": 6.25,
+              "y": 1
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "face exit 2",
+          "path": [
+            {
+              "x": 6.15,
+              "y": 1
+            },
+            {
+              "x": 6.05,
+              "y": 1
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "open",
+          "path": [
+            {
+              "x": 1,
+              "y": 2
+            },
+            {
+              "x": 4,
+              "y": 5
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "through",
+          "path": [
+            {
+              "x": 2,
+              "y": 12
+            },
+            {
+              "x": 22,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "first list step",
+          "path": [
+            {
+              "x": 6.25,
+              "y": 13
+            },
+            {
+              "x": 5,
+              "y": 13
+            },
+            {
+              "x": 3,
+              "y": 13
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "last list step",
+          "path": [
+            {
+              "x": 3,
+              "y": 12
+            },
+            {
+              "x": 5,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "diagonal join",
+          "path": [
+            {
+              "x": 5,
+              "y": 11
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "blocked on the grid",
+          "path": [
+            {
+              "x": 6.5,
+              "y": 12
+            },
+            {
+              "x": 6,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "walk after the gate",
+          "path": [
+            {
+              "x": 5,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            },
+            {
+              "x": 8,
+              "y": 12
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "back through the strip",
+          "path": [
+            {
+              "x": 5,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            },
+            {
+              "x": 5,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "same cell",
+          "path": [
+            {
+              "x": 6,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": false
+        },
+        {
+          "name": "same cell without a place",
+          "path": [
+            {
+              "x": 6.25,
+              "y": 13
+            },
+            {
+              "x": 6,
+              "y": 13
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "later step",
+          "path": [
+            {
+              "x": 7,
+              "y": 13
+            },
+            {
+              "x": 6.25,
+              "y": 13
+            },
+            {
+              "x": 5,
+              "y": 13
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "fractional bend",
+          "path": [
+            {
+              "x": 4,
+              "y": 12
+            },
+            {
+              "x": 5.1,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "too many cells",
+          "path": [
+            {
+              "x": 4,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "unnamed end",
+          "path": [
+            {
+              "x": 5,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12.01
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "chain across",
+          "path": [
+            {
+              "x": 6,
+              "y": 12
+            },
+            {
+              "x": 6.05,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            },
+            {
+              "x": 6.3,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "chain from face",
+          "path": [
+            {
+              "x": 6.1,
+              "y": 12
+            },
+            {
+              "x": 6.05,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        },
+        {
+          "name": "chain into wall",
+          "path": [
+            {
+              "x": 6,
+              "y": 12
+            },
+            {
+              "x": 6.01,
+              "y": 12
+            },
+            {
+              "x": 6.02,
+              "y": 12
+            },
+            {
+              "x": 6.03,
+              "y": 12
+            },
+            {
+              "x": 6.04,
+              "y": 12
+            },
+            {
+              "x": 6.05,
+              "y": 12
+            },
+            {
+              "x": 6.06,
+              "y": 12
+            },
+            {
+              "x": 6.07,
+              "y": 12
+            },
+            {
+              "x": 6.08,
+              "y": 12
+            },
+            {
+              "x": 6.09,
+              "y": 12
+            },
+            {
+              "x": 6.1,
+              "y": 12
+            },
+            {
+              "x": 6.11,
+              "y": 12
+            },
+            {
+              "x": 6.12,
+              "y": 12
+            },
+            {
+              "x": 6.13,
+              "y": 12
+            },
+            {
+              "x": 6.14,
+              "y": 12
+            },
+            {
+              "x": 6.15,
+              "y": 12
+            },
+            {
+              "x": 6.16,
+              "y": 12
+            },
+            {
+              "x": 6.17,
+              "y": 12
+            },
+            {
+              "x": 6.18,
+              "y": 12
+            },
+            {
+              "x": 6.19,
+              "y": 12
+            },
+            {
+              "x": 6.2,
+              "y": 12
+            },
+            {
+              "x": 6.21,
+              "y": 12
+            },
+            {
+              "x": 6.22,
+              "y": 12
+            },
+            {
+              "x": 6.23,
+              "y": 12
+            },
+            {
+              "x": 6.24,
+              "y": 12
+            },
+            {
+              "x": 6.25,
+              "y": 12
+            },
+            {
+              "x": 6.26,
+              "y": 12
+            },
+            {
+              "x": 6.27,
+              "y": 12
+            },
+            {
+              "x": 6.28,
+              "y": 12
+            },
+            {
+              "x": 6.29,
+              "y": 12
+            },
+            {
+              "x": 6.3,
+              "y": 12
+            },
+            {
+              "x": 6.31,
+              "y": 12
+            },
+            {
+              "x": 6.32,
+              "y": 12
+            },
+            {
+              "x": 6.33,
+              "y": 12
+            },
+            {
+              "x": 6.34,
+              "y": 12
+            },
+            {
+              "x": 6.35,
+              "y": 12
+            },
+            {
+              "x": 6.36,
+              "y": 12
+            },
+            {
+              "x": 6.37,
+              "y": 12
+            },
+            {
+              "x": 6.38,
+              "y": 12
+            },
+            {
+              "x": 6.39,
+              "y": 12
+            },
+            {
+              "x": 6.4,
+              "y": 12
+            }
+          ],
+          "throughWall": true
+        }
+      ]
+    }
+  ]
+}
