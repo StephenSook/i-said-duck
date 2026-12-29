@@ -138,6 +138,14 @@ function arrowObjects(value: unknown, found: Arrow[] = []): Arrow[] {
   return found
 }
 
+/** Every list of points, also when nothing around it says that it is an arrow. */
+function paths(value: unknown, found = new Set<string>()): Set<string> {
+  if (!value || typeof value !== 'object') return found
+  if (Array.isArray(value)) found.add(JSON.stringify(value))
+  for (const item of Object.values(value)) paths(item, found)
+  return found
+}
+
 function arrowKey(arrow: Arrow) {
   return JSON.stringify([arrow.seat, arrow.path, arrow.endLevel, arrow.leaveAt, arrow.stamp])
 }
@@ -156,8 +164,7 @@ function checkCollected(rooms: CollectedRoom[]) {
       for (const { raw, at } of screen.received) {
         if (at >= room.revealSentAt) continue
         const found = arrowObjects(raw)
-        if (!found.length) continue
-        if (screen.role === 'coach' || screen.role === 'screen') {
+        if (found.length && (screen.role === 'coach' || screen.role === 'screen')) {
           throw Error(`${room.name}: ${screen.label} got an arrow before reveal.`)
         }
         for (const arrow of found) {
@@ -166,6 +173,10 @@ function checkCollected(rooms: CollectedRoom[]) {
             throw Error(`${room.name}: ${screen.label} got an arrow from ${owner?.room.name ?? 'an unknown room'}.`)
           }
         }
+        const lists = paths(raw)
+        const own = room.expected.find(arrow => arrow.seat === screen.role)
+        const loose = room.expected.find(arrow => arrow !== own && JSON.stringify(arrow.path) !== JSON.stringify(own?.path) && lists.has(JSON.stringify(arrow.path)))
+        if (loose) throw Error(`${room.name}: ${screen.label} got the path of seat ${loose.seat} before reveal.`)
       }
 
       const reply = revealed(screen)
@@ -285,6 +296,11 @@ test('20 made-up rooms reveal only their own five arrows', async () => {
     const early = structuredClone(collected)
     early[2]!.screens[6]!.received.unshift({ ...early[2]!.screens[6]!.received[0]!, raw: { extra: { note: early[2]!.expected[3] } } })
     expect(() => checkCollected(early)).toThrow(`${early[2]!.name}: ${early[2]!.screens[6]!.label} got an arrow before reveal.`)
+
+    // So must the bare points, without a seat or a time beside them.
+    const bare = structuredClone(collected)
+    bare[3]!.screens[1]!.received.unshift({ ...bare[3]!.screens[1]!.received[0]!, raw: { note: { points: bare[3]!.expected[2]!.path } } })
+    expect(() => checkCollected(bare)).toThrow(`${bare[3]!.name}: ${bare[3]!.screens[1]!.label} got the path of seat 3 before reveal.`)
 
     for (const room of rooms) send(room.screens[0]!, {
       type: 'finish', roundId: room.roundId!,

@@ -6,7 +6,8 @@ import { Quiet } from '../art/Quiet.tsx'
 import { approval, type PracticeRecord } from '../content.ts'
 import { DrawPad } from '../draw/DrawPad.tsx'
 import { ABILITIES, placesFor } from '../ground.ts'
-import { borrowFloors, giveBackFloors, needsFloors, useFloors } from '../local/inLiveRoom.ts'
+import { borrowFloors, giveBackFloors, needsFloors } from '../local/borrow.ts'
+import { useFloors } from '../local/inLiveRoom.ts'
 import type { World } from '../map/route.ts'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { roomLine } from '../local/useSeen.ts'
@@ -154,9 +155,8 @@ function Visit({ id, onSeen, onEnd }: { id: string; onSeen: (id: string) => void
     if (scenes.every(s => s.madeUp)) return here.current
     stop.current ??= watchMatchEnd(end)
     const allowed = () => here.current && mayShow(false, Date.now())
-    const closed = allowed() && needsFloors('saved', id, scenes) &&
-      await borrowFloors('saved', id, allowed) === 'closed'
-    if (here.current && (closed || !allowed())) end()
+    if (allowed() && needsFloors('saved', id, scenes)) await borrowFloors('saved', id)
+    if (here.current && !allowed()) end()
     return allowed()
   }, [end, id])
   useEffect(() => {
@@ -170,7 +170,6 @@ function Visit({ id, onSeen, onEnd }: { id: string; onSeen: (id: string) => void
       else setReply(result)
     }, e => {
       if (cancelled) return
-      if (e instanceof SessionError && e.kind === 'missing' && kept('duck-floors-saved' + id)) return end()
       setProblem(safeMessage(e))
     })
     return () => {
@@ -204,7 +203,6 @@ function Visit({ id, onSeen, onEnd }: { id: string; onSeen: (id: string) => void
       if (seat) keep(slot + '-draft-' + seat, null)
       if (here.current && await ready(result)) setReply(result)
     } catch (e) {
-      if (e instanceof SessionError && e.kind === 'missing' && stop.current) return end()
       // Only a request we never sent or a rejected drawing is safe to repeat.
       if (e instanceof SessionError && (e.kind === 'offline' || e.kind === 'drawing')) {
         keep(slot, null)

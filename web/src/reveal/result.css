@@ -1,3 +1,26 @@
+@layer components {
+  .reveal-card { position: relative; z-index: 2; display: grid; gap: 16px; padding: 24px 16px 16px; scroll-margin-top: 8px; }
+  .reveal-map { display: grid; gap: 12px; align-content: center; min-width: 0; }
+  .reveal-facts, .reveal-said { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .reveal-more { display: grid; gap: 16px; margin-top: 16px; align-items: start; }
+  @media (max-width: 420px) { .reveal-facts .big-line { font-size: 1.25rem; } }
+  .plans { width: 100%; border-collapse: collapse; text-align: left; }
+  .plans th, .plans td { padding: 8px 12px 8px 0; line-height: 1.2; }
+  .plans thead th { padding-block: 0 4px; font-size: 0.875rem; font-weight: 700; }
+  .plans tbody th { font-weight: 900; }
+  .plans tbody tr { border-top: 3px solid var(--color-paper); }
+  .plans :last-child { padding-right: 0; }
+  .reveal-said .big-title { margin-bottom: 4px; }
+  @container (min-width: 56rem) {
+    .reveal-card { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px 32px; padding: 32px 32px 24px 24px; }
+    .reveal-facts { align-content: space-between; }
+    .reveal[data-side="replay"] .reveal-facts { align-content: start; }
+    .reveal-more { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 24px; margin-top: 24px; }
+    .reveal-facts .big-title { --cap: clamp(48px, min(5.3vw, 9.4svh), 72px); }
+  }
+  @media (min-width: 1024px) and (max-height: 719px) { .reveal .reveal-facts .big-title { --cap: 48px; } .reveal-facts, .reveal-said { gap: 8px; } .plans th, .plans td { padding-block: 4px; } }
+  @media (min-width: 1600px) and (min-height: 860px) { .reveal .reveal-facts .big-title { --cap: 88px; } .reveal-facts .big-line { font-size: 1.75rem; } .plans { font-size: 1.25rem; } .plans thead th { font-size: 1rem; } }
+}
 .result-options .toggle {
   background: transparent;
   color: var(--color-deep-sky);

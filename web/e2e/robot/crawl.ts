@@ -183,11 +183,16 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     const open = page.getByRole('button', { name: 'Finish with these words', exact: true })
     await press(await open.isVisible() ? 'Finish with these words' : 'Write the last line')
   }
+  // The Geese, the Swans and Kettles follow each other. Our attackers round stands beside them, so it leads back to the first.
+  const after = ['The Swans', 'Kettles', 'The Geese', 'The Geese']
+  assert.equal(teams, after.length)
   for (let i = 0; i < teams; i++) {
     await opponent.selectOption({ index: i })
     await press(start)
     await round(short ? 1 : 5)
-    await press('Where the player stood')
+    // In our attackers round the setup is our own, so the button names our defender.
+    const ours = page.getByRole('button', { name: 'Where our defender stood', exact: true })
+    await press(await ours.isVisible() ? 'Where our defender stood' : 'Where the player stood')
     await press('Play it back')
     await press('Play')
     await press('Pause')
@@ -210,12 +215,15 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     // One player with the job needs a seat before there is a card.
     const seat = page.getByLabel('Which seat?')
     if (await seat.isVisible() && await seat.isEnabled()) await seat.selectOption('Seat 1')
+    // Our attackers round ends with one change for our own defence.
+    const change = page.getByLabel('What will we change on defence?')
+    if (await change.isVisible()) await change.fill('Move the turret.')
     await press('Make the card')
     await press('Print it')
     await press('Copy for team chat')
     if (short) break
     await press('Another team')
-    await expect(page.locator('.note')).toContainText(i === 0 ? 'The Swans' : 'Kettles')
+    await expect(page.locator('.note')).toContainText(after[i]!)
     if (i + 1 < teams) await visit('/')
   }
   if (!short) {

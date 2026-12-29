@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { soloFiles } from '../habits/testing.ts'
-import { names } from './read.ts'
+import { soloFiles } from '../src/habits/testing.ts'
+import { names } from '../src/source/read.ts'
 
 // Run against the built preview. Only the flags on the made-up files change.
 test.use({ baseURL: 'http://127.0.0.1:' + (process.env.E2E_PORT ?? '4391'), reducedMotion: 'reduce' })

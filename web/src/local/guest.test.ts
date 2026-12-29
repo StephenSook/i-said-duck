@@ -5,6 +5,7 @@ import { soloFiles } from '../habits/testing.ts'
 import { dialRoom } from '../net/dial.ts'
 import { names } from '../source/read.ts'
 import { roomFloor } from './inLiveRoom.ts'
+import { borrowFloors, giveBackFloors } from './borrow.ts'
 import { forgetMatching, keep, kept } from './keep.ts'
 import { lentTo, lentWorlds, showsMatch } from './lent.ts'
 import { connect } from './link.ts'
@@ -45,18 +46,8 @@ const end = Date.UTC(2027, 1, 3, 23)
 beforeEach(() => { vi.useFakeTimers({ now: end - 1000, toFake: ['Date', 'setTimeout', 'clearTimeout'] }); asked.length = 0; forgetMatching(/^duck-/) })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
-it('keeps a server refusal even if another view arrives before the local cutoff', async () => {
-  serve()
-  vi.setSystemTime(end - 60_000)
-  const { link, view } = sit('x'.repeat(22))
-  view(drawing('one'))
-  await vi.waitFor(() => expect(link.get().matchEnded).toBe(true))
-  view(drawing('late', sample.scenes[0]!.scene))
-  expect(link.get().view).toBeNull()
-  link.close()
-})
-
 it.each([
+  ['the server says no', undefined, 'x'.repeat(22)],
   ['a file is missing', (name: string, body: unknown) => name === 'maps' ? null : body, ROOM],
   ['a file has a wrong shape', (name: string, body: unknown) => name === 'world' ? { ...body as World, walls: [[1]] } : body, ROOM],
   ['a file has a field that should not leave the server', (name: string, body: unknown) => name === 'world' ? { ...body as World, habits: [] } : body, ROOM],
@@ -172,6 +163,8 @@ it.each(['timer', 'pageshow', 'visibilitychange', 'focus', 'server'])('drops the
     page.dispatchEvent(new Event(trigger))
   }
   expect([phase(link), showsMatch(), kept(pad), kept(other), kept('duck-loops-paused')]).toEqual([null, false, null, true, true])
+  // A room that closes before the end is only closed. Its players need a new link, not the news that all of it is over.
+  expect([link.get().at, !!link.get().matchEnded]).toEqual(['no-room', trigger !== 'server'])
   vi.setSystemTime(end - 1)
   view(drawing('late'))
   expect(phase(link)).toBeNull()
@@ -190,4 +183,52 @@ it('rejects an arriving match in March and still opens a made-up room', async ()
   expect(phase(next.link)).toBe('practice')
   expect(asked).toEqual([])
   next.link.close()
+})
+
+/** Every match answers, each only when its turn is called. */
+function inTurn() {
+  const waits: (() => void)[] = []
+  vi.stubGlobal('location', { origin: 'https://duck.test' })
+  vi.stubGlobal('fetch', async (url: string | URL) => {
+    const { pathname, searchParams } = new URL(String(url), 'https://duck.test')
+    if (pathname === '/solo/now') {
+      await new Promise<void>(done => { waits.push(done) })
+      return Response.json({ address: `/solo/saved-${searchParams.get('saved')}/` })
+    }
+    const folder = pathname.split('/')[2]!
+    const body = pathname.endsWith('/world.json') ? files.world : { madeUp: files.maps.madeUp, maps: files.maps.maps }
+    return Response.json(body, { headers: { 'x-season-version': folder } })
+  })
+  return waits
+}
+
+it.each([['another match', 'b'.repeat(22)], ['the same match again', 'a'.repeat(22)]])('a page that was left cannot change the floors of %s', async (_, next) => {
+  const waits = inTurn()
+  const first = 'a'.repeat(22)
+  const old = borrowFloors('saved', first)
+  await vi.waitFor(() => expect(waits).toHaveLength(1))
+  giveBackFloors('saved', first)
+  const now = borrowFloors('saved', next)
+  await vi.waitFor(() => expect(waits).toHaveLength(2))
+  waits[1]!()
+  await now
+  expect(lentTo()).toBe('saved' + next)
+  const floors = lentWorlds()
+  waits[0]!()
+  await old
+  expect(lentWorlds()).toBe(floors)
+  expect([floors.length > 0, lentTo()]).toEqual([true, 'saved' + next])
+  giveBackFloors('saved', next)
+  expect([lentTo(), lentWorlds()]).toEqual(['', []])
+})
+
+it('a page that was left keeps no floors when they come late', async () => {
+  const waits = inTurn()
+  const id = 'c'.repeat(22)
+  const late = borrowFloors('saved', id)
+  await vi.waitFor(() => expect(waits).toHaveLength(1))
+  giveBackFloors('saved', id)
+  waits[0]!()
+  await late
+  expect([lentTo(), lentWorlds()]).toEqual(['', []])
 })

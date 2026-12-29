@@ -140,8 +140,9 @@ val Habit.watchLines: List<String> get() {
         .sortedWith(compareByDescending<Habit.Example> { it.date }.thenByDescending { it.roundNumber }.thenBy { it.match })
     if (newest.isEmpty()) return emptyList()
     val matches = mutableSetOf<String>()
-    val (first, repeats) = newest.partition { matches.add(it.match) }
-    return listOf("Watch:") + (first + repeats).take(3).map {
+    // The first round of each match, then the rest of them.
+    val rounds = newest.partition { matches.add(it.match) }
+    return listOf("Watch:") + (rounds.first + rounds.second).take(3).map {
         "${day(it.date!!)}, ${it.opponent}, $name, Round ${it.roundNumber}"
     }
 }

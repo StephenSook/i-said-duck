@@ -2,7 +2,8 @@ import { clearRoom, mayShow, watchMatchEnd } from '../source/matchEnd.ts'
 import { bundled } from '../source/pin.ts'
 import { sample } from '../content.ts'
 import { selected } from '../source/index.ts'
-import { borrowFloors, giveBackFloors, needsFloors, roomFloor, viewScenes } from './inLiveRoom.ts'
+import { borrowFloors, giveBackFloors, needsFloors } from './borrow.ts'
+import { roomFloor, viewScenes } from './inLiveRoom.ts'
 import { dialRoom } from '../net/dial.ts'
 import { keep, kept } from './keep.ts'
 import type { Dial } from './link.ts'
@@ -52,10 +53,11 @@ function withFloors(roomId: string, listener: Heard, hangUp: () => void) {
     giveBackFloors('room', roomId)
     hangUp()
   }
+  // A match room can close early too. Then the page says that, and only after the end that the rounds are over.
   function end() {
     close()
     clearRoom(roomId)
-    listener.lost('no-room', true, true)
+    listener.lost('no-room', true, !mayShow(false, Date.now()))
   }
   function active() {
     if (!closed && stop && !mayShow(false, Date.now())) end()
@@ -73,9 +75,9 @@ function withFloors(roomId: string, listener: Heard, hangUp: () => void) {
     }
     if (!borrow) return heard.message(msg)
     waiting = [msg]
-    void borrowFloors('room', roomId, active).then(result => {
+    // If they did not come, the page goes on with what it has, and the next view asks again.
+    void borrowFloors('room', roomId).then(() => {
       if (!active()) return
-      if (result === 'closed') return end()
       const held = waiting ?? []
       waiting = null
       for (const old of held) heard.message(old)

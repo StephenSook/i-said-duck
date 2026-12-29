@@ -203,7 +203,9 @@ it('suggests an answering seat with an ability, then the first arrival', () => {
 const css = readFileSync(new URL('../ui/frame.css', import.meta.url), 'utf8')
 it('uses the night palette on the five and the normal text colour on table headings', () => {
   expect.soft(css).toMatch(/\.on-night :is\([^)]*\.five[^)]*\) \[fill="#2b2a7c"\] \{ fill: var\(--color-deep-sky\)/)
-  expect.soft(css).not.toMatch(/\.how-tests thead \{[^}]*color:/)
+  const how = readFileSync(new URL('../ui/how.css', import.meta.url), 'utf8')
+  expect.soft(how).toContain('.how-tests thead {')
+  expect.soft(how).not.toMatch(/\.how-tests thead \{[^}]*color:/)
   expect.soft(css).toMatch(/\.start-in \.main-button \{[^}]*border-radius: 24px/)
 })
 it('leaves no stand-alone demonstration label on the shared screen', () => {
