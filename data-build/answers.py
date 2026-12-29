@@ -102,10 +102,9 @@ def find_answers(
     attack = rounds.filter(pl.col("side") == "attack").select(
         *load.ROUND, "team_id", "team", "agents", pl.col("match_start").dt.date().alias("day")
     )
-    if comparisons is not None:
-        defence = rounds.filter(pl.col("side") == "defence")
-        if cases is None:
-            cases = {c.habit_id: c for c in rule.count_cases(casts, rounds) if c.is_habit}
+    defence = rounds.filter(pl.col("side") == "defence")
+    if comparisons is not None and cases is None:
+        cases = {c.habit_id: c for c in rule.count_cases(casts, rounds) if c.is_habit}
     out = []
     for habit in found:
         if habit["side"] != "defence":
@@ -119,6 +118,7 @@ def find_answers(
         )  # fmt: skip
         level = [floors.level(habit["map"], z) == habit["spotLevel"] for z in device["z"]]
         held = attack.join(device.filter(pl.Series(level, dtype=pl.Boolean)), on=load.ROUND, how="semi")
+        eligible = attack
         if comparisons is not None:
             base_rows = cases[habit["id"]].rows["base"]
             indices = np.concatenate([base_rows["early"], base_rows["later"]]).tolist()
