@@ -6,7 +6,7 @@ import { Title } from './Title.tsx'
 const Again = createContext(() => Promise.resolve())
 
 /** A part in its own file. Once `first` has loaded it, it shows at once, without an empty screen in between. */
-export function later<P extends object>(load: () => Promise<ComponentType<P>>) {
+export function later<P extends object>(load: () => Promise<ComponentType<P>>, canReload: (props: P) => boolean = () => true) {
   let ready: ComponentType<P> | null = null
   const first = () => load().then((C) => { ready = C; return C })
   // One question at a time. React starts a page that waits again and again, and each start must find the same answer.
@@ -18,7 +18,7 @@ export function later<P extends object>(load: () => Promise<ComponentType<P>>) {
     const [Now, setNow] = useState<ComponentType<P>>(() => ready ?? ask())
     // Some browsers remember that a file did not come, and only a new start of the page asks for it again.
     const again = () => first().then((C) => setNow(() => C), () => {
-      if (navigator.onLine && !window.duckDraft && !hasUnsavedDraft()) location.reload()
+      if (canReload(props) && navigator.onLine && !window.duckDraft && !hasUnsavedDraft()) location.reload()
     })
     return <Again value={again}><Now {...props} /></Again>
   }

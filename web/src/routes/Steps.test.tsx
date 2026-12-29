@@ -1,0 +1,41 @@
+import { Suspense } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server' // eslint-disable-line no-restricted-imports -- Render the wait without a browser
+import { MemoryRouter } from 'react-router'
+import { expect, it, vi } from 'vitest'
+import { sample } from '../content.ts'
+import { newRoom, viewFor } from '../local/room.ts'
+import { before } from '../story/example.ts'
+
+const loaded = vi.hoisted(() => vi.fn())
+vi.mock('../reveal/Reveal.tsx', () => { loaded(); return { Reveal: () => 'Loaded' } })
+vi.mock('../ui/Shell.tsx', () => ({ Shell: ({ children }: { children: React.ReactNode }) => children }))
+
+it('does not import the reveal when the opening form fetches Steps', async () => {
+  await import('./Steps.tsx')
+  await vi.dynamicImportSettled()
+  const early = loaded.mock.calls.length
+  await import('./After.tsx')
+  expect(loaded).toHaveBeenCalledOnce()
+  expect(early).toBe(0)
+})
+
+it('shows a wait instead of an empty screen when the locked round opens before the reveal loads', async () => {
+  vi.resetModules()
+  const { Steps } = await import('./Steps.tsx')
+  const room = { ...newRoom(sample), phase: 'revealed' as const, shown: [before] }
+  const html = renderToStaticMarkup(<Suspense fallback={null}><Steps room={room} coach={viewFor('coach', room)} side="" seat={null}
+    saved fault={null} tell={vi.fn()} show={vi.fn()} restart={vi.fn()} onRead={vi.fn()} chooseRecording={vi.fn()} /></Suspense>)
+  expect(html).toContain('One moment')
+  expect(html).not.toContain('data-arrow')
+})
+
+it('shows a wait on a direct link to the example reveal', async () => {
+  const { Solo } = await import('./Solo.tsx')
+  vi.stubGlobal('window', {})
+  try {
+    const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/?example=reveal']}>
+      <Suspense fallback={null}><Solo /></Suspense>
+    </MemoryRouter>)
+    expect(html).toContain('One moment')
+  } finally { vi.unstubAllGlobals() }
+})

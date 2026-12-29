@@ -68,6 +68,7 @@ export default defineConfig(({ command, isPreview }) => {
       rolldownOptions: { output: { codeSplitting: { groups: [
         { name: 'Solo', test: /\/(routes\/Solo|ui\/Broken)\.tsx$/, priority: 2 },
         { name: 'Figures', test: /\/art\/Figures\.tsx$/, priority: 1 },
+        { name: 'Pad', test: /\/(draw\/(DrawPad|Why)|local\/(recorded|seal)|ui\/Seats)\.tsx?$/ },
       ] } } },
     },
   }

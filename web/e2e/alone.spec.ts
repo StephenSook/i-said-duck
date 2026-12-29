@@ -407,6 +407,21 @@ test('when the browser will not save, the page says so and the loop still finish
 
 // The later screens come while seat 1 draws, so that seat 1 is there sooner.
 const later = '**/assets/After-*.js'
+test('the reveal starts during seat 1 and a slow download keeps the five locked arrows', async ({ page }) => {
+  let send = () => {}
+  const held = new Promise<void>(done => { send = done })
+  await page.route(later, async route => { await held; await route.continue() })
+  const requested = page.waitForRequest(later)
+  await begin(page)
+  await requested
+  await answerAllFive(page, FIVE)
+  await expect(page.getByRole('status').filter({ hasText: 'One moment' })).toBeVisible()
+  await expect(page.locator('[data-arrow]')).toHaveCount(0)
+  send()
+  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
+  await expect(page.locator('[data-arrow]')).toHaveCount(5)
+})
+
 test('when the later screens do not come, no arrow is lost and one press brings them', async ({ page }) => {
   await page.route(later, r => r.abort())
   await begin(page)
