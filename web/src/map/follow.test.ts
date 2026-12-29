@@ -5,6 +5,7 @@ import type { Point } from '@duck/contracts'
 import { expect, it } from 'vitest'
 import { orchard, p, sheds } from './orchard.fixture.ts'
 import { hitsWall, touchesWall, type World } from './route.ts'
+import { stoppedShort } from './stoppedShort.ts'
 import { follow } from './follow.ts'
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -117,7 +118,24 @@ it('agrees with the shared phone cases', () => {
     example(orchard, p(14, 20), [p(15, 19), p(15, 12)]),
   ]
   const file = new URL('../../../content/made-up/follow-cases.json', import.meta.url)
-  const sample = { madeUp: true, cases }
+  const lift = (end: Point, finger: Point, expected: boolean, full = false) => ({ end, finger, full, expected })
+  const lifts = [
+    lift(p(24, 2), p(33, 2), true),
+    lift(p(24, 2), p(24, 2), false),
+    lift(p(24, 2), p(21.01, 2), false),
+    lift(p(24, 2), p(21, 2), false),
+    lift(p(24, 2), p(20.99, 2), true),
+    lift(p(24, 2), p(21.8, 4.2), true),
+    lift(p(24, 2), p(33, -1), false),
+    lift(p(24, 2), p(28, 2), false),
+    lift(p(24, 2), p(32, 2), false),
+    lift(p(24, 2), p(33, 2), false, true),
+  ]
+  const sample = { madeUp: true, cases, lifts }
   if (process.env.WRITE_FOLLOW_CASES === '1') writeFileSync(file, JSON.stringify(sample, null, 2) + '\n')
   expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(sample)
+  for (const { end, finger, full, expected } of lifts) {
+    const path = Array<Point>(full ? constants.maxPoints : 1).fill(end)
+    expect(stoppedShort(path, finger, pond), JSON.stringify(finger)).toBe(expected)
+  }
 })

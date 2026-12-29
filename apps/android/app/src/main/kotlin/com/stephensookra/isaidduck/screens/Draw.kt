@@ -115,6 +115,7 @@ fun Draw(
     val guessing = skipGuess != null
     val title = if (recorded != null) "Recorded run" else if (guessing) "Where will seat ${seat.number} go? Only you see this guess." else "Seat ${seat.number} of 5"
 
+    var wallHint by remember(game, round.id, seat) { mutableStateOf(false) }
     var asking by remember(round.id, seat) { mutableStateOf(false) }
     fun lock(draft: Draft, reason: Reason? = null) {
         val taken = game.send(Player(seat)) { ClientMsg.Lock(it, draft, reason) }
@@ -135,8 +136,8 @@ fun Draw(
     val wide = twoColumns()
     val picture: @Composable ColumnScope.() -> Unit = {
         DragHint(game, guessing)
-        DrawMap(game, floor.world, round, seat, dot, guessing, Modifier.mapIn(this, wide))
-        Status(game, dot, guessing)
+        DrawMap(game, floor.world, round, seat, dot, guessing, Modifier.mapIn(this, wide)) { wallHint = it }
+        Status(game, dot, guessing, wallHint)
     }
     Page(
         title, Paint.sun, onAbout = if (onLock == null) ({ game.open(Extra.About) }) else null, beside = if (wide) picture else null,
@@ -170,10 +171,14 @@ fun Draw(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val sketch by remember(game) { derivedStateOf { game.desk.sketch.copy(stroke = null) } }
             if (places.isNotEmpty()) Pick("Go to", sketch.place ?: "Choose a place", places.map { it.name }, hint = "Or choose a place.") { i ->
+                wallHint = false
                 val place = places[i]
                 game.sketch { walk(Stroke(place.routeFrom.getValue(seat)), place.name, place.level ?: 0) }
             }
-            Toggle(if (guessing) "They stay" else Sentences.STAY, sketch.hold) { game.sketch { stay(it, start.level) } }
+            Toggle(if (guessing) "They stay" else Sentences.STAY, sketch.hold) {
+                wallHint = false
+                game.sketch { stay(it, start.level) }
+            }
             Spacer(Modifier.heightIn(min = 4.dp))
             if (!sketch.hold) Pick("Leave", times[sketch.leaveAt], times.take(round.endsAt.toInt().coerceIn(times.indices) + 1)) { game.sketch { copy(leaveAt = it) } }
             if (!guessing) Pick("Ability", sketch.ability ?: "None", listOf("None") + Sentences.abilities) { game.sketch { copy(ability = Sentences.abilities.getOrNull(it - 1)) } }
@@ -219,7 +224,7 @@ private fun DragHint(game: Game, guessing: Boolean) {
 }
 
 @Composable
-private fun DrawMap(game: Game, world: World, round: Round, seat: Seat, dot: Point, guessing: Boolean, modifier: Modifier) {
+private fun DrawMap(game: Game, world: World, round: Round, seat: Seat, dot: Point, guessing: Boolean, modifier: Modifier, wallHint: (Boolean) -> Unit) {
     val enemy = round.scene.players.firstOrNull { it.seat == null }?.let {
         "You know about one opponent, ${world.location(it.at)}. "
     }.orEmpty()
@@ -239,13 +244,17 @@ private fun DrawMap(game: Game, world: World, round: Round, seat: Seat, dot: Poi
         ).systemGestureExclusion { map ->
             // The dot can be close to the edge, where a swipe would mean back.
             Rect(dot.on(map.size, world), reach)
-        }.pointerInput(world, dot, reach) {
+        }.pointerInput(world, dot, reach, round.id, seat) {
             awaitEachGesture {
                 val down = awaitFirstDown()
+                wallHint(false)
                 val near = (down.position - dot.on(size, world)).getDistance() <= reach
                 if (!near) {
                     // Away from the dot a drag scrolls the page, and a tap needs a clear destination.
-                    waitForUpOrCancellation()?.let { game.sketch { tap(follow.begin(line(), it.position.onMap(size, world)), level) } }
+                    waitForUpOrCancellation()?.let {
+                        game.sketch { tap(follow.begin(line(), it.position.onMap(size, world)), level) }
+                        wallHint(line().touchedWall)
+                    }
                     return@awaitEachGesture
                 }
                 down.consume()
@@ -263,7 +272,11 @@ private fun DrawMap(game: Game, world: World, round: Round, seat: Seat, dot: Poi
                     if (longer !== line()) put(longer)
                     val up = touch.changedToUp()
                     touch.consume()
-                    if (up) break
+                    if (up) {
+                        val tap = touch.position == down.position && longer.path.size == 1
+                        wallHint(if (tap) longer.touchedWall else longer.stoppedShort(touch.position.onMap(size, world), world))
+                        break
+                    }
                 }
                 game.lifted()
             }
@@ -281,15 +294,15 @@ private fun Offset.onMap(size: IntSize, world: World) = Point(x / size.width * w
 
 /** One line that always says where things stand. It has room for two lines from the start, so nothing jumps while someone draws. */
 @Composable
-private fun Status(game: Game, dot: Point, guessing: Boolean) {
+private fun Status(game: Game, dot: Point, guessing: Boolean, wallHint: Boolean) {
     val refusal = game.refusal.takeIf { !bigText() }
-    val message = remember(game, dot, guessing) {
+    val message = remember(game, dot, guessing, wallHint) {
         derivedStateOf {
             val sketch = game.desk.sketch
             val stroke = sketch.stroke
             when {
-                stroke?.touchedWall == true -> null
                 stroke?.path?.size == game.content.constants.maxPoints -> "Point limit reached. Start a shorter line."
+                wallHint -> null
                 sketch.hold -> if (guessing) "They stay on their dot." else Sentences.STAYING
                 stroke != null && stroke.path.size > 1 -> {
                     val who = if (guessing) "They" else "You"
@@ -301,11 +314,14 @@ private fun Status(game: Game, dot: Point, guessing: Boolean) {
         }
     }.value
     val room = with(LocalDensity.current) { (Type.strong.fontSize * 2.8f).toDp() } + 24.dp
-    Box(Modifier.fillMaxWidth().heightIn(min = room).semantics { liveRegion = LiveRegionMode.Polite }, Alignment.CenterStart) {
+    val [why, fix] = Sentences.behindAWall
+    Box(Modifier.fillMaxWidth().heightIn(min = room), Alignment.CenterStart) {
+        // Reserve the actual wrap at large text sizes. Fault has its own live region.
+        Text("$why $fix", Modifier.clearAndSetSemantics {}.padding(12.dp), color = Color.Transparent, style = Type.strong)
         when {
             refusal != null -> Fault(refusal)
-            message == null -> Sentences.behindAWall.let { [why, fix] -> Fault(why, fix) }
-            message.isNotEmpty() -> Text(message, style = Type.strong)
+            message == null -> Fault(why, fix)
+            message.isNotEmpty() -> Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong)
         }
     }
 }
