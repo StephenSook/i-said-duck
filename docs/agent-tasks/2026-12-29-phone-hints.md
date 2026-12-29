@@ -21,3 +21,14 @@ Swift needed a local module cache and `--disable-sandbox`. DuckKit passed all 23
 `pnpm check` stopped at the blocked tsx pipe. Approval failed. Separate words, look, facts and Swift syntax checks passed. `pnpm test` passed 1,814 tests with one skip, plus 16 phone scripts.
 
 Gradle and the simulator cannot run here. Neither app was built. Screen tests, widths, button sizes, keyboard, motion and spoken output remain unchecked.
+
+## After the agent
+
+- Claude Code read every changed line. No sentence changed, and nothing the first website run cut was cut here.
+- Android: 732 checks passed, and both the test and the release app build. The agent could not run them.
+- The agent removed the line that kept the table's seats in place, so on iPhone they moved down when a seat was followed. Android did this before today, by 70 pixels in the test. Both apps now keep room for two lines, and a test fails when the seats move.
+- With the iPhone on its side, one table test failed. Two helpers in the test took a button next to the picture for one on top of it, and scrolled away from the slider. Claude Code fixed one, saw the test fail again, and then found the other. The app was right.
+- iPhone: all 31 screen tests passed on simulators, spread over an iPhone SE, an iPhone 17 Pro and an iPad. The table and sideways tests ran again after the last fix. Some others ran on the version before the table fix.
+- Not checked on a real phone, and nobody has listened to it with VoiceOver or TalkBack.
+
+Commits: 1f4d1424a3ab, 4e78294c2a71, a22a7a3af537
