@@ -33,8 +33,10 @@ data class SeatState(
         if (view !is View.Finished) return view
         var team = view.line
         var personal = view.mine.takeUnless { view.card.newPlan }
+        var feelLine = view.feelLine
         if (finishedRound != null) {
             val facts = finishedRound.details(content)
+            feelLine = facts.feelLine
             val habit = finishedRound.habit
             val changedSeat = facts.result == GoalResult.Met && finishedRound.reading.arrivals.isNotEmpty() &&
                 view.card.assignedSeat?.let { it !in facts.clears } == true
@@ -48,7 +50,7 @@ data class SeatState(
                 personal = view.card.playerLine(seat, finishedRound, content.world, facts)
             }
         }
-        return view.copy(line = team, mine = personal?.takeUnless { it == view.line || it == team })
+        return view.copy(line = team, mine = personal?.takeUnless { it == view.line || it == team }, feelLine = feelLine)
     }
 }
 

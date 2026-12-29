@@ -266,7 +266,7 @@ private fun RoundView(session: Session, back: (() -> Unit)?) {
                     Title(if (view.mine == null) "Arrow ready" else "Locked in")
                     Text("\"${readable(view.round.wording)}\"", style = Type.quote)
                     if (state.pending != null) Text("Waiting for the room to confirm.")
-                    else if (view.myReason == null) OneWord(view.round) { send(ClientMsg.Say(view.round.id, it)) }
+                    else if (view.myReason == null) OneWord(view.round, ReasonRoom.Live) { send(ClientMsg.Say(view.round.id, it)) }
                     else {
                         Text("Waiting for the others.")
                         view.mine?.let { mine ->
@@ -288,7 +288,12 @@ private fun RoundView(session: Session, back: (() -> Unit)?) {
                     Title("Your last line")
                     Text(view.mine?.let(::readable) ?: view.line, style = Type.quote)
                     if (view.mine != null) Text("For everyone: ${view.line}")
+                    view.feelLine?.let { Text(it) }
                     Text(Sentences.CARD_GUIDE, style = Type.small)
+                    if (view.feelLine != null) {
+                        val label = if (LocalMadeUp.current) "\n${Sentences.MADE_UP}" else ""
+                        ShareTextButton(view.shareText + label)
+                    }
                 }
             }
         }
@@ -314,17 +319,25 @@ private fun MapWait(session: Session) {
 }
 
 @Composable
-internal fun OneWord(round: LiveRound, send: (Reason) -> Unit) {
-    var word by rememberSaveable(round.id) { mutableStateOf("") }
+internal fun OneWord(round: LiveRound, room: ReasonRoom, send: (Reason) -> Unit) {
+    var word by rememberSaveable(round.id, room) { mutableStateOf("") }
+    var feel by rememberSaveable(round.id, room) { mutableStateOf<String?>(null) }
     Text("Which word did you act on?", style = Type.strong)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (choice in round.choices) Toggle(choice, word == choice) { word = choice }
     }
+    if (room.askFeel) {
+        Text("Were you sure?", style = Type.strong)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Toggle("Sure", feel == "sure", checkMark = true) { feel = if (it) "sure" else null }
+            Toggle("Guessing", feel == "guessing", checkMark = true) { feel = if (it) "guessing" else null }
+        }
+    }
     MainButton("I took it this way", enabled = word.isNotEmpty(), detail = "I thought the words meant this.") {
-        send(Reason(word, "took-it-this-way"))
+        send(room.reason(word, "took-it-this-way", feel))
     }
     MainButton("I chose this", enabled = word.isNotEmpty(), detail = "I picked the move myself.") {
-        send(Reason(word, "chose-it"))
+        send(room.reason(word, "chose-it", feel))
     }
 }
 
@@ -344,6 +357,7 @@ private fun LiveReveal(
         Text(details.groupLine(alone = false), style = Type.small)
         Results(details, alone = false, me = seat)
         if (now.reasons.isNotEmpty()) Text(Sentences.PLAYERS_SAID, style = Type.strong)
+        details.feelLine?.let { Text(it) }
         for ((who, why) in now.reasons) {
             val basis = if (why.basis == "chose-it") "I chose this" else "I took it this way"
             Text("Seat ${who.number}: \"${readable(why.word)}\". $basis.", style = Type.small)
@@ -366,6 +380,7 @@ private fun Earlier(content: Floor, label: String, round: LiveShown, facts: Reve
         Text("$label. \"${readable(round.wording)}\"", style = Type.strong)
         ShownMap(content.world, round.scene, round.notes.spot, facts, me = seat)
         facts.ourLine?.let { Text(it, style = Type.small) }
+        facts.feelLine?.let { Text(it) }
         facts.missingLine?.let { Text(it) }
     }
 }

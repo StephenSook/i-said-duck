@@ -99,6 +99,7 @@ private fun RoundPicture(world: World, part: RecordedResult.Part) {
             if (facts.showVerdict && line != facts.goalLine) Text(facts.goalLine)
             if (part.seen) Text("They saw this round before.")
             if (part.reasons.isNotEmpty()) Text(Sentences.PLAYERS_SAID, style = Type.strong)
+            facts.feelLine?.let { Text(it) }
             for ((who, reason) in part.reasons) {
                 val why = if (reason.basis == "chose-it") "I chose this" else "I took it this way"
                 Text("Seat ${who.number}, \"${reason.word}\". $why.", style = Type.small)

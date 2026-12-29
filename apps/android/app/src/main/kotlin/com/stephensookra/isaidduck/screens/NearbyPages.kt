@@ -37,6 +37,7 @@ import com.stephensookra.isaidduck.nearby.*
 import com.stephensookra.isaidduck.room.*
 import com.stephensookra.isaidduck.room.live.LiveRound
 import com.stephensookra.isaidduck.room.live.Reason
+import com.stephensookra.isaidduck.room.live.ReasonRoom
 import kotlinx.serialization.json.Json
 
 private const val ROOM = NEARBY_ROOM
@@ -409,7 +410,7 @@ internal fun PlayerScreen(
                 notice()
                 Title("One question, then it locks")
                 Text("\"${readable(round.wording)}\"", style = Type.quote)
-                OneWord(round) { submit(it) }
+                OneWord(round, ReasonRoom.Nearby) { submit(it) }
                 QuietButton("Lock without a reason", colour = Paint.ink) { submit(null) }
                 QuietButton("Back to my arrow", colour = Paint.ink) { pending = null }
             }

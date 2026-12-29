@@ -1,16 +1,44 @@
 package com.stephensookra.isaidduck.room.live
 
 import com.stephensookra.isaidduck.room.*
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.json.*
 import java.text.BreakIterator
 import java.util.Locale
 
+private val feelings = setOf("sure", "guessing")
+
+// A new or malformed choice must not cost the player the saved round.
+private object OptionalFeel : KSerializer<String?> by String.serializer().nullable {
+    override fun deserialize(decoder: Decoder): String? {
+        val value = (decoder as JsonDecoder).decodeJsonElement() as? JsonPrimitive ?: return null
+        return value.content.takeIf { value.isString && it in feelings }
+    }
+}
+
 @Serializable
-data class Reason(val word: String, val basis: String) {
-    init { require(basis == "took-it-this-way" || basis == "chose-it") }
+data class Reason(
+    val word: String, val basis: String,
+    @Serializable(with = OptionalFeel::class) val feel: String? = null,
+) {
+    init {
+        require(basis == "took-it-this-way" || basis == "chose-it")
+        require(feel == null || feel in feelings)
+    }
+}
+
+// The nearby core still accepts only word and basis.
+enum class ReasonRoom(val askFeel: Boolean) {
+    Live(true), Nearby(false);
+
+    fun reason(word: String, basis: String, feel: String?) =
+        Reason(word, basis, if (askFeel) feel else null)
 }
 
 private fun checkMove(path: List<Point>, leaveAt: Double, stamp: Stamp?, endLevel: Int, hold: Boolean) {
@@ -99,7 +127,11 @@ sealed interface View {
     data class Revealed(val now: LiveShown, val before: LiveShown?, val control: LiveShown?) : View
 
     @Serializable @SerialName("finished")
-    data class Finished(val line: String, val card: LastLine, val mine: String?) : View
+    data class Finished(
+        val line: String, val card: LastLine, val mine: String?, @Transient val feelLine: String? = null,
+    ) : View {
+        val shareText get() = listOfNotNull(line, feelLine, Sentences.CARD_GUIDE).joinToString("\n")
+    }
 }
 
 @Serializable
@@ -233,7 +265,7 @@ data class LiveShown(
             clears = if (coachReading == null) original else coachReading.seats.orEmpty(),
             used = used, goalsMet = met, clearOne = clearOne,
             plans = content.plans(arrows, used, reading.groups, corrected = coachReading != null),
-            states = seats.associate { it.seat to it.state },
+            states = seats.associate { it.seat to it.state }, reasons = reasons,
             coachReading = coachReading, original = original.takeIf { coachReading != null && reading.sure },
         )
     }
@@ -270,6 +302,10 @@ fun serverMsg(text: String, unreadable: () -> Unit = {}): ServerMsg? = runCatchi
             is View.Finished -> setOf("line", "card", "mine")
         }
         require(raw.getValue("view").jsonObject.keys == fields + "phase")
+        val drawing = msg.view as? View.Drawing
+        if (drawing?.myReason?.feel != null) {
+            return ServerMsg.Page(drawing.copy(myReason = drawing.myReason.copy(feel = null)))
+        }
     }
     msg
 }.getOrElse {
