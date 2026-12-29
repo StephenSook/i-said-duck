@@ -1,3 +1,4 @@
+import { WhatIf } from '../coach/WhatIf.tsx'
 import './result.css'
 import { CoachRead } from './CoachRead.tsx'
 import type { LocalShown, ReadRound } from '../local/room.ts'
@@ -97,7 +98,9 @@ export function Reveal({ world, shown, onRead, busy = false, readNotice, action,
         <div className="reveal-map result-options" aria-label={phone ? 'Coach screen' : undefined} data-viewer={phone ? 'coach' : undefined}>
           {phone && <b>Coach</b>}
           {side === 'replay' ? <PlayBack world={world} shown={shown} still={still} alone={alone} visitor={phone ? null : visitor} />
-            : <div aria-hidden="true"><Picture world={world} shown={shown} places={places} {...timing} visitor={phone ? null : visitor} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>}
+            : <WhatIf shown={shown} world={world} coach={!big && !mine && !!action} ready={!moving && !side}>
+              <div aria-hidden="true"><Picture world={world} shown={shown} places={places} {...timing} visitor={phone ? null : visitor} mine={mine} guess={t >= AT.next ? guess : undefined} stood={side === 'stood' ? shown.habit.cells : undefined} /></div>
+            </WhatIf>}
           <PickedBecause sceneId={shown.scene.id} />
           {group && <div className="grid gap-1 text-base">{group}</div>}
           {side === 'stood' && <p className="m-0" data-stood-note="">{us ? 'Our defender' : 'The player'} stood here in these rounds. {share(shown.habit.early)} from the spot, {dates(shown.habit.early)}{mixedPatches(shown.habit.boxes, 'early')}.</p>}

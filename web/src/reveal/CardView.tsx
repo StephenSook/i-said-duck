@@ -1,3 +1,5 @@
+import { useTeamCard } from '../coach/Cards.tsx'
+import { endLine } from '@duck/contracts/lines'
 import { ourTurret, perspective } from '../us.ts'
 import type { Card, Shown } from '@duck/contracts'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -28,6 +30,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
   const { madeUp } = shown.scene
   const us = habit.id === ourTurret
   const line = us ? supplied : explainLine(supplied, card, shown)
+  const teamCard = useTeamCard(shown, us ? supplied : endLine(card, habit))
   const words = us ? ['Our change', 'on defence'] : gone && !(recording && card.leftOpen)
     ? ['These notes', 'are old'] : card.leftOpen ? ['Round recap'] : teamGoal(card) ? ['Team plan'] : ['One job.', 'One person.']
   const title = words.join(' ')
@@ -38,7 +41,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
   useEffect(() => { let on = true; void sealHolds(roomId, shown).then((ok) => { if (on) setHolds(ok) }); return () => { on = false } }, [roomId, shown])
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(cardText(line, card, shown, alone, repeat, recording))
+      await navigator.clipboard.writeText(cardText(line, card, shown, alone, repeat, recording) + teamCard.markText)
       setTold('Copied.')
     } catch {
       setTold('Copy did not work. Select the line and copy it by hand.')
@@ -83,6 +86,7 @@ export function CardView({ world, roomId, line: supplied, card, shown, alone = f
         {children}
         <span role="status">{told}</span>
       </div>
+      {teamCard.controls}
     </div>
     <div className="mt-3 print:hidden"><Sentences habit={habit} /></div></Poster>
   )
