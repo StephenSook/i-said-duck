@@ -141,7 +141,7 @@ export const PLANTS: Plant[] = [
   { id: 'M19', where: 'match files', what: 'A save that began before delete-everything brings the session back',
     edits: [[saved, 'AND (?9 IS NULL OR EXISTS (SELECT 1 FROM match_versions WHERE version = ?9 AND ready = 1))', 'AND (?9 IS NULL OR 1)']] },
   { id: 'M20', where: 'match files', what: 'An upload that was running puts match files back after delete-everything',
-    edits: [[push, ' WHERE ${open};`', ' WHERE EXISTS (SELECT 1 FROM match_versions);`']] },
+    edits: [[push, ' WHERE ${open};`', ' WHERE (1 OR ${open});`']] },
   { id: 'M21', where: 'match files', what: 'An upload that was running opens its deleted version again',
     edits: [[push, 'WHERE version = ${v} AND ready = 0;', 'WHERE version = ${v};']] },
   { id: 'M22', where: 'match files', what: 'delete-everything marks the versions last, so an upload can write behind it',
