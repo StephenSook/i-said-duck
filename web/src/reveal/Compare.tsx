@@ -80,8 +80,8 @@ export function Compare({ world, beforeWorld = world, controlWorld = world, now,
     <>
       <Title lines={same ? ['Same words', 'again'] : ['Side by side']} className="title-row" />
       <p className="big-line mb-4 me-32 w-fit lg:max-w-2xl">{jobChange(first, last, control && displayed(control))}</p>
+      <div className="relative h-24"><Peek /></div>
       <SharedClock key={now.id} ends={ends} step={still}>
-        <Peek />
         {list.map((attempt, i) => {
           const floor = attempt === before ? beforeWorld : attempt === control ? controlWorld : world
           const source = recordings?.[attempt.id]
