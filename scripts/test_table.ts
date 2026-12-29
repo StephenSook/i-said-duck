@@ -6,6 +6,7 @@ const fields = (value: unknown): Fields =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Fields : {}
 const count = (n: unknown, total: number): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= total
+const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
 const date = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s))
   && new Date(s).toISOString().startsWith(s)
@@ -45,12 +46,15 @@ export function seasonTable(example: ReturnType<typeof testTable>, season?: { te
 
 function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[]) {
   const rows: Row[] = []
-  function row(question: string, needs: string, value: unknown,
+  /** Without `needs` the question appears only once it was measured. */
+  function row(question: string, needs: string | null, value: unknown,
     result: (data: Fields, total: number) => [string, string] | undefined,
     otherwise?: [string, string, string]) {
+    if (needs === null && value === undefined) return
     const data = fields(value)
-    const { from, to, total } = data
-    if (date(from) && date(to) && from <= to && typeof total === 'number' && Number.isSafeInteger(total) && total > 0) {
+    const { from, to } = data
+    const total = data.total ?? data.rounds
+    if (date(from) && date(to) && from <= to && positive(total)) {
       const answer = result(data, total)
       if (answer) {
         if (fallback) answer[1] = answer[1].replace(/\.$/, '') + '. Counted by ' + data.countedBy + '.'
@@ -63,7 +67,7 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
       rows.push(fallback[rows.length]!)
       return
     }
-    rows.push([question, ...otherwise ?? ['Not tested yet', 'Needs ' + needs, ''] as const])
+    rows.push([question, ...otherwise ?? ['Not tested yet', needs === null ? 'The result is not complete.' : 'Needs ' + needs, ''] as const])
   }
 
   row('Do habits come back in later matches?', 'later matches.', 'habits' in tests ? tests.habits : example, ({ held }, total) => {
@@ -94,5 +98,23 @@ function table(file: Fields, tests: Fields, example?: unknown, fallback?: Row[])
       return [newWords > sameWords ? 'New words did better' : newWords < sameWords ? 'New words did worse' : 'Same score',
         `Met the goal with new words ${newWords} of ${total} times, same words ${sameWords} of ${total}.`]
   })
+  row('Does one person draw the same way twice?', null, tests.samePerson,
+    ({ agreements, pairs, people, rounds }) => {
+      if (positive(pairs) && count(agreements, pairs) && positive(people) && positive(rounds))
+        return [`${agreements} of ${pairs} pairs matched`, `Same words twice, with other rounds between. ${people} people, ${rounds} rounds.`]
+    })
+  row('Do two people draw the same way?', null, tests.otherPeople,
+    ({ agreements, pairs, people, rounds }) => {
+      if (positive(pairs) && count(agreements, pairs) && positive(people) && people >= 2 && positive(rounds))
+        return [`${agreements} of ${pairs} pairs matched`, `Same words. ${people} people, ${rounds} rounds. Two arrows can differ and both be fair.`]
+    })
+  row('How fast can a coach see who understood it another way?', null, tests.coachTime,
+    ({ withPageSeconds, withoutPageSeconds, people, rounds }) => {
+      if (typeof withPageSeconds === 'number' && Number.isFinite(withPageSeconds) && withPageSeconds > 0
+        && typeof withoutPageSeconds === 'number' && Number.isFinite(withoutPageSeconds) && withoutPageSeconds > 0
+        && positive(people) && positive(rounds))
+        return [`${withPageSeconds} seconds with this page, ${withoutPageSeconds} without`,
+          `The middle time. ${people} people, ${rounds} rounds of the same kind.`]
+    })
   return { headings: ['Question', 'Answer', 'Count or next step', 'Date'], rows }
 }
