@@ -21,3 +21,14 @@ Android solo has an optional reason button. Nearby still skips the question. iPh
 - `pnpm test` passed 1,829 tests and 16 script tests. One test skipped. Types, lint, build, art, releases, words, facts, look, scenes, leak scan and size passed separately.
 - DuckKit passed 234 tests with a local module cache and SwiftPM's nested sandbox off. SwiftUI files parsed.
 - The sandbox blocked the `pnpm check` pipe and server port. Approval requests failed. Gradle, browsers and the simulator could not run. Layouts, keyboard, motion, print and the dashed line need device checks.
+
+## After the agent
+
+- Claude Code read every changed line of code and found nothing to fix. The reason button on Android was not asked for. It stays, because the iPhone and the website already have it.
+- Android: 571 tests passed, and the release check is clean. The agent could not run them.
+- Website: 1,125 browser tests passed, on a laptop, a phone and a small phone, plus the live room tests. `pnpm check` passed with the teammate guess from the server joined in.
+- On the last change a review bot said the table's seats could still move with very large text. It was right: they moved 41 pixels in the Android test. Both apps now keep room for the longest line at any text size, and the test looks at nine screens. The four iPhone table tests passed too.
+- The iPhone screen tests for this change were still running when this was written. The pull request says how they ended.
+- Not checked on a real phone, and nobody has listened to it with VoiceOver or TalkBack.
+
+Commits: 907021263f79, 7041ce0ed6c0
