@@ -37,4 +37,6 @@ Claude Code read every changed line and kept the code as it was. The new browser
 
 **Not checked:** A link sent through a real team chat. Some chats cut long links.
 
+A review bot found two faults on GitHub. The link was offered for a season that comes from the server, where it could not open again. And the card said "Answers from seats" although one person drew them all. The button is hidden there now, and the card says "Answers from one person".
+
 Commits: e3f8d7206dfc

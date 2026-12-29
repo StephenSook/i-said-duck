@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Room } from './room.ts'
-import { roundLink, tooLong } from './roundLink.ts'
+import { tooLong } from './share.ts'
 
 export function CopyRound({ room }: { room: Room }) {
   const [ready, setReady] = useState<{ room: Room; link: string }>()
@@ -9,8 +9,8 @@ export function CopyRound({ room }: { room: Room }) {
   // Safari needs the clipboard write in the key press, after compression has finished.
   useEffect(() => {
     let here = true
-    void roundLink(room, location.origin).then(link => { if (here) setReady({ room, link }) }, error => {
-      if (here) setNotice(error instanceof Error && error.message === tooLong ? tooLong : 'This browser could not make the link.')
+    void import('./roundLink.ts').then(m => m.roundLink(room, location.origin)).then(link => { if (here) setReady({ room, link }) }, error => {
+      if (here) setNotice(error instanceof Error && error.message === tooLong ? tooLong : 'Could not make the link.')
     })
     return () => { here = false }
   }, [room])

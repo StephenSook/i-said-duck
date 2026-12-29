@@ -3,20 +3,11 @@ import { practice } from './courtyard.ts'
 import { packRoom, unpackRoom, type PackedRoom } from './pack.ts'
 import { apply, checkWording, newRoom, SEATS, type Room } from './room.ts'
 import { roundOf } from './setup.ts'
+import { shareable, tooLong } from './share.ts'
 
 const prefix = '/saved?round#1.'
 const limit = 8000
 const expanded = 128 * 1024
-export const tooLong = 'This round needs more than 8,000 characters, so the link was not copied.'
-
-export function shareable(room: Room) {
-  const { content, shown } = room
-  return room.phase === 'finished' && !!room.card && !room.passing && !room.recordings &&
-    room.seats.every(s => !s.joined && s.code === '') &&
-    content.madeUp === true && content.world.madeUp === true && shown.length > 0 &&
-    shown.every(s => s.scene.madeUp === true && content.scenes.some(r =>
-      r.habitId === room.habitId && r.scene.id === s.scene.id && r.scene.madeUp === true))
-}
 
 function encode(bytes: Uint8Array) {
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')

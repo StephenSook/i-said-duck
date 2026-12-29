@@ -82,7 +82,7 @@ export function CardDetails({ world, shown, card, alone = false, shared = false 
   const { habit, scene: { madeUp } } = shown
   const gone = habit.state === 'dead'
   const us = habit.id === ourTurret
-  const answered = answerSource(alone, shown.answers.length)
+  const answered = shared && shown.answers.length ? { from: 'answered', by: 'one' } as const : answerSource(alone, shown.answers.length)
   return (
     <>
       {gone && !card.leftOpen && !newPlan(card) && <div className="grid gap-1"><SourceTag {...answered} /><p className="typed m-0">The plan was: {finalLine(card)}</p></div>}

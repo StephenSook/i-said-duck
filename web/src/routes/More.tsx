@@ -58,7 +58,7 @@ export function How() {
               <div>
                 <h2 className="mt-0 mb-2 text-2xl leading-tight font-black">{ask}</h2>
                 <p className="m-0">{say}</p>
-                {seat === 5 && <Link to="/peek" className="mt-2 toggle">Try to peek</Link>}
+                {seat === 5 && <Link to="/peek" className="my-2 toggle">Try to peek</Link>}
                 {result && (
                   <details className="print:[&::details-content]:[content-visibility:visible]">
                     <summary className="min-h-12 cursor-pointer py-3 font-bold print:hidden">See the test: {score(result.text)}</summary>

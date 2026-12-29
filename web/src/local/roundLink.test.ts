@@ -47,6 +47,9 @@ it('opens one try alone without filling an empty seat', async () => {
   expect(html).toContain('Round 1')
   expect(html).toContain('/?practice#round=pond-1&amp;step=draw&amp;words=Stay+there.')
   expect(html).toContain('Seat 5: no answer.')
+  // The reader of a link did not draw it, and nobody else sat in a seat.
+  expect(html).toContain('Answers from one person')
+  expect(html).not.toMatch(/Answered by you|Answers from seats/)
   expect(html).not.toContain('Your practice is still here.')
 })
 
@@ -68,6 +71,14 @@ function privateRooms(room: Room): Room[] {
     ...shown.map(bad => ({ ...room, shown: shown.map(s => s === bad ? { ...s, scene: { ...s.scene, madeUp: false } } : s) })),
   ]
 }
+
+it('offers no link for a season that the site got from its server', async () => {
+  const room = played()
+  vi.resetModules()
+  vi.doMock('../source/index.ts', () => ({ selected: {} }))
+  try { expect((await import('./share.ts')).shareable(room)).toBe(false) }
+  finally { vi.doUnmock('../source/index.ts'); vi.resetModules() }
+})
 
 it('refuses private rooms even when called without the button', async () => {
   const room = played()
