@@ -256,6 +256,8 @@ public enum ServerMsg: Decodable, Sendable {
         public let who, withWhat, when, skipIf: String
         public let leftOpen: Bool
         public let early, later, others: Count
+
+        var plan: LastLine { LastLine(who: who, withWhat: withWhat, when: when, skipIf: skipIf, leftOpen: leftOpen) }
     }
 
     public enum View: Decodable, Sendable {

@@ -65,7 +65,7 @@ public struct LiveSeat: Sendable {
 
     public func display(in content: some PlayingMap) -> ServerMsg.View? {
         guard case .finished(let line, let card, let mine) = view else { return view }
-        let plan = LastLine(who: card.who, withWhat: card.withWhat, when: card.when, skipIf: card.skipIf, leftOpen: card.leftOpen)
+        let plan = card.plan
         var team = line
         var personal = plan.newPlan ? nil : mine
         if let shown = finishedRound {
@@ -86,6 +86,10 @@ public struct LiveSeat: Sendable {
 
     mutating func finishDisplay(on floor: LiveMap?) {
         if let floor { view = display(in: floor) }
+        // An app that was opened again has the last line and no round. A plan for everyone has no line for one seat.
+        else if case .finished(let line, let card, let mine) = view, card.plan.newPlan || mine == line {
+            view = .finished(line, card, nil)
+        }
         finishedRound = nil
     }
 

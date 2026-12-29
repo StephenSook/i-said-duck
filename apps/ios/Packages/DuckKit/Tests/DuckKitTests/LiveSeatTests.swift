@@ -249,6 +249,17 @@ private func reply(_ name: String) throws -> ServerMsg {
         #expect(line == all)
         #expect(mine == nil)
     }
+    // An app that was opened again has no round and so no map.
+    for own in [all, "Wait here."] {
+        var player = LiveSeat(code: "made-up")
+        _ = player.step(.start, at: 0)
+        _ = player.step(.message(.welcome(.three, "made-up")), at: 0)
+        _ = player.step(.message(.view(.finished(all, card, own))), at: 1)
+        player.finishDisplay(on: nil)
+        guard case .finished(let line, _, let mine) = player.view else { Issue.record("Missing finish"); return }
+        #expect(line == all)
+        #expect(mine == (own == all ? nil : own))
+    }
 }
 
 @Test func lastInstructionsSurviveWithoutASeatAndCanBeRemoved() throws {
