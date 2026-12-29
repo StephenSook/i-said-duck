@@ -20,6 +20,10 @@ test('a planted standing spot opens by keyboard without offering a drill', async
   for (const width of [320, 390, 768, 1366]) {
     await page.setViewportSize({ width, height: 768 })
     await page.goto(pick.replace('recon-bolt', 'turret'))
+    // A narrow page keeps the filters behind one button. Wait for the counts first, or neither is there yet.
+    await expect(page.locator('.hb-filters:not([aria-hidden])')).toBeVisible()
+    const more = page.getByRole('button', { name: 'More filters' })
+    if (await more.isVisible()) await more.press('Enter')
     const ability = page.getByRole('combobox', { name: 'Ability', exact: true })
     await ability.focus()
     await page.keyboard.press('r')
@@ -36,7 +40,8 @@ test('a planted standing spot opens by keyboard without offering a drill', async
     await expect(card).not.toContainText(/Mar 5|1 of 12|clear the box|practise/i)
     await whole(page)
     const open = card.getByRole('button', { name: /Open the later match/ })
-    await page.keyboard.press(TAB)
+    // The open filters stand between the menu and this button. Tab past them, as a person would.
+    for (let i = 0; i < 20 && !(await open.evaluate(el => el === document.activeElement)); i++) await page.keyboard.press(TAB)
     await expect(open).toBeFocused()
     expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(48)
     await page.keyboard.press('Enter')
