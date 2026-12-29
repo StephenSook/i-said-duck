@@ -178,12 +178,17 @@ class LiveSeatTest {
         assertNull(seat.state.guess)
     }
 
-    @Test fun anEmptyPathCannotBecomeAnArrowAtReveal() {
+    @Test fun anEmptyPathIsRefusedBeforeItCanBecomeAnArrow() {
         seat.start()
         line.welcome()
         line.page("guessing")
-        kept(guess.draft.copy(path = emptyList()))
-        line.page("revealed")
+        val view = assertIs<View.Guessing>(seat.state.view)
+        val good = Json.encodeToString<ServerMsg>(ServerMsg.Page(view.copy(myGuess = guess.draft)))
+        val path = Json.encodeToString(guess.draft.path)
+        assertTrue(path in good)
+        line.events.message(good.replace(path, "[]"))
+        assertTrue(line.closed)
+        assertEquals("Could not read the room.", seat.state.fault?.why)
         assertNull(seat.state.guess)
     }
 
