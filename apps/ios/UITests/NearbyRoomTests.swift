@@ -86,6 +86,14 @@ import XCTest
             XCTAssertFalse(app.buttons["Lock my arrow"].exists)
             press("They match")
             XCTAssertTrue(app.staticTexts["Seat \(seat) of 5"].waitForExistence(timeout: 4))
+            if seat == 1 && app.launchEnvironment["DUCK_STILL"] == "1" {
+                // Nothing is drawn yet. The whole reason must be on the screen without a scroll.
+                press("Lock my arrow")
+                let why = app.staticTexts["There is no path yet. Drag from your dot to where you would go."]
+                XCTAssertTrue(why.waitForExistence(timeout: 3))
+                Thread.sleep(forTimeInterval: 0.6)
+                XCTAssertTrue(app.frame.contains(why.frame), "\(why.frame)")
+            }
             tap(app.switches["Stay here"].firstMatch)
             press("Lock my arrow")
             XCTAssertTrue(app.staticTexts["One question, then it locks"].waitForExistence(timeout: 4))
@@ -137,8 +145,15 @@ import XCTest
     /// A row in an open menu. The menu grows into place, and a scroll beside it would close it.
     private func pick(_ name: String) {
         let row = app.buttons[name].firstMatch
-        let ready = expectation(for: NSPredicate(format: "exists == true AND hittable == true"), evaluatedWith: row)
-        wait(for: [ready], timeout: 5)
+        _ = row.waitForExistence(timeout: 2)
+        // With very large text a long menu shows only a few rows and makes the rest later, so scroll inside it, as a person would.
+        for _ in 0..<12 {
+            Thread.sleep(forTimeInterval: 0.5)
+            if row.exists && row.isHittable { break }
+            let menu = app.collectionViews.firstMatch
+            if menu.exists { menu.swipeUp(velocity: .slow) }
+        }
+        XCTAssertTrue(row.exists && row.isHittable, "\(name) \(app.collectionViews.count)")
         row.tap()
     }
 
