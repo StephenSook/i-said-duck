@@ -61,7 +61,7 @@ export function Filters({ look, data, open, onOpen, go, both = false }: { look: 
       <Choose name={both ? 'Their ability' : 'Ability'} value={look.ability} onPick={set('ability')}>
         {both && <option value="">All</option>}
         <Lost value={look.ability} list={list.ability.flatMap((g) => g.list.map((a) => a.ability))} />
-        <AbilityOptions groups={list.ability} stands={stands?.map(s => s.ability)} />
+        <AbilityOptions groups={list.ability} stands={stands?.map(s => s.ability).filter(a => a !== look.ability)} />
       </Choose>
       <div id={id} className="hb-extra" hidden={!open}>
         <Choose name={both ? 'Their agent' : 'Agent (character)'} value={look.agent} onPick={set('agent')}>

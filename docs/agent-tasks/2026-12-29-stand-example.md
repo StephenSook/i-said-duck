@@ -42,4 +42,6 @@ I checked both files under `content/made-up/` byte for byte.
 
 Claude Code read every line of the change and joined it with the newest work.
 
+The pictures showed two faults. The card said "near Laundry line", and the footprints hid that name on the map. The name now moves below the footprints. The long menu text made the filter row jump, so the chosen ability keeps its short name. A test for each size checks that the name can be seen. The standing-spot tests pass at laptop and phone size.
+
 Commits: 03a5907c0928

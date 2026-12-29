@@ -24,6 +24,7 @@ test('open the saved standing spot from an empty map by keyboard', async ({ page
     await page.keyboard.press('Enter')
     await expect(card.locator('[data-stand]')).toBeVisible()
     await expect(card.locator('.hb-words .source-tag')).toHaveText('Counted in made-up rounds')
+    await expect(card.locator('.hb-map')).toContainText('Laundry line')   // the card says "near Laundry line"
     await expect(card).toContainText(/22 of 48.*Mar 1 to Mar 4, 2031/)
     await expect(card).not.toContainText('Mar 5')
     await tab(page, card.getByRole('button', { name: 'Open the later match' }))

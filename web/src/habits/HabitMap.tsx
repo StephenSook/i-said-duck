@@ -43,7 +43,7 @@ export function HabitMap({ world, marks = [], ring, stand, letters = [], doors =
     ...cells, ...(word ? [word] : []), ...(at ? [{ ...at, w: 2 * r, h: 2 * r }] : []),
     ...dots.map((l) => ({ x: l.x, y: l.y, w: 32 * px, h: 32 * px })), ...doors.map((d) => ({ ...d.at, w: 150 * px, h: 52 * px })),
   ]
-  const names = scale ? clear(world.places, { scale, world: world.size, from: at ?? middle(world.places.map((p) => p.at)), boxes: taken }) : []
+  const names = scale ? clear(world.places, { scale, world: world.size, from: at ?? stand ?? middle(world.places.map((p) => p.at)), boxes: taken, aside: !!stand }) : []
   const [dark, light] = ring ? heat(ring.count, most) : HEAT[0]
   // The floor is centred in the frame, so the doors above it need the same offset.
   const spare = { x: ((frame.current?.clientWidth ?? 0) - world.size.w * scale) / 2, y: ((frame.current?.clientHeight ?? 0) - world.size.h * scale) / 2 }
