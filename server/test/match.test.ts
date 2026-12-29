@@ -6,6 +6,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { ENDS } from '../../scripts/ends.ts'
 import made from '../rounds/made-up.json' with { type: 'json' }
 import worker, { type Env } from '../src/index.ts'
+import { DELETE } from '../../scripts/delete_everything.ts'
 import { MATCH_ENDS, SOLO_FILES, askSwitch } from '../src/match.ts'
 import { ASK_AGAIN, GIVE_UP } from '../src/room.ts'
 import { MADE_UP } from '../src/rounds.ts'
@@ -394,5 +395,96 @@ describe('saved sessions', () => {
     const t = await finished()
     const { id } = await (await ask('POST', '/api/sessions', t.room.coachToken, { roomId: t.room.roomId })).json() as SessionCreated
     expect((await web(`/api/sessions/${id}`)).status).toBe(200)
+  })
+})
+
+/** The real command, statement by statement. */
+const wipe = async () => { for (const sql of DELETE.split('\n')) await env.DB.prepare(sql).run() }
+/** After a delete, somebody uploads again and turns the switch on. Nothing old may come back then. */
+const nextUpload = async () => {
+  await env.DB.prepare("INSERT INTO match_versions VALUES ('v2', 1)").run()
+  await put('rooms', JSON.stringify(roomsFile()), 'v2')
+  await set('MATCH_VERSION', 'v2')
+  await turn('match')
+  expect((await askSwitch(env.DB)).mode).toBe('on')
+}
+const leftOf = async (t: Table) => (await env.DB.prepare('SELECT count(*) AS n FROM sessions WHERE room = ?').bind(t.room.roomId).first<{ n: number }>())!.n
+/** The real database, with something done just before or just after the room writes. */
+const around = (when: 'before' | 'after', what: () => Promise<void>) => ({
+  prepare: (sql: string) => env.DB.prepare(sql),
+  batch: async (list: D1PreparedStatement[]) => {
+    if (when === 'before') await what()
+    const done = await env.DB.batch(list)
+    if (when === 'after') await what()
+    return done
+  },
+}) as unknown as D1Database
+
+describe('delete-everything while something else is running', () => {
+  for (const when of ['before', 'after'] as const) it(`a save that began first never brings the session back, when the delete is done ${when} it`, async () => {
+    const t = await finished()
+    await fault(t, around(when, wipe))
+    const reply = await save(t)
+    expect(reply.status).toBe(when === 'before' ? 410 : 201)
+    expect(await leftOf(t)).toBe(0)
+    await fault(t, env.DB)
+    await nextUpload()
+    expect((await save(t)).status).toBe(410)
+    expect(await leftOf(t)).toBe(0)
+    if (when === 'after') expect((await web(`/api/sessions/${(await reply.json() as SessionCreated).id}`)).status).toBe(404)
+  })
+  it('a save between any two lines of the delete leaves nothing', async () => {
+    const lines = DELETE.split('\n')
+    const t = await finished()
+    for (let cut = 0; cut <= lines.length; cut++) {
+      await env.DB.batch([env.DB.prepare('DELETE FROM sessions'), env.DB.prepare('UPDATE match_versions SET ready = 1')])
+      await turn('match')
+      await fault(t, around('before', async () => { for (const sql of lines.slice(0, cut)) await env.DB.prepare(sql).run() }))
+      await save(t)
+      for (const sql of lines.slice(cut)) await env.DB.prepare(sql).run()
+      expect(await leftOf(t), `after line ${cut}`).toBe(0)
+    }
+  })
+  it('also when a new upload is already in use before the save is written', async () => {
+    const t = await finished()
+    await fault(t, around('before', async () => { await wipe(); await nextUpload() }))
+    expect((await save(t)).status).toBe(410)
+    expect(await leftOf(t)).toBe(0)
+  })
+  it('the delete keeps made-up sessions, and one that is being saved', async () => {
+    await turn('made-up')
+    const t = await finished()
+    await fault(t, around('before', wipe))
+    expect((await save(t)).status).toBe(201)
+    await wipe()
+    expect(await leftOf(t)).toBe(1)
+  })
+  it('an open match room closes and stays closed after the next upload', async () => {
+    const t = await sitDown()
+    await startRound(t)
+    for (const p of all(t)) await p.sync()
+    const before = lengths(t)
+    await wipe()
+    await nextUpload()
+    t.players[0]!.send({ type: 'lock', roundId: 'round-1', draft: arrow(1) })
+    await allClosed(t)
+    expect(heard(t, before)).toEqual([])
+    expect((await dial(t)).closed).toBe(4004)
+  })
+  for (const when of ['before', 'after'] as const) it(`a room that is being opened gets no deleted rounds, when the delete is done ${when} it reads them`, async () => {
+    const id = (when === 'before' ? 'b' : 'c').repeat(22)
+    const db = { prepare: (sql: string) => !sql.includes('match_files') ? env.DB.prepare(sql) : { bind: (...with_: unknown[]) => ({ all: async () => {
+      if (when === 'before') await wipe()
+      const found = await env.DB.prepare(sql).bind(...with_).all()
+      if (when === 'after') await wipe()
+      return found
+    } }) } } as unknown as D1Database
+    const stub = env.ROOMS.getByName(id)
+    await runInDurableObject(stub, async (room) => { Object.assign(room, { env: { ...env, DB: db } }); await room.create(id); Object.assign(room, { env }) })
+    await nextUpload()
+    if (when === 'before') return expect(await runInDurableObject(stub, (room) => JSON.stringify((room as unknown as { rounds: unknown }).rounds))).not.toContain(TEAM)
+    const p = await Phone.open(id)
+    await vi.waitFor(() => expect(p.closed).toBe(4004), 5000)
+    expect(p.heard).toEqual([])
   })
 })

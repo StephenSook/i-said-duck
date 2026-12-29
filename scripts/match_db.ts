@@ -9,8 +9,9 @@ export type Place = '--remote' | '--local'
 export type Database = (sql: string, place: Place) => Record<string, unknown>[]
 
 export const quote = (text: string) => `'${text.replaceAll("'", "''")}'`
-export const set = (name: string, value: string) =>
-  `INSERT INTO settings (name, value) VALUES (${quote(name)}, ${quote(value)}) ON CONFLICT (name) DO UPDATE SET value = excluded.value;`
+/** Without `only`, always. */
+export const set = (name: string, value: string, only = 'true') =>
+  `INSERT INTO settings (name, value) SELECT ${quote(name)}, ${quote(value)} WHERE ${only} ON CONFLICT (name) DO UPDATE SET value = excluded.value;`
 
 function wrangler(args: string[]): string {
   const result = spawnSync(['pnpm', '--filter', 'server', 'exec', 'wrangler', 'd1', 'execute', 'DB', ...args].join(' '), {

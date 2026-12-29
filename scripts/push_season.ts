@@ -94,8 +94,10 @@ export function pushSeason(args: string[], { db, say }: Commands) {
   if (dry) { say('Dry run complete. Nothing was sent.'); return 0 }
   const v = quote(version)
   // No REPLACE: a version that exists stops the upload, so its files can never change under somebody.
+  // delete-everything can run in the middle of this. It marks every version it finds, and from then on nothing more of this one is written.
+  const open = `EXISTS (SELECT 1 FROM match_versions WHERE version = ${v} AND ready = 0)`
   const rows = [`INSERT INTO match_versions (version) VALUES (${v});`, ...[...upload].flatMap(([name, text]) => partsOf(text).map((part, n) =>
-    `INSERT INTO match_files (version, name, n, body) VALUES (${v}, ${quote(name)}, ${n}, ${quote(part)});`))]
+    `INSERT INTO match_files (version, name, n, body) SELECT ${v}, ${quote(name)}, ${n}, ${quote(part)} WHERE ${open};`))]
   try {
     if (Number(db(`SELECT count(*) AS n FROM match_versions WHERE version = ${v}`, place)[0]?.n) !== 0) {
       say('This version name was used before. Choose a new folder name.')
@@ -105,9 +107,10 @@ export function pushSeason(args: string[], { db, say }: Commands) {
     const there = new Map(db(`SELECT name, sum(length(CAST(body AS BLOB))) AS size FROM match_files WHERE version = ${v} GROUP BY name`, place).map(r => [r.name, r.size]))
     if (there.size !== upload.size || [...upload].some(([name, text]) => there.get(name) !== Buffer.byteLength(text))) throw Error()
     // Only now does the site use it. Until this line, everybody still gets the version from before.
-    db(`UPDATE match_versions SET ready = 1 WHERE version = ${v};\n` + set('MATCH_VERSION', version), place)
+    db(`UPDATE match_versions SET ready = 1 WHERE version = ${v} AND ready = 0;\n` + set('MATCH_VERSION', version, `EXISTS (SELECT 1 FROM match_versions WHERE version = ${v} AND ready = 1)`), place)
+    if (db(`SELECT ready FROM match_versions WHERE version = ${v}`, place)[0]?.ready !== 1) throw Error()
   } catch {
-    say('The upload stopped. The site still uses what it used before. Try again with a new folder name.')
+    say('The upload stopped, and the site does not use it. Try again with a new folder name.')
     return 1
   }
   say('Sent and checked. Version ' + version + ' is in use when the switch is on.')

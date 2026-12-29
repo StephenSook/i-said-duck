@@ -141,7 +141,7 @@ export class Room extends DurableObject<Env> {
       const made = this.saved.session ?? { id: secret(), deleteKey: secret() }
       if (!this.saved.session) this.save({ ...this.saved, session: made })
       try {
-        if (!(await keep(this.env.DB, this.saved.state, made, !!this.saved.match))) return no(410, 'session', 'This session was deleted.', 'Open a new room.')
+        if (!(await keep(this.env.DB, this.saved.state, made, this.saved.match ?? null))) return no(410, 'session', 'This session was deleted.', 'Open a new room.')
       } catch (e) {
         logFailure('save, write the rows', e)
         return no(503, 'session', 'The session was not saved.', 'Wait a minute and press save again.')

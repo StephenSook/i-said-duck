@@ -20,13 +20,15 @@ const ID = /^[\w-]{22}$/
 const roundOnly = ({ id, scene, roundEndsAt, notes, wording, sealHash, sealedAt }: Shown): Round =>
   ({ id, scene, roundEndsAt, notes, wording, sealHash, sealedAt })
 
-/** Only a room calls this, with its own state. Running it twice changes nothing. False when the coach has deleted this session. */
-export async function keep(db: D1Database, state: RoomState, { id, deleteKey }: SessionCreated, fromMatch: boolean): Promise<boolean> {
+/** Only a room calls this, with its own state. Running it twice changes nothing.
+ *  `version` is the version of the match files it played, or null. False when this session was deleted, by its coach or with all match files.
+ *  That is asked in the same step that writes, so a delete can never fall in between. */
+export async function keep(db: D1Database, state: RoomState, { id, deleteKey }: SessionCreated, version: string | null): Promise<boolean> {
   const last = state.shown.at(-1)!
   const card = state.card!
   const done = await db.batch([
-    db.prepare('INSERT OR IGNORE INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE NOT EXISTS (SELECT 1 FROM deleting WHERE id = ?1)')
-      .bind(id, state.id, fingerprint(deleteKey), JSON.stringify(roundOnly(last)), JSON.stringify(card), roomEnd(card, last), new Date().toISOString(), Number(fromMatch)),
+    db.prepare('INSERT OR IGNORE INTO sessions (id, room, delete_key, round, card, line, saved_at, from_match) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE NOT EXISTS (SELECT 1 FROM deleting WHERE id = ?1) AND (?9 IS NULL OR EXISTS (SELECT 1 FROM match_versions WHERE version = ?9 AND ready = 1))')
+      .bind(id, state.id, fingerprint(deleteKey), JSON.stringify(roundOnly(last)), JSON.stringify(card), roomEnd(card, last), new Date().toISOString(), Number(version !== null), version),
     ...state.shown.map((shown, n) => db.prepare('INSERT OR IGNORE INTO session_rounds (session, n, shown) SELECT id, ?, ? FROM sessions WHERE id = ?').bind(n, JSON.stringify(shown), id)),
     db.prepare('SELECT 1 FROM sessions WHERE id = ?').bind(id),
   ])

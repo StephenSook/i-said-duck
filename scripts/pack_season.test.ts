@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { readSeason } from '../web/src/source/read.ts'
 import type { Documents } from '../web/src/source/fields.ts'
 import type { RoundsFile } from '../contracts/src/parse.ts'
+import { DELETE } from './delete_everything.ts'
 import { quote, type Database } from './match_db.ts'
 import { partsOf, pushSeason } from './push_season.ts'
 
@@ -104,12 +105,13 @@ function fakeDb() {
   const sent: string[] = []
   const db = vi.fn<Database>((sql) => {
     if (/^SELECT count/.test(sql)) return [{ n: Number(ready.has(/version = '([^']+)'/.exec(sql)![1]!)) }]
+    if (/^SELECT ready/.test(sql)) return [{ ready: ready.get(/version = '([^']+)'/.exec(sql)![1]!) }]
     if (/^SELECT name/.test(sql)) return [...files].map(([k, parts]) => ({ name: k.split(' ')[1], size: Buffer.byteLength(parts.join('')) }))
     sent.push(sql)
     for (const [, version] of sql.matchAll(/INSERT INTO match_versions \(version\) VALUES \('([^']+)'\)/g)) ready.set(version!, 0)
     for (const [, version] of sql.matchAll(/UPDATE match_versions SET ready = 1 WHERE version = '([^']+)'/g)) ready.set(version!, 1)
-    for (const [, name, value] of sql.matchAll(/INSERT INTO settings \(name, value\) VALUES \('([^']+)', '([^']+)'\)/g)) settings.set(name!, value!)
-    for (const [, version, name, n, body] of sql.matchAll(/INSERT INTO match_files \(version, name, n, body\) VALUES \('([^']+)', '([^']+)', (\d+), '((?:[^']|'')*)'\);/g)) {
+    for (const [, name, value] of sql.matchAll(/INSERT INTO settings \(name, value\) SELECT '([^']+)', '([^']+)' WHERE/g)) settings.set(name!, value!)
+    for (const [, version, name, n, body] of sql.matchAll(/INSERT INTO match_files \(version, name, n, body\) SELECT '([^']+)', '([^']+)', (\d+), '((?:[^']|'')*)' WHERE EXISTS/g)) {
       const key = version + ' ' + name
       files.set(key, [...files.get(key) ?? [], body!.replaceAll("''", "'")])
       expect(files.get(key)!.length).toBe(Number(n) + 1)
@@ -278,6 +280,60 @@ test('an upload that breaks, arrives short or reuses a name leaves the version i
   for (const { settings } of [breaks, short, used]) expect(settings.get('MATCH_VERSION')).toBe('before')
   expect(JSON.stringify(say.mock.calls)).not.toContain('private')
 })
+
+/** A real database with our own tables. `between` runs before every single statement, because a file of SQL is not one step on the live database. */
+function realDb(between: (step: number) => string | void = () => undefined) {
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+  const sqlite = new DatabaseSync(':memory:')
+  for (const file of readdirSync('server/migrations').sort()) sqlite.exec(readFileSync(join('server/migrations', file), 'utf8'))
+  let step = 0
+  const rows = (sql: string) => sqlite.prepare(sql).all() as Record<string, unknown>[]
+  const db: Database = (sql) => {
+    let last: Record<string, unknown>[] = []
+    for (const one of sql.split(/;\n|;$/).filter(Boolean)) {
+      const first = between(step++)
+      if (first) sqlite.exec(first)
+      last = rows(one)
+    }
+    return last
+  }
+  return { db, rows, exec: (sql: string) => { sqlite.exec(sql) }, steps: () => step }
+}
+
+test('delete-everything at any moment of an upload leaves no match file and no version in use', () => {
+  const args = ['--from', from, '--rooms', MADE_ROOMS, '--send']
+  const whole = realDb()
+  expect(pushSeason(args, { db: whole.db, say: vi.fn() })).toBe(0)
+  expect(whole.rows('SELECT count(DISTINCT name) AS n FROM match_files')).toEqual([{ n: 10 }])
+  expect(whole.rows("SELECT ready FROM match_versions WHERE version = 'input'")).toEqual([{ ready: 1 }])
+  expect(whole.steps()).toBeGreaterThan(10)
+  // Step 0 only asks if the name is free, and step 1 writes the first row. A delete before that comes before the upload.
+  const wrong: string[] = []
+  for (let at = 2; at <= whole.steps(); at++) {
+    const { db, rows, exec } = realDb(step => step === at ? DELETE : undefined)
+    const say = vi.fn()
+    const code = pushSeason(args, { db, say })
+    if (at === whole.steps()) exec(DELETE)
+    const files = rows('SELECT count(*) AS n FROM match_files')[0]!.n
+    const ready = rows('SELECT count(*) AS n FROM match_versions WHERE ready = 1')[0]!.n
+    const used = rows("SELECT count(*) AS n FROM settings WHERE name = 'MATCH_VERSION'")[0]!.n
+    if (files || ready || used || (code === 0 && at < whole.steps())) wrong.push(`at ${at} of ${whole.steps()}: ${files} parts left, ready ${ready}, in use ${used}, said ${code}`)
+  }
+  expect(wrong).toEqual([])
+})
+
+test('a line of an upload between any two lines of delete-everything leaves nothing either', () => {
+  const lines = DELETE.split('\n')
+  const wrong: string[] = []
+  for (let cut = 1; cut < 4; cut++) for (let at = 2; at <= 20; at++) {
+    const { db, rows, exec } = realDb(step => step === at ? lines.slice(0, cut).join('\n') : step === at + 1 ? lines.slice(cut).join('\n') : undefined)
+    pushSeason(['--from', from, '--rooms', MADE_ROOMS, '--send'], { db, say: vi.fn() })
+    if (at === 20) exec(lines.slice(cut).join('\n'))
+    const left = rows('SELECT (SELECT count(*) FROM match_files) AS files, (SELECT count(*) FROM match_versions WHERE ready = 1) AS ready')[0]
+    if (left!.files || left!.ready) wrong.push(`cut ${cut} at ${at}: ${JSON.stringify(left)}`)
+  }
+  expect(wrong).toEqual([])
+}, 60_000)
 
 /** Every place in a file where a point can stand, with one point of each. Numbers and ids in the path become a star. */
 function pointsIn(value: unknown, path: string[] = [], found = new Map<string, string[]>()) {

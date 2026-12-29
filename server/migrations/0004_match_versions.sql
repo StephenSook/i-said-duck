@@ -1,4 +1,4 @@
--- Every version name that was ever used. `ready` is 1 only after the upload was checked, and 0 again for good once it is deleted.
+-- Every version name that was ever used. `ready` is 0 while it is uploaded, 1 once that was checked, and -1 for good once it is deleted.
 CREATE TABLE match_versions (
   version TEXT PRIMARY KEY,
   ready INTEGER NOT NULL DEFAULT 0
