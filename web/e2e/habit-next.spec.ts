@@ -6,6 +6,8 @@ test('closed questions fit in the previous page height', async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.goto('/habits')
     await expect(page.locator('.hb-who')).toBeVisible()
+    // These parts can come a moment later on a busy computer.
+    for (const part of ['.hb-words details', '.hb-facts details', '#hb-examples', '#hb-common']) await expect(page.locator(part).first()).toBeAttached()
     await page.evaluate(() => document.fonts.ready)
     const sizes = await page.evaluate(() => {
       const measure = () => [document.documentElement.scrollHeight, document.querySelector('.hb-map')!.getBoundingClientRect().bottom]
