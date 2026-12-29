@@ -8,5 +8,9 @@ const assets = { directory: import.meta.dirname + '/http' }
 
 export default defineConfig({
   plugins: [cloudflareTest({ wrangler: { configPath: './wrangler.jsonc' }, miniflare: { bindings: { TABLES }, assets } })],
-  test: { include: ['test/**/*.test.ts'], setupFiles: ['test/tables.ts'] },
+  test: {
+    include: ['test/**/*.test.ts'], setupFiles: ['test/tables.ts'],
+    // As in the other tests: Pravin's Windows laptop needs more time while `pnpm check` runs everything at once. Every other computer keeps the usual 5 seconds.
+    ...(process.platform === 'win32' && { testTimeout: 15_000 }),
+  },
 })
