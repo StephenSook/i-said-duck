@@ -18,7 +18,7 @@ The request was to answer seven questions without making the first view longer. 
 
 The built-in example gets the extra counts from the builder's recounts.json. Older files still open. Where allowed, they use at most one position per round, to the nearest metre.
 
-The separate season validator in web/src/source/fields.ts rejects new depth keys. It is outside the allowed folders. I requested permission and left it unchanged. Imported seasons still lack per-team ranking and new-spot discovery. I did not write files that this validator would reject.
+The separate season validator in web/src/source/fields.ts rejects new depth keys. It is outside the allowed folders. I requested permission and left it unchanged. Imported seasons still lack per-team ranking and new-spot discovery. I did not write files that this validator would reject. Claude Code changed this afterwards, see below.
 
 ## Local checks
 
@@ -31,3 +31,15 @@ The separate season validator in web/src/source/fields.ts rejects new depth keys
 - Playwright listed nine cases. The sandbox refused port 4391 and Chromium startup. Permission requests failed. No browser case ran. The before and after heights, four screen widths, keyboard, reduced motion, reload and network privacy checks remain unverified in a browser.
 
 I used no real season and made no commit.
+
+## After the agent
+
+Claude Code read every line and kept all seven answers.
+
+- The two new counts moved into the season's own evidence file, with the same checks on the way in as every other count. So any season can carry them now, not only the built-in example.
+- The watch list has numbers. The line about teams left out stays away when none was left out.
+- The browser tests ran: 64 of 64 on the habit pages, the new ones included. The pages were looked at by eye, open and closed, 1366 and 390 pixels wide. Nothing runs off the side.
+
+**Not checked:** A coach who uses it before a match. A real season on this page.
+
+Commits: db221982720a, 0f8c74808299, 5147ac98a1de
