@@ -54,4 +54,4 @@ Thirty-three more faults, M1 to M24 and P1 to P9 in `list.ts`, are about match f
 
 ## Walls
 
-Fourteen faults, A1 to A14, are about arrows and walls. They were added on December 29, 2026, after the tests for them, by the same agent. **14 of 14 were caught.**
+Seventeen faults, A1 to A17, are about arrows and walls. They were added on December 29, 2026, after the tests for them, by the same agent. **17 of 17 were caught,** not all in one run.
