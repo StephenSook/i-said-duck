@@ -203,6 +203,11 @@ const parts = {
 }
 const documents = fields<Documents>(parts)
 
+/** The three files that somebody who was let into a room may load. The walks stay empty, because the page works them out from the room's own starts. */
+export function checkFloors(input: { world: unknown; maps: unknown }): asserts input is Pick<Documents, 'world' | 'maps'> {
+  requireValid(map(input.world) && fields(maps)(input.maps))
+}
+
 /** The files whose own shape is wrong. For the command that packs a season. */
 export const brokenFiles = (input: Record<string, unknown>) => (Object.keys(parts) as (keyof Documents)[]).filter(key => !parts[key](input[key]))
 

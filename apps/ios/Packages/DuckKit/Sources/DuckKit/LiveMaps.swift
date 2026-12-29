@@ -153,9 +153,9 @@ private struct MapKey: Hashable, Sendable {
         guard let site = invite.site, keys.first.map({ floors[$0] != nil || $0.scene.map?.isEmpty == false }) == true
         else { state = .failed; return }
         state = .loading
-        task = Task { [weak self, http, timeout, constants = content.constants] in
+        task = Task { [weak self, http, timeout, room = invite.room, constants = content.constants] in
             do {
-                let maps = try await http.load(missing.map(\.scene), at: site, constants: constants, timeout: timeout)
+                let maps = try await http.load(missing.map(\.scene), room: room, at: site, constants: constants, timeout: timeout)
                 guard !Task.isCancelled, let self else { return }
                 for (key, map) in zip(missing, maps) { floors[key] = map }
                 // An older round only adds a comparison. This round has to be here.

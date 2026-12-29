@@ -5,7 +5,7 @@ import { Title } from '../ui/Title.tsx'
 const sections = [
   {
     title: 'Browser', seat: 1, doing: 'draws', ground: 'bg-deep-sky',
-    text: 'Drafts, arrows, rounds and keys may stay until you close this tab. Practice links carry words and goals. Result links add arrows and cards. Hint settings and delete keys never expire.',
+    text: 'Drafts, arrows, rounds and keys may stay until you close this tab. Practice links carry words and goals. Result links add arrows and cards. Hint settings and delete keys never expire. The private link for judges sets one cookie, which ends with judging.',
   },
   {
     title: 'Live rooms', seat: 5, doing: 'waits', ground: 'bg-night',

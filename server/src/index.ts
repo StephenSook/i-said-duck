@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { solo } from './match.ts'
+import { passOf, solo } from './match.ts'
 import { json, refuse } from './reply.ts'
 import type { Room } from './room.ts'
 import { sessions } from './sessions.ts'
@@ -21,16 +21,17 @@ const ours = (request: Request) => {
 
 export default {
   async fetch(request, env): Promise<Response> {
-    const { pathname } = new URL(request.url)
+    const url = new URL(request.url)
+    const { pathname } = url
     const is = (method: string) => request.method === method
-    if (pathname.startsWith('/solo/')) return solo(request, env.DB, pathname)
+    if (pathname.startsWith('/solo/')) return solo(request, env, url)
     if (pathname === '/api/health') return is('GET') ? json({ build: env.BUILD_ID }) : refuse(405, 'method', 'Only GET works here.', 'Use GET.')
     if (!ours(request)) return refuse(403, 'origin', 'Another site cannot use this room.', 'Open the room on our own page.')
 
     if (pathname === '/api/rooms') {
       if (!is('POST')) return refuse(405, 'method', 'Only POST works here.', 'Use POST.')
       const id = randomBytes(16).toString('base64url')
-      return json(await env.ROOMS.getByName(id).create(id), 201)
+      return json(await env.ROOMS.getByName(id).create(id, passOf(request)), 201)
     }
     const room = pathname.match(/^\/api\/rooms\/([\w-]{22})\/socket$/)?.[1]
     if (room) {

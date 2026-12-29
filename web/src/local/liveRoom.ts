@@ -1,7 +1,7 @@
 import { bundled } from '../source/pin.ts'
 import { sample } from '../content.ts'
 import { selected } from '../source/index.ts'
-import { roomFloor, viewScenes } from './inLiveRoom.ts'
+import { borrowFloors, needsFloor, roomFloor, viewScenes } from './inLiveRoom.ts'
 import { dialRoom } from '../net/dial.ts'
 import { keep, kept } from './keep.ts'
 import type { Dial } from './link.ts'
@@ -37,6 +37,32 @@ export function nameLastRound(roomId: string, heard: Heard): Heard {
   }
 }
 
+/** A seat of a match room asks for the room's floors at the first round it cannot draw. Until they are here, what the room says waits in order. */
+function withFloors(roomId: string, heard: Heard) {
+  let asked = false
+  let waiting: Parameters<Heard['message']>[0][] | null = null
+  let closed = false
+  const pass: Heard['message'] = msg => {
+    if (waiting) { waiting.push(msg); return }
+    if (asked || msg.type !== 'view' || !needsFloor(viewScenes(msg.view))) return heard.message(msg)
+    asked = true
+    waiting = [msg]
+    void borrowFloors('room', roomId, viewScenes(msg.view)).then(() => {
+      const held = waiting ?? []
+      waiting = null
+      if (!closed) held.forEach(pass)
+    })
+  }
+  // A new line starts with a view of its own, so what the old one said is not needed any more.
+  const forget = () => { if (waiting) waiting = [] }
+  return {
+    heard: { ...heard, message: pass, open() { forget(); heard.open() }, lost(...why) { forget(); heard.lost(...why) } } satisfies Heard,
+    close() { closed = true },
+  }
+}
+
 export const dialLive: Dial = (roomId, heard) => {
-  return dialRoom(roomId, nameLastRound(roomId, heard))
+  const floors = withFloors(roomId, nameLastRound(roomId, heard))
+  const wire = dialRoom(roomId, floors.heard)
+  return { ...wire, close() { floors.close(); wire.close() } }
 }

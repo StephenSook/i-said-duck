@@ -9,6 +9,7 @@ public struct Invite: Sendable {
 
     public let socket: URL
     let site: URL?
+    let room: String
     public let code: String
 
     public init(_ text: String, site: String, local: Bool) throws(Fault) {
@@ -37,6 +38,7 @@ public struct Invite: Sendable {
         endpoint.path = "/api/rooms/\(pair[0])/socket"
         guard let url = endpoint.url else { throw .link }
         socket = url
+        room = String(pair[0])
         endpoint.scheme = scheme
         endpoint.path = "/"
         guard let site = endpoint.url else { throw .link }

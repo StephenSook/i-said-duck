@@ -1,13 +1,13 @@
 // Saved sessions. What is saved is always what the room itself kept. Nobody can send in arrows as a finished session.
 // Until a visitor locks an answer they get the round and nothing else.
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import type { Card, Draft, Fault, PublicScene, Round, SavedSession, SessionClosed, SessionCreated, SessionOpened, Shown } from '@duck/contracts'
 import { roomEnd } from '@duck/contracts/lines'
 import { MAX, ParseError, parseDraft } from '@duck/contracts/parse'
 import type { Env } from './index.ts'
 import { StepFailed, during, logFailure } from './log.ts'
 import { behindWall, type Floor } from './floors.ts'
-import { askSwitch, matchFloors } from './match.ts'
+import { askSwitch, fingerprint, matchFloors } from './match.ts'
 import { json, refuse } from './reply.ts'
 import { drawingFault, feelCounted, type RoomState } from './rules.ts'
 
@@ -16,7 +16,6 @@ export type Saving = { made: SessionCreated } | { status: number; fault: Fault }
 /** Past this many answers the oldest gives way, so nobody can fill the database through one link. */
 export const MAX_VISITORS = 50
 
-const fingerprint = (key: string) => createHash('sha256').update(key).digest('hex')
 const ID = /^[\w-]{22}$/
 const roundOnly = ({ id, scene, roundEndsAt, notes, wording, sealHash, sealedAt }: Shown): Round =>
   ({ id, scene, roundEndsAt, notes, wording, sealHash, sealedAt })
