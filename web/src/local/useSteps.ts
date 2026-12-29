@@ -127,14 +127,14 @@ export function useSteps(
   const location = useLocation()
   const navigate = useNavigate()
   const fresh = location.state?.fresh
-  const [opening] = useState(() => window.duckDraft ? { id: window.duckDraft.id, key: location.key } : null)
+  const [opening] = useState(() => window.duckDraft ? { id: window.duckDraft.id, key: location.key, hash: location.hash } : null)
   // The logo hands this tab to a new person. Back inside a practice keeps both copies.
   useLayoutEffect(() => {
     if (!fresh) return
     endVisit()
     steps.clear()
   }, [fresh, location.key, steps])
-  const writing = opening?.key === location.key
+  const writing = opening?.key === location.key && opening.hash === location.hash
   const id = writing ? undefined : stepId(location.state)
   const link = useMemo(() => (id || writing ? null : readLink(location.hash)), [id, writing, location.hash])
   // The habit page links here with the habit to practise.
@@ -156,9 +156,9 @@ export function useSteps(
     const room = first(link, habitId)
     if (writing) room.id = opening.id
     return { room, side: '', restarted: !!id }
-    // A new entry in the browser's history is a new step.
+    // A new entry in the browser's history is a new step. A shared link pasted into an open tab has no key of its own, so the link counts too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.key])
+  }, [location.key, link])
   // On a slow phone the old page still takes a press while the next one is drawn. A page can be left only once.
   const left = useRef(false)
   useLayoutEffect(() => { left.current = false }, [location.key])

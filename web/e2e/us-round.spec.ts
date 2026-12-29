@@ -98,7 +98,7 @@ test('five players pass one device without seeing the previous answer', async ({
     await lock(page).click()
   }
   await press(page, 'Show all five')
-  await expect(page.getByRole('heading', { name: /5 arrows/ })).toBeVisible()
+  await expect(page.getByText('5 arrows, 2 plans.', { exact: true })).toBeVisible()
   await expect(page.locator('.reveal-said .source-tag')).toHaveText('Answers from seats')
   await expect(page.locator('.reveal')).toContainText('5 seats answered.')
   await expect(page.locator('main')).not.toContainText('All five are you')

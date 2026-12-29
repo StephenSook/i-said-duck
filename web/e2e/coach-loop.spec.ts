@@ -17,6 +17,7 @@ async function reveal(page: Page, leave: number) {
     await press(page, 'Stay here')
     await lock(page).click()
   }
+  await press(page, 'Skip')
   await expect(page.locator('[data-arrow]')).toHaveCount(5)
 }
 

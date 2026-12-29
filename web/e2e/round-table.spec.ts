@@ -4,9 +4,10 @@ test('with the table open, the parts below it keep their normal gaps', async ({ 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/habits')
   const answers = page.getByRole('region', { name: /^What .* used nearby$/ })
+  await answers.locator('summary').first().click()
   const before = (await answers.boundingBox())!.height
   await page.getByRole('button', { name: 'Show as a table' }).click()
-  const heading = (await answers.getByRole('heading').first().boundingBox())!
+  const heading = (await answers.locator('summary').first().boundingBox())!
   const next = (await answers.locator('p').first().boundingBox())!
   expect(before).toBeGreaterThan(0)
   expect(next.y - heading.y - heading.height).toBeLessThan(40)

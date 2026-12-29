@@ -113,8 +113,9 @@ export const parts: Part[] = [
     }),
   ] },
   { name: 'habits', path: '/habits', steps: [
-    step('Pick another team', async ({ page, aim }) => {
+    step('Pick another team', async ({ page, aim, press }) => {
       const team = page.getByRole('form', { name: 'Filters' }).getByLabel('Opponent')
+      if (!await team.isVisible()) await press(button(page, 'More filters'))
       await aim(team)
       if (await team.inputValue() === 'Lanterns') throw Error('Already on Lanterns')
       await team.selectOption('Lanterns')

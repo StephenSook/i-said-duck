@@ -157,10 +157,10 @@ export function CoachScreen({ alone = false, view, send, fault, busy, ended = fa
     case 'lobby': return ended ? null : (
       <div className={`grid items-start gap-4 ${wide}`}>
         <Title lines={['Open the', 'five seats']} className="title-row lg:col-span-2" />
-        <Guide />
-        <SavedCards />
         <div className="card lg:col-start-1">{ticket && <SeatCodes ticket={ticket} joined={joined} fallback={!live} />}</div>
         <PickHabit habits={view.habits ?? []} busy={busy} onPick={(habitId) => send({ type: 'pick', habitId })}>{why}</PickHabit>
+        <Guide />
+        <SavedCards />
       </div>
     )
     case 'writing': {

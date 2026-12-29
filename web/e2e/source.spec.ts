@@ -354,7 +354,7 @@ test('live and saved seats keep their made-up walks beside a served season', asy
     }
   }
   round.scene.map = 'Unknown'
-  await page.goto('/saved#' + id)
+  await page.reload()
   await expect(page.locator('main')).toContainText('cannot draw this round')
   await page.goto('/habits')
   await expect(page.locator('main')).toContainText('Team Test A')

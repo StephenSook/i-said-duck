@@ -82,8 +82,10 @@ for (const bundled of [true, false]) test('all solo practices, reload and share 
         await press(page, 'Try it on a similar round')
       }
     }
-    await reload(page, 'Finish with these words')
-    await press(page, 'Finish with these words')
+    // When the drawings did the job, the button offers the last line instead.
+    const end = await page.getByRole('button', { name: 'Write the last line' }).count() ? 'Write the last line' : 'Finish with these words'
+    await reload(page, end)
+    await press(page, end)
     await reload(page, 'Make the card')
     await finish(page)
     await reload(page, 'Another team')

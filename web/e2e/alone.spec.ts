@@ -822,10 +822,10 @@ test('the whole name of every opponent can be read, also on the widths between',
   }
 })
 
-test('the first count has its source and the map explains the choice of round', async ({ page }) => {
+test('the first count has its source, and a made-up round gives no reason for its choice', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.note .source-tag')).toHaveText('Counted in made-up rounds')
-  await expect(page.locator('.start-side')).toContainText(madeUp.scenes[0]!.pickedBecause)
+  await expect(page.locator('.start-side')).not.toContainText(madeUp.scenes[0]!.pickedBecause)
 })
 
 test('only the last seat gives a reason and one press can skip it', async ({ page }) => {

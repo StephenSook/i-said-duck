@@ -308,7 +308,8 @@ test.describe('double press', () => {
         await twice(page, 'Skip')
         for (const basis of ['I chose this', 'I took it this way']) {
           await expect(page.locator('[data-arrow]')).toHaveCount(5)
-          await page.goBack()
+          await page.goBack() // to the last pad, which still holds its answer
+          await twice(page, 'Lock my arrow')
           await page.getByRole('heading', { name: /Which word/ }).waitFor()
           for (const word of await page.locator('button.word').allTextContents()) await twice(page, word)
           await twice(page, basis)

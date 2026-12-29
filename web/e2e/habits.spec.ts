@@ -334,8 +334,8 @@ for (const [why, say] of [
         const box = (await note.boundingBox())!
         expect(box.x).toBeCloseTo((await below.boundingBox())!.x)
         const other = (await check.boundingBox())!
-        if (width >= 1024) expect(other.x).toBeGreaterThan(box.x)
-        else expect(other.y).toBeGreaterThan(box.y)
+        // On a wide screen the parts stand side by side, two in a row.
+        expect(other.y > box.y || (width >= 1024 && other.x > box.x)).toBe(true)
         await expect.poll(() => tooWide(page)).toEqual([])
       }
     }
@@ -485,7 +485,7 @@ test('many habits come in one list, the surest first', async ({ page }) => {
   await season(page, (s) => ({ ...s, habits: Array.from({ length: 40 }, (_, i) => habit([[8, 12]], [[6, 12]], { id: `h${i}`, team: `Team ${i}`, range: [i / 100, 0.9] })) }))
   await open(page)
   await page.locator('summary', { hasText: 'All habits' }).click()
-  const list = page.locator('.hb-all li')
+  const list = page.locator('.hb-fold .hb-all li')
   await expect(list).toHaveCount(8)
   await page.getByRole('button', { name: /Show all \d+ habits/ }).click()
   expect(await list.count()).toBeGreaterThanOrEqual(40)
