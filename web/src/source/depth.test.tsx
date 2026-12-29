@@ -27,6 +27,16 @@ test('optional data has exact keys and possible counts', () => {
   }
 })
 
+test('a new setup may use a device that the team never used before, but the team must be one we counted there', () => {
+  const docs = soloFiles(false)
+  const spot = docs.tried.depth!.newSpots![0]!
+  docs.tried.tried = docs.tried.tried.filter(t => t.team !== spot.team || t.map !== spot.map || t.ability !== spot.ability)
+  expect(docs.tried.tried.some(t => t.team === spot.team && t.map === spot.map && t.side === spot.side)).toBe(true)
+  expect(() => seasonOf(docs)).not.toThrow()
+  docs.tried.tried = docs.tried.tried.filter(t => t.team !== spot.team || t.map !== spot.map)
+  expect(() => seasonOf(docs)).toThrow()
+})
+
 test('aggregate counts survive without boxes or pairs and practice uses the labelled sample', () => {
   const docs = soloFiles(false)
   docs.season.permissions = { dates: true, opponents: true, singleRounds: false, roundPairs: false }
