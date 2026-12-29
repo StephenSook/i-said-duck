@@ -35,4 +35,4 @@ It also fixed the importer. A test with a guess in both rounds failed first, bec
 
 **Not checked:** The browser tests have not run yet. No server test covers the new field. The Rust core refuses it, so rooms with no internet do not have it.
 
-Commits: ce5791a550e6, 977fdf72925c
+Commits: ce5791a550e6, 977fdf72925c, b99e3baf81ca
