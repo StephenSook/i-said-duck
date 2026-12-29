@@ -2,7 +2,7 @@
 
 **Codex in Air connected the live room**: the coach, all five seats and the big screen. We cut a simulated phone's connection during a round. It kept its seat. Run `pnpm build && pnpm e2e:live`.
 
-**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **19 tasks**, all since Dec 27, 2026. Tasks vary in size.
+**Most work ran outside JetBrains tools.** The [log](docs/JETBRAINS-LOG.md) starts on Dec 26, 2026. Air or Junie ran **21 tasks**, all since Dec 27, 2026. Tasks vary in size.
 
 None of the 30 rows for Dec 26, 2026 list Air or Junie. 24 rows name Claude Code and 6 rows name Codex.
 
@@ -68,6 +68,8 @@ Air ran Codex for 12 of them from the command line. On `/how`, 2 of the 8 browse
 | Headings, tables and maps that fit large text | Junie [`a0de73f2d58c`](https://github.com/StephenSook/i-said-duck/commit/a0de73f2d58c) | `web/src/habits/habits.css` | `web/e2e/large-text.spec.ts` |
 | Long words that shrink before splitting | Junie [`60a8a57f0024`](https://github.com/StephenSook/i-said-duck/commit/60a8a57f0024) | `web/src/ui/fit.ts` | `web/e2e/large-text.spec.ts` |
 | Results when another seat does the job | Junie [`c03854191ff9`](https://github.com/StephenSook/i-said-duck/commit/c03854191ff9) | `web/src/local/lines.ts` | `web/src/reveal/no-clash.test.tsx` |
+| Her hand clear of the round clock | Junie [`38364f8fb4a0`](https://github.com/StephenSook/i-said-duck/commit/38364f8fb4a0) | `web/src/reveal/Compare.tsx` | `web/e2e/look.spec.ts` |
+| A link by hand when copying fails | Junie [`1a4362196f4a`](https://github.com/StephenSook/i-said-duck/commit/1a4362196f4a) | `web/src/local/CopyRound.tsx` | `web/e2e/round-link.spec.ts` |
 
 See **What attackers used nearby** at `/habits`. Pack seasons with `pnpm season:pack --from <private folder> --to <private folder>`.
 
