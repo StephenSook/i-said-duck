@@ -138,7 +138,10 @@ export async function crawl(page: Page, report: Report, short: boolean) {
     await press('First')
     await check('both teams', true)
     await visit('/habits?team=Nobody')
-    await page.getByRole('button', { name: 'Show the strongest habit' }).click()
+    await expect(page.locator('[data-empty]')).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Switch to / })).toHaveCount(0)
+    await page.getByRole('button', { name: 'More filters' }).click()
+    await page.locator('.hb-filters').getByLabel('Opponent').selectOption('The Geese')
     await page.waitForURL((url) => url.searchParams.get('team') !== 'Nobody')
     await check('way out', true)
   }
