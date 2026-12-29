@@ -26,3 +26,11 @@ The request was to add six answers to the habit map and keep the main view quiet
 - The sandbox denied local ports. No server worker tests or browser cases ran. Approval requests for the full check, server tests and browser run failed.
 - Playwright listed six cases for `web/e2e/habit-extras.spec.ts`. The preview could not listen on port 4391. Layout at 320, 390, 768 and 1366 pixels, button sizes, keyboard use, reduced motion, screen readers and browser network privacy remain unverified. The robot walk did not run.
 - The bundled season has no matching gone and new pair or near tie. Tests use made-up examples for those cases. No live site or real data was used. No commit.
+
+## After the agent
+
+Claude Code read every changed line and put two things back. A team with no habit at all had lost its button to another team's habit. And one pasted note got "could not match" while the menus beside it showed a whole choice. A test covers each now. In real browsers at three sizes, 136 tests passed at each size.
+
+**Not checked:** No coach has pasted a real note sheet.
+
+Commits: f532e2bff06a, 7432ff78366e
