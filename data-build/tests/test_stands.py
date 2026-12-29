@@ -119,13 +119,41 @@ def test_comparison_fails_on_changed_stand(monkeypatch):
     assert compare.compare(s) == (2, 1, {"stands": 1})
 
 
-def test_unchanged_season_searches_and_counts_failed_cases():
+def test_saved_season_has_one_standing_spot():
     import json
+    from math import dist
 
     import made_up_page
 
     doc = json.loads(made_up_page.page_files()["tried.json"])
     assert doc["madeUp"]
-    assert doc["depth"]["standTries"]["attack"] > 0
-    assert "stands" in doc["depth"]
-    assert any(t["ability"] == "recon-bolt" and t["tested"] for t in doc["tried"])
+    (spot,) = doc["depth"]["stands"]
+    assert doc["depth"]["standTries"] == {"attack": 15, "defence": 4}
+    assert (spot["team"], spot["map"], spot["side"]) == ("Lanterns", "courtyard", "defence")
+    assert (spot["agent"], spot["ability"], spot["state"]) == ("sova", "recon-bolt", "alive")
+    assert [(spot[p]["hits"], spot[p]["rounds"]) for p in ("early", "later", "others")] == [
+        (22, 48),
+        (5, 12),
+        (0, 204),
+    ]
+    floor = made_up.read_maps()[spot["map"]]
+    at = spot["at"]["x"], spot["at"]["y"]
+    assert at == (62, 56)
+    assert not made_up.in_wall(*at, floor["walls"])
+    assert all(dist(at, (p["x"], p["y"])) > 3 for p in floor["starts"].values())
+    assert all(dist(at, p[3]) > 3 for p in made_up.PLANTED + made_up.ATTACK if p[1] == spot["map"])
+    assert any(t["ability"] == "recon-bolt" and t["tested"] and t["side"] == "attack" for t in doc["tried"])
+
+
+def test_device_files_match_their_bytes_before_the_standing_spot():
+    from hashlib import sha256
+
+    import made_up_page
+
+    files = made_up_page.page_files()
+    for name, digest in {
+        "habits.json": "6d484355b0aa39de3659b9521329290d2a7a463430407b1be4603b66af73ca31",
+        "season/habits.json": "d57227301a3733c776c3409138000a90a6fa5b992c92282d8f73ec6255a0a7d6",
+    }.items():
+        assert sha256(files[name].encode()).hexdigest() == digest
+        assert (made_up.CONTENT / name).read_bytes() == files[name].encode()

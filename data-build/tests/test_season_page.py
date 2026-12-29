@@ -380,9 +380,11 @@ def test_limit_is_for_the_whole_team(copy):
     original = data["habits-defence"][0]
     data["habits-attack"].append(original | {"id": "another", "side": "attack", "range": [0, 1]})
     left = Counter()
-    got, *_ = page.select(data, rules | {"habitsPerTeam": 1}, left)
+    got, doc, *_ = page.select(data, rules | {"habitsPerTeam": 1}, left)
     assert len(got) == 5
-    assert left["habitsPerTeam"] == 7
+    assert left["habitsPerTeam"] == 8  # Seven devices and the Lanterns' standing spot.
+    assert any(h["team"] == "Lanterns" and h["ability"] == "trapwire" for h in got)
+    assert doc["depth"]["stands"] == []
     assert not any(h["id"] == "another" for h in got)
 
 

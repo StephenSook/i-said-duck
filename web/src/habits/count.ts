@@ -47,9 +47,9 @@ export const slice = (h: Habit, look: Pick<Look, Extra>): Box[] => h.boxes
   .map((b) => ({ ...b, there: b.hit, hit: b.hit && (!look.when || b.window === look.when) }))
 
 type Known = Record<Pick4, string> & { agent: string }
+export const spots = (data: HabitData) => [...strongest(data.habits), ...(data.depth?.stands ?? [])]
 const views = (data: HabitData): Known[] => [
-  ...strongest(data.habits),
-  ...(data.depth?.stands ?? []),
+  ...spots(data),
   ...data.weapons.map((w) => ({ ...w, ability: w.weapon, agent: '' })),
 ]
 
@@ -94,7 +94,8 @@ export function nearest(look: Look, data: HabitData) {
   drops.sort((a, b) => a.length - b.length)
   let best
   let cost = Infinity
-  for (const h of strongest(data.habits.filter(h => h.team === look.team && h.early.hits))) {
+  for (const h of spots(data)) {
+    if (h.team !== look.team || !h.early.hits) continue
     const changes = PICKS.filter(k => h[k] !== look[k]).map(k => h[k])
     const agent = look.agent && look.agent !== h.agent
     for (const drop of drops) {
@@ -103,7 +104,12 @@ export function nearest(look: Look, data: HabitData) {
       if (score >= cost) break
       const next = { ...look, ...pick4(h) }
       for (const key of clear) next[key] = ''
-      if (find(next, data).kind !== 'habit') continue
+      if ('at' in h) {
+        if (EXTRAS.some(k => next[k])) continue
+        next.later = false
+        next.on = 'early'
+        next.table = false
+      } else if (find(next, data).kind !== 'habit') continue
       cost = score
       best = { look: next, changes, clear }
       break

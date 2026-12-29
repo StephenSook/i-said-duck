@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Link, useSearchParams } from 'react-router'
 import { SourceTag } from '../ui/SourceTag.tsx'
 import { middle } from './cluster.ts'
-import { find, fits, isWeapon, menu, nearest, read, strongest, write, type Look, type Part, type Seen } from './count.ts'
+import { find, fits, isWeapon, menu, nearest, read, spots, strongest, write, type Look, type Part, type Seen } from './count.ts'
 import type { HabitData } from './join.ts'
 import { useMore } from './useMore.ts'
 import { Choose, Filters } from './Filters.tsx'
@@ -127,7 +127,7 @@ export function Page({ data }: { data: HabitData }) {
           </section>
         </div>
       </div>
-      <AllHabits data={data} now={now} later={look.later} visit={(h) => visit(to(h))} />
+      <AllHabits data={data} now={seen.kind === 'stand' ? spotKey(seen.stand) : now} later={look.later} visit={(h) => visit(to(h))} />
       <CommonSetups data={data} />
       {showSheet && <Sheet look={look} data={data} close={() => sheet(false)} />}
     </>
@@ -136,6 +136,7 @@ export function Page({ data }: { data: HabitData }) {
 
 type Of<K extends Seen['kind']> = Extract<Seen, { kind: K }>
 type Visit = (h: Pick<Habit, 'team' | 'map' | 'side' | 'ability'>) => void
+const spotKey = (h: Habit | Of<'stand'>['stand']) => 'id' in h ? h.id : JSON.stringify([h.team, h.map, h.side, h.ability])
 
 function Floor({ look, seen, data, go, visit }: { look: Look; seen: Seen; data: HabitData; go: (next: Look) => void; visit: Visit }) {
   const world = data.worlds[look.map] ?? Object.values(data.worlds)[0]!
@@ -153,11 +154,13 @@ function Floor({ look, seen, data, go, visit }: { look: Look; seen: Seen; data: 
     </div>
   )
   if (seen.kind === 'empty') {
-    const others = known ? data.habits.filter((h) => h.team === look.team && h.map === look.map && h.ability !== look.ability) : []
+    const doors = known ? spots(data)
+      .filter(h => h.team === look.team && h.map === look.map && !fits(h, look))
+      .map(h => ({ id: spotKey(h), at: 'at' in h ? h.at : middle(h.spot), say: nice(h.ability), go: () => visit(h) })) : []
     return (
       <div className="hb-side">
-        <HabitMap world={world} label={`${known ? nice(look.map) : 'No map'}. Nothing is marked.`} doors={others.map((h) => ({ id: h.id, at: middle(h.spot), say: nice(h.ability), go: () => visit(h) }))} />
-        <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">{others.length ? 'What this team does do here. Press one.' : 'Nothing is marked on this map.'}</p></div>
+        <HabitMap world={world} label={`${known ? nice(look.map) : 'No map'}. Nothing is marked.`} doors={doors} />
+        <div className="hb-foot"><SourceTag from="drawn" /><p className="hb-legend">{doors.length ? 'What this team does do here. Press one.' : 'Nothing is marked on this map.'}</p></div>
       </div>
     )
   }
@@ -441,6 +444,7 @@ function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'emp
   const names = { agent: 'agent', patch: 'patch', when: 'round time', weapon: 'starting weapon', comp: 'line-up' }
   const clear = next?.clear.map(k => names[k]).join(', ')
   const other = !next && strongest(data.habits).find(h => h.early.hits)
+  const stand = data.depth?.stands?.find(s => s.team === look.team) ?? data.depth?.stands?.[0]
   return (
     <>
       <div className="grid gap-1">
@@ -456,6 +460,8 @@ function EmptyWords({ look, seen, data, go, visit }: { look: Look; seen: Of<'emp
         {next.changes.length ? 'Switch to ' + next.changes.map(nice).join(', ') + (clear ? ' and clear ' + clear : '') : 'Clear ' + clear}
       </button>}
       {other && <button type="button" className="button justify-self-start" onClick={() => visit(other)}>Show the strongest habit</button>}
+      {stand && (!next || !fits(stand, next.look)) &&
+        <button type="button" className="button quiet justify-self-start" onClick={() => visit(stand)}>Show a standing spot</button>}
     </>
   )
 }
@@ -524,7 +530,7 @@ const Tag = ({ children }: { children: ReactNode }) => <span className="hb-lette
 
 function AllHabits({ data, now, later, visit }: { data: HabitData; now: string; later: boolean; visit: Visit }) {
   const { all, expand, close, list: root } = useMore(`li:nth-child(${FEW + 1}) button`)
-  const list = strongest(data.habits)
+  const list = spots(data)
   return (
     <details className="hb-fold mt-4">
       <summary>All habits, surest first</summary>
@@ -532,7 +538,12 @@ function AllHabits({ data, now, later, visit }: { data: HabitData; now: string; 
       <div ref={root} className="grid gap-4" onKeyDown={close}>
         <ol className="hb-all">
           {(all ? list : list.slice(0, FEW)).map((h) => (
-            <li key={h.id}><button type="button" aria-current={h.id === now} onClick={() => visit(h)}><b>{h.team}, {plain(h.ability)}</b><span>{nice(h.map)}, {h.side}</span><span>{rate(h.early)}, {period(h, 'early')}</span>{h.early.from && <span>Our estimate: {percents(h)} of rounds.</span>}</button></li>
+            <li key={spotKey(h)}><button type="button" aria-current={spotKey(h) === now} onClick={() => visit(h)}>
+              <b>{h.team}, {plain(h.ability)}</b>
+              <span>{'at' in h && 'Standing spot, '}{nice(h.map)}, {h.side}</span>
+              <span>{rate(h.early)}, {'at' in h ? when(h.early) : period(h, 'early')}</span>
+              {'range' in h && h.early.from && <span>Our estimate: {percents(h)} of rounds.</span>}
+            </button></li>
           ))}
         </ol>
         {list.length > FEW && !all && <button type="button" className="button justify-self-start" data-more="" onClick={expand}>Show all {list.length} habits</button>}

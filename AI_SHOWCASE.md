@@ -98,7 +98,7 @@ We rerun tests. Room tests caught all seven planted faults. On Android the agent
 
 A radius of 3 metres includes the edge. A device 1.8 metres one way and 2.4 metres the other is exactly 3 metres off. We got 3.0000000000000013 metres. SQL also missed it. In one made-up season, losing that use changed which spot won.
 
-After [fixes](https://github.com/StephenSook/i-said-duck/commit/459ffc41e4) and a [test](data-build/tests/test_habits.py), the two agree on all 29,200 cases of 200 made-up seasons. [Hand checks](data-build/second/FINDINGS.md). Allow a few minutes with [uv](https://docs.astral.sh/uv/).
+After [fixes](https://github.com/StephenSook/i-said-duck/commit/459ffc41e4) and a [test](data-build/tests/test_habits.py), the two agree on all 32,906 cases of 200 made-up seasons. [Hand checks](data-build/second/FINDINGS.md). Allow a few minutes with [uv](https://docs.astral.sh/uv/).
 
     cd data-build
     uv run python -m second.compare
