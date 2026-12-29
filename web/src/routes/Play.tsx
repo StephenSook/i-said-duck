@@ -10,6 +10,7 @@ import { Why } from '../draw/Why.tsx'
 import { Head, Standing, type Doing } from '../art/Figures.tsx'
 import { ABILITIES, placesFor } from '../ground.ts'
 import { keep } from '../local/keep.ts'
+import { sealCode } from '../local/seal.ts'
 import { LATE_LOCK, OTHER_LOCK, UNSURE_LOCK, type Send } from '../local/link.ts'
 import { useRoomContent } from '../local/inLiveRoom.ts'
 import { useSeat } from '../local/useSeat.ts'
@@ -19,6 +20,7 @@ import { curveOf } from '../map/curve.ts'
 import { Arrow, MapView, SET_UP, Spot } from '../map/MapView.tsx'
 import { FeelLine } from '../reveal/Paths.tsx'
 import { Reveal } from '../reveal/Reveal.tsx'
+import { SealLine } from '../reveal/SealLine.tsx'
 import { LineNote, Outside, roomEnded, RoomWait, RoomRound } from '../ui/Join.tsx'
 import { Poster } from '../ui/Poster.tsx'
 import { useRoomFocus } from '../ui/focus.ts'
@@ -68,16 +70,22 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
   switch (view.phase) {
     case 'drawing': case 'guessing': {
       const { round } = view
+      const code = sealCode(round.sealHash)
+      const seal = code && <p className="m-0 text-sm leading-none">Coach's answers are locked. <b className="inline-block">Code {code}</b></p>
       if (view.phase === 'drawing' && !view.mine) return (
         <Pad small={small}>
           <DrawPad key={round.id} ended={ended} slot={pad!} world={world} round={round} seat={seat} places={placesFor(round.scene, world, seat) ?? []} roundEndsAt={round.roundEndsAt} abilities={ABILITIES}
             fault={fault} busy={busy} onLock={(draft) => send({ type: 'lock', roundId: round.id, draft })}>
-            <Words seat={seat} wording={round.wording} notes={round.notes.text} />
+            <Words seat={seat} wording={round.wording} notes={round.notes.text}>{seal}</Words>
           </DrawPad>
         </Pad>
       )
       if (!ended && view.phase === 'drawing' && !view.myReason) return (
-        <Poster player={<Standing seat={seat} doing="draws" />}><Why key={round.id} round={round} busy={busy} onSay={(reason) => send({ type: 'reason', roundId: round.id, reason })} />{fault && <p className="fault mb-0" role="alert">{fault}</p>}</Poster>
+        <Poster player={<Standing seat={seat} doing="draws" />}><div className="grid gap-3">
+          <Why key={round.id} round={round} busy={busy} onSay={(reason) => send({ type: 'reason', roundId: round.id, reason })} />
+          {seal}
+          {fault && <p className="fault m-0" role="alert">{fault}</p>}
+        </div></Poster>
       )
       if (view.phase === 'guessing' && !view.myGuess) return (
         <Pad small={small}>
@@ -95,6 +103,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
       return (
         <Waiting seat={seat} doing="draws" title={['Locked in']} line={ended ? '' : 'Getting the five answers. Waiting for the others.'}>
           {late}
+          {seal}
           {guess?.round === round.id && <p className="m-0">Your guess is kept on this page.</p>}
           {!handoff && mine && <MapView world={world} label="Your own arrow" showNames={false}><Spot points={round.notes.spot} word={SET_UP} /><Arrow path={mine.path} curve={curveOf(mine.path, world, round.notes.spot)} hold={mine.hold} seat={seat} mine /></MapView>}
           <p className="typed m-0">"{round.wording}"</p>
@@ -115,7 +124,7 @@ export function PlayScreen({ view, seat, send, fault, busy, ended = false, slot,
           <h1 className="typed m-0 text-3xl leading-tight font-black">{mine ?? line}</h1>
           {mine !== null && <p className="typed m-0"><b>For everyone: </b>{line}</p>}
           {shown && <FeelLine shown={shown} />}
-          <p className="m-0 text-base">{CARD_USE}</p>
+          <p className="m-0 text-base">{shown ? <SealLine room={slot} shown={shown} /> : CARD_USE}</p>
         </div></Poster>
       )
     }
@@ -128,9 +137,12 @@ const Pad = ({ small, children }: { small: boolean; children: ReactNode }) => (s
 export function Words({ seat, wording, notes, children }: { seat: Seat; wording: string; notes: string; children?: ReactNode }) {
   return (
     <>
-      <div className="seat-head"><Head seat={seat} /><h1 className="m-0 text-xl font-black">Seat {seat}</h1></div>
+      <div className="seat-head"><Head seat={seat} /><div>
+        <h1 className="m-0 text-xl leading-none font-black">Seat {seat}</h1>
+        {children}
+      </div></div>
       <p className="typed m-0 text-2xl leading-tight font-black">"{wording}"</p>
-      <p className="m-0 text-base">{readable(notes)} {children}</p>
+      <p className="m-0 text-base">{readable(notes)}</p>
     </>
   )
 }
