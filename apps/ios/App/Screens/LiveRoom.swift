@@ -33,6 +33,7 @@ struct LiveRoom: View {
             }
         }
         .environment(line)
+        .preference(key: RoomActivity.self, value: .live(player.status, failed: player.fault != nil))
         .background(Look.sun.ignoresSafeArea())
         .onChange(of: phase, initial: true) { _, next in
             if next == .background { line.handle(.pause) }
@@ -82,7 +83,6 @@ struct RoomCard: View {
     let title, words: String
     var detail: String?
     var seat: Seat?
-    var done: (() -> Void)?
 
     var body: some View {
         Page(tone: Look.night, maxWidth: 760) {
@@ -92,9 +92,7 @@ struct RoomCard: View {
                 if let detail { Text(detail).fixedSize(horizontal: false, vertical: true) }
                 Text(Sentences.cardGuide).font(.small)
             }.card().lookedOver(by: seat)
-        } footer: {
-            if let done { Button("Done", action: done).buttonStyle(.mainOnNight) }
-        }
+        } footer: { EmptyView() }
     }
 }
 

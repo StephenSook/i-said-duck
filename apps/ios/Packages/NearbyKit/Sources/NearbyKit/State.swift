@@ -34,7 +34,44 @@ func decode<T: Decodable>(_ text: String) throws -> T {
     try JSONDecoder().decode(T.self, from: Data(text.utf8))
 }
 
+public enum RoomWake: Sendable {
+    case outside, playing
+
+    public static func live(_ status: LiveSeat.Status, failed: Bool) -> Self {
+        !failed && [.joining, .online, .retrying].contains(status) ? .playing : .outside
+    }
+
+    static func nearby(_ radio: RadioState, failed: Bool) -> Self {
+        !failed && [.searching, .ready, .retrying].contains(radio) ? .playing : .outside
+    }
+
+    public func keepOn(active: Bool, visible: Bool) -> Bool {
+        self == .playing && active && visible
+    }
+}
+
+public struct RevealCountdown: Equatable, Sendable {
+    public let began = ContinuousClock.now
+    public static let beat = Duration.milliseconds(700)
+
+    public func number(at now: ContinuousClock.Instant, reducedMotion: Bool) -> Int? {
+        guard !reducedMotion else { return nil }
+        for i in 1...3 where now < began + Self.beat * i { return 4 - i }
+        return nil
+    }
+
+    static func ready(_ phones: Int32?, _ seats: [SeatState]?, _ answers: [LiveAnswer]) -> Bool {
+        guard let phones, phones >= 3, let seats, answers.count == phones,
+              seats.count == Seat.allCases.count, seats.allSatisfy({ $0 == .answered || $0 == .noAnswer })
+        else { return false }
+        let opened = zip(Seat.allCases, seats).compactMap { $1 == .answered ? $0 : nil }
+        return answers.map(\.seat).sorted() == opened
+    }
+}
+
 public struct PlayerState {
+    public var wake: RoomWake { .nearby(radio, failed: seat == nil || needsReopen || fault != nil) }
+    public private(set) var countdown: RevealCountdown?
     public enum Page { case joining, digits, waiting, draw, reason, ask, reveal, reopen }
     var needsReopen = false
     var askingReason = false
@@ -95,6 +132,8 @@ public struct PlayerState {
         round = try step.roundJson.map(decode)
         drawing = try step.drawingJson.map(decode)
         answers = try decode(step.answersJson)
+        if page != .reveal { countdown = nil }
+        else if countdown == nil && RevealCountdown.ready(phonesIn, seats, answers) { countdown = RevealCountdown() }
         self.step = step
     }
 }
@@ -127,7 +166,11 @@ public struct DeskState {
     }
     private var warnedAboutCode = false
     public private(set) var codeNotice: String?
-    public internal(set) var lastLine: String?
+    public internal(set) var card: CardSheet?
+    var played: Set<String> = []
+    public var wake: RoomWake { .nearby(radio, failed: fault != nil || page == .finished || page == .mismatch) }
+    public private(set) var countdown: RevealCountdown?
+    var canCount: Bool { page == .reveal && RevealCountdown.ready(phonesIn, seats, answers) }
     public internal(set) var closedAt: ContinuousClock.Instant?
     var signedRound: String?
     var goalsJSON: String?
@@ -167,6 +210,8 @@ public struct DeskState {
         seats = step.seats
         refused = step.refused
         answers = try decode(step.answersJson)
+        if !canCount { countdown = nil }
+        else if countdown == nil { countdown = RevealCountdown() }
         reasons.removeAll()
         for entry in step.reasons {
             if let seat = Seat(rawValue: Int(entry.seat)) {

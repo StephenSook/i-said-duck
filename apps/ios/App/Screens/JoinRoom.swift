@@ -4,7 +4,23 @@ import NearbyKit
 import SwiftUI
 import VisionKit
 
+struct RoomCovered: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        let covered = nextValue()
+        value = value || covered
+    }
+}
+
+struct RoomActivity: PreferenceKey {
+    static let defaultValue = RoomWake.outside
+    static func reduce(value: inout RoomWake, nextValue: () -> RoomWake) { value = nextValue() }
+}
+
 struct JoinRoom: View {
+    @Environment(\.scenePhase) private var phase
+    @State private var activity = RoomWake.outside
+    @State private var covered = false
     @Environment(\.dismiss) private var dismiss
     @State private var link = ""
     @State private var fault: String?
@@ -23,6 +39,15 @@ struct JoinRoom: View {
     #endif
 
     var body: some View {
+        let keepOn = activity.keepOn(active: phase == .active, visible: !covered)
+        ZStack { screen }
+            .onPreferenceChange(RoomActivity.self) { activity = $0 }
+            .onPreferenceChange(RoomCovered.self) { covered = $0 }
+            .onChange(of: keepOn, initial: true) { UIApplication.shared.isIdleTimerDisabled = keepOn }
+            .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+    }
+
+    @ViewBuilder private var screen: some View {
         if let line = game.line {
             LiveRoom(line: line).id(ObjectIdentifier(line))
         } else if game.hosting {

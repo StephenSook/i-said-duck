@@ -18,9 +18,19 @@ import Foundation
 
     deinit { timer?.cancel() }
 
+    private(set) var closing = false
     var ended: Bool { input.ended }
+
+    func endNotifications() {
+        closing = true
+        deadline = nil
+        timer?.cancel()
+        output.endStream()
+    }
+
     func receive(_ piece: Data) -> [String] { input.take(piece) }
     func queue(_ text: String) -> Bool {
+        guard !closing else { return false }
         guard output.append(text) else {
             // A send must return before the room handles the drop.
             Task { [weak self] in self?.onStall() }

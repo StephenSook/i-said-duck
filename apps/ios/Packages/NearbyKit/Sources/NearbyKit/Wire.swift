@@ -90,6 +90,7 @@ struct MessageBuffer {
 struct Outbox {
     private var bytes = Data()
     private var offered = 0
+    private var remaining = 0
     var isEmpty: Bool { bytes.isEmpty }
 
     mutating func append(_ message: String) -> Bool {
@@ -107,7 +108,22 @@ struct Outbox {
     }
 
     mutating func accept() {
-        bytes.removeFirst(offered)
+        while offered > 0 {
+            if remaining == 0 {
+                remaining = 4 + bytes.prefix(4).reduce(0) { ($0 << 8) | Int($1) }
+            }
+            let count = min(remaining, offered)
+            remaining -= count
+            bytes.removeFirst(count)
+            offered -= count
+        }
+    }
+
+    // A zero length ends the stream. Finish only the frame already started,
+    // or the phone would read the zeroes as part of that message.
+    mutating func endStream() {
+        bytes = Data(bytes.prefix(remaining))
+        bytes.append(contentsOf: [0, 0, 0, 0])
         offered = 0
     }
 }

@@ -59,14 +59,14 @@ import Observation
         state.page = .mismatch
     }
 
-    public func changeWords() {
-        if state.page == .reveal { state.page = .writing }
+    public func changeWords(_ example: NearbyExample) {
+        if state.page == .reveal, !example.choices(state).isEmpty { state.page = .writing }
     }
 
-    public func finish() {
-        guard state.page == .reveal, let words = state.round?.round.wording else { return }
+    public func finish(_ example: NearbyExample) {
+        guard state.page == .reveal, let card = example.card(state, codes: codes) else { return }
         end()
-        state.lastLine = words
+        state.card = card
         state.page = .finished
     }
 
@@ -79,6 +79,7 @@ import Observation
             let result = try room.startRound(roundJson: json, goalsJson: goals)
             if result.fault == nil {
                 state.round = round
+                state.played.insert(round.round.scene.id)
                 state.goalsJSON = goals
                 state.signedRound = result.send.first.flatMap { NearbyExample.signedRound($0.text) }
                 state.closedAt = nil

@@ -10,13 +10,14 @@ import Testing
     let host: MemoryLine
     let desk: CoachDesk
     let example: NearbyExample
+    let content: Content
     let folder = repo.appending(path: "apps/ios/Packages/NearbyKit/.build/\(UUID())")
     var players: [PlayerRoom] = []
     var lines: [MemoryLine] = []
 
     init(_ count: Int, beforeClosing: (Practice) -> Void = { _ in }) throws {
         let files = repo.appending(path: "content/made-up")
-        let content = try Content(folder: files, constants: repo.appending(path: "contracts/constants.json"))
+        content = try Content(folder: files, constants: repo.appending(path: "contracts/constants.json"))
         example = try NearbyExample(content: content, scenes: Data(contentsOf: files.appending(path: "scenes.json")))
         host = MemoryLine(air)
         desk = try CoachDesk(line: host)
@@ -145,7 +146,7 @@ import Testing
         changed.roundJson = changed.roundJson?.replacingOccurrences(of: "5hz", with: "changed")
         #expect(t.example.read(changed) == nil)
     }
-    t.desk.changeWords()
+    t.desk.changeWords(t.example)
     #expect(t.desk.state.page == .writing)
     try t.example.start(t.desk, sentence: "Wait here.", goals: [.goAround, .oneClears])
     t.air.run()
@@ -154,8 +155,8 @@ import Testing
     #expect(t.players.allSatisfy { $0.state.page == .draw && $0.state.drawing == nil })
     try t.lockAll()
     #expect(t.example.read(t.desk.state)?.result == .missed)
-    t.desk.finish()
-    #expect(t.desk.state.page == .finished && t.desk.state.lastLine == "Wait here.")
+    t.desk.finish(t.example)
+    #expect(t.desk.state.page == .finished && t.desk.state.card?.text == "Wait here.")
 }
 
 @Test @MainActor func fewerThanThreeNeedPermissionAndEmptySeatsStayEmpty() throws {
@@ -296,7 +297,7 @@ import Testing
     #expect(t.desk.state.checkedDigits == digits)
     try t.lockAll()
     #expect(t.desk.state.checkedDigits == digits)
-    t.desk.finish()
+    t.desk.finish(t.example)
     #expect(t.desk.state.checkedDigits == nil)
 }
 
@@ -345,3 +346,184 @@ import Testing
 }
 
 private final class Changed: @unchecked Sendable { var yes = false }
+
+@Test @MainActor func changeWordsNeverReturnsToRoundOne() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    try t.start()
+    var seen = Set<String>()
+    for turn in 1...4 {
+        if turn > 1 {
+            t.desk.changeWords(t.example)
+            try t.example.start(t.desk, sentence: "Stay here.", goals: [.ignore])
+            t.air.run()
+        }
+        let scene = try #require(t.desk.state.round?.round.scene)
+        #expect(scene.madeUp)
+        let fresh = seen.insert(scene.id).inserted
+        #expect(fresh, "Round \(turn) repeated a scene.")
+        try t.lockAll()
+        try #require(t.desk.state.page == .reveal)
+        if turn == 2 { #expect(t.example.choices(t.desk.state).count == 1) }
+    }
+    #expect(t.example.choices(t.desk.state).isEmpty)
+    t.desk.changeWords(t.example)
+    #expect(t.desk.state.page == .reveal)
+    #expect(throws: RoomFault.self) {
+        try t.example.start(t.desk, sentence: "Go.", goals: [.ignore])
+    }
+}
+
+@Test @MainActor func pickSecondHabitAndKeepOnlyTheCard() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    t.desk.match()
+    let choices = t.example.choices(t.desk.state)
+    try #require(choices.count == 2)
+    let other = choices[1]
+    try t.example.start(t.desk, sentence: "Keep watch.", goals: [.ignore], habit: other.id)
+    t.air.run()
+    t.players.forEach { $0.sameDigits() }
+    try t.lockAll()
+    let round = try #require(t.desk.state.round?.round)
+    #expect(round.notes.early == other.early)
+    #expect(t.example.choices(t.desk.state).first == other)
+    let digits = try #require(t.desk.state.digits)
+    let invite = try SeatInvite.parse(NearbyWire.read(t.desk.codes[0]))
+    t.desk.finish(t.example)
+    let card = try #require(t.desk.state.card)
+    #expect(card.text == "Keep watch.")
+    #expect(card.habit == other)
+    #expect(card.shareText.contains("Room with no internet"))
+    #expect(card.shareText.contains(Sentences.madeUp))
+    for row in other.countLines { #expect(card.shareText.contains(row)) }
+    for value in [digits, round.id, invite.room, invite.roomKey, invite.seatCode] + t.desk.codes {
+        #expect(!card.shareText.contains(value))
+    }
+}
+
+@Test @MainActor func twoPlayersOpenOneAtATimeThenFinish() throws {
+    let t = try Practice(2)
+    defer { t.finish() }
+    try t.start()
+    try t.lockAll()
+    try #require(t.players.allSatisfy { $0.state.page == .ask })
+    #expect(t.desk.state.answers.isEmpty)
+    #expect(t.players.allSatisfy { $0.state.missing?.isEmpty == true })
+    t.players[0].openAnyway()
+    t.air.run()
+    #expect(t.players[1].state.page == .ask)
+    #expect(t.desk.state.answers.allSatisfy { $0.seat == .one })
+    t.players[1].openAnyway()
+    t.air.run()
+    for player in t.players {
+        #expect(player.state.page == .reveal)
+        #expect(player.state.countdown == nil)
+        let clock = try #require(t.example.read(player.state).map(t.example.clock))
+        #expect(clock.ribbons.map(\.id) == [.one, .two])
+        #expect(clock.ribbon(of: .three) == nil)
+        #expect(!clock.playback(at: clock.start).tick(playing: true, reducedMotion: false))
+    }
+    #expect(t.desk.state.countdown == nil)
+    #expect(t.example.read(t.desk.state).map(t.example.clock)?.ribbons.count == 2)
+    t.desk.finish(t.example)
+    #expect(t.desk.state.page == .finished && t.desk.state.card?.text == Sentences.first)
+}
+
+@Test @MainActor func countdownBelongsToTheFirstCompleteReveal() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    try t.start()
+    #expect(t.desk.state.countdown == nil)
+    try t.lockAll()
+    let start = try #require(t.desk.state.countdown)
+    #expect(t.players.allSatisfy { $0.state.countdown != nil })
+    #expect(t.air.waiting.isEmpty)
+    #expect(start.number(at: start.began, reducedMotion: true) == nil)
+    for i in 0...3 {
+        let number = start.number(at: start.began + .milliseconds(i * 700), reducedMotion: false)
+        #expect(number == (i == 3 ? nil : 3 - i))
+    }
+    var partial = t.desk.state
+    partial.answers.removeLast()
+    #expect(!partial.canCount)
+    t.desk.changeWords(t.example)
+    try t.example.start(t.desk, sentence: "Wait.", goals: [.ignore])
+    t.air.run()
+    #expect(t.desk.state.countdown == nil)
+    #expect(t.players.allSatisfy { $0.state.countdown == nil })
+}
+
+@Test func sleepOutsideAnActiveRoom() {
+    for status in [LiveSeat.Status.joining, .online, .retrying, .stopped, .paused, .finished] {
+        let room = RoomWake.live(status, failed: false)
+        #expect(room.keepOn(active: true, visible: true) == [.joining, .online, .retrying].contains(status))
+        #expect(!room.keepOn(active: false, visible: true))
+        #expect(!room.keepOn(active: true, visible: false))
+        #expect(!RoomWake.live(status, failed: true).keepOn(active: true, visible: true))
+    }
+    var state = DeskState()
+    state.radio = .ready
+    for page in [DeskState.Page.codes, .digits, .writing, .waiting, .reveal, .finished, .mismatch] {
+        state.page = page
+        #expect(state.wake.keepOn(active: true, visible: true) == (page != .finished && page != .mismatch))
+    }
+    var phone = PlayerState()
+    phone.seat = .one
+    for radio in [RadioState.searching, .ready, .retrying, .off, .denied, .unsupported, .paused, .closed] {
+        phone.radio = radio
+        #expect(phone.wake.keepOn(active: true, visible: true) == [.searching, .ready, .retrying].contains(radio))
+    }
+    phone.radio = .ready
+    phone.fault = "Stopped."
+    #expect(!phone.wake.keepOn(active: true, visible: true))
+    #expect(!RoomWake.outside.keepOn(active: true, visible: true))
+}
+
+@Test(arguments: [3, 5]) @MainActor func replayTicksOnlyDuringCoverage(players: Int) throws {
+    let t = try Practice(players)
+    defer { t.finish() }
+    try t.start()
+    let scene = try #require(t.desk.state.round?.round.scene)
+    let route = try #require(t.content.places[scene.id]?.first { $0.name == "The corner" }?.routeFrom[.two])
+    for phone in t.players {
+        let seat = try #require(phone.state.seat)
+        phone.lock(seat == .two ? Draft(path: route, leaveAt: 6) : .staying(at: scene.start(of: seat)))
+    }
+    t.air.run()
+    let readings = [t.example.read(t.desk.state)] + t.players.map { t.example.read($0.state) }
+    for reading in readings {
+        let clock = t.example.clock(try #require(reading))
+        let open = clock.playback(at: clock.start)
+        let covered = clock.playback(at: clock.covered)
+        // The "ignore" goal needs all five answers, even when the path reaches the spot.
+        if players < 5 {
+            #expect(open.status == .unsure && covered.status == .unsure)
+            #expect(!covered.tick(playing: true, reducedMotion: false))
+            continue
+        }
+        #expect(open.status == .open && !open.tick(playing: true, reducedMotion: false))
+        #expect(covered.status == .covered && covered.tick(playing: true, reducedMotion: false))
+        #expect(!covered.tick(playing: true, reducedMotion: true))
+        #expect(!covered.tick(playing: false, reducedMotion: false))
+    }
+}
+
+@Test @MainActor func roomDetailsPastedIntoTheSentenceStayOffTheCard() throws {
+    let t = try Practice(3)
+    defer { t.finish() }
+    t.desk.match()
+    let digits = try #require(t.desk.state.digits)
+    let invite = try SeatInvite.parse(NearbyWire.read(t.desk.codes[0]))
+    let words = "Stay here. \(digits) \(invite.seatCode)"
+    try t.example.start(t.desk, sentence: words, goals: [.ignore])
+    t.air.run()
+    t.players.forEach { $0.sameDigits() }
+    try t.lockAll()
+    t.desk.finish(t.example)
+    let card = try #require(t.desk.state.card)
+    let safe = [card.text, card.shareText].allSatisfy { line in
+        line.contains("Stay here.") && !line.contains(digits) && !line.contains(invite.seatCode)
+    }
+    #expect(safe)
+}

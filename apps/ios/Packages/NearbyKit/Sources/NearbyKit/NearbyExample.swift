@@ -43,18 +43,52 @@ public struct NearbyExample {
         self.rounds = rounds
     }
 
-    public func scene(after previous: LiveRound?) -> SceneRecord {
-        guard let previous, let first = content.scenes.first(where: { $0.scene.id == previous.round.scene.id }),
-              let next = content.scenes.first(where: { $0.scene.id == first.similarId }) else { return content.scenes[0] }
-        return next
+    private func remaining(_ state: DeskState) -> [SceneRecord] {
+        var available = content.scenes.filter { !state.played.contains($0.scene.id) }
+        if let last = content.scenes.first(where: { $0.scene.id == state.round?.round.scene.id }),
+           let index = available.firstIndex(where: { $0.scene.id == last.similarId }) {
+            let partner = available.remove(at: index)
+            available.insert(partner, at: 0)
+        }
+        return available
     }
 
-    @MainActor public func start(_ desk: CoachDesk, sentence: String, goals: [Goal]) throws {
-        guard desk.state.page == .writing else { throw RoomFault.unreadable }
+    public func choices(_ state: DeskState) -> [Habit] {
+        var offered = Set<String>()
+        return remaining(state).compactMap { scene in
+            guard offered.insert(scene.habitId).inserted else { return nil }
+            return content.habits.first { $0.id == scene.habitId }
+        }
+    }
+
+    public func scene(_ state: DeskState, habit: String?) -> SceneRecord? {
+        remaining(state).first { habit == nil || $0.habitId == habit }
+    }
+
+    func card(_ state: DeskState, codes: [String]) -> CardSheet? {
+        guard let round = state.round?.round,
+              let record = content.scenes.first(where: { $0.scene.id == round.scene.id }),
+              let habit = content.habits.first(where: { $0.id == record.habitId }) else { return nil }
+        // A coach can paste a code into the sentence. Keep the signed words intact in the room.
+        var words = round.wording
+        var privateText = [round.id] + [state.digits].compactMap { $0 }
+        for code in codes {
+            guard let invite = try? SeatInvite.parse(NearbyWire.read(code)) else { return nil }
+            privateText += [code, invite.seatCode, invite.roomKey, invite.room]
+        }
+        for value in privateText where !value.isEmpty {
+            words = words.replacingOccurrences(of: value, with: "[removed]")
+        }
+        return CardSheet(nearby: words, habit: habit, shown: words == round.wording ? read(state) : nil)
+    }
+
+    public func clock(_ shown: Shown) -> TableModel { TableModel(content: content, shown: shown) }
+
+    @MainActor public func start(_ desk: CoachDesk, sentence: String, goals: [Goal], habit: String? = nil) throws {
+        guard desk.state.page == .writing, let scene = scene(desk.state, habit: habit),
+              var check = Room(content: content, sceneID: scene.scene.id) else { throw RoomFault.unreadable }
         guard desk.canStart() else { return }
-        var check = Room(content: content)
         try check.send(sentence, goals: goals)
-        let scene = scene(after: desk.state.round)
         guard case .drawing(let draw) = check.view, var round = rounds[scene.scene.id] else { throw RoomFault.unreadable }
         round["id"] = UUID().uuidString
         round["wording"] = draw.round.wording

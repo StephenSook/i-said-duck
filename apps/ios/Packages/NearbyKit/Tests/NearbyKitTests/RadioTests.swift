@@ -163,3 +163,55 @@ import Testing
     #expect(connected.count == 2)
     withExtendedLifetime(line) {}
 }
+
+@Test @MainActor func aStalledCoachLineEndsOnlyItsOwnStream() throws {
+    for split in 0...10 {
+        let slow = Connection(), fast = Connection()
+        var slowPhone = MessageBuffer(), fastPhone = MessageBuffer()
+        var queue = Notifications()
+        #expect(slow.queue("first") && slow.queue("next"))
+        queue.schedule(slow)
+        var canSend = true
+        if split > 0 {
+            queue.drain(limit: { _ in split }) { _, part in
+                guard canSend else { return false }
+                canSend = false
+                _ = slowPhone.take(part)
+                return true
+            }
+        }
+        slow.endNotifications()
+        #expect(!slow.queue("after"))
+        #expect(fast.queue("still here"))
+        queue.schedule(fast)
+        var received: [String] = []
+        queue.drain(limit: { _ in 2 }) { id, data in
+            if id == fast.id { received += fastPhone.take(data) }
+            else { _ = slowPhone.take(data) }
+            return true
+        }
+        #expect(slowPhone.ended)
+        #expect(!fastPhone.ended && received == ["still here"])
+    }
+}
+
+@Test @MainActor func coachStallRetiresJustOneSubscription() {
+    var gone: [UUID] = []
+    let radio = CoachRadio(UUID()) {
+        if case .gone(let id) = $0 { gone.append(id) }
+    }
+    let clock = MemoryLine(MemoryAir())
+    let device = UUID()
+    let slow = radio.subscribe(device, now: { clock.now })
+    let fast = radio.subscribe(UUID())
+    #expect(slow.queue("held"))
+    clock.now += .seconds(10)
+    slow.checkProgress()
+    #expect(slow.closing && !fast.closing)
+    #expect(gone == [slow.id])
+    let back = radio.subscribe(device)
+    #expect(back.id != slow.id && back.queue("back"))
+    #expect(fast.queue("still here"))
+    #expect(gone == [slow.id])
+    radio.stop()
+}

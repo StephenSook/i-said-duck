@@ -7,6 +7,7 @@ struct TableScreen: View {
     @State private var turn = -0.55
     @State private var second: Double
     @State private var following: Seat?
+    private let rows: [String]
     private let solo: Bool
     private let back: () -> Void
     @Environment(\.accessibilityReduceMotion) private var still
@@ -15,8 +16,9 @@ struct TableScreen: View {
     @Environment(\.windowHeight) private var height
 
     /// It opens in the middle of the open time, where there is the most to see.
-    init(table: TableModel, solo: Bool, back: @escaping () -> Void) {
+    init(table: TableModel, solo: Bool, rows: [String] = [], back: @escaping () -> Void) {
         self.table = table
+        self.rows = rows
         self.solo = solo
         self.back = back
         _second = State(initialValue: table.coachWord == nil ? (table.start + table.covered) / 2 : table.start)
@@ -57,6 +59,7 @@ struct TableScreen: View {
             }
         }
         .background(Look.paleSky.ignoresSafeArea())
+        .preference(key: RoomCovered.self, value: true)
         .onAppear { Sides.mayTurn = true }
         .onDisappear { Sides.mayTurn = false }
     }
@@ -91,7 +94,7 @@ struct TableScreen: View {
             }
             .font(.quote)
             Slider(value: Binding(get: { second }, set: { second = ($0 * 100).rounded() / 100 }), in: 0...table.end)
-                .frame(minHeight: 44)
+                .frame(minHeight: 48)
                 .accessibilityLabel("Time")
                 .accessibilityValue(TableWords.spoken(table, at: second, following: following))
                 .accessibilityAdjustableAction { way in
@@ -124,7 +127,9 @@ struct TableScreen: View {
                     }
                     .toggleStyle(FollowStyle())
                 } else {
-                    Text("Seat \(seat.rawValue). \(TableWords.missing)").padding(.horizontal, 12).padding(.vertical, 8)
+                    let index = seat.rawValue - 1
+                    Text(rows.indices.contains(index) ? rows[index] : "Seat \(seat.rawValue). \(TableWords.missing)")
+                        .padding(.horizontal, 12).padding(.vertical, 8)
                 }
             }
         }

@@ -284,7 +284,7 @@ struct Loop: View {
             case .compare: Compare(before: before ?? now, now: now)
             case .lastLine: WriteLastLine(shown: now, line: $game.lastLine)
             }
-        case .finished(let card): CardPage(card: card)
+        case .finished(let card): CardPage(card: card, world: game.room.content.world)
         }
     }
 

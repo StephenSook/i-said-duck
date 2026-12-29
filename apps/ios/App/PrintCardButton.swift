@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 struct PrintCardButton: View {
-    let card: Card
+    let card: CardSheet
     let world: World
     @State private var anchor = UIView()
 
@@ -34,10 +34,10 @@ private struct PrintAnchor: UIViewRepresentable {
 }
 
 private final class CardRenderer: UIPrintPageRenderer {
-    let card: Card
+    let card: CardSheet
     let world: World
 
-    init(card: Card, world: World) {
+    init(card: CardSheet, world: World) {
         self.card = card
         self.world = world
         super.init()

@@ -241,12 +241,13 @@ private struct PlanTable: View {
     }
 }
 
-private struct Replay: View {
+struct Replay: View {
     let shown: RevealFacts
     let me: Seat?
     let clock: TableModel
     /// Kept by the page around it, so a look at the table does not lose the place.
     @Binding var position: Double?
+    var rows: [String] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
     @State private var drawn = 0.0
@@ -265,8 +266,9 @@ private struct Replay: View {
 
     var body: some View {
         ShownMap(shown: shown, me: me, drawn: position == nil ? drawn : 1, playback: position == nil ? nil : frame)
+            .accessibilityLabel(rows.joined(separator: " "), isEnabled: !rows.isEmpty)
             .onAppear {
-                if still { drawn = 1 }
+                if still || !rows.isEmpty { drawn = 1 }
                 else { withAnimation(.easeOut(duration: 0.6).delay(0.25)) { drawn = 1 } }
             }
         ViewThatFits(in: .horizontal) {
@@ -282,7 +284,7 @@ private struct Replay: View {
             .onChange(of: reduceMotion) { if reduceMotion { playing = false } }
             .onDisappear { playing = false }
             // A running task holds the old clock. Resume at the same second with the new tick rules.
-            .task(id: playing ? (clock.coachWord ?? "") : nil) { if playing { await run() } }
+            .task(id: playing ? [clock.coachWord ?? ""] + rows : nil) { if playing { await run() } }
             .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.35), trigger: pulse)
     }
 

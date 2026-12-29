@@ -137,6 +137,7 @@ struct Page<Main: View, Footer: View>: View {
             try? await Task.sleep(for: .milliseconds(400))
             awake = true
         }
+        .transformPreference(RoomCovered.self) { if about { $0 = true } }
         .sheet(isPresented: $about) { About().presentationSizing(.page) }
     }
 
