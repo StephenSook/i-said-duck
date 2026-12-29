@@ -127,7 +127,6 @@
     {"id": "junie-honest", "kind": "promise", "say": "It reported its own failed tests and unsaved edits", "proof": [{"file": "docs/agent-tasks/2026-12-27-fact-tags.md", "find": "Failed on the way, all told by Junie itself: two edits had not been saved"}]}
   ],
   "missing": [
-    {"id": "site", "say": "The public site"},
     {"id": "film", "say": "The film"},
     {"id": "apps", "say": "The phone apps to install"},
     {"id": "real-data", "say": "Match data on a screen"},

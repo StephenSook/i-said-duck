@@ -25,7 +25,7 @@ Open the address it prints. Choose **Play the example**. You can play a whole ro
 All five arrows are yours if you fill every seat. An empty seat shows **no answer**.
 Open `/together` to see coach and player on one device.
 
-[Try the full round](JUDGES.md#start-here) · [What the agents built and missed](AI_SHOWCASE.md) · [How we count](docs/METHOD.md)
+[Try the full round](JUDGES.md#start-here) · [What the agents built and missed](AI_SHOWCASE.md)
 
 ## The arrow reader missed its goal
 
