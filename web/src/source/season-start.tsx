@@ -99,12 +99,12 @@ async function start(configured: string) {
   const wanted = history.state?.duckPin as string | undefined
   const address = wanted ? roomAddress(configured, wanted) : configured
   const practice = location.pathname === '/' && location.search === '?practice'
-  // An invitation has its own source. A made-up room must survive the end of an unrelated season.
+  // A match room or match session brings its own floors. So its page does not hold the match season, and a made-up room there goes on after the end.
   const room = new URLSearchParams(location.search).get('room') ?? location.hash.slice(1).split('.')[0]
   const guest = ['/play', '/screen', '/saved'].includes(location.pathname) && /^[\w-]{22}$/.test(room ?? '')
-  if (address && wanted !== bundled && !guest && !practice && !isRoundLink(location)) {
+  if (address && wanted !== bundled && !practice && !isRoundLink(location)) {
     const result = await select(address, wanted)
-    if (result) {
+    if (result && (result.data.madeUp || !guest)) {
       window.duckSeason = { address, season: result }
       // A suspended tab may come back with a season the server has since switched off.
       addEventListener('pageshow', e => {
