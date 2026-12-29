@@ -264,6 +264,10 @@ test.describe('double press', () => {
           await twice(p, mark)
           await expect(button(p, mark)).toHaveAttribute('aria-pressed', 'true')
         }
+        for (const job of ['Done', 'Partly', 'Not done']) {
+          await twice(p, job)
+          await expect(button(p, job)).toHaveAttribute('aria-pressed', 'true')
+        }
         await twice(p, 'Print it')
         await twice(p, 'Copy for team chat')
         await expect(p.locator('body')).toHaveAttribute('data-printed', '1')
@@ -343,6 +347,8 @@ test.describe('double press', () => {
         await twice(page, 'Lock my arrow')
         await twice(page, 'Show it with 1 of 5')
         await twice(page, 'Put both side by side')
+        await twice(page, 'Step 1 s')
+        await expect(page.getByLabel('Round time')).toHaveValue('1')
         await twice(page, 'Change the words again')
         await expect(page.getByLabel('New sentence')).toBeVisible()
         await page.goBack()
@@ -406,6 +412,8 @@ test.describe('double press', () => {
         }
         await twice(coach, 'Show all five')
         await twice(coach, 'Put both side by side')
+        await twice(coach, 'Step 1 s')
+        await expect(coach.getByLabel('Round time')).toHaveValue('1')
       }
       await twice(coach, 'Finish with these words')
       await card(coach, 'Open a new room')

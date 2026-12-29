@@ -7,7 +7,7 @@ import { after, before, world } from '../story/example.ts'
 import { Compare } from './Compare.tsx'
 import { closeCall } from './closeCall.ts'
 import { Picture } from './Picture.tsx'
-import { PlayBack } from './PlayBack.tsx'
+import * as playback from './PlayBack.tsx'
 import { Reveal } from './Reveal.tsx'
 import { jobChange, jobLine, spotLine } from './say.ts'
 import { TimeStrip } from './TimeStrip.tsx'
@@ -50,6 +50,34 @@ function play(moves: Move[], room = start(), wording = 'Check the corner.', how:
 
 const round = (...moves: Move[]) => play(moves).shown[0]!
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+
+it('starts with all paths and one stopped clock through the longest displayed round', () => {
+  const first = { ...before, roundEndsAt: 31 }
+  const html = render(<Compare world={world} before={first} now={after} control={null} alone />)
+  expect(html.match(/type="range"/g)).toHaveLength(1)
+  expect(html).toContain('max="31"')
+  expect(html).toContain('>Step 1 s<')
+  expect(html.match(/data-arrow=/g)).toHaveLength(first.answers.length + after.answers.length)
+})
+
+it('draws each scene at the shared second until its own clock stops', () => {
+  const clock = vi.spyOn(playback, 'useReplay')
+  try {
+    for (const at of [0, 1.5, 19]) {
+      clock.mockReturnValue({ at, slider: {}, button: <button /> })
+      const html = render(<Compare world={world} before={before} now={after} control={null} alone />)
+      const dots = (svg: string) => svg.match(/<g data-dot="\d".*?<\/g>/gs) ?? []
+      const second = Math.min(at, 18)
+      expect(html).toContain(`>Second ${second}${second === 18 ? ' (end)' : ''}<`)
+      const positions = dots(html)
+      expect(positions).toHaveLength(before.answers.length + after.answers.length)
+      expect(positions).toEqual([
+        ...dots(render(<playback.ReplayMap world={world} shown={before} at={at} />)),
+        ...dots(render(<playback.ReplayMap world={world} shown={after} at={second} />)),
+      ])
+    }
+  } finally { clock.mockRestore() }
+})
 
 it('compares the job even when both rounds have five plans and two visitors', () => {
   expect(jobLine(before)).toBe('Nobody has the job.')
@@ -166,7 +194,7 @@ it('paints every line and paper gap before any head, including guesses and repla
   const guess = { seat: 1 as const, draft: before.answers[0]! }
   for (const [node, n] of [
     [<Picture world={world} shown={before} guess={guess} drawn={0.6} />, 6],
-    [<PlayBack world={world} shown={after} still alone />, 5],
+    [<playback.PlayBack world={world} shown={after} still alone />, 5],
   ] as const) {
     const svg = render(node)
     const paths = [...svg.matchAll(/<defs><path id="([^"]+)"/g)].map(match => match[1])
