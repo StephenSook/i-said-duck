@@ -62,6 +62,7 @@ internal fun TableScreen(
     val picture: @Composable ColumnScope.() -> Unit = {
         TablePicture(table, angle, second, selected, ::turn, ::follow,
             if (wide) Modifier.weight(1f) else Modifier.aspectRatio(if (compact) 1.42f else 1.24f))
+        MapSource(table.world)
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
             QuietButton(TableWords.LEFT, Modifier.weight(1f)) { turn(-0.35) }
             QuietButton(TableWords.RIGHT, Modifier.weight(1f)) { turn(0.35) }

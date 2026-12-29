@@ -92,7 +92,7 @@ data class LiveNotes(val text: String, val early: Count, val spot: List<Point>, 
 }
 
 private fun PublicScene.checkSeats() {
-    require(madeUp)
+    require(!map.isNullOrBlank())
     require(players.mapNotNull { it.seat }.sortedBy { it.number } == Seat.all)
 }
 
@@ -177,7 +177,7 @@ data class LiveShown(
     }
     @Serializable data class Why(val seat: Seat, val reason: Reason)
 
-    fun details(content: Content): RevealDetails {
+    fun details(content: Floor): RevealDetails {
         val arrows = answers.sortedBy { it.seat.number }.map { answer ->
             val at = reading.arrivals.firstOrNull { it.seat == answer.seat }?.at
             content.arrow(answer.seat, answer.draft).timed(at, notes.spot)
@@ -223,7 +223,7 @@ fun serverMsg(text: String, unreadable: () -> Unit = {}): ServerMsg? = runCatchi
             val record = view[field] as? JsonObject ?: continue
             require(record["coachReading"] != JsonNull)
             val scene = record["scene"] as? JsonObject ?: continue
-            if (scene["madeUp"] != JsonPrimitive(true)) {
+            if (scene["madeUp"] !in listOf(JsonPrimitive(true), JsonPrimitive(false))) {
                 return ServerMsg.Refused("scene.madeUp", "This round is not marked as made up.", "Ask the coach for another round.")
             }
         }

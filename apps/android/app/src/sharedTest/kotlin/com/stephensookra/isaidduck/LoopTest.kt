@@ -513,7 +513,7 @@ class LoopTest : Hands<ComponentActivity>(ComponentActivity::class.java) {
     fun backClosesThePageOnTop() {
         start()
         press("About")
-        sees("Made-up rounds only")
+        sees("Where maps come from")
         sees("isn't endorsed by Riot Games")
         checkButtons()
         page.runOnUiThread { page.activity.onBackPressedDispatcher.onBackPressed() }

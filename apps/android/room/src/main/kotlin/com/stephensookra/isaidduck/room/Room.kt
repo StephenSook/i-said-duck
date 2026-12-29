@@ -128,10 +128,10 @@ data class Shown(
     val missing get() = details.missing
 }
 
-internal fun Content.arrow(seat: Seat, draft: Draft) =
+internal fun Floor.arrow(seat: Seat, draft: Draft) =
     Shown.Arrow(seat, draft, draft.thereAt(constants.runSpeed), world.nearby(draft.path.last()))
 
-fun Content.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused? {
+fun Floor.drawingFault(draft: Draft, dot: Point, endsAt: Double): Step.Refused? {
     val start = draft.path.firstOrNull()
     if (start != null && metres(start, dot) > constants.tolerance) {
         return Step.Refused("path", "The path must start at your dot.", "Drag from your dot.")

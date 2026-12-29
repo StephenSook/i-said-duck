@@ -10,15 +10,14 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.stephensookra.isaidduck.room.Content
 import com.stephensookra.isaidduck.room.Draft
-import com.stephensookra.isaidduck.room.Place
+import com.stephensookra.isaidduck.room.Floor
 import com.stephensookra.isaidduck.room.PublicScene
 import com.stephensookra.isaidduck.room.Seat
 import com.stephensookra.isaidduck.room.Step
 import com.stephensookra.isaidduck.room.live.*
 import com.stephensookra.isaidduck.room.readable
-import com.stephensookra.isaidduck.room.walks
+import com.stephensookra.isaidduck.room.placesFor
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.withContext
@@ -30,11 +29,11 @@ import kotlinx.serialization.json.longOrNull
 import okhttp3.*
 
 private val main by lazy { Handler(Looper.getMainLooper()) }
-private val client by lazy {
+internal val roomClient by lazy {
     OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build()
 }
 
-private fun after(ms: Long, action: () -> Unit): Cancel {
+internal fun after(ms: Long, action: () -> Unit): Cancel {
     val task = Runnable(action)
     main.postDelayed(task, ms)
     return { main.removeCallbacks(task) }
@@ -49,7 +48,7 @@ internal fun Sketch.liveMove(draft: Draft): Move {
 internal fun roomRequest(invite: Invite) = Request.Builder().url(invite.socket).build()
 
 private class Socket(invite: Invite, events: Events) : Line {
-    private val socket = client.newWebSocket(roomRequest(invite), object : WebSocketListener() {
+    private val socket = roomClient.newWebSocket(roomRequest(invite), object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             main.post { events.open() }
         }
@@ -74,8 +73,10 @@ private class Socket(invite: Invite, events: Events) : Line {
 @Serializable
 internal data class SavedSeat(
     val link: String, val token: String, val seat: Seat, val pending: ClientMsg?,
-    val drawing: View.Drawing?, val sketch: Sketch, val savedAt: Long = 0,
+    val drawing: View.Drawing?, val sketch: Sketch, val savedAt: Long = 0, val packedRound: Boolean = false,
 ) {
+    init { require(drawing == null || drawing.round.scene.madeUp) }
+
     // /play#room.code identifies the seat. Only the part before the last dot counts toward the room limit.
     val room get() = link.substringBeforeLast('.')
 }
@@ -314,7 +315,7 @@ internal class LiveRoom : ViewModel() {
     fun leave() {
         incoming = null
         session?.alerts?.update(null)
-        session?.player?.close()
+        session?.close()
         session = null
         link = ""
     }
@@ -323,7 +324,8 @@ internal class LiveRoom : ViewModel() {
 }
 
 internal class Session(
-    content: Content, private val store: SeatStore, private val link: String, invite: Invite,
+    content: Content, private val store: SeatStore, val link: String, invite: Invite,
+    load: LoadFloor = seasonLoader(invite, content.constants),
     dial: (Events) -> Line = { Socket(invite, it) },
 ) {
     private val code = invite.code
@@ -331,14 +333,16 @@ internal class Session(
     val pad = Game(content)
     val notices get() = store.notices
     val saveFailed get() = store.failed
-    private val walks = ConcurrentHashMap<Pair<PublicScene, Seat>, List<Place>>()
+    var mapStatus by mutableStateOf(MapStatus.Ready)
+        private set
+    val maps = LiveMaps(content, load) { mapStatus = it }
+    var temporary by mutableStateOf(false)
+        private set
+    var madeUp by mutableStateOf(true)
+        private set
 
-    suspend fun places(scene: PublicScene, seat: Seat) = withContext(Dispatchers.Default) {
-        walks.computeIfAbsent(scene to seat) {
-            val stored = pad.content.places[scene.id]
-            if (!stored.isNullOrEmpty() && stored.all { it.routeFrom[seat]?.firstOrNull() == scene.dot(seat) }) stored
-            else pad.content.world.walks(scene, seat)
-        }
+    suspend fun places(floor: Floor, scene: PublicScene, seat: Seat) = withContext(Dispatchers.Default) {
+        floor.placesFor(scene, seat)
     }
 
     var state by mutableStateOf(SeatState())
@@ -347,14 +351,33 @@ internal class Session(
 
     init {
         store.read(link)?.let { saved ->
-            state = SeatState(seat = saved.seat, token = saved.token, view = saved.drawing, pending = saved.pending)
-            val dot = saved.drawing?.round?.scene?.dot(saved.seat)
-            if (saved.sketch.fits(content, dot)) pad.desk = Desk(sketch = saved.sketch)
+            val drawing = saved.drawing
+            if (drawing == null && !saved.packedRound && saved.pending == null) maps.resumeWithoutMap()
+            if (drawing != null && maps.packedFor(drawing.round.scene) == null) {
+                maps.resumeWithoutMap()
+                state = SeatState(seat = saved.seat, token = saved.token)
+                return@let
+            }
+            state = SeatState(seat = saved.seat, token = saved.token, view = drawing, pending = saved.pending)
+            maps.show(drawing)
+            val dot = drawing?.round?.scene?.dot(saved.seat)
+            if (saved.sketch.fits(maps.floor as? Content ?: content, dot)) pad.desk = Desk(sketch = saved.sketch)
             else store.repairDrawing(saved)
         }
         pad.onSketch = { if (state.view is View.Drawing) keep(dragging = true) }
-        player = LiveSeat(invite.code, ::after, dial, state, ::update)
+        player = LiveSeat(invite.code, ::after, dial, state, ::finish, ::update)
         player.start()
+    }
+
+    fun close() {
+        player.close()
+        maps.clear()
+    }
+
+    // Derive the card before dropping the floor and the last reveal.
+    private fun finish(next: SeatState): SeatState {
+        val finished = if (maps.floor == null) next.copy(finishedRound = null) else next
+        return finished.copy(view = finished.display(maps.floor ?: pad.content), finishedRound = null)
     }
 
     private fun update(next: SeatState) {
@@ -376,6 +399,9 @@ internal class Session(
                 Step.Refused("invite", "Could not join.", "Ask the coach for a player link.")
             } else Step.Refused(it.field, readable(it.why), readable(it.fix))
         }
+        if (next.token == null) maps.clear() else maps.show(next.view)
+        temporary = maps.temporary
+        madeUp = maps.madeUp
         state = next
         alerts.update(when (next.status) {
             Status.Online, Status.Joining, Status.Retrying -> RoomProgress(opened = next.view is View.Revealed)
@@ -386,7 +412,7 @@ internal class Session(
             if (previous.token != next.token || previous.view != next.view || previous.pending != next.pending) keep()
         } else if (previous.token != null) {
             if (next.fault?.field == "token") notices.show(store.readFailed)
-            store.forget(link, next.display(pad.content) as? View.Finished)
+            store.forget(link, if (temporary) null else next.view as? View.Finished)
         }
     }
 
@@ -403,10 +429,19 @@ internal class Session(
     }
 
     private fun keep(dragging: Boolean = false) {
+        if (temporary) {
+            // Keep only the existing welcome receipt. Remove any earlier packed draft.
+            if (dragging) return
+            val old = store.read(link)
+            if (old != null && old.token == state.token && !old.packedRound && old.drawing == null && old.pending == null) return
+            store.save(SavedSeat(link, state.token ?: return, state.seat ?: return, null, null, Sketch()))
+            return
+        }
         val drawing = (state.view as? View.Drawing)?.takeIf { it.mine == null }
         val pending = state.pending.takeUnless { it is ClientMsg.Guess || it is ClientMsg.Skip }
         val sketch = if (drawing != null) pad.desk.sketch else Sketch()
-        val save = SavedSeat(link, state.token ?: return, state.seat ?: return, pending, drawing, sketch)
+        val save = SavedSeat(link, state.token ?: return, state.seat ?: return, pending, drawing, sketch,
+            packedRound = maps.floor is Content)
         store.save(save, dragging)
     }
 }

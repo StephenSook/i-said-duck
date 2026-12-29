@@ -181,7 +181,8 @@ androidComponents.onVariants { variant ->
     val links = tasks.register("check${variant.name.replaceFirstChar(Char::uppercase)}AppLinks") {
         inputs.file(merged)
         doLast {
-            val xml = inputs.files.singleFile.readText()
+            // What we may ask about other apps opens nothing in ours.
+            val xml = inputs.files.singleFile.readText().replace(Regex("(?s)<queries>.*?</queries>"), "")
             check("android.intent.action.MAIN" in xml)
             if (host == null) {
                 check("InviteActivity" !in xml && "android.intent.category.BROWSABLE" !in xml)

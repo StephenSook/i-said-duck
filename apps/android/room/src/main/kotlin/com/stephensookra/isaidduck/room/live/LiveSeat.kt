@@ -29,7 +29,7 @@ data class SeatState(
 ) {
     val held get() = pending != null && status != Status.Online
 
-    fun display(content: Content): View? {
+    fun display(content: Floor): View? {
         if (view !is View.Finished) return view
         var team = view.line
         var personal = view.mine.takeUnless { view.card.newPlan }
@@ -70,6 +70,7 @@ class LiveSeat(
     private val after: (Long, () -> Unit) -> Cancel,
     private val dial: (Events) -> Line,
     initial: SeatState = SeatState(),
+    private val finish: (SeatState) -> SeatState = { it },
     private val changed: (SeatState) -> Unit = {},
 ) {
     var state = initial
@@ -239,11 +240,15 @@ class LiveSeat(
                             ServerMsg.Refused("phase", "We could not confirm your arrow.", "Ask the coach if it counted.")
                         } else null
                         close()
-                        state = SeatState(Status.Finished, state.seat, view = page, fault = fault, finishedRound = shown)
+                        state = finish(SeatState(Status.Finished, state.seat, view = page, fault = fault, finishedRound = shown))
                         return
                     }
                     val action = state.pending
-                    val pending = action?.takeIf { it.fits(page) && (it !is ClientMsg.Lock || (greeting && lockSends < 2)) }
+                    val old = state.view
+                    val changedScene = old is View.Drawing && page is View.Drawing && old.round.scene != page.round.scene
+                    val pending = action?.takeIf {
+                        !changedScene && it.fits(page) && (it !is ClientMsg.Lock || (greeting && lockSends < 2))
+                    }
                     val fault = when {
                         page is View.Drawing && (action is ClientMsg.Lock && action.roundId != page.round.id ||
                             action is ClientMsg.Say && action.roundId != page.round.id) ->
