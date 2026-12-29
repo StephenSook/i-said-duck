@@ -34,7 +34,7 @@ private func drawing(_ round: String) -> String {
     _ = try decoder.decode(LiveShown.self, from: Data(madeUpRound.utf8))
     for (field, value) in [
         ("x", "1e300"), ("y", "-1"), ("entryAt", "1e300"), ("leaveAt", "601"),
-        ("at", "1e300"), ("uncoveredFor", "-1"), ("endLevel", "11"), ("spotLevel", "-1"),
+        ("at", "1e300"), ("uncoveredFor", "-1"), ("endLevel", "11"), ("spotLevel", "-10"),
         ("hits", "3"), ("rounds", "10000001")
     ] {
         let changed = madeUpRound.replacingOccurrences(of: "\"\(field)\":[0-9]+", with: "\"\(field)\":\(value)", options: .regularExpression)
@@ -372,7 +372,6 @@ extension SeasonTests {
     @Test func retryKeepsSeat() async throws {
         let site = Site()
         let invite = try invite()
-        #expect(invite.browserLink.absoluteString == link)
         let maps = LiveMaps(content: try madeUp(), invite: invite, http: site)
         var player = LiveSeat(code: invite.code)
         _ = player.step(.start, at: 0)
@@ -435,5 +434,114 @@ extension SeasonTests {
         #expect(old.isCancelled)
         #expect(maps.state == .ready)
         #expect(maps.current?.world.name == (end ? nil : "Garden"))
+    }
+}
+
+extension SeasonTests {
+    @Test(arguments: ["packed", "site", "unknown"])
+    func firstViewIsFinish(_ last: String) throws {
+        let files = MemoryStore()
+        let saved = SavedPlay(store: files)
+        let content = try madeUp()
+        let invite = try invite()
+        let maps = LiveMaps(content: content, invite: invite, http: Site())
+        var player = LiveSeat(code: invite.code)
+        _ = player.step(.start, at: 0)
+        _ = player.step(.message(.welcome(.one, "made-up")), at: 1)
+        if last != "unknown" {
+            let raw = madeUpRound.replacing("Orchard", with: content.world.name)
+            let reveal = try view(#"{"type":"view","view":{"phase":"revealed","now":\#(raw),"before":null,"control":null}}"#)
+            _ = player.step(.message(.view(reveal)), at: 2)
+            _ = maps.sync(&player, saved: saved)
+        }
+        if last == "site" {
+            _ = player.step(.message(.view(try view(drawing(secondRound)))), at: 3)
+            _ = maps.sync(&player, saved: saved)
+        }
+        let reopened = SavedPlay(store: files)
+        let fresh = LiveMaps(content: content, invite: invite, packedSeat: maps.packedSeat)
+        player = reopened.resume(invite, token: "made-up")
+        _ = player.step(.start, at: 0)
+        _ = player.step(.message(.welcome(.one, "made-up")), at: 1)
+        _ = player.step(.message(.view(try finished())), at: 2)
+        let widget = fresh.sync(&player, saved: reopened)
+        let expected = last == "packed" ? "Watch here." : nil
+        #expect(widget?.text == expected)
+        #expect(SavedPlay(store: files).instructions()?.line == expected)
+    }
+}
+
+extension SeasonTests {
+    @Test func anotherSeatStartsAtTheTree() async throws {
+        let maps = LiveMaps(content: try madeUp(), invite: try invite(), http: Site())
+        let raw = madeUpRound.replacing(#""x":2,"y":4"#, with: #""x":8,"y":5"#)
+        maps.show(try view(drawing(raw)))
+        await maps.task?.value
+        let floor = try #require(maps.current)
+        let tree = try #require(await floor.walks().first { $0.name == "Apple tree" })
+        #expect(tree.routeFrom[.one]?.last == tree.at)
+        #expect(tree.routeFrom[.two] == nil)
+    }
+}
+
+@Test(arguments: [-10, -9, 2, 9, 10])
+func startingLevels(_ level: Int) throws {
+    let raw = madeUpRound.replacing(#""seat":1,"ours":true"#, with: #""seat":1,"ours":true,"level":\#(level)"#)
+    let round = try? JSONDecoder().decode(LiveRound.self, from: Data(raw.utf8))
+    guard (-9...9).contains(level) else {
+        #expect(round == nil)
+        return
+    }
+    let scene = try #require(round?.round.scene)
+    let bytes = try JSONEncoder().encode(scene.players[0])
+    let player = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+    #expect(player["level"] as? Int == level)
+    let hold = scene.staying(.one)
+    #expect(hold.endLevel == level)
+    #expect(try JSONDecoder().decode(Draft.self, from: JSONEncoder().encode(hold)) == hold)
+    #expect(scene.staying(.two).endLevel == 0)
+}
+
+@Test(arguments: [5, 6, 7, 8, 9])
+func revealGoalLimit(_ count: Int) throws {
+    let goal = #"{"who":"any","how":"go-around","grade":"fine"}"#
+    let marks = Array(repeating: goal, count: count).joined(separator: ",")
+    let results = Array(repeating: "true", count: count).joined(separator: ",")
+    let raw = madeUpRound.replacing(#""goals":[]"#, with: #""goals":[\#(marks)]"#)
+        .replacing(#""goalsMet":[]"#, with: #""goalsMet":[\#(results)]"#)
+    let text = #"{"type":"view","view":{"phase":"revealed","now":\#(raw),"before":null,"control":null}}"#
+    if case .message(.view(.revealed(let shown, _, _))) = LiveSeat.frame(text) {
+        #expect(count <= 8)
+        #expect(shown.goals.count == count && shown.reading.goalsMet.count == count)
+    } else { #expect(count > 8) }
+}
+
+extension SeasonTests {
+    @Test(arguments: [true, false])
+    func liveCardKeepsTheRevealChoice(_ connected: Bool) throws {
+        let content = try madeUp()
+        let maps = LiveMaps(content: content, invite: try invite(), http: Site())
+        let saved = SavedPlay(store: MemoryStore())
+        var player = LiveSeat(code: "made-up")
+        _ = player.step(.start, at: 0)
+        _ = player.step(.message(.welcome(.one, "made-up")), at: 1)
+        let reasons = #""reasons":[{"seat":1,"reason":{"word":"Go","basis":"chose-it","feel":"guessing"}}]"#
+        let raw = madeUpRound.replacing("Orchard", with: content.world.name).replacing(#""reasons":[]"#, with: reasons)
+        let reveal = try view(#"{"type":"view","view":{"phase":"revealed","now":\#(raw),"before":null,"control":null}}"#)
+        guard case .revealed(let now, _, _) = reveal else { Issue.record("Missing reveal"); return }
+        let summary = try #require(now.reveal(in: content).feelLine)
+        _ = player.step(.message(.view(reveal)), at: 2)
+        _ = maps.sync(&player, saved: saved)
+        if !connected {
+            _ = player.step(.pause, at: 3)
+            _ = player.step(.start, at: 4)
+            _ = player.step(.message(.welcome(.one, "made-up")), at: 5)
+        }
+        _ = player.step(.message(.view(try finished())), at: 6)
+        let widget = maps.sync(&player, saved: saved)
+        guard case .finished(let team, let card, _) = player.view else { Issue.record("Missing finish"); return }
+        #expect(card.feelLine == (connected ? summary : nil))
+        #expect(!team.contains(summary))
+        #expect(widget?.text == team)
     }
 }

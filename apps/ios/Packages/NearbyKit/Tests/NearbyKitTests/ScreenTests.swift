@@ -233,10 +233,11 @@ import Testing
     #expect(try PlayerRoom.savedRooms(in: t.folder).isEmpty)
 }
 
-@Test func onlyAnswersGetTimes() {
+@Test func onlyAnswersGetTimes() throws {
+    let map = try practiceMap()
     var desk = DeskState()
     desk.seats = [.noAnswer, .lockedNotOpened, .openedLate, .didNotMatch, .refused]
-    #expect(desk.rows == ["Seat 1. Did not lock.", "Seat 2. Locked but not opened.", "Seat 3. Opened late.",
+    #expect(desk.rows(in: map.world) == ["Seat 1. Did not lock.", "Seat 2. Locked but not opened.", "Seat 3. Opened late.",
                           "Seat 4. Arrow did not match the lock.", "Seat 5. Arrow refused."])
 }
 
@@ -268,11 +269,11 @@ import Testing
     #expect(returned.state.page == .ask)
     t.desk.goOn()
     t.air.run()
-    #expect(t.desk.state.rows.first == "Seat 1. Locked but not opened.")
+    #expect(t.desk.state.rows(in: t.content.world).first == "Seat 1. Locked but not opened.")
     #expect(t.example.read(t.desk.state) == nil)
     returned.openAnyway()
     t.air.run()
-    #expect(t.desk.state.rows.first == "Seat 1. Opened late. Stays put.")
+    #expect(t.desk.state.rows(in: t.content.world).first == "Seat 1. Opened late. Stays put \(t.content.world.location(draft.path[0])).")
     #expect(t.desk.state.reasons.isEmpty)
 }
 
@@ -597,4 +598,50 @@ private final class Changed: @unchecked Sendable { var yes = false }
     let card = t.example.bigScreen(t.desk)
     #expect(card.notice == nil)
     #expect(card.finishedLine?.text == Sentences.first)
+}
+
+private func practiceMap() throws -> Content {
+    try Content(folder: repo.appending(path: "content/made-up"), constants: repo.appending(path: "contracts/constants.json"))
+}
+
+@Test func nearbyRowsNameOnlyAcceptedStops() throws {
+    let map = try practiceMap()
+    let scene = map.scenes[0].scene
+    let place = try #require(map.places[scene.id]?.first)
+    var desk = DeskState()
+    desk.seats = [.answered, .openedLate, .refused, .lockedNotOpened, .noAnswer]
+    for seat in [Seat.one, .two] {
+        let path = try #require(place.routeFrom[seat])
+        let bytes = try JSONEncoder().encode(Draft(path: path, leaveAt: 1))
+        var fields = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+        fields["seat"] = seat.rawValue
+        fields["roundId"] = "made-up"
+        desk.answers.append(try JSONDecoder().decode(LiveAnswer.self, from: JSONSerialization.data(withJSONObject: fields)))
+    }
+    var player = PlayerState()
+    player.seats = desk.seats
+    player.answers = desk.answers
+    let rows = desk.rows(in: map.world)
+    #expect(player.rows(in: map.world) == rows)
+    #expect(rows[0] == "Seat 1. Leaves at 1 s. Ends \(map.world.location(place.at)).")
+    #expect(rows[1] == "Seat 2. Opened late. Leaves at 1 s. Ends \(map.world.location(place.at)).")
+    #expect(rows.suffix(3) == ["Seat 3. Arrow refused.", "Seat 4. Locked but not opened.", "Seat 5. Did not lock."])
+}
+
+@Test(arguments: [SeatState.noAnswer, .lockedNotOpened, .refused, .didNotMatch])
+func nearbyEmptyHeading(_ first: SeatState) throws {
+    let map = try practiceMap()
+    var room = Room(content: map)
+    try room.send("Wait here.")
+    guard case .drawing(let drawing) = room.view else { Issue.record("Missing round"); return }
+    var desk = DeskState()
+    desk.seats = [first, .noAnswer, .noAnswer, .noAnswer, .noAnswer]
+    var player = PlayerState()
+    player.seats = desk.seats
+    let screen = BigScreen.Map(desk.answers, round: drawing.round, words: drawing.round.wording,
+                               world: map.world, emptyTitle: desk.emptyTitle)
+    let expected = first == .noAnswer ? "Nobody answered." : "No arrows opened."
+    #expect(player.emptyTitle == expected)
+    #expect(screen.count == expected)
+    #expect(screen.arrows.isEmpty)
 }

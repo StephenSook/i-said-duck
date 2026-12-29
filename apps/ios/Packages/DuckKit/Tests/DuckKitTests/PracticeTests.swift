@@ -150,3 +150,33 @@ import Testing
         #expect(first.examples.map(\.world.name) == ["Pondside"])
     }
 }
+
+extension PracticeTests {
+    @MainActor @Test func eachOpeningKeepsItsWordsAndGoals() throws {
+        let content = try madeUp()
+        let store = MemoryStore()
+        var saved = SavedPlay(store: store)
+        let openings = content.examples.flatMap { map in
+            map.choices().compactMap { Room(content: map, sceneID: $0.scene.id) }
+        }
+        try #require(openings.count > content.examples.count)
+        for (i, original) in openings.enumerated() {
+            var room = original
+            room.markGoals(i == 0 ? [] : [.ignore, .goAround])
+            saved.saveDraft(room, sentence: "Wait here \(i).")
+        }
+        saved.flushDrafts()
+        saved = SavedPlay(store: store)
+        _ = try #require(saved.solo(content))
+        for (i, room) in openings.enumerated() {
+            saved.saveSolo(room, page: .arrows, line: LastLine())
+            let restored = try #require(saved.solo(content))
+            #expect(restored.sentence == "Wait here \(i).")
+            guard case .writing(let form) = restored.room.view else { Issue.record("Missing form"); return }
+            #expect(form.goals == (i == 0 ? [] : [.ignore, .goAround]))
+        }
+        saved.clearSolo()
+        saved.saveSolo(Room(content: content), page: .arrows, line: LastLine())
+        #expect(saved.solo(content)?.sentence == nil)
+    }
+}

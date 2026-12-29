@@ -84,7 +84,7 @@ public struct NearbyExample {
             guard let round = state.round?.round,
                   let words = publicWords(round, digits: state.digits, codes: desk.codes) else { return .ready }
             if let shown = read(state) { return .open(.init(shown, words: words, world: content.world)) }
-            return .open(.init(state.answers, round: round, words: words, world: content.world))
+            return .open(.init(state.answers, round: round, words: words, world: content.world, emptyTitle: state.emptyTitle))
         case .finished:
             return state.card.map(BigScreen.finishedCard) ?? .ready
         }

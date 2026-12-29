@@ -8,7 +8,6 @@ public struct Invite: Sendable {
     }
 
     public let socket: URL
-    public let browserLink: URL
     let site: URL?
     public let code: String
 
@@ -40,9 +39,8 @@ public struct Invite: Sendable {
         socket = url
         endpoint.scheme = scheme
         endpoint.path = "/"
-        guard let site = endpoint.url, let browser = parts.url else { throw .link }
+        guard let site = endpoint.url else { throw .link }
         self.site = trusted ? site : nil
-        browserLink = browser
         code = String(pair[1])
     }
 

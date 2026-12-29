@@ -32,7 +32,7 @@ public struct LiveMap: PlayingMap {
         if let stored { return stored }
         let paths = await routes.places(in: scene, world: world)
         guard fromSite else { return paths }
-        return paths.filter { $0.routeFrom.count == Seat.allCases.count }.sorted(by: Self.byName)
+        return paths.sorted(by: Self.byName)
     }
 }
 
@@ -50,6 +50,7 @@ private struct MapKey: Hashable, Sendable {
     public enum State { case ready, loading, failed }
     public private(set) var state = State.ready
     public private(set) var madeUp = true
+    public private(set) var packedSeat: Seat?
     private let content: Content
     private let invite: Invite
     private let http: any SeasonHTTP
@@ -61,8 +62,9 @@ private struct MapKey: Hashable, Sendable {
     public var packed: Content? { keys.first.flatMap { example($0.scene) } }
     public func map(for round: Round) -> LiveMap? { floors[MapKey(round)] }
 
-    public convenience init(content: Content, invite: Invite) {
+    public convenience init(content: Content, invite: Invite, packedSeat: Seat? = nil) {
         self.init(content: content, invite: invite, http: SeasonConnection())
+        self.packedSeat = packedSeat
     }
 
     init(content: Content, invite: Invite, http: any SeasonHTTP, timeout: Duration = .seconds(8)) {
@@ -86,7 +88,9 @@ private struct MapKey: Hashable, Sendable {
     public func sync(_ player: inout LiveSeat, saved: SavedPlay) -> FinishedLine? {
         if player.status == .stopped { return nil }
         if player.status == .finished {
-            let local = packed
+            // A fresh connection can see the card without ever seeing the floor.
+            let recovered = keys.isEmpty && packedSeat != nil && packedSeat == player.seat
+            let local = packed ?? (recovered ? content : nil)
             if let local {
                 saved.sync(player, in: invite)
                 saved.finish(player, content: local)
@@ -95,8 +99,12 @@ private struct MapKey: Hashable, Sendable {
             end()
             return local == nil ? nil : player.view?.finishedLine
         }
-        if let view = player.view { show(view) }
+        if let view = player.view {
+            show(view)
+            packedSeat = packed == nil ? nil : player.seat
+        }
         if packed != nil || keys.isEmpty { saved.sync(player, in: invite) }
+        else if let seat = player.seat { saved.forgetLock(invite, seat: seat) }
         return nil
     }
 

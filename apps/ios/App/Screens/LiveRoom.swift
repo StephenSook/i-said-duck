@@ -31,10 +31,7 @@ struct LiveRoom: View {
                 Page(tone: Look.sun) {
                     Text("This app cannot show this map.").font(.quote)
                     Button("Try again") { line.maps.retry() }.buttonStyle(.main)
-                    Button("Open in the browser") {
-                        // Open our own universal link directly so iOS sends it to the browser.
-                        UIApplication.shared.open(line.invite.browserLink, options: [.universalLinksOnly: false])
-                    }.buttonStyle(.quiet)
+                    Text("Ask the coach for a new code.")
                 } footer: { EmptyView() }
             } else if let seat = player.seat, let view = player.view {
                 screen(view, seat: seat)
@@ -87,9 +84,9 @@ struct LiveRoom: View {
             if let floor = line.maps.current {
                 LiveReveal(now: now, before: before, control: control, seat: seat, floor: floor).id(now.round.id)
             }
-        case .finished(let all, _, let mine):
+        case .finished(let all, let card, let mine):
             RoomCard(title: "Seat \(seat.rawValue), your line", words: mine.map(readable) ?? all,
-                     detail: mine != nil ? "For everyone: \(all)" : nil, seat: seat)
+                     detail: mine != nil ? "For everyone: \(all)" : nil, feelLine: card.feelLine, seat: seat)
         }
     }
 }
@@ -104,7 +101,7 @@ struct MapSource: View {
 
 struct RoomCard: View {
     let title, words: String
-    var detail: String?
+    var detail, feelLine: String?
     var seat: Seat?
 
     var body: some View {
@@ -113,6 +110,7 @@ struct RoomCard: View {
                 Title(text: title)
                 Text(words).font(.quote).fixedSize(horizontal: false, vertical: true)
                 if let detail { Text(detail).fixedSize(horizontal: false, vertical: true) }
+                if let feelLine { Text(feelLine) }
                 Text(Sentences.cardGuide).font(.small)
             }.card().lookedOver(by: seat)
         } footer: { EmptyView() }

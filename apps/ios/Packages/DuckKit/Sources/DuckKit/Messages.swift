@@ -148,7 +148,7 @@ public struct LiveRound: Decodable, Sendable {
         roundEndsAt = limits.roundEndsAt
         guard round.scene.madeUp || decoder.userInfo[.liveSocket] as? Bool == true,
               round.scene.players.compactMap(\.seat).sorted() == Seat.allCases,
-              round.scene.players.count <= 10, round.scene.players.allSatisfy({ validPoint($0.at) }),
+              round.scene.players.count <= 10, round.scene.players.allSatisfy({ validPoint($0.at) && validLevel($0.level ?? 0) }),
               round.id.utf16.count <= 256, round.scene.id.utf16.count <= 256, (round.scene.map?.utf16.count ?? 0) <= 256,
               round.wording.utf16.count <= 200, round.notes.text.utf16.count <= 2048,
               (3...512).contains(round.notes.spot.count), round.notes.spot.allSatisfy(validPoint),
@@ -238,7 +238,7 @@ public struct LiveShown: Decodable, Sendable {
               reading.arrivals.count <= 5, reading.arrivals.allSatisfy({ (0...600).contains($0.at ?? 0) }),
               reading.seats.count <= 5, (reading.usedAbility?.count ?? 0) <= 5,
               reading.groups.count <= 5, reading.groups.allSatisfy({ $0.count <= 5 }),
-              reasons.count <= 5, seats.count <= 5, goals.count <= 5, reading.goalsMet.count <= 5
+              reasons.count <= 5, seats.count <= 5, goals.count <= 8, reading.goalsMet.count <= 8
         else { throw invalid(decoder) }
 
         enum Key: CodingKey { case coachReading }
@@ -280,6 +280,8 @@ public enum ServerMsg: Decodable, Sendable {
         public let who, withWhat, when, skipIf: String
         public let leftOpen: Bool
         public let early, later, others: Count
+        public internal(set) var feelLine: String?
+        private enum CodingKeys: CodingKey { case who, withWhat, when, skipIf, leftOpen, early, later, others }
 
         var plan: LastLine { LastLine(who: who, withWhat: withWhat, when: when, skipIf: skipIf, leftOpen: leftOpen) }
     }

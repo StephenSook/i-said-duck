@@ -221,15 +221,21 @@ public struct DeskState {
     }
 }
 
+private func emptyHeading(_ seats: [SeatState]?) -> String {
+    seats?.contains { $0 != .noAnswer } == true ? "No arrows opened." : "Nobody answered."
+}
+
 extension DeskState {
-    public var rows: [String] { seatRows(seats, answers, refused) }
+    public var emptyTitle: String { emptyHeading(seats) }
+    public func rows(in world: World) -> [String] { seatRows(seats, answers, refused, world) }
 }
 
 extension PlayerState {
-    public var rows: [String] { seatRows(seats, answers, refused) }
+    public var emptyTitle: String { emptyHeading(seats) }
+    public func rows(in world: World) -> [String] { seatRows(seats, answers, refused, world) }
 }
 
-private func seatRows(_ seats: [SeatState]?, _ answers: [LiveAnswer], _ refused: [RefusedArrow]) -> [String] {
+private func seatRows(_ seats: [SeatState]?, _ answers: [LiveAnswer], _ refused: [RefusedArrow], _ world: World) -> [String] {
     guard let seats else { return [] }
     return zip(Seat.allCases, seats).map { seat, state in
         let prefix = "Seat \(seat.rawValue). "
@@ -242,8 +248,9 @@ private func seatRows(_ seats: [SeatState]?, _ answers: [LiveAnswer], _ refused:
         case .openedLate: label = prefix + "Opened late."
         case .answered: label = prefix
         }
-        guard let draft = answers.first(where: { $0.seat == seat })?.draft else { return label }
-        let action = draft.hold ? "Stays put." : "Leaves at \(draft.leaveAt.formatted()) s."
+        guard let draft = answers.first(where: { $0.seat == seat })?.draft, let end = draft.path.last else { return label }
+        let stop = world.location(end)
+        let action = draft.hold ? "Stays put \(stop)." : "Leaves at \(draft.leaveAt.formatted()) s. Ends \(stop)."
         return label + (state == .openedLate ? " " : "") + action
     }
 }
