@@ -6,7 +6,7 @@ The task was to bring the nearby room up to the live room and keep one stuck pho
 
 ## What changed
 
-- JoinRoom controls sleep for both rooms. It releases the screen on finish, exit, error, loss of focus or another page, including the table.
+- JoinRoom controls sleep for both rooms. It releases the screen on finish, exit, error, loss of focus or another page.
 - Players and coach use the shared replay, slider, coverage words, soft ticks and table. Only opened arrows appear. Empty seats keep the core's words. If the phone cannot check the example or the coach's answers, it keeps the picture without a reading.
 - The coach picks a habit when there is a choice. Each scene runs once per room. The last reveal offers Finish only.
 - Small rooms explain the rule before play. After close each player opens their own arrow. The test plays both turns through Finish.
@@ -15,7 +15,7 @@ The task was to bring the nearby room up to the live room and keep one stuck pho
 
 ## One stuck phone
 
-The coach advertises. CoreBluetooth gives the phone that joined control of the disconnect. The coach now retires only that phone, refuses its writes and keeps advertising. She finishes any frame already in progress, drops unsent frames and queues the existing zero-length end marker for that phone. If iOS cannot deliver notifications and the phone never writes, the coach cannot force it to reconnect. Tests cover a stalled subscription, another working phone and the end marker at frame boundaries and inside frames.
+The coach advertises. CoreBluetooth gives the phone that joined control of the disconnect. The coach now retires only that phone, refuses its writes and keeps advertising. It finishes any frame already in progress, drops unsent frames and queues the existing zero-length end marker for that phone. If iOS cannot deliver notifications and the phone never writes, the coach cannot force it to reconnect. Tests cover a stalled subscription, another working phone and the end marker at frame boundaries and inside frames.
 
 ## Checks
 
