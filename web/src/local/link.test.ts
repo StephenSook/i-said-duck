@@ -52,6 +52,32 @@ function correcting() {
   return room
 }
 
+it('keeps the reason that the room has when an older page comes back', () => {
+  const { link, events, greet, sent } = line()
+  const reason = { word: 'the turret', basis: 'chose-it', feel: 'guessing' } as const
+  greet()
+  events.message({ type: 'view', view: drawing(true) })
+  events.lost('left')
+  link.send({ type: 'reason', reason })
+  greet()
+  events.message({ type: 'view', view: { ...drawing(true), myReason: { ...reason, feel: 'sure' } } })
+  expect(sent).toEqual([])
+  expect(link.get().held).toBe(false)
+})
+
+it('sends a waiting reason when the room has none', () => {
+  const { link, events, greet, sent } = line()
+  const reason = { word: 'the turret', basis: 'chose-it', feel: 'guessing' } as const
+  const view = { ...drawing(true), myReason: null }
+  greet()
+  events.message({ type: 'view', view })
+  events.lost('left')
+  link.send({ type: 'reason', reason })
+  greet()
+  events.message({ type: 'view', view })
+  expect(sent).toEqual([{ type: 'reason', reason }])
+})
+
 it.each(['finish', 'next', 'coach-reading'] as const)('checks the reading before a waiting %s', type => {
   const { link, events, greet, sent, corrected, change } = coachRoom()
   const { roundId } = change
