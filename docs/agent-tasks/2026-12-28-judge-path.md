@@ -28,4 +28,10 @@ The sandbox blocked the tsx pipe in `pnpm check` and local ports for server test
 - `apps/android/room/src/main/kotlin/com/stephensookra/isaidduck/room/Words.kt:122`
 - `apps/android/room/src/test/kotlin/com/stephensookra/isaidduck/room/WordsTest.kt:55`
 
-Commits:
+## After the agent
+
+Claude Code ran every browser test. A new line about why we drew a made-up round pushed the map on the first page down, so on a phone the round tag covered the number of rounds. The line is gone from made-up rounds and stays for real ones. Three test helpers did not know the new question about the last arrow. One old test had a player act on a word that was not in the sentence, and the page rightly refused it.
+
+**Not checked:** A person who has never seen the page.
+
+Commits: bc1fefc62b5b, ffe37174973c

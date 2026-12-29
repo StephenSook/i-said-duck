@@ -29,4 +29,10 @@ Typecheck, lint, build, art, facts, words, look, scenes, leak scan, size and dif
 
 The sandbox blocked port 4391 and Chromium. I could not measure either build. Playwright listed 21 cases. I could not check the four widths, keyboard, double presses, clipboard, reduced motion or A4 and Letter printing in a browser.
 
-Commits:
+## After the agent
+
+Claude Code measured the page in a browser and found that the event and the patches were said twice on a card. Only values that differ show now. The layout check used to measure words inside closed sections, and it now measures only what a person can see.
+
+**Not checked:** A person's print of the sheet.
+
+Commits: 522eaddeb31c, d6eaaf982dbb

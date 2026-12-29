@@ -21,4 +21,10 @@ The request covered stronger season checks, useful comparisons and separate perm
 
 No real data or browser layouts checked.
 
-Commits:
+## After the agent
+
+Claude Code ran all Python tests, with none left out. They passed. Three tests about the practice rounds failed on purpose and became the next task.
+
+**Not checked:** The counts on real matches.
+
+Commits: 48511ea92e12

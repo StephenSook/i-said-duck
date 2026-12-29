@@ -39,4 +39,10 @@ import madeUp from '../../content/made-up/room-rounds.json' with { type: 'json' 
 
 No physical phones, live database, real season or real recording. I did not write a real session with `--add`. Browser layout at 320, 390, 768 and 1366, keyboard use and reduced motion remain unverified. No server switch or deployment.
 
-Commits:
+## After the agent
+
+A review found a hole. A released round shows its habit, and that is the answer to the other rounds of the same habit. The check now asks for the whole habit to be taken out of the rooms. The leak scan now also looks for the rounds that wait for the server.
+
+**Not checked:** A recording of real people.
+
+Commits: 7b484e00711f, ffe37174973c

@@ -37,4 +37,10 @@ I updated the shared round list in `practices.json`. From the iOS and Android co
 
 The sandbox denied the tsx pipe in `pnpm check` and local ports for server tests and Playwright. Requests for extra access failed. Playwright listed 21 cases in four files. None ran. Layout at 320, 390, 768 and 1366 pixels, button sizes, keyboard use and reduced motion remain unchecked. I did not run either phone app or its native tests.
 
-Commits:
+## After the agent
+
+Claude Code read every line and kept all of it.
+
+**Not checked:** The two phone apps still start every practice pair with the clear.
+
+Commits: 12665ae74201

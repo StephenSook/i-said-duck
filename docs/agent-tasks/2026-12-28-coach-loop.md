@@ -25,4 +25,10 @@ Find one small change after a split. Check the same arrows at a second spot. Let
 
 `pnpm check` stopped when the sandbox refused the tsx pipe. Server tests could not bind localhost. Playwright listed 51 cases across the new file and the double press walk. None ran because the preview could not bind port 4391. Automatic approval requests failed with no further reason. I could not verify the four widths, keyboard, reduced motion, printing, clipboard or phone use in a browser. I used no real season or team.
 
-Commits:
+## After the agent
+
+Claude Code read every line and kept all of it. Two other branches had changed the reveal, so the suggested change was joined to the new page by hand.
+
+**Not checked:** A coach who marks a card after a real match.
+
+Commits: de6cf3e5ad77
